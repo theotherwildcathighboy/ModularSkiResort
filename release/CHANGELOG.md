@@ -72,7 +72,6 @@ Notes...
 - Closed trails get ropes across their entrances with a Closed plate, and an orange X on European grading.
 - Merge signs stand where trails join. Caution crosses stand where a cat track crosses a trail. Slow signs stand above a lift base where trails run together.
 - Each lift has a status board.
-- Tower and trailhead numbers stay visible as far as the tower or sign they are on.
 - Options, Trail signs shows or hides all signs. With the Write Everywhere mod, signs show trail names.
 
 **Terrain parks:**
@@ -114,6 +113,7 @@ Notes...
 - Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
 - A lift line keeps the trees that stand well below its chairs.
 - Each lift row shows its last ride: day skiers board until then, never after closing time.
+- Tower and trailhead numbers stay visible as far as the tower or sign they are on.
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
@@ -135,7 +135,7 @@ Notes...
 - When no walkable way exists or it is too long, skiers go to the line out of sight.
 - Families ride a lift together and ski as a group.
 - Around midday, skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once, and a family eats together.
-- Most lunches start between 11:15 and 13:15. The lodge rows in the hub show who eats there and how many lunches the day had.
+- Lunches start between 11:15 and 13:45. A skier who finds no seat by then skips lunch. The lodge rows in the hub show who eats there and how many lunches the day had.
 - On a powder day, more skiers come between 5 and 9 in the morning, and the lines at the lifts grow. The Today list notes it when 20 or more wait at a lift.
 
 **Ski patrol:**
@@ -161,7 +161,7 @@ Notes...
 - The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
 - New option "Snow on trails" shows or hides the snow on trails.
 - New option "Guns and lights along trails" sets how many snow guns and light masts stand along trails.
-- New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Trail signs, Trail numbers, and Chirps from ski areas. Each turns its feature on or off.
+- New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Trail signs, Trail numbers, and Chirps from ski areas. Hazard frequency sets how often hazards come. The others turn their feature on or off.
 
 **Money:**
 - Resort income now shows on the Park Fees line of the Budget instead of Public Transport Fees. Income booked before this version stays on the old line, so a year's chart splits between the two.
