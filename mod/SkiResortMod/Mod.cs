@@ -529,6 +529,11 @@ namespace SkiResortMod
             // must hand its riders over in this frame: ResidentAISystem's next tick deletes a passenger whose vehicle has no PrefabRef
             // (:1136-1140). The phase must stay Modification4B or the anchor is skipped and riders of a deleted chair are deleted with it.
             updateSystem.UpdateBefore<SkiRiderSystem, SkiCustodyHeal>(SystemUpdatePhase.Modification4B);
+            // Ski patrol sweep at closing (1.1 T319): calls the on-duty patrol staff (a vanilla clock-out + one trip) and seats each one that
+            // reaches its lift's base in the line (SkiRiderSystem.TakePatroller: the custody core's structural seat). Load-bearing:
+            // Modification4B, registered AFTER the SkiRiderSystem line and BEFORE it, so the seat lands in the phase of the arrival intercept and
+            // the rider table it writes is read by SkiRiderSystem in the same frame. Main thread, one pass per 64 simulation frames.
+            updateSystem.UpdateBefore<SkiPatrolSweepSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);
             // Ski carriers (1.1 S1a): skiers ski down the runs. Load-bearing: Modification4B, registered AFTER the SkiRiderSystem line (so
             // it sorts after SkiRiderSystem, whose top unload calls this system's TopHandoff) and BEFORE SkiCustodyHeal: a ski carrier
             // deleted this frame still carries Deleted here, and its skier must be moved onto a new carrier or released in this frame
