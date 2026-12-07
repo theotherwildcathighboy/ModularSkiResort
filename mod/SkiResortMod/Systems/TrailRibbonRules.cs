@@ -151,21 +151,28 @@ namespace SkiResortMod.Systems
         /// <summary>Lays the ribbon on <paramref name="s"/>. <paramref name="segment"/> gives the segment state at an arc length (m);
         /// <paramref name="keepClear"/>: points (x, z) and radii (w) the ribbon stays off. Deterministic for a seed (the hash).</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed) =>
-            Lay(s, segment, keepClear, seed, true, default(float2));
+            Lay(s, segment, keepClear, seed, true, default(SlideLook));
 
         /// <summary>Lay with a slide's debris span (1.1 T354e): <paramref name="debris"/> = (from, to) in m along the spine; to at or under
         /// from = none.</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, float2 debris) =>
-            Lay(s, segment, keepClear, seed, true, debris);
+            Lay(s, segment, keepClear, seed, true, SlideLook.Of(debris.x, debris.y));
+
+        /// <summary>Lay with a slide (r21: AvalancheLookRules; the motion's ShownToM, the kind and the dirt accent ride in it).</summary>
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, SlideLook slide) =>
+            Lay(s, segment, keepClear, seed, true, slide);
 
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter) =>
-            Lay(s, segment, keepClear, seed, prefilter, default(float2));
+            Lay(s, segment, keepClear, seed, prefilter, default(SlideLook));
+
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, float2 debris) =>
+            Lay(s, segment, keepClear, seed, prefilter, SlideLook.Of(debris.x, debris.y));
 
         /// <summary>Lay with the keep-clear points tested per row only when they can reach it (<paramref name="prefilter"/>, the build) or
         /// against every vertex and cell (false: the reference the host compares with, TB-R9). Both give the same plan: a point farther from
         /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row. The
         /// critic's 117 ms build (1,222 m x 36 columns, 39 points: vertices x points) was the full test.</summary>
-        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, float2 debris)
+        public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide)
         {
             var p = new RibbonPlan();
             if (s == null || s.Count < 2)
@@ -209,7 +216,7 @@ namespace SkiResortMod.Systems
                 seg[k] = segment != null ? segment(d) : new RibbonSegment { DepthM = 1f, Groomed = true };
                 fwd[k] = t;
             }
-            bool hasDebris = debris.y > debris.x;
+            bool hasDebris = slide.Any;
             // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
             int[] candStart = null, cand = null;
             if (prefilter && keepClear != null && keepClear.Length > 0)
@@ -219,7 +226,6 @@ namespace SkiResortMod.Systems
             var field = new float[grid];
             float[] dField = hasDebris ? new float[grid] : null;
             var hole = new float[grid];                                   // the round-hole terms (keep-clear, debris gaps) per vertex
-            float2[] spot = hasDebris ? new float2[grid] : null;          // (arc, offset) where a slide vertex reads its fields
             float bias = OverlapBias(seed);
             // r19: each end is a half circle of the end's half width (the trail tool's brush is round): its center that far inside the end
             float cap0 = EndCapRadius(half[0], len), cap1 = EndCapRadius(half[rows - 1], len);
@@ -234,33 +240,15 @@ namespace SkiResortMod.Systems
                 {
                     float u = (float)c / (cols - 1);
                     float off = math.lerp(-half[k], half[k], u);
-                    float atV = at[k], offV = off;   // where the fields are read: the vertex's own (jittered) spot
+                    float atV = at[k], offV = off;
                     float iL = insetL, iR = insetR;
-                    float debrisLift = 0f, fDeb = -FarM, fHole = FarM;
+                    float fDeb = -FarM, bed = 0f;
                     if (hasDebris)
                     {
-                        // jitter the vertex (DebrisJitter of a cell) by the span weight at its grid spot, so the span is no lattice
-                        float w0 = DebrisWeight(DebrisDistance(at[k], off, half[k], debris, seed));
-                        if (w0 > 0f && c > 0 && c < cols - 1)
-                        {
-                            float colStep = 2f * half[k] / (cols - 1);
-                            offV += (Hash01((uint)k, (uint)c, seed ^ 0x3Bu) - 0.5f) * 2f * DebrisJitter * colStep * w0;
-                            atV += (Hash01((uint)k, (uint)c, seed ^ 0x3Cu) - 0.5f) * 2f * DebrisJitter * RowStepM * w0;
-                            iL = WallInset(atV, 0, seed, half[k]);
-                            iR = WallInset(atV, 1, seed, half[k]);
-                        }
-                        DebrisSpan(offV, half[k], debris, seed, out float from, out float to);
-                        fDeb = DebrisDistance(atV, offV, half[k], debris, seed);   // r19: the sides too (an irregular round blob)
-                        float w = DebrisWeight(fDeb);
-                        if (w > 0f)
-                        {
-                            float tToe = math.saturate((atV - from) / math.max(1f, to - from));
-                            float lump = math.saturate((0.6f * ValueNoise(k * 0.5f, c * 0.8f, seed ^ 0xB10Cu) + 0.4f * Hash01((uint)k, (uint)c, seed ^ 0xA7u) - 0.5f) * 1.8f + 0.5f);
-                            debrisLift = w * (DebrisLiftMinM + (DebrisLiftMaxM - DebrisLiftMinM) * lump * (0.45f + 0.55f * tToe));
-                        }
-                        // the gaps: wobbly circles wholly inside the span (positive away from a gap)
-                        if (fDeb > -FeatherM - CornerRoundM)   // farther out every gap is over 8 m away: no effect on lift or field
-                            fHole = DebrisGapDistance(atV, offV, debris, seed, half, len);
+                        // r21: the slid area (start zone, track, deposit) is one flat bed in the ribbon; the crown, the flanks and the
+                        // debris itself are relief over it (AvalancheLookRules). No jitter, no lumps and no gaps here any more.
+                        fDeb = AvalancheLookRules.Distance(atV, offV, half[k], slide, seed);
+                        bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
                     float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
                     float fWall = half[k] - math.abs(offV) - (offV < 0f ? iL : iR);
@@ -269,8 +257,8 @@ namespace SkiResortMod.Systems
                     float fEnd = endD - EndInset(offV, endI, seed, len);   // straight across: only the lift's end taper reads it now
                     float fCap = EndCap(endD, offV, endI == 0 ? cap0 : cap1, endI, seed, len, offV < 0f ? iL : iR, endI == 0 ? tube0 : tube1);
                     float fSnow = cover >= 1f ? FarM : (cover - math.max(1e-3f, PatchNoise(atV, offV, seed))) * PatchScaleM;
-                    // a slide buries thin snow and bare ground (the debris line, DebrisSpillM in), and leaves its gaps empty
-                    float fCover = hasDebris ? SmoothMin(math.max(fSnow, fDeb - DebrisSpillM), fHole, CornerRoundM) : fSnow;
+                    // a slide draws over thin snow and bare ground too (the slide line, DebrisSpillM in)
+                    float fCover = hasDebris ? math.max(fSnow, fDeb - DebrisSpillM) : fSnow;
                     float fShape = math.min(fWall, fCap);   // the cap meets the wall on a tangent: no corner to round
                     float wallT = math.saturate(math.min(fShape, fCover) / FeatherM);
                     float endT = math.saturate(fEnd / EndTaperM);
@@ -281,15 +269,15 @@ namespace SkiResortMod.Systems
                     fv = math.min(fv, fCover);
                     int vi = k * cols + c;
                     field[vi] = math.abs(fv) < FieldSnapM ? -FieldSnapM : fv;   // a vertex on the zero would make a 0-area triangle
-                    hole[vi] = math.min(fKeep, fHole);
+                    hole[vi] = fKeep;
                     if (hasDebris)
                     {
                         // r19: pushed DebrisSnapM off the zero, keeping its side: a crossing within a hair of a grid point made two split
                         // points on two edges of that point, and the sliver between them (under 1e-6 m2) dropped out and left a crack
                         dField[vi] = fDeb >= 0f ? math.max(fDeb, DebrisSnapM) : math.min(fDeb, -DebrisSnapM);
-                        spot[vi] = new float2(atV, offV);
                     }
-                    float lift = EdgeLiftM + (BaseLiftM + bias + depthLift + debrisLift - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
+                    float top = math.lerp(BaseLiftM + depthLift, AvalancheLookRules.BedLiftM, bed) + bias;
+                    float lift = EdgeLiftM + (top - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
                     p.Xz[vi] = q;
                     p.Lift[vi] = EdgeLiftM + (lift - EdgeLiftM) * keep;
                     p.Uv[vi] = new float2(off / TileM, at[k] / TileM);
@@ -315,18 +303,13 @@ namespace SkiResortMod.Systems
                     int a = k * cols + c, b = a + 1, e = a + cols, f = e + 1;
                     if (surface != Hole)
                     {
-                        // near a round hole (a keep-clear circle, a debris gap) cut the cell along the diagonal that best matches the hole
+                        // near a round hole (a keep-clear circle) cut the cell along the diagonal that best matches the hole
                         // field at its center: the other one can run a chord through a small circle and dent it (r17 follow-up)
                         bool other2 = false;
                         if (math.min(math.min(hole[a], hole[b]), math.min(hole[e], hole[f])) < CornerRoundM)
                         {
                             float2 qc = 0.25f * (p.Xz[a] + p.Xz[b] + p.Xz[e] + p.Xz[f]);
                             float hc = candStart != null ? KeepDistance(qc, keepClear, cand, candStart[k], candStart[k + 1]) : KeepDistance(qc, keepClear);
-                            if (hasDebris)
-                            {
-                                float2 sc = 0.25f * (spot[a] + spot[b] + spot[e] + spot[f]);
-                                hc = math.min(hc, DebrisGapDistance(sc.x, sc.y, debris, seed, half, len));
-                            }
                             float errBe = math.abs(0.5f * (hole[b] + hole[e]) - hc), errAf = math.abs(0.5f * (hole[a] + hole[f]) - hc);
                             other2 = errBe > DiagonalErrorM && errAf < errBe;   // a big circle bends too little to matter: keep the default
                         }
@@ -393,7 +376,7 @@ namespace SkiResortMod.Systems
                     float reach = r * (1f + DebrisGapWobble) + DebrisGapMarginM;
                     int k = math.clamp((int)math.round(c.x / math.max(1e-3f, lenM) * (half.Length - 1)), 0, half.Length - 1);
                     if (c.x - reach < debris.x + 2f * RowStepM || c.x + reach > debris.y ||
-                        DebrisDistance(c.x, c.y, half[k], debris, seed) < reach + 0.5f)
+                        DebrisBlob(c.x, c.y, half[k], debris, seed) < reach + 0.5f)
                         continue;   // wholly inside the span (the head is at most 2 rows ragged) and inside the debris line (r19: its sides too)
                     float2 d = new float2(atM, offM) - c;
                     float len = math.length(d);
@@ -411,7 +394,11 @@ namespace SkiResortMod.Systems
         /// patch") two sides that stay DebrisSideMinM..DebrisSideMaxInsetM inside the trail's walls, wobbling by two octaves of smooth noise along
         /// the spine; the toe and the head meet the sides through a smooth minimum (DebrisRoundM), so the outline is one irregular round
         /// blob with no straight stretch along a wall (the old span ran wall to wall: under a neighbor's ribbon its edge followed that wall).</summary>
-        public static float DebrisDistance(float atM, float offM, float halfM, float2 debris, uint seed)
+        public static float DebrisDistance(float atM, float offM, float halfM, float2 debris, uint seed) =>
+            AvalancheLookRules.Distance(atM, offM, halfM, SlideLook.Of(debris.x, debris.y), seed);   // r21: crown to toe
+
+        /// <summary>The r19 debris blob alone (the saved span, wall to wall less the side insets): what the gaps' margin read.</summary>
+        public static float DebrisBlob(float atM, float offM, float halfM, float2 debris, uint seed)
         {
             DebrisSpan(offM, halfM, debris, seed, out float from, out float to);
             float side = halfM - math.abs(offM) - DebrisSide(atM, offM < 0f ? 0 : 1, seed, halfM);

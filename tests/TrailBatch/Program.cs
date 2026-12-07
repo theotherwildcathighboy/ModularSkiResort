@@ -42,6 +42,8 @@ namespace TrailBatch
         private static int Main()
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            if (AvaLookPreview())   // r21: the slide look's preview export (TB_AVALOOK_DIR; TB_AVALOOK_ONLY=1 ends the run here)
+                return 0;
             Encoding();
             SmoothStraight();
             SmoothZigZag();
