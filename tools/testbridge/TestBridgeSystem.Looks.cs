@@ -520,7 +520,12 @@ namespace SkiTestBridge
 
         private JObject LooksReset()
         {
-            int sprayRows = LooksSprayRemoveRows(out int gunsStamped);
+            // r20 (test slot 13): a world without the spray prefab (the PLAYER world: SkiSnowGunSpray lives in ImportedData only) or without
+            // the gun prefabs has no spray rows to put back; reset skips that part instead of throwing "no prefab named".
+            int sprayRows = 0, gunsStamped = 0;
+            string spraySkipped = LooksPrefabMissing();
+            if (spraySkipped == null)
+                sprayRows = LooksSprayRemoveRows(out gunsStamped);
             m_LooksPending = null;
             m_LooksSprayGraph = "none";
             JObject swaps = VfxRestoreSwaps();
@@ -553,10 +558,29 @@ namespace SkiTestBridge
                 colorStamped += LooksStampMeshUsers(me);
             return new JObject
             {
-                ["sprayRows"] = sprayRows, ["gunsStamped"] = gunsStamped, ["vfx"] = swaps,
+                ["sprayRows"] = sprayRows, ["gunsStamped"] = gunsStamped, ["spraySkipped"] = spraySkipped, ["vfx"] = swaps,
                 ["lightRows"] = lights, ["lightStamped"] = lightStamped, ["meshRows"] = meshes, ["meshStamped"] = meshStamped,
                 ["colorRows"] = colors, ["colorStamped"] = colorStamped,
             };
+        }
+
+        /// <summary>The first spray prefab (SkiSnowGunSpray, then the guns) this world lacks, as a note; null when all exist.</summary>
+        private string LooksPrefabMissing()
+        {
+            var names = new List<string> { LooksSprayEffect };
+            names.AddRange(LooksGunNames);
+            foreach (string n in names)
+            {
+                try
+                {
+                    FindPrefabEntity(n);
+                }
+                catch (ArgumentException)
+                {
+                    return "no prefab named '" + n + "' in this world: no spray rows to reset";
+                }
+            }
+            return null;
         }
     }
 }

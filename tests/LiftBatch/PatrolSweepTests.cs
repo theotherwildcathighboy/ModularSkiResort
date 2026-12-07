@@ -2,9 +2,9 @@
 // docs/research/1.1/R18-PATROL-REPORT.md). Oracles are literal hand values; PS-8 is a seeded simulation of whole sweeps.
 // - PS-1 who: OnDuty only for staff inside the carrier, TravelPurpose Working, nothing queued or going on (each disqualifier alone).
 // - PS-2 the pick: the P lowest (rank, id), stable under reordering; RankOf depends on the saved seed only.
-// - PS-3 the spread: one patroller per lift with open trails first (most trails first), then D'Hondt, never above a lift's trails.
-// - PS-4 the order: BoardAt is past the closing and late enough that no skier of another lift to the same trails reaches the top after
-//   the patroller (seeded rides).
+// - PS-3 the spread: one patroller per group of tops that share trails first, then the lift with the most unplanned trails.
+// - PS-4 the order: no skier of any lift to the same trails reaches the top after the patroller, and none boards its lift after it
+//   (seeded rides).
 // - PS-5 the trail at a top: the hardest unswept one; a claimed, swept or closed trail is never given.
 // - PS-6 the lap at a trail's end: each condition alone stops it.
 // - PS-7 the day's phases at the day and night closings.
@@ -14,6 +14,10 @@
 // - PS-SRC source pins: the call writes only the clock-out and one trip (no Worker, household or home write), the two carrier hooks,
 //   the phase registration.
 // - PS-WALK (batch 9 merge with r18/bootwalk): patrollers stay hidden on the way to the line; the boot walk is for day riders only.
+// - r20 (test slot 13 FAIL 1-2, docs/research/1.1/R20-PATROL-REPORT.md): PS-3 the spread over trail ids (shared tops), PS-4 the order in
+//   ride terms (SweepStartAt, BoardAt by the shortest ride, the call hour), PS-6 the lap cap, PS-7 the 04:00 reset, PS-CAUSE the slot's
+//   numbers through r18's rules, PS-SLOT13 the Corwen scenario under the new rules, PS-BENCH the call's rule work at Corwen size, PS-SRC
+//   the line priority, the release moved to the line pass and the bridge's looks reset.
 
 using System;
 using System.Collections.Generic;
@@ -27,6 +31,7 @@ namespace LiftBatch
     public static class PatrolSweepTests
     {
         private static Func<bool, string, string, bool> s_Check;
+        private const double FramesPerHour = 262144.0 / 24.0;   // SkiDayRules.FramesPerHour (not linked here)
         public static readonly List<string> Report = new List<string>();
 
         private static bool Check(bool ok, string where, string msg) => s_Check(ok, "patrol/" + where, msg);
@@ -44,6 +49,9 @@ namespace LiftBatch
             Phases();
             Sweeps();
             Speed();
+            Cause();
+            Slot13();
+            Bench();
             Source();
         }
 
@@ -131,47 +139,108 @@ namespace LiftBatch
         }
 
         // ---------------------------------------------------------------- PS-3
+        private static List<IReadOnlyList<int>> Tops(params int[][] tops)
+        {
+            var l = new List<IReadOnlyList<int>>();
+            foreach (int[] t in tops)
+                l.Add(t);
+            return l;
+        }
+
+        private static string Per(int[] per, int n) => "[" + string.Join(",", per, 0, n) + "]";
+
         private static void Spread()
         {
-            int[] per = new int[4];
-            int placed = R.Spread(new[] { 3, 0, 1, 2 }, 2, per);
+            int[] per = new int[8];
+            // disjoint tops (3, 0, 1, 2 trails): the r18 answers stand
+            var disjoint = Tops(new[] { 1, 2, 3 }, new int[0], new[] { 4 }, new[] { 5, 6 });
+            int placed = R.Spread(disjoint, 2, per);
             Check(placed == 2 && per[0] == 1 && per[1] == 0 && per[2] == 0 && per[3] == 1, "PS-3",
-                  $"2 patrollers go to the two lifts with most trails: got [{string.Join(",", per)}]");
-            placed = R.Spread(new[] { 3, 0, 1, 2 }, 5, per);
+                  $"2 patrollers go to the two lifts with most trails: got {Per(per, 4)}");
+            placed = R.Spread(disjoint, 5, per);
             Check(placed == 5 && per[0] == 3 && per[1] == 0 && per[2] == 1 && per[3] == 1, "PS-3",
-                  $"5: one each, then 3/2 > 2/2 > 1/2, then the tie to the lift with most trails: want [3,0,1,1], got [{string.Join(",", per)}]");
-            placed = R.Spread(new[] { 3, 0, 1, 2 }, 10, per);
+                  $"5: one each, then the most free trails, ties to the lower index: want [3,0,1,1], got {Per(per, 4)}");
+            placed = R.Spread(disjoint, 10, per);
             Check(placed == 6 && per[0] == 3 && per[2] == 1 && per[3] == 2, "PS-3",
-                  $"never more patrollers than trails at a lift: placed {placed} [{string.Join(",", per)}]");
-            placed = R.Spread(new[] { 0, 0 }, 3, per);
+                  $"never more patrollers than trails at a lift: placed {placed} {Per(per, 4)}");
+            placed = R.Spread(Tops(new int[0], new int[0]), 3, per);
             Check(placed == 0 && per[0] == 0 && per[1] == 0, "PS-3", "no open trail, nobody sent");
+            // r20: Corwen (slot 13): Gully Express and its neighbor share 4 trails, the gondola and the tram share 1, First Time has 1
+            var corwen = Tops(new[] { 1, 2, 3, 4 }, new[] { 1, 2, 3, 4 }, new[] { 5 }, new[] { 5 }, new[] { 6 });
+            placed = R.Spread(corwen, 4, per);
+            Check(placed == 4 && per[0] == 2 && per[1] == 0 && per[2] == 1 && per[3] == 0 && per[4] == 1, "PS-3",
+                  $"Corwen, 4 patrollers: one per group of shared tops first, then the most free trails: want [2,0,1,0,1], got {Per(per, 5)}");
+            placed = R.Spread(corwen, 6, per);
+            Check(placed == 6 && per[0] + per[1] == 4 && per[2] + per[3] == 1 && per[4] == 1, "PS-3",
+                  $"Corwen, 6 patrollers: one per trail: got {Per(per, 5)}");
+            placed = R.Spread(corwen, 9, per);
+            Check(placed == 6, "PS-3", $"never more patrollers than distinct trails: placed {placed}");
             var rnd = new Random(77);
             for (int t = 0; t < 500; t++)
             {
                 int n = rnd.Next(1, 7);
-                var trails = new int[n];
-                int withTrails = 0, total = 0;
+                var tops = new List<IReadOnlyList<int>>();
+                var all = new HashSet<int>();
                 for (int i = 0; i < n; i++)
                 {
-                    trails[i] = rnd.Next(0, 5);
-                    if (trails[i] > 0)
-                        withTrails++;
-                    total += trails[i];
+                    var at = new List<int>();
+                    int k = rnd.Next(0, 5);
+                    for (int j = 0; j < k; j++)
+                    {
+                        int id = rnd.Next(1, 12);   // ids repeat across tops: shared trails
+                        if (!at.Contains(id))
+                            at.Add(id);
+                    }
+                    foreach (int id in at)
+                        all.Add(id);
+                    tops.Add(at);
+                }
+                // groups of tops that share a trail (the reference: a flood fill)
+                var groupOf = new int[n];
+                for (int i = 0; i < n; i++)
+                    groupOf[i] = -1;
+                int groups = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (groupOf[i] >= 0 || tops[i].Count == 0)
+                        continue;
+                    var stack = new Stack<int>();
+                    stack.Push(i);
+                    groupOf[i] = groups;
+                    while (stack.Count > 0)
+                    {
+                        int a = stack.Pop();
+                        for (int b = 0; b < n; b++)
+                        {
+                            if (groupOf[b] >= 0 || tops[b].Count == 0)
+                                continue;
+                            bool share = false;
+                            foreach (int id in tops[a])
+                                share |= ((List<int>)tops[b]).Contains(id);
+                            if (share)
+                            {
+                                groupOf[b] = groups;
+                                stack.Push(b);
+                            }
+                        }
+                    }
+                    groups++;
                 }
                 int p = rnd.Next(0, 12);
                 int[] q = new int[n];
-                placed = R.Spread(trails, p, q);
-                int sum = 0, covered = 0;
+                placed = R.Spread(tops, p, q);
+                int sum = 0;
                 bool cap = true;
+                var covered = new HashSet<int>();
                 for (int i = 0; i < n; i++)
                 {
                     sum += q[i];
+                    cap &= q[i] <= tops[i].Count;
                     if (q[i] > 0)
-                        covered++;
-                    cap &= q[i] <= trails[i];
+                        covered.Add(groupOf[i]);
                 }
-                bool ok = sum == placed && placed == Math.Min(p, total) && cap && covered == Math.Min(p, withTrails);
-                if (!Check(ok, "PS-3", $"trial {t}: trails [{string.Join(",", trails)}] p {p} -> [{string.Join(",", q)}] placed {placed}"))
+                bool ok = sum == placed && placed == Math.Min(p, all.Count) && cap && covered.Count == Math.Min(p, groups);
+                if (!Check(ok, "PS-3", $"trial {t}: p {p} -> {Per(q, n)} placed {placed}, {all.Count} trails, {groups} groups"))
                     break;
             }
         }
@@ -179,14 +248,26 @@ namespace LiftBatch
         // ---------------------------------------------------------------- PS-4
         private static void BoardAt()
         {
-            Check(R.BoardAt(1000u, 500u, 0u) == 1001u, "PS-4", "no other lift: one frame past the closing");
-            Check(R.BoardAt(1000u, 500u, 800u) == 1301u, "PS-4", "a longer other ride delays by the difference");
-            Check(R.BoardAt(1000u, 800u, 500u) == 1001u, "PS-4", "a shorter other ride never moves it earlier");
-            Check(R.BoardAt(uint.MaxValue - 10u, 5u, 50u) == unchecked(uint.MaxValue - 10u + 1u + 45u), "PS-4", "wraps like vanilla frames");
-            // the order: every skier boards by the closing (DayDeadline, MayBoard); one that boards at the closing on another lift with the
-            // same trails reaches the top at closing + its ride; the patroller reaches it at BoardAt + its own ride, later.
+            uint g = SkiLiftDayRules.LastRideGraceFrames;
+            Check(R.LastPublicArrival(1000u, 500u) == 1500u && R.LastPublicArrival(1000u, 30000u) == 1000u + g, "PS-4",
+                  "the last public skier reaches a top by closing + min(ride, grace)");
+            Check(R.SweepStartAt(1000u, 500u) == 1501u && R.BoardAt(1501u, 500u) == 1001u, "PS-4",
+                  "a short lift alone: board one frame past the closing (as r18)");
+            Check(R.BoardAt(R.SweepStartAt(1000u, 30816u), 30816u) == 1000u + g + 1u - 30816u, "PS-4",
+                  "Gully Express (2.82 h): board before the closing, behind the last public chair");
+            Check(R.BoardAt(R.SweepStartAt(uint.MaxValue - 10u, 50u), 50u) == unchecked(uint.MaxValue - 10u + 1u), "PS-4", "wraps like vanilla frames");
+            Check(R.BoardEnd(50000u, 1000u) == 50000u + R.Frames(R.BoardWindowHours) &&
+                  R.BoardEnd(1000u, 5000u) == 5000u + R.Frames(R.CallLeadHours) + R.Frames(R.BoardWindowHours), "PS-4",
+                  "the board window runs from the later of BoardAt and the earliest arrival");
+            double gully = R.CallHourOf(21.0, 30816 / FramesPerHour);
+            Check(Math.Abs(gully - (21.0 + 1.0 - 30816 / FramesPerHour - 0.5)) < 0.01, "PS-4",
+                  $"Corwen's call: half an hour before Gully's first patrol boarding (19:11): got {gully:0.###} h");
+            Check(R.CallHourOf(21.0, 0.0) == 20.5 && R.CallHourOf(16.5, 0.5) == 16.0 && R.CallHourOf(21.0, 10.0) == 17.0 &&
+                  R.CallHourOf(21.0, double.NaN) == 20.5, "PS-4", "the call: never later than 30 min nor earlier than 4 h before the closing");
+            // the order (seeded): every day skier's last boarding is MayBoard's; the patroller (shortest ride <= the boarding rule's ride)
+            // reaches its top after every public arrival at any top offering the same trails, and no public skier boards its lift after it
             var rnd = new Random(5);
-            for (int t = 0; t < 1000; t++)
+            for (int t = 0; t < 2000; t++)
             {
                 uint closing = (uint)rnd.Next(0, int.MaxValue);
                 int lifts = rnd.Next(1, 5);
@@ -196,12 +277,16 @@ namespace LiftBatch
                 int own = rnd.Next(lifts);
                 uint longest = 0;
                 for (int i = 0; i < lifts; i++)
-                    if (i != own && rides[i] > longest)
-                        longest = rides[i];
-                uint at = R.BoardAt(closing, rides[own], longest);
-                bool ok = SkiLiftDayRules.MayBoard(closing, closing, 0u) && !SkiLiftDayRules.MayBoard(at, closing, 0u);
+                    longest = Math.Max(longest, rides[i]);
+                uint shortest = rides[own] - (uint)rnd.Next(0, (int)Math.Min(600u, rides[own]));   // the rope's ride, <= the boarding rule's
+                uint at = R.BoardAt(R.SweepStartAt(closing, longest), shortest);
+                bool ok = !SkiLiftDayRules.MayBoard(at, closing, rides[own]);
                 for (int i = 0; i < lifts; i++)
-                    ok &= (int)(at + rides[own] - (closing + rides[i])) > 0;
+                {
+                    uint last = rides[i] <= g ? closing : closing + g - rides[i];   // MayBoard's last boarding: min(closing, closing + g - ride)
+                    ok &= SkiLiftDayRules.MayBoard(last, closing, rides[i]) && !SkiLiftDayRules.MayBoard(last + 1u, closing, rides[i]);
+                    ok &= (int)(at + shortest - (last + rides[i])) > 0;   // after the last public arrival at that top
+                }
                 if (!Check(ok, "PS-4", $"trial {t}: a skier reaches the top after the patroller (own {rides[own]}, longest {longest})"))
                     break;
             }
@@ -235,27 +320,43 @@ namespace LiftBatch
         // ---------------------------------------------------------------- PS-6
         private static void AnotherLap()
         {
-            Check(R.AnotherLap(1, 100u, 200u, true, true), "PS-6", "the base case laps");
-            Check(!R.AnotherLap(R.MaxTrailsPerPatroller, 100u, 200u, true, true), "PS-6", "the share is used up");
-            Check(!R.AnotherLap(1, 200u, 200u, true, true), "PS-6", "the window ended");
-            Check(!R.AnotherLap(1, 100u, 200u, false, true), "PS-6", "nothing unswept at that top");
-            Check(!R.AnotherLap(1, 100u, 200u, true, false), "PS-6", "the lift takes no riders");
-            Check(R.AnotherLap(0, uint.MaxValue - 5u, 10u, true, true), "PS-6", "wrap-safe window");
+            Check(R.AnotherLap(1, 100u, 50u, 200u, true, true), "PS-6", "the base case laps");
+            Check(!R.AnotherLap(R.MaxTrailsPerPatroller, 100u, 50u, 200u, true, true), "PS-6", "the share is used up");
+            Check(!R.AnotherLap(1, 100u, 101u, 200u, true, true), "PS-6", "the lap would end after the lap cap");
+            Check(R.AnotherLap(1, 100u, 100u, 200u, true, true), "PS-6", "a lap that ends at the cap is allowed");
+            Check(!R.AnotherLap(1, 100u, 50u, 200u, false, true), "PS-6", "nothing unswept at that top");
+            Check(!R.AnotherLap(1, 100u, 50u, 200u, true, false), "PS-6", "the lift takes no riders");
+            Check(R.AnotherLap(0, uint.MaxValue - 5u, 5u, 10u, true, true), "PS-6", "wrap-safe cap");
+            Check(Math.Abs((int)R.DescentFrames(470f) - 6000) <= 1 && R.DescentFrames(float.NaN) == 0u && R.DescentFrames(-1f) == 0u, "PS-6",
+                  "a descent at the sweep pace: 470 m at 4.7 m/s = 100 s = 6000 frames");
         }
 
         // ---------------------------------------------------------------- PS-7
         private static void Phases()
         {
             double day = 16.5, night = 21.0;   // SkiDayRules.CloseHour, NightCloseHour (not linked here)
-            Check(R.PhaseOf(15.99, day) == PatrolPhase.Before && R.PhaseOf(16.0, day) == PatrolPhase.Call && R.PhaseOf(16.49, day) == PatrolPhase.Call,
-                  "PS-7", "the call opens 30 minutes before the 16:30 closing");
-            Check(R.PhaseOf(16.5, day) == PatrolPhase.Sweep && R.PhaseOf(18.49, day) == PatrolPhase.Sweep && R.PhaseOf(18.5, day) == PatrolPhase.Done,
-                  "PS-7", "the sweep runs from the closing for two hours");
-            Check(R.PhaseOf(20.5, night) == PatrolPhase.Call && R.PhaseOf(22.0, night) == PatrolPhase.Sweep && R.PhaseOf(23.5, night) == PatrolPhase.Done,
-                  "PS-7", "a night-run area: the 21:00 closing");
-            Check(R.PhaseOf(5.0, day) == PatrolPhase.Before && R.PhaseOf(double.NaN, day) == PatrolPhase.Before && R.PhaseOf(12.0, 0.0) == PatrolPhase.Before,
-                  "PS-7", "the morning and bad input read Before");
+            Check(R.PhaseOf(15.99, day, 16.0) == PatrolPhase.Before && R.PhaseOf(16.0, day, 16.0) == PatrolPhase.Call &&
+                  R.PhaseOf(16.49, day, 16.0) == PatrolPhase.Call, "PS-7", "the call opens at its hour");
+            Check(R.PhaseOf(16.5, day, 16.0) == PatrolPhase.Sweep && R.PhaseOf(23.9, day, 16.0) == PatrolPhase.Sweep, "PS-7",
+                  "the sweep runs from the closing");
+            Check(R.PhaseOf(18.0, night, 18.68) == PatrolPhase.Before && R.PhaseOf(18.7, night, 18.68) == PatrolPhase.Call &&
+                  R.PhaseOf(22.0, night, 18.68) == PatrolPhase.Sweep, "PS-7", "a night-run area: an early call on Corwen, the 21:00 closing");
+            Check(R.PhaseOf(0.0, night, 18.68) == PatrolPhase.Sweep && R.PhaseOf(3.99, night, 18.68) == PatrolPhase.Sweep &&
+                  R.PhaseOf(R.ResetHour, night, 18.68) == PatrolPhase.Before, "PS-7",
+                  "r20: no reset at midnight (slot 13 dropped a patroller mid-descent at 00:00); the day resets at 04:00");
+            Check(R.PhaseOf(double.NaN, day, 16.0) == PatrolPhase.Before && R.PhaseOf(12.0, 0.0, 16.0) == PatrolPhase.Before &&
+                  R.PhaseOf(12.0, day, double.NaN) == PatrolPhase.Before, "PS-7", "bad input reads Before");
             Check(R.Frames(1.0) == 10922u && R.Frames(0.0) == 0u && R.Frames(-1.0) == 0u, "PS-7", "a game hour is 262,144 / 24 frames");
+            Check(R.SweepOver(100u, 200u, 0) && !R.SweepOver(100u, 200u, 1) && R.SweepOver(200u, 200u, 1), "PS-7",
+                  "the sweep is over when nobody is out or at the hard end");
+            foreach (double close in new[] { day, night })
+            {
+                double hard = close + R.HardEndHours, lap = close + R.LapEndHours;
+                Check(lap < hard && (hard < 24.0 || hard - 24.0 < R.ResetHour), "PS-7",
+                      $"the lap cap ({lap:0.#} h) comes before the hard end ({hard:0.#} h), and the hard end before the next reset");
+            }
+            Check(!SkiLiftDayRules.MayBoard(1001u, 1000u, 0u) && SkiLiftDayRules.MayBoard(1000u, 1000u, 0u), "PS-7",
+                  "the lift stops loading the public at the closing (MayBoard): only patrollers board after it");
         }
 
         // ---------------------------------------------------------------- PS-8
@@ -277,14 +378,16 @@ namespace LiftBatch
             {
                 int lifts = rnd.Next(1, 5);
                 var trails = new List<SimTrail>();
-                var atTop = new int[lifts];
+                var atTop = new List<IReadOnlyList<int>>();
+                for (int l = 0; l < lifts; l++)
+                    atTop.Add(new List<int>());
                 for (int l = 0; l < lifts; l++)
                 {
                     int k = rnd.Next(0, 5);
                     for (int i = 0; i < k; i++)
                     {
+                        ((List<int>)atTop[l]).Add(trails.Count);
                         trails.Add(new SimTrail { Id = trails.Count, Top = l, Band = (sbyte)rnd.Next(-1, 5), Len = rnd.Next(200, 2000) });
-                        atTop[l]++;
                     }
                 }
                 int p = rnd.Next(1, 6);
@@ -352,7 +455,7 @@ namespace LiftBatch
                         foreach (SimTrail o in trails)
                             if (o.Top == l && !o.Closed && o.State == PatrolTrailState.Unswept)
                                 unswept = true;
-                        active[i] = R.AnotherLap(swept[i], now, sweepEnd, unswept, true);
+                        active[i] = R.AnotherLap(swept[i], now, 10u, sweepEnd, unswept, true);
                         any = true;
                     }
                 }
@@ -385,6 +488,250 @@ namespace LiftBatch
                     break;
             }
             Report.Add($"PS-8 400 seeded sweeps: {full} swept every open trail, {share} swept the share (fewer patrollers than lifts with trails or laps)");
+        }
+
+        // ---------------------------------------------------------------- PS-CAUSE (r20 spike, test slot 13 section B)
+        // Why the patroller never swept on Corwen (bridgeTS8we, closing 21:00, call 20:30), from the slot's own numbers and r18's rules
+        // (r18 constants as literals: BoardAt = closing + 1 + (longest other ride - own ride), BoardEnd = closing + 1 h, summary at closing +
+        // 2 h, reset when the hour reads Before again, i.e. at midnight). Rides: SkiLiftDayRules.RideFrames(length, catalog speed), the
+        // same estimate the [call] line printed ("boarding from 22:33" = 21:00 + 1.556 h).
+        private static void Cause()
+        {
+            const uint C = 9042345u;                                   // the slot's closing frame (patrol read 0102-2039)
+            double fph = FramesPerHour;
+            uint gully = SkiLiftDayRules.RideFrames(1284f, 2.5f);      // 'Gully Express', fixedGrip, 1284 m (Lifts [state])
+            uint dq = SkiLiftDayRules.RideFrames(1152f, 5.0f);         // lift 144266, detachable, 1152 m
+            Check(gully == 30816u && dq == 13824u, "PS-CAUSE", $"rides: Gully {gully} frames ({gully / fph:0.00} h), 144266 {dq} ({dq / fph:0.00} h)");
+            // (a) the load evening's second patroller: r18 BoardAt 22:33 lies past r18's board window end 22:00
+            uint boardOld = C + 1u + (gully - dq);
+            uint boardEndOld = C + R.Frames(1.0);
+            double boardHour = 21.0 + (boardOld - C) / fph;
+            Check(Math.Abs(boardHour - (22.0 + 33.0 / 60.0)) < 1.0 / 60.0 && SkiLiftDayRules.AtOrAfter(boardOld, boardEndOld), "PS-CAUSE",
+                  $"lift 144266: r18 BoardAt {boardHour:0.000} h (the log's 22:33) is after its board window end 22:00: released in line " +
+                  "(\"still in line at the board window\", the only Done of every evening)");
+            // (b) the Gully patroller boarded at 21:00 (ReadyAt) and rode 2.82 h: top at 23:49
+            uint topAt = C + 1u + gully;
+            double topHour = 21.0 + (topAt - C) / fph;
+            Check(topHour > 23.0 + 43.0 / 60.0 && topHour <= 23.0 + 56.0 / 60.0, "PS-CAUSE",
+                  $"Gully: boarded at 21:00, top at {topHour:0.000} h, between the reads Taken 23:43 and Claimed 23:56: it boarded within " +
+                  "7 minutes of 21:00, so the ~100 riders in the base line did not hold it (day riders cannot board after MayBoard)");
+            uint summaryOld = C + R.Frames(2.0);
+            uint midnight = C + R.Frames(3.0);
+            uint descentEnd = topAt + R.DescentFrames(667f);            // the shortest trail there is longer than 667 m (63097, Steep Gullies)
+            Check(SkiLiftDayRules.AtOrAfter(topAt, summaryOld) && SkiLiftDayRules.AtOrAfter(descentEnd, midnight), "PS-CAUSE",
+                  $"Gully: the summary ran at 23:00, before the top ({topHour:0.00} h); the descent ends after {21.0 + (descentEnd - C) / fph - 24.0:0.00} h " +
+                  "past midnight, where r18's reset dropped the patroller: 0 swept by construction");
+            Report.Add($"PS-CAUSE slot 13 replayed: 144266 boards {boardHour:0.00} h > window 22:00; Gully top {topHour:0.00} h > summary 23:00; " +
+                       "the midnight reset ends the descent. The line wait is not the cause.");
+        }
+
+        // ---------------------------------------------------------------- PS-SLOT13 (r20: the slot 13 scenario under the new rules)
+        // Corwen at the call: 6 open trails at 5 lift tops (Gully and 144266 share 4, the gondola and the tram share 1, First Time 1), a
+        // base line of ~100 day skiers at Gully that refills until the closing, closing 21:00. The simulation boards chair by chair:
+        // patrollers first (BoardFrom's sort), then day skiers while MayBoard. Each patroller takes NextTrail at its top, descends at the
+        // sweep pace, laps while AnotherLap. Checks: no public skier boards after the closing; every sweep starts after the last public
+        // arrival at any top that offers its trail; no public chair follows a patroller up its lift (it rides behind the last public
+        // chair); nothing is swept twice; the share by patrol head count; and the summary before the hard end.
+        private sealed class SimLift
+        {
+            public string Name;
+            public uint Ride, Gap;
+            public int Seats;
+            public int[] Trails;
+        }
+
+        private static void Slot13()
+        {
+            const uint C = 1000000u;
+            var lifts = new[]
+            {
+                new SimLift { Name = "Gully", Ride = SkiLiftDayRules.RideFrames(1284f, 2.5f), Gap = 228, Seats = 3, Trails = new[] { 0, 1, 2, 3 } },
+                new SimLift { Name = "144266", Ride = SkiLiftDayRules.RideFrames(1152f, 5.0f), Gap = 360, Seats = 4, Trails = new[] { 0, 1, 2, 3 } },
+                new SimLift { Name = "gondola", Ride = SkiLiftDayRules.RideFrames(1664f, 5.5f), Gap = 900, Seats = 8, Trails = new[] { 4 } },
+                new SimLift { Name = "tram", Ride = SkiLiftDayRules.RideFrames(1334f, 10.0f), Gap = 3000, Seats = 100, Trails = new[] { 4 } },
+                new SimLift { Name = "First Time", Ride = SkiLiftDayRules.RideFrames(407f, 2.5f), Gap = 228, Seats = 3, Trails = new[] { 5 } },
+            };
+            float[] len = { 1278f, 1222f, 1100f, 900f, 667f, 400f };
+            sbyte[] band = { 3, 3, 2, 2, 4, 0 };
+            uint midnight = C + R.Frames(3.0);
+            uint lapEnd = C + R.Frames(R.LapEndHours), hardEnd = C + R.Frames(R.HardEndHours);
+            var tops = new List<IReadOnlyList<int>>();
+            foreach (SimLift l in lifts)
+                tops.Add(l.Trails);
+            // the last public arrival per trail (MayBoard over chair departures; the line never empties at Gully, the others carry riders all day)
+            var lastPublic = new uint[len.Length];
+            var lastBoardOf = new uint[lifts.Length];
+            bool publicAfterClose = false;
+            for (int li = 0; li < lifts.Length; li++)
+            {
+                SimLift l = lifts[li];
+                uint lastBoard = 0;
+                for (uint f = C - R.Frames(6.0); SkiLiftDayRules.AtOrAfter(C + R.Frames(2.0), f); f += l.Gap)
+                    if (SkiLiftDayRules.MayBoard(f, C, l.Ride))
+                    {
+                        lastBoard = f;
+                        publicAfterClose |= SkiLiftDayRules.AtOrAfter(f, C + 1u);
+                    }
+                lastBoardOf[li] = lastBoard;
+                foreach (int t in l.Trails)
+                    if (SkiLiftDayRules.AtOrAfter(lastBoard + l.Ride, lastPublic[t]))
+                        lastPublic[t] = lastBoard + l.Ride;
+            }
+            Check(!publicAfterClose, "PS-SLOT13", "no day skier boards after the closing");
+            int[] heads = { 1, 2, 4, 6 };
+            var line = new List<string>();
+            foreach (int p in heads)
+            {
+                int[] per = new int[lifts.Length];
+                R.Spread(tops, p, per);
+                // the plan: SweepStartAt over the lifts sharing trails, BoardAt by the own (shortest) ride
+                var states = new PatrolTrailState[len.Length];
+                var sweptAt = new uint[len.Length];
+                var times = new int[len.Length];
+                var startAt = new uint[len.Length];
+                bool ok = true;
+                int boardLate = 0;
+                uint callFrame = C - (uint)((21.0 - R.CallHourOf(21.0, lifts[0].Ride / FramesPerHour)) * FramesPerHour);
+                var events = new List<(uint at, int lift, int swept)>();   // a patroller ready to board lift `lift` at `at`
+                for (int k = 0; k < lifts.Length; k++)
+                {
+                    uint longest = 0;
+                    for (int o = 0; o < lifts.Length; o++)
+                    {
+                        bool share = false;
+                        foreach (int t in lifts[o].Trails)
+                            share |= Array.IndexOf(lifts[k].Trails, t) >= 0;
+                        if (share)
+                            longest = Math.Max(longest, lifts[o].Ride);
+                    }
+                    uint boardAt = R.BoardAt(R.SweepStartAt(C, longest), lifts[k].Ride);
+                    uint walkEnd = callFrame + R.Frames(0.25);
+                    uint ready = SkiLiftDayRules.AtOrAfter(boardAt, walkEnd) ? boardAt : walkEnd;
+                    for (int j = 0; j < per[k]; j++)
+                        events.Add((ready, k, 0));
+                }
+                // run the patrollers: board on the first chair at or after ready (ahead of the line), ride, sweep, maybe lap
+                while (events.Count > 0)
+                {
+                    events.Sort((a, b) => a.at.CompareTo(b.at));
+                    (uint ready, int k, int swept) = events[0];
+                    events.RemoveAt(0);
+                    SimLift l = lifts[k];
+                    uint board = ready + (l.Gap - (ready % l.Gap)) % l.Gap;   // the next chair: patrollers board ahead of the line
+                    if (!SkiLiftDayRules.AtOrAfter(board, lastBoardOf[k] + 1u))
+                        boardLate++;   // a public chair would follow it up
+                    uint top = board + l.Ride;
+                    if (SkiLiftDayRules.AtOrAfter(top, hardEnd))
+                        continue;
+                    var b = new List<sbyte>();
+                    var ls = new List<float>();
+                    var ids = new List<int>();
+                    var st = new List<PatrolTrailState>();
+                    foreach (int t in l.Trails)
+                    {
+                        b.Add(band[t]);
+                        ls.Add(len[t]);
+                        ids.Add(t);
+                        st.Add(states[t]);
+                    }
+                    int pick = swept < R.MaxTrailsPerPatroller ? R.NextTrail(b, ls, ids, st) : -1;
+                    if (pick < 0)
+                        continue;   // a plain descent home
+                    int tr = l.Trails[pick];
+                    states[tr] = PatrolTrailState.Claimed;
+                    startAt[tr] = top;
+                    ok &= SkiLiftDayRules.AtOrAfter(top, lastPublic[tr] + 1u);   // after the last skier
+                    uint end = top + R.DescentFrames(len[tr]);
+                    if (SkiLiftDayRules.AtOrAfter(end, hardEnd))
+                    {
+                        states[tr] = PatrolTrailState.Unswept;   // let go at the hard end, mid-descent
+                        continue;
+                    }
+                    states[tr] = PatrolTrailState.Swept;
+                    sweptAt[tr] = end;
+                    times[tr]++;
+                    swept++;
+                    // the lap: the trail ends at this lift's base in the model
+                    float longestLeft = 0f;
+                    bool unswept = false;
+                    foreach (int t in l.Trails)
+                        if (states[t] == PatrolTrailState.Unswept)
+                        {
+                            unswept = true;
+                            longestLeft = Math.Max(longestLeft, len[t]);
+                        }
+                    if (R.AnotherLap(swept, end, l.Ride + R.DescentFrames(longestLeft), lapEnd, unswept, true))
+                        events.Add((end, k, swept));
+                }
+                int byMidnight = 0, total = 0;
+                for (int t = 0; t < len.Length; t++)
+                {
+                    ok &= times[t] <= 1;
+                    if (states[t] == PatrolTrailState.Swept)
+                    {
+                        total++;
+                        if (!SkiLiftDayRules.AtOrAfter(sweptAt[t], midnight))
+                            byMidnight++;
+                    }
+                }
+                ok &= boardLate == 0;
+                int want = Math.Min(p, len.Length);   // the share: one trail per patroller on Corwen (a lap costs 2-4 h)
+                Check(ok && byMidnight >= want, "PS-SLOT13",
+                      $"{p} patroller(s): {byMidnight} of 6 trails swept by midnight ({total} by the hard end), want >= {want}; public chairs behind a patroller {boardLate}");
+                line.Add($"{p} -> {byMidnight}/6 by 00:00");
+            }
+            Report.Add("PS-SLOT13 Corwen (closing 21:00, Gully 2.82 h ride, ~100 in line): " + string.Join(", ", line) +
+                       "; sweep starts after the last public arrival; no public boarding after 21:00");
+        }
+
+        // ---------------------------------------------------------------- PS-BENCH (r20: the pass's pure work at Corwen size)
+        // Host bench of the rule work one pass or call slice does at Corwen size (5 lifts, 6 trails, 50 staff, 4 patrollers): the spread, the
+        // plan's SweepStartAt / BoardAt per lift, the pick over 50 staff, NextTrail, the summary loops. The ECS reads and the one structural
+        // write per pass are not here (the game's [sweep] line counts the passes over 1 ms).
+        private static void Bench()
+        {
+            var corwen = Tops(new[] { 1, 2, 3, 4 }, new[] { 1, 2, 3, 4 }, new[] { 5 }, new[] { 5 }, new[] { 6 });
+            uint[] rides = { 30816u, 13824u, 18153u, 8004u, 9768u };
+            var ranks = new List<uint>();
+            var ids = new List<int>();
+            for (int i = 0; i < 50; i++)
+            {
+                ranks.Add(R.RankOf((ushort)(i * 7919)));
+                ids.Add(1000 + i);
+            }
+            var bands = new List<sbyte> { 3, 3, 2, 2 };
+            var lens = new List<float> { 1278f, 1222f, 1100f, 900f };
+            var tids = new List<int> { 1, 2, 3, 4 };
+            var st = new List<PatrolTrailState> { PatrolTrailState.Unswept, PatrolTrailState.Claimed, PatrolTrailState.Unswept, PatrolTrailState.Swept };
+            var picked = new List<int>();
+            int[] per = new int[5];
+            double worst = 0, sum = 0;
+            const int runs = 20000;
+            var samples = new List<double>(runs);
+            int sink = 0;
+            for (int r = 0; r < runs; r++)
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                sink += R.Spread(corwen, 4, per);
+                for (int k = 0; k < 5; k++)
+                    sink += (int)(R.BoardAt(R.SweepStartAt(1000000u, rides[0]), rides[k]) & 1u);
+                R.Pick(ranks, ids, 4, picked);
+                sink += picked.Count + R.NextTrail(bands, lens, tids, st);
+                sink += R.SweepOver(5u, 10u, 3) ? 1 : 0;
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (r >= 100)
+                {
+                    worst = Math.Max(worst, ms);
+                    sum += ms;
+                    samples.Add(ms);
+                }
+            }
+            double mean = sum / (runs - 100);
+            samples.Sort();
+            double p99 = samples[(int)(samples.Count * 0.99)], p999 = samples[(int)(samples.Count * 0.999)];
+            Check(p99 < 0.2 && sink != 0, "PS-BENCH", $"the pure work of a call at Corwen size: p99 {p99:0.0000} ms (budget 1 ms)");
+            Report.Add($"PS-BENCH Corwen-size call rules (spread, plan, pick of 50, next trail): mean {mean * 1000.0:0.0} us, p99 {p99 * 1000.0:0.0} us, p99.9 {p999 * 1000.0:0.0} us, worst {worst:0.000} ms (OS jitter) " +
+                       $"over {runs - 100} runs (host); the in-game pass adds the ECS reads and at most one structural write");
         }
 
         // ---------------------------------------------------------------- PS-SPEED
@@ -428,6 +775,22 @@ namespace LiftBatch
                   File.ReadAllText(graph).Contains("(m_DevEndless || patrolLap) && accepts"), "PS-SRC", "DecideOwn marks the sweep and asks for the lap");
             Check(File.ReadAllText(mod).Contains("updateSystem.UpdateBefore<SkiPatrolSweepSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);"),
                   "PS-SRC", "the sweep runs at Modification4B before the custody core");
+            // r20 (test slot 13): patrollers board ahead of the line; the sweep's pass never releases (the line pass does, in its budget)
+            string rider = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.cs");
+            string patrolRider = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.Patrol.cs");
+            string looks = CatalogTests.RepoFile("tools/testbridge/TestBridgeSystem.Looks.cs");
+            if (Check(rider != null && patrolRider != null && looks != null, "PS-SRC", "r20 source files not found"))
+            {
+                Check(File.ReadAllText(rider).Contains("m_Scratch.Sort((a, b) => a.Patrol != b.Patrol ? (a.Patrol ? -1 : 1) : CompareLine(a, b, true));"),
+                      "PS-SRC", "BoardFrom seats patrollers ahead of the public line");
+                string release = Body(File.ReadAllText(patrolRider), "internal bool ReleasePatroller(", "internal void EndPatrol(");
+                Check(release != null && !release.Contains("ReleaseRider(") && release.Contains("r.Leaving = true"), "PS-SRC",
+                      "ReleasePatroller only marks the patroller Leaving (the line pass releases it within its budget)");
+                Check(!s.Contains("ReleaseRider(") && !s.Contains("AddLanesAround("), "PS-SRC", "the sweep's pass never runs a release or a lane search");
+                string reset = Body(File.ReadAllText(looks), "private JObject LooksReset()", "int lights = LooksLightsReset");
+                Check(reset != null && reset.Contains("LooksPrefabMissing()") && reset.Contains("if (spraySkipped == null)"), "PS-SRC",
+                      "bridge looks reset skips a world without the spray prefab (slot 13: PLAYER world)");
+            }
             BootWalkSeam();
         }
 

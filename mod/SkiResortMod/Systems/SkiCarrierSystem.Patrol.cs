@@ -6,8 +6,9 @@
 //           it skis down the first open one unclaimed (a plain descent, nothing marked); with no open run it returns false (L1 releases it
 //           at the top, as a skier). Not counted in the day ledger (it is staff, not a guest).
 //   bottom  near the trail's end (DecideOwn) the sweep marks the trail swept (NoteTrailEnd) and asks for another lap: only when the lift at
-//           the bottom takes riders and its top still has an unswept open trail (PatrolSweepRules.AnotherLap). Else the skier rules send it
-//           home: it has no Leisure, so no chain from a base and the release at the base's walk lanes.
+//           the bottom takes riders, its top still has an unswept open trail and the lap (the ride up and the descent) ends by the lap cap
+//           (PatrolSweepRules.AnotherLap, r20). Else the skier rules send it home: it has no Leisure, so no chain from a base and the
+//           release at the base's walk lanes.
 //   views   CopyOpenRunsAt: the open runs at a top (the sweep's plan and its lap check).
 // Save: nothing new. A load adopts a patroller's carrier like a skier's (m_Aux = its frozen skill, the expert's); it then skis that run at the
 // expert's pace (the sweep pace is memory only) and goes home at the bottom.
