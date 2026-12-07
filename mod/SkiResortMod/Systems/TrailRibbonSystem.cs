@@ -28,7 +28,7 @@
 //   * Budget: at most ONE main-thread build stage per frame. Stage 1: the inputs copied (the shape from its buffer, the snow segments as a
 //     table, the keep-clear points) and TrailRibbonRules.Lay + Triangles handed to a worker thread (Task.Run: pure rules on private copies,
 //     no entity, no Unity API; the keep-clear points are tested per row only where they reach it, so 39 points no longer cost vertices x
-//     points). Stage 2, once the layout is done: the height job scheduled as a CPU height reader (not completed). Stage 3, the next frame:
+//     points). Stage 2, once the layout is done: the height job scheduled as a CPU height reader (not completed). Stage 3, the next frame (r19: up to MaxJobWaitFrames while the jobs still run):
 //     the job is done (TerrainSystem completes its readers before it writes, 1.7.0f1 TerrainSystem.cs:3866), the mesh data is uploaded
 //     straight from the job's arrays into a NEW mesh (no managed copy). Stage 4, the next frame: bounds and tangents, the mesh swapped
 //     onto the ribbon (the old one destroyed). A layout that throws on the worker is rethrown at stage 2 (the one-shot "!!!" below). The
@@ -197,6 +197,7 @@ namespace SkiResortMod.Systems
             public float2[] SigPoints;
             public Task<LaidOut> Work;
             public bool Heights;   // false: the layout runs; true: the height job is scheduled
+            public int WaitFrames; // r19: frames stage 3 waited for the jobs (the sag check is real work on the workers)
             public RibbonPlan Plan;
             public int[][] Tris;
             public NativeArray<float2> Xz;
@@ -521,8 +522,14 @@ namespace SkiResortMod.Systems
                     ScheduleHeights();   // stage 2
                 return;                  // the layout still runs: nothing this frame
             }
+            // r19: stage 3 waits for the jobs (height, sag, raise) up to MaxJobWaitFrames, so the main thread never blocks on worker work;
+            // then it completes them anyway (TempJob arrays live at most 4 frames)
+            if (!m_Pending.Job.IsCompleted && ++m_Pending.WaitFrames < MaxJobWaitFrames)
+                return;
             FinishBuild();               // stage 3
         }
+
+        private const int MaxJobWaitFrames = 3;
 
         /// <summary>Stage 1 of the first queued trail that is due: the inputs copied (shape, snow segments, keep-clear points), the layout
         /// handed to a worker thread.</summary>
