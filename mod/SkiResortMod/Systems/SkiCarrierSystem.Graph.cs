@@ -777,6 +777,11 @@ namespace SkiResortMod.Systems
                 m_Home++;
                 return false;   // T335: it waits in its base's corral and goes home with its party
             }
+            if (c.Base != Entity.Null && m_Riders.TakeIntoLineWalkHome(c.Body, c.Carrier, c.Base))
+            {
+                m_Home++;
+                return false;   // r22: from its base's corral it walks the route home (the next line pass), else released there
+            }
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
             m_Home++;
             return false;

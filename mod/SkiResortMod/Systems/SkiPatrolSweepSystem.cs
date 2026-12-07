@@ -118,6 +118,8 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled;
         private uint m_LastPass;
         private double m_CostMaxMs, m_CallMaxMs;
+        private readonly double[] m_StepMaxMs = new double[5];   // r22: the slowest call slice by CallStep (None = the plan)
+        private int m_PassesSinceLoad, m_CallsHeld;
         private int m_Calls, m_Sent, m_TakenTotal, m_SweptTotal, m_Lost, m_Passes, m_OverBudget;
 
         private readonly Dictionary<Entity, Area> m_Areas = new Dictionary<Entity, Area>();
@@ -162,6 +164,8 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_LastPass = 0;
             m_CostMaxMs = m_CallMaxMs = 0.0;
+            Array.Clear(m_StepMaxMs, 0, m_StepMaxMs.Length);
+            m_PassesSinceLoad = m_CallsHeld = 0;
             m_Calls = m_Sent = m_TakenTotal = m_SweptTotal = m_Lost = m_Passes = m_OverBudget = 0;
             if (m_Armed)
                 Mod.Log.Info("Patrol [armed]: the sweep calls the on-duty patrol staff " +
@@ -213,7 +217,9 @@ namespace SkiResortMod.Systems
         {
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             m_SkiDays.CopyAreaSigns(m_Signs);
-            bool heavy = false;   // one call slice per pass over all areas
+            // one call slice per pass over all areas; r22: none in the first passes after a load (PatrolSweepRules.CallHeld)
+            bool held = PatrolSweepRules.CallHeld(m_PassesSinceLoad++, s_PatrolWarmDone);
+            bool heavy = held;
             foreach (Entity sign in m_Signs)
             {
                 if (!m_Areas.TryGetValue(sign, out Area area))
@@ -236,12 +242,17 @@ namespace SkiResortMod.Systems
                 {
                     long t0 = Stopwatch.GetTimestamp();
                     area.CallHour = callHour;
+                    int step = (int)area.Step;
                     CallSlice(area, close, night, now);
                     heavy = true;
                     double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                     if (ms > m_CallMaxMs)
                         m_CallMaxMs = ms;
+                    if (step < m_StepMaxMs.Length && ms > m_StepMaxMs[step])
+                        m_StepMaxMs[step] = ms;
                 }
+                else if (held && area.Skip == null && area.Step != CallStep.Done && (area.Called || phase == PatrolPhase.Call))
+                    m_CallsHeld++;
                 if (phase == PatrolPhase.Sweep && area.Called && area.Step == CallStep.Done && !area.Summarized &&
                     PatrolSweepRules.SweepOver(now, area.HardEnd, OutOf(area.Sign)))
                     EndSweep(area, now, "the sweep's hard end");
@@ -503,7 +514,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Patrol [call] area {Name(area.Sign)}: {area.Jobs} patrol jobs on {Name(area.Carrier)}, {area.OnDuty} of " +
                          $"{area.Staff} staff on duty, {area.Sent} called of {area.Sends.Count} picked; {area.OpenTrails} open trails at {area.Lifts} " +
                          $"lift tops; closing {ClockOf(now, area.Closing)}, laps end by {ClockOf(now, area.LapEnd)}, hard end " +
-                         $"{ClockOf(now, area.HardEnd)};{area.Log} at frame {now}");
+                         $"{ClockOf(now, area.HardEnd)};{area.Log}; slowest slices (ms) {StepMaxText()} at frame {now}");
         }
 
         /// <summary>The longest ride (as the boarding rule reads it: RideFramesAtBase) of the planned lifts whose tops offer any trail lift
@@ -917,6 +928,7 @@ namespace SkiResortMod.Systems
                   .Append("\",\"target\":\"").Append(Name(p.Target)).Append("\",\"trail\":\"").Append(Name(p.Trail))
                   .Append("\",\"swept\":").Append(p.Swept).Append(",\"boardAt\":").Append(p.BoardAt).Append(",\"boardEnd\":").Append(p.BoardEnd)
                   .Append(",\"inLine\":").Append(p.Body != Entity.Null && m_Riders.PatrolInLine(p.Body) ? "true" : "false")
+                  .Append(LiveJson(p.Body))
                   .Append(",\"workerKept\":").Append(worker ? "true" : "false")
                   .Append(",\"hadHome\":").Append(p.HadHome ? "true" : "false").Append(",\"home\":").Append(home ? "true" : "false")
                   .Append(",\"why\":").Append(p.Why == null ? "null" : "\"" + p.Why + "\"").Append('}');
@@ -939,6 +951,9 @@ namespace SkiResortMod.Systems
               .Append(",\"costMaxMs\":").Append(m_CostMaxMs.ToString("0.####", CultureInfo.InvariantCulture))
               .Append(",\"passes\":").Append(m_Passes).Append(",\"passesOverBudget\":").Append(m_OverBudget)
               .Append(",\"callMaxMs\":").Append(m_CallMaxMs.ToString("0.####", CultureInfo.InvariantCulture))
+              .Append(",\"callStepMaxMs\":{").Append(StepMaxJson()).Append('}')
+              .Append(",\"passesSinceLoad\":").Append(m_PassesSinceLoad).Append(",\"callsHeld\":").Append(m_CallsHeld)
+              .Append(",\"warm\":\"").Append(PatrolWarmState()).Append('"')
               .Append(",\"riders\":{").Append(m_Riders.PatrolCountsJson()).Append("},\"carriers\":{").Append(m_Carriers.PatrolCountsJson())
               .Append("},\"frame\":").Append(now).Append('}');
             return sb.ToString();

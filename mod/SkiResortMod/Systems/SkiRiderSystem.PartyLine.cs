@@ -593,7 +593,7 @@ namespace SkiResortMod.Systems
                 m_MemberScratch.AddRange(p.Members);
                 foreach (Entity m in m_MemberScratch)
                     if (m_Riders.TryGetValue(m, out Rider mr) && mr.HomeWait)
-                        ReleaseHome(mr, now);
+                        HomeFromBase(mr, now, HomeExit.Party);   // r22: the visible way home side by side, else released here
                 if (m_Parties.ContainsKey(p.Id) && elsewhere > 0)
                 {
                     p.HomeWait = false;   // the late members go home on their own (their run's end releases them as today)
@@ -610,13 +610,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A HomeWait rider released at its base's walk lanes (ReleaseFromCarrier's spot and counters), with its practice day.</summary>
-        private void ReleaseHome(Rider r, uint now)
+        private void ReleaseHome(Rider r, uint now, bool practice = true)
         {
             if (!RiderLive(r))
                 return;
             if (m_ReleaseBudget != int.MaxValue)
                 m_ReleaseBudget--;
-            HomePractice?.Invoke(r.Body);
+            if (practice)
+                HomePractice?.Invoke(r.Body);
             bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);
             bool day = r.Day;
             ReleaseRider(r, null, r.Host, endVisit: endVisit);

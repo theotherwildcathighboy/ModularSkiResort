@@ -1006,6 +1006,8 @@ namespace SkiResortMod.Systems
             Entity anchorBase = Live(baseStation) && m_BaseLoop.ContainsKey(baseStation) ? baseStation : NearestBase(from);
             Anchor line = Live(anchorBase) ? AnchorAt(anchorBase, SkiCustodyRules.KindLineAnchor) : null;
             m_LunchEndHome++;
+            if (r.Day)
+                NoteExit(HomeExit.Lunch, false);   // r22: from a lunch seat (hidden way home or released here)
             if (line == null || !r.Day)
             {
                 bool endVisit = r.Day && SkiLiftDayRules.AtOrAfter(now, r.Deadline);

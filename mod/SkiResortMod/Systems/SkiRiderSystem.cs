@@ -159,6 +159,10 @@ namespace SkiResortMod.Systems
             public uint WalkAt, WalkLatest;   // WalkLatest: the walk ends by then (BootWalkRules.LatestFrame) or stays hidden
             public Entity WalkLodge, WalkBase;
             public float WalkLane;
+            // (r22) a planned walk home (WalkAt): the base -> lodge route at the day's end (TryPlannedHomeWalk). Memory only: a load
+            // keeps the hidden way home.
+            public bool WalkHome;
+            public HomeExit WalkHomeExit;
         }
 
         private sealed class Anchor

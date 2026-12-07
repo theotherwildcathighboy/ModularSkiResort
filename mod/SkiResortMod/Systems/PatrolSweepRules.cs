@@ -45,6 +45,15 @@ namespace SkiResortMod.Systems
         /// <summary>The call goes out this long before the area's first patrol boarding (h): time for the trip from the carrier to the lift.
         /// Also the latest call: this long before the closing.</summary>
         public const double CallLeadHours = 0.5;
+
+        /// <summary>r22 (test slot 14: one 5.68 ms call slice in the first passes after a load): after a load no call slice runs for this
+        /// many passes (the first frames sync the jobs and fill the caches); longer, up to LoadSettleMaxPasses, while the patrol warm-up
+        /// (SkiPatrolSweepSystem.Warm.cs) still compiles.</summary>
+        public const int LoadSettlePasses = 8, LoadSettleMaxPasses = 32;
+
+        /// <summary>r22: no call slice in pass <paramref name="passesSinceLoad"/> (0 = the first pass after the load).</summary>
+        public static bool CallHeld(int passesSinceLoad, bool warmDone) =>
+            passesSinceLoad < LoadSettlePasses || (!warmDone && passesSinceLoad < LoadSettleMaxPasses);
         /// <summary>The earliest call: this long before the closing (h), however long the area's longest ride.</summary>
         public const double MaxCallLeadHours = 4.0;
         /// <summary>A patroller not on a chair by its BoardAt (or its arrival) + this (h) leaves the sweep (the lift held or closed).</summary>

@@ -18,6 +18,7 @@
 //   ride terms (SweepStartAt, BoardAt by the shortest ride, the call hour), PS-6 the lap cap, PS-7 the 04:00 reset, PS-CAUSE the slot's
 //   numbers through r18's rules, PS-SLOT13 the Corwen scenario under the new rules, PS-BENCH the call's rule work at Corwen size, PS-SRC
 //   the line priority, the release moved to the line pass and the bridge's looks reset.
+// - r22 (test slot 14 item 5a): PS-SETTLE no call slice in the first LoadSettlePasses passes after a load, longer while the warm-up runs.
 
 using System;
 using System.Collections.Generic;
@@ -53,6 +54,19 @@ namespace LiftBatch
             Slot13();
             Bench();
             Source();
+            Settle();
+        }
+
+        // ---------------------------------------------------------------- PS-SETTLE (r22)
+        private static void Settle()
+        {
+            bool held = true;
+            for (int p = 0; p < R.LoadSettlePasses; p++)
+                held &= R.CallHeld(p, true);
+            Check(held && !R.CallHeld(R.LoadSettlePasses, true), "PS-SETTLE", $"no call slice in the first {R.LoadSettlePasses} passes after a load");
+            Check(R.CallHeld(R.LoadSettlePasses, false) && R.CallHeld(R.LoadSettleMaxPasses - 1, false) && !R.CallHeld(R.LoadSettleMaxPasses, false),
+                  "PS-SETTLE", $"held while the warm-up runs, at most {R.LoadSettleMaxPasses} passes");
+            Report.Add($"PS-SETTLE the first call slice waits {R.LoadSettlePasses}-{R.LoadSettleMaxPasses} passes after a load ({R.LoadSettlePasses * 64}-{R.LoadSettleMaxPasses * 64} frames)");
         }
 
         // ---------------------------------------------------------------- PS-1
@@ -841,6 +855,12 @@ namespace LiftBatch
             string adopt = Body(File.ReadAllText(walkCar), "private bool AdoptWalker(", "RefreshLifts();");
             Check(adopt != null && adopt.Contains("m_Runs.ContainsKey(mark.m_Host)") && adopt.Contains("return false;"), "PS-WALK",
                   "AdoptWalker skips a carrier hosted on a run (a patroller's carrier is never read as a walker at a load)");
+            // r22: the planned walk home (the base exits) is for day riders only
+            string planHome = Body(walk, "private void PlanHomeWalk(", "private bool TryPlannedHomeWalk(");
+            string fromBase = Body(walk, "private void HomeFromBase(", "internal bool TakeIntoLineWalkHome(");
+            string takeHome = Body(walk, "internal bool TakeIntoLineWalkHome(", "private bool TryHomeWalk(");
+            Check(planHome != null && Regex.IsMatch(planHome, @"if \(!r\.Day\)\s*return;") && fromBase != null && fromBase.Contains("if (r.Day &&") &&
+                  takeHome != null && takeHome.Contains("!d.Day"), "PS-WALK", "r22: the planned walk home, the party walk and the run's-end walk refuse a non-day rider");
             Report.Add("PS-WALK patrollers stay hidden on the way to the line (no boot walk); 1 WalkPlanned setter");
         }
     }
