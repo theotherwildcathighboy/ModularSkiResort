@@ -39,9 +39,8 @@ namespace SkiResortMod.Systems
 
         internal static SkiAvalancheCloudSystem Current { get; private set; }
 
-        // Bridge look-test knobs (memory only; play never changes them). GraphOverride: an index into AvalancheCloudRules.Graphs (-1 = the
-        // default, 0). RumbleOn: the one sound per slide.
-        internal static int GraphOverride = -1;
+        // Bridge look-test knob (memory only; play never changes it). RumbleOn: the one sound per slide. r16: one graph (AvalancheCloudRules
+        // .Graph), so the T357 graph A/B knob is gone.
         internal static bool RumbleOn = true;
         internal static string LastSummary = "none this session";
 
@@ -99,7 +98,7 @@ namespace SkiResortMod.Systems
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
-            if (m_RegisterTried && AvalancheCloudAsset.Carrier(m_Prefabs, 0) != Entity.Null)
+            if (m_RegisterTried && AvalancheCloudAsset.Carrier(m_Prefabs) != Entity.Null)
                 return;
             m_RegisterTried = true;
             try
@@ -123,14 +122,11 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             if (!m_Armed)
                 return;
-            int graphs = 0;
-            for (int g = 0; g < AvalancheCloudRules.Graphs.Length; g++)
-                if (AvalancheCloudAsset.Carrier(m_Prefabs, g) != Entity.Null)
-                    graphs++;
+            bool cloud = AvalancheCloudAsset.Carrier(m_Prefabs) != Entity.Null;
             bool rumble = AvalancheCloudAsset.RumbleCarrier(m_Prefabs) != Entity.Null;
-            Mod.Log.Info(graphs > 0
-                ? $"Hazard [cloud] ARMED: {graphs} of {AvalancheCloudRules.Graphs.Length} cloud graph(s) registered (default " +
-                  $"{AvalancheCloudRules.Graphs[0]}), rumble {(rumble ? "on" : "missing")}; a slide shows {AvalancheCloudRules.MinPoints}-" +
+            Mod.Log.Info(cloud
+                ? $"Hazard [cloud] ARMED: cloud {AvalancheCloudRules.Graph} (scale {AvalancheCloudRules.BaseScale:F2}) registered, rumble " +
+                  $"{(rumble ? "on" : "missing")}; a slide shows {AvalancheCloudRules.MinPoints}-" +
                   $"{AvalancheCloudRules.MaxPoints} points over {AvalancheCloudRules.StaggerMinS:F0}-{AvalancheCloudRules.StaggerMaxS:F0} s, " +
                   $"each {AvalancheCloudRules.LifeMinS:F0}-{AvalancheCloudRules.LifeMaxS:F0} s; at most {AvalancheCloudRules.MaxLiveSets} " +
                   $"clouds at once, {AvalancheCloudRules.MaxSetsPerFrame} new a frame; never saved"
@@ -240,11 +236,6 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The graph a new cloud uses: the bridge's override when valid and registered, else 0.</summary>
-        private int GraphNow() =>
-            GraphOverride > 0 && GraphOverride < AvalancheCloudRules.Graphs.Length && AvalancheCloudAsset.Carrier(m_Prefabs, GraphOverride) != Entity.Null
-                ? GraphOverride : 0;
-
         /// <summary>A slide released on <paramref name="trail"/> (SkiHazardSystem.Slide, main thread, simulation phase). <paramref name="path"/>:
         /// the start zone, then the runout polyline, with terrain heights. Plans and queues the cloud (or says why not); the first point
         /// starts at the next update. Returns the summary (also the diagnostics line and the bridge's reply).</summary>
@@ -256,10 +247,9 @@ namespace SkiResortMod.Systems
                 m_SetsFrame = now;
                 m_SetsThisFrame = 0;
             }
-            int graph = GraphNow();
             float pathM = AvalancheCloudRules.PathLength(path);
             string notReady = m_Disabled || !m_Armed ? (m_Disabled ? "the cloud system stopped this load" : "not in a game")
-                : AvalancheCloudAsset.NotReady(m_Prefabs, EntityManager, graph);
+                : AvalancheCloudAsset.NotReady(m_Prefabs, EntityManager);
             CloudAdmit admit = AvalancheCloudRules.Admit(SkiResortSettings.MountainHazardsOn, SkiResortSettings.AvalanchesOn, notReady == null,
                                                          pathM, TrailLive(trail), m_SetsThisFrame, m_Sets.Count);
             string summary;
@@ -271,7 +261,7 @@ namespace SkiResortMod.Systems
             else
             {
                 CloudPoint[] pts = AvalancheCloudRules.Plan(path);
-                Entity carrier = AvalancheCloudAsset.Carrier(m_Prefabs, graph);
+                Entity carrier = AvalancheCloudAsset.Carrier(m_Prefabs);
                 Entity rumble = RumbleOn ? AvalancheCloudAsset.RumbleCarrier(m_Prefabs) : Entity.Null;
                 var set = new CloudSet { Trail = trail, Name = name };
                 uint start = now + 1;
@@ -293,8 +283,8 @@ namespace SkiResortMod.Systems
                 m_SetsThisFrame++;
                 m_Clouds++;
                 float staggerS = AvalancheCloudRules.StaggerS(pathM), lifeS = AvalancheCloudRules.LifeS(pathM);
-                summary = $"\"{name}\": {pts.Length} points, effect {AvalancheCloudRules.Graphs[graph]} (scale " +
-                          $"{AvalancheCloudRules.BaseScale(graph):F2}), stagger {staggerS:F1} s, life {lifeS:F1} s each, path {pathM:F0} m, " +
+                summary = $"\"{name}\": {pts.Length} points, effect {AvalancheCloudRules.Graph} (scale " +
+                          $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {lifeS:F1} s each, path {pathM:F0} m, " +
                           $"rumble {(rumble != Entity.Null ? "on" : "off")}; {m_Sets.Count} cloud(s) burning";
             }
             LastSummary = summary;
@@ -332,7 +322,7 @@ namespace SkiResortMod.Systems
                         live++;
                 }
             return $"armed {m_Armed}, disabled {m_Disabled}, sets {m_Sets.Count}, points live {live} pending {pending}; clouds {m_Clouds}, " +
-                   $"refused {m_Refused}, points spawned {m_PointsSpawned}; graph {AvalancheCloudRules.Graphs[GraphNow()]}, rumble {RumbleOn}; " +
+                   $"refused {m_Refused}, points spawned {m_PointsSpawned}; graph {AvalancheCloudRules.Graph}, rumble {RumbleOn}; " +
                    $"prefabs: {m_RegisterReport}";
         }
     }

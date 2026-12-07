@@ -6,10 +6,11 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
 ## The mechanism
 
 - **Prefabs (code-made, OnGamePreload, `AvalancheCloudAsset.Register`).**
-  - One `EffectPrefab` per graph in `AvalancheCloudRules.Graphs` (SkiAvalancheCloudVFX0..2). Each has a `VFX` component whose
+  - One `EffectPrefab` on `AvalancheCloudRules.Graph` (SkiAvalancheCloudVFX). r16: the graph is WaterVaporHugeVFX only. The test slot 10
+    look test and the owner picked it. BuildingCollapseVFX and DustcloudVFX read as brown dirt, so r16 took them out. It has a `VFX` component whose
     `m_Effect` is the vanilla prefab's VisualEffectAsset, copied by reference. `m_MaxCount` is 32 (our own budget). There are no
     conditions, and `m_DisableDistanceCulling` is true.
-  - One carrier `TransformPrefab` per graph (SkiAvalancheCloud0..2) with one `EffectSource` row: that effect, the base scale,
+  - One carrier `TransformPrefab` (SkiAvalancheCloud) with one `EffectSource` row: that effect, the base scale (0.6),
     intensity 1, no bone, no animation.
   - The rumble is an `EffectPrefab` with an `SFX` component copied field by field from vanilla BuildingCollapseSFX, without its
     Collapsing condition. Its carrier is SkiAvalancheRumble.
@@ -53,9 +54,10 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
   CullingInfo / Owner. It also checks that Slide asks for the cloud once, through the try/catch helper.
 - game-surface lock: the types EnabledEffect, EffectInstance, VFX, VFXData, SFX and TransformPrefab.
 
-## Open (slot 10, in game)
+## Open (in game)
 
-- Is the look right for each graph (color, size, how long particles live)? The graphs are compiled, so their content is unverified.
+- Settled in test slot 10: the look. WaterVaporHugeVFX at scale 0.6 is a clear white cloud along the path by day and night at about 400 m.
+  The two other graphs were small brown puffs. A scale A/B (bridge `hazard cloud scale=`) is still open.
 - Does the cloud jump or linger when a point ends? VFXSystem deletes an instance by a swap with the last one.
 - What is the real visible distance?
 - What do frame times show during the burst?

@@ -33,9 +33,10 @@
 //        in the path, riders on a crossing lift's carriers) runs first and an occupied trail does NOT slide (the reply says why); then the
 //        real Slide (debris, the lift debris close, vanilla Damage + Destroy and the destroyed icon, at most 3 buildings). `dry` replies the
 //        path (buildings, lifts) without the slide. The gates the dice skips are NOT checked here: Natural disasters, the window, coverage.
+//   destroyCheck {id}: r16, the watch record of a destroy (TestBridgeSystem.R16.cs): state watching / destroyed / healed / never.
 //   destroy {id}: vanilla's Damage + Destroy events on one building (DebugSystem "Destroy Selected Building", 1.7.0f1 DebugSystem.cs:511-521).
 //   disasters {on}: CityConfigurationSystem.naturalDisasters (a saved value of the city).
-//   cloud {graph (a name in AvalancheCloudRules.Graphs or its index; -1 = default), rumble (bool), scale (a multiplier of the base scale)}:
+//   cloud {rumble (bool), scale (a multiplier of the base scale)}: (r16: one graph, WaterVaporHugeVFX; the graph A/B is gone)
 //        1.1 T357 look test. Sets the knobs of SkiAvalancheCloudSystem (memory only, the next slide uses them) and replies its Census, the
 //        graphs and the last cloud summary. A `slide` reply carries that slide's cloud summary as "cloud".
 using System;
@@ -134,6 +135,7 @@ namespace SkiTestBridge
                 case "close": return HazardClose(args);
                 case "climate": return HazardClimate();
                 case "destroy": return HazardDestroy(args);
+                case "destroyCheck": return HazardDestroyCheck(args);
                 case "cloud": return HazardCloud(args);
                 case "disasters":
                 {
@@ -143,7 +145,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, disasters, cloud)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud)");
             }
         }
 
@@ -507,17 +509,9 @@ namespace SkiTestBridge
             Type sys = mod.GetType("SkiResortMod.Systems.SkiAvalancheCloudSystem") ?? throw new InvalidOperationException("no SkiAvalancheCloudSystem in this build");
             Type rules = mod.GetType("SkiResortMod.Systems.AvalancheCloudRules");
             Type asset = mod.GetType("SkiResortMod.Systems.AvalancheCloudAsset");
-            var graphs = (string[])rules.GetField("Graphs", st).GetValue(null);
             var reply = new JObject();
             if (args["graph"] != null)
-            {
-                string g = (string)args["graph"];
-                int idx = int.TryParse(g, out int n) ? n : Array.IndexOf(graphs, g);
-                if (idx < -1 || idx >= graphs.Length)
-                    throw new ArgumentException($"hazard cloud: graph '{g}' is not one of {string.Join(", ", graphs)} (or an index, -1 = default)");
-                sys.GetField("GraphOverride", st).SetValue(null, idx);
-                reply["graph"] = idx < 0 ? "default" : graphs[idx];
-            }
+                throw new ArgumentException("hazard cloud: no graph A/B since r16 (the cloud is WaterVaporHugeVFX only, the slot 10 pick)");
             if (args["rumble"] != null)
             {
                 sys.GetField("RumbleOn", st).SetValue(null, (bool)args["rumble"]);
@@ -534,7 +528,7 @@ namespace SkiTestBridge
             }
             object current = sys.GetProperty("Current", st)?.GetValue(null);
             reply["census"] = current != null ? (string)sys.GetMethod("Census", kAny).Invoke(current, null) : "SkiAvalancheCloudSystem not created";
-            reply["graphs"] = new JArray(graphs.Select(x => (object)x).ToArray());
+            reply["graph"] = (string)rules.GetField("Graph", st)?.GetValue(null) ?? "unknown (older build)";
             reply["last"] = (string)sys.GetField("LastSummary", st).GetValue(null);
             return reply;
         }
@@ -544,6 +538,10 @@ namespace SkiTestBridge
             Entity b = ParseEntity((string)args["id"] ?? throw new ArgumentException("hazard destroy: id"));
             if (!EntityManager.HasComponent<Game.Buildings.Building>(b))
                 throw new ArgumentException($"{EntityId(b)} is not a building");
+            // r16 (test slot 10 FAIL 1): refuse what vanilla would skip, reply the facts, and watch the result (TestBridgeSystem.R16.cs)
+            if (EntityManager.HasComponent<Game.Common.Destroyed>(b) || EntityManager.HasComponent<Game.Tools.Temp>(b) || EntityManager.HasComponent<Game.Common.Deleted>(b))
+                throw new ArgumentException($"hazard destroy: {EntityId(b)} {PrefabNameOf(b)} is already Destroyed, or Temp, or Deleted: vanilla would skip it");
+            JObject facts = DestroyFacts(b);
             EntityArchetype dmg = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Damage>());
             EntityArchetype des = EntityManager.CreateArchetype(ComponentType.ReadWrite<Game.Common.Event>(), ComponentType.ReadWrite<Game.Objects.Destroy>());
             using (var created = new NativeArray<Entity>(1, Allocator.Temp))
@@ -553,7 +551,9 @@ namespace SkiTestBridge
                 EntityManager.CreateEntity(des, created);
                 EntityManager.SetComponentData(created[0], new Game.Objects.Destroy(b, Entity.Null));
             }
-            return new JObject { ["id"] = EntityId(b), ["prefab"] = PrefabNameOf(b), ["events"] = "Damage + Destroy queued (vanilla applies them in Modification2)" };
+            WatchDestroy(b, facts);
+            return new JObject { ["id"] = EntityId(b), ["prefab"] = PrefabNameOf(b), ["events"] = "Damage + Destroy queued (vanilla applies them in Modification2)",
+                ["facts"] = facts, ["check"] = $"watched for {DestroyWatchFrames} UI frames: one bridge log line, or {{op:\"hazard\",action:\"destroyCheck\",id:\"{EntityId(b)}\"}}" };
         }
     }
 }

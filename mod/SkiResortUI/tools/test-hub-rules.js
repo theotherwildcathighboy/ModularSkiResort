@@ -2221,16 +2221,20 @@ function run(srcDir) {
       const exportCss = scssClean.match(/\n\.mapExportLabel\s*\{([^}]*)\}/);
       eq("T-r14.10 the Save as picture label is its own box: fitText (clips, shrinks) with 4 rem or more of room on its right",
         [/mapExportLabel, styles\.fitText\)\}>\{t\(HUB_LOC\.mapExport\)\}/.test(mapSrc), !!exportCss && Number((exportCss[1].match(/padding-right:\s*([0-9.]+)rem/) || [0, 0])[1]) >= 4], [true, true]);
-      // T352f (test slot 9 FAIL 3): the legend's disc swatch was an oval at text scale 1.5 (38-50 x 64 px; its height came from the row). Main
-      // fails: no fixed height. Now a fixed box in em of its own font (it scales with the text, never with the row): one digit round
-      // (min-width + both paddings = height), the number centered, no stretch.
+      // T352f (test slot 9 FAIL 3) and r16 (test slot 10 FAIL 2): the key row's disc swatch was an oval at text scale 1.5 in game twice.
+      // T352f gave it a fixed em height and a min-width; Gameface did not honor that min-width (the width followed the digit: 22.4-24.4 x
+      // 29.9 px at 1080, 1.5). Now width and height are set inline in rem (discSwatchRem, as the map disc's width): one digit round, more
+      // digits a capsule of the same height; border-box, no padding, no min-width. Fails on main: main's block has min-width, no inline size.
       const discCss = scssClean.match(/\n\.mapDiscSwatch\s*\{([^}]*)\}/);
-      const em = (prop) => { const m = discCss && discCss[1].match(new RegExp(`\\n\\s*${prop}:\\s*([0-9.]+)em;`)); return m ? Number(m[1]) : NaN; };
-      const padX = discCss ? Number((discCss[1].match(/\n\s*padding:\s*0(?:em|rem)?\s+([0-9.]+)em;/) || [0, NaN])[1]) : NaN;
-      eq("T-r15.1 the legend's disc swatch keeps its shape at every text scale: a fixed em height, one digit round, centered, not stretched",
-        [!!discCss, em("height") > 0, Math.abs(em("min-width") + 2 * padX - em("height")) < 1e-6,
+      const dsr = typeof TM.discSwatchRem === "function" ? TM.discSwatchRem : null;
+      const dsRound = !!dsr && [1, 1.25, 1.5].every((fs) => { const d = dsr(1, fs); return d.h > 0 && Math.abs(d.w - d.h) < 1e-6 && Math.abs(d.h - (1.2 * TM.xsFontRem(fs) + 2)) < 0.01; });
+      const dsCapsule = !!dsr && [1, 1.5].every((fs) => { const a = dsr(2, fs), b = dsr(1, fs); return a.h === b.h && a.w > a.h; });
+      eq("T-r15.1 the key row's disc swatch keeps its shape at every text scale: inline rem width = height (one digit), no min-width, border-box, centered",
+        [!!discCss, dsRound, dsCapsule,
+          !!discCss && !/min-width\s*:/.test(discCss[1]) && !/(?:^|\n)\s*(?:width|height)\s*:/.test(discCss[1]) && /box-sizing:\s*border-box;/.test(discCss[1]) && /\n\s*padding:\s*0(?:rem|em)?;/.test(discCss[1]),
+          /className=\{cx\(styles\.mapDiscSwatch, CHIP_CLASS\[d\.color\]\)\} style=\{discSwatchStyle\(String\(d\.number\)\.length, tscale\)\}/.test(mapSrc),
           !!discCss && /align-self:\s*center;/.test(discCss[1]) && /justify-content:\s*center;/.test(discCss[1]) && /align-items:\s*center;/.test(discCss[1]) && /flex-shrink:\s*0;/.test(discCss[1])],
-        [true, true, true, true]);
+        [true, true, true, true, true, true]);
     }
     // T-num (T352f steps 4 and 5): a numbered trail never vanishes, and the label hierarchy (lift names, each lift's lead trail, the rest).
     // Fails on main: r14 gave a disc only a free spot among its three discSpots shares, so on the harness Ash Flat Plan at text scale 1.5
@@ -2703,7 +2707,7 @@ function run(srcDir) {
         [{ status: 5, word: "storm" }, { status: 5, word: "debris" }, { status: 5, word: null }, { status: 5, word: null }, { status: 0, word: null }, { status: 1, word: null }]);
       const cnt = (i, closed, closedWhy) => ({ entity: E(i), closed, closedWhy });
       const twoRunning = [{ entity: E(1), status: 0, lastRideMin: -1 }, { entity: E(2), status: 0, lastRideMin: -1 }];
-      eq("T-haz.8 closedLiftIds + todayLifts: the player's Close and any closedWhy close a lift; a storm on one of two is Some closed, on both All closed",
+      eq("T-haz.8 closedLiftIds + todayLifts: the player's Close and any closedWhy close a lift; a storm on one of two is closedSome n 1 (1 closed, a count), on both All closed",
         [[...R.closedLiftIds([cnt(1, true, 1), cnt(2, false, 6), cnt(3, false, 0), null])], [...R.closedLiftIds(null)],
           R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 0)])), R.todayLifts(twoRunning, R.closedLiftIds([cnt(1, false, 6), cnt(2, false, 4)]))],
         [[BIND.entityId(E(1)), BIND.entityId(E(2))], [], { kind: "closedSome", n: 1 }, { kind: "closed" }]);

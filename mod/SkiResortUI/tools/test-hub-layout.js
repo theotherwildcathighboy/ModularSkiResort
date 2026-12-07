@@ -951,7 +951,7 @@ const T354C = [];
 }
 
 // r15 hazfix (contract 89, slot 9 note): closures count. The tile row (Trails 3 / 5 and Lifts 0 / 3, each tip with "Closed now"), the Lifts
-// list with a Storm and a Debris row, the Today card ("Some closed"), the tip of a trail a hazard keeps shut ("Snow:", not "Open:").
+// list with a Storm and a Debris row, the Today card ("1 closed": a count, TODAY_FMT[ClosedSome] "{N} closed"), the tip of a trail a hazard keeps shut ("Snow:", not "Open:").
 // 1080, 2160 and 720. `--list=r15hz` picks this list.
 const R15HZ = [];
 {
@@ -1119,7 +1119,7 @@ async function shots(b, base, dir, list) {
 /** One unit's result appended to the size's merged result. Units arrive in report order (scenario, then text scale), as one run() makes them. */
 function mergeInto(r, u) {
   r.remPx = u.remPx;
-  for (const k of ["cases", "fails", "pagers", "buildings", "liftsTile", "band", "liftTool", "tabShape", "edges", "maps"]) r[k].push(...(u[k] || []));
+  for (const k of ["cases", "fails", "pagers", "buildings", "liftsTile", "band", "liftTool", "tabShape", "edges", "maps", "discs"]) r[k].push(...(u[k] || []));
   for (const [k, v] of Object.entries(u.clipped)) if (!r.clipped[k]) r.clipped[k] = v;   // first sighting wins, as in one page
   for (const [fs, x] of Object.entries(u.fullest)) if (!r.fullest[fs] || x.full > r.fullest[fs].full) r.fullest[fs] = x;
   r.maxOverRem = r.cases.reduce((m, c) => Math.max(m, c.overRem || 0), 0);
@@ -1129,7 +1129,7 @@ function mergeInto(r, u) {
   r.tips.n += u.tips.n; r.tips.keys += u.tips.keys; r.tips.keyRows = Math.max(r.tips.keyRows, u.tips.keyRows);
   for (const n of u.tips.scenarios) if (!r.tips.scenarios.includes(n)) r.tips.scenarios.push(n);
 }
-const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {},
+const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {},
   maxOverRem: 0, minSlackRem: 1e9, timing: { ms: 0, settles: 0, frames: 0, capped: 0, cappedWhere: [] }, tips: { n: 0, keys: 0, keyRows: 0, scenarios: [] } });
 
 /**
@@ -1197,6 +1197,7 @@ const MAP_FIXTURES = [
   { fault: "labelPast", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1, re: /is cut at the picture's edge/, why: "a Plan label cut at the picture's right edge" },
   { fault: "labelOnPark", scenario: "Trail map open, Ash Flat (runs, lifts, problems), terrain parks", fs: 1, re: /covers a terrain park badge/, why: "critique v1 M5: a trail's name over the park badge (the 2026-12-06 crop)" },
   { fault: "topOverButtons", scenario: "Trail map open, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /top-left buttons: the panel's top is/, why: "slot 7: the panel's top over the game's top-left buttons" },
+  { fault: "discOval", scenario: "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /disc mapDiscSwatch ".*" is not round/, why: "slot 9 FAIL 3 / slot 10 FAIL 2: a key row disc whose width follows its digit (an oval)" },
   { fault: "noteInFlow", scenario: "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", fs: 1.5, re: /the Save as picture note (changes the panel|.*is not a plate inside the picture)/, why: "slot 6: the note in the stack's flow moves the panel" },
 ];
 async function runMapFixtures(b, base, w, h) {
@@ -1211,6 +1212,9 @@ async function runMapFixtures(b, base, w, h) {
   await open(b, base, w, h);
   return bad;
 }
+
+/** r16: the disc classes the map pass must measure at text scale 1 and 1.5 on every size (harness/layout-check.js DISC_CLASSES). */
+const DISC_CLASSES_SEEN = ["mapDiscSwatch", "mapLabelDisc", "panoDisc", "bandShape"];
 
 /** --name=value */
 const arg = (name) => { const a = process.argv.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : undefined; };
@@ -1314,6 +1318,12 @@ async function main() {
       const mapLine = (x) => `${/European/.test(x.scenario) ? "EU" : "NA"} fs ${x.fs}: ${x.kids.length} box(es) ${x.kids.join(" + ")} = ${x.sum} px, Gameface snap ${x.snapped} in ${x.client} (over ${x.gfOver}), Chrome over ${x.chromeOver}, XS ${x.xsPx} px, M ${x.mPx} px, panel ${x.panelPx} px ${x.dbg}${x.slack != null ? `, slack ${x.slack} px` : ""}`;
       console.log(`  trail map (wave 4, a scroll track or a cut legend row fails): ${r.maps.length ? r.maps.map(mapLine).join("; ") : "not run"}`);
       if (r.maps.length === 0 && mapNames.length > 0) r.fails.push({ scenario: "trail map", what: "no map panel measured: the pass checked nothing" });
+      // r16 (test slot 10 FAIL 2): the disc check (harness/layout-check.js DISC_CLASSES, Gameface model: min-width off) at every text scale
+      const discLine = (c) => { const xs = r.discs.filter((x) => x.cls === c); if (!xs.length) return `${c} none`; const as = xs.filter((x) => x.txt.length <= 1).map((x) => x.w / x.h); return `${c} ${xs.length} (one-char aspect ${as.length ? Math.min(...as).toFixed(3) + "-" + Math.max(...as).toFixed(3) : "n/a"}, fs ${[...new Set(xs.map((x) => x.fs))].join("/")})`; };
+      if (mapNames.length > 0) {
+        console.log(`  discs (r16, aspect 0.95-1.05, Gameface model): ${DISC_CLASSES_SEEN.map(discLine).join("; ")}`);
+        for (const c of DISC_CLASSES_SEEN) for (const fsv of [1, 1.5]) if (!filter && !r.discs.some((x) => x.cls === c && x.fs === fsv)) r.fails.push({ scenario: "discs", fs: fsv, what: `no ${c} measured at text scale ${fsv}: the disc check is blind there` });
+      }
       if (r.tips.n === 0 && tipNames.length > 0) r.fails.push({ scenario: "tooltip pass", what: "no tooltip opened: the pass checked nothing" });
       for (const f of r.fails) console.log(`  FAIL ${f.scenario || ""} fs ${f.fs || ""}: ${f.what}` + (f.overRem !== undefined ? ` (over ${f.overRem} rem, slack ${f.slackRem} rem)` : ""));
       if (process.argv.includes("--verbose")) for (const c of r.cases) console.log(`    ${c.scenario.slice(0, 22)} fs ${c.fs} view ${c.view} ${c.state}: over ${c.overRem} slack ${c.slackRem} header ${c.headerRem}`);

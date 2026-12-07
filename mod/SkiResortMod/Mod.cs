@@ -731,8 +731,11 @@ namespace SkiResortMod
             updateSystem.UpdateAt<LodgeNumberSystem>(SystemUpdatePhase.GameSimulation);
 
             // Trail numbers: each piste gets a persisted number per ski area (SkiTrailNumber, TrailNumberRule). Passes on a trail change and
-            // every 256 frames. Phase NOT load-bearing (the hub keys its rows on Revision); it reads TrailSystem's cache.
-            updateSystem.UpdateAt<TrailNumberSystem>(SystemUpdatePhase.GameSimulation);
+            // every 256 frames; it reads TrailSystem's cache. r16 (test slot 10, G note): PostTool after TrailSystem, so it runs paused too
+            // (PostTool runs paused or not): a paused fresh load shows its numbers on the Plan and the poster at once (in GameSimulation the
+            // first pass waited for the first sim tick). After TrailSystem, so a trail drawn this frame is in the cache it reads. The hub keys
+            // its rows on Revision (no other order matters). Gate: TrailBatch TN-10.
+            updateSystem.UpdateAfter<TrailNumberSystem, TrailSystem>(SystemUpdatePhase.PostTool);
 
             // Station LV icon: removes the vanilla LowVoltageNotConnected icon from a station whose LV stub has a wire (StationLvRule
             // engine notes). Phase NOT load-bearing: IconCommandSystem consumes the queued removes at ModificationEnd (SystemOrder.cs:271).

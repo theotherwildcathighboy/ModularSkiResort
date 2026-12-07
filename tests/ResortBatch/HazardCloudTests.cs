@@ -133,9 +133,13 @@ namespace ResortBatch
         {
             Check(AvalancheCloudRules.MaxLiveSets * AvalancheCloudRules.MaxPoints <= AvalancheCloudRules.CloudMaxCount, "AV-C7",
                   "MaxLiveSets x MaxPoints exceeds the cloud prefab's VFX cap: VFXSystem drops the extra instances silently");
-            Check(AvalancheCloudRules.Graphs.Length == AvalancheCloudRules.GraphBaseScale.Length, "AV-C7", "a cloud graph has no base scale");
-            Check(AvalancheCloudRules.BaseScale(-1) == AvalancheCloudRules.GraphBaseScale[0] && AvalancheCloudRules.BaseScale(99) == AvalancheCloudRules.GraphBaseScale[0],
-                  "AV-C7", "an out-of-range graph does not fall back to the default's base scale");
+            // r16 (test slot 10 look test, the owner's pick): one graph, the white WaterVaporHugeVFX at the scale slot 10 photographed
+            Check(AvalancheCloudRules.Graph == "WaterVaporHugeVFX" && AvalancheCloudRules.BaseScale == 0.6f, "AV-C7",
+                  "the cloud is not WaterVaporHugeVFX at base scale 0.6 (the slot 10 pick)");
+            string assetSrc = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheCloudAsset.cs"));
+            Check(!assetSrc.Contains("BuildingCollapseVFX") && !assetSrc.Contains("DustcloudVFX") &&
+                  !File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")).Contains("GraphOverride"), "AV-C7",
+                  "a removed cloud graph or the graph A/B is back");
         }
 
         private static void Source()

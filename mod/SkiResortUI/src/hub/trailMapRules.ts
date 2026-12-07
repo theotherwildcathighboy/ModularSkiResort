@@ -439,6 +439,19 @@ export function discWidthU(digits: number, scale = 1): number {
   return Math.max(labelLineU(scale), Math.max(1, digits) * LABEL_CHAR_U * scale + LABEL_PAD_U);
 }
 
+/** r16 (test slot 10 FAIL 2 = slot 9 FAIL 3 again): a key row's number disc (.mapDiscSwatch) in rem, set inline as the map disc's width
+ *  is (discWidthU). Height = the XS line (1.2 x xsFontRem) plus the 1 rem border on each side; width = height for one digit (a circle),
+ *  wider for more digits (a capsule of the same height). Gameface did not honor the old min-width: the disc's width followed its digit
+ *  (22.4-24.4 x 29.9 px at 1080, text scale 1.5), so the shape must never rest on min-width (gate: harness mapPass disc check). */
+export const DISC_SWATCH_LINE_EM = 1.2;
+export const DISC_SWATCH_DIGIT_EM = 0.6;
+export function discSwatchRem(digits: number, fs: number): { w: number; h: number } {
+  const f = xsFontRem(fs);
+  const h = Math.round((DISC_SWATCH_LINE_EM * f + 2) * 100) / 100;
+  const w = Math.max(h, Math.round((Math.max(1, digits) * DISC_SWATCH_DIGIT_EM * f + 0.3 * f + 2) * 100) / 100);
+  return { w, h };
+}
+
 /** r14: the spots a number disc tries along a spine (flat x, y pairs): ON the line (a trail map's disc sits on its trail), the middle first,
  *  then either side of it. A disc is small, so a line crossing it is a clean spot's only fault (placeLabels' `lines`). */
 export function discSpots(pts: readonly number[], scale = 1): [number, number][] {

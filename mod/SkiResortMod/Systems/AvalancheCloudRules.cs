@@ -10,8 +10,10 @@
 //             playRate = frameDelta / (60 x dt)), so the burst keeps its shape at 8x and freezes with the game when paused.
 //             Stagger: point i starts i / (n - 1) x StaggerS after the release, StaggerS = L / StaggerSpeedMps clamped to [1, 3] s: the
 //             cloud runs downhill. Life: each point burns LifeS = 5 + L / LifeGrowthM, clamped to [5, 15] s, from its own start.
-//   Scale     the graph's base scale, fixed per carrier prefab (an instance reads its row once). The slide size drives the point
-//             count, the stagger and the life instead. The bridge can multiply the base scale for the look test (SetScaleMul).
+//   Graph     one vanilla VFX graph, WaterVaporHugeVFX (r16: the test slot 10 look test, the owner's pick: the only white cloud that
+//             reads at the hub camera distance of about 400 m). BuildingCollapseVFX and DustcloudVFX (brown puffs) were removed.
+//   Scale     the graph's base scale, fixed on the carrier prefab (an instance reads its row once). The slide size drives the point
+//             count, the stagger and the life instead. The bridge can multiply the base scale for a look test (SetScaleMul).
 //   Rumble    one sound per slide, at the point nearest the path's middle, for that point's life (a separate owner entity).
 //   Admit     one cloud set per slide, and never two on one trail at a time; "Mountain hazards" and "Avalanches" both on; at most
 //             MaxSetsPerFrame new sets in one simulation frame and MaxLiveSets alive at once (MaxLiveSets x MaxPoints <= CloudMaxCount, the
@@ -55,11 +57,12 @@ namespace SkiResortMod.Systems
         public const int MaxSetsPerFrame = 2, MaxLiveSets = 4;
         public const int CloudMaxCount = 32;              // VFX.m_MaxCount of each cloud EffectPrefab (our own budget, not vanilla's 128)
 
-        /// <summary>The vanilla VFX graphs a cloud may use (EffectPrefab names, base game) and each one's base scale. Index 0 is the
-        /// default; the others stay registered for the look test's A/B (bridge `hazard cloud graph=`). Base scales are first guesses: the
-        /// collapse dust's cells are scale 0.05 per meter of cell (BuildingInitializeSystem.cs:401-419), so 1.5 is a ~30 m billow.</summary>
-        public static readonly string[] Graphs = { "BuildingCollapseVFX", "WaterVaporHugeVFX", "DustcloudVFX" };
-        public static readonly float[] GraphBaseScale = { 1.5f, 0.6f, 1.2f };
+        /// <summary>The vanilla VFX graph of the cloud (an EffectPrefab name, base game: FactoryBig's steam) and its base scale. r16: the
+        /// test slot 10 look test (18 photos, day and night, about 400 m side-on) showed it as a clear white powder cloud at this scale; the
+        /// owner kept it. The other T357 candidates (BuildingCollapseVFX, DustcloudVFX) read as brown dirt and are gone, with the bridge's
+        /// graph A/B.</summary>
+        public const string Graph = "WaterVaporHugeVFX";
+        public const float BaseScale = 0.6f;
 
         /// <summary>Plan length (m) of a polyline (x, z; y ignored). NaN-safe: a non-finite segment counts 0.</summary>
         public static float PathLength(float3[] path)
@@ -83,9 +86,6 @@ namespace SkiResortMod.Systems
 
         public static float LifeS(float pathM) =>
             math.clamp(LifeBaseS + (math.isfinite(pathM) ? math.max(0f, pathM) : 0f) / LifeGrowthM, LifeMinS, LifeMaxS);
-
-        /// <summary>The base scale of graph <paramref name="graph"/> (an index into Graphs; out of range = the default's).</summary>
-        public static float BaseScale(int graph) => GraphBaseScale[graph >= 0 && graph < GraphBaseScale.Length ? graph : 0];
 
         /// <summary>The admission of one slide's cloud, in this order: options, readiness, path, the trail's live set, the frame cap, the
         /// live cap.</summary>

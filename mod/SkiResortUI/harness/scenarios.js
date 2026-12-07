@@ -902,6 +902,14 @@
   window.SkiScenarios["Trail map open, panorama, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapPano });
+  // r16 (test slot 10 FAIL 2): the Ash Flat panorama with North Face renamed to a long name of narrow letters: too long for a spot on its
+  // line by the width estimate (characters), short on screen, so it gets a number plate (.panoDisc) and its key row still fits at text scale
+  // 1.5. The disc check (harness/layout-check.js DISC_CLASSES) needs a plate at text scale 1 and 1.5.
+  const longPano = window.SkiPanoramaView();
+  longPano.panoLines = longPano.panoLines.map((l) => (l.kind === 0 && l.number === 3 ? Object.assign({}, l, { name: "North Face of Ill Hill Little Lift I" }) : l));
+  window.SkiScenarios["Trail map open, panorama, long name, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: Object.assign({}, trailMapOpen, { view: 1 }, longPano) });
   window.SkiScenarios["Trail map open, panorama, European grading, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true,
     resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, gradeScheme: 1, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapPano });

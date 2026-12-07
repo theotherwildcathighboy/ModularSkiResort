@@ -612,7 +612,10 @@
     // r10 map-fill: the note's lines while a note shows (the panel must still fit and clip nothing)
     "Trail map open, picture saved, Ash Flat (runs, lifts, problems)", "Trail map open, picture failed, Ash Flat (runs, lifts, problems)",
     // 1.1 T355c (critique v1 M5): a terrain park's badge, which no name may cover
-    "Trail map open, Ash Flat (runs, lifts, problems), terrain parks"];
+    "Trail map open, Ash Flat (runs, lifts, problems), terrain parks",
+    // r16 (test slot 10 FAIL 2): the disc check needs key row discs at text scale 1 (the crowded summit) and the panorama number plates
+    "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", "Trail map open, panorama, Corwen roads (runs, lifts, problems)",
+    "Trail map open, panorama, long name, Ash Flat (runs, lifts, problems)"];
   /**
    * r11 map-fit: deliberate faults for the gate's own fixtures (tools/test-hub-layout.js --map-fixtures, and the end of every full run). Each one
    * rebuilds one of the slot 5 defects in the page, and mapPass must then FAIL with the named message. A gate that passes a fault is blind.
@@ -642,7 +645,12 @@
     },
     // slot 6 (T353c): the Save as picture note back in the stack's flow (it grew the panel and moved its top over the game's buttons)
     noteInFlow(p) { const n = q(cls("mapExportNote"), p), x = q(cls("mapExportBlock"), p); if (n && x) { n.style.position = "static"; x.appendChild(n); } },
+    // r16 (test slot 10 FAIL 2): a key row disc whose width follows its digit again (the in-game oval: no fixed width, the text sets it)
+    discOval(p) { for (const d of qa(cls("mapDiscSwatch"), p)) { d.style.width = "auto"; d.style.paddingLeft = "0.15em"; d.style.paddingRight = "0.15em"; } },
   };
+  /** r16: the classes drawn as a disc (a circle for one character) and the aspect band the disc check allows. */
+  const DISC_CLASSES = ["mapDiscSwatch", "mapLabelDisc", "panoDisc", "bandShape"];
+  const DISC_ASPECT = [0.95, 1.05];
   async function mapPass(name, fs, out, fault) {
     await applyScenario(name);
     setScale(fs);
@@ -720,6 +728,23 @@
       for (const it of qa(cls("mapLegendItem"), row)) {
         const ir = it.getBoundingClientRect();
         if (ir.right > rr.right + 0.5) fail(`legend item "${it.textContent.trim()}" reaches past its row (+${Math.round((ir.right - rr.right) * 10) / 10} px)`);
+      }
+    }
+    // r16 (test slot 10 FAIL 2, slot 9 FAIL 3 a second time): every disc keeps its shape. The game drew the key row disc as an oval twice
+    // while Chrome drew it round: Gameface did not honor its min-width (the width followed the digit, 22.4-24.4 x 29.9 px at 1080, text
+    // scale 1.5). So this models Gameface: each disc is measured with min-width 0 and no transform (a diamond is a rotated square). One
+    // character (or none): aspect w / h within DISC_ASPECT; more digits: a capsule, never taller than wide.
+    for (const c of DISC_CLASSES) {
+      for (const e of qa(cls(c), p)) {
+        const keep = [e.style.minWidth, e.style.transform];
+        e.style.minWidth = "0px"; e.style.transform = "none";
+        const r = e.getBoundingClientRect();
+        e.style.minWidth = keep[0]; e.style.transform = keep[1];
+        if (r.width === 0 && r.height === 0) continue;
+        const txt = e.textContent.trim(), a = r.height > 0 ? r.width / r.height : 0;
+        out.discs.push({ scenario: name, fs, cls: c, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, txt });
+        if (txt.length <= 1 ? (a < DISC_ASPECT[0] || a > DISC_ASPECT[1]) : a < DISC_ASPECT[0])
+          fail(`disc ${c} "${txt}" is not round: ${Math.round(r.width * 10) / 10} x ${Math.round(r.height * 10) / 10} px (aspect ${Math.round(a * 100) / 100}, want ${DISC_ASPECT.join("-")}; Gameface model: min-width off)`);
       }
     }
     const pano = /panorama, /.test(name) && !/painting/.test(name);
@@ -1082,7 +1107,7 @@
     fixedSettle = !!o.fixedSettle;
     gameRem();
     const t0 = performance.now(), s0 = Object.assign({}, stats);
-    const out = { viewport: `${window.innerWidth}x${window.innerHeight}`, remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {} };
+    const out = { viewport: `${window.innerWidth}x${window.innerHeight}`, remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {} };
     out.remPx = Math.round(rem() * 1000) / 1000;
     const names = o.scenarios || (o.edges || o.maps ? [] : checkScenarios());
     for (const name of names) for (const fs of o.scales || SCALES) {

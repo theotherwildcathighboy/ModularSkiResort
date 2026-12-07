@@ -4947,8 +4947,10 @@ $tabH: calc(24rem * var(--fontScale));
   padding: 0rem 4rem 0rem 2rem;
 }
 
-// T352f (test slot 9 FAIL 3: ovals 38-50 x 64 px at text scale 1.5): a fixed box in em of its own font, so no row height can stretch it.
-// One digit is round (min-width + both paddings = height); two or more digits make a capsule of the same height; the number centered.
+// T352f (test slot 9 FAIL 3: ovals 38-50 x 64 px at text scale 1.5) and r16 (test slot 10 FAIL 2: still ovals, 22.4-24.4 x 29.9 px at
+// 1080, 1.5): Gameface did not honor min-width here, so the width followed the digit. Now the width AND the height are set inline in rem
+// (TrailMap discSwatchStyle, trailMapRules discSwatchRem), as the map disc's width is: one digit is round, more digits a capsule of the
+// same height. Border-box with no padding, so either box model keeps width = height. No min-width (test-hub-rules T-r15.1).
 .mapDiscSwatch {
   display: flex;
   flex-direction: row;
@@ -4957,9 +4959,8 @@ $tabH: calc(24rem * var(--fontScale));
   align-self: center;
   flex-grow: 0;
   flex-shrink: 0;
-  height: 1.2em;
-  min-width: 0.9em;
-  padding: 0em 0.15em;
+  box-sizing: border-box;
+  padding: 0rem;
   font-size: var(--fontSizeXS);
   line-height: 1.2em;
   white-space: nowrap;

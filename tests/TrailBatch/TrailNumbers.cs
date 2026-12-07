@@ -8,9 +8,13 @@
 //   TN-5 a trail moved to another area takes the lowest free number there, and its old number is free in the first area
 //   TN-6 a clash after a merge of areas: the older trail keeps the number, the other takes the lowest free one
 //   TN-7 trails seen together (a conversion, an old save's first load) are numbered highest top first; the label format
+//   TN-10 r16 (test slot 10): numbers at load, paused included: the first pass of a load (every trail with its saved number) shows every
+//         number and writes nothing; TrailNumberSystem runs at PostTool after TrailSystem (PostTool runs paused), not in GameSimulation
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 
 namespace TrailBatch
@@ -185,6 +189,28 @@ namespace TrailBatch
             Check(JunctionSignRules.NumberChars(7) == 2 && JunctionSignRules.NumberChars(12) == 3 && JunctionSignRules.NumberChars(123) == 4, "TN-9", "digits plus the space");
             Check(TrailNumberRule.Label(12, "Falcon Plunge") == "12 Falcon Plunge" && TrailNumberRule.Label(0, "Falcon Plunge") == "Falcon Plunge" &&
                   TrailNumberRule.Label(7, "") == "7" && TrailNumberRule.Label(3, null) == "3", "TN-7", "the label format");
+
+            // TN-10 (r16, test slot 10 G note: a paused fresh load showed no trail numbers until the sim ticked). The first pass of a load sees
+            // every trail with its saved number: it must show all of them and write none (so it can run on the first frame, paused).
+            var saved = new List<NumTrail>();
+            for (int id = 1; id <= 5; id++)
+                saved.Add(new NumTrail { Id = id, Sign = 100, Created = id, Has = true, HeldSign = 100, Number = id });
+            var loadEntries = new List<TrailNumberRule.Entry>();
+            foreach (NumTrail t in saved)
+                loadEntries.Add(new TrailNumberRule.Entry { Trail = NRef(t.Id), Sign = NRef(t.Sign), Piste = true, Has = true, HeldSign = NRef(t.HeldSign), Number = t.Number, Created = t.Created });
+            var loadWrites = new List<TrailNumberRule.Write>();
+            var loadShown = new List<int>();
+            TrailNumberRule.Assign(loadEntries, loadWrites, loadShown);
+            Check(loadWrites.Count == 0 && loadShown.Count == 5 && loadShown[0] == 1 && loadShown[4] == 5, "TN-10",
+                  $"the first pass of a load rewrote {loadWrites.Count} saved number(s) or did not show them all");
+            string root = FindRepoRoot();
+            string modCs = root == null ? "" : File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Mod.cs"));
+            string sys = root == null ? "" : File.ReadAllText(Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailNumberSystem.cs"));
+            Check(modCs.Contains("updateSystem.UpdateAfter<TrailNumberSystem, TrailSystem>(SystemUpdatePhase.PostTool);") &&
+                  !Regex.IsMatch(modCs, @"Update(At|After|Before)<TrailNumberSystem[^>]*>\(SystemUpdatePhase\.GameSimulation\)"), "TN-10",
+                  "TrailNumberSystem is not at PostTool after TrailSystem (GameSimulation waits for the first sim tick: no numbers on a paused load)");
+            Check(sys.Contains("m_SigVersion = int.MinValue;") && !sys.Contains("SimulationSystem") && !sys.Contains("selectedSpeed"), "TN-10",
+                  "TrailNumberSystem no longer passes on the first frame after a load, or it now waits for the simulation");
         }
     }
 }

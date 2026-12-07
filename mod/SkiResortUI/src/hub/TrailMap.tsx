@@ -56,7 +56,7 @@ import { ToggleAct } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
   MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
-  dashes, hollowWidths,
+  dashes, hollowWidths, discSwatchRem,
   PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkGlyphPoints, parkOvalPoints,
   isSpine,
   mapColorKey, pointsAttr, reliefHas, reliefRect, reliefShown, labelLineU, scaleBar, shadeBase, shadeFill,
@@ -101,6 +101,12 @@ const NORTH_ZONE: MapRect = PLAN_NORTH_ZONE;
 /** T352f step 5: the paper ring of a last-resort disc set over other labels (trailMapRules `halo`): a ring just outside the plate's box
  *  (w x h rem), drawn over what lies under that margin only (its middle is open, so the plate itself shows). */
 const HALO_REM = 0.3;
+/** r16 (test slot 10 FAIL 2): a key row disc sized inline in rem (trailMapRules discSwatchRem): width = height for one digit, never min-width. */
+function discSwatchStyle(digits: number, fs: number): Record<string, string> {
+  const d = discSwatchRem(digits, fs);
+  return { width: `${d.w}rem`, height: `${d.h}rem` };
+}
+
 function haloStyle(wRem: number, hRem: number): Record<string, string> {
   return { position: "absolute", left: `${-HALO_REM}rem`, top: `${-HALO_REM}rem`, width: `${wRem}rem`, height: `${hRem}rem`,
     borderWidth: `${HALO_REM}rem`, borderStyle: "solid", borderColor: MAP_COLOR.paper, borderRadius: `${hRem / 2 + HALO_REM}rem`, pointerEvents: "none" };
@@ -726,7 +732,7 @@ export function TrailMapPanel(): JSX.Element | null {
           <div className={styles.mapMore}>
             {discRows.map((d) => (
               <div key={`dn${d.number}`} className={cx(styles.mapMoreItem, styles.mapMoreDisc)}>
-                <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])}>{d.number}</div></div>
+                <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])} style={discSwatchStyle(String(d.number).length, tscale)}>{d.number}</div></div>
                 <div className={cx(styles.mapMoreDiscName, styles.fitText)}>{d.name}</div>
               </div>))}
             {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />

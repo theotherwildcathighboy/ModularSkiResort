@@ -65,6 +65,7 @@ namespace SkiTestBridge
             TickMeltProbe();
             TickSeat();
             TickSaveAt();
+            TickDestroyWatch();
         }
 
         protected override void OnDestroy()
