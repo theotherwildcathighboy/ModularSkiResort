@@ -1,0 +1,102 @@
+// Mountain hazards, the forest anchor (1.1 r21/avaworld, owner-approved scope addition 2026-12-07: dense trees in and around the start zone
+// lower the danger; a trail cut through forest loses it). The rule is HazardWorldRules "Forest" (AnchorFactor); this partial counts the
+// trees. Main thread, never per frame: at every facts rebuild (a trail edit, a re-rating) and at the first pass of each game day
+// (RefreshAnchors from OnUpdate), one static search tree query per trail that can slide (terrain T > 0 with a start zone). The result is
+// the memo's Anchor (memory only, never saved: a load counts again at its first pass). The pass reads H from T x Anchor (SkiHazardSystem.cs);
+// the patrol coverage keeps the bare T (an anchor that moves daily must not reshuffle the patrols).
+// Cost: one GetStaticSearchTree + JobHandle.Complete (the glade tool's CensusTrees idiom, Game.Objects/SearchSystem.cs:421-425) per refresh
+// and one box query per steep trail; the "Hazard [forest]" line gives the count and the wall time.
+
+using System.Collections.Generic;
+using System.Diagnostics;
+using Colossal.Entities;
+using Colossal.Collections;
+using Colossal.Mathematics;
+using Game.Common;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    public sealed partial class SkiHazardSystem
+    {
+        private Game.Objects.SearchSystem m_ObjectSearch;
+        private int m_AnchorDay = int.MinValue;
+        private int m_AnchorRefreshes, m_AnchorScans;
+        private double m_AnchorMaxMs;
+
+        private void ResetForest()
+        {
+            m_AnchorDay = int.MinValue;
+            m_AnchorRefreshes = m_AnchorScans = 0;
+            m_AnchorMaxMs = 0.0;
+        }
+
+        /// <summary>Counts the trees in every steep trail's start zone and sets its Anchor. Logs a line when an anchor moves by 0.05 or
+        /// more.</summary>
+        private void RefreshAnchors()
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            m_AnchorRefreshes++;
+            if (m_ObjectSearch == null)
+                m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var results = new NativeList<Entity>(256, Allocator.Temp);
+            int scanned = 0;
+            try
+            {
+                foreach (KeyValuePair<Entity, TrailMemo> kv in new List<KeyValuePair<Entity, TrailMemo>>(m_Memo))
+                {
+                    TrailMemo m = kv.Value;
+                    float anchor = 1f;
+                    int trees = 0;
+                    float perHa = 0f;
+                    if (m.Terrain > 0f && m.HasRelease)
+                    {
+                        scanned++;
+                        float hw = m.ZoneHalfWidthM;
+                        results.Clear();
+                        var it = new SkiGladeToolSystem.TreeBoundsIterator
+                        {
+                            m_Bounds = new Bounds2(math.min(m.Release, m.ZoneEnd) - hw, math.max(m.Release, m.ZoneEnd) + hw),
+                            m_UseTriangle = false,
+                            m_Results = results,
+                        };
+                        tree.Iterate(ref it);
+                        for (int r = 0; r < results.Length; r++)
+                        {
+                            Entity e = results[r];
+                            if (!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Deleted>(e) ||
+                                !EntityManager.TryGetComponent(e, out Game.Objects.Transform t))
+                                continue;
+                            if (HazardWorldRules.InStartZone(m.Release, m.ZoneEnd, hw, t.m_Position.xz))
+                                trees++;
+                        }
+                        perHa = HazardWorldRules.TreesPerHa(trees, HazardWorldRules.StartZoneAreaM2(math.distance(m.Release, m.ZoneEnd), hw));
+                        anchor = HazardWorldRules.AnchorFactor(perHa);
+                    }
+                    if (math.abs(anchor - m.Anchor) >= 0.05f)
+                        Mod.Log.Info($"Hazard [forest] \"{NameOf(kv.Key)}\": {trees} tree(s) in the start zone ({perHa:F0} per ha), terrain x " +
+                                     $"{anchor:F2} (was x {m.Anchor:F2})");
+                    m.Anchor = anchor;
+                    m_Memo[kv.Key] = m;
+                }
+            }
+            finally
+            {
+                results.Dispose();
+            }
+            m_AnchorScans += scanned;
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            if (ms > m_AnchorMaxMs)
+                m_AnchorMaxMs = ms;
+        }
+
+        /// <summary>The forest counters for the "Hazard [cost]" line.</summary>
+        private string ForestCounters() =>
+            $"forest: refreshes {m_AnchorRefreshes}, start zones scanned {m_AnchorScans}, max {m_AnchorMaxMs:F3} ms";
+    }
+}

@@ -133,7 +133,15 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.Avalanches)),
-                    "Out of patrol coverage, a dangerous trail can slide. The slide closes the trail and the lifts that cross it for a while. Slides happen only when the city's Natural disasters setting is on. A slide can destroy up to 3 buildings in its path, including houses and other city buildings."
+                    "Out of patrol coverage, a dangerous trail can slide. The slide closes the trail and the lifts that cross it for a while. Slides happen only when the city's Natural disasters setting is on. A slide can destroy up to 3 buildings in its path, including houses and other city buildings. Debris on a road slows traffic until a road crew clears it. A road in a tunnel stays free. Dense forest around the top of a trail lowers its danger."
+                },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.AvalancheInjuries)),
+                    "Avalanches can injure people"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AvalancheInjuries)),
+                    "A rare slide can come down an open trail out of patrol coverage during lift hours. Skiers high on the trail make it more likely. It can hurt up to 2 skiers in its path. An ambulance takes them to a hospital. Injured people can die, as with any injury in the city. Off: no slides during lift hours. Needs Avalanches on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.StormHolds)),

@@ -1462,6 +1462,9 @@ export const HUB_FMT = {
   todayEventControl: ["SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails opened late"],
   todayEventHazardClosed: ["SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger"],
   todayEventAvalanche: ["SkiResort.Hub.TODAY_EVENT[Avalanche]", "Avalanche on {NAME}"],
+  /* 1.1 r21/avaworld: a daytime slide; the kind 13 event count = the skiers it hurt (0 for a morning slide: the plain line) */
+  todayEventAvalancheHurt: ["SkiResort.Hub.TODAY_EVENT[AvalancheHurt]", "Avalanche on {NAME} injured {N} skiers"],
+  todayEventAvalancheHurtOne: ["SkiResort.Hub.TODAY_EVENT[AvalancheHurtOne]", "Avalanche on {NAME} injured a skier"],
   todayEventLiftDebris: ["SkiResort.Hub.TODAY_EVENT[LiftDebris]", "{NAME} closed: avalanche debris"],
   todayEventBuildingsLost: ["SkiResort.Hub.TODAY_EVENT[BuildingsLost]", "Avalanche below {NAME} destroyed {N} buildings"],
   todayEventBuildingsLostOne: ["SkiResort.Hub.TODAY_EVENT[BuildingsLostOne]", "Avalanche below {NAME} destroyed a building"],

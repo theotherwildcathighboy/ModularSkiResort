@@ -232,6 +232,7 @@ namespace SkiResortMod.Systems
             public byte OnDefault;
             public int LiftPeople;   // 1.1 L2: the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // 1.1 T354d: Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
+            public byte CutOff;         // r21/avaworld: 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
         /// <summary>One active lodge of the snapshot (the sign itself excluded). Lodges of one area are contiguous.
@@ -1764,6 +1765,7 @@ namespace SkiResortMod.Systems
                         Efficiency = aj.Efficiency,
                         RunsCounted = aj.RunsCounted,
                         SkiDayLodges = target,
+                        CutOff = aj.CutOff != 0,
                     };
                     SkiDayRules.AreaState state = SkiDayRules.AreaStateOf(facts, TimeOfDay, night, act, capacityCarless);
                     if (state == SkiDayRules.AreaState.Open && target > 0 && claimable == 0)

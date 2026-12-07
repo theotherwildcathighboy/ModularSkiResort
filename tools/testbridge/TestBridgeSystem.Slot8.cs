@@ -137,6 +137,8 @@ namespace SkiTestBridge
                 case "destroy": return HazardDestroy(args);
                 case "destroyCheck": return HazardDestroyCheck(args);
                 case "cloud": return HazardCloud(args);
+                case "dayslide": return HazardDaySlide(args);   // r21/avaworld (TestBridgeSystem.R21.cs)
+                case "world": return HazardWorld();             // r21/avaworld (TestBridgeSystem.R21.cs)
                 case "disasters":
                 {
                     var city = World.GetExistingSystemManaged<CityConfigurationSystem>();
@@ -145,7 +147,7 @@ namespace SkiTestBridge
                         city.naturalDisasters = (bool)args["on"];
                     return new JObject { ["before"] = before, ["after"] = city.naturalDisasters };
                 }
-                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud)");
+                default: throw new ArgumentException($"hazard: unknown action '{action}' (read, storm, calm, forget, rearm, pass, slide, close, climate, destroy, destroyCheck, disasters, cloud, dayslide, world)");
             }
         }
 

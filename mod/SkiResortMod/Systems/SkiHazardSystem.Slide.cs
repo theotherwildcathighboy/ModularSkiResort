@@ -85,6 +85,7 @@ namespace SkiResortMod.Systems
             // path skips Placeholder buildings (FloodCheckSystem.cs:262, WeatherPhenomenonSystem.cs:190, FireHazardSystem.cs:309-312)
             m_FireConfigQuery = GetEntityQuery(ComponentType.ReadOnly<FireConfigurationData>());
             m_DisasterConfigQuery = GetEntityQuery(ComponentType.ReadOnly<DisasterConfigurationData>());
+            CreateRoads();   // r21/avaworld: road edges and snow sheds (SkiHazardSystem.Roads.cs)
             m_IconCommands = World.GetOrCreateSystemManaged<Game.Notifications.IconCommandSystem>();
             m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
             m_Carriers = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
@@ -108,6 +109,8 @@ namespace SkiResortMod.Systems
             m_SlideRolls = m_SlideWaits = m_SlideSkips = m_Slides = m_BuildingsDestroyed = m_LiftsClosed = 0;
             m_Scans = m_ScanRead = m_ScanAll = m_BuildingsCapped = m_SlideLiftWaits = 0;
             m_ScanMaxMs = 0;
+            ResetDay();     // r21/avaworld (SkiHazardSystem.Daytime.cs)
+            ResetRoads();   // r21/avaworld (SkiHazardSystem.Roads.cs)
         }
 
         // ------------------------------------------------------------------------------------------------ load (fix-check N4)
@@ -272,7 +275,7 @@ namespace SkiResortMod.Systems
         {
             why = null;
             capped = 0;
-            int skiers = m_Carriers.CarriersOn(trail);
+            int skiers = m_DayOccupancy ? 0 : m_Carriers.CarriersOn(trail);   // r21: a daytime slide catches them (SkiHazardSystem.Daytime.cs)
             if (skiers > 0)
                 why = $"{skiers} skier(s) on the trail";
             if ((int)(m_Simulation.frameIndex - m_LoadFrame) < (int)AvalancheRules.FramesPerHour)
@@ -424,7 +427,7 @@ namespace SkiResortMod.Systems
                          $"along the trail, cleared in {hours:F0} h ({(patrol ? "a patrol building in the area" : "no patrol building in the area")}); " +
                          $"danger {m.H:F2}, dice {dice:F3} < chance {chance:F3}; {lifts.Count} lift(s) and {destroy.Count} building(s) in its path");
             m_SlideFrame[trail] = now;   // TrailSystem's undo keeps this newer debris (TrailHazardEditRules.Restored)
-            SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, 0);   // 1.1 T354c: the ledger kind 13
+            SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.Avalanche, trail, m_PendingHurt);   // 1.1 T354c: the ledger kind 13 (r21: Count = skiers hurt, 0 in the morning)
             Cloud(trail, m);   // 1.1 T357: the powder cloud (a look only; it never blocks the slide)
             bool changed = SetReason(trail, HazardReason.Debris, m.H, m.Covered);
             if (m_NextExpiry == 0 || (int)((uint)until - (uint)m_NextExpiry) < 0)
@@ -439,6 +442,7 @@ namespace SkiResortMod.Systems
                     lost++;
             if (lost > 0)
                 SkiResortDaySystem.Current?.NoteHazardEvent(m.Gate, SkiDayEventKind.BuildingsLost, trail, lost);   // 1.1 T354c: the ledger kind 15
+            RoadDebrisFor(trail, m, hours, now);   // (4) r21/avaworld: debris on the roads in the corridor (SkiHazardSystem.Roads.cs)
             return changed;
         }
 
@@ -712,6 +716,6 @@ namespace SkiResortMod.Systems
         private string SlideCounters() =>
             $"slides: rolls {m_SlideRolls}, waits {m_SlideWaits}, days skipped {m_SlideSkips}, slides {m_Slides}, lifts closed {m_LiftsClosed}, " +
             $"buildings destroyed {m_BuildingsDestroyed}, spared by the cap {m_BuildingsCapped}, waits for lift riders {m_SlideLiftWaits}; path " +
-            $"scans {m_Scans} over {m_ScanAll} buildings, {m_ScanRead} read past the bounds prefilter, max {m_ScanMaxMs:F3} ms";
+            $"scans {m_Scans} over {m_ScanAll} buildings, {m_ScanRead} read past the bounds prefilter, max {m_ScanMaxMs:F3} ms; {DayCounters()}";
     }
 }

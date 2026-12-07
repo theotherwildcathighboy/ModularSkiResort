@@ -93,6 +93,10 @@ namespace SkiResortMod.Systems
             public float HalfWidthM;
             public float2 Release;     // 1.1 T357: the start zone's top on the spine (SteepFromM), where the powder cloud starts
             public bool HasRelease;
+            // r21/avaworld: the start zone's lower end on the spine (SteepToM) and its height (the skier trigger), the forest anchor zone's
+            // half width, and the anchor factor on the terrain term (SkiHazardSystem.Forest.cs; memory only, 1 = no anchor)
+            public float2 ZoneEnd;
+            public float ZoneBottomY, ZoneHalfWidthM, Anchor;
         }
 
         private SimulationSystem m_Simulation;
@@ -296,6 +300,11 @@ namespace SkiResortMod.Systems
                 bool facts = m_Trails.Version != m_FactsVersion || catalog != m_FactsCatalog;
                 if (facts)
                     RebuildFacts(catalog);
+                if (facts || hourNow / 24 != m_AnchorDay)
+                {
+                    m_AnchorDay = hourNow / 24;
+                    RefreshAnchors();   // r21/avaworld: the forest anchor, at a trail edit and once a game day (SkiHazardSystem.Forest.cs)
+                }
                 int climate = m_SkiDays.HazardClimateGeneration;
                 bool scales = facts || climate != m_SeenClimate;
                 if (scales)
@@ -356,15 +365,18 @@ namespace SkiResortMod.Systems
                 live.Add(e.Entity);
                 TrailProfile p = m_Trails.ProfileOf(e.Shape);
                 float startY = p.TopM;
-                float2 release = default;
+                float2 release = default, zoneEnd = default;
+                float zoneBottomY = p.TopM;
                 bool hasRelease = false;
                 if (p.SteepToM > p.SteepFromM)
                 {
                     float[] arc = TrailRules.Arc(e.Shape.Pos);
                     release = TrailRules.PointAt(e.Shape.Pos, arc, p.SteepFromM);
+                    zoneEnd = TrailRules.PointAt(e.Shape.Pos, arc, p.SteepToM);
                     hasRelease = true;
-                    float[] y = m_Trails.HeightsAt(new[] { release, TrailRules.PointAt(e.Shape.Pos, arc, p.SteepToM) });
+                    float[] y = m_Trails.HeightsAt(new[] { release, zoneEnd });
                     startY = 0.5f * (y[0] + y[1]);
+                    zoneBottomY = math.min(y[0], y[1]);
                 }
                 bool known = m_Memo.TryGetValue(e.Entity, out TrailMemo old);
                 float2[] runout = RunoutOf(e.Shape, p, out int debrisFrom, out int debrisTo);   // 1.1 T354b
@@ -391,6 +403,10 @@ namespace SkiResortMod.Systems
                     HalfWidthM = HazardSlideRules.CorridorHalfWidth(p.MaxWidthM),
                     Release = release,
                     HasRelease = hasRelease,
+                    ZoneEnd = zoneEnd,
+                    ZoneBottomY = zoneBottomY,
+                    ZoneHalfWidthM = 0.5f * p.MaxWidthM + HazardWorldRules.AnchorEdgeM,
+                    Anchor = known ? old.Anchor : 1f,   // r21: recounted right after the rebuild (RefreshAnchors)
                 };
             }
             m_Gone.Clear();
@@ -632,7 +648,7 @@ namespace SkiResortMod.Systems
                 }
                 int armed = AvalancheRules.ArmedHours(now, hz.m_ArmFrame);
                 AvalancheRules.Weather(precip, ambient, hourNow, armed, m.StartY, baseH, lapse, freezing, out double fresh, out int warm);
-                double h = AvalancheRules.DangerOf(m.Terrain, fresh, warm, m.StormScale, frequency);
+                double h = AvalancheRules.DangerOf(m.Terrain * m.Anchor, fresh, warm, m.StormScale, frequency);   // r21: x the forest anchor
                 HazardState before = hz.State;
                 HazardState after = AvalancheRules.Step(before, h, m.PrevH, m.Covered, now, hourOfDay, dayKey);
                 if (after.Flags != before.Flags || after.UntilFrame != before.UntilFrame || after.DayKey != before.DayKey)
@@ -659,9 +675,11 @@ namespace SkiResortMod.Systems
                 if (m.Gate != Entity.Null && m.Terrain > 0f)   // 1.1 T354c: only an area with a trail that can slide has a danger word
                     m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, h) : h;
                 changed |= SlideStep(trail, m, now, hourOfDay, dayKey, frequency);   // 1.1 T354b (SkiHazardSystem.Slide.cs)
+                changed |= DaySlideStep(trail, m, now, hourOfDay, dayKey);           // r21/avaworld: daytime slides (SkiHazardSystem.Daytime.cs)
                 NoteDebrisExpiry(trail, now);
             }
             changed |= ExpireLifts(now);
+            RoadTick(now);   // r21/avaworld: roads cleared by a crew or the fallback (SkiHazardSystem.Roads.cs)
             if (controlsNow > 0)
                 Mod.Log.Info($"Hazard [event] Avalanche control: {controlsNow} trail(s) open late (day {dayKey}, {hourOfDay:F1} h)");
             foreach (KeyValuePair<Entity, int> area in m_ControlsByGate)   // 1.1 T354c: the ledger kind 11, one event per ski area
@@ -706,6 +724,7 @@ namespace SkiResortMod.Systems
                 NoteDebrisExpiry(kv.Key, now);
             }
             changed |= ExpireLifts(now);
+            RoadTick(now);   // r21/avaworld
             if (changed)
                 Published();
         }

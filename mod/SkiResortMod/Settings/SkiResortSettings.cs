@@ -85,6 +85,7 @@ namespace SkiResortMod.Settings
         public const int DefaultHazardFrequencyPct = AvalancheRules.FrequencyDefaultPct;
         public const bool DefaultStormHolds = true;         // 1.1 T354e: storm holds on by default (T354-DESIGN call 9)
         public const bool DefaultAvalanches = true;         // 1.1 T354b: slides on by default (T354-DESIGN call 6; damage needs the city's Natural disasters)
+        public const bool DefaultAvalancheInjuries = true;  // 1.1 r21/avaworld: daytime slides that hurt skiers, on by default (owner call 4)
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const bool DefaultPowderRush = true;         // 1.1 T354d: the powder-day rush is on by default (T354-DESIGN owner call 6)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
@@ -369,6 +370,13 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool Avalanches { get; set; }
 
+        /// <summary>1.1 r21/avaworld: "Avalanches can injure people". On: a rare slide in lift hours on an open trail out of patrol coverage
+        /// can hurt up to 2 skiers on its runout; the custody core brings them to the patrol building or the base station and vanilla's
+        /// ambulance takes them to a hospital (HazardWorldRules). Off: no daytime slide at all. Needs "Avalanches". Default on. Read through
+        /// AvalancheInjuriesOn.</summary>
+        [SettingsUISection(SectionMain, GroupHazards)]
+        public bool AvalancheInjuries { get; set; }
+
         /// <summary>1.1 T354e: storm holds (SkiHazardSystem.Storm): in a storm the lifts high on the mountain stop, chairs first, the tram
         /// last, and start again after (a Close lift: run until empty, then hold). Needs "Mountain hazards" on. Default on. Read through
         /// StormHoldsOn.</summary>
@@ -383,6 +391,9 @@ namespace SkiResortMod.Settings
 
         /// <summary>1.1 T354b: null-tolerant read of "Avalanches". Main thread only.</summary>
         public static bool AvalanchesOn => Mod.Settings?.Avalanches ?? DefaultAvalanches;
+
+        /// <summary>1.1 r21/avaworld: null-tolerant read of "Avalanches can injure people". Main thread only.</summary>
+        public static bool AvalancheInjuriesOn => Mod.Settings?.AvalancheInjuries ?? DefaultAvalancheInjuries;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int HazardFrequencyPctOf(SkiResortSettings s)
@@ -717,6 +728,7 @@ namespace SkiResortMod.Settings
             MountainHazards = DefaultMountainHazards;
             HazardFrequencyPct = DefaultHazardFrequencyPct;
             Avalanches = DefaultAvalanches;
+            AvalancheInjuries = DefaultAvalancheInjuries;
             StormHolds = DefaultStormHolds;
             EnableSnowGating = DefaultEnableSnowGating;
             EnableTopToBottomRule = true;

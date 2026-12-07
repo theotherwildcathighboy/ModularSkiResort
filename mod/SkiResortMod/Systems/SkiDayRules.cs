@@ -95,6 +95,7 @@ namespace SkiResortMod.Systems
         {
             Open = 0, NoScore = 1, Held = 2, NoEfficiency = 3, NoOpenRun = 4, NoLodge = 5,
             OutOfHours = 6, Full = 7,
+            CutOff = 8,                     // r21/avaworld: avalanche debris on the sign's or a base station's road (append only)
         }
         public enum MonthStep : byte { None = 0, Started = 1, Rolled = 2, Jumped = 3 }   // = SkiResortLedger.AdvanceResult values
         /// <summary>SystemOff: the game's own LeisureSystem or CitizenBehaviorSystem is switched off (ArmCheck's 5-argument overload). This
@@ -127,6 +128,7 @@ namespace SkiResortMod.Systems
         {
             public bool ScoreKnown, WriteHeld; public double Efficiency; public int RunsCounted;
             public int SkiDayLodges;
+            public bool CutOff;                         // r21/avaworld: SkiHazardSystem.CutOffArea (debris on its road): no new ski days
         }
 
         public struct ClassTrack                        // per area x class, in memory
@@ -287,6 +289,8 @@ namespace SkiResortMod.Systems
                 return AreaState.NoOpenRun;
             if (a.SkiDayLodges <= 0)
                 return AreaState.NoLodge;
+            if (a.CutOff)
+                return AreaState.CutOff;   // r21/avaworld: no new ski days until a road crew clears the debris
             if (!InClaimWindow(timeOfDay, nightRunOpen))
                 return AreaState.OutOfHours;
             return HasRoom(claimedActive, capacityPeople) ? AreaState.Open : AreaState.Full;
@@ -296,7 +300,7 @@ namespace SkiResortMod.Systems
         /// <summary>Keys of the SkiDays `[area]` line (AreaMemory.StateKey). None means nothing written yet this load. AreaLogKey never
         /// returns it, so the first pass always writes.</summary>
         public const byte LogKeyNone = 0, LogKeyWaiting = 1, LogKeyNoEfficiency = 2, LogKeyNoOpenRun = 3, LogKeyNoLodge = 4,
-                          LogKeyOpen = 5, LogKeyFull = 6;
+                          LogKeyOpen = 5, LogKeyFull = 6, LogKeyCutOff = 7;
 
         /// <summary>The `[area]` line's key of an area state. NoScore and Held read Waiting. Full has its own key (its own line).
         /// OutOfHours keeps Full when the area was Full (the claim window closing is not "room again"). Otherwise OutOfHours reads Open, as
@@ -316,6 +320,8 @@ namespace SkiResortMod.Systems
                     return LogKeyNoLodge;
                 case AreaState.Full:
                     return LogKeyFull;
+                case AreaState.CutOff:
+                    return LogKeyCutOff;
                 case AreaState.OutOfHours:
                     return previousKey == LogKeyFull ? LogKeyFull : LogKeyOpen;
                 default:
