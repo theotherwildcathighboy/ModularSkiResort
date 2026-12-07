@@ -1,0 +1,178 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.RenderPrefab, Game",
+    "name": "SkiSkierSkisCarryA Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 2,
+        "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.LodProperties, Game",
+                "name": "LodProperties",
+                "active": true,
+                "m_Bias": 0,
+                "m_ShadowBias": 0,
+                "m_LodMeshes": {
+                    "$id": 3,
+                    "$type": "3|Game.Prefabs.RenderPrefab[], Game",
+                    "$rlength": 1,
+                    "$rcontent": [
+                        $fstrref:"CID:47b86a18ac66fab9b95014eb8957f768"
+                    ]
+                }
+            },
+            {
+                "$id": 100,
+                "$type": "7|Game.Prefabs.ColorProperties, Game",
+                "name": "ColorProperties",
+                "active": true,
+                "m_ColorVariations": {
+                    "$id": 101,
+                    "$type": "8|System.Collections.Generic.List`1[[Game.Prefabs.ColorProperties+VariationSet, Game]], mscorlib",
+                    "$rlength": 6,
+                    "$rcontent": [
+                        {
+                            "$id": 102,
+                            "$type": "9|Game.Prefabs.ColorProperties+VariationSet, Game",
+                            "m_Colors": {
+                                "$id": 103,
+                                "$type": "10|UnityEngine.Color[], UnityEngine.CoreModule",
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": "11|UnityEngine.Color, UnityEngine.CoreModule", 0.85, 0.12, 0.1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        },
+                        {
+                            "$id": 104,
+                            "$type": 9,
+                            "m_Colors": {
+                                "$id": 105,
+                                "$type": 10,
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": 11, 0.1, 0.35, 0.8, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        },
+                        {
+                            "$id": 106,
+                            "$type": 9,
+                            "m_Colors": {
+                                "$id": 107,
+                                "$type": 10,
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": 11, 0.95, 0.75, 0.1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        },
+                        {
+                            "$id": 108,
+                            "$type": 9,
+                            "m_Colors": {
+                                "$id": 109,
+                                "$type": 10,
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": 11, 0.1, 0.6, 0.25, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        },
+                        {
+                            "$id": 110,
+                            "$type": 9,
+                            "m_Colors": {
+                                "$id": 111,
+                                "$type": 10,
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": 11, 0.12, 0.12, 0.14, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        },
+                        {
+                            "$id": 112,
+                            "$type": 9,
+                            "m_Colors": {
+                                "$id": 113,
+                                "$type": 10,
+                                "$rlength": 3,
+                                "$rcontent": [
+                                    { "$type": 11, 0.95, 0.4, 0.05, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 },
+                                    { "$type": 11, 1, 1, 1, 1 }
+                                ]
+                            },
+                            "m_VariationGroup": ""
+                        }
+                    ]
+                },
+                "m_ChannelsBinding": {
+                    "$id": 114,
+                    "$type": "12|System.Collections.Generic.List`1[[Game.Prefabs.ColorProperties+ColorChannelBinding, Game]], mscorlib",
+                    "$rlength": 3,
+                    "$rcontent": [
+                        { "$id": 115, "$type": "13|Game.Prefabs.ColorProperties+ColorChannelBinding, Game", "m_ChannelId": 0, "m_CanBeModifiedByExternal": false },
+                        { "$id": 116, "$type": 13, "m_ChannelId": 1, "m_CanBeModifiedByExternal": false },
+                        { "$id": 117, "$type": 13, "m_ChannelId": 2, "m_CanBeModifiedByExternal": false }
+                    ]
+                },
+                "m_VariationRanges": { "$type": "14|Unity.Mathematics.int3, Unity.Mathematics", "x": 0, "y": 0, "z": 0 },
+                "m_AlphaRanges": { "$type": 14, "x": 0, "y": 0, "z": 0 },
+                "m_ExternalColorSource": 0
+            }
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:3faf95e87ee545ed80d46180ec1ac479",
+    "m_SurfaceAssets": {
+        "$id": 4,
+        "$type": "4|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 1,
+        "$rcontent": [
+            $fstrref:"CID:da32f2e07af810e1537e8d85adbb12b4"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "5|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": "6|Unity.Mathematics.float3, Unity.Mathematics",
+            "x": -0.0636999756,
+            "y": -0.08400001,
+            "z": -0.7425
+        },
+        "max": {
+            "$type": 6,
+            "x": 0.06370002,
+            "y": 0.08399999,
+            "z": 0.9075001
+        }
+    },
+    "m_SurfaceArea": 0.853635132,
+    "m_IndexCount": 480,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 464,
+    "m_MeshCount": 1,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false
+}
