@@ -18,7 +18,8 @@
 //           T5 digits (no Blank), the Write Everywhere name strip only with names; text runs toward the reader's right
 // - TB-SD11 the TB-JS21 layout with every kind on: no derived wall sign inside another trail's outline or by a lift tower, every decision
 //           point signed, the same plan from 8 shuffled input orders
-// - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot; its size letter picks SkiParkGateS / M / L
+// - TB-SD12 park gate slots (T355c fills them): a gate on the right wall at the slot; its size letter picks SkiParkGateS / M / L; TB-SD12d (r17)
+//           two parks in both input orders: each gate follows its own trail through the canonical reorder
 // - TB-JS25 lodge rows: a lodge door within LodgeReachM of an exit's end gets a Lodge blade after the lifts, before the trails, three
 //           color rows, the lodge plate; lodge art off = none and two rows
 // - TB-JS26 sashes: Parts adds a sash over each closed trail blade (not lifts, lodges or stub blades); none without the predicate
@@ -485,6 +486,33 @@ namespace TrailBatch
                 TrailSignRules.PartsOf(gl[0], GradeScheme.NorthAmerican, null, gp);
             Check(gl.Length == 1 && gl[0].Number == 3 && gp.Count == 1 && gp[0].Prefab == TrailSignRules.ParkGateL && g.Length == 1 && g[0].Number == 1,
                 "TB-SD12c", "a large park's gate is SkiParkGateL; a slot without a size reads S");
+            // r17 (test slot 11 FAIL 1): PlanAll reorders the trails into the canonical order; each gate must follow its own trail. Two parks
+            // (S on the trail at x 0, L on the trail at x 500) in both input orders: one of them is the reverse of the canonical order.
+            var west = ST(SL(new float2(0f, 0f), new float2(0f, 1200f), 30f));
+            var east = ST(SL(new float2(500f, 0f), new float2(500f, 1200f), 30f));
+            bool follow = true;
+            bool reordered = false;
+            var why = new List<string>();
+            foreach (bool westFirst in new[] { true, false })
+            {
+                var two = westFirst ? new List<SignTrail> { west, east } : new List<SignTrail> { east, west };
+                SignPlanInput pin = DIn(two, DerivedKinds.ParkGate);
+                pin.ParkGates.Add(new ParkGateSlot { Trail = westFirst ? 0 : 1, AtM = 200f, Size = 1 });
+                pin.ParkGates.Add(new ParkGateSlot { Trail = westFirst ? 1 : 0, AtM = 300f, Size = 3 });
+                SignPlanResult pr = DPlan(pin);
+                if (pr.TrailOrder.Length == 2 && pr.TrailOrder[0] == 1)
+                    reordered = true;
+                SignSpot[] gs = Of(pr.Spots, SignKind.ParkGate).ToArray();
+                SignSpot s1 = gs.FirstOrDefault(x => x.Number == 1), s3 = gs.FirstOrDefault(x => x.Number == 3);
+                bool ok = gs.Length == 2 && s1.Pos.x > 0f && s1.Pos.x < 100f && Near(s1.Pos.y, 200f, 0.01f) &&
+                          s3.Pos.x > 500f && s3.Pos.x < 600f && Near(s3.Pos.y, 300f, 0.01f);
+                if (!ok)
+                    why.Add(string.Format(CultureInfo.InvariantCulture, "{0} first: {1}", westFirst ? "west" : "east",
+                        string.Join(", ", gs.Select(x => $"size {x.Number} at ({x.Pos.x:F0}, {x.Pos.y:F0})"))));
+                follow &= ok;
+            }
+            Check(follow && reordered, "TB-SD12d",
+                $"two parks in both input orders (one the reverse of the canonical order): each gate on its own trail {string.Join("; ", why)}");
         }
 
         private static void JsLodgeRows()

@@ -8,29 +8,44 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 0,
+        "$rlength": 1,
         "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.LodProperties, Game",
+                "name": "LodProperties",
+                "active": true,
+                "m_Bias": -3.66,
+                "m_ShadowBias": 0,
+                "m_LodMeshes": {
+                    "$id": 3,
+                    "$type": "3|Game.Prefabs.RenderPrefab[], Game",
+                    "$rlength": 0,
+                    "$rcontent": [
+                    ]
+                }
+            }
         ]
     },
     "m_GeometryAsset": $fstrref:"CID:b88f6372fb18b3c406fa2194018ea26c",
     "m_SurfaceAssets": {
-        "$id": 2,
-        "$type": "2|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$id": 4,
+        "$type": "4|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
         "$rlength": 1,
         "$rcontent": [
             $fstrref:"CID:d7025170e3325c3fcf3b70cdb4bfba78"
         ]
     },
     "m_Bounds": {
-        "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "$type": "5|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
         "min": {
-            "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
+            "$type": "6|Unity.Mathematics.float3, Unity.Mathematics",
             "x": -0.00874043349,
             "y": -0.0550198369,
             "z": -0.00300000235
         },
         "max": {
-            "$type": 4,
+            "$type": 6,
             "x": 0.0287185721,
             "y": 0.0549208261,
             "z": -0.0029999977

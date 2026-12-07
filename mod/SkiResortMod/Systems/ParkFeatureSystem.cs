@@ -28,7 +28,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using Colossal.Collections;
 using Colossal.Entities;
+using Colossal.Mathematics;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Common;
@@ -40,6 +42,7 @@ using Game.Routes;
 using Game.Simulation;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Transform = Game.Objects.Transform;
 
@@ -91,6 +94,12 @@ namespace SkiResortMod.Systems
         private readonly List<float4> m_BlockLines = new List<float4>();
         private bool m_BlockersRead;
         private LiftCensusSystem m_LiftCensus;
+        // r17: the trees a re-stand fells (TerrainParkRules.TreeBox / FellsTree)
+        private Game.Objects.SearchSystem m_ObjectSearch;
+        private readonly List<float2[]> m_TreeBoxes = new List<float2[]>();
+        private readonly List<float2> m_TreeDress = new List<float2>();
+        /// <summary>Trees the stands felled this load (dev / bridge).</summary>
+        public int TreesFelled { get; private set; }
         private int m_Frame;
         private readonly Stopwatch m_Clock = new Stopwatch();
         private double m_NextHeightS;
@@ -131,7 +140,7 @@ namespace SkiResortMod.Systems
             m_Armed = m_Failed = m_Resolved = m_HaveNight = false;
             m_Frame = 0;
             m_NextHeightS = 0.0;
-            ParksStanding = FeaturesStanding = PropsStanding = Stands = 0;
+            ParksStanding = FeaturesStanding = PropsStanding = Stands = TreesFelled = 0;
             GateRevision++;
         }
 
@@ -336,6 +345,8 @@ namespace SkiResortMod.Systems
             float[] arc = TrailRules.Arc(e.Shape.Pos);
             TerrainParkRules.StandPlan(flags, items, m_PipeOk, m_Stood, out int waiting, out int unknown);
             var stood = new List<ParkItem>(m_Stood.Count);
+            m_TreeBoxes.Clear();
+            m_TreeDress.Clear();
             int skipped = 0, masts = 0, flagsStood = 0, dressBlocked = 0;
             foreach (ParkItem it in m_Stood)
             {
@@ -349,6 +360,7 @@ namespace SkiResortMod.Systems
                     continue;   // no art: no dressing either (critique v1 M2, kept on purpose)
                 }
                 st.Props.Add(Spawn(info, pose.Pos, pose.Rot, Seed(pose.Pos, it.Kind)));
+                m_TreeBoxes.Add(TerrainParkRules.TreeBox(pose, spec));   // r17: its trees fall (only where the art stands)
                 m_Anchors.Clear();
                 TerrainParkRules.Anchors(pose, spec.LengthM, m_Anchors);
                 foreach (float2 a in m_Anchors)
@@ -374,6 +386,7 @@ namespace SkiResortMod.Systems
                     quaternion rot = quaternion.LookRotationSafe(new float3(d.Fwd.x, 0f, d.Fwd.y), math.up());
                     Entity prop = Spawn(di, p, rot, Seed(p, d.Mast ? 101 : 102));
                     st.Props.Add(prop);
+                    m_TreeDress.Add(d.Pos);
                     Anchor(d.Pos, height);
                     if (d.Mast)
                     {
@@ -384,6 +397,8 @@ namespace SkiResortMod.Systems
                         flagsStood++;
                 }
             }
+            int felled = FellTrees(out int fellCapped);
+            TreesFelled += felled;
             st.Features = items.Count;
             st.Stood = stood.Count;
             st.Size = TerrainParkRules.SizeOf(stood);
@@ -394,7 +409,9 @@ namespace SkiResortMod.Systems
             Stands++;
             Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
                          $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait for the season " +
-                         $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s)" +
+                         $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s); " +
+                         $"{felled} tree(s) felled in {m_TreeBoxes.Count} footprint(s) (+{TerrainParkRules.TreeMarginM:F0} m) and {m_TreeDress.Count} mast / flag spot(s) " +
+                         $"({TerrainParkRules.TreeDressM:F0} m){(fellCapped > 0 ? $", {fellCapped} over the cap of {TerrainParkRules.MaxFellPerStand} stay" : "")}" +
                          $"{(drift ? "; the terrain moved" : "")}");
 
             void Anchor(float2 xz, Func<float2, float> h)
@@ -402,6 +419,54 @@ namespace SkiResortMod.Systems
                 st.AnchorXZ.Add(xz);
                 st.AnchorY.Add(h(xz));   // the terrain here now, the drift check's reference (critique v1 H2)
             }
+        }
+
+        /// <summary>r17 (test slot 11: trees inside the halfpipe and among the features): fells the trees whose trunk stands in a footprint of
+        /// this stand (m_TreeBoxes) or by a mast or flag (m_TreeDress), TerrainParkRules.FellsTree; the lift corridor's filter (DECISIONS 601:
+        /// not Deleted, no Owner, not burning, a TreeData prefab) and the bulldozer's end state (RunAreaEmit.DeleteLikeBulldozer, as the
+        /// planner's trails and the cat tracks). The trees stay felled when the park goes (Remove all, Off, a thaw, Undo). Returns the count.</summary>
+        private int FellTrees(out int capped)
+        {
+            capped = 0;
+            if (!TerrainParkRules.TreeBounds(m_TreeBoxes, m_TreeDress, out float2 min, out float2 max))
+                return 0;
+            if (m_ObjectSearch == null)
+                m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
+            // Synchronous read: complete the writer deps (the glade tool's CensusTrees idiom, Game.Objects/SearchSystem.cs:421-425)
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new NativeList<Entity>(64, Allocator.Temp);
+            var doomed = new List<Entity>();
+            try
+            {
+                var it = new SkiGladeToolSystem.TreeBoundsIterator { m_Bounds = new Bounds2(min, max), m_UseTriangle = false, m_Results = found };
+                tree.Iterate(ref it);
+                for (int k = 0; k < found.Length; k++)
+                {
+                    Entity t = found[k];
+                    if (!EntityManager.Exists(t) || EntityManager.HasComponent<Deleted>(t) || EntityManager.HasComponent<Game.Tools.Temp>(t) ||
+                        EntityManager.HasComponent<Owner>(t) || EntityManager.HasComponent<Game.Events.OnFire>(t))
+                        continue;
+                    if (!EntityManager.TryGetComponent(t, out PrefabRef pr) || !EntityManager.HasComponent<TreeData>(pr.m_Prefab) ||
+                        !EntityManager.TryGetComponent(t, out Transform tr))
+                        continue;
+                    if (!TerrainParkRules.FellsTree(tr.m_Position.xz, m_TreeBoxes, m_TreeDress))
+                        continue;
+                    if (doomed.Count >= TerrainParkRules.MaxFellPerStand)
+                    {
+                        capped++;
+                        continue;
+                    }
+                    doomed.Add(t);
+                }
+            }
+            finally
+            {
+                found.Dispose();
+            }
+            foreach (Entity t in doomed)   // structural changes after the search tree read
+                RunAreaEmit.DeleteLikeBulldozer(EntityManager, t);
+            return doomed.Count;
         }
 
         private void Unstand(Standing st)

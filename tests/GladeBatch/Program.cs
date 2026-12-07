@@ -74,6 +74,7 @@ namespace GladeBatch
             Stopwatch total = Stopwatch.StartNew();
 
             OrphanRuleTests();
+            GladeTrailTreeTests();   // r17: trails fell trees, glades keep theirs (TrailTreeRules)
             Seed32Tests();
             ThinSelectTests();
             DegenerateTests();

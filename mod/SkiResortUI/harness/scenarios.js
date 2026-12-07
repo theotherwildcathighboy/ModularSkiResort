@@ -884,6 +884,18 @@
   window.SkiScenarios["Trail map open, crowded summit, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapCrowd });
+  // r17 (test slot 11, Plan at text scale 1.5: discs 2 and 4 drawn over each other, disc 6 under the Snowdrift name): seven parallel trails
+  // 20 units apart, 120 long (the bridgeArt11 Plan's west face, from the slot shot), one name of 41 characters (its key row at text scale
+  // 1.5 ends in an ellipsis; the whole name is in the tooltip). Before the r17 fix, placeLabels stacked ringed discs here
+  // at text scale 1.25 and 1.5.
+  const parallelNames = ["Lone Pine", "Cliffhanger", "Ptarmigan", "Snow Squall", "Snowdrift", "Acorn", "Chimney Sweep Run Through the Old Larches"];
+  const trailMapParallel = Object.assign({}, trailMapOpen, { more: 0, spots: [{ x: 480, y: 410, m: AREA_SUMMIT_M, kind: 0 }],
+    trails: parallelNames.map((name, i) => ({ entity: E(720 + i), name, band: 2, gradePct: 20, kind: 1, trailKind: 1, number: i + 1, defaultName: false,
+      openState: 2, loop: false, widthM: 30, pts: [500 + i * 20, 450 + (i % 2) * 15, 500 + i * 20, 570], thin: [], icy: [] })),
+    lifts: [{ entity: E(740), top: E(741), name: "Lift 5", x0: 480, y0: 600, x1: 480, y1: 430, status: 0 }] });
+  window.SkiScenarios["Trail map open, parallel trails, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+    resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapParallel });
   // r14 (test slot 8): Options "Trail numbers" off (the Plan labels the names alone), on the Ash Flat map and on the crowded summit
   window.SkiScenarios["Trail map open, numbers off, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),

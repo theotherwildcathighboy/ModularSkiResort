@@ -18,6 +18,8 @@
 //     feature flags. Section by section, like lifts: never a delete and redraw. Money through m_Paid; a geometry edit clears the pinned
 //     band (W21). Junctions are rebuilt from the end points (TrailEditRules.FindJunctions), never saved.
 //   * Bowls (T4, TrailSystem.Bowls.cs): a trail of kind TrailBowl that owns its coverage mask (SkiCoverageRow); create and brush edits.
+//   * Trees (r17, TrailSystem.Trees.cs, rule TrailTreeRules): a created trail (the stroke, the dev command) fells the trees inside its
+//     ring as the planner's build does; a handle edit fells on the ground it gained; a glade trail keeps its trees. Bowls fell nothing.
 //   * Sweep (every SweepFrames): a trail whose sign is Null or gone re-links free to the nearest sign in the tether (the 1.0.x paid-orphan
 //     rule). What a deleted sign does to its trails (cascade or orphan) is T2c's consumer parity; until then they become orphans.
 //   * Load: one census line (trails, points, paid, kinds, orphans, malformed buffers) and the 1.0.6 husk count (SkiRunBinding without Area
@@ -110,6 +112,7 @@ namespace SkiResortMod.Systems
             public string Source;
             public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
             public bool NoUndo;             // Op.Delete from the planner's batch Undo (T7): no trail-tool undo step
+            public bool Fell;               // Op.Create (r17): fell the trees inside the new trail (TrailSystem.Trees.cs)
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
         }
@@ -204,10 +207,12 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ requests
 
-        /// <summary>Queues a new trail (applied at the next PostTool).</summary>
-        public void RequestCreate(TrailShape shape, byte kind, int flags, string source)
+        /// <summary>Queues a new trail (applied at the next PostTool). <paramref name="fellTrees"/> (r17): the trees inside the new trail
+        /// fall as in the planner's build (TrailTreeRules, TrailSystem.Trees.cs); false only for the cat track tool, whose grade already
+        /// cleared its top.</summary>
+        public void RequestCreate(TrailShape shape, byte kind, int flags, string source, bool fellTrees = true)
         {
-            m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source });
+            m_Requests.Add(new Request { Op = Op.Create, Shape = shape, Kind = kind, Flags = flags, Source = source, Fell = fellTrees });
         }
 
         /// <summary>Queues the delete of one trail (refund of m_Paid; undoable).</summary>
@@ -313,8 +318,12 @@ namespace SkiResortMod.Systems
             switch (r.Op)
             {
                 case Op.Create:
-                    Create(r.Shape, r.Kind, r.Flags, r.Source, true);
+                {
+                    Entity made = Create(r.Shape, r.Kind, r.Flags, r.Source, true);
+                    if (made != Entity.Null && r.Fell)
+                        FellTreesIn(made, r.Shape, null, "create " + r.Source);   // r17: as the planner's build (TrailSystem.Trees.cs)
                     break;
+                }
                 case Op.Delete:
                     Delete(r.Target, r.Source, !r.NoUndo);
                     break;

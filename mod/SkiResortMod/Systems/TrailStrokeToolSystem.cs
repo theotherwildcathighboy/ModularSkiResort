@@ -202,7 +202,14 @@ namespace SkiResortMod.Systems
         {
             base.OnStartRunning();
             applyMode = ApplyMode.None;
+            Entity park = m_ParkOnStart;   // r17: ActivatePark on a tool not yet running (FAIL 3 of test slot 11)
+            m_ParkOnStart = Entity.Null;
             Closed();
+            if (park != Entity.Null && m_Trails != null && m_Trails.IsLiveTrail(park))
+            {
+                ParkTarget = park;
+                m_ParkCtxVersion = -1;
+            }
             m_DrawnVersion = -1;
         }
 

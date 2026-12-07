@@ -936,6 +936,16 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    RUNPROPS $(($rpOut | Select-Object -Last 1))")
 }
 
+# ---- 12d. TILECULL: a digit tile never vanishes before the plate it is printed on (r17, test slot 11 FAIL 2; tools/check-tile-cull.js) ----
+$tcSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-tile-cull.js") --self-test)
+if ($LASTEXITCODE -ne 0) { foreach ($l in $tcSelf) { $rows.Add("FAIL  TILECULL self-test: $l"); $failures++ } }
+$tcOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-tile-cull.js") --root $ImportedData)
+if ($LASTEXITCODE -ne 0) {
+    foreach ($l in $tcOut) { $rows.Add("FAIL  TILECULL $l"); $failures++ }
+} else {
+    $rows.Add("OK    TILECULL $(($tcOut | Select-Object -Last 1))")
+}
+
 # ---- 12d. ALIGN: lift alignment gates (rope-point pin, one haul-rope lane per lift type; lift-alignment-2026-11-02 G2 / G3) ------
 $alOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-lift-align.js") --root $ImportedData)
 if ($LASTEXITCODE -ne 0) {

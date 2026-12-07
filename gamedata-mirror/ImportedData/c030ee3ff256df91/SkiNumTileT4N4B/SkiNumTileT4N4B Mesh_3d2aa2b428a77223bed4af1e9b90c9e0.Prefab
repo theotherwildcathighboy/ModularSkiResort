@@ -8,29 +8,44 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 0,
+        "$rlength": 1,
         "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.LodProperties, Game",
+                "name": "LodProperties",
+                "active": true,
+                "m_Bias": -3.6,
+                "m_ShadowBias": 0,
+                "m_LodMeshes": {
+                    "$id": 3,
+                    "$type": "3|Game.Prefabs.RenderPrefab[], Game",
+                    "$rlength": 0,
+                    "$rcontent": [
+                    ]
+                }
+            }
         ]
     },
     "m_GeometryAsset": $fstrref:"CID:550f3a53df653bece4dad8f0ada43755",
     "m_SurfaceAssets": {
-        "$id": 2,
-        "$type": "2|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$id": 4,
+        "$type": "4|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
         "$rlength": 1,
         "$rcontent": [
             $fstrref:"CID:1e3b56f585b2604f3c913d847e29aacc"
         ]
     },
     "m_Bounds": {
-        "$type": "3|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "$type": "5|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
         "min": {
-            "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
+            "$type": "6|Unity.Mathematics.float3, Unity.Mathematics",
             "x": -0.030092068,
             "y": -0.0550198369,
             "z": -0.00300000282
         },
         "max": {
-            "$type": 4,
+            "$type": 6,
             "x": 0.03233961,
             "y": 0.05629127,
             "z": -0.0029999977
