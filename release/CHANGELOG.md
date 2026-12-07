@@ -49,6 +49,8 @@ Notes...
 - Pick a trail in the hub to edit it, delete it, groom it, or turn its snow guns and lights on or off.
 - A trail's tooltip names its stretches with snow too thin to ski, and its icy meters.
 - Each groomed or natural trail has a number in its ski area. It stays with the trail through edits and saves. The hub's trail rows and the trail map show it before the name, and Options, Trail numbers turns that off.
+- Drawing or widening a trail clears the trees inside it, the same way the Resort Planner does. Glades keep their trees, and cleared trees stay cleared on Undo.
+- Trail edges are smooth and gently curved, with round trail ends.
 
 **Trail map:**
 - A trail map shows the ski area from above: trails in their rating colors at their width, natural trails dashed, bowls, lifts, names and the shape of the terrain.
@@ -57,6 +59,21 @@ Notes...
 - The terrain under the trails is a smooth shaded relief that shows its slopes from every side and gets whiter toward the summit. Forests show in green and lakes in blue. Up to three spot heights mark the summit, the base and the highest lift tops, in the units set in Options.
 - Esc closes the trail map first, then the hub.
 - The Trails tab's "Piste map" check box is now called "Ground colors", so it is not mixed up with the trail map.
+- The trail map has two views. Plan is the flat map. Panorama paints the mountain like a paper trail map, with trails, lifts, lodges, forests, lakes, the main roads and a frame of stats below.
+- Panorama has a Back side view for trails the ridge hides, painted from their own side.
+- Save as picture saves the map as a PNG in the game's Screenshots folder, at screen size or as a 4096 by 2560 poster with the stats, the map key and the lifts.
+- Roads show on the map by size. Small roads show only near the resort, and the access road to the base carries its name.
+- Parking lots show as painted lots with a P badge.
+- A numbered trail whose name does not fit shows its number in a disc on its line, and the key lists the name.
+
+**Signs:**
+- Trails carry signs: a trailhead sign with the difficulty marker at the top of each trail, and edge poles along groomed trails and cat tracks. The trail's number shows on European grading.
+- Sign gantries at trail junctions point to the trails and lifts that leave there, and to lodges nearby. A closed trail reads Closed on them.
+- Closed trails get ropes across their entrances with a Closed plate, and an orange X on European grading.
+- Merge signs stand where trails join. Caution crosses stand where a cat track crosses a trail. Slow signs stand above a lift base where trails run together.
+- Each lift has a status board.
+- Tower and trailhead numbers stay visible as far as the tower or sign they are on.
+- Options, Trail signs shows or hides all signs. With the Write Everywhere mod, signs show trail names.
 
 **Terrain parks:**
 - Any groomed trail can be a terrain park. Turn it on in the trail's hub rows.
@@ -68,6 +85,9 @@ Notes...
 - Turning a terrain park off keeps its features for later, unbuilt and unbilled. Remove all refunds them.
 - Terrain parks add to a resort's attraction while a lift serves their trail: the best one by its biggest feature, and a little for each other.
 - The trail map marks each terrain park with an orange badge.
+- A terrain park has an entrance gate at its first feature.
+- A halfpipe has tall flags at its corners.
+- Kickers, rails, boxes and the halfpipe clear the trees where they stand. The trees stay cleared when the features go.
 
 **Bowls:**
 - Bowls are painted with a brush: press the trail tool key a second time for the bowl brush, then drag over the slope. Ctrl + mouse wheel sets the brush size.
@@ -111,12 +131,37 @@ Notes...
 - The trail tooltip says when a trail's end leads to no lift. Skiers who finish that trail go home.
 - A lift that starts near the top of another lift now gets skiers from it: they glide over to its line, no trail or path needed in between.
 - The Skiing tooltip of a lift says when no trail and no other lift starts at its top.
+- Skiers walk from their lodge to the lift line with their skis or board on the shoulder, and walk back to the lodge at the end of their day. Walks go around buildings, and a lodge's forecourt is walkable.
+- When no walkable way exists or it is too long, skiers go to the line out of sight.
+- Families ride a lift together and ski as a group.
+- Around midday, skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once, and a family eats together.
+- Most lunches start between 11:15 and 13:15. The lodge rows in the hub show who eats there and how many lunches the day had.
+- On a powder day, more skiers come between 5 and 9 in the morning, and the lines at the lifts grow. The Today list notes it when 20 or more wait at a lift.
+
+**Ski patrol:**
+- After closing, patrollers ride up after the last skier and ski the open trails, hardest first, one trail per patroller on duty.
+- Patrol staff keep their jobs, homes and pay.
+- A patrol hut covers 12 ha of trails within 1 km of their tops, a patrol HQ 24 ha. The hub's Mountain page shows the share of trails under patrol cover.
+
+**Avalanches:**
+- Each trail has an avalanche danger from fresh snow, warm spells and its steepest stretch. The hub shows the highest danger in each ski area, from Low to Extreme.
+- A trail under patrol cover opens late after morning avalanche control. A trail without cover closes while its danger is high. Skiers already on it ski out.
+- Without cover, a dangerous trail can slide in the early morning, when nobody is on it and the city's Natural disasters setting is on. A slide throws up a white cloud and rumbles.
+- A slide buries a stretch of the trail with debris. The trail stays closed until the debris is cleared: 12 hours with a patrol building in the ski area, 36 hours without.
+- Lifts whose lines cross the debris close for the same time. A lift stops when its station is destroyed.
+- A slide can destroy up to 3 buildings in its path, including houses and other city buildings. Welcome Signs are spared.
+- During a storm, lifts high on the mountain stop and run again after it. Chairs stop first and trams last.
+- The hub says why a trail or lift is closed and when it reopens, and the Today list names each slide, closure and storm stop.
+
+**Chirper:**
+- Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts and lifts without power. Locals post when they ski their first black trail. At most three posts come each day.
 
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
 - The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
 - New option "Snow on trails" shows or hides the snow on trails.
 - New option "Guns and lights along trails" sets how many snow guns and light masts stand along trails.
+- New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Trail signs, Trail numbers, and Chirps from ski areas. Each turns its feature on or off.
 
 **Money:**
 - Resort income now shows on the Park Fees line of the Budget instead of Public Transport Fees. Income booked before this version stays on the old line, so a year's chart splits between the two.
