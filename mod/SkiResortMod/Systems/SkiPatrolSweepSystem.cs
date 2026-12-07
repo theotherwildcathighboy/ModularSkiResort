@@ -1,23 +1,30 @@
-// The ski patrol sweep at closing (1.1 T319, DECISIONS 751 / 757, docs/research/1.1/R18-PATROL-REPORT.md). At each ski area's closing the
-// citizens who work the area's patrol jobs ride up after the last skier and ski the last run down each open trail. Pure rules:
-// PatrolSweepRules.cs (tests/LiftBatch PS-*). Custody: SkiRiderSystem.Patrol.cs (the line), SkiCarrierSystem.Patrol.cs (the trail).
-//   call     in the Call phase (CallLeadHours before the closing), once per area and day: the patrol jobs P (SignJobs of the area's live,
-//            active patrol buildings), the lifts of the area whose tops offer open trails (SkiLiftChargeSystem's sign of the lift,
-//            SkiRiderSystem.PatrolLiftOpen, SkiCarrierSystem.CopyOpenRunsAt), the carrier's staff on duty (PatrolSweepRules.OnDuty), the P
-//            lowest ranks, spread over the lifts (Spread). Each patroller gets the vanilla clock-out and one vanilla trip: TravelPurpose
-//            Working removed (WorkerSystem's shift-end write, WorkerSystem.cs:245-248 1.7.0f1) and one TripNeeded (Leisure, priority 128) to
-//            the road lodge or the Welcome Sign nearest the lift's base (never the carrier itself). The spike's proof that job, home and pay
-//            stay is the report's section 2; the bridge op `patrol read` counts the Worker rows kept.
+// The ski patrol sweep at closing (1.1 T319, DECISIONS 751 / 757, docs/research/1.1/R18-PATROL-REPORT.md, r20: R20-PATROL-REPORT.md). At
+// each ski area's closing the citizens who work the area's patrol jobs ride up behind the last skier and ski the last run down each open
+// trail. Pure rules: PatrolSweepRules.cs (tests/LiftBatch PS-*). Custody: SkiRiderSystem.Patrol.cs (the line), SkiCarrierSystem.Patrol.cs
+// (the trail).
+//   call     in the Call phase (PatrolSweepRules.CallHourOf: CallLeadHours before the area's first patrol boarding, set by its longest
+//            ride), once per area and day, SLICED (r20, slot 13 FAIL 2): one unit of work per pass (the plan, one lift top's open runs,
+//            the staff pick, one clock-out). The patrol jobs P (SignJobs of the area's live, active patrol buildings), the lifts of the
+//            area whose tops offer open trails (SkiLiftChargeSystem's sign of the lift, SkiRiderSystem.PatrolLiftOpen,
+//            SkiCarrierSystem.CopyOpenRunsAt), the carrier's staff on duty (PatrolSweepRules.OnDuty), the P lowest ranks, spread over the
+//            lifts (Spread). Each patroller gets the vanilla clock-out and one vanilla trip: TravelPurpose Working removed (WorkerSystem's
+//            shift-end write, WorkerSystem.cs:245-248 1.7.0f1) and one TripNeeded (Leisure, priority 128) to the road lodge or the Welcome
+//            Sign nearest the lift's base (never the carrier itself). The spike's proof that job, home and pay stay is the r18 report's
+//            section 2; the bridge op `patrol read` counts the Worker rows kept.
 //   take     a patroller's creature walking within InterceptRadiusM of that target goes into its lift's line (TakePatroller), hidden until
-//            BoardAt (past the closing, later by the longest other ride to the same trails).
+//            its BoardAt (PatrolSweepRules: the sweep start less its shortest ride), then it boards ahead of the public line. One take
+//            per pass.
 //   sweep    at a top the carrier asks PickTrail (the hardest unswept open trail there); near the trail's end NoteTrailEnd marks it swept
-//            and answers the lap question. The trail reads as swept for the rest of the day (IsSwept, the bridge, the log).
-//   watch    a patroller not taken by the closing + BoardWindowHours is let go (its vanilla trip goes on: it reaches the building and vanilla
-//            sends it back to work or home); one still in line then is released at its station. A patroller off every vehicle is done.
-//   day      the Before phase (the morning) resets the area. One summary line per area and day when its sweep ends.
+//            and answers the lap question (the lap must end by the closing + LapEndHours). The trail reads as swept for the rest of the day.
+//   watch    a patroller not taken by its BoardEnd is let go (its vanilla trip goes on); one still in line then leaves through the line
+//            pass (ReleasePatroller marks it; the custody core releases it within its budget). A patroller off every vehicle is done.
+//   day      the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
+//            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00
+//            closing, Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent (slot 13 FAIL 1).
 // Phase: Modification4B, BEFORE SkiRiderSystem (Mod.cs): the line seat (Board) is the custody core's structural write and lands in the
-// phase of the arrival intercept. Main thread, EntityManager, one pass per PassFrames simulation frames; the call (a structural change per
-// patroller) runs once per area and day. Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
+// phase of the arrival intercept. Main thread, EntityManager, one pass per PassFrames simulation frames, at most ONE structural write
+// per pass (a clock-out or a take). The pass cost is measured; passes over PassBudgetMs are counted ([sweep] line, `patrol read`).
+// Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
 // LOG DISCIPLINE: "Patrol" lines: armed per load, one [call] line per area and day (or the reason there is none), one [sweep] summary per
 // area and day, an EXCEPTION line that stops the system for the load.
 
@@ -46,30 +53,49 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiPatrolSweepSystem : GameSystemBase
     {
         private const int PassFrames = 64;
+        /// <summary>The pass budget (ms): a pass above it is counted (r20: slot 13 measured 20.6-23.1 ms in one pass).</summary>
+        internal const double PassBudgetMs = 1.0;
 
         /// <summary>The live instance for the carrier hooks. Null before OnCreate and after OnDestroy.</summary>
         internal static SkiPatrolSweepSystem Current { get; private set; }
 
         private enum Stage : byte { Called = 0, Taken = 1, Done = 2, Lost = 3 }
 
+        /// <summary>r20: the call's slices, one per pass (Plan, then one lift top per pass, the staff pick, one clock-out per pass).</summary>
+        private enum CallStep : byte { None = 0, Runs = 1, Staff = 2, Send = 3, Done = 4 }
+
         private sealed class Patroller
         {
             public Entity Citizen, Body, Sign, Carrier, Base, Target, Trail;
-            public uint BoardAt;
+            public uint BoardAt, BoardEnd;
             public Stage Stage;
             public int Swept;
             public bool HadHome;   // the household rented a home at the call (the bridge's "home kept")
             public string Why;     // Lost / Done reason (the bridge)
         }
 
+        private struct Send
+        {
+            public Entity Citizen, Base, Target;
+            public uint BoardAt;
+        }
+
         private sealed class Area
         {
             public Entity Sign, Carrier;
             public bool Called, Summarized;
-            public int Jobs, OnDuty, Sent, Lifts, OpenTrails;
-            public uint Closing, BoardEnd, SweepEnd;
-            public double CloseHour;
+            public int Jobs, OnDuty, Sent, Lifts, OpenTrails, Staff;
+            public uint Closing, CallFrame, SweepStart, LapEnd, HardEnd;
+            public double CloseHour, CallHour = double.NaN, PlanClose = double.NaN;
             public string Skip;
+            // the sliced call (r20)
+            public CallStep Step;
+            public int NextLift, NextSend;
+            public readonly List<Entity> Bases = new List<Entity>(8), Tops = new List<Entity>(8);
+            public readonly List<int> Plan = new List<int>(8);                 // indices into Bases / Tops: the lifts that take riders
+            public readonly List<List<Entity>> RunsAt = new List<List<Entity>>(8);
+            public readonly List<Send> Sends = new List<Send>(4);
+            public readonly StringBuilder Log = new StringBuilder();
         }
 
         private sealed class TrailDay
@@ -92,7 +118,7 @@ namespace SkiResortMod.Systems
         private bool m_Armed, m_Disabled;
         private uint m_LastPass;
         private double m_CostMaxMs, m_CallMaxMs;
-        private int m_Calls, m_Sent, m_TakenTotal, m_SweptTotal, m_Lost;
+        private int m_Calls, m_Sent, m_TakenTotal, m_SweptTotal, m_Lost, m_Passes, m_OverBudget;
 
         private readonly Dictionary<Entity, Area> m_Areas = new Dictionary<Entity, Area>();
         private readonly Dictionary<Entity, Patroller> m_ByCitizen = new Dictionary<Entity, Patroller>();
@@ -105,6 +131,7 @@ namespace SkiResortMod.Systems
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_Lodges = new List<SkiResortAttractivenessSystem.LodgeInfo>(8);
         private readonly List<PatrolTrailState> m_StateScratch = new List<PatrolTrailState>(16);
         private readonly List<int> m_IdScratch = new List<int>(16);
+        private readonly List<float> m_LenScratch = new List<float>(16);
 
         protected override void OnCreate()
         {
@@ -135,10 +162,12 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_LastPass = 0;
             m_CostMaxMs = m_CallMaxMs = 0.0;
-            m_Calls = m_Sent = m_TakenTotal = m_SweptTotal = m_Lost = 0;
+            m_Calls = m_Sent = m_TakenTotal = m_SweptTotal = m_Lost = m_Passes = m_OverBudget = 0;
             if (m_Armed)
                 Mod.Log.Info("Patrol [armed]: the sweep calls the on-duty patrol staff " +
-                             $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's closing; the day state is memory only");
+                             $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's first patrol boarding (at most " +
+                             $"{PatrolSweepRules.MaxCallLeadHours:0.##} h before its closing); patrollers board ahead of the line; the day state is " +
+                             $"memory only and resets at {PatrolSweepRules.ResetHour:00}:00");
         }
 
         private void Forget()
@@ -171,6 +200,9 @@ namespace SkiResortMod.Systems
                 Forget();
             }
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_Passes++;
+            if (ms > PassBudgetMs)
+                m_OverBudget++;
             if (ms > m_CostMaxMs)
                 m_CostMaxMs = ms;
         }
@@ -181,31 +213,74 @@ namespace SkiResortMod.Systems
         {
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             m_SkiDays.CopyAreaSigns(m_Signs);
+            bool heavy = false;   // one call slice per pass over all areas
             foreach (Entity sign in m_Signs)
             {
-                bool night = m_SkiDays.TryNightRunOpen(sign, out bool n) && n;
-                double close = SkiDayRules.CloseHourOf(night);
-                PatrolPhase phase = PatrolSweepRules.PhaseOf(hour, close);
                 if (!m_Areas.TryGetValue(sign, out Area area))
                     m_Areas[sign] = area = new Area { Sign = sign };
+                bool night = m_SkiDays.TryNightRunOpen(sign, out bool n) && n;
+                double close = area.Called ? area.CloseHour : SkiDayRules.CloseHourOf(night);
+                double callHour = area.Called ? area.CallHour : PlanCallHour(area, sign, hour, close);
+                PatrolPhase phase = PatrolSweepRules.PhaseOf(hour, close, callHour);
                 if (phase == PatrolPhase.Before)
                 {
                     if (area.Called || area.Skip != null)
+                    {
+                        if (area.Called && !area.Summarized)
+                            EndSweep(area, now, "the day's reset");
                         ResetArea(area);
+                    }
                     continue;
                 }
-                if (phase == PatrolPhase.Call && !area.Called && area.Skip == null)
+                if (area.Skip == null && area.Step != CallStep.Done && (area.Called || phase == PatrolPhase.Call) && !heavy)
                 {
                     long t0 = Stopwatch.GetTimestamp();
-                    Call(area, close, night, now);
+                    area.CallHour = callHour;
+                    CallSlice(area, close, night, now);
+                    heavy = true;
                     double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                     if (ms > m_CallMaxMs)
                         m_CallMaxMs = ms;
                 }
-                if (phase == PatrolPhase.Done && area.Called && !area.Summarized)
-                    Summarize(area, now);
+                if (phase == PatrolPhase.Sweep && area.Called && area.Step == CallStep.Done && !area.Summarized &&
+                    PatrolSweepRules.SweepOver(now, area.HardEnd, OutOf(area.Sign)))
+                    EndSweep(area, now, "the sweep's hard end");
             }
             Watch(now);
+        }
+
+        /// <summary>The area's call hour (PatrolSweepRules.CallHourOf), planned once a day from MaxCallLeadHours before the closing (again
+        /// when the closing moves: a night run opened or closed). Before that: the latest call hour (the phase reads Before anyway).</summary>
+        private double PlanCallHour(Area area, Entity sign, double hour, double close)
+        {
+            if (!double.IsNaN(area.CallHour) && area.PlanClose == close)
+                return area.CallHour;
+            if (!(hour >= close - PatrolSweepRules.MaxCallLeadHours) || hour >= close)
+                return close - PatrolSweepRules.CallLeadHours;
+            m_Riders.CopyLiftPairs(m_Bases, m_Tops);
+            uint longest = 0;
+            for (int i = 0; i < m_Bases.Count; i++)
+            {
+                if (!m_Charge.TryGetLift(m_Bases[i], m_Tops[i], out SkiLiftChargeSystem.LiftCharge charge) || charge.Sign != sign ||
+                    !m_Riders.PatrolLiftOpen(m_Bases[i]))
+                    continue;
+                uint ride = m_Riders.RideFramesAtBase(m_Bases[i]);
+                if (ride > longest)
+                    longest = ride;
+            }
+            area.PlanClose = close;
+            area.CallHour = PatrolSweepRules.CallHourOf(close, longest / SkiDayRules.FramesPerHour);
+            return area.CallHour;
+        }
+
+        /// <summary>The area's patrollers still out (called or taken).</summary>
+        private int OutOf(Entity sign)
+        {
+            int n = 0;
+            foreach (Patroller p in m_ByCitizen.Values)
+                if (p.Sign == sign && (p.Stage == Stage.Called || p.Stage == Stage.Taken))
+                    n++;
+            return n;
         }
 
         private void ResetArea(Area area)
@@ -229,12 +304,48 @@ namespace SkiResortMod.Systems
             m_Areas[area.Sign] = new Area { Sign = area.Sign };
         }
 
-        // ================================================================ the call
+        /// <summary>The sweep ends for the area: every patroller still out finishes (one in line leaves through the line pass, one on a
+        /// chair or a ski carrier rides on as a plain rider, one not taken goes on with its vanilla trip), then the summary.</summary>
+        private void EndSweep(Area area, uint now, string why)
+        {
+            m_Scratch.Clear();
+            foreach (Patroller p in m_ByCitizen.Values)
+                if (p.Sign == area.Sign && (p.Stage == Stage.Called || p.Stage == Stage.Taken))
+                    m_Scratch.Add(p);
+            foreach (Patroller p in m_Scratch)
+            {
+                if (p.Stage == Stage.Called)
+                {
+                    Finish(p, Stage.Lost, "not at the lift by " + why);
+                    continue;
+                }
+                if (!(m_Riders.PatrolInLine(p.Body) && m_Riders.ReleasePatroller(p.Body)))
+                    m_Riders.EndPatrol(p.Body);
+                Finish(p, Stage.Done, "still out at " + why + " (a plain rider from then)");
+            }
+            Summarize(area, now);
+        }
 
-        private void Call(Area area, double closeHour, bool night, uint now)
+        // ================================================================ the call (sliced, r20)
+
+        /// <summary>One slice of the area's call (CallStep): the plan, one lift top's open runs, the staff pick, one clock-out.</summary>
+        private void CallSlice(Area area, double closeHour, bool night, uint now)
+        {
+            switch (area.Step)
+            {
+                case CallStep.None: CallPlan(area, closeHour, night, now); break;
+                case CallStep.Runs: CallRuns(area); break;
+                case CallStep.Staff: CallStaff(area, now); break;
+                case CallStep.Send: CallSend(area, now); break;
+            }
+        }
+
+        private void CallPlan(Area area, double closeHour, bool night, uint now)
         {
             area.Called = true;
             area.CloseHour = closeHour;
+            area.CallFrame = now;
+            area.Step = CallStep.Runs;
             EntityManager em = EntityManager;
             Entity sign = area.Sign;
             if (!SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing))
@@ -243,8 +354,8 @@ namespace SkiResortMod.Systems
                 return;
             }
             area.Closing = closing;
-            area.BoardEnd = closing + PatrolSweepRules.Frames(PatrolSweepRules.BoardWindowHours);
-            area.SweepEnd = closing + PatrolSweepRules.Frames(PatrolSweepRules.SweepWindowHours);
+            area.LapEnd = closing + PatrolSweepRules.Frames(PatrolSweepRules.LapEndHours);
+            area.HardEnd = closing + PatrolSweepRules.Frames(PatrolSweepRules.HardEndHours);
             area.Jobs = PatrolJobsOf(sign);
             if (area.Jobs <= 0)
             {
@@ -257,42 +368,58 @@ namespace SkiResortMod.Systems
                 SkipArea(area, "no staff carrier");
                 return;
             }
-            // The lifts of this area that take riders now, and the open trails at their tops.
-            m_Riders.CopyLiftPairs(m_Bases, m_Tops);
-            var lifts = new List<int>();
-            var trailsAt = new List<int>();
-            var runsAt = new List<List<Entity>>();
-            for (int i = 0; i < m_Bases.Count; i++)
+            // The lifts of this area that take riders now; their tops' open runs come one per pass (CallRuns).
+            m_Riders.CopyLiftPairs(area.Bases, area.Tops);
+            for (int i = 0; i < area.Bases.Count; i++)
             {
-                m_TopOfBase[m_Bases[i]] = m_Tops[i];
-                if (!m_Charge.TryGetLift(m_Bases[i], m_Tops[i], out SkiLiftChargeSystem.LiftCharge charge) || charge.Sign != sign ||
-                    !m_Riders.PatrolLiftOpen(m_Bases[i]))
-                    continue;
+                m_TopOfBase[area.Bases[i]] = area.Tops[i];
+                if (m_Charge.TryGetLift(area.Bases[i], area.Tops[i], out SkiLiftChargeSystem.LiftCharge charge) && charge.Sign == sign &&
+                    m_Riders.PatrolLiftOpen(area.Bases[i]))
+                    area.Plan.Add(i);
+            }
+            if (area.Plan.Count == 0)
+                SkipArea(area, "no lift takes riders");
+        }
+
+        private void CallRuns(Area area)
+        {
+            if (area.NextLift < area.Plan.Count)
+            {
+                int i = area.Plan[area.NextLift++];
                 var runs = new List<Entity>();
-                m_Carriers.CopyOpenRunsAt(m_Tops[i], runs);
-                lifts.Add(i);
-                trailsAt.Add(runs.Count);
-                runsAt.Add(runs);
+                m_Carriers.CopyOpenRunsAt(area.Tops[i], runs);
+                area.RunsAt.Add(runs);
                 foreach (Entity run in runs)
                     if (!m_Trails.ContainsKey(run))
-                        m_Trails[run] = new TrailDay { Sign = sign, Top = m_Tops[i], State = PatrolTrailState.Unswept };
+                        m_Trails[run] = new TrailDay { Sign = area.Sign, Top = area.Tops[i], State = PatrolTrailState.Unswept };
             }
-            area.Lifts = lifts.Count;
-            area.OpenTrails = CountTrails(sign);
+            if (area.NextLift < area.Plan.Count)
+                return;
+            int withTrails = 0;
+            foreach (List<Entity> r in area.RunsAt)
+                if (r.Count > 0)
+                    withTrails++;
+            area.Lifts = withTrails;
+            area.OpenTrails = CountTrails(area.Sign);
             if (area.OpenTrails == 0)
             {
-                SkipArea(area, lifts.Count == 0 ? "no lift takes riders" : "no open trail at a lift top");
+                SkipArea(area, "no open trail at a lift top");
                 return;
             }
-            // The carrier's staff on duty, ranked.
+            area.Step = CallStep.Staff;
+        }
+
+        private void CallStaff(Area area, uint now)
+        {
+            EntityManager em = EntityManager;
+            // The carrier's staff on duty, ranked (reads only).
             var staff = new List<Entity>();
             var ranks = new List<uint>();
             var ids = new List<int>();
-            // copied first: SendOut's structural changes below invalidate the buffer
             DynamicBuffer<Employee> employees = em.GetBuffer<Employee>(area.Carrier, true);
-            int staffCount = employees.Length;
-            var workers = new List<Entity>(staffCount);
-            for (int i = 0; i < staffCount; i++)
+            area.Staff = employees.Length;
+            var workers = new List<Entity>(area.Staff);
+            for (int i = 0; i < area.Staff; i++)
                 workers.Add(employees[i].m_Worker);
             foreach (Entity c in workers)
             {
@@ -307,47 +434,101 @@ namespace SkiResortMod.Systems
             PatrolSweepRules.Pick(ranks, ids, area.Jobs, picked);
             if (picked.Count == 0)
             {
-                SkipArea(area, $"none of the {staffCount} staff is on duty");
+                SkipArea(area, $"none of the {area.Staff} staff is on duty");
                 return;
             }
-            int[] perLift = new int[lifts.Count];
-            PatrolSweepRules.Spread(trailsAt, picked.Count, perLift);
+            var trailsAt = new List<int>(area.Plan.Count);
+            var trailIds = new List<IReadOnlyList<int>>(area.Plan.Count);
+            foreach (List<Entity> r in area.RunsAt)
+            {
+                trailsAt.Add(r.Count);
+                var idsAt = new List<int>(r.Count);
+                foreach (Entity run in r)
+                    idsAt.Add(run.Index);
+                trailIds.Add(idsAt);
+            }
+            int[] perLift = new int[area.Plan.Count];
+            PatrolSweepRules.Spread(trailIds, picked.Count, perLift);
             int next = 0;
-            var log = new StringBuilder();
-            for (int k = 0; k < lifts.Count; k++)
+            for (int k = 0; k < area.Plan.Count; k++)
             {
                 if (perLift[k] == 0)
                     continue;
-                Entity b = m_Bases[lifts[k]];
-                Entity target = TargetNear(sign, area.Carrier, b);
+                Entity b = area.Bases[area.Plan[k]];
+                Entity target = TargetNear(area.Sign, area.Carrier, b);
                 if (target == Entity.Null)
                 {
-                    log.Append($" lift {b.Index}: no road lodge or sign to walk to;");
+                    area.Log.Append($" lift {b.Index}: no road lodge or sign to walk to;");
                     continue;
                 }
-                uint boardAt = PatrolSweepRules.BoardAt(closing, m_Riders.RideFramesAtBase(b), LongestOtherRide(k, lifts, runsAt));
-                int sent = 0;
+                uint sweepStart = PatrolSweepRules.SweepStartAt(area.Closing, LongestRideToSameTrails(area, k));
+                uint boardAt = PatrolSweepRules.BoardAt(sweepStart, m_Riders.ShortestRideFramesAt(b));
+                if (area.SweepStart == 0 || SkiLiftDayRules.AtOrAfter(sweepStart, area.SweepStart))
+                    area.SweepStart = sweepStart;
+                int planned = 0;
                 for (int j = 0; j < perLift[k] && next < picked.Count; j++)
                 {
-                    Entity citizen = staff[picked[next++]];
-                    if (!SendOut(citizen, target))
-                        continue;
-                    m_ByCitizen[citizen] = new Patroller
-                    {
-                        Citizen = citizen, Sign = sign, Carrier = area.Carrier, Base = b, Target = target, BoardAt = boardAt,
-                        Stage = Stage.Called, HadHome = HasHome(citizen),
-                    };
-                    sent++;
+                    area.Sends.Add(new Send { Citizen = staff[picked[next++]], Base = b, Target = target, BoardAt = boardAt });
+                    planned++;
                 }
-                area.Sent += sent;
-                log.Append($" lift {b.Index} ({trailsAt[k]} open trails): {sent} to {Name(target)}, boarding from " +
-                           $"{ClockOf(now, boardAt)};");
+                area.Log.Append($" lift {b.Index} ({trailsAt[k]} open trails): {planned} to {Name(target)}, boarding from " +
+                                $"{ClockOf(now, boardAt)} ahead of the line, sweep from {ClockOf(now, sweepStart)};");
             }
+            area.Step = CallStep.Send;
+            if (area.Sends.Count == 0)
+                CallSend(area, now);   // nothing to clock out: the [call] line now
+        }
+
+        /// <summary>One clock-out per pass (the structural write); the [call] line after the last.</summary>
+        private void CallSend(Area area, uint now)
+        {
+            if (area.NextSend < area.Sends.Count)
+            {
+                Send s = area.Sends[area.NextSend++];
+                if (SendOut(s.Citizen, s.Target))
+                {
+                    m_ByCitizen[s.Citizen] = new Patroller
+                    {
+                        Citizen = s.Citizen, Sign = area.Sign, Carrier = area.Carrier, Base = s.Base, Target = s.Target, BoardAt = s.BoardAt,
+                        BoardEnd = PatrolSweepRules.BoardEnd(s.BoardAt, now), Stage = Stage.Called, HadHome = HasHome(s.Citizen),
+                    };
+                    area.Sent++;
+                }
+            }
+            if (area.NextSend < area.Sends.Count)
+                return;
+            area.Step = CallStep.Done;
             m_Calls++;
             m_Sent += area.Sent;
-            Mod.Log.Info($"Patrol [call] area {Name(sign)}: {area.Jobs} patrol jobs on {Name(area.Carrier)}, {area.OnDuty} of " +
-                         $"{staffCount} staff on duty, {area.Sent} called; {area.OpenTrails} open trails at {area.Lifts} lift tops; closing " +
-                         $"{ClockOf(now, closing)};{log} at frame {now}");
+            Mod.Log.Info($"Patrol [call] area {Name(area.Sign)}: {area.Jobs} patrol jobs on {Name(area.Carrier)}, {area.OnDuty} of " +
+                         $"{area.Staff} staff on duty, {area.Sent} called of {area.Sends.Count} picked; {area.OpenTrails} open trails at {area.Lifts} " +
+                         $"lift tops; closing {ClockOf(now, area.Closing)}, laps end by {ClockOf(now, area.LapEnd)}, hard end " +
+                         $"{ClockOf(now, area.HardEnd)};{area.Log} at frame {now}");
+        }
+
+        /// <summary>The longest ride (as the boarding rule reads it: RideFramesAtBase) of the planned lifts whose tops offer any trail lift
+        /// <paramref name="k"/>'s top offers, lift k included: the last public skier on those trails arrives by its LastPublicArrival.</summary>
+        private uint LongestRideToSameTrails(Area area, int k)
+        {
+            uint longest = m_Riders.RideFramesAtBase(area.Bases[area.Plan[k]]);
+            for (int o = 0; o < area.Plan.Count; o++)
+            {
+                if (o == k)
+                    continue;
+                bool shares = false;
+                foreach (Entity run in area.RunsAt[o])
+                    if (area.RunsAt[k].Contains(run))
+                    {
+                        shares = true;
+                        break;
+                    }
+                if (!shares)
+                    continue;
+                uint ride = m_Riders.RideFramesAtBase(area.Bases[area.Plan[o]]);
+                if (ride > longest)
+                    longest = ride;
+            }
+            return longest;
         }
 
         private void SkipArea(Area area, string why)
@@ -455,29 +636,6 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>The longest ride of the other planned lifts whose tops offer any trail lift <paramref name="k"/>'s top offers.</summary>
-        private uint LongestOtherRide(int k, List<int> lifts, List<List<Entity>> runsAt)
-        {
-            uint longest = 0;
-            for (int o = 0; o < lifts.Count; o++)
-            {
-                if (o == k)
-                    continue;
-                bool shares = false;
-                foreach (Entity run in runsAt[o])
-                    if (runsAt[k].Contains(run))
-                    {
-                        shares = true;
-                        break;
-                    }
-                if (!shares)
-                    continue;
-                uint ride = m_Riders.RideFramesAtBase(m_Bases[lifts[o]]);
-                if (ride > longest)
-                    longest = ride;
-            }
-            return longest;
-        }
 
         private int CountTrails(Entity sign)
         {
@@ -497,18 +655,20 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             m_Scratch.Clear();
             m_Scratch.AddRange(m_ByCitizen.Values);
+            bool took = false;   // one take (a structural seat) per pass
             foreach (Patroller p in m_Scratch)
             {
                 if (p.Stage == Stage.Done || p.Stage == Stage.Lost)
                     continue;
-                m_Areas.TryGetValue(p.Sign, out Area area);
-                uint boardEnd = area != null ? area.BoardEnd : now;
                 if (p.Stage == Stage.Called)
                 {
-                    if (TryTake(p, now))
+                    if (!took && TryTake(p, now))
+                    {
+                        took = true;
                         continue;
-                    if (SkiLiftDayRules.AtOrAfter(now, boardEnd))
-                        Finish(p, Stage.Lost, "not at the lift by the board window (its trip goes on as vanilla's)");
+                    }
+                    if (SkiLiftDayRules.AtOrAfter(now, p.BoardEnd))
+                        Finish(p, Stage.Lost, "not at the lift by its board window (its trip goes on as vanilla's)");
                     continue;
                 }
                 // Taken: in custody until it is off every vehicle
@@ -523,8 +683,8 @@ namespace SkiResortMod.Systems
                     Finish(p, Stage.Done, p.Swept > 0 ? "released after the sweep" : "released");
                     continue;
                 }
-                if (SkiLiftDayRules.AtOrAfter(now, boardEnd) && m_Riders.PatrolInLine(c) && m_Riders.ReleasePatroller(c))
-                    Finish(p, Stage.Done, "still in line at the board window (lift held or closed)");
+                if (SkiLiftDayRules.AtOrAfter(now, p.BoardEnd) && m_Riders.PatrolInLine(c) && m_Riders.ReleasePatroller(c))
+                    Finish(p, Stage.Done, "still in line at its board window (lift held or closed): it leaves through the line pass");
             }
         }
 
@@ -594,8 +754,9 @@ namespace SkiResortMod.Systems
                     lost++;
             }
             Mod.Log.Info($"Patrol [sweep] area {Name(area.Sign)}: {swept} of {swept + unswept} open trails swept ({closed} closed since the call, " +
-                         $"not swept) by {patrollers} patrollers ({done} done, {lost} never reached the lift); pass cost max {m_CostMaxMs:0.###} ms, " +
-                         $"call max {m_CallMaxMs:0.###} ms at frame {now}");
+                         $"not swept) by {patrollers} patrollers ({done} done, {lost} never reached the lift); sweep from " +
+                         $"{ClockOf(now, area.SweepStart)}, over at {ClockOf(now, now)}; pass cost max {m_CostMaxMs:0.###} ms, " +
+                         $"{m_OverBudget} of {m_Passes} passes over {PassBudgetMs:0.#} ms, call slice max {m_CallMaxMs:0.###} ms at frame {now}");
         }
 
         // ================================================================ the carrier's questions (main thread)
@@ -651,7 +812,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Near a run's end: a patroller's claimed trail is swept now. True = another lap at <paramref name="bottom"/>
-        /// (PatrolSweepRules.AnotherLap: an unswept open trail at that lift's top, the window open, its share not used up).</summary>
+        /// (PatrolSweepRules.AnotherLap: an unswept open trail at that lift's top, the lap (the ride up and the longest such trail at the
+        /// sweep pace) ending by the closing + LapEndHours, its share not used up).</summary>
         internal bool NoteTrailEnd(Entity creature, Entity run, Entity bottom, bool accepts)
         {
             if (!m_ByCreature.TryGetValue(creature, out Patroller p) || p.Stage != Stage.Taken)
@@ -669,14 +831,22 @@ namespace SkiResortMod.Systems
             if (bottom == Entity.Null || !m_Areas.TryGetValue(p.Sign, out Area area) || !m_TopOfBase.TryGetValue(bottom, out Entity top))
                 return false;
             bool unswept = false;
-            m_Carriers.CopyOpenRunsAt(top, m_Runs);
-            foreach (Entity r in m_Runs)
-                if (!m_Trails.TryGetValue(r, out TrailDay td) || td.State == PatrolTrailState.Unswept || td.State == PatrolTrailState.Closed)
-                {
-                    unswept = true;
-                    break;
-                }
-            return PatrolSweepRules.AnotherLap(p.Swept, now, area.SweepEnd, unswept, accepts);
+            float longest = 0f;
+            m_Carriers.CopyOpenRunsAt(top, m_Runs, null, m_LenScratch);
+            for (int i = 0; i < m_Runs.Count; i++)
+            {
+                Entity r = m_Runs[i];
+                if (m_Trails.TryGetValue(r, out TrailDay td) && td.State != PatrolTrailState.Unswept && td.State != PatrolTrailState.Closed)
+                    continue;
+                unswept = true;
+                if (i < m_LenScratch.Count && m_LenScratch[i] > longest)
+                    longest = m_LenScratch[i];
+            }
+            uint lap = m_Riders.RideFramesAtBase(bottom) + PatrolSweepRules.DescentFrames(longest);
+            bool again = PatrolSweepRules.AnotherLap(p.Swept, now, lap, area.LapEnd, unswept, accepts);
+            if (!again)
+                m_Riders.EndPatrol(creature);   // home at the bottom: no priority left
+            return again;
         }
 
         /// <summary>The trail was swept today (memory only; false after a load or for an unknown trail).</summary>
@@ -718,11 +888,15 @@ namespace SkiResortMod.Systems
                 first = false;
                 sb.Append("{\"sign\":\"").Append(Name(a.Sign)).Append("\",\"carrier\":\"").Append(Name(a.Carrier)).Append('"')
                   .Append(",\"called\":").Append(a.Called ? "true" : "false")
+                  .Append(",\"step\":\"").Append(a.Step).Append('"')
                   .Append(",\"skip\":").Append(a.Skip == null ? "null" : "\"" + a.Skip + "\"")
                   .Append(",\"closeHour\":").Append(a.CloseHour.ToString("0.##", CultureInfo.InvariantCulture))
+                  .Append(",\"callHour\":").Append(double.IsNaN(a.CallHour) ? "null" : a.CallHour.ToString("0.###", CultureInfo.InvariantCulture))
                   .Append(",\"jobs\":").Append(a.Jobs).Append(",\"onDuty\":").Append(a.OnDuty).Append(",\"sent\":").Append(a.Sent)
                   .Append(",\"lifts\":").Append(a.Lifts).Append(",\"openTrailsAtCall\":").Append(a.OpenTrails)
-                  .Append(",\"closing\":").Append(a.Closing).Append(",\"sweepEnd\":").Append(a.SweepEnd).Append('}');
+                  .Append(",\"closing\":").Append(a.Closing).Append(",\"sweepStart\":").Append(a.SweepStart)
+                  .Append(",\"lapEnd\":").Append(a.LapEnd).Append(",\"hardEnd\":").Append(a.HardEnd)
+                  .Append(",\"summarized\":").Append(a.Summarized ? "true" : "false").Append('}');
             }
             sb.Append("],\"patrollers\":[");
             first = true;
@@ -741,7 +915,8 @@ namespace SkiResortMod.Systems
                 sb.Append("{\"citizen\":\"").Append(Name(p.Citizen)).Append("\",\"creature\":\"").Append(Name(p.Body))
                   .Append("\",\"stage\":\"").Append(p.Stage).Append("\",\"base\":\"").Append(Name(p.Base))
                   .Append("\",\"target\":\"").Append(Name(p.Target)).Append("\",\"trail\":\"").Append(Name(p.Trail))
-                  .Append("\",\"swept\":").Append(p.Swept).Append(",\"boardAt\":").Append(p.BoardAt)
+                  .Append("\",\"swept\":").Append(p.Swept).Append(",\"boardAt\":").Append(p.BoardAt).Append(",\"boardEnd\":").Append(p.BoardEnd)
+                  .Append(",\"inLine\":").Append(p.Body != Entity.Null && m_Riders.PatrolInLine(p.Body) ? "true" : "false")
                   .Append(",\"workerKept\":").Append(worker ? "true" : "false")
                   .Append(",\"hadHome\":").Append(p.HadHome ? "true" : "false").Append(",\"home\":").Append(home ? "true" : "false")
                   .Append(",\"why\":").Append(p.Why == null ? "null" : "\"" + p.Why + "\"").Append('}');
@@ -762,6 +937,7 @@ namespace SkiResortMod.Systems
               .Append(",\"calls\":").Append(m_Calls).Append(",\"sent\":").Append(m_Sent).Append(",\"taken\":").Append(m_TakenTotal)
               .Append(",\"swept\":").Append(m_SweptTotal).Append(",\"lost\":").Append(m_Lost)
               .Append(",\"costMaxMs\":").Append(m_CostMaxMs.ToString("0.####", CultureInfo.InvariantCulture))
+              .Append(",\"passes\":").Append(m_Passes).Append(",\"passesOverBudget\":").Append(m_OverBudget)
               .Append(",\"callMaxMs\":").Append(m_CallMaxMs.ToString("0.####", CultureInfo.InvariantCulture))
               .Append(",\"riders\":{").Append(m_Riders.PatrolCountsJson()).Append("},\"carriers\":{").Append(m_Carriers.PatrolCountsJson())
               .Append("},\"frame\":").Append(now).Append('}');

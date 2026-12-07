@@ -140,6 +140,7 @@ namespace SkiResortMod.Systems
             // On the line anchor it is in line once ReadyAt has passed (before: walking or skiing down, hidden); Leaving = on its way back
             // to the lodge, hidden, released there at ReadyAt. Deadline = its Leisure's last frame (the area's closing).
             public bool Day, Leaving;
+            public bool Patrol;       // (r20) a sweep patroller in custody: it boards ahead of the line (BoardFrom). Memory only
             public uint ReadyAt, Deadline;
             public uint BoardedAt;    // (T-L2) the frame it boarded its current lift carrier, 0 = unknown (adopted, or not on a carrier)
             public bool HomeWait;     // (T335) a family member going home: it stands in the corral until its party is complete, never boards
@@ -973,7 +974,8 @@ namespace SkiResortMod.Systems
             }
             // T335: families stand together (party key) and board one carrier when they fit, after their regroup (SkiRiderSystem.PartyLine.cs)
             PartyLineKeys(m_Scratch);
-            m_Scratch.Sort((a, b) => CompareLine(a, b, true));
+            // r20 (test slot 13): a sweep patroller boards ahead of the public line (the staff lane), then the line order
+            m_Scratch.Sort((a, b) => a.Patrol != b.Patrol ? (a.Patrol ? -1 : 1) : CompareLine(a, b, true));
             EnsureTagged(v, KindOf(loop));
             PlanPartySeats(loop.Base, used, seats, now);
             m_BoardedScratch.Clear();

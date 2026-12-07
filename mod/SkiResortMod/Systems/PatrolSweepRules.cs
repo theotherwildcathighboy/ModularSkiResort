@@ -1,22 +1,32 @@
 // Pure rules of the ski patrol sweep at closing (1.1 T319, docs/research/1.1/R18-PATROL-REPORT.md, RESORT-LIFE-RESEARCH.md section 1).
-// SkiPatrolSweepSystem applies them; the carrier side is SkiCarrierSystem.Patrol.cs; tests/LiftBatch PatrolSweepTests (PS-1..PS-9) pins them.
+// SkiPatrolSweepSystem applies them; the carrier side is SkiCarrierSystem.Patrol.cs; tests/LiftBatch PatrolSweepTests (PS-*) pins them.
 //   who      the patrol buildings carry no Workplace: their jobs ride on the area's carrier (the Welcome Sign or the carrier road lodge,
 //            MountainJobsRules). "Patrollers" are attribution: of the carrier's staff ON DUTY at the call (at the workplace, TravelPurpose
 //            Working, nothing else going on: OnDuty), the P with the lowest RankOf, P = the SignJobs of the area's live patrol buildings.
-//   call     CallLeadHours before the area's closing (16:30, 21:00 with an open night run). The sweep is the vanilla clock-out plus one
-//            vanilla trip (the spike verdict, report section 2): TravelPurpose Working removed (what WorkerSystem's shift-end job does) and one
-//            TripNeeded to a building at the lift's base. Nothing else on the citizen is written: job, home and pay stay (Worker, household,
-//            PayWageSystem reads Worker only).
-//   spread   the patrollers go to the lifts whose tops offer open trails: one per such lift first (most trails first), the rest by the
-//            largest trails / (patrollers + 1) (D'Hondt), never more patrollers than trails at a lift.
-//   order    a patroller boards after the closing (BoardAt: closing + 1, and later by the longest ride of any other lift whose top offers the
-//            same trails, so no skier from another lift reaches that top after it) and skis at SweepSpeedMps, never faster than the slowest
-//            skier (LiftBatch PS-SPEED): no skier is behind the sweep on its trail.
+//   call     CallLeadHours before the area's first patrol boarding (CallHourOf: the longest ride of the area's lifts sets it), never
+//            earlier than MaxCallLeadHours and never later than CallLeadHours before the closing (16:30, 21:00 with an open night run). The
+//            sweep is the vanilla clock-out plus one vanilla trip (the spike verdict, report section 2): TravelPurpose Working removed (what
+//            WorkerSystem's shift-end job does) and one TripNeeded to a building at the lift's base. Nothing else on the citizen is written:
+//            job, home and pay stay (Worker, household, PayWageSystem reads Worker only).
+//   spread   the patrollers go to the lifts whose tops offer open trails, over the trail ids (r20): one per group of lifts whose tops
+//            share trails first (most distinct trails first), the rest to the lift with the most trails nobody is planned for; never more
+//            patrollers than trails at a lift or distinct trails in the area (r18 counted trails per top and sent two patrollers to one
+//            pair of shared tops).
+//   order    (r20, test slot 13) a ride up takes game hours (Gully Express: 1,284 m at 2.5 m/s = 2.82 h), so the order is in ride terms. The
+//            last public skier reaches a top by LastPublicArrival (MayBoard: no day rider boards after the closing, nor when its ride ends
+//            past the closing + LastRideGraceFrames). SweepStartAt is one frame later, over every lift whose top offers the same trails.
+//            BoardAt = SweepStartAt - the patroller's own shortest ride: it boards AHEAD of the public line (the custody core seats a
+//            patroller first) and reaches the top at SweepStartAt or later, then skis at SweepSpeedMps, never faster than the slowest skier
+//            (LiftBatch PS-SPEED): no skier is behind the sweep on its trail. It may board before the closing on a long lift (the last
+//            public chair), after it on a short one (the lift keeps loading patrollers only: day riders stop at MayBoard).
+//   cap      a patroller boards by BoardEnd (its own BoardAt + BoardWindowHours) or goes back to vanilla. A lap starts only when it ends by
+//            the closing + LapEndHours; at the closing + HardEndHours every patroller still out finishes as a plain rider. The day resets at
+//            ResetHour (04:00), not at midnight: the r18 midnight reset dropped a patroller in the middle of its descent.
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
 //            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
-//            top, within MaxTrailsPerPatroller and the sweep window. Trails nobody reached stay unswept (the share when trails outnumber the
-//            sweep's laps).
-// Nothing here is saved. Pure file: System, System.Collections.Generic and Unity.Mathematics only.
+//            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
+//            sweep's laps: a lap on a long lift costs hours, so the share is the patrol's head count on most hills).
+// Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
 using System.Collections.Generic;
@@ -28,16 +38,24 @@ namespace SkiResortMod.Systems
     public enum PatrolTrailState : byte { Unswept = 0, Claimed = 1, Swept = 2, Closed = 3 }
 
     /// <summary>Where an area's day stands for the sweep.</summary>
-    public enum PatrolPhase : byte { Before = 0, Call = 1, Sweep = 2, Done = 3 }
+    public enum PatrolPhase : byte { Before = 0, Call = 1, Sweep = 2 }
 
     public static class PatrolSweepRules
     {
-        /// <summary>The call goes out this long before the area's closing (h): time for the walk from the carrier to the lift.</summary>
+        /// <summary>The call goes out this long before the area's first patrol boarding (h): time for the trip from the carrier to the lift.
+        /// Also the latest call: this long before the closing.</summary>
         public const double CallLeadHours = 0.5;
-        /// <summary>A patroller not on a chair by the closing + this (h) leaves custody (the lift held or closed for riders).</summary>
+        /// <summary>The earliest call: this long before the closing (h), however long the area's longest ride.</summary>
+        public const double MaxCallLeadHours = 4.0;
+        /// <summary>A patroller not on a chair by its BoardAt (or its arrival) + this (h) leaves the sweep (the lift held or closed).</summary>
         public const double BoardWindowHours = 1.0;
-        /// <summary>No new lap after the closing + this (h); trails not reached by then stay unswept.</summary>
-        public const double SweepWindowHours = 2.0;
+        /// <summary>A lap (the ride up again and the descent) starts only when it ends by the closing + this (h): 21:00 -> 00:00.</summary>
+        public const double LapEndHours = 3.0;
+        /// <summary>The sweep's hard end after the closing (h): every patroller still out finishes as a plain rider, the summary is written.
+        /// 21:00 -> 02:00, before ResetHour.</summary>
+        public const double HardEndHours = 5.0;
+        /// <summary>The day's reset (h): the Before phase runs from here to the call.</summary>
+        public const double ResetHour = 4.0;
         /// <summary>Trails one patroller sweeps in a day at most (laps).</summary>
         public const int MaxTrailsPerPatroller = 4;
         /// <summary>The sweep pace (m/s along the line): not above the slowest skier's line speed (SkiCarrierRules.SpeedMps[0] x 0.9 x
@@ -97,60 +115,171 @@ namespace SkiResortMod.Systems
 
         // ================================================================ spread
 
-        /// <summary>Patrollers per lift. A lift with no open trail at its top gets none. Each lift with trails gets one first (most trails
-        /// first, ties: lower index), then the rest by the largest trails / (assigned + 1), never above the lift's trail count. Returns the
-        /// patrollers placed (less than <paramref name="patrollers"/> when every lift is full). <paramref name="perLift"/> holds at least
-        /// trailsAtTop.Count entries; it is cleared first.</summary>
-        public static int Spread(IReadOnlyList<int> trailsAtTop, int patrollers, int[] perLift)
+        /// <summary>Patrollers per lift over the trails each lift's top offers (trail ids; r20: tops that share trails, Gully Express and
+        /// its neighbor on Corwen, wasted patrollers under r18's count-only spread). A lift with no open trail at its top gets none. First
+        /// one patroller per group of lifts whose tops share trails (the group with the most distinct trails first, ties: the lower lift
+        /// index), on the group's lift with the most trails nobody is planned for; then each next patroller to the lift with the most such
+        /// trails (ties: the lower index); none when every trail has a patroller. Each placed patroller plans one trail of its lift: the one
+        /// the fewest lifts offer (ties: the lower id). So never more patrollers than trails at a lift, nor than distinct trails. Returns the
+        /// patrollers placed. <paramref name="perLift"/> holds at least trailsAtTop.Count entries; it is cleared first.</summary>
+        public static int Spread(IReadOnlyList<IReadOnlyList<int>> trailsAtTop, int patrollers, int[] perLift)
         {
             int n = trailsAtTop?.Count ?? 0;
             for (int i = 0; i < n; i++)
                 perLift[i] = 0;
             int left = Math.Max(0, patrollers), placed = 0;
-            var order = new List<int>(n);
+            var offeredBy = new Dictionary<int, int>();
+            var group = new int[n];
             for (int i = 0; i < n; i++)
-                if (trailsAtTop[i] > 0)
-                    order.Add(i);
-            order.Sort((a, b) => trailsAtTop[a] != trailsAtTop[b] ? trailsAtTop[b].CompareTo(trailsAtTop[a]) : a.CompareTo(b));
-            foreach (int l in order)
             {
-                if (left == 0)
-                    return placed;
-                perLift[l] = 1;
+                group[i] = i;
+                if (trailsAtTop[i] == null)
+                    continue;
+                foreach (int t in trailsAtTop[i])
+                    offeredBy[t] = (offeredBy.TryGetValue(t, out int c) ? c : 0) + 1;
+            }
+            // groups: lifts whose tops share a trail (a tiny union-find)
+            int Root(int a)
+            {
+                while (group[a] != a)
+                    a = group[a] = group[group[a]];
+                return a;
+            }
+            var firstLift = new Dictionary<int, int>();
+            for (int i = 0; i < n; i++)
+                if (trailsAtTop[i] != null)
+                    foreach (int t in trailsAtTop[i])
+                    {
+                        if (firstLift.TryGetValue(t, out int j))
+                        {
+                            int ra = Root(i), rb = Root(j);
+                            if (ra != rb)
+                                group[Math.Max(ra, rb)] = Math.Min(ra, rb);
+                        }
+                        else
+                            firstLift[t] = i;
+                    }
+            var planned = new HashSet<int>();
+            int Free(int l)
+            {
+                int f = 0;
+                if (trailsAtTop[l] != null)
+                    foreach (int t in trailsAtTop[l])
+                        if (!planned.Contains(t))
+                            f++;
+                return f;
+            }
+            void Place(int l)
+            {
+                int best = int.MaxValue, bestBy = int.MaxValue;
+                foreach (int t in trailsAtTop[l])
+                    if (!planned.Contains(t) && (offeredBy[t] < bestBy || (offeredBy[t] == bestBy && t < best)))
+                    {
+                        best = t;
+                        bestBy = offeredBy[t];
+                    }
+                planned.Add(best);
+                perLift[l]++;
                 left--;
                 placed++;
             }
-            while (left > 0)
+            // first one per group, the group with the most distinct trails first
+            var groups = new List<int>();
+            var distinct = new Dictionary<int, HashSet<int>>();
+            for (int i = 0; i < n; i++)
             {
-                int best = -1;
-                double bestQ = -1.0;
-                foreach (int l in order)
+                if (trailsAtTop[i] == null || trailsAtTop[i].Count == 0)
+                    continue;
+                int r = Root(i);
+                if (!distinct.TryGetValue(r, out HashSet<int> set))
                 {
-                    if (perLift[l] >= trailsAtTop[l])
+                    distinct[r] = set = new HashSet<int>();
+                    groups.Add(r);
+                }
+                foreach (int t in trailsAtTop[i])
+                    set.Add(t);
+            }
+            groups.Sort((a, b) => distinct[a].Count != distinct[b].Count ? distinct[b].Count.CompareTo(distinct[a].Count) : a.CompareTo(b));
+            foreach (int g in groups)
+            {
+                if (left == 0)
+                    return placed;
+                int bestL = -1, bestF = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (Root(i) != g)
                         continue;
-                    double q = trailsAtTop[l] / (double)(perLift[l] + 1);
-                    if (q > bestQ)
+                    int f = Free(i);
+                    if (f > bestF)
                     {
-                        bestQ = q;
-                        best = l;
+                        bestF = f;
+                        bestL = i;
                     }
                 }
-                if (best < 0)
+                if (bestL >= 0)
+                    Place(bestL);
+            }
+            // then the lift with the most trails nobody is planned for
+            while (left > 0)
+            {
+                int bestL = -1, bestF = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    int f = Free(i);
+                    if (f > bestF)
+                    {
+                        bestF = f;
+                        bestL = i;
+                    }
+                }
+                if (bestL < 0)
                     break;
-                perLift[best]++;
-                left--;
-                placed++;
+                Place(bestL);
             }
             return placed;
         }
 
         // ================================================================ order
 
-        /// <summary>The first frame a patroller may board: one frame past the closing (every day rider boards by its deadline, which is
-        /// never past the closing), plus the amount by which the slowest other lift whose top offers the same trails rides longer than
-        /// this one (its last skier reaches that top no later than the patroller then).</summary>
-        public static uint BoardAt(uint closingFrame, uint ownRideFrames, uint longestOtherRideFrames) =>
-            closingFrame + 1u + (longestOtherRideFrames > ownRideFrames ? longestOtherRideFrames - ownRideFrames : 0u);
+        /// <summary>The latest frame a public (day) skier reaches the top of a lift whose ride takes <paramref name="rideFrames"/>: MayBoard
+        /// lets the last one board at min(closing, closing + LastRideGraceFrames - ride), so it arrives by closing + min(ride, grace).</summary>
+        public static uint LastPublicArrival(uint closingFrame, uint rideFrames) =>
+            closingFrame + math.min(rideFrames, SkiLiftDayRules.LastRideGraceFrames);
+
+        /// <summary>The first frame a patroller may start down a trail: one frame past the last public arrival at any top that offers it
+        /// (<paramref name="longestPublicRideFrames"/>: the longest ride, as the boarding rule reads it, of the lifts whose tops offer the
+        /// trails of this lift's top, this lift included).</summary>
+        public static uint SweepStartAt(uint closingFrame, uint longestPublicRideFrames) =>
+            LastPublicArrival(closingFrame, longestPublicRideFrames) + 1u;
+
+        /// <summary>The frame a patroller boards (ahead of the public line): its shortest ride (<paramref name="ownShortestRideFrames"/>, the
+        /// rope's length over its speed: a real ride is never shorter) before <paramref name="sweepStart"/>, so it reaches the top at the
+        /// sweep start or later. Wrap-safe; it may lie before the closing (a long lift: the last public chair).</summary>
+        public static uint BoardAt(uint sweepStart, uint ownShortestRideFrames) => sweepStart - ownShortestRideFrames;
+
+        /// <summary>A patroller boards by this frame or leaves the sweep: the later of its BoardAt and its earliest arrival (the call +
+        /// CallLeadHours), plus BoardWindowHours.</summary>
+        public static uint BoardEnd(uint boardAt, uint callFrame)
+        {
+            uint arrive = callFrame + Frames(CallLeadHours);
+            return (SkiLiftDayRules.AtOrAfter(boardAt, arrive) ? boardAt : arrive) + Frames(BoardWindowHours);
+        }
+
+        /// <summary>The call hour of an area that closes at <paramref name="closeHour"/>: CallLeadHours before its first patrol boarding
+        /// (BoardAt on the lift with the longest ride, <paramref name="longestRideHours"/>), within [closeHour - MaxCallLeadHours,
+        /// closeHour - CallLeadHours]. A bad ride reads 0 (the latest call).</summary>
+        public static double CallHourOf(double closeHour, double longestRideHours)
+        {
+            double ride = longestRideHours > 0.0 && !double.IsInfinity(longestRideHours) ? longestRideHours : 0.0;
+            double grace = SkiLiftDayRules.LastRideGraceFrames / (262144.0 / 24.0);
+            double firstBoard = closeHour + Math.Min(ride, grace) - ride;
+            double call = firstBoard - CallLeadHours;
+            return Math.Max(closeHour - MaxCallLeadHours, Math.Min(closeHour - CallLeadHours, call));
+        }
+
+        /// <summary>Frames of a descent of <paramref name="lengthM"/> at the sweep pace (60 frames a second, the carrier's clock).</summary>
+        public static uint DescentFrames(float lengthM) =>
+            math.isfinite(lengthM) && lengthM > 0f ? (uint)math.ceil(lengthM / SweepSpeedMps * SkiLiftDayRules.FramesPerSecond) : 0u;
 
         // ================================================================ share
 
@@ -185,24 +314,30 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Up again at a trail's end: fewer than MaxTrailsPerPatroller swept, the lift at the bottom takes riders, its top has an
-        /// unswept open trail, and the sweep window is still open (now before <paramref name="sweepEnd"/>, wrap-safe).</summary>
-        public static bool AnotherLap(int sweptByThis, uint now, uint sweepEnd, bool unsweptAtThatTop, bool liftTakesRiders) =>
-            sweptByThis < MaxTrailsPerPatroller && liftTakesRiders && unsweptAtThatTop && (int)(sweepEnd - now) > 0;
+        /// unswept open trail, and the lap (<paramref name="lapFrames"/>: the ride up and the descent) ends by <paramref name="lapEnd"/>
+        /// (the closing + LapEndHours, wrap-safe).</summary>
+        public static bool AnotherLap(int sweptByThis, uint now, uint lapFrames, uint lapEnd, bool unsweptAtThatTop, bool liftTakesRiders) =>
+            sweptByThis < MaxTrailsPerPatroller && liftTakesRiders && unsweptAtThatTop && (int)(lapEnd - (now + lapFrames)) >= 0;
 
         // ================================================================ the day
 
-        /// <summary>The area's sweep phase at this hour: Call from closing - CallLeadHours to the closing, Sweep from the closing to the
-        /// closing + SweepWindowHours, Done after it until midnight, Before otherwise (the morning: a new day). NaN reads Before.</summary>
-        public static PatrolPhase PhaseOf(double hour, double closeHour)
+        /// <summary>The area's sweep phase at this hour: Before from ResetHour to <paramref name="callHour"/>, Call from it to the closing,
+        /// Sweep from the closing through midnight to ResetHour (a sweep may run past midnight; the summary ends it, HardEndHours at the
+        /// latest). NaN or a bad hour reads Before.</summary>
+        public static PatrolPhase PhaseOf(double hour, double closeHour, double callHour)
         {
-            if (!(hour >= 0.0) || !(closeHour > 0.0))
+            if (!(hour >= 0.0) || !(closeHour > 0.0) || !(callHour > 0.0))
                 return PatrolPhase.Before;
-            if (hour < closeHour - CallLeadHours)
+            if (hour >= ResetHour && hour < callHour)
                 return PatrolPhase.Before;
-            if (hour < closeHour)
+            if (hour >= callHour && hour < closeHour)
                 return PatrolPhase.Call;
-            return hour < closeHour + SweepWindowHours ? PatrolPhase.Sweep : PatrolPhase.Done;
+            return PatrolPhase.Sweep;
         }
+
+        /// <summary>The sweep is over: nobody is out any more, or the hard end passed.</summary>
+        public static bool SweepOver(uint now, uint hardEnd, int patrollersOut) =>
+            patrollersOut <= 0 || SkiLiftDayRules.AtOrAfter(now, hardEnd);
 
         /// <summary>Hours to simulation frames (a game hour is 262,144 / 24 frames), rounded down.</summary>
         public static uint Frames(double hours) => hours > 0.0 ? (uint)math.floor(hours * (262144.0 / 24.0)) : 0u;

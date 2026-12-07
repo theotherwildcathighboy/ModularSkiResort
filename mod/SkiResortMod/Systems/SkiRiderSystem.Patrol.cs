@@ -2,12 +2,17 @@
 // class without editing the day code (r18/bootwalk owns the walk). SkiPatrolSweepSystem calls in here, main thread:
 //   TakePatroller    a patroller's creature that walks within SkiLiftDayRules.InterceptRadiusM of its trip target is seated on the line
 //                    anchor of its lift, hidden, like a day skier at the arrival intercept, but NOT as a day rider (Day false): the
-//                    day's MayBoard / InLine / lunch rules never touch it. It stands hidden until ReadyAt (PatrolSweepRules.BoardAt, past
-//                    the closing), then boards like any line rider (BoardFrom boards a non-day rider whenever the lift is not held). The
-//                    line pass reroutes or releases it from a lift closed for riders (a closed or hazard top: no patroller rides there).
+//                    day's MayBoard / InLine / lunch rules never touch it. It stands hidden until ReadyAt (PatrolSweepRules.BoardAt: the
+//                    sweep start less its shortest ride), then boards AHEAD of the public line (r20, test slot 13: Rider.Patrol, BoardFrom
+//                    seats patrollers first; a non-day rider boards whenever the lift is not held). The line pass reroutes or releases it
+//                    from a lift closed for riders (a closed or hazard top: no patroller rides there).
 //                    No boot walk (r18, SkiRiderSystem.BootWalk.cs): the visible walk is for day riders only, so a patroller keeps the
 //                    hidden walk from its intercept to the line (LiftBatch PS-WALK pins it).
-//   ReleasePatroller the sweep's watchdog: a patroller still in line past the board window is released at its station (ReleaseRider).
+//   ReleasePatroller the sweep's watchdog: a patroller still in line past its board window leaves: it is marked Leaving, and the
+//                    budgeted line pass releases it at its station (LeaveNow). r20 (slot 13 FAIL 2): the release ran in the sweep's
+//                    pass before (ReleaseRider: the walk-lane ring search, 20.6-23.1 ms in one pass); the sweep writes nothing now.
+//   EndPatrol        the sweep let it go (its hard end, the board window): a plain non-day rider from now on (no priority).
+//   ShortestRideFramesAt the rope's length over its speed: the ride a patroller's BoardAt subtracts (a real ride is never shorter).
 //   PatrolInLine     whether the creature still stands in a line (hidden or not).
 //   CopyLiftPairs    the known lifts (base, top) for the sweep's plan.
 // Every touch goes through Live / CanSeat first; every exit is ReleaseRider (EngagedInActivity removed). Nothing here is saved: a load adopts
@@ -46,7 +51,7 @@ namespace SkiResortMod.Systems
             var r = new Rider
             {
                 Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, HeldSince = now, Day = false,
-                ReadyAt = SkiLiftDayRules.AtOrAfter(readyAt, walkEnd) ? readyAt : walkEnd,
+                ReadyAt = SkiLiftDayRules.AtOrAfter(readyAt, walkEnd) ? readyAt : walkEnd, Patrol = true,
             };
             Board(r, a.Entity, float3.zero, ActivityType.Standing);
             Hide(r);
@@ -58,16 +63,39 @@ namespace SkiResortMod.Systems
         /// <summary>The creature stands in a lift line (custody state Line).</summary>
         internal bool PatrolInLine(Entity creature) => m_Riders.TryGetValue(creature, out Rider r) && r.State == CustodyState.Line;
 
-        /// <summary>Releases a patroller that still stands in a line at its station (the vanilla release ladder). False when it is not in
-        /// line (on a chair or a ski carrier: those end by their own rules).</summary>
+        /// <summary>A patroller that still stands in a line at its station leaves it: Leaving, ready now, so the next line pass releases it
+        /// at its station within the pass's release budget (LeaveNow: a non-day rider goes to its station's walk lanes). No structural
+        /// write here (r20: the sweep's pass must stay under 1 ms). False when it is not in line (on a chair or a ski carrier: those end by
+        /// their own rules).</summary>
         internal bool ReleasePatroller(Entity creature)
         {
-            if (!m_Riders.TryGetValue(creature, out Rider r) || r.State != CustodyState.Line || !RiderLive(r))
+            if (!m_Riders.TryGetValue(creature, out Rider r) || r.State != CustodyState.Line || r.Leaving || !RiderLive(r))
                 return false;
-            ReleaseRider(r, null, r.Host);
+            r.Patrol = false;
+            r.Leaving = true;
+            r.ReadyAt = m_Simulation.frameIndex;
             m_DirtyLines.Add(r.Host);
             m_PatrolReleased++;
             return true;
+        }
+
+        /// <summary>The sweep let this patroller go: a plain non-day rider from now on (it boards in line order, skis its run at its own
+        /// pace and goes home at the bottom, as a load adopts one).</summary>
+        internal void EndPatrol(Entity creature)
+        {
+            if (m_Riders.TryGetValue(creature, out Rider r))
+                r.Patrol = false;
+        }
+
+        /// <summary>The lift's shortest ride (its rope length over its speed, SkiLiftDayRules.RideFrames; 0 for an unknown base or a speed
+        /// of 0). PatrolSweepRules.BoardAt subtracts it: the observed ride (RideFramesAtBase) is never shorter.</summary>
+        internal uint ShortestRideFramesAt(Entity baseStation)
+        {
+            if (!m_BaseLoop.TryGetValue(baseStation, out int l))
+                return 0u;
+            RideLoop loop = m_Loops[l];
+            float speed = loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count ? SkiCatalog.Lifts[loop.TypeIndex].SpeedMps : 0f;
+            return SkiLiftDayRules.RideFrames(LengthOf(loop), speed);
         }
 
         /// <summary>The known lifts: base and top station per ride loop (a loop without a top is left out). Clears both lists.</summary>
