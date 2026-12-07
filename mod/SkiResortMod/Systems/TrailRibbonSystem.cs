@@ -3,7 +3,8 @@
 // entity, so nothing can reach a save; a load rebuilds every ribbon.
 //   * Layout and textures: TrailRibbonRules (pure, tests/TrailBatch TB-R*). The terrain under the plan: a Burst job (RibbonHeightJob)
 //     samples TerrainHeightData (height and normal per vertex) as a registered CPU height reader (TerrainSystem.AddCPUHeightReader), the
-//     injection's contract.
+//     injection's contract. Since r17 the layout clips its cells at a smooth outline field and adds a skirt under every outline segment,
+//     so the vertex count is the grid plus two per outline point (RibbonPlan.Xz.Length, not Rows x Cols).
 //   * Surfaces: four shared opaque materials (groomed corduroy, packed, icy, and T354e's slide debris), HDRP/Lit through Shader.Find with the material library's
 //     "Default" template as the fallback; base color + normal map on UV0 only (the T1 detail map on UV1 never rendered: a stripped
 //     _DETAIL_MAP variant is the likely cause, so the corduroy is the base map itself). The chosen shader and keywords are logged once.
@@ -537,7 +538,7 @@ namespace SkiResortMod.Systems
             }
             p.Plan = lo.Plan;
             p.Tris = lo.Tris;
-            int n = p.Plan.Rows * p.Plan.Cols, sig = p.SigCount;
+            int n = p.Plan.Xz.Length, sig = p.SigCount;   // the grid, the outline points and their skirt points (r17)
             p.Xz = new NativeArray<float2>(n + sig, Allocator.TempJob);
             p.Lift = new NativeArray<float>(n + sig, Allocator.TempJob);   // zeroed: the signature points ride along with lift 0
             p.Pos = new NativeArray<float3>(n + sig, Allocator.TempJob);
@@ -566,7 +567,7 @@ namespace SkiResortMod.Systems
                 if (!m_Trails.IsLiveTrail(e) || !m_Ribbons.TryGetValue(e, out Ribbon r) || r != p.R)
                     return;   // deleted or cleared while it built: Sync drops the ribbon
                 RibbonPlan plan = p.Plan;
-                int n = plan.Rows * plan.Cols;
+                int n = plan.Xz.Length;
                 var sigY = new float[p.SigCount];
                 for (int i = 0; i < p.SigCount; i++)
                     sigY[i] = p.Pos[n + i].y;
@@ -642,7 +643,7 @@ namespace SkiResortMod.Systems
             {
                 m_StageMsMax = stage;
                 Mod.Log.Info($"{Tag} [build] {TrailSystem.Id(e)}: {plan.LengthM:F0} m, {plan.Rows} x {plan.Cols} vertices, {r.Triangles} triangles, " +
-                             $"{plan.Holes} hole cell(s), {pm.KeepCount} keep-clear point(s); main thread: inputs {pm.PrepMs:F1} ms, height job " +
+                             $"{plan.Holes} hole cell(s), {plan.Clipped} clipped cell(s), {plan.OutlineSegments} outline segment(s), {pm.KeepCount} keep-clear point(s); main thread: inputs {pm.PrepMs:F1} ms, height job " +
                              $"{pm.ScheduleMs:F1} ms, mesh upload {pm.UploadMs:F1} ms, bounds + tangents + attach {ms:F1} ms (one stage per frame); " +
                              $"layout {pm.LayMs:F1} ms on a worker thread (slowest stage so far)");
             }

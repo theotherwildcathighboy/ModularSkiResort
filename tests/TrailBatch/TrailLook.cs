@@ -27,6 +27,7 @@ namespace TrailBatch
             RibbonSurfaces();
             RibbonKeepClear();
             RibbonWinding();
+            RibbonOutline();   // r17: the smooth outline (test slot 11's saw-tooth)
             RibbonTextures();
             RibbonFromModel();
             RibbonCost();
@@ -59,27 +60,26 @@ namespace TrailBatch
             RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f), null, 7u);
             Check(p.Rows == 151 && p.Cols == 13, "TB-R2a", $"300 m x 30 m = 151 rows at 2 m, 13 columns (got {p.Rows} x {p.Cols})");
             int mid = 75 * p.Cols + p.Cols / 2;
-            float want = TrailRibbonRules.BaseLiftM + math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM);
-            Check(Near(p.Lift[mid], want, 1e-4f), "TB-R2b", $"the middle lifts base + depth term ({p.Lift[mid]:F3} m, want {want:F3})");
+            float want = TrailRibbonRules.BaseLiftM + math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM) + TrailRibbonRules.OverlapBias(7u);
+            Check(Near(p.Lift[mid], want, 1e-4f), "TB-R2b", $"the middle lifts base + depth term + the trail's overlap bias ({p.Lift[mid]:F3} m, want {want:F3})");
             Check(Near(p.Lift[75 * p.Cols], TrailRibbonRules.EdgeLiftM, 1e-4f) && Near(p.Lift[p.Cols / 2], TrailRibbonRules.EdgeLiftM, 1e-4f),
                 "TB-R2c", "the wall and the end sit at the edge lift (no step at the border)");
             Check(Near(p.Xz[75 * p.Cols].x, -15f, 0.01f) && Near(p.Xz[75 * p.Cols + p.Cols - 1].x, 15f, 0.01f), "TB-R2d", "the columns span the full width");
-            int innerHoles = 0, wallHoles = 0, groomed = 0;
-            for (int k = 0; k < p.Rows - 1; k++)
+            int innerNotWhole = 0, wallClipped = 0, groomed = 0;
+            for (int k = 1; k < p.Rows - 2; k++)
                 for (int c = 0; c < p.Cols - 1; c++)
                 {
-                    byte cell = p.Cell[p.CellIndex(k, c)];
+                    int ci = p.CellIndex(k, c);
                     bool wall = c == 0 || c == p.Cols - 2;
-                    if (cell == TrailRibbonRules.Hole)
-                    {
-                        if (wall) wallHoles++;
-                        else innerHoles++;
-                    }
-                    else if (cell == TrailRibbonRules.SurfaceGroomed)
-                        groomed++;
+                    if (wall && p.Part[ci] == 1) wallClipped++;
+                    if (!wall && p.Part[ci] != 2) innerNotWhole++;
                 }
-            Check(innerHoles == 0 && wallHoles > 0 && wallHoles < 2 * (p.Rows - 1), "TB-R2e",
-                $"deep snow: holes only in the feather band at the walls ({innerHoles} inner, {wallHoles} of {2 * (p.Rows - 1)} wall cells), a ragged edge");
+            for (int i = 0; i < p.Cell.Length; i++)
+                if (p.Cell[i] == TrailRibbonRules.SurfaceGroomed)
+                    groomed++;
+            Check(innerNotWhole == 0 && wallClipped == 2 * (p.Rows - 3) && p.Holes == 0, "TB-R2e",
+                $"deep snow: every inner cell whole, every wall cell clipped by the outline ({innerNotWhole} inner not whole, {wallClipped} of " +
+                $"{2 * (p.Rows - 3)} wall cells clipped, {p.Holes} whole-cell holes): no cell drops out, so no staircase");
             Check(groomed == p.Cell.Length - p.Holes, "TB-R2f", "every drawn cell of a groomed trail is corduroy");
             float2 uv0 = p.Uv[0], uv1 = p.Uv[p.Cols];
             Check(Near(uv1.y - uv0.y, TrailRibbonRules.RowStepM / TrailRibbonRules.TileM, 1e-4f) && Near(uv0.x, -15f / TrailRibbonRules.TileM, 1e-4f),
@@ -93,20 +93,21 @@ namespace TrailBatch
                   TrailRibbonRules.SurfaceOf(Seg(0.5f, groomed: false)) == TrailRibbonRules.SurfacePacked &&
                   TrailRibbonRules.SurfaceOf(Seg(0.5f)) == TrailRibbonRules.SurfaceGroomed, "TB-R3a", "bare = hole, icy, packed, corduroy");
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 400f), 40f);
-            RibbonPlan thin = TrailRibbonRules.Lay(s, _ => Seg(0.15f), null, 3u);
-            int inner = 0, innerHoles = 0;
-            for (int k = 0; k < thin.Rows - 1; k++)
-                for (int c = 2; c < thin.Cols - 3; c++)
-                {
-                    inner++;
-                    if (thin.Cell[thin.CellIndex(k, c)] == TrailRibbonRules.Hole) innerHoles++;
-                }
             float cover = (0.15f - TrailRibbonRules.PatchyNoneM) / (TrailRibbonRules.PatchyFullM - TrailRibbonRules.PatchyNoneM);
-            float holeShare = (float)innerHoles / inner;
-            Console.WriteLine($"INFO  TB-R3 15 cm of snow: {holeShare:P0} of the inner cells show the ground (want {1f - cover:P0})");
-            Check(math.abs(holeShare - (1f - cover)) < 0.05f, "TB-R3b", "thin snow is patchy by depth (share of ground cells within 5 points)");
+            double groundShare = 0;
+            int seeds = 0;
+            for (uint seed = 3u; seed < 11u; seed++, seeds++)
+            {
+                RibbonPlan t = TrailRibbonRules.Lay(s, _ => Seg(0.15f), null, seed);
+                groundShare += 1.0 - DrawnArea(t, new float2(-15f, 10f), new float2(15f, 390f)) / (30.0 * 380.0);
+            }
+            groundShare /= seeds;
+            Console.WriteLine($"INFO  TB-R3 15 cm of snow: {groundShare:P0} of the inner area shows the ground over {seeds} seeds (want {1f - cover:P0})");
+            Check(math.abs(groundShare - (1f - cover)) < 0.07f, "TB-R3b", "thin snow is patchy by depth (the ground's area share within 7 points)");
+            RibbonPlan thin = TrailRibbonRules.Lay(s, _ => Seg(0.15f), null, 3u);
             RibbonPlan again = TrailRibbonRules.Lay(s, _ => Seg(0.15f), null, 3u);
-            Check(again.Cell.SequenceEqual(thin.Cell), "TB-R3c", "the patches are stable for a seed (a rebuild keeps the same ground spots)");
+            Check(again.Cell.SequenceEqual(thin.Cell) && again.Xz.SequenceEqual(thin.Xz), "TB-R3c", "the patches are stable for a seed (a rebuild keeps the same ground spots)");
+            Check(OutlineSmooth(thin, out string why), "TB-R3d", $"the patches have smooth outlines, no cell steps ({why})");
         }
 
         // TB-R4
@@ -115,21 +116,29 @@ namespace TrailBatch
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
             var keep = new[] { new float3(0f, 150f, 14f), new float3(14f, 60f, 1.5f) };   // a station mid-trail, a gun base at the wall
             RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f), keep, 1u);
-            bool inside = true, liftZero = true;
-            for (int k = 0; k < p.Rows - 1; k++)
-                for (int c = 0; c < p.Cols - 1; c++)
-                {
-                    float2 q = 0.25f * (p.Xz[k * p.Cols + c] + p.Xz[k * p.Cols + c + 1] + p.Xz[(k + 1) * p.Cols + c] + p.Xz[(k + 1) * p.Cols + c + 1]);
-                    if (math.distance(q, new float2(0f, 150f)) < 13f && p.Cell[p.CellIndex(k, c)] != TrailRibbonRules.Hole)
-                        inside = false;
-                }
-            for (int i = 0; i < p.Xz.Length; i++)
-                if (math.distance(p.Xz[i], new float2(0f, 150f)) <= 14f && p.Lift[i] > 1e-6f)
-                    liftZero = false;
-            Check(inside, "TB-R4a", "no snow cell inside a station's keep-clear circle");
-            Check(liftZero, "TB-R4b", "the lift is 0 inside the circle (no bright sliver at the station, the ribbon meets the ground)");
+            float worstIn = MinDrawnDistance(p, new float2(0f, 150f));
+            Check(worstIn >= 14f - 0.1f, "TB-R4a", $"nothing draws inside a station's keep-clear circle (nearest drawn point {worstIn:F2} m, radius 14)");
+            bool liftFloor = true;
+            for (int i = 0; i < p.GridVertices; i++)
+                if (math.distance(p.Xz[i], new float2(0f, 150f)) <= 14f && !Near(p.Lift[i], TrailRibbonRules.EdgeLiftM, 1e-5f))
+                    liftFloor = false;
+            Check(liftFloor, "TB-R4b", "the lift is the edge lift inside the circle (no bright sliver at the station, no lift-0 band that flickers with the ground)");
             float near = p.Lift[75 * p.Cols + p.Cols / 2 - 0];
-            Check(near == 0f, "TB-R4c", "the vertex on the station center has no lift");
+            Check(Near(near, TrailRibbonRules.EdgeLiftM, 1e-5f), "TB-R4c", "the vertex on the station center has only the edge lift");
+            float rimLo = float.MaxValue, rimHi = 0f;
+            for (int i = p.OutlineStart; i < p.OutlineStart + p.OutlinePoints; i++)
+            {
+                float d = math.distance(p.Xz[i], new float2(0f, 150f));
+                if (d < 16f && math.abs(p.Xz[i].x) < 9f)   // the station's rim, away from the walls (where they meet, the outline rounds the corner)
+                {
+                    rimLo = math.min(rimLo, d);
+                    rimHi = math.max(rimHi, d);
+                }
+            }
+            Console.WriteLine($"INFO  TB-R4 station rim: outline points {rimLo:F3}-{rimHi:F3} m from the center (radius 14)");
+            Check(rimLo >= 13.9f && rimHi <= 14.1f, "TB-R4d", $"the station's rim is a smooth circle: every outline point within 0.1 m of the radius ({rimLo:F2}-{rimHi:F2})");
+            float gunIn = MinDrawnDistance(p, new float2(14f, 60f));
+            Check(gunIn >= 1.5f - 0.25f, "TB-R4e", $"the gun base at the wall stays clear ({gunIn:F2} m, radius 1.5; chords of the small circle cut in up to 0.25 m)");
         }
 
         // TB-R5
@@ -140,14 +149,27 @@ namespace TrailBatch
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 100f), 20f);
             RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f), null, 9u);
             int[][] t = TrailRibbonRules.Triangles(p, false);
-            int drawn = p.Cell.Count(c => c != TrailRibbonRules.Hole);
-            Check(t.Sum(a => a.Length) == drawn * 6, "TB-R5b", "two triangles per drawn cell, none for a hole");
-            // the first triangle of the groomed list faces up on a trail drawn toward +z (columns run left to right = +x)
+            int whole = p.Part.Count(x => x == 2);
+            Check(t.Sum(a => a.Length) == 3 * (p.TopTriangles + 2 * p.OutlineSegments) && p.TopTriangles >= 2 * whole && p.TopTriangles <= 4 * (whole + p.Clipped),
+                "TB-R5b", $"two triangles per whole cell, one to four per clipped cell, two skirt triangles per outline segment ({p.TopTriangles} top, " +
+                $"{p.OutlineSegments} segments)");
+            // every top triangle faces the same way: up on a trail drawn toward +z (columns run left to right = +x)
             int[] g = t[TrailRibbonRules.SurfaceGroomed];
-            float3 a3 = new float3(p.Xz[g[0]].x, 0f, p.Xz[g[0]].y), e3 = new float3(p.Xz[g[1]].x, 0f, p.Xz[g[1]].y), b3 = new float3(p.Xz[g[2]].x, 0f, p.Xz[g[2]].y);
-            bool up = math.cross(e3 - a3, b3 - a3).y > 0f;
             float2 fwd = p.Xz[p.Cols] - p.Xz[0], right = p.Xz[p.Cols - 1] - p.Xz[0];
-            Check(up == TrailRibbonRules.UpWinding(fwd, right), "TB-R5c", "the system's flip choice matches the triangle the list holds");
+            int agree = 0, disagree = 0;
+            for (int i = 0; i < g.Length; i += 3)
+            {
+                if (g[i] >= p.SkirtStart || g[i + 1] >= p.SkirtStart || g[i + 2] >= p.SkirtStart)
+                    continue;   // a skirt triangle stands vertical
+                float3 a3 = new float3(p.Xz[g[i]].x, 0f, p.Xz[g[i]].y), e3 = new float3(p.Xz[g[i + 1]].x, 0f, p.Xz[g[i + 1]].y), b3 = new float3(p.Xz[g[i + 2]].x, 0f, p.Xz[g[i + 2]].y);
+                float cy = math.cross(e3 - a3, b3 - a3).y;
+                if (math.abs(cy) < 1e-4f)
+                    continue;
+                if ((cy > 0f) == TrailRibbonRules.UpWinding(fwd, right)) agree++;
+                else disagree++;
+            }
+            Check(agree > 0 && disagree == 0, "TB-R5c", $"the system's flip choice matches every top triangle the list holds, clipped ones too ({agree} agree, {disagree} not)");
+            Check(Watertight(p, out string why), "TB-R5d", $"the top surface is one sheet: every inner edge shared by two triangles, the edges used once are the outline ({why})");
         }
 
         // TB-R6
@@ -507,43 +529,24 @@ namespace TrailBatch
             return (float)(sum / (n * (n - 1)));
         }
 
-        private static void PlanPng(string path, RibbonPlan p)
+        /// <summary>The plan seen from above (r17: the clipped triangles, so the outline shows as laid): corduroy white, packed gray, icy
+        /// blue, debris tan, ground brown. <paramref name="from"/> / <paramref name="to"/>: a window (m), else the whole plan.</summary>
+        private static void PlanPng(string path, RibbonPlan p, float pxPerM = 2f, float2? from = null, float2? to = null)
         {
-            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
-            foreach (float2 q in p.Xz)
-            {
-                lo = math.min(lo, q);
-                hi = math.max(hi, q);
-            }
-            const float pxPerM = 2f;
-            int w = (int)math.ceil((hi.x - lo.x) * pxPerM) + 8, h = (int)math.ceil((hi.y - lo.y) * pxPerM) + 8;
+            Bounds(p, from, to, out float2 lo, out float2 hi);
+            const int pad = 4;
+            int w = (int)math.ceil((hi.x - lo.x) * pxPerM) + 2 * pad, h = (int)math.ceil((hi.y - lo.y) * pxPerM) + 2 * pad;
             var img = new byte[w * h * 4];
             for (int i = 0; i < img.Length; i += 4)
             {
                 img[i] = 92; img[i + 1] = 74; img[i + 2] = 58; img[i + 3] = 255;   // ground
             }
-            for (int k = 0; k < p.Rows - 1; k++)
-                for (int c = 0; c < p.Cols - 1; c++)
-                {
-                    byte cell = p.Cell[p.CellIndex(k, c)];
-                    if (cell == TrailRibbonRules.Hole)
-                        continue;
-                    byte[] col = cell == TrailRibbonRules.SurfaceGroomed ? new byte[] { 236, 240, 246 }
-                        : cell == TrailRibbonRules.SurfacePacked ? new byte[] { 200, 204, 210 }
-                        : cell == TrailRibbonRules.SurfaceDebris ? new byte[] { 176, 164, 148 } : new byte[] { 170, 196, 226 };
-                    float2 a = p.Xz[k * p.Cols + c], b = p.Xz[k * p.Cols + c + 1], e = p.Xz[(k + 1) * p.Cols + c], f = p.Xz[(k + 1) * p.Cols + c + 1];
-                    for (int sy = 0; sy < 10; sy++)
-                        for (int sx = 0; sx < 10; sx++)
-                        {
-                            float u = (sx + 0.5f) / 10f, v = (sy + 0.5f) / 10f;
-                            float2 q = math.lerp(math.lerp(a, b, u), math.lerp(e, f, u), v);
-                            int x = (int)((q.x - lo.x) * pxPerM) + 4, y = h - 1 - ((int)((q.y - lo.y) * pxPerM) + 4);
-                            if (x < 0 || y < 0 || x >= w || y >= h) continue;
-                            int o = (y * w + x) * 4;
-                            img[o] = col[0]; img[o + 1] = col[1]; img[o + 2] = col[2];
-                        }
-                }
-            // PNG rows go top-down; PlanPng already flipped y
+            byte[][] cols = { new byte[] { 236, 240, 246 }, new byte[] { 200, 204, 210 }, new byte[] { 170, 196, 226 }, new byte[] { 176, 164, 148 } };
+            RasterTop(p, lo, pxPerM, w, h, pad, (s, i0, i1, i2, bc, x, y) =>
+            {
+                int o = (y * w + x) * 4;
+                img[o] = cols[s][0]; img[o + 1] = cols[s][1]; img[o + 2] = cols[s][2];
+            });
             PngTopDown(path, img, w, h);
         }
 

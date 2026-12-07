@@ -3,14 +3,23 @@
 // plan (a Burst job) and turns it into a mesh with one submesh per surface.
 //
 // Geometry: rows every RowStepM of arc along the spine, columns evenly across the full width at most MaxColumnSpacingM apart. Each vertex
-// is lifted over the terrain along its normal: EdgeLiftM at the walls and the ends, up to BaseLiftM plus a depth term in the middle, the
-// taper over FeatherM from each wall and EndTaperM from each end, and down to 0 near a keep-clear point (a lift station, a gun or mast
-// base: no buried pedestal, no bright sliver at the station). The terrain normal is the vertex normal (no faceting on banks).
-// Cells: each quad between two rows and two columns gets one surface from the segment under its center: Groomed (corduroy), Packed
-// (worn or never groomed), Icy, or a hole: bare ground (under BareDepthM), patchy thin snow (a share of cells by a stable hash, the
-// thinner the more), the noisy feather (the outer FeatherM of each wall loses cells by hash, more toward the wall, so the edge is
-// ragged, not a fringe), and keep-clear circles. Opaque surfaces only: no sorting, no transparency overdraw, no alpha fringe (T1 S3 found
-// the transparent ribbon's edge fringe and its cost; the cutout of the hash does the feather at cell size).
+// is lifted over the terrain along its normal: EdgeLiftM at the drawn outline and outside it, up to BaseLiftM plus a depth term (plus the
+// trail's OverlapBias) in the middle, the taper over FeatherM inside the outline's wall and thin-snow terms and EndTaperM inside the
+// ends, and down to EdgeLiftM near a keep-clear point (a lift station, a gun or mast base: no buried pedestal, no bright sliver at the
+// station; r17: not 0, which flickered against the ground). The terrain normal is the vertex normal (no faceting on banks).
+// Cells: each quad between two rows and two columns gets one surface from the segment under it: Groomed (corduroy), Packed (worn or
+// never groomed), Icy (or T354e's Debris). Opaque surfaces only: no sorting, no transparency overdraw, no alpha fringe (T1 S3 found the
+// transparent ribbon's edge fringe and its cost).
+// Outline (1.1 r17, test slot 11: "the trail snow edge is a saw-tooth of squares"): the old feather dropped whole 2 x 2.5 m cells by a
+// hash, and patchy snow and keep-clear circles dropped whole cells too, so every edge was a staircase. Now one smooth field per vertex,
+// in meters, positive where snow draws: the minimum of the wall (the distance inside the wall less a wobbling inset of WallInsetMinM to
+// WallInsetMaxM, two octaves of 1-D value noise along the spine), the ends (the same across), the snow (thin snow: a 2-D value noise
+// against the cover by depth, so patches are smooth blobs and a bare stretch ends on a wavy line) and the keep-clear circles (distance
+// less the radius); wall, end and keep-clear meet through a smooth minimum (CornerRoundM), so corners are round. Each cell's two
+// triangles are clipped at the field's zero (marching triangles: exact for the linear field on a triangle, no saddle case), so the
+// drawn outline is a polyline with a point on every grid edge it crosses (about every 1-2 m), never a step. Every outline segment folds
+// down SkirtDepthM under its lift (a skirt in the same surface, same normal), so the terrain never bites into the edge (T3 lifted the
+// wall only 0.03 m; the slot 11 close-ups show slivers where the ground pokes through, unverified as the cause). Host gates: TB-R13.
 // UVs: meters along and across the trail over TileM (two groomer passes), so the corduroy keeps its scale at any width and runs down the
 // fall line (the spine is the fall line of a trail).
 // Textures (procedural, RGBA32, linear): the corduroy albedo (snow albedo 0.88 with the vanilla snow's cool tint, a +-3 % stripe per
@@ -19,12 +28,18 @@
 // 1.1 T354e (T354-DESIGN 2.6, critique H4): a fifth look, Debris, for the stretch a slide buried (SkiTrailHazard's span along the spine,
 // passed to Lay as <debris>). Opaque and procedural like the others. Geometry: the span's vertices lift DebrisLiftMinM..DebrisLiftMaxM
 // (0.2-1.2 m) over the packed lift by a lumpy field (value noise + a hash per vertex, the lump part growing toward the downhill toe), the
-// vertices of the span jittered a third of a cell so no lattice shows; each column has its own span ends (a tongue: the toe runs 1-3 rows
-// further in the middle than at the walls, the head is ragged inward at the walls), a few cells are left empty. The lift ramps over
-// DebrisRampRows rows at each column's ends and tapers at the walls and the ends as the snow does. The span ignores the bare-ground and
+// vertices of the span jittered (r17: DebrisJitter, 0.15 of a cell; a third could fold a triangle) so no lattice shows; the span ends wobble across the trail (a tongue: the toe runs 1-3
+// rows further in the middle than at the walls, the head is ragged inward at the walls), a few gaps are left empty. The lift ramps over
+// DebrisRampRows rows at each end and tapers at the walls and the ends as the snow does. The span ignores the bare-ground and
 // thin-snow holes (a slide buries what lay there) but keeps the ragged walls and the keep-clear circles. Textures: jittered, rotated blocks of
 // two sizes (a Worley-style field, not a lattice), dirt streaks along the fall line, albedo mean about 0.72. A trail without a slide lays
 // exactly as before.
+// Debris outline (1.1 r17 follow-up, "we need to smooth that out": the debris met the snow in cell squares and its gaps were square
+// holes): a second field per vertex, the debris distance (DebrisDistance: m inside the span, smooth ends across the trail), splits each
+// clipped triangle on its zero into a debris part and a snow part (one shared line, no step); the gaps are smooth blobs of a 2-D noise
+// in the outline field (DebrisGapShare of the span: one wobbly circle at most per DebrisGapCellM square, wholly DebrisGapMarginM inside
+// the span and off the walls, so no gap is ever a sliver), and the lift tapers into them as at a wall. Every field
+// is read at the jittered vertex position, so the jitter never shows in an edge. Host gates: TB-R12g.
 
 using System;
 using System.Collections.Generic;
@@ -32,17 +47,30 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>A laid ribbon: the plan positions and lifts per vertex (rows x cols, row-major), the UVs and one surface per cell.</summary>
+    /// <summary>A laid ribbon: the plan positions and lifts per vertex, the UVs, one surface per cell and the clipped triangles. Vertices:
+    /// the grid first (rows x cols, row-major), then the split points (the debris line inside the drawn area, a slide only), then the
+    /// outline points (one per grid edge the outline crosses, plus one where the debris line meets the outline), then one skirt point
+    /// under each outline point (same order).</summary>
     internal sealed class RibbonPlan
     {
         public int Rows, Cols;
         public float2[] Xz;
         public float[] Lift;
         public float2[] Uv;
-        public byte[] Cell;            // (Rows - 1) x (Cols - 1): TrailRibbonRules.Surface*, or Hole
+        public float[] Field;          // per grid vertex: the outline field (m, positive draws)
+        public float[] Debris;         // per grid vertex: the debris field (m, positive buried); null without a slide
+        public byte[] Cell;            // (Rows - 1) x (Cols - 1): TrailRibbonRules.Surface*, or Hole (nothing of the cell draws);
+                                       // a cell the debris line splits is Debris when its corners' mean debris field is 0 or more
+        public byte[] Part;            // per cell: 0 nothing drawn, 1 clipped by the outline or split by the debris line, 2 whole
+        public int[][] Tri;            // per surface: triangles in the (a, e, b) winding (TrailRibbonRules.Triangles flips them)
         public float LengthM;
-        public int Holes;
+        public int Holes, Clipped;
+        public int SplitStart, SplitPoints;                  // vertex range of the split points (after the grid)
+        public int OutlineStart, OutlinePoints, SkirtStart;   // vertex ranges: outline [OutlineStart, +OutlinePoints), skirts after
+        public int OutlineSegments, TopTriangles;
+        public int[] Segments;         // outline segments as (from, to) vertex pairs, in the clipped polygon order (the (a, e, b) winding)
 
+        public int GridVertices => Rows * Cols;
         public int CellIndex(int row, int col) => row * (Cols - 1) + col;
     }
 
@@ -64,12 +92,26 @@ namespace SkiResortMod.Systems
         public const float MaxColumnSpacingM = 2.5f;
         public const int MinColumns = 5, MaxColumns = 41;
         public const int MaxRows = 8192;               // 16 km at 2 m: a guard
-        public const float EdgeLiftM = 0.03f;          // at the walls and ends: just over the terrain, under the feather holes
+        public const float EdgeLiftM = 0.05f;          // at the drawn outline (r17: was 0.03 at the wall; the skirt hides the step)
         public const float BaseLiftM = 0.10f;          // the middle of a trail with no snow depth
         public const float DepthLiftPerM = 0.12f, MaxDepthLiftM = 0.15f;
-        public const float FeatherM = 2.5f;            // the noisy band at each wall
+        public const float FeatherM = 2.5f;            // the lift rises from EdgeLiftM over this inside the outline
         public const float EndTaperM = 6f;             // the lift tapers to EdgeLiftM over this at each end
-        public const float KeepClearPadM = 2f;         // the lift goes to 0 within the radius plus this; cells inside the radius are holes
+        public const float KeepClearPadM = 2f;         // the lift falls to EdgeLiftM within the radius plus this; nothing draws inside the radius
+        // ---- the outline (1.1 r17: smooth, wobbling, never a cell staircase)
+        public const float WallInsetMinM = 0.15f, WallInsetMaxM = 1.35f;   // the drawn edge's distance inside the trail wall
+        public const float WallWobbleLongM = 23f, WallWobbleShortM = 8.5f; // the inset's two noise wavelengths along the spine
+        public const float WallWobbleShortShare = 0.3f;
+        public const float EndInsetMinM = 0.2f, EndInsetMaxM = 1.2f, EndWobbleM = 9f;
+        public const float InsetHalfShare = 0.4f;      // an inset never takes more than this share of the half width (narrow trails)
+        public const float PatchCellM = 11f;           // the thin-snow noise lattice: patches about 6-15 m across (the 2-2.5 m grid draws them round)
+        public const float PatchScaleM = 7f;           // the patch field in about meters (the lift taper reads it)
+        public const int PatchQuantileSteps = 32;      // the patch noise is made uniform through this quantile table
+        public const float SkirtDepthM = 0.35f;        // every outline segment folds down this far under its own lift
+        public const float OverlapBiasM = 0.015f;      // up to this much more lift inside a trail, by its seed: two trails on one path do not z-fight
+        public const float DiagonalErrorM = 0.25f;     // r17: a cell takes its other diagonal when the default misses a round hole's center by more
+        public const float CornerRoundM = 3f;          // where a wall meets an end the outline rounds over about this
+        private const float FarM = 1e6f, FieldSnapM = 1e-4f;
         public const float PatchyFullM = 0.30f;        // the 1.0.x keep bar: full cover from here
         public const float PatchyNoneM = 0.03f;        // nothing under this
         public const float GroomedWearMax = 400f;      // worn past this a groomed segment draws packed
@@ -80,7 +122,15 @@ namespace SkiResortMod.Systems
         public const float DebrisLiftMinM = 0.2f, DebrisLiftMaxM = 1.2f;   // T354e: over the packed lift, a lumpy field
         public const int DebrisRampRows = 2;           // T354e: rows at each end of a column's span that ramp the lift (2 m a row)
         public const float DebrisTongueRows = 3f;      // T354e: the toe runs up to this many rows further in the middle of the trail
-        public const float DebrisGapShare = 0.04f;     // T354e: a share of span cells left empty
+        public const float DebrisGapShare = 0.04f;     // T354e: a share of the span left empty (r17: smooth blobs, not cells)
+        public const float DebrisGapCellM = 16f;       // r17: at most one gap per square this size (its center in the middle half)
+        public const float DebrisGapRadiusMinM = 2.2f, DebrisGapRadiusMaxM = 3f;   // r17: a gap's radius (it wobbles +-DebrisGapWobble; under 2.2 m the 2 x 2.5 m grid draws it as a chord polygon)
+        public const float DebrisGapWobble = 0.15f;
+        public const float DebrisGapMarginM = 2.5f;    // r17: a gap lies wholly this far inside the span and the drawn wall
+        public const float DebrisEdgeWobbleM = 8f;     // r17: the span ends' noise wavelength across the trail (was a hash per column)
+        public const float DebrisJitter = 0.15f;       // r17: a debris vertex moves at most this share of a cell each way (was a third,
+                                                       // which could fold a triangle: no fold needs under 1/6)
+        public const float DebrisSpillM = 0.5f;        // r17: on bare ground the drawn debris stops this far inside its line (no sliver)
         public const int DebrisBlocksLarge = 5, DebrisBlocksSmall = 13;   // T354e: block cells per tile (2.2 m and 0.86 m across)
 
         /// <summary>The column count for a trail whose widest point is <paramref name="maxWidthM"/>.</summary>
@@ -148,108 +198,534 @@ namespace SkiResortMod.Systems
                 seg[k] = segment != null ? segment(d) : new RibbonSegment { DepthM = 1f, Groomed = true };
                 fwd[k] = t;
             }
-            // the debris span per column (a tongue: the toe runs further in the middle, the head is ragged inward at the walls)
             bool hasDebris = debris.y > debris.x;
-            float[] spanFrom = null, spanTo = null;
-            if (hasDebris)
-            {
-                spanFrom = new float[cols];
-                spanTo = new float[cols];
-                for (int c = 0; c < cols; c++)
-                {
-                    float tongue = 1f - math.abs(2f * c / (cols - 1) - 1f);
-                    spanTo[c] = debris.y + tongue * (1f + (DebrisTongueRows - 1f) * Hash01((uint)c, 77u, seed ^ 0xD3B15u)) * RowStepM;
-                    spanFrom[c] = debris.x + (1f - tongue) * (0.5f + 1.5f * Hash01((uint)c, 78u, seed ^ 0xD3B15u)) * RowStepM;
-                }
-            }
             // the keep-clear points that can reach each row (rows x points, not vertices x points); null = test them all
             int[] candStart = null, cand = null;
             if (prefilter && keepClear != null && keepClear.Length > 0)
                 RowCandidates(keepClear, center, half, rows, out candStart, out cand);
-            // vertices
+            // vertices: position, lift, UV, the outline field and (a slide) the debris field
+            var grid = rows * cols;
+            var field = new float[grid];
+            float[] dField = hasDebris ? new float[grid] : null;
+            var hole = new float[grid];                                   // the round-hole terms (keep-clear, debris gaps) per vertex
+            float2[] spot = hasDebris ? new float2[grid] : null;          // (arc, offset) where a slide vertex reads its fields
+            float bias = OverlapBias(seed);
             for (int k = 0; k < rows; k++)
             {
                 float depthLift = math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, seg[k].DepthM));
-                float endT = math.saturate(math.min(at[k], len - at[k]) / EndTaperM);
+                float cover = Cover(seg[k].DepthM);
+                float insetL = WallInset(at[k], 0, seed, half[k]), insetR = WallInset(at[k], 1, seed, half[k]);
                 int c0 = candStart != null ? candStart[k] : 0, c1 = candStart != null ? candStart[k + 1] : 0;
                 for (int c = 0; c < cols; c++)
                 {
                     float u = (float)c / (cols - 1);
                     float off = math.lerp(-half[k], half[k], u);
-                    float2 q = center[k] + right[k] * off;
-                    float wallT = math.saturate((half[k] - math.abs(off)) / FeatherM);
-                    float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
-                    float debrisLift = 0f;
+                    float atV = at[k], offV = off;   // where the fields are read: the vertex's own (jittered) spot
+                    float iL = insetL, iR = insetR;
+                    float debrisLift = 0f, fDeb = -FarM, fHole = FarM;
                     if (hasDebris)
                     {
-                        // the column's span weight (the mean of the in-span flags over +-DebrisRampRows rows: a ramp at each end)
-                        int n = 0, on = 0;
-                        for (int j = math.max(0, k - DebrisRampRows); j <= math.min(rows - 1, k + DebrisRampRows); j++)
+                        // jitter the vertex (DebrisJitter of a cell) by the span weight at its grid spot, so the span is no lattice
+                        float w0 = DebrisWeight(DebrisDistance(at[k], off, half[k], debris, seed));
+                        if (w0 > 0f && c > 0 && c < cols - 1)
                         {
-                            n++;
-                            if (at[j] >= spanFrom[c] && at[j] <= spanTo[c])
-                                on++;
+                            float colStep = 2f * half[k] / (cols - 1);
+                            offV += (Hash01((uint)k, (uint)c, seed ^ 0x3Bu) - 0.5f) * 2f * DebrisJitter * colStep * w0;
+                            atV += (Hash01((uint)k, (uint)c, seed ^ 0x3Cu) - 0.5f) * 2f * DebrisJitter * RowStepM * w0;
+                            iL = WallInset(atV, 0, seed, half[k]);
+                            iR = WallInset(atV, 1, seed, half[k]);
                         }
-                        float w = (float)on / n;
+                        DebrisSpan(offV, half[k], debris, seed, out float from, out float to);
+                        fDeb = math.min(atV - from, to - atV);
+                        float w = DebrisWeight(fDeb);
                         if (w > 0f)
                         {
-                            float tToe = math.saturate((at[k] - spanFrom[c]) / math.max(1f, spanTo[c] - spanFrom[c]));
+                            float tToe = math.saturate((atV - from) / math.max(1f, to - from));
                             float lump = math.saturate((0.6f * ValueNoise(k * 0.5f, c * 0.8f, seed ^ 0xB10Cu) + 0.4f * Hash01((uint)k, (uint)c, seed ^ 0xA7u) - 0.5f) * 1.8f + 0.5f);
                             debrisLift = w * (DebrisLiftMinM + (DebrisLiftMaxM - DebrisLiftMinM) * lump * (0.45f + 0.55f * tToe));
-                            if (c > 0 && c < cols - 1)
-                            {   // jitter the vertex (a third of a cell), so the span is no lattice
-                                float colStep = 2f * half[k] / (cols - 1);
-                                q += right[k] * ((Hash01((uint)k, (uint)c, seed ^ 0x3Bu) - 0.5f) * 0.66f * colStep * w) +
-                                     fwd[k] * ((Hash01((uint)k, (uint)c, seed ^ 0x3Cu) - 0.5f) * 0.66f * RowStepM * w);
-                            }
                         }
+                        // the gaps: wobbly circles wholly inside the span (positive away from a gap)
+                        if (fDeb > -FeatherM - CornerRoundM)   // farther out every gap is over 8 m away: no effect on lift or field
+                            fHole = DebrisGapDistance(atV, offV, debris, seed, half, len);
                     }
-                    float lift = EdgeLiftM + (BaseLiftM + depthLift + debrisLift - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
+                    float2 q = center[k] + right[k] * offV + fwd[k] * (atV - at[k]);
+                    float fWall = half[k] - math.abs(offV) - (offV < 0f ? iL : iR);
+                    float endD = math.min(atV, len - atV);
+                    float fEnd = endD - EndInset(offV, atV < 0.5f * len ? 0 : 1, seed, len);
+                    float fSnow = cover >= 1f ? FarM : (cover - math.max(1e-3f, PatchNoise(atV, offV, seed))) * PatchScaleM;
+                    // a slide buries thin snow and bare ground (the debris line, DebrisSpillM in), and leaves its gaps empty
+                    float fCover = hasDebris ? SmoothMin(math.max(fSnow, fDeb - DebrisSpillM), fHole, CornerRoundM) : fSnow;
+                    float wallT = math.saturate(math.min(fWall, fCover) / FeatherM);
+                    float endT = math.saturate(fEnd / EndTaperM);
+                    float keep = candStart != null ? KeepFactor(q, keepClear, cand, c0, c1) : KeepFactor(q, keepClear);
+                    // the keep-clear term on the final (jittered) position, so a circle stays round inside a slide too
+                    float fKeep = candStart != null ? KeepDistance(q, keepClear, cand, c0, c1) : KeepDistance(q, keepClear);
+                    float fv = SmoothMin(SmoothMin(fWall, fEnd, CornerRoundM), fKeep, CornerRoundM);
+                    fv = math.min(fv, fCover);
                     int vi = k * cols + c;
+                    field[vi] = math.abs(fv) < FieldSnapM ? -FieldSnapM : fv;   // a vertex on the zero would make a 0-area triangle
+                    hole[vi] = math.min(fKeep, fHole);
+                    if (hasDebris)
+                    {
+                        dField[vi] = math.abs(fDeb) < FieldSnapM ? -FieldSnapM : fDeb;
+                        spot[vi] = new float2(atV, offV);
+                    }
+                    float lift = EdgeLiftM + (BaseLiftM + bias + depthLift + debrisLift - EdgeLiftM) * Smooth(wallT) * Smooth(endT);
                     p.Xz[vi] = q;
-                    p.Lift[vi] = lift * keep;
+                    p.Lift[vi] = EdgeLiftM + (lift - EdgeLiftM) * keep;
                     p.Uv[vi] = new float2(off / TileM, at[k] / TileM);
                 }
             }
-            // cells
+            // cells: a surface each, then both triangles clipped at the outline field's zero and split at the debris field's zero
+            var o = new Outline(p.Xz, p.Lift, p.Uv, field, dField, grid);
+            p.Part = new byte[p.Cell.Length];
             for (int k = 0; k < rows - 1; k++)
             {
-                RibbonSegment sg = seg[k].DepthM <= seg[k + 1].DepthM ? seg[k] : seg[k + 1];   // the thinner row decides
-                int c0 = candStart != null ? candStart[k] : 0, c1 = candStart != null ? candStart[k + 1] : 0;
+                bool thinFirst = seg[k].DepthM <= seg[k + 1].DepthM;
+                RibbonSegment sg = thinFirst ? seg[k] : seg[k + 1];   // the thinner row decides
+                RibbonSegment other = thinFirst ? seg[k + 1] : seg[k];
                 for (int c = 0; c < cols - 1; c++)
                 {
                     int ci = p.CellIndex(k, c);
-                    float uMid = (c + 0.5f) / (cols - 1);
-                    float hMid = 0.5f * (half[k] + half[k + 1]);
-                    float offMid = math.lerp(-hMid, hMid, uMid);
-                    float2 qMid = 0.5f * (center[k] + center[k + 1]) + 0.5f * (right[k] + right[k + 1]) * offMid;
-                    float h = Hash01((uint)k, (uint)c, seed);
-                    bool buried = false;   // T354e: a slide buried this cell (it keeps its ragged wall and the keep-clear)
-                    if (hasDebris)
-                    {
-                        int inn = 0;
-                        for (int dc = 0; dc <= 1; dc++)
-                            for (int dk = 0; dk <= 1; dk++)
-                                if (at[k + dk] >= spanFrom[c + dc] && at[k + dk] <= spanTo[c + dc])
-                                    inn++;
-                        buried = inn >= 2;
-                    }
-                    byte surface = buried ? SurfaceDebris : SurfaceOf(sg);
-                    float wallT = math.saturate((hMid - math.abs(offMid)) / FeatherM);
-                    if (surface != Hole && FeatherDrops(wallT, h))
-                        surface = Hole;
-                    if (buried && surface != Hole && Hash01((uint)k, (uint)c, seed ^ 0x5EEDu) < DebrisGapShare)
-                        surface = Hole;
-                    if (surface != Hole && !buried && Patchy(sg.DepthM, Hash01((uint)k, (uint)c, seed ^ 0x9E3779B9u)))
-                        surface = Hole;
-                    if (surface != Hole && (candStart != null ? InsideKeepClear(qMid, keepClear, cand, c0, c1) : InsideKeepClear(qMid, keepClear)))
-                        surface = Hole;
-                    p.Cell[ci] = surface;
+                    byte surface = SurfaceOf(sg);
                     if (surface == Hole)
+                        surface = SurfaceOf(other);   // a cell between a bare and a covered row: the field draws its wavy line
+                    if (surface == Hole && hasDebris)
+                        surface = SurfacePacked;      // bare under a slide: only the debris side draws (the field stops short of the line)
+                    int part = 0;
+                    int a = k * cols + c, b = a + 1, e = a + cols, f = e + 1;
+                    if (surface != Hole)
+                    {
+                        // near a round hole (a keep-clear circle, a debris gap) cut the cell along the diagonal that best matches the hole
+                        // field at its center: the other one can run a chord through a small circle and dent it (r17 follow-up)
+                        bool other2 = false;
+                        if (math.min(math.min(hole[a], hole[b]), math.min(hole[e], hole[f])) < CornerRoundM)
+                        {
+                            float2 qc = 0.25f * (p.Xz[a] + p.Xz[b] + p.Xz[e] + p.Xz[f]);
+                            float hc = candStart != null ? KeepDistance(qc, keepClear, cand, candStart[k], candStart[k + 1]) : KeepDistance(qc, keepClear);
+                            if (hasDebris)
+                            {
+                                float2 sc = 0.25f * (spot[a] + spot[b] + spot[e] + spot[f]);
+                                hc = math.min(hc, DebrisGapDistance(sc.x, sc.y, debris, seed, half, len));
+                            }
+                            float errBe = math.abs(0.5f * (hole[b] + hole[e]) - hc), errAf = math.abs(0.5f * (hole[a] + hole[f]) - hc);
+                            other2 = errBe > DiagonalErrorM && errAf < errBe;   // a big circle bends too little to matter: keep the default
+                        }
+                        int t1 = other2 ? o.Clip(a, e, f, surface, SurfaceDebris) : o.Clip(a, e, b, surface, SurfaceDebris);
+                        int t2 = other2 ? o.Clip(a, f, b, surface, SurfaceDebris) : o.Clip(b, e, f, surface, SurfaceDebris);
+                        part = t1 == 2 && t2 == 2 ? 2 : t1 + t2 > 0 ? 1 : 0;
+                    }
+                    bool buried = hasDebris && dField[a] + dField[b] + dField[e] + dField[f] >= 0f;
+                    p.Part[ci] = (byte)part;
+                    p.Cell[ci] = part == 0 ? Hole : buried ? SurfaceDebris : surface;
+                    if (part == 0)
                         p.Holes++;
+                    else if (part == 1)
+                        p.Clipped++;
                 }
             }
+            o.Finish(p);
+            p.Field = field;
+            p.Debris = dField;
             return p;
+        }
+
+        /// <summary>The weight of the debris lift and jitter at debris distance <paramref name="dM"/>: the old ramp over DebrisRampRows
+        /// rows (the mean of the in-span flags over +-DebrisRampRows rows), as a line: 0 from DebrisRampRows + 1 rows outside, 1 from
+        /// DebrisRampRows rows inside.</summary>
+        public static float DebrisWeight(float dM) =>
+            math.saturate((dM + (DebrisRampRows + 1) * RowStepM) / ((2 * DebrisRampRows + 1) * RowStepM));
+
+        /// <summary>A slide's span ends at offset <paramref name="offM"/> across a trail of half width <paramref name="halfM"/> (m along
+        /// the spine): a tongue (the toe runs 1 to DebrisTongueRows rows past debris.y in the middle, a round lobe), the head ragged
+        /// inward at the walls (0.5-2 rows past debris.x); both wobble by smooth noise across the trail (DebrisEdgeWobbleM).</summary>
+        public static void DebrisSpan(float offM, float halfM, float2 debris, uint seed, out float from, out float to)
+        {
+            float x = math.clamp(offM / math.max(halfM, 1e-3f), -1f, 1f);
+            float tongue = 1f - x * x;   // r17: a round lobe (was 1 - |x|, a pointed tip)
+            float nTo = Noise1(offM / DebrisEdgeWobbleM + 17.3f, seed ^ 0xD3B15u), nFrom = Noise1(offM / DebrisEdgeWobbleM + 41.7f, seed ^ 0xD3B16u);
+            to = debris.y + tongue * (1f + (DebrisTongueRows - 1f) * nTo) * RowStepM;
+            from = debris.x + (1f - tongue) * (0.5f + 1.5f * nFrom) * RowStepM;
+        }
+
+        /// <summary>The debris gaps' field at (arc, offset): the distance to the nearest gap's rim (negative inside), FarM for none near.
+        /// A gap per DebrisGapCellM square by a hash (chance set so the gaps cover about DebrisGapShare), its center in the middle half of the
+        /// square (two gaps never touch), radius DebrisGapRadiusMinM..MaxM wobbling +-DebrisGapWobble over two lobes; a gap that would reach within
+        /// DebrisGapMarginM of the span's ends or the drawn wall (the half width at the gap's own row) is dropped whole.</summary>
+        public static float DebrisGapDistance(float atM, float offM, float2 debris, uint seed, float[] half, float lenM)
+        {
+            float cell = DebrisGapCellM;
+            float rMean = 0.5f * (DebrisGapRadiusMinM + DebrisGapRadiusMaxM);
+            float chance = DebrisGapShare * cell * cell / (math.PI * rMean * rMean);
+            int ia = (int)math.floor(atM / cell), io = (int)math.floor(offM / cell);
+            float best = FarM;
+            for (int da = -1; da <= 1; da++)
+                for (int dob = -1; dob <= 1; dob++)
+                {
+                    uint ca = (uint)(ia + da), co = (uint)(io + dob);
+                    if (Hash01(ca, co, seed ^ 0x6A9Du) >= chance)
+                        continue;
+                    float2 c = new float2(((ia + da) + 0.25f + 0.5f * Hash01(ca, co, seed ^ 0x6A9Eu)) * cell,
+                                          ((io + dob) + 0.25f + 0.5f * Hash01(ca, co, seed ^ 0x6A9Fu)) * cell);
+                    float r = math.lerp(DebrisGapRadiusMinM, DebrisGapRadiusMaxM, Hash01(ca, co, seed ^ 0x6AA0u));
+                    float reach = r * (1f + DebrisGapWobble) + DebrisGapMarginM;
+                    int k = math.clamp((int)math.round(c.x / math.max(1e-3f, lenM) * (half.Length - 1)), 0, half.Length - 1);
+                    if (c.x - reach < debris.x + 2f * RowStepM || c.x + reach > debris.y ||
+                        math.abs(c.y) + reach > half[k] - WallInsetMaxM)
+                        continue;   // wholly inside the span (the head is at most 2 rows ragged) and off the drawn wall
+                    float2 d = new float2(atM, offM) - c;
+                    float len = math.length(d);
+                    if (len - reach > best + DebrisGapMarginM)
+                        continue;
+                    float phase = 6.2832f * Hash01(ca, co, seed ^ 0x6AA1u);
+                    float theta = len > 1e-4f ? math.atan2(d.y, d.x) : 0f;
+                    best = math.min(best, len - r * (1f + DebrisGapWobble * math.cos(2f * theta + phase)));
+                }
+            return best;
+        }
+
+        /// <summary>The debris field at (arc, offset): m inside the slide's span (negative outside). Its zero is the debris line.</summary>
+        public static float DebrisDistance(float atM, float offM, float halfM, float2 debris, uint seed)
+        {
+            DebrisSpan(offM, halfM, debris, seed, out float from, out float to);
+            return math.min(atM - from, to - atM);
+        }
+
+        /// <summary>The outline mesher: clips a triangle at the outline field's zero, one shared point per crossed grid edge, splits what
+        /// is left at the debris field's zero (a slide: the debris part and the snow part share one straight line per triangle), and folds
+        /// every outline segment down into a skirt (Finish).</summary>
+        private sealed class Outline
+        {
+            private readonly float2[] m_Xz, m_Uv;
+            private readonly float[] m_Lift, m_F, m_D;
+            private readonly int m_Grid;
+            private readonly List<float2> m_EXz = new List<float2>(), m_EUv = new List<float2>();
+            private readonly List<float> m_ELift = new List<float>(), m_ED = new List<float>();
+            private readonly List<bool> m_ESplit = new List<bool>();      // a point on the debris line inside the drawn area (no skirt)
+            private readonly List<long> m_ECarrier = new List<long>();    // the grid edge (lo * grid + hi) the point lies on, -1 inside a triangle
+            private readonly Dictionary<long, int> m_OnEdge = new Dictionary<long, int>();
+            private readonly List<int>[] m_Tris = new List<int>[Surfaces];
+            private readonly List<int> m_Segments = new List<int>();   // (from, to, surface) in the polygon's order
+            private readonly List<int> m_P = new List<int>(8), m_A = new List<int>(8), m_B = new List<int>(8);
+            private readonly List<bool> m_POut = new List<bool>(8);    // the polygon edge from this point to the next is outline
+
+            public Outline(float2[] xz, float[] lift, float2[] uv, float[] f, float[] d, int grid)
+            {
+                m_Xz = xz; m_Lift = lift; m_Uv = uv; m_F = f; m_D = d; m_Grid = grid;
+                for (int s = 0; s < Surfaces; s++)
+                    m_Tris[s] = new List<int>();
+            }
+
+            private float2 X(int i) => i < m_Grid ? m_Xz[i] : m_EXz[i - m_Grid];
+            private float L(int i) => i < m_Grid ? m_Lift[i] : m_ELift[i - m_Grid];
+            private float2 U(int i) => i < m_Grid ? m_Uv[i] : m_EUv[i - m_Grid];
+            private float D(int i) => i < m_Grid ? m_D[i] : m_ED[i - m_Grid];
+
+            private int Add(int i, int j, float t, float d, bool split, long carrier)
+            {
+                int v = m_Grid + m_EXz.Count;
+                m_EXz.Add(math.lerp(X(i), X(j), t));
+                m_ELift.Add(math.lerp(L(i), L(j), t));
+                m_EUv.Add(math.lerp(U(i), U(j), t));
+                m_ED.Add(d);
+                m_ESplit.Add(split);
+                m_ECarrier.Add(carrier);
+                return v;
+            }
+
+            /// <summary>The outline point on grid edge (i, j) (one in, one out), made once: the outline field's zero along the edge.</summary>
+            private int Cross(int i, int j)
+            {
+                int lo = math.min(i, j), hi = math.max(i, j);
+                long key = (long)lo * m_Grid + hi;
+                if (m_OnEdge.TryGetValue(key, out int v))
+                    return v;
+                float t = m_F[lo] / (m_F[lo] - m_F[hi]);
+                v = Add(lo, hi, t, m_D != null ? math.lerp(m_D[lo], m_D[hi], t) : -1f, false, key);
+                m_OnEdge[key] = v;
+                return v;
+            }
+
+            /// <summary>The split point on grid edge (lo, hi), made once: the debris field's zero along the edge.</summary>
+            private int CrossD(long key)
+            {
+                if (m_OnEdge.TryGetValue(-key - 1, out int v))
+                    return v;
+                int lo = (int)(key / m_Grid), hi = (int)(key % m_Grid);
+                float t = m_D[lo] / (m_D[lo] - m_D[hi]);
+                v = Add(lo, hi, t, 0f, true, key);
+                m_OnEdge[-key - 1] = v;
+                return v;
+            }
+
+            /// <summary>Where the debris line crosses polygon edge (u, v): on the grid edge under it (shared with the neighbor), or on an
+            /// outline segment inside the triangle (an outline point of this triangle only).</summary>
+            private int Split(int u, int v, bool outline)
+            {
+                if (outline)
+                {
+                    float du = D(u), dv = D(v);
+                    return Add(u, v, du / (du - dv), 0f, false, -1);
+                }
+                long key;
+                if (u < m_Grid && v < m_Grid)
+                    key = (long)math.min(u, v) * m_Grid + math.max(u, v);
+                else
+                    key = m_ECarrier[(u >= m_Grid ? u : v) - m_Grid];
+                return CrossD(key);
+            }
+
+            /// <summary>Clips triangle (i0, i1, i2) at the outline field's zero (the winding kept); with a slide, the part where the debris
+            /// field is 0 or more draws <paramref name="debris"/>, the rest <paramref name="snow"/>. 0 = nothing drawn, 1 = clipped or
+            /// split, 2 = whole in one surface.</summary>
+            public int Clip(int i0, int i1, int i2, int snow, int debris)
+            {
+                bool in0 = m_F[i0] >= 0f, in1 = m_F[i1] >= 0f, in2 = m_F[i2] >= 0f;
+                if (!in0 && !in1 && !in2)
+                    return 0;
+                if (in0 && in1 && in2)
+                {   // the common case: whole, on one side of the debris line
+                    bool d0 = m_D != null && m_D[i0] >= 0f;
+                    if (m_D == null || (m_D[i1] >= 0f) == d0 && (m_D[i2] >= 0f) == d0)
+                    {
+                        List<int> t = m_Tris[d0 ? debris : snow];
+                        t.Add(i0); t.Add(i1); t.Add(i2);
+                        return 2;
+                    }
+                }
+                m_P.Clear();
+                m_POut.Clear();
+                bool whole = true;
+                Walk(i0, i1, ref whole);
+                Walk(i1, i2, ref whole);
+                Walk(i2, i0, ref whole);
+                int n = m_P.Count;
+                if (n < 3)
+                    return 0;
+                int pos = 0;
+                if (m_D != null)
+                    for (int j = 0; j < n; j++)
+                        if (D(m_P[j]) >= 0f)
+                            pos++;
+                if (m_D == null || pos == 0 || pos == n)
+                {
+                    int s = m_D != null && pos == n ? debris : snow;
+                    Fan(m_P, s);
+                    for (int j = 0; j < n; j++)
+                        if (m_POut[j])
+                            Segment(m_P[j], m_P[(j + 1) % n], s);
+                    return whole ? 2 : 1;
+                }
+                m_A.Clear();
+                m_B.Clear();
+                for (int j = 0; j < n; j++)
+                {
+                    int u = m_P[j], v = m_P[(j + 1) % n];
+                    bool du = D(u) >= 0f, dv = D(v) >= 0f;
+                    (du ? m_A : m_B).Add(u);
+                    if (du != dv)
+                    {
+                        int x = Split(u, v, m_POut[j]);
+                        m_A.Add(x);
+                        m_B.Add(x);
+                        if (m_POut[j])
+                        {
+                            Segment(u, x, du ? debris : snow);
+                            Segment(x, v, dv ? debris : snow);
+                        }
+                    }
+                    else if (m_POut[j])
+                        Segment(u, v, du ? debris : snow);
+                }
+                Fan(m_A, debris);
+                Fan(m_B, snow);
+                return 1;
+            }
+
+            /// <summary>One triangle edge (u to v) of the polygon walk: u when it draws, then the crossing when the field changes sign (an
+            /// exit crossing starts an outline edge).</summary>
+            private void Walk(int u, int v, ref bool whole)
+            {
+                bool iu = m_F[u] >= 0f, iv = m_F[v] >= 0f;
+                if (iu)
+                {
+                    m_P.Add(u);
+                    m_POut.Add(false);
+                }
+                else
+                    whole = false;
+                if (iu != iv)
+                {
+                    m_P.Add(Cross(u, v));
+                    m_POut.Add(iu);
+                }
+            }
+
+            /// <summary>A convex polygon as a fan in surface <paramref name="s"/>; a sliver under 1e-6 m2 is left out (a crossing right at a
+            /// vertex: its edges are shared or on the outline, so the sheet stays closed).</summary>
+            private void Fan(List<int> poly, int s)
+            {
+                List<int> t = m_Tris[s];
+                for (int j = 1; j + 1 < poly.Count; j++)
+                {
+                    float2 a = X(poly[0]), b = X(poly[j]), c = X(poly[j + 1]);
+                    if (math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) < 2e-6f)
+                        continue;
+                    t.Add(poly[0]); t.Add(poly[j]); t.Add(poly[j + 1]);
+                }
+            }
+
+            private void Segment(int a, int b, int s)
+            {
+                m_Segments.Add(a); m_Segments.Add(b); m_Segments.Add(s);
+            }
+
+            /// <summary>The vertex arrays (grid, split points, outline points, skirt points) and the triangle lists into the plan. A skirt
+            /// quad shares its outline segment walked the other way, so it keeps the top face's winding and faces outward.</summary>
+            public void Finish(RibbonPlan p)
+            {
+                int e = m_EXz.Count, splits = 0;
+                for (int i = 0; i < e; i++)
+                    if (m_ESplit[i])
+                        splits++;
+                int outs = e - splits, total = m_Grid + splits + 2 * outs;
+                var map = new int[e];
+                int si = 0, oi = 0;
+                for (int i = 0; i < e; i++)
+                    map[i] = m_ESplit[i] ? m_Grid + si++ : m_Grid + splits + oi++;
+                var xz = new float2[total];
+                var lift = new float[total];
+                var uv = new float2[total];
+                Array.Copy(m_Xz, xz, m_Grid);
+                Array.Copy(m_Lift, lift, m_Grid);
+                Array.Copy(m_Uv, uv, m_Grid);
+                for (int i = 0; i < e; i++)
+                {
+                    int v = map[i];
+                    xz[v] = m_EXz[i];
+                    uv[v] = m_EUv[i];
+                    lift[v] = m_ELift[i];
+                    if (!m_ESplit[i])
+                    {
+                        xz[v + outs] = m_EXz[i];
+                        uv[v + outs] = m_EUv[i];
+                        lift[v + outs] = m_ELift[i] - SkirtDepthM;
+                    }
+                }
+                p.TopTriangles = 0;
+                for (int s = 0; s < Surfaces; s++)
+                {
+                    List<int> t = m_Tris[s];
+                    if (splits > 0)   // else the map is the identity
+                        for (int i = 0; i < t.Count; i++)
+                            if (t[i] >= m_Grid)
+                                t[i] = map[t[i] - m_Grid];
+                    p.TopTriangles += t.Count / 3;
+                }
+                p.OutlineSegments = m_Segments.Count / 3;
+                p.Segments = new int[2 * p.OutlineSegments];
+                for (int i = 0; i < m_Segments.Count; i += 3)
+                {
+                    int a = map[m_Segments[i] - m_Grid], b = map[m_Segments[i + 1] - m_Grid];
+                    int a2 = a + outs, b2 = b + outs;
+                    List<int> t = m_Tris[m_Segments[i + 2]];
+                    t.Add(b); t.Add(a); t.Add(a2);
+                    t.Add(b); t.Add(a2); t.Add(b2);
+                    p.Segments[2 * (i / 3)] = a;
+                    p.Segments[2 * (i / 3) + 1] = b;
+                }
+                p.Xz = xz;
+                p.Lift = lift;
+                p.Uv = uv;
+                p.Tri = new int[Surfaces][];
+                for (int s = 0; s < Surfaces; s++)
+                    p.Tri[s] = m_Tris[s].ToArray();
+                p.SplitStart = m_Grid;
+                p.SplitPoints = splits;
+                p.OutlineStart = m_Grid + splits;
+                p.OutlinePoints = outs;
+                p.SkirtStart = m_Grid + splits + outs;
+            }
+        }
+
+        /// <summary>The extra interior lift of the trail with this seed (0..OverlapBiasM): where two trails share a path, the one with the
+        /// larger bias draws on top instead of both flickering at the same height. The outline keeps EdgeLiftM.</summary>
+        public static float OverlapBias(uint seed) => OverlapBiasM * Hash01(seed, 0x0B1Au, 0x5EEDu);
+
+        /// <summary>A smooth minimum (polynomial, blend width <paramref name="k"/>): equal to min(a, b) once they differ by k or more,
+        /// lower where they meet, so the outline rounds the corner where a wall meets an end.</summary>
+        public static float SmoothMin(float a, float b, float k)
+        {
+            float h = math.max(k - math.abs(a - b), 0f) / k;
+            return math.min(a, b) - h * h * k * 0.25f;
+        }
+
+        /// <summary>The snow cover a depth draws (0..1): none under BareDepthM, then the 1.0.x patchy band up to full at PatchyFullM.</summary>
+        public static float Cover(float depthM) =>
+            !(depthM >= TrailSnowRules.BareDepthM) ? 0f : math.saturate((depthM - PatchyNoneM) / (PatchyFullM - PatchyNoneM));
+
+        /// <summary>The drawn edge's distance inside wall <paramref name="side"/> (0 left, 1 right) at arc length <paramref name="atM"/>:
+        /// WallInsetMinM..WallInsetMaxM by two octaves of smooth 1-D noise (stable for a seed), at most InsetHalfShare of the half width.</summary>
+        public static float WallInset(float atM, int side, uint seed, float halfM)
+        {
+            uint s = seed ^ (side == 0 ? 0x1F3Du : 0x7A51u);
+            float t = (1f - WallWobbleShortShare) * Noise1(atM / WallWobbleLongM, s) + WallWobbleShortShare * Noise1(atM / WallWobbleShortM, s ^ 0x2C9u);
+            return math.min(math.lerp(WallInsetMinM, WallInsetMaxM, t), InsetHalfShare * math.max(0f, halfM));
+        }
+
+        /// <summary>The drawn end's distance inside end <paramref name="end"/> (0 start, 1 end) at offset <paramref name="offM"/> across:
+        /// EndInsetMinM..EndInsetMaxM by smooth 1-D noise, at most a fifth of the length.</summary>
+        public static float EndInset(float offM, int end, uint seed, float lenM) =>
+            math.min(math.lerp(EndInsetMinM, EndInsetMaxM, Noise1(offM / EndWobbleM, seed ^ (end == 0 ? 0xE11Du : 0xE22Du))), 0.2f * math.max(0f, lenM));
+
+        /// <summary>Smooth 1-D value noise 0..1 (Smooth between lattice values), stable for a seed.</summary>
+        public static float Noise1(float x, uint seed)
+        {
+            float fx = math.floor(x);
+            uint ix = (uint)(int)fx;
+            return math.lerp(Hash01(ix, 0x51u, seed), Hash01(ix + 1u, 0x51u, seed), Smooth(x - fx));
+        }
+
+        private static float PatchRaw(float atM, float offM, uint seed) =>
+            0.8f * ValueNoise(atM / PatchCellM, offM / PatchCellM, seed ^ 0x9E37u) +
+            0.2f * ValueNoise(atM / (0.6f * PatchCellM), offM / (0.6f * PatchCellM), seed ^ 0x51EDu);
+
+        private static readonly float[] s_PatchQuantiles = PatchQuantiles();
+
+        /// <summary>The quantiles of PatchRaw (a fixed sample), so PatchNoise is close to uniform: a cover of x draws about x of the area.</summary>
+        private static float[] PatchQuantiles()
+        {
+            const int n = 96;
+            var v = new float[n * n];
+            for (int j = 0; j < n; j++)
+                for (int i = 0; i < n; i++)
+                    v[j * n + i] = PatchRaw(i * 2.31f + 0.13f, j * 1.87f + 0.29f, 0xC0FFEEu);
+            Array.Sort(v);
+            var q = new float[PatchQuantileSteps + 1];
+            for (int m = 0; m <= PatchQuantileSteps; m++)
+                q[m] = v[(int)((long)m * (v.Length - 1) / PatchQuantileSteps)];
+            return q;
+        }
+
+        /// <summary>The thin-snow noise at (arc, offset) in meters: smooth 2-D value noise made about uniform 0..1 (stable for a seed).
+        /// A vertex shows snow where the cover is above it, so the ground shows through as smooth blobs.</summary>
+        public static float PatchNoise(float atM, float offM, uint seed)
+        {
+            float v = PatchRaw(atM, offM, seed);
+            float[] q = s_PatchQuantiles;
+            if (v <= q[0])
+                return 0f;
+            if (v >= q[PatchQuantileSteps])
+                return 1f;
+            int lo = 0, hi = PatchQuantileSteps;
+            while (hi - lo > 1)
+            {
+                int mid = (lo + hi) >> 1;
+                if (q[mid] <= v) lo = mid;
+                else hi = mid;
+            }
+            float span = q[hi] - q[lo];
+            return (lo + (span > 1e-9f ? (v - q[lo]) / span : 0.5f)) / PatchQuantileSteps;
         }
 
         /// <summary>The surface a segment draws: Hole when bare, Icy, Groomed (a groomed segment not yet worn), else Packed.</summary>
@@ -260,17 +736,6 @@ namespace SkiResortMod.Systems
             if (s.Icy)
                 return SurfaceIcy;
             return s.Groomed ? SurfaceGroomed : SurfacePacked;
-        }
-
-        /// <summary>The ragged wall: a cell in the outer FeatherM drops with probability (1 - wallT)^1.5 (a stable hash, so a rebuild
-        /// keeps the same edge).</summary>
-        public static bool FeatherDrops(float wallT, float hash01) => hash01 < math.pow(1f - math.saturate(wallT), 1.5f) * 0.9f;
-
-        /// <summary>Thin snow shows the ground: a share of cells drops, all of them at PatchyNoneM, none from PatchyFullM.</summary>
-        public static bool Patchy(float depthM, float hash01)
-        {
-            float cover = math.saturate((depthM - PatchyNoneM) / (PatchyFullM - PatchyNoneM));
-            return hash01 >= cover;
         }
 
         /// <summary>The ribbon state of a model segment: depth, ice, groomed (a groomed or cat-track trail, groomed and not worn).</summary>
@@ -327,14 +792,15 @@ namespace SkiResortMod.Systems
             return f;
         }
 
-        private static bool InsideKeepClear(float2 q, float3[] keep)
+        /// <summary>The keep-clear term of the outline field: the distance to the nearest circle's rim (negative inside), FarM for none.</summary>
+        private static float KeepDistance(float2 q, float3[] keep)
         {
+            float f = FarM;
             if (keep == null)
-                return false;
+                return f;
             for (int i = 0; i < keep.Length; i++)
-                if (math.distance(q, keep[i].xy) < keep[i].z)
-                    return true;
-            return false;
+                f = math.min(f, math.distance(q, keep[i].xy) - keep[i].z);
+            return f;
         }
 
         /// <summary>Per row k, the keep-clear points that can touch a vertex of row k or a cell between rows k and k + 1:
@@ -350,7 +816,7 @@ namespace SkiResortMod.Systems
                 candStart[k] = list.Count;
                 int kn = math.min(k + 1, rows - 1);
                 float step = math.distance(center[k], center[kn]);
-                float reach = math.max(half[k], half[kn]) + step + KeepClearPadM + 0.5f;
+                float reach = math.max(half[k], half[kn]) + step + KeepClearPadM + 0.5f + CornerRoundM;   // r17: + the smooth minimum's blend
                 for (int i = 0; i < keep.Length; i++)
                 {
                     float r = reach + math.max(0f, keep[i].z);
@@ -374,15 +840,17 @@ namespace SkiResortMod.Systems
             return f;
         }
 
-        private static bool InsideKeepClear(float2 q, float3[] keep, int[] cand, int from, int to)
+        /// <summary>KeepDistance over a row's candidates. A point that cannot reach the row is farther from every vertex of it than the
+        /// wall term there (RowCandidates), so the field is the same bit for bit (TB-R9).</summary>
+        private static float KeepDistance(float2 q, float3[] keep, int[] cand, int from, int to)
         {
+            float f = FarM;
             for (int j = from; j < to; j++)
             {
                 float3 p = keep[cand[j]];
-                if (math.distance(q, p.xy) < p.z)
-                    return true;
+                f = math.min(f, math.distance(q, p.xy) - p.z);
             }
-            return false;
+            return f;
         }
 
         // ---- when the ribbon is built again (critic 2026-12-04 item 1)
@@ -488,40 +956,29 @@ namespace SkiResortMod.Systems
             return (h ^ (h >> 16)) / 4294967295f;
         }
 
-        /// <summary>The triangle lists per surface: two triangles per cell, (a, e, b) and (b, e, f) with a = (row, col), b = (row, col + 1),
-        /// e = (row + 1, col), f = (row + 1, col + 1). <paramref name="flip"/> reverses the winding (the caller picks it so the faces look up).</summary>
+        /// <summary>The triangle lists per surface (copies of the plan's): the clipped cells, whose whole triangles are (a, e, b) and
+        /// (b, e, f) with a = (row, col), b = (row, col + 1), e = (row + 1, col), f = (row + 1, col + 1), then the skirts.
+        /// <paramref name="flip"/> reverses the winding (the caller picks it so the faces look up).</summary>
         public static int[][] Triangles(RibbonPlan p, bool flip)
         {
-            var count = new int[Surfaces];
-            for (int i = 0; i < p.Cell.Length; i++)
-                if (p.Cell[i] < Surfaces)
-                    count[p.Cell[i]]++;
             var tris = new int[Surfaces][];
-            var at = new int[Surfaces];
             for (int s = 0; s < Surfaces; s++)
-                tris[s] = new int[count[s] * 6];
-            for (int k = 0; k < p.Rows - 1; k++)
             {
-                for (int c = 0; c < p.Cols - 1; c++)
+                int[] src = p.Tri != null ? p.Tri[s] : null;
+                if (src == null)
                 {
-                    byte s = p.Cell[p.CellIndex(k, c)];
-                    if (s >= Surfaces)
-                        continue;
-                    int a = k * p.Cols + c, b = a + 1, e = a + p.Cols, f = e + 1;
-                    int[] t = tris[s];
-                    int n = at[s];
-                    if (!flip)
-                    {
-                        t[n] = a; t[n + 1] = e; t[n + 2] = b;
-                        t[n + 3] = b; t[n + 4] = e; t[n + 5] = f;
-                    }
-                    else
-                    {
-                        t[n] = a; t[n + 1] = b; t[n + 2] = e;
-                        t[n + 3] = b; t[n + 4] = f; t[n + 5] = e;
-                    }
-                    at[s] = n + 6;
+                    tris[s] = new int[0];
+                    continue;
                 }
+                var t = (int[])src.Clone();
+                if (flip)
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        int x = t[i + 1];
+                        t[i + 1] = t[i + 2];
+                        t[i + 2] = x;
+                    }
+                tris[s] = t;
             }
             return tris;
         }
