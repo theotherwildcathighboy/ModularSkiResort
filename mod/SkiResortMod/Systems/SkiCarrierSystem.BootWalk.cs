@@ -1,0 +1,591 @@
+// SkiCarrierSystem.BootWalk (1.1 S4 r18, DECISIONS 740 option D, 741): the visible boot walk on a ski carrier. Pure rules: BootWalkRules.cs;
+// custody side: SkiRiderSystem.BootWalk.cs.
+//   route    BootRoute per (lodge, base station), planned once and kept RouteKeepFrames or until the lift list changes: the lodge door
+//            (BootWalkRules.DoorPoint on its lot toward the corral) to the corral point behind the line (ApproachLocal in the line anchor's
+//            frame, pushed back out of the station's lot), around building lots (the repo's lot idiom: BuildingData.m_LotSize x 4 half
+//            extents) and node-owned towers (ObjectGeometryData, TowerMinHeightM and up), never over water (WaterUtils.SampleDepth over
+//            WetDepthM) or a grade over MaxGrade, straight or through one or two waypoints (BootWalkRules.PlanRoute).
+//   walk     PhaseWalk: the carrier moves s += dt x WalkMps along the WalkPath (the route plus the last leg to the line's tail), upright,
+//            on the terrain; the gear rides in the carry pose (skis on the shoulder, a board under the arm), no poles. The rider stands
+//            (RidePassengerAnimation Standing) and SkiRiderComposeSystem's WalkJob plays the style's walk clip at the walked distance.
+//   end      to the line: WalkIntoLine (TakeIntoLine), else released at the base; home: hidden at the door until HomeAt, then
+//            WalkHomeDone (the release at the lodge). The target station or lodge gone: released (at the lodge, else the nearest lane).
+//   load     a kind-6 carrier whose rider stands (Standing; skiers squat or glide) and whose m_Host is no run is a walker (AdoptWalker):
+//            m_Host a known base = to its line (the walk resumes from the nearest route point), else home (released at the lodge now).
+// Caps: BootWalkRules.MaxWalkers at once, WalkStartsPerPass per frame, CullM from the camera; a refusal is the old hidden walk.
+// Main thread, except the MoveJob branch.
+
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Colossal.Collections;
+using Colossal.Mathematics;
+using Game.Citizens;
+using Game.Common;
+using Game.Creatures;
+using Game.Objects;
+using Game.Prefabs;
+using Game.Rendering;
+using Game.Simulation;
+using Game.Tools;
+using Unity.Collections;
+using Unity.Entities;
+using Unity.Jobs;
+using Unity.Mathematics;
+using Transform = Game.Objects.Transform;
+
+namespace SkiResortMod.Systems
+{
+    public partial class SkiCarrierSystem
+    {
+        private const byte PhaseWalk = 6;
+        private const byte WalkToLine = 1, WalkHome = 2;
+        private const byte FlagWalkHidden = 32;   // a home walker waits hidden at the door (the job never sets or reads it)
+        private const int MaxRouteBoxes = 256, MaxRouteCircles = 256;
+
+        private sealed class BootRoute
+        {
+            public bool Ok;
+            public WalkRoute Kind;
+            public float2[] Pts = new float2[4];
+            public int Count;
+            public float Length;
+            public float2 Door, Approach;
+            public uint BuiltAt;
+            public int LiftsRev;
+        }
+
+        private readonly Dictionary<(Entity Lodge, Entity Base), BootRoute> m_BootRoutes = new Dictionary<(Entity, Entity), BootRoute>();
+        private readonly WalkBox[] m_RouteBoxes = new WalkBox[MaxRouteBoxes];
+        private readonly WalkCircle[] m_RouteCircles = new WalkCircle[MaxRouteCircles];
+        private readonly float2[] m_WalkPts = new float2[8];
+        private Game.Objects.SearchSystem m_ObjectSearch;
+        private WaterSystem m_Water;
+        private CameraUpdateSystem m_Camera;
+        private SkiRiderSystem.BootWalkStartFn m_BootStart;
+        private Func<Entity, Entity, float> m_BootLength;
+        private bool m_WalkOn = true;   // dev seam (bridge op skier "walk off"): the hidden walk only
+        private uint m_WalkStartFrame;
+        private int m_WalkStartsThisFrame;
+        private int m_WalkStarted, m_WalkHome, m_WalkCap, m_WalkPassCap, m_WalkFar, m_WalkNoRoute, m_WalkLate, m_WalkLine, m_WalkReleased, m_WalkHomeDone,
+            m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours;
+        private double m_WalkRouteMs;
+
+        /// <summary>The hooks for L1 (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
+        private void ArmBootWalk(bool armed)
+        {
+            m_BootStart = m_BootStart ?? StartBootWalk;
+            m_BootLength = m_BootLength ?? BootRouteLength;
+            m_Riders.BootWalkStart = armed ? m_BootStart : null;
+            m_Riders.BootRouteLength = armed ? m_BootLength : null;
+        }
+
+        private void ForgetBootWalk()
+        {
+            m_BootRoutes.Clear();
+            m_WalkOn = true;
+            m_WalkStartFrame = 0;
+            m_WalkStartsThisFrame = 0;
+            m_WalkStarted = m_WalkHome = m_WalkCap = m_WalkPassCap = m_WalkFar = m_WalkNoRoute = m_WalkLate = m_WalkLine = m_WalkReleased = m_WalkHomeDone = 0;
+            m_WalkAdopted = m_WalkRoutes = m_WalkRoutesBlocked = m_WalkDetours = 0;
+            m_WalkRouteMs = 0;
+        }
+
+        // ================================================================ the route
+
+        /// <summary>L1's hook: the planned walk (m) from the lodge door to the corral point and on to the line's tail as it stands now;
+        /// -1 with no route.</summary>
+        private float BootRouteLength(Entity lodge, Entity baseStation)
+        {
+            try
+            {
+                if (!m_Armed || m_Disabled || !m_WalkOn)
+                    return -1f;
+                BootRoute r = RouteOf(lodge, baseStation);
+                if (r == null || !r.Ok || !m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
+                    return -1f;
+                return r.Length + math.distance(r.Approach, TailPoint(baseStation, corral, depth));
+            }
+            catch (Exception e)
+            {
+                m_WalkOn = false;   // the hidden walk for the rest of the load; skiers go on
+                Mod.Log.Error($"Skiers [walk]: route EXCEPTION — boot walks off until the next load (the hidden walk runs):\n{e}");
+                return -1f;
+            }
+        }
+
+        private BootRoute RouteOf(Entity lodge, Entity baseStation)
+        {
+            if (!Live(lodge) || !Live(baseStation))
+                return null;
+            uint now = m_Simulation.frameIndex;
+            int rev = m_Riders.LiftsRevision;
+            var key = (lodge, baseStation);
+            if (m_BootRoutes.TryGetValue(key, out BootRoute r) && r.LiftsRev == rev && unchecked(now - r.BuiltAt) < BootWalkRules.RouteKeepFrames)
+                return r;
+            r = r ?? new BootRoute();
+            m_BootRoutes[key] = r;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            BuildRoute(r, lodge, baseStation);
+            m_WalkRouteMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            r.BuiltAt = now;
+            r.LiftsRev = rev;
+            m_WalkRoutes++;
+            if (!r.Ok)
+                m_WalkRoutesBlocked++;
+            else if (r.Kind == WalkRoute.Detour)
+                m_WalkDetours++;
+            return r;
+        }
+
+        private void BuildRoute(BootRoute r, Entity lodge, Entity baseStation)
+        {
+            r.Ok = false;
+            r.Count = 0;
+            r.Length = 0f;
+            r.Kind = WalkRoute.NoDoor;
+            EntityManager em = EntityManager;
+            if (!m_Riders.CorralOf(baseStation, out Transform corral, out float depth) || !FootprintOf(lodge, out WalkBox lodgeBox))
+                return;
+            float2 fwd = math.forward(corral.m_Rotation).xz;
+            float2 approach = BootWalkRules.CorralToWorld(corral.m_Position.xz, fwd, BootWalkRules.ApproachLocal(depth));
+            // The corral point stands outside the station's lot (the corral itself may lie inside it: the last leg is exempt)
+            if (FootprintOf(baseStation, out WalkBox station))
+            {
+                WalkBox grown = station.Grown(BootWalkRules.ObstacleMarginM);
+                float2 back = -math.normalizesafe(fwd, new float2(0f, 1f));
+                for (int k = 0; k < 20 && BootWalkRules.InBox(approach, grown); k++)
+                    approach += back * 2f;
+            }
+            float2 door = BootWalkRules.DoorPoint(lodgeBox, approach);
+            if (math.any(math.isnan(door)))
+                return;
+            r.Door = door;
+            r.Approach = approach;
+            CollectRouteObstacles(door, approach, out int nBoxes, out int nCircles);
+            TerrainHeightData heights = m_Terrain.GetHeightData();
+            WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle wdeps);
+            wdeps.Complete();
+            bool haveWater = water.depths.IsCreated;
+            Func<float2, float2, bool> blocked = (a, b) =>
+            {
+                int n = BootWalkRules.SampleCount(a, b);
+                float prevH = 0f;
+                float step = math.distance(a, b) / (n - 1);
+                for (int i = 0; i < n; i++)
+                {
+                    float2 p = math.lerp(a, b, i / (float)(n - 1));
+                    float3 w = new float3(p.x, 0f, p.y);
+                    if (haveWater && WaterUtils.SampleDepth(ref water, w) > BootWalkRules.WetDepthM)
+                        return true;
+                    if (heights.isCreated)
+                    {
+                        float h = TerrainUtils.SampleHeight(ref heights, w);
+                        if (i > 0 && BootWalkRules.Grade(prevH, h, step) > BootWalkRules.MaxGrade)
+                            return true;
+                        prevH = h;
+                    }
+                }
+                return false;
+            };
+            r.Kind = BootWalkRules.PlanRoute(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, blocked, r.Pts, out r.Count, out r.Length);
+            r.Ok = r.Kind == WalkRoute.Straight || r.Kind == WalkRoute.Detour;
+        }
+
+        /// <summary>A building's lot in plan (Building or Extension with BuildingData: m_LotSize x 4 half extents, the repo's lot idiom),
+        /// else its object geometry's plan bounds. False with neither.</summary>
+        private bool FootprintOf(Entity e, out WalkBox box)
+        {
+            box = default;
+            EntityManager em = EntityManager;
+            if (!Live(e) || !em.HasComponent<Transform>(e) || !em.HasComponent<PrefabRef>(e))
+                return false;
+            Transform t = em.GetComponentData<Transform>(e);
+            Entity prefab = em.GetComponentData<PrefabRef>(e).m_Prefab;
+            float2 right = math.normalizesafe(math.mul(t.m_Rotation, new float3(1f, 0f, 0f)).xz, new float2(1f, 0f));
+            float2 fwd = math.normalizesafe(math.mul(t.m_Rotation, new float3(0f, 0f, 1f)).xz, new float2(0f, 1f));
+            if (em.HasComponent<BuildingData>(prefab))
+            {
+                box = new WalkBox(t.m_Position.xz, right, fwd, (float2)em.GetComponentData<BuildingData>(prefab).m_LotSize * 4f);
+                return true;
+            }
+            if (em.HasComponent<ObjectGeometryData>(prefab))
+            {
+                Bounds3 b = em.GetComponentData<ObjectGeometryData>(prefab).m_Bounds;
+                float2 c = (b.min.xz + b.max.xz) * 0.5f;
+                box = new WalkBox(t.m_Position.xz + right * c.x + fwd * c.y, right, fwd, math.max(new float2(0.5f), (b.max.xz - b.min.xz) * 0.5f));
+                return true;
+            }
+            return false;
+        }
+
+        private struct RouteIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 m_Bounds;
+            public NativeList<Entity> m_Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (Intersect(bounds))
+                    m_Results.Add(entity);
+            }
+        }
+
+        /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): building lots
+        /// (Building, Extension) and node-owned objects of TowerMinHeightM or taller (lift towers, poles), each grown by ObstacleMarginM.
+        /// One that holds the door or the corral point is left out (never avoidable; the station's lot is handled by the corral point).</summary>
+        private void CollectRouteObstacles(float2 door, float2 approach, out int nBoxes, out int nCircles)
+        {
+            nBoxes = nCircles = 0;
+            EntityManager em = EntityManager;
+            float pad = BootWalkRules.DetourOffsetsM[BootWalkRules.DetourOffsetsM.Length - 1] + 10f;
+            var area = new Bounds2(math.min(door, approach) - pad, math.max(door, approach) + pad);
+            var found = new NativeList<Entity>(128, Allocator.Temp);
+            try
+            {
+                NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
+                deps.Complete();
+                var it = new RouteIterator { m_Bounds = area, m_Results = found };
+                tree.Iterate(ref it);
+                for (int k = 0; k < found.Length; k++)
+                {
+                    Entity e = found[k];
+                    if (em.HasComponent<Deleted>(e) || em.HasComponent<Temp>(e) || !em.HasComponent<PrefabRef>(e))
+                        continue;
+                    bool building = em.HasComponent<Game.Buildings.Building>(e) || em.HasComponent<Game.Buildings.Extension>(e);
+                    if (building)
+                    {
+                        if (nBoxes >= MaxRouteBoxes || !FootprintOf(e, out WalkBox b))
+                            continue;
+                        b = b.Grown(BootWalkRules.ObstacleMarginM);
+                        if (BootWalkRules.InBox(door, b) || BootWalkRules.InBox(approach, b))
+                            continue;
+                        m_RouteBoxes[nBoxes++] = b;
+                        continue;
+                    }
+                    if (nCircles >= MaxRouteCircles || !em.HasComponent<Owner>(e) || !em.HasComponent<Transform>(e))
+                        continue;
+                    Entity owner = em.GetComponentData<Owner>(e).m_Owner;
+                    if (owner == Entity.Null || !em.Exists(owner) || !em.HasComponent<Game.Net.Node>(owner))
+                        continue;
+                    Entity prefab = em.GetComponentData<PrefabRef>(e).m_Prefab;
+                    if (!em.HasComponent<ObjectGeometryData>(prefab))
+                        continue;
+                    ObjectGeometryData g = em.GetComponentData<ObjectGeometryData>(prefab);
+                    if (g.m_Size.y < BootWalkRules.TowerMinHeightM)
+                        continue;
+                    var c = new WalkCircle(em.GetComponentData<Transform>(e).m_Position.xz,
+                                           math.max(g.m_Size.x, g.m_Size.z) * 0.5f + BootWalkRules.ObstacleMarginM);
+                    if (BootWalkRules.InCircle(door, c) || BootWalkRules.InCircle(approach, c))
+                        continue;
+                    m_RouteCircles[nCircles++] = c;
+                }
+            }
+            finally
+            {
+                found.Dispose();
+            }
+        }
+
+        // ================================================================ the start
+
+        /// <summary>L1's hook: a walk carrier for a rider on its line anchor (SkiRiderSystem.TryBootWalk / TryHomeWalk). False (nothing
+        /// changed) past a cap, far from the camera, with no route or no carrier prefab: the caller keeps the hidden walk.</summary>
+        private bool StartBootWalk(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest)
+        {
+            try
+            {
+                m_Job.Complete();
+                EntityManager em = EntityManager;
+                if (!Enabled || !m_Armed || m_Disabled || !m_WalkOn || !SkiSkierCarrier.Ready(em, m_CarrierPrefab) || !Live(creature) ||
+                    !Live(lodge) || !Live(baseStation))
+                    return false;
+                BootRoute route = RouteOf(lodge, baseStation);
+                if (route == null || !route.Ok || !m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
+                {
+                    m_WalkNoRoute++;
+                    return false;
+                }
+                uint frame = m_Simulation.frameIndex;
+                if (frame != m_WalkStartFrame)
+                {
+                    m_WalkStartFrame = frame;
+                    m_WalkStartsThisFrame = 0;
+                }
+                float camDist = 0f;
+                bool haveCamera = m_Camera != null && m_Camera.TryGetViewer(out _);
+                Transform composed = SkiRiderSystem.Compose(em, creature);
+                // the path: to the line = door, waypoints, corral point, the line's tail; home = where it stands, the corral point, the
+                // waypoints back, the door
+                int n = 0;
+                if (home)
+                {
+                    m_WalkPts[n++] = composed.m_Position.xz;
+                    for (int i = route.Count - 1; i >= 0; i--)
+                        m_WalkPts[n++] = route.Pts[i];
+                }
+                else
+                {
+                    for (int i = 0; i < route.Count; i++)
+                        m_WalkPts[n++] = route.Pts[i];
+                    m_WalkPts[n++] = TailPoint(baseStation, corral, depth);
+                }
+                WalkPath path = WalkPath.Of(m_WalkPts, n, lane);
+                if (!BootWalkRules.EndsBy(frame, path.Length, latest))
+                {
+                    m_WalkLate++;   // the line grew or the rider stands far back: past MaxLateShare of the hidden walk
+                    return false;
+                }
+                if (haveCamera)
+                    camDist = BootWalkRules.DistanceToPath(path, ((float3)m_Camera.position).xz);
+                WalkRefuse refuse = BootWalkRules.MayStart(WalkersNow(), m_WalkStartsThisFrame, haveCamera, camDist);
+                if (refuse != WalkRefuse.None)
+                {
+                    if (refuse == WalkRefuse.Cap) m_WalkCap++;
+                    else if (refuse == WalkRefuse.PassCap) m_WalkPassCap++;
+                    else m_WalkFar++;
+                    return false;
+                }
+                int skill = SkillOf(creature, out uint hash);
+                SkiLine line = SkiAbilityRules.LineOf(skill, hash);
+                BootWalkRules.PoseAt(path, 0f, out float2 p0, out float2 h0);
+                float3 at = new float3(p0.x, HeightAt(p0), p0.y);
+                var pose = new Transform(at, quaternion.LookRotationSafe(new float3(h0.x, 0f, h0.y), math.up()));
+                Entity carrier = CreateCarrier(home ? lodge : baseStation, pose, skill);
+                if (!m_Riders.HandOff(creature, carrier, float3.zero, ActivityType.Standing))
+                {
+                    em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
+                    return false;
+                }
+                m_States.Add(new CarrierState
+                {
+                    Carrier = carrier, Body = creature, Run = Entity.Null, Base = baseStation, From = lodge,
+                    Gear = CreateGear(pose, line), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
+                    Phase = PhaseWalk, Decided = 1, S = 0f, Walk = path, WalkKind = home ? WalkHome : WalkToLine, HomeAt = arriveAt,
+                    Pace = BootWalkRules.PaceFor(path.Length, SkiLiftDayRules.AtOrAfter(frame, arriveAt) ? 0u : arriveAt - frame),
+                    CarryScale = BootWalkRules.CarryScale(AgeOf(creature)),
+                    Line = line, LastPos = at, LastUp = math.up(), Prev1 = at.xz, Prev2 = at.xz,
+                });
+                m_WalkStartsThisFrame++;
+                if (home) m_WalkHome++; else m_WalkStarted++;
+                return true;
+            }
+            catch (Exception e)
+            {
+                m_WalkOn = false;
+                Mod.Log.Error($"Skiers [walk]: start EXCEPTION — boot walks off until the next load (the hidden walk runs):\n{e}");
+                return false;
+            }
+        }
+
+        /// <summary>The line's tail at this base station now (world plan point): the corral slot a walker starting now joins.</summary>
+        private float2 TailPoint(Entity baseStation, Transform corral, float depth) =>
+            BootWalkRules.CorralToWorld(corral.m_Position.xz, math.forward(corral.m_Rotation).xz,
+                SkiLiftDayRules.CorralSlot(m_Riders.TailSlotAt(baseStation), depth, out _));
+
+        private byte AgeOf(Entity creature)
+        {
+            Entity citizen = CitizenOf(creature);
+            return citizen != Entity.Null && EntityManager.HasComponent<Citizen>(citizen)
+                ? (byte)EntityManager.GetComponentData<Citizen>(citizen).GetAge()
+                : (byte)2;
+        }
+
+        private int WalkersNow()
+        {
+            int n = 0;
+            for (int i = 0; i < m_States.Length; i++)
+                if (m_States[i].Phase == PhaseWalk)
+                    n++;
+            return n;
+        }
+
+        // ================================================================ events
+
+        /// <summary>A walk state this frame (HandleEvents). True when the state stays.</summary>
+        private bool WalkEvents(ref CarrierState c, bool deleteAll)
+        {
+            bool toLine = c.WalkKind != WalkHome;
+            if (toLine)
+            {
+                if (!Live(c.Base) || deleteAll)
+                {
+                    m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, Live(c.From) ? c.From : Entity.Null);
+                    m_WalkReleased++;
+                    return false;
+                }
+                if ((c.Flags & FlagAtEnd) == 0)
+                    return true;
+                if (m_Riders.WalkIntoLine(c.Body, c.Carrier, c.Base))
+                {
+                    m_WalkLine++;
+                    return false;
+                }
+                m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
+                m_WalkReleased++;
+                return false;
+            }
+            bool lodgeGone = !Live(c.From);
+            if (!lodgeGone && !deleteAll)
+            {
+                if ((c.Flags & FlagAtEnd) == 0)
+                    return true;
+                if (!SkiLiftDayRules.AtOrAfter(m_Simulation.frameIndex, c.HomeAt))
+                {
+                    if ((c.Flags & FlagWalkHidden) == 0)
+                    {
+                        // inside the lodge: hidden at the door until the old way home ends
+                        c.Flags |= FlagWalkHidden;
+                        EntityManager em = EntityManager;
+                        if (!em.HasComponent<Unspawned>(c.Body))
+                        {
+                            em.AddComponent<Unspawned>(c.Body);
+                            em.AddComponent<BatchesUpdated>(c.Body);
+                        }
+                        if (c.Gear != Entity.Null && Live(c.Gear))
+                            em.AddComponent<Deleted>(c.Gear);
+                        c.Gear = Entity.Null;
+                    }
+                    return true;
+                }
+            }
+            if (m_Riders.WalkHomeDone(c.Body, c.Carrier, c.Base, c.From))
+                m_WalkHomeDone++;
+            return false;
+        }
+
+        // ================================================================ load
+
+        /// <summary>A saved walker (Standing on a kind-6 carrier whose m_Host is no run): to its line = the walk resumes from the route
+        /// point nearest it (else it joins the line now); home = released at its lodge now. False when it is no walker.</summary>
+        private bool AdoptWalker(Entity carrier, SkiCustodyVehicle mark, Entity body, Transform at)
+        {
+            EntityManager em = EntityManager;
+            if (!em.HasComponent<RidePassengerAnimation>(body) ||
+                em.GetComponentData<RidePassengerAnimation>(body).m_Activity != (byte)ActivityType.Standing || m_Runs.ContainsKey(mark.m_Host))
+                return false;
+            Entity host = mark.m_Host;
+            RefreshLifts();
+            bool toLine = false;
+            foreach (RideLoop loop in m_Lifts)
+                toLine |= loop.Base == host;
+            Entity lodge = em.HasComponent<Target>(body) ? em.GetComponentData<Target>(body).m_Target : Entity.Null;
+            m_WalkAdopted++;
+            if (!toLine || !Live(host))
+            {
+                if (!m_Riders.WalkHomeDone(body, carrier, Entity.Null, Live(host) ? host : lodge))
+                    m_Riders.ReleaseFromCarrier(body, carrier, Entity.Null);
+                m_Retire.Add((carrier, body, Entity.Null, Entity.Null));
+                return true;
+            }
+            m_Riders.NoteAdoptedWalker(body, host);
+            BootRoute route = Live(lodge) ? RouteOf(lodge, host) : null;
+            if (route == null || !route.Ok || !m_Riders.CorralOf(host, out Transform corral, out float depth))
+            {
+                if (!m_Riders.WalkIntoLine(body, carrier, host))
+                    m_Riders.ReleaseFromCarrier(body, carrier, host);
+                m_Retire.Add((carrier, body, Entity.Null, Entity.Null));
+                return true;
+            }
+            // the rest of the route from its nearest leg
+            float2 p = at.m_Position.xz;
+            int seg = 0;
+            float best = float.MaxValue;
+            for (int i = 1; i < route.Count; i++)
+            {
+                float d = BootWalkRules.DistanceToSegment(p, route.Pts[i - 1], route.Pts[i]);
+                if (d < best)
+                {
+                    best = d;
+                    seg = i;
+                }
+            }
+            int n = 0;
+            m_WalkPts[n++] = p;
+            for (int i = math.max(1, seg); i < route.Count; i++)
+                m_WalkPts[n++] = route.Pts[i];
+            m_WalkPts[n++] = TailPoint(host, corral, depth);
+            int skill = AdoptSkill(carrier, mark, body, out uint hash);
+            SkiLine line = SkiAbilityRules.LineOf(skill, hash);
+            m_States.Add(new CarrierState
+            {
+                Carrier = carrier, Body = body, Run = Entity.Null, Base = host, From = lodge,
+                Gear = CreateGear(at, line), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
+                Phase = PhaseWalk, Decided = 1, S = 0f, Walk = WalkPath.Of(m_WalkPts, n, 0f), WalkKind = WalkToLine, Pace = BootWalkRules.WalkMps,
+                CarryScale = BootWalkRules.CarryScale(AgeOf(body)),
+                Line = line, LastPos = at.m_Position, LastUp = math.up(), Prev1 = p, Prev2 = p,
+            });
+            return true;
+        }
+
+        // ================================================================ compose, dev
+
+        /// <summary>The walkers' bodies and their walked distance (m), for SkiRiderComposeSystem's walk clip pass.</summary>
+        internal void CopyWalkers(NativeList<Entity> bodies, NativeList<float> walkedM)
+        {
+            m_Job.Complete();
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Phase != PhaseWalk || (c.Flags & FlagWalkHidden) != 0)
+                    continue;
+                bodies.Add(c.Body);
+                walkedM.Add(c.S);
+            }
+        }
+
+        /// <summary>Dev (bridge op skier "walk"): on / off (null = unchanged), then the walk state as JSON.</summary>
+        public string DevBootWalk(bool? on)
+        {
+            m_Job.Complete();
+            if (on.HasValue)
+            {
+                m_WalkOn = on.Value;
+                Mod.Log.Info($"Skiers [walk dev]: boot walks {(m_WalkOn ? "on" : "off (the hidden walk only)")}");
+            }
+            int toLine = 0, home = 0, atDoor = 0;
+            float maxS = 0f, maxLen = 0f;
+            var sb = new StringBuilder("{");
+            var rows = new StringBuilder();
+            int shown = 0;
+            for (int i = 0; i < m_States.Length; i++)
+            {
+                CarrierState c = m_States[i];
+                if (c.Phase != PhaseWalk)
+                    continue;
+                if (c.WalkKind == WalkHome) home++; else toLine++;
+                if ((c.Flags & FlagWalkHidden) != 0) atDoor++;
+                maxS = math.max(maxS, c.S);
+                maxLen = math.max(maxLen, c.Walk.Length);
+                if (shown < 8)
+                {
+                    rows.Append(shown > 0 ? "," : "").Append(FormattableString.Invariant(
+                        $"{{\"body\":\"{c.Body.Index}:{c.Body.Version}\",\"home\":{(c.WalkKind == WalkHome ? "true" : "false")},\"s\":{c.S:F1},\"len\":{c.Walk.Length:F1},\"pts\":{c.Walk.Count},\"x\":{c.LastPos.x:F1},\"z\":{c.LastPos.z:F1},\"base\":\"{c.Base.Index}:{c.Base.Version}\",\"lodge\":\"{c.From.Index}:{c.From.Version}\"}}"));
+                    shown++;
+                }
+            }
+            int ok = 0, blocked = 0;
+            foreach (BootRoute r in m_BootRoutes.Values)
+                if (r.Ok) ok++; else blocked++;
+            sb.Append("\"on\":").Append(m_WalkOn ? "true" : "false").Append(",\"walkers\":").Append(toLine + home).Append(",\"toLine\":").Append(toLine)
+              .Append(",\"home\":").Append(home).Append(",\"atDoor\":").Append(atDoor).Append(",\"cap\":").Append(BootWalkRules.MaxWalkers)
+              .Append(FormattableString.Invariant($",\"maxS\":{maxS:F1},\"maxLen\":{maxLen:F1},\"routeMs\":{m_WalkRouteMs:F3}"))
+              .Append(",\"routes\":").Append(m_BootRoutes.Count).Append(",\"routesOk\":").Append(ok).Append(",\"routesBlocked\":").Append(blocked)
+              .Append(",\"rows\":[").Append(rows).Append("],\"riders\":").Append(m_Riders.DevBootWalkJson()).Append(',').Append(BootWalkCounters().TrimStart(','))
+              .Append('}');
+            return sb.ToString();
+        }
+
+        private string BootWalkCounters() =>
+            $",\"walkStarted\":{m_WalkStarted},\"walkHomeStarted\":{m_WalkHome},\"walkCap\":{m_WalkCap},\"walkPassCap\":{m_WalkPassCap},\"walkFar\":{m_WalkFar}," +
+            $"\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkLine\":{m_WalkLine},\"walkReleased\":{m_WalkReleased},\"walkHomeDone\":{m_WalkHomeDone}," +
+            $"\"walkAdopted\":{m_WalkAdopted},\"walkRoutes\":{m_WalkRoutes},\"walkRoutesBlocked\":{m_WalkRoutesBlocked},\"walkDetours\":{m_WalkDetours}";
+
+        private string BootWalkSummary() =>
+            $"boot walks {m_WalkStarted} to a line ({m_WalkLine} arrived, {m_WalkReleased} released), {m_WalkHome} home ({m_WalkHomeDone} done), " +
+            $"refused {m_WalkCap} cap / {m_WalkPassCap} per frame / {m_WalkFar} far / {m_WalkNoRoute} no route / {m_WalkLate} late; routes {m_WalkRoutes} " +
+            $"({m_WalkDetours} detours, {m_WalkRoutesBlocked} blocked)";
+    }
+}

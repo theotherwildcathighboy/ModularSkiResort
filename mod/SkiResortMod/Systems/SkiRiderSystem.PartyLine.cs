@@ -310,6 +310,13 @@ namespace SkiResortMod.Systems
             }
             if (!OnCustodyVehicle(m))
                 return MemberPlace.Gone;
+            if (m_OnCarrier.TryGetValue(m, out CarrierDay walk) && walk.Walk)
+            {
+                // r18: a boot walker is where its hidden walk was: in this line not ready yet, in another line, or on its way home
+                if (walk.Home)
+                    return MemberPlace.GoingHome;
+                return walk.Base == baseStation ? MemberPlace.HereNotReady : MemberPlace.OtherLine;
+            }
             EntityManager em = EntityManager;
             if (!m_GateKnown)
             {

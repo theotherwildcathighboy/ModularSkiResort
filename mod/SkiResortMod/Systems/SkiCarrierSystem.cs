@@ -133,6 +133,13 @@ namespace SkiResortMod.Systems
             public byte Flags, Phase, Decided;
             public float3 LastPos, LastUp;
             public float2 Prev1, Prev2;  // the two positions written before LastPos (dev lean check)
+            // r18 PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line or home, the frame a home
+            // walker is released at its lodge (From) and the carry height scale (a child's shoulder)
+            public WalkPath Walk;
+            public byte WalkKind;
+            public uint HomeAt;
+            public float CarryScale;
+            public float Pace;           // m/s: WalkMps, slower when the path came out shorter than planned (BootWalkRules.PaceFor)
         }
 
         /// <summary>The Burst twin of UniformSpine over the packed native arrays (same Locate, same interpolation).</summary>
@@ -181,6 +188,9 @@ namespace SkiResortMod.Systems
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
             public bool BoardFlip;
+            // r18 the boot walk's carry (body frame): skis, a regular board, a goofy board
+            public float3 SkisCarry, BoardCarry;
+            public quaternion SkisCarryRot, RegularCarryRot, GoofyCarryRot;
 
             public void Execute(int index)
             {
@@ -200,6 +210,12 @@ namespace SkiResortMod.Systems
                 }
                 if ((c.Flags & FlagAtEnd) != 0)
                     return;   // parked at the end
+                if (c.Phase == PhaseWalk)
+                {
+                    Walk(ref c);
+                    States[index] = c;
+                    return;
+                }
                 SkiPose p;
                 if (c.Phase == PhaseTransfer)
                 {
@@ -267,6 +283,34 @@ namespace SkiResortMod.Systems
                 c.LastPos = pos;
                 c.LastUp = p.Up;
                 States[index] = c;
+            }
+
+            /// <summary>r18 PhaseWalk: walking pace along the walk path, upright on the terrain; the gear in the carry pose.</summary>
+            private void Walk(ref CarrierState c)
+            {
+                float s = c.S + DtS * c.Pace;
+                if (s >= c.Walk.Length)
+                {
+                    s = c.Walk.Length;
+                    c.Flags |= FlagAtEnd;
+                }
+                BootWalkRules.PoseAt(c.Walk, s, out float2 at, out float2 heading);
+                float3 pos = new float3(at.x, 0f, at.y);
+                pos.y = TerrainUtils.SampleHeight(ref Heights, pos);
+                quaternion rot = quaternion.LookRotationSafe(new float3(heading.x, 0f, heading.y), math.up());
+                Write(c.Carrier, pos, rot);
+                if (c.Gear != Entity.Null && Exists.Exists(c.Gear) && !Deleteds.HasComponent(c.Gear))
+                {
+                    byte board = c.Line.Board;
+                    float3 off = (board == SkiCarrierRules.BoardNone ? SkisCarry : BoardCarry) * c.CarryScale;
+                    quaternion carry = board == SkiCarrierRules.BoardNone ? SkisCarryRot : board == SkiCarrierRules.BoardRegular ? RegularCarryRot : GoofyCarryRot;
+                    Write(c.Gear, pos + math.mul(rot, off), math.mul(rot, carry));
+                }
+                c.S = s;
+                c.Prev2 = c.Prev1;
+                c.Prev1 = c.LastPos.xz;
+                c.LastPos = pos;
+                c.LastUp = math.up();
             }
 
             private void Write(Entity e, float3 pos, quaternion rot)
@@ -406,6 +450,9 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
+            m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();   // r18: the boot walk's route obstacles
+            m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
+            m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Seated = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<Game.Creatures.Resident>(), ComponentType.ReadOnly<CurrentVehicle>() },
@@ -473,6 +520,7 @@ namespace SkiResortMod.Systems
             m_Riders.TopHandoff = m_Armed ? m_Handoff : null;
             m_HomePractice = m_HomePractice ?? NotePractice;
             m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // T335: a family's way home keeps each member's practice day
+            ArmBootWalk(m_Armed);   // r18: the boot walk hooks (SkiCarrierSystem.BootWalk.cs)
             if (m_Armed)
                 Mod.Log.Info("Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
                              $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
@@ -514,6 +562,7 @@ namespace SkiResortMod.Systems
             m_Reprojected = m_Adopted = m_AdoptReleased = m_Retired = m_SpineBuilds = m_SpineFails = 0;
             ForgetAbility();
             ForgetParty();
+            ForgetBootWalk();
         }
 
         protected override void OnUpdate()
@@ -561,7 +610,7 @@ namespace SkiResortMod.Systems
                                  $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
                                  $"top transfers {m_Transfers} ({m_TransferLine} into a line, {m_TransferRefused} refused, {m_TransferReplanned} re-planned, " +
                                  $"{m_TransferReleased} released, {m_TransferLate} skipped for time), " +
-                                 $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, at frame {m_Simulation.frameIndex}; " +
+                                 $"no run at the top {m_NoRun}, line refused {m_LineFail}, lost {m_Lost}, {BootWalkSummary()}, at frame {m_Simulation.frameIndex}; " +
                                  $"ability: {AbilitySummary()}");
             }
             catch (Exception e)
@@ -569,6 +618,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_DrainOwed = true;           // next frame: every skier on a carrier is released (DrainWhileDisabled)
                 m_Riders.TopHandoff = null;   // L1 releases at the top again
+                ArmBootWalk(false);           // r18: the hidden walk again
                 DropTraffic();                // T3's estimate again
                 Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load; every skier on a ski carrier is released " +
                               $"next frame:\n{e}");
@@ -608,6 +658,11 @@ namespace SkiResortMod.Systems
                 SlopeShare = SkiStance.SlopeShare,
                 BoardYawDeg = SkiStance.BoardYawDeg,
                 BoardFlip = SkiStance.BoardFlip,
+                SkisCarry = BootWalkRules.CarryOffset(false),
+                BoardCarry = BootWalkRules.CarryOffset(true),
+                SkisCarryRot = BootWalkRules.CarryRotation(false, 0f),
+                RegularCarryRot = BootWalkRules.CarryRotation(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardRegular, SkiStance.BoardFlip)),
+                GoofyCarryRot = BootWalkRules.CarryRotation(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, SkiStance.BoardFlip)),
             };
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_Job = job.Schedule(m_States.Length, 32, Dependency);
@@ -1185,6 +1240,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_DrainOwed = true;
                 m_Riders.TopHandoff = null;
+                ArmBootWalk(false);
                 DropTraffic();
                 Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION in the top handoff — skiers off until the next load; every skier on a ski " +
                               $"carrier is released next frame:\n{e}");
@@ -1384,6 +1440,15 @@ namespace SkiResortMod.Systems
                     Remove(i, c);
                     continue;
                 }
+                if (c.Phase == PhaseWalk)
+                {
+                    // r18: no run under a boot walk; its station or lodge is checked every frame (SkiCarrierSystem.BootWalk.cs)
+                    if (WalkEvents(ref c, deleteAll))
+                        m_States[i] = c;
+                    else
+                        Remove(i, c);
+                    continue;
+                }
                 if (c.Phase == PhaseTransfer)
                 {
                     // T317: no run under a transfer; its target base is checked every frame (one Live per transfer state)
@@ -1464,19 +1529,21 @@ namespace SkiResortMod.Systems
             bool seated = SeatedOn(c.Body, c.Carrier);   // a carrier already destroyed still names the rider's CurrentVehicle: release it
             if (!seated)
                 return false;   // the rider went with it (citizen gone) or was taken: nothing to hold
-            Entity host = c.Phase == PhaseTransfer ? c.Base : c.Run;   // T317: a transfer's carrier is hosted by the target base
+            // T317: a transfer's carrier is hosted by the target base; r18: a boot walk's by its base (to the line) or its lodge (home)
+            Entity host = c.Phase == PhaseTransfer ? c.Base : c.Phase == PhaseWalk ? (c.WalkKind == WalkHome ? c.From : c.Base) : c.Run;
+            bool walk = c.Phase == PhaseWalk;
             CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, Live(host), deleteAll);
             if (o == CustodyOutcome.Hold && SkiSkierCarrier.Ready(em, m_CarrierPrefab))
             {
                 Transform pose = em.HasComponent<Transform>(c.Carrier) ? em.GetComponentData<Transform>(c.Carrier) : new Transform(c.LastPos, quaternion.identity);
                 Entity carrier = CreateCarrier(host, pose, c.Skill);   // S2: the frozen skill moves with the skier
-                HandTo(c.Body, carrier, c.Line.Board);
+                HandTo(c.Body, carrier, c.Line.Board, walk);
                 if (c.Gear != Entity.Null && Live(c.Gear))
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
                 if (c.Poles != Entity.Null && Live(c.Poles))
                     em.AddComponent<Deleted>(c.Poles);
-                c.Gear = CreateGear(pose, c.Line);
-                c.Poles = CreatePoles(pose, c.Line);
+                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : CreateGear(pose, c.Line);   // r18: hidden at the door: none
+                c.Poles = walk ? Entity.Null : CreatePoles(pose, c.Line);   // r18: a walker carries no poles
                 c.Carrier = carrier;
                 c.Flags &= unchecked((byte)~FlagGone);
                 return true;
@@ -1649,13 +1716,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The handoff primitive (L1 "hand"): one Set of CurrentVehicle + Relative + RidePassengerAnimation (the stance).</summary>
-        private void HandTo(Entity body, Entity vehicle, byte board)
+        private void HandTo(Entity body, Entity vehicle, byte board, bool walk = false)
         {
             EntityManager em = EntityManager;
             em.SetComponentData(body, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand from L1's chair or carrier
             em.SetComponentData(body, new Relative { m_Position = float3.zero, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(body))
-                em.SetComponentData(body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(board) });
+                em.SetComponentData(body, new RidePassengerAnimation
+                {
+                    m_Activity = (byte)(walk ? ActivityType.Standing : SkiStance.ActivityFor(board)),   // r18: a boot walker stands
+                });
         }
 
         // ================================================================ adoption at load
@@ -1695,6 +1765,11 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     Transform t = em.GetComponentData<Transform>(v);
+                    if (AdoptWalker(v, mark, body, t))
+                    {
+                        adopted++;   // r18: a boot walker (Standing, m_Host no run): resumed to its line or released at its lodge
+                        continue;
+                    }
                     Spine sp = null;
                     float s = 0f, bestD = float.MaxValue;
                     if (m_Runs.TryGetValue(mark.m_Host, out RunEntry hostRun))
@@ -1826,12 +1901,13 @@ namespace SkiResortMod.Systems
         public string DevRead()
         {
             m_Job.Complete();
-            int ski = 0, lead = 0, home = 0, glide = 0, chain = 0, homeOut = 0, waiting = 0, transfer = 0;
+            int ski = 0, lead = 0, home = 0, glide = 0, chain = 0, homeOut = 0, waiting = 0, transfer = 0, walking = 0;
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
                 if (c.GoneFrames > 0) waiting++;
-                if (c.Phase == PhaseLeadOut) lead++;
+                if (c.Phase == PhaseWalk) walking++;
+                else if (c.Phase == PhaseLeadOut) lead++;
                 else if (c.Phase == PhaseHome) home++;
                 else if (c.Phase == PhaseChain) chain++;
                 else if (c.Phase == PhaseHomeOut) homeOut++;
@@ -1843,7 +1919,8 @@ namespace SkiResortMod.Systems
             var sb = new StringBuilder();
             sb.Append("{\"skiers\":").Append(m_States.Length).Append(",\"skiing\":").Append(ski).Append(",\"gliding\":").Append(glide)
               .Append(",\"leadOut\":").Append(lead).Append(",\"goingHome\":").Append(home).Append(",\"chaining\":").Append(chain)
-              .Append(",\"runOutHome\":").Append(homeOut).Append(",\"transferring\":").Append(transfer).Append(",\"waiting\":").Append(waiting).Append(",\"spines\":").Append(m_Slices.Length)
+              .Append(",\"runOutHome\":").Append(homeOut).Append(",\"transferring\":").Append(transfer).Append(",\"walking\":").Append(walking)
+              .Append(BootWalkCounters()).Append(",\"waiting\":").Append(waiting).Append(",\"spines\":").Append(m_Slices.Length)
               .Append(",\"runs\":").Append(m_RunList.Count).Append(",\"spineBuilds\":").Append(m_SpineBuilds).Append(",\"spineFails\":").Append(m_SpineFails)
               .Append(",\"started\":").Append(m_Started).Append(",\"noRun\":").Append(m_NoRun).Append(",\"laps\":").Append(m_Laps)
               .Append(",\"home\":").Append(m_Home).Append(",\"lineFail\":").Append(m_LineFail).Append(",\"lost\":").Append(m_Lost)

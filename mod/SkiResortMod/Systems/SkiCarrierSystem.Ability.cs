@@ -326,6 +326,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
+                if (c.Phase == PhaseWalk)
+                    continue;   // r18: a boot walker is not on the hill yet
                 tiers[math.min((int)c.Line.Tier, tiers.Length - 1)]++;
                 if (c.Line.Board != SkiCarrierRules.BoardNone)
                     boarders++;

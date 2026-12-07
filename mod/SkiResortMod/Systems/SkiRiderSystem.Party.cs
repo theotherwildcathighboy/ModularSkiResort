@@ -303,6 +303,7 @@ namespace SkiResortMod.Systems
                 };
                 Board(r, a.Entity, float3.zero, ActivityType.Standing);
                 Hide(r);
+                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // r18: side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
                 m_PartyMembersTaken++;

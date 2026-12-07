@@ -152,6 +152,12 @@ namespace SkiResortMod.Systems
             public bool LunchTop, LunchAdopted, LunchAsked;
             public bool LunchStuck;   // (critique H2) its fallback release threw: left to the heal (SkiCustodyHeal.NoteLunchOff), no lunch code touches it
             public uint ArriveAt, LunchEnd, LunchSeatedAt, LunchAskedAt;
+            // (r18) the visible boot walk to the line (SkiRiderSystem.BootWalk.cs): planned at WalkAt from WalkLodge's door to WalkBase's
+            // corral on lane WalkLane; WalkNoLunchAsk: the arrival is no lunch decision point. Memory only.
+            public bool WalkPlanned, WalkNoLunchAsk;
+            public uint WalkAt, WalkLatest;   // WalkLatest: the walk ends by then (BootWalkRules.LatestFrame) or stays hidden
+            public Entity WalkLodge, WalkBase;
+            public float WalkLane;
         }
 
         private sealed class Anchor
@@ -1720,7 +1726,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>1.1 T354d: riders on the line anchor of this base station (waiting or walking up; 0 with no line). Main thread.</summary>
         internal int LineCountAt(Entity baseStation)
-            => m_LineAnchors.TryGetValue(baseStation, out Anchor line) ? LoadOf(line.Entity) : 0;
+            => (m_LineAnchors.TryGetValue(baseStation, out Anchor line) ? LoadOf(line.Entity) : 0) + WalkingTo(baseStation);   // r18: + the boot walkers
 
         private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
 

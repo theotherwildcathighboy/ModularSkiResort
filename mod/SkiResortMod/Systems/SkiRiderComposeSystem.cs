@@ -17,6 +17,7 @@
 // t x length: the passenger path then adds 0 to the time) and the Body0I blend. A boarder (the relabeled glide activity) gets the pin only.
 // The write shapes the next frame: RelativeObjectSystem queued this frame already (RelativeObjectSystem.cs:373, decompile 1.7.0f1).
 
+using System;
 using System.Collections.Generic;
 using Game;
 using Game.Creatures;
@@ -46,7 +47,15 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Humans;
         private NativeParallelHashMap<Entity, SkiStance.StyleClips> m_StyleMap;
         private int m_StyleVersion = -1;
-        private NativeArray<int> m_PoseDiag;    // [0] Animated entries pinned in the last job, [1] skiers + boarders of the stance drawn
+        private NativeArray<int> m_PoseDiag;    // [0] Animated entries pinned in the last job, [1] skiers + boarders of the stance drawn,
+                                                // [2] walk entries set, [3] boot walkers drawn (r18)
+
+        // r18 the boot walk
+        private NativeList<Entity> m_WalkBodies;
+        private NativeList<float> m_Walked;
+        private NativeParallelHashMap<Entity, WalkClip> m_WalkClips;
+        private int m_WalkVersion = -1;
+        private string m_WalkClipLine = "-";
 
         private struct PoseJob : IJob
         {
@@ -127,6 +136,67 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>r18: a style's walk clip (Body, Move, Walking, no prop, the first variation) and its stride speed (m/s of root motion).</summary>
+        internal struct WalkClip
+        {
+            public short Clip;
+            public float Stride;
+        }
+
+        /// <summary>r18 the boot walk (SkiCarrierSystem.BootWalk.cs): a drawn walker stands on its carrier (Standing, the carrier prop's
+        /// idle clip as Body0); once vanilla settled that clip (no transition in flight) Body0I becomes the style's walk clip at w 1 (route
+        /// 1b of SkiStance: the boarders' look slot) and the time is pinned to the walked distance over the clip's stride speed, so the
+        /// steps match the ground. instantReset (a near-camera transition) clears Body0I for one frame, as for the skiers.</summary>
+        private struct WalkJob : IJob
+        {
+            [ReadOnly] public NativeArray<Entity> Bodies;
+            [ReadOnly] public NativeArray<float> WalkedM;
+            public byte Standing;
+            [ReadOnly] public NativeParallelHashMap<Entity, WalkClip> Clips;
+            [ReadOnly] public ComponentLookup<CullingInfo> Culling;
+            [ReadOnly] public ComponentLookup<RidePassengerAnimation> Rides;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;
+            [ReadOnly] public BufferLookup<CharacterElement> Characters;
+            [ReadOnly] public BufferLookup<MeshGroup> MeshGroups;
+            public BufferLookup<Animated> Animateds;
+            public NativeArray<int> Diag;
+
+            public void Execute()
+            {
+                int set = 0, seen = 0;
+                for (int i = 0; i < Bodies.Length; i++)
+                {
+                    Entity b = Bodies[i];
+                    if (!Culling.TryGetComponent(b, out CullingInfo ci) || ci.m_CullingIndex == 0)
+                        continue;
+                    if (!Rides.TryGetComponent(b, out RidePassengerAnimation ride) || ride.m_Activity != Standing)
+                        continue;
+                    if (!Animateds.TryGetBuffer(b, out DynamicBuffer<Animated> anims) || !Prefabs.TryGetComponent(b, out PrefabRef pr) ||
+                        !Characters.TryGetBuffer(pr.m_Prefab, out DynamicBuffer<CharacterElement> chars))
+                        continue;
+                    seen++;
+                    MeshGroups.TryGetBuffer(b, out DynamicBuffer<MeshGroup> groups);
+                    for (int k = 0; k < anims.Length; k++)
+                    {
+                        Animated a = anims[k];
+                        int sub = groups.IsCreated && k < groups.Length ? groups[k].m_SubMeshGroup : 0;
+                        if (sub >= chars.Length || !Clips.TryGetValue(chars[sub].m_Style, out WalkClip w) || w.Clip < 0)
+                            continue;
+                        if (a.m_ClipIndexBody0 < 0 || a.m_ClipIndexBody1 != -1)
+                            continue;
+                        a.m_ClipIndexBody0I = w.Clip;
+                        a.m_Interpolation = 1f;
+                        a.m_MovementSpeed.x = 1f;
+                        a.m_Time.x = WalkedM[i] / w.Stride;
+                        anims[k] = a;
+                        set++;
+                    }
+                }
+                Diag[2] = set;
+                Diag[3] = seen;
+            }
+        }
+
         private struct ComposeJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
@@ -176,7 +246,10 @@ namespace SkiResortMod.Systems
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Humans = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<HumanData>(), ComponentType.ReadOnly<CharacterElement>());
             m_StyleMap = new NativeParallelHashMap<Entity, SkiStance.StyleClips>(8, Allocator.Persistent);
-            m_PoseDiag = new NativeArray<int>(2, Allocator.Persistent);
+            m_PoseDiag = new NativeArray<int>(4, Allocator.Persistent);
+            m_WalkBodies = new NativeList<Entity>(64, Allocator.Persistent);
+            m_Walked = new NativeList<float>(64, Allocator.Persistent);
+            m_WalkClips = new NativeParallelHashMap<Entity, WalkClip>(8, Allocator.Persistent);
             Mod.Log.Info($"{nameof(SkiRiderComposeSystem)} created");
         }
 
@@ -188,6 +261,9 @@ namespace SkiResortMod.Systems
             m_Diag.Dispose();
             m_StyleMap.Dispose();
             m_PoseDiag.Dispose();
+            m_WalkBodies.Dispose();
+            m_Walked.Dispose();
+            m_WalkClips.Dispose();
             base.OnDestroy();
         }
 
@@ -248,7 +324,95 @@ namespace SkiResortMod.Systems
                 };
                 m_Last = pose.Schedule(m_Last);
             }
+            m_WalkBodies.Clear();
+            m_Walked.Clear();
+            m_CarrierSystem.CopyWalkers(m_WalkBodies, m_Walked);
+            if (m_WalkBodies.Length > 0)
+            {
+                if (m_WalkVersion != SkiStance.Version || m_WalkClips.IsEmpty)
+                {
+                    m_WalkVersion = SkiStance.Version;
+                    BuildWalkClips(SkiStance.HumanStyles(EntityManager, m_Humans));
+                }
+                var walk = new WalkJob
+                {
+                    Bodies = m_WalkBodies.AsArray(),
+                    WalkedM = m_Walked.AsArray(),
+                    Standing = (byte)ActivityType.Standing,
+                    Clips = m_WalkClips,
+                    Culling = GetComponentLookup<CullingInfo>(true),
+                    Rides = GetComponentLookup<RidePassengerAnimation>(true),
+                    Prefabs = GetComponentLookup<PrefabRef>(true),
+                    Characters = GetBufferLookup<CharacterElement>(true),
+                    MeshGroups = GetBufferLookup<MeshGroup>(true),
+                    Animateds = GetBufferLookup<Animated>(false),
+                    Diag = m_PoseDiag,
+                };
+                m_Last = walk.Schedule(m_Last);
+            }
             Dependency = m_Last;
+        }
+
+        /// <summary>r18: per style, the walk clip vanilla gives a walker without a prop (Body, Move, Walking, AnimatedPropID.None, variation
+        /// 0 of a varied group, the fewest conditions) and its stride speed: the root motion over the clip as
+        /// ObjectInterpolateSystem.GetMovementSpeed reads it (motions[range.x], end - start, x frameRate / (frames - 1); without the
+        /// body-shape offsets), else the clip's m_MovementSpeed, else 1.4 m/s.</summary>
+        private void BuildWalkClips(List<Entity> styles)
+        {
+            EntityManager em = EntityManager;
+            m_WalkClips.Clear();
+            int found = 0;
+            float minStride = float.MaxValue, maxStride = 0f;
+            foreach (Entity s in styles)
+            {
+                DynamicBuffer<AnimationClip> clips = em.GetBuffer<AnimationClip>(s, true);
+                int best = -1, bestBits = int.MaxValue;
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    AnimationClip c = clips[i];
+                    if (c.m_Layer != AnimationLayer.Body || c.m_Type != AnimationType.Move || c.m_Activity != ActivityType.Walking ||
+                        c.m_PropID != AnimatedPropID.None || (c.m_VariationCount > 1 && c.m_VariationIndex != 0))
+                        continue;
+                    int bits = math.countbits((uint)c.m_Conditions);
+                    if (bits < bestBits)
+                    {
+                        bestBits = bits;
+                        best = i;
+                    }
+                }
+                float stride = 0f;
+                if (best >= 0)
+                {
+                    AnimationClip c = clips[best];
+                    if (c.m_MotionRange.y > c.m_MotionRange.x + 1 && em.HasBuffer<AnimationMotion>(s))
+                    {
+                        DynamicBuffer<AnimationMotion> motions = em.GetBuffer<AnimationMotion>(s, true);
+                        if (c.m_MotionRange.x >= 0 && c.m_MotionRange.x < motions.Length)
+                        {
+                            AnimationMotion m = motions[c.m_MotionRange.x];
+                            float frames = c.m_AnimationLength * c.m_FrameRate;
+                            stride = math.length(m.m_EndOffset - m.m_StartOffset) * c.m_FrameRate / math.max(1f, frames - 1f);
+                        }
+                    }
+                    if (!(stride > 0.3f))
+                        stride = c.m_MovementSpeed;
+                    if (!(stride > 0.3f))
+                        stride = 1.4f;
+                    found++;
+                    minStride = math.min(minStride, stride);
+                    maxStride = math.max(maxStride, stride);
+                }
+                m_WalkClips.TryAdd(s, new WalkClip { Clip = (short)best, Stride = stride > 0f ? stride : 1.4f });
+            }
+            m_WalkClipLine = FormattableString.Invariant($"{found}/{styles.Count} styles with a walk clip, stride {(found > 0 ? minStride : 0f):F2}-{maxStride:F2} m/s");
+            Mod.Log.Info($"Skiers [walk]: boot walk clips: {m_WalkClipLine}");
+        }
+
+        /// <summary>Dev (bridge op skier "walk"): the walk clip pass of the last frame.</summary>
+        public string DevWalkDiag()
+        {
+            m_Last.Complete();
+            return "{\"set\":" + m_PoseDiag[2] + ",\"drawn\":" + m_PoseDiag[3] + ",\"clips\":\"" + m_WalkClipLine + "\"}";
         }
 
         /// <summary>Dev (bridge op skier "pose"): Animated entries pinned in the last pose job and skiers + boarders of the stance drawn.</summary>
