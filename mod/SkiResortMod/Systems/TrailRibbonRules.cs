@@ -25,6 +25,11 @@
 // Textures (procedural, RGBA32, linear): the corduroy albedo (snow albedo 0.88 with the vanilla snow's cool tint, a +-3 % stripe per
 // groomer pass that reads at 250 m, groove bottoms a touch darker), its normal map (strong grooves every GroovePitchM across), the packed
 // normal (low chopped bumps) and the icy albedo (gray-blue, never darker than 0.78).
+// r21 (the slide look, AvalancheLookRules.cs): the fourth surface now draws a slide's scoured bed and track, flat at BedLiftM, split on
+// AvalancheLookRules.Distance's zero (crown, flanks, track, deposit, toe; Lay takes a SlideLook). The crown step and the debris itself are
+// separate relief objects (AvalancheLookRules.Curb / Pile). What follows describes T354e-r19, whose blob and toe the deposit still uses
+// (DebrisSide, DebrisSpan); its lift, jitter, lumps and gaps are no longer laid (DebrisGapDistance, DebrisAlbedo / DebrisNormal remain for
+// the tests of the r19 blob and the "before" previews).
 // 1.1 T354e (T354-DESIGN 2.6, critique H4): a fifth look, Debris, for the stretch a slide buried (SkiTrailHazard's span along the spine,
 // passed to Lay as <debris>). Opaque and procedural like the others. Geometry: the span's vertices lift DebrisLiftMinM..DebrisLiftMaxM
 // (0.2-1.2 m) over the packed lift by a lumpy field (value noise + a hash per vertex, the lump part growing toward the downhill toe), the
@@ -936,6 +941,86 @@ namespace SkiResortMod.Systems
             return n.y > 0f ? n : new float3(0f, 1f, 0f);
         }
 
+        /// <summary>r21: the draped height of a relief vertex <paramref name="offset"/> (plan m) from its anchor: the terrain's height at
+        /// the anchor, the terrain's plane there (its world normal; at most 3 m of rise per m), plus the vertex's lift. A vertex that is
+        /// its own anchor (offset 0) is the plain drape. Here (not in AvalancheLookRules) because the Burst drape job calls it.</summary>
+        public static float DrapedHeight(float anchorHeight, float3 terrainNormal, float2 offset, float lift)
+        {
+            float ny = math.max(terrainNormal.y, 0.05f);
+            float2 slope = math.clamp(new float2(terrainNormal.x, terrainNormal.z) / ny, -3f, 3f);
+            return anchorHeight - math.dot(slope, offset) + lift;
+        }
+
+        /// <summary>r21: the draped normal of a relief vertex: the terrain's slope (its world normal) plus the relief's own slope (rel, the
+        /// normal over flat ground). Exact for a vertical lift over the terrain's tangent plane.</summary>
+        public static float3 DrapedNormal(float3 terrainNormal, float3 rel)
+        {
+            float ty = math.max(terrainNormal.y, 0.05f), ry = math.max(rel.y, 0.05f);
+            return math.normalize(new float3(terrainNormal.x / ty + rel.x / ry, 1f, terrainNormal.z / ty + rel.z / ry));
+        }
+
+        // ---- r21: tangents and bounds without Mesh.RecalculateTangents / RecalculateBounds (test slot 14: those two calls were the ribbon's
+        // slowest main-thread stage, 5.2 ms on Corwen's cold load for 48,822 triangles). The same math as the engine's (per triangle the
+        // direction of +u and +v, summed per vertex, made square to the normal), run by a Burst job behind the drape (TrailRibbonSystem's
+        // MeshFrameJob) and by Tangents below in the test host.
+
+        /// <summary>One triangle's tangent directions from its positions and UVs: <paramref name="s"/> along +u, <paramref name="t"/>
+        /// along +v (not normalized: a larger triangle weighs more). Zero for a triangle with no UV area.</summary>
+        public static void TriangleTangent(float3 p0, float3 p1, float3 p2, float2 w0, float2 w1, float2 w2, out float3 s, out float3 t)
+        {
+            float3 e1 = p1 - p0, e2 = p2 - p0;
+            float x1 = w1.x - w0.x, x2 = w2.x - w0.x, y1 = w1.y - w0.y, y2 = w2.y - w0.y;
+            float det = x1 * y2 - x2 * y1;
+            if (!(math.abs(det) > 1e-12f))
+            {
+                s = t = float3.zero;
+                return;
+            }
+            float r = 1f / det;
+            s = (e1 * y2 - e2 * y1) * r;
+            t = (e2 * x1 - e1 * x2) * r;
+        }
+
+        /// <summary>A vertex's tangent: the summed +u direction made square to the normal (xyz, unit) and the handedness (w: -1 when
+        /// the summed +v direction lies against cross(n, tangent)). A vertex without a usable sum gets any direction square to n.</summary>
+        public static float4 VertexTangent(float3 n, float3 s, float3 t)
+        {
+            float3 tan = s - n * math.dot(n, s);
+            float l = math.length(tan);
+            if (!(l > 1e-6f) || !math.isfinite(l))
+            {
+                float3 a = math.abs(n.x) < 0.9f ? new float3(1f, 0f, 0f) : new float3(0f, 0f, 1f);
+                return new float4(math.normalizesafe(a - n * math.dot(n, a), new float3(1f, 0f, 0f)), 1f);
+            }
+            tan /= l;
+            return new float4(tan, math.dot(math.cross(n, tan), t) < 0f ? -1f : 1f);
+        }
+
+        /// <summary>The tangents of a mesh (the first <paramref name="vertices"/> of the arrays, every triangle of <paramref name="tri"/>)
+        /// and its bounds. The managed twin of the game's Burst job (the host's test and its timing).</summary>
+        public static float4[] Tangents(float3[] pos, float3[] nrm, float2[] uv, int[] tri, int vertices, out float3 min, out float3 max)
+        {
+            var s = new float3[vertices];
+            var t = new float3[vertices];
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                int a = tri[i], b = tri[i + 1], c = tri[i + 2];
+                TriangleTangent(pos[a], pos[b], pos[c], uv[a], uv[b], uv[c], out float3 ds, out float3 dt);
+                s[a] += ds; s[b] += ds; s[c] += ds;
+                t[a] += dt; t[b] += dt; t[c] += dt;
+            }
+            var tan = new float4[vertices];
+            min = new float3(float.MaxValue);
+            max = new float3(float.MinValue);
+            for (int i = 0; i < vertices; i++)
+            {
+                tan[i] = VertexTangent(nrm[i], s[i], t[i]);
+                min = math.min(min, pos[i]);
+                max = math.max(max, pos[i]);
+            }
+            return tan;
+        }
+
         /// <summary>The top triangles of a plan (every surface, no skirt) as one flat (a, e, b) list: what the sag check walks.</summary>
         public static int[] TopTriangles(RibbonPlan p)
         {
@@ -1306,7 +1391,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, packed 0.2, icy 0.7, debris 0.15.</summary>
         public static float Smoothness(byte surface) =>
-            surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : surface == SurfaceDebris ? 0.15f : 0.25f;
+            surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : surface == SurfaceDebris ? AvalancheLookRules.ScourSmoothness : 0.25f;   // r21: the slide surface is the scoured bed
 
         private static void Put(byte[] px, int x, int y, int size, float3 rgb, float a)
         {

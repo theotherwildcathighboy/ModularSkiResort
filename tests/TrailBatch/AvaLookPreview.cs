@@ -295,7 +295,12 @@ namespace TrailBatch
             AvaObj(Path.Combine(dir, $"{name}-terrain.obj"), new List<ObjPart> { new ObjPart { Name = "terrain", Pos = tp, Nrm = tn, Uv = tu, Tri = tt.ToArray() } });
             // the camera targets along the spine
             float[] arc = TrailRules.Arc(shape.Pos);
-            float crown = math.max(4f, span.x - 30f), deposit = math.min(math.clamp(0.45f * (span.y - span.x), 22f, 110f), 0.75f * (span.y - span.x));
+#if AVALOOK
+            float crown = look.CrownM;
+#else
+            float crown = math.max(4f, span.x - 30f);
+#endif
+            float deposit = math.min(math.clamp(0.45f * (span.y - span.x), 22f, 110f), 0.75f * (span.y - span.x));
             float head = span.y - deposit;
             string P(float s)
             {
@@ -330,9 +335,11 @@ namespace TrailBatch
             var nrm = new float3[n];
             for (int i = 0; i < n; i++)
             {
-                float h = ter.Sample(r.Xz[i], out float3 hn);
-                pos[i] = new float3(r.Xz[i].x, h + r.Lift[i], r.Xz[i].y);
-                nrm[i] = AvalancheLookRules.DrapedNormal(TrailRibbonRules.WorldNormal(hn, ter.Scale), r.Rel[i]);
+                // as the game's drape job: the terrain once, at the vertex's anchor (a block stands on the ground's plane at its center)
+                float h = ter.Sample(r.Anchor[i], out float3 hn);
+                float3 wn = TrailRibbonRules.WorldNormal(hn, ter.Scale);
+                pos[i] = new float3(r.Xz[i].x, AvalancheLookRules.DrapedHeight(h, wn, r.Xz[i] - r.Anchor[i], r.Lift[i]), r.Xz[i].y);
+                nrm[i] = AvalancheLookRules.DrapedNormal(wn, r.Rel[i]);
             }
             for (int s = 0; s < surfaces.Length; s++)
                 if (surfaces[s] != null && r.Tri[s].Length > 0)

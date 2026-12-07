@@ -82,6 +82,7 @@ namespace TrailBatch
             ParkTests();   // T355c
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
+            AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

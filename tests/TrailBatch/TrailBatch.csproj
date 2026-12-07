@@ -47,6 +47,7 @@
     <Compile Include="TrailEdgeFix.cs" />
     <!-- r21: the slide look (AvalancheLookRules) and its preview export (AvaLookPreview.cs; AVALOOK = the new look is in this tree) -->
     <Compile Include="AvaLookPreview.cs" />
+    <Compile Include="AvaLook.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheLookRules.cs" Link="AvalancheLookRules.cs" />
     <!-- T6 (TrailMap.cs): the hub's trail map and the run rows' snow marks -->
     <Compile Include="TrailMap.cs" />

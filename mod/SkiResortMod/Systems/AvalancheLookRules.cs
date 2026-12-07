@@ -4,7 +4,8 @@
 // shape and its seed.
 //
 // A slide reads as four zones along the trail's spine (arc length s, offset o across):
-//   Start zone  [CrownM, FromM]: CrownM lies StartZoneM (the hazard rules' steepest window, 30 m) above the saved span. The crown is an
+//   Start zone  [CrownM, FromM]: CrownM lies StartZone(span) above the saved span: the hazard rules' steepest window (30 m) plus 10 % of
+//               the span (owner pick 2026-12-07: longer on long slides; derived, nothing saved). The crown is an
 //               arch across the trail (highest in the middle, CrownAt) with small jags; the flanks run down each side and close in a
 //               little. Inside lies the bed surface.
 //   Track       [FromM, HeadM]: narrower (TrackShare of the room between the walls), its sides wander (two seeded waves).
@@ -24,12 +25,15 @@
 //               the base, a grid (BaseCellM) over the deposit: a mound (higher toward the middle and the toe, a rounded steep
 //               front, furrows along the flow, a rough top). Where it is a film (the ragged upper edge) its vertices drop to
 //               HideLiftM under the ground and the bed shows; no hole is cut, the depth test draws the edge.
-//               the blocks, real angular solids (0.45-2 m, most of them small; a tilted top, four sides, hard edges, 20 vertices
-//               each): on the mound, denser and larger toward the toe and the middle, single ones at the ragged edge, and along
-//               the track's sides as remnants standing on the bed.
+//               the blocks, real rounded lumps (0.35-1.5 m, most of them small: the cube of a roll; an irregular outline of 5-7
+//               sides, three rings and a center, smooth normals, 16-22 vertices each; owner pick 2026-12-07 "more, smaller blocks,
+//               nothing that reads as a crate"): on the mound, denser and larger toward the toe and the middle, single ones at the
+//               ragged edge, and along the track's sides as remnants standing on the bed. A block stands on the ground's plane at
+//               its center (ReliefPlan.Anchor): the drape samples the terrain once per block, so rough ground cannot shear it.
 //               The block textures (BlockAlbedo, BlockNormal) draw what is too small for geometry: lumps 0.6-1.1 m, chunks
 //               0.3-0.6 m and a grain, with blue-gray crevices. LOD 1: the base at twice the cell, the blocks from BlockLodM.
 // Normals: a relief vertex carries its normal relative to flat ground (Rel); the draped normal adds the terrain's slope (WorldNormal).
+// Dirt: the second block albedo (light brown streaks, DirtStrength) only for a slide that crossed thin snow or trees (Dirty).
 // Motion (SkiHazardSystem, TrailRibbonSystem): ShownToM draws the slide only down to a line (the start zone first); the pile is a
 // separate object that rises out of the bed after the cloud passed and sinks again while the debris is cleared.
 
@@ -46,19 +50,19 @@ namespace SkiResortMod.Systems
         public float CrownM;         // the crown (the start zone's top)
         public float HeadM;          // where the deposit begins
         public float ShownToM;       // motion: drawn only down to here; AvalancheLookRules.ShownAll = all of it
-        public byte Kind;            // AvalancheLookRules.KindNatural / KindControlled
+        public byte Kind;            // AvalancheLookRules.SlideNatural / SlideControlled
         public bool Dirty;           // the slide ran over thin snow or bare ground: the dirt accent
 
         public bool Any => ToM > FromM;
 
         /// <summary>The slide of a saved debris span.</summary>
-        public static SlideLook Of(float fromM, float toM, byte kind = AvalancheLookRules.KindNatural)
+        public static SlideLook Of(float fromM, float toM, byte kind = AvalancheLookRules.SlideNatural)
         {
             var k = new SlideLook { FromM = fromM, ToM = toM, Kind = kind, ShownToM = AvalancheLookRules.ShownAll };
             if (!(toM > fromM))
                 return k;
             float span = toM - fromM;
-            k.CrownM = math.max(math.min(AvalancheLookRules.CrownMinM, fromM), fromM - AvalancheLookRules.StartZoneM);
+            k.CrownM = math.max(math.min(AvalancheLookRules.CrownMinM, fromM), fromM - AvalancheLookRules.StartZone(span));
             float deposit = math.min(math.clamp(AvalancheLookRules.DepositShare * span, AvalancheLookRules.DepositMinM, AvalancheLookRules.DepositMaxM),
                                      AvalancheLookRules.DepositSpanShare * span);
             k.HeadM = toM - deposit;
@@ -123,6 +127,7 @@ namespace SkiResortMod.Systems
         public float[] Lift;
         public float2[] Uv;
         public float3[] Rel;
+        public float2[] Anchor;    // the plan point whose ground plane the vertex stands on (its own point, or its block's center)
         public int[][] Tri;        // AvalancheLookRules.ReliefSlab / ReliefFace / ReliefBlocks
         public float CellM;        // the pile's cell (0 for the curb)
         public float TopM;         // the highest lift (the pile's rise and sink travel)
@@ -132,12 +137,13 @@ namespace SkiResortMod.Systems
 
     internal static class AvalancheLookRules
     {
-        public const byte KindNatural = 0, KindControlled = 1;
+        public const byte SlideNatural = 0, SlideControlled = 1;
         public const float ShownAll = 1e9f;
         public const int ReliefSlab = 0, ReliefFace = 1, ReliefBlocks = 2, ReliefSurfaces = 3;
 
         // ---- zones (made over the weekend, owner to review at the preview gate)
         public const float StartZoneM = 30f;           // = HazardSlideRules' steepest window (TrailRules.GradeWindowM): the start zone above the span
+        public const float StartZoneSpanShare = 0.10f; // owner pick 2026-12-07: a long slide's start zone is longer (30 m + 10 % of the saved span)
         public const float CrownMinM = 4f;             // the crown never lies nearer to the trail's top end
         public const float DepositShare = 0.45f, DepositMinM = 22f, DepositMaxM = 110f, DepositSpanShare = 0.75f;
         public const float StartShareTop = 0.86f, StartShareLow = 0.74f;   // the slab's half width, as a share of the room, at the crown and at its lower end
@@ -164,13 +170,15 @@ namespace SkiResortMod.Systems
         public const float PileSideDrop = 0.7f;        // the mound falls this share toward the sides
         public const float FrontMinM = 1.2f, FrontRun = 1.2f;   // the mound's front: its height is reached this far inside the line (m, and per m of height)
         public const float FurrowShare = 0.2f, FurrowMinM = 5.5f, FurrowMaxM = 8f;
-        public const float BlockLatticeM = 1.6f;       // one block per lattice cell at most
-        public const float BlockDensity = 0.85f;       // the share of cells with a block where the debris is dense
-        public const float BlockMinM = 0.45f, BlockMaxM = 2f, BlockMaxHeightM = 0.9f;   // a block's long side; most are small (the square of a roll)
+        public const float BlockLatticeM = 1.15f;       // one block per lattice cell at most
+        public const float BlockDensity = 0.9f;       // the share of cells with a block where the debris is dense
+        public const float BlockMinM = 0.35f, BlockMaxM = 1.5f, BlockMaxHeightM = 0.7f;   // a block's long side; most are small (the cube of a roll: owner pick "more, smaller blocks")
         public const float BlockEdgeM = 0.5f;          // no block's center nearer to the slide's line
-        public const float BlockLodM = 0.9f;           // LOD 1 keeps the blocks from this size
+        public const float BlockLodM = 0.8f;           // LOD 1 keeps the blocks from this size
         public const float BlockSinkM = 0.35f;         // a block's foot under the mound's surface
-        public const int BlockVertices = 20;           // a top and four sides, hard edges
+        public const int BlockSidesMin = 5, BlockSidesMax = 7;   // an irregular outline, never a square
+        public const int BlockVertices = 19;           // three rings and a center at 6 sides (the cap's estimate; BlockVerticesMax is the bound)
+        public const int BlockVerticesMax = 3 * BlockSidesMax + 1;
         public const float ControlledBlockShare = 0.6f;
         public const int LeveeLanes = 4;
         public const float DenseM = 3.5f;              // full debris cover from this far inside the line
@@ -178,20 +186,65 @@ namespace SkiResortMod.Systems
         public const float LeveeWidthM = 4.5f;         // side remnants along the track
         public const float HideLiftM = -0.35f;         // "no debris here": under the bed and the ground
         public const float BaseCellM = 0.8f;           // the mound's grid
-        public const float BaseBudget = 0.3f;          // the base's share of the cap at most
+        public const float BaseBudget = 0.25f;         // the base's share of the cap at most
         public const float BaseJitterM = 0.14f;        // the base's vertices move up or down by this (LOD 0's grid; LOD 1 has its own)
         public const float BaseShowM = 0.1f;           // the mound shows from this height (under it the bed shows)
-        public const int ReliefVertexCap = 24000;      // LOD 0, per slide
+        public const int ReliefVertexCap = 32000;      // LOD 0, per slide
         // ---- textures
         public const float BlockTileM = 19.2f;         // 512 px: 3.75 cm a pixel
         public const int BlocksMedium = 21, BlocksSmall = 37;   // cells per tile: lumps 0.6-1.1 m, chunks 0.3-0.6 m (texture only)
         public const int BlockTextureSize = 512;
         public const float ScourSmoothness = 0.45f, BlockSmoothness = 0.15f;
+        public const float DirtStrength = 0.22f;       // owner pick "light": the dirt accent's share where a streak is (was 0.55)
+        public const float DirtSnowM = 0.25f;          // "only where it fits": a slide is dirty when it crossed snow thinner than this, or trees
+        // ---- motion (game seconds on the simulation clock, as the cloud) and cleanup (game hours)
+        public const float PileRiseS = 6f;             // the pile rises out of the bed over this, after the front reached the toe
+        public const float PileTravelM = 0.5f;         // the hidden pile lies this far under its own height
+        public const float SinkPatrolH = 6f, SinkNoPatrolH = 12f, SinkControlledH = 1f;   // the pile sinks over the last hours before the debris is cleared
+        public const float ForestDirtBelow = 0.98f;    // the hazard rules' forest anchor under this = trees stood in the start zone
+        public const float LodFarM = 165f, LodNearM = 135f;   // the pile's LOD 1 from LodFarM, back to LOD 0 under LodNearM (150 m with hysteresis)
+        public const float ControlRunMinM = 15f, ControlRunMaxM = 45f;   // a controlled release runs this far past the start zone, by the danger
 
         /// <summary>0 for the smallest slide (60 m crown to toe) to 1 from 300 m.</summary>
+        /// <summary>The start zone's length above a saved span of <paramref name="spanM"/>: the hazard rules' steepest window plus
+        /// StartZoneSpanShare of the span (nothing saved: the crown derives from the span).</summary>
+        public static float StartZone(float spanM) => StartZoneM + StartZoneSpanShare * math.max(0f, spanM);
+
         public static float Size(in SlideLook k) => math.saturate((k.ToM - k.CrownM - 60f) / 240f);
 
         private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        // ------------------------------------------------------------------------------------------------ motion, cleanup, LOD
+
+        /// <summary>The stages of a slide <paramref name="elapsedS"/> game seconds after its release, the cloud's front reaching the
+        /// toe after <paramref name="frontS"/> (AvalancheCloudRules.StaggerS). First the start zone alone (the crown breaks first), from
+        /// half the front's run the whole bed (under the cloud), then the pile rises over PileRiseS. <paramref name="pile"/> 0..1.</summary>
+        public static void Motion(float elapsedS, float frontS, float fromM, out float shownToM, out float pile, out bool moving)
+        {
+            shownToM = elapsedS < 0.5f * frontS ? fromM : ShownAll;
+            pile = math.saturate((elapsedS - frontS) / PileRiseS);
+            moving = elapsedS < frontS + PileRiseS;
+        }
+
+        /// <summary>The game hours over which the pile sinks before the debris is cleared.</summary>
+        public static float SinkHours(byte kind, bool patrol) => kind == SlideControlled ? SinkControlledH : patrol ? SinkPatrolH : SinkNoPatrolH;
+
+        /// <summary>The pile's share (0..1) with <paramref name="hoursLeft"/> game hours until the debris is cleared.</summary>
+        public static float Sink(float hoursLeft, float sinkHours) => math.saturate(hoursLeft / math.max(0.01f, sinkHours));
+
+        /// <summary>The pile object's vertical offset (m, 0 or negative) at share <paramref name="share"/> of a pile <paramref name="topM"/>
+        /// high: at 0 the whole pile lies PileTravelM under the ground.</summary>
+        public static float PileOffset(float share, float topM) => -(1f - Smooth(math.saturate(share))) * (math.max(0f, topM) + PileTravelM);
+
+        /// <summary>The pile's LOD at camera distance <paramref name="distM"/>: 1 from LodFarM, 0 under LodNearM, else as it was.</summary>
+        public static int Lod(int was, float distM) => distM >= LodFarM ? 1 : distM <= LodNearM ? 0 : was;
+
+        /// <summary>Owner pick 2026-12-07 ("light, only where it fits"): the dirt accent only for a slide that crossed thin snow
+        /// (<paramref name="minSnowM"/>: the thinnest snow on its span) or trees (the hazard rules' forest anchor of its start zone).</summary>
+        public static bool Dirty(float minSnowM, float forestAnchor) => minSnowM < DirtSnowM || forestAnchor < ForestDirtBelow;
+
+        /// <summary>How far a controlled release runs past the start zone (m), by the danger H.</summary>
+        public static float ControlRun(double h) => math.lerp(ControlRunMinM, ControlRunMaxM, math.saturate((float)h));
 
         // ------------------------------------------------------------------------------------------------ the outline
 
@@ -251,7 +304,7 @@ namespace SkiResortMod.Systems
         /// start zone's lower end, running out over the first part of the track.</summary>
         public static float RimHeight(float atM, in SlideLook k)
         {
-            float hc = k.Kind == KindControlled ? RimControlledM : math.lerp(RimMinM, RimMaxM, Size(k));
+            float hc = k.Kind == SlideControlled ? RimControlledM : math.lerp(RimMinM, RimMaxM, Size(k));
             if (atM <= k.FromM)
                 return hc * math.lerp(1f, RimLowShare, math.saturate((atM - k.CrownM) / math.max(1f, k.FromM - k.CrownM)));
             return hc * RimLowShare * (1f - math.saturate((atM - k.FromM) / RimTail(k)));
@@ -263,7 +316,7 @@ namespace SkiResortMod.Systems
 
         private sealed class Builder
         {
-            public readonly List<float2> Xz = new List<float2>(), Uv = new List<float2>();
+            public readonly List<float2> Xz = new List<float2>(), Uv = new List<float2>(), Anchor = new List<float2>();
             public readonly List<float> Lift = new List<float>();
             public readonly List<float3> Rel = new List<float3>();
             public readonly List<int>[] Tri = { new List<int>(), new List<int>(), new List<int>() };
@@ -285,6 +338,7 @@ namespace SkiResortMod.Systems
                         if (n.y < 0f)
                             n = -n;
                         Xz.Add(xz[i]);
+                        Anchor.Add(xz[i]);
                         Lift.Add(lift[i]);
                         Uv.Add(uv[i]);
                         Rel.Add(math.normalizesafe(n, new float3(0f, 1f, 0f)));
@@ -321,9 +375,10 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            private int Add(float3 p, float2 uv, float3 rel)
+            private int Add(float3 p, float2 uv, float3 rel, float2 anchor)
             {
                 Xz.Add(p.xz);
+                Anchor.Add(anchor);
                 Lift.Add(p.y);
                 Uv.Add(uv);
                 Rel.Add(rel);
@@ -343,62 +398,80 @@ namespace SkiResortMod.Systems
                 t.Add(keep ? i2 : i1);
             }
 
-            /// <summary>One block: a four-sided solid with a tilted top smaller than its foot, corners a little off square, its own
-            /// vertices per face (hard edges). The foot ends BlockSinkM under its base lift. UVs: the top in plan, the sides folded out.</summary>
+            /// <summary>One block: a rounded lump with an irregular outline of BlockSidesMin..Max sides (owner pick 2026-12-07: nothing
+            /// that reads as a crate). Three rings (the foot BlockSinkM under its base lift, a shoulder, a smaller tilted top) and a
+            /// center, smooth normals that turn from sideways at the foot to up at the top. Every vertex carries the block's center as
+            /// its anchor: the drape puts the whole block on the ground's plane at that point, so rough ground cannot shear it.
+            /// UVs: the top in plan, the sides folded out.</summary>
             public void Block(SpineFrame f, in BlockSpot q, float2 shift)
             {
-                float cr = math.cos(q.Rot), sr = math.sin(q.Rot);
-                var top = new float3[4];
-                var bot = new float3[4];
-                var tuv = new float2[4];
-                float3 mid = default;
-                float2 muv = default;
-                for (int j = 0; j < 4; j++)
-                {
-                    float cx = j == 0 || j == 3 ? -1f : 1f, cy = j < 2 ? -1f : 1f;
-                    float jx = 1f + 0.5f * (TrailRibbonRules.Hash01(q.Id, (uint)(0x51 + j), 0xB0C6u) - 0.5f);
-                    float jy = 1f + 0.5f * (TrailRibbonRules.Hash01(q.Id, (uint)(0x61 + j), 0xB0C6u) - 0.5f);
-                    float inset = 0.5f + 0.4f * TrailRibbonRules.Hash01(q.Id, (uint)(0x71 + j), 0xB0C6u);
-                    float2 l = new float2(0.5f * q.A * cx * jx, 0.5f * q.B * cy * jy);
-                    l = new float2(cr * l.x - sr * l.y, sr * l.x + cr * l.y);   // (along, across)
-                    float2 pb = Keep(new float2(q.S + l.x, q.O + l.y), f), pt = Keep(new float2(q.S + l.x * inset, q.O + l.y * inset), f);
-                    float2 wb = f.Point(pb.x, pb.y), wt = f.Point(pt.x, pt.y);
-                    top[j] = new float3(wt.x, q.BaseLift + math.max(0.12f, q.H * (1f + q.Tx * cx + q.Ty * cy)), wt.y);
-                    bot[j] = new float3(wb.x, q.BaseLift - BlockSinkM, wb.y);
-                    tuv[j] = new float2(pt.y, pt.x) / BlockTileM + shift;
-                    mid += 0.25f * top[j];
-                    muv += 0.25f * tuv[j];
-                }
+                uint id = q.Id;
+                float R(uint salt) => TrailRibbonRules.Hash01(id, salt, 0xB0C6u);
+                int n = BlockSides(id);
+                float2 c = f.Point(q.S, q.O);
+                float2 along = math.normalizesafe(f.Point(q.S + 0.5f, q.O) - c, new float2(0f, 1f));
+                float2 across = new float2(along.y, -along.x);
+                float ra = 0.5f * q.A, rb = 0.5f * q.B;
                 float3 up = new float3(0f, 1f, 0f);
-                float3 nt = math.cross(top[2] - top[0], top[3] - top[1]);
-                nt = math.normalizesafe(nt.y < 0f ? -nt : nt, up);
-                int i0 = Add(top[0], tuv[0], nt);
-                Add(top[1], tuv[1], nt);
-                Add(top[2], tuv[2], nt);
-                Add(top[3], tuv[3], nt);
-                Face(ReliefBlocks, i0, i0 + 1, i0 + 2, nt);
-                Face(ReliefBlocks, i0, i0 + 2, i0 + 3, nt);
-                for (int j = 0; j < 4; j++)
+                float2 uvc = new float2(q.O, q.S) / BlockTileM + shift;
+                int first = Xz.Count;
+                // ring 0 the foot, ring 1 the shoulder, ring 2 the top
+                for (int ring = 0; ring < 3; ring++)
+                    for (int j = 0; j < n; j++)
+                    {
+                        float ang = q.Rot + 2f * math.PI * (j + 0.6f * (R((uint)(0x51 + j)) - 0.5f)) / n;
+                        float rho = 0.75f + 0.5f * R((uint)(0x61 + j));   // the outline: each corner nearer or farther
+                        float ca = math.cos(ang), sa = math.sin(ang);
+                        float shrink, y, side, fold;
+                        if (ring == 0)
+                        {
+                            shrink = 1f;
+                            y = q.BaseLift - BlockSinkM;
+                            side = 0.15f;
+                            fold = q.H + BlockSinkM;
+                        }
+                        else if (ring == 1)
+                        {
+                            shrink = 0.84f + 0.12f * R((uint)(0x71 + j));
+                            y = q.BaseLift + q.H * (0.45f + 0.25f * R((uint)(0x81 + j)));
+                            side = 0.75f;
+                            fold = 0.45f * q.H;
+                        }
+                        else
+                        {
+                            shrink = 0.42f + 0.2f * R((uint)(0x91 + j));
+                            y = q.BaseLift + math.max(0.1f, q.H * (1f + q.Tx * ca + q.Ty * sa) * (0.88f + 0.12f * R((uint)(0xA1 + j))));
+                            side = 2.6f;
+                            fold = 0f;
+                        }
+                        float2 l = new float2(ca * ra, sa * rb) * (rho * shrink);   // (along, across)
+                        float2 w = c + along * l.x + across * l.y;
+                        float2 outL = math.normalizesafe(new float2(ca / math.max(ra, 0.05f), sa / math.max(rb, 0.05f)), new float2(1f, 0f));
+                        float2 outW = along * outL.x + across * outL.y;
+                        float3 nrm = math.normalize(new float3(outW.x, side, outW.y));
+                        float2 uv = uvc + (new float2(l.y, l.x) + new float2(outL.y, outL.x) * fold) / BlockTileM;
+                        Add(new float3(w.x, y, w.y), uv, nrm, c);
+                    }
+                float3 tilt = math.normalize(new float3(-(along.x * q.Tx + across.x * q.Ty), 1.6f, -(along.y * q.Tx + across.y * q.Ty)));
+                int mid = Add(new float3(c.x, q.BaseLift + q.H, c.y), uvc, tilt, c);
+                for (int j = 0; j < n; j++)
                 {
-                    int j1 = (j + 1) % 4;
-                    float3 n = math.cross(top[j1] - top[j], bot[j] - top[j]);
-                    float3 away = 0.5f * (top[j] + top[j1]) - mid;
-                    if (n.x * away.x + n.z * away.z < 0f)
-                        n = -n;
-                    n = math.normalizesafe(n, up);
-                    float2 fold = math.normalizesafe(0.5f * (tuv[j] + tuv[j1]) - muv) * (math.distance(top[j], bot[j]) / BlockTileM);
-                    int a = Add(top[j], tuv[j], n);
-                    Add(top[j1], tuv[j1], n);
-                    Add(bot[j1], tuv[j1] + fold, n);
-                    Add(bot[j], tuv[j] + fold, n);
-                    Face(ReliefBlocks, a, a + 1, a + 2, n);
-                    Face(ReliefBlocks, a, a + 2, a + 3, n);
+                    int j1 = (j + 1) % n;
+                    int f0 = first + j, f1 = first + j1, s0 = first + n + j, s1 = first + n + j1, t0 = first + 2 * n + j, t1 = first + 2 * n + j1;
+                    float3 outN = 0.5f * (At(s0) + At(s1)) - new float3(c.x, At(s0).y, c.y);
+                    outN.y = 0.3f * math.length(outN.xz);
+                    Face(ReliefBlocks, f0, f1, s1, outN);
+                    Face(ReliefBlocks, f0, s1, s0, outN);
+                    outN.y = math.length(outN.xz);
+                    Face(ReliefBlocks, s0, s1, t1, outN);
+                    Face(ReliefBlocks, s0, t1, t0, outN);
+                    Face(ReliefBlocks, t0, t1, mid, up);
                 }
             }
 
             public ReliefPlan Finish(float cellM) => new ReliefPlan
             {
-                Xz = Xz.ToArray(), Lift = Lift.ToArray(), Uv = Uv.ToArray(), Rel = Rel.ToArray(),
+                Xz = Xz.ToArray(), Lift = Lift.ToArray(), Uv = Uv.ToArray(), Rel = Rel.ToArray(), Anchor = Anchor.ToArray(),
                 Tri = new[] { Tri[0].ToArray(), Tri[1].ToArray(), Tri[2].ToArray() }, CellM = cellM, TopM = Top,
             };
         }
@@ -546,6 +619,10 @@ namespace SkiResortMod.Systems
             return math.max(0f, full * front * furrow + rough * math.saturate(full * front / 0.4f));
         }
 
+        /// <summary>The sides of block <paramref name="id"/>'s outline (BlockSidesMin..Max); it has 3 x sides + 1 vertices.</summary>
+        private static int BlockSides(uint id) =>
+            math.min(BlockSidesMax, BlockSidesMin + (int)(TrailRibbonRules.Hash01(id, 0x41u, 0xB0C6u) * (BlockSidesMax - BlockSidesMin + 1)));
+
         private struct BlockSpot
         {
             public float S, O, A, B, H, Rot, Tx, Ty, BaseLift;
@@ -563,7 +640,7 @@ namespace SkiResortMod.Systems
                 return b.Finish(0f);
             var f = new SpineFrame(shape);
             SlideLook w = Whole(k);
-            bool small = k.Kind == KindControlled;
+            bool small = k.Kind == SlideControlled;
             float scale = small ? ControlledBlockShare : 1f;
             float pileTop = small ? PileControlledM : math.lerp(PileMinM, PileMaxM, Size(k));
             float2 shift = new float2(TrailRibbonRules.Hash01(seed, 0xB10Cu, 1u), TrailRibbonRules.Hash01(seed, 0xB10Cu, 2u));
@@ -622,10 +699,10 @@ namespace SkiResortMod.Systems
                     float cluster = 0.55f + 0.9f * TrailRibbonRules.ValueNoise(s / 9f, o / 9f, seed ^ 0xC1u);   // blocks bunch up
                     if (!(R(3u) < BlockDensity * (0.12f + 0.88f * cover) * cluster))
                         continue;
-                    float a = math.lerp(BlockMinM, BlockMaxM, R(4u) * R(4u)) * (0.6f + 0.4f * grow) * scale;
+                    float a = math.lerp(BlockMinM, BlockMaxM, R(4u) * R(4u) * R(4u)) * (0.6f + 0.4f * grow) * scale;
                     spots.Add(new BlockSpot
                     {
-                        S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.3f, 0.6f, R(6u)), 0.15f, BlockMaxHeightM),
+                        S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.6f, 1f, R(5u)) * math.lerp(0.4f, 0.62f, R(6u)), 0.12f, BlockMaxHeightM),   // by the short side: no standing stones
                         Rot = 2f * math.PI * R(7u), Tx = 0.45f * (R(8u) - 0.5f), Ty = 0.45f * (R(9u) - 0.5f), BaseLift = BedLiftM + h, Id = id,
                     });
                 }
@@ -652,10 +729,10 @@ namespace SkiResortMod.Systems
                             float clump = Smooth(math.saturate((TrailRibbonRules.Noise1(s / 9f, seed ^ (side == 0 ? 0x1E7u : 0x1E8u)) - 0.42f) / 0.2f));
                             if (!(R(3u) < (0.25f + 0.75f * math.pow(1f - t, 1.5f)) * clump * ends) || Distance(s, o, half, w, seed) < 0.4f)
                                 continue;
-                            float a = math.lerp(BlockMinM, 0.7f * BlockMaxM, R(4u) * R(4u)) * scale;
+                            float a = math.lerp(BlockMinM, 0.7f * BlockMaxM, R(4u) * R(4u) * R(4u)) * scale;
                             spots.Add(new BlockSpot
                             {
-                                S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.3f, 0.6f, R(6u)), 0.15f, BlockMaxHeightM),
+                                S = s, O = o, A = a, B = a * math.lerp(0.6f, 1f, R(5u)), H = math.clamp(a * math.lerp(0.6f, 1f, R(5u)) * math.lerp(0.4f, 0.62f, R(6u)), 0.12f, BlockMaxHeightM),   // by the short side: no standing stones
                                 Rot = 2f * math.PI * R(7u), Tx = 0.45f * (R(8u) - 0.5f), Ty = 0.45f * (R(9u) - 0.5f), BaseLift = BedLiftM, Id = id,
                             });
                         }
@@ -665,11 +742,16 @@ namespace SkiResortMod.Systems
             int base0 = math.max(2, (int)math.ceil(len / cell0) + 1) * math.max(2, (int)math.ceil(width / cell0) + 1);
             int room = math.max(0, (ReliefVertexCap - base0) / BlockVertices);   // LOD 0's base counts for both LODs: LOD 1 keeps a subset
             float keepShare = spots.Count > room ? (float)room / spots.Count : 1f;
+            int v0 = base0;   // LOD 0's vertices so far: the same walk for both LODs, so LOD 1 keeps a subset of LOD 0's blocks
             foreach (BlockSpot q in spots)
             {
-                if (lod > 0 && q.A < BlockLodM)
-                    continue;
                 if (keepShare < 1f && !(TrailRibbonRules.Hash01(q.Id, 0xCA9u, seed) < keepShare))
+                    continue;
+                int verts = 3 * BlockSides(q.Id) + 1;
+                if (v0 + verts > ReliefVertexCap)
+                    break;   // the hard bound (the estimate above uses the average block)
+                v0 += verts;
+                if (lod > 0 && q.A < BlockLodM)
                     continue;
                 b.Block(f, q, shift);
             }
@@ -678,11 +760,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The draped normal of a relief vertex: the terrain's slope (its world normal) plus the relief's own slope (Rel, the
         /// normal over flat ground). Exact for a vertical lift over the terrain's tangent plane.</summary>
-        public static float3 DrapedNormal(float3 terrainNormal, float3 rel)
-        {
-            float ty = math.max(terrainNormal.y, 0.05f), ry = math.max(rel.y, 0.05f);
-            return math.normalize(new float3(terrainNormal.x / ty + rel.x / ry, 1f, terrainNormal.z / ty + rel.z / ry));
-        }
+        public static float3 DrapedNormal(float3 terrainNormal, float3 rel) => TrailRibbonRules.DrapedNormal(terrainNormal, rel);
+
+        /// <summary>The draped height of a relief vertex <paramref name="offset"/> (plan m) from its anchor: the terrain's height at the
+        /// anchor, the terrain's plane there (its world normal; at most 3 m of rise per m), plus the vertex's lift. A vertex that is its
+        /// own anchor (offset 0) is the plain drape.</summary>
+        public static float DrapedHeight(float anchorHeight, float3 terrainNormal, float2 offset, float lift) =>
+            TrailRibbonRules.DrapedHeight(anchorHeight, terrainNormal, offset, lift);
 
         // ------------------------------------------------------------------------------------------------ the block field
 
@@ -790,7 +874,7 @@ namespace SkiResortMod.Systems
                     {
                         float streak = TileNoise(u, v * 0.25f, 24, 0x73u);
                         float mask = math.saturate((streak - 0.6f) / 0.15f) * (1f - 0.6f * l);
-                        col = math.lerp(col, dirt * (0.85f + 0.3f * l), 0.55f * mask);
+                        col = math.lerp(col, dirt * (0.85f + 0.3f * l), DirtStrength * mask);
                     }
                     Put(px, x, y, size, col);
                 }
