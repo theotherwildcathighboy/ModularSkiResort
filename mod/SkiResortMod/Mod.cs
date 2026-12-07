@@ -307,6 +307,11 @@ namespace SkiResortMod
             // never-saved effect owners from the next frame on; EffectControlSystem (PreCulling) turns them on in the same MainLoop.
             // Interval 4 (UpdateFrames). It registers its prefabs in OnGamePreload, before VFXSystem indexes the effects.
             updateSystem.UpdateAfter<SkiAvalancheCloudSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
+            // 1.1 r21/avaworld: avalanche injuries. GameSimulation is load-bearing: its AddHealthProblem Event entity must exist before
+            // vanilla's AddHealthProblemSystem (Modification4) of the same frame; an Event made at Modification4B is collected by
+            // PrepareCleanUpSystem after the MainLoop before any Modification4 sees it. The release comes from SkiRiderSystem.ReleaseHurt
+            // (Modification4B) on an earlier frame. Interval 16.
+            updateSystem.UpdateAfter<SkiHurtSystem, SkiHazardSystem>(SystemUpdatePhase.GameSimulation);
             // 1.1 T321: the ski areas' vanilla chirps. The ledger offers its events (SkiResortDaySystem.AddEvent). This system applies the rate
             // rules and enqueues into CreateChirpSystem's queue on the main thread (GetQueue, then Complete; CreateChirpSystem.cs:456-466).
             // Not anchored: a chirp one pass late is fine. It adds the chirp prefabs and accounts in OnGamePreload, so saved chirps find them.

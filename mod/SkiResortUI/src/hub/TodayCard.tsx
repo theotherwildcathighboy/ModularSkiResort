@@ -73,7 +73,10 @@ function EventText({ e, lifts, runs, t }: { e: SkiDayEvent; lifts: readonly Lift
     case SKI_DAY_EVENT.AvalancheControl: return e.count === 1 ? <>{t(HUB_LOC.todayEventControlOne)}</>
       : <LocText entry={HUB_FMT.todayEventControl} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.HazardClosed: return <LocText entry={HUB_FMT.todayEventHazardClosed} args={{ NAME: trail() }} />;
-    case SKI_DAY_EVENT.Avalanche: return <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail() }} />;
+    // r21/avaworld: count = the skiers a daytime slide injured (0: a morning slide, the plain line)
+    case SKI_DAY_EVENT.Avalanche: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail() }} />
+      : e.count === 1 ? <LocText entry={HUB_FMT.todayEventAvalancheHurtOne} args={{ NAME: trail() }} />
+      : <LocText entry={HUB_FMT.todayEventAvalancheHurt} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.LiftDebris: return <LocText entry={HUB_FMT.todayEventLiftDebris} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.StormStop: return <LocText entry={HUB_FMT.todayEventStormStop} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.StormOver: return <LocText entry={HUB_FMT.todayEventStormOver} args={{ NAME: lift() }} />;

@@ -1,0 +1,457 @@
+// 1.1 r21/avaworld: avalanches in the world (HazardWorldRules; pure: Unity.Mathematics + AvalancheRules + SkiDayRules + HazardSlideRules).
+//   AV-D1   The daytime gate order: switches, the injury option, the city's disasters, coverage (a patrolled trail never slides by day),
+//           lift hours (08:00 up to 16:30), open, debris, the 0.40 floor.
+//   AV-D2   The daytime chance (DayHourShare x (H - 0.40) / 0.60; NaN and H under 0.40 give 0) and the hour's dice (deterministic, its own
+//           salt, by hour).
+//   AV-D3   The injury cap: 2 a slide, 1 with an active patrol building; only skiers inside the corridor, nearest the center line first.
+//   AV-D4   The catch host: the patrol building, else the base station, else none (never a release mid-slope).
+//   AV-D5   Release first, injure after: same frame waits, a rider in a vehicle or a custody table waits, a later frame free injures; gone,
+//           already hurt or past the wait drops. The vanilla flags Injured | RequireTransport.
+//   AV-D6   Roads: vanilla's speed factor at the debris wear (50 %), the wear after a slide, cleared, the fallback; a road across the corridor
+//           is worn, a tunnel is untouched, a snow shed footprint over the crossing spares it (part of the crossing does not).
+//   AV-D7   The cut-off gate on and off: SkiDayRules.AreaStateOf gives CutOff while debris lies on the sign's or a base's road, Open once
+//           cleared; the [area] log key.
+//   AV-D8   The season replay with daytime slides (ReplayDaytime) over the fixture climates and Corwen's measured year: INFO lines, the
+//           worst uncovered steep trail expects at most DayTargetMax slides a year, Corwen's steep trail more than 0 (it can happen).
+//   AV-D9   Source gate, the custody order: ReleaseHurt calls ReleaseRider before SkiHurtSystem.NoteReleased; AddHealthProblem is made only
+//           in SkiHurtSystem.cs; no hazard file calls ReleaseHurt.
+//   AV-D10  Source gate, custody first in the daytime slide: Occupancy before Slide, Slide before QueueSlideCatch.
+//   AV-D11  The option: "Avalanches can injure people" default on; off gives no daytime roll at any hour or danger.
+//   AV-D12  The custody-safe road path: no hazard file writes a lane blockage or a LaneObject buffer (slow only, never a closure).
+//   AV-D13  The upper slope taper: terrain T 1 from 37 to 50 deg, linear down to 0.3 at 60 deg, 0.3 above; the kind factor still applies.
+//   AV-D14  The skier trigger: weight 1 + 0.5 n (n on or above the start zone, at most 4), the weighted chance, the zone test.
+//   AV-D15  The forest anchor: trees per hectare in the start zone (no anchor up to 28, the full 0.6 from 100), a trail cut through
+//           forest keeps little of it; the season replay of an anchored trail closes no more days than the bare one (INFO: the days).
+//   (AV-D8 replays the daytime slides at 0, 2 and 4 skiers on the start zone; the target holds at 2, the busy case.)
+
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using SkiResortMod.Systems;
+using Unity.Mathematics;
+
+namespace ResortBatch
+{
+    public static class HazardWorldTests
+    {
+        private const string Tag = "hazard/";
+        private const string ClimateDir = "tests/ResortBatch/fixtures/climate";
+        private const string SystemsDir = "mod/SkiResortMod/Systems";
+        /// <summary>The owner's target: about one daytime slide every few seasons on an uncovered steep trail. The worst fixture year may
+        /// expect at most this many.</summary>
+        private const double DayTargetMax = 0.5;
+        private static Func<bool, string, string, bool> s_Check;
+
+        public static void Run(Func<bool, string, string, bool> check)
+        {
+            s_Check = check;
+            Gate();
+            Chance();
+            Catch();
+            Injure();
+            Roads();
+            CutOff();
+            Replay();
+            CustodyOrder();
+            DaySource();
+            Option();
+            SlowOnly();
+            Taper();
+            Trigger();
+            Forest();
+        }
+
+        private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
+
+        private static bool Near(double a, double b, double eps) => Math.Abs(a - b) <= eps;
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D1, D2
+
+        private static DaySlideGate G(bool on = true, bool av = true, bool inj = true, bool dis = true, bool cov = false, double hour = 11.0,
+                                      bool open = true, bool debris = false, double h = 0.45) =>
+            HazardWorldRules.DayGate(on, av, inj, dis, cov, hour, open, debris, h);
+
+        private static void Gate()
+        {
+            Check(G() == DaySlideGate.Roll, "AV-D1", "every gate open does not roll");
+            Check(G(on: false) == DaySlideGate.SwitchOff && G(av: false) == DaySlideGate.SwitchOff, "AV-D1", "a switch off rolls");
+            Check(G(inj: false) == DaySlideGate.InjuriesOff && G(inj: false, dis: false) == DaySlideGate.InjuriesOff, "AV-D1",
+                  "the injury option off rolls (or is not checked before the disasters)");
+            Check(G(dis: false) == DaySlideGate.DisastersOff, "AV-D1", "the city's Natural disasters off rolls");
+            Check(G(cov: true) == DaySlideGate.Covered && G(cov: true, h: 1.0) == DaySlideGate.Covered, "AV-D1",
+                  "a covered (patrolled) trail rolls by day: no injury on a covered trail");
+            Check(G(hour: 7.99) == DaySlideGate.NotNow && G(hour: 8.0) == DaySlideGate.Roll && G(hour: 16.0) == DaySlideGate.Roll &&
+                  G(hour: 16.5) == DaySlideGate.NotNow && G(hour: 5.0) == DaySlideGate.NotNow, "AV-D1",
+                  "lift hours are not 08:00 up to 16:30 (the morning window belongs to the early slides)");
+            Check(G(open: false) == DaySlideGate.Closed && G(debris: true) == DaySlideGate.Debris, "AV-D1", "a closed trail or one with debris rolls");
+            Check(G(h: 0.39) == DaySlideGate.Low && G(h: double.NaN) == DaySlideGate.Low && G(h: 0.40) == DaySlideGate.Roll, "AV-D1", "the 0.40 floor");
+        }
+
+        private static void Chance()
+        {
+            Check(HazardWorldRules.DayChance(0.39) == 0.0 && HazardWorldRules.DayChance(0.40) == 0.0 && HazardWorldRules.DayChance(double.NaN) == 0.0,
+                  "AV-D2", "H <= 0.40 or NaN has a daytime chance");
+            Check(Near(HazardWorldRules.DayChance(1.0), HazardWorldRules.DayHourShare, 1e-12) &&
+                  Near(HazardWorldRules.DayChance(0.5), HazardWorldRules.DayHourShare / 6.0, 1e-12) &&
+                  Near(HazardWorldRules.DayChance(2.0), HazardWorldRules.DayHourShare, 1e-12), "AV-D2", "DayChance != DayHourShare x (H - 0.40) / 0.60, clamped");
+            Check(HazardWorldRules.DayHourShare < HazardSlideRules.SlideDayShare, "AV-D2", "an hourly daytime chance is not smaller than the morning's day chance");
+            double a = HazardWorldRules.DayDice(123456, -98765, 4711, 10), b = HazardWorldRules.DayDice(123456, -98765, 4711, 10);
+            Check(a == b && a >= 0.0 && a < 1.0, "AV-D2", "the hour's dice are not deterministic in [0, 1)");
+            Check(HazardWorldRules.DayDice(123456, -98765, 4711, 11) != a && HazardWorldRules.DayDice(123456, -98765, 4712, 10) != a &&
+                  HazardSlideRules.Dice(123456, -98765, 4711) != a, "AV-D2", "the hour's dice ignore the hour or the day, or equal the morning dice");
+            int n = 20000, low = 0;
+            double sum = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double d = HazardWorldRules.DayDice(i * 7919, -i * 104729, i / 24, i % 24);
+                sum += d;
+                if (d < 0.25)
+                    low++;
+            }
+            Check(Near(sum / n, 0.5, 0.02) && Near(low / (double)n, 0.25, 0.02), "AV-D2", $"the hour's dice are not uniform (mean {sum / n:F3})");
+            Check(HazardWorldRules.DaySlides(1.0, 0, 5, 6, 7, 9) == (HazardWorldRules.DayDice(5, 6, 7, 9) < HazardWorldRules.DayHourShare), "AV-D2",
+                  "DaySlides != dice < chance");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D3, D4
+
+        private static void Catch()
+        {
+            Check(HazardWorldRules.CatchCap(false) == 2 && HazardWorldRules.CatchCap(true) == 1 && HazardWorldRules.MaxHurtPerSlide == 2, "AV-D3",
+                  "the injury cap is not 2 a slide (1 with a patrol building)");
+            // five skiers: squared distances to the center line; half width 10 m (100 m^2)
+            float[] d2 = { 50f, 400f, 4f, 99f, 4f };
+            uint[] key = { 5u, 4u, 9u, 2u, 1u };
+            int[] p = HazardWorldRules.PickCaught(d2, key, 5, 10f, 2);
+            Check(p.Length == 2 && p[0] == 4 && p[1] == 2, "AV-D3", "not the nearest two (ties by key): " + string.Join(",", p));
+            p = HazardWorldRules.PickCaught(d2, key, 5, 10f, 1);
+            Check(p.Length == 1 && p[0] == 4, "AV-D3", "the patrol cap does not keep only the nearest");
+            p = HazardWorldRules.PickCaught(d2, key, 5, 10f, 9);
+            Check(p.Length == 4 && Array.IndexOf(p, 1) < 0, "AV-D3", "a skier outside the corridor (20 m out) is caught");
+            Check(HazardWorldRules.PickCaught(d2, key, 5, 1f, 2).Length == 0 && HazardWorldRules.PickCaught(new float[0], new uint[0], 0, 10f, 2).Length == 0,
+                  "AV-D3", "a narrow corridor or an empty trail catches someone");
+            Check(HazardWorldRules.CatchHost(true, true) == CatchSpot.Patrol && HazardWorldRules.CatchHost(true, false) == CatchSpot.Patrol &&
+                  HazardWorldRules.CatchHost(false, true) == CatchSpot.Base && HazardWorldRules.CatchHost(false, false) == CatchSpot.None, "AV-D4",
+                  "the catch host is not patrol, then base, then none");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D5
+
+        private static void Injure()
+        {
+            const uint rel = 1000;
+            Check(HazardWorldRules.Injure(true, false, false, false, rel, rel) == InjureStep.Wait, "AV-D5", "injured in the release frame");
+            Check(HazardWorldRules.Injure(true, true, false, false, rel, rel + 5) == InjureStep.Wait, "AV-D5", "injured while in a vehicle");
+            Check(HazardWorldRules.Injure(true, false, true, false, rel, rel + 5) == InjureStep.Wait, "AV-D5", "injured while in a custody table");
+            Check(HazardWorldRules.Injure(true, false, false, false, rel, rel + 1) == InjureStep.Injure, "AV-D5", "a free walker a frame later is not injured");
+            Check(HazardWorldRules.Injure(false, false, false, false, rel, rel + 1) == InjureStep.Drop &&
+                  HazardWorldRules.Injure(true, false, false, true, rel, rel + 1) == InjureStep.Drop, "AV-D5", "a gone or already hurt citizen is not dropped");
+            Check(HazardWorldRules.Injure(true, true, false, false, rel, rel + HazardWorldRules.InjureWithinFrames + 1) == InjureStep.Drop &&
+                  HazardWorldRules.Injure(true, false, false, false, rel, rel + HazardWorldRules.InjureWithinFrames) == InjureStep.Injure, "AV-D5",
+                  "the wait does not end at InjureWithinFrames");
+            Check(HazardWorldRules.Injure(true, false, false, false, uint.MaxValue - 1, 1) == InjureStep.Injure, "AV-D5", "the frame wrap");
+            Check(HazardWorldRules.InjuryFlags == 12, "AV-D5", "the injury flags are not Injured (4) | RequireTransport (8)");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D6
+
+        private static void Roads()
+        {
+            Check(Near(HazardWorldRules.SpeedFactor(10f), 0.5, 1e-6) && HazardWorldRules.SpeedFactor(2.5f) == 1f && HazardWorldRules.SpeedFactor(0f) == 1f,
+                  "AV-D6", "the speed factor is not vanilla's (50 % at wear 10, none under 2.5)");
+            Check(HazardWorldRules.WearAfterSlide(0f) == 10f && HazardWorldRules.WearAfterSlide(10f) == 10f && HazardWorldRules.WearAfterSlide(float.NaN) == 10f,
+                  "AV-D6", "the wear after a slide");
+            Check(HazardWorldRules.Cleared(2.4f) && !HazardWorldRules.Cleared(2.5f) && !HazardWorldRules.Cleared(10f) && HazardWorldRules.Cleared(float.NaN),
+                  "AV-D6", "cleared is not wear under 2.5");
+            Check(HazardWorldRules.WearAfterFallback(10f, 1.5f) == 1.5f && HazardWorldRules.WearAfterFallback(1f, 1.5f) == 1f &&
+                  HazardWorldRules.WearAfterFallback(10f, float.NaN) == 0f, "AV-D6", "the fallback is not the wear before, never higher than now");
+            Check(HazardWorldRules.EdgeFate(false, 0, 0) == RoadEdgeFate.Miss && HazardWorldRules.EdgeFate(true, 3, 0) == RoadEdgeFate.Tunnel &&
+                  HazardWorldRules.EdgeFate(false, 3, 3) == RoadEdgeFate.Shed && HazardWorldRules.EdgeFate(false, 3, 2) == RoadEdgeFate.Debris &&
+                  HazardWorldRules.EdgeFate(true, 0, 0) == RoadEdgeFate.Miss, "AV-D6", "the edge fate order");
+            Check(HazardWorldRules.IsTunnel(true, new float2(-8f, -6f), true) && !HazardWorldRules.IsTunnel(true, new float2(-8f, 0f), true) &&
+                  !HazardWorldRules.IsTunnel(true, new float2(-8f, -6f), false) && !HazardWorldRules.IsTunnel(false, new float2(-8f, -6f), true), "AV-D6",
+                  "the tunnel test is not vanilla's (both ends below and the Tunnel flag)");
+            // the runout runs north along x = 0 (y 0..200), half width 30 m; a road runs east-west at y = 100 from x -200 to 200
+            float2[] runout = { new float2(0f, 0f), new float2(0f, 100f), new float2(0f, 200f) };
+            var road = new float2[HazardWorldRules.EdgeSamples];
+            for (int k = 0; k < road.Length; k++)
+                road[k] = new float2(-200f + 400f * k / (road.Length - 1), 100f);
+            HazardWorldRules.CountSamples(road, runout, 30f, null, out int inside, out int under);
+            Check(inside == 1 && under == 0 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Debris, "AV-D6",
+                  $"a road across the corridor is not worn (inside {inside})");
+            Check(HazardWorldRules.EdgeFate(true, inside, under) == RoadEdgeFate.Tunnel, "AV-D6", "a tunnel across the corridor is touched");
+            // a shed 40 x 20 m over the crossing (corners in order)
+            float2[] shed = { new float2(-20f, 90f), new float2(20f, 90f), new float2(20f, 110f), new float2(-20f, 110f) };
+            HazardWorldRules.CountSamples(road, runout, 30f, shed, out inside, out under);
+            Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Shed, "AV-D6",
+                  "a snow shed footprint over the crossing does not protect the edge");
+            // a denser road (25 samples, 3 in the corridor) with a shed over the east half of the crossing only
+            var dense = new float2[25];
+            for (int k = 0; k < dense.Length; k++)
+                dense[k] = new float2(-200f + 400f * k / (dense.Length - 1), 100f);
+            float2[] half = { new float2(1f, 90f), new float2(40f, 90f), new float2(40f, 110f), new float2(1f, 110f) };
+            HazardWorldRules.CountSamples(dense, runout, 30f, half, out inside, out under);
+            Check(inside == 3 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Debris, "AV-D6",
+                  $"a shed over part of the crossing spares the edge (inside {inside}, under {under})");
+            float2[] far = { new float2(500f, 90f), new float2(540f, 90f), new float2(540f, 110f), new float2(500f, 110f) };
+            HazardWorldRules.CountSamples(road, runout, 30f, far, out inside, out under);
+            Check(inside == 1 && under == 0, "AV-D6", "a shed elsewhere protects the edge");
+            Check(HazardWorldRules.InQuad(new float2(0f, 100f), shed[0], shed[1], shed[2], shed[3]) &&
+                  !HazardWorldRules.InQuad(new float2(0f, 120f), shed[0], shed[1], shed[2], shed[3]), "AV-D6", "point in quad");
+            Check(HazardWorldRules.SnowShedPrefabName == "SkiSnowShed", "AV-D6", "the snow shed prefab name moved (the art brief names it)");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D7
+
+        private static void CutOff()
+        {
+            Check(HazardWorldRules.CutOff(true, 0) && HazardWorldRules.CutOff(false, 1) && !HazardWorldRules.CutOff(false, 0), "AV-D7",
+                  "the cut-off rule (the sign's road or any base station's road)");
+            var a = new SkiDayRules.AreaFacts { ScoreKnown = true, Efficiency = 1.0, RunsCounted = 3, SkiDayLodges = 2 };
+            const float nine = 9f / 24f;
+            Check(SkiDayRules.AreaStateOf(a, nine, false, 0, 154) == SkiDayRules.AreaState.Open, "AV-D7", "setup: the area is not Open");
+            a.CutOff = true;
+            Check(SkiDayRules.AreaStateOf(a, nine, false, 0, 154) == SkiDayRules.AreaState.CutOff, "AV-D7", "a cut-off area still starts ski days");
+            Check(SkiDayRules.AreaStateOf(a, nine, false, 154, 154) == SkiDayRules.AreaState.CutOff, "AV-D7", "a full cut-off area reads Full");
+            a.CutOff = false;
+            Check(SkiDayRules.AreaStateOf(a, nine, false, 0, 154) == SkiDayRules.AreaState.Open, "AV-D7", "the cleared road does not open the area again");
+            Check((byte)SkiDayRules.AreaState.CutOff == 8 && SkiDayRules.AreaLogKey(SkiDayRules.AreaState.CutOff, SkiDayRules.LogKeyOpen) == SkiDayRules.LogKeyCutOff &&
+                  SkiDayRules.LogKeyCutOff == 7, "AV-D7", "the CutOff state value (append only) or its [area] key");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D8
+
+        private static readonly (string Name, float[] Heights)[] s_Climates =
+        {
+            ("ContinentalMountainVillageClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
+            ("PolarTwinMountainClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
+            ("TemperateRiverDeltaClimate", new[] { 0f, 500f, 1000f, 1500f, 2000f }),
+            ("R2cgHighTopCalibratedClimate", new[] { 1000f, 1400f, 1642f, 2000f }),
+            ("ContinentalLakelandClimate", new[] { 0f, 290f, 500f, 1000f }),
+            ("CorwenMeasuredClimate", new[] { 0f, 290f, 500f, 1000f }),
+        };
+        private static readonly float[] s_Bands = { 0.80f, 1.0f };
+        private const float CorwenAbove = 821f - 530.7532f;   // Corwen's start zone over its climate base (HazardTests.CorwenAbove)
+
+        /// <summary>The skiers on or above the start zone in the replays: none (a natural release), the busy case the target holds at, the cap.</summary>
+        private static readonly int[] s_Skiers = { 0, DesignSkiers, HazardWorldRules.SkierWeightCap };
+        private const int DesignSkiers = 2;
+
+        private static void Replay()
+        {
+            double worst = 0.0, corwen = -1.0, corwen0 = -1.0, corwenCap = -1.0;
+            string worstAt = "-";
+            int tables = 0;
+            foreach ((string name, float[] heights) in s_Climates)
+            {
+                string path = Path.Combine(ClimateDir, name + ".csv");
+                if (!Check(File.Exists(path), "AV-D8", "fixture missing: " + path))
+                    return;
+                HazardTests.ReadClimate(path, out float[] t, out float[] pr);
+                tables++;
+                var line = new System.Text.StringBuilder();
+                foreach (float above in heights)
+                {
+                    foreach (float band in s_Bands)
+                    {
+                        line.Append(string.Format(CultureInfo.InvariantCulture, " +{0:0}/T{1:0.0}:", above, band));
+                        foreach (int n in s_Skiers)
+                        {
+                            HazardWorldRules.DayReplay r = HazardWorldRules.ReplayDaytime(t, pr, above, 0f, 0.01f, 0f, band, 100, n);
+                            line.Append(string.Format(CultureInfo.InvariantCulture, " {0:0.000}", r.Expected));
+                            if (n == DesignSkiers && r.Expected > worst)
+                            {
+                                worst = r.Expected;
+                                worstAt = name + " +" + above + " T " + band.ToString("0.0", CultureInfo.InvariantCulture);
+                            }
+                            if (n == DesignSkiers)
+                                line.Append(string.Format(CultureInfo.InvariantCulture, " ({0} h, max H {1:0.00})", r.RiskHours, r.MaxH));
+                        }
+                        line.Append(';');
+                    }
+                }
+                Console.WriteLine("INFO  hazard/AV-D8 " + name + " daytime slides expected a year (uncovered, frequency 100; skiers on the start " +
+                                  "zone 0 / " + DesignSkiers + " / " + HazardWorldRules.SkierWeightCap + "):" + line);
+                if (name == "CorwenMeasuredClimate")
+                {
+                    corwen0 = HazardWorldRules.ReplayDaytime(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, 0).Expected;
+                    corwen = HazardWorldRules.ReplayDaytime(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, DesignSkiers).Expected;
+                    corwenCap = HazardWorldRules.ReplayDaytime(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, HazardWorldRules.SkierWeightCap).Expected;
+                    double f200 = HazardWorldRules.ReplayDaytime(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 200, DesignSkiers).Expected;
+                    Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                        "INFO  hazard/AV-D8 Corwen measured year, start zone +{0:0} m, T 1.0, frequency 100 %: {1:0.000} / {2:0.000} / {3:0.000} daytime " +
+                        "slides a year with 0 / {4} / {5} skiers on the start zone (one every {6:0.0} / {7:0.0} / {8:0.0} years); {9:0.000} at 200 % with {4}",
+                        CorwenAbove, corwen0, corwen, corwenCap, DesignSkiers, HazardWorldRules.SkierWeightCap, Every(corwen0), Every(corwen),
+                        Every(corwenCap), f200));
+                }
+            }
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  hazard/AV-D8 worst {0:0.000} a year at {1} with {2} skiers; DayHourShare {3}",
+                worst, worstAt, DesignSkiers, HazardWorldRules.DayHourShare));
+            Check(tables == s_Climates.Length && worst <= DayTargetMax, "AV-D8",
+                  $"the worst fixture expects {worst:F3} daytime slides a year at {worstAt} with {DesignSkiers} skiers (target: at most {DayTargetMax})");
+            Check(corwen > 0.0, "AV-D8", "Corwen's steep uncovered trail can never slide by day (the feature never happens there)");
+            Check(corwen0 < corwen && corwen < corwenCap + 1e-12, "AV-D8", "the skier trigger does not raise the season count");
+        }
+
+        private static double Every(double perYear) => perYear > 0 ? 1.0 / perYear : double.PositiveInfinity;
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D13..D15
+
+        private static void Taper()
+        {
+            const byte nat = HazardRules.TrailKindNatural;
+            Check(AvalancheRules.Terrain(0.75f, nat) == 1f && AvalancheRules.Terrain(1.0f, nat) == 1f && AvalancheRules.Terrain(1.19f, nat) == 1f,
+                  "AV-D13", "37..50 deg is not full terrain");
+            float mid = 0.5f * (AvalancheRules.TaperFromGrade + AvalancheRules.TaperToGrade);
+            Check(Near(AvalancheRules.Terrain(mid, nat), 0.65, 1e-4), "AV-D13", $"the taper midpoint (55 deg) != 0.65: {AvalancheRules.Terrain(mid, nat)}");
+            Check(Near(AvalancheRules.Terrain(AvalancheRules.TaperToGrade, nat), 0.3, 1e-5) && Near(AvalancheRules.Terrain(5f, nat), 0.3, 1e-5),
+                  "AV-D13", "60 deg and steeper is not the floor 0.3");
+            Check(Near(AvalancheRules.Terrain(5f, HazardRules.TrailKindGroomed), 0.12, 1e-5), "AV-D13", "the kind factor is lost on the taper");
+            Check(AvalancheRules.Taper(float.NaN) == 1f && AvalancheRules.Terrain(float.NaN, nat) == 0f, "AV-D13", "NaN");
+            Check(Near(Math.Atan(AvalancheRules.TaperFromGrade) * 180.0 / Math.PI, 50.0, 0.01) &&
+                  Near(Math.Atan(AvalancheRules.TaperToGrade) * 180.0 / Math.PI, 60.0, 0.01), "AV-D13", "the taper grades are not 50 and 60 deg");
+            float prev = 2f;
+            bool falls = true;
+            for (float g = AvalancheRules.TaperFromGrade; g <= 2f; g += 0.01f)
+            {
+                float v = AvalancheRules.Terrain(g, nat);
+                falls &= v <= prev + 1e-6f;
+                prev = v;
+            }
+            Check(falls, "AV-D13", "the taper is not monotone");
+        }
+
+        private static void Trigger()
+        {
+            Check(HazardWorldRules.SkierWeight(0) == 1.0 && HazardWorldRules.SkierWeight(1) == 1.5 && HazardWorldRules.SkierWeight(4) == 3.0 &&
+                  HazardWorldRules.SkierWeight(9) == 3.0 && HazardWorldRules.SkierWeight(-2) == 1.0, "AV-D14", "the skier weight is not 1 + 0.5 n, n 0..4");
+            Check(Near(HazardWorldRules.DayChance(0.46, 2), 2.0 * HazardWorldRules.DayChance(0.46), 1e-12) &&
+                  HazardWorldRules.DayChance(0.39, 4) == 0.0 && HazardWorldRules.DayChance(1.0, 4) <= 1.0, "AV-D14", "the weighted chance");
+            Check(HazardWorldRules.OnOrAboveStartZone(800f, 800f) && HazardWorldRules.OnOrAboveStartZone(798.5f, 800f) &&
+                  !HazardWorldRules.OnOrAboveStartZone(797f, 800f) && HazardWorldRules.OnOrAboveStartZone(900f, 800f), "AV-D14",
+                  "on or above the start zone (its lower end less 2 m)");
+            string day = Code(Src("SkiHazardSystem.Daytime.cs")) ?? "";
+            Check(day.Contains("HazardWorldRules.DayChance(m.H, above)") && day.Contains("m_Carriers.SkiersAbove(trail, m.ZoneBottomY)"), "AV-D14",
+                  "the daytime roll does not weigh the skiers on the start zone");
+        }
+
+        private static void Forest()
+        {
+            Check(HazardWorldRules.AnchorFactor(0f) == 1f && HazardWorldRules.AnchorFactor(28f) == 1f && Near(HazardWorldRules.AnchorFactor(64f), 0.7, 1e-5) &&
+                  Near(HazardWorldRules.AnchorFactor(100f), 0.4, 1e-6) && Near(HazardWorldRules.AnchorFactor(300f), 0.4, 1e-6) &&
+                  HazardWorldRules.AnchorFactor(float.NaN) == 1f, "AV-D15", "the anchor factor (28 per ha none, 100 per ha the full 0.6)");
+            // a start zone 60 m long on a 30 m wide trail: zone half width 15 + 10 = 25 m
+            float area = HazardWorldRules.StartZoneAreaM2(60f, 25f);
+            Check(Near(area, 2 * 25 * 60 + Math.PI * 625, 0.5), "AV-D15", $"the stadium area {area}");
+            float forest = HazardWorldRules.AnchorFactor(HazardWorldRules.TreesPerHa((int)Math.Round(area * 0.0100), area));
+            float glade = HazardWorldRules.AnchorFactor(HazardWorldRules.TreesPerHa((int)Math.Round(area * 0.0070), area));
+            // cut through forest: trees only in the two 10 m edge bands and the cap rings (radius 15..25 m)
+            double edges = 2 * 10 * 60 + Math.PI * (625 - 225);
+            float cut = HazardWorldRules.AnchorFactor(HazardWorldRules.TreesPerHa((int)Math.Round(edges * 0.0100), area));
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "INFO  hazard/AV-D15 start zone 60 x 30 m: untouched forest (100 per ha) x {0:0.00}, glade at 70 per ha x {1:0.00}, cut through forest " +
+                "x {2:0.00}, open x 1.00", forest, glade, cut));
+            Check(Near(forest, 0.4, 0.01) && glade > forest && cut > glade && cut > 0.75f, "AV-D15",
+                  "a trail cut through forest keeps its anchor, or the glade / forest order is wrong");
+            Check(HazardWorldRules.InStartZone(new float2(0, 0), new float2(0, 60), 25f, new float2(24f, 30f)) &&
+                  !HazardWorldRules.InStartZone(new float2(0, 0), new float2(0, 60), 25f, new float2(26f, 30f)) &&
+                  HazardWorldRules.InStartZone(new float2(0, 0), new float2(0, 60), 25f, new float2(0f, 84f)) &&
+                  HazardWorldRules.InStartZone(new float2(0, 0), new float2(0, 0), 25f, new float2(10f, 10f)), "AV-D15", "the start zone test");
+            string path = Path.Combine(ClimateDir, "CorwenMeasuredClimate.csv");
+            if (!Check(File.Exists(path), "AV-D15", "fixture missing: " + path))
+                return;
+            HazardTests.ReadClimate(path, out float[] t, out float[] pr);
+            AvalancheRules.ReplayResult bare = AvalancheRules.ReplaySeason(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f, 100, false);
+            AvalancheRules.ReplayResult anchored = AvalancheRules.ReplaySeason(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f * forest, 100, false);
+            AvalancheRules.ReplayResult cutR = AvalancheRules.ReplaySeason(t, pr, CorwenAbove, 0f, 0.01f, 0f, 1.0f * cut, 100, false);
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "INFO  hazard/AV-D15 Corwen measured year, uncovered T 1.0: {0} closed day(s) bare, {1} cut through forest, {2} in untouched forest; " +
+                "max H {3:0.00} / {4:0.00} / {5:0.00}", bare.ClosedDays, cutR.ClosedDays, anchored.ClosedDays, bare.MaxH, cutR.MaxH, anchored.MaxH));
+            Check(anchored.ClosedDays <= cutR.ClosedDays && cutR.ClosedDays <= bare.ClosedDays && bare.ClosedDays <= 1, "AV-D15",
+                  "the anchor raises the closed days, or the bare steep trail closes more than about 1 day a season");
+            string forestSrc = Code(Src("SkiHazardSystem.Forest.cs")) ?? "";
+            string hz = Code(Src("SkiHazardSystem.cs")) ?? "";
+            Check(forestSrc.Contains("HazardWorldRules.AnchorFactor(") && hz.Contains("AvalancheRules.DangerOf(m.Terrain * m.Anchor,"), "AV-D15",
+                  "the pass does not read the forest anchor");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D9, D10, D12
+
+        private static string Src(string file)
+        {
+            string path = Path.Combine(SystemsDir, file);
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+
+        private static string Code(string text) => text == null ? null : Regex.Replace(text, @"//.*$", "", RegexOptions.Multiline);
+
+        private static void CustodyOrder()
+        {
+            string hurt = Code(Src("SkiRiderSystem.Hurt.cs"));
+            if (!Check(hurt != null, "AV-D9", "missing SkiRiderSystem.Hurt.cs (run from the repo root)"))
+                return;
+            int m = hurt.IndexOf("internal bool ReleaseHurt(", StringComparison.Ordinal);
+            int rel = hurt.IndexOf("ReleaseRider(", m + 1, StringComparison.Ordinal);
+            int note = hurt.IndexOf("NoteReleased(", m + 1, StringComparison.Ordinal);
+            Check(m >= 0 && rel > m && note > rel, "AV-D9", "ReleaseHurt does not call ReleaseRider before SkiHurtSystem.NoteReleased (release first)");
+            foreach (string path in Directory.GetFiles("mod/SkiResortMod", "*.cs", SearchOption.AllDirectories))
+            {
+                string rp = path.Replace('\\', '/');
+                if (rp.Contains("/obj/") || rp.Contains("/bin/"))
+                    continue;
+                string name = Path.GetFileName(path);
+                string code = Code(File.ReadAllText(path));
+                bool makes = Regex.IsMatch(code, @"new\s+(Game\.Events\.)?AddHealthProblem\b|AddHealthProblem\s*>");
+                if (makes)
+                    Check(name == "SkiHurtSystem.cs", "AV-D9", "AddHealthProblem made outside SkiHurtSystem.cs: " + rp);
+                if (Regex.IsMatch(name, @"^(Hazard\w*|SkiHazard\w*|SkiTrailHazard|AvalancheRules|PatrolCoverageRules)(\.\w+)?\.cs$"))
+                    Check(!Regex.IsMatch(code, @"\bReleaseHurt\s*\(|\bNoteReleased\s*\("), "AV-D9", "a hazard file releases or injures a rider: " + rp);
+                if (Regex.IsMatch(code, @"\bNoteReleased\s*\("))
+                    Check(name == "SkiRiderSystem.Hurt.cs" || name == "SkiHurtSystem.cs", "AV-D9", "NoteReleased called outside the custody core: " + rp);
+            }
+        }
+
+        private static void DaySource()
+        {
+            string day = Code(Src("SkiHazardSystem.Daytime.cs"));
+            if (!Check(day != null, "AV-D10", "missing SkiHazardSystem.Daytime.cs"))
+                return;
+            int m = day.IndexOf("private bool DaySlide(", StringComparison.Ordinal);
+            int occ = day.IndexOf("Occupancy(", m + 1, StringComparison.Ordinal);
+            int slide = day.IndexOf("Slide(trail", m + 1, StringComparison.Ordinal);
+            int q = day.IndexOf("QueueSlideCatch(", m + 1, StringComparison.Ordinal);
+            Check(m >= 0 && occ > m && slide > occ && q > slide, "AV-D10", "the daytime slide is not Occupancy -> Slide -> QueueSlideCatch (custody first)");
+            string slideSrc = Code(Src("SkiHazardSystem.Slide.cs"));
+            Check(slideSrc != null && slideSrc.Contains("m_DayOccupancy ? 0 : m_Carriers.CarriersOn(trail)"), "AV-D10",
+                  "the occupancy does not drop only the trail's skiers for a daytime slide");
+        }
+
+        private static void SlowOnly()
+        {
+            foreach (string path in Directory.GetFiles(SystemsDir, "*.cs"))
+            {
+                string name = Path.GetFileName(path);
+                if (!Regex.IsMatch(name, @"^(Hazard\w*|SkiHazard\w*)(\.\w+)?\.cs$"))
+                    continue;
+                string code = Code(File.ReadAllText(path));
+                Check(!Regex.IsMatch(code, @"m_BlockageStart|m_BlockageEnd|LaneObject\b|RemoveLaneObject|AddLaneObject"), "AV-D12",
+                      "a hazard file writes a lane blockage or a LaneObject buffer (debris slows, never closes): " + name);
+            }
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D11
+
+        private static void Option()
+        {
+            string settings = File.Exists("mod/SkiResortMod/Settings/SkiResortSettings.cs") ? File.ReadAllText("mod/SkiResortMod/Settings/SkiResortSettings.cs") : "";
+            Check(Regex.IsMatch(settings, @"const bool DefaultAvalancheInjuries\s*=\s*true;") &&
+                  settings.Contains("AvalancheInjuries = DefaultAvalancheInjuries;"), "AV-D11", "\"Avalanches can injure people\" is not default on");
+            bool any = false;
+            for (int hour = 0; hour < 24; hour++)
+                for (double h = 0.0; h <= 1.0; h += 0.05)
+                    any |= HazardWorldRules.DayGate(true, true, false, true, false, hour, true, false, h) == DaySlideGate.Roll;
+            Check(!any, "AV-D11", "the injury option off still rolls a daytime slide");
+        }
+    }
+}

@@ -6,6 +6,8 @@
 //
 //   Start zone  the trail's steepest TrailRules.GradeWindowM window (TrailProfile.SteepFromM..SteepToM), its mean terrain height StartY.
 //   Terrain T   clamp01((grade - 0.45) / 0.30) x the kind factor (Natural and Bowl 1.0, Groomed 0.4, cat track and unknown 0).
+//               r21/avaworld upper taper: snow sloughs off very steep faces before a slab builds. Above grade 1.19 (50 deg) the ramp
+//               falls linearly to TaperFloor 0.3 at grade 1.73 (60 deg) and stays there. 37..50 deg keeps 1.0.
 //   Load Wf     the 24 h fresh snow at StartY (the T134 rule: precipitation of the hours that snow there): clamp01((fresh - 2.0) / 4.0).
 //   Warm Ww     hours of the last 24 with the air at StartY above freezing + 1 C, only with fresh >= 2.0: 0.25 x clamp01(hours / 8).
 //               Tuned on the fixture climates (T354A-REPORT season replay): the design's 0.5 with fresh >= 1.0 closed an uncovered steep
@@ -59,6 +61,7 @@ namespace SkiResortMod.Systems
 
         // ---- terrain
         public const float TerrainFromGrade = 0.45f, TerrainSpanGrade = 0.30f;   // 0 at 24 deg, 1 at 37 deg
+        public const float TaperFromGrade = 1.1918f, TaperToGrade = 1.7321f, TaperFloor = 0.3f;   // r21: tan 50 deg .. tan 60 deg, the floor
         public const float KindFactorNatural = 1f, KindFactorGroomed = 0.4f;     // Bowl = Natural; cat track and unknown 0
 
         // ---- weather
@@ -105,12 +108,22 @@ namespace SkiResortMod.Systems
             kind == HazardRules.TrailKindNatural || kind == HazardRules.TrailKindBowl ? KindFactorNatural
             : kind == HazardRules.TrailKindGroomed ? KindFactorGroomed : 0f;
 
-        /// <summary>Terrain T = clamp01((grade - 0.45) / 0.30) x KindFactor. NaN grade gives 0.</summary>
+        /// <summary>Terrain T = clamp01((grade - 0.45) / 0.30) x Taper(grade) x KindFactor. NaN grade gives 0.</summary>
         public static float Terrain(float steepestGrade, byte kind)
         {
             if (!(steepestGrade > TerrainFromGrade))
                 return 0f;
-            return math.saturate((steepestGrade - TerrainFromGrade) / TerrainSpanGrade) * KindFactor(kind);
+            return math.saturate((steepestGrade - TerrainFromGrade) / TerrainSpanGrade) * Taper(steepestGrade) * KindFactor(kind);
+        }
+
+        /// <summary>r21/avaworld: the upper slope taper. 1 up to TaperFromGrade (50 deg), then linear down to TaperFloor at TaperToGrade
+        /// (60 deg), TaperFloor above (snow sloughs off before a slab builds). NaN gives 1 (Terrain already returns 0 for it).</summary>
+        public static float Taper(float grade)
+        {
+            if (!(grade > TaperFromGrade))
+                return 1f;
+            float s = math.saturate((grade - TaperFromGrade) / (TaperToGrade - TaperFromGrade));
+            return 1f - s * (1f - TaperFloor);
         }
 
         /// <summary>Load Wf = clamp01((fresh - 2.0) / 4.0). NaN gives 0.</summary>

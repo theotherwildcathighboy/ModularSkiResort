@@ -252,8 +252,8 @@ namespace ResortBatch
                   (byte)LodgeReject.Inactive == 3 && (byte)LodgeReject.Destroyed == 4 && (byte)LodgeReject.NoLeisureTag == 5 &&
                   (byte)LodgeReject.NoRoad == 6 && (byte)LodgeReject.NotSlopeside == 7, w, "LodgeReject 0-7");
             Check((byte)AreaState.Open == 0 && (byte)AreaState.NoScore == 1 && (byte)AreaState.Held == 2 && (byte)AreaState.NoEfficiency == 3 &&
-                  (byte)AreaState.NoOpenRun == 4 && (byte)AreaState.NoLodge == 5 && (byte)AreaState.OutOfHours == 6 && (byte)AreaState.Full == 7,
-                  w, "AreaState 0-7");
+                  (byte)AreaState.NoOpenRun == 4 && (byte)AreaState.NoLodge == 5 && (byte)AreaState.OutOfHours == 6 && (byte)AreaState.Full == 7 &&
+                  (byte)AreaState.CutOff == 8, w, "AreaState 0-8 (r21/avaworld: CutOff 8)");
             Check((byte)MonthStep.None == (byte)SkiResortLedger.AdvanceResult.None && (byte)MonthStep.Started == (byte)SkiResortLedger.AdvanceResult.Started &&
                   (byte)MonthStep.Rolled == (byte)SkiResortLedger.AdvanceResult.Rolled && (byte)MonthStep.Jumped == (byte)SkiResortLedger.AdvanceResult.Jumped &&
                   (byte)MonthStep.Jumped == 3, w, "MonthStep 0-3 = SkiResortLedger.AdvanceResult");

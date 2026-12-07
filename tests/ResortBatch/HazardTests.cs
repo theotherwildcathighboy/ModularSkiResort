@@ -714,6 +714,14 @@ namespace ResortBatch
                 if (!Check(File.Exists(path), "HZ-SEASON", "missing " + path))
                     continue;
                 string code = StripLineComments(File.ReadAllText(path));
+                if (file == "SkiDaySystem.cs")
+                {
+                    // r21/avaworld, owner call 5b: road debris cuts a ski area off (no new ski days). The ONE allowed read: the cut-off
+                    // set and its revision, nothing that carries a trail closure or a reason. One call site each, at most.
+                    int area = Count(code, "SkiHazardSystem.CutOffArea("), rev = Count(code, "SkiHazardSystem.CutOffRevision");
+                    Check(area <= 1 && rev <= 1, "HZ-SEASON", $"SkiDaySystem.cs reads the cut-off at more than one site ({area} CutOffArea, {rev} CutOffRevision)");
+                    code = code.Replace("SkiHazardSystem.CutOffArea(", "CUTOFF(").Replace("SkiHazardSystem.CutOffRevision", "CUTOFFREV");
+                }
                 foreach (string sym in s_HazardSymbols)
                     Check(Count(code, sym) == 0, "HZ-SEASON", file + " reads " + sym + ": a hazard closure must not reach the score, season, staff or billing");
             }
