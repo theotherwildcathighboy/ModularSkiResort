@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiCarrierSystem : GameSystemBase
     {
         /// <summary>The gear object prefabs (A1, DECISIONS 718). The meshes are lettered (SkiSkierSkisA Mesh); these names are not.</summary>
-        internal const string SkisPrefabName = "SkiSkierSkis", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
+        internal const string SkisPrefabName = "SkiSkierSkis", SkisCarryPrefabName = "SkiSkierSkisCarry", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
 
         /// <summary>One resolved gear prefab.</summary>
         private struct GearPrefab
@@ -414,7 +414,7 @@ namespace SkiResortMod.Systems
         private readonly Func<Entity, Entity, bool> m_Handoff;
 
         private Entity m_CarrierPrefab;
-        private GearPrefab m_Skis, m_Board, m_PolesPrefab;
+        private GearPrefab m_Skis, m_SkisCarry, m_Board, m_PolesPrefab;
         private bool m_Armed, m_Disabled, m_DrainOwed, m_AdoptPending, m_StanceDone, m_GearResolved, m_AnyOwed, m_RepackOwed;
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
@@ -760,10 +760,11 @@ namespace SkiResortMod.Systems
         {
             m_GearResolved = true;
             m_Skis = FindGear(SkisPrefabName);
+            m_SkisCarry = FindGear(SkisCarryPrefabName);   // r23: the clamped pair for the carry; a missing one = the worn pair (r22 look)
             m_Board = FindGear(BoardPrefabName);
             m_PolesPrefab = FindGear(PolesPrefabName);
             Mod.Log.Info($"Skiers [gear]: {SkisPrefabName} {(m_Skis.Prefab != Entity.Null ? "found" : "not loaded")}, " +
-                         $"{BoardPrefabName} {(m_Board.Prefab != Entity.Null ? "found" : "not loaded")}, " +
+                         $"{SkisCarryPrefabName} {(m_SkisCarry.Prefab != Entity.Null ? "found" : "not loaded")}, {BoardPrefabName} {(m_Board.Prefab != Entity.Null ? "found" : "not loaded")}, " +
                          $"{PolesPrefabName} {(m_PolesPrefab.Prefab != Entity.Null ? "found" : "not loaded")} — one per rider, never saved; a missing piece is skipped");
         }
 
@@ -1384,6 +1385,13 @@ namespace SkiResortMod.Systems
         private Entity CreateGear(Transform pose, SkiLine line) =>
             CreateGearOf(line.Board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose, line.GearSeed);
 
+        /// <summary>r23: the gear of a WALKER. A skier on foot carries the pair clamped base to base (SkiSkierSkisCarry, one bundle) when that
+        /// prefab is loaded, else the worn pair as before. A boarder's board is the same prefab in every phase.</summary>
+        private Entity CreateWalkGear(Transform pose, SkiLine line) =>
+            line.Board == SkiCarrierRules.BoardNone && m_SkisCarry.Prefab != Entity.Null
+                ? CreateGearOf(m_SkisCarry, pose, line.GearSeed)
+                : CreateGear(pose, line);
+
         /// <summary>The poles of a skier when the prefab is loaded; a boarder never carries poles.</summary>
         private Entity CreatePoles(Transform pose, SkiLine line) =>
             line.Board == SkiCarrierRules.BoardNone ? CreateGearOf(m_PolesPrefab, pose, line.PoleSeed) : Entity.Null;
@@ -1548,7 +1556,7 @@ namespace SkiResortMod.Systems
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
                 if (c.Poles != Entity.Null && Live(c.Poles))
                     em.AddComponent<Deleted>(c.Poles);
-                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : CreateGear(pose, c.Line);   // r18: hidden at the door: none
+                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : walk ? CreateWalkGear(pose, c.Line) : CreateGear(pose, c.Line);   // r18: hidden at the door: none
                 c.Poles = walk ? Entity.Null : CreatePoles(pose, c.Line);   // r18: a walker carries no poles
                 c.Carrier = carrier;
                 c.Flags &= unchecked((byte)~FlagGone);
