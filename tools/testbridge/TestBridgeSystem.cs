@@ -186,6 +186,7 @@ namespace SkiTestBridge
                 case "hook": return HookCommand(args);
                 case "rider": return RiderCommand(args);
                 case "chirp": return ChirpCommand(args);   // 1.1 T321 (TestBridgeSystem.Chirp.cs)
+                case "patrol": return PatrolCommand(args);   // 1.1 T319 (TestBridgeSystem.Patrol.cs)
                 case "skier": return SkierCommand(args);
                 case "spawnprobe": return SpawnProbeCommand(args);
                 case "trailprobe": return TrailProbeCommand(args);

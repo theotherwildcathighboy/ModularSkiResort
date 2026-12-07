@@ -1140,6 +1140,8 @@ namespace SkiResortMod.Systems
                 if (!Enabled || !m_Armed || m_Disabled || !SkiSkierCarrier.Ready(EntityManager, m_CarrierPrefab) || !Live(creature) || !Live(topStation))
                     return false;
                 List<Candidate> list = CandidatesAt(topStation);
+                if (TryPatrolHandoff(creature, topStation, list, out bool patrolTaken))
+                    return patrolTaken;   // 1.1 T319: a patroller sweeps the trail the sweep gives it (SkiCarrierSystem.Patrol.cs)
                 EntityManager em = EntityManager;
                 // S2: the skill is read here, once per carrier, and frozen on it (SkiCarrierSystem.Ability.cs)
                 int skill = SkillOf(creature, out uint hash);

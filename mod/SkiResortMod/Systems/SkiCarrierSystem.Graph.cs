@@ -645,7 +645,8 @@ namespace SkiResortMod.Systems
             bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
             uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
             uint now = m_Simulation.frameIndex;
-            BottomChoice choice = m_DevEndless && accepts
+            bool patrolLap = PatrolAtEnd(c.Body, c.Run, bottom, accepts);   // 1.1 T319: the trail is swept; a lap only to an unswept trail
+            BottomChoice choice = (m_DevEndless || patrolLap) && accepts
                 ? BottomChoice.AnotherLap
                 : SkiCarrierRules.AtBottom(now, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp.Length, c.Line) : 0u, accepts);
             if (choice == BottomChoice.AnotherLap)

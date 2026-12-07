@@ -162,6 +162,9 @@ namespace LiftBatch
             SkiAbilityTests.Run(Check);
             foreach (string line in SkiAbilityTests.Report)
                 Console.WriteLine("ABIL  " + line);
+            PatrolSweepTests.Run(Check);   // 1.1 T319: the ski patrol sweep (PS-*)
+            foreach (string line in PatrolSweepTests.Report)
+                Console.WriteLine("PATROL " + line);
             ResidentFactsTests.Run(Check);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
