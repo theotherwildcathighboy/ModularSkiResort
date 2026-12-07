@@ -4,6 +4,8 @@
 //   TB-R12c  the lift: the middle of the span rises DebrisLiftM over the packed lift, ramps over DebrisRampRows rows, tapers at the walls
 //   TB-R12d  triangles: four submeshes, the debris one holds two triangles per Debris cell
 //   TB-R12e  the textures: albedo mean ~0.80 and no seam worse than an interior step, normals valid and chunkier than the packed one
+//   TB-R12g  r17: the debris meets the snow on one smooth line on its field's zero, the gaps are round closed loops, one closed sheet
+//            (the old cell squares and square holes); also on the lit preview and with the toe on bare ground
 //   TB-R12f  the debris look preview (TB_PREVIEW_DIR): the two textures, a plan with the span, and a lit render of a 36 m stretch
 // With TB_PREVIEW_DIR set, writes debris-albedo.png, debris-normal.png, debris-plan.png and debris-lit.png there.
 
@@ -76,7 +78,9 @@ namespace TrailBatch
             Check(inside > 80 && outsideDebris == 0, "TB-R12b", $"the span draws Debris, nothing far outside it does ({inside} inside, {outsideDebris} outside)");
             Check(bareRowAll > 0 && bareRowDebris * 10 >= bareRowAll * 8, "TB-R12b",
                 $"bare ground inside the span is buried too ({bareRowDebris} of {bareRowAll} cells; the empty cells take a few)");
-            Check(keepDebris == 0 && keepHoles > 0, "TB-R12b", $"a keep-clear circle inside the span stays a hole ({keepDebris} Debris cells, {keepHoles} holes inside it)");
+            float keepNear = MinDrawnDistance(p, keep[0].xy);
+            Check(keepNear >= keep[0].z - 0.5f && keepHoles > 0, "TB-R12b", $"a keep-clear circle inside the span stays clear (nearest drawn point {keepNear:F2} m, radius {keep[0].z}; {keepHoles} whole-cell holes inside it)");
+            _ = keepDebris;
             int bareHoles = 0;
             for (int k = 0; k < bare.Rows - 1; k++)
             {
@@ -96,12 +100,12 @@ namespace TrailBatch
                         lastRow[c] = k;
                         break;
                     }
-            int distinct = lastRow.Skip(1).Take(cols - 3).Distinct().Count();
-            Check(distinct >= 3 && lastRow[(cols - 1) / 2] >= lastRow[1] + 1 && lastRow[(cols - 1) / 2] >= 60 && lastRow[(cols - 1) / 2] <= 66, "TB-R12c",
+            int distinct = lastRow.Skip(1).Take(cols - 3).Distinct().Count();   // r17: a smooth line across, no longer a hash per column
+            Check(distinct >= 2 && lastRow[(cols - 1) / 2] >= lastRow[1] + 1 && lastRow[(cols - 1) / 2] >= 60 && lastRow[(cols - 1) / 2] <= 66, "TB-R12c",
                 $"the toe is a tongue: last Debris row by column {string.Join(",", lastRow)} (middle at least one row past the wall, 120-132 m)");
 
             // the lift: 0.2-1.2 m over the packed lift inside the span, lumpy, deeper toward the toe, ramped at the ends, tapered at the walls
-            float Base(int k) => TrailRibbonRules.BaseLiftM + (p.Uv[k * cols].y * TrailRibbonRules.TileM >= 90f && p.Uv[k * cols].y * TrailRibbonRules.TileM <= 100f ? 0f
+            float Base(int k) => TrailRibbonRules.BaseLiftM + TrailRibbonRules.OverlapBias(9u) + (p.Uv[k * cols].y * TrailRibbonRules.TileM >= 90f && p.Uv[k * cols].y * TrailRibbonRules.TileM <= 100f ? 0f
                 : math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM * 1f));
             var extra = new List<float>();
             double headSum = 0, toeSum = 0;
@@ -109,8 +113,8 @@ namespace TrailBatch
             for (int k = (int)(66f / TrailRibbonRules.RowStepM); k <= (int)(114f / TrailRibbonRules.RowStepM); k++)
                 for (int c = 2; c <= 8; c++)
                 {
-                    if (c == 7 || c == 8 && k >= 50 && k <= 56)
-                        continue;   // the circle's reach
+                    if (p.Field[k * cols + c] < TrailRibbonRules.FeatherM)
+                        continue;   // within the taper of an outline: the circle, a gap (r17)
                     float e = p.Lift[k * cols + c] - Base(k);
                     extra.Add(e);
                     if (k <= 40) { headSum += e; headN++; }
@@ -130,12 +134,40 @@ namespace TrailBatch
 
             // triangles
             int[][] t = TrailRibbonRules.Triangles(p, false);
-            int debrisCells = 0;
-            foreach (byte c in p.Cell)
-                if (c == TrailRibbonRules.SurfaceDebris)
-                    debrisCells++;
-            Check(t.Length == 4 && t[TrailRibbonRules.SurfaceDebris].Length == debrisCells * 6, "TB-R12d",
-                $"four submeshes, the debris one holds {debrisCells} cells x 2 triangles ({t[TrailRibbonRules.SurfaceDebris].Length / 3})");
+            int debrisWhole = 0, debrisClipped = 0;
+            for (int i = 0; i < p.Cell.Length; i++)
+                if (p.Cell[i] == TrailRibbonRules.SurfaceDebris)
+                {
+                    if (p.Part[i] == 2) debrisWhole++;
+                    else debrisClipped++;
+                }
+            int debrisTop = 0, wrongSide = 0;
+            bool debrisInSpan = true;
+            float2 span = new float2(60f, 120f);
+            for (int sIdx = 0; sIdx < t.Length; sIdx++)
+            {
+                int[] list = t[sIdx];
+                for (int i = 0; i < list.Length; i += 3)
+                {
+                    if (!IsTop(p, list, i))
+                        continue;
+                    float2 m = (p.Xz[list[i]] + p.Xz[list[i + 1]] + p.Xz[list[i + 2]]) / 3f;
+                    float d = TrailRibbonRules.DebrisDistance(m.y, m.x, 12f, span, 9u);
+                    if (sIdx == TrailRibbonRules.SurfaceDebris)
+                    {
+                        debrisTop++;
+                        if (d < -0.15f) wrongSide++;
+                        for (int j = 0; j < 3; j++)
+                            if (p.Xz[list[i + j]].y < 60f - 2f * TrailRibbonRules.RowStepM - 1f || p.Xz[list[i + j]].y > 120f + (TrailRibbonRules.DebrisTongueRows + 1f) * TrailRibbonRules.RowStepM + 1f)
+                                debrisInSpan = false;
+                    }
+                    else if (d > 0.15f)
+                        wrongSide++;
+                }
+            }
+            Check(t.Length == 4 && debrisTop >= 2 * debrisWhole && debrisInSpan && wrongSide == 0, "TB-R12d",
+                $"four submeshes, the debris one holds its {debrisWhole} whole cells x 2 triangles plus the split and clipped parts ({debrisTop} top triangles), " +
+                $"all inside the span; every triangle on its side of the debris line ({wrongSide} on the wrong side by over 0.15 m)");
             RibbonPlan again = TrailRibbonRules.Lay(s, seg, keep, 9u, new float2(60f, 120f));
             Check(again.Cell.AsSpan().SequenceEqual(p.Cell) && again.Lift.AsSpan().SequenceEqual(p.Lift), "TB-R12d", "a rebuild lays the same plan (stable for a seed)");
             // the prefilter reference holds with a span
@@ -143,6 +175,131 @@ namespace TrailBatch
             Check(full.Cell.AsSpan().SequenceEqual(p.Cell) && full.Lift.AsSpan().SequenceEqual(p.Lift), "TB-R12d", "the keep-clear prefilter lays the same plan with a span");
             Check(TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceDebris) < TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceGroomed), "TB-R12d",
                 "debris is rougher than corduroy");
+
+            DebrisSmooth("200 m x 24 m, span 60-120 m, bare stretch and a circle inside", p, span, 9u, 12f);
+            TrailShape lit = TrailRules.Line(float2.zero, new float2(0f, 48f), 22f);
+            RibbonPlan l = TrailRibbonRules.Lay(lit, at => at < 30f ? Seg(1f) : Seg(1f, groomed: false), null, 5u, new float2(14f, 32f));
+            DebrisSmooth("the lit preview (48 m x 22 m, span 14-32 m)", l, new float2(14f, 32f), 5u, 11f);
+            // the toe runs onto bare ground: the debris ends on a smooth line short of its field's zero, with no snow sliver beyond it
+            RibbonPlan onBare = TrailRibbonRules.Lay(s, at => at > 110f ? Seg(0f) : Seg(1f), null, 9u, span);
+            DebrisSmooth("toe on bare ground (bare from 110 m)", onBare, span, 9u, 12f);
+            int sliver = 0;
+            foreach (int[] list in onBare.Tri.Where((_, i) => i != TrailRibbonRules.SurfaceDebris))
+                for (int i = 0; i < list.Length; i += 3)
+                    if (IsTop(onBare, list, i) && (onBare.Xz[list[i]].y + onBare.Xz[list[i + 1]].y + onBare.Xz[list[i + 2]].y) / 3f > 112f)
+                        sliver++;
+            Check(sliver == 0, "TB-R12g", $"toe on bare ground: nothing but debris draws on the bare stretch ({sliver} snow triangles past 112 m)");
+            // a long slide has gaps, all round
+            TrailShape longS = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
+            RibbonPlan lg = TrailRibbonRules.Lay(longS, _ => Seg(1f), null, 21u, new float2(40f, 260f));
+            DebrisSmooth("a long slide (300 m x 30 m, span 40-260 m)", lg, new float2(40f, 260f), 21u, 15f, 3);
+        }
+
+        /// <summary>TB-R12g (r17 follow-up: "the debris met the snow in squares, and its gaps were square holes"): the debris line is
+        /// one smooth polyline on the field's zero, the gaps are smooth closed loops, and the sheet stays closed.</summary>
+        private static void DebrisSmooth(string name, RibbonPlan p, float2 span, uint seed, float half, int minGaps = 0)
+        {
+            // the debris line: top edges shared by a debris triangle and a snow triangle
+            var owner = new Dictionary<long, int>();   // edge -> bit 1 debris, bit 2 snow
+            long Key(int a, int b) => (long)math.min(a, b) * p.Xz.Length + math.max(a, b);
+            for (int s = 0; s < p.Tri.Length; s++)
+            {
+                int[] list = p.Tri[s];
+                for (int i = 0; i < list.Length; i += 3)
+                {
+                    if (!IsTop(p, list, i))
+                        continue;
+                    for (int e = 0; e < 3; e++)
+                    {
+                        long k = Key(list[i + e], list[i + (e + 1) % 3]);
+                        owner.TryGetValue(k, out int bits);
+                        owner[k] = bits | (s == TrailRibbonRules.SurfaceDebris ? 1 : 2);
+                    }
+                }
+            }
+            var adj = new Dictionary<int, List<int>>();
+            foreach (var kv in owner)
+            {
+                if (kv.Value != 3)
+                    continue;
+                int a = (int)(kv.Key / p.Xz.Length), b = (int)(kv.Key % p.Xz.Length);
+                if (!adj.TryGetValue(a, out var la)) adj[a] = la = new List<int>();
+                if (!adj.TryGetValue(b, out var lb)) adj[b] = lb = new List<int>();
+                la.Add(b);
+                lb.Add(a);
+            }
+            var turns = new List<float>();
+            float offLine = 0f;
+            int branch = 0;
+            foreach (var kv in adj)
+            {
+                float2 q = p.Xz[kv.Key];
+                offLine = math.max(offLine, math.abs(TrailRibbonRules.DebrisDistance(q.y, q.x, half, span, seed)));
+                if (kv.Value.Count > 2)
+                    branch++;
+                if (kv.Value.Count != 2)
+                    continue;
+                float2 d1 = q - p.Xz[kv.Value[0]], d2 = p.Xz[kv.Value[1]] - q;
+                if (math.length(d1) < 0.05f || math.length(d2) < 0.05f)
+                    continue;
+                turns.Add(math.degrees(math.acos(math.clamp(math.dot(math.normalize(d1), math.normalize(d2)), -1f, 1f))));
+            }
+            turns.Sort();
+            float p95 = turns.Count > 0 ? turns[(int)(0.95f * (turns.Count - 1))] : 0f, max = turns.Count > 0 ? turns[turns.Count - 1] : 0f;
+            // the gaps: closed outline loops with every point inside the span, away from the walls
+            Turning(p, out _, out _, out int loops, out bool closed, 0f, out _, out _);
+            GapLoops(p, span, half, out int gaps, out float gapRound, out int gapFewPoints);
+            Console.WriteLine($"INFO  TB-R12g {name}: debris line {adj.Count} points, turning p95 {p95:F1} deg, max {max:F1} deg, {branch} branch point(s), " +
+                              $"at most {offLine:F2} m off the field's zero; {gaps} gap loop(s), least round {gapRound:F2} (4 pi area / perimeter^2: circle 1, square 0.79), {gapFewPoints} under 6 points");
+            Check(adj.Count > 8 && p95 <= 20f && max <= 45f && branch == 0 && offLine <= 0.2f, "TB-R12g",
+                $"{name}: the debris meets the snow on one smooth line (p95 {p95:F1} deg, want 20; max {max:F1}, want 45; the old cells turned 90 at every corner), on its field's zero ({offLine:F2} m)");
+            Check(closed && gaps >= minGaps && gapRound >= 0.82f && gapFewPoints == 0, "TB-R12g",
+                $"{name}: {gaps} gap(s), each a closed round loop of 6 points or more (roundness at least {gapRound:F2}, want 0.82; a square cell hole is 0.79, the two-lobe wobble alone 0.96)");
+            Check(Watertight(p, out string why), "TB-R12g", $"{name}: one sheet whose open edges are exactly the outline ({why})");
+        }
+
+        /// <summary>The outline loops that lie wholly inside the span and 3 m in from the walls (the debris gaps): count, the least
+        /// roundness (4 pi area / perimeter squared) and how many have under 6 points.</summary>
+        private static void GapLoops(RibbonPlan p, float2 span, float half, out int gaps, out float minRound, out int fewPoints)
+        {
+            var next = new Dictionary<int, int>();
+            for (int i = 0; i < p.OutlineSegments; i++)
+                next[p.Segments[2 * i]] = p.Segments[2 * i + 1];
+            var seen = new HashSet<int>();
+            gaps = 0; minRound = 1f; fewPoints = 0;
+            foreach (int start in next.Keys)
+            {
+                if (seen.Contains(start))
+                    continue;
+                var q = new List<float2>();
+                int v = start;
+                bool inside = true;
+                while (seen.Add(v))
+                {
+                    float2 pt = p.Xz[v];
+                    if (pt.y < span.x || pt.y > span.y || math.abs(pt.x) > half - 3f)
+                        inside = false;
+                    if (q.Count == 0 || math.distance(pt, q[q.Count - 1]) > 0.05f)
+                        q.Add(pt);
+                    if (!next.TryGetValue(v, out v))
+                        break;
+                }
+                while (q.Count > 2 && math.distance(q[0], q[q.Count - 1]) <= 0.05f)
+                    q.RemoveAt(q.Count - 1);
+                if (!inside)
+                    continue;
+                gaps++;
+                if (q.Count < 6)
+                    fewPoints++;
+                double area = 0, perimeter = 0;
+                for (int j = 0; j < q.Count; j++)
+                {
+                    float2 a = q[j], b = q[(j + 1) % q.Count];
+                    area += 0.5 * (a.x * b.y - b.x * a.y);
+                    perimeter += math.distance(a, b);
+                }
+                minRound = math.min(minRound, (float)(4.0 * Math.PI * Math.Abs(area) / (perimeter * perimeter)));
+            }
         }
 
         private static void DebrisTextures()
@@ -228,13 +385,9 @@ namespace TrailBatch
         /// with the light from the upper left at 35 degrees over the horizon, 8 px per m. A preview, not the game's lighting.</summary>
         private static void LitPng(string path, RibbonPlan p, float pxPerM, int boxFilter)
         {
-            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
-            foreach (float2 q in p.Xz)
-            {
-                lo = math.min(lo, q);
-                hi = math.max(hi, q);
-            }
-            int w = (int)math.ceil((hi.x - lo.x) * pxPerM) + 16, h = (int)math.ceil((hi.y - lo.y) * pxPerM) + 16;
+            Bounds(p, null, null, out float2 lo, out float2 hi);
+            const int pad = 8;
+            int w = (int)math.ceil((hi.x - lo.x) * pxPerM) + 2 * pad, h = (int)math.ceil((hi.y - lo.y) * pxPerM) + 2 * pad;
             w -= w % boxFilter;
             h -= h % boxFilter;
             var img = new byte[w * h * 4];
@@ -246,40 +399,28 @@ namespace TrailBatch
             byte[][] alb = { TrailRibbonRules.CorduroyAlbedo(tex), TrailRibbonRules.PackedAlbedo(tex), TrailRibbonRules.IcyAlbedo(tex), TrailRibbonRules.DebrisAlbedo(tex) };
             byte[][] nrm = { TrailRibbonRules.CorduroyNormal(tex), TrailRibbonRules.PackedNormal(tex), TrailRibbonRules.FlatNormal(tex), TrailRibbonRules.DebrisNormal(tex) };
             float3 light = math.normalize(new float3(-0.6f, 0.55f, 0.6f));   // x right, y up (plan north in the image), z up out of the surface
-            for (int k = 0; k < p.Rows - 1; k++)
-                for (int c = 0; c < p.Cols - 1; c++)
-                {
-                    byte cell = p.Cell[p.CellIndex(k, c)];
-                    if (cell >= TrailRibbonRules.Surfaces)
-                        continue;
-                    int va = k * p.Cols + c, vb = va + 1, ve = va + p.Cols, vf = ve + 1;
-                    float2 a = p.Xz[va], b = p.Xz[vb], e = p.Xz[ve], f = p.Xz[vf];
-                    // the lift's slope over the cell (a rough geometric normal added to the texture normal)
-                    float dxAB = math.max(0.01f, math.distance(a, b)), dyAE = math.max(0.01f, math.distance(a, e));
-                    int sub = math.max(24, (int)math.ceil(3f * pxPerM));
-                    for (int sy = 0; sy < sub; sy++)
-                        for (int sx = 0; sx < sub; sx++)
-                        {
-                            float u = (sx + 0.5f) / sub, v = (sy + 0.5f) / sub;
-                            float dLx = math.lerp(p.Lift[vb] - p.Lift[va], p.Lift[vf] - p.Lift[ve], v) / dxAB, dLy = math.lerp(p.Lift[ve] - p.Lift[va], p.Lift[vf] - p.Lift[vb], u) / dyAE;
-                            float2 q = math.lerp(math.lerp(a, b, u), math.lerp(e, f, u), v);
-                            float2 uv = math.lerp(math.lerp(p.Uv[va], p.Uv[vb], u), math.lerp(p.Uv[ve], p.Uv[vf], u), v);
-                            int tx = ((int)math.floor((uv.x - math.floor(uv.x)) * tex)) % tex, ty = ((int)math.floor((uv.y - math.floor(uv.y)) * tex)) % tex;
-                            int ti = (ty * tex + tx) * 4;
-                            float3 col = new float3(alb[cell][ti], alb[cell][ti + 1], alb[cell][ti + 2]) / 255f;
-                            float3 tn = math.normalize(new float3(nrm[cell][ti] / 255f * 2f - 1f, nrm[cell][ti + 1] / 255f * 2f - 1f, nrm[cell][ti + 2] / 255f * 2f - 1f));
-                            float3 nn = math.normalize(new float3(tn.x - dLx, tn.y - dLy, tn.z));
-                            float lam = math.saturate(math.dot(nn, light));
-                            float shade = 0.28f + 0.95f * lam;
-                            int x = (int)((q.x - lo.x) * pxPerM) + 8, y = h - 1 - ((int)((q.y - lo.y) * pxPerM) + 8);
-                            if (x < 0 || y < 0 || x >= w || y >= h)
-                                continue;
-                            int o = (y * w + x) * 4;
-                            img[o] = (byte)(math.saturate(col.x * shade) * 255f);
-                            img[o + 1] = (byte)(math.saturate(col.y * shade) * 255f);
-                            img[o + 2] = (byte)(math.saturate(col.z * shade) * 255f);
-                        }
-                }
+            // r17: per triangle (the clipped outline included), the lift's slope over the triangle (a rough geometric normal added to the
+            // texture normal) and the UV by barycentric weights
+            RasterTop(p, lo, pxPerM, w, h, pad, (s, i0, i1, i2, bc, x, y) =>
+            {
+                float2 a = p.Xz[i0], b = p.Xz[i1], c = p.Xz[i2];
+                float det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                float la = p.Lift[i0], lb = p.Lift[i1], lc = p.Lift[i2];
+                float dLx = ((lb - la) * (c.y - a.y) - (lc - la) * (b.y - a.y)) / det;
+                float dLy = ((lc - la) * (b.x - a.x) - (lb - la) * (c.x - a.x)) / det;
+                float2 uv = bc.x * p.Uv[i0] + bc.y * p.Uv[i1] + bc.z * p.Uv[i2];
+                int tx = ((int)math.floor((uv.x - math.floor(uv.x)) * tex)) % tex, ty = ((int)math.floor((uv.y - math.floor(uv.y)) * tex)) % tex;
+                int ti = (ty * tex + tx) * 4;
+                float3 col = new float3(alb[s][ti], alb[s][ti + 1], alb[s][ti + 2]) / 255f;
+                float3 tn = math.normalize(new float3(nrm[s][ti] / 255f * 2f - 1f, nrm[s][ti + 1] / 255f * 2f - 1f, nrm[s][ti + 2] / 255f * 2f - 1f));
+                float3 nn = math.normalize(new float3(tn.x - dLx, tn.y - dLy, tn.z));
+                float lam = math.saturate(math.dot(nn, light));
+                float shade = 0.28f + 0.95f * lam;
+                int o = (y * w + x) * 4;
+                img[o] = (byte)(math.saturate(col.x * shade) * 255f);
+                img[o + 1] = (byte)(math.saturate(col.y * shade) * 255f);
+                img[o + 2] = (byte)(math.saturate(col.z * shade) * 255f);
+            });
             if (boxFilter > 1)
             {
                 // filter down, then show 3x (nearest) so the file is big enough to look at

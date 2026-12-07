@@ -615,7 +615,9 @@
     "Trail map open, Ash Flat (runs, lifts, problems), terrain parks",
     // r16 (test slot 10 FAIL 2): the disc check needs key row discs at text scale 1 (the crowded summit) and the panorama number plates
     "Trail map open, crowded summit, Ash Flat (runs, lifts, problems)", "Trail map open, panorama, Corwen roads (runs, lifts, problems)",
-    "Trail map open, panorama, long name, Ash Flat (runs, lifts, problems)"];
+    "Trail map open, panorama, long name, Ash Flat (runs, lifts, problems)",
+    // r17 (test slot 11, Plan at text scale 1.5: discs 2 and 4 drawn over each other, disc 6 under a name): seven close parallel trails
+    "Trail map open, parallel trails, Ash Flat (runs, lifts, problems)"];
   /**
    * r11 map-fit: deliberate faults for the gate's own fixtures (tools/test-hub-layout.js --map-fixtures, and the end of every full run). Each one
    * rebuilds one of the slot 5 defects in the page, and mapPass must then FAIL with the named message. A gate that passes a fault is blind.
@@ -646,6 +648,18 @@
     // slot 6 (T353c): the Save as picture note back in the stack's flow (it grew the panel and moved its top over the game's buttons)
     noteInFlow(p) { const n = q(cls("mapExportNote"), p), x = q(cls("mapExportBlock"), p); if (n && x) { n.style.position = "static"; x.appendChild(n); } },
     // r16 (test slot 10 FAIL 2): a key row disc whose width follows its digit again (the in-game oval: no fixed width, the text sets it)
+    // r17 (test slot 11): a Plan disc moved onto another disc (discs 2 and 4 at text scale 1.5), and a disc painted under a later name (disc 6)
+    discOnDisc(p) {
+      const ds = qa(cls("mapLabelSlot"), p).filter((s) => q(cls("mapLabelDisc"), s));
+      if (ds.length >= 2) { ds[1].style.left = ds[0].style.left; ds[1].style.top = ds[0].style.top; }
+    },
+    nameOverDisc(p) {
+      const sl = qa(cls("mapLabelSlot"), p);
+      const d = sl.findIndex((s, k) => q(cls("mapLabelDisc"), s) && sl.slice(k + 1).some((n) => !q(cls("mapLabelDisc"), n)));
+      if (d < 0) return;
+      const n = sl.slice(d + 1).find((x) => !q(cls("mapLabelDisc"), x));
+      sl[d].style.left = n.style.left; sl[d].style.top = n.style.top;
+    },
     discOval(p) { for (const d of qa(cls("mapDiscSwatch"), p)) { d.style.width = "auto"; d.style.paddingLeft = "0.15em"; d.style.paddingRight = "0.15em"; } },
   };
   /** r16: the classes drawn as a disc (a circle for one character) and the aspect band the disc check allows. */
@@ -767,6 +781,23 @@
         if (r.left < b.right - 0.5 && b.left < r.right - 0.5 && r.top < b.bottom - 0.5 && b.top < r.bottom - 0.5) fail(`the name "${sl.textContent.trim()}" covers a terrain park badge`);
       }
     }
+    // r17 (test slot 11, Plan at text scale 1.5): no Plan disc covers another disc, and no name or spot height painted after a disc covers it
+    // (a ringed disc sits over names by design, so it paints last: trailMapRules paintOrder). Rects of the disc plates, 0.5 px slack.
+    {
+      const plates = qa(`${cls("mapLabelSlot")}, ${cls("mapSpot")}`, p).map((s) => {
+        const d = q(cls("mapLabelDisc"), s);
+        return { el: d || s, disc: !!d, txt: (d || s).textContent.trim(), r: (d || s).getBoundingClientRect() };
+      });
+      const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      for (let a = 0; a < plates.length; a++) {
+        if (!plates[a].disc) continue;
+        for (let b = 0; b < plates.length; b++) {
+          if (b === a || !hit(plates[a].r, plates[b].r)) continue;
+          if (plates[b].disc && b > a) fail(`disc "${plates[b].txt}" covers disc "${plates[a].txt}"`);
+          else if (!plates[b].disc && b > a) fail(`the name "${plates[b].txt}" covers disc "${plates[a].txt}" (painted after it)`);
+        }
+      }
+    }
     if (pano && qa(cls("mapLabelSlot"), p).length > 0) fail("the panorama view draws plan chips");
     // 1.1 r9/slot3-map (test slot 3 D, G): (1) the panel fits the screen at every text scale (up to the game's top scale 1.5) and so has no
     // scroll track: the picture shrinks to fit, (2) the export button shows its whole label, (3) the frame's Trails and Lifts cells are the hub's
@@ -798,7 +829,17 @@
     const ownTextDeep = (e) => qa("*", e).some(ownText) || ownText(e);
     const inFit = (e) => !!e.closest(cls("mapFit"));
     const where = (e) => (nameOf(e) || e.tagName.toLowerCase());
-    const texts = qa("*", stackEl).filter((e) => ownText(e) && !inFit(e));
+    // r17 (test slot 11: a key row name past about 33 characters cut at text scale 1.5): a number key row's trail name is a name the player
+    // chose, one fixed line with an ellipsis and the whole name in the row's tooltip (DESIGN-SYSTEM 2; test-hub-layout PLAYER_NAMES). Its box,
+    // not its text, must stay inside the row (checked below with the rows).
+    const NAME_CUT_OK = ["mapMoreDiscName"];
+    const nameCut = (e) => NAME_CUT_OK.some((c) => e.matches(cls(c)));
+    for (const e of qa(cls("mapMoreDiscName"), stackEl)) {
+      const er = e.getBoundingClientRect(), row = e.closest(cls("mapMoreItem")), rr = row ? row.getBoundingClientRect() : er;
+      if (er.right > rr.right + 0.6 || er.left < rr.left - 0.6) fail(`the key row name box "${e.textContent.trim()}" reaches past its row`);
+      if (getComputedStyle(e).textOverflow !== "ellipsis") fail(`the key row name "${e.textContent.trim()}" has no ellipsis (a long name is cut bare)`);
+    }
+    const texts = qa("*", stackEl).filter((e) => ownText(e) && !inFit(e) && !nameCut(e));
     let clipped = 0;
     for (const e of texts) {
       const tr = textRect(e), label = `${where(e)} "${e.textContent.trim()}"`;

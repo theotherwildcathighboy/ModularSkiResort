@@ -2,7 +2,8 @@
 // delete: TrailSystem.cs header). Section by section, like lifts: a handle reshapes the two sections next to one node, a split, a join or a
 // section cut leaves the rest of the trail as it was. Shape rules: TrailEditRules (pure, tests/TrailBatch TB-18..TB-24, SaveBatch SL-TR6).
 //   * Edit: the handles' new shape (node move, one-sided width, inserted node). The fee of the new shape minus m_Paid is charged (never a
-//     refund: TrailRules.EditCharge); the pinned band bit is cleared (W21).
+//     refund: TrailRules.EditCharge); the pinned band bit is cleared (W21). r17: the trees on the ground the edit gained fall
+//     (TrailSystem.Trees.cs, TrailTreeRules); a glade trail keeps its trees.
 //   * Split at a node: the trail keeps the upper piece, a new trail gets the lower one (binding, rules stamp, kind and flags copied, a name
 //     pick of its own); m_Paid splits by plan area (TrailEditRules.SplitPaid), so nothing is charged or refunded; glade trees in the lower
 //     piece follow it.
@@ -132,6 +133,10 @@ namespace SkiResortMod.Systems
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;
+            // r17: the new ground the edit gave the trail loses its trees (TrailTreeRules; a glade trail keeps its trees, the glade tool
+            // sets them). Felled trees stay on this step's undo (the bulldozer's rule).
+            if (TrailTreeRules.EditFells(IsGladeTrail(e)))
+                FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
             SlopeBand band = RateRing(shape, out SlopeBand b, out float _) ? b : SlopeBand.Flat;
             Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band);
             DropNotice(fs);

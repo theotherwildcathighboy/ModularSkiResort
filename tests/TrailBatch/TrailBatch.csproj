@@ -42,6 +42,7 @@
     <Compile Include="TrailLook.cs" />
     <!-- 1.1 T354e: the debris look of a slide (TB-R12) -->
     <Compile Include="TrailDebris.cs" />
+    <Compile Include="TrailOutline.cs" />
     <!-- T6 (TrailMap.cs): the hub's trail map and the run rows' snow marks -->
     <Compile Include="TrailMap.cs" />
     <!-- T328 (Relief.cs): the map relief texture, per pixel, and the harness picture -->
@@ -83,6 +84,8 @@
     <Compile Include="Signs.cs" />
     <Compile Include="SignsDerived.cs" />
     <Compile Include="Park.cs" />
+    <Compile Include="TrailTrees.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailTreeRules.cs" Link="TrailTreeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TerrainParkRules.cs" Link="TerrainParkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />

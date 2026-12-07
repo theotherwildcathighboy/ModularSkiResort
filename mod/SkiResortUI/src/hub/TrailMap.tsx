@@ -60,7 +60,7 @@ import {
   PARK_GLYPH, PARK_ORANGE, parkBadgeAt, parkGlyphPoints, parkOvalPoints,
   isSpine,
   mapColorKey, pointsAttr, reliefHas, reliefRect, reliefShown, labelLineU, scaleBar, shadeBase, shadeFill,
-  shadeRuns, smoothLine, strokeWidthU, subPolyline, numberedMap, PLAN_NORTH_ZONE, planLabels, planDropped, panoDiscNumber,
+  shadeRuns, smoothLine, strokeWidthU, subPolyline, numberedMap, PLAN_NORTH_ZONE, planLabels, planDropped, panoDiscNumber, paintOrder,
   EXPORT_NOTE_MS, panoOverlaySig, PICTO_PANEL_U, PICTO_PLAN_U, exportNoteVisible, pictoBadge, pictoRow, pictoShown, placeRowsOf, planBadges,
 } from "./trailMapRules";
 import { textScale } from "./iconKey";
@@ -731,10 +731,14 @@ export function TrailMapPanel(): JSX.Element | null {
   const moreBlock = moreLines > 0 ? (
           <div className={styles.mapMore}>
             {discRows.map((d) => (
-              <div key={`dn${d.number}`} className={cx(styles.mapMoreItem, styles.mapMoreDisc)}>
-                <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])} style={discSwatchStyle(String(d.number).length, tscale)}>{d.number}</div></div>
-                <div className={cx(styles.mapMoreDiscName, styles.fitText)}>{d.name}</div>
-              </div>))}
+              // r17 (test slot 11: a name past about 33 characters cut at text scale 1.5): the hub's one-line rule (DESIGN-SYSTEM 2): nowrap, an
+              // ellipsis, the whole name in the tooltip. The row keeps its one fixed line (the panel's height counts key rows as lines).
+              <Tip key={`dn${d.number}`} tip={d.name}>
+                <div className={cx(styles.mapMoreItem, styles.mapMoreDisc)}>
+                  <div className={styles.mapDiscHold}><div className={cx(styles.mapDiscSwatch, CHIP_CLASS[d.color])} style={discSwatchStyle(String(d.number).length, tscale)}>{d.number}</div></div>
+                  <div className={styles.mapMoreDiscName}>{d.name}</div>
+                </div>
+              </Tip>))}
             {lost > 0 && <div className={styles.mapMoreItem}>{lost === 1 ? <LocText entry={HUB_FMT.mapNamesOne} args={{}} />
               : <LocText entry={HUB_FMT.mapNames} args={{ N: numArg(lost, Unit.Integer) }} />}</div>}
             {map.more > 0 && <div className={styles.mapMoreItem}>{map.more === 1 ? <LocText entry={HUB_FMT.mapMoreOne} args={{}} />
@@ -919,7 +923,7 @@ export function TrailMapPanel(): JSX.Element | null {
               : null))}
             <BadgeRows rows={planBadgeRows} s={PICTO_PLAN_U} ink={MAP_COLOR.lift} />
           </svg>}
-          {!panoView && labels.map((k) => {
+          {!panoView && paintOrder(labels).map((k) => {
             if (k.i >= nNames) {
               const p = spots[k.i - nNames];
               return (

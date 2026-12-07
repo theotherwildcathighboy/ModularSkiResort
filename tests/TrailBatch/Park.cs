@@ -19,12 +19,20 @@
 //          its window; a join of two full parks keeps MaxPerTrail; a natural kind and snow guns off keep the layout (stand rules, not edits)
 // - TB-PK12 M3 the halfpipe masts (f: the keep distance, owned by TrailPropRules, is half the pipe spacing plus 1 m): PipeMastPoints = PipeDress' masts; a lit park trail's wall masts keep ParkMastKeepM off them, so no two
 //          masts stand under MinSpacingM apart, and the rest of the trail keeps its wall masts; guns keep MastClearM off pipe masts
-// - TB-PK13 flags: the pole and its cloth (FlagPole01 + FlagPole01_Clt) at each of the four corners; both names in AllPrefabs
+// - TB-PK13 flags: the pole and its cloth (FlagPole01 + FlagPole01_Clt) at each of the four corners; both names in AllPrefabs; r17 d: each cloth flies out of its
+//          corner, 45 degrees off the axis (edge-on from the ends before)
 // - TB-PK14 fix check M3: the pipe's masts and flags keep the dressing's clear rules: none within StationKeepOutM of a station, LineClearM of
 //          a lift line, or on another trail; a flag and its cloth go together; ClearPoints drops the same mast points; a new station changes
 //          the blockers key; the park pass and the Placer both call the rule
 // - TB-PK15 fix check: a dormant layout (Off, or a natural trail) stands nothing, so it bills 0 upkeep and scores size 0; the pass skips a
 //          trail without FlagPark and drops its standing; upkeep and size come from what stands
+// r17 (test slot 11: trees inside the halfpipe and among the features):
+// - TB-PK16 trees: a 1 m grid of trees around a kicker and a lit halfpipe with flags; every tree inside a footprint falls, none outside the
+//          footprint plus TreeMarginM except within TreeDressM of a mast or flag, the count matches the grown boxes' area; the park pass
+//          fells through the rule with the lift corridor's filter and the bulldozer's end state (source scan)
+// r17 (test slot 11 FAIL 3: the hub's "Edit features" opened the stroke mode; a second click opened the park tool):
+// - TB-PK17 the activeTool setter only stores the tool, and OnStartRunning's Closed() cleared ParkTarget: ActivatePark keeps the target in
+//          m_ParkOnStart, OnStartRunning restores it after Closed() on a live trail, ParkClosed clears it (source scan)
 
 using System;
 using System.Collections.Generic;
@@ -54,6 +62,8 @@ namespace TrailBatch
             PkFlags();
             PkClear();
             PkDormant();
+            PkTrees();
+            PkToolStart();
         }
 
         // a straight trail from (0, 0) down +y: the top is the first point
@@ -461,6 +471,13 @@ private static void PkLive()
             var cloths = d.Where(x => x.Prefab == "FlagPole01_Clt").ToList();
             Check(poles.Count == 4 && cloths.Count == 4 && poles.Zip(cloths, (a, b) => math.distance(a.Pos, b.Pos) < 1e-4f).All(x => x) && d.All(x => !x.Mast),
                 "TB-PK13b", "four poles, each with its cloth at the same place, no masts unlit");
+            // r17 (slot 11: the cloth stood edge-on from the pipe's ends): each cloth flies out of its corner, 45 degrees off the axis
+            // (|cos| to the axis 0.707, so it shows from the ends and the sides), away from the pipe's middle and away from the pipe
+            float2 mid = pose.Pos.xz + pose.Axis * 60f;
+            Check(cloths.All(c => math.abs(math.abs(math.dot(c.Fwd, pose.Axis)) - 0.7071f) < 0.01f && math.dot(c.Fwd, c.Pos - mid) > 0f) &&
+                  poles.Zip(cloths, (a, b) => math.distance(a.Fwd, b.Fwd) < 1e-4f).All(x => x),
+                "TB-PK13d", "a cloth not 45 degrees off the pipe's axis, not flying away from the pipe, or turned unlike its pole: " +
+                string.Join(" ", cloths.Select(c => $"({c.Fwd.x:F2},{c.Fwd.y:F2})")));
             TerrainParkRules.PipeDress(pose, 120f, false, "FlagPole01", null, d);
             Check(d.Count == 4, "TB-PK13c", "a pole without its cloth loaded stands alone");
         }
@@ -529,6 +546,78 @@ private static void PkLive()
                   a.Contains("st.Size = TerrainParkRules.SizeOf(stood);") && a.Contains("st.Upkeep = TerrainParkRules.UpkeepOf(stood);") &&
                   a.Contains("m_Gone.Add(kv.Key);"), "TB-PK15c",
                 "the pass skips a trail without FlagPark, drops its standing (m_Gone), and takes size and upkeep from what stands");
+        }
+
+        private static void PkTrees()
+        {
+            TrailShape s = PkLine(900f, 45f);
+            float[] arc = TrailRules.Arc(s.Pos);
+            Func<float2, float> h = PkPlane(30f);
+            var boxes = new List<float2[]>();
+            var exact = new List<float2[]>();
+            var dress = new List<float2>();
+            foreach (ParkItem it in new[] { PkItem(TerrainParkRules.PickKickerL, 100f), PkItem(TerrainParkRules.PickPipe, 300f) })
+            {
+                ParkSpec spec = TerrainParkRules.SpecOf(it.Kind, it.Size);
+                TerrainParkRules.Pose(s, arc, it, h, out ParkPose pose);
+                boxes.Add(TerrainParkRules.TreeBox(pose, spec));
+                exact.Add(TerrainParkRules.Box(pose.Pos.xz, pose.Axis, spec.LengthM, spec.WidthM));
+                if (it.Kind != TerrainParkRules.KindPipe)
+                    continue;
+                var d = new List<ParkDress>();
+                TerrainParkRules.PipeDress(pose, spec.LengthM, true, "FlagPole01", "FlagPole01_Clt", d);
+                dress.AddRange(d.Select(x => x.Pos));
+            }
+            int felled = 0, missed = 0, far = 0;
+            float farthest = 0f;
+            for (float x = -40f; x <= 40f; x += 1f)
+                for (float y = 50f; y <= 460f; y += 1f)
+                {
+                    var t = new float2(x + 0.37f, y + 0.61f);   // off the grid lines: no trunk sits on a box edge
+                    bool falls = TerrainParkRules.FellsTree(t, boxes, dress);
+                    float toBox = exact.Min(b => TerrainParkRules.PointToBox(t, b));
+                    float toDress = dress.Count == 0 ? float.MaxValue : dress.Min(q => math.distance(t, q));
+                    if (falls)
+                    {
+                        felled++;
+                        if (toBox > TerrainParkRules.TreeMarginM * 1.415f + 1e-3f && toDress > TerrainParkRules.TreeDressM + 1e-3f)
+                            far++;
+                        if (toDress > TerrainParkRules.TreeDressM)
+                            farthest = math.max(farthest, toBox);
+                    }
+                    else if (toBox == 0f || toDress <= TerrainParkRules.TreeDressM - 1e-3f)
+                        missed++;
+                }
+            Check(missed == 0, "TB-PK16a", $"{missed} tree(s) inside a footprint or by a mast / flag stand");
+            Check(far == 0 && farthest <= TerrainParkRules.TreeMarginM * 1.415f, "TB-PK16b",
+                $"{far} tree(s) felled outside the footprint plus {TerrainParkRules.TreeMarginM} m (farthest {farthest:F2} m; the corners reach margin x sqrt 2)");
+            float grown = (45f + 4f) * (14.72f + 4f) + (120f + 4f) * (35.29f + 4f);
+            Check(dress.Count == 18 && felled >= grown * 0.97f && felled <= grown * 1.03f + dress.Count * math.PI * 9f, "TB-PK16c",
+                $"{felled} trees felled on a 1 m grid: the grown boxes hold {grown:F0} m2 (plan, at most a 3 % slope shortening), plus the {dress.Count} mast / flag spots");
+            Check(!TerrainParkRules.FellsTree(new float2(0f, 30f), boxes, dress) && !TerrainParkRules.FellsTree(new float2(30f, 300f), null, null),
+                "TB-PK16d", "a tree above the park and one with no zones stand");
+            string pfs = FindUp("mod/SkiResortMod/Systems/ParkFeatureSystem.cs");
+            string a = pfs == null ? "" : File.ReadAllText(pfs);
+            Check(a.Contains("m_TreeBoxes.Add(TerrainParkRules.TreeBox(pose, spec));") && a.Contains("m_TreeDress.Add(d.Pos);") &&
+                  a.Contains("TerrainParkRules.FellsTree(tr.m_Position.xz, m_TreeBoxes, m_TreeDress)") && a.Contains("RunAreaEmit.DeleteLikeBulldozer(EntityManager, t);") &&
+                  a.Contains("EntityManager.HasComponent<Owner>(t)") && a.Contains("int felled = FellTrees(out int fellCapped);"), "TB-PK16e",
+                "the park pass fells through TreeBox / FellsTree with the lift corridor's filter (no Owner) and the bulldozer's end state, on every stand");
+        }
+
+        private static void PkToolStart()
+        {
+            string main = FindUp("mod/SkiResortMod/Systems/TrailStrokeToolSystem.cs"), park = FindUp("mod/SkiResortMod/Systems/TrailStrokeToolSystem.Park.cs");
+            string a = main == null ? "" : File.ReadAllText(main).Replace("\r\n", "\n"), b = park == null ? "" : File.ReadAllText(park).Replace("\r\n", "\n");
+            int start = a.IndexOf("protected override void OnStartRunning()", StringComparison.Ordinal);
+            string body = start < 0 ? "" : a.Substring(start, Math.Min(700, a.Length - start));
+            int stash = body.IndexOf("Entity park = m_ParkOnStart;", StringComparison.Ordinal), closed = body.IndexOf("Closed();", StringComparison.Ordinal),
+                restore = body.IndexOf("ParkTarget = park;", StringComparison.Ordinal);
+            int act = b.IndexOf("ParkTarget = trail;", StringComparison.Ordinal), keep = b.IndexOf("m_ParkOnStart = trail;", StringComparison.Ordinal);
+            int pc = b.IndexOf("private void ParkClosed()", StringComparison.Ordinal);
+            string pcBody = pc < 0 ? "" : b.Substring(pc, Math.Min(300, b.Length - pc));
+            Check(stash >= 0 && closed > stash && restore > closed && body.Contains("m_Trails.IsLiveTrail(park)") && act >= 0 && keep > act &&
+                  pcBody.Contains("m_ParkOnStart = Entity.Null;"), "TB-PK17",
+                "ActivatePark keeps its target through the tool's first OnStartRunning (stash before Closed(), restore after on a live trail; ParkClosed clears it)");
         }
 
         private static string FindUp(string rel)

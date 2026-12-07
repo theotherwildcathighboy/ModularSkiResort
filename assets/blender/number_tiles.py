@@ -842,6 +842,14 @@ def preview_glyphs(out_dir, cls="T4", nums=(1, 7, 11, 12, 128, 888)):
     return path
 
 
+# r17 (test slot 11 FAIL 2, trees round): the Editor import makes each tile's mesh prefab with an EMPTY component list, so a re-export
+# + re-import drops the LodProperties that make a tile cull with its plate (gate TILECULL, tools/check-tile-cull.js). This script
+# exports FBX only and cannot write a prefab; every export ends with this reminder, and TILECULL's failure line names the same command.
+LOD_SURGERY_NOTE = ("[number_tiles] AFTER THE IMPORT: node tools/tile-lod-surgery.js --root <ImportedData> --write, then "
+                    "tools/sync-gamedata.ps1 and node tools/check-tile-cull.js (the import drops each tile's LodProperties: "
+                    "without them the T1-T5 tiles vanish at 20-85 m, before their plates)")
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser(prog="number_tiles.py")
@@ -866,6 +874,7 @@ def main():
             bpy.ops.wm.read_factory_settings(use_empty=True)
             export_glyphs(a.out, args=argv)
             verify_glyphs(a.out)
+            print(LOD_SURGERY_NOTE)
         return
     if a.measure_plates:
         only = None
@@ -881,6 +890,7 @@ def main():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         export(a.out)
         verify_export(a.out)
+        print(LOD_SURGERY_NOTE)
     if not (a.measure_plates or a.preview or a.export):
         ap.print_help()
 

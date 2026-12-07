@@ -156,9 +156,44 @@ namespace BindingBatch
             return wire.Wire.ToString();
         }
 
+        /// <summary>r17 (bridge op trailMap dump): HubWriterBuffer.ToJson renders the recorded payload as the JSON the UI gets.</summary>
+        private static void ToJsonTests(Func<bool, string, string, bool> check)
+        {
+            const string W = "writer guard json";
+            var b = new HubWriterBuffer();
+            b.TypeBegin("SkiResortMod.TrailMapState");
+            b.PropertyName("open"); b.Write(true);
+            b.PropertyName("sizeM"); b.Write(1600.5f);
+            b.PropertyName("grid"); b.Write(96);
+            b.PropertyName("name"); b.Write("Chimney \"Sweep\"\\Run\n");
+            b.PropertyName("bad"); b.Write(float.NaN);
+            b.PropertyName("none"); b.WriteNull();
+            b.PropertyName("big"); b.Write(ulong.MaxValue);
+            b.PropertyName("trails"); b.ArrayBegin(2u);
+            b.TypeBegin("SkiResortMod.TrailMapTrail"); b.PropertyName("pts"); b.ArrayBegin(3u); b.Write(1); b.Write(-2); b.Write(3u); b.ArrayEnd(); b.TypeEnd();
+            b.TypeBegin("SkiResortMod.TrailMapTrail"); b.PropertyName("pts"); b.ArrayBegin(0u); b.ArrayEnd(); b.TypeEnd();
+            b.ArrayEnd();
+            b.PropertyName("map"); b.MapBegin(2u); b.Write("a"); b.Write(1.25d); b.Write(7); b.Write("x"); b.MapEnd();
+            b.PropertyName("empty"); b.TypeBegin("SkiResortMod.Empty"); b.TypeEnd();
+            b.TypeEnd();
+            string want = "{\"open\":true,\"sizeM\":1600.5,\"grid\":96,\"name\":\"Chimney \\\"Sweep\\\"\\\\Run\\n\",\"bad\":null,\"none\":null," +
+                          "\"big\":18446744073709551615,\"trails\":[{\"pts\":[1,-2,3]},{\"pts\":[]}],\"map\":{\"a\":1.25,\"7\":\"x\"},\"empty\":{}}";
+            string got = b.ToJson();
+            check(got == want, W, "ToJson must render the payload as the UI's JSON: " + got);
+            var top = new HubWriterBuffer();
+            top.ArrayBegin(2u); top.Write("a"); top.Write(2.5f); top.ArrayEnd();
+            check(top.ToJson() == "[\"a\",2.5]", W, "a top-level array: " + top.ToJson());
+            var slot = new HubWriterSlot();
+            check(slot.GoodJson() == null, W, "a slot that sent nothing has no JSON");
+            var shapes = new Dictionary<string, ulong>();
+            slot.Write(new NullWriter(), w => { w.ArrayBegin(1u); w.Write(5); w.ArrayEnd(); }, shapes, out _, out _);
+            check(slot.GoodJson() == "[5]", W, "the slot's last good payload as JSON: " + slot.GoodJson());
+        }
+
         internal static void Run(Func<bool, string, string, bool> check)
         {
             const string W = "writer guard";
+            ToJsonTests(check);
             var shapes = new Dictionary<string, ulong>();
             var slot = new HubWriterSlot();
 

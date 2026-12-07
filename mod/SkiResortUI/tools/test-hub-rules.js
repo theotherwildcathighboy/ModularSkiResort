@@ -2161,6 +2161,30 @@ function run(srcDir) {
         [prop("mapStatRow", "height"), prop("mapStatRow", "flex-wrap"), prop("mapStatLabel", "opacity"), prop("mapStatLabel", "color")],
         ["3em", "nowrap", null, "var(--hubMapLabelDim)"]);
     }
+    // T-map.17 (r17, test slot 11: on the Plan at text scale 1.5 discs 2 and 4 drew over each other, disc 6 under a name): seven parallel
+    // trails 20 units apart (the harness "parallel trails" scenario). No two discs meet at text scale 1, 1.25 or 1.5; a ringed disc paints
+    // after every name (paintOrder), and TrailMap paints in that order.
+    {
+      const E7 = (i) => ({ index: i, version: 1 });
+      const names7 = ["Lone Pine", "Cliffhanger", "Ptarmigan", "Snow Squall", "Snowdrift", "Acorn", "Chimney Sweep Run Through the Old Larches"];
+      const trails7 = names7.map((name, i) => ({ entity: E7(720 + i), name, band: 2, gradePct: 20, kind: 1, trailKind: 1, number: i + 1, defaultName: false,
+        openState: 2, loop: false, widthM: 30, pts: [500 + i * 20, 450 + (i % 2) * 15, 500 + i * 20, 570], thin: [], icy: [] }));
+      const lifts7 = [{ entity: E7(740), top: E7(741), name: "Lift 5", x0: 480, y0: 600, x1: 480, y1: 430, status: 0 }];
+      const meets7 = [], rings7 = [];
+      for (const ts of [1, 1.25, 1.5]) {
+        const sc = TM.xsFontRem(ts) / 12, lineU = TM.labelLineU(sc);
+        const got = TM.planLabels({ trails: trails7, lifts: lifts7, spots: [{ x: 480, y: 410, m: 1900, kind: 0 }], numbersOn: true, scale: sc, barU: null });
+        const ds = got.filter((k) => k.disc);
+        for (let a = 0; a < ds.length; a++) for (let b = a + 1; b < ds.length; b++) {
+          const A = ds[a], B = ds[b];
+          if (A.x < B.x + B.w && B.x < A.x + A.w && A.y < B.y + lineU && B.y < A.y + lineU) meets7.push(`${ts}: ${A.i + 1}/${B.i + 1}`);
+        }
+        const po = TM.paintOrder(got), firstHalo = po.findIndex((k) => k.halo);
+        rings7.push(firstHalo < 0 || po.slice(firstHalo).every((k) => k.halo));
+      }
+      eq("T-map.17 seven parallel trails 20 units apart: no two Plan discs meet at text scale 1, 1.25, 1.5; ringed discs paint last; TrailMap paints in paintOrder",
+        [meets7, rings7, fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8").includes("paintOrder(labels).map((k) =>")], [[], [true, true, true], true]);
+    }
     // T-r14 (r14/map-fixes3, test slot 8 FAIL 3): at text scale 1.5 a numbered trail whose "N Name" label finds no spot keeps its number in a
     // disc ON its line (the legend lists "N Name"); trails rank above cat tracks for label room; the disc never takes a name's room.
     {

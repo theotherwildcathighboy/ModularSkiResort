@@ -1,2 +1,4 @@
 # Harness screenshots (review material, regenerated at will; T77 2026-10-18).
 harness/shots/
+# Field trail map dumps replayed with ?mapDump= (bridge op trailMap, r17; tools/testbridge/README.md "Replay a field map").
+harness/dumps/

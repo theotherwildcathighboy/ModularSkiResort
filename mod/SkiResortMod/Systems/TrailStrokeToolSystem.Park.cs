@@ -41,6 +41,9 @@ namespace SkiResortMod.Systems
         /// <summary>Feature requests sent this load (dev / bridge).</summary>
         internal int ParkPlaced, ParkRemoved;
 
+        /// <summary>r17: the park target ActivatePark set before the tool ran; OnStartRunning restores it after its Closed().</summary>
+        private Entity m_ParkOnStart = Entity.Null;
+
         private TrailSystem.ParkContext m_ParkCtx;
         private int m_ParkCtxVersion = -1, m_ParkCtxFrame;
         private const int ParkCtxEveryFrames = 60;   // the terrain and the lifts may change without a trail Version bump
@@ -54,6 +57,11 @@ namespace SkiResortMod.Systems
                 return r;
             Closed();
             ParkTarget = trail;
+            // r17 (test slot 11 FAIL 3): the activeTool setter only stores the tool; ToolSystem.ToolUpdate enables it on the next tool
+            // update (decompile 1.6.0f1 Game.Tools/ToolSystem.cs:84-98, 308-325), and OnStartRunning then runs Closed(), which cleared the
+            // park target: the first "Edit features" opened the stroke mode. OnStartRunning keeps this target (m_ParkOnStart).
+            // A tool already running never starts again: the target stays until ParkClosed (every exit, OnStopRunning included) clears it.
+            m_ParkOnStart = trail;
             m_ParkCtxVersion = -1;
             Mod.Log.Info($"{Tag} [mode] terrain park features on {TrailSystem.Id(trail)}, pick {TerrainParkRules.Palette[ParkPick].Key} ({source})");
             return r + ", terrain park features";
@@ -71,6 +79,7 @@ namespace SkiResortMod.Systems
         private void ParkClosed()
         {
             ParkTarget = Entity.Null;
+            m_ParkOnStart = Entity.Null;
             ParkCurrent = null;
             m_ParkCtx = null;
             m_ParkCtxVersion = -1;
