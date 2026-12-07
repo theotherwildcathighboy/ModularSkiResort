@@ -72,6 +72,8 @@ jobs:
         run: node tools/check-never-saved.js --self-test && node tools/check-never-saved.js
       - name: Code-placed art ships (the rule release-check "art" applies; self-test only here, the list fills at the release freeze)
         run: node tools/check-art-shipped.js --self-test
+      - name: Digit tiles cull with their plates (LodProperties m_Bias on the T4 / T5 tile meshes, read from gamedata-mirror; r17)
+        run: node tools/check-tile-cull.js --self-test && node tools/check-tile-cull.js --root gamedata-mirror/ImportedData
       - name: Trail tool never writes the terrain (no terrain tool, terraforming or brush type in Trail*.cs)
         run: node tools/check-trail-terrain.js --self-test && node tools/check-trail-terrain.js
       - name: Name-only PrefabID lookups (scan fallback or reason marker; version-0 dependencies; code clones strip ObsoleteIdentifiers)

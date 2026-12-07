@@ -472,6 +472,30 @@ export function discSpots(pts: readonly number[], scale = 1): [number, number][]
   return out;
 }
 export const DISC_SIDE_SHARES: readonly number[] = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9];
+/** r17: a ringed disc's far spots (placeLabels, only when every near spot meets another disc): DISC_FAR_STEPS disc widths off the line, either
+ *  side (the upper first), at DISC_FAR_SHARES of its length. A disc there still sits next to its own line, closer than to any other line's
+ *  far side, and the legend lists it ("N Name"). */
+export function discFarSpots(pts: readonly number[], w: number): [number, number][] {
+  if (pts.length < 4) return [];
+  const acc = lengths(pts);
+  const total = acc[acc.length - 1] ?? 0;
+  const out: [number, number][] = [];
+  for (const k of DISC_FAR_STEPS)
+    for (const f of DISC_FAR_SHARES) {
+      const d = total * f;
+      const [x, y] = pointAt(pts, acc, d), [x0, y0] = pointAt(pts, acc, Math.max(0, d - 8)), [x1, y1] = pointAt(pts, acc, Math.min(total, d + 8));
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      let nx = len > 0 ? -(y1 - y0) / len : 0, ny = len > 0 ? (x1 - x0) / len : -1;
+      if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+      out.push([x + nx * k * w, y + ny * k * w], [x - nx * k * w, y - ny * k * w]);
+    }
+  return out;
+}
+export const DISC_FAR_STEPS: readonly number[] = [1.25, 2, 3];
+export const DISC_FAR_SHARES: readonly number[] = [0.5, 0.3, 0.7, 0.15, 0.85];
+/** r17: the cost a far spot adds (above any overlap with names, below any overlap with a disc), so a ringed disc leaves its line only to
+ *  clear another disc. */
+export const DISC_FAR_COST = 1e5;
 export const DISC_SHARES: readonly number[] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0.05, 0.95];
 
 /** A placed label: the candidate index, its box's top-left corner and width, and the pin its leader line runs to (leader spots only). `disc`:
@@ -595,16 +619,67 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
       break;
     }
   }
-  for (const i of forced) {
-    if (placed.has(i)) continue;
+  // r17 (test slot 11, Plan at text scale 1.5: discs 2 and 4 drawn over each other, disc 6 under the Snowdrift name): the ringed disc takes
+  // the spot (along its line, then just beside it) that covers the least of another DISC first and of the other labels second, off the
+  // reserved corners and marks when it can; the first such spot (the middle first) on a tie. Before, it took the first spot off the
+  // reserved boxes, wherever the other discs stood, so two last-resort discs on close parallel lines stacked. Gate: test-hub-rules
+  // T-map.17 and the harness map pass ("covers the disc").
+  const area = (r: MapRect, k: MapRect): number =>
+    Math.max(0, Math.min(r.x + r.w, k.x + k.w) - Math.max(r.x, k.x)) * Math.max(0, Math.min(r.y + r.h, k.y + k.h) - Math.max(r.y, k.y));
+  const ringed = forced.filter((i) => !placed.has(i) && along(i).length + (cands[i].disc?.spots.length ?? 0) > 0);
+  const costAt = (i: number, box: MapRect): number => {
+    let discs = 0, names = 0;
+    for (const [j, p] of placed) {
+      if (j === i) continue;
+      for (const k of p.boxes) {
+        const a = area(box, k);
+        if (p.at.disc) discs += a;
+        else names += a;
+      }
+    }
+    return (fixed.some((k) => meets(box, k)) ? 1e12 : 0) + discs * 1e6 + names;
+  };
+  const pick = (i: number): { box: MapRect; cost: number } => {
     const w = discWidthU(cands[i].disc!.chars, scale);
-    const spots = along(i);
-    if (spots.length === 0) continue;
-    const s = spots.find((p) => !fixed.some((k) => meets(boxAt(p, w), k))) ?? spots[0];
-    const box = boxAt(s, w);
-    placed.set(i, { at: { i, x: box.x, y: box.y, w, disc: true, halo: true }, boxes: [box] });
+    const near: (readonly number[])[] = [...along(i), ...(cands[i].disc?.spots ?? [])];
+    const li = cands[i].line ?? -1;
+    const far = li >= 0 && lines[li] ? discFarSpots(lines[li], w) : [];
+    let best = boxAt(near[0], w), bestCost = Infinity;
+    near.forEach((s) => {
+      const box = boxAt(s, w), cost = costAt(i, box);
+      if (cost < bestCost - 1e-9) { best = box; bestCost = cost; }
+    });
+    if (bestCost >= 1e6)
+      for (const s of far) {
+        const box = boxAt(s, w), cost = costAt(i, box) + DISC_FAR_COST;
+        if (cost < bestCost - 1e-9) { best = box; bestCost = cost; }
+      }
+    return { box: best, cost: bestCost };
+  };
+  for (const i of ringed) {
+    const { box } = pick(i);
+    placed.set(i, { at: { i, x: box.x, y: box.y, w: box.w, disc: true, halo: true }, boxes: [box] });
+  }
+  // A ringed disc placed early did not see the ones after it: up to RINGED_PASSES more passes, each ringed disc that still meets another
+  // disc moves to its cheapest spot now that every disc stands (only when that is cheaper, so the passes settle).
+  for (let pass = 0; pass < RINGED_PASSES; pass++) {
+    let moved = false;
+    for (const i of ringed) {
+      const cur = placed.get(i)!;
+      const now = costAt(i, cur.boxes[0]);
+      if (now < 1e6) continue;
+      const { box, cost } = pick(i);
+      if (cost < now - 1e-9) { placed.set(i, { at: { ...cur.at, x: box.x, y: box.y }, boxes: [box] }); moved = true; }
+    }
+    if (!moved) break;
   }
   return order.filter((i) => placed.has(i)).map((i) => placed.get(i)!.at);
+}
+
+/** r17 (test slot 11: disc 6 drawn under the Snowdrift name): the order the Plan paints its labels in. A ringed disc (halo) sits over other
+ *  labels by design, so it paints after every other label, never under a name that comes later in priority order. Else the priority order. */
+export function paintOrder<T extends { halo?: boolean }>(labels: readonly T[]): T[] {
+  return [...labels.filter((k) => !k.halo), ...labels.filter((k) => !!k.halo)];
 }
 
 /** T352f step 5: the last-resort disc spots along a line (flat x, y pairs): DISC_ALONG_STEPS + 1 points evenly along it, the middle first,
@@ -620,6 +695,8 @@ export function discAlong(pts: readonly number[]): [number, number][] {
   return out;
 }
 export const DISC_ALONG_STEPS = 40;
+/** r17: the extra passes that move a ringed disc off another disc once every disc stands (placeLabels). */
+export const RINGED_PASSES = 3;
 
 /** T352f step 4 (label hierarchy): the priority of a lift's lead trail, above every other trail and under every lift (labelPriority "lift"
  *  is 100000 + length). */

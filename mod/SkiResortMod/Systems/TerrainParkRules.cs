@@ -983,10 +983,73 @@ namespace SkiResortMod.Systems
                     for (int side = -1; side <= 1; side += 2)
                     {
                         float2 p = origin + axis * (e * lengthM) + left * (side * DressOutM);
-                        into.Add(new ParkDress { Prefab = flag, Pos = p, Fwd = -axis, Mast = false });
+                        float2 fly = FlagFly(axis, left, e, side);
+                        into.Add(new ParkDress { Prefab = flag, Pos = p, Fwd = fly, Mast = false });
                         if (cloth != null)
-                            into.Add(new ParkDress { Prefab = cloth, Pos = p, Fwd = -axis, Mast = false });
+                            into.Add(new ParkDress { Prefab = cloth, Pos = p, Fwd = fly, Mast = false });
                     }
+        }
+
+        /// <summary>r17 (test slot 11, ts11-halfpipe-day-flags: no cloth at the mast tops, only its shadow on the snow): the way a corner flag's
+        /// cloth flies. The vanilla cloth FlagPole01_Clt is a flat sheet in the pole's local Y-Z plane (mesh bounds x 0.0003 m, 2.2 m along +Z;
+        /// the 1.7.0f1 prefab dump). With Fwd = -axis (before r17) that sheet held the pipe's axis, so from either end of the pipe, the usual
+        /// view, it stood edge-on: invisible while its shadow showed. Now it flies out of the corner, half along the axis (away from the pipe's
+        /// middle) and half across it (away from the pipe), so it shows from the ends and from the sides (sin 45 deg of its width).</summary>
+        public static float2 FlagFly(float2 axis, float2 left, int end, int side)
+        {
+            return math.normalizesafe(axis * (end == 0 ? -1f : 1f) + left * side, -axis);
+        }
+
+        // ---- trees (r17, test slot 11: trees stood inside the halfpipe and among the features): a standing feature, the halfpipe and its
+        // masts / flags fell the trees in their footprint, as a lift-line Build fells its corridor (DECISIONS 601). Trunk in plan only:
+        // never a tree outside the footprint plus TreeMarginM, or farther than TreeDressM from a mast or flag. The felled trees stay felled
+        // on Remove all, Off, a thaw and Undo (the bulldozer's rule, as the planner's trails and the cat tracks: DECISIONS 743).
+        public const float TreeMarginM = 2f;     // around a footprint: the meshes' skirt and lip reach up to 0.6 m past WidthM, a crown the rest
+        public const float TreeDressM = 3f;      // around a halfpipe mast or flag pole
+        public const int MaxFellPerStand = 2000; // a guard: a 120 m pipe in dense forest fells a few hundred
+
+        /// <summary>The footprint of a standing feature grown by TreeMarginM on every side (plan): the trees inside it fall.</summary>
+        public static float2[] TreeBox(ParkPose pose, ParkSpec spec) =>
+            Box(pose.Pos.xz - pose.Axis * TreeMarginM, pose.Axis, spec.LengthM + 2f * TreeMarginM, spec.WidthM + 2f * TreeMarginM);
+
+        /// <summary>True when a tree whose trunk stands at <paramref name="trunk"/> must fall: inside one of <paramref name="boxes"/>
+        /// (TreeBox) or within TreeDressM of a mast or flag in <paramref name="dress"/>.</summary>
+        public static bool FellsTree(float2 trunk, IList<float2[]> boxes, IList<float2> dress)
+        {
+            if (boxes != null)
+                for (int i = 0; i < boxes.Count; i++)
+                    if (boxes[i] != null && Inside(trunk, boxes[i]))
+                        return true;
+            if (dress != null)
+                for (int i = 0; i < dress.Count; i++)
+                    if (math.distancesq(trunk, dress[i]) <= TreeDressM * TreeDressM)
+                        return true;
+            return false;
+        }
+
+        /// <summary>The plan bounds of every tree zone (the search box); false when there is none.</summary>
+        public static bool TreeBounds(IList<float2[]> boxes, IList<float2> dress, out float2 min, out float2 max)
+        {
+            min = new float2(float.MaxValue);
+            max = new float2(float.MinValue);
+            bool any = false;
+            if (boxes != null)
+                foreach (float2[] b in boxes)
+                    if (b != null)
+                        foreach (float2 p in b)
+                        {
+                            min = math.min(min, p);
+                            max = math.max(max, p);
+                            any = true;
+                        }
+            if (dress != null)
+                foreach (float2 p in dress)
+                {
+                    min = math.min(min, p - TreeDressM);
+                    max = math.max(max, p + TreeDressM);
+                    any = true;
+                }
+            return any;
         }
 
         /// <summary>The refusal's string key suffix (LocaleEN "SkiResort.Park.REFUSE_" + this).</summary>

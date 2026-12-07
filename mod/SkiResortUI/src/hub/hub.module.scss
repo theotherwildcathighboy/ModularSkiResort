@@ -5652,6 +5652,8 @@ $tabH: calc(24rem * var(--fontScale));
 
 .mapMoreDiscName {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   flex-shrink: 1;
   min-width: 0rem;
 }

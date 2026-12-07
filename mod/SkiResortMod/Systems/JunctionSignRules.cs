@@ -765,6 +765,7 @@ namespace SkiResortMod.Systems
             TrailSignRules.Permute(input.Trails, into.TrailOrder);
             if (input.TrailNames != null && input.TrailNames.Count == input.Trails.Count)
                 TrailSignRules.Permute(input.TrailNames, into.TrailOrder);
+            RemapParkGates(input.ParkGates, into.TrailOrder);
             input.Stations.Sort(TrailSignRules.ComparePoints);
             input.Tops.Sort(TrailSignRules.ComparePoints);
             input.Lines.Sort(TrailSignRules.CompareLines);
@@ -812,6 +813,24 @@ namespace SkiResortMod.Systems
             // T355b: the derived kinds (trailheads, closure ropes, slow, merge, caution, park gates) and the European disc digits
             TrailSignRules.PlanDerived(input, into.Spots, into.Report, into.Junctions);
             Unsigned(input.Trails, into.Report.Decisions, into.Spots, into.Junctions, into.Report);
+        }
+
+        /// <summary>r17 (test slot 11 FAIL 1): a park gate slot holds the caller's trail index (the gather order); PlanAll reorders the
+        /// trails into the canonical order, so each slot's Trail is moved to the new index (<paramref name="order"/>: new -> old). A slot whose
+        /// index is out of range keeps -1 (PlanDerived skips it). Before r17 the gate stood on whatever trail took the old index.</summary>
+        public static void RemapParkGates(List<ParkGateSlot> gates, int[] order)
+        {
+            if (gates == null || gates.Count == 0)
+                return;
+            var newOf = new int[order.Length];
+            for (int k = 0; k < order.Length; k++)
+                newOf[order[k]] = k;
+            for (int i = 0; i < gates.Count; i++)
+            {
+                ParkGateSlot g = gates[i];
+                g.Trail = g.Trail >= 0 && g.Trail < newOf.Length ? newOf[g.Trail] : -1;
+                gates[i] = g;
+            }
         }
 
         private static void PlanDecision(Ctx c, SignDecision dp, int decision, JunctionPlanOut into)
