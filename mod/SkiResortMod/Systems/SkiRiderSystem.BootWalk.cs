@@ -40,12 +40,31 @@ namespace SkiResortMod.Systems
         internal BootWalkStartFn BootWalkStart { get; set; }
 
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
-            m_WalkHomeLate, m_WalkHomeDone;
+            m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
+        private readonly int[] m_HomeRefused = new int[8];   // r20: by HomeRefuse (index 0 unused)
 
         private void ForgetBootWalk()
         {
             m_WalkPlanned = m_WalkNoRoute = m_WalkLate = m_WalkStarted = m_WalkRefused = m_WalkStale = m_WalkArrived = 0;
-            m_WalkHomeStarted = m_WalkHomeLate = m_WalkHomeDone = 0;
+            m_WalkHomeStarted = m_WalkHomeLate = m_WalkHomeDone = m_HomeStartRefused = 0;
+            System.Array.Clear(m_HomeRefused, 0, m_HomeRefused.Length);
+        }
+
+        /// <summary>r20: counts a refused way home by its reason (Late also in the r18 counter walkHomeLate). Always true.</summary>
+        private bool HomeRefused(HomeRefuse why)
+        {
+            m_HomeRefused[(int)why]++;
+            if (why == HomeRefuse.Late)
+                m_WalkHomeLate++;
+            return true;
+        }
+
+        /// <summary>r20: StartLeaving's rider is not standing in its corral (still walking or skiing down hidden, another line): the hidden
+        /// way home by design, counted so the home walk's refusals add up.</summary>
+        private void NoteHomeNotStanding(Rider r)
+        {
+            if (r.Day)
+                m_HomeRefused[(int)HomeRefuse.NotInLine]++;
         }
 
         /// <summary>The walk to the line, decided once when the rider goes on the line anchor hidden for <paramref name="hidden"/> frames
@@ -123,18 +142,17 @@ namespace SkiResortMod.Systems
         {
             BootWalkStartFn start = BootWalkStart;
             System.Func<Entity, Entity, float> length = BootRouteLength;
-            if (start == null || length == null || !r.Day || !Live(r.Lodge) || r.State != CustodyState.Line ||
-                EntityManager.HasComponent<Unspawned>(r.Body))
+            // r20 (test slot 13: walkHomeStarted 0 all session, no counter moved): every gate is counted by its reason (BootWalkRules.HomeGate).
+            // A patroller (Day false) never walks visibly: this guard comes first (LiftBatch PS-WALK pins it).
+            if (!r.Day && HomeRefused(HomeRefuse.NotDay))
                 return false;
-            float m = length(r.Lodge, r.Host);
-            if (m < 0f)
-                return false;
+            bool hooks = start != null && length != null, lodgeLive = Live(r.Lodge), inLine = r.State == CustodyState.Line;
+            bool hiddenBody = EntityManager.HasComponent<Unspawned>(r.Body);
+            float m = hooks && r.Day && lodgeLive && inLine && !hiddenBody ? length(r.Lodge, r.Host) : -1f;
             uint hidden = r.ReadyAt - now;
-            if (!BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
-            {
-                m_WalkHomeLate++;
+            HomeRefuse why = BootWalkRules.HomeGate(hooks, r.Day, lodgeLive, inLine, hiddenBody, m, hidden);
+            if (why != HomeRefuse.None && HomeRefused(why))
                 return false;
-            }
             var day = new CarrierDay
             {
                 Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Walk = true, Home = true,
@@ -142,7 +160,10 @@ namespace SkiResortMod.Systems
             Entity body = r.Body, host = r.Host;
             float lane = BootWalkRules.LaneOf(PartyIndexOf(body), math.hash(new int2(body.Index, body.Version)));
             if (!start(body, r.Lodge, host, true, lane, r.ReadyAt, BootWalkRules.LatestFrame(now, hidden)))
+            {
+                m_HomeStartRefused++;   // the carrier side's caps, camera or late path (its own counters say which)
                 return false;
+            }
             m_OnCarrier[body] = day;
             m_DirtyLines.Add(host);
             m_WalkHomeStarted++;
@@ -273,11 +294,18 @@ namespace SkiResortMod.Systems
         private string BootWalkJson() =>
             $"\"walkPlanned\":{m_WalkPlanned},\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkStarted\":{m_WalkStarted}," +
             $"\"walkRefused\":{m_WalkRefused},\"walkStale\":{m_WalkStale},\"walkArrived\":{m_WalkArrived},\"walkHomeStarted\":{m_WalkHomeStarted}," +
-            $"\"walkHomeLate\":{m_WalkHomeLate},\"walkHomeDone\":{m_WalkHomeDone},\"walkersNow\":{WalkersNow()},";
+            $"\"walkHomeLate\":{m_WalkHomeLate},\"walkHomeDone\":{m_WalkHomeDone},\"walkersNow\":{WalkersNow()}," +
+            $"\"walkHomeRefused\":{{\"off\":{m_HomeRefused[(int)HomeRefuse.Off]},\"notDay\":{m_HomeRefused[(int)HomeRefuse.NotDay]}," +
+            $"\"noLodge\":{m_HomeRefused[(int)HomeRefuse.NoLodge]},\"notInLine\":{m_HomeRefused[(int)HomeRefuse.NotInLine]}," +
+            $"\"hidden\":{m_HomeRefused[(int)HomeRefuse.Hidden]},\"noRoute\":{m_HomeRefused[(int)HomeRefuse.NoRoute]}," +
+            $"\"late\":{m_HomeRefused[(int)HomeRefuse.Late]},\"atStart\":{m_HomeStartRefused}}},";
 
         private string BootWalkText() =>
             $"boot walks: {m_WalkStarted} to a line of {m_WalkPlanned} planned ({m_WalkRefused} refused at the start, {m_WalkStale} stale, " +
-            $"{m_WalkNoRoute} without a route, {m_WalkLate} too long), {m_WalkArrived} arrived; {m_WalkHomeStarted} home ({m_WalkHomeLate} too long), " +
+            $"{m_WalkNoRoute} without a route, {m_WalkLate} too long), {m_WalkArrived} arrived; {m_WalkHomeStarted} home (hidden instead: " +
+            $"{m_HomeRefused[(int)HomeRefuse.NoRoute]} without a route, {m_HomeRefused[(int)HomeRefuse.Late]} too long, " +
+            $"{m_HomeRefused[(int)HomeRefuse.NotInLine]} not standing in the corral, {m_HomeRefused[(int)HomeRefuse.Hidden]} hidden in a long line, " +
+            $"{m_HomeRefused[(int)HomeRefuse.NoLodge]} lodge gone, {m_HomeRefused[(int)HomeRefuse.Off]} walks off, {m_HomeStartRefused} refused at the start), " +
             $"{m_WalkHomeDone} home done; ";
 
         private int WalkersNow()

@@ -658,9 +658,9 @@ namespace SkiResortMod.Systems
                 SlopeShare = SkiStance.SlopeShare,
                 BoardYawDeg = SkiStance.BoardYawDeg,
                 BoardFlip = SkiStance.BoardFlip,
-                SkisCarry = BootWalkRules.CarryOffset(false),
+                SkisCarry = BootWalkRules.CarryOffset(false, m_CarryHand),   // r20: the hand carry is a dev A/B (bridge op skier walk "carry")
                 BoardCarry = BootWalkRules.CarryOffset(true),
-                SkisCarryRot = BootWalkRules.CarryRotation(false, 0f),
+                SkisCarryRot = BootWalkRules.CarryRotation(false, 0f, m_CarryHand),
                 RegularCarryRot = BootWalkRules.CarryRotation(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardRegular, SkiStance.BoardFlip)),
                 GoofyCarryRot = BootWalkRules.CarryRotation(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, SkiStance.BoardFlip)),
             };

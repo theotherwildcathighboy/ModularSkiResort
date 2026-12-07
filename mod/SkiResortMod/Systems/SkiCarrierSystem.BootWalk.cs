@@ -13,12 +13,16 @@
 //   load     a kind-6 carrier whose rider stands (Standing; skiers squat or glide) and whose m_Host is no run is a walker (AdoptWalker):
 //            m_Host a known base = to its line (the walk resumes from the nearest route point), else home (released at the lodge now).
 // Caps: BootWalkRules.MaxWalkers at once, WalkStartsPerPass per frame, CullM from the camera; a refusal is the old hidden walk.
+// r20 (test slot 13): obstacles and the lodge door are the buildings themselves (BuildingOf: the prefab's meshes in plan, decals left out;
+// the lot only when a prefab has no mesh), not their lots: a lot is walkable ground. A refused pair writes one Mod.log line per load that
+// names its reason and the obstacle (LogRefusedRoute): "0 walks" is never silent.
 // Main thread, except the MoveJob branch.
 
 using System;
 using System.Collections.Generic;
 using System.Text;
 using Colossal.Collections;
+using Colossal.Entities;
 using Colossal.Mathematics;
 using Game.Citizens;
 using Game.Common;
@@ -53,11 +57,19 @@ namespace SkiResortMod.Systems
             public float2 Door, Approach;
             public uint BuiltAt;
             public int LiftsRev;
+            public WalkBlock Block;     // r20: a refused route: what its straight line crosses first
+            public Entity BlockBy;      // the building or tower (Null for water, grade or no obstacle)
+            public string Why;          // a refusal before the plan (no corral pose, no door)
         }
 
         private readonly Dictionary<(Entity Lodge, Entity Base), BootRoute> m_BootRoutes = new Dictionary<(Entity, Entity), BootRoute>();
         private readonly WalkBox[] m_RouteBoxes = new WalkBox[MaxRouteBoxes];
         private readonly WalkCircle[] m_RouteCircles = new WalkCircle[MaxRouteCircles];
+        private readonly Entity[] m_RouteBoxOwners = new Entity[MaxRouteBoxes];       // r20: the building of each box (the log, the bridge)
+        private readonly Entity[] m_RouteCircleOwners = new Entity[MaxRouteCircles];
+        private readonly Dictionary<Entity, (bool Ok, float2 Min, float2 Max)> m_MeshPlans = new Dictionary<Entity, (bool, float2, float2)>();
+        private readonly HashSet<(Entity, Entity)> m_RouteLogged = new HashSet<(Entity, Entity)>();
+        private bool m_CarryHand;   // r20 dev (bridge op skier walk "carry"): skis in the hand instead of on the shoulder
         private readonly float2[] m_WalkPts = new float2[8];
         private Game.Objects.SearchSystem m_ObjectSearch;
         private WaterSystem m_Water;
@@ -83,6 +95,9 @@ namespace SkiResortMod.Systems
         private void ForgetBootWalk()
         {
             m_BootRoutes.Clear();
+            m_MeshPlans.Clear();
+            m_RouteLogged.Clear();
+            m_CarryHand = false;
             m_WalkOn = true;
             m_WalkStartFrame = 0;
             m_WalkStartsThisFrame = 0;
@@ -132,10 +147,48 @@ namespace SkiResortMod.Systems
             r.LiftsRev = rev;
             m_WalkRoutes++;
             if (!r.Ok)
+            {
                 m_WalkRoutesBlocked++;
+                if (m_RouteLogged.Add(key))
+                    LogRefusedRoute(r, lodge, baseStation);
+            }
             else if (r.Kind == WalkRoute.Detour)
                 m_WalkDetours++;
             return r;
+        }
+
+        /// <summary>r20 log discipline: a refused lodge / base pair names its reason once per load (Corwen showed "0 walks" was silent).</summary>
+        private void LogRefusedRoute(BootRoute r, Entity lodge, Entity baseStation)
+        {
+            string what;
+            if (r.Why != null)
+                what = r.Why;
+            else if (r.Kind == WalkRoute.TooLong)
+                what = FormattableString.Invariant($"the straight line is {math.distance(r.Door, r.Approach):F1} m (more than {BootWalkRules.MaxVisibleWalkM:F0} m)");
+            else
+            {
+                float straight = math.distance(r.Door, r.Approach);
+                string by = r.Block == WalkBlock.Building ? $"building {Id(r.BlockBy)} ({NameOf(r.BlockBy)})"
+                    : r.Block == WalkBlock.Tower ? $"tower {Id(r.BlockBy)} ({NameOf(r.BlockBy)})"
+                    : r.Block == WalkBlock.Water ? "water"
+                    : r.Block == WalkBlock.Grade ? FormattableString.Invariant($"a grade over {BootWalkRules.MaxGrade:F1}")
+                    : "nothing (unexpected)";
+                what = FormattableString.Invariant(
+                    $"the straight line ({straight:F1} m, door {r.Door.x:F1}, {r.Door.y:F1} -> corral point {r.Approach.x:F1}, {r.Approach.y:F1}) crosses {by}; ") +
+                    FormattableString.Invariant($"no detour within {BootWalkRules.DetourCapM(straight):F1} m and {BootWalkRules.MaxTurnDeg:F0} deg turns");
+            }
+            Mod.Log.Info($"Skiers [walk]: no boot walk from lodge {Id(lodge)} ({NameOf(lodge)}) to base {Id(baseStation)} ({NameOf(baseStation)}): " +
+                         $"{r.Kind}, {what}. Its riders walk hidden both ways on this pair (morning, lunch and home); once per load.");
+        }
+
+        private static string Id(Entity e) => $"{e.Index}:{e.Version}";
+
+        private string NameOf(Entity e)
+        {
+            EntityManager em = EntityManager;
+            if (e == Entity.Null || !em.Exists(e) || !em.HasComponent<PrefabRef>(e))
+                return "?";
+            return m_Prefabs.GetPrefabName(em.GetComponentData<PrefabRef>(e).m_Prefab) ?? "?";
         }
 
         private void BuildRoute(BootRoute r, Entity lodge, Entity baseStation)
@@ -144,9 +197,19 @@ namespace SkiResortMod.Systems
             r.Count = 0;
             r.Length = 0f;
             r.Kind = WalkRoute.NoDoor;
-            EntityManager em = EntityManager;
-            if (!m_Riders.CorralOf(baseStation, out Transform corral, out float depth) || !FootprintOf(lodge, out WalkBox lodgeBox))
+            r.Block = WalkBlock.None;
+            r.BlockBy = Entity.Null;
+            r.Why = null;
+            if (!m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
+            {
+                r.Why = "the base station has no corral pose";
                 return;
+            }
+            if (!BuildingOf(lodge, out WalkBox lodgeBox))   // r20: the door on the building, not on its lot's edge
+            {
+                r.Why = "the lodge has no footprint";
+                return;
+            }
             float2 fwd = math.forward(corral.m_Rotation).xz;
             float2 approach = BootWalkRules.CorralToWorld(corral.m_Position.xz, fwd, BootWalkRules.ApproachLocal(depth));
             // The corral point stands outside the station's lot (the corral itself may lie inside it: the last leg is exempt)
@@ -159,7 +222,10 @@ namespace SkiResortMod.Systems
             }
             float2 door = BootWalkRules.DoorPoint(lodgeBox, approach);
             if (math.any(math.isnan(door)))
+            {
+                r.Why = FormattableString.Invariant($"the corral point ({approach.x:F1}, {approach.y:F1}) lies inside the lodge");
                 return;
+            }
             r.Door = door;
             r.Approach = approach;
             CollectRouteObstacles(door, approach, out int nBoxes, out int nCircles);
@@ -167,7 +233,7 @@ namespace SkiResortMod.Systems
             WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle wdeps);
             wdeps.Complete();
             bool haveWater = water.depths.IsCreated;
-            Func<float2, float2, bool> blocked = (a, b) =>
+            WalkBlock LegTerrain(float2 a, float2 b)
             {
                 int n = BootWalkRules.SampleCount(a, b);
                 float prevH = 0f;
@@ -177,23 +243,78 @@ namespace SkiResortMod.Systems
                     float2 p = math.lerp(a, b, i / (float)(n - 1));
                     float3 w = new float3(p.x, 0f, p.y);
                     if (haveWater && WaterUtils.SampleDepth(ref water, w) > BootWalkRules.WetDepthM)
-                        return true;
+                        return WalkBlock.Water;
                     if (heights.isCreated)
                     {
                         float h = TerrainUtils.SampleHeight(ref heights, w);
                         if (i > 0 && BootWalkRules.Grade(prevH, h, step) > BootWalkRules.MaxGrade)
-                            return true;
+                            return WalkBlock.Grade;
                         prevH = h;
                     }
                 }
-                return false;
-            };
+                return WalkBlock.None;
+            }
+            Func<float2, float2, bool> blocked = (a, b) => LegTerrain(a, b) != WalkBlock.None;
             r.Kind = BootWalkRules.PlanRoute(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, blocked, r.Pts, out r.Count, out r.Length);
             r.Ok = r.Kind == WalkRoute.Straight || r.Kind == WalkRoute.Detour;
+            if (r.Kind == WalkRoute.Blocked)
+            {
+                // r20: the reason for the log line (once per refused pair and load, so the extra leg test costs nothing)
+                r.Block = BootWalkRules.FirstBlock(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, out int at);
+                if (r.Block == WalkBlock.Building)
+                    r.BlockBy = m_RouteBoxOwners[at];
+                else if (r.Block == WalkBlock.Tower)
+                    r.BlockBy = m_RouteCircleOwners[at];
+                else
+                    r.Block = LegTerrain(door, approach);
+            }
+        }
+
+        /// <summary>r20: a building in plan as its meshes stand (BootWalkRules.FootprintFromBounds over the prefab's SubMesh bounds, decals
+        /// left out: vanilla's ObjectGeometryData of a building is its lot, BuildingInitializeSystem.InitializeLotSize), else its lot
+        /// (FootprintOf). Kept per prefab for the load. False with neither.</summary>
+        private bool BuildingOf(Entity e, out WalkBox box)
+        {
+            box = default;
+            EntityManager em = EntityManager;
+            if (!Live(e) || !em.HasComponent<Transform>(e) || !em.HasComponent<PrefabRef>(e))
+                return false;
+            Entity prefab = em.GetComponentData<PrefabRef>(e).m_Prefab;
+            if (!m_MeshPlans.TryGetValue(prefab, out (bool Ok, float2 Min, float2 Max) plan))
+            {
+                plan = (false, new float2(float.MaxValue), new float2(float.MinValue));
+                if (em.TryGetBuffer(prefab, true, out DynamicBuffer<SubMesh> meshes))
+                    for (int i = 0; i < meshes.Length; i++)
+                    {
+                        SubMesh sm = meshes[i];
+                        if (sm.m_SubMesh == Entity.Null || !em.TryGetComponent(sm.m_SubMesh, out MeshData md) || (md.m_State & MeshFlags.Decal) != 0)
+                            continue;
+                        Bounds3 b = md.m_Bounds;
+                        if (b.min.x > b.max.x || b.min.z > b.max.z)
+                            continue;
+                        for (int k = 0; k < 8; k++)
+                        {
+                            float3 corner = new float3((k & 1) == 0 ? b.min.x : b.max.x, (k & 2) == 0 ? b.min.y : b.max.y, (k & 4) == 0 ? b.min.z : b.max.z);
+                            float2 p = (sm.m_Position + math.mul(sm.m_Rotation, corner)).xz;
+                            plan.Min = math.min(plan.Min, p);
+                            plan.Max = math.max(plan.Max, p);
+                        }
+                        plan.Ok = true;
+                    }
+                m_MeshPlans[prefab] = plan;
+            }
+            if (!plan.Ok)
+                return FootprintOf(e, out box);
+            Transform t = em.GetComponentData<Transform>(e);
+            float2 right = math.normalizesafe(math.mul(t.m_Rotation, new float3(1f, 0f, 0f)).xz, new float2(1f, 0f));
+            float2 fwd = math.normalizesafe(math.mul(t.m_Rotation, new float3(0f, 0f, 1f)).xz, new float2(0f, 1f));
+            box = BootWalkRules.FootprintFromBounds(t.m_Position.xz, right, fwd, plan.Min, plan.Max);
+            return true;
         }
 
         /// <summary>A building's lot in plan (Building or Extension with BuildingData: m_LotSize x 4 half extents, the repo's lot idiom),
-        /// else its object geometry's plan bounds. False with neither.</summary>
+        /// else its object geometry's plan bounds. False with neither. r20: the base station's lot keeps the corral point out; obstacles
+        /// and the lodge door use BuildingOf.</summary>
         private bool FootprintOf(Entity e, out WalkBox box)
         {
             box = default;
@@ -233,14 +354,15 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): building lots
-        /// (Building, Extension) and node-owned objects of TowerMinHeightM or taller (lift towers, poles), each grown by ObstacleMarginM.
-        /// One that holds the door or the corral point is left out (never avoidable; the station's lot is handled by the corral point).</summary>
+        /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): buildings
+        /// (Building, Extension; r20: their meshes, BuildingOf, not their lots) and node-owned objects of TowerMinHeightM or taller (lift
+        /// towers, poles), each grown by ObstacleMarginM. One that holds the door or the corral point is left out (never avoidable; the
+        /// station's lot is handled by the corral point). m_RouteBoxOwners / m_RouteCircleOwners get the entity of each.</summary>
         private void CollectRouteObstacles(float2 door, float2 approach, out int nBoxes, out int nCircles)
         {
             nBoxes = nCircles = 0;
             EntityManager em = EntityManager;
-            float pad = BootWalkRules.DetourOffsetsM[BootWalkRules.DetourOffsetsM.Length - 1] + 10f;
+            float pad = BootWalkRules.MaxAsideM + 10f;   // every waypoint lies within MaxAsideM of the line (BootWalkRules.PlanRoute)
             var area = new Bounds2(math.min(door, approach) - pad, math.max(door, approach) + pad);
             var found = new NativeList<Entity>(128, Allocator.Temp);
             try
@@ -257,11 +379,12 @@ namespace SkiResortMod.Systems
                     bool building = em.HasComponent<Game.Buildings.Building>(e) || em.HasComponent<Game.Buildings.Extension>(e);
                     if (building)
                     {
-                        if (nBoxes >= MaxRouteBoxes || !FootprintOf(e, out WalkBox b))
+                        if (nBoxes >= MaxRouteBoxes || !BuildingOf(e, out WalkBox b))
                             continue;
                         b = b.Grown(BootWalkRules.ObstacleMarginM);
                         if (BootWalkRules.InBox(door, b) || BootWalkRules.InBox(approach, b))
                             continue;
+                        m_RouteBoxOwners[nBoxes] = e;
                         m_RouteBoxes[nBoxes++] = b;
                         continue;
                     }
@@ -280,6 +403,7 @@ namespace SkiResortMod.Systems
                                            math.max(g.m_Size.x, g.m_Size.z) * 0.5f + BootWalkRules.ObstacleMarginM);
                     if (BootWalkRules.InCircle(door, c) || BootWalkRules.InCircle(approach, c))
                         continue;
+                    m_RouteCircleOwners[nCircles] = e;
                     m_RouteCircles[nCircles++] = c;
                 }
             }
@@ -573,9 +697,23 @@ namespace SkiResortMod.Systems
               .Append(",\"home\":").Append(home).Append(",\"atDoor\":").Append(atDoor).Append(",\"cap\":").Append(BootWalkRules.MaxWalkers)
               .Append(FormattableString.Invariant($",\"maxS\":{maxS:F1},\"maxLen\":{maxLen:F1},\"routeMs\":{m_WalkRouteMs:F3}"))
               .Append(",\"routes\":").Append(m_BootRoutes.Count).Append(",\"routesOk\":").Append(ok).Append(",\"routesBlocked\":").Append(blocked)
+              .Append(",\"carry\":\"").Append(m_CarryHand ? "hand" : "shoulder").Append('"')
               .Append(",\"rows\":[").Append(rows).Append("],\"riders\":").Append(m_Riders.DevBootWalkJson()).Append(',').Append(BootWalkCounters().TrimStart(','))
               .Append('}');
             return sb.ToString();
+        }
+
+        /// <summary>r20 dev (bridge op skier walk "carry"): "hand" puts the skis in the hanging right hand, "shoulder" back on the shoulder
+        /// (the default every load). Returns the carry now in force.</summary>
+        public string DevWalkCarry(string carry)
+        {
+            m_Job.Complete();
+            if (carry == "hand" || carry == "shoulder")
+            {
+                m_CarryHand = carry == "hand";
+                Mod.Log.Info($"Skiers [walk dev]: skis carried {(m_CarryHand ? "in the hand (r20 option)" : "on the shoulder")}");
+            }
+            return m_CarryHand ? "hand" : "shoulder";
         }
 
         private string BootWalkCounters() =>

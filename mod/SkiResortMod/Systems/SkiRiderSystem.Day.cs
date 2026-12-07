@@ -709,6 +709,8 @@ namespace SkiResortMod.Systems
                 m_Leaving++;
                 return;   // on a walk carrier, out of the table
             }
+            if (!standing)
+                NoteHomeNotStanding(r);   // r20: counted, so the home walk's refusals add up (TryHomeWalk counts the rest)
             Hide(r);
             m_Leaving++;
             m_DirtyLines.Add(r.Host);
