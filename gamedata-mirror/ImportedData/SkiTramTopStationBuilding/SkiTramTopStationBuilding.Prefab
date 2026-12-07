@@ -399,7 +399,7 @@
                         {
                             "$id": 21,
                             "$type": 20,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 10,
                                 "x": -2.6,
@@ -423,7 +423,7 @@
                         {
                             "$id": 22,
                             "$type": 20,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 10,
                                 "x": 2.6,
@@ -447,7 +447,7 @@
                         {
                             "$id": 23,
                             "$type": 20,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 10,
                                 "x": -5.4,
@@ -471,7 +471,7 @@
                         {
                             "$id": 24,
                             "$type": 20,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 10,
                                 "x": 5.4,
@@ -495,7 +495,7 @@
                         {
                             "$id": 25,
                             "$type": 20,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 10,
                                 "x": -9.7,
@@ -519,7 +519,7 @@
                         {
                             "$id": 26,
                             "$type": 20,
-                            "m_Object": $fstrref:"UnityGUID:c987b53e24a01e744b4a00ee5b1f8a08",
+                            "m_Object": $fstrref:"CID:6827e281427c087a3b7ef19c824ca28b",
                             "m_Position": {
                                 "$type": 10,
                                 "x": 9.7,

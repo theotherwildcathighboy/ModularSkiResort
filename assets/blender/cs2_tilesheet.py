@@ -569,9 +569,16 @@ TEXPASS_FLAT = {
            # metal_roof_dk (L4's dining roof and fascias, L5's porte-cochere roof, the school's tower and lantern roof):
            # the light roof's raised seam (7 per 3.0 m tile = 0.43 m, the same trapezoid) on the shipped dark metal
            # (metal 1.0; albedo and smoothness unchanged). The rollout's 0.50 m grooves did not read at 14 m: a flat
-           # black slab. It stays bare metal: metal_roof_lt's coated model lifted L4's dining roof above the slate
-           # beside it at 14 m (luminance 0.13 -> 0.27, slate 0.21) and would lighten L5's and the school's roofs too
-           "metal_roof_dk": {"ribs": 7, "rib_m": (0.007, 0.020, 0.014)}},
+           # black slab. It stayed bare metal until r21: metal_roof_lt's coated model lifted L4's dining roof above the
+           # slate beside it in the Blender preview (luminance 0.13 -> 0.27, slate 0.21).
+           # r21 looks (test slot 13, the Grand Lodge's black porte-cochere roof at every hour, shipped T too): in game a
+           # metal 1.0 texel with this albedo (linear 0.031) is a mirror that reflects 3 % and has no diffuse term, so it
+           # draws black under sun, sky and lamps alike (the Blender sky preview hides it: its Nishita sky is far
+           # brighter than the game's reflection probes). Coated now, the way a dark standing-seam roof is built
+           # (painted steel = a dielectric): metal 0, the same albedo and smoothness, and the light roof's seam line (ao)
+           # so the ribs read by albedo, not by reflection. Same cell, 0 tris, 0 MB
+           "metal_roof_dk": {"metal": 0.0, "ribs": 7, "rib_m": (0.007, 0.020, 0.014), "ao": 0.35, "ao_m": 0.016,
+                             "paint": True}},
 }
 PANEL_SS = 4                   # a panel swatch is box-filtered from PANEL_SS x its content size
 TEXPASS_COLOR_CONTROLS = ("chroma", "flatten_m", "contrast", "row_level")
@@ -582,6 +589,24 @@ TEXPASS_LF_SIGMA_M = 0.2
 TEXPASS_LF_RATIO = 1.25
 TEXPASS_LF_FLOOR = 0.03
 _TEXPASS_STATE = {"version": None, "saved": {}}
+# Dark-metal gate (r21 looks, test_texpass P18): CS2's lit shader has no diffuse term for a metal texel, so metal >= 0.5 with
+# a dark albedo is a 3 % mirror that draws black at every hour (the Grand Lodge's metal_roof_dk porte-cochere roof, linear
+# luminance 0.031). Under a texture pass, build_sheet refuses any sheet cell with metal >= METAL_GATE_MIN and linear base
+# luminance below METAL_DARK_MIN_LUM (measured: galv 0.24 and metal_roof_s1 0.60 pass). A dark roof is painted = metal 0.
+METAL_GATE_MIN = 0.5
+METAL_DARK_MIN_LUM = 0.15
+
+
+def dark_metal_findings(means):
+    """The sheet cells (build_sheet "means") that draw black in game: [(key, metal, linear luminance)]."""
+    out = []
+    for key, m in sorted(means.items()):
+        lum = float(np.dot(np.asarray(m["base"][:3], np.float64), LUMA))
+        if float(m["msk"][0]) >= METAL_GATE_MIN and lum < METAL_DARK_MIN_LUM:
+            out.append((key, round(float(m["msk"][0]), 3), round(lum, 4)))
+    return out
+
+
 # Roles: an asset OFF the family sheet (the welcome sign bakes its own atlas from the family swatches) asks for "the family's
 # key for this role" instead of naming a key, so a key split or a rename reaches it without an edit in its generator.
 TEXPASS_ROLES = {"gate_roof": "timber_shake"}       # the welcome sign's roof slabs: the one roof use of the shingle key
@@ -1877,6 +1902,11 @@ def build_sheet(out_dir, name, A=SHEET_A, swatch=SWATCH, pad=PAD, keys=None, cac
     base[LY:LY + LH, LX:LX + LW, :3] = _lin(lab.target_srgb)
     msk[LY:LY + LH, LX:LX + LW, 3] = SMOOTH_TARGET["label"]
     lay["maps"] = {"base": base, "nrm": nrm, "msk": msk, "ctl": ctl, "emi": emi}
+    if _TEXPASS_STATE["version"]:
+        dark = dark_metal_findings(means)
+        if dark:
+            raise ValueError(f"dark metal on the sheet (draws black in game, METAL_DARK_MIN_LUM {METAL_DARK_MIN_LUM}): "
+                             f"{dark}; paint it (texpass_flat metal 0) or lighten the albedo")
     lay["means"] = means
     lay["name"] = name
     lay["out_dir"] = out_dir
