@@ -720,6 +720,11 @@ namespace SkiResortMod
             // runs).
             updateSystem.UpdateAt<OffSeasonStaffSystem>(SystemUpdatePhase.GameSimulation);
 
+            // 1.1 r23 lit night windows: our lodges, school and patrol buildings get a presence from opening hours and the guests inside
+            // (BuildingLightRules). Load-bearing: right after vanilla CitizenPresenceSystem with the same interval (64), so the offset is
+            // inherited and the write lands in the same frame, after its tick and before BatchDataSystem reads its version (BatchDataSystem.cs:2612-2619).
+            updateSystem.UpdateAfter<SkiBuildingLightsSystem, Game.Simulation.CitizenPresenceSystem>(SystemUpdatePhase.GameSimulation);
+
             // Lodge supply: the road-optional lodges' city utilities off on a cat track chain, back at a road (LodgeSupplyRule).
             // Modification1 is load-bearing. Its Updated tag must reach Game.Buildings.InitializeSystem in Modification2 of the same frame
             // (SystemOrder.cs:118, ModificationSystem.cs:19-26) before the cleanup collects it (SystemOrder.cs:50-54,

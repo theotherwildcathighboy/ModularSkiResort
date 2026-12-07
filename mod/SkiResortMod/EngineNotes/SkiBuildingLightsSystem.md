@@ -1,0 +1,39 @@
+# SkiBuildingLightsSystem: how the presence write reaches the lit windows
+
+Decompile baseline `Game.dll` 1.7.0f1. The pure rules live in `Systems/BuildingLightRules.cs` (tests: BuildingBatch BL1-BL8). Design and
+the in-game spike: the local research doc R23-WINDOWS-PLAN.md, sections 7 and 8.
+
+## The renderer
+
+- `BatchDataHelpers.GetBuildingState` (`BatchDataHelpers.cs:59-66`) writes `colossal_BuildingState` per building: x = a random from the
+  instance's saved PseudoRandomSeed, y = (0.2 + m_Presence x 0.0031372549) x lightFactor, 0 when not `Illuminated` or abandoned.
+- A `_Win` room lights when a hash of (room, x) is below y. Proven in game (2026-12-07): stable over frames and over a reload, a higher
+  y only adds rooms, two identical lodges light different rooms.
+- `BatchDataSystem` re-stamps every building's state when `CitizenPresenceSystem.LastSystemVersion` or the light factor changes
+  (`BatchDataSystem.cs:2591, :2612-2619`).
+
+## Vanilla presence
+
+- `CitizenPresenceSystem` (interval 64, `CitizenPresenceSystem.cs:159`) applies `m_Delta` to `m_Presence`, scaled by capacity = max
+  workers + household citizens, and resets the delta. Capacity 0 sets 0, but only on a frame with a delta (`:56-95`).
+- Only workers and residents add a delta (`CitizenTravelPurposeSystem.cs:358-366, :440-452`). A visitor goes to the LocationVisitor
+  buffer. So vanilla keeps a staffed lodge at 172-255 all day and all night (Corwen, measured), and a building with no workplace at 0.
+- Readers of `m_Presence`: `BatchDataHelpers` and one Editor UI panel (the animation controls, line 866). Nothing in the simulation.
+- `CitizenPresence` is ISerializable (vanilla saved data). `RequiredComponentSystem.cs:1172-1177` adds it to a building without it.
+
+## The write
+
+- The system is registered `UpdateAfter<SkiBuildingLightsSystem, CitizenPresenceSystem>` in GameSimulation with the same interval (64).
+  So it inherits the offset (`UpdateSystem.cs:356`), and the write lands in the frame of vanilla's tick, after it. BatchDataSystem sees the
+  version move in that frame.
+- It writes `m_Presence` only, never `m_Delta`. A worker who arrives between two passes nudges the value for at most 64 frames.
+- Paused: GameSimulation does not run, nothing changes.
+- Destroyed or abandoned: skipped (y is 0 there anyway).
+
+## Inputs
+
+- Hour: `TimeSystem.normalizedTime` (`SkiDayRules.HourOf`).
+- Lift close: `SkiDayRules.CloseHourOf(SkiDaySystem.TryNightRunOpen(sign))`, the sign from `SkiResortAttractivenessSystem.CopyTopLevelLinks`.
+- Open: not `BuildingOption.Inactive` and not `OffSeasonStaffSystem.IsOffSeason(sign)`.
+- Guests: `SkiDayLunchShareSystem.TryGetSeat`: the seats (vanilla's capacity) and the LocationVisitor count its own job reads each ski-day
+  pass, with or without the hub open. Not known yet (a load, a new lodge): half full.

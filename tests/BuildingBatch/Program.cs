@@ -8,6 +8,7 @@
 // - J: mountain jobs on the sign (the sign prefab must keep its Workplace block:
 //   WorkProviderSystem.cs:133 needs WorkplaceData or it liquidates the staff)
 // - P: the gamedata-mirror gate over all eight buildings
+// - BL: lit night windows (BuildingLightRules, LightTests.cs)
 // Oracles are literal values. The mirror gate reads the shipped prefab JSON, not the code under test.
 // Engine notes: EngineNotes/BuildingBatch.Program.md
 
@@ -50,6 +51,7 @@ namespace BuildingBatch
             OffSeasonTests.Run(Check);
             LodgeSupplyTests.Run(Check);
             MergeTests.Run(Check);
+            LightTests.Run(Check);
             foreach (Gate g in Gates)
                 PrefabGate(g);
             Console.WriteLine($"BuildingBatch: {s_Pass} passed, {s_Fail} failed");

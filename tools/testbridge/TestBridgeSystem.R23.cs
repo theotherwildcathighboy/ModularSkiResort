@@ -8,6 +8,8 @@
 //   set {ids ["index:version"], presence 0-255}: writes m_Presence (m_Delta 0) and makes BatchDataSystem re-stamp every building's
 //        BuildingState on its next frame (m_LastCitizenPresenceVersion moved, reflection; BatchDataSystem.cs:2612-2619). Pause the sim
 //        first (speed 0): CitizenPresenceSystem then does not run and the value holds.
+//   lights: the mod's SkiBuildingLightsSystem last pass (option B): per building its kind, open, lift close, guests inside / seats (and
+//        whether the seat numbers were known), the presence before the pass and the target it wrote. Read-only.
 //   textures {match (substrings)}: loaded Texture objects whose name contains one of them (name, size, format, runtime bytes), and
 //        the count / MB of every loaded Texture. Answers "is a texture of a mesh nobody draws resident".
 using System;
@@ -42,7 +44,8 @@ namespace SkiTestBridge
                 case "read": return WindowsRead(args);
                 case "set": return WindowsSet(args);
                 case "textures": return WindowsTextures(args);
-                default: throw new ArgumentException("windows: action read | set | textures");
+                case "lights": return WindowsLights();
+                default: throw new ArgumentException("windows: action read | set | textures | lights");
             }
         }
 
@@ -112,6 +115,16 @@ namespace SkiTestBridge
                 ["set"] = done, ["presence"] = p, ["simSpeed"] = m_Simulation.selectedSpeed,
                 ["note"] = m_Simulation.selectedSpeed > 0 ? "the sim runs: CitizenPresenceSystem may overwrite it; pause first" : "held while paused; never save after it",
             };
+        }
+
+        private JObject WindowsLights()
+        {
+            Type type = FindTypeByName("SkiResortMod.Systems.SkiBuildingLightsSystem")
+                ?? throw new InvalidOperationException("SkiBuildingLightsSystem not found (the mod is older than r23/windows)");
+            object sys = World.GetExistingSystemManaged(type) ?? throw new InvalidOperationException("SkiBuildingLightsSystem is not registered");
+            MethodInfo read = type.GetMethod("DevRead", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null)
+                ?? throw new InvalidOperationException("SkiBuildingLightsSystem has no DevRead");
+            return JObject.Parse((string)read.Invoke(sys, null));
         }
 
         private JObject WindowsTextures(JObject args)
