@@ -66,6 +66,7 @@ namespace SkiTestBridge
             TickSeat();
             TickSaveAt();
             TickDestroyWatch();
+            TickLooks();
         }
 
         protected override void OnDestroy()
@@ -175,6 +176,7 @@ namespace SkiTestBridge
                 case "tourism": return TourismCommand(args);
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
+                case "looks": return LooksCommand(args);   // r18 look A/Bs: T323 spray, T304 lodge mesh, T305 tram lights, OPP #6 rock (TestBridgeSystem.Looks.cs)
                 case "upkeep": return UpkeepCommand();
                 case "dayLedger": return DayLedgerCommand();   // 1.1 hub life: SkiResortDaySystem.DevRead (per-area day rows)
                 case "dayKill": return DayKillCommand();   // test slot 3 D3: one real exception inside a day ledger hook (kill switch)
