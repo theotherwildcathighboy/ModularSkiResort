@@ -1,4 +1,4 @@
-// PS-1 to PS-9, PS-SPEED, PS-SRC: the ski patrol sweep at closing (1.1 T319, mod/SkiResortMod/Systems/PatrolSweepRules.cs,
+// PS-1 to PS-9, PS-SPEED, PS-SRC, PS-WALK: the ski patrol sweep at closing (1.1 T319, mod/SkiResortMod/Systems/PatrolSweepRules.cs,
 // docs/research/1.1/R18-PATROL-REPORT.md). Oracles are literal hand values; PS-8 is a seeded simulation of whole sweeps.
 // - PS-1 who: OnDuty only for staff inside the carrier, TravelPurpose Working, nothing queued or going on (each disqualifier alone).
 // - PS-2 the pick: the P lowest (rank, id), stable under reordering; RankOf depends on the saved seed only.
@@ -13,6 +13,7 @@
 // - PS-SPEED the sweep pace is not above the slowest skier's line speed (every skill and seeded hashes).
 // - PS-SRC source pins: the call writes only the clock-out and one trip (no Worker, household or home write), the two carrier hooks,
 //   the phase registration.
+// - PS-WALK (batch 9 merge with r18/bootwalk): patrollers stay hidden on the way to the line; the boot walk is for day riders only.
 
 using System;
 using System.Collections.Generic;
@@ -427,6 +428,53 @@ namespace LiftBatch
                   File.ReadAllText(graph).Contains("(m_DevEndless || patrolLap) && accepts"), "PS-SRC", "DecideOwn marks the sweep and asks for the lap");
             Check(File.ReadAllText(mod).Contains("updateSystem.UpdateBefore<SkiPatrolSweepSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);"),
                   "PS-SRC", "the sweep runs at Modification4B before the custody core");
+            BootWalkSeam();
+        }
+
+        // ---------------------------------------------------------------- PS-WALK (r18 batch 9 merge: patrol x boot walk)
+        // Patrollers stay hidden on the way to the line: the boot walk (r18/bootwalk) is for day riders only. TakePatroller seats a non-day
+        // rider (Day false) and plans no walk; PlanBootWalk and TryHomeWalk refuse a non-day rider; WalkPlanned is set in PlanBootWalk only;
+        // a patroller's ski carrier is hosted on its run, so a load never adopts it as a walker (AdoptWalker skips a run host).
+        private static string Body(string src, string start, string end)
+        {
+            int a = src.IndexOf(start, StringComparison.Ordinal);
+            if (a < 0)
+                return null;
+            int b = end == null ? -1 : src.IndexOf(end, a + start.Length, StringComparison.Ordinal);
+            return b < 0 ? src.Substring(a) : src.Substring(a, b - a);
+        }
+
+        private static void BootWalkSeam()
+        {
+            string patrolRider = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.Patrol.cs");
+            string walkRider = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiRiderSystem.BootWalk.cs");
+            string patrolCar = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.Patrol.cs");
+            string walkCar = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiCarrierSystem.BootWalk.cs");
+            if (!Check(patrolRider != null && walkRider != null && patrolCar != null && walkCar != null, "PS-WALK",
+                       "source files not found"))
+                return;
+            string take = Body(File.ReadAllText(patrolRider), "internal bool TakePatroller(", "internal bool PatrolInLine(");
+            Check(take != null && take.Contains("Day = false") && !take.Contains("PlanBootWalk") && !take.Contains("WalkPlanned"), "PS-WALK",
+                  "TakePatroller seats a non-day rider and plans no boot walk");
+            string walk = File.ReadAllText(walkRider);
+            string plan = Body(walk, "private void PlanBootWalk(", "private bool TryBootWalk(");
+            Check(plan != null && Regex.IsMatch(plan, @"if \([^\n]*!r\.Day[^\n]*\)\s*return;") &&
+                  plan.IndexOf("!r.Day", StringComparison.Ordinal) < plan.IndexOf("r.WalkPlanned = true", StringComparison.Ordinal), "PS-WALK",
+                  "PlanBootWalk refuses a non-day rider before it plans");
+            string home = Body(walk, "private bool TryHomeWalk(", "private int PartyIndexOf(");
+            Check(home != null && Regex.IsMatch(home, @"if \([^)]*!r\.Day[^;]*return false;"), "PS-WALK", "TryHomeWalk refuses a non-day rider");
+            int setters = 0;
+            string sysDir = Path.GetDirectoryName(walkRider);
+            foreach (string f in Directory.GetFiles(sysDir, "*.cs", SearchOption.TopDirectoryOnly))
+                setters += Regex.Matches(File.ReadAllText(f), @"\.WalkPlanned\s*=\s*true").Count;
+            Check(setters == 1, "PS-WALK", $"WalkPlanned is set true in PlanBootWalk only ({setters} setter(s))");
+            string start = Body(File.ReadAllText(patrolCar), "private bool StartPatrol(", "private bool PatrolAtEnd(");
+            Check(start != null && start.Contains("CreateCarrier(sp.Run, pose, skill)") && start.Contains("baseLine.Board = SkiCarrierRules.BoardNone"),
+                  "PS-WALK", "a patroller's ski carrier is hosted on its run (on skis)");
+            string adopt = Body(File.ReadAllText(walkCar), "private bool AdoptWalker(", "RefreshLifts();");
+            Check(adopt != null && adopt.Contains("m_Runs.ContainsKey(mark.m_Host)") && adopt.Contains("return false;"), "PS-WALK",
+                  "AdoptWalker skips a carrier hosted on a run (a patroller's carrier is never read as a walker at a load)");
+            Report.Add("PS-WALK patrollers stay hidden on the way to the line (no boot walk); 1 WalkPlanned setter");
         }
     }
 }

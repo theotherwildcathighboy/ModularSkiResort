@@ -5,6 +5,8 @@
 //                    day's MayBoard / InLine / lunch rules never touch it. It stands hidden until ReadyAt (PatrolSweepRules.BoardAt, past
 //                    the closing), then boards like any line rider (BoardFrom boards a non-day rider whenever the lift is not held). The
 //                    line pass reroutes or releases it from a lift closed for riders (a closed or hazard top: no patroller rides there).
+//                    No boot walk (r18, SkiRiderSystem.BootWalk.cs): the visible walk is for day riders only, so a patroller keeps the
+//                    hidden walk from its intercept to the line (LiftBatch PS-WALK pins it).
 //   ReleasePatroller the sweep's watchdog: a patroller still in line past the board window is released at its station (ReleaseRider).
 //   PatrolInLine     whether the creature still stands in a line (hidden or not).
 //   CopyLiftPairs    the known lifts (base, top) for the sweep's plan.
