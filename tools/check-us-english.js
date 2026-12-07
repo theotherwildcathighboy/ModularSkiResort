@@ -436,6 +436,7 @@ if (process.argv.includes("--self-test")) {
 }
 
 const hits = [];
+const rel = (f) => (path.relative(DOCS, f).startsWith("..") ? path.relative(ROOT, f) : "docs/" + path.relative(DOCS, f)).split(path.sep).join("/");
 const add =(file, line, list) => { for (const h of list) hits.push({ file: rel(file), line, word: h.word, us: h.us }); };
 let scanned = 0;
 
@@ -484,7 +485,6 @@ if (fs.existsSync(docsDir)) {
 // 5. comments and docstrings of the source (T130 part 2)
 const pending = new Set(PENDING);
 let pendingSeen = 0;
-const rel = (f) => (path.relative(DOCS, f).startsWith("..") ? path.relative(ROOT, f) : "docs/" + path.relative(DOCS, f)).split(path.sep).join("/");
 const SRC_EXT = /\.(cs|tsx?|jsx?|mjs|cjs|scss|css|py|ps1|sh|svg)$/i;
 const srcFiles = [];
 for (const d of ["mod", "tests", "tools", "assets/blender", "docs", "docs-site/src", "docs-site/tools"]) walkSrc(d === "docs" ? DOCS : path.join(ROOT, d), (p) => SRC_EXT.test(p), srcFiles);
