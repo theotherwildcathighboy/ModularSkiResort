@@ -173,6 +173,9 @@ namespace SkiResortMod.Systems
         public int RunsClosed, LiftsClosed;
         // Contract 90 (T355c): the terrain park term of the score (Result.ParkValue) and the parks that count (0 before a result, as the school).
         public float ParkValue; public int ParksCounted;
+        // Contract 92 (r23/hub): the street whose avalanche debris cuts the area off (SkiHazardSystem.CutOffRoad), Entity.Null when it is not
+        // cut off (the Not linked row too). The hub writes its rendered name.
+        public Entity CutOffRoad;
 
         /// <summary>The terms NetMonth was computed from (-1 unknown).</summary>
         public HubMonthMoney NetTerms => new HubMonthMoney
@@ -2749,9 +2752,11 @@ namespace SkiResortMod.Systems
                     live.SkiDaysSentNoCar = live.SkiDaysNow = live.SkiDaysCap = live.SkiDaysPowderPct = -1;
                     live.SkiDaysLimit = 0;
                 }
+                bool cutOff = SkiHazardSystem.CutOffArea(sign);   // r23/hub (contract 92): avalanche debris on the area's road
                 live.SkiDaysState = (int)HubRules.SkiDayStateOf(m_SkiDaysOff, has, hasResult && !v.WriteHeld,
                     hasResult && r.Efficiency > 0.0, hasResult ? r.RunsCounted : 0, has ? d.TargetLodges : 0, has && d.ClaimHours,
-                    live.SkiDaysNow, live.SkiDaysCap);
+                    live.SkiDaysNow, live.SkiDaysCap, cutOff);
+                live.CutOffRoad = cutOff ? SkiHazardSystem.CutOffRoad(sign) : Entity.Null;
 
                 // Lift charge (Reduced counts NoOpenRun too) and the ticket gate (the ticket system's source and rule: known = a result present
                 // and not in the first-write hold).
@@ -3726,6 +3731,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)(r.RunsClosed + 1) | ((uint)(r.LiftsClosed + 1) << 16));   // contract 89 (r15)
                 h = MixF(h, r.ParkValue);   // 1.1 T355c
                 h = Mix(h, (uint)r.ParksCounted);
+                h = Mix(h, (uint)r.CutOffRoad.Index ^ ((uint)r.CutOffRoad.Version << 24));   // contract 92 (r23/hub)
             }
             return Mix(h, (uint)rows.Count);
         }

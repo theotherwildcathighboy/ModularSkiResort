@@ -17,11 +17,11 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { LocalizedEntityName, Unit, useLocalization } from "cs2/l10n";
-import { SKI_DAY_EVENT, entityId, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
+import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$, resortLive$, resorts$, runs$, sameEntity, selectedResort$, skiDay$ } from "../bindings";
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerShown, lessonsShown, liveOf, lunchesShown, skiDayOf, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
@@ -56,12 +56,16 @@ function trailName(runs: readonly RunRow[], e: SkiDayEvent["subject"]): string |
 }
 
 /** One event as ONE text node (one <LocText> per branch). The hub's own lift and trail names first (C# sends the vanilla name, which
- *  the hub's rename does not change); a subject that is gone reads "A lift" / "A trail". */
-function EventText({ e, lifts, runs, t }: { e: SkiDayEvent; lifts: readonly LiftRow[]; runs: readonly RunRow[]; t: Translate }): JSX.Element {
+ *  the hub's rename does not change); a subject that is gone reads "A lift" / "A trail". r23/hub: a street is the vanilla name's text
+ *  (hubRules.entityNameText), "a road" when C# sent no street (gone). */
+function EventText({ e, lifts, runs, t, translate }: {
+  e: SkiDayEvent; lifts: readonly LiftRow[]; runs: readonly RunRow[]; t: Translate; translate: (id: string) => string | null;
+}): JSX.Element {
   const plain = PLAIN_EVENT[e.kind];
   if (plain) return <>{t(plain)}</>;
   const lift = (): string => liftName(lifts, e.subject) ?? t(HUB_LOC.todaySomeLift);
   const trail = (): string => trailName(runs, e.subject) ?? t(HUB_LOC.todaySomeTrail);
+  const road = (): string => (!isNullEntity(e.subject) && entityNameText(e.name, translate)) || t(HUB_LOC.todaySomeRoad);
   switch (e.kind) {
     case SKI_DAY_EVENT.NoPower: return <LocText entry={HUB_FMT.todayEventNoPower} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.PowerBack: return <LocText entry={HUB_FMT.todayEventPowerBack} args={{ NAME: lift() }} />;
@@ -83,6 +87,16 @@ function EventText({ e, lifts, runs, t }: { e: SkiDayEvent; lifts: readonly Lift
     case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
       ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
       : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
+    // r23/hub (contract 92): the slide's roads (one street: its name; more: the count of streets) and the evening sweep (count of total)
+    case SKI_DAY_EVENT.RoadDebris: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadDebrisMore} args={{ N: numArg(e.count, Unit.Integer) }} />
+      : <LocText entry={HUB_FMT.todayEventRoadDebris} args={{ NAME: road() }} />;
+    case SKI_DAY_EVENT.RoadClear: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadClearMore} args={{ N: numArg(e.count, Unit.Integer) }} />
+      : <LocText entry={HUB_FMT.todayEventRoadClear} args={{ NAME: road() }} />;
+    case SKI_DAY_EVENT.PatrolSweep: {
+      const form = sweepLine(e.count, e.total);
+      return form === "one" ? <>{t(HUB_LOC.todayEventSweepOne)}</> : form === "none" ? <>{t(HUB_LOC.todayEventSweepNone)}</>
+        : <LocText entry={HUB_FMT.todayEventSweep} args={{ N: numArg(e.count, Unit.Integer), TOTAL: numArg(e.total, Unit.Integer) }} />;
+    }
     default: return <>{DASH}</>;
   }
 }
@@ -173,6 +187,7 @@ export function TodayCard(): JSX.Element {
   const report = l ? l.snowReport : null;
   const newSnow = todayNewSnowCm(a, report);   // held back with the ledger (r9 slot3-map, hubRules.todayNewSnowCm)
   const close = (): void => todayOpen$.update(false);
+  const translate = (id: string): string | null => (loc ? loc.translate(id) : null);
 
   let liftsValue: JSX.Element | string;
   switch (liftsNow.kind) {
@@ -231,11 +246,15 @@ export function TodayCard(): JSX.Element {
       {!!a && events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{t(HUB_LOC.todayNoEvents)}</div></div>}
       {events.rows.map((e, i) => {
         const local = e.kind === SKI_DAY_EVENT.LocalUp;
+        // r23/hub: the facts behind the injury, road and sweep lines (what happens next, never a promise)
+        const fact = e.kind === SKI_DAY_EVENT.Avalanche && e.count > 0 ? t(HUB_LOC.todayTipAvalancheHurt)
+          : e.kind === SKI_DAY_EVENT.RoadDebris ? t(HUB_LOC.todayTipRoadDebris)
+          : e.kind === SKI_DAY_EVENT.PatrolSweep ? t(HUB_LOC.todayTipPatrolSweep) : undefined;
         return (
-          <Tip key={i} tip={local ? <TipLines lines={[<LocalizedEntityName key="n" value={e.name} />, t(HUB_LOC.todayTipLocalUp)]} /> : undefined}>
+          <Tip key={i} tip={local ? <TipLines lines={[<LocalizedEntityName key="n" value={e.name} />, t(HUB_LOC.todayTipLocalUp)]} /> : fact}>
             <div className={styles.todayEvent}>
               <StableWidth samples={timeSamples} align="end" className={styles.todayTime}>{clockText(e.minute, twelve) ?? DASH}</StableWidth>
-              <div className={styles.todayEventText}><EventText e={e} lifts={allLifts ?? []} runs={allRuns ?? []} t={t} /></div>
+              <div className={styles.todayEventText}><EventText e={e} lifts={allLifts ?? []} runs={allRuns ?? []} t={t} translate={translate} /></div>
             </div>
           </Tip>
         );

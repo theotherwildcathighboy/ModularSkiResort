@@ -36,7 +36,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Every ledger event also goes to the chirps (they apply the toggle and the rate rules). Never throws.</summary>
-        private static void OfferChirp(Entity sign, SkiDayEventKind kind, long subject) => SkiChirpSystem.Current?.OfferFromLedger(sign, kind, subject);
+        private static void OfferChirp(Entity sign, SkiDayEventKind kind, long subject, int count = 0, long slide = 0L, int flag = 0) =>
+            SkiChirpSystem.Current?.OfferFromLedger(sign, kind, subject, count, slide, flag);
 
         /// <summary>The SeasonOpen and Record detectors (each pass, after the lift and trail watches).</summary>
         private void WatchSeason(double hour, int minute)

@@ -1295,7 +1295,8 @@ namespace ResortBatch
             Eq((int)HubProblemCode.LiftLowSpan, 32, w, "HubProblemCode.LiftLowSpan");
             Eq(Enum.GetValues(typeof(HubProblemCode)).Length, 35, w, "HubProblemCode has 35 values (append only)");
             Eq((int)HubSkiDayState.Full, 7, w, "HubSkiDayState.Full");
-            Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 8, w, "HubSkiDayState has 8 values");
+            Eq((int)HubSkiDayState.CutOff, 8, w, "HubSkiDayState.CutOff (r23/hub)");
+            Eq(Enum.GetValues(typeof(HubSkiDayState)).Length, 9, w, "HubSkiDayState has 9 values");
             Eq((int)SeasonHint.GatingOff, 6, w, "SeasonHint.GatingOff");
             Eq((int)RunOpenState.None, -1, w, "RunOpenState.None");
             Eq((int)ResortStatus.Open, 3, w, "ResortStatus.Open");
@@ -1558,6 +1559,12 @@ namespace ResortBatch
             State("H13", false, true, true, true, 5, 1, true, 0, 0, Full);          // cap 0 is real
             State("H14", false, true, true, true, 5, 1, true, 0, -1, Unknown);      // before the first pass
             State("H15", false, true, true, true, 5, 1, true, -1, 154, Unknown);    // now unknown
+            // r23/hub: avalanche debris on the area's road. After NoLodge (the area must work first), before the hours and the room
+            State("H15a", false, true, true, true, 5, 1, true, 0, 154, HubSkiDayState.CutOff, true);
+            State("H15b", false, true, true, true, 5, 1, false, 30, 154, HubSkiDayState.CutOff, true);  // at night too
+            State("H15c", false, true, true, true, 5, 0, false, 0, 154, NoLodge, true);
+            State("H15d", false, true, true, false, 0, 0, false, 0, 154, SignOff, true);
+            State("H15e", true, true, true, true, 5, 1, true, 0, 154, Off, true);
 
             // H16: the C# powder mark and the TS threshold (POWDER_MARK_PCT = 50 on
             // skiDaysPowderPct = HubRules.Percent(powder)) agree at every reachable powder: snow-hours 0..24. Powder
@@ -1787,9 +1794,9 @@ namespace ResortBatch
         }
 
         private static void State(string name, bool off, bool hasView, bool scoreKnown, bool signRunning, int runsCounted,
-                                  int targetLodges, bool claimHours, int now, int cap, HubSkiDayState want)
+                                  int targetLodges, bool claimHours, int now, int cap, HubSkiDayState want, bool cutOff = false)
         {
-            HubSkiDayState got = HubRules.SkiDayStateOf(off, hasView, scoreKnown, signRunning, runsCounted, targetLodges, claimHours, now, cap);
+            HubSkiDayState got = HubRules.SkiDayStateOf(off, hasView, scoreKnown, signRunning, runsCounted, targetLodges, claimHours, now, cap, cutOff);
             Check(got == want, "hub H", $"{name} SkiDayStateOf({off},{hasView},{scoreKnown},{signRunning},{runsCounted},{targetLodges}," +
                                         $"{claimHours},{now},{cap}) = {got}, want {want}");
         }

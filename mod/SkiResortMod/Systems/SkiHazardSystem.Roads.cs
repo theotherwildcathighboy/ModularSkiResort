@@ -14,7 +14,10 @@
 //              (CutOffArea): SkiDaySystem starts no new ski days there (SkiDayRules.AreaState.CutOff). Reads false with the switch off.
 // Saved: nothing of ours. The wear is vanilla's own LaneCondition (saved by vanilla): after a load the list, the fallback and the cut off
 // are gone and the debris is ordinary wear that vanilla's road service clears (or that stays, as any worn road without a depot).
-// Logs: "Hazard [road]" per edge hit, spared or cleared, one line per cut-off change.
+//   Hub        r23/hub: one RoadDebris ledger event per slide (the first street, the count of streets; with the cut-off state for the
+//              chirp) and one RoadClear when the slide's last edge is clear (crew or fallback; a deleted edge says nothing). CutOffRoad: the
+//              street that cuts an area off, for the Guests view's state line. Streets are vanilla's Aggregated (the named street).
+// Logs: "Hazard [road]" per edge hit, spared or cleared, one line per slide's roads, one line per cut-off change.
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -37,11 +40,16 @@ namespace SkiResortMod.Systems
             public Entity[] Lanes;
             public float[] Before;
             public int FallbackFrame;
+            /// <summary>r23/hub: the slide's first street (StreetOf) and its count of streets: the RoadDebris / RoadClear ledger events.</summary>
+            public Entity Lead;
+            public int Streets;
         }
 
         private EntityQuery m_RoadQuery, m_ShedQuery;
         private readonly Dictionary<Entity, RoadDebris> m_RoadDebris = new Dictionary<Entity, RoadDebris>();
         private readonly HashSet<Entity> m_CutOff = new HashSet<Entity>();
+        /// <summary>r23/hub: per cut-off area, the street under debris (its Welcome Sign's first, else a base station's): the hub's state line.</summary>
+        private readonly Dictionary<Entity, Entity> m_CutOffRoad = new Dictionary<Entity, Entity>();
         private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_RoadViews = new List<SkiResortAttractivenessSystem.LiftScoreView>(16);
         private Entity m_ShedPrefab;
         private int m_CutOffRevision;
@@ -61,6 +69,7 @@ namespace SkiResortMod.Systems
         {
             m_RoadDebris.Clear();
             m_CutOff.Clear();
+            m_CutOffRoad.Clear();
             m_CutOffRevision++;
             m_ShedPrefab = Entity.Null;
             m_ShedResolved = false;
@@ -78,6 +87,21 @@ namespace SkiResortMod.Systems
             return s != null && Live && sign != Entity.Null && s.m_CutOff.Contains(sign);
         }
 
+        /// <summary>r23/hub: the street (StreetOf) whose debris cuts <paramref name="sign"/> off, Entity.Null when the area is not cut off or the
+        /// edge is gone. Main thread (SkiResortStatsSystem's live row).</summary>
+        internal static Entity CutOffRoad(Entity sign)
+        {
+            SkiHazardSystem s = Current;
+            if (s == null || !CutOffArea(sign) || !s.m_CutOffRoad.TryGetValue(sign, out Entity road))
+                return Entity.Null;
+            return road != Entity.Null && s.EntityManager.Exists(road) && !s.EntityManager.HasComponent<Deleted>(road) ? road : Entity.Null;
+        }
+
+        /// <summary>r23/hub: the street a road edge belongs to (vanilla Aggregated: the named street, as its label shows it), else the edge.</summary>
+        private Entity StreetOf(Entity edge) =>
+            EntityManager.TryGetComponent(edge, out Aggregated agg) && agg.m_Aggregate != Entity.Null && EntityManager.Exists(agg.m_Aggregate)
+                ? agg.m_Aggregate : edge;
+
         /// <summary>Slide: debris on every road edge in the corridor (tunnels and shed-covered edges spared). One scan of the road edges.</summary>
         private void RoadDebrisFor(Entity trail, in TrailMemo m, double hours, uint now)
         {
@@ -90,6 +114,7 @@ namespace SkiResortMod.Systems
             int fallback = AvalancheRules.FrameIn(now, HazardWorldRules.RoadFallbackHours);
             var samples = new float2[HazardWorldRules.EdgeSamples];
             bool changed = false;
+            var hit = new List<Entity>(4);   // r23/hub: the edges this slide put debris on, in scan order
             using (NativeArray<Entity> edges = m_RoadQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_RoadQuery.ToComponentDataArray<Curve>(Allocator.Temp))
             {
@@ -119,11 +144,56 @@ namespace SkiResortMod.Systems
                         Mod.Log.Info($"Hazard [road] edge {edge.Index}:{edge.Version} under the avalanche on \"{NameOf(trail)}\" is covered by a snow shed: no debris");
                         continue;
                     }
-                    changed |= WearEdge(edge, trail, m.Gate, fallback);
+                    if (WearEdge(edge, trail, m.Gate, fallback))
+                    {
+                        changed = true;
+                        hit.Add(edge);
+                    }
                 }
             }
             if (changed)
                 RefreshCutOff("debris on a road");
+            NoteRoadsHit(trail, m.Gate, hit);
+        }
+
+        /// <summary>r23/hub: the slide's road event. The first edge's street leads, Streets counts the distinct streets; every hit edge keeps
+        /// both for its RoadClear. One ledger event per slide (RoadDebris), with the area's cut-off state for the chirp.</summary>
+        private void NoteRoadsHit(Entity trail, Entity gate, List<Entity> hit)
+        {
+            if (hit.Count == 0)
+                return;
+            var streets = new HashSet<Entity>();
+            Entity lead = Entity.Null;
+            foreach (Entity edge in hit)
+            {
+                Entity street = StreetOf(edge);
+                if (lead == Entity.Null)
+                    lead = street;
+                streets.Add(street);
+            }
+            foreach (Entity edge in hit)
+            {
+                RoadDebris d = m_RoadDebris[edge];
+                d.Lead = lead;
+                d.Streets = streets.Count;
+                m_RoadDebris[edge] = d;
+            }
+            bool cutOff = gate != Entity.Null && m_CutOff.Contains(gate);
+            Mod.Log.Info($"Hazard [road] the avalanche on \"{NameOf(trail)}\" left debris on {hit.Count} edge(s) of {streets.Count} street(s), the first " +
+                         $"{lead.Index}:{lead.Version}{(cutOff ? "; its ski area is cut off" : "")} (hub: a Today line)");
+            SkiResortDaySystem.Current?.NoteHazardEvent(gate, SkiDayEventKind.RoadDebris, lead, streets.Count, trail, cutOff);
+        }
+
+        /// <summary>r23/hub: an edge left the list cleared (by a crew or the fallback): the slide's RoadClear event when no edge of that slide
+        /// (the same trail and lead street) is still under debris.</summary>
+        private void NoteRoadCleared(in RoadDebris d)
+        {
+            if (d.Lead == Entity.Null)
+                return;
+            foreach (RoadDebris other in m_RoadDebris.Values)
+                if (other.Trail == d.Trail && other.Lead == d.Lead)
+                    return;
+            SkiResortDaySystem.Current?.NoteHazardEvent(d.Gate, SkiDayEventKind.RoadClear, d.Lead, d.Streets);
         }
 
         /// <summary>Debris on one road edge: every car lane's wear to WearAfterSlide, the old wear kept for the fallback. A second slide on an
@@ -258,6 +328,7 @@ namespace SkiResortMod.Systems
                     m_RoadsCleared++;
                     changed = true;
                     Mod.Log.Info($"Hazard [road] edge {edge.Index}:{edge.Version}: avalanche debris cleared by a road crew (wear {max:F1})");
+                    NoteRoadCleared(d);
                     continue;
                 }
                 if (AvalancheRules.FrameAfter(d.FallbackFrame, now))
@@ -274,6 +345,7 @@ namespace SkiResortMod.Systems
                 changed = true;
                 Mod.Log.Info($"Hazard [road] edge {edge.Index}:{edge.Version}: no road crew came in {HazardWorldRules.RoadFallbackHours:F0} h; the resort's " +
                              "crew cleared the avalanche debris (wear back as before the slide)");
+                NoteRoadCleared(d);
             }
             if (changed)
                 RefreshCutOff("a road cleared");
@@ -285,6 +357,7 @@ namespace SkiResortMod.Systems
         {
             var was = new HashSet<Entity>(m_CutOff);
             m_CutOff.Clear();
+            m_CutOffRoad.Clear();
             if (m_RoadDebris.Count > 0)
             {
                 var signs = new HashSet<Entity>();
@@ -293,19 +366,29 @@ namespace SkiResortMod.Systems
                         signs.Add(memo.Gate);
                 m_Attraction.CopyLiftViews(m_RoadViews);
                 var bases = new Dictionary<Entity, int>();
+                var baseEdge = new Dictionary<Entity, Entity>();   // r23/hub: a base station's edge under debris, per sign (the first seen)
                 foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_RoadViews)
                 {
                     if (v.Sign == Entity.Null)
                         continue;
                     signs.Add(v.Sign);
-                    if (v.Base != Entity.Null && m_RoadDebris.ContainsKey(RoadEdgeOf(v.Base)))
+                    Entity edge = v.Base != Entity.Null ? RoadEdgeOf(v.Base) : Entity.Null;
+                    if (edge != Entity.Null && m_RoadDebris.ContainsKey(edge))
+                    {
                         bases[v.Sign] = bases.TryGetValue(v.Sign, out int n) ? n + 1 : 1;
+                        if (!baseEdge.ContainsKey(v.Sign))
+                            baseEdge[v.Sign] = edge;
+                    }
                 }
                 foreach (Entity sign in signs)
                 {
-                    bool signDebris = m_RoadDebris.ContainsKey(RoadEdgeOf(sign));
+                    Entity signEdge = RoadEdgeOf(sign);
+                    bool signDebris = signEdge != Entity.Null && m_RoadDebris.ContainsKey(signEdge);
                     if (HazardWorldRules.CutOff(signDebris, bases.TryGetValue(sign, out int nb) ? nb : 0))
+                    {
                         m_CutOff.Add(sign);
+                        m_CutOffRoad[sign] = StreetOf(signDebris ? signEdge : baseEdge[sign]);
+                    }
                 }
             }
             if (was.SetEquals(m_CutOff))
