@@ -68,6 +68,7 @@ namespace SkiTestBridge
                         return r;
                     }
                 case "check": return JObject.Parse((string)CarrierCall("DevCheck"));
+                case "walkroutes": return SkierWalkRoutes(args);   // test slot 13: why a boot walk route is refused (TestBridgeSystem.WalkRoutes.cs)
                 case "graph": return JObject.Parse((string)CarrierCall("DevGraph"));
                 case "endless":
                     CarrierCall("DevEndless", (bool?)args["on"] ?? true);
