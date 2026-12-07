@@ -222,6 +222,7 @@ namespace SkiResortMod.Systems
         private NativeParallelHashMap<Entity, Entity> m_Custody;
         private SkiRiderSystem m_RiderSys;
         private int m_SnapServiceRevision;
+        private int m_SnapCutOff = int.MinValue;   // r21/avaworld: SkiHazardSystem.CutOffRevision at the last snapshot
         private JobHandle m_PassHandle;
         private bool m_PassInFlight, m_CensusInFlight, m_NearInFlight;
 
@@ -3148,14 +3149,16 @@ namespace SkiResortMod.Systems
             if (m_RiderSys == null)
                 m_RiderSys = World.GetExistingSystemManaged<SkiRiderSystem>();
             int serviceRevision = m_RiderSys != null ? m_RiderSys.ServiceRevision : 0;
+            int cutOff = SkiHazardSystem.CutOffRevision;   // r21/avaworld: an area cut off or reachable again
             if (m_SnapshotValid && !settingsChanged && generation == m_SnapGeneration && lodgeRevision == m_SnapLodgeRevision &&
-                liftRevision == m_SnapLiftRevision && serviceRevision == m_SnapServiceRevision && m_HourKey == m_SnapHourKey && m_PassesSinceRebuild < Tuning.BackstopPasses)
+                liftRevision == m_SnapLiftRevision && serviceRevision == m_SnapServiceRevision && cutOff == m_SnapCutOff && m_HourKey == m_SnapHourKey && m_PassesSinceRebuild < Tuning.BackstopPasses)
                 return;
             m_SnapshotValid = true;
             m_SnapGeneration = generation;
             m_SnapLodgeRevision = lodgeRevision;
             m_SnapLiftRevision = liftRevision;
             m_SnapServiceRevision = serviceRevision;
+            m_SnapCutOff = cutOff;
             m_SnapHourKey = m_HourKey;
             m_PassesSinceRebuild = 0;
 
@@ -3421,6 +3424,7 @@ namespace SkiResortMod.Systems
                     LiftPeople = LiftPeopleOf(stationStart),
                     // 1.1 T354d (NaN = unknown = no rush); r14: the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
+                    CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // r21/avaworld: debris on its road
                 });
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
@@ -4192,6 +4196,9 @@ namespace SkiResortMod.Systems
                     break;
                 case SkiDayRules.LogKeyNoLodge:
                     text = "closed — no ski-day lodge";
+                    break;
+                case SkiDayRules.LogKeyCutOff:
+                    text = "cut off — avalanche debris on its road, no new ski days until a road crew clears it";
                     break;
                 case SkiDayRules.LogKeyFull:
                     text = Invariant($"full at {ClockText(minute)} — {onHill} on the way or on site, capacity {capacity} ({limit}); ") +

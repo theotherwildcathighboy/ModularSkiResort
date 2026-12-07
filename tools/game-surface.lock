@@ -178,6 +178,7 @@ type Game.Companies.ResourceBuyer struct d3b5029b53 burst:r:SkiDaySystem m_Payer
 type Game.Companies.WorkProvider struct 42aa45d1c9 m_MaxWorkers:int m_UneducatedCooldown:short m_EducatedCooldown:short m_UneducatedNotificationEntity:Entity m_EducatedNotificationEntity:Entity m_EfficiencyCooldown:short
 type Game.Companies.Workplaces struct 693ce09685 m_Uneducated:int m_PoorlyEducated:int m_Educated:int m_WellEducated:int m_HighlyEducated:int
 type Game.Companies.Workshift enum fe0b2865e8 burst:r:SkiDaySystem Day=0 Evening=1 Night=2
+type Game.Creatures.Creature struct 07c64a2b30 m_QueueEntity:Entity m_QueueArea:Sphere3
 type Game.Creatures.CreatureLaneFlags enum 9770287c79 burst:r:SkiCustodyHeal EndOfPath=1 EndReached=2 TransformTarget=4 ParkingSpace=8 Obsolete=16 Transport=32 Connection=64 Taxi=128 Backward=256 WaitSignal=512 FindLane=1024 Stuck=2048 Area=4096 Hangaround=8192 Checked=16384 Action=32768 ActivityDone=65536 Swimming=131072 Flying=262144 WaitPosition=524288 Leader=1048576 EmergeUnspawned=2097152
 type Game.Creatures.CreatureUtils class de795a2742
 type Game.Creatures.CreatureVehicleFlags enum 6ed63c99fd burst:r:SkiDaySystem Ready=1 Leader=2 Driver=4 Entering=8 Exiting=16
@@ -206,6 +207,8 @@ type Game.Effects.EnabledEffect struct fa35cf6bc6 m_EffectIndex:int m_EnabledInd
 type Game.Effects.SearchSystem class 5179fcc634
 type Game.Effects.VFXSystem class 70427b8885
 type Game.EndFrameBarrier class 37929b9e18
+type Game.Events.AddHealthProblem struct c2b6925233 m_Event:Entity m_Target:Entity m_Flags:HealthProblemFlags
+type Game.Events.AddHealthProblemSystem class 422258c613
 type Game.Events.AddMeetingSystem class f3807ae463
 type Game.Events.AttendingEvent struct b2262b6b52 burst:r:SkiDaySystem m_Event:Entity
 type Game.Events.InitializeSystem class 9bec31d21b
@@ -231,6 +234,8 @@ type Game.Modding.IMod interface 23f298615a
 type Game.Modding.ModManager class 1facd77183
 type Game.Modding.ModSetting class aff449a2f5
 type Game.Net.Aggregated struct ac58ae07d8 burst:r:PanoramaSystem m_Aggregate:Entity
+type Game.Net.CarLane struct 1fd64b6da6 m_AccessRestriction:Entity m_Flags:CarLaneFlags m_DefaultSpeedLimit:float m_SpeedLimit:float m_Curviness:float m_CarriagewayGroup:ushort m_BlockageStart:byte m_BlockageEnd:byte m_CautionStart:byte m_CautionEnd:byte m_FlowOffset:byte m_LaneCrossCount:byte
+type Game.Net.CarLaneFlags enum a60f5efc91 Unsafe=1 UTurnLeft=2 Invert=4 SideConnection=8 TurnLeft=16 TurnRight=32 LevelCrossing=64 Twoway=128 IsSecured=256 Runway=512 Yield=1024 Stop=2048 SecondaryStart=4096 SecondaryEnd=8192 ForbidBicycles=16384 PublicOnly=32768 Highway=65536 UTurnRight=131072 GentleTurnLeft=262144 GentleTurnRight=524288 Forward=1048576 Approach=2097152 Roundabout=4194304 RightLimit=8388608 LeftLimit=16777216 ForbidPassing=33554432 RightOfWay=67108864 TrafficLights=134217728 ParkingLeft=268435456 ParkingRight=536870912 Forbidden=1073741824 AllowEnter=2147483648
 type Game.Net.Composition struct b13185c67f m_Edge:Entity m_StartNode:Entity m_EndNode:Entity
 type Game.Net.ConnectedEdge struct f025b0f44b m_Edge:Entity
 type Game.Net.ConnectedNode struct 794dd42048 m_Node:Entity m_CurvePosition:float
@@ -250,6 +255,7 @@ type Game.Net.GeometryFlags enum 02262cf8ae burst:r:PanoramaSystem,TrailSignSyst
 type Game.Net.GeometrySystem class c4eb1c3336
 type Game.Net.InitializeSystem class 61b5ed0648
 type Game.Net.Lane struct 7bd6891e4e m_StartNode:PathNode m_MiddleNode:PathNode m_EndNode:PathNode
+type Game.Net.LaneCondition struct 5e76cbd5d1 m_Wear:float
 type Game.Net.LaneConnection struct 57a8e08db4 burst:r:SkiLodgeParkingSystem m_StartLane:Entity m_EndLane:Entity m_StartPosition:float m_EndPosition:float
 type Game.Net.LaneConnectionSystem class f9cbb1555f
 type Game.Net.LaneObject struct a939e531c6 burst:r:SkiLodgeParkingSystem m_LaneObject:Entity m_CurvePosition:float2
@@ -683,7 +689,10 @@ type Game.Simulation.HumanNavigationSystem class 4de5887d72
 type Game.Simulation.LeisureSystem class efaa4ebc2e
 type Game.Simulation.LocationVisitorSystem class c62a23f423
 type Game.Simulation.MaintenanceType enum b950195528 Park=1 Road=2 Snow=4 Vehicle=8 None=0
+type Game.Simulation.MaintenanceVehicleAISystem class ba484c4a0f
 type Game.Simulation.MeetingSystem class 93b6278a09
+type Game.Simulation.NetDeteriorationSystem class 1696ee2d8f
+type Game.Simulation.NetPollutionSystem class 1f62c5404f
 type Game.Simulation.NetXPSystem class c3ee1f7ebc
 type Game.Simulation.NoisePollutionSystem class 69e009d5cc
 type Game.Simulation.ParkAISystem class 23143a053f
@@ -995,7 +1004,6 @@ guid UnityGUID:fb4247f7a6f75b1478d9dd01ac88ce86 m_Object
 guid UnityGUID:fc058a3d03b337e4794c432a84170316 m_Object
 guid UnityObjectsMap:0f7db8761506813468a9bb7b91f145be m_Effect
 guid UnityObjectsMap:a1b9ab64e2f648a4da17231062c1e066 m_Material
-guid UnityObjectsMap:ed4b13cb18114a64e822b688e6129344 m_Effect
 burstsystem BullwheelBoneSystem
 burstsystem ChairPinSystem
 burstsystem GameLayoutGuardSystem

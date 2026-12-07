@@ -16,6 +16,8 @@ namespace SkiTestBridge
         // route's leg test is a closure): read the heights along door -> approach with the heights op. Read only: nothing is rebuilt.
         // r20: each crossing names its entity and prefab (m_RouteBoxOwners / m_RouteCircleOwners), the row carries the route's refusal
         // (block, blockBy, why), and {"all": true} lists every obstacle collected, not only the ones the straight line crosses.
+        // r22: "roads" / "crosswalks" (CollectRouteRoads), "legs" (the road rule per planned leg, the piece a leg breaks),
+        // "straightRoadOk", "roadPieces" (the pieces a leg or the straight line breaks; all with {"all": true}), "crosswalkLines".
         private JObject SkierWalkRoutes(JObject args)
         {
             object system = CarrierSystem();
@@ -116,6 +118,65 @@ namespace SkiTestBridge
                     }
                     row["crossBoxes"] = crossB;
                     row["crossCircles"] = crossC;
+                }
+                // r22: the roads around the line (CollectRouteRoads, read only): each road piece the straight line or a planned leg
+                // touches, the marked crosswalks, and the road rule per planned leg (BootWalkRules.LegRoadsOk)
+                MethodInfo roadsM = m_CarrierType.GetMethod("CollectRouteRoads", all);
+                var roads = m_CarrierType.GetField("m_RouteRoads", all)?.GetValue(system) as Array;
+                var crossings = m_CarrierType.GetField("m_RouteCrossings", all)?.GetValue(system) as Array;
+                var roadOwners = m_CarrierType.GetField("m_RouteRoadOwners", all)?.GetValue(system) as Entity[];
+                MethodInfo legOk = rules?.GetMethod("LegRoadsOk", BindingFlags.Static | BindingFlags.Public);
+                if (haveDoor && roadsM != null && roads != null && crossings != null && legOk != null)
+                {
+                    object[] a = { door, approach, 0, 0 };
+                    roadsM.Invoke(system, a);
+                    int nR = (int)a[2], nX = (int)a[3];
+                    row["roads"] = nR;
+                    row["crosswalks"] = nX;
+                    var legs = new JArray();
+                    var touched = new System.Collections.Generic.HashSet<int>();
+                    for (int i = 1; i < count && i < pts.Length; i++)
+                    {
+                        object[] q = { pts[i - 1], pts[i], roads, nR, -1 };
+                        bool ok = (bool)legOk.Invoke(null, q);
+                        int idx = (int)q[4];
+                        if (idx >= 0)
+                            touched.Add(idx);
+                        legs.Add(new JObject { ["leg"] = i, ["roadOk"] = ok, ["breaks"] = idx >= 0 ? Owner(roadOwners, idx) : null });
+                    }
+                    object[] sq = { door, approach, roads, nR, -1 };
+                    bool straightOk = (bool)legOk.Invoke(null, sq);
+                    row["straightRoadOk"] = straightOk;
+                    if ((int)sq[4] >= 0)
+                        touched.Add((int)sq[4]);
+                    row["legs"] = legs;
+                    var roadJ = new JArray();
+                    for (int i = 0; i < nR; i++)
+                    {
+                        if (!listAll && !touched.Contains(i))
+                            continue;
+                        object rd = roads.GetValue(i);
+                        Type rdt = rd.GetType();
+                        var ra = (float2)rdt.GetField("A").GetValue(rd);
+                        var rb = (float2)rdt.GetField("B").GetValue(rd);
+                        roadJ.Add(new JObject
+                        {
+                            ["a"] = new JArray(Math.Round(ra.x, 1), Math.Round(ra.y, 1)), ["b"] = new JArray(Math.Round(rb.x, 1), Math.Round(rb.y, 1)),
+                            ["half"] = Math.Round((float)rdt.GetField("Half").GetValue(rd), 2), ["curb"] = Math.Round((float)rdt.GetField("Curb").GetValue(rd), 2),
+                            ["by"] = Owner(roadOwners, i),
+                        });
+                    }
+                    row["roadPieces"] = roadJ;
+                    var xJ = new JArray();
+                    for (int i = 0; i < nX; i++)
+                    {
+                        object x = crossings.GetValue(i);
+                        Type xt = x.GetType();
+                        var xa = (float2)xt.GetField("A").GetValue(x);
+                        var xb = (float2)xt.GetField("B").GetValue(x);
+                        xJ.Add(new JArray(Math.Round(xa.x, 1), Math.Round(xa.y, 1), Math.Round(xb.x, 1), Math.Round(xb.y, 1)));
+                    }
+                    row["crosswalkLines"] = xJ;
                 }
                 rows.Add(row);
             }

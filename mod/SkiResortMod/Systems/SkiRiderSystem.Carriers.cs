@@ -154,6 +154,7 @@ namespace SkiResortMod.Systems
                 m_Leaving++;
                 m_LeftDay++;
                 m_SkiHome++;
+                NoteExit(HomeExit.RunEnd, false);   // r22: no lift base there, or the walk home refused before the corral
             }
             return !EntityManager.HasComponent<CurrentVehicle>(creature);
         }

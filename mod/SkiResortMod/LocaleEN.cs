@@ -2200,6 +2200,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_EVENT[ControlOne]", "Avalanche control: 1 trail opened late" },
                 { "SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger" },
                 { "SkiResort.Hub.TODAY_EVENT[Avalanche]", "Avalanche on {NAME}" },
+                { "SkiResort.Hub.TODAY_EVENT[AvalancheHurt]", "Avalanche on {NAME} injured {N} skiers" },
+                { "SkiResort.Hub.TODAY_EVENT[AvalancheHurtOne]", "Avalanche on {NAME} injured a skier" },
                 { "SkiResort.Hub.TODAY_EVENT[LiftDebris]", "{NAME} closed: avalanche debris" },
                 { "SkiResort.Hub.TODAY_EVENT[BuildingsLost]", "Avalanche below {NAME} destroyed {N} buildings" },
                 { "SkiResort.Hub.TODAY_EVENT[BuildingsLostOne]", "Avalanche below {NAME} destroyed a building" },

@@ -1,0 +1,16 @@
+{
+  "_doc": "Imported surfaces that draw another asset's textures (tools/surface-retarget.js, PIPELINE section 5, preflight SURFSHARE). The Editor cannot share a texture set across import actions, so these ids are written after the import. Re-run surface-retarget.js --spec after any re-import of an asset listed here.",
+  "shares": [
+    {
+      "surface": "SkiLodgeSwankyBottomCommercialHighK",
+      "why": "r21 looks (1.1 T304): the Grand Lodge K draws the shipped T family sheet; only its MaskMap is its own (the porte-cochere roof painted, metal 0)",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiLodgeSwankyBottomCommercialHighK_MaskMap"
+      }
+    }
+  ]
+}

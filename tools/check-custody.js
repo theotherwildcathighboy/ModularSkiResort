@@ -240,6 +240,37 @@ function checkHazardCustody(file, text) {
   return out;
 }
 
+// Rule INJUREORDER (1.1 r21/avaworld, R21-AVAWORLD-REPORT): an avalanche injury comes only after a release by the custody core. Vanilla's
+// AddHealthProblem event is made only in SkiHurtSystem.cs (mod and bridge); SkiHurtSystem.NoteReleased (the injury queue) is called only
+// from SkiRiderSystem.Hurt.cs, and only in a method that calls ReleaseRider on an earlier line. The hazard files never call ReleaseHurt
+// (HAZARDCUSTODY's Release* rule). "// INJUREORDER-OK: <reason>" on the line waives it.
+const injureOwner = "SkiHurtSystem.cs", noteOwner = "SkiRiderSystem.Hurt.cs";
+const makesInjury = /\bnew\s+(Game\.Events\.)?AddHealthProblem\b|<\s*(Game\.Events\.)?AddHealthProblem\s*>/;
+const noteCall = /\bNoteReleased\s*\(/;
+const noteDef = /\b(void|bool)\s+NoteReleased\s*\(/;
+const releaseCall = /\bReleaseRider\s*\(/;
+function checkInjureOrder(file, text) {
+  const out = [], lines = text.split(/\r?\n/), base = path.basename(file);
+  lines.forEach((line, i) => {
+    if (line.trim().startsWith("//") || /INJUREORDER-OK:/.test(line))
+      return;
+    const code = line.replace(/\/\/.*$/, "");
+    if (makesInjury.test(code) && base !== injureOwner)
+      out.push(`INJUREORDER ${file}:${i + 1}: an AddHealthProblem event made outside ${injureOwner} (injure only after a custody release): ${line.trim()}`);
+    if (!noteCall.test(code) || noteDef.test(code))
+      return;
+    if (base !== noteOwner) {
+      out.push(`INJUREORDER ${file}:${i + 1}: NoteReleased called outside ${noteOwner} (the custody core queues the injury): ${line.trim()}`);
+      return;
+    }
+    let s = i;
+    while (s > 0 && !signature.test(lines[s])) s--;
+    if (!lines.slice(s, i).some(l => releaseCall.test(l.replace(/\/\/.*$/, ""))))
+      out.push(`INJUREORDER ${file}:${i + 1}: NoteReleased without a ReleaseRider call above it in the same method (release first): ${line.trim()}`);
+  });
+  return out;
+}
+
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -368,13 +399,30 @@ if (process.argv.includes("--self-test")) {
     ["HazardRules.cs", "public static bool TopBlocksBoarding(int a, int b, int c) =>", 0],
     ["SkiHazardSystem.cs", "// m_Riders.ReleaseRider(c);", 0],
     ["SkiRiderSystem.cs", "m_Riders.ReleaseRider(c);", 0],
+    ["SkiHazardSystem.Daytime.cs", "m_Riders.ReleaseHurt(c.Body, c.Carrier, host, bottom);", 1],
+    ["SkiHazardSystem.Daytime.cs", "m_Carriers.QueueSlideCatch(new SkiCarrierSystem.SlideCatch { Trail = trail });", 0],
   ];
+  const injureCases = [
+    ["SkiHazardSystem.Daytime.cs", "em.SetComponentData(e, new Game.Events.AddHealthProblem { m_Target = citizen });", 1],
+    ["SkiCarrierSystem.Slide.cs", "var a = em.CreateArchetype(ComponentType.ReadWrite<AddHealthProblem>());", 1],
+    ["SkiHurtSystem.cs", "em.SetComponentData(e, new Game.Events.AddHealthProblem { m_Target = citizen });", 0],
+    ["SkiHurtSystem.cs", "internal void NoteReleased(Entity creature, Entity citizen, uint frame)", 0],
+    ["SkiCarrierSystem.Slide.cs", "SkiHurtSystem.Current?.NoteReleased(c.Body, citizen, now);", 1],
+    ["SkiRiderSystem.Hurt.cs", "internal bool ReleaseHurt(Entity creature)\n{\n    SkiHurtSystem.Current?.NoteReleased(creature, citizen, f);\n    ReleaseRider(r, \"x\");\n}", 1],
+    ["SkiRiderSystem.Hurt.cs", "internal bool ReleaseHurt(Entity creature)\n{\n    ReleaseRider(r, \"x\");\n    SkiHurtSystem.Current?.NoteReleased(creature, citizen, f);\n}", 0],
+    ["SkiRiderSystem.Hurt.cs", "internal void A()\n{\n    ReleaseRider(r, \"x\");\n}\ninternal void B()\n{\n    SkiHurtSystem.Current?.NoteReleased(creature, citizen, f);\n}", 1],
+    ["X.cs", "// new AddHealthProblem { }", 0],
+  ];
+  for (const [f, text, want] of injureCases) {
+    const got = checkInjureOrder(f, text).length;
+    if (got !== want) { console.error(`check-custody self-test (injure order): ${JSON.stringify(text)} in ${f}: ${got} findings, want ${want}`); bad++; }
+  }
   for (const [f, line, want] of hazardCases) {
     const got = checkHazardCustody(f, line).length;
     if (got !== want) { console.error(`check-custody self-test (hazard custody): '${line}' in ${f}: ${got} findings, want ${want}`); bad++; }
   }
   if (bad) process.exit(1);
-  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length + lunchCases.length + hazardCases.length} cases)`);
+  console.log(`check-custody self-test: PASS (${cases.length + resetCases.length + laneCases.length + seatCases.length + boundCases.length + groupCases.length + lunchCases.length + hazardCases.length + injureCases.length} cases)`);
   process.exit(0);
 }
 
@@ -385,17 +433,19 @@ for (const file of files) {
   failures.push(...check(path.relative(root, file), text), ...checkReset(path.relative(root, file), text),
                 ...checkLaneObject(path.relative(root, file), text), ...checkSeat(path.relative(root, file), text),
                 ...checkLaneBound(path.relative(root, file), text), ...checkGroupCut(path.relative(root, file), text),
-                ...checkLunchWrite(path.relative(root, file), text), ...checkHazardCustody(path.relative(root, file), text));
+                ...checkLunchWrite(path.relative(root, file), text), ...checkHazardCustody(path.relative(root, file), text),
+                ...checkInjureOrder(path.relative(root, file), text));
 }
 const bridgeRoot = path.join(__dirname, "testbridge");
 const bridgeFiles = fs.existsSync(bridgeRoot) ? walk(bridgeRoot, []) : [];
 for (const file of bridgeFiles) {
   const rel = path.relative(path.join(__dirname, ".."), file), text = fs.readFileSync(file, "utf8");
-  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text), ...checkGroupCut(rel, text), ...checkLunchWrite(rel, text));
+  failures.push(...checkLaneObject(rel, text), ...checkSeat(rel, text), ...checkGroupCut(rel, text), ...checkLunchWrite(rel, text),
+                ...checkInjureOrder(rel, text));
 }
 if (failures.length) {
   console.error("check-custody: FAIL\n  " + failures.join("\n  "));
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup; LocationVisitor written only in ${lunchOwner}; no custody call in the hazard files)`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup; LocationVisitor written only in ${lunchOwner}; no custody call in the hazard files; an injury only after a custody release)`);

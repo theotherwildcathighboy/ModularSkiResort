@@ -563,6 +563,8 @@ namespace SkiResortMod.Systems
             ForgetAbility();
             ForgetParty();
             ForgetBootWalk();
+            m_Catches.Clear();   // r21: entity indices are reused across loads
+            m_Caught = m_CatchNoHost = m_CatchRefused = 0;
         }
 
         protected override void OnUpdate()
@@ -597,12 +599,14 @@ namespace SkiResortMod.Systems
                 if (m_States.Length > 0)
                 {
                     HandleEvents();
+                    ApplySlideCatches();   // r21: a daytime slide's caught skiers (SkiCarrierSystem.Slide.cs), before the job
                     SampleTraffic();
                     m_Sections.Lap(SecEvents);
                     if (m_States.Length > 0)
                         Schedule(dt);
                     m_Sections.Lap(SecSchedule);
                 }
+                m_Catches.Clear();   // r21: a catch with no skier on the runs has nobody to catch
                 ApplyPractice();   // T332: once per finished skier per day, after HandleEvents released them
                 PushTraffic();
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
