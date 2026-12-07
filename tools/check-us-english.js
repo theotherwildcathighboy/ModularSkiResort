@@ -28,13 +28,15 @@
  *   text, section 8). tests/data is skipped, and docstrings are section 5's. A token with _ or a digit or an inner capital (colour_set), a path,
  *   an attribute (Mark.centre) or a call written with empty parentheses (storey()) is a code name, not prose. A literal that is a data key
  *   spelled the British way (the "centre" key of the frame records) goes in PY_LITERAL_ALLOW, with its reason. --py-counts prints the count per file.
- * Usage: node tools/check-us-english.js [--verbose] [--cs-counts] [--py-counts] [--self-test]
+ * Usage: node tools/check-us-english.js [--verbose] [--cs-counts] [--py-counts] [--self-test] [--docs-root=<dir>]
  */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
+// docs/ is git-ignored: a worktree scans the main checkout's docs/ (tools/docs-root.js, or --docs-root=<dir>).
+const DOCS = require("./docs-root").resolveDocsRoot(ROOT);
 
 // Each entry maps a British form to the US form. A word start is matched, and "*" = any ending. Keep the list to spellings, not vocabulary.
 const BRITISH = [
@@ -392,6 +394,7 @@ const PENDING = [];
 
 // --self-test: the gate's own fixtures (each British sample must hit, each US / allowed sample must not).
 if (process.argv.includes("--self-test")) {
+  if (require("./docs-root").resolveDocsRoot(ROOT, ["--docs-root=C:/x/docs"]) !== path.resolve("C:/x/docs")) { console.log("check-us-english --self-test: docs-root flag ignored"); process.exit(1); }
   const bad = ["difficulty colours", "Too flat: grey.", "at its centre", "15 metres", "Some trees cancelled", "an aluminium tube", "modelled into"];
   const good = ["difficulty colors", "gray", "center", "meters", "canceled", "aluminum", "modeled", "Detected: Realistic Workplaces.", "greyhound"];
   const missed = bad.filter((s) => hitsIn(s).length === 0);
@@ -433,7 +436,7 @@ if (process.argv.includes("--self-test")) {
 }
 
 const hits = [];
-const add =(file, line, list) => { for (const h of list) hits.push({ file: path.relative(ROOT, file), line, word: h.word, us: h.us }); };
+const add =(file, line, list) => { for (const h of list) hits.push({ file: rel(file), line, word: h.word, us: h.us }); };
 let scanned = 0;
 
 // 1. locale sources
@@ -481,10 +484,10 @@ if (fs.existsSync(docsDir)) {
 // 5. comments and docstrings of the source (T130 part 2)
 const pending = new Set(PENDING);
 let pendingSeen = 0;
-const rel = (f) => path.relative(ROOT, f).split(path.sep).join("/");
+const rel = (f) => (path.relative(DOCS, f).startsWith("..") ? path.relative(ROOT, f) : "docs/" + path.relative(DOCS, f)).split(path.sep).join("/");
 const SRC_EXT = /\.(cs|tsx?|jsx?|mjs|cjs|scss|css|py|ps1|sh|svg)$/i;
 const srcFiles = [];
-for (const d of ["mod", "tests", "tools", "assets/blender", "docs", "docs-site/src", "docs-site/tools"]) walkSrc(path.join(ROOT, d), (p) => SRC_EXT.test(p), srcFiles);
+for (const d of ["mod", "tests", "tools", "assets/blender", "docs", "docs-site/src", "docs-site/tools"]) walkSrc(d === "docs" ? DOCS : path.join(ROOT, d), (p) => SRC_EXT.test(p), srcFiles);
 for (const f of srcFiles) {
   const r = rel(f);
   if (r === "tools/check-us-english.js") continue;
@@ -506,7 +509,7 @@ for (const f of srcFiles) {
 }
 // 6. prose of the markdown notes: docs/ (not docs/archive/), READMEs, release/, .claude/, assets/ and tests/ notes (code fences too)
 const mdFiles = [];
-for (const d of ["docs", "release", ".claude", "assets/blender", "assets/import", "assets/we", "assets/external", "mod", "tools", "tests"]) walkSrc(path.join(ROOT, d), (p) => /\.md$/i.test(p), mdFiles);
+for (const d of ["docs", "release", ".claude", "assets/blender", "assets/import", "assets/we", "assets/external", "mod", "tools", "tests"]) walkSrc(d === "docs" ? DOCS : path.join(ROOT, d), (p) => /\.md$/i.test(p), mdFiles);
 for (const f of ["README.md", "CLAUDE.md", "docs-site/README.md"]) if (fs.existsSync(path.join(ROOT, f))) mdFiles.push(path.join(ROOT, f));
 for (const f of mdFiles) {
   if (SPELLING_DOCS.includes(rel(f))) continue;

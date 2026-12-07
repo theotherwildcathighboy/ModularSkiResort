@@ -18,7 +18,7 @@
 // PYTHON. The linter needs Python 3 (standard library only). The gate tries $env:STE_PYTHON, then Blender's bundled Python
 // (the only real Python on the dev machine), then `python` and `py -3` (CI). It fails when it finds none.
 //
-// Usage: node tools/check-ste.js [--write] [--list]   (--list prints every hard finding)
+// Usage: node tools/check-ste.js [--write] [--list] [--docs-root=<dir>]   (--list prints every hard finding)
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -29,6 +29,7 @@ const repo = path.resolve(__dirname, '..');
 const lintPy = path.join(__dirname, 'ste-lint', 'ste-lint.py');
 const baselinePath = path.join(__dirname, 'ste-lint', 'baseline.json');
 const args = new Set(process.argv.slice(2));
+const docsRoot = require('./docs-root').resolveDocsRoot(repo);
 
 function findPython() {
   const cands = [];
@@ -50,7 +51,11 @@ function findPython() {
 
 function listTargets() {
   const t = [];
-  const add = (rel, local) => { if (fs.existsSync(path.join(repo, rel))) t.push({ name: rel, file: path.join(repo, rel), local }); };
+  const add = (rel, local) => {
+    // docs/ is git-ignored and lives only in the main checkout: a worktree reads it from docsRoot (tools/docs-root.js).
+    const file = rel.startsWith('docs/') ? path.join(docsRoot, rel.slice(5)) : path.join(repo, rel);
+    if (fs.existsSync(file)) t.push({ name: rel, file, local });
+  };
   for (const f of ['README.md', 'CONTRIBUTING.md', 'release/DESCRIPTION.md']) add(f, false);
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(repo, dir), { withFileTypes: true })) {
