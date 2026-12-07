@@ -122,6 +122,7 @@ namespace SkiTestBridge
                 case "hazard": return HazardCommand(args);   // test slot 8: mountain hazards read, forced storm / slide / destroy (TestBridgeSystem.Slot8.cs)
                 case "modsetting": return ModSettingCommand(args);   // test slot 6: the ski mod's live settings (TestBridgeSystem.ModSetting.cs)
                 case "hubWriterFault": return HubWriterFault(args);   // R15: one raw hub writer throws once, the reply says what the UI got (TestBridgeSystem.R15.cs)
+                case "chairdump": return ChairDumpCommand(args);   // test slot 10: ChairPinSystem ride-view counters + its dev dump in the mod log (TestBridgeSystem.Slot10.cs)
                 case "hover": return Hover();
                 case "project": return ProjectCommand(args);
                 case "camera": SetCamera(args); return CameraState();
