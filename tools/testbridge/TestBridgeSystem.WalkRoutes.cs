@@ -14,6 +14,8 @@ namespace SkiTestBridge
         // length. For each route with a door it re-collects the obstacles around the straight line (CollectRouteObstacles, read only)
         // and names the building lots and tower circles that the straight line crosses. Water and grade are not re-sampled here (the
         // route's leg test is a closure): read the heights along door -> approach with the heights op. Read only: nothing is rebuilt.
+        // r20: each crossing names its entity and prefab (m_RouteBoxOwners / m_RouteCircleOwners), the row carries the route's refusal
+        // (block, blockBy, why), and {"all": true} lists every obstacle collected, not only the ones the straight line crosses.
         private JObject SkierWalkRoutes(JObject args)
         {
             object system = CarrierSystem();
@@ -23,6 +25,18 @@ namespace SkiTestBridge
             MethodInfo collect = m_CarrierType.GetMethod("CollectRouteObstacles", all);
             var boxes = m_CarrierType.GetField("m_RouteBoxes", all)?.GetValue(system) as Array;
             var circles = m_CarrierType.GetField("m_RouteCircles", all)?.GetValue(system) as Array;
+            var boxOwners = m_CarrierType.GetField("m_RouteBoxOwners", all)?.GetValue(system) as Entity[];   // r20 and later
+            var circleOwners = m_CarrierType.GetField("m_RouteCircleOwners", all)?.GetValue(system) as Entity[];
+            bool listAll = (bool?)args["all"] ?? false;
+            string Owner(Entity[] owners, int i)
+            {
+                if (owners == null || i >= owners.Length || owners[i] == Entity.Null || !EntityManager.Exists(owners[i]))
+                    return null;
+                Entity e = owners[i];
+                string name = EntityManager.HasComponent<Game.Prefabs.PrefabRef>(e)
+                    ? m_Prefabs.GetPrefabName(EntityManager.GetComponentData<Game.Prefabs.PrefabRef>(e).m_Prefab) : "?";
+                return $"{e.Index}:{e.Version} {name}";
+            }
             Type rules = m_CarrierType.Assembly.GetType("SkiResortMod.Systems.BootWalkRules");
             MethodInfo hitsBox = rules?.GetMethod("SegmentHitsBox", BindingFlags.Static | BindingFlags.Public);
             MethodInfo hitsCircle = rules?.GetMethod("SegmentHitsCircle", BindingFlags.Static | BindingFlags.Public);
@@ -58,6 +72,14 @@ namespace SkiTestBridge
                     ["straight"] = Math.Round(math.distance(door, approach), 1),
                     ["builtAt"] = (uint)F("BuiltAt"),
                 };
+                FieldInfo blockF = rt.GetField("Block", all), blockByF = rt.GetField("BlockBy", all), whyF = rt.GetField("Why", all);
+                if (blockF != null)
+                {
+                    var by = (Entity)blockByF.GetValue(r);
+                    row["block"] = blockF.GetValue(r).ToString();
+                    row["blockBy"] = by == Entity.Null ? null : $"{by.Index}:{by.Version}";
+                    row["why"] = (string)whyF.GetValue(r);
+                }
                 bool haveDoor = !(door.x == 0f && door.y == 0f) && !float.IsNaN(door.x);
                 if (haveDoor && collect != null && boxes != null && circles != null && hitsBox != null && hitsCircle != null)
                 {
@@ -70,22 +92,27 @@ namespace SkiTestBridge
                     for (int i = 0; i < nB; i++)
                     {
                         object b = boxes.GetValue(i);
-                        if (!(bool)hitsBox.Invoke(null, new object[] { door, approach, b }))
+                        bool hit = (bool)hitsBox.Invoke(null, new object[] { door, approach, b });
+                        if (!hit && !listAll)
                             continue;
                         Type bt = b.GetType();
                         var c = (float2)bt.GetField("Center").GetValue(b);
                         var h = (float2)bt.GetField("Half").GetValue(b);
-                        crossB.Add(new JObject { ["center"] = new JArray(Math.Round(c.x, 1), Math.Round(c.y, 1)), ["half"] = new JArray(Math.Round(h.x, 1), Math.Round(h.y, 1)) });
+                        var rgt = (float2)bt.GetField("Right").GetValue(b);
+                        crossB.Add(new JObject { ["center"] = new JArray(Math.Round(c.x, 1), Math.Round(c.y, 1)), ["half"] = new JArray(Math.Round(h.x, 1), Math.Round(h.y, 1)),
+                                                 ["right"] = new JArray(Math.Round(rgt.x, 3), Math.Round(rgt.y, 3)), ["by"] = Owner(boxOwners, i), ["crosses"] = hit });
                     }
                     var crossC = new JArray();
                     for (int i = 0; i < nC; i++)
                     {
                         object cc = circles.GetValue(i);
-                        if (!(bool)hitsCircle.Invoke(null, new object[] { door, approach, cc }))
+                        bool hit = (bool)hitsCircle.Invoke(null, new object[] { door, approach, cc });
+                        if (!hit && !listAll)
                             continue;
                         Type ct = cc.GetType();
                         var c = (float2)ct.GetField("Center").GetValue(cc);
-                        crossC.Add(new JObject { ["center"] = new JArray(Math.Round(c.x, 1), Math.Round(c.y, 1)), ["radius"] = Math.Round((float)ct.GetField("Radius").GetValue(cc), 1) });
+                        crossC.Add(new JObject { ["center"] = new JArray(Math.Round(c.x, 1), Math.Round(c.y, 1)), ["radius"] = Math.Round((float)ct.GetField("Radius").GetValue(cc), 1),
+                                                 ["by"] = Owner(circleOwners, i), ["crosses"] = hit });
                     }
                     row["crossBoxes"] = crossB;
                     row["crossCircles"] = crossC;

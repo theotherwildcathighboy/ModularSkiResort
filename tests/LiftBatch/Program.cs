@@ -145,7 +145,7 @@ namespace LiftBatch
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);
             PartyTests.Run(Check);
-            BootWalkTests.Run(Check);   // 1.1 r18: BW-1 to BW-9 (the visible boot walk)
+            BootWalkTests.Run(Check);   // 1.1 r18: BW-1 to BW-9 (the visible boot walk); r20: BW-10 to BW-12 (Corwen, home gate, footprints)
             foreach (string line in BootWalkTests.Report)
                 Console.WriteLine("WALK  " + line);
             LunchTests.Run(Check);

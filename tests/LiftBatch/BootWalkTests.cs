@@ -15,7 +15,17 @@
 // - BW-8 caps: MayStart refuses at MaxWalkers, at WalkStartsPerPass, past CullM from a known camera; an unknown camera never culls.
 // - BW-9 pose: PoseAt follows the path (start, end, a corner), the lane offset is 0 at both ends and full mid-leg, the heading never
 //        turns more than the corner per CornerBlendM step; the carry is above the hips for skis and below the shoulder for a board;
-//        the corral point stands behind the 4th lane (z below every slot of the first ApproachLanes lanes).
+//        the corral point stands behind the 4th lane (z below every slot of the first ApproachLanes lanes); r20: the hand carry holds
+//        the skis at the hanging hand (below the hips' top, outside the thigh).
+// - BW-10 r20 Corwen (test slot 13, bridgeTS8we): the Grand Lodge -> chair corral pair from the bridge's transforms and the prefabs'
+//        mesh bounds. The old lot doors are reproduced (the frame check); with buildings as obstacles the route is Straight or Detour,
+//        crosses no building, tower or water, is gently curved and within DetourCapM; it stays walkable even when the A-Frame's whole lot
+//        is the obstacle. Home: the same pair backward starts at the 21:00 closing (HomeGate None) and ends at the old release frame;
+//        the morning walk from intercept points around the lodge ends within 10 % of the hidden walk.
+// - BW-11 r20 HomeGate: every refusal has its reason in the system's order; a route of -1 (slot 13's Blocked pair) is NoRoute.
+// - BW-12 r20 footprints and corners: FootprintFromBounds keeps an off-center mesh (rotated), CornerWaypoints stay within MaxAsideM
+//        and the cap, shortest first; a building whose corner touches the corral point is walked around with turns <= MaxTurnDeg;
+//        DetourCapM = max(1.35 x, + 40 m), never past MaxVisibleWalkM.
 
 using System;
 using System.Collections.Generic;
@@ -39,6 +49,9 @@ namespace LiftBatch
             Timing(check);
             Caps(check);
             Pose(check);
+            Corwen(check);
+            HomeGates(check);
+            Footprints(check);
         }
 
         private static WalkBox Box(float x, float z, float hx, float hz, float yawDeg = 0f)
@@ -154,6 +167,12 @@ namespace LiftBatch
             check(k == WalkRoute.TooLong, "bootwalk/BW-4", $"past MaxVisibleWalkM: {k}");
         }
 
+        private static double Percentile(List<double> v, double p)
+        {
+            v.Sort();
+            return v.Count == 0 ? 0 : v[Math.Min(v.Count - 1, (int)(p * v.Count))];
+        }
+
         private static void Fuzz(Func<bool, string, string, bool> check)
         {
             // a ski base (0-10 lots of 8-30 m) must mostly walk; a dense town (0-30 lots of 8-50 m) mostly stays hidden. Both: no rule break.
@@ -169,6 +188,8 @@ namespace LiftBatch
             var circles = new WalkCircle[12];
             int walkable = 0, straight = 0, detour = 0, blocked = 0, bad = 0;
             string first = null;
+            double worstMs = 0, totalMs = 0;
+            var times = new List<double>();
             for (int scene = 0; scene < 2000; scene++)
             {
                 WalkBox lodge = Box(0f, 0f, rng.NextFloat(6f, 20f), rng.NextFloat(6f, 20f), rng.NextFloat(0f, 360f));
@@ -195,7 +216,13 @@ namespace LiftBatch
                     circles[nc++] = t;
                 }
                 bool doorOk = !BootWalkRules.InBox(door, boxes[0]);
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 WalkRoute k = BootWalkRules.PlanRoute(door, corral, boxes, nb, circles, nc, null, pts, out int n, out float len);
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (scene > 0)
+                    worstMs = Math.Max(worstMs, ms);   // the first plan pays the JIT
+                times.Add(ms);
+                totalMs += ms;
                 if (k == WalkRoute.Blocked || k == WalkRoute.TooLong)
                 {
                     blocked++;
@@ -203,8 +230,11 @@ namespace LiftBatch
                 }
                 walkable++;
                 if (k == WalkRoute.Straight) straight++; else detour++;
+                bool aside = true;
+                for (int i = 1; i + 1 < n; i++)
+                    aside &= BootWalkRules.DistanceToSegment(pts[i], door, corral) <= BootWalkRules.MaxAsideM + 1e-3f;
                 bool ok = doorOk && pts[0].Equals(door) && pts[n - 1].Equals(corral) && RouteClear(pts, n, boxes, nb, circles, nc, out string why) &&
-                          len <= math.distance(door, corral) * BootWalkRules.MaxDetourShare + 1e-2f;
+                          len <= BootWalkRules.DetourCapM(math.distance(door, corral)) + 1e-2f && aside;
                 if (!ok)
                 {
                     bad++;
@@ -213,7 +243,8 @@ namespace LiftBatch
             }
             check(bad == 0, "bootwalk/BW-5", $"{kind}: {bad} of {walkable} walkable routes break a rule; first: {first}");
             check(walkable >= minWalkable * 2000, "bootwalk/BW-5", $"{kind}: only {walkable} of 2000 towns walkable (the planner gives up too often)");
-            Report.Add($"BW-5 2000 random {kind} towns: {straight} straight, {detour} detours, {blocked} hidden (blocked or too long), 0 rule breaks expected: {bad}");
+            Report.Add($"BW-5 2000 random {kind} towns: {straight} straight, {detour} detours, {blocked} hidden (blocked or too long), 0 rule breaks expected: {bad}; " +
+                       $"plan {totalMs / 2000:F3} ms mean, {Percentile(times, 0.99):F3} ms p99, {worstMs:F3} ms worst after the first (no water test)");
         }
 
         private static void Door(Func<bool, string, string, bool> check)
@@ -352,6 +383,9 @@ namespace LiftBatch
             check(worst < 5f, "bootwalk/BW-9", $"heading step {worst:F2} deg per 0.1 m at the corner (no snap)");
             check(BootWalkRules.SkisCarryOffset.y > 1.2f && BootWalkRules.BoardCarryOffset.y < 1.2f && BootWalkRules.CarryScale(0) < BootWalkRules.CarryScale(2),
                   "bootwalk/BW-9", "carry heights: skis on the shoulder, a board under the arm, a child lower");
+            float3 hand = BootWalkRules.CarryOffset(false, true);
+            check(hand.y > 0.6f && hand.y < 1.0f && hand.x > 0.2f && math.abs(hand.z) < 0.2f && BootWalkRules.CarryOffset(true, true).Equals(BootWalkRules.BoardCarryOffset),
+                  "bootwalk/BW-9", $"r20 hand carry {hand}: at the hanging hand, outside the thigh; a board unchanged");
             // the corral point is behind the first ApproachLanes lanes
             foreach (float depth in new[] { 0f, 14f, 16f })
             {
@@ -364,6 +398,200 @@ namespace LiftBatch
             }
             float2 w = BootWalkRules.CorralToWorld(new float2(100f, 100f), new float2(1f, 0f), new float2(2f, -10f));
             check(math.distance(w, new float2(90f, 98f)) < 1e-3f, "bootwalk/BW-9", $"corral frame: {w} (90, 98 expected: +x right of +z)");
+        }
+
+        // ------------------------------------------------------------ r20
+
+        /// <summary>A building's plan frame from its game rotation (Transform.m_Rotation): right = rot x +x, forward = rot x +z.</summary>
+        private static void Frame(quaternion q, out float2 right, out float2 fwd)
+        {
+            q = math.normalize(q);
+            right = math.normalizesafe(math.mul(q, new float3(1f, 0f, 0f)).xz);
+            fwd = math.normalizesafe(math.mul(q, new float3(0f, 0f, 1f)).xz);
+        }
+
+        /// <summary>The repo's lot idiom (SkiCarrierSystem.FootprintOf): lot cells x 4 m half extents around the transform.</summary>
+        private static WalkBox LotBox(float2 pos, quaternion q, int width, int depth)
+        {
+            Frame(q, out float2 r, out float2 f);
+            return new WalkBox(pos, r, f, new float2(width, depth) * 4f);
+        }
+
+        /// <summary>The building as SkiCarrierSystem.BuildingOf sees it: its mesh bounds in its own frame.</summary>
+        private static WalkBox MeshBox(float2 pos, quaternion q, float2 min, float2 max)
+        {
+            Frame(q, out float2 r, out float2 f);
+            return BootWalkRules.FootprintFromBounds(pos, r, f, min, max);
+        }
+
+        /// <summary>The system's obstacle list: each grown by the margin, one that holds the door or the corral point left out.</summary>
+        private static WalkBox[] Obstacles(float2 door, float2 end, params WalkBox[] buildings)
+        {
+            var list = new List<WalkBox>();
+            foreach (WalkBox b in buildings)
+            {
+                WalkBox g = b.Grown(BootWalkRules.ObstacleMarginM);
+                if (!BootWalkRules.InBox(door, g) && !BootWalkRules.InBox(end, g))
+                    list.Add(g);
+            }
+            return list.ToArray();
+        }
+
+        private static void Corwen(Func<bool, string, string, bool> check)
+        {
+            // Test slot 13, Corwen bridgeTS8we (field/2026-12-07/test-slot-13/logs/bridge/walkroutes.log): the transforms of the Grand Lodge
+            // 543158:1, the A-Frame Day Lodge 543159:1 and the chair base 140443:1, and the corral point the planner used.
+            float2 glPos = new float2(-907.531f, -1455.128f), afPos = new float2(-914.123f, -1527.271f), stPos = new float2(-955.836f, -1547.551f);
+            var glRot = new quaternion(0f, 1.0f, 0f, 0.01f);
+            var afRot = new quaternion(0f, -0.01f, 0f, 1.0f);
+            var stRot = new quaternion(0f, 0.184f, 0f, 0.983f);
+            float2 approach = new float2(-942.4f, -1544.9f);
+            WalkBox glLot = LotBox(glPos, glRot, 10, 9), afLot = LotBox(afPos, afRot, 6, 5), stLot = LotBox(stPos, stRot, 2, 3);
+            // The prefabs' meshes (gamedata-mirror: SkiLodgeSwankyBottomT, SkiLodgeAFrameT; one mesh each, at the origin, unrotated)
+            WalkBox gl = MeshBox(glPos, glRot, new float2(-38.5f, -35.4f), new float2(38.5f, 35.4f));
+            WalkBox af = MeshBox(afPos, afRot, new float2(-22.12f, -17.075f), new float2(22.75f, 18.4f));
+            // The frame check: r18's doors on the lots are the doors the slot read (Grand Lodge -921.6, -1493.4; A-Frame -939.8, -1542.1)
+            float2 oldGl = BootWalkRules.DoorPoint(glLot, approach), oldAf = BootWalkRules.DoorPoint(afLot, approach);
+            check(math.distance(oldGl, new float2(-921.6f, -1493.4f)) < 0.5f && math.distance(oldAf, new float2(-939.8f, -1542.1f)) < 0.5f,
+                  "bootwalk/BW-10", $"the slot's lot doors reproduced: Grand Lodge {oldGl}, A-Frame {oldAf}");
+            // The slot's refusal reproduced on the lots: the straight line crosses the A-Frame's lot (grown), as the bridge op showed
+            check(BootWalkRules.SegmentHitsBox(oldGl, approach, afLot.Grown(BootWalkRules.ObstacleMarginM)), "bootwalk/BW-10",
+                  "the slot's straight line crosses the A-Frame's lot");
+
+            // r20: the door on the building, the buildings as obstacles (the station's lot stands in for its meshes)
+            float2 door = BootWalkRules.DoorPoint(gl, approach);
+            WalkBox[] boxes = Obstacles(door, approach, gl, af, stLot);
+            var pts = new float2[4];
+            float straight = math.distance(door, approach);
+            WalkRoute k = BootWalkRules.PlanRoute(door, approach, boxes, boxes.Length, new WalkCircle[0], 0, null, pts, out int n, out float len);
+            bool clear = RouteClear(pts, n, boxes, boxes.Length, new WalkCircle[0], 0, out string why);
+            bool walkable = k == WalkRoute.Straight || k == WalkRoute.Detour;
+            check(walkable && clear && len <= BootWalkRules.DetourCapM(straight) + 1e-2f && pts[0].Equals(door) && pts[n - 1].Equals(approach),
+                  "bootwalk/BW-10", $"Grand Lodge -> corral: {k}, {n} points, {len:F1} m of {straight:F1} m straight, {why}");
+            bool afClear = true;
+            for (int i = 1; i < n; i++)
+                afClear &= !BootWalkRules.SegmentHitsBox(pts[i - 1], pts[i], af) && !BootWalkRules.SegmentHitsBox(pts[i - 1], pts[i], gl);
+            check(afClear, "bootwalk/BW-10", "the route crosses neither lodge building");
+            string turns = "";
+            for (int i = 1; i + 1 < n; i++)
+                turns += $" {BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]):F0}";
+            Report.Add($"BW-10 Corwen Grand Lodge -> chair corral (slot 13: Blocked): {k}, door {door} (was {oldGl}), {n} points " +
+                       $"[{string.Join(" ", Array.ConvertAll(pts, p => $"({p.x:F1}, {p.y:F1})"), 0, n)}], {len:F1} m vs {straight:F1} m straight " +
+                       $"({len / straight:P0}), turns{turns} deg");
+
+            // Information only: with the A-Frame's whole lot as the obstacle (r18's rule) the corner route needs a turn past MaxTurnDeg
+            WalkBox[] lotBoxes = Obstacles(door, approach, gl, afLot, stLot);
+            WalkRoute kl = BootWalkRules.PlanRoute(door, approach, lotBoxes, lotBoxes.Length, new WalkCircle[0], 0, null, pts, out int nl, out float lenL);
+            WalkBox afLotG = afLot.Grown(BootWalkRules.ObstacleMarginM);
+            float2 nw = afLotG.Center - afLotG.Right * (afLotG.Half.x + BootWalkRules.CornerPadM) + afLotG.Forward * (afLotG.Half.y + BootWalkRules.CornerPadM);
+            Report.Add($"BW-10 the same with r18's lot as the A-Frame's obstacle: {kl} (its corner route turns {BootWalkRules.TurnDeg(door, nw, approach):F1} deg, " +
+                       $"MaxTurnDeg {BootWalkRules.MaxTurnDeg:F0}): the building footprint is what opens Corwen's walk");
+
+            // Home at the 21:00 closing: the same pair backward. The route length as BootRouteLength gives it: the route plus the last leg
+            // from the corral point to the line's tail (an empty line: the corral front, the longest last leg).
+            float lastLeg = math.distance(BootWalkRules.ApproachLocal(0f), SkiLiftDayRules.CorralSlot(0, 0f, out _));
+            float routeM = len + lastLeg;
+            uint closing = 7u * (uint)SkiLiftDayRules.FramesPerDay + 21u * (uint)(SkiLiftDayRules.FramesPerDay / 24);
+            uint hiddenHome = SkiLiftDayRules.HomeReadyAt(closing, SkiLiftDayRules.WalkFrames(math.distance(stPos, glPos)), closing) - closing;
+            HomeRefuse home = BootWalkRules.HomeGate(true, true, true, true, false, routeM, hiddenHome);
+            uint latest = BootWalkRules.LatestFrame(closing, hiddenHome);
+            uint arrive = closing + BootWalkRules.FramesAt(routeM, BootWalkRules.PaceFor(routeM, hiddenHome));
+            check(home == HomeRefuse.None && BootWalkRules.EndsBy(closing, routeM, latest) && (int)(arrive - (closing + hiddenHome)) <= 0,
+                  "bootwalk/BW-10", $"home at closing: {home}, walk {routeM:F1} m in {arrive - closing} frames, hidden way {hiddenHome} frames");
+            // slot 13: the pair had no route (BootRouteLength -1): the old TryHomeWalk returned before any counter
+            check(BootWalkRules.HomeGate(true, true, true, true, false, -1f, hiddenHome) == HomeRefuse.NoRoute, "bootwalk/BW-10",
+                  "the slot's blocked pair is NoRoute (now counted)");
+            Report.Add($"BW-10 home at 21:00: {home}; {routeM:F1} m walked at {BootWalkRules.PaceFor(routeM, hiddenHome):F2} m/s, at the door " +
+                       $"{hiddenHome - (arrive - closing)} frames early, released at the old frame (+{hiddenHome} = the hidden way home of {math.distance(stPos, glPos):F1} m)");
+
+            // Morning: intercepts on the 60 m ring around the Grand Lodge (outside its building), the hidden walk to the load point (the
+            // station's center as its stand-in): every walk shown ends within 10 % of the hidden walk
+            int shown = 0, late = 0, off = 0;
+            for (int deg = 0; deg < 360; deg += 5)
+            {
+                float a = math.radians(deg);
+                float2 at = glPos + new float2(math.sin(a), math.cos(a)) * SkiLiftDayRules.InterceptRadiusM;
+                if (BootWalkRules.InBox(at, gl))
+                    continue;
+                uint hidden = SkiLiftDayRules.WalkFrames(math.distance(at, stPos));
+                uint route = BootWalkRules.WalkFrames(routeM);
+                if (!BootWalkRules.TimingOk(route, hidden))
+                {
+                    late++;
+                    continue;
+                }
+                shown++;
+                uint end = BootWalkRules.ArrivalFrames(hidden, route);
+                if (math.abs(end / (float)hidden - 1f) > 0.10f)
+                    off++;
+            }
+            check(shown > 0 && off == 0, "bootwalk/BW-10", $"morning: {shown} intercept points walk, {late} keep the hidden walk, {off} off by more than 10 %");
+            Report.Add($"BW-10 morning: {shown} of {shown + late} intercept points on the 60 m ring walk visibly, all within 10 % of the hidden walk");
+        }
+
+        private static void HomeGates(Func<bool, string, string, bool> check)
+        {
+            uint h = SkiLiftDayRules.WalkFrames(100f);
+            check(BootWalkRules.HomeGate(false, true, true, true, false, 50f, h) == HomeRefuse.Off, "bootwalk/BW-11", "hooks off");
+            check(BootWalkRules.HomeGate(true, false, true, true, false, 50f, h) == HomeRefuse.NotDay, "bootwalk/BW-11", "not a day rider");
+            check(BootWalkRules.HomeGate(true, true, false, true, false, 50f, h) == HomeRefuse.NoLodge, "bootwalk/BW-11", "lodge gone");
+            check(BootWalkRules.HomeGate(true, true, true, false, false, 50f, h) == HomeRefuse.NotInLine, "bootwalk/BW-11", "not in its line");
+            check(BootWalkRules.HomeGate(true, true, true, true, true, 50f, h) == HomeRefuse.Hidden, "bootwalk/BW-11", "hidden past the visible slots");
+            check(BootWalkRules.HomeGate(true, true, true, true, false, -1f, h) == HomeRefuse.NoRoute, "bootwalk/BW-11", "no route");
+            check(BootWalkRules.HomeGate(true, true, true, true, false, 120f, h) == HomeRefuse.Late, "bootwalk/BW-11", "route past 1.05 x the hidden way");
+            check(BootWalkRules.HomeGate(true, true, true, true, false, 104f, h) == HomeRefuse.None, "bootwalk/BW-11", "within 1.05 x: walks");
+            // the first failing gate wins (the system's order): no lodge and no route = NoLodge
+            check(BootWalkRules.HomeGate(true, true, false, true, true, -1f, h) == HomeRefuse.NoLodge, "bootwalk/BW-11", "order");
+        }
+
+        private static void Footprints(Func<bool, string, string, bool> check)
+        {
+            // an off-center mesh in a rotated frame
+            float a = math.radians(30f);
+            var right = new float2(math.cos(a), -math.sin(a));
+            var fwd = new float2(math.sin(a), math.cos(a));
+            WalkBox b = BootWalkRules.FootprintFromBounds(new float2(100f, 50f), right, fwd, new float2(-10f, -6f), new float2(14f, 10f));
+            float2 c = new float2(100f, 50f) + right * 2f + fwd * 2f;
+            check(math.distance(b.Center, c) < 1e-3f && math.distance(b.Half, new float2(12f, 8f)) < 1e-3f, "bootwalk/BW-12", $"footprint {b.Center} half {b.Half}");
+            check(BootWalkRules.InBox(new float2(100f, 50f) + right * 13.9f + fwd * 9.9f, b) && !BootWalkRules.InBox(new float2(100f, 50f) - right * 10.1f, b),
+                  "bootwalk/BW-12", "the footprint holds the mesh's far corner and not past its near face");
+            // the cap
+            check(math.abs(BootWalkRules.DetourCapM(10f) - 50f) < 1e-3f && math.abs(BootWalkRules.DetourCapM(200f) - 270f) < 1e-3f &&
+                  BootWalkRules.DetourCapM(700f) <= BootWalkRules.MaxVisibleWalkM, "bootwalk/BW-12",
+                  $"cap 10 -> {BootWalkRules.DetourCapM(10f)}, 200 -> {BootWalkRules.DetourCapM(200f)}, 700 -> {BootWalkRules.DetourCapM(700f)}");
+            // corners: within MaxAsideM and the cap, shortest first, at most MaxCornerWaypoints
+            var rng = new Unity.Mathematics.Random(0xC0A2E5u);
+            var corners = new float2[BootWalkRules.MaxCornerWaypoints];
+            var boxes = new WalkBox[40];
+            int bad = 0;
+            for (int scene = 0; scene < 500; scene++)
+            {
+                float2 s = float2.zero, e = rng.NextFloat2Direction() * rng.NextFloat(20f, 400f);
+                int nb = rng.NextInt(0, 40);
+                for (int i = 0; i < nb; i++)
+                    boxes[i] = Box(rng.NextFloat(-150f, 150f), rng.NextFloat(-150f, 150f), rng.NextFloat(3f, 30f), rng.NextFloat(3f, 30f), rng.NextFloat(0f, 360f));
+                float cap = BootWalkRules.DetourCapM(math.distance(s, e));
+                int n = BootWalkRules.CornerWaypoints(s, e, cap, boxes, nb, corners);
+                float prev = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    float l = math.distance(s, corners[i]) + math.distance(corners[i], e);
+                    if (l > cap + 1e-3f || l < prev - 1e-3f || BootWalkRules.DistanceToSegment(corners[i], s, e) > BootWalkRules.MaxAsideM + 1e-3f)
+                        bad++;
+                    prev = l;
+                }
+                if (n > BootWalkRules.MaxCornerWaypoints)
+                    bad++;
+            }
+            check(bad == 0, "bootwalk/BW-12", $"{bad} corner waypoints break the cap, the order or MaxAsideM");
+            // a building whose corner reaches past the line to 2.5 m beside the corral point (the slot 13 shape, axis-aligned)
+            var pts = new float2[4];
+            var one = new[] { Box(13f, -45f, 12f, 18f).Grown(BootWalkRules.ObstacleMarginM) };
+            float2 door = new float2(5f, 0f), end = new float2(-3f, -60f);
+            WalkRoute k = BootWalkRules.PlanRoute(door, end, one, 1, new WalkCircle[0], 0, null, pts, out int np, out float len);
+            bool clear = RouteClear(pts, np, one, 1, new WalkCircle[0], 0, out string why);
+            check(BootWalkRules.SegmentHitsBox(door, end, one[0]) && k == WalkRoute.Detour && clear, "bootwalk/BW-12",
+                  $"around a corner next to the corral point: {k}, {np} points, {len:F1} m, {why}");
         }
     }
 }

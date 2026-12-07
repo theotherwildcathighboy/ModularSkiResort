@@ -11,7 +11,11 @@
 // Caps: at most MaxWalkers walk carriers at once, WalkStartsPerPass starts per line pass, a route no longer than MaxVisibleWalkM, and no
 // walk whose route lies farther than CullM from the camera at its start (vanilla draws walkers out to about 540 m: SPIKE-RESULTS Q3).
 // Everything past a cap is the old hidden walk: nothing is lost, only not drawn.
-// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-9).
+// r20 (test slot 13: Corwen's Grand Lodge walk refused, the A-Frame's lot on the line): a lodge lot is walkable ground (forecourt,
+// plaza); the obstacle is the building itself (its meshes in plan, FootprintFromBounds), and the door sits on the building, not on the lot
+// edge. The planner also turns at an obstacle's corner (CornerWaypoints), not only on the fixed offset grid, and a short walk may detour
+// DetourAllowanceM more than MaxDetourShare allows (DetourCapM). The way home (HomeGate) names every refusal, none silent.
+// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-12).
 
 using System;
 using Unity.Mathematics;
@@ -109,6 +113,12 @@ namespace SkiResortMod.Systems
     /// <summary>Why a walk start was refused (the old hidden walk runs instead).</summary>
     public enum WalkRefuse : byte { None = 0, Cap = 1, PassCap = 2, Far = 3, NoRoute = 4, Timing = 5, Off = 6 }
 
+    /// <summary>r20: why a rider leaving its corral keeps the hidden way home (BootWalkRules.HomeGate). None = it walks home.</summary>
+    public enum HomeRefuse : byte { None = 0, Off = 1, NotDay = 2, NoLodge = 3, NotInLine = 4, Hidden = 5, NoRoute = 6, Late = 7 }
+
+    /// <summary>r20: the first thing on the straight line that refused a route (the Mod.log line names it).</summary>
+    public enum WalkBlock : byte { None = 0, Building = 1, Tower = 2, Water = 3, Grade = 4 }
+
     public static class BootWalkRules
     {
         /// <summary>Walking pace: the hidden walk's own (SkiLiftDayRules.WalkMps), so a walk of the same length takes the same frames.</summary>
@@ -156,6 +166,26 @@ namespace SkiResortMod.Systems
         public const float MaxTurnDeg = 50f;
         public const float MaxDetourShare = 1.35f;
 
+        /// <summary>r20: a short walk may detour this much more than MaxDetourShare allows (m): around one building beside a lift, a
+        /// 56 m walk may come out 90 m. The timing gate (TimingOk, EndsBy) still keeps every shown walk within 5 % of the hidden one.</summary>
+        public const float DetourAllowanceM = 40f;
+
+        /// <summary>r20: an obstacle corner waypoint stands this far past the (grown) corner on both axes (m), so a leg along the face
+        /// passes it clear.</summary>
+        public const float CornerPadM = 0.5f;
+
+        /// <summary>r20: corner waypoints tried per route, the nearest to the straight line first (bounds the two-corner search).</summary>
+        public const int MaxCornerWaypoints = 48;
+
+        /// <summary>r20: no waypoint (grid or corner) lies farther than this from the straight line (m): the largest grid offset. The
+        /// system collects obstacles around the line with more than this margin, so every leg of a route stays among known obstacles.</summary>
+        public const float MaxAsideM = 50f;
+
+        /// <summary>r20: the longest route (m) allowed for a straight line of <paramref name="straightM"/>: MaxDetourShare x it or
+        /// DetourAllowanceM more, whichever is longer, never past MaxVisibleWalkM.</summary>
+        public static float DetourCapM(float straightM) =>
+            math.min(MaxVisibleWalkM, math.max(straightM * MaxDetourShare, straightM + DetourAllowanceM));
+
         /// <summary>Water and grade samples along a leg every this many meters; wet at this depth (m); no walk up or down a grade over MaxGrade.</summary>
         public const float SampleStepM = 4f;
         public const float WetDepthM = 0.25f;
@@ -185,16 +215,24 @@ namespace SkiResortMod.Systems
         public static readonly float3 BoardCarryOffset = new float3(0.3f, 0.95f, 0.05f);
         public const float BoardCarryPitchDeg = 12f, BoardCarryRollDeg = 90f;
 
+        /// <summary>r20 option (test slot 13: on the shoulder the skis float beside the head, the vanilla walk clip lets the arm hang): the
+        /// skis in the right hand at the side, the "suitcase" carry. The pair on edge, the bindings (the mesh origin) at the hanging hand
+        /// (outside the thigh, at an adult's wrist height), tips forward and a little up. The clip's arm swings about the hand's mean place:
+        /// the slot judges whether that reads. Dev switch only (bridge op skier walk "carry"), shoulder stays the default.</summary>
+        public static readonly float3 SkisHandOffset = new float3(0.27f, 0.78f, 0.02f);
+        public const float SkisHandPitchDeg = -8f, SkisHandRollDeg = 90f;
+
         /// <summary>The gear's rotation in the body frame: rolled on edge, then pitched nose-down (quaternion.RotateX: +z goes down).
-        /// <paramref name="meshYawRad"/>: the board mesh's own yaw against the ski frame (SkiCarrierRules.BoardMeshYawRad), 0 for skis.</summary>
-        public static quaternion CarryRotation(bool board, float meshYawRad)
+        /// <paramref name="meshYawRad"/>: the board mesh's own yaw against the ski frame (SkiCarrierRules.BoardMeshYawRad), 0 for skis.
+        /// <paramref name="hand"/>: the r20 hand carry for skis (a board stays under the arm).</summary>
+        public static quaternion CarryRotation(bool board, float meshYawRad, bool hand = false)
         {
-            float pitch = math.radians(board ? BoardCarryPitchDeg : SkisCarryPitchDeg);
-            float roll = math.radians(board ? BoardCarryRollDeg : SkisCarryRollDeg);
+            float pitch = math.radians(board ? BoardCarryPitchDeg : hand ? SkisHandPitchDeg : SkisCarryPitchDeg);
+            float roll = math.radians(board ? BoardCarryRollDeg : hand ? SkisHandRollDeg : SkisCarryRollDeg);
             return math.mul(quaternion.RotateX(pitch), math.mul(quaternion.RotateZ(roll), quaternion.RotateY(meshYawRad)));
         }
 
-        public static float3 CarryOffset(bool board) => board ? BoardCarryOffset : SkisCarryOffset;
+        public static float3 CarryOffset(bool board, bool hand = false) => board ? BoardCarryOffset : hand ? SkisHandOffset : SkisCarryOffset;
 
         /// <summary>The carry height by the citizen's age (vanilla CitizenAge: 0 child, 1 teen, 2 adult, 3 elderly): a child's shoulder is
         /// lower. An estimate from the vanilla body sizes; the slot judges it.</summary>
@@ -272,6 +310,29 @@ namespace SkiResortMod.Systems
             return WalkRefuse.None;
         }
 
+        /// <summary>r20: the way home's start gate (SkiRiderSystem.TryHomeWalk), in its order: the hooks armed, a day rider, its lodge
+        /// standing, standing in its line (state Line), drawn (not hidden past the visible slots), a route from the lodge door to this corral
+        /// (<paramref name="routeM"/> below 0 = none: the same lodge / base pair as the morning walk, walked backward), and the route's
+        /// walk within MaxLateShare of the hidden way home (<paramref name="hiddenFrames"/>). Every refusal is counted by its reason.</summary>
+        public static HomeRefuse HomeGate(bool hooks, bool day, bool lodgeLive, bool inLine, bool hidden, float routeM, uint hiddenFrames)
+        {
+            if (!hooks)
+                return HomeRefuse.Off;
+            if (!day)
+                return HomeRefuse.NotDay;
+            if (!lodgeLive)
+                return HomeRefuse.NoLodge;
+            if (!inLine)
+                return HomeRefuse.NotInLine;
+            if (hidden)
+                return HomeRefuse.Hidden;
+            if (routeM < 0f)
+                return HomeRefuse.NoRoute;
+            if (!TimingOk(WalkFrames(routeM), hiddenFrames))
+                return HomeRefuse.Late;
+            return HomeRefuse.None;
+        }
+
         /// <summary>The lane of member <paramref name="index"/> of a party, or of a solo walker by its hash (index &lt; 0).</summary>
         public static float LaneOf(int index, uint hash)
         {
@@ -297,6 +358,15 @@ namespace SkiResortMod.Systems
             float2 exit = lodge.Center + dir * math.min(tr, tf);
             float2 normal = tr <= tf ? lodge.Right * math.sign(math.dot(dir, lodge.Right)) : lodge.Forward * math.sign(math.dot(dir, lodge.Forward));
             return exit + normal * DoorMarginM;
+        }
+
+        /// <summary>r20: a building in plan from bounds in its own frame (x along <paramref name="right"/>, y along
+        /// <paramref name="forward"/>; the union of its meshes): the box's center moves to the bounds' middle. Each half at least 0.5 m.</summary>
+        public static WalkBox FootprintFromBounds(float2 position, float2 right, float2 forward, float2 localMin, float2 localMax)
+        {
+            float2 mid = (localMin + localMax) * 0.5f;
+            float2 half = math.max(new float2(0.5f), (localMax - localMin) * 0.5f);
+            return new WalkBox(position + right * mid.x + forward * mid.y, right, forward, half);
         }
 
         public static bool InBox(float2 p, in WalkBox b)
@@ -372,11 +442,12 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------ the route
 
         /// <summary>Plans the route from <paramref name="start"/> (the lodge door) to <paramref name="end"/> (the corral point): the straight
-        /// line when it is clear, else the shortest clear detour through one waypoint (DetourShares x DetourOffsetsM, both sides) or two
-        /// (a bypass on one side at a PairShares pair, any two offsets), each turn at most MaxTurnDeg and the whole at most MaxDetourShare x the straight
-        /// line. Clear: no leg crosses a box or a circle and <paramref name="legBlocked"/> (water, grade; null = none) passes every leg. A
-        /// start or end inside an obstacle makes that obstacle the caller's to drop (it is never avoidable). The route goes to
-        /// <paramref name="pts"/> (at least 4 slots), its point count to <paramref name="count"/>, its length to <paramref name="length"/>.</summary>
+        /// line when it is clear, else the shortest clear detour through one waypoint (DetourShares x DetourOffsetsM, both sides, or an
+        /// obstacle corner) or two (a bypass on one side at a PairShares pair, any two offsets; or two obstacle corners), each turn at most
+        /// MaxTurnDeg and the whole at most DetourCapM of the straight line. Clear: no leg crosses a box or a circle and
+        /// <paramref name="legBlocked"/> (water, grade; null = none) passes every leg. A start or end inside an obstacle makes that obstacle
+        /// the caller's to drop (it is never avoidable). The route goes to <paramref name="pts"/> (at least 4 slots), its point count to
+        /// <paramref name="count"/>, its length to <paramref name="length"/>.</summary>
         public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
             Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length)
         {
@@ -398,7 +469,44 @@ namespace SkiResortMod.Systems
             float best = float.MaxValue;
             float2 b1 = default, b2 = default;
             int bestN = 0;
-            float cap = math.min(MaxVisibleWalkM, straight * MaxDetourShare);
+            float cap = DetourCapM(straight);
+            // r20: around a building's corner first (the natural way round), then the offset grid
+            float2[] corners = s_Corners;
+            int nCorners = CornerWaypoints(start, end, cap, boxes, nBoxes, corners);
+            for (int i = 0; i < nCorners; i++)
+            {
+                float2 w = corners[i];
+                float len = math.distance(start, w) + math.distance(w, end);
+                if (len >= best || len > cap || TurnDeg(start, w, end) > MaxTurnDeg)
+                    continue;
+                if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, legBlocked) || !LegClear(w, end, boxes, nBoxes, circles, nCircles, legBlocked))
+                    continue;
+                best = len;
+                b1 = w;
+                bestN = 1;
+            }
+            for (int i = 0; i < nCorners; i++)
+            {
+                float2 w1 = corners[i];
+                float l1 = math.distance(start, w1);
+                for (int j = 0; j < nCorners; j++)
+                {
+                    if (j == i)
+                        continue;
+                    float2 w2 = corners[j];
+                    float len = l1 + math.distance(w1, w2) + math.distance(w2, end);
+                    if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
+                        continue;
+                    if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, legBlocked) ||
+                        !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, legBlocked) ||
+                        !LegClear(w2, end, boxes, nBoxes, circles, nCircles, legBlocked))
+                        continue;
+                    best = len;
+                    b1 = w1;
+                    b2 = w2;
+                    bestN = 2;
+                }
+            }
             // one waypoint
             foreach (float share in DetourShares)
                 foreach (float off in DetourOffsetsM)
@@ -457,6 +565,77 @@ namespace SkiResortMod.Systems
                 if (SegmentHitsCircle(a, b, circles[i]))
                     return false;
             return legBlocked == null || !legBlocked(a, b);
+        }
+
+        // PlanRoute's scratch (main thread and host only: never from a job)
+        private static readonly float2[] s_Corners = new float2[MaxCornerWaypoints];
+        private static readonly float[] s_CornerLens = new float[MaxCornerWaypoints];
+
+        /// <summary>r20: the corner waypoints of the boxes: each corner pushed CornerPadM past the box on both of its axes, kept when a
+        /// walk through it fits <paramref name="cap"/>, at most MaxCornerWaypoints, the shortest walks through them first. Written to
+        /// <paramref name="corners"/>; returns the count.</summary>
+        public static int CornerWaypoints(float2 start, float2 end, float cap, WalkBox[] boxes, int nBoxes, float2[] corners)
+        {
+            int n = 0;
+            int max = math.min(corners.Length, MaxCornerWaypoints);
+            float[] lens = s_CornerLens;
+            for (int b = 0; b < nBoxes; b++)
+            {
+                WalkBox box = boxes[b];
+                float2 hx = box.Right * (box.Half.x + CornerPadM), hz = box.Forward * (box.Half.y + CornerPadM);
+                for (int k = 0; k < 4; k++)
+                {
+                    float2 w = box.Center + ((k & 1) == 0 ? hx : -hx) + ((k & 2) == 0 ? hz : -hz);
+                    float len = math.distance(start, w) + math.distance(w, end);
+                    if (len > cap || DistanceToSegment(w, start, end) > MaxAsideM)
+                        continue;   // within MaxAsideM of the line: the route stays inside the obstacle search (SkiCarrierSystem)
+                    // insertion into the sorted list (shortest first); full: drop the longest
+                    if (n == max && len >= lens[n - 1])
+                        continue;
+                    int at = n < max ? n++ : n - 1;
+                    while (at > 0 && lens[at - 1] > len)
+                    {
+                        lens[at] = lens[at - 1];
+                        corners[at] = corners[at - 1];
+                        at--;
+                    }
+                    lens[at] = len;
+                    corners[at] = w;
+                }
+            }
+            return n;
+        }
+
+        /// <summary>r20: what the leg a-b crosses first (the obstacle nearest <paramref name="a"/> along it): a box (Building, its index
+        /// in <paramref name="index"/>), a circle (Tower), or None (then the caller's water / grade test refused it).</summary>
+        public static WalkBlock FirstBlock(float2 a, float2 b, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles, out int index)
+        {
+            index = -1;
+            WalkBlock kind = WalkBlock.None;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < nBoxes; i++)
+                if (SegmentHitsBox(a, b, boxes[i]))
+                {
+                    float d = DistanceToSegment(boxes[i].Center, a, b) + math.distance(a, boxes[i].Center);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        index = i;
+                        kind = WalkBlock.Building;
+                    }
+                }
+            for (int i = 0; i < nCircles; i++)
+                if (SegmentHitsCircle(a, b, circles[i]))
+                {
+                    float d = DistanceToSegment(circles[i].Center, a, b) + math.distance(a, circles[i].Center);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        index = i;
+                        kind = WalkBlock.Tower;
+                    }
+                }
+            return kind;
         }
 
         /// <summary>Sample points of a leg every SampleStepM, both ends included (the water and grade checks).</summary>

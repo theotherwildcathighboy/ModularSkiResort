@@ -105,6 +105,10 @@ namespace SkiTestBridge
                     {
                         // r18 the boot walk: {"on": true|false} switches it for the load (absent = unchanged); the walkers, routes and the
                         // walk clip pass (SkiRiderComposeSystem.DevWalkDiag). Pose rows of the walkers: skier poseread activity Standing.
+                        // r20: {"carry": "hand" | "shoulder"} switches the skis' carry for the load (the A/B of test slot 14)
+                        string carry = (string)args["carry"];
+                        if (carry != null)
+                            CarrierCall("DevWalkCarry", carry);
                         JObject r = JObject.Parse((string)CarrierCall("DevBootWalk", (bool?)args["on"]));
                         Type composeType = AppDomain.CurrentDomain.GetAssemblies().Select(x => x.GetType("SkiResortMod.Systems.SkiRiderComposeSystem")).FirstOrDefault(t => t != null);
                         object compose = composeType == null ? null : World.GetExistingSystemManaged(composeType);
