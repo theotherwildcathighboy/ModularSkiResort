@@ -384,6 +384,8 @@ namespace TrailBatch
                 ("200 m x 30 m, a 60 m slide", TrailRules.Line(float2.zero, new float2(0f, 200f), 30f), new float2(80f, 140f), 31u),
                 ("300 m x 45 m, a 90 m slide", TrailRules.Line(float2.zero, new float2(0f, 300f), 45f), new float2(120f, 210f), 32u),
                 ("120 m x 18 m, a 30 m slide", TrailRules.Line(float2.zero, new float2(0f, 120f), 18f), new float2(50f, 80f), 33u),
+                // slot 12's Snow Squall: 65 m wide, a 26 m slide (142-168 m), wider than long
+                ("250 m x 65 m, a 26 m slide (Snow Squall)", TrailRules.Line(float2.zero, new float2(0f, 250f), 65f), new float2(142f, 168f), 34u),
             };
             foreach ((string name, TrailShape s, float2 span, uint seed) in cases)
             {
@@ -395,11 +397,14 @@ namespace TrailBatch
                     debrisPts.Add(p.Xz[i]);
                 float minIn = float.MaxValue, maxIn = 0f;
                 int nearWall = 0;
+                // the sides: away from the head and from the toe's pull-back at the walls (DebrisSpan)
+                float toeBack = math.min(TrailRibbonRules.DebrisToeBackShare * half, TrailRibbonRules.DebrisToeBackSpanShare * (span.y - span.x));
+                float sideTo = span.y - 2f - toeBack;
                 foreach (float2 q in debrisPts)
                 {
                     float d = TrailRibbonRules.DebrisDistance(q.y, q.x, half, span, seed);
                     float inset = half - math.abs(q.x);
-                    if (q.y > span.x + 6f && q.y < span.y - 2f)   // the sides (away from the head and the toe)
+                    if (q.y > span.x + 6f && q.y < sideTo)   // the sides (away from the head and the toe)
                     {
                         minIn = math.min(minIn, inset);
                         maxIn = math.max(maxIn, inset);
@@ -420,7 +425,7 @@ namespace TrailBatch
                 int straight = 0, windows = 0;
                 foreach (int sgn in new[] { -1, 1 })
                 {
-                    var side = debrisPts.Where(q => q.x * sgn > 0f && q.y > span.x + 6f && q.y < span.y - 2f).OrderBy(q => q.y).ToList();
+                    var side = debrisPts.Where(q => q.x * sgn > 0f && q.y > span.x + 6f && q.y < sideTo).OrderBy(q => q.y).ToList();
                     for (int i = 0; i < side.Count; i++)
                     {
                         int j = i;
@@ -459,6 +464,8 @@ namespace TrailBatch
                 RibbonPlan longP = TrailRibbonRules.Lay(TrailRules.Line(float2.zero, new float2(0f, 150f), 30f), _ => Seg(1f), null, 6u, new float2(40f, 110f));
                 LitPng(Path.Combine(dir, "r19-debris-lit-long.png"), longP, 6f, 1);
                 PlanPng(Path.Combine(dir, "r19-debris-plan.png"), longP, 6f, null, null);
+                RibbonPlan squall = TrailRibbonRules.Lay(TrailRules.Line(float2.zero, new float2(0f, 250f), 65f), _ => Seg(1f), null, 34u, new float2(142f, 168f));
+                PlanPng(Path.Combine(dir, "r19-debris-snowsquall-plan.png"), squall, 4f, null, null);
             }
         }
 

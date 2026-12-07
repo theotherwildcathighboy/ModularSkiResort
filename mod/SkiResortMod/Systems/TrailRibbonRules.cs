@@ -42,7 +42,8 @@
 // is read at the jittered vertex position, so the jitter never shows in an edge. Host gates: TB-R12g.
 // r19 (test slot 12): the debris filled the trail wall to wall, so it was cut straight under a neighbor ribbon and read as a pasted
 // patch. Its sides now wave DebrisSideMinM..DebrisSideMaxInsetM inside the walls (DebrisSide: two seeded waves, never a straight run)
-// and meet the head and toe through a smooth minimum (DebrisRoundM): an irregular round blob; the head stays ragged. Ends: each end of
+// and meet the head and toe through a smooth minimum (DebrisRoundM): an irregular round blob; the head stays ragged. The toe pulls
+// back toward the walls (DebrisToeBackShare), so a slide wider than it is long ends on a lobe. Ends: each end of
 // a trail is a half circle of the end's half width (EndCapRadius, EndCap), drawn inside the trail's square end so no unfelled tree
 // stands in it (the felling footprint, RunSourceRules.TrailRing, keeps square ends). Host gates: TB-R12h, TB-R14, TB-R15.
 
@@ -140,6 +141,7 @@ namespace SkiResortMod.Systems
         public const float DebrisSideMinM = 1.5f, DebrisSideMaxInsetM = 4.5f;  // r19: the debris sides stay this far inside the walls (DebrisSide)
         public const float DebrisSideWobbleM = 22f;    // r19: the sides' long wave along the spine (the short one is 0.55 of it)
         public const float DebrisSideHalfShare = 0.3f; // r19: a side inset never takes more than this share of the half width
+        public const float DebrisToeBackShare = 0.25f, DebrisToeBackSpanShare = 0.35f;   // r19: the toe's pull-back at the walls (DebrisSpan)
         public const float DebrisRoundM = 5f;          // r19: where the toe or the head meets a side the outline rounds over about this
 
         /// <summary>The column count for a trail whose widest point is <paramref name="maxWidthM"/>.</summary>
@@ -355,13 +357,16 @@ namespace SkiResortMod.Systems
 
         /// <summary>A slide's span ends at offset <paramref name="offM"/> across a trail of half width <paramref name="halfM"/> (m along
         /// the spine): a tongue (the toe runs 1 to DebrisTongueRows rows past debris.y in the middle, a round lobe), the head ragged
-        /// inward at the walls (0.5-2 rows past debris.x); both wobble by smooth noise across the trail (DebrisEdgeWobbleM).</summary>
+        /// inward at the walls (0.5-2 rows past debris.x); both wobble by smooth noise across the trail (DebrisEdgeWobbleM). r19: the toe also
+        /// pulls back toward the walls by up to DebrisToeBackShare of the half width (at most DebrisToeBackSpanShare of the span), so a wide
+        /// short slide ends on a lobe, not on a straight line across the trail.</summary>
         public static void DebrisSpan(float offM, float halfM, float2 debris, uint seed, out float from, out float to)
         {
             float x = math.clamp(offM / math.max(halfM, 1e-3f), -1f, 1f);
             float tongue = 1f - x * x;   // r17: a round lobe (was 1 - |x|, a pointed tip)
             float nTo = Noise1(offM / DebrisEdgeWobbleM + 17.3f, seed ^ 0xD3B15u), nFrom = Noise1(offM / DebrisEdgeWobbleM + 41.7f, seed ^ 0xD3B16u);
-            to = debris.y + tongue * (1f + (DebrisTongueRows - 1f) * nTo) * RowStepM;
+            float back = math.min(DebrisToeBackShare * halfM, DebrisToeBackSpanShare * math.max(0f, debris.y - debris.x));
+            to = debris.y + tongue * (1f + (DebrisTongueRows - 1f) * nTo) * RowStepM - (1f - tongue) * back * (0.6f + 0.4f * nTo);
             from = debris.x + (1f - tongue) * (0.5f + 1.5f * nFrom) * RowStepM;
         }
 
