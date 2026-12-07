@@ -15,7 +15,14 @@
 // plaza); the obstacle is the building itself (its meshes in plan, FootprintFromBounds), and the door sits on the building, not on the lot
 // edge. The planner also turns at an obstacle's corner (CornerWaypoints), not only on the fixed offset grid, and a short walk may detour
 // DetourAllowanceM more than MaxDetourShare allows (DetourCapM). The way home (HomeGate) names every refusal, none silent.
-// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-12).
+// r22 (test slot 14): roads are obstacles with a crossing allowance (WalkRoad: a road edge's centerline pieces, the roadway half width,
+// the sidewalks' middle). A leg never runs along or inside a roadway; it crosses one only within CrossSkewDeg of a right angle with both
+// ends outside (LegRoadsOk). With roads in the way, CrossingPlan crosses square from sidewalk to sidewalk (the curb points), or on a
+// vanilla crosswalk (WalkCrossing) when that is at most CrosswalkPreferM longer; a highway (Curb 0) is never crossed. Starts per door
+// and lane are StartGapS apart (StartDelayFrames: a later walker waits at the door, StartS below 0) and the lane grows over
+// LaneTaperInM, so a party fans out side by side at once. The carries turn the top sheet outward (the base is fixed black). HomeExit names
+// a day rider's exit path (the home walk's counters).
+// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15).
 
 using System;
 using Unity.Mathematics;
@@ -52,11 +59,52 @@ namespace SkiResortMod.Systems
         }
     }
 
+    /// <summary>r22: a road in plan for the walk planner: one straight piece of a road edge's centerline (A -> B), the roadway's half
+    /// width (Half: no walk runs inside it) and the crossing point's distance from the centerline (Curb: the sidewalk's middle, where a
+    /// walker steps off to cross).</summary>
+    public struct WalkRoad
+    {
+        public float2 A, B;
+        public float Half, Curb;
+
+        public WalkRoad(float2 a, float2 b, float half, float curb)
+        {
+            A = a;
+            B = b;
+            Half = half;
+            Curb = curb;
+        }
+
+        /// <summary>The roadway of this piece as a box (no end caps: the next piece of the same road continues it).</summary>
+        public WalkBox Strip
+        {
+            get
+            {
+                float2 d = B - A;
+                float len = math.length(d);
+                float2 f = len > 1e-4f ? d / len : new float2(0f, 1f);
+                return new WalkBox((A + B) * 0.5f, new float2(f.y, -f.x), f, new float2(Half, len * 0.5f));
+            }
+        }
+    }
+
+    /// <summary>r22: a vanilla crosswalk in plan (a node's pedestrian lane with PedestrianLaneFlags.Crosswalk: from sidewalk to sidewalk).</summary>
+    public struct WalkCrossing
+    {
+        public float2 A, B;
+
+        public WalkCrossing(float2 a, float2 b)
+        {
+            A = a;
+            B = b;
+        }
+    }
+
     /// <summary>A walk polyline in plan: up to MaxPoints points, its length and the walker's lane (a sideways offset, meters).</summary>
     public struct WalkPath
     {
-        public const int MaxPoints = 6;
-        public float2 P0, P1, P2, P3, P4, P5;
+        public const int MaxPoints = 8;   // r22: 6 -> 8 (a road crossing adds two curb points)
+        public float2 P0, P1, P2, P3, P4, P5, P6, P7;
         public int Count;
         public float Length;
         public float Lane;
@@ -70,7 +118,9 @@ namespace SkiResortMod.Systems
                 case 2: return P2;
                 case 3: return P3;
                 case 4: return P4;
-                default: return P5;
+                case 5: return P5;
+                case 6: return P6;
+                default: return P7;
             }
         }
 
@@ -83,7 +133,9 @@ namespace SkiResortMod.Systems
                 case 2: P2 = p; break;
                 case 3: P3 = p; break;
                 case 4: P4 = p; break;
-                default: P5 = p; break;
+                case 5: P5 = p; break;
+                case 6: P6 = p; break;
+                default: P7 = p; break;
             }
         }
 
@@ -107,8 +159,9 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>What a route plan found. Straight and Detour are walkable.</summary>
-    public enum WalkRoute : byte { Straight = 0, Detour = 1, Blocked = 2, TooLong = 3, NoDoor = 4 }
+    /// <summary>What a route plan found. Straight, Detour and Crossing (r22: over a road at a right angle, or on a vanilla crosswalk) are
+    /// walkable.</summary>
+    public enum WalkRoute : byte { Straight = 0, Detour = 1, Blocked = 2, TooLong = 3, NoDoor = 4, Crossing = 5 }
 
     /// <summary>Why a walk start was refused (the old hidden walk runs instead).</summary>
     public enum WalkRefuse : byte { None = 0, Cap = 1, PassCap = 2, Far = 3, NoRoute = 4, Timing = 5, Off = 6 }
@@ -117,7 +170,13 @@ namespace SkiResortMod.Systems
     public enum HomeRefuse : byte { None = 0, Off = 1, NotDay = 2, NoLodge = 3, NotInLine = 4, Hidden = 5, NoRoute = 6, Late = 7 }
 
     /// <summary>r20: the first thing on the straight line that refused a route (the Mod.log line names it).</summary>
-    public enum WalkBlock : byte { None = 0, Building = 1, Tower = 2, Water = 3, Grade = 4 }
+    public enum WalkBlock : byte { None = 0, Building = 1, Tower = 2, Water = 3, Grade = 4, Road = 5 }
+
+    /// <summary>r22: how a day rider's day ended (the home walk's exit paths, each counted: "0 home walks" is never silent).
+    /// Line = StartLeaving from a corral; Top = at a lift top with no ski carrier (hidden run down, then the base); Base = a solo skier's
+    /// run ending at a lift base; Party = a family released together at its base; RunEnd = released where its run ended (no lift base
+    /// there, or the walk refused); Lunch = home from a lunch seat.</summary>
+    public enum HomeExit : byte { Line = 0, Top = 1, Base = 2, Party = 3, RunEnd = 4, Lunch = 5 }
 
     public static class BootWalkRules
     {
@@ -200,27 +259,62 @@ namespace SkiResortMod.Systems
         /// <summary>Lanes across the route (m): family members walk side by side, solo walkers spread by their hash.</summary>
         public static readonly float[] LaneOffsetsM = { 0f, 0.7f, -0.7f, 1.4f, -1.4f };
 
-        /// <summary>The lane offset grows from 0 over this distance after the door and shrinks to 0 over it before the end (m): a family
-        /// steps out of one door and joins the line in single file.</summary>
+        /// <summary>The lane offset shrinks to 0 over this distance before the end (m): a family joins the line (or enters the lodge door) in
+        /// single file.</summary>
         public const float LaneTaperM = 4f;
+
+        /// <summary>r22 (test slot 14: seven walkers started together at the same s and only four showed): the lane offset grows from 0 over
+        /// this distance after the start (m), so a party fans out side by side within two steps of the door instead of four meters.</summary>
+        public const float LaneTaperInM = 1.5f;
+
+        /// <summary>r22: walkers that start from one door (a lodge to the line, a corral home) on one lane start at least this many seconds
+        /// apart (sim seconds, FramesPerSecond). A party takes one lane per member and starts together, side by side.</summary>
+        public const float StartGapS = 1.5f;
+
+        /// <summary>r22: the start delay (frames) of a walker on a lane whose last start from this door was at <paramref name="lastStart"/>
+        /// (<paramref name="any"/> false: none yet; a later start already queued counts from its own frame): 0 when StartGapS has passed,
+        /// else the rest of the gap (wrap-safe).</summary>
+        public static uint StartDelayFrames(uint now, uint lastStart, bool any)
+        {
+            if (!any)
+                return 0u;
+            int gap = (int)math.ceil(StartGapS * SkiLiftDayRules.FramesPerSecond);
+            int need = (int)(lastStart - now) + gap;
+            return need > 0 ? (uint)need : 0u;
+        }
+
+        /// <summary>r22: the walk's first s (m): a start <paramref name="delayFrames"/> from now at <paramref name="pace"/> stands at
+        /// -delay x pace (PoseAt poses it at the door; the walk clip starts at s 0).</summary>
+        public static float StartS(uint delayFrames, float pace) => -(delayFrames / (float)SkiLiftDayRules.FramesPerSecond) * pace;
+
+        /// <summary>r22: the lane key of a lane offset (one start slot per lane and door).</summary>
+        public static int LaneKey(float lane) => (int)math.round(lane * 10f);
 
         // ------------------------------------------------------------ the carry (the gear entity in the body frame)
 
-        /// <summary>Skis on the right shoulder: the pair turned on edge (base to base), the bindings (the mesh origin) just behind the
-        /// shoulder, tips forward and down. Offsets in the body frame (x right, y up, z forward), meters; an adult's shoulder.</summary>
+        /// <summary>Skis on the right shoulder: the pair turned on edge, the bindings (the mesh origin) just behind the shoulder, tips forward
+        /// and down. Offsets in the body frame (x right, y up, z forward), meters; an adult's shoulder. r22 (test slot 14: flat black bars
+        /// day and dusk): the roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
+        /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); r18's +90 turned that base outward, the face every side camera sees.</summary>
         public static readonly float3 SkisCarryOffset = new float3(0.2f, 1.47f, -0.12f);
-        public const float SkisCarryPitchDeg = 22f, SkisCarryRollDeg = 90f;
+        public const float SkisCarryPitchDeg = 22f, SkisCarryRollDeg = -90f;
 
-        /// <summary>A snowboard under the right arm: on edge, base outward, nose forward and a little down, at hip height.</summary>
+        /// <summary>A snowboard under the right arm: on edge, nose forward and a little down, at hip height. r22: top sheet outward, as the
+        /// skis (r18 had the base outward).</summary>
         public static readonly float3 BoardCarryOffset = new float3(0.3f, 0.95f, 0.05f);
-        public const float BoardCarryPitchDeg = 12f, BoardCarryRollDeg = 90f;
+        public const float BoardCarryPitchDeg = 12f, BoardCarryRollDeg = -90f;
 
         /// <summary>r20 option (test slot 13: on the shoulder the skis float beside the head, the vanilla walk clip lets the arm hang): the
         /// skis in the right hand at the side, the "suitcase" carry. The pair on edge, the bindings (the mesh origin) at the hanging hand
         /// (outside the thigh, at an adult's wrist height), tips forward and a little up. The clip's arm swings about the hand's mean place:
         /// the slot judges whether that reads. Dev switch only (bridge op skier walk "carry"), shoulder stays the default.</summary>
         public static readonly float3 SkisHandOffset = new float3(0.27f, 0.78f, 0.02f);
-        public const float SkisHandPitchDeg = -8f, SkisHandRollDeg = 90f;
+        public const float SkisHandPitchDeg = -8f, SkisHandRollDeg = -90f;   // r22: top sheet outward (see SkisCarryRollDeg)
+
+        /// <summary>r22: the gear's top-sheet normal (mesh +y) in the body frame under the carry: outward (+x, away from the body) for every
+        /// carry. LiftBatch BW-14 pins it.</summary>
+        public static float3 CarryTopNormal(bool board, float meshYawRad, bool hand = false) =>
+            math.mul(CarryRotation(board, meshYawRad, hand), new float3(0f, 1f, 0f));
 
         /// <summary>The gear's rotation in the body frame: rolled on edge, then pitched nose-down (quaternion.RotateX: +z goes down).
         /// <paramref name="meshYawRad"/>: the board mesh's own yaw against the ski frame (SkiCarrierRules.BoardMeshYawRad), 0 for skis.
@@ -441,6 +535,306 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ the route
 
+        /// <summary>PlanRoute without roads (the r18 / r20 planner; host tests and a world without roads near the line).</summary>
+        public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length) =>
+            PlanRoute(start, end, boxes, nBoxes, circles, nCircles, null, 0, null, 0, legBlocked, pts, out count, out length);
+
+        /// <summary>r22 (test slot 14: the Grand Lodge walk ran about 22 m diagonally inside Lafayette Street): PlanCore with the roads as
+        /// obstacles that allow a crossing. A leg may enter a roadway only to cross it (LegRoadsOk: both ends outside it, within CrossSkewDeg
+        /// of a right angle). When the best plan without a crossing is not straight, the crossing search runs too (CrossingPlan: sidewalk to
+        /// sidewalk at a right angle at the shortest place, or a vanilla crosswalk when its route is at most CrosswalkPreferM longer), and
+        /// the shorter route wins. <paramref name="pts"/> needs at least 6 slots when roads or crosswalks are given.</summary>
+        public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
+            out int count, out float length)
+        {
+            WalkRoute k = PlanCore(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length);
+            if (k == WalkRoute.Straight || k == WalkRoute.TooLong || (nRoads <= 0 && nCrossings <= 0))
+                return k;
+            float2[] cross = s_CrossPts;
+            if (!CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out int cn, out float cl))
+                return k;
+            if (k == WalkRoute.Detour && length <= cl)
+                return k;
+            for (int i = 0; i < cn; i++)
+                pts[i] = cross[i];
+            count = cn;
+            length = cl;
+            return WalkRoute.Crossing;
+        }
+
+        // ------------------------------------------------------------ r22: roads
+
+        /// <summary>A leg may cross a roadway only this close to a right angle (deg off the road's normal).</summary>
+        public const float CrossSkewDeg = 15f;
+
+        /// <summary>The turn allowed at a curb point (deg): a walker on the sidewalk turns square to cross (MaxTurnDeg stays the limit
+        /// everywhere else).</summary>
+        public const float CrossTurnDeg = 120f;
+
+        /// <summary>Crossing places along a road piece every this many meters.</summary>
+        public const float CrossStepM = 4f;
+
+        /// <summary>A vanilla crosswalk is taken when its route is at most this much longer (m) than the shortest crossing elsewhere.</summary>
+        public const float CrosswalkPreferM = 25f;
+
+        /// <summary>The roadway ends this far inside the sidewalk's middle (m): Half = Curb - SidewalkInsetM.</summary>
+        public const float SidewalkInsetM = 0.5f;
+
+        /// <summary>A road without a sidewalk: its crossing points stand this far outside its composition width (m).</summary>
+        public const float NoSidewalkCurbM = 1f;
+
+        /// <summary>A road edge's centerline is cut into straight pieces of at most this length (m).</summary>
+        public const float RoadPieceM = 12f;
+
+        /// <summary>The roadway half width and the crossing offset of a road edge: from the sidewalks' middle (the edge's innermost
+        /// pedestrian lane offset, <paramref name="sidewalkM"/> > 0) or, with none, from the composition width.</summary>
+        public static void RoadWidths(float compositionWidthM, float sidewalkM, out float half, out float curb)
+        {
+            if (sidewalkM > 1f && sidewalkM <= compositionWidthM * 0.5f + 0.01f)
+            {
+                curb = sidewalkM;
+                half = math.max(0.5f, sidewalkM - SidewalkInsetM);
+                return;
+            }
+            half = math.max(0.5f, compositionWidthM * 0.5f);
+            curb = half + NoSidewalkCurbM;
+        }
+
+        /// <summary>The pieces of one road edge's centerline (a polyline of <paramref name="n"/> points), at most RoadPieceM each, written
+        /// from <paramref name="at"/>; trimmed by <paramref name="trimStart"/> / <paramref name="trimEnd"/> meters at a junction (the
+        /// crossing road's roadway, where the crosswalks stand). Returns the count written (stops at the array's end).</summary>
+        public static int RoadPieces(float2[] line, int n, float half, float curb, float trimStart, float trimEnd, WalkRoad[] into, int at)
+        {
+            float total = 0f;
+            for (int i = 1; i < n; i++)
+                total += math.distance(line[i - 1], line[i]);
+            float from = math.max(0f, trimStart), to = total - math.max(0f, trimEnd);
+            if (to - from < 0.5f)
+                return 0;
+            int written = 0;
+            float acc = 0f;
+            for (int i = 1; i < n && at + written < into.Length; i++)
+            {
+                float2 a = line[i - 1], b = line[i];
+                float l = math.distance(a, b);
+                float s0 = math.max(acc, from), s1 = math.min(acc + l, to);
+                if (l > 1e-4f && s1 - s0 > 1e-3f)
+                {
+                    float2 p0 = math.lerp(a, b, (s0 - acc) / l), p1 = math.lerp(a, b, (s1 - acc) / l);
+                    int parts = math.max(1, (int)math.ceil((s1 - s0) / RoadPieceM));
+                    for (int k = 0; k < parts && at + written < into.Length; k++)
+                        into[at + written++] = new WalkRoad(math.lerp(p0, p1, k / (float)parts), math.lerp(p0, p1, (k + 1) / (float)parts), half, curb);
+                }
+                acc += l;
+            }
+            return written;
+        }
+
+        /// <summary>The leg's road rule: it enters no roadway, or crosses it: both ends outside and within CrossSkewDeg of a right angle.
+        /// <paramref name="index"/> = the first piece it breaks (-1 when none).</summary>
+        public static bool LegRoadsOk(float2 a, float2 b, WalkRoad[] roads, int nRoads, out int index)
+        {
+            index = -1;
+            if (roads == null || nRoads <= 0)
+                return true;
+            float2 d = b - a;
+            float len = math.length(d);
+            float2 u = len > 1e-4f ? d / len : float2.zero;
+            float maxAlong = math.sin(math.radians(CrossSkewDeg));
+            for (int i = 0; i < nRoads; i++)
+            {
+                WalkBox s = roads[i].Strip;
+                if (!SegmentHitsBox(a, b, s))
+                    continue;
+                // Curb 0: a highway, never crossed on foot
+                if (roads[i].Curb <= 0f || len < 1e-4f || InBox(a, s) || InBox(b, s) || math.abs(math.dot(u, s.Forward)) > maxAlong)
+                {
+                    index = i;
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>LegClear with the road rule (LegRoadsOk) first.</summary>
+        public static bool LegClear(float2 a, float2 b, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles, WalkRoad[] roads, int nRoads,
+            Func<float2, float2, bool> legBlocked) =>
+            LegRoadsOk(a, b, roads, nRoads, out _) && LegClear(a, b, boxes, nBoxes, circles, nCircles, legBlocked);
+
+        /// <summary>The plan distance between two segments (0 when they cross).</summary>
+        public static float SegmentDistance(float2 a, float2 b, float2 c, float2 d)
+        {
+            float2 r = b - a, s = d - c;
+            float den = r.x * s.y - r.y * s.x;
+            if (math.abs(den) > 1e-9f)
+            {
+                float2 ca = c - a;
+                float t = (ca.x * s.y - ca.y * s.x) / den, u = (ca.x * r.y - ca.y * r.x) / den;
+                if (t >= 0f && t <= 1f && u >= 0f && u <= 1f)
+                    return 0f;
+            }
+            return math.min(math.min(DistanceToSegment(a, c, d), DistanceToSegment(b, c, d)), math.min(DistanceToSegment(c, a, b), DistanceToSegment(d, a, b)));
+        }
+
+        /// <summary>r22: the shortest route that crosses one road square or on a crosswalk: start, [a corner], c1, c2, [a corner], end. c1 /
+        /// c2 are the curb points (the sidewalks' middle) on both sides at a crossing place every CrossStepM along each road piece within
+        /// MaxAsideM of the line that has the start and the end on its two sides, or a crosswalk's ends. The crossing leg itself: square by
+        /// construction (it still passes LegRoadsOk for every other road), a crosswalk's leg is vanilla's own and skips the road rule.
+        /// Turns: at most CrossTurnDeg at c1 / c2, MaxTurnDeg at a corner; the whole within DetourCapM. A crosswalk route wins when it is at
+        /// most CrosswalkPreferM longer than the best mid-block crossing. False when none.</summary>
+        public static bool CrossingPlan(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
+            out int count, out float length)
+        {
+            count = 0;
+            length = 0f;
+            float straight = math.distance(start, end);
+            float cap = DetourCapM(straight);
+            int nCorners = CornerWaypoints(start, end, cap, boxes, nBoxes, s_Corners);
+            var ctx = new CrossCtx
+            {
+                Start = start, End = end, Boxes = boxes, NBoxes = nBoxes, Circles = circles, NCircles = nCircles, Roads = roads, NRoads = nRoads,
+                Blocked = legBlocked, Corners = s_Corners, NCorners = nCorners, Cap = cap,
+            };
+            float bestMid = float.MaxValue, bestX = float.MaxValue;
+            float2[] mid = s_CrossMid, xw = s_CrossX;
+            int nMid = 0, nX = 0;
+            for (int pass = 0; pass < 2; pass++)   // pass 0: straight sub-legs only; pass 1 (none found): one corner on either side
+            {
+                ctx.Corner = pass == 1;
+                for (int i = 0; i < nRoads; i++)
+                {
+                    WalkRoad r = roads[i];
+                    float2 d = r.B - r.A;
+                    float plen = math.length(d);
+                    if (plen < 1e-3f || r.Curb <= 0f || SegmentDistance(r.A, r.B, start, end) > MaxAsideM)
+                        continue;
+                    float2 f = d / plen, nrm = new float2(f.y, -f.x);
+                    int steps = math.max(1, (int)math.ceil(plen / CrossStepM));
+                    for (int k = 0; k <= steps; k++)
+                    {
+                        float2 c = r.A + f * (plen * k / steps);
+                        float ss = math.dot(start - c, nrm), se = math.dot(end - c, nrm);
+                        if (ss * se >= 0f)
+                            continue;   // this road does not run between the start and the end here
+                        float2 c1 = c + nrm * (math.sign(ss) * r.Curb), c2 = c + nrm * (math.sign(se) * r.Curb);
+                        TryCrossing(ref ctx, c1, c2, false, mid, ref nMid, ref bestMid);
+                    }
+                }
+                for (int i = 0; i < nCrossings; i++)
+                {
+                    WalkCrossing x = crossings[i];
+                    bool aFirst = math.distance(start, x.A) + math.distance(x.B, end) <= math.distance(start, x.B) + math.distance(x.A, end);
+                    TryCrossing(ref ctx, aFirst ? x.A : x.B, aFirst ? x.B : x.A, true, xw, ref nX, ref bestX);
+                }
+                if (nMid > 0 || nX > 0)
+                    break;
+            }
+            if (nMid == 0 && nX == 0)
+                return false;
+            bool useX = nX > 0 && (nMid == 0 || bestX <= bestMid + CrosswalkPreferM);
+            float2[] src = useX ? xw : mid;
+            count = useX ? nX : nMid;
+            length = useX ? bestX : bestMid;
+            for (int i = 0; i < count; i++)
+                pts[i] = src[i];
+            return true;
+        }
+
+        private struct CrossCtx
+        {
+            public float2 Start, End;
+            public WalkBox[] Boxes;
+            public int NBoxes;
+            public WalkCircle[] Circles;
+            public int NCircles;
+            public WalkRoad[] Roads;
+            public int NRoads;
+            public Func<float2, float2, bool> Blocked;
+            public float2[] Corners;
+            public int NCorners;
+            public float Cap;
+            public bool Corner;
+        }
+
+        /// <summary>One crossing c1 -> c2 between ctx.Start and ctx.End: the best sub-route on each side (straight, or with ctx.Corner one
+        /// corner waypoint), kept in <paramref name="best"/> when shorter.</summary>
+        private static void TryCrossing(ref CrossCtx ctx, float2 c1, float2 c2, bool crosswalk, float2[] best, ref int bestN, ref float bestLen)
+        {
+            float cross = math.distance(c1, c2);
+            float lower = math.distance(ctx.Start, c1) + cross + math.distance(c2, ctx.End);
+            if (lower >= bestLen || lower > ctx.Cap)
+                return;
+            bool crossOk = crosswalk
+                ? LegClear(c1, c2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Blocked)
+                : LegClear(c1, c2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked);
+            if (!crossOk)
+                return;
+            if (!SubRoute(ref ctx, ctx.Start, c1, c2, true, out bool w1, out float2 p1, out float l1))
+                return;
+            if (l1 + cross + math.distance(c2, ctx.End) >= bestLen)
+                return;
+            if (!SubRoute(ref ctx, ctx.End, c2, c1, false, out bool w2, out float2 p2, out float l2))
+                return;
+            float len = l1 + cross + l2;
+            if (len >= bestLen || len > ctx.Cap)
+                return;
+            int n = 0;
+            best[n++] = ctx.Start;
+            if (w1)
+                best[n++] = p1;
+            best[n++] = c1;
+            best[n++] = c2;
+            if (w2)
+                best[n++] = p2;
+            best[n++] = ctx.End;
+            bestN = n;
+            bestLen = len;
+        }
+
+        /// <summary>The shortest clear way between <paramref name="far"/> (the route's start or end) and the curb point
+        /// <paramref name="curb"/> whose other curb point is <paramref name="other"/>: straight, else (ctx.Corner) through one corner
+        /// waypoint. <paramref name="outbound"/>: walked far -> curb (the start side), else curb -> far. The turn at the curb point is at
+        /// most CrossTurnDeg, at the corner MaxTurnDeg.</summary>
+        private static bool SubRoute(ref CrossCtx ctx, float2 far, float2 curb, float2 other, bool outbound, out bool via, out float2 w, out float len)
+        {
+            via = false;
+            w = default;
+            len = float.MaxValue;
+            float2 a0 = outbound ? far : curb, a1 = outbound ? curb : far;
+            float turn = outbound ? TurnDeg(far, curb, other) : TurnDeg(other, curb, far);
+            if (turn <= CrossTurnDeg && LegClear(a0, a1, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked))
+            {
+                len = math.distance(far, curb);
+                return true;
+            }
+            if (!ctx.Corner)
+                return false;
+            for (int i = 0; i < ctx.NCorners; i++)
+            {
+                float2 c = ctx.Corners[i];
+                float l = math.distance(far, c) + math.distance(c, curb);
+                if (l >= len)
+                    continue;
+                float tc = outbound ? TurnDeg(c, curb, other) : TurnDeg(other, curb, c);
+                float tw = outbound ? TurnDeg(far, c, curb) : TurnDeg(curb, c, far);
+                if (tc > CrossTurnDeg || tw > MaxTurnDeg)
+                    continue;
+                float2 b0 = outbound ? far : curb, b2 = outbound ? curb : far;
+                if (!LegClear(b0, c, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked) ||
+                    !LegClear(c, b2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked))
+                    continue;
+                len = l;
+                w = c;
+                via = true;
+            }
+            return via;
+        }
+
+        private static readonly float2[] s_CrossPts = new float2[8], s_CrossMid = new float2[8], s_CrossX = new float2[8];
+
         /// <summary>Plans the route from <paramref name="start"/> (the lodge door) to <paramref name="end"/> (the corral point): the straight
         /// line when it is clear, else the shortest clear detour through one waypoint (DetourShares x DetourOffsetsM, both sides, or an
         /// obstacle corner) or two (a bypass on one side at a PairShares pair, any two offsets; or two obstacle corners), each turn at most
@@ -448,15 +842,15 @@ namespace SkiResortMod.Systems
         /// <paramref name="legBlocked"/> (water, grade; null = none) passes every leg. A start or end inside an obstacle makes that obstacle
         /// the caller's to drop (it is never avoidable). The route goes to <paramref name="pts"/> (at least 4 slots), its point count to
         /// <paramref name="count"/>, its length to <paramref name="length"/>.</summary>
-        public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
-            Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length)
+        private static WalkRoute PlanCore(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length)
         {
             count = 0;
             length = 0f;
             float straight = math.distance(start, end);
             if (straight > MaxVisibleWalkM)
                 return WalkRoute.TooLong;
-            if (LegClear(start, end, boxes, nBoxes, circles, nCircles, legBlocked))
+            if (LegClear(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
             {
                 pts[0] = start;
                 pts[1] = end;
@@ -479,7 +873,7 @@ namespace SkiResortMod.Systems
                 float len = math.distance(start, w) + math.distance(w, end);
                 if (len >= best || len > cap || TurnDeg(start, w, end) > MaxTurnDeg)
                     continue;
-                if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, legBlocked) || !LegClear(w, end, boxes, nBoxes, circles, nCircles, legBlocked))
+                if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) || !LegClear(w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                     continue;
                 best = len;
                 b1 = w;
@@ -497,9 +891,9 @@ namespace SkiResortMod.Systems
                     float len = l1 + math.distance(w1, w2) + math.distance(w2, end);
                     if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
                         continue;
-                    if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, legBlocked) ||
-                        !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, legBlocked) ||
-                        !LegClear(w2, end, boxes, nBoxes, circles, nCircles, legBlocked))
+                    if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                        !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                        !LegClear(w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                         continue;
                     best = len;
                     b1 = w1;
@@ -516,8 +910,8 @@ namespace SkiResortMod.Systems
                         float len = math.distance(start, w) + math.distance(w, end);
                         if (len >= best || len > cap || TurnDeg(start, w, end) > MaxTurnDeg)
                             continue;
-                        if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, legBlocked) ||
-                            !LegClear(w, end, boxes, nBoxes, circles, nCircles, legBlocked))
+                        if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                            !LegClear(w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                             continue;
                         best = len;
                         b1 = w;
@@ -534,9 +928,9 @@ namespace SkiResortMod.Systems
                             float len = math.distance(start, w1) + math.distance(w1, w2) + math.distance(w2, end);
                             if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
                                 continue;
-                            if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, legBlocked) ||
-                                !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, legBlocked) ||
-                                !LegClear(w2, end, boxes, nBoxes, circles, nCircles, legBlocked))
+                            if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                                !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                                !LegClear(w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                                 continue;
                             best = len;
                             b1 = w1;
@@ -647,7 +1041,9 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------ the pose
 
         /// <summary>The walker's plan position and heading at <paramref name="s"/> meters along the path, offset sideways by the path's
-        /// lane (to the right of the heading). The heading turns smoothly over CornerBlendM before and after each waypoint.</summary>
+        /// lane (to the right of the heading; grown over LaneTaperInM after the start, shrunk over LaneTaperM before the end). The heading
+        /// turns smoothly over CornerBlendM before and after each waypoint. An s below 0 (r22: a staggered start waiting at the door) poses
+        /// at the start.</summary>
         public static void PoseAt(in WalkPath path, float s, out float2 position, out float2 heading)
         {
             if (path.Count < 2)
@@ -688,7 +1084,7 @@ namespace SkiResortMod.Systems
                 h = math.normalizesafe(math.lerp(next, dir, 0.5f + 0.5f * left / CornerBlendM), dir);
             }
             heading = h;
-            float lane = path.Lane * math.saturate(s / LaneTaperM) * math.saturate((path.Length - s) / LaneTaperM);
+            float lane = path.Lane * math.saturate(s / LaneTaperInM) * math.saturate((path.Length - s) / LaneTaperM);
             position = math.lerp(a, b, t) + new float2(h.y, -h.x) * lane;
         }
     }

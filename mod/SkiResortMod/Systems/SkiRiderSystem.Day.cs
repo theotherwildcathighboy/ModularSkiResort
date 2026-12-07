@@ -493,12 +493,14 @@ namespace SkiResortMod.Systems
                             m_LineBacklog = true;
                             continue;
                         }
-                        ReleaseHome(r, now);   // takes one unit of the release budget
+                        HomeFromBase(r, now, HomeExit.Party);   // takes one unit of the release budget (r22: walks home when it can)
                     }
                     continue;
                 }
                 if (r.Leaving)
                 {
+                    if (r.WalkHome && TryPlannedHomeWalk(r, now))
+                        continue;   // r22: walking home from the base (SkiRiderSystem.BootWalk.cs), or released at the base
                     if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     {
                         if (!SkiLiftDayRules.Take(ref m_ReleaseBudget))
@@ -691,6 +693,9 @@ namespace SkiResortMod.Systems
                 // T339: the way home after closing is capped (HomeReadyAt), so the lift empties within the closing's grace
                 r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge)), r.Deadline);
                 m_Leaving++;
+                // r22 (test slot 14: 0 home walks; about 84 of 182 leavers took this exit): at the base after the hidden run down, the
+                // visible way home (TryPlannedHomeWalk); refused, the hidden way home as before
+                PlanHomeWalk(r, SkiLiftDayRules.AtOrAfter(now + run, r.ReadyAt) ? r.ReadyAt : now + run, HomeExit.Top);
             }
             m_DirtyLines.Add(loop.Base);
             return true;
@@ -703,12 +708,15 @@ namespace SkiResortMod.Systems
             bool standing = r.State == CustodyState.Line && !r.Leaving && from == r.Host && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
             r.Leaving = true;
             r.WalkPlanned = false;
+            r.WalkHome = false;
             r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), r.Deadline);   // T339
             if (standing && TryHomeWalk(r, now))
             {
                 m_Leaving++;
+                NoteExit(HomeExit.Line, true);
                 return;   // on a walk carrier, out of the table
             }
+            NoteExit(HomeExit.Line, false);
             if (!standing)
                 NoteHomeNotStanding(r);   // r20: counted, so the home walk's refusals add up (TryHomeWalk counts the rest)
             Hide(r);

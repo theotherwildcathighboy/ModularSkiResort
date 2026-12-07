@@ -9,6 +9,12 @@
 //   home         A day rider that starts home from the corral where it stands visible (StartLeaving) walks the route back to its lodge
 //                door when the walk ends within MaxLateShare of the hidden way home (HomeReadyAt). At the door it waits hidden until
 //                that frame, then the release at its lodge (WalkHomeDone: LeaveNow's release).
+// r22 (test slot 14: 0 home walks; 97 of 182 leavers were released at a run's end, about 84 left hidden from a lift top): every way
+//                home is counted by its exit (HomeExit, the hourly line and the walk JSON), and the base exits walk: a solo skier's run
+//                ending at a lift base goes into the corral leaving (TakeIntoLineWalkHome), a lift-top exit is planned for its arrival at
+//                the base (PlanHomeWalk), and the line pass walks them home (TryPlannedHomeWalk); a party released together walks side by
+//                side (HomeFromBase). Refused: the run's-end and party exits are released at the base as before, the top exit keeps the
+//                hidden way home. A run ending away from any lift base keeps today's release there.
 // On a walk carrier the rider is in no table, like a skier on a run: m_OnCarrier keeps its day (CarrierDay.Walk), the hub counts it on
 // the way to its lift (DayCounts, LineCountAt), never as skiing. Memory only: a walk carrier is a kind-6 ski carrier (m_Host = the base
 // station to the line, the lodge home) and its rider's RidePassengerAnimation (Standing) tells a walker from a skier at a load; no new
@@ -42,12 +48,141 @@ namespace SkiResortMod.Systems
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
             m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
         private readonly int[] m_HomeRefused = new int[8];   // r20: by HomeRefuse (index 0 unused)
+        private readonly int[] m_ExitCount = new int[6], m_ExitWalked = new int[6];   // r22: by HomeExit
+        private int m_HomeWalkPlanned, m_HomeWalkFallback;
 
         private void ForgetBootWalk()
         {
             m_WalkPlanned = m_WalkNoRoute = m_WalkLate = m_WalkStarted = m_WalkRefused = m_WalkStale = m_WalkArrived = 0;
             m_WalkHomeStarted = m_WalkHomeLate = m_WalkHomeDone = m_HomeStartRefused = 0;
             System.Array.Clear(m_HomeRefused, 0, m_HomeRefused.Length);
+            System.Array.Clear(m_ExitCount, 0, m_ExitCount.Length);
+            System.Array.Clear(m_ExitWalked, 0, m_ExitWalked.Length);
+            m_HomeWalkPlanned = m_HomeWalkFallback = 0;
+        }
+
+        /// <summary>r22: one day rider's way home by its exit path (HomeExit), walked visibly or not.</summary>
+        private void NoteExit(HomeExit exit, bool walked)
+        {
+            m_ExitCount[(int)exit]++;
+            if (walked)
+                m_ExitWalked[(int)exit]++;
+        }
+
+        /// <summary>r22: a leaving rider on its base's line anchor walks home from the corral at <paramref name="at"/> (the line pass,
+        /// TryPlannedHomeWalk).</summary>
+        private void PlanHomeWalk(Rider r, uint at, HomeExit exit)
+        {
+            if (!r.Day)
+                return;
+            r.WalkHome = true;
+            r.WalkAt = at;
+            r.WalkHomeExit = exit;
+            m_HomeWalkPlanned++;
+        }
+
+        /// <summary>r22, the line pass: a planned walk home whose WalkAt came. Top (hidden for the run down): shown and walked when
+        /// TryHomeWalk starts it, else the hidden way home goes on (false). Base (standing in the corral after its run): walked, else
+        /// released at the base as before (ReleaseHome, true). True when the rider left the table.</summary>
+        private bool TryPlannedHomeWalk(Rider r, uint now)
+        {
+            if (!SkiLiftDayRules.AtOrAfter(now, r.WalkAt))
+                return false;
+            HomeExit exit = r.WalkHomeExit;
+            bool atBase = exit != HomeExit.Top;
+            bool hidden = EntityManager.HasComponent<Unspawned>(r.Body);
+            if ((hidden && m_VisBudget <= 0) || (atBase && m_ReleaseBudget <= 0))
+            {
+                m_LineBacklog = true;   // the show or the fallback release takes one unit: the next pass
+                return false;
+            }
+            r.WalkHome = false;
+            Entity body = r.Body;
+            if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt) && TryHomeWalk(r, now, hidden))
+            {
+                if (hidden)
+                    ShowWalker(body);
+                NoteExit(exit, true);
+                if (atBase)
+                {
+                    if (m_ReleaseBudget != int.MaxValue)
+                        m_ReleaseBudget--;
+                    m_Leaving++;
+                    m_SkiHome++;
+                }
+                return true;
+            }
+            NoteExit(exit, false);
+            if (!atBase)
+                return false;   // the hidden way home: LeaveNow at ReadyAt
+            m_HomeWalkFallback++;
+            ReleaseHome(r, now, practice: false);   // today's release at the base (its practice day was noted at the run's end)
+            return true;
+        }
+
+        /// <summary>r22: a day rider standing in its base's corral at the day's end (HomeWait: its party released together) walks the
+        /// base -> lodge route visibly, side by side on the party's lanes, when TryHomeWalk starts it; else ReleaseHome as before. One unit
+        /// of the release budget either way (the caller checked it).</summary>
+        private void HomeFromBase(Rider r, uint now, HomeExit exit)
+        {
+            if (!RiderLive(r))
+                return;
+            Entity body = r.Body;
+            bool wasLeaving = r.Leaving;
+            uint readyAt = r.ReadyAt;
+            if (r.Day && r.State == CustodyState.Line && !EntityManager.HasComponent<Unspawned>(body))
+            {
+                r.Leaving = true;
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);   // T339
+                if (TryHomeWalk(r, now))
+                {
+                    r.HomeWait = false;
+                    if (m_ReleaseBudget != int.MaxValue)
+                        m_ReleaseBudget--;
+                    HomePractice?.Invoke(body);
+                    LeaveParty(body);   // out of custody: a solo walker, as ReleaseRider does
+                    m_Leaving++;
+                    m_SkiHome++;
+                    NoteExit(exit, true);
+                    return;
+                }
+                r.Leaving = wasLeaving;
+                r.ReadyAt = readyAt;
+            }
+            NoteExit(exit, false);
+            ReleaseHome(r, now);
+        }
+
+        /// <summary>r22 (test slot 14: a solo skier's run ending at a lift base was released there, about 97 of 182 leavers, never a home
+        /// walk): SkiCarrierSystem.Finish's way home. A day skier whose lodge stands and has a route to this base that ends in time goes
+        /// into the base's corral, leaving, and the next line pass walks it home (TryPlannedHomeWalk; refused there, released at the base
+        /// as before). False (the caller releases it as today): no day, no route, too long, custody off.</summary>
+        internal bool TakeIntoLineWalkHome(Entity creature, Entity fromCarrier, Entity baseStation)
+        {
+            if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation) || !OnCarrier(creature, fromCarrier) ||
+                BootWalkStart == null || BootRouteLength == null || !m_OnCarrier.TryGetValue(creature, out CarrierDay d) || !d.Day ||
+                !Live(d.Lodge))
+                return false;
+            uint now = m_Simulation.frameIndex;
+            float m = BootRouteLength(d.Lodge, baseStation);
+            uint hidden = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(baseStation, d.Lodge)), d.Deadline) - now;
+            if (m < 0f || !BootWalkRules.TimingOk(BootWalkRules.WalkFrames(m), hidden))
+                return false;
+            Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
+            if (a == null)
+                return false;
+            Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
+            r.Day = true;
+            r.Lodge = d.Lodge;
+            r.Deadline = d.Deadline;
+            m_OnCarrier.Remove(creature);
+            r.Leaving = true;
+            r.ReadyAt = now + hidden;
+            PlanHomeWalk(r, now, HomeExit.Base);
+            Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), Game.Prefabs.ActivityType.Standing);
+            m_DirtyLines.Add(baseStation);
+            m_Handoffs++;
+            return true;
         }
 
         /// <summary>r20: counts a refused way home by its reason (Late also in the r18 counter walkHomeLate). Always true.</summary>
@@ -138,7 +273,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>StartLeaving's visible way home: a rider standing visible in the corral of r.Host walks to its lodge door when the route
         /// ends within MaxLateShare of the hidden way home (r.ReadyAt, set by StartLeaving). True when it left the table onto the carrier.</summary>
-        private bool TryHomeWalk(Rider r, uint now)
+        private bool TryHomeWalk(Rider r, uint now, bool fromHidden = false)
         {
             BootWalkStartFn start = BootWalkStart;
             System.Func<Entity, Entity, float> length = BootRouteLength;
@@ -147,7 +282,8 @@ namespace SkiResortMod.Systems
             if (!r.Day && HomeRefused(HomeRefuse.NotDay))
                 return false;
             bool hooks = start != null && length != null, lodgeLive = Live(r.Lodge), inLine = r.State == CustodyState.Line;
-            bool hiddenBody = EntityManager.HasComponent<Unspawned>(r.Body);
+            // r22: a planned walk home (TryPlannedHomeWalk) starts hidden on the line anchor and is shown by the caller
+            bool hiddenBody = !fromHidden && EntityManager.HasComponent<Unspawned>(r.Body);
             float m = hooks && r.Day && lodgeLive && inLine && !hiddenBody ? length(r.Lodge, r.Host) : -1f;
             uint hidden = r.ReadyAt - now;
             HomeRefuse why = BootWalkRules.HomeGate(hooks, r.Day, lodgeLive, inLine, hiddenBody, m, hidden);
@@ -298,7 +434,18 @@ namespace SkiResortMod.Systems
             $"\"walkHomeRefused\":{{\"off\":{m_HomeRefused[(int)HomeRefuse.Off]},\"notDay\":{m_HomeRefused[(int)HomeRefuse.NotDay]}," +
             $"\"noLodge\":{m_HomeRefused[(int)HomeRefuse.NoLodge]},\"notInLine\":{m_HomeRefused[(int)HomeRefuse.NotInLine]}," +
             $"\"hidden\":{m_HomeRefused[(int)HomeRefuse.Hidden]},\"noRoute\":{m_HomeRefused[(int)HomeRefuse.NoRoute]}," +
-            $"\"late\":{m_HomeRefused[(int)HomeRefuse.Late]},\"atStart\":{m_HomeStartRefused}}},";
+            $"\"late\":{m_HomeRefused[(int)HomeRefuse.Late]},\"atStart\":{m_HomeStartRefused}}}," +
+            $"\"homeWalkPlanned\":{m_HomeWalkPlanned},\"homeWalkFallback\":{m_HomeWalkFallback},\"homeExits\":{{{ExitJson()}}},";
+
+        /// <summary>r22: the exit paths as JSON members: "line":[count,walked], ...</summary>
+        private string ExitJson()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < m_ExitCount.Length; i++)
+                sb.Append(i > 0 ? "," : "").Append('"').Append(((HomeExit)i).ToString().ToLowerInvariant()).Append("\":[")
+                  .Append(m_ExitCount[i]).Append(',').Append(m_ExitWalked[i]).Append(']');
+            return sb.ToString();
+        }
 
         private string BootWalkText() =>
             $"boot walks: {m_WalkStarted} to a line of {m_WalkPlanned} planned ({m_WalkRefused} refused at the start, {m_WalkStale} stale, " +
@@ -306,7 +453,9 @@ namespace SkiResortMod.Systems
             $"{m_HomeRefused[(int)HomeRefuse.NoRoute]} without a route, {m_HomeRefused[(int)HomeRefuse.Late]} too long, " +
             $"{m_HomeRefused[(int)HomeRefuse.NotInLine]} not standing in the corral, {m_HomeRefused[(int)HomeRefuse.Hidden]} hidden in a long line, " +
             $"{m_HomeRefused[(int)HomeRefuse.NoLodge]} lodge gone, {m_HomeRefused[(int)HomeRefuse.Off]} walks off, {m_HomeStartRefused} refused at the start), " +
-            $"{m_WalkHomeDone} home done; ";
+            $"{m_WalkHomeDone} home done; ways home (walked of all): line {m_ExitWalked[0]}/{m_ExitCount[0]}, top {m_ExitWalked[1]}/{m_ExitCount[1]}, " +
+            $"base {m_ExitWalked[2]}/{m_ExitCount[2]}, party {m_ExitWalked[3]}/{m_ExitCount[3]}, run's end {m_ExitCount[4]}, lunch {m_ExitCount[5]} " +
+            $"({m_HomeWalkPlanned} planned, {m_HomeWalkFallback} released at the base instead); ";
 
         private int WalkersNow()
         {

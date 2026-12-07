@@ -13,7 +13,8 @@
 //        the path at the start 0-25 m longer or shorter than planned: every shown walk ends within 10 % of the old hidden walk (the build
 //        rule: at most 5 % late; early only past the MinWalkMps stroll), never after LatestFrame.
 // - BW-8 caps: MayStart refuses at MaxWalkers, at WalkStartsPerPass, past CullM from a known camera; an unknown camera never culls.
-// - BW-9 pose: PoseAt follows the path (start, end, a corner), the lane offset is 0 at both ends and full mid-leg, the heading never
+// - BW-9 pose: PoseAt follows the path (start, end, a corner), the lane offset is 0 at both ends and full mid-leg (r22: grown over
+//        LaneTaperInM after the start), the heading never
 //        turns more than the corner per CornerBlendM step; the carry is above the hips for skis and below the shoulder for a board;
 //        the corral point stands behind the 4th lane (z below every slot of the first ApproachLanes lanes); r20: the hand carry holds
 //        the skis at the hanging hand (below the hips' top, outside the thigh).
@@ -26,6 +27,12 @@
 // - BW-12 r20 footprints and corners: FootprintFromBounds keeps an off-center mesh (rotated), CornerWaypoints stay within MaxAsideM
 //        and the cap, shortest first; a building whose corner touches the corral point is walked around with turns <= MaxTurnDeg;
 //        DetourCapM = max(1.35 x, + 40 m), never past MaxVisibleWalkM.
+// - BW-13 r22 roads (test slot 14: the Grand Lodge walk ran 22 m diagonally inside Lafayette Street): RoadWidths, RoadPieces; a square
+//        road is crossed straight, a parallel one ignored, a 45 deg one crossed square (Crossing), a highway never; Corwen's slot leg
+//        breaks the rule and the new route crosses square both ways; 1000 random towns keep the road rule and the turn limits.
+// - BW-14 r22 carry: the top sheet (the worn color) faces outward in every carry (slot 14: flat black bars were the base).
+// - BW-15 r22 stagger: StartDelayFrames per door and lane (wrap-safe, queued starts), a party of seven on five lanes, StartS poses at
+//        the door, the lane grows over LaneTaperInM.
 
 using System;
 using System.Collections.Generic;
@@ -52,6 +59,9 @@ namespace LiftBatch
             Corwen(check);
             HomeGates(check);
             Footprints(check);
+            Roads(check);      // r22
+            CarryTop(check);   // r22
+            Stagger(check);    // r22
         }
 
         private static WalkBox Box(float x, float z, float hx, float hz, float yawDeg = 0f)
@@ -592,6 +602,242 @@ namespace LiftBatch
             bool clear = RouteClear(pts, np, one, 1, new WalkCircle[0], 0, out string why);
             check(BootWalkRules.SegmentHitsBox(door, end, one[0]) && k == WalkRoute.Detour && clear, "bootwalk/BW-12",
                   $"around a corner next to the corral point: {k}, {np} points, {len:F1} m, {why}");
+        }
+
+        // ------------------------------------------------------------ r22
+
+        private static WalkBox BoxR(float x, float z, float hx, float hz, float rx, float rz)
+        {
+            float2 right = math.normalize(new float2(rx, rz));
+            return new WalkBox(new float2(x, z), right, new float2(-right.y, right.x), new float2(hx, hz));
+        }
+
+        private static int Pieces(float[] xy, float half, float curb, WalkRoad[] into, int at)
+        {
+            var line = new float2[xy.Length / 2];
+            for (int i = 0; i < line.Length; i++)
+                line[i] = new float2(xy[2 * i], xy[2 * i + 1]);
+            return BootWalkRules.RoadPieces(line, line.Length, half, curb, 0f, 0f, into, at);
+        }
+
+        /// <summary>Every leg keeps the road rule, crosses no box or circle; turns at most CrossTurnDeg at a curb point, MaxTurnDeg elsewhere.</summary>
+        private static bool RoadRouteClear(float2[] pts, int n, WalkBox[] boxes, int nb, WalkCircle[] circles, int nc, WalkRoad[] roads, int nr,
+            out string why)
+        {
+            why = null;
+            for (int i = 1; i < n; i++)
+            {
+                if (!BootWalkRules.LegRoadsOk(pts[i - 1], pts[i], roads, nr, out int bad))
+                {
+                    why = $"leg {i} breaks the road rule on piece {bad}";
+                    return false;
+                }
+                for (int b = 0; b < nb; b++)
+                    if (BootWalkRules.SegmentHitsBox(pts[i - 1], pts[i], boxes[b]))
+                    {
+                        why = $"leg {i} crosses box {b}";
+                        return false;
+                    }
+                for (int c = 0; c < nc; c++)
+                    if (BootWalkRules.SegmentHitsCircle(pts[i - 1], pts[i], circles[c]))
+                    {
+                        why = $"leg {i} crosses tower {c}";
+                        return false;
+                    }
+            }
+            for (int i = 1; i + 1 < n; i++)
+                if (BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]) > BootWalkRules.CrossTurnDeg + 1e-3f)
+                {
+                    why = $"turn {BootWalkRules.TurnDeg(pts[i - 1], pts[i], pts[i + 1]):F1} deg at {i}";
+                    return false;
+                }
+            return true;
+        }
+
+        private static void Roads(Func<bool, string, string, bool> check)
+        {
+            // widths: the sidewalks' middle when known, else the composition width plus NoSidewalkCurbM
+            BootWalkRules.RoadWidths(16f, 6.5f, out float h1, out float c1);
+            BootWalkRules.RoadWidths(16f, 0f, out float h2, out float c2);
+            check(math.abs(h1 - 6f) < 1e-3f && math.abs(c1 - 6.5f) < 1e-3f && math.abs(h2 - 8f) < 1e-3f && math.abs(c2 - 9f) < 1e-3f, "bootwalk/BW-13",
+                  $"road widths: sidewalk 6.5 -> half {h1} curb {c1}; none -> half {h2} curb {c2}");
+            // pieces: at most RoadPieceM, trimmed at a junction
+            var pcs = new WalkRoad[64];
+            int np = BootWalkRules.RoadPieces(new[] { new float2(0f, 0f), new float2(100f, 0f) }, 2, 6f, 6.5f, 10f, 20f, pcs, 0);
+            float pl = 0f, longest = 0f;
+            for (int i = 0; i < np; i++)
+            {
+                pl += math.distance(pcs[i].A, pcs[i].B);
+                longest = math.max(longest, math.distance(pcs[i].A, pcs[i].B));
+            }
+            check(math.abs(pl - 70f) < 1e-2f && longest <= BootWalkRules.RoadPieceM + 1e-3f && math.abs(pcs[0].A.x - 10f) < 1e-3f, "bootwalk/BW-13",
+                  $"pieces: {np}, {pl:F1} m of 70 (trims 10 + 20), longest {longest:F1}");
+
+            var none = new WalkBox[0];
+            var noC = new WalkCircle[0];
+            var pts = new float2[8];
+            // a road square across the line: the straight line crosses it (the rule allows a square crossing)
+            var roads = new WalkRoad[64];
+            int nr = Pieces(new[] { -60f, 50f, 60f, 50f }, 6f, 6.5f, roads, 0);
+            WalkRoute k = BootWalkRules.PlanRoute(new float2(0f, 0f), new float2(0f, 100f), none, 0, noC, 0, roads, nr, null, 0, null, pts, out int n, out float len);
+            check(k == WalkRoute.Straight && n == 2, "bootwalk/BW-13", $"a square road across the line: {k}, {n} points (Straight expected)");
+            // a road parallel beside the line: untouched
+            nr = Pieces(new[] { 20f, -20f, 20f, 120f }, 6f, 6.5f, roads, 0);
+            k = BootWalkRules.PlanRoute(new float2(0f, 0f), new float2(0f, 100f), none, 0, noC, 0, roads, nr, null, 0, null, pts, out n, out len);
+            check(k == WalkRoute.Straight, "bootwalk/BW-13", $"a road beside the line: {k}");
+            // a road at 45 deg across the line: the straight line is refused, the route crosses square
+            nr = Pieces(new[] { -60f, -10f, 60f, 110f }, 6f, 6.5f, roads, 0);
+            check(!BootWalkRules.LegRoadsOk(new float2(0f, 0f), new float2(0f, 100f), roads, nr, out _), "bootwalk/BW-13", "a 45 deg crossing breaks the rule");
+            k = BootWalkRules.PlanRoute(new float2(0f, 0f), new float2(0f, 100f), none, 0, noC, 0, roads, nr, null, 0, null, pts, out n, out len);
+            bool clear = RoadRouteClear(pts, n, none, 0, noC, 0, roads, nr, out string why);
+            check(k == WalkRoute.Crossing && clear && len <= BootWalkRules.DetourCapM(100f) + 1e-2f, "bootwalk/BW-13",
+                  $"a 45 deg road: {k}, {n} points, {len:F1} m, {why}");
+            Report.Add($"BW-13 a 45 deg road across a 100 m line: {k}, {n} points, {len:F1} m");
+            // a crosswalk 12 m aside: taken (within CrosswalkPreferM of the mid-block crossing)
+            nr = Pieces(new[] { -60f, 50f, 60f, 50f }, 6f, 6.5f, roads, 0);
+            var x = new[] { new WalkCrossing(new float2(12f, 43.5f), new float2(12f, 56.5f)) };
+            var blockMid = new[] { Box(0f, 50f, 8f, 20f) };   // a building on the line where the road is: forces a route off the line
+            k = BootWalkRules.PlanRoute(new float2(0f, 0f), new float2(0f, 100f), blockMid, 1, noC, 0, roads, nr, x, 1, null, pts, out n, out len);
+            bool usesX = false;
+            for (int i = 1; i < n; i++)
+                usesX |= math.distance(pts[i - 1], x[0].A) < 1e-3f && math.distance(pts[i], x[0].B) < 1e-3f;
+            check(k == WalkRoute.Crossing || k == WalkRoute.Detour, "bootwalk/BW-13", $"a building on the road at the line: {k} ({n} points, {len:F1} m)");
+            // a highway (Curb 0): never crossed
+            nr = Pieces(new[] { -400f, 50f, 400f, 50f }, 15f, 0f, roads, 0);
+            k = BootWalkRules.PlanRoute(new float2(0f, 0f), new float2(0f, 100f), none, 0, noC, 0, roads, nr, null, 0, null, pts, out n, out len);
+            check(k == WalkRoute.Blocked, "bootwalk/BW-13", $"a highway across the line: {k} (Blocked expected)");
+
+            // Corwen (test slot 14): the Grand Lodge walk's first leg ran 22 m diagonally inside Lafayette Street (Small Road, 16 m). The
+            // road from docs/research/1.1/panorama-corwen-roads/extras.json (roads 153, 146), the obstacles from the slot's walkroutes
+            // read (grown), the sidewalks' middle assumed 6.5 m from the centerline (the game reads it from the edge's walk sub-lanes).
+            float2 door = new float2(-921.3f, -1492.8f), approach = new float2(-942.4f, -1544.9f), oldWay = new float2(-938.6f, -1507.3f);
+            nr = Pieces(new[] { -858.7f, -1498.2f, -869.9f, -1498.4f, -881.1f, -1498.6f, -892.4f, -1498.8f, -903.6f, -1499.1f, -914.8f, -1499.3f,
+                                -926.1f, -1499.5f, -937.3f, -1499.7f, -948.5f, -1499.9f }, 6f, 6.5f, roads, 0);
+            nr += Pieces(new[] { -948.5f, -1499.9f, -960.6f, -1500.8f, -972.8f, -1501.1f, -985f, -1500.9f, -997.1f, -1500.1f, -1009.2f, -1498.7f }, 6f, 6.5f, roads, nr);
+            var boxes = new[]
+            {
+                BoxR(-913.8f, -1526.6f, 23.9f, 19.2f, 1.0f, 0.02f),     // A-Frame Day Lodge
+                BoxR(-907.5f, -1455.1f, 40f, 36.9f, -1f, -0.02f),       // Grand Lodge
+                BoxR(-954.6f, -1546.7f, 8.5f, 11.8f, 0.932f, -0.362f),  // the chair's base station
+                BoxR(-1005.5f, -1573.0f, 11.3f, 14.9f, 0.689f, -0.725f),// the gondola's base
+                BoxR(-881.6f, -1572.3f, 7.0f, 5.8f, 0.891f, 0.455f),    // patrol HQ
+            };
+            var circles = new[] { new WalkCircle(new float2(-967.4f, -1577.4f), 3.6f), new WalkCircle(new float2(-953.0f, -1556.7f), 2.8f),
+                                  new WalkCircle(new float2(-954.0f, -1559.5f), 2.8f) };
+            bool slotLegBad = !BootWalkRules.LegRoadsOk(door, oldWay, roads, nr, out int slotPiece);
+            check(slotLegBad, "bootwalk/BW-13", "Corwen: the slot's first leg (door -> -938.6, -1507.3) breaks the road rule");
+            k = BootWalkRules.PlanRoute(door, approach, boxes, boxes.Length, circles, circles.Length, roads, nr, null, 0, null, pts, out n, out len);
+            clear = RoadRouteClear(pts, n, boxes, boxes.Length, circles, circles.Length, roads, nr, out why);
+            float straight = math.distance(door, approach);
+            check(k == WalkRoute.Crossing && clear && len <= BootWalkRules.DetourCapM(straight) + 1e-2f && pts[0].Equals(door) && pts[n - 1].Equals(approach),
+                  "bootwalk/BW-13", $"Corwen Grand Lodge -> chair corral: {k}, {n} points, {len:F1} m of {straight:F1} m straight, {why}");
+            var sbp = new System.Text.StringBuilder();
+            for (int i = 0; i < n; i++)
+                sbp.Append(i > 0 ? " -> " : "").Append($"({pts[i].x:F1}, {pts[i].y:F1})");
+            Report.Add($"BW-13 Corwen (slot 14): the slot's leg breaks piece {slotPiece}; now {k}, {len:F1} m of {straight:F1} straight: {sbp}");
+            // home: the same pair backward
+            k = BootWalkRules.PlanRoute(approach, door, boxes, boxes.Length, circles, circles.Length, roads, nr, null, 0, null, pts, out n, out len);
+            clear = RoadRouteClear(pts, n, boxes, boxes.Length, circles, circles.Length, roads, nr, out why);
+            check(k == WalkRoute.Crossing && clear, "bootwalk/BW-13", $"Corwen corral -> Grand Lodge: {k}, {n} points, {len:F1} m, {why}");
+
+            // fuzz: random roads and lots; every walkable route keeps the road rule and the turn limits
+            var rng = new Unity.Mathematics.Random(0x5EED22u);
+            int bad = 0, crossing = 0, walk = 0;
+            string first = null;
+            var fb = new WalkBox[12];
+            for (int t = 0; t < 1000; t++)
+            {
+                float2 s = float2.zero, e = rng.NextFloat2Direction() * rng.NextFloat(40f, 250f);
+                int nb = rng.NextInt(0, 8), m = 0;
+                for (int i = 0; i < nb; i++)
+                {
+                    var b = Box(rng.NextFloat(-120f, 120f), rng.NextFloat(-120f, 120f), rng.NextFloat(3f, 20f), rng.NextFloat(3f, 20f), rng.NextFloat(0f, 360f));
+                    if (!BootWalkRules.InBox(s, b) && !BootWalkRules.InBox(e, b))
+                        fb[m++] = b;
+                }
+                int rr = 0, nroads = rng.NextInt(0, 3);
+                for (int i = 0; i < nroads; i++)
+                {
+                    float2 c = rng.NextFloat2(new float2(-100f, -100f), new float2(100f, 100f)), d = rng.NextFloat2Direction() * 150f;
+                    int w = BootWalkRules.RoadPieces(new[] { c - d, c + d }, 2, 5f, 5.5f, 0f, 0f, roads, rr);
+                    bool holds = false;
+                    for (int q = rr; q < rr + w; q++)
+                        holds |= BootWalkRules.InBox(s, roads[q].Strip) || BootWalkRules.InBox(e, roads[q].Strip);
+                    if (!holds)
+                        rr += w;
+                }
+                k = BootWalkRules.PlanRoute(s, e, fb, m, noC, 0, roads, rr, null, 0, null, pts, out n, out len);
+                if (k != WalkRoute.Straight && k != WalkRoute.Detour && k != WalkRoute.Crossing)
+                    continue;
+                walk++;
+                if (k == WalkRoute.Crossing)
+                    crossing++;
+                if (!RoadRouteClear(pts, n, fb, m, noC, 0, roads, rr, out why) || !pts[0].Equals(s) || !pts[n - 1].Equals(e) ||
+                    len > BootWalkRules.DetourCapM(math.distance(s, e)) + 1e-2f)
+                {
+                    bad++;
+                    first = first ?? $"town {t}: {k} {why}";
+                }
+            }
+            check(bad == 0, "bootwalk/BW-13", $"fuzz: {bad} of {walk} walkable routes break a rule; first: {first}");
+            Report.Add($"BW-13 1000 random towns with 0-2 roads: {walk} walkable ({crossing} crossings), {bad} rule breaks");
+        }
+
+        private static void CarryTop(Func<bool, string, string, bool> check)
+        {
+            // the top sheet (mesh +y: the worn color, the bindings) faces outward (+x, away from the body) in every carry; the base (fixed
+            // black) faces the body
+            float3 sh = BootWalkRules.CarryTopNormal(false, 0f), hand = BootWalkRules.CarryTopNormal(false, 0f, true);
+            float3 reg = BootWalkRules.CarryTopNormal(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardRegular, false));
+            float3 goofy = BootWalkRules.CarryTopNormal(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, false));
+            check(sh.x > 0.95f && hand.x > 0.95f && reg.x > 0.95f && goofy.x > 0.95f, "bootwalk/BW-14",
+                  $"top sheet outward: shoulder {sh}, hand {hand}, board {reg} / {goofy}");
+        }
+
+        private static void Stagger(Func<bool, string, string, bool> check)
+        {
+            uint gap = (uint)math.ceil(BootWalkRules.StartGapS * SkiLiftDayRules.FramesPerSecond);
+            check(BootWalkRules.StartDelayFrames(1000u, 0u, false) == 0u && BootWalkRules.StartDelayFrames(1000u + gap, 1000u, true) == 0u &&
+                  BootWalkRules.StartDelayFrames(1000u, 1000u, true) == gap && BootWalkRules.StartDelayFrames(1000u, 1000u + gap, true) == 2 * gap &&
+                  BootWalkRules.StartDelayFrames(5u, uint.MaxValue - 4u, true) == gap - 10u, "bootwalk/BW-15",
+                  $"start delays: none, after the gap, at once, behind a queued start, across the wrap (gap {gap} frames)");
+            // seven walkers from one door at one frame (slot 14): a party of seven takes the five lanes and two more wait one gap
+            var last = new Dictionary<int, uint>();
+            int together = 0, waited = 0;
+            for (int m = 0; m < 7; m++)
+            {
+                int key = BootWalkRules.LaneKey(BootWalkRules.LaneOf(m, 0u));
+                bool any = last.TryGetValue(key, out uint l);
+                uint d = BootWalkRules.StartDelayFrames(500u, l, any);
+                last[key] = 500u + d;
+                if (d == 0u) together++; else if (d == gap) waited++;
+            }
+            check(together == BootWalkRules.LaneOffsetsM.Length && waited == 2, "bootwalk/BW-15", $"a party of seven: {together} start side by side, {waited} one gap later");
+            // seven solo walkers on one lane: one every gap
+            last.Clear();
+            bool spaced = true;
+            uint prev = 0u;
+            for (int m = 0; m < 7; m++)
+            {
+                bool any = last.TryGetValue(0, out uint l);
+                uint d = BootWalkRules.StartDelayFrames(500u, l, any);
+                last[0] = 500u + d;
+                spaced &= m == 0 || 500u + d - prev >= gap;
+                prev = 500u + d;
+            }
+            check(spaced, "bootwalk/BW-15", "seven walkers on one lane start one gap apart");
+            // a waiting walker stands at the door (s below 0), lane 0; the lane is full LaneTaperInM after the start
+            float s0 = BootWalkRules.StartS(gap, BootWalkRules.WalkMps);
+            var pts = new[] { new float2(0f, 0f), new float2(0f, 40f) };
+            WalkPath p = WalkPath.Of(pts, 2, 0.7f);
+            BootWalkRules.PoseAt(p, s0, out float2 at, out _);
+            BootWalkRules.PoseAt(p, BootWalkRules.LaneTaperInM, out float2 fanned, out _);
+            check(s0 < 0f && math.abs(s0 + BootWalkRules.StartGapS * BootWalkRules.WalkMps) < 1e-2f && math.distance(at, pts[0]) < 1e-3f &&
+                  math.abs(fanned.x - 0.7f) < 1e-3f, "bootwalk/BW-15", $"waiting s {s0:F2} poses at the door {at}; lane full at {BootWalkRules.LaneTaperInM} m: {fanned}");
+            var keys = new HashSet<int>();
+            foreach (float o in BootWalkRules.LaneOffsetsM)
+                keys.Add(BootWalkRules.LaneKey(o));
+            check(keys.Count == BootWalkRules.LaneOffsetsM.Length, "bootwalk/BW-15", "one start slot per lane");
         }
     }
 }

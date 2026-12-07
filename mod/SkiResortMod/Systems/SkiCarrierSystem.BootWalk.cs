@@ -16,6 +16,10 @@
 // r20 (test slot 13): obstacles and the lodge door are the buildings themselves (BuildingOf: the prefab's meshes in plan, decals left out;
 // the lot only when a prefab has no mesh), not their lots: a lot is walkable ground. A refused pair writes one Mod.log line per load that
 // names its reason and the obstacle (LogRefusedRoute): "0 walks" is never silent.
+// r22 (test slot 14): the roads around the line (CollectRouteRoads: Game.Net road edges from the net search tree, their sidewalks from
+// their walk sub-lanes, the marked crosswalks of their nodes) go to the planner, which crosses them square or on a crosswalk
+// (BootWalkRules.CrossingPlan). Starts from one door (the lodge to the line, the base home) on one lane are StartGapS apart
+// (m_LaneStarts, memory only): a later walker stands at the door with S below 0 (no walk clip) until its turn.
 // Main thread, except the MoveJob branch.
 
 using System;
@@ -45,13 +49,13 @@ namespace SkiResortMod.Systems
         private const byte PhaseWalk = 6;
         private const byte WalkToLine = 1, WalkHome = 2;
         private const byte FlagWalkHidden = 32;   // a home walker waits hidden at the door (the job never sets or reads it)
-        private const int MaxRouteBoxes = 256, MaxRouteCircles = 256;
+        private const int MaxRouteBoxes = 256, MaxRouteCircles = 256, MaxRouteRoads = 512, MaxRouteCrossings = 64;
 
         private sealed class BootRoute
         {
             public bool Ok;
             public WalkRoute Kind;
-            public float2[] Pts = new float2[4];
+            public float2[] Pts = new float2[6];   // r22: a crossing adds two curb points
             public int Count;
             public float Length;
             public float2 Door, Approach;
@@ -60,6 +64,7 @@ namespace SkiResortMod.Systems
             public WalkBlock Block;     // r20: a refused route: what its straight line crosses first
             public Entity BlockBy;      // the building or tower (Null for water, grade or no obstacle)
             public string Why;          // a refusal before the plan (no corral pose, no door)
+            public int Roads, Crosswalks; // r22: road pieces and vanilla crosswalks the plan saw (the bridge, the log)
         }
 
         private readonly Dictionary<(Entity Lodge, Entity Base), BootRoute> m_BootRoutes = new Dictionary<(Entity, Entity), BootRoute>();
@@ -67,6 +72,12 @@ namespace SkiResortMod.Systems
         private readonly WalkCircle[] m_RouteCircles = new WalkCircle[MaxRouteCircles];
         private readonly Entity[] m_RouteBoxOwners = new Entity[MaxRouteBoxes];       // r20: the building of each box (the log, the bridge)
         private readonly Entity[] m_RouteCircleOwners = new Entity[MaxRouteCircles];
+        private readonly WalkRoad[] m_RouteRoads = new WalkRoad[MaxRouteRoads];             // r22: road pieces near the line (CollectRouteRoads)
+        private readonly Entity[] m_RouteRoadOwners = new Entity[MaxRouteRoads];
+        private readonly WalkCrossing[] m_RouteCrossings = new WalkCrossing[MaxRouteCrossings];
+        private readonly float2[] m_RoadLine = new float2[64];
+        private readonly Dictionary<(Entity Door, int Lane), uint> m_LaneStarts = new Dictionary<(Entity, int), uint>();   // r22: last start per door and lane
+        private Game.Net.SearchSystem m_NetSearch;
         private readonly Dictionary<Entity, (bool Ok, float2 Min, float2 Max)> m_MeshPlans = new Dictionary<Entity, (bool, float2, float2)>();
         private readonly HashSet<(Entity, Entity)> m_RouteLogged = new HashSet<(Entity, Entity)>();
         private bool m_CarryHand;   // r20 dev (bridge op skier walk "carry"): skis in the hand instead of on the shoulder
@@ -80,7 +91,7 @@ namespace SkiResortMod.Systems
         private uint m_WalkStartFrame;
         private int m_WalkStartsThisFrame;
         private int m_WalkStarted, m_WalkHome, m_WalkCap, m_WalkPassCap, m_WalkFar, m_WalkNoRoute, m_WalkLate, m_WalkLine, m_WalkReleased, m_WalkHomeDone,
-            m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours;
+            m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours, m_WalkCrossings, m_WalkStaggered;
         private double m_WalkRouteMs;
 
         /// <summary>The hooks for L1 (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
@@ -97,11 +108,13 @@ namespace SkiResortMod.Systems
             m_BootRoutes.Clear();
             m_MeshPlans.Clear();
             m_RouteLogged.Clear();
+            m_LaneStarts.Clear();
             m_CarryHand = false;
             m_WalkOn = true;
             m_WalkStartFrame = 0;
             m_WalkStartsThisFrame = 0;
             m_WalkStarted = m_WalkHome = m_WalkCap = m_WalkPassCap = m_WalkFar = m_WalkNoRoute = m_WalkLate = m_WalkLine = m_WalkReleased = m_WalkHomeDone = 0;
+            m_WalkCrossings = m_WalkStaggered = 0;
             m_WalkAdopted = m_WalkRoutes = m_WalkRoutesBlocked = m_WalkDetours = 0;
             m_WalkRouteMs = 0;
         }
@@ -154,6 +167,8 @@ namespace SkiResortMod.Systems
             }
             else if (r.Kind == WalkRoute.Detour)
                 m_WalkDetours++;
+            else if (r.Kind == WalkRoute.Crossing)
+                m_WalkCrossings++;
             return r;
         }
 
@@ -172,10 +187,12 @@ namespace SkiResortMod.Systems
                     : r.Block == WalkBlock.Tower ? $"tower {Id(r.BlockBy)} ({NameOf(r.BlockBy)})"
                     : r.Block == WalkBlock.Water ? "water"
                     : r.Block == WalkBlock.Grade ? FormattableString.Invariant($"a grade over {BootWalkRules.MaxGrade:F1}")
+                    : r.Block == WalkBlock.Road ? $"road {Id(r.BlockBy)} ({NameOf(r.BlockBy)}) not square (no crossing within the cap)"
                     : "nothing (unexpected)";
                 what = FormattableString.Invariant(
                     $"the straight line ({straight:F1} m, door {r.Door.x:F1}, {r.Door.y:F1} -> corral point {r.Approach.x:F1}, {r.Approach.y:F1}) crosses {by}; ") +
-                    FormattableString.Invariant($"no detour within {BootWalkRules.DetourCapM(straight):F1} m and {BootWalkRules.MaxTurnDeg:F0} deg turns");
+                    FormattableString.Invariant($"no detour within {BootWalkRules.DetourCapM(straight):F1} m and {BootWalkRules.MaxTurnDeg:F0} deg turns") +
+                    $" ({r.Roads} road piece(s), {r.Crosswalks} crosswalk(s) near the line)";
             }
             Mod.Log.Info($"Skiers [walk]: no boot walk from lodge {Id(lodge)} ({NameOf(lodge)}) to base {Id(baseStation)} ({NameOf(baseStation)}): " +
                          $"{r.Kind}, {what}. Its riders walk hidden both ways on this pair (morning, lunch and home); once per load.");
@@ -200,6 +217,7 @@ namespace SkiResortMod.Systems
             r.Block = WalkBlock.None;
             r.BlockBy = Entity.Null;
             r.Why = null;
+            r.Roads = r.Crosswalks = 0;
             if (!m_Riders.CorralOf(baseStation, out Transform corral, out float depth))
             {
                 r.Why = "the base station has no corral pose";
@@ -229,6 +247,9 @@ namespace SkiResortMod.Systems
             r.Door = door;
             r.Approach = approach;
             CollectRouteObstacles(door, approach, out int nBoxes, out int nCircles);
+            CollectRouteRoads(door, approach, out int nRoads, out int nCrossings);   // r22: roads are crossed square, never walked along
+            r.Roads = nRoads;
+            r.Crosswalks = nCrossings;
             TerrainHeightData heights = m_Terrain.GetHeightData();
             WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle wdeps);
             wdeps.Complete();
@@ -255,8 +276,9 @@ namespace SkiResortMod.Systems
                 return WalkBlock.None;
             }
             Func<float2, float2, bool> blocked = (a, b) => LegTerrain(a, b) != WalkBlock.None;
-            r.Kind = BootWalkRules.PlanRoute(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, blocked, r.Pts, out r.Count, out r.Length);
-            r.Ok = r.Kind == WalkRoute.Straight || r.Kind == WalkRoute.Detour;
+            r.Kind = BootWalkRules.PlanRoute(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, m_RouteRoads, nRoads, m_RouteCrossings,
+                nCrossings, blocked, r.Pts, out r.Count, out r.Length);
+            r.Ok = r.Kind == WalkRoute.Straight || r.Kind == WalkRoute.Detour || r.Kind == WalkRoute.Crossing;
             if (r.Kind == WalkRoute.Blocked)
             {
                 // r20: the reason for the log line (once per refused pair and load, so the extra leg test costs nothing)
@@ -266,7 +288,14 @@ namespace SkiResortMod.Systems
                 else if (r.Block == WalkBlock.Tower)
                     r.BlockBy = m_RouteCircleOwners[at];
                 else
+                {
                     r.Block = LegTerrain(door, approach);
+                    if (r.Block == WalkBlock.None && !BootWalkRules.LegRoadsOk(door, approach, m_RouteRoads, nRoads, out int road))
+                    {
+                        r.Block = WalkBlock.Road;   // r22: along a road (or past a highway) with no square crossing within the cap
+                        r.BlockBy = m_RouteRoadOwners[road];
+                    }
+                }
             }
         }
 
@@ -413,6 +442,137 @@ namespace SkiResortMod.Systems
             }
         }
 
+        private readonly HashSet<Entity> m_RoadNodes = new HashSet<Entity>();
+
+        /// <summary>r22 (test slot 14: the Grand Lodge walk's first leg ran about 22 m diagonally inside Lafayette Street): the roads around
+        /// the straight line door -> corral point (the obstacle search's area). Every road edge (Game.Net.Road on an Edge, not Deleted or
+        /// Temp, not a tunnel or elevated composition) becomes WalkRoad pieces of its centerline (Curve). Its roadway comes from its own
+        /// sidewalks (the innermost pedestrian sub-lane's offset), else the composition width (BootWalkRules.RoadWidths). At a junction of
+        /// 3+ edges it is trimmed by the widest other edge's half width (the crosswalks stand there). A highway (RoadData UseHighwayRules)
+        /// gets no crossing (Curb 0). A piece whose roadway holds the door or the corral point is left out (never avoidable). The marked
+        /// vanilla crosswalks of those edges' nodes (node sub-lanes with PedestrianLaneFlags.Crosswalk, not Unsafe) go to
+        /// m_RouteCrossings. m_RouteRoadOwners gets each piece's edge.</summary>
+        private void CollectRouteRoads(float2 door, float2 approach, out int nRoads, out int nCrossings)
+        {
+            nRoads = nCrossings = 0;
+            EntityManager em = EntityManager;
+            m_NetSearch = m_NetSearch ?? World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
+            float pad = BootWalkRules.MaxAsideM + 10f;
+            var area = new Bounds2(math.min(door, approach) - pad, math.max(door, approach) + pad);
+            var found = new NativeList<Entity>(64, Allocator.Temp);
+            m_RoadNodes.Clear();
+            try
+            {
+                NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+                deps.Complete();
+                var it = new RouteIterator { m_Bounds = area, m_Results = found };
+                tree.Iterate(ref it);
+                for (int k = 0; k < found.Length && nRoads < MaxRouteRoads; k++)
+                {
+                    Entity e = found[k];
+                    if (!em.HasComponent<Game.Net.Road>(e) || !em.TryGetComponent(e, out Game.Net.Edge edge) || em.HasComponent<Deleted>(e) ||
+                        em.HasComponent<Temp>(e) || !em.TryGetComponent(e, out Game.Net.Curve curve) ||
+                        !em.TryGetComponent(e, out Game.Net.Composition comp) || !em.TryGetComponent(comp.m_Edge, out NetCompositionData ncd))
+                        continue;
+                    if ((ncd.m_Flags.m_General & (CompositionFlags.General.Tunnel | CompositionFlags.General.Elevated)) != 0)
+                        continue;   // under or over the ground: nothing in the way on foot
+                    bool highway = em.TryGetComponent(e, out PrefabRef pr) && em.TryGetComponent(pr.m_Prefab, out RoadData rd) &&
+                                   (rd.m_Flags & Game.Prefabs.RoadFlags.UseHighwayRules) != 0;
+                    int n = math.clamp((int)math.ceil(curve.m_Length / BootWalkRules.RoadPieceM) + 1, 2, m_RoadLine.Length);
+                    for (int i = 0; i < n; i++)
+                        m_RoadLine[i] = MathUtils.Position(curve.m_Bezier, i / (float)(n - 1)).xz;
+                    BootWalkRules.RoadWidths(ncd.m_Width, SidewalkOffset(e, n), out float half, out float curb);
+                    if (highway)
+                        curb = 0f;
+                    int at = nRoads;
+                    int w = BootWalkRules.RoadPieces(m_RoadLine, n, half, curb, JunctionTrim(edge.m_Start, e), JunctionTrim(edge.m_End, e), m_RouteRoads, at);
+                    for (int i = at; i < at + w; i++)
+                    {
+                        WalkBox strip = m_RouteRoads[i].Strip;
+                        if (BootWalkRules.InBox(door, strip) || BootWalkRules.InBox(approach, strip))
+                            continue;
+                        m_RouteRoads[nRoads] = m_RouteRoads[i];
+                        m_RouteRoadOwners[nRoads++] = e;
+                    }
+                    m_RoadNodes.Add(edge.m_Start);
+                    m_RoadNodes.Add(edge.m_End);
+                }
+                foreach (Entity node in m_RoadNodes)
+                {
+                    if (!em.TryGetBuffer(node, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                        continue;
+                    for (int i = 0; i < lanes.Length && nCrossings < MaxRouteCrossings; i++)
+                    {
+                        Entity l = lanes[i].m_SubLane;
+                        if (!em.TryGetComponent(l, out Game.Net.PedestrianLane ped) || (ped.m_Flags & Game.Net.PedestrianLaneFlags.Crosswalk) == 0 ||
+                            (ped.m_Flags & Game.Net.PedestrianLaneFlags.Unsafe) != 0 || em.HasComponent<Deleted>(l) || !em.TryGetComponent(l, out Game.Net.Curve lc))
+                            continue;
+                        float2 a = lc.m_Bezier.a.xz, b = lc.m_Bezier.d.xz;
+                        if (MathUtils.Intersect(area, a) || MathUtils.Intersect(area, b))
+                            m_RouteCrossings[nCrossings++] = new WalkCrossing(a, b);
+                    }
+                }
+            }
+            finally
+            {
+                found.Dispose();
+            }
+        }
+
+        /// <summary>r22: the sidewalks' middle of a road edge (m from its centerline, m_RoadLine's first <paramref name="n"/> points): per
+        /// side the innermost walk sub-lane (PedestrianLane, not a crosswalk, a side connection or on water), the wider side of the two; 0
+        /// with no sidewalk.</summary>
+        private float SidewalkOffset(Entity edge, int n)
+        {
+            EntityManager em = EntityManager;
+            if (!em.TryGetBuffer(edge, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                return 0f;
+            const Game.Net.PedestrianLaneFlags skip = Game.Net.PedestrianLaneFlags.Crosswalk | Game.Net.PedestrianLaneFlags.SideConnection |
+                                                      Game.Net.PedestrianLaneFlags.OnWater;
+            float left = float.MaxValue, right = float.MaxValue;
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                Entity l = lanes[i].m_SubLane;
+                if (!em.TryGetComponent(l, out Game.Net.PedestrianLane ped) || (ped.m_Flags & skip) != 0 || !em.TryGetComponent(l, out Game.Net.Curve lc))
+                    continue;
+                float2 m = MathUtils.Position(lc.m_Bezier, 0.5f).xz;
+                float best = float.MaxValue, side = 0f;
+                for (int k = 1; k < n; k++)
+                {
+                    float d = BootWalkRules.DistanceToSegment(m, m_RoadLine[k - 1], m_RoadLine[k]);
+                    if (d >= best)
+                        continue;
+                    best = d;
+                    float2 dir = m_RoadLine[k] - m_RoadLine[k - 1], rel = m - m_RoadLine[k - 1];
+                    side = dir.x * rel.y - dir.y * rel.x;
+                }
+                if (side >= 0f)
+                    left = math.min(left, best);
+                else
+                    right = math.min(right, best);
+            }
+            bool hasL = left < float.MaxValue, hasR = right < float.MaxValue;
+            return hasL && hasR ? math.max(left, right) : hasL ? left : hasR ? right : 0f;
+        }
+
+        /// <summary>r22: at a junction node (3+ connected edges) a road's pieces stop the widest other road's half width short of the node.</summary>
+        private float JunctionTrim(Entity node, Entity self)
+        {
+            EntityManager em = EntityManager;
+            if (node == Entity.Null || !em.TryGetBuffer(node, true, out DynamicBuffer<Game.Net.ConnectedEdge> edges) || edges.Length < 3)
+                return 0f;
+            float trim = 0f;
+            for (int i = 0; i < edges.Length; i++)
+            {
+                Entity o = edges[i].m_Edge;
+                if (o == self || !em.HasComponent<Game.Net.Road>(o) || !em.TryGetComponent(o, out Game.Net.Composition c) ||
+                    !em.TryGetComponent(c.m_Edge, out NetCompositionData d))
+                    continue;
+                trim = math.max(trim, d.m_Width * 0.5f);
+            }
+            return trim;
+        }
+
         // ================================================================ the start
 
         /// <summary>L1's hook: a walk carrier for a rider on its line anchor (SkiRiderSystem.TryBootWalk / TryHomeWalk). False (nothing
@@ -457,7 +617,13 @@ namespace SkiResortMod.Systems
                     m_WalkPts[n++] = TailPoint(baseStation, corral, depth);
                 }
                 WalkPath path = WalkPath.Of(m_WalkPts, n, lane);
-                if (!BootWalkRules.EndsBy(frame, path.Length, latest))
+                // r22 (test slot 14: overlapping walkers at the door): one start per door and lane every StartGapS; a later walker waits
+                // at the door (S below 0, Standing) for its turn
+                var laneKey = (home ? baseStation : lodge, BootWalkRules.LaneKey(lane));
+                bool anyStart = m_LaneStarts.TryGetValue(laneKey, out uint lastStart);
+                uint delay = BootWalkRules.StartDelayFrames(frame, lastStart, anyStart);
+                uint startAt = frame + delay;
+                if (!BootWalkRules.EndsBy(startAt, path.Length, latest))
                 {
                     m_WalkLate++;   // the line grew or the rider stands far back: past MaxLateShare of the hidden walk
                     return false;
@@ -483,15 +649,17 @@ namespace SkiResortMod.Systems
                     em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
                     return false;
                 }
+                float pace = BootWalkRules.PaceFor(path.Length, SkiLiftDayRules.AtOrAfter(startAt, arriveAt) ? 0u : arriveAt - startAt);
                 m_States.Add(new CarrierState
                 {
                     Carrier = carrier, Body = creature, Run = Entity.Null, Base = baseStation, From = lodge,
                     Gear = CreateGear(pose, line), Poles = Entity.Null, Slice = -1, SpineId = 0, Skill = skill,
-                    Phase = PhaseWalk, Decided = 1, S = 0f, Walk = path, WalkKind = home ? WalkHome : WalkToLine, HomeAt = arriveAt,
-                    Pace = BootWalkRules.PaceFor(path.Length, SkiLiftDayRules.AtOrAfter(frame, arriveAt) ? 0u : arriveAt - frame),
-                    CarryScale = BootWalkRules.CarryScale(AgeOf(creature)),
+                    Phase = PhaseWalk, Decided = 1, S = BootWalkRules.StartS(delay, pace), Walk = path, WalkKind = home ? WalkHome : WalkToLine,
+                    HomeAt = arriveAt, Pace = pace, CarryScale = BootWalkRules.CarryScale(AgeOf(creature)),
                     Line = line, LastPos = at, LastUp = math.up(), Prev1 = at.xz, Prev2 = at.xz,
                 });
+                m_LaneStarts[laneKey] = startAt;
+                if (delay > 0u) m_WalkStaggered++;
                 m_WalkStartsThisFrame++;
                 if (home) m_WalkHome++; else m_WalkStarted++;
                 return true;
@@ -653,8 +821,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                if (c.Phase != PhaseWalk || (c.Flags & FlagWalkHidden) != 0)
-                    continue;
+                if (c.Phase != PhaseWalk || (c.Flags & FlagWalkHidden) != 0 || c.S < 0f)
+                    continue;   // r22: S below 0 waits at the door for its start (Standing, no walk clip)
                 bodies.Add(c.Body);
                 walkedM.Add(c.S);
             }
@@ -669,7 +837,7 @@ namespace SkiResortMod.Systems
                 m_WalkOn = on.Value;
                 Mod.Log.Info($"Skiers [walk dev]: boot walks {(m_WalkOn ? "on" : "off (the hidden walk only)")}");
             }
-            int toLine = 0, home = 0, atDoor = 0;
+            int toLine = 0, home = 0, atDoor = 0, waiting = 0;
             float maxS = 0f, maxLen = 0f;
             var sb = new StringBuilder("{");
             var rows = new StringBuilder();
@@ -681,6 +849,7 @@ namespace SkiResortMod.Systems
                     continue;
                 if (c.WalkKind == WalkHome) home++; else toLine++;
                 if ((c.Flags & FlagWalkHidden) != 0) atDoor++;
+                if (c.S < 0f) waiting++;
                 maxS = math.max(maxS, c.S);
                 maxLen = math.max(maxLen, c.Walk.Length);
                 if (shown < 8)
@@ -694,7 +863,7 @@ namespace SkiResortMod.Systems
             foreach (BootRoute r in m_BootRoutes.Values)
                 if (r.Ok) ok++; else blocked++;
             sb.Append("\"on\":").Append(m_WalkOn ? "true" : "false").Append(",\"walkers\":").Append(toLine + home).Append(",\"toLine\":").Append(toLine)
-              .Append(",\"home\":").Append(home).Append(",\"atDoor\":").Append(atDoor).Append(",\"cap\":").Append(BootWalkRules.MaxWalkers)
+              .Append(",\"home\":").Append(home).Append(",\"atDoor\":").Append(atDoor).Append(",\"waiting\":").Append(waiting).Append(",\"cap\":").Append(BootWalkRules.MaxWalkers)
               .Append(FormattableString.Invariant($",\"maxS\":{maxS:F1},\"maxLen\":{maxLen:F1},\"routeMs\":{m_WalkRouteMs:F3}"))
               .Append(",\"routes\":").Append(m_BootRoutes.Count).Append(",\"routesOk\":").Append(ok).Append(",\"routesBlocked\":").Append(blocked)
               .Append(",\"carry\":\"").Append(m_CarryHand ? "hand" : "shoulder").Append('"')
@@ -719,11 +888,12 @@ namespace SkiResortMod.Systems
         private string BootWalkCounters() =>
             $",\"walkStarted\":{m_WalkStarted},\"walkHomeStarted\":{m_WalkHome},\"walkCap\":{m_WalkCap},\"walkPassCap\":{m_WalkPassCap},\"walkFar\":{m_WalkFar}," +
             $"\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkLine\":{m_WalkLine},\"walkReleased\":{m_WalkReleased},\"walkHomeDone\":{m_WalkHomeDone}," +
-            $"\"walkAdopted\":{m_WalkAdopted},\"walkRoutes\":{m_WalkRoutes},\"walkRoutesBlocked\":{m_WalkRoutesBlocked},\"walkDetours\":{m_WalkDetours}";
+            $"\"walkAdopted\":{m_WalkAdopted},\"walkRoutes\":{m_WalkRoutes},\"walkRoutesBlocked\":{m_WalkRoutesBlocked},\"walkDetours\":{m_WalkDetours}," +
+            $"\"walkCrossings\":{m_WalkCrossings},\"walkStaggered\":{m_WalkStaggered}";
 
         private string BootWalkSummary() =>
             $"boot walks {m_WalkStarted} to a line ({m_WalkLine} arrived, {m_WalkReleased} released), {m_WalkHome} home ({m_WalkHomeDone} done), " +
             $"refused {m_WalkCap} cap / {m_WalkPassCap} per frame / {m_WalkFar} far / {m_WalkNoRoute} no route / {m_WalkLate} late; routes {m_WalkRoutes} " +
-            $"({m_WalkDetours} detours, {m_WalkRoutesBlocked} blocked)";
+            $"({m_WalkDetours} detours, {m_WalkCrossings} road crossings, {m_WalkRoutesBlocked} blocked); {m_WalkStaggered} starts waited for the door";
     }
 }
