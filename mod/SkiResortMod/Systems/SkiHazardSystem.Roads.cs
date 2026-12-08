@@ -2,7 +2,9 @@
 // HazardWorldRules.cs ("Roads", "Cut off"); this partial applies them from Slide (one road scan per slide: rare) and the expiry check.
 //   Debris     every road edge (Edge + Road + Curve + SubLane) whose 9 curve samples touch the slide's corridor: a tunnel is safe (Elevation
 //              < 0 on both ends AND the composition's Tunnel flag, vanilla's NetPollutionSystem.cs:165 test); an edge whose every hit sample
-//              lies under a snow shed footprint (HazardWorldRules.SnowShedPrefabName: no asset yet, so none) is spared; any other gets
+//              lies under a snow shed is spared (r24: the shed net edges over the road edge, found in Game.Net.SearchSystem's net search
+//              tree around the edge and kept when their prefab's NetData.m_RequiredLayers has the shed bit 30 (SnowShedSystem's forge):
+//              SnowShedRules.UnderShed, the P0c band test); any other gets
 //              vanilla lane wear: each car lane's LaneCondition.m_Wear goes to 10 (cars at 50 %, VehicleUtils.cs:644-648). Vanilla files a
 //              MaintenanceRequest above wear 1.0 (NetDeteriorationSystem.cs:184-194, :333-336) and its plow (a snowy road: Surface snow
 //              >= 15, BuildingUtils.cs:775-797) or road crew lowers the wear (MaintenanceVehicleAISystem.cs:1330-1356). The traffic is slowed,
@@ -19,12 +21,14 @@
 using System.Collections.Generic;
 using Colossal.Entities;
 using Colossal.Mathematics;
+using Colossal.Collections;
 using Game.Common;
 using Game.Net;
 using Game.Prefabs;
 using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -39,22 +43,19 @@ namespace SkiResortMod.Systems
             public int FallbackFrame;
         }
 
-        private EntityQuery m_RoadQuery, m_ShedQuery;
+        private EntityQuery m_RoadQuery;
+        private Game.Net.SearchSystem m_NetSearch;
         private readonly Dictionary<Entity, RoadDebris> m_RoadDebris = new Dictionary<Entity, RoadDebris>();
         private readonly HashSet<Entity> m_CutOff = new HashSet<Entity>();
         private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_RoadViews = new List<SkiResortAttractivenessSystem.LiftScoreView>(16);
-        private Entity m_ShedPrefab;
         private int m_CutOffRevision;
-        private bool m_ShedResolved;
         private int m_RoadsHit, m_RoadsTunnel, m_RoadsShed, m_RoadsCleared, m_RoadsFallback, m_RoadScans, m_CutOffChanges;
 
         private void CreateRoads()
         {
             m_RoadQuery = GetEntityQuery(ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Road>(), ComponentType.ReadOnly<Curve>(),
                 ComponentType.ReadOnly<Game.Net.SubLane>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
-            m_ShedQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Objects.Static>(), ComponentType.ReadOnly<PrefabRef>(),
-                ComponentType.ReadOnly<Game.Objects.Transform>(), ComponentType.Exclude<Game.Buildings.Building>(), ComponentType.Exclude<Deleted>(),
-                ComponentType.Exclude<Temp>());
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
         }
 
         private void ResetRoads()
@@ -62,9 +63,7 @@ namespace SkiResortMod.Systems
             m_RoadDebris.Clear();
             m_CutOff.Clear();
             m_CutOffRevision++;
-            m_ShedPrefab = Entity.Null;
-            m_ShedResolved = false;
-            m_RoadsHit = m_RoadsTunnel = m_RoadsShed = m_RoadsCleared = m_RoadsFallback = m_RoadScans = m_CutOffChanges = 0;
+            m_RoadsHit = m_RoadsTunnel = m_RoadsShed = m_RoadsCleared = m_RoadsFallback = m_RoadScans = m_CutOffChanges = m_RoadShedLookups = 0;
         }
 
         /// <summary>Moves when the cut-off set changes or the switch flips (SkiDaySystem's snapshot key).</summary>
@@ -86,9 +85,9 @@ namespace SkiResortMod.Systems
             m_RoadScans++;
             float reach = m.HalfWidthM + 5f;
             HazardSlideRules.CorridorBounds(m.Runout, reach, out float2 lo, out float2 hi);
-            float2[] sheds = ShedQuads(lo, hi);
             int fallback = AvalancheRules.FrameIn(now, HazardWorldRules.RoadFallbackHours);
-            var samples = new float2[HazardWorldRules.EdgeSamples];
+            var samples = new float3[HazardWorldRules.EdgeSamples];
+            var sheds = new List<ShedBand>();
             bool changed = false;
             using (NativeArray<Entity> edges = m_RoadQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_RoadQuery.ToComponentDataArray<Curve>(Allocator.Temp))
@@ -101,8 +100,15 @@ namespace SkiResortMod.Systems
                     if (math.any(bmax < lo) || math.any(bmin > hi))
                         continue;   // the control-point box holds the curve: a true miss
                     for (int k = 0; k < samples.Length; k++)
-                        samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1)).xz;
-                    HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out int inside, out int underShed);
+                        samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));
+                    HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, out int inside, out _);
+                    int underShed = 0;
+                    if (inside > 0)
+                    {
+                        ShedsOver(edges[i], b, sheds);
+                        if (sheds.Count > 0)
+                            HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out inside, out underShed);
+                    }
                     Entity edge = edges[i];
                     RoadEdgeFate fate = HazardWorldRules.EdgeFate(TunnelEdge(edge), inside, underShed);
                     if (fate == RoadEdgeFate.Miss)
@@ -175,61 +181,61 @@ namespace SkiResortMod.Systems
             return HazardWorldRules.IsTunnel(hasElevation, hasElevation ? el.m_Elevation : float2.zero, tunnelFlag);
         }
 
-        /// <summary>The plan footprints (4 corners each) of the snow sheds whose center lies in the box. None while no prefab of that name is
-        /// loaded (resolved once a load).</summary>
-        /// <summary>The snow shed prefab by a name scan of the object prefabs (once a load, only when the PrefabID key missed). Null when
-        /// none is loaded.</summary>
-        private Entity ScanShedPrefabs()
+        private struct ShedIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
         {
-            EntityQuery q = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectGeometryData>());
-            using (NativeArray<Entity> all = q.ToEntityArray(Allocator.Temp))
+            public Bounds2 m_Bounds;
+            public NativeList<Entity> m_Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
             {
-                for (int i = 0; i < all.Length; i++)
-                    if (string.Equals(m_Prefabs.GetPrefabName(all[i]), HazardWorldRules.SnowShedPrefabName, System.StringComparison.Ordinal))
-                        return all[i];
+                if (Intersect(bounds))
+                    m_Results.Add(entity);
             }
-            return Entity.Null;
         }
 
-        private float2[] ShedQuads(float2 lo, float2 hi)
+        /// <summary>r24: the snow shed edges over a road edge (P0c "debris query", reverse direction): the net search tree around the road
+        /// edge's curve (widened by ShedReachM, wider than the widest shed's half width), kept when the edge's prefab carries the shed layer
+        /// bit (SnowShedSystem.IsShedPrefab). Each becomes a band: its curve sampled every SnowShedRules.SpineStepM, half its composition
+        /// width. Main thread; the tree's writers are completed first.</summary>
+        private void ShedsOver(Entity road, Bezier4x3 curve, List<ShedBand> sheds)
         {
-            if (!m_ShedResolved)
+            sheds.Clear();
+            Bounds3 bb = MathUtils.Bounds(curve);
+            var area = new Bounds2(bb.min.xz - ShedReachM, bb.max.xz + ShedReachM);
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new NativeList<Entity>(16, Allocator.Temp);
+            try
             {
-                m_ShedResolved = true;
-                m_ShedPrefab = m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), HazardWorldRules.SnowShedPrefabName), out PrefabBase pb) &&
-                               pb != null && m_Prefabs.TryGetEntity(pb, out Entity shed) ? shed : Entity.Null;
-                if (m_ShedPrefab == Entity.Null)
-                    m_ShedPrefab = ScanShedPrefabs();   // an Editor-saved pack prefab has a hash: the name-only key misses it (PREFABID)
-                Mod.Log.Info($"Hazard [road] snow shed prefab \"{HazardWorldRules.SnowShedPrefabName}\" {(m_ShedPrefab != Entity.Null ? "loaded" : "not loaded (no shed protects a road)")}");
-            }
-            if (m_ShedPrefab == Entity.Null)
-                return null;
-            var quads = new List<float2>();
-            float2 blo = new float2(-5f), bhi = new float2(5f);
-            if (EntityManager.TryGetComponent(m_ShedPrefab, out ObjectGeometryData geo))
-            {
-                blo = geo.m_Bounds.min.xz;
-                bhi = geo.m_Bounds.max.xz;
-            }
-            using (NativeArray<PrefabRef> refs = m_ShedQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp))
-            using (NativeArray<Game.Objects.Transform> ts = m_ShedQuery.ToComponentDataArray<Game.Objects.Transform>(Allocator.Temp))
-            {
-                for (int i = 0; i < refs.Length; i++)
+                var it = new ShedIterator { m_Bounds = area, m_Results = found };
+                tree.Iterate(ref it);
+                for (int k = 0; k < found.Length; k++)
                 {
-                    if (refs[i].m_Prefab != m_ShedPrefab)
+                    Entity e = found[k];
+                    if (e == road || !EntityManager.HasComponent<Edge>(e) || EntityManager.HasComponent<Temp>(e) || EntityManager.HasComponent<Deleted>(e) ||
+                        !EntityManager.TryGetComponent(e, out PrefabRef pr) || !SnowShedSystem.IsShedPrefab(EntityManager, pr.m_Prefab) ||
+                        !EntityManager.TryGetComponent(e, out Curve sc) || !EntityManager.TryGetComponent(e, out Composition comp) ||
+                        !EntityManager.TryGetComponent(comp.m_Edge, out NetCompositionData data))
                         continue;
-                    float3 p = ts[i].m_Position;
-                    if (p.x < lo.x - 100f || p.x > hi.x + 100f || p.z < lo.y - 100f || p.z > hi.y + 100f)
-                        continue;
-                    HazardSlideRules.Footprint(p, ts[i].m_Rotation, blo, bhi, out float2 c0, out float2 c1, out float2 c2, out float2 c3);
-                    quads.Add(c0);
-                    quads.Add(c1);
-                    quads.Add(c2);
-                    quads.Add(c3);
+                    int n = SnowShedRules.SpineSamples(sc.m_Length);
+                    var spine = new float3[n];
+                    for (int j = 0; j < n; j++)
+                        spine[j] = MathUtils.Position(sc.m_Bezier, j / (float)(n - 1));
+                    sheds.Add(new ShedBand { Spine = spine, Half = data.m_Width * 0.5f });
                 }
             }
-            return quads.ToArray();
+            finally
+            {
+                found.Dispose();
+            }
+            if (sheds.Count > 0)
+                m_RoadShedLookups++;
         }
+
+        private const float ShedReachM = 20f;   // the search margin around a road edge: more than the widest shed's half width (24 m class: 12 m)
+        private int m_RoadShedLookups;
 
         /// <summary>The expiry check's road part: an edge cleared by the city (wear under 2.5) or past its fallback (the resort's crew puts the
         /// wear back) leaves the list. Returns nothing: a road is no trail reason.</summary>
@@ -327,7 +333,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The road counters for the "Hazard [cost]" line.</summary>
         private string RoadCounters() =>
-            $"roads: scans {m_RoadScans}, edges hit {m_RoadsHit} (tunnels spared {m_RoadsTunnel}, sheds {m_RoadsShed}), cleared by a crew " +
+            $"roads: scans {m_RoadScans}, edges hit {m_RoadsHit} (tunnels spared {m_RoadsTunnel}, sheds {m_RoadsShed}, shed lookups with a shed {m_RoadShedLookups}), cleared by a crew " +
             $"{m_RoadsCleared}, by the fallback {m_RoadsFallback}, under debris now {m_RoadDebris.Count}, cut-off changes {m_CutOffChanges}";
     }
 }

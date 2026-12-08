@@ -237,6 +237,7 @@ type Game.Net.Aggregated struct ac58ae07d8 burst:r:PanoramaSystem m_Aggregate:En
 type Game.Net.CarLane struct 1fd64b6da6 m_AccessRestriction:Entity m_Flags:CarLaneFlags m_DefaultSpeedLimit:float m_SpeedLimit:float m_Curviness:float m_CarriagewayGroup:ushort m_BlockageStart:byte m_BlockageEnd:byte m_CautionStart:byte m_CautionEnd:byte m_FlowOffset:byte m_LaneCrossCount:byte
 type Game.Net.CarLaneFlags enum a60f5efc91 Unsafe=1 UTurnLeft=2 Invert=4 SideConnection=8 TurnLeft=16 TurnRight=32 LevelCrossing=64 Twoway=128 IsSecured=256 Runway=512 Yield=1024 Stop=2048 SecondaryStart=4096 SecondaryEnd=8192 ForbidBicycles=16384 PublicOnly=32768 Highway=65536 UTurnRight=131072 GentleTurnLeft=262144 GentleTurnRight=524288 Forward=1048576 Approach=2097152 Roundabout=4194304 RightLimit=8388608 LeftLimit=16777216 ForbidPassing=33554432 RightOfWay=67108864 TrafficLights=134217728 ParkingLeft=268435456 ParkingRight=536870912 Forbidden=1073741824 AllowEnter=2147483648
 type Game.Net.Composition struct b13185c67f m_Edge:Entity m_StartNode:Entity m_EndNode:Entity
+type Game.Net.CompositionSelectSystem class 29578b26c6
 type Game.Net.ConnectedEdge struct f025b0f44b m_Edge:Entity
 type Game.Net.ConnectedNode struct 794dd42048 m_Node:Entity m_CurvePosition:float
 type Game.Net.ConnectionLane struct 39b5a443ce burst:r:SkiLodgeParkingSystem m_AccessRestriction:Entity m_Flags:ConnectionLaneFlags m_TrackTypes:TrackTypes m_RoadTypes:RoadTypes
@@ -448,6 +449,7 @@ type Game.Prefabs.MeshSystem class 030ae09d22
 type Game.Prefabs.MeshType enum 80c2b8be3b Object=1 Net=2 Lane=4 Zone=8 First=1 Last=8
 type Game.Prefabs.Modes.GameModeSystem class 8f28f2eeb5
 type Game.Prefabs.NetCompositionData struct 382e5507ef m_SyncVertexOffsetsLeft:float4 m_SyncVertexOffsetsRight:float4 m_HeightRange:Bounds1 m_SurfaceHeight:Bounds1 m_EdgeHeights:float4 m_SideConnectionOffset:float2 m_Flags:CompositionFlags m_State:CompositionState m_Width:float m_MiddleOffset:float m_WidthOffset:float m_NodeOffset:float m_MinLod:int
+type Game.Prefabs.NetCompositionHelpers class e1111bfd54
 type Game.Prefabs.NetData struct b001b7922d m_NodeArchetype:EntityArchetype m_EdgeArchetype:EntityArchetype m_RequiredLayers:Layer m_ConnectLayers:Layer m_LocalConnectLayers:Layer m_GeneralFlagMask:CompositionFlags.General m_SideFlagMask:CompositionFlags.Side m_NodePriority:float
 type Game.Prefabs.NetFencePrefab class 18c9284188
 type Game.Prefabs.NetGeometryData struct 25b15b1737 burst:r:PanoramaSystem,TrailSignSystem m_NodeCompositionArchetype:EntityArchetype m_EdgeCompositionArchetype:EntityArchetype m_AggregateType:Entity m_StyleType:Entity m_SurfaceType:Entity m_DefaultHeightRange:Bounds1 m_ElevatedHeightRange:Bounds1 m_DefaultSurfaceHeight:Bounds1 m_EdgeLengthRange:Bounds1 m_MergeLayers:Layer m_IntersectLayers:Layer m_Flags:GeometryFlags m_DefaultWidth:float m_ElevatedWidth:float m_ElevatedLength:float m_MinNodeOffset:float m_ElevationLimit:float m_MaxSlopeSteepness:float m_Hanging:float

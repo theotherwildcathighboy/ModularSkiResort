@@ -8,7 +8,8 @@
 //   AV-D5   Release first, injure after: same frame waits, a rider in a vehicle or a custody table waits, a later frame free injures; gone,
 //           already hurt or past the wait drops. The vanilla flags Injured | RequireTransport.
 //   AV-D6   Roads: vanilla's speed factor at the debris wear (50 %), the wear after a slide, cleared, the fallback; a road across the corridor
-//           is worn, a tunnel is untouched, a snow shed footprint over the crossing spares it (part of the crossing does not).
+//           is worn, a tunnel is untouched, a snow shed net edge over the crossing spares it (part of the crossing does not; r24: the band
+//           test, along, across, 12 m above, beside; source gate: net search tree + layer bit, no object name).
 //   AV-D7   The cut-off gate on and off: SkiDayRules.AreaStateOf gives CutOff while debris lies on the sign's or a base's road, Open once
 //           cleared; the [area] log key.
 //   AV-D8   The season replay with daytime slides (ReplayDaytime) over the fixture climates and Corwen's measured year: INFO lines, the
@@ -174,32 +175,55 @@ namespace ResortBatch
                   "the tunnel test is not vanilla's (both ends below and the Tunnel flag)");
             // the runout runs north along x = 0 (y 0..200), half width 30 m; a road runs east-west at y = 100 from x -200 to 200
             float2[] runout = { new float2(0f, 0f), new float2(0f, 100f), new float2(0f, 200f) };
-            var road = new float2[HazardWorldRules.EdgeSamples];
+            var road = new float3[HazardWorldRules.EdgeSamples];
             for (int k = 0; k < road.Length; k++)
-                road[k] = new float2(-200f + 400f * k / (road.Length - 1), 100f);
+                road[k] = new float3(-200f + 400f * k / (road.Length - 1), 0f, 100f);
             HazardWorldRules.CountSamples(road, runout, 30f, null, out int inside, out int under);
             Check(inside == 1 && under == 0 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Debris, "AV-D6",
                   $"a road across the corridor is not worn (inside {inside})");
             Check(HazardWorldRules.EdgeFate(true, inside, under) == RoadEdgeFate.Tunnel, "AV-D6", "a tunnel across the corridor is touched");
-            // a shed 40 x 20 m over the crossing (corners in order)
-            float2[] shed = { new float2(-20f, 90f), new float2(20f, 90f), new float2(20f, 110f), new float2(-20f, 110f) };
+            // r24: a shed net edge along the road over the crossing (x -20..20, half width 8 m, at road height)
+            ShedBand[] shed = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
             HazardWorldRules.CountSamples(road, runout, 30f, shed, out inside, out under);
             Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Shed, "AV-D6",
-                  "a snow shed footprint over the crossing does not protect the edge");
+                  "a snow shed edge over the crossing does not protect the edge");
             // a denser road (25 samples, 3 in the corridor) with a shed over the east half of the crossing only
-            var dense = new float2[25];
+            var dense = new float3[25];
             for (int k = 0; k < dense.Length; k++)
-                dense[k] = new float2(-200f + 400f * k / (dense.Length - 1), 100f);
-            float2[] half = { new float2(1f, 90f), new float2(40f, 90f), new float2(40f, 110f), new float2(1f, 110f) };
+                dense[k] = new float3(-200f + 400f * k / (dense.Length - 1), 0f, 100f);
+            ShedBand[] half = { Band(new float3(1f, 0f, 100f), new float3(40f, 0f, 100f), 8f) };
             HazardWorldRules.CountSamples(dense, runout, 30f, half, out inside, out under);
             Check(inside == 3 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Debris, "AV-D6",
                   $"a shed over part of the crossing spares the edge (inside {inside}, under {under})");
-            float2[] far = { new float2(500f, 90f), new float2(540f, 90f), new float2(540f, 110f), new float2(500f, 110f) };
+            ShedBand[] far = { Band(new float3(500f, 0f, 100f), new float3(540f, 0f, 100f), 8f) };
             HazardWorldRules.CountSamples(road, runout, 30f, far, out inside, out under);
             Check(inside == 1 && under == 0, "AV-D6", "a shed elsewhere protects the edge");
-            Check(HazardWorldRules.InQuad(new float2(0f, 100f), shed[0], shed[1], shed[2], shed[3]) &&
-                  !HazardWorldRules.InQuad(new float2(0f, 120f), shed[0], shed[1], shed[2], shed[3]), "AV-D6", "point in quad");
-            Check(HazardWorldRules.SnowShedPrefabName == "SkiSnowShed", "AV-D6", "the snow shed prefab name moved (the art brief names it)");
+            // a shed crossing the road at right angles (x = 0, z 80..120): the crossing sample lies inside its band
+            ShedBand[] across = { Band(new float3(0f, 0f, 80f), new float3(0f, 0f, 120f), 8f) };
+            HazardWorldRules.CountSamples(road, runout, 30f, across, out inside, out under);
+            Check(inside == 1 && under == 1, "AV-D6", "a shed across the road over the crossing does not protect it");
+            // a shed on a bridge 12 m above the road (the band's height test): no protection
+            ShedBand[] above = { Band(new float3(-20f, 12f, 100f), new float3(20f, 12f, 100f), 8f) };
+            HazardWorldRules.CountSamples(road, runout, 30f, above, out inside, out under);
+            Check(inside == 1 && under == 0, "AV-D6", "a shed 12 m above the road protects it (the band's height test)");
+            // the shed beside the road (spine 10 m off, half width 8 m): no protection
+            ShedBand[] beside = { Band(new float3(-20f, 0f, 110f), new float3(20f, 0f, 110f), 8f) };
+            HazardWorldRules.CountSamples(road, runout, 30f, beside, out inside, out under);
+            Check(inside == 1 && under == 0, "AV-D6", "a shed 10 m beside the road (half width 8 m) protects it");
+            string roads = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs"));
+            Check(!roads.Contains("SnowShedPrefabName") && !roads.Contains("ShedQuads") && roads.Contains("GetNetSearchTree") &&
+                  roads.Contains("SnowShedSystem.IsShedPrefab"), "AV-D6",
+                  "source gate (r24): the road debris test must find sheds through the net search tree and the shed layer bit, not by an object name");
+        }
+
+        /// <summary>A straight shed band from a to b, its spine sampled every SnowShedRules.SpineStepM.</summary>
+        private static ShedBand Band(float3 a, float3 b, float half)
+        {
+            int n = SnowShedRules.SpineSamples(math.distance(a, b));
+            var spine = new float3[n];
+            for (int i = 0; i < n; i++)
+                spine[i] = math.lerp(a, b, i / (float)(n - 1));
+            return new ShedBand { Spine = spine, Half = half };
         }
 
         // ------------------------------------------------------------------------------------------------------------------------ AV-D7
