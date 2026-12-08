@@ -19,6 +19,9 @@ namespace AutoGenBatch
     {
         private const double CancelBoundMs = 250.0;
 
+        /// <summary>A cancel point over the bound is measured once more before it fails (a runner stall vs a real regression).</summary>
+        private const int CancelAttempts = 2;
+
         /// <summary>Timing bounds on a shared CI runner: 2x (CI run 48067624568: 356.8 ms against 250). Locally 1x. GitHub Actions sets
         /// GITHUB_ACTIONS=true.</summary>
         private static readonly double CiTimingSlack = System.Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" ? 2.0 : 1.0;
@@ -93,6 +96,7 @@ namespace AutoGenBatch
                 string where = "RunsFirstPlanner cancel";
                 var lat = new List<double>();
                 foreach (double at in new[] { 0.2, 0.5, 0.8 })
+                for (int attempt = 1; attempt <= CancelAttempts; attempt++)
                 {
                     var cancel = new AutoPlanCancel();
                     var planner = new RunsFirstPlanner();
@@ -108,11 +112,19 @@ namespace AutoGenBatch
                     if (res != null)
                     {
                         Console.WriteLine($"REPORT rf cancel at {at:P0}: the plan finished before the request");
+                        break;
+                    }
+                    Check(done, where, "the worker did not finish");
+                    if (ms >= CancelBoundMs * CiTimingSlack && attempt < CancelAttempts)
+                    {
+                        // One scheduling stall on a shared runner is not a cancel regression (CI 48069913648: 944.5 ms, the same code 8 ms
+                        // the run before). A stage that ignores the cancel misses the bound on the retry too.
+                        Console.WriteLine($"REPORT rf cancel at {at:P0}: {ms:F1} ms over the bound on attempt {attempt}, retried");
                         continue;
                     }
                     lat.Add(ms);
-                    Check(done, where, "the worker did not finish");
-                    Check(ms < CancelBoundMs * CiTimingSlack, where, $"returned {ms:F1} ms after the request at {at:P0} (bound {CancelBoundMs} ms x {CiTimingSlack} CI slack)");
+                    Check(ms < CancelBoundMs * CiTimingSlack, where, $"returned {ms:F1} ms after the request at {at:P0} on attempt {attempt} (bound {CancelBoundMs} ms x {CiTimingSlack} CI slack)");
+                    break;
                 }
                 Check(lat.Count > 0, where, "no plan was canceled (every plan finished first)");
                 var pre = new AutoPlanCancel();
