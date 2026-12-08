@@ -1060,6 +1060,40 @@ function run(srcDir) {
   const leverPairs = [...Object.entries(enUs), ...read(path.join("hub", "hubText.ts")).split("\n")
     .map((l) => /\["((?:SkiResort|Assets)[^"]*)", "([^"]*)"\]/.exec(l)).filter(Boolean).map((m) => [m[1], m[2]])];
   eq("T34b lever lines: no \"X raises it\" form", [Object.keys(enUs).length > 1500, [...new Set(leverPairs.filter(([k, s]) => !LEVER_ALLOW.has(k) && leverForm.test(s)).map(([k]) => k))]], [true, []]);
+  // T34c (r27 tooltip sweep) T34 for the tools' cursor prompts and notices, which live in LocaleEN.cs only (Trail, LiftTool, LiftTooltip,
+  // CatTrack, GladeTooltip, Tooltip.QUICK_PROMPT). A prompt names a hidden shortcut or a rule, never a standard control: no "right click
+  // closes / goes back / cancels / leaves / stops", no Esc, no "Point at", no "Release to build / move / place", no "Drag to move".
+  // A right click that does a real job ("Right-click deletes this trail", "Right click reopens the region") passes.
+  const toolHowTo = /right[ -]?click (closes|goes back|steps back|cancels|leaves|stops)|\besc(ape)?\b|^point at|\brelease (it )?to (build|move|set|place|put|change|cut)|\bdrag to (move|widen|narrow)|any camera move/i;
+  const toolPairs = [...locale.matchAll(/\{ "(SkiResort\.(?:GladeTooltip|CatTrack|LiftTool|LiftTooltip|Trail|Tooltip\.QUICK_PROMPT)[^"]*)", "((?:[^"\\]|\\.)*)" \}/g)];
+  eq("T34c no standard-control how-to in the tools' prompts (LocaleEN.cs)", [toolPairs.length > 150, toolPairs.filter((m) => toolHowTo.test(m[2])).map((m) => m[1])], [true, []]);
+  // T-budget (r27 tooltip sweep, "a picture is worth 1000 words") a per-view character budget of the hub text, so the text cannot creep
+  // back. A view's count is the English of every HUB_LOC / HUB_FMT entry its files name (each entry once per view); "tools" is every tool
+  // prompt and notice of T34c. The limits are the r27 result plus about 3 %. A view that needs more text cuts elsewhere first; raising a
+  // limit is a decision with its reason in this comment.
+  {
+    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, money: 5200, history: 2250, build: 3100, tools: 12500 };
+    const VIEW_FILES = {
+      overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
+      trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
+      lifts: ["LiftsView", "LiftTable", "LiftRiders"],
+      guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
+      money: ["MoneyView"],
+      history: ["HistoryView", "HistoryChart", "RevenueChart"],
+      build: ["BuildDock", "BuildStrip", "buildTiles"],
+    };
+    const english = new Map();
+    for (const m of read(path.join("hub", "hubText.ts")).matchAll(/^\s*([A-Za-z0-9_]+): \["[^"]+", "((?:[^"\\]|\\.)*)"\]/gm)) if (!english.has(m[1])) english.set(m[1], m[2]);
+    const used = {};
+    for (const [view, files] of Object.entries(VIEW_FILES)) {
+      const props = new Set();
+      for (const f of files) for (const m of read(path.join("hub", f + ".tsx")).matchAll(/\bHUB_(?:LOC|FMT)\.([A-Za-z0-9_]+)/g)) props.add(m[1]);
+      used[view] = [...props].reduce((a, p) => a + (english.get(p) || "").length, 0);
+    }
+    used.tools = toolPairs.reduce((a, m) => a + m[2].length, 0);
+    eq("T-budget hub text per view within its budget (characters; view: used > budget)", [english.size > 1000,
+      Object.keys(HUB_TEXT_BUDGET).filter((v) => !(used[v] > 0) || used[v] > HUB_TEXT_BUDGET[v]).map((v) => `${v}: ${used[v]} > ${HUB_TEXT_BUDGET[v]}`)], [true, []]);
+  }
   // T43 (DECISIONS 677) the Guests view's lodge skier-room table equals C# SkiCatalog.Lodges Capacity per tier, and SKI_DAYS_TIP[Lodges]
   // states the powder boost of SkiDayRules (PowderCapacityBoost 0.25 = "25 %").
   {
