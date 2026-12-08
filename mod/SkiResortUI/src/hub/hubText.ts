@@ -198,7 +198,7 @@ export const HUB_LOC = {
   pageHistoryAttraction: ["SkiResort.Hub.PAGE_NAME[History.Attraction]", "Attraction"],
   pageHistorySeason: ["SkiResort.Hub.PAGE_NAME[History.Season]", "This season"],
   liftTool: ["SkiResort.Hub.LIFT_TOOL", "Lift tool"],
-  liftToolTip: ["SkiResort.Hub.LIFT_TOOL_TIP", "Plan a lift line between two stations: Ctrl+Shift+L"],
+  liftToolTip: ["SkiResort.Hub.LIFT_TOOL_TIP", "The lift tool plans a lift line between two stations."],
   liftToolUnavailable: ["SkiResort.Hub.LIFT_TOOL_UNAVAILABLE", "Available once a city is loaded."],
 
   tileAttraction: ["SkiResort.Hub.TILE[Attraction]", "Attraction"],
@@ -377,8 +377,8 @@ export const HUB_LOC = {
   runValue: ["SkiResort.Hub.RUN_VALUE", "Score value"],
   runCost: ["SkiResort.Hub.RUN_COST", "Upkeep"],
   /* the Runs view's prop rows (RunPropControls.tsx) */
-  runPropsGuns: ["SkiResort.Hub.RUN_PROPS_GUNS", "Snow guns"],
-  runPropsLights: ["SkiResort.Hub.RUN_PROPS_LIGHTS", "Lights"],
+  runPropsGuns: ["SkiResort.Hub.RUN_PROPS_GUNS", "Snowmaking"],   // r25 (owner pick): the word players search for, in the dock and the Trails view
+  runPropsLights: ["SkiResort.Hub.RUN_PROPS_LIGHTS", "Night lights"],   // r25: the dock's word, the same in the Trails view
   runPropsOff: ["SkiResort.Hub.RUN_PROPS_OFF", "Off"],
   /* a cat track: its guns at Off also stop its snowmaking bill and its made snow (see DECISIONS 563, 568 and SkiRunPropSystem.CatTrackGunsOn) */
   /* run types R3: the Groomed row (a re-emit, DECISIONS 577) and the paid-once note (RunRow.paidSteps) */
@@ -718,7 +718,7 @@ export const HUB_LOC = {
   historyTipChart: ["SkiResort.Hub.HISTORY_TIP[Chart]", "Faded bars are partial months. Hatched slots recorded nothing."],
   // the Resort Planner tool (code name Quick runs, in QuickRunsControls.tsx and BuildStrip.tsx QuickRunsChip)
   quickTool: ["SkiResort.Hub.QUICK_TOOL", "Resort Planner"],
-  quickToolTip: ["SkiResort.Hub.QUICK_TOOL_TIP", "Outline a region and get a plan of trails, cat tracks and lifts to pick from. Ctrl+Shift+Q also opens it."],
+  quickToolTip: ["SkiResort.Hub.QUICK_TOOL_TIP", "Outline a region and get a plan of trails, cat tracks and lifts to pick from."],
   // T167: the planner's step strip (QuickRunsControls.tsx StepStrip), in PLANNER_STEPS order
   quickStepRegion: ["SkiResort.Hub.QUICK_STEP[Region]", "Region"],
   quickStepScan: ["SkiResort.Hub.QUICK_STEP[Scan]", "Scan"],
@@ -728,9 +728,9 @@ export const HUB_LOC = {
   quickStepTipTrees: ["SkiResort.Hub.QUICK_STEP_TIP[Trees]", "A lift line clears the trees in its path when it builds. Trees planted after it grow back into the line."],
   quickStepTipLifts: ["SkiResort.Hub.QUICK_STEP_TIP[Lifts]", "Lifts that need a hand fit open in the lift tool after the others. The planner opens again when the lifts are done."],
   catTrackDelete: ["SkiResort.Hub.CAT_TRACK_DELETE", "Delete cat tracks"],
-  catTrackDeleteTip: ["SkiResort.Hub.CAT_TRACK_DELETE_TIP", "Opens the cat track tool in delete mode. The ground stays graded, no refund. Ctrl+Shift+D in the tool."],
+  catTrackDeleteTip: ["SkiResort.Hub.CAT_TRACK_DELETE_TIP", "Removes cat tracks. The ground stays graded, no refund."],
   catTrackSkiWay: ["SkiResort.Hub.CAT_TRACK_SKI_WAY", "Ski way"],
-  catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Cat tracks become ski ways: 10 m wide, cut into the hillside with nothing filled below, for steep faces. Ctrl+Shift+J in the tool."],
+  catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Cat tracks become ski ways: 10 m wide, cut into the hillside with nothing filled below, for steep faces."],
   /* contract 60 (T253): the Runs tab's Slope colors chip; the tip follows the run grading */
   slopeOverlay: ["SkiResort.Hub.SLOPE_OVERLAY", "Slope colors"],
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Each spot's slope within 300 m of the cursor: green under 25 %, blue to 40 %, black to 60 %, double black above."],
@@ -826,6 +826,22 @@ export const HUB_LOC = {
   convertLineDismiss: ["SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss"],
   /* 1.1 T6: the trail tool rows, a trail's rows, the trail map, the lift rows' last ride */
   drawBowlTitle: ["SkiResort.Hub.DRAW_BOWL_TITLE", "New bowl"],
+  dockMode: ["SkiResort.Hub.DOCK[Mode]", "Mode"],
+  dockPark: ["SkiResort.Hub.DOCK[Park]", "Park"],
+  dockDraw: ["SkiResort.Hub.DOCK[Draw]", "Draw"],
+  dockDelete: ["SkiResort.Hub.DOCK[Delete]", "Delete"],
+  dockStep: ["SkiResort.Hub.DOCK[Step]", "Step"],
+  dockTowers: ["SkiResort.Hub.DOCK[Towers]", "Towers"],
+  dockPerKm: ["SkiResort.Hub.DOCK[PerKm]", "Per km"],
+  dockWidth: ["SkiResort.Hub.DOCK[Width]", "Width"],
+  dockTarget: ["SkiResort.Hub.DOCK[Target]", "Target"],
+  dockFeature: ["SkiResort.Hub.DOCK[Feature]", "Feature"],
+  dockTrail: ["SkiResort.Hub.DOCK[Trail]", "Trail"],
+  dockNoTrail: ["SkiResort.Hub.DOCK[NoTrail]", "None chosen"],
+  dockCost: ["SkiResort.Hub.DOCK[Cost]", "Cost"],
+  dockSigns: ["SkiResort.Hub.DOCK[SignsTip]", "A new trail gets its own trail signs at its junctions."],
+  dockParkTip: ["SkiResort.Hub.DOCK[ParkTip]", "Terrain park features go on one groomed trail."],
+  dockFamilyEmpty: ["SkiResort.Hub.DOCK[FamilyEmpty]", "Nothing to build in this group yet."],
   drawShape: ["SkiResort.Hub.DRAW_SHAPE", "Shape"],
   drawShapeTrail: ["SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail"],
   drawShapeBowl: ["SkiResort.Hub.DRAW_SHAPE[Bowl]", "Bowl"],
@@ -1335,6 +1351,8 @@ export const HUB_FMT = {
   buildStepNatural: ["SkiResort.Hub.BUILD_STEP_NATURAL", "{FEE} + {PERHA} per ha, nothing a month"],
   buildMonthLift: ["SkiResort.Hub.BUILD_MONTH_LIFT", "{BASE} per complete lift + {PERKM} per km of line"],
   follow: ["SkiResort.Hub.FOLLOW", "Now showing {NAME}."],
+  dockMore: ["SkiResort.Hub.DOCK_FMT[More]", "More options ({N})"],
+  dockKey: ["SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}"],
   // {MONTH} = monthName, {YEAR} = the game year as plain digits, {FROM}/{TO} = a season's years
   historyMonthYear: ["SkiResort.Hub.HISTORY_MONTH", "{MONTH} {YEAR}"],
   historySeason: ["SkiResort.Hub.HISTORY_SEASON", "Ski season {FROM}/{TO}"],
@@ -1683,16 +1701,43 @@ export const LODGE_TIER: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   lodgeGrand: ["SkiResort.Hub.LODGE_TIER[lodgeGrand]", "Flagship lodge"],
 };
 
-/* The Build strip's three tabs (hubRules.BuildTab) and the tiles' visible labels. */
-export const BUILD_TAB: Readonly<Record<string, LocEntry>> = {
-  lifts: ["SkiResort.Hub.BUILD_TAB[Lifts]", "Lifts"],
-  runs: ["SkiResort.Hub.BUILD_TAB[Runs]", "Trails"],
-  buildings: ["SkiResort.Hub.BUILD_TAB[Buildings]", "Buildings"],
+/* r25 hubbuild: the build half's eight families (hubRules.BUILD_FAMILIES), sentence case: the grid's labels. */
+export const BUILD_FAMILY_NAME: Readonly<Record<string, LocEntry>> = {
+  chairlift: ["SkiResort.Hub.BUILD_FAMILY[Chairlift]", "Chairlift"],
+  detachable: ["SkiResort.Hub.BUILD_FAMILY[Detachable]", "Detachable"],
+  gondola: ["SkiResort.Hub.BUILD_FAMILY[Gondola]", "Gondola"],
+  tram: ["SkiResort.Hub.BUILD_FAMILY[Tram]", "Tram"],
+  trails: ["SkiResort.Hub.BUILD_FAMILY[Trails]", "Trails"],
+  lodges: ["SkiResort.Hub.BUILD_FAMILY[Lodges]", "Lodges"],
+  services: ["SkiResort.Hub.BUILD_FAMILY[Services]", "Services"],
+  hazards: ["SkiResort.Hub.BUILD_FAMILY[Hazards]", "Hazards"],
 };
-/* The Buildings tab's family chips (hubRules.BuildingFamily, DECISIONS 613). */
-export const BUILD_FAMILY: Readonly<Record<string, LocEntry>> = {
-  lodges: ["SkiResort.Hub.BUILD_GROUP[Lodges]", "Lodges"],
-  services: ["SkiResort.Hub.BUILD_GROUP[Services]", "Services"],
+/* r25: the status line's key hint words (hubRules.toolKeyHints KeyHint.word): one word after its key cap or mouse glyph. */
+export const KEY_WORD: Readonly<Record<string, LocEntry>> = {
+  draw: ["SkiResort.Hub.KEY_WORD[Draw]", "Draw"],
+  width: ["SkiResort.Hub.KEY_WORD[Width]", "Width"],
+  delete: ["SkiResort.Hub.KEY_WORD[Delete]", "Delete"],
+  undo: ["SkiResort.Hub.KEY_WORD[Undo]", "Undo"],
+  paint: ["SkiResort.Hub.KEY_WORD[Paint]", "Paint"],
+  cut: ["SkiResort.Hub.KEY_WORD[Cut]", "Cut"],
+  size: ["SkiResort.Hub.KEY_WORD[Size]", "Size"],
+  feature: ["SkiResort.Hub.KEY_WORD[Feature]", "Feature"],
+  place: ["SkiResort.Hub.KEY_WORD[Place]", "Place"],
+  remove: ["SkiResort.Hub.KEY_WORD[Remove]", "Remove"],
+  trail: ["SkiResort.Hub.KEY_WORD[Trail]", "Trail"],
+  point: ["SkiResort.Hub.KEY_WORD[Point]", "Point"],
+  back: ["SkiResort.Hub.KEY_WORD[Back]", "Back"],
+  grade: ["SkiResort.Hub.KEY_WORD[Grade]", "Grade"],
+  skiWay: ["SkiResort.Hub.KEY_WORD[SkiWay]", "Ski way"],
+  apply: ["SkiResort.Hub.KEY_WORD[Apply]", "Apply"],
+  density: ["SkiResort.Hub.KEY_WORD[Density]", "Density"],
+  target: ["SkiResort.Hub.KEY_WORD[Target]", "Target"],
+  corner: ["SkiResort.Hub.KEY_WORD[Corner]", "Corner"],
+  scan: ["SkiResort.Hub.KEY_WORD[Scan]", "Scan"],
+  tower: ["SkiResort.Hub.KEY_WORD[Tower]", "Tower"],
+  towerOff: ["SkiResort.Hub.KEY_WORD[TowerOff]", "Tower off"],
+  build: ["SkiResort.Hub.KEY_WORD[Build]", "Build"],
+  station: ["SkiResort.Hub.KEY_WORD[Station]", "Station"],
 };
 /*
  * A tile's visible label by its role: base / top / line (every lift type), sign, lodge (the chosen tier), school, patrolHut,
@@ -1713,6 +1758,10 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   run0: ["SkiResort.Hub.BUILD_LABEL[Groomed]", "Trail"],
   run1: ["SkiResort.Hub.BUILD_LABEL[Snowmaking]", "Snowmaking"],
   run2: ["SkiResort.Hub.BUILD_LABEL[Night]", "Night"],
+  // r25: the Trails family's tool tiles (buildItems.ts TOOL_TILE_GLYPH)
+  bowl: ["SkiResort.Hub.BUILD_LABEL[Bowl]", "Bowl"],
+  trees: ["SkiResort.Hub.BUILD_LABEL[Trees]", "Trees"],
+  planner: ["SkiResort.Hub.BUILD_LABEL[Planner]", "Planner"],
 };
 
 /* Band names (the drawing tooltip's keys), index = band 0..4. */

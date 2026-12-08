@@ -1,9 +1,9 @@
 /*
  * src/hub/QuickRunsControls.tsx - the Resort Planner's controls (code name Quick runs, experimental, C# QuickRunsToolSystem).
  * The file draws two things.
- * 1. The Build strip's Runs-tab chip (QuickRunsChip, the lift generator chip's pattern: grayed with the reason while unavailable).
+ * 1. The build dock's step readout (r25 hubbuild: plannerNow, STEP_TEXT, STEP_TIP; BuildDock.tsx draws it while the tool is on).
  * 2. While the tool is open, the rows at the top of the Runs view, in place of the tree tool's (QuickRunsRows). From top to bottom:
- *    - Scan / Build / Undo, then the step strip (T167: Region, Scan, Build runs, Trees, Lifts, the next one highlighted).
+ *    - Scan / Build / Undo (the step strip, T167, moved to the build dock in r25).
  *    - The Density (how many) and Kinds knobs. The Lifts, Mix, Shuffle and Way home knobs are gone (round R2-b, DECISIONS
  *      632): the runs-first planner ignores them.
  *    - The step's lines (region size, scan progress), warnings and clusters. With a plan (DECISIONS 648, "no wall of text"): the runs by color
@@ -36,12 +36,10 @@ import { BAND } from "../bindings";
 import type { QuickLiftsAction, QuickRunsKey, QuickRunsLift, QuickRunsPod, QuickRunsSheetRow, QuickRunsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { GLADE_STOPS, PLANNER_STEPS, plannerStepIndex, rejectSummary } from "./hubRules";
+import { GLADE_STOPS, plannerStepIndex, rejectSummary } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
-import { BandMarker, CheckBox, Divider, Glyph, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
-import { toolHoverProps } from "./hubState";
-import { TOOL_GLYPH } from "./hubIcons";
+import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
@@ -88,32 +86,6 @@ function busy(q: QuickRunsState): boolean {
   return q.phase === "Scanning" || building(q) || treeJob(q);
 }
 
-/* The Build strip's Runs-tab chip: "Resort Planner", grayed with the reason while unavailable. */
-export function QuickRunsChip({ t }: { t: Translate }): JSX.Element {
-  const q = useValue(quickRuns$);
-  const available = !!q?.available;
-  const active = !!q?.active;
-  const fact = active ? null
-    : !available ? t(sentKeyEntry(q?.reason, HUB_LOC.quickUnavailable))
-      : t(HUB_LOC.quickToolTip);
-  // hubui (2026-12-04): a strip tool icon button (BuildStrip TreeToolSet); the name leads the tooltip
-  return (
-    <div className={cx(styles.toolCell, styles.toolCellNext)} data-tool="planner" {...toolHoverProps("planner")}>
-      <Tip tip={<TipLines lines={[t(HUB_LOC.quickTool), fact]} />} up>
-        <Button
-          focusKey={FOCUS_DISABLED}
-          disabled={!available && !active}
-          theme={{ button: cx(styles.toolButton, active && styles.toolButtonOn, !available && !active && styles.toolButtonOff) }}
-          selected={active}
-          onSelect={() => hubTriggers.quickRunsToggle()}
-        >
-          <Glyph src={TOOL_GLYPH.planner} className={styles.toolGlyph} />
-        </Button>
-      </Tip>
-    </div>
-  );
-}
-
 export function Act({ label, tip, on, disabled, onSelect, next }: {
   label: string; tip?: string; on?: boolean; disabled?: boolean; onSelect: () => void; next?: boolean;
 }): JSX.Element {
@@ -154,27 +126,19 @@ export function Caption({ text }: { text: string }): JSX.Element {
 
 /* T167: the steps in order, the next one highlighted, the ones before it dimmed (hubRules.plannerStepIndex). Two steps carry a fact in a
    tooltip: why Trees come before Lifts, and what happens to a lift that needs a hand fit. No how-to text. */
-const STEP_TEXT: Record<PlannerStep, LocEntry> = {
+export const STEP_TEXT: Readonly<Record<PlannerStep, LocEntry>> = {
   region: HUB_LOC.quickStepRegion, scan: HUB_LOC.quickStepScan, build: HUB_LOC.quickStepBuild, trees: HUB_LOC.quickStepTrees, lifts: HUB_LOC.quickStepLifts,
 };
-const STEP_TIP: Partial<Record<PlannerStep, LocEntry>> = { trees: HUB_LOC.quickStepTipTrees, lifts: HUB_LOC.quickStepTipLifts };
+export const STEP_TIP: Readonly<Partial<Record<PlannerStep, LocEntry>>> = { trees: HUB_LOC.quickStepTipTrees, lifts: HUB_LOC.quickStepTipLifts };
 
-function StepStrip({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
+/** r25: the planner's current step (PLANNER_STEPS index), for the step strip here and the build dock's step readout. */
+export function plannerNow(q: QuickRunsState): number {
   const s = q.sheet;
   const liftsStarted = s.rows.some((r) => r.state !== "Proposed" || !!r.step);
-  const now = plannerStepIndex({
+  return plannerStepIndex({
     phase: q.phase, corners: q.corners, batchRuns: q.batchRuns, treesPlanted: q.treesUndo > 0, treeJob: treeJob(q),
     liftsToBuild: s.toBuild, liftsRunning: s.running, liftsStarted,
   });
-  return (
-    <div className={styles.stepStrip}>
-      {PLANNER_STEPS.map((step, i) => {
-        const tip = STEP_TIP[step];
-        const item = <div className={cx(styles.stepItem, i < now && styles.stepDone, i === now && styles.stepNow)}>{t(STEP_TEXT[step])}</div>;
-        return tip ? <Tip key={step} tip={t(tip)}>{item}</Tip> : <div key={step} className={styles.stepCell}>{item}</div>;
-      })}
-    </div>
-  );
 }
 
 /* The step's line: what the tool is doing and the numbers of the region or the preview. */
@@ -589,7 +553,6 @@ export function QuickRunsRows(): JSX.Element {
         <Act label={t(HUB_LOC.quickUndo)} tip={t(HUB_LOC.quickUndoTip)} next disabled={wait || q.batchRuns <= 0} onSelect={() => set("undo")} />
         {building(q) && <Act label={t(HUB_LOC.quickStop)} tip={t(HUB_LOC.quickStopTip)} next onSelect={() => set("stop")} />}
       </div>
-      <StepStrip q={q} t={t} />
       <StepLines q={q} t={t} />
       <div className={styles.quickRow}>
         <Caption text={t(HUB_LOC.quickDensityCaption)} />

@@ -4,7 +4,7 @@
  * URL parameters (read once the bundle is mounted):
  *   ?layout=1   run the whole check and write its JSON into <pre id="layout-result"> (tools/test-hub-layout.js reads it
  *               with a headless browser's --dump-dom). You can also call window.SkiLayout.run() from the console.
- *   ?scenario=<name>&view=<0-5>&fs=<text scale>&tab=<lifts|runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
+ *   ?scenario=<name>&view=<0-5>&fs=<text scale>&tab=<a family: chairlift|...|hazards, or lifts|runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
  *               set up one state for a screenshot (tools/test-hub-layout.js --shots).
  * Scale: the game's rem rule (html font-size from the window height) and its text scale (index.js applyTextScale sets
  * --fontScale = s and --fontScaleChange = s - 1). The font sizes use both.
@@ -146,13 +146,19 @@
     }
   }
   function tiles() { const r = q(cls("tileRow")); return r ? qa("button", r) : []; }
-  function buildTabs() { const r = q(cls("tabRow")); return r ? qa(cls("tabButton"), r) : []; }   // T246: not the chevron
-  // The footer opens like the game's toolbar (2026-11-07). A tab click opens it on that tab. T246 (2026-11-17): a tab click never closes
-  // it (only the chevron does), so one click is enough and a second click on the open tab must leave it open.
-  function footerOpen() { return !!q(cls("buildRow"), q(cls("buildFooter"))); }
+  // r25 hubbuild: the build half's families (a fixed 2 x 4 grid). The enabled family buttons, in grid order (a family without tiles is
+  // drawn disabled and is no "tab"). A click on a closed half or another family opens it there; a click on the open family closes it.
+  function buildTabs() { const g = q(cls("famGrid")); return g ? qa("[data-family] button", g).filter((b) => !b.disabled) : []; }
+  function famOf(b) { const c = b && b.closest("[data-family]"); return c ? c.getAttribute("data-family") : ""; }
+  // The old tab names in shot lists map to the family that holds those items now.
+  const TAB_FAMILY = { lifts: "chairlift", runs: "trails", buildings: "lodges" };
+  function familyButton(name) { const f = TAB_FAMILY[name] || name; return buildTabs().find((b) => famOf(b) === f || b.textContent.trim().toLowerCase() === f) || null; }
+  function footerOpen() { const f = q(cls("buildFooter")); return !!q(cls("buildRow"), f) || !!q("[data-dock]", f); }
   async function openTab(b) {
-    if (!footerOpen() || !/tabButtonOn/.test(b.className)) { b.click(); await settle(); }
+    if (!footerOpen() || !/famButtonOn/.test(b.className)) { b.click(); await settle(); }
   }
+  // Closing = a click on the open family (it ends a running tool; the harness mock keeps the tool on, so the half then stays open)
+  function chev() { return buildTabs().find((b) => /famButtonOn/.test(b.className)) || null; }
   // A fold header only: the lodge rows (car spaces, lodge seats) wear the fold button's class too, but they are rows, not folds. Open
   // folds put their rows between the headers, so the i-th fold must not count them.
   function folds() { const p = panel(); return p ? qa(cls("foldRow"), p).filter((e) => !/lodgeRow/.test(e.className)) : []; }
@@ -209,11 +215,10 @@
     // Two footer states: open (the build strip, about 280 rem tall) and closed by its chevron (76 rem: the game's photo had it closed).
     // The season block (about 415 rem at text scale 1.35, 475 rem at 1.5) cannot fit a page beside the open strip above 1.25, nor beside the
     // closed one at 1.5: it may split there, but the page count must still hold still. Where it fits, it must be whole on one page.
-    const chev = () => { const c = qa("button", q(cls("buildFooter"))).find((x) => String(x.className).includes("tabChevron_") || /tabChevron_/.test(String(x.className))); return c || q("button" + cls("tabChevron")); };
     for (const closed of [false, true]) {
       if (closed) {
-        const tb = buildTabs().find((x) => /tabButtonOn/.test(x.className)) || buildTabs()[0];
-        if (tb) await openTab(tb);   // the chevron is live once a tab is open
+        const tb = buildTabs().find((x) => /famButtonOn/.test(x.className)) || buildTabs()[0];
+        if (tb) await openTab(tb);   // a click on the open family closes the half
         const c = chev();
         if (!c || c.disabled || !footerOpen()) { note(`history paging, strip closed: NOT checked (chevron ${c ? (c.disabled ? "disabled" : "found") : "missing"}, strip ${footerOpen() ? "open" : "closed"})`); continue; }
         c.click();
@@ -254,7 +259,7 @@
           if (split) break;
         }
       }
-      if (closed) { const c = chev(); if (c && !footerOpen()) { c.click(); await settle(); } }
+      if (closed) { const c = chev() || buildTabs()[0]; if (c && !footerOpen()) { c.click(); await settle(); } }
     }
 
     setScale(fs0);
@@ -388,33 +393,51 @@
     if (nameBtn) { nameBtn.click(); await settle(); rec(0, "area list open", measure()); nameBtn.click(); await settle(); }
     const more = q(cls("problemMoreButton"));
     if (more) { more.click(); await settle(); rec(0, "problems popover open", measure()); more.click(); await settle(); }
-    // Build tabs: the footer must not change the content's fit, and the Buildings tab draws every building tile.
-    // 2026-11-07: the tab row and the first tile row stay in place across tabs (the Buildings tab's two rows moved them 118 rem at 1080).
+    // r25 hubbuild: the build half's families. The footer must not change the content's fit; the family grid and the row under it stay
+    // in place across families (2026-11-07: tabs moved them once); every family draws one tile width, one slot count and one footer height
+    // (T246); a running tool's dock has the tile row's height (T114: the views never re-page when a tool starts).
+    const famBox = q("[data-dock]", q(cls("buildFooter")));
+    const engaged = !!famBox;   // a tool runs (the mock keeps it on): the dock shows in its family
     const tabTops = [];
     const tabShape = [];
     for (const b of buildTabs()) {
       await openTab(b);
       const tabName = b.textContent.trim();
-      rec(0, `build tab ${tabName}`, measure());
-      const tr = q(cls("tabRow"));
-      const firstRow = q(cls("buildRow"), q(cls("buildFooter")));
-      if (tr) tabTops.push({ tab: tabName, y: tr.getBoundingClientRect().top, row: firstRow ? firstRow.getBoundingClientRect().top : -1 });
-      // T246 (2026-11-17): the strip's shape per tab (tile width, slot count, strip height), measured for the report and the assertion below.
+      rec(0, `build family ${tabName}`, measure());
       const foot = q(cls("buildFooter"));
-      const realTiles = qa(cls("buildTile"), foot);
-      const cells = qa(cls("buildCell"), foot);
-      tabShape.push({ tab: tabName, tiles: realTiles.length, slots: cells.length,
+      const grid = q(cls("famGrid"), foot);
+      const rowEl = q(cls("buildRow"), foot);
+      const dock = q("[data-dock]", foot);
+      const firstRow = rowEl || dock;
+      if (grid) tabTops.push({ tab: tabName, y: grid.getBoundingClientRect().top, row: firstRow ? firstRow.getBoundingClientRect().top : -1 });
+      const realTiles = rowEl ? qa(cls("buildTile"), rowEl) : [];
+      const cells = rowEl ? qa(cls("buildCell"), rowEl) : [];
+      tabShape.push({ tab: tabName, dock: !!dock, tiles: realTiles.length, slots: cells.length,
         tileW: realTiles.length ? Math.round(realTiles[0].getBoundingClientRect().width * 10) / 10 : -1,
-        // spread of the tab's own tile widths (px): flex shares round to whole device pixels, so 169.5 px tiles measure 169 and 170
+        // spread of the family's own tile widths (px): flex shares round to whole device pixels, so 169.5 px tiles measure 169 and 170
         tileSpread: realTiles.length ? Math.round((Math.max(...realTiles.map((t) => t.getBoundingClientRect().width))
           - Math.min(...realTiles.map((t) => t.getBoundingClientRect().width))) * 10) / 10 : 0,
+        rowH: firstRow ? Math.round(firstRow.getBoundingClientRect().height * 10) / 10 : -1,
         stripH: foot ? Math.round(foot.getBoundingClientRect().height * 10) / 10 : -1,
         status: qa(cls("buildStatusLine"), foot).length });
+      // The dock: at most two option rows, no row wider than its box (Gameface has no wrap), no cut label at text scale 1
+      if (dock) {
+        const rows = qa(cls("dockRow"), dock);
+        if (rows.length > 2) fail(`the dock draws ${rows.length} option rows (2 at most: the rest goes behind More options)`);
+        for (const r of rows) {
+          const rr = r.getBoundingClientRect();
+          for (const c of Array.from(r.children)) {
+            const cr = c.getBoundingClientRect();
+            if (cr.right > rr.right + 1) { fail(`a dock row overflows sideways in family ${tabName}: ${(c.textContent || "").trim().slice(0, 40)}`); break; }
+          }
+        }
+        out.liftTool.push({ scenario: name, fs, present: true, rowRem: Math.round(dock.getBoundingClientRect().height / rem()), rows: rows.length });
+      }
       // The check hovers every tile in turn. Its tooltip and the one status line must not cut.
-      for (const cell of qa(cls("buildCell"))) {
+      for (const cell of qa(cls("buildCell"), foot)) {
         cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await frames(2);
-        clippedText(`${name} x${fs} tab ${tabName} hover`, out);
+        clippedText(`${name} x${fs} family ${tabName} hover`, out);
         for (const line of qa(cls("buildStatusLine"))) {
           const range = document.createRange();
           range.selectNodeContents(line);
@@ -429,63 +452,47 @@
       const dy = Math.max(...tabTops.map((x) => x.y)) - Math.min(...tabTops.map((x) => x.y));
       const drow = Math.max(...tabTops.map((x) => x.row)) - Math.min(...tabTops.map((x) => x.row));
       if (dy > 1 || drow > 1) {
-        fail(`Build tab row or first tile row moves when the tab changes (${tabTops.map((x) => `${x.tab} ${Math.round(x.y)} / ${Math.round(x.row)}`).join(", ")} px)`, { tabTops });
+        fail(`Build family grid or the row under it moves when the family changes (${tabTops.map((x) => `${x.tab} ${Math.round(x.y)} / ${Math.round(x.row)}`).join(", ")} px)`, { tabTops });
       }
     }
     out.tabShape.push({ scenario: name, fs, tabs: tabShape });
     if (tabShape.length > 1) {
-      const span = (k) => Math.max(...tabShape.map((x) => x[k])) - Math.min(...tabShape.map((x) => x[k]));
-      // T246 Design A: every tab draws the same tile width, the same slot count and the same strip height (a tab change moves nothing).
-      if (span("tileW") > 1 || span("stripH") > 1 || span("slots") > 0 || tabShape.some((x) => x.tileSpread > 1)) {
-        fail(`Build strip changes shape across tabs (${tabShape.map((x) => `${x.tab}: tile ${x.tileW} px x ${x.slots} slots, strip ${x.stripH} px`).join("; ")})`, { tabShape });
+      const tilesOnly = tabShape.filter((x) => !x.dock);
+      const span = (arr, k) => (arr.length ? Math.max(...arr.map((x) => x[k])) - Math.min(...arr.map((x) => x[k])) : 0);
+      // T246: every family draws the same tile width and slot count; T114: the footer and the row have one height, dock or tiles
+      if (span(tilesOnly, "tileW") > 1 || span(tilesOnly, "slots") > 0 || span(tabShape, "stripH") > 1 || span(tabShape, "rowH") > 1 || tabShape.some((x) => x.tileSpread > 1)) {
+        fail(`Build half changes shape across families (${tabShape.map((x) => `${x.tab}: ${x.dock ? "dock" : `tile ${x.tileW} px x ${x.slots} slots`}, row ${x.rowH} px, footer ${x.stripH} px`).join("; ")})`, { tabShape });
       }
     }
-    // T246: a click on the open tab leaves the strip open. The chevron closes it and opens it again.
-    const onTabBtn = buildTabs().find((b) => /tabButtonOn/.test(b.className));
-    if (onTabBtn) {
+    // r25: a click on the open family closes the build half; a click on a family opens it again. With a tool on, the close ends the tool
+    // (C# does that; the mock keeps it), so the half stays open: not checked then.
+    const onTabBtn = chev();
+    if (onTabBtn && !engaged) {
+      const famName = famOf(onTabBtn);
       onTabBtn.click(); await settle();
-      if (!footerOpen()) fail("A click on the open build tab closed the strip (T246: only the chevron closes it)");
-      const chev = q(cls("tabChevron"));
-      // T300 (1.1): the chevron draws the same box as a tab (same top, same height), at this text scale and window height
-      const tab0 = buildTabs()[0];
-      if (chev && tab0) {
-        const a = chev.getBoundingClientRect(), b = tab0.getBoundingClientRect();
-        if (Math.abs(a.height - b.height) > 0.5 || Math.abs(a.top - b.top) > 0.5) {
-          fail(`build strip chevron is not the tabs' size: chevron ${a.height.toFixed(1)} px at top ${a.top.toFixed(1)}, tab ${b.height.toFixed(1)} px at top ${b.top.toFixed(1)} (T300)`);
-        }
-      }
-      if (!chev) fail("The build strip has no chevron (T246)");
-      else if (!chev.disabled) {   // disabled while a mode the strip started is engaged (the strip stays open then)
-        chev.click(); await settle();
-        if (footerOpen()) fail("The build strip chevron did not close the strip");
-        chev.click(); await settle();
-        if (!footerOpen()) fail("The build strip chevron did not open the strip again");
-      }
+      if (footerOpen()) fail("A click on the open family did not close the build half");
+      else rec(0, "build half closed", measure());
+      const again = buildTabs().find((b) => famOf(b) === famName);
+      if (again) { again.click(); await settle(); }
+      if (!footerOpen()) fail("A click on a family did not open the build half again");
     }
-    const bTab = buildTabs().find((b) => /Buildings/.test(b.textContent));
+    const bTab = familyButton("lodges");
     if (bTab) {
       await openTab(bTab);
-      const tilesN = qa(cls("buildRow")).reduce((n, r) => n + qa("button", r).length, 0);
-      const chipEls = qa(cls("pickerChip"), q(cls("pickerRow")));
-      const chips = chipEls.length;
-      // 2026-11-06: every Buildings tile shows its whole label at text scale 1 (two rows). The game cut a row of 12 to "A-f...".
+      const rowEl = q(cls("buildRow"), q(cls("buildFooter")));
+      const tilesN = rowEl ? qa("button", rowEl).length : 0;
+      // 2026-11-06: every Lodges tile shows its whole label at text scale 1. The game cut a row of 12 to "A-f...".
       const cut = qa(cls("buildTileLabel"), q(cls("buildFooter"))).filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent.trim());
-      out.buildings.push({ scenario: name, fs, tiles: tilesN, rows: qa(cls("buildRow")).length, lodgeChips: chips, cut: cut.join(", "),
-        caption: chipEls.map((e) => e.textContent.trim()).filter(Boolean).join(" | ") });
-      // 2026-11-07: one tile row, the family chips (Lodges | Services, when both exist) and the Mergeable buildings chip.
-      if (qa(cls("buildRow")).length !== 1) fail("Buildings tab draws more than one tile row", { rows: qa(cls("buildRow")).length });
-      if (fs === 1 && cut.length > 0) fail("Buildings tab tile labels cut at text scale 1", { cut });
+      out.buildings.push({ scenario: name, fs, tiles: tilesN, rows: qa(cls("buildRow")).length, lodgeChips: 0, cut: cut.join(", "), caption: "" });
+      if (qa(cls("buildRow")).length > 1) fail("Lodges family draws more than one tile row", { rows: qa(cls("buildRow")).length });
+      if (fs === 1 && cut.length > 0) fail("Lodges family tile labels cut at text scale 1", { cut });
     }
-    // The Lifts tab carries the lift generator toggle
-    const lTab = buildTabs().find((b) => /^Lifts/.test(b.textContent.trim()));
-    if (lTab) {
-      await openTab(lTab);
-      const row = q(cls("pickerRow"));
-      const has = !!row && !!q('[data-tool="liftTool"] button', row);   // hubui (2026-12-04): an icon button, its name in the tooltip
-      out.liftTool.push({ scenario: name, fs, present: has, rowRem: row ? Math.round(row.getBoundingClientRect().height / rem()) : -1 });
-      if (!has) fail("Lifts tab has no Lift tool toggle");
-      if (row && row.scrollWidth > row.clientWidth + 1) fail("Lifts family row overflows sideways", { w: row.scrollWidth, cw: row.clientWidth });
-    }
+    // The family grid: no family label cut at text scale 1 (the lift families read apart by their words)
+    const famCut = qa(cls("famLabel"), q(cls("famGrid"))).filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent.trim());
+    if (fs === 1 && famCut.length > 0) fail("family labels cut at text scale 1", { famCut });
+    // End where prime() starts the next scenario: the Chairlift family (else the first with tiles)
+    const endTab = familyButton("chairlift") || buildTabs()[0];
+    if (endTab) await openTab(endTab);
     const liftsTile = tiles()[2];
     out.liftsTile.push({ scenario: name, fs, text: liftsTile ? liftsTile.textContent.trim() : "" });
     const band = q(cls("problems"));
@@ -1133,7 +1140,7 @@
   }
 
   /** The scenarios the check runs and those the tooltip pass runs, each in report order. */
-  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case/.test(n)); }
+  function checkScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /Ash Flat \(runs|Big resort|Field case|^r25 dock/.test(n)); }
   function tipScenarios() { return Object.keys(window.SkiScenarios).filter((n) => /^Ash Flat \(runs|^Ash Flat, no black run open$|^Ash Flat, no ski school$|^Field case/.test(n)); }
 
   /**
@@ -1177,8 +1184,8 @@
   }
 
   /**
-   * The state a finished checkOne leaves the hub in: the Attraction view, the footer open on the Lifts tab (else the last tab the
-   * check opened). In a serial run every scenario but the first starts from it. A sharded run's page that begins mid-list calls this
+   * The state a finished checkOne leaves the hub in: the Attraction view, the footer open on the Chairlift family (else the first family
+   * with tiles). In a serial run every scenario but the first starts from it. A sharded run's page that begins mid-list calls this
    * first, so each scenario starts as it would in the serial run.
    */
   async function prime(name, fs) {
@@ -1188,8 +1195,7 @@
     if (fs !== undefined) { setScale(fs); await settle(); }
     const t = tiles();
     if (t[0]) { t[0].click(); await settle(); }
-    const tabs = buildTabs();
-    const last = tabs.find((b) => /^Lifts/.test(b.textContent.trim())) || tabs.find((b) => /Buildings/.test(b.textContent)) || tabs[tabs.length - 1];
+    const last = familyButton("chairlift") || buildTabs()[0];   // r25: where checkOne ends
     if (last) await openTab(last);
     return true;
   }
@@ -1201,7 +1207,7 @@
     setScale(Number(p.get("fs") || 1));
     await settle();
     if (p.get("view")) { tiles()[Number(p.get("view"))].click(); await settle(); }
-    if (p.get("tab")) { const b = buildTabs().find((x) => x.textContent.trim().toLowerCase() === p.get("tab")); if (b) await openTab(b); }
+    if (p.get("tab")) { const b = familyButton(p.get("tab")); if (b) await openTab(b); }   // r25: a family (data-family) or an old tab name
     if (p.get("fold")) { const f = folds()[Number(p.get("fold"))]; if (f) { f.click(); await settle(); } }
     // 1.1 hub life: open folds by their text (foldText, a regex; every match), or every fold of the view (allFolds), and the Today card.
     if (p.get("foldText")) { const re = new RegExp(p.get("foldText"), "i"); for (const f of folds().filter((x) => re.test(x.textContent))) { f.click(); await settle(); } }

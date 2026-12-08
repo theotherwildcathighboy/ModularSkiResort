@@ -33,6 +33,16 @@ import glyphMerge from "./toolGlyphs/merge.svg";
 import glyphTree from "./toolGlyphs/tree.svg";
 import glyphSkiWay from "./toolGlyphs/skiway.svg";
 import glyphLift from "./toolGlyphs/lifttool.svg";
+import glyphBowl from "./toolGlyphs/bowl.svg";
+import glyphShed from "./toolGlyphs/shed.svg";
+import glyphKickS from "./toolGlyphs/parkKickS.svg";
+import glyphKickM from "./toolGlyphs/parkKickM.svg";
+import glyphKickL from "./toolGlyphs/parkKickL.svg";
+import glyphRail from "./toolGlyphs/parkRail.svg";
+import glyphRailKink from "./toolGlyphs/parkRailKink.svg";
+import glyphBox from "./toolGlyphs/parkBox.svg";
+import glyphBoxWide from "./toolGlyphs/parkBoxWide.svg";
+import glyphPipe from "./toolGlyphs/parkPipe.svg";
 
 export interface HubIcon {
   /** The image URL: a webpack asset (coui://ui-mods/SkiResortMod-img/...) or a vanilla Media/ path. */
@@ -84,7 +94,7 @@ export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly H
  * mask) and lift (the cabin redrawn with a 2 px rope). The game's Trash and Slope stay. The Trail map button left the strip (the header
  * owns it), so the strip has seven tools.
  */
-export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "lift" | "merge";
+export type ToolGlyphName = "tree" | "planner" | "catDelete" | "skiWay" | "slope" | "lift" | "merge" | "bowl" | "shed";
 export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   tree: glyphTree,
   planner: glyphPlanner,
@@ -93,7 +103,12 @@ export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   slope: "Media/Glyphs/Slope.svg",
   lift: glyphLift,
   merge: glyphMerge,
+  bowl: glyphBowl,   // r25: the Bowl tool tile's glyph card (card art pending)
+  shed: glyphShed,   // r25: the Hazards family's glyph card (card art pending)
 };
+
+/** r25 hubbuild: the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */
+export const PARK_GLYPH: readonly string[] = [glyphKickS, glyphKickM, glyphKickL, glyphRail, glyphRailKink, glyphBox, glyphBoxWide, glyphPipe];
 
 /** The table entry of a NAME, or null (unknown: the renderer shows the word form and reports it once). A NAME with "/" is a vanilla
  *  path, as in vanilla text: a translator may reuse a vanilla icon. Its word is the file name. */

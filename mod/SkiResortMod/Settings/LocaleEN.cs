@@ -748,7 +748,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackDeleteModeBinding)),
                     "Turns the cat track tool's delete mode on or off. In delete mode, click a cat track to select it and click it " +
                     "again to delete it (the ground stays graded, no refund). Right click or Esc leaves delete mode. Only while the " +
-                    "tool is open. The hub Trails tab's Delete cat tracks chip does the same. Default Ctrl+Shift+D."
+                    "tool is open. The Delete mode in the hub's Cat track options does the same. Default Ctrl+Shift+D."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Cat track delete mode" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Delete mode" },
@@ -759,8 +759,8 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackSkiWayBinding)),
                     "Switches the cat track tool between a standard cat track and a ski way. A ski way is a narrow 10 m track cut " +
-                    "into a steep hillside, with nothing filled below it. Only while the tool is open. The hub Trails tab's Ski way chip " +
-                    "does the same. Default Ctrl+Shift+J."
+                    "into a steep hillside, with nothing filled below it. Only while the tool is open. The Ski way mode in the hub's " +
+                    "Cat track options does the same. Default Ctrl+Shift+J."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Cat track ski way" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Ski way" },
@@ -771,7 +771,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleQuickRunsToolBinding)),
-                    "Opens or closes the Resort Planner (also a button on the hub's Trails tab). In the planner, click the " +
+                    "Opens or closes the Resort Planner (also a tile in the hub's Trails group). In the planner, click the " +
                     "corners of a region, then press Enter to scan it. Click a trail to exclude it, then press Enter to build. " +
                     "Inert while the Resort Planner is off. Default Ctrl+Shift+Q."
                 },
@@ -785,7 +785,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleSlopeOverlayBinding)),
                     "Turns the slope colors around the cursor on or off. The Trails option \"Show slope colors around the cursor\" " +
-                    "and the Slope colors button on the hub's Trails tab do the same. No key by default."
+                    "and the hub's Slope colors toggle do the same. No key by default."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
@@ -798,7 +798,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
                     "Opens the trail tool, then the bowl brush, then closes. Drag along the slope to draw a trail, or drag to paint a " +
                     "bowl. Ctrl + mouse wheel sets the width or the brush size. A right click on a trail or a bowl deletes it and refunds " +
-                    "what it cost. Ctrl+Z undoes the last change. No key by default."
+                    "what it cost. Ctrl+Z undoes the last change. Default Ctrl+Shift+T."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleTrailTool), "Toggle trail tool" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleTrailTool), "Trail tool" },

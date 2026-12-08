@@ -470,32 +470,13 @@ export function line1Variant(kind: string | undefined, item: BuildItem): Line1Va
 }
 
 
-/** One build-table row as the pickers read it: buildItems.ts BuildItemMeta (BUILD_ITEMS) is passed in, because this
+/** One build-table row as the family rules read it: buildItems.ts BuildItemMeta (BUILD_ITEMS) is passed in, because this
  *  file imports values only from ../bindings. */
 export interface PickerMeta {
   id: string;
   kind: string;
   liftType: string;
 }
-
-export type PickerSet = "lodge" | "lift";
-
-/** The options of the two alternative sets, in table order, from the items C# SENT. */
-export interface PickerSets {
-  /** Lodge tiers: the ids of the sent lodge items ("lodge", "lodgeHut", ...). */
-  lodge: string[];
-  /** Lift types (LiftTypeDef.Id) whose station AND line items are ALL sent. A half-imported family
-    *  (stations first) is not offered, so it cannot invite a fixed-grip line between detachable stations. */
-  lift: string[];
-}
-
-/** The remembered choice of each set ("" = none yet: the first option). */
-export interface PickerSelection {
-  lodge: string;
-  lift: string;
-}
-
-export const NO_PICK: PickerSelection = { lodge: "", lift: "" };
 
 function sentIdSet(items: readonly BuildItem[] | null | undefined): Set<string> {
   const s = new Set<string>();
@@ -507,131 +488,259 @@ function isLiftKind(kind: string): boolean {
   return kind === "station" || kind === "line";
 }
 
-/** The two sets' options: a picker row is drawn only for a set with >= 2 options, so a
- *  fixed-grip-only city before any import draws none. */
-export function pickerSets(items: readonly BuildItem[] | null | undefined, meta: readonly PickerMeta[]): PickerSets {
+/** r25 hubbuild (owner pick 2026-12-07, direction C): the build half's eight families, in the grid's order. Row 1 holds the lift types,
+ *  row 2 Trails, Lodges, Services, Hazards. The lift-type chips and the Lifts / Trails / Buildings tabs are gone. */
+export type BuildFamily = "chairlift" | "detachable" | "gondola" | "tram" | "trails" | "lodges" | "services" | "hazards";
+export const BUILD_FAMILIES: readonly BuildFamily[] = ["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"];
+/** The grid's columns (2 rows x 4). */
+export const FAMILY_COLUMNS = 4;
+
+/** A lift type (LiftTypeDef.Id) to its family. A type this bundle does not know has none (its items are not drawn). */
+const LIFT_FAMILY: Readonly<Record<string, BuildFamily>> = { fixedGrip: "chairlift", detachable: "detachable", gondola: "gondola", tram: "tram" };
+
+/** The family of an item KIND (and lift type for stations and lines): runs and the safety fence -> trails (owner pick: the fence lives with
+ *  the trails), the sign and the lodge tiers -> lodges, the bus depot, school and patrol huts -> services, the snow sheds -> hazards. Null for
+ *  a kind or lift type this bundle does not know. */
+export function familyOfKind(kind: string | undefined, liftType = ""): BuildFamily | null {
+  switch (kind) {
+    case "station": case "line": return LIFT_FAMILY[liftType] ?? null;
+    case "run": case "fence": return "trails";
+    case "sign": case "lodge": return "lodges";
+    case "depot": case "school": case "patrol": return "services";
+    case "shed": return "hazards";
+    default: return null;
+  }
+}
+
+export function familyOfItem(id: string | null | undefined, meta: readonly PickerMeta[]): BuildFamily | null {
+  if (!id) return null;
+  for (const m of meta ?? []) if (m && m.id === id) return familyOfKind(m.kind, m.liftType);
+  return null;
+}
+
+/** The lift types whose station AND line items C# all SENT. A half-imported type (stations first) is not offered, so it cannot invite a
+ *  fixed-grip line between detachable stations. */
+export function completeLiftTypes(items: readonly BuildItem[] | null | undefined, meta: readonly PickerMeta[]): Set<string> {
   const sent = sentIdSet(items);
-  const lodge: string[] = [];
-  const order: string[] = [];
   const count = new Map<string, { total: number; sent: number }>();
   for (const m of meta ?? []) {
-    if (!m) continue;
-    if (m.kind === "lodge") {
-      if (sent.has(m.id)) lodge.push(m.id);
-    } else if (isLiftKind(m.kind) && m.liftType) {
-      let c = count.get(m.liftType);
-      if (!c) { c = { total: 0, sent: 0 }; count.set(m.liftType, c); order.push(m.liftType); }
-      c.total++;
-      if (sent.has(m.id)) c.sent++;
-    }
+    if (!m || !isLiftKind(m.kind) || !m.liftType) continue;
+    let c = count.get(m.liftType);
+    if (!c) { c = { total: 0, sent: 0 }; count.set(m.liftType, c); }
+    c.total++;
+    if (sent.has(m.id)) c.sent++;
   }
-  const lift = order.filter((t) => { const c = count.get(t); return !!c && c.total > 0 && c.sent === c.total; });
-  return { lodge, lift };
+  const out = new Set<string>();
+  count.forEach((c, t) => { if (c.total > 0 && c.sent === c.total) out.add(t); });
+  return out;
 }
 
-/** The choice in force: the remembered option while it is still offered, else the first option ("" = none). If an
- *  option disappears (a prefab gone after a re-resolution), the choice therefore becomes the first option. */
-export function effectiveSelection(sets: PickerSets, sel: PickerSelection | null | undefined): PickerSelection {
-  const pick = (options: string[], want: string | undefined): string =>
-    want && options.indexOf(want) >= 0 ? want : options.length > 0 ? options[0] : "";
-  return { lodge: pick(sets.lodge, sel ? sel.lodge : ""), lift: pick(sets.lift, sel ? sel.lift : "") };
-}
-
-/** The ids the strip draws: every SENT id of the table, except the station / line items of every lift type other than
- *  the chosen one. A half-imported type is never drawn. Every sent lodge tier is drawn (one Buildings tile each),
- *  so the lodge selection filters nothing. */
-export function visibleIds(items: readonly BuildItem[] | null | undefined, meta: readonly PickerMeta[],
-  sel: PickerSelection | null | undefined): Set<string> {
+/** The ids the build half draws: every SENT id of the table that has a family, except the station and line items of a half-imported
+ *  lift type. */
+export function visibleIds(items: readonly BuildItem[] | null | undefined, meta: readonly PickerMeta[]): Set<string> {
   const sent = sentIdSet(items);
-  const eff = effectiveSelection(pickerSets(items, meta), sel);
+  const complete = completeLiftTypes(items, meta);
   const out = new Set<string>();
   for (const m of meta ?? []) {
-    if (!m || !sent.has(m.id)) continue;
-    if (isLiftKind(m.kind) && m.liftType !== eff.lift) continue;
+    if (!m || !sent.has(m.id) || !familyOfKind(m.kind, m.liftType)) continue;
+    if (isLiftKind(m.kind) && !complete.has(m.liftType)) continue;
     out.add(m.id);
   }
   return out;
 }
 
-/** The picker option an item belongs to: a lodge tier is its own option, a station or line item its lift type. It is null
- *  for every other item (BuildStrip selects it when the item becomes the active tool). */
-export function optionOf(id: string | null | undefined, meta: readonly PickerMeta[]): { set: PickerSet; value: string } | null {
-  if (!id) return null;
-  for (const m of meta ?? []) {
-    if (!m || m.id !== id) continue;
-    if (m.kind === "lodge") return { set: "lodge", value: m.id };
-    if (isLiftKind(m.kind) && m.liftType) return { set: "lift", value: m.liftType };
-    return null;
-  }
-  return null;
+/** The families that hold at least one tile: a drawn item's family, plus `extra` (the Trails family's tool tiles on the ok panel). A family
+ *  without tiles still draws in the grid (fixed 2 x 4), dimmed and inert. */
+export function familiesWithTiles(visible: ReadonlySet<string>, meta: readonly PickerMeta[], extra: readonly BuildFamily[] = []): Set<BuildFamily> {
+  const out = new Set<BuildFamily>(extra);
+  visible.forEach((id) => { const f = familyOfItem(id, meta); if (f) out.add(f); });
+  return out;
 }
 
-export type DotTarget = { kind: "tile"; id: string } | { kind: "chip"; set: PickerSet; value: string } | null;
-
-/** Where the ONE dot goes. On its tile, when the tile is drawn. On the picker chip of its option,
- *  when the item is an alternative that is not chosen. A chip exists only in a set with >= 2 options. Otherwise nowhere. */
-export function dotTarget(dot: string | null | undefined, items: readonly BuildItem[] | null | undefined,
-  meta: readonly PickerMeta[], sel: PickerSelection | null | undefined): DotTarget {
-  if (!dot) return null;
-  if (visibleIds(items, meta, sel).has(dot)) return { kind: "tile", id: dot };
-  const opt = optionOf(dot, meta);
-  if (!opt) return null;
-  const options = pickerSets(items, meta)[opt.set];
-  return options.length >= 2 && options.indexOf(opt.value) >= 0 ? { kind: "chip", set: opt.set, value: opt.value } : null;
-}
-
-
-export type BuildTab = "lifts" | "runs" | "buildings";
-
-export const BUILD_TABS: readonly BuildTab[] = ["lifts", "runs", "buildings"];
-
-/** The tab of an item KIND: stations and lines -> lifts. Runs and the safety fence -> runs. The sign, lodge tiers, bus depot, school and patrol huts -> buildings
- *  (null for a kind this bundle does not know). */
-export function tabOfKind(kind: string | undefined): BuildTab | null {
-  switch (kind) {
-    case "station": case "line": return "lifts";
-    case "run": case "fence": return "runs";
-    case "sign": case "lodge": case "depot": case "school": case "patrol": return "buildings";
-    default: return null;
-  }
-}
-
-export function tabOfItem(id: string | null | undefined, meta: readonly PickerMeta[]): BuildTab | null {
-  if (!id) return null;
-  for (const m of meta ?? []) if (m && m.id === id) return tabOfKind(m.kind);
-  return null;
-}
-
-/** The tab an idle NEXT line points at (null = "done" / "unlinked": no opinion). */
-export function tabOfNext(next: NextVariant): BuildTab | null {
+/** The family an idle NEXT line points at (null = "done" / "unlinked": no opinion). The first lift family with tiles for "lift". */
+export function familyOfNext(next: NextVariant, has: ReadonlySet<BuildFamily>): BuildFamily | null {
   switch (next) {
-    case "sign": case "lodge": return "buildings";
-    case "lift": return "lifts";
-    case "run": return "runs";
+    case "sign": case "lodge": return "lodges";
+    case "run": return "trails";
+    case "lift": return BUILD_FAMILIES.slice(0, FAMILY_COLUMNS).find((f) => has.has(f)) ?? "chairlift";
     default: return null;
   }
 }
 
-/** The tab that holds the ONE dot (null = no dot): a tile's own tab, or the tab of the picker the chip belongs to. */
-export function tabOfDot(target: DotTarget, meta: readonly PickerMeta[]): BuildTab | null {
-  if (!target) return null;
-  if (target.kind === "tile") return tabOfItem(target.id, meta);
-  return target.set === "lodge" ? "buildings" : "lifts";
+/** The family in force: the remembered one while it has tiles, else the family the idle NEXT line points at, else the first with tiles
+ *  ("" = none has tiles). */
+export function effectiveFamily(stored: string | null | undefined, next: NextVariant, has: ReadonlySet<BuildFamily>): BuildFamily | "" {
+  if (stored && has.has(stored as BuildFamily)) return stored as BuildFamily;
+  const n = familyOfNext(next, has);
+  if (n && has.has(n)) return n;
+  return BUILD_FAMILIES.find((f) => has.has(f)) ?? "";
 }
 
-export function drawnTabs(visible: ReadonlySet<string>, meta: readonly PickerMeta[]): BuildTab[] {
-  const have = new Set<BuildTab>();
-  visible.forEach((id) => { const t = tabOfItem(id, meta); if (t) have.add(t); });
-  return BUILD_TABS.filter((t) => have.has(t));
+/** Where the ONE dot goes: its tile (when drawn) and that tile's family (the grid shows it while the family is not the one open). */
+export function dotFamily(dot: string | null | undefined, visible: ReadonlySet<string>, meta: readonly PickerMeta[]): BuildFamily | null {
+  return dot && visible.has(dot) ? familyOfItem(dot, meta) : null;
 }
 
-/** The tab in force: the remembered one while it is drawn. Otherwise the tab the idle NEXT line points at. Otherwise the first drawn
- *  ("" = none drawn). */
-export function effectiveTab(drawn: readonly BuildTab[], stored: string | null | undefined, next: NextVariant): BuildTab | "" {
-  if (stored && (drawn as readonly string[]).indexOf(stored) >= 0) return stored as BuildTab;
-  const n = tabOfNext(next);
-  if (n && drawn.indexOf(n) >= 0) return n;
-  return drawn.length > 0 ? drawn[0] : "";
+/** A family click (direction C, the vanilla asset menu's rule): a click on the family that is open closes the build half (and ends a tool it
+ *  runs: closeCancel); any other click opens it on the clicked family. Another family while a tool runs shows its tiles; the tool keeps
+ *  running and its family carries the live bar. */
+export function familyClick(clicked: BuildFamily, open: boolean, shown: string): { open: boolean; family: BuildFamily; cancel: boolean } {
+  if (open && clicked === shown) return { open: false, family: clicked, cancel: true };
+  return { open: true, family: clicked, cancel: false };
+}
+
+/** The build half's open state: always open while something it started is engaged (a build tool, the tree tool, the planner, the lift tool,
+ *  cat track delete). A footer that cannot collapse (the contract-mismatch panel) is always open. Otherwise the stored state. r25: a tool
+ *  that ends leaves the build half open on its family's tiles (BuildStrip stores open when a tool engages). */
+export function footerOpen(stored: boolean, engaged: boolean, collapsible: boolean): boolean {
+  return !collapsible || engaged || stored;
+}
+
+/** What is engaged right now, as the build half reads it. */
+export interface EngagedModes {
+  /** The id of the lit build tile (a build tool, the lift tool with a type, the cat track tool), or null. */
+  activeId: string | null;
+  tree: boolean;
+  quickRuns: boolean;
+  liftTool: boolean;
+  catDelete: boolean;
+}
+
+/** T262, r25: the actions a close (a click on the open family) sends to end every engaged tool: the lit tile's launch (it returns to the
+ *  default tool), the tree tool's and the planner's toggles. The lift tool lights its type's tile and the cat track tool lights the Cat track
+ *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. The
+ *  merge overlay is a view toggle (status line), so a close leaves it on. */
+export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete";
+export function closeCancel(m: EngagedModes): CloseCancel[] {
+  const out: CloseCancel[] = [];
+  if (m.activeId) out.push("launch");
+  if (m.tree) out.push("tree");
+  if (m.quickRuns) out.push("quickRuns");
+  if (!m.activeId && m.liftTool) out.push("liftTool");
+  if (!m.activeId && m.catDelete) out.push("catDelete");
+  return out;
+}
+
+/** T246, r25: the tile row's fixed slot count: the most tiles any family draws, at least 6 (Lodges and Trails hold 6), so a tile has one
+ *  width in every family and a family change moves nothing. */
+export const STRIP_MIN_SLOTS = 6;
+export function stripSlots(tileCounts: readonly number[]): number {
+  let slots = STRIP_MIN_SLOTS;
+  for (const n of tileCounts) if (n > slots) slots = n;
+  return slots;
+}
+
+/** The tool whose options the dock shows (r25). "vanilla" = a tile that starts the game's own tool (a station, a building, the fence, a
+ *  shed): the dock shows its facts. */
+export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla";
+
+export interface DockInput {
+  activeId: string | null;
+  /** The active tile's kind (buildItems BuildItemMeta.kind), "" when none. */
+  activeKind: string;
+  trail: { active: boolean; bowl: boolean; park: boolean };
+  catDelete: boolean;
+  tree: boolean;
+  quickRuns: boolean;
+  liftTool: boolean;
+}
+
+/** The engaged tool, in activeToolKey's order: the planner and the tree tool win (their own tools), then the lift tool, the trail tool (its
+ *  mode), the cat track tool (its tile or its Delete mode), then any other lit tile. Null = nothing engaged. */
+export function dockTool(d: DockInput): DockTool | null {
+  if (d.quickRuns) return "planner";
+  if (d.tree) return "trees";
+  if (d.liftTool || d.activeKind === "line") return "liftLine";
+  if (d.trail.active) return d.trail.park ? "park" : d.trail.bowl ? "bowl" : "trail";
+  if (d.catDelete || d.activeId === "runCatTrack") return "catTrack";
+  if (d.activeId) return "vanilla";
+  return null;
+}
+
+/** The family that holds the engaged tool (its live bar while another family shows). The trail, cat track, tree and planner tools are
+ *  Trails'; the lift tool and a tile take their tile's family (the lift tool without a lit tile: the first lift family with tiles). */
+export function dockFamily(tool: DockTool | null, activeId: string | null, meta: readonly PickerMeta[], has: ReadonlySet<BuildFamily>): BuildFamily | null {
+  if (!tool) return null;
+  if (tool === "trail" || tool === "bowl" || tool === "park" || tool === "catTrack" || tool === "trees" || tool === "planner") return "trails";
+  const f = familyOfItem(activeId, meta);
+  if (f) return f;
+  return tool === "liftLine" ? BUILD_FAMILIES.slice(0, FAMILY_COLUMNS).find((x) => has.has(x)) ?? "chairlift" : null;
+}
+
+/** The dock's option grid (owner pick: B's labeled options inside C's fixed dock): DOCK_ROWS rows of DOCK_COLUMNS cells, each cell a label
+ *  on the left and its control on the right. A cell spans 1 or 2 columns. Cells fill rows in order; a cell that does not fit the rest of a
+ *  row starts the next one. Rows past DOCK_ROWS go to a second page behind the "More options (n)" fold: the fold shows that page in place
+ *  of the first, so the dock never grows (never a scrollbar, T114). */
+export const DOCK_ROWS = 2;
+export const DOCK_COLUMNS = 2;
+export interface DockLayout {
+  /** The shown rows: cell indexes. */
+  rows: number[][];
+  /** A second page exists: draw the fold. */
+  fold: boolean;
+  /** The cells on the second page (the fold's count). */
+  hidden: number;
+}
+export function dockLayout(spans: readonly number[], foldOpen: boolean): DockLayout {
+  const all: number[][] = [];
+  let row: number[] = [];
+  let used = 0;
+  spans.forEach((s, i) => {
+    const w = Math.max(1, Math.min(DOCK_COLUMNS, Math.round(s) || 1));
+    if (row.length > 0 && used + w > DOCK_COLUMNS) { all.push(row); row = []; used = 0; }
+    row.push(i);
+    used += w;
+  });
+  if (row.length > 0) all.push(row);
+  const first = all.slice(0, DOCK_ROWS);
+  const rest = all.slice(DOCK_ROWS, DOCK_ROWS * 2);
+  const hidden = rest.reduce((n, r) => n + r.length, 0);
+  if (hidden === 0) return { rows: first, fold: false, hidden: 0 };
+  return { rows: foldOpen ? rest : first, fold: true, hidden };
+}
+
+/** One key hint of the status line: a key cap (the player's chord, or a fixed key), a mouse glyph, or both (Shift + left click), then one
+ *  word (a hubText KEY_WORD id). */
+export interface KeyHint {
+  cap: string;
+  mouse: "" | "LMB" | "RMB" | "wheel";
+  word: string;
+}
+
+/** The player's current keys (C# keyHints, contract 93): "" = unbound. */
+export interface KeyChords {
+  build: string; catDelete: string; skiWay: string; gladeDensity: string; gladeTarget: string;
+}
+
+/** The lift tool's step (LiftLineState.state) for its hints. */
+export type LiftStep = "PickBase" | "PickTop" | "Edit" | string;
+
+/** A tool's key hints, at most KEY_HINTS_MAX: the tool's own mouse and keys. A hint whose action the player unbound is left out (it never
+ *  prints a default: keys can be rebound). Fixed keys (the mouse, Ctrl + wheel, Ctrl+Z, Esc, 1-8) are the tools' own raw input. */
+export const KEY_HINTS_MAX = 4;
+export function toolKeyHints(tool: DockTool | null, keys: KeyChords, opts: { liftStep?: LiftStep; parkPicking?: boolean; catDelete?: boolean } = {}): KeyHint[] {
+  const k = (cap: string, mouse: KeyHint["mouse"], word: string): KeyHint => ({ cap, mouse, word });
+  let out: KeyHint[];
+  switch (tool) {
+    case "trail": out = [k("", "LMB", "draw"), k("Ctrl", "wheel", "width"), k("", "RMB", "delete"), k("Ctrl+Z", "", "undo")]; break;
+    case "bowl": out = [k("", "LMB", "paint"), k("Shift", "LMB", "cut"), k("Ctrl", "wheel", "size"), k("Ctrl+Z", "", "undo")]; break;
+    case "park":
+      out = opts.parkPicking ? [k("", "LMB", "trail")]
+        : [k("1-8", "", "feature"), k("", "LMB", "place"), k("", "RMB", "remove"), k("Ctrl+Z", "", "undo")];
+      break;
+    case "catTrack":
+      out = opts.catDelete ? [k("", "LMB", "delete"), k("", "RMB", "back")]
+        : [k("", "LMB", "point"), k("", "RMB", "back"), k(keys.build, "", "grade"), k(keys.skiWay, "", "skiWay")];
+      break;
+    case "trees": out = [k("", "LMB", "apply"), k(keys.gladeDensity, "", "density"), k(keys.gladeTarget, "", "target")]; break;
+    case "planner": out = [k("", "LMB", "corner"), k(keys.build, "", "scan"), k("", "RMB", "back")]; break;
+    case "liftLine":
+      out = opts.liftStep === "Edit" ? [k("", "LMB", "tower"), k("", "RMB", "towerOff"), k(keys.build, "", "build"), k("Esc", "", "back")]
+        : [k("", "LMB", "station"), k("Esc", "", "back")];
+      break;
+    default: out = [];
+  }
+  return out.filter((h) => h.cap !== "" || h.mouse !== "").slice(0, KEY_HINTS_MAX);
 }
 
 /** The merge card's gate for a building that is not merged yet (contract 39). A merged building changes tier freely ("open"). With no run
@@ -661,13 +770,6 @@ export function footerState(hasItems: boolean, followOn: boolean, active: boolea
   return "idle";
 }
 
-/** The Build strip opens like the game's toolbar (2026-11-07, DECISIONS 613). It shows only the tab row until the player clicks a tab.
- *  It is always open while something it started is engaged. That is a build tool, the tree tool, the planner, the lift generator, cat track delete
- *  or the merge overlay. A footer that cannot collapse (the contract-mismatch panel) is always open. */
-export function footerOpen(stored: boolean, engaged: boolean, collapsible: boolean): boolean {
-  return !collapsible || engaged || stored;
-}
-
 /** T299 (1.1): the open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
  *  never close each other. */
 export function toggledFolds(current: string, id: string): string {
@@ -675,67 +777,6 @@ export function toggledFolds(current: string, id: string): string {
   const at = ids.indexOf(id);
   if (at >= 0) ids.splice(at, 1); else ids.push(id);
   return ids.join(",");
-}
-
-/** A tab click (T246 Design A, 2026-11-17): it shows that tab and never closes the strip. A closed strip opens on that tab.
- *  Only the chevron at the end of the tab row closes it (chevronClick; engaged, it cancels the tool first). Before T246 a click on the open tab closed the strip, and
- *  the view above re-fitted: the "tabs jump" of the Corwen playtest. */
-export function tabClick(clicked: BuildTab): { open: boolean; tab: BuildTab } {
-  return { open: true, tab: clicked };
-}
-
-/** The chevron at the end of the tab row: it opens or closes the strip. While a mode the strip started is engaged it cancels that mode
- *  (chevronCancel) and closes the strip (T262, 2026-11-20; before it, the chevron was dead then, T246). */
-export function chevronClick(open: boolean, engaged: boolean): boolean {
-  return engaged ? false : !open;
-}
-
-/** What is engaged right now, as the strip reads it. */
-export interface EngagedModes {
-  /** The id of the lit build tile (a build tool, the lift tool with a type, the cat track tool), or null. */
-  activeId: string | null;
-  tree: boolean;
-  quickRuns: boolean;
-  liftTool: boolean;
-  catDelete: boolean;
-  merge: boolean;
-}
-
-/** T262: the actions a chevron click sends to end every engaged mode: the lit tile's launch (it returns to the default tool), the tree
- *  tool's and the Quick runs tool's toggles, and the merge overlay off. The lift tool lights its type's tile and the cat track tool lights the
- *  Cat track tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. */
-export type ChevronCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete" | "merge";
-export function chevronCancel(m: EngagedModes): ChevronCancel[] {
-  const out: ChevronCancel[] = [];
-  if (m.activeId) out.push("launch");
-  if (m.tree) out.push("tree");
-  if (m.quickRuns) out.push("quickRuns");
-  if (!m.activeId && m.liftTool) out.push("liftTool");
-  if (!m.activeId && m.catDelete) out.push("catDelete");
-  if (m.merge) out.push("merge");
-  return out;
-}
-
-/** One tab's (or Buildings family's) tile row: its tile count and its tile group count. */
-export interface StripRowShape { tiles: number; groups: number }
-
-/** T246: the strip's fixed shape across every tab and family. slots = the most tiles any row draws, gaps = the most group gaps.
- *  Every row pads to `slots` cells and `gaps` gaps, so a tile has the same width on every tab and a tab change moves nothing. */
-export function stripSlots(rows: readonly StripRowShape[]): { slots: number; gaps: number } {
-  let slots = 1, gaps = 0;
-  for (const r of rows) {
-    if (r.tiles > slots) slots = r.tiles;
-    if (r.groups - 1 > gaps) gaps = r.groups - 1;
-  }
-  return { slots, gaps };
-}
-
-export type BuildingFamily = "lodges" | "services";
-
-/** The Buildings tab shows one family at a time (one tile row on every tab). The families are the sign and the lodge tiers, or the services
- *  (bus depot, ski school, patrol huts). */
-export function buildingFamily(kind: string | undefined): BuildingFamily {
-  return kind === "depot" || kind === "school" || kind === "patrol" ? "services" : "lodges";
 }
 
 export function runKindOfItem(id: BuildItemId): RunKind | undefined {

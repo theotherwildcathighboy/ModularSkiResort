@@ -79,6 +79,7 @@ namespace BindingBatch
             ScenarioTests();
             FeeTests(); // SkiRunFees, the one-time run fee by plan area
             WriterGuardTests.Run(Check); // HubWriterGuard: no cut object after a writer failure (R15)
+            KeyHintTests.Run(Check); // KeyHintRules: the hub key hints read the player's bindings (r25, contract 93)
 
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  BindingBatch combinations={0} checks={1} failures={2}",

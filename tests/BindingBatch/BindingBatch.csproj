@@ -20,6 +20,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="WriterGuardTests.cs" />
+    <Compile Include="KeyHintTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\KeyHintRules.cs" Link="KeyHintRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HubWriterGuard.cs" Link="HubWriterGuard.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <!-- RunKind for the SkiRunFees kind equalities (EntityRef.cs is pure, `using System;` only: still no package reference). -->

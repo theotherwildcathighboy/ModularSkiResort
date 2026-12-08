@@ -90,6 +90,15 @@ namespace SkiResortMod.Systems
                 NoticeLine();
                 return;
             }
+            if (m_Tool.ParkPicking)
+            {
+                // r25: the dock's Park mode before a trail is picked. A hovered trail that cannot be a park says why at once.
+                bool other = m_Tool.PickHover != Entity.Null && !m_Tool.PickHoverGroomed;
+                m_Prompt.value = LocalizedString.Id(Prefix + (other ? "PROMPT_PARK_PICK_OTHER" : "PROMPT_PARK_PICK"));
+                AddMouseTooltip(m_Prompt);
+                NoticeLine();
+                return;
+            }
             if (m_Tool.ParkMode)
             {
                 ParkLines();   // T355c: terrain park features (TrailTooltipSystem.Park.cs)

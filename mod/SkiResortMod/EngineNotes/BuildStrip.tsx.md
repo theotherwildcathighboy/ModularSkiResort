@@ -1,7 +1,26 @@
 # BuildStrip.tsx: the Build strip as the Panel footer, its fixed layout, locked tiles and the focus-key rule
 
-The Build strip is the footer of the hub panel. It has three tabs (Lifts | Runs | Buildings), a fixed-height family row, the icon tiles of the
-shown tab, two fixed one-string status lines and the one dot.
+The Build strip is the footer of the hub panel.
+
+## r25 (1.1): families and the tool dock
+
+r25 hubbuild (contract 93, design docs/research/1.1/R25-HUBDESIGN.md, local) replaced the three tabs with a fixed 2x4 family grid.
+The families are `hubRules.BUILD_FAMILIES`: Chairlift, Detachable, Gondola, Tram / Trails, Lodges, Services, Hazards. Some sections
+below name tabs, chips or the chevron. Those parts describe the tab strip of 1.0. The focus rule, the footer and the locked tiles still hold.
+
+- `FamilyGrid` (BuildStrip.tsx): a family with no tile is drawn disabled (`famButtonEmpty`). A click on the open family closes the strip
+  (`familyClick`). With a tool on, `closeCancel` ends the tool first. The lift type is the family. `pick$` and the type chips are gone.
+- Trails holds `TRAILS_ORDER`: the build items plus three tool tiles (Bowl, Trees, Planner, `ToolTileId`). Each tool tile maps to an
+  existing trigger (setDrawRun bowl 1 + launch, gladeToggle, quickRunsToggle). They are drawn on the ok panel only.
+- A running tool (`dockTool`) shows `Dock` (BuildDock.tsx) in its family in place of the tile row. The dock holds the tool's tile, then
+  labeled rows (`dockCells`). `dockLayout` keeps at most two rows. The rest goes behind More options. The dock has the tile row's height
+  (T300.3, harness r25 dock scenarios). So the views above never re-fit when a tool opens. BuildDock reads no binding.
+- The status line priority: empty, follow notice, key hints of the running tool, hovered tile, locked reason, merge legend, next step.
+  The key hints come from the `keyHints` binding. C# KeyHintRules reads the live binding of each ProxyAction, so a rebind shows.
+  The line ends in `ViewToggles` (Slope colors, Mergeable buildings) in every state on the ok panel.
+- Park mode: `setDrawRun("park", 1)` arms ParkPick in TrailStrokeToolSystem. A click on a groomed trail picks it (`parkTrail`).
+  The Park chip in the trail rows of the Trails view stays as a second way in.
+- The safety fence is hub-only. Its UIObject has no group, and the UIObjectOverrideGroup is gone. Name and CID are unchanged.
 
 ## Why a footer
 

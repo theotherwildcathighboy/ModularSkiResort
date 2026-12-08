@@ -1,6 +1,6 @@
 /*
  * src/hub/RunsView.tsx - the Runs view: one context area, the piste-map toggle and the run list of the shown ski area.
- * The context area holds the Quick runs, draw, tree tool or picked run's rows. It is empty when idle. While the game's Snow visuals option is
+ * The context area holds the Quick runs or picked run's rows (r25 hubbuild: the draw and tree tool rows moved to the build dock). It is empty when idle. While the game's Snow visuals option is
  * off (CityStats.snowVisualsOff), one note sits above the list: the runs then draw almost no snow, and the player cannot tell that they still work
  * (r8-testpass T288). The Resort Planner's plan sheet (its
  * proposed lifts and their build state) stays at the top while the planner is closed and the sheet has rows.
@@ -8,7 +8,7 @@
  * The piste-map check box shows C#'s value (pisteMap$), never a guess: a click sends setPisteMap(!value), and C# answers by pushing it.
  * RunLine sends hoverRun on enter (dedup). Leaving the list and unmounting send Null once (HubPanel covers the area switch and the panel unmount).
  * Joins: runLive by entityId (hubRules.runLiveMap), lift names by LiftRow.entity. The code memoizes both, so a live push re-renders only the
- * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, lifts$, pisteMap$, city$, quickRuns$ and glade$, and the
+ * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
  * locals focused$ and reshapeRun$. 1.1 T6: while the trail tool is on for the picked trail's Edit, the area keeps that trail's rows. The prop rows (RunPropRows) act on the focused run: a click on its row picks it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +16,7 @@ import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, glade$, hubTriggers, lifts$, pisteMap$, quickRuns$, runLive$, runs$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, city$, drawRun$, entityId, sameEntity, hubTriggers, lifts$, pisteMap$, quickRuns$, runLive$, runs$, selectedResort$ } from "../bindings";
 import type { RunRow } from "../bindings";
 import { useT } from "../l10n";
 import { parkUncounted, runLiveMap } from "./hubRules";
@@ -25,8 +25,7 @@ import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useNumberSamples } from "./parts";
 import { RunHeader, RunLine } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
-import { DrawRunRows, RunPropRows } from "./RunPropControls";
-import { TreeRows } from "./TreeControls";
+import { RunPropRows } from "./RunPropControls";
 import { runsOf } from "./resortData";
 import styles from "./hub.module.scss";
 
@@ -42,7 +41,6 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const focused = useValue(focused$);
   const quick = useValue(quickRuns$);
   const draw = useValue(drawRun$);
-  const glade = useValue(glade$);
   const reshape = useValue(reshapeRun$);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -83,16 +81,14 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const gating = city.snowGating;
   const backcountryPct = city.backcountryPct;
 
-  // One context area above the list (hub redesign 2026-11-07): the Quick runs rows, the draw rows, the tree rows while the tree tool is on,
-  // the picked run's rows. The area shows nothing (and no divider) when idle.
+  // One context area above the list (hub redesign 2026-11-07): the Quick runs rows, the picked run's rows (r25: the draw rows and the tree
+  // rows moved to the build dock). The area shows nothing (and no divider) when idle.
   const focusedRow = focusedId ? rows.find((r) => r.entity && entityId(r.entity) === focusedId) : undefined;
   const reshaping = !!focusedRow && draw.active && sameEntity(reshape, focusedRow.entity);
   const parkWhy = focusedRow ? parkUncounted(focusedRow, liveMap.get(focusedId)?.openState) : null;
   const toolRows = quick?.active ? <QuickRunsRows />
     : reshaping && focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing draw={draw} parkWhy={parkWhy} />
-    : draw.active ? <DrawRunRows draw={draw} />
-      : glade?.active ? <TreeRows toggle={false} />
-        : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} /> : null;
+    : focusedRow ? <RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} /> : null;
   // The plan sheet's lifts (R1-d) stay with the planner closed, above whatever else the area holds (the open planner draws them itself).
   const contextRows = !quick?.active && sheetShows(quick) ? (toolRows ? <><LiftSheetRows /><Divider />{toolRows}</> : <LiftSheetRows />) : toolRows;
   const context = contextRows && <>{contextRows}<Divider /></>;

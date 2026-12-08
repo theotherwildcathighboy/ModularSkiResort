@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub glyph (r25 hubbuild, 2026-12-07). Snow shed: a vaulted gallery over a road. Drawn as a mask (the build dock), so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M2 20V11a10 7 0 0 1 20 0v9h-3v-8a7 4.5 0 0 0-14 0v8z M8 20h2v-3H8z M14 20h2v-3h-2z" fill="rgb(240,251,255)"/>
+</svg>

@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
             if (m_Game)
                 Mod.Log.Info($"{Tag} [keys]: " + (m_Toggle == null
                     ? $"NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)"
-                    : $"ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (no default key)"));
+                    : $"ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)"));
         }
 
         protected override void OnUpdate()
