@@ -79,7 +79,8 @@ namespace SkiResortMod.Systems
         private string m_EndHookMaxWhere;
         private readonly double[] m_PassSort = new double[CostRing];
         // a hook's events: the chirp offers and the "first event" line wait for the pass
-        private readonly List<(Entity Sign, SkiDayEventKind Kind, long Subject)> m_HookEvents = new List<(Entity, SkiDayEventKind, long)>(8);
+        private readonly List<(Entity Sign, SkiDayEventKind Kind, long Subject, int Count, long Slide, int Flag)> m_HookEvents =
+            new List<(Entity, SkiDayEventKind, long, int, long, int)>(8);
         private string m_HookMaxWhere = "none";
 
         private void ResetNotes()
@@ -163,7 +164,8 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Day [ledger] first level up: ski area {Ent(n.Sign)}, resident {Ent(n.A)} level {n.I} -> {n.J}{(n.X ? " (grew up here)" : "")}");
             }
             for (int i = 0; i < m_HookEvents.Count; i++)
-                OfferChirp(m_HookEvents[i].Sign, m_HookEvents[i].Kind, m_HookEvents[i].Subject);
+                OfferChirp(m_HookEvents[i].Sign, m_HookEvents[i].Kind, m_HookEvents[i].Subject, m_HookEvents[i].Count, m_HookEvents[i].Slide,
+                           m_HookEvents[i].Flag);
             m_HookEvents.Clear();
             WriteFirstEvent();
         }

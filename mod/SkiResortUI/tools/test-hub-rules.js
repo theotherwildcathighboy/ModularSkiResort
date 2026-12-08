@@ -254,6 +254,19 @@ function run(srcDir) {
   // 1.1 L2 + L3: SKI_DAY_LIMIT.Lifts (4) = the lifts' seats a day bind; an unknown limit (9) stays the generic room line, no tip
   eq("T9.5 skiDayLine / skiDayTip lifts", [R.skiDayLine(sd(6, 4)), R.skiDayTip(sd(6, 4)), R.skiDayTip(sd(7, 4)), R.skiDayLine(sd(6, 9)), R.skiDayTip(sd(6, 9))],
     ["roomLifts", "lifts", "lifts", "room", null]);
+  // r23/hub (contract 92): Cut off (8) = avalanche debris on the area's road; its own line and tip, whatever the limit
+  eq("T9.6 skiDayLine / skiDayTip cut off", [R.skiDayLine(sd(8)), R.skiDayTip(sd(8)), R.skiDayLine(sd(8, 2)), R.skiDayTip(sd(8, 3))],
+    ["cutOff", "cutOff", "cutOff", "cutOff"]);
+  // r23/hub: the sweep line's form (one trail open: "swept" / "not swept"; else "N of M") and the street name as vanilla renders it
+  eq("T9.7 sweepLine", [R.sweepLine(1, 1), R.sweepLine(0, 1), R.sweepLine(4, 5), R.sweepLine(0, 5)], ["one", "none", "count", "count"]);
+  const tr = (id) => ({ "Assets.STREET_NAME:7": "Maple", "Assets.ROAD_TYPE[Street]": "Street", "Assets.NAMED_ROAD": "{NAME} {TYPE}" })[id] ?? null;
+  eq("T9.8 entityNameText", [
+    R.entityNameText({ __Type: "names.CustomName", name: "Maple Road" }, tr),
+    R.entityNameText({ __Type: "names.LocalizedName", nameId: "Assets.STREET_NAME:7" }, tr),
+    R.entityNameText({ __Type: "names.FormattedName", nameId: "Assets.NAMED_ROAD", nameArgs: { NAME: "Assets.STREET_NAME:7", TYPE: "Assets.ROAD_TYPE[Street]" } }, tr),
+    R.entityNameText({ __Type: "names.LocalizedName", nameId: "Assets.UNKNOWN" }, tr),
+    R.entityNameText(null, tr), R.entityNameText({ __Type: "other" }, tr)],
+    ["Maple Road", "Maple", "Maple Street", "Assets.UNKNOWN", "", ""]);
 
   // T10 ticket price line: the price factor. T10.1's table is also ResortBatch HubRulesTests H17 (the C# half, on factors).
   const prices = [0, 5, 40, 45, 80, 100, 120, 150, 200, 260];
@@ -2789,9 +2802,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 91, true]);
+      [true, 92, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

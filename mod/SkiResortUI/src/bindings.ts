@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 91;
+export const HUB_CONTRACT = 92;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -162,7 +162,8 @@ export const REACH_CAUSE = {
 } as const;
 
 /** ResortLive.skiDaysState. C# HubRules HubSkiDayState. */
-export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7 } as const;
+/** Contract 92 (r23/hub): CutOff 8 = avalanche debris on the area's road (no new ski days until it is cleared; ResortLive.cutOffRoad). */
+export const SKI_DAY_STATE = { Unknown: 0, Off: 1, SignOff: 2, NoRun: 3, NoLodge: 4, Night: 5, Room: 6, Full: 7, CutOff: 8 } as const;
 
 /** ResortLive.skiDaysLimit. C# SkiDayRules SkiDayLimit: which term sets the capacity. */
 export const SKI_DAY_LIMIT = { None: 0, Runs: 1, Lodges: 2, Parking: 3, Lifts: 4 } as const;
@@ -1275,6 +1276,9 @@ export interface ResortLive {
    *  the parks that count. 0 / 0 before a result or without a park. */
   parkValue: number;
   parksCounted: number;
+  /** Contract 92 (r23/hub): the street whose avalanche debris cuts the area off (SKI_DAY_STATE.CutOff), as its label shows it. "" when
+   *  the area is not cut off or the street is gone. */
+  cutOffRoad: string;
 }
 
 /** Contract 77: one factor row of the Welcome Sign's own efficiency, as the game's Efficiency section lists it. `factor` is the
@@ -1561,7 +1565,7 @@ export interface RiderRow {
 export const RIDER_FLAG = { Board: 1, Local: 2 } as const;
 
 /** Contract 76 (1.1 T342): SkiDayEvent.kind. C# SkiResortDayRules SkiDayEventKind. SeasonOpen and Record are reserved (not raised yet). */
-export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17 } as const;
+export const SKI_DAY_EVENT = { None: 0, NoPower: 1, PowerBack: 2, TrailThin: 3, TrailBack: 4, Powder: 5, SeasonOpen: 6, Record: 7, NewLift: 8, LocalUp: 9, PowderRush: 10, AvalancheControl: 11, HazardClosed: 12, Avalanche: 13, LiftDebris: 14, BuildingsLost: 15, StormStop: 16, StormOver: 17, RoadDebris: 18, RoadClear: 19, PatrolSweep: 20 } as const;
 
 /** Contract 76: one notable event of today (newest first, at most 3; SkiDayArea.moreEvents counts the dropped). */
 export interface SkiDayEvent {
@@ -1571,7 +1575,9 @@ export interface SkiDayEvent {
   minute: number;
   /** Contract 88 (T354c): the event's number N (skiers in line, trails open late, buildings lost). 0 for the older kinds. */
   count: number;
-  /** The lift, trail or citizen; null for an area-wide event (Powder). */
+  /** Contract 92 (r23/hub): the event's second number M (PatrolSweep: the open trails at the call). 0 for the other kinds. */
+  total: number;
+  /** The lift, trail, citizen or street (RoadDebris / RoadClear: null when the street is gone); null for an area-wide event (Powder). */
   subject: Entity;
   /** The vanilla name of the subject (the area's sign when the subject is null or gone). The UI may prefer its own row names. */
   name: Name;

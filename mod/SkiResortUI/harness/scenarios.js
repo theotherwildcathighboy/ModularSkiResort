@@ -123,6 +123,8 @@
     terrainSum: 51.82, hazardsOn: false, dangerLevel: -1, patrolCoveragePct: -1,
     // Contract 89 (r15): closures in the Trails and Lifts tiles (none in the base scenarios)
     runsClosed: 0, liftsClosed: 0,
+    // Contract 92 (r23/hub): the street of a cut-off area (none in the base scenarios)
+    cutOffRoad: "",
   };
   const live2 = Object.assign({}, live, { terrainSum: 0, signPanel: { efficiencyPct: -1, jobs: 0, filled: 0, eduJobs: [0, 0, 0, 0, 0], eduFilled: [0, 0, 0, 0, 0], upkeepMonth: -1, wagesMonth: -1, factors: [] }, bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 0, bonusOpenSharePct: 0, hotelGuests: -1, hotelRented: -1, hotelRooms: -1, sign: SIGN2, status: 0, runsOpen: 0, runsPartly: 0, snowPct: 0, attraction: 0, attractionFull: 0, lodgesActive: 0, estKnown: false, estTourists: 0, nextStep: 1, netMonth: 0, skiDaysState: 3, guestsThisMonth: 0, ticketIncomeMonth: 0 });
   const problems = [
@@ -423,7 +425,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 91, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 92, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -1078,6 +1080,23 @@
       { lifts: [lifts[0], Object.assign({}, lifts[1], { state: 0, powered: true, status: 0, billedReduced: false }), Object.assign({}, lifts[2], { status: 4 })],
         liftRiders: Object.assign({}, liftRiders, { lifts: [Object.assign({}, liftRiders.lifts[0], { service: 2, closedWhy: 6, chair: 0, skiing: 0 }),
           Object.assign({}, liftRiders.lifts[1], { service: 2, closedWhy: 4, closed: false, chair: 0, skiing: 0 }), liftRiders.lifts[2]] }) });
+    // r23/hub (contract 92): a daytime slide over the area's road. The Guests state line reads "Cut off" with the street (or without one),
+    // the Today card has the road debris (two streets), the injury line and its fact tip; the next scenario has the cleared road (one
+    // street and one gone street) and the evening sweep (4 of 5 trails swept).
+    const ROAD = E(960);
+    const cutOffDay = hazardDay([
+      { kind: 18, minute: 662, count: 2, total: 0, subject: ROAD, name: cn("Maple Road") },
+      { kind: 13, minute: 661, count: 2, total: 0, subject: E(203), name: cn("North Face") },
+      { kind: 12, minute: 601, count: 0, total: 0, subject: E(202), name: cn("Trail 2") },
+    ]);
+    const cutOffLive = { hazardsOn: true, dangerLevel: 3, patrolCoveragePct: 58, skiDaysState: 8, cutOffRoad: "Maple Road" };
+    S["Ash Flat (runs, lifts, problems), cut off"] = ashWith(cutOffDay, cutOffLive);
+    S["Ash Flat (runs, lifts, problems), cut off no road"] = ashWith(cutOffDay, Object.assign({}, cutOffLive, { cutOffRoad: "" }));
+    S["Ash Flat (runs, lifts, problems), road cleared"] = ashWith(hazardDay([
+      { kind: 20, minute: 1150, count: 4, total: 5, subject: SIGN, name: cn("Ash Flat") },
+      { kind: 19, minute: 1012, count: 1, total: 0, subject: ROAD, name: cn("Maple Road") },
+      { kind: 18, minute: 662, count: 1, total: 0, subject: NULL, name: cn("Ash Flat") },
+    ], 2), { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58 });
 
     // 1.1 T355c (contract 90): terrain parks. Ash Flat Meadow is an M park (9 features, 7 standing: the halfpipe and one more wait for
     // snow), Trail 2 an S park; the Attraction row reads 16 (best M 12 + 4 for the other). The picked trail shows the park rows; the trail

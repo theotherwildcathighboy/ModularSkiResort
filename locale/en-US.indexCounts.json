@@ -9,5 +9,9 @@
   "SkiResort.Chirp[NewLift]": 3,
   "SkiResort.Chirp[NewLifts]": 2,
   "SkiResort.Chirp[LocalUpKid]": 3,
-  "SkiResort.Chirp[LocalUp]": 3
+  "SkiResort.Chirp[LocalUp]": 3,
+  "SkiResort.Chirp[AvalancheHurt]": 3,
+  "SkiResort.Chirp[AvalancheCutOff]": 2,
+  "SkiResort.Chirp[AvalancheRoad]": 2,
+  "SkiResort.Chirp[PatrolAllClear]": 3
 }

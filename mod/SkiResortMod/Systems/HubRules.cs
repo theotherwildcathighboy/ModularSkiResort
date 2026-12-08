@@ -67,7 +67,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>bindings.ts SKI_DAY_STATE (gate R17): ResortLive.skiDaysState, the Guests view's state line. The hub's display state.
     /// SkiDaySystem keeps its own.</summary>
-    public enum HubSkiDayState : byte { Unknown = 0, Off = 1, SignOff = 2, NoRun = 3, NoLodge = 4, Night = 5, Room = 6, Full = 7 }
+    public enum HubSkiDayState : byte { Unknown = 0, Off = 1, SignOff = 2, NoRun = 3, NoLodge = 4, Night = 5, Room = 6, Full = 7, CutOff = 8 }
 
     /// <summary>Rule 7's verdict (C# only, not in the contract).</summary>
     public enum FollowVerdict : byte { Follow = 0, HubClosed = 1, RuleSwitched = 2, UserJustSelected = 3, TooSoon = 4 }
@@ -855,9 +855,10 @@ namespace SkiResortMod.Systems
         /// <paramref name="hasView"/> = SkiDaySystem armed with a view of the area. <paramref name="scoreKnown"/>, <paramref name="signRunning"/>,
         /// <paramref name="runsCounted"/> come from the attraction view (a result and no first-write hold, efficiency &gt; 0, the Result's
         /// RunsCounted). The rest come from SkiDayAreaView. A capacity of 0 reads Full, as in the simulation. A negative capacity or count
-        /// means "before the first pass" (Unknown).</summary>
+        /// means "before the first pass" (Unknown). r23/hub: <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
+        /// simulation reads it (SkiDayRules.AreaStateOf: after NoLodge, before the claim window).</summary>
         public static HubSkiDayState SkiDayStateOf(bool off, bool hasView, bool scoreKnown, bool signRunning,
-                                                   int runsCounted, int targetLodges, bool claimHours, int now, int cap)
+                                                   int runsCounted, int targetLodges, bool claimHours, int now, int cap, bool cutOff = false)
         {
             if (off)
                 return HubSkiDayState.Off;
@@ -869,6 +870,8 @@ namespace SkiResortMod.Systems
                 return HubSkiDayState.NoRun;
             if (targetLodges <= 0)
                 return HubSkiDayState.NoLodge;
+            if (cutOff)
+                return HubSkiDayState.CutOff;
             if (!claimHours)
                 return HubSkiDayState.Night;
             if (cap < 0 || now < 0)

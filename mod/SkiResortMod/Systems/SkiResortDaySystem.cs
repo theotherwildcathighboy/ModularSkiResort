@@ -371,8 +371,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>SkiHazardSystem (1.1 T354c): one hazard or rush event of this area. <paramref name="subject"/> is the trail, the lift's base
         /// station or the sign by kind (SkiDayEventKind), <paramref name="count"/> the event's number. A slide on a trail also marks the trail
-        /// stopped, so its reopening reads "open again". <paramref name="sign"/> Null on a lift reads the station's area. Fields only.</summary>
-        internal void NoteHazardEvent(Entity sign, SkiDayEventKind kind, Entity subject, int count)
+        /// stopped, so its reopening reads "open again". <paramref name="sign"/> Null on a lift reads the station's area. Fields only.
+        /// r23/hub: <paramref name="slide"/> is the trail of a RoadDebris / RoadClear event and <paramref name="cutOff"/> whether that debris cut
+        /// the area off (both for the chirp offer only: one chirp per slide, SkiChirpBook).</summary>
+        internal void NoteHazardEvent(Entity sign, SkiDayEventKind kind, Entity subject, int count, Entity slide = default, bool cutOff = false)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || subject == Entity.Null)
                 return;
@@ -389,7 +391,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 long key = KeyOf(subject);
-                AddEvent(sign, area, kind, MinuteNow, key, count);
+                AddEvent(sign, area, kind, MinuteNow, key, count, 0, KeyOf(slide), cutOff ? 1 : 0);
                 if (kind == SkiDayEventKind.Avalanche)
                     area.StoppedToday.Add(key);
             }
@@ -401,6 +403,36 @@ namespace SkiResortMod.Systems
             {
                 m_InHook = false;
                 Hook(t0, nameof(NoteHazardEvent));
+            }
+        }
+
+        /// <summary>SkiPatrolSweepSystem.Summarize (r23/hub): the area's evening sweep ended with <paramref name="swept"/> of
+        /// <paramref name="open"/> open trails swept. <paramref name="allHome"/>: every patroller came home before the hard end and at least
+        /// one trail was swept (the "All clear" chirp). No event without an open trail. Fields only.</summary>
+        internal void NotePatrolSweep(Entity sign, int swept, int open, bool allHome)
+        {
+            if (!m_Armed || m_Disabled || !m_DayKnown || sign == Entity.Null || open <= 0)
+                return;
+            long t0 = Stopwatch.GetTimestamp();
+            m_InHook = true;
+            try
+            {
+                EnsureDay();
+                if (!m_Areas.TryGetValue(sign, out SkiDayArea area))
+                {
+                    m_Unmapped++;
+                    return;
+                }
+                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L, allHome ? 1 : 0);
+            }
+            catch (Exception e)
+            {
+                Fail(e, nameof(NotePatrolSweep));
+            }
+            finally
+            {
+                m_InHook = false;
+                Hook(t0, nameof(NotePatrolSweep));
             }
         }
 
@@ -831,9 +863,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject, int count = 0)
+        /// <summary>One ledger event. <paramref name="slide"/> / <paramref name="flag"/> go to the chirp offer only (r23/hub, SkiChirpRules.EventOf).</summary>
+        private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject, int count = 0, int total = 0,
+                              long slide = 0L, int flag = 0)
         {
-            area.AddEvent(kind, minute, subject, count);
+            area.AddEvent(kind, minute, subject, count, total);
             Revision++;
             if (!m_FirstEvent)
             {
@@ -842,10 +876,10 @@ namespace SkiResortMod.Systems
             }
             if (m_InHook)
             {
-                m_HookEvents.Add((sign, kind, subject));   // T349: offered by the next pass (the offer writes a log line)
+                m_HookEvents.Add((sign, kind, subject, count, slide, flag));   // T349: offered by the next pass (the offer writes a log line)
                 return;
             }
-            OfferChirp(sign, kind, subject);   // H-D: the chirps apply their own toggle and rate rules
+            OfferChirp(sign, kind, subject, count, slide, flag);   // H-D: the chirps apply their own toggle and rate rules
             WriteFirstEvent();
         }
 
@@ -941,6 +975,16 @@ namespace SkiResortMod.Systems
                   .Append(",\"groomed\":").Append(a.Groomed).Append(",\"groomable\":").Append(a.Groomable)
                   .Append(",\"newSnowCm\":").Append(a.NewSnowCm).Append(",\"openTrails\":").Append(a.OpenTrails)
                   .Append(",\"events\":").Append(a.Events.Count).Append(",\"moreEvents\":").Append(a.MoreEvents)
+                  .Append(",\"eventList\":[");   // r23/hub: the Today card's events as the hub reads them (kind name, minute, N, M, subject)
+                for (int i = 0; i < a.Events.Count; i++)
+                {
+                    SkiDayEvent ev = a.Events[i];
+                    Entity subject = EntityOf(ev.Subject);
+                    sb.Append(i > 0 ? "," : "").Append("{\"kind\":\"").Append(ev.Kind).Append("\",\"minute\":").Append(ev.Minute)
+                      .Append(",\"count\":").Append(ev.Count).Append(",\"total\":").Append(ev.Total)
+                      .Append(",\"subject\":\"").Append(subject.Index).Append(':').Append(subject.Version).Append("\"}");
+                }
+                sb.Append(']')
                   .Append(",\"yesterday\":{\"known\":").Append(a.Yesterday.Known ? "true" : "false")
                   .Append(",\"skiers\":").Append(a.Yesterday.Skiers).Append(",\"rides\":").Append(a.Yesterday.Rides).Append("}}");
             }
