@@ -87,7 +87,7 @@ namespace AutoGenBatch
                 double ms = sw.Elapsed.TotalMilliseconds;
                 Check(job.Canceled, where, $"at {at:P0}: not Canceled");
                 Check(job.Result == null, where, $"at {at:P0}: a canceled job published a result");
-                Check(ms <= CancelBoundMs, where, $"at {at:P0}: {ms:F0} ms from the request to the end > {CancelBoundMs} ms");
+                Check(ms <= CancelBoundMs * CiTimingSlack, where, $"at {at:P0}: {ms:F0} ms from the request to the end > {CancelBoundMs} ms");
                 Console.WriteLine($"REPORT worker job cancel at {at:P0} of the plan: {ms:F1} ms");
             }
             var fresh = new QuickRunsScanJob(JobInput(snap, ring), null, null, null, "w-after-cancel");
