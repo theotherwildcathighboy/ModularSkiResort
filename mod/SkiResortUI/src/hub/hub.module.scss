@@ -1469,6 +1469,8 @@ $tabH: calc(24rem * var(--fontScale));
   align-items: stretch;
   flex-grow: 0;
   flex-shrink: 0;
+  // The width goes in flex-basis: .buildCell's flex-basis 0 beats a plain width (the dock tile measured 4 px in the harness).
+  flex-basis: calc(66rem * var(--fontScale));
   width: calc(66rem * var(--fontScale));
 }
 
@@ -1544,10 +1546,16 @@ $tabH: calc(24rem * var(--fontScale));
   min-width: 0rem;
 }
 
+.dockControlFact {
+  flex-grow: 1;
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
 .dockFact {
   flex-grow: 1;
   flex-shrink: 1;
-  flex-basis: 0rem;
+  flex-basis: auto;
   min-width: 0rem;
   font-size: var(--fontSizeXS);
   color: var(--normalTextColor);

@@ -149,7 +149,8 @@ namespace SkiResortMod.Systems
                 Groomed = m_DrawGroomed,
                 Guns = m_DrawGuns,
                 Lights = m_DrawLights,
-                Park = active && m_TrailTool.ParkMode,
+                // r25: the park mode while it waits for its trail pick is park mode too (the dock shows Park lit; bridge pass 2026-12-08)
+                Park = active && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking),
                 ParkPick = TrailTool?.ParkPick ?? 0,
                 Signs = m_DrawSigns,
                 ParkPicking = active && m_TrailTool.ParkPicking,

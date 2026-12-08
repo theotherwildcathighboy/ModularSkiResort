@@ -20,7 +20,7 @@ import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, Q
 import type { Translate } from "../l10n";
 import { BUILD_ITEMS } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
-import { DOCK_COLUMNS, GLADE_STOPS, PLANNER_STEPS, dockLayout } from "./hubRules";
+import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, dockLayout } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, gladeLevelEntry } from "./hubText";
@@ -29,7 +29,7 @@ import { PARK_GLYPH, TOOL_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
 import { Slider } from "./Slider";
-import { TileButton, costFacts, drawFacts, labelEntry, terrainLine } from "./buildTiles";
+import { TileButton, costFacts, drawFacts, kindOf, labelEntry, terrainLine } from "./buildTiles";
 import type { TileView } from "./buildTiles";
 import styles from "./hub.module.scss";
 
@@ -38,6 +38,8 @@ export interface DockCell {
   key: string;
   label: string;
   wide?: boolean;
+  /** A fact cell: its value keeps its whole width and the label gives way (shrinks, then ellipsis). */
+  fact?: boolean;
   control: JSX.Element;
 }
 
@@ -223,7 +225,8 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, t: Tran
     { key: "base", label: t(BUILD_LABEL.base) }, { key: "top", label: t(BUILD_LABEL.top) }, { key: "towers", label: t(HUB_LOC.dockTowers) },
   ];
   const cells: DockCell[] = [{ key: "step", label: t(HUB_LOC.dockStep), wide: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> }];
-  if (active) for (const f of costFacts(active, t)) cells.push({ key: "f" + cells.length, label: f.label, control: <Fact>{f.value}</Fact> });
+  // The lift costs read "<money> per km of line": one cell each over the whole row.
+  if (active) for (const f of costFacts(active, t)) cells.push({ key: "f" + cells.length, label: f.label, wide: true, fact: true, control: <Fact>{f.value}</Fact> });
   return cells;
 }
 
@@ -237,8 +240,13 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
       <Seg items={siblings.map((s) => ({ key: s.id, label: t(labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))} />
     ) });
   }
-  for (const f of costFacts(active, t)) cells.push({ key: "c" + cells.length, label: f.label, control: <Fact>{f.value}</Fact> });
-  for (const f of drawFacts(active.id, t)) cells.push({ key: "d" + cells.length, label: f.label, control: <Fact>{f.value}</Fact> });
+  const station = kindOf(active.id) === "station";
+  const lift = station || kindOf(active.id) === "line";   // lift costs read "<money> per km of line": whole row
+  // A station's monthly fact is a sentence (the whole lift is billed by length): the tile's tooltip carries it, the dock does not
+  // (bridge pass 2026-12-08: it ran under More options).
+  const costs = costFacts(active, t);
+  for (const f of station ? costs.slice(0, 1) : costs) cells.push({ key: "c" + cells.length, label: f.label, wide: lift, fact: true, control: <Fact>{f.value}</Fact> });
+  for (const f of drawFacts(active.id, t, true)) cells.push({ key: "d" + cells.length, label: f.label, fact: true, control: <Fact>{f.value}</Fact> });
   const terrain = terrainLine(active.id);
   if (terrain) cells.push({ key: "terrain", label: "", wide: true, control: <Fact dim>{t(terrain)}</Fact> });
   return cells;
@@ -263,20 +271,24 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
 
 export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: readonly DockCell[]; more: boolean; t: Translate }): JSX.Element {
   const layout = dockLayout(cells.map((c) => (c.wide ? DOCK_COLUMNS : 1)), more);
-  const last = layout.rows.length - 1;
+  // The fold page holds fewer rows than DOCK_ROWS: the fold button gets a row of its own, so a long fact keeps its row (bridge pass
+  // 2026-12-08: the lift line's monthly cost ran under the button).
+  const rows: readonly (readonly number[])[] = layout.fold && layout.rows.length < DOCK_ROWS ? [...layout.rows, []] : layout.rows;
+  const last = rows.length - 1;
   return (
     <div className={styles.dock} data-dock="1">
       <div className={cx(styles.buildCell, styles.dockTile)}>{tile && <TileButton v={tile} />}</div>
       <div className={styles.dockSep} />
       <div className={styles.dockOpts}>
-        {layout.rows.map((row, ri) => (
+        {rows.map((row, ri) => (
           <div key={ri} className={styles.dockRow}>
+            {row.length === 0 && <div className={styles.dockCell} />}
             {row.map((ci, k) => {
               const c = cells[ci];
               return (
                 <div key={c.key} className={cx(styles.dockCell, c.wide && styles.dockCellWide, k > 0 && styles.dockCellNext)} data-cell={c.key}>
                   {c.label !== "" && <div className={styles.dockLabel}>{c.label}</div>}
-                  <div className={styles.dockControl}>{c.control}</div>
+                  <div className={cx(styles.dockControl, c.fact && styles.dockControlFact)}>{c.control}</div>
                 </div>
               );
             })}

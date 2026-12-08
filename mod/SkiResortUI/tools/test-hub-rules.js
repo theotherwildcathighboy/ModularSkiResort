@@ -1794,7 +1794,7 @@ function run(srcDir) {
     const dockSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
     const stripSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
     eq("T246.20 dock cells: label left, control right; the fold at the last row's end; no binding read in BuildDock.tsx; the key never a default",
-      [/\{c\.label !== "" && <div className=\{styles\.dockLabel\}>\{c\.label\}<\/div>\}\s*<div className=\{styles\.dockControl\}>\{c\.control\}<\/div>/.test(dockSrc),
+      [/\{c\.label !== "" && <div className=\{styles\.dockLabel\}>\{c\.label\}<\/div>\}\s*<div className=\{cx\(styles\.dockControl, c\.fact && styles\.dockControlFact\)\}>\{c\.control\}<\/div>/.test(dockSrc),
         /\{layout\.fold && ri === last && \(/.test(dockSrc), /useValue\(/.test(dockSrc), /Ctrl\+Shift/.test(dockSrc + stripSrc),
         stripSrc.includes("toolKeyHints(tool, d.keys,")], [true, true, false, false, true]);
   }

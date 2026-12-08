@@ -105,13 +105,14 @@ export interface BuildFact { label: string; value: JSX.Element | string }
  * A building's draw rows, vanilla's asset-panel rows (each only above 0) plus Workers. The Upkeep row replaces "Per month" on a building
  * the game bills. A station keeps "Per month" (the lift's running cost covers it). The terrain line is separate (terrainLine).
  */
-export function drawFacts(id: BuildItemId, t: Translate): BuildFact[] {
+/* `short`: the dock's short labels (one word each), the tooltip keeps the game's own words. */
+export function drawFacts(id: BuildItemId, t: Translate, short = false): BuildFact[] {
   const d = BUILDING_DRAW[id];
   if (!d) return [];
   const out: BuildFact[] = [];
-  if (d.power > 0) out.push({ label: t(DRAW_LABEL.electricity), value: numArg(d.power, Unit.Power) });
-  if (d.water > 0) out.push({ label: t(DRAW_LABEL.water), value: numArg(d.water, Unit.VolumePerMonth) });
-  if (d.garbage > 0) out.push({ label: t(DRAW_LABEL.garbage), value: numArg(d.garbage, Unit.WeightPerMonth) });
+  if (d.power > 0) out.push({ label: t(short ? HUB_LOC.dockPower : DRAW_LABEL.electricity), value: numArg(d.power, Unit.Power) });
+  if (d.water > 0) out.push({ label: t(short ? HUB_LOC.dockWater : DRAW_LABEL.water), value: numArg(d.water, Unit.VolumePerMonth) });
+  if (d.garbage > 0) out.push({ label: t(short ? HUB_LOC.dockGarbage : DRAW_LABEL.garbage), value: numArg(d.garbage, Unit.WeightPerMonth) });
   if (d.workers > 0) out.push({ label: t(HUB_LOC.buildTipWorkers), value: numArg(d.workers, Unit.Integer) });
   return out;
 }

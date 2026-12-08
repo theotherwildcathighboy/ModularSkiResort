@@ -153,6 +153,8 @@
   // The old tab names in shot lists map to the family that holds those items now.
   const TAB_FAMILY = { lifts: "chairlift", runs: "trails", buildings: "lodges" };
   function familyButton(name) { const f = TAB_FAMILY[name] || name; return buildTabs().find((b) => famOf(b) === f || b.textContent.trim().toLowerCase() === f) || null; }
+  // r25: a tool runs (the mock keeps it on): its family carries the live bar, or its dock shows. A close then ends the tool in C#, not here.
+  function toolEngaged() { return !!q(cls("famLiveBar")) || !!q("[data-dock]"); }
   function footerOpen() { const f = q(cls("buildFooter")); return !!q(cls("buildRow"), f) || !!q("[data-dock]", f); }
   async function openTab(b) {
     if (!footerOpen() || !/famButtonOn/.test(b.className)) { b.click(); await settle(); }
@@ -220,6 +222,7 @@
         const tb = buildTabs().find((x) => /famButtonOn/.test(x.className)) || buildTabs()[0];
         if (tb) await openTab(tb);   // a click on the open family closes the half
         const c = chev();
+        if (toolEngaged()) { note("history paging, strip closed: NOT checked (a tool runs: the close ends it in C#, the mock keeps it on)"); continue; }
         if (!c || c.disabled || !footerOpen()) { note(`history paging, strip closed: NOT checked (chevron ${c ? (c.disabled ? "disabled" : "found") : "missing"}, strip ${footerOpen() ? "open" : "closed"})`); continue; }
         c.click();
         await settle();
@@ -397,7 +400,7 @@
     // in place across families (2026-11-07: tabs moved them once); every family draws one tile width, one slot count and one footer height
     // (T246); a running tool's dock has the tile row's height (T114: the views never re-page when a tool starts).
     const famBox = q("[data-dock]", q(cls("buildFooter")));
-    const engaged = !!famBox;   // a tool runs (the mock keeps it on): the dock shows in its family
+    const engaged = !!famBox || toolEngaged();   // a tool runs (the mock keeps it on): the dock shows in its family
     const tabTops = [];
     const tabShape = [];
     for (const b of buildTabs()) {
