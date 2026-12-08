@@ -10,7 +10,9 @@
  *             assetdb://global/<id> of mod/SkiResortUI/src/hub/buildItems.ts. No prefab references the Card PNGs, so the package step may leave
  *             them out (blank hub tiles; 1.0.1 shipped without them).
  *   EXTRA     a .Prefab entry in the .cok that is not in the frozen list (information only). The list does not track generated prefabs.
- * Exit 0 when nothing is MISSING, no CID differs and no ICON is missing. Exit 1 otherwise. Exit 2 on a usage or read error.
+ *   RENDER    a .Prefab entry's m_GeometryAsset or m_SurfaceAssets id that no ".cid" entry of the .cok carries: the game would draw a mesh it
+ *             does not have (MeshSystem.GetMaterialIndex NullReferenceException, then a crash on load; test slot 15 candidate 1).
+ * Exit 0 when nothing is MISSING, no CID differs, no ICON and no RENDER reference is missing. Exit 1 otherwise. Exit 2 on a usage or read error.
  * Usage: node tools/check-cok.js "<path to the .cok>"
  *   The unlisted upload's file after you subscribe in game: %CSII_PDXMODSPATH%\pdx_mods\<ModId>_<version>\*.cok
  * Reader: minimal ZIP central-directory parser with zlib. It reads stored and deflate entries only. It has no dependencies.
@@ -118,8 +120,46 @@ function main() {
   console.log("hub icon ids " + wanted.size + " (" + cardCount + " Card files in the mirror, " + hubIds + " assetdb ids in buildItems.ts), missing " + iconMissing);
   if (cardCount === 0 && fs.existsSync(iconDir) === false) console.log("WARN    no SkiResortIcons folder: icon check skipped");
 
+  // RENDER: every mesh a packed prefab draws must be in the .cok (test slot 15, 2026-12-08). The game's collector skips the Geometry and
+  // Surfaces of RenderPrefab SUBCLASSES (NetPiecePrefab): it reads fields with GetFields(... NonPublic | FlattenHierarchy), which returns no
+  // private field of a base class, and m_GeometryAsset / m_SurfaceAssets are private on RenderPrefab. Candidate 1 of slot 15 passed every
+  // check above, then MeshSystem.GetMaterialIndex threw at the menu and the 1.0.5 load ended in 0xC0000005 (three SkiSnowShed PieceB meshes).
+  // The bridge package op now adds those assets as roots; this check proves it on the file. Every non-zero m_GeometryAsset and
+  // m_SurfaceAssets id of every .Prefab entry must be the content of some ".cid" entry of the .cok.
+  // The package resave writes a surface it could not find as null, so a null slot is as missing as an absent id. Vanilla asset ids
+  // (the still rope meshes draw the vanilla cable geometry and surface) live in the game's own databases: the one list is preflight's
+  // $VanillaAssetCids (read from tools/preflight.ps1, so the two gates never drift).
+  const vanillaIds = new Set();
+  const pre = fs.readFileSync(path.join(__dirname, "preflight.ps1"), "utf8").match(/\$VanillaAssetCids\s*=\s*@\{([\s\S]*?)\n\}/);
+  if (pre) for (const m of pre[1].matchAll(/"([0-9a-f]{32})"\s*=/gi)) vanillaIds.add(m[1].toLowerCase());
+  else console.log("WARN    no $VanillaAssetCids block in tools/preflight.ps1: vanilla render ids count as missing");
+  let renderPrefabs = 0, renderRefs = 0, renderMissing = 0, renderVanilla = 0;
+  for (const n of prefabEntries) {
+    const b = zip.read(n);
+    if (!b) continue;
+    const text = b.toString("utf8");
+    const geo = text.match(/"m_GeometryAsset":\s*\$fstrref:"CID:([0-9a-f]{32})"/i);
+    if (!geo) continue;
+    renderPrefabs++;
+    const ids = [["geometry", geo[1]]];
+    const surf = text.match(/"m_SurfaceAssets":\s*\{[\s\S]*?"\$rcontent":\s*\[([\s\S]*?)\]/i);
+    if (surf) {
+      for (const m of surf[1].matchAll(/CID:([0-9a-f]{32})/gi)) ids.push(["surface", m[1]]);
+      const nulls = (surf[1].match(/\bnull\b/g) || []).length;
+      for (let i = 0; i < nulls; i++) { console.log("RENDER  " + n + " surface slot is null (the package step did not find it)"); renderMissing++; renderRefs++; }
+    }
+    for (const [what, id] of ids) {
+      if (/^0+$/.test(id)) continue;
+      renderRefs++;
+      if (cokIds.has(id.toLowerCase())) continue;
+      if (vanillaIds.has(id.toLowerCase())) { renderVanilla++; continue; }
+      console.log("RENDER  " + n + " " + what + " " + id + " not in the .cok"); renderMissing++;
+    }
+  }
+  console.log("render prefabs " + renderPrefabs + ", mesh / surface refs " + renderRefs + " (" + renderVanilla + " vanilla), missing " + renderMissing);
+
   console.log("shipped " + shipped.length + ", .Prefab entries in the .cok " + prefabEntries.length + ", missing " + missing + ", cid differs " + cidDiff + ", extra " + extra.length);
-  const ok = missing === 0 && cidDiff === 0 && iconMissing === 0;
+  const ok = missing === 0 && cidDiff === 0 && iconMissing === 0 && renderMissing === 0;
   console.log(ok ? "PASS" : "FAIL");
   process.exit(ok ? 0 : 1);
 }

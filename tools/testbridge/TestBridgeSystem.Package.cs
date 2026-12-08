@@ -141,6 +141,54 @@ namespace SkiTestBridge
                 collector.AddAssets(new[] { main }.Concat(roots.Where(r => r != main)).Concat(iconRoots));
             }
             AssetData[] closure = collector.CompileAllAssets();
+
+            // Render references of RenderPrefab SUBCLASSES (slot 15, 2026-12-08). The collector walks fields with GetFields(Instance | Public |
+            // NonPublic | FlattenHierarchy) (DependencyCollector.cs CollectPrefabReferences, decompile 1.7.0f1). .NET returns no private field of
+            // a base class that way, and m_GeometryAsset / m_SurfaceAssets are private on RenderPrefab (RenderPrefab.cs:21, 27). So a plain
+            // RenderPrefab packs its mesh, but a NetPiecePrefab (: RenderPrefab, the only subclass) packs its prefab without its Geometry and
+            // Surfaces. Candidate 1 of slot 15 did exactly that with the three SkiSnowShed PieceB meshes: MeshSystem.GetMaterialIndex threw at
+            // the menu and the 1.0.5 load ended in 0xC0000005. Audit every RenderPrefab of the closure, add each referenced asset that the
+            // closure lacks as an extra root (the collector then follows a Surface to its textures), and refuse a real run on any reference
+            // that does not resolve.
+            var renderAdded = new List<AssetData>();
+            var renderUnresolved = new JArray();
+            int renderPrefabs = 0, renderRefs = 0;
+            FieldInfo geometryField = typeof(global::Game.Prefabs.RenderPrefab).GetField("m_GeometryAsset", BindingFlags.Instance | BindingFlags.NonPublic);
+            var inClosure = new HashSet<AssetData>(closure);
+            var renderRoots = new HashSet<AssetData>();
+            foreach (PrefabAsset pa in closure.OfType<PrefabAsset>())
+            {
+                if (!(pa.Load() is global::Game.Prefabs.RenderPrefab rp))
+                    continue;
+                renderPrefabs++;
+                var guids = new List<(string, Colossal.Hash128)>();
+                if (geometryField?.GetValue(rp) is AssetReference geo)
+                    guids.Add(("geometry", geo.guid));
+                for (int i = 0; i < rp.materialCount; i++)
+                    guids.Add(("surface " + i, rp.GetSurfaceAssetGuid(i)));
+                foreach (var (what, g) in guids)
+                {
+                    if (g == default(Colossal.Hash128))
+                        continue;
+                    renderRefs++;
+                    if (!AssetDatabase.global.TryGetAsset(g, out AssetData target) || target == null)
+                    {
+                        renderUnresolved.Add($"{rp.name} ({rp.GetType().Name}) {what} {g}: not in any database");
+                        continue;
+                    }
+                    if (!inClosure.Contains(target) && renderRoots.Add(target))
+                        renderAdded.Add(target);
+                }
+            }
+            if (renderAdded.Count > 0 && main != null)
+            {
+                collector.AddAssets(renderAdded);
+                closure = collector.CompileAllAssets();
+                inClosure = new HashSet<AssetData>(closure);
+                foreach (AssetData a in renderAdded.Where(a => !inClosure.Contains(a)))
+                    renderUnresolved.Add($"{a.name} ({a.GetType().Name}): resolved in {(a.database == AssetDatabase.user ? "user" : a.database?.ToString())}, not in the closure after adding it");
+            }
+
             // An icon that resolved but did not land in the closure is as missing as one that did not resolve.
             var closureSet = new HashSet<AssetData>(closure);
             foreach (AssetData icon in iconRoots.Where(i => !closureSet.Contains(i)))
@@ -190,6 +238,11 @@ namespace SkiTestBridge
                 ["iconsWanted"] = iconsWanted,
                 ["iconsFound"] = iconRoots.Count(closureSet.Contains),
                 ["iconsMissing"] = iconsMissing,
+                ["renderPrefabs"] = renderPrefabs,
+                ["renderRefs"] = renderRefs,
+                ["renderRefsAdded"] = renderAdded.Count,
+                ["renderRefsAddedSample"] = new JArray(renderAdded.Take(show).Select(a => a.name + " (" + a.GetType().Name + ")")),
+                ["renderRefsUnresolved"] = renderUnresolved,
                 ["modDependencies"] = new JArray(collector.modDependencies),
                 ["dlcDependencies"] = new JArray(collector.dlcDependencies.Select(d => d.ToString())),
                 ["userPrefabs"] = userPrefabs.Count,
@@ -203,6 +256,8 @@ namespace SkiTestBridge
                 throw new InvalidOperationException($"refusing a real run: {missing.Count} missing, {nameOnly.Count} content-id mismatches (run dry first)");
             if (iconsMissing.Count > 0 || iconsWanted == 0)
                 throw new InvalidOperationException($"refusing a real run: hub icons iconsWanted {iconsWanted}, {iconsMissing.Count} missing (see the dry run; the Card PNGs are in ImportedData/SkiResortIcons)");
+            if (renderUnresolved.Count > 0)
+                throw new InvalidOperationException($"refusing a real run: {renderUnresolved.Count} render reference(s) not packable (renderRefsUnresolved in the dry run)");
             if (collector.modDependencies.Count > 0 || collector.dlcDependencies.Count > 0)
                 throw new InvalidOperationException("refusing a real run: the closure has mod or DLC dependencies (see the dry run)");
             if (GameManager.instance.gameMode != global::Game.GameMode.Editor)
