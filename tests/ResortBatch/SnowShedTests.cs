@@ -177,7 +177,7 @@ namespace ResortBatch
             Check(SnowShedRules.StripSamples(64f) == 17 && SnowShedRules.StripSamples(1f) == 2, "SH-7", "strip samples every 4 m");
             Check(SnowShedRules.IsFrameName("SkiSnowShed16Frame") && !SnowShedRules.IsFrameName("SkiSnowShed16PortalR")
                   && !SnowShedRules.IsFrameName("SkiSnowShed16") && !SnowShedRules.IsFrameName(null), "SH-7",
-                  "only the frame row prefabs lose Overridable (the host road hid them, slot r24)");
+                  "only the frame row prefabs lose Overridable and ignore secondary collision (slot r24)");
         }
 
         private static void Roofs()

@@ -65,7 +65,10 @@ namespace SkiResortMod.Systems
         /// <summary>A frame row prefab (SkiSnowShed&lt;w&gt;Frame, the piece's NetPieceObjects every 6 m). Vanilla gives such a plain static
         /// object GeometryFlags.Overridable (Game.Prefabs/ObjectInitializeSystem.cs:624-627), and Game.Objects.OverrideSystem then hides
         /// every frame whose footprint meets the host road or track under the shed (NetIterator, OverrideSystem.cs:1095-1150; slot r24: all
-        /// frames over a host carried Overridden). The forge clears the flag on these prefabs.</summary>
+        /// frames over a host carried Overridden). Without the flag the frames count in validation and refuse every shed over a host
+        /// ("Overlapping items", slot r24 run 3), so the forge also sets IgnoreSecondaryCollision, the vanilla utility pole flag
+        /// (ObjectInitializeSystem.cs:616-619): a secondary object with it is skipped by object and net validation
+        /// (Game.Objects/ValidationHelpers.cs:1775, Game.Net/ValidationHelpers.cs:689).</summary>
         public static bool IsFrameName(string name) => IsShedName(name) && name.EndsWith(FrameSuffix, StringComparison.Ordinal);
         public const float StripStepM = 4f;          // the roof strip's segments along the edge (the piece's own 4 m segments)
         public const float RoofSnowFromM = 0.05f;    // no strip under this ground snow depth
