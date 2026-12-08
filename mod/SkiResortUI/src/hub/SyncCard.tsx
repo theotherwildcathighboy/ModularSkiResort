@@ -93,7 +93,6 @@ export function SyncCard({ sign }: { sign: Entity | null }): JSX.Element {
         <div className={styles.syncTitle}>{t(HUB_LOC.syncTitle)}</div>
       </Tip>
       {rows.length === 0 && <div className={styles.dimLine}>{t(HUB_LOC.syncEmpty)}</div>}
-      {rows.length > 0 && <div className={styles.syncNote}>{t(HUB_LOC.syncRings)}</div>}
       {rows.map((r) => {
         const step = SYNC_STEP[r.step];
         const word = STATE_WORD[r.state];
@@ -101,17 +100,15 @@ export function SyncCard({ sign }: { sign: Entity | null }): JSX.Element {
         return (
           <div key={`${r.entity.index}:${r.entity.version}`} className={styles.syncRow}>
             <div className={styles.syncWhat}>
-              <Tip tip={t(HUB_LOC.syncIncludeTip)}>
-                <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.planRow, !(r.include && canPick) && styles.planRowOff) }}
-                  disabled={!canPick} selected={r.include && canPick} onSelect={() => hubTriggers.syncInclude(r.entity, !r.include)}>
-                  <CheckBox on={r.include && canPick} />
-                  <div className={styles.syncText}>
-                    <div className={styles.syncName}>{r.name}</div>
-                    <div className={styles.syncSentence}>{step ? t(step) : ""}</div>
-                    {word && <div className={cx(styles.syncState, r.state === SYNC_STATE.Failed && styles.syncStateBad)}>{t(word)}</div>}
-                  </div>
-                </Button>
-              </Tip>
+              <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.planRow, !(r.include && canPick) && styles.planRowOff) }}
+                disabled={!canPick} selected={r.include && canPick} onSelect={() => hubTriggers.syncInclude(r.entity, !r.include)}>
+                <CheckBox on={r.include && canPick} />
+                <div className={styles.syncText}>
+                  <div className={styles.syncName}>{r.name}</div>
+                  <div className={styles.syncSentence}>{step ? t(step) : ""}</div>
+                  {word && <div className={cx(styles.syncState, r.state === SYNC_STATE.Failed && styles.syncStateBad)}>{t(word)}</div>}
+                </div>
+              </Button>
             </div>
             {canPick && (
               <div className={styles.syncKeep}>

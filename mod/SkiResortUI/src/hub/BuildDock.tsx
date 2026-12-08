@@ -26,6 +26,7 @@ import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry } from "./hubText";
 import { CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { IconText } from "./iconText";
 import { PARK_GLYPH, TOOL_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
@@ -362,7 +363,7 @@ export function ViewToggles({ d, t }: { d: DockInfo; t: Translate }): JSX.Elemen
   return (
     <div className={styles.viewToggles}>
       <div className={styles.toolCell} data-tool="slope">
-        <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), t(d.eu ? HUB_LOC.slopeOverlayTipEu : HUB_LOC.slopeOverlayTip),
+        <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), d.eu ? t(HUB_LOC.slopeOverlayTipEu) : <IconText key="bands" entry={HUB_LOC.slopeOverlayTip} />,
           d.keys.slope !== "" && <LocText key="key" entry={HUB_FMT.dockKey} args={{ KEY: d.keys.slope }} />]} />} up>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.toolButton, d.slope && styles.toolButtonOn) }} selected={d.slope}
             onSelect={() => hubTriggers.setSlopeOverlay(!d.slope)}>

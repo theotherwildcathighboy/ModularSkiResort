@@ -59,7 +59,7 @@ function SkiersToday({ a, l, t }: { a: SkiDayArea | null; l: ResortLive | null; 
       tip={<TipLines lines={[t(HUB_LOC.skiersTipHeader), sinceLoad]} />}>
       <FlexBar
         className={cx(styles.diffBar, styles.levelBar)}
-        tip={<TipLines lines={[t(HUB_LOC.skiersTipLevels), ...names.map((n, i) => ({ label: n, value: count(a ? parts[i] : -1) })), sinceLoad]} />}
+        tip={<TipLines lines={[...names.map((n, i) => ({ label: n, value: count(a ? parts[i] : -1) })), sinceLoad]} />}
         parts={parts.map((n, i) => ({ grow: n, className: cx(styles.diffSeg, styles[segments[i]]) }))}
       />
       <div className={styles.levelLegend}>

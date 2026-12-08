@@ -154,7 +154,6 @@ export function AreaList(): JSX.Element | null {
             </Button>
           </Tip>
         )}
-        <div className={styles.overlayNote}>{t(HUB_LOC.resortMenuNote)}</div>
       </div>
     </>
   );

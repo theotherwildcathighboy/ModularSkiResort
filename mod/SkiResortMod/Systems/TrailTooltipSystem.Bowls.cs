@@ -33,11 +33,12 @@ namespace SkiResortMod.Systems
             }
             bool painting = m_Tool.Drawing;
             Entity hover = painting ? Entity.Null : m_Tool.Hover;
-            string prompt = painting
-                ? (m_Tool.PaintErase ? "PROMPT_BOWL_ERASING" : m_Tool.PaintTarget != Entity.Null ? "PROMPT_BOWL_GROWING" : "PROMPT_BOWL_PAINTING")
-                : hover != Entity.Null ? "PROMPT_BOWL_HOVER" : "PROMPT_BOWL";
-            m_Prompt.value = LocalizedString.Id(Prefix + prompt);
-            AddMouseTooltip(m_Prompt);
+            // r27 tooltip sweep: no prompt while a stroke is painted (releasing a drag is standard; the size and rating lines stay)
+            if (!painting)
+            {
+                m_Prompt.value = LocalizedString.Id(Prefix + (hover != Entity.Null ? "PROMPT_BOWL_HOVER" : "PROMPT_BOWL"));
+                AddMouseTooltip(m_Prompt);
+            }
             m_Width.value = LocalizedString.Id(Prefix + "BRUSH", ("W", DisplayText.Length(m_Tool.WidthM)));
             AddMouseTooltip(m_Width);
 

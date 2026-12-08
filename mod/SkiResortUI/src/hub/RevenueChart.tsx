@@ -170,7 +170,7 @@ export function RevenueChart({ s, t }: { s: SeasonSoFar; t: Translate }): JSX.El
 
   return (
     <>
-      <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.historyRevenueHead)} tip={t(HUB_LOC.historyRevenueTip)} />
+      <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.historyRevenueHead)} />
       {none ? <div className={styles.histNote}>{"–"}</div> : (
         <>
           <div className={styles.revBlock}>

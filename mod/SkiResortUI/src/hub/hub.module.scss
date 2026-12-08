@@ -4749,18 +4749,6 @@ $tabH: calc(24rem * var(--fontScale));
   color: var(--hubTextDim);
 }
 
-.overlayNote {
-  margin-top: 4rem;
-  padding: 6rem 10rem 2rem 10rem;
-  border-top-style: solid;
-  border-top-width: 1rem;
-  border-top-color: var(--dividerColor);
-  font-size: var(--fontSizeXS);
-  line-height: 130%;
-  white-space: normal;
-  color: var(--hubTextDim);
-}
-
 // The problems band's "+N": a button that opens the popover (problemsOpen$) with the rows the three slots do not show.
 .problemMoreButton {
   padding: 0rem 4rem;

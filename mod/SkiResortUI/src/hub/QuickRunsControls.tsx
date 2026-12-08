@@ -158,7 +158,6 @@ function StepLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
       ? <LocText key="build" entry={HUB_FMT.quickBuildProgress} args={{ N: numArg(q.buildDone, Unit.Integer), M: numArg(q.buildTotal, Unit.Integer) }} />
       : <>{t(HUB_LOC.quickBuilding)}</>);
   } else if (q.corners < 3) {
-    lines.push(<>{t(HUB_LOC.quickStart)}</>);
     if (q.corners === 0 && q.canPlanAround) lines.push(<>{t(HUB_LOC.quickAroundLift)}</>);
   } else {
     lines.push(<LocText key="region" entry={HUB_FMT.quickRegion} args={{
@@ -266,7 +265,7 @@ function TrackCount({ n }: { n: number }): JSX.Element {
 /* A toggle row: a check box and two lines, and a third in the warning style while the row has something to warn about (how its line builds).
    The whole row is the button (Tip around Button, one focusable child per Tooltip). */
 function PlanRow({ on, tip, wait, onSelect, first, second, third }: {
-  on: boolean; tip: string; wait: boolean; onSelect: () => void; first: JSX.Element; second: JSX.Element; third?: JSX.Element | null;
+  on: boolean; tip?: string; wait: boolean; onSelect: () => void; first: JSX.Element; second: JSX.Element; third?: JSX.Element | null;
 }): JSX.Element {
   return (
     <Tip tip={tip}>
@@ -303,14 +302,14 @@ function LiftPlanRow({ l, pod, t, wait }: { l: QuickRunsLift; pod: QuickRunsPod 
   );
   /* How the line builds (a planned line, not a pinned lift): one tower over its limit still builds and flags the row, else it waits for the player */
   const third = l.origin === 1 ? null : l.flagged ? <>{t(HUB_LOC.quickLiftFlagged)}</> : l.waits ? <>{t(HUB_LOC.quickLiftWaits)}</> : null;
-  return <PlanRow on={l.on} tip={t(HUB_LOC.quickLiftTip)} wait={wait} onSelect={() => set("lift", l.key)} first={first} second={second} third={third} />;
+  return <PlanRow on={l.on} wait={wait} onSelect={() => set("lift", l.key)} first={first} second={second} third={third} />;
 }
 
 /* "Other runs": the group no lift starts (links between lifts, ways home, runs without a lift). */
 function OtherRunsRow({ p, t, wait }: { p: QuickRunsPod; t: Translate; wait: boolean }): JSX.Element {
   /* The lift rows' shape: the name, then the band counts and the cat tracks */
   const second = <><BandCounts count={p.count} euGreen={p.euGreen} />{p.tracks > 0 && <TrackCount n={p.tracks} />}</>;
-  return <PlanRow on={p.on} tip={t(HUB_LOC.quickPodTip)} wait={wait} onSelect={() => set("pod", p.key)} first={<>{t(HUB_LOC.quickOtherRuns)}</>} second={second} />;
+  return <PlanRow on={p.on} wait={wait} onSelect={() => set("pod", p.key)} first={<>{t(HUB_LOC.quickOtherRuns)}</>} second={second} />;
 }
 
 /* The plan's rows: one per lift (with the band counts and cat tracks of the group it starts, and its way home), then "Other runs". The totals,
@@ -548,7 +547,7 @@ export function QuickRunsRows(): JSX.Element {
           {t(HUB_LOC.quickTool)}
         </Button>
         <div className={styles.treeRowSpacer} />
-        <Act label={t(HUB_LOC.quickScan)} tip={t(HUB_LOC.quickScanTip)} disabled={wait || q.corners < 3 || q.regionState === "Over"} onSelect={() => set("scan")} />
+        <Act label={t(HUB_LOC.quickScan)} disabled={wait || q.corners < 3 || q.regionState === "Over"} onSelect={() => set("scan")} />
         <Act label={t(HUB_LOC.quickBuild)} tip={t(HUB_LOC.quickBuildTip)} next disabled={!preview || q.enabled <= 0} onSelect={() => set("build")} />
         <Act label={t(HUB_LOC.quickUndo)} tip={t(HUB_LOC.quickUndoTip)} next disabled={wait || q.batchRuns <= 0} onSelect={() => set("undo")} />
         {building(q) && <Act label={t(HUB_LOC.quickStop)} tip={t(HUB_LOC.quickStopTip)} next onSelect={() => set("stop")} />}

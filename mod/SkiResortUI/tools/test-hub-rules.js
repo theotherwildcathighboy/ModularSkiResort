@@ -685,13 +685,13 @@ function run(srcDir) {
     [{ runs: 5, lodges: 3 }, { runs: 1, lodges: 1 }, { runs: 0, lodges: 0 }, { runs: 0, lodges: 0 }]);
   {
     // The name is a plain Button (FOCUS_DISABLED, drag guard) that opens AreaList, an overlay in the content (no Dropdown, no
-    // Portal). Picking = selectResort(entrySign(r)). Note and caption (the list title) stay.
+    // Portal). Picking = selectResort(entrySign(r)). The caption (the list title) stays. r27 tooltip sweep: the how-to note is gone (no note).
     const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
     const panel = fs.readFileSync(path.join(srcDir, "hub", "HubPanel.tsx"), "utf8");
-    eq("T24.3 T114 selector source: no Dropdown, name Button with FOCUS_DISABLED + drag guard, AreaList in the panel body, selectResort(entrySign(r)), note, caption",
+    eq("T24.3 T114 selector source: no Dropdown, name Button with FOCUS_DISABLED + drag guard, AreaList in the panel body, selectResort(entrySign(r)), no how-to note, caption",
       [!/\bDropdown\b/.test(header.replace(/\/\*[\s\S]*?\*\//g, "")), /theme=\{\{ button: cx\(styles\.areaName/.test(header),
         /focusKey=\{FOCUS_DISABLED\}\s*\n\s*theme=\{\{ button: cx\(styles\.areaName/.test(header), header.includes("hubTriggers.selectResort(entrySign(r))"),
-        /<AreaList \/>/.test(panel), header.includes("HUB_LOC.resortMenuNote"), header.includes("HUB_LOC.resortCaption")],
+        /<AreaList \/>/.test(panel), !header.includes("HUB_LOC.resortMenuNote"), header.includes("HUB_LOC.resortCaption")],
       [true, true, true, true, true, true, true]);
   }
 
@@ -774,8 +774,8 @@ function run(srcDir) {
   const csTuples = new Map();
   for (const m of locale.matchAll(/\{\s*"([^"]+)",\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) csTuples.set(m[1], m[2]);
   const histKeys = [...tuples.keys()].filter((k) => /^SkiResort\.Hub\.(HISTORY|TILE\[History\]|TILE_TIP\[History\])/.test(k));
-  eq("T20.2 every HISTORY key of hubText.ts is in LocaleEN.cs with the same text (67 keys; Finances / Both went with the charts segment; T245 added 15; R3-A added 4; T266 added 1)",
-    [histKeys.length, histKeys.filter((k) => csTuples.get(k) !== tuples.get(k))], [68, []]);
+  eq("T20.2 every HISTORY key of hubText.ts is in LocaleEN.cs with the same text (67 keys; Finances / Both went with the charts segment; T245 added 15; R3-A added 4; T266 added 1; r27 cut the revenue chart's tip)",
+    [histKeys.length, histKeys.filter((k) => csTuples.get(k) !== tuples.get(k))], [67, []]);
   const viewSrc = read(path.join("hub", "HistoryView.tsx"));
   const H = HR;
   eq("T20.3 three range options (12 months, this season vs last, by season), each with a label and a tooltip in HistoryView",
@@ -841,7 +841,7 @@ function run(srcDir) {
   const billOf = (name) => { const m = new RegExp(name + " = (\\d+)f").exec(busRulesCs); return m ? Number(m[1]).toLocaleString("en-US") : "?"; };
   const billText = read(path.join("hub", "hubText.ts"));
   eq("T22.1c the depot tips say the coach bill's numbers (1,500 / 300)",
-    [billOf("BillFixedPerMonth"), billOf("BillPerKmPerMonth"), /BUILD_TIP_DEPOT[^\n]*1,500 a month plus 300 per straight-line km/.test(billText), /BusBooked[^\n]*1,500 a month per depot plus 300 per straight-line km/.test(billText)],
+    [billOf("BillFixedPerMonth"), billOf("BillPerKmPerMonth"), /BUILD_TIP_DEPOT[^\n]*1,500 per month \+ 300 per km \(straight line\)/.test(billText), /BusBooked[^\n]*1,500 per month per depot \+ 300 per km \(straight line\)/.test(billText)],
     ["1,500", "300", true, true]);
   eq("T22.2 netRowsTotal: 4250 - 1400 = 2850; an unknown row (-1) reads 0; all unknown = 0",
     [R.netRowsTotal(lv(3, false, N8)), R.netRowsTotal(lv(3, false, Object.assign({}, N8, { lodgeIncomeMonth: -1, wagesSoFar: -1 }))),
