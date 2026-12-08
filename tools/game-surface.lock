@@ -282,7 +282,12 @@ type Game.Net.Segment struct 010a8a3e13 m_Left:Bezier4x3 m_Right:Bezier4x3 m_Len
 type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiLodgeParkingSystem m_SubLane:Entity m_PathMethods:PathMethod
 type Game.Net.SubNet struct 344f9bdc0b burst:r:SkiLodgeParkingSystem m_SubNet:Entity
 type Game.Net.SubReplacementType enum 253afc28b1 None=0 Tree=1
+type Game.Net.SubwayTrack struct f308bfffee
+type Game.Net.TrackLane struct 9c53f7d2dd m_AccessRestriction:Entity m_Flags:TrackLaneFlags m_SpeedLimit:float m_Curviness:float
+type Game.Net.TrackLaneFlags enum 738265c3ce Invert=1 Twoway=2 Switch=4 DiamondCrossing=8 Exclusive=16 LevelCrossing=32 AllowMiddle=64 CrossingTraffic=128 MergingTraffic=256 StartingLane=512 EndingLane=1024 Station=2048 TurnLeft=4096 TurnRight=8192 DoubleSwitch=16384
 type Game.Net.TrackTypes enum cb3a1750d1 burst:r:SkiLodgeParkingSystem None=0 Train=1 Tram=2 Subway=4
+type Game.Net.TrainTrack struct 44a8b5a4a0
+type Game.Net.TramTrack struct 3443df6dff
 type Game.Net.UtilityLane struct 00fdbff831 m_Flags:UtilityLaneFlags
 type Game.Net.UtilityLaneFlags enum a2fa7f6254 SecondaryStartAnchor=1 SecondaryEndAnchor=2 PipelineConnection=4 CutForTraffic=8 VerticalConnection=16
 type Game.Net.UtilityTypes enum b4a5277d58 None=0 WaterPipe=1 SewagePipe=2 StormwaterPipe=4 LowVoltageLine=8 Fence=16 Catenary=32 HighVoltageLine=64 Resource=128
@@ -476,6 +481,7 @@ type Game.Prefabs.ParkData struct 165a181122 m_MaintenancePool:short m_AllowHome
 type Game.Prefabs.ParkNotificationParameterData struct 2d6b1963d7 m_LowMaintenanceNotificationPrefab:Entity m_LowMaintenanceLimit:float m_LowMaintenanceClearLimit:float
 type Game.Prefabs.ParkingFacility class 523581f269
 type Game.Prefabs.ParkingLaneData struct 76f9308a2e burst:r:SkiLodgeParkingSystem m_SlotSize:float2 m_SlotAngle:float m_SlotInterval:float m_MaxCarLength:float m_RoadTypes:RoadTypes
+type Game.Prefabs.PathwayComposition struct 11581caee5 m_SpeedLimit:float
 type Game.Prefabs.PathwayData struct 88dc4a897d m_SpeedLimit:float m_LeisureProvider:bool
 type Game.Prefabs.PedestrianLane class d27502243a
 type Game.Prefabs.PedestrianPathfind class 80bd999622
@@ -506,6 +512,7 @@ type Game.Prefabs.RenderingSettingsPrefab class fb6f521fd7
 type Game.Prefabs.ResourcePrefabs struct 1b6161dfc0 m_ResourcePrefabs:NativeArray<Entity>
 type Game.Prefabs.ResourceStack struct d1ec96bc11 m_Resource:Resource m_Amount:int
 type Game.Prefabs.ResourceSystem class 7f352064a6
+type Game.Prefabs.RoadComposition struct 9b349a4478 m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Priority:float m_Flags:RoadFlags
 type Game.Prefabs.RoadData struct 09ac6f45d8 burst:r:PanoramaSystem m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Flags:RoadFlags
 type Game.Prefabs.RoadFlags enum d8b6b0ca48 burst:r:PanoramaSystem EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
 type Game.Prefabs.RouteConnectionType enum 09a2d2d393 None=0 Road=1 Pedestrian=2 Track=3 Cargo=4 Air=5 Parking=6 Offroad=7
@@ -533,8 +540,13 @@ type Game.Prefabs.TerrainComposition struct cdaa4110fe m_WidthOffset:float2 m_Cl
 type Game.Prefabs.ThemePrefab class c18c0532da
 type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:ToolErrorFlags
 type Game.Prefabs.ToolErrorFlags enum 41a8ba1cb1 TemporaryOnly=1 DisableInGame=2 DisableInEditor=4
+type Game.Prefabs.TrackComposition struct 565eac384f m_TrackType:TrackTypes m_SpeedLimit:float
 type Game.Prefabs.TrackData struct 5aae0d20d0 m_TrackType:TrackTypes m_SpeedLimit:float
+type Game.Prefabs.TrackLane class 7ca63fdf6d
+type Game.Prefabs.TrackPrefab class 0e34a32759
 type Game.Prefabs.TrafficConfigurationData struct 0cfa665f20 m_BottleneckNotification:Entity m_DeadEndNotification:Entity m_RoadConnectionNotification:Entity m_TrackConnectionNotification:Entity m_CarConnectionNotification:Entity m_ShipConnectionNotification:Entity m_TrainConnectionNotification:Entity m_PedestrianConnectionNotification:Entity m_BicycleConnectionNotification:Entity
+type Game.Prefabs.TrainData struct 0ad4a6b307 m_TrackType:TrackTypes m_EnergyType:EnergyTypes m_TrainFlags:TrainFlags m_MaxSpeed:float m_Acceleration:float m_Braking:float m_Turning:float2 m_BogieOffsets:float2 m_AttachOffsets:float2
+type Game.Prefabs.TrainFlags enum 490ac735a7 MultiUnit=1 Pantograph=2
 type Game.Prefabs.TransformPrefab class 7cfaf70756
 type Game.Prefabs.TransportStopData struct 85e55eedc1 burst:r:PanoramaSystem m_ComfortFactor:float m_LoadingFactor:float m_AccessDistance:float m_BoardingTime:float m_TransportType:TransportType m_PassengerTransport:bool m_CargoTransport:bool
 type Game.Prefabs.TransportType enum efcb4a1e1f burst:r:SkiCoachSystem None=-1 Bus=0 Train=1 Taxi=2 Tram=3 Ship=4 Post=5 Helicopter=6 Airplane=7 Subway=8 Rocket=9 Work=10 Ferry=11 Bicycle=12 Car=13 Count=14
@@ -723,6 +735,7 @@ type Game.Simulation.TourismSystem class e99a955257
 type Game.Simulation.TouristLeaveSystem class c64bf37678
 type Game.Simulation.TouristSpawnSystem class 0c1830a00d
 type Game.Simulation.TrafficSpawnerAISystem class e3b9ccf2bc
+type Game.Simulation.TrainLaneSpeedIterator struct 205a2faef6 m_TransformData:ComponentLookup<Transform> m_MovingData:ComponentLookup<Moving> m_CarData:ComponentLookup<Car> m_TrainData:ComponentLookup<Train> m_CurveData:ComponentLookup<Curve> m_TrackLaneData:ComponentLookup<Game.Net.TrackLane> m_ControllerData:ComponentLookup<Controller> m_LaneReservationData:ComponentLookup<LaneReservation> m_LaneSignalData:ComponentLookup<LaneSignal> m_CreatureData:ComponentLookup<Creature> m_PrefabRefData:ComponentLookup<PrefabRef> m_PrefabObjectGeometryData:ComponentLookup<ObjectGeometryData> m_PrefabCarData:ComponentLookup<CarData> m_PrefabTrainData:ComponentLookup<TrainData> m_LaneOverlapData:BufferLookup<LaneOverlap> m_LaneObjectData:BufferLookup<LaneObject> m_Controller:Entity m_Priority:int m_TimeStep:float m_SafeTimeStep:float m_CurrentSpeed:float m_PrefabTrain:TrainData m_PrefabObjectGeometry:ObjectGeometryData m_SpeedRange:Bounds1 m_RearPosition:float3 m_PushBlockers:bool m_MaxSpeed:float m_CurrentPosition:float3 m_Distance:float m_Blocker:Entity m_BlockerType:BlockerType m_Lane:Entity m_Curve:Curve m_CurveOffset:float2 m_PrevPosition:float3 m_PrevDistance:float
 type Game.Simulation.TransportCarAISystem class 7f218c6d58
 type Game.Simulation.TreeGrowthSystem class 1d04529e50
 type Game.Simulation.TripNeededSystem class 1920ab3abc

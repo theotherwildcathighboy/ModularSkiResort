@@ -139,6 +139,6 @@ namespace SkiResortMod.Systems
         /// <summary>The daytime counters for the "Hazard [cost]" line.</summary>
         private string DayCounters() =>
             $"daytime: rolls {m_DayRolls} ({m_DayTriggered} with skiers on the start zone), slides {m_DaySlides}, held back {m_DayHeldBack}, " +
-            $"hurt asked {m_DayHurtAsked}; {RoadCounters()}; {ForestCounters()}";
+            $"hurt asked {m_DayHurtAsked}; {RoadCounters()}; {TrackCounters()}; {ForestCounters()}";
     }
 }

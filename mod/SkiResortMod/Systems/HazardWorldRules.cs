@@ -31,6 +31,15 @@
 //              slowdown left; a vanilla plow or road crew did it, NetDeteriorationSystem files the request above wear 1.0). Fallback:
 //              RoadFallbackHours after the slide the resort's crew puts the wear back (the city has no road service that came). Memory
 //              only: after a load the wear is vanilla wear.
+//   Tracks     (r24, owner pick 2026-12-07 "Slow trains, paths visual") a train or tram edge in the corridor (same samples, tunnel and
+//              shed tests), and the tram lanes of a road edge that gets debris: each edge track lane's TrackLane.m_SpeedLimit goes to
+//              TrackDebrisFactor (half) of the composition's speed (TrackComposition, or RoadComposition for a tram road). Trains never
+//              read lane wear (TrainLaneSpeedIterator.cs:14-44, VehicleUtils.cs:708-717), so the speed limit is the lever. No Updated, no
+//              PathfindUpdated: no reroute, no line warning, no train stuck. Vanilla has no track crew: the resort's crew puts the
+//              speed back after RoadFallbackHours (memory timer, TrackRestore). TrackLane is SAVED by vanilla (Game.Net/TrackLane.cs:
+//              6-36): a load sweep puts every edge track lane at exactly half its composition speed back to full (TrackSweep).
+//   Paths      a pedestrian path edge in the corridor: no simulation effect (no vanilla lever slows walkers; OnWater would strand
+//              them). Its debris is the slide's own deposit look on the corridor; the edge is only logged and counted.
 //   Forest     dense trees in and around the start zone anchor the snow pack: the trail's danger H reads terrain T x AnchorFactor. Zone:
 //              the start zone segment (SteepFromM..SteepToM on the spine) widened by the trail's half width + AnchorEdgeM 10 m. Trees per
 //              hectare in it: up to 28 (open glade) no anchor, 100 (forest) and more the full AnchorMax 0.6 (T x 0.4), linear between. A
@@ -266,6 +275,34 @@ namespace SkiResortMod.Systems
                 return RoadEdgeFate.Tunnel;
             return samplesUnderShed >= samplesIn ? RoadEdgeFate.Shed : RoadEdgeFate.Debris;
         }
+
+        // ---- tracks (r24) ------------------------------------------------------------------------------------------------------------------
+        public const float TrackDebrisFactor = 0.5f;   // a hit track lane runs at half its composition's speed (mirrors the cars' 50 %)
+        public const float TrackSweepEps = 1e-4f;       // relative: "exactly half" (vanilla sets the lane to the composition speed, LaneSystem.cs:4259)
+
+        /// <summary>The speed a slide leaves on an edge track lane: half the composition speed, never above the lane's speed now. NaN or a
+        /// composition speed of 0 or less: the lane is left as it is.</summary>
+        public static float TrackSpeedAfterSlide(float laneSpeed, float compositionSpeed)
+        {
+            if (!(compositionSpeed > 0f) || !math.isfinite(compositionSpeed))
+                return laneSpeed;
+            float half = compositionSpeed * TrackDebrisFactor;
+            return math.isfinite(laneSpeed) ? math.min(laneSpeed, half) : half;
+        }
+
+        /// <summary>The lane sits at exactly half its composition speed (our mark: vanilla builds edge track lanes at the full speed).</summary>
+        public static bool AtDebrisSpeed(float laneSpeed, float compositionSpeed) =>
+            compositionSpeed > 0f && math.isfinite(compositionSpeed) && math.isfinite(laneSpeed) &&
+            math.abs(laneSpeed - compositionSpeed * TrackDebrisFactor) <= TrackSweepEps * math.max(1f, compositionSpeed);
+
+        /// <summary>The fallback (the resort's crew, RoadFallbackHours after the slide): a lane still at our half speed gets its speed before the
+        /// slide back; a lane vanilla rebuilt meanwhile (another speed) is left alone.</summary>
+        public static float TrackRestore(float laneSpeedNow, float speedBefore, float compositionSpeed) =>
+            AtDebrisSpeed(laneSpeedNow, compositionSpeed) && math.isfinite(speedBefore) && speedBefore > 0f ? speedBefore : laneSpeedNow;
+
+        /// <summary>The load sweep: a lane at exactly half its composition speed goes back to the full speed; any other value is kept.</summary>
+        public static float TrackSweep(float laneSpeed, float compositionSpeed) =>
+            AtDebrisSpeed(laneSpeed, compositionSpeed) ? compositionSpeed : laneSpeed;
 
         /// <summary>A road edge is a tunnel: both ends below ground (Game.Net.Elevation &lt; 0) and its composition carries the Tunnel flag
         /// (vanilla's own test, NetPollutionSystem.cs:165).</summary>

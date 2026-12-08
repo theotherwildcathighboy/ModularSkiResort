@@ -16,6 +16,8 @@
 //              (CutOffArea): SkiDaySystem starts no new ski days there (SkiDayRules.AreaState.CutOff). Reads false with the switch off.
 // Saved: nothing of ours. The wear is vanilla's own LaneCondition (saved by vanilla): after a load the list, the fallback and the cut off
 // are gone and the debris is ordinary wear that vanilla's road service clears (or that stays, as any worn road without a depot).
+// Tracks and paths (r24): SkiHazardSystem.Tracks.cs, called from this scan (the train / tram edges, the tram lanes of a hit road edge) and
+// from RoadTick.
 // Logs: "Hazard [road]" per edge hit, spared or cleared, one line per cut-off change.
 
 using System.Collections.Generic;
@@ -56,6 +58,7 @@ namespace SkiResortMod.Systems
             m_RoadQuery = GetEntityQuery(ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Road>(), ComponentType.ReadOnly<Curve>(),
                 ComponentType.ReadOnly<Game.Net.SubLane>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
+            CreateTracks();   // r24: tracks and paths (SkiHazardSystem.Tracks.cs)
         }
 
         private void ResetRoads()
@@ -64,6 +67,7 @@ namespace SkiResortMod.Systems
             m_CutOff.Clear();
             m_CutOffRevision++;
             m_RoadsHit = m_RoadsTunnel = m_RoadsShed = m_RoadsCleared = m_RoadsFallback = m_RoadScans = m_CutOffChanges = m_RoadShedLookups = 0;
+            ResetTracks();
         }
 
         /// <summary>Moves when the cut-off set changes or the switch flips (SkiDaySystem's snapshot key).</summary>
@@ -126,8 +130,10 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     changed |= WearEdge(edge, trail, m.Gate, fallback);
+                    SlowTrackLanes(edge, trail, fallback, "tram road");   // r24: the tram lanes of a hit road (no TrackLane: nothing)
                 }
             }
+            TrackDebrisFor(trail, m, lo, hi, fallback, samples, sheds);   // r24: train / tram edges and paths (SkiHazardSystem.Tracks.cs)
             if (changed)
                 RefreshCutOff("debris on a road");
         }
@@ -241,6 +247,7 @@ namespace SkiResortMod.Systems
         /// wear back) leaves the list. Returns nothing: a road is no trail reason.</summary>
         private void RoadTick(uint now)
         {
+            TrackTick(now);   // r24
             if (m_RoadDebris.Count == 0)
                 return;
             bool changed = false;

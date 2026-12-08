@@ -23,6 +23,11 @@
 //   AV-D14  The skier trigger: weight 1 + 0.5 n (n on or above the start zone, at most 4), the weighted chance, the zone test.
 //   AV-D15  The forest anchor: trees per hectare in the start zone (no anchor up to 28, the full 0.6 from 100), a trail cut through
 //           forest keeps little of it; the season replay of an anchored trail closes no more days than the bare one (INFO: the days).
+//   AV-D16  Tracks (r24): a hit track lane runs at half its composition speed (never raised, NaN / 0 composition left alone); the
+//           fallback restores only a lane still at the half speed; the load sweep puts exactly half back to full and keeps any other
+//           value (full, a vanilla rebuild, a lane at 0.4 x).
+//   AV-D17  Source gate, tracks: the track file sets no Updated / PathfindUpdated / BatchesUpdated, writes only TrackLane.m_SpeedLimit,
+//           saves nothing (no ISerializable), and the sweep runs at the top of OnUpdate before the switch test (hazards off too).
 //   (AV-D8 replays the daytime slides at 0, 2 and 4 skiers on the start zone; the target holds at 2, the busy case.)
 
 using System;
@@ -61,6 +66,8 @@ namespace ResortBatch
             Taper();
             Trigger();
             Forest();
+            Tracks();
+            TrackSource();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -476,6 +483,51 @@ namespace ResortBatch
                 for (double h = 0.0; h <= 1.0; h += 0.05)
                     any |= HazardWorldRules.DayGate(true, true, false, true, false, hour, true, false, h) == DaySlideGate.Roll;
             Check(!any, "AV-D11", "the injury option off still rolls a daytime slide");
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------ AV-D16, D17
+
+        private static void Tracks()
+        {
+            Check(HazardWorldRules.TrackDebrisFactor == 0.5f, "AV-D16", "the track debris factor is not one half");
+            Check(HazardWorldRules.TrackSpeedAfterSlide(44.4f, 44.4f) == 22.2f, "AV-D16", "a full-speed lane does not go to half");
+            Check(HazardWorldRules.TrackSpeedAfterSlide(10f, 44.4f) == 10f, "AV-D16", "a slower lane is raised by the slide");
+            Check(HazardWorldRules.TrackSpeedAfterSlide(float.NaN, 40f) == 20f, "AV-D16", "a NaN lane does not get the half speed");
+            Check(HazardWorldRules.TrackSpeedAfterSlide(30f, 0f) == 30f && HazardWorldRules.TrackSpeedAfterSlide(30f, float.NaN) == 30f &&
+                  HazardWorldRules.TrackSpeedAfterSlide(30f, -5f) == 30f, "AV-D16", "a lane with no composition speed is changed");
+            foreach (float full in new[] { 8.3f, 22.2f, 44.4f, 69.4f, 1000f })
+            {
+                float half = HazardWorldRules.TrackSpeedAfterSlide(full, full);
+                Check(HazardWorldRules.TrackSweep(half, full) == full, "AV-D16", $"the sweep does not put half of {full} back to full");
+                Check(HazardWorldRules.TrackSweep(full, full) == full, "AV-D16", $"the sweep changes a full lane ({full})");
+                Check(HazardWorldRules.TrackSweep(full * 0.4f, full) == full * 0.4f && HazardWorldRules.TrackSweep(full * 0.51f, full) == full * 0.51f,
+                      "AV-D16", $"the sweep changes a lane that is not at exactly half ({full})");
+                Check(HazardWorldRules.TrackRestore(half, full, full) == full, "AV-D16", $"the fallback does not restore a half lane ({full})");
+                Check(HazardWorldRules.TrackRestore(full * 0.8f, full, full) == full * 0.8f, "AV-D16",
+                      $"the fallback overwrites a lane vanilla rebuilt meanwhile ({full})");
+                Check(HazardWorldRules.TrackRestore(half, float.NaN, full) == half && HazardWorldRules.TrackRestore(half, 0f, full) == half,
+                      "AV-D16", "the fallback restores a NaN or zero speed before");
+            }
+            Check(HazardWorldRules.TrackSweep(float.NaN, 40f) != 40f && HazardWorldRules.TrackSweep(20f, 0f) == 20f, "AV-D16",
+                  "the sweep acts on a NaN lane or a missing composition speed");
+        }
+
+        private static void TrackSource()
+        {
+            string path = Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs");
+            string code = File.Exists(path) ? Code(File.ReadAllText(path)) : "";
+            Check(code.Length > 0, "AV-D17", "SkiHazardSystem.Tracks.cs is missing");
+            Check(!Regex.IsMatch(code, @"Updated|PathfindUpdated|BatchesUpdated|AddComponent"), "AV-D17",
+                  "the track file adds Updated / PathfindUpdated / a component (it must slow trains, never rebuild or reroute)");
+            Check(!Regex.IsMatch(code, @"ISerializable|SaveLayouts|IWriter"), "AV-D17", "the track file saves something");
+            foreach (Match mm in Regex.Matches(code, @"(w+).(m_w+)s*=(?!=)"))
+                Check(mm.Groups[1].Value == "tl" && mm.Groups[2].Value == "m_SpeedLimit", "AV-D17",
+                      "the track file writes a field other than TrackLane.m_SpeedLimit: " + mm.Value);
+            string sys = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.cs"));
+            int upd = sys.IndexOf("protected override void OnUpdate()", StringComparison.Ordinal);
+            int sweep = upd < 0 ? -1 : sys.IndexOf("SweepTracks();", upd, StringComparison.Ordinal);
+            int on = upd < 0 ? -1 : sys.IndexOf("bool on = On;", upd, StringComparison.Ordinal);
+            Check(sweep > upd && on > sweep, "AV-D17", "the load sweep does not run before the switch test in OnUpdate");
         }
     }
 }

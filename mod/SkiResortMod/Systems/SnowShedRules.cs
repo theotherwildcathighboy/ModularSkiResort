@@ -61,16 +61,20 @@ namespace SkiResortMod.Systems
         public const float RoofSnowStepM = 0.05f;    // the thickness is quantized: a rebuild only on a 5 cm change
         public const float RoofSnowEdgeM = 0.02f;    // the strip's two long edges sit just on the roof (a soft mound, no wall)
 
-        /// <summary>The shed width classes (Phase B art; the generator's manifest must agree, ResortBatch SH-8). Proposal: 8 m (path, one track,
-        /// alley, gravel), 16 m (Small Road, two tracks), 24 m (Medium Road). The roof falls to the valley (-x) from the wall (+x).</summary>
+        /// <summary>The shed width classes: 8 m (path, one track, alley, gravel), 16 m (Small Road, two tracks), 24 m (Medium Road). The roof
+        /// falls to the valley (-x) from the wall (+x). Roof = the generator's manifest roof_profile (assets/blender/snow_shed_net.py,
+        /// generation B: 0.1 m inside each roof edge, one tall class, clear 7.0 m); ResortBatch SH-8 checks the shape.</summary>
         public static readonly ShedClass[] Classes =
         {
             new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL", WidthM = 8f,
-                            Roof = new[] { new float2(-5.0f, 7.9f), new float2(-1.0f, 8.4f), new float2(3.0f, 8.9f), new float2(6.5f, 9.3f) } },
+                            Roof = new[] { new float2(-5.50f, 8.321f), new float2(-3.36f, 8.776f), new float2(-1.22f, 9.231f), new float2(0.92f, 9.686f),
+                                           new float2(3.06f, 10.141f), new float2(5.20f, 10.596f) } },
             new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL", WidthM = 16f,
-                            Roof = new[] { new float2(-9.0f, 7.9f), new float2(-3.0f, 8.9f), new float2(3.0f, 9.9f), new float2(10.5f, 11.2f) } },
+                            Roof = new[] { new float2(-9.60f, 8.518f), new float2(-5.82f, 9.184f), new float2(-2.04f, 9.851f), new float2(1.74f, 10.517f),
+                                           new float2(5.52f, 11.184f), new float2(9.30f, 11.850f) } },
             new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL", WidthM = 24f,
-                            Roof = new[] { new float2(-13.0f, 7.9f), new float2(-4.0f, 9.2f), new float2(5.0f, 10.4f), new float2(14.5f, 11.8f) } },
+                            Roof = new[] { new float2(-13.70f, 8.914f), new float2(-8.26f, 9.679f), new float2(-2.82f, 10.443f), new float2(2.62f, 11.208f),
+                                           new float2(8.06f, 11.972f), new float2(13.50f, 12.737f) } },
         };
 
         public static bool IsShedName(string name) => name != null && name.StartsWith(NamePrefix, StringComparison.Ordinal);
