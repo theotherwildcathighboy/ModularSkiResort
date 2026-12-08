@@ -95,7 +95,7 @@ function run(srcDir) {
   eq("T2.4 bandSlots empty", R.bandSlots([]).slots, [null]);
   eq("T2.5 dot Copper Bowl", R.dotItem(probs, A, true), "topStation");
   eq("T2.6 dot other area", R.dotItem(probs, B, true), "lodge");
-  eq("T2.7 dot no sign", R.dotItem([], NUL, false), "sign");
+  eq("T2.7 dot no sign: none (r28: the sign has no tile; the Start card and the area list launch it)", R.dotItem([], NUL, false), null);
   eq("T2.8 dot healthy area", R.dotItem([P(A, 13, 1, { count: 1 })], A, true), null);
   eq("T2.9 dot unknown id ignored", R.dotItem([P(A, 7, 2, { buildItem: "runPowder" }), P(A, 8, 1, { buildItem: "baseStation" })], A, true), "baseStation");
   eq("T2.10 factor never in band", R.bandRowsOf([P(A, 16, 0)], A).length, 0);
@@ -301,14 +301,14 @@ function run(srcDir) {
   const FG_ONLY = sent("sign", "lodge", "baseStation", "topStation", "lift", "runNatural", "runGroomed", "runSnowmaking", "runNight");
   const DQ = ["baseStationDetachable", "topStationDetachable", "liftDetachable"];
   const GD = ["baseStationGondola", "topStationGondola", "liftGondola"];
-  eq("T12.2 FG-only city: today's nine tiles", sorted(R.visibleIds(FG_ONLY, META)),
-    ["baseStation", "lift", "lodge", "runGroomed", "runNatural", "runNight", "runSnowmaking", "sign", "topStation"]);
+  eq("T12.2 FG-only city: eight tiles (r28: the sign has none)", sorted(R.visibleIds(FG_ONLY, META)),
+    ["baseStation", "lift", "lodge", "runGroomed", "runNatural", "runNight", "runSnowmaking", "topStation"]);
   const TWO_LODGES = FG_ONLY.concat(sent("lodgeMid"));
   eq("T12.4 T114: every sent tier drawn", [R.visibleIds(TWO_LODGES, META).has("lodge"), R.visibleIds(TWO_LODGES, META).has("lodgeMid")], [true, true]);
   const FG_DQ = FG_ONLY.concat(sent(...DQ));
-  eq("T12.10 two lift types: both drawn, each in its own family", [sorted(R.visibleIds(FG_DQ, META)).filter((x) => /Station|lift/.test(x)),
+  eq("T12.10 two lift types: both visible, both in the ONE Lifts family (r28, DECISIONS 820)", [sorted(R.visibleIds(FG_DQ, META)).filter((x) => /Station|lift/.test(x)),
     R.familyOfItem("liftDetachable", META), R.familyOfItem("baseStation", META)],
-  [["baseStation", "baseStationDetachable", "lift", "liftDetachable", "topStation", "topStationDetachable"], "detachable", "chairlift"]);
+  [["baseStation", "baseStationDetachable", "lift", "liftDetachable", "topStation", "topStationDetachable"], "lifts", "lifts"]);
   const HALF_DQ = FG_ONLY.concat(sent("baseStationDetachable", "topStationDetachable"));
   eq("T12.11 half-imported type (stations, no line): not complete", sorted(R.completeLiftTypes(HALF_DQ, META)), ["fixedGrip"]);
   eq("T12.12 ... and never drawn", [R.visibleIds(HALF_DQ, META).has("baseStationDetachable"), R.visibleIds(HALF_DQ, META).has("baseStation")], [false, true]);
@@ -317,27 +317,57 @@ function run(srcDir) {
     ["patrolHQ", "patrolHut", "school"]);
   eq("T12.20 unknown ids and junk are ignored", sorted(R.visibleIds([null, { id: 7 }, item({ id: "runPowder" })].concat(FG_ONLY), META)), sorted(R.visibleIds(FG_ONLY, META)));
   // r25: the family rules (hubRules familyOfKind ... dotFamily)
-  eq("T12.21 the eight families, the grid's order (2 x 4)", [R.BUILD_FAMILIES, R.FAMILY_COLUMNS],
-    [["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"], 4]);
-  eq("T12.22 familyOfKind: runs and the fence -> trails (owner pick), sign and lodges -> lodges, depot / school / patrol -> services, shed -> hazards",
+  // r28 families (DECISIONS 820, 821; OOUX object map 4.1): ONE labeled row of 5, one Lifts family with a Type row, Safety (was Hazards)
+  eq("T12.21 the five families, one row in this order", [R.BUILD_FAMILIES, R.FAMILY_COLUMNS], [["lifts", "trails", "lodges", "services", "safety"], 5]);
+  eq("T12.22 familyOfKind: runs -> trails, lodges -> lodges, depot / school -> services, patrol / shed / fence -> safety, the sign -> none (no tile)",
     ["run", "fence", "sign", "lodge", "depot", "school", "patrol", "shed", "weird", undefined].map((k) => R.familyOfKind(k)),
-    ["trails", "trails", "lodges", "lodges", "services", "services", "services", "hazards", null, null]);
-  eq("T12.23 familyOfKind: stations and lines by lift type; an unknown type has none",
+    ["trails", "safety", null, "lodges", "services", "services", "safety", "safety", null, null]);
+  eq("T12.23 familyOfKind: stations and lines of every known lift type -> lifts; an unknown type has none",
     [R.familyOfKind("station", "fixedGrip"), R.familyOfKind("line", "detachable"), R.familyOfKind("station", "gondola"), R.familyOfKind("line", "tram"),
-      R.familyOfKind("line", "funicular"), R.familyOfKind("station", "")], ["chairlift", "detachable", "gondola", "tram", null, null]);
+      R.familyOfKind("line", "funicular"), R.familyOfKind("station", "")], ["lifts", "lifts", "lifts", "lifts", null, null]);
   const famHas = (ids, extra) => sorted(R.familiesWithTiles(R.visibleIds(sent(...ids), META), META, extra));
-  eq("T12.24 familiesWithTiles: drawn items, plus the tool tiles' Trails", [famHas(["sign", "baseStation", "topStation", "lift"], []),
-    famHas(["sign", "baseStation", "topStation", "lift"], ["trails"]), famHas([], [])], [["chairlift", "lodges"], ["chairlift", "lodges", "trails"], []]);
-  const HAS = new Set(["chairlift", "gondola", "trails", "lodges"]);
-  eq("T12.25 familyOfNext: sign / lodge -> lodges, run -> trails, lift -> the first lift family with tiles, done / unlinked -> none",
-    ["sign", "lodge", "run", "lift", "done", "unlinked"].map((n) => R.familyOfNext(n, HAS)), ["lodges", "lodges", "trails", "chairlift", null, null]);
-  eq("T12.26 familyOfNext lift without lift tiles: chairlift", R.familyOfNext("lift", new Set(["trails"])), "chairlift");
+  eq("T12.24 familiesWithTiles: drawn items, plus the tool tiles' Trails (the sign adds no family)", [famHas(["sign", "baseStation", "topStation", "lift"], []),
+    famHas(["sign", "lodge", "baseStation", "topStation", "lift"], ["trails"]), famHas(["sign"], []), famHas([], [])], [["lifts"], ["lifts", "lodges", "trails"], [], []]);
+  const HAS = new Set(["lifts", "trails", "lodges"]);
+  eq("T12.25 familyOfNext: lodge -> lodges, run -> trails, lift -> lifts, sign / done / unlinked -> none (the Start card holds the sign)",
+    ["sign", "lodge", "run", "lift", "done", "unlinked"].map((n) => R.familyOfNext(n, HAS)), [null, "lodges", "trails", "lifts", null, null]);
+  eq("T12.26 familyOfNext lift without lift tiles: still lifts (no first-lift-family pick left)", R.familyOfNext("lift", new Set(["trails"])), "lifts");
   eq("T12.27 effectiveFamily: remembered with tiles > the NEXT step's > the first with tiles > \"\"",
-    [R.effectiveFamily("gondola", "run", HAS), R.effectiveFamily("tram", "run", HAS), R.effectiveFamily("", "done", HAS), R.effectiveFamily("", "sign", HAS),
-      R.effectiveFamily("hazards", "lift", HAS), R.effectiveFamily("trails", "run", new Set())], ["gondola", "trails", "chairlift", "lodges", "chairlift", ""]);
+    [R.effectiveFamily("lodges", "run", HAS), R.effectiveFamily("safety", "run", HAS), R.effectiveFamily("", "done", HAS), R.effectiveFamily("", "sign", HAS),
+      R.effectiveFamily("hazards", "lift", HAS), R.effectiveFamily("chairlift", "lodge", HAS), R.effectiveFamily("trails", "run", new Set())],
+    ["lodges", "trails", "lifts", "lifts", "lifts", "lodges", ""]);
   const VIS = R.visibleIds(FG_DQ, META);
   eq("T12.28 dotFamily: a drawn tile's family; not drawn or none -> null", [R.dotFamily("liftDetachable", VIS, META), R.dotFamily("school", VIS, META),
-    R.dotFamily(null, VIS, META), R.dotFamily("runGroomed", VIS, META)], ["detachable", null, null, "trails"]);
+    R.dotFamily(null, VIS, META), R.dotFamily("runGroomed", VIS, META), R.dotFamily("sign", R.visibleIds(FG_ONLY, META), META)], ["lifts", null, null, "trails", null]);
+  // r28 F1: the ONE Lifts family stands for one type (the lit one > the remembered one > the first complete type), the Type row's chips
+  // start the same role in another type, and the row locks while a line is drawn (a type change would drop it: LiftLineToolSystem.TryActivate)
+  eq("T12.29 liftTileType: the lit type > the remembered type > the first complete type in LIFT_TYPE_IDS order > none",
+    [R.liftTileType(["fixedGrip", "gondola"], "gondola", "fixedGrip"), R.liftTileType(["fixedGrip", "gondola"], null, "gondola"),
+      R.liftTileType(["gondola", "fixedGrip"], null, ""), R.liftTileType(["gondola", "tram"], null, "fixedGrip"), R.liftTileType(["gondola"], "tram", "detachable"),
+      R.liftTileType([], "gondola", "gondola")], ["gondola", "gondola", "fixedGrip", "gondola", "gondola", null]);
+  eq("T12.30 liftItemOfType: the same role in another type (base, top, line); a type without it -> none",
+    [R.liftItemOfType(META, "base", "gondola"), R.liftItemOfType(META, "top", "fixedGrip"), R.liftItemOfType(META, "line", "tram"),
+      R.liftItemOfType(META, "line", "detachable"), R.liftItemOfType(META, "base", "funicular")],
+    ["baseStationGondola", "topStation", "liftTram", "liftDetachable", null]);
+  eq("T12.31 liftTypeLocked: the lift tool with a base picked (PickTop, Edit, Emitted, Applying) locks the Type row; PickBase, unknown, tool off do not",
+    [["PickTop", true], ["Edit", true], ["Emitted", true], ["Applying", true], ["PickBase", true], ["", true], ["Edit", false]].map(([s, on]) => R.liftTypeLocked(on, s)),
+    [true, true, true, true, false, false, false]);
+  {
+    const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+    const state = fs.readFileSync(path.join(srcDir, "hub", "hubState.ts"), "utf8");
+    eq("T12.32 the Lifts tiles: one type (liftTileType over liftTypeLast$), the remembered type follows the lit lift item, the Type row reads the same role per type",
+      [/export const liftTypeLast\$ = bindLocalValue<string>\(""\)/.test(state), strip.includes("const liftType = liftTileType(liftTypes, activeLiftType, liftLast);"),
+        strip.includes("(!isLiftItem(e.id) || liftTypeOf(e.id) === liftType)"),
+        strip.includes("if (activeLiftType && liftTypeLast$.value !== activeLiftType) liftTypeLast$.update(activeLiftType);"),
+        strip.includes('tool === "liftLine" && !activeEntry ? liftRoleItems("line")')],
+      [true, true, true, true, true]);
+    eq("T12.33 the Type row: label Type, chips read LIFT_TYPE, the lit chip does nothing, the others launch their item; locked while a line is drawn; a station's row is never locked",
+      [dock.includes('key: "type", label: t(HUB_LOC.dockType), wide: true'), dock.includes("label: LIFT_TYPE[type] ? t(LIFT_TYPE[type]) : type, on, disabled: locked && !on"),
+        dock.includes("onSelect: () => { if (!on) hubTriggers.launch(s.id); }"), dock.includes("typeCell(types, active ? active.id : null, liftTypeLocked(line.active, line.state), t)"),
+        dock.includes("typeCell(siblings, active.id, false, t)")],
+      [true, true, true, true, true]);
+  }
   // T13 price tolerance (C# SkiDayRules.PriceFactor(price, tolerance)). ResortBatch SkiDayTests holds the C# half.
   eq("T13.1 priceFactor(price, tolerance)", [[80, 0], [80, 20], [80, 40], [200, 40], [250, 40], [0, 40], [200, 0]].map(([p, t]) => R.priceFactor(p, t)),
     [0.8, 0.9, 1, 0.4, 0.4, 1, 0.2]);
@@ -404,9 +434,13 @@ function run(srcDir) {
   const kindFams = {};
   for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
   const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
-  eq("T17.1 every one of the 31 items is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [31, 0]);
-  eq("T17.2 family sizes: 3 per lift type, 6 trails items, 6 lodges, 4 services, 3 hazards (the r24 snow sheds)",
-    ["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"].map(famCount), [3, 3, 3, 3, 6, 6, 4, 3]);
+  eq("T17.1 every one of the 31 items but the sign is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [31, 1]);
+  eq("T17.1b the sign is in no family (r28 F4: the area list's New ski area row and the Start card launch it)", kindFams.sign, null);
+  eq("T17.2 family sizes (r28): 12 lifts (3 roles x 4 types, ONE family), 5 trails items, 5 lodge tiers, 2 services, 6 safety (2 patrol, 3 shed widths, fence)",
+    ["lifts", "trails", "lodges", "services", "safety"].map(famCount), [12, 5, 5, 2, 6]);
+  eq("T17.2c Safety membership: Patrol hut, Patrol HQ, the shed widths, the fence; Services keeps the school and the bus depot",
+    [META.filter((m) => kindFams[m.id] === "safety").map((m) => m.id), META.filter((m) => kindFams[m.id] === "services").map((m) => m.id)],
+    [["patrolHut", "patrolHQ", "safetyFence", "snowShed08", "snowShed16", "snowShed24"], ["busDepot", "school"]]);
   // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
   // switches the width (BuildDock.vanillaCells: one chip per sent width, a click launches it; labels BUILD_LABEL[snowShedNN]).
   {
@@ -414,10 +448,10 @@ function run(srcDir) {
     const dockS = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
     const stripS = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
     const textS = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
-    eq("T17.3c the snow sheds: kind shed, Hazards, not a run item, their own build group of three, a Card icon each",
+    eq("T17.3c the snow sheds: kind shed, Safety, not a run item, their own build group of three, a Card icon each",
       [SH.map((id) => [META.find((m) => m.id === id).kind, kindFams[id], R.RUN_ITEMS.has(id)]), R.familyOfKind("shed"),
         ITEMS.BUILD_GROUPS.filter((g) => g.includes("snowShed08")).map((g) => g.join(",")), new Set(SH.map((id) => ITEMS.BUILD_ITEM_ICON[id])).size],
-      [SH.map(() => ["shed", "hazards", false]), "hazards", [SH.join(",")], 3]);
+      [SH.map(() => ["shed", "safety", false]), "safety", [SH.join(",")], 3]);
     eq("T17.3d ONE shed tile: the running width, else the last started, else 16 m, else the first sent; none sent = none",
       [R.shedTileId(SH, null, null), R.shedTileId(SH, "snowShed24", "snowShed08"), R.shedTileId(SH, "lodge", "snowShed08"), R.shedTileId(["snowShed08", "snowShed24"], null, ""),
         R.shedTileId(SH, null, "gone"), R.shedTileId([], "snowShed16", null)],
@@ -433,17 +467,39 @@ function run(srcDir) {
   eq("T17.3a the bus depot: kind depot, Services, in the lodges' build group", [META.find((m) => m.id === "busDepot").kind, kindFams.busDepot, R.familyOfKind("depot"),
     ITEMS.BUILD_GROUPS[0].includes("busDepot")], ["depot", "services", "services", true]);
   eq("T17.3 spot rows", [kindFams.sign, kindFams.lodgeGrand, kindFams.school, kindFams.patrolHQ, kindFams.liftTram, kindFams.topStationGondola, kindFams.runNight],
-    ["lodges", "lodges", "services", "services", "tram", "gondola", "trails"]);
-  // The safety net fence (a net prefab drawn like a path) is a Trails tile of its own kind (owner pick 2026-12-07: its home). It is not a run item.
-  eq("T17.3b the safety fence: kind fence, Trails, not a run item, its own group, its own style-E icon (SkiSafetyFenceCard.png: the hub card set since T210)",
+    [null, "lodges", "services", "safety", "lifts", "lifts", "trails"]);
+  // The safety net fence (a net prefab drawn like a path) is a Safety tile of its own kind (r28, DECISIONS 821). It is not a run item.
+  eq("T17.3b the safety fence: kind fence, Safety, not a run item, its own group, its own style-E icon (SkiSafetyFenceCard.png: the hub card set since T210)",
     [META.find((m) => m.id === "safetyFence").kind, kindFams.safetyFence, R.RUN_ITEMS.has("safetyFence"), R.runKindOfItem("safetyFence"), R.familyOfKind("fence"),
       ITEMS.BUILD_GROUPS.filter((g) => g.includes("safetyFence")).map((g) => g.length), ITEMS.BUILD_ITEM_ICON.safetyFence === "assetdb://global/0e897d5b08f9709ec85c012e572319b5",
       R.runToolActive([{ id: "safetyFence", active: true, locked: false, reason: "" }], false)],
-    ["fence", "trails", false, undefined, "trails", [1], true, false]);
+    ["fence", "safety", false, undefined, "safety", [1], true, false]);
   eq("T17.4 familyOfItem of an unknown id / null", [R.familyOfItem("nope", META), R.familyOfItem(null, META)], [null, null]);
-  eq("T17.5 the Trails order: Trail, Bowl, Cat track, Trees, Planner, Fence (tool tiles interleaved; no build-item id twice)",
-    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "bowl", "runCatTrack", "trees", "planner", "safetyFence"], ["bowl", "trees", "planner"]]);
-  eq("T17.6 every family has an icon: a card or a glyph card", R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), R.BUILD_FAMILIES.map(() => true));
+  eq("T17.5 the Trails order (r28): Trail, Cat track, Trees, Planner; no Bowl tile (a Mode chip of the trail tool); the tool tiles Trees, Planner, Merge",
+    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "runCatTrack", "trees", "planner"], ["trees", "planner", "merge"]]);
+  eq("T17.6 every family has an icon: a card or a glyph card; Lifts the chairlift line card, Safety the Patrol HQ card (no placeholder glyph)",
+    [R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), ITEMS.FAMILY_ICON.lifts === ITEMS.BUILD_ITEM_ICON.lift,
+      ITEMS.FAMILY_ICON.safety === ITEMS.BUILD_ITEM_ICON.patrolHQ, Object.keys(ITEMS.FAMILY_GLYPH)], [R.BUILD_FAMILIES.map(() => true), true, true, []]);
+  {
+    // r28 F3, F4, F5 in the strip and the header: the Bowl stays a Mode chip, the sign row in the area list, the Merge tile in Lodges
+    const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    const dock = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+    const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
+    const text = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+    eq("T17.7a no Bowl tile; the Bowl Mode chip keeps its logic (setDrawRun bowl 1); the bowl mode's dock tile is the Trail tile",
+      [/bowlClick|BUILD_LABEL\.bowl/.test(strip), dock.includes('{ key: "bowl", label: t(HUB_LOC.drawShapeBowl), on: mode === "bowl", tip: t(HUB_LOC.trailBowlNote),\n          onSelect: () => hubTriggers.setDrawRun("bowl", 1) }'),
+        strip.includes('case "trail": case "bowl": case "park": return trailEntry ? viewOf(trailEntry) : null;'), /BUILD_LABEL\[Bowl\]/.test(text)],
+      [false, true, true, false]);
+    eq("T17.7b the area list ends with New ski area: it launches the sign, its tooltip is the sign tile's, a lock glyph when locked",
+      [header.includes('onSelect={() => { close(); hubTriggers.launch("sign"); }}'), header.includes('tileTip({ id: "sign", item: sign }, t)'), header.includes("t(HUB_LOC.resortNew)"),
+        text.includes('resortNew: ["SkiResort.Hub.RESORT_NEW", "New ski area"]')],
+      [true, true, true, true]);
+    eq("T17.7c the Merge tile: a Lodges tool tile (ok panel, a sign exists or armed) that arms / disarms the overlay; arming ends the tool that runs; the status line has no merge toggle",
+      [strip.includes('if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;'),
+        strip.includes("if (mergeOn) { hubTriggers.armMergeOverlay(false); return; }"), strip.includes("cancelEngaged(false);\n    hubTriggers.armMergeOverlay(true);"),
+        dock.includes('data-tool="merge"'), dock.includes("armMergeOverlay"), text.includes('merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Merge"]')],
+      [true, true, true, false, false, true]);
+  }
   eq("T14.9 BUILD_ITEMS covers every id once, table order = BUILD_ITEM_IDS", META.map((m) => m.id), BIND.BUILD_ITEM_IDS);
 
   // The Runs-tab follow: a run-making tool (a Build run item, the cat track included, or Quick runs) becoming active selects Runs once.
@@ -1177,7 +1233,9 @@ function run(srcDir) {
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
-      "mapLabel", "mapLabelDisc", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
+      "mapLabel", "mapLabelDisc", "toolButtonOn", "tileWide", "tileNarrow",
+      // r28: the area list's New ski area row (an overlayItem with a top hairline)
+      "areaNew",
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
       "panoName", "panoLift", "panoDisc",
       // 1.1 T352d: a name set along its line is a box of turned glyph spans at painted positions; the glyphs size it, never a control height
@@ -1514,8 +1572,8 @@ function run(srcDir) {
           if (!["2", "2.4", "1"].includes(m[1]) || (m[1] === "1" && g !== "tree.svg") || (m[1] === "2.4" && g !== "planner.svg")) gBad.push(`${g}: stroke ${m[1]} (the family's strokes are 2 px)`);
         }
       }
-      eq("T42.21 tool glyphs: one-color masks on the 24 grid with 2 px strokes, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (r25 hubbuild: the two view toggles; the tools became tiles and dock modes; the bowl, shed and park palette glyphs are new)",
-        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [R25_GLYPHS, R25_GLYPHS, [], 2, 2]);
+      eq("T42.21 tool glyphs: one-color masks on the 24 grid with 2 px strokes, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (r25 hubbuild: the tools became tiles and dock modes; r28: one view toggle left, Slope colors; Merge is a Lodges tile)",
+        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [R25_GLYPHS, R25_GLYPHS, [], 1, 1]);
     }
     // T42.22 (hubui round 2, critique item 13) no opacity on text (DESIGN-SYSTEM section 2: dim text takes a color, --hubTextDim): no rule
     // of the hub stylesheet sets both font-size and opacity. A glyph's opacity (no font-size) stays allowed.
@@ -1761,22 +1819,32 @@ function run(srcDir) {
     eq("T262.5 tree / quick runs / lift tool / cat delete without a tile", [R.closeCancel({ ...none, tree: true }), R.closeCancel({ ...none, quickRuns: true }), R.closeCancel({ ...none, liftTool: true }), R.closeCancel({ ...none, catDelete: true })],
       [["tree"], ["quickRuns"], ["liftTool"], ["catDelete"]]);
     eq("T262.7 a lit tile beside the tree tool: both end", R.closeCancel({ ...none, activeId: "run0", tree: true }), ["launch", "tree"]);
-    eq("T262.6 the merge overlay is a view toggle: a close leaves it on", R.closeCancel({ ...none, tree: true, merge: true }), ["tree"]);
+    eq("T262.6 r28: the merge overlay is a tool (the Merge tile): a close disarms it, beside any other tool", [R.closeCancel({ ...none, tree: true, merge: true }),
+      R.closeCancel({ ...none, merge: true }), R.closeCancel({ ...none, activeId: "runGroomed", merge: true })], [["tree", "merge"], ["merge"], ["launch", "merge"]]);
+    {
+      const stripSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+      eq("T262.8 r28: a close (a click on the open family) sends every cancel, the merge one as armMergeOverlay(false)",
+        [stripSrc.includes('else if (act === "merge") hubTriggers.armMergeOverlay(false);'), stripSrc.includes("cancelEngaged(true);")], [true, true]);
+    }
     eq("T246.6 strip slots: the most tiles, at least 6", [R.stripSlots([3, 3, 6, 4]), R.stripSlots([3, 9, 2]), R.stripSlots([]), R.STRIP_MIN_SLOTS], [6, 9, 6, 6]);
     // dockTool: the engaged tool, in activeToolKey's order
     const di = (o) => Object.assign({ activeId: null, activeKind: "", trail: { active: false, bowl: false, park: false }, catDelete: false, tree: false, quickRuns: false, liftTool: false }, o);
     const tr = (bowl, park) => ({ active: true, bowl, park });
+    eq("T246.8b dockTool (r28): the merge overlay is a tool, after every other one", [R.dockTool(di({ merge: true })), R.dockTool(di({ merge: true, activeId: "lodgeMid", activeKind: "lodge" })),
+      R.dockTool(di({ merge: true, tree: true }))], ["merge", "vanilla", "trees"]);
     eq("T246.8 dockTool: planner > trees > lift > trail (mode) > cat track > any tile > none",
       [R.dockTool(di({ quickRuns: true, tree: true })), R.dockTool(di({ tree: true, activeId: "runGroomed", trail: tr(false, false) })), R.dockTool(di({ liftTool: true })),
         R.dockTool(di({ activeId: "liftGondola", activeKind: "line" })), R.dockTool(di({ activeId: "runGroomed", trail: tr(false, false) })),
         R.dockTool(di({ activeId: "runGroomed", trail: tr(true, false) })), R.dockTool(di({ activeId: "runGroomed", trail: tr(false, true) })),
         R.dockTool(di({ catDelete: true })), R.dockTool(di({ activeId: "runCatTrack" })), R.dockTool(di({ activeId: "lodgeMid", activeKind: "lodge" })), R.dockTool(di({}))],
       ["planner", "trees", "liftLine", "liftLine", "trail", "bowl", "park", "catTrack", "catTrack", "vanilla", null]);
-    const META = ITEMS.BUILD_ITEMS, HAS = new Set(["detachable", "trails", "lodges"]);
-    eq("T246.9 dockFamily: our trail tools -> Trails, a tile -> its family, the lift tool without a tile -> the first lift family with tiles",
+    const META = ITEMS.BUILD_ITEMS, HAS = new Set(["lifts", "trails", "lodges"]);
+    eq("T246.9 dockFamily: our trail tools -> Trails, a tile -> its family, the lift tool (with or without a tile) -> Lifts, merge -> Lodges, the sign -> none",
       [R.dockFamily("park", "runGroomed", META, HAS), R.dockFamily("planner", null, META, HAS), R.dockFamily("vanilla", "school", META, HAS),
-        R.dockFamily("liftLine", "liftTram", META, HAS), R.dockFamily("liftLine", null, META, HAS), R.dockFamily(null, "school", META, HAS)],
-      ["trails", "trails", "services", "tram", "detachable", null]);
+        R.dockFamily("liftLine", "liftTram", META, HAS), R.dockFamily("liftLine", null, META, HAS), R.dockFamily(null, "school", META, HAS),
+        R.dockFamily("merge", null, META, HAS), R.dockFamily("vanilla", "sign", META, HAS), R.dockFamily("vanilla", "patrolHQ", META, HAS),
+        R.dockFamily("vanilla", "safetyFence", META, HAS), R.dockFamily("vanilla", "baseStationGondola", META, HAS)],
+      ["trails", "trails", "services", "lifts", "lifts", null, "lodges", null, "safety", "safety", "lifts"]);
     // dockLayout: rows of DOCK_COLUMNS, a wide cell spans both, rows past DOCK_ROWS go to the fold's page
     eq("T246.10 dock: the trail tool (Mode, Groomed / Snowmaking, Night lights / Signs) -> two rows + a fold of 1",
       R.dockLayout([1, 1, 1, 1, 1], false), { rows: [[0, 1], [2, 3]], fold: true, hidden: 1 });

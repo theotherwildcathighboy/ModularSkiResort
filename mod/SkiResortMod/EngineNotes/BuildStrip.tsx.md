@@ -2,6 +2,33 @@
 
 The Build strip is the footer of the hub panel.
 
+## r28 (1.1): five families in one row (DECISIONS 820, 821)
+
+r28/families replaced the eight r25 families. The r25 section below still holds for the dock, the status line and the focus rule.
+
+- `hubRules.BUILD_FAMILIES`: Lifts, Trails, Lodges, Services, Safety, ONE row (`FAMILY_COLUMNS` 5). `stripSlots` stays 6 (Lodges: five
+  tiers and Merge).
+- Lifts: Base / Top / Lift line of ONE lift type, `hubRules.liftTileType`: the lit lift item's type, then the type last started
+  (`hubState.liftTypeLast# BuildStrip.tsx: the Build strip as the Panel footer, its fixed layout, locked tiles and the focus-key rule
+
+The Build strip is the footer of the hub panel.
+
+, UI-local), then the first complete type. The dock's Type row (`BuildDock.typeCell`) has one chip per complete
+  type. A chip launches the same role (base, top, line: `hubRules.liftItemOfType`) in that type; the lit chip does nothing, since a launch of
+  the active item stops its tool. While the lift tool has a base picked (`hubRules.liftTypeLocked`: PickTop, Edit and the build steps), the
+  other chips are disabled: `LiftLineToolSystem.TryActivate` with another type drops the line in progress. The lift tool opened by its key
+  has no preset type (`PresetType` null, no lit tile), so no chip is lit. The base's type is not in the `liftLine` binding (contract 93).
+- Safety (was Hazards): Patrol hut, Patrol HQ, the ONE snow shed tile, Fence. Its card is the Patrol HQ card (`FAMILY_GLYPH` is empty).
+- Trails: Trail, Cat track, Trees, Planner. No Bowl tile: Bowl is a Mode chip of the trail tool, like Park. The Trail tile is lit in every
+  mode and is the dock's tile in the bowl mode.
+- Lodges: the five tiers and the Merge tool tile. Merge arms the merge overlay (`armMergeOverlay`); it is a tool now (`dockTool` "merge",
+  last in priority, `dockFamily` lodges, an empty dock). The status line shows the legend while it is armed. `closeCancel` disarms it, a
+  tile or tool tile that starts another tool disarms it, and arming it ends the running tool. Escape still disarms it in C#
+  (SkiMergeOverlaySystem). A right click in the world does not: the default tool owns the right button.
+- The sign has no tile (`familyOfKind("sign")` null). The area list's "New ski area" row (HubHeader.tsx AreaList) and the Start card launch
+  it. `dotItem` returns null without a sign.
+- `ViewToggles` holds Slope colors only.
+
 ## r25 (1.1): families and the tool dock
 
 r25 hubbuild (contract 93, design docs/research/1.1/R25-HUBDESIGN.md, local) replaced the three tabs with a fixed 2x4 family grid.

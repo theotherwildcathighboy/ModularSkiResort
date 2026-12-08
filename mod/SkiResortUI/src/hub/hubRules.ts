@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -53,11 +53,11 @@ export function isBuildItemId(id: string | null | undefined): id is BuildItemId 
   return !!id && (BUILD_ITEM_IDS as readonly string[]).indexOf(id) >= 0;
 }
 
-/** The one Build-strip dot. No sign in the city: "sign". Otherwise the buildItem of the
- *  first band row of the shown area that names a known item. Otherwise null. */
+/** The one Build-strip dot: the buildItem of the first band row of the shown area that names a known item, else null. No sign in the
+ *  city: null (r28: the sign has no tile; the Start card's button and the area list's "New ski area" row launch it). */
 export function dotItem(problems: readonly ProblemRow[] | null | undefined, sign: Entity | null | undefined,
   hasSign: boolean): BuildItemId | null {
-  if (!hasSign) return "sign";
+  if (!hasSign) return null;
   for (const p of bandRowsOf(problems, sign)) if (isBuildItemId(p.buildItem)) return p.buildItem;
   return null;
 }
@@ -488,26 +488,24 @@ function isLiftKind(kind: string): boolean {
   return kind === "station" || kind === "line";
 }
 
-/** r25 hubbuild (owner pick 2026-12-07, direction C): the build half's eight families, in the grid's order. Row 1 holds the lift types,
- *  row 2 Trails, Lodges, Services, Hazards. The lift-type chips and the Lifts / Trails / Buildings tabs are gone. */
-export type BuildFamily = "chairlift" | "detachable" | "gondola" | "tram" | "trails" | "lodges" | "services" | "hazards";
-export const BUILD_FAMILIES: readonly BuildFamily[] = ["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"];
-/** The grid's columns (2 rows x 4). */
-export const FAMILY_COLUMNS = 4;
+/** r28 families (DECISIONS 820, 821; OOUX object map section 4.1): the build half's five families, ONE labeled row in this order. The lift
+ *  type is no family: Lifts holds Base / Top / Lift line, and the dock's Type row picks the type (liftTileType). Safety (was Hazards) holds
+ *  the patrol huts, the snow shed and the fence. The Welcome Sign has no tile (the area list's "New ski area" row and the Start card). */
+export type BuildFamily = "lifts" | "trails" | "lodges" | "services" | "safety";
+export const BUILD_FAMILIES: readonly BuildFamily[] = ["lifts", "trails", "lodges", "services", "safety"];
+/** The grid's columns (one row of 5). */
+export const FAMILY_COLUMNS = 5;
 
-/** A lift type (LiftTypeDef.Id) to its family. A type this bundle does not know has none (its items are not drawn). */
-const LIFT_FAMILY: Readonly<Record<string, BuildFamily>> = { fixedGrip: "chairlift", detachable: "detachable", gondola: "gondola", tram: "tram" };
-
-/** The family of an item KIND (and lift type for stations and lines): runs and the safety fence -> trails (owner pick: the fence lives with
- *  the trails), the sign and the lodge tiers -> lodges, the bus depot, school and patrol huts -> services, the snow sheds -> hazards. Null for
- *  a kind or lift type this bundle does not know. */
+/** The family of an item KIND (and lift type for stations and lines): stations and lines of a known lift type -> lifts, runs -> trails, the
+ *  lodge tiers -> lodges, the bus depot and the school -> services, the patrol huts, the snow sheds and the fence -> safety. Null for the
+ *  sign (no tile), and for a kind or lift type this bundle does not know. */
 export function familyOfKind(kind: string | undefined, liftType = ""): BuildFamily | null {
   switch (kind) {
-    case "station": case "line": return LIFT_FAMILY[liftType] ?? null;
-    case "run": case "fence": return "trails";
-    case "sign": case "lodge": return "lodges";
-    case "depot": case "school": case "patrol": return "services";
-    case "shed": return "hazards";
+    case "station": case "line": return LIFT_TYPE_IDS.indexOf(liftType) >= 0 ? "lifts" : null;
+    case "run": return "trails";
+    case "lodge": return "lodges";
+    case "depot": case "school": return "services";
+    case "patrol": case "shed": case "fence": return "safety";
     default: return null;
   }
 }
@@ -550,14 +548,14 @@ export function visibleIds(items: readonly BuildItem[] | null | undefined, meta:
 }
 
 /** The families that hold at least one tile: a drawn item's family, plus `extra` (the Trails family's tool tiles on the ok panel). A family
- *  without tiles still draws in the grid (fixed 2 x 4), dimmed and inert. */
+ *  without tiles still draws in the grid (one fixed row of 5), dimmed and inert. */
 export function familiesWithTiles(visible: ReadonlySet<string>, meta: readonly PickerMeta[], extra: readonly BuildFamily[] = []): Set<BuildFamily> {
   const out = new Set<BuildFamily>(extra);
   visible.forEach((id) => { const f = familyOfItem(id, meta); if (f) out.add(f); });
   return out;
 }
 
-/** r25 + r24: the three snow shed widths draw as ONE Hazards tile, and the dock's Width row switches the width. The tile stands for the
+/** r25 + r24: the three snow shed widths draw as ONE Safety tile, and the dock's Width row switches the width. The tile stands for the
  *  running shed, else the last shed started (hubState.shedLast$), else the 16 m shed, else the first one sent. Null when none is sent. */
 export const SHED_DEFAULT = "snowShed16";
 export function shedTileId(ids: readonly string[], activeId: string | null, last: string | null): string | null {
@@ -567,12 +565,38 @@ export function shedTileId(ids: readonly string[], activeId: string | null, last
   return ids.indexOf(SHED_DEFAULT) >= 0 ? SHED_DEFAULT : ids[0];
 }
 
-/** The family an idle NEXT line points at (null = "done" / "unlinked": no opinion). The first lift family with tiles for "lift". */
-export function familyOfNext(next: NextVariant, has: ReadonlySet<BuildFamily>): BuildFamily | null {
+/** r28 (DECISIONS 820): the lift type the Lifts tiles stand for. The type of the lit lift item, else the type last started
+ *  (hubState.liftTypeLast$), else the first complete type in LIFT_TYPE_IDS order. `types` = the complete types (visibleIds), in any order.
+ *  Null when no type is complete. */
+export function liftTileType(types: readonly string[], activeType: string | null, last: string | null): string | null {
+  if (activeType && types.indexOf(activeType) >= 0) return activeType;
+  if (last && types.indexOf(last) >= 0) return last;
+  for (const t of LIFT_TYPE_IDS) if (types.indexOf(t) >= 0) return t;
+  return null;
+}
+
+/** r28: the lift tool's line is drawn (a base is picked: PickTop, Edit and the build steps). The Type row is then locked: the type follows
+ *  the base station, and a type change would drop the line (C# LiftLineToolSystem.TryActivate). PickBase and an unknown state are free. */
+export function liftTypeLocked(liftToolActive: boolean, state: string): boolean {
+  return liftToolActive && state !== "" && state !== "PickBase";
+}
+
+/** r28: the item a Type chip starts: the lit lift item's role (base station, top station or line) in the chosen type. The ids follow
+ *  baseStation{Suffix} / topStation{Suffix} / lift{Suffix} (BUILD_ITEMS). Null when that type has no such item. */
+export function liftItemOfType(meta: readonly PickerMeta[], role: "base" | "top" | "line", type: string): string | null {
+  for (const m of meta ?? []) {
+    if (!m || m.liftType !== type) continue;
+    if (role === "line" ? m.kind === "line" : m.kind === "station" && m.id.indexOf(role === "base" ? "baseStation" : "topStation") === 0) return m.id;
+  }
+  return null;
+}
+
+/** The family an idle NEXT line points at (null = "done" / "unlinked" / "sign": no opinion; the Start card holds the sign). */
+export function familyOfNext(next: NextVariant, has?: ReadonlySet<BuildFamily>): BuildFamily | null {
   switch (next) {
-    case "sign": case "lodge": return "lodges";
+    case "lodge": return "lodges";
     case "run": return "trails";
-    case "lift": return BUILD_FAMILIES.slice(0, FAMILY_COLUMNS).find((f) => has.has(f)) ?? "chairlift";
+    case "lift": return "lifts";
     default: return null;
   }
 }
@@ -614,13 +638,15 @@ export interface EngagedModes {
   quickRuns: boolean;
   liftTool: boolean;
   catDelete: boolean;
+  /** r28: the merge overlay is armed (the Lodges family's Merge tile: a tool, no longer a view toggle). */
+  merge?: boolean;
 }
 
 /** T262, r25: the actions a close (a click on the open family) sends to end every engaged tool: the lit tile's launch (it returns to the
  *  default tool), the tree tool's and the planner's toggles. The lift tool lights its type's tile and the cat track tool lights the Cat track
- *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. The
- *  merge overlay is a view toggle (status line), so a close leaves it on. */
-export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete";
+ *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. r28: the
+ *  merge overlay is a tool (the Merge tile), so a close disarms it. */
+export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete" | "merge";
 export function closeCancel(m: EngagedModes): CloseCancel[] {
   const out: CloseCancel[] = [];
   if (m.activeId) out.push("launch");
@@ -628,10 +654,11 @@ export function closeCancel(m: EngagedModes): CloseCancel[] {
   if (m.quickRuns) out.push("quickRuns");
   if (!m.activeId && m.liftTool) out.push("liftTool");
   if (!m.activeId && m.catDelete) out.push("catDelete");
+  if (m.merge) out.push("merge");
   return out;
 }
 
-/** T246, r25: the tile row's fixed slot count: the most tiles any family draws, at least 6 (Lodges and Trails hold 6), so a tile has one
+/** T246, r25: the tile row's fixed slot count: the most tiles any family draws, at least 6 (r28: Lodges holds 6 with Merge), so a tile has one
  *  width in every family and a family change moves nothing. */
 export const STRIP_MIN_SLOTS = 6;
 export function stripSlots(tileCounts: readonly number[]): number {
@@ -641,8 +668,8 @@ export function stripSlots(tileCounts: readonly number[]): number {
 }
 
 /** The tool whose options the dock shows (r25). "vanilla" = a tile that starts the game's own tool (a station, a building, the fence, a
- *  shed): the dock shows its facts. */
-export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla";
+ *  shed): the dock shows its facts. r28: "merge" = the merge overlay armed (the Lodges family's Merge tile). */
+export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla" | "merge";
 
 export interface DockInput {
   activeId: string | null;
@@ -653,10 +680,12 @@ export interface DockInput {
   tree: boolean;
   quickRuns: boolean;
   liftTool: boolean;
+  /** r28: the merge overlay is armed. */
+  merge?: boolean;
 }
 
 /** The engaged tool, in activeToolKey's order: the planner and the tree tool win (their own tools), then the lift tool, the trail tool (its
- *  mode), the cat track tool (its tile or its Delete mode), then any other lit tile. Null = nothing engaged. */
+ *  mode), the cat track tool (its tile or its Delete mode), then any other lit tile, then (r28) the merge overlay. Null = nothing engaged. */
 export function dockTool(d: DockInput): DockTool | null {
   if (d.quickRuns) return "planner";
   if (d.tree) return "trees";
@@ -664,17 +693,18 @@ export function dockTool(d: DockInput): DockTool | null {
   if (d.trail.active) return d.trail.park ? "park" : d.trail.bowl ? "bowl" : "trail";
   if (d.catDelete || d.activeId === "runCatTrack") return "catTrack";
   if (d.activeId) return "vanilla";
+  if (d.merge) return "merge";
   return null;
 }
 
 /** The family that holds the engaged tool (its live bar while another family shows). The trail, cat track, tree and planner tools are
- *  Trails'; the lift tool and a tile take their tile's family (the lift tool without a lit tile: the first lift family with tiles). */
-export function dockFamily(tool: DockTool | null, activeId: string | null, meta: readonly PickerMeta[], has: ReadonlySet<BuildFamily>): BuildFamily | null {
+ *  Trails'; the lift tool (with or without a lit tile) is Lifts'; the merge overlay is Lodges'; a tile takes its tile's family (the sign: none). */
+export function dockFamily(tool: DockTool | null, activeId: string | null, meta: readonly PickerMeta[], has?: ReadonlySet<BuildFamily>): BuildFamily | null {
   if (!tool) return null;
   if (tool === "trail" || tool === "bowl" || tool === "park" || tool === "catTrack" || tool === "trees" || tool === "planner") return "trails";
-  const f = familyOfItem(activeId, meta);
-  if (f) return f;
-  return tool === "liftLine" ? BUILD_FAMILIES.slice(0, FAMILY_COLUMNS).find((x) => has.has(x)) ?? "chairlift" : null;
+  if (tool === "liftLine") return "lifts";
+  if (tool === "merge") return "lodges";
+  return familyOfItem(activeId, meta);
 }
 
 /** The dock's option grid (owner pick: B's labeled options inside C's fixed dock): DOCK_ROWS rows of DOCK_COLUMNS cells, each cell a label

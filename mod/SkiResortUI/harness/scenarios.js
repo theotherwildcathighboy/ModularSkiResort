@@ -1151,8 +1151,15 @@
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
     // r26 hubtext: the fence tile with a price per km (the sample price is invented; the shipped fence is free)
     S["r26 dock: fence, priced"] = ashWith({ build: buildItems({ active: "safetyFence", built: ["school"], fencePriced: true }) });
-    // r25 + r24: the Hazards family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)
+    // r25 + r24: the Safety family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)
     S["r25 dock: snow shed 24 m"] = ashWith({ build: onTile("snowShed24") });
+    // r28 families (DECISIONS 820): the ONE Lifts family's Type row. A gondola top station (a vanilla tool: the row is free), the lift tool
+    // opened by its key before the first station (no lit tile: no chip lit, the row free), and the trail tool in its bowl mode (the Trail
+    // tile is the dock's tile: no Bowl tile). A sign locked by the progression (the area list's New ski area row shows the lock).
+    S["r28 dock: gondola top station"] = ashWith({ build: onTile("topStationGondola") });
+    S["r28 dock: lift tool by its key, no type yet"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "PickBase" } });
+    S["r28 dock: lift tool by its key, line drawn"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "Edit" } });
+    S["r28: sign locked"] = ashWith({ build: buildItems({ built: ["school"], locked: ["sign"] }) });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
       keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });

@@ -78,7 +78,7 @@ export const HUB_LOC = {
   mergedFoldTip: ["SkiResort.Hub.MERGED_FOLD_TIP", "Buildings merged into this ski area as lodges. Each keeps working as before and adds its tier's score, skier room and staff."],
   /* the merge overlay chip in the merged buildings fold (contract 36) */
   mergeOverlay: ["SkiResort.Hub.MERGE_OVERLAY", "Mergeable buildings"],
-  /* the Buildings tab's Mergeable buildings toggle (contract 37, its label is MERGE_OVERLAY) and the green / gray legend */
+  /* the Merge tile's tooltip (r28, Lodges; was the status-line toggle, contract 37; its first line is MERGE_OVERLAY) and the green / gray legend */
   mergeTileFact: ["SkiResort.Hub.MERGE_TILE[Fact]", "A landmark, signature or recreation building near the trails can serve as a lodge"],
   mergeTileArmed: ["SkiResort.Hub.MERGE_TILE[Armed]", "Outlined buildings can join this ski area as lodges"],
   mergeLegendFits: ["SkiResort.Hub.MERGE_LEGEND[Fits]", "Tier fits"],
@@ -89,6 +89,7 @@ export const HUB_LOC = {
   resortFly: ["SkiResort.Hub.RESORT_FLY", "Fly to the Welcome Sign"],
   /* the selector's caption, the open list's note, and an item's counts when both are 1 (the other forms: HUB_FMT) */
   resortCaption: ["SkiResort.Hub.RESORT_CAPTION", "Ski area"],
+  resortNew: ["SkiResort.Hub.RESORT_NEW", "New ski area"],   // r28: the area list's last row, it places a Welcome Sign
   resortMenuNote: ["SkiResort.Hub.RESORT_MENU_NOTE", "Selecting a sign, a lodge or a station on the map shows its ski area here."],
   resortCountsOne: ["SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge"],
   unlinkedEntry: ["SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area"],
@@ -834,6 +835,7 @@ export const HUB_LOC = {
   dockTowers: ["SkiResort.Hub.DOCK[Towers]", "Towers"],
   dockPerKm: ["SkiResort.Hub.DOCK[PerKm]", "Per km"],
   dockWidth: ["SkiResort.Hub.DOCK[Width]", "Width"],
+  dockType: ["SkiResort.Hub.DOCK[Type]", "Type"],   // r28: the Lifts family's Type row (the chips read LIFT_TYPE)
   dockTarget: ["SkiResort.Hub.DOCK[Target]", "Target"],
   dockFeature: ["SkiResort.Hub.DOCK[Feature]", "Feature"],
   dockTrail: ["SkiResort.Hub.DOCK[Trail]", "Trail"],
@@ -1680,7 +1682,7 @@ export const ASSET_NAME: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
 };
 
 /*
- * The lift-type picker's chips and the Lifts view's type line, by LiftRow.type (LIFT_TYPE_IDS, an unknown id draws no word).
+ * The build dock's Type chips (r28, the Lifts family) and the Lifts view's type line, by LiftRow.type (LIFT_TYPE_IDS, an unknown id draws no word).
  * Sentence case like RUN_TYPE.
  */
 export const LIFT_TYPE: Readonly<Record<string, LocEntry>> = {
@@ -1711,16 +1713,13 @@ export const LODGE_TIER: Readonly<Partial<Record<BuildItemId, LocEntry>>> = {
   lodgeGrand: ["SkiResort.Hub.LODGE_TIER[lodgeGrand]", "Flagship lodge"],
 };
 
-/* r25 hubbuild: the build half's eight families (hubRules.BUILD_FAMILIES), sentence case: the grid's labels. */
+/* r28 families: the build half's five families (hubRules.BUILD_FAMILIES), sentence case: the grid's labels. */
 export const BUILD_FAMILY_NAME: Readonly<Record<string, LocEntry>> = {
-  chairlift: ["SkiResort.Hub.BUILD_FAMILY[Chairlift]", "Chairlift"],
-  detachable: ["SkiResort.Hub.BUILD_FAMILY[Detachable]", "Detachable"],
-  gondola: ["SkiResort.Hub.BUILD_FAMILY[Gondola]", "Gondola"],
-  tram: ["SkiResort.Hub.BUILD_FAMILY[Tram]", "Tram"],
+  lifts: ["SkiResort.Hub.BUILD_FAMILY[Lifts]", "Lifts"],
   trails: ["SkiResort.Hub.BUILD_FAMILY[Trails]", "Trails"],
   lodges: ["SkiResort.Hub.BUILD_FAMILY[Lodges]", "Lodges"],
   services: ["SkiResort.Hub.BUILD_FAMILY[Services]", "Services"],
-  hazards: ["SkiResort.Hub.BUILD_FAMILY[Hazards]", "Hazards"],
+  safety: ["SkiResort.Hub.BUILD_FAMILY[Safety]", "Safety"],
 };
 /* r25: the status line's key hint words (hubRules.toolKeyHints KeyHint.word): one word after its key cap or mouse glyph. */
 export const KEY_WORD: Readonly<Record<string, LocEntry>> = {
@@ -1757,14 +1756,13 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   base: ["SkiResort.Hub.BUILD_LABEL[Base]", "Base"],
   top: ["SkiResort.Hub.BUILD_LABEL[Top]", "Top"],
   line: ["SkiResort.Hub.BUILD_LABEL[Line]", "Lift line"],
-  sign: ["SkiResort.Hub.BUILD_LABEL[Sign]", "Sign"],
   fence: ["SkiResort.Hub.BUILD_LABEL[Fence]", "Fence"],
   lodge: ["SkiResort.Hub.BUILD_LABEL[Lodge]", "Lodge"],
   depot: ["SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot"],
   school: ["SkiResort.Hub.BUILD_LABEL[School]", "School"],
   patrolHut: ["SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut"],
   patrolHQ: ["SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ"],
-  shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"],   // r25: the Hazards family's ONE shed tile
+  shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"],   // r25: the Safety family's ONE shed tile
   snowShed08: ["SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m"],   // r25: the dock's Width chips (the class widths of the asset names)
   snowShed16: ["SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m"],
   snowShed24: ["SkiResort.Hub.BUILD_LABEL[Shed24]", "24 m"],
@@ -1772,10 +1770,10 @@ export const BUILD_LABEL: Readonly<Record<string, LocEntry>> = {
   run0: ["SkiResort.Hub.BUILD_LABEL[Groomed]", "Trail"],
   run1: ["SkiResort.Hub.BUILD_LABEL[Snowmaking]", "Snowmaking"],
   run2: ["SkiResort.Hub.BUILD_LABEL[Night]", "Night"],
-  // r25: the Trails family's tool tiles (buildItems.ts TOOL_TILE_GLYPH)
-  bowl: ["SkiResort.Hub.BUILD_LABEL[Bowl]", "Bowl"],
+  // the tool tiles (buildItems.ts TOOL_TILE_GLYPH): Trees and Planner in Trails, Merge in Lodges (r28)
   trees: ["SkiResort.Hub.BUILD_LABEL[Trees]", "Trees"],
   planner: ["SkiResort.Hub.BUILD_LABEL[Planner]", "Planner"],
+  merge: ["SkiResort.Hub.BUILD_LABEL[Merge]", "Merge"],
 };
 
 /* Band names (the drawing tooltip's keys), index = band 0..4. */

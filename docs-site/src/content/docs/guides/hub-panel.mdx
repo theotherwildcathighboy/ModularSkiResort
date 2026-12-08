@@ -15,10 +15,10 @@ The **Ski Resort hub** is the mod's single panel.
 
 ## Frame
 
-- **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. Pen: rename (an empty name restores the default). Info button: [Symbols](#hub-symbols). Runs and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
+- **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. Its last row, **New ski area**, places another Welcome Sign. Pen: rename (an empty name restores the default). Info button: [Symbols](#hub-symbols). Runs and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
 - **Status line:** *Open* (every run is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. *≈* marks estimated snow. Tooltip: run counts by state, whether the snow is measured or estimated, and the snow report. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
 - **Problem line:** the worst problem (*Lodge or school: road required*), with a button for the rest. Hover: why it matters, and for a missing lodge, stopped lodges or low efficiency, the attraction score once it is fixed. Click: fly to the cause. See [Troubleshooting](/guides/troubleshooting/).
-- **Tiles:** Attraction, Runs open, Lifts, Guests, Finances, History. Each opens its view.
+- **Tiles:** Attraction, Trails, Lifts, Guests, Finances, History. Each opens its view.
 - **Start card:** while the city has no Welcome Sign. Replaces all content with the four steps to a first resort. Step 2 names the lift's low-voltage power.
 - **Snow report:** a card beside the game's panel of a selected Welcome Sign, and in the status tooltip. It has two columns, **Summit** and **Base**: the highest and lowest point of the runs. Rows: temperature, snow depth, new snow in the last 24 hours, and the snowfall of this season.
 
@@ -36,12 +36,12 @@ Ski area score on the game's attraction scale, **0** to **200** (a landmark is *
 - **Off-season:** *Lodges closed for the off-season: N* while the resort keeps its lodges closed. Not a problem.
 - **Sync resort:** an update can change how resort objects should look. Then a *Sync resort (N)* button lists the objects of this ski area that are out of date. Rings mark them on the map while the card is open. Uncheck an object to leave it for now, or click **Keep as is** to keep it for good. Sync is free and has no undo.
 
-## Runs
+## Trails
 
-Per run: a state dot, the difficulty (in the grading of option **Run grading**), the name, lift service (**↑** column), length and drop.
+Per trail: a state dot, the difficulty (in the grading of option **Run grading**), the name, lift service (**↑** column), length and drop.
 
-- **Row click:** fly to the run and show its feature rows (Groomed, Snow guns, Lights) above the list. A cat track's trash button is there too.
-- **Reshape:** the button on the selected run opens the Run tool, which moves the corners of any run on the map. Reshaping costs nothing more.
+- **Row click:** fly to the trail and show its feature rows (Groomed, Snow guns, Lights) above the list. A cat track's trash button is there too.
+- **Edit:** the button on the selected trail opens the trail tool at it. A larger trail pays the difference. A smaller one gets nothing back until it is deleted.
 - **Also here:** the **Piste map** switch, the tree rows while the Tree tool is on, and the Resort Planner's rows and lift list ([Resort Planner](/guides/runs-and-snow/#resort-planner)).
 
 ## Lifts
@@ -88,15 +88,16 @@ Guests, finances and attraction per month.
 
 ## Build Strip
 
-Eight family buttons in two rows of four hold every tool: **Chairlift**, **Detachable**, **Gondola** and **Tram**, then **Trails**, **Lodges**, **Services** and **Hazards**. Under them are a row of tiles and a status line. A family click shows that family's tiles. A click on the open family closes the strip. The strip keeps one height in every family and while a tool is in use, and it never scrolls.
+Five family buttons in one row hold every tool: **Lifts**, **Trails**, **Lodges**, **Services** and **Safety**. Under them are a row of tiles and a status line. A family click shows that family's tiles. A click on the open family closes the strip. The strip keeps one height in every family and while a tool is in use, and it never scrolls.
 
-- **Lift families:** one per lift type. Tiles: Base (the base station), Top (the top station), Lift line (the lift tool, **Ctrl+Shift+L**). Tile icons: <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> <Icon name="lift-detachable" alt="Detachable lift icon" /> <Icon name="lift-gondola" alt="Gondola icon" /> <Icon name="lift-tram" alt="Aerial tram icon" />
-- **Trails:** tiles Trail (the trail tool, **Ctrl+Shift+T**), Bowl, Cat track (**Ctrl+Shift+K**, [Cat Track Tool](/guides/runs-and-snow/#cat-track-tool)) and Trees (the tree tool, [Glades](/guides/runs-and-snow/#glades)). Then Planner (the [Resort Planner](/guides/runs-and-snow/#resort-planner)) and Fence (the Safety Net Fence, decorative orange netting). The fence is in the hub only, not in the game's toolbar. The **Trail map** button is in the header. Tile icons: <Icon name="run-groomed" alt="Run icon" /> <Icon name="run-cat-track" alt="Cat track icon" />
-- **Lodges:** the Welcome Sign (*Sign*) and the five lodges. **Services:** the Ski Bus Depot, the Ski School and the two patrol buildings. **Hazards:** the snow shed, one tile. Its **Width** option picks 8, 16 or 24 m. A family is grayed out while it has nothing to build.
+- **Lifts:** tiles Base (the base station), Top (the top station) and Lift line (the lift tool, **Ctrl+Shift+L**). Their **Type** option picks Fixed-grip, Detachable, Gondola or Tram. The tiles keep the type last used. While a line is drawn, the type is the base station's. Tile icons: <Icon name="lift-fixed-grip" alt="Fixed-grip lift icon" /> <Icon name="lift-detachable" alt="Detachable lift icon" /> <Icon name="lift-gondola" alt="Gondola icon" /> <Icon name="lift-tram" alt="Aerial tram icon" />
+- **Trails:** tiles Trail (the trail tool, **Ctrl+Shift+T**), Cat track (**Ctrl+Shift+K**, [Cat Track Tool](/guides/runs-and-snow/#cat-track-tool)), Trees (the tree tool, [Glades](/guides/runs-and-snow/#glades)) and Planner (the [Resort Planner](/guides/runs-and-snow/#resort-planner)). The **Trail map** button is in the header. Tile icons: <Icon name="run-groomed" alt="Run icon" /> <Icon name="run-cat-track" alt="Cat track icon" />
+- **Lodges:** the five lodges and **Merge** ([Merged Buildings](/guides/lodges-school-patrol/#merged-buildings)). **Services:** the Ski Bus Depot and the Ski School. **Safety:** the two patrol buildings, the snow shed and the Fence. The snow shed is one tile: its **Width** option picks 8, 16 or 24 m. The Fence is the Safety Net Fence, decorative orange netting. It is in the hub only, not in the game's toolbar. A family is grayed out while it has nothing to build.
+- **Welcome Sign:** the Start card's button, or **New ski area** in the header's list of ski areas.
 - **Tool options:** while a tool is in use, its tile and its options take the tiles' place: labeled rows, and **More options** for the rest. The trail tool's options: **Mode** (Trail, Bowl or Park), **Groomed**, **Snowmaking**, **Night lights** and **Signs**. In Park mode, click a groomed trail on the map to build its terrain park features. The Park button in a trail's hub rows does the same.
-- **Status line:** the tile under the pointer, or the keys of the tool in use, as set under Options, Keybindings. At its end: **Slope colors** and **Mergeable buildings** (see [Merged Buildings](/guides/lodges-school-patrol/#merged-buildings)).
+- **Status line:** the tile under the pointer, or the keys of the tool in use, as set under Options, Keybindings. While Merge is on, its green and gray counts. At its end: **Slope colors**.
 - **Padlock:** the tile is not available yet. Click it: the status line gives the reason.
-- **Yellow dot:** one at a time. It marks the tile that solves the first problem on the problem line (with no Welcome Sign: the Sign tile). When that tile is in another family, the dot sits on the family button.
+- **Yellow dot:** one at a time. It marks the tile that solves the first problem on the problem line. When that tile is in another family, the dot sits on the family button.
 
 ## Hub Symbols
 

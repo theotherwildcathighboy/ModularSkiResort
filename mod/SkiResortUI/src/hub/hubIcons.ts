@@ -103,8 +103,8 @@ export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   slope: "Media/Glyphs/Slope.svg",
   lift: glyphLift,
   merge: glyphMerge,
-  bowl: glyphBowl,   // r25: the Bowl tool tile's glyph card (card art pending)
-  shed: glyphShed,   // r25: the Hazards family's glyph card (card art pending)
+  bowl: glyphBowl,   // r25: the Bowl tool tile's glyph card; drawn nowhere since r28 (Bowl is a Mode chip), kept in the glyph set
+  shed: glyphShed,   // r25: the Hazards family's glyph card; drawn nowhere since r28 (Safety shows the Patrol HQ card), kept in the glyph set
 };
 
 /** r25 hubbuild: the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */
