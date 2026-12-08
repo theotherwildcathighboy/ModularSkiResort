@@ -303,6 +303,14 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiSafetyFenceLane]", "Safety Net Fence Lane (part of the fence)" },
                 { "Assets.DESCRIPTION[SkiSafetyFenceLane]", "The netting the safety net fence draws between its posts." },
 
+                // --- Snow sheds (one net per width class; the hub's Build strip is their only menu) --------------------------------
+                { "Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)" },
+                { "Assets.DESCRIPTION[SkiSnowShed08]", "Keeps avalanche debris off the road, track or path under it." },
+                { "Assets.NAME[SkiSnowShed16]", "Snow Shed: Small Road (16 m)" },
+                { "Assets.DESCRIPTION[SkiSnowShed16]", "Keeps avalanche debris off the road, track or path under it." },
+                { "Assets.NAME[SkiSnowShed24]", "Snow Shed: Medium Road (24 m)" },
+                { "Assets.DESCRIPTION[SkiSnowShed24]", "Keeps avalanche debris off the road, track or path under it." },
+
                 // --- Run dressing (deployed; the runs place them along their edges) ---------------------------------------------
                 { "Assets.NAME[SkiSnowGunTowerLow]", "Fan Gun, Tower (Low)" },
                 { "Assets.DESCRIPTION[SkiSnowGunTowerLow]", "A fan gun on a short mast. It blows water and air through a nozzle ring into a mist. Trails with snow guns and cat tracks place it by themselves." },
@@ -2017,6 +2025,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_LABEL[Depot]", "Bus depot" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHut]", "Patrol hut" },
                 { "SkiResort.Hub.BUILD_LABEL[PatrolHQ]", "Patrol HQ" },
+                { "SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m shed" },
+                { "SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m shed" },
+                { "SkiResort.Hub.BUILD_LABEL[Shed24]", "24 m shed" },
                 { "SkiResort.Hub.BUILD_LABEL[Natural]", "Natural" },
                 { "SkiResort.Hub.BUILD_LABEL[Groomed]", "Trail" },
                 { "SkiResort.Hub.BUILD_LABEL[Snowmaking]", "Snowmaking" },

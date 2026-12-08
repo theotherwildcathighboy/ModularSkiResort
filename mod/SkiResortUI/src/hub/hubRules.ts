@@ -591,7 +591,7 @@ export function tabOfKind(kind: string | undefined): BuildTab | null {
   switch (kind) {
     case "station": case "line": return "lifts";
     case "run": case "fence": return "runs";
-    case "sign": case "lodge": case "depot": case "school": case "patrol": return "buildings";
+    case "sign": case "lodge": case "depot": case "school": case "patrol": case "shed": return "buildings";
     default: return null;
   }
 }
@@ -735,7 +735,7 @@ export type BuildingFamily = "lodges" | "services";
 /** The Buildings tab shows one family at a time (one tile row on every tab). The families are the sign and the lodge tiers, or the services
  *  (bus depot, ski school, patrol huts). */
 export function buildingFamily(kind: string | undefined): BuildingFamily {
-  return kind === "depot" || kind === "school" || kind === "patrol" ? "services" : "lodges";
+  return kind === "depot" || kind === "school" || kind === "patrol" || kind === "shed" ? "services" : "lodges";
 }
 
 export function runKindOfItem(id: BuildItemId): RunKind | undefined {

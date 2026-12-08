@@ -43,7 +43,8 @@ namespace SkiResortMod.Systems
         public string Net;           // the net prefab name (SkiSnowShed*)
         public string PortalR;       // the portal looking out, wall at +x
         public string PortalL;       // its mirror (wall on the left looking out); null: PortalR mirrored is not available, PortalR stands
-        public float WidthM;         // the piece width (NetPieceData.m_Width): the lerp between the left and right curves
+        public float WidthM;         // the host class: roads up to this wide fit under; the debris band half width is WidthM / 2
+        public float NetWidthM;      // the piece and net width (NetPieceData.m_Width): the whole structure, fascia to wedge toe, both sides
         public float2[] Roof;        // the roof top across the piece, valley edge first: (x in m from the piece center, y in m above the edge)
     }
 
@@ -79,16 +80,18 @@ namespace SkiResortMod.Systems
 
         /// <summary>The shed width classes: 8 m (path, one track, alley, gravel), 16 m (Small Road, two tracks), 24 m (Medium Road). The roof
         /// falls to the valley (-x) from the wall (+x). Roof = the generator's manifest roof_profile (assets/blender/snow_shed_net.py,
-        /// generation B: 0.1 m inside each roof edge, one tall class, clear 7.0 m); ResortBatch SH-8 checks the shape.</summary>
+        /// generation B: 0.1 m inside each roof edge, one tall class, clear 7.0 m); ResortBatch SH-8 checks the shape. NetWidthM = the manifest
+        /// net_width_m: the game saturates every piece vertex to +-m_Width / 2 (Game.Rendering/BatchMeshHelpers.cs:884, 893), so the piece
+        /// width must hold the whole mesh, wedge included (r24 art pass); the composition is centered on the curve, so it is twice the wider side.</summary>
         public static readonly ShedClass[] Classes =
         {
-            new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL", WidthM = 8f,
+            new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL", WidthM = 8f, NetWidthM = 25.2f,
                             Roof = new[] { new float2(-5.50f, 8.321f), new float2(-3.36f, 8.776f), new float2(-1.22f, 9.231f), new float2(0.92f, 9.686f),
                                            new float2(3.06f, 10.141f), new float2(5.20f, 10.596f) } },
-            new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL", WidthM = 16f,
+            new ShedClass { Net = "SkiSnowShed16", PortalR = "SkiSnowShed16PortalR", PortalL = "SkiSnowShed16PortalL", WidthM = 16f, NetWidthM = 34.9f,
                             Roof = new[] { new float2(-9.60f, 8.518f), new float2(-5.82f, 9.184f), new float2(-2.04f, 9.851f), new float2(1.74f, 10.517f),
                                            new float2(5.52f, 11.184f), new float2(9.30f, 11.850f) } },
-            new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL", WidthM = 24f,
+            new ShedClass { Net = "SkiSnowShed24", PortalR = "SkiSnowShed24PortalR", PortalL = "SkiSnowShed24PortalL", WidthM = 24f, NetWidthM = 44.3f,
                             Roof = new[] { new float2(-13.70f, 8.914f), new float2(-8.26f, 9.679f), new float2(-2.82f, 10.443f), new float2(2.62f, 11.208f),
                                            new float2(8.06f, 11.972f), new float2(13.50f, 12.737f) } },
         };

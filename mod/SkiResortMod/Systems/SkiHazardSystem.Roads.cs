@@ -229,7 +229,9 @@ namespace SkiResortMod.Systems
                     var spine = new float3[n];
                     for (int j = 0; j < n; j++)
                         spine[j] = MathUtils.Position(sc.m_Bezier, j / (float)(n - 1));
-                    sheds.Add(new ShedBand { Spine = spine, Half = data.m_Width * 0.5f });
+                    // the band is the covered host width, not the net width (r24: the net now spans the wedge too, up to 44 m)
+                    ShedClass cls = SnowShedRules.ClassOf(m_Prefabs.GetPrefabName(pr.m_Prefab));
+                    sheds.Add(new ShedBand { Spine = spine, Half = cls != null ? cls.WidthM * 0.5f : data.m_Width * 0.5f });
                 }
             }
             finally

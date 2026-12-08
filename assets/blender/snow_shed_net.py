@@ -68,11 +68,20 @@ SEG = 4.0               # lengthwise cut: the piece bends on a curve
 OVERLAP = 0.3           # frame members run this far into the beam / slab / wall
 FRAME_SPACING = 6.0     # NetPieceObjects m_Spacing (proposal)
 SS.CLEAR = CLEAR        # snow_shed.section reads it for the rib check
+# The backfill wedge. A net piece cannot reach past its own width: BatchMeshHelpers.cs:884 / 893 (1.7.0f1) maps every piece vertex to
+# x / composition width + 0.5 and saturates it, so all geometry outside +-width/2 is squashed onto the edge's side line (the r24 art
+# pass: the 35 deg wedge stood as a dark vertical face, the rib ends showed as white teeth, the roof was cut short on both sides, and the
+# portal wing stood 0.5 m off the squashed wall: the see-through slit). The net width is now the whole structure (NET_WIDTH below), and
+# the wedge is steeper (60 deg, a reinforced fill) so that width stays modest: 24 m class 44.3 m instead of 69 m at 35 deg.
+BERM_DEG = 60.0
+SS.BERM_DEG = BERM_DEG  # snow_shed.section reads it (x_bskirt, x_wtoe, the wing wall)
+RIB_INTO_WALL = 0.05    # the rib dies into the back wall: 5 cm past its inner face (was 0.3 m: the r24 teeth)
 CLASSES = {
-    # the 16 / 24 classes keep the r22 S / M members; the new 8 m class (path, one track, alley, gravel) is lighter
-    "08": dict(road=8.0, col=0.6, wall_t=0.8, rib=(0.5, 0.7), edge_h=1.3, roof=12.0),
-    "16": dict(SS.CLASSES["S"]),
-    "24": dict(SS.CLASSES["M"]),
+    # the 16 / 24 classes keep the r22 S / M members; the new 8 m class (path, one track, alley, gravel) is lighter. Ribs are shallower
+    # than r22 (the owner's r24 note: the staircase of rib undersides read busy from road level): 0.45 / 0.55 / 0.7 m below the slab.
+    "08": dict(road=8.0, col=0.6, wall_t=0.8, rib=(0.5, 0.45), edge_h=1.3, roof=12.0),
+    "16": dict(SS.CLASSES["S"], rib=(0.6, 0.55)),
+    "24": dict(SS.CLASSES["M"], rib=(0.7, 0.7)),
 }
 SS.CLASSES.update(CLASSES)
 CAPS = {"Piece": {"08": 1300, "16": 1700, "24": 2000}, "Frame": 120, "Portal": 250}   # proposed LOD0 caps (new family)
@@ -86,6 +95,20 @@ STRIP = 256
 U_T, U_PPM = 2.0, 120.0           # across: 2 m in 240 px
 V_T, V_PPM = 8.0, 128.0           # along: 8 m in 1024 px (tiling ratio 1/8 per m)
 STRIPS = {"conc": 0, "foot": 256, "drip": 512, "earth": 768}
+# One concrete for piece, frames and portals: the lodges' concrete (Concrete034 x 0.58 linear, cs2_bldg "concrete": mean 0.565, neutral
+# gray; one architect, one palette), not the r22 pale warm (0.62, 0.61, 0.58) that read near-white in game. Calmer than r22: the scan's
+# own luminance swing is halved toward the mean, and the foot / drip bands are subtle (the owner's r24 note: two textures on one wall).
+CONC_SRGB = (0.565, 0.565, 0.56)
+SS.CONC_SRGB = CONC_SRGB
+CONC_CALM = 0.5         # albedo deviation from the mean kept (1 = the r22 swatch)
+FOOT_DARK = 0.10        # road spray at the wall foot (r22 0.30)
+DRIP_DARK = 0.06        # under the valley roof edge (r22 0.16)
+# The earth roof and wedge: the in-game grass next to the shed (slot r24 art pass, d-plan photo, 12:30: terrain (0.239, 0.273, 0.209)
+# against the B roof (0.347, 0.342, 0.264), the same sun; the B albedo scaled by that ratio in linear light). Fine detail only (8 cm to
+# 0.9 m): nothing at or above the 2 m across period or the 8 m along period, so no stripes and no visible repeat from the game camera.
+EARTH_SRGB = (0.245, 0.271, 0.201)
+EARTH_DRY_SRGB = (0.268, 0.262, 0.205)   # small drier patches, the same lightness
+EARTH_SMOOTH = 0.10
 
 
 def prefab_name(cls, part):
@@ -181,6 +204,24 @@ def section(cls):
     return SS.section(cls)
 
 
+def net_width(s):
+    """The net (composition) width: the piece spans x = xe0 (valley fascia) .. x_bskirt (wedge toe), and the game centers the
+    composition on the edge curve, so the width is twice the larger side, rounded up to 0.1 m. NetPieceData.m_Width and the
+    NetGeometry width of the forged SkiSnowShed nets carry this value (surgery); the host road's own width stays in host_width_m."""
+    return math.ceil(2.0 * max(abs(s["xe0"]), abs(s["x_bskirt"])) * 10.0 - 1e-6) / 10.0
+
+
+def width_check(obj, s):
+    """Every piece vertex must lie inside +-net_width / 2: BatchMeshHelpers.cs:884 / 893 (1.7.0f1) saturates the normalized x, and
+    a vertex outside is squashed onto the side line (the r24 wedge, teeth and slit)."""
+    W = net_width(s)
+    g = bl_to_game(np.array([v.co[:] for v in obj.data.vertices]))
+    lo, hi = float(g[:, 0].min()), float(g[:, 0].max())
+    if lo < -W / 2 - 1e-3 or hi > W / 2 + 1e-3:
+        raise RuntimeError(f"{obj.name}: x {lo:.2f}..{hi:.2f} leaves the net width {W} (+-{W / 2})")
+    return W
+
+
 def _roof(s):
     Qr = (s["cos"], s["sin"], 0.0)                      # across the roof, rising to the wall
     return Qr, (lambda x: x / s["cos"]), (-s["sin"], s["cos"], 0.0), (s["sin"], -s["cos"], 0.0)
@@ -207,6 +248,7 @@ def build_piece(cls):
     return B, s
 
 
+SLEEVE = 1.5  # the portal's shell reaches this far into the shed (covers a skewed or short piece end)
 HIDE = 0.01   # a face that runs on into the edge beam stays 1 cm behind the beam face (coplanar faces render black / z-fight)
 
 
@@ -223,7 +265,7 @@ def _column(B, s, z0, z1, top, part):
 def _rib(B, s, z0, z1, top_over, faces, part):
     rib_d = s["rib"][1]
     zs = SS.zsof
-    xa, xb = s["xei"], s["xw"] + OVERLAP
+    xa, xb = s["xei"], s["xw"] + RIB_INTO_WALL
     prof = [(xa, zs(s, xa) - rib_d), (xb, zs(s, xb) - rib_d), (xb, zs(s, xb) + top_over), (xa, zs(s, xa) + top_over)]
     # the profile in the (x, y) plane at z: s = x, q = y
     if "lo" in faces:
@@ -273,6 +315,16 @@ def build_portal(cls, hand):
     B.rect("wing", (xb, s["zb"] + SS.COPE, 0), GZ, Qb, 0.0, wt, 0.0, (s["zb"] + SS.COPE + SS.SKIRT) / s["bsin"],
            (s["bsin"], s["bcos"], 0.0), "conc")
     B.rect("wing", (xw, 0, 0), GZ, GY, 0.0, wt, -SS.SKIRT, zw_top, NGX, "wall")
+    # the sleeve (r24, the owner's s06 slit): the portal stands upright on the bezier end tangent, but the piece ends where the
+    # edge geometry ends, which can sit skewed or a little short at a curve end or a busy node. A thin shell SLEEVE into the shed,
+    # HIDE behind the piece's own faces, closes that gap: back wall, roof top, wedge and fascia. Where the piece is there, the
+    # piece's faces cover it.
+    z0 = -SLEEVE
+    B.rect("sleeve", (xw + HIDE, 0, 0), GZ, GY, z0, 0.0, -SS.SKIRT, zs(s, xw), NGX, "wall")
+    B.rect("sleeve", (0, zt(s, 0.0) - HIDE, 0), GZ, Qr, z0, 0.0, qr(xe0), qr(xb), up_roof, "earth")
+    B.rect("sleeve", (xb - s["bsin"] * HIDE, s["zb"] - s["bcos"] * HIDE, 0), GZ, Qb, z0, 0.0, 0.0,
+           (s["zb"] + SS.SKIRT) / s["bsin"], (s["bsin"], s["bcos"], 0.0), "earth")
+    B.rect("sleeve", (xe0 + HIDE, s["ztop0"], 0), GZ, NGY, z0, 0.0, 0.0, s["edge_h"], NGX, "drip")
     # the parapet's open end at z = 0 lies inside the pier (xp0..xp1 within xc0..xc1): no cap needed
     return B, s
 
@@ -348,6 +400,9 @@ def _strip_resample(arrs, out_h, out_w):
 
 def concrete_strip(tex_root):
     rgb, sm, nu, nv = SS.concrete_swatch(tex_root)          # rows q (2 m), cols s (2 m), 240 px/m
+    mean = rgb.reshape(-1, 3).mean(axis=0)
+    rgb = mean + (rgb - mean) * CONC_CALM                    # one calm tone (r24): the scan's swing halved
+    rgb = rgb * (np.asarray(CONC_SRGB, np.float32) / mean)    # and its mean on the palette value
     sm = np.broadcast_to(np.asarray(sm, np.float32), nu.shape).copy()
     arrs = [np.tile(a, (1, 4, 1) if a.ndim == 3 else (1, 4)) for a in (rgb, sm, nu, nv)]    # s over 8 m
     arrs = [np.swapaxes(a, 0, 1) for a in arrs]                                          # rows s, cols q
@@ -356,22 +411,21 @@ def concrete_strip(tex_root):
 
 
 def earth_strip(tex_root):
-    base = os.path.join(tex_root, "Rock030", "Rock030_2K-PNG_")
-    col = SS._load(base + "Color.png")[..., :3]
-    nrm = SS._load(base + "NormalGL.png", data=True)[..., :3]
-    h, w = int(2.0 * V_PPM), int(U_T * U_PPM)                # Rock030 grain at 2.0 m
-    col, nrm = _strip_resample([col, nrm], h, w)
-    reps = int(V_T / 2.0)
-    col, nrm = np.tile(col, (reps, 1, 1)), np.tile(nrm, (reps, 1, 1))
-    H, W = int(V_T * V_PPM), w
-    lum = col @ np.array((0.2126, 0.7152, 0.0722), np.float32)
-    rel = lum / max(1e-6, float(lum.mean())) - 1.0
-    patch = PF.periodic_field(H, W, U_T, V_T, 0.4, 3.0, 1.2, SEED + 2)
-    grass = 0.5 * SS._smooth(patch, -0.3, 0.6)[..., None]
-    rgb = np.asarray(SS.EARTH_SRGB, np.float32) * (1 - grass) + np.asarray(SS.GRASS_SRGB, np.float32) * grass
-    mott = PF.periodic_field(H, W, U_T, V_T, 0.15, 1.0, 1.0, SEED + 3)
-    rgb = rgb * (1.0 + 0.22 * rel + 0.03 * mott)[..., None]
-    return rgb, SS.EARTH_SMOOTH + 0.03 * mott, 0.6 * (nrm[..., 0] * 2 - 1), 0.6 * (nrm[..., 1] * 2 - 1)
+    """Procedural grass over earth (r24 art pass; replaces the Rock030 scan, whose 2 m grain tiled into stripes across the roof).
+    Only fine features: tufts 6-25 cm, clumps 25-90 cm and small drier patches 30-90 cm, so no stripe at the 2 m across period and
+    no visible repeat at the 8 m along period from the game camera. The normal comes from the same fine height field."""
+    H, W = int(V_T * V_PPM), int(U_T * U_PPM)
+    tuft = PF.periodic_field(H, W, U_T, V_T, 0.06, 0.25, 0.6, SEED + 11)
+    clump = PF.periodic_field(H, W, U_T, V_T, 0.25, 0.9, 1.0, SEED + 12)
+    dry = 0.6 * SS._smooth(PF.periodic_field(H, W, U_T, V_T, 0.3, 0.9, 1.0, SEED + 13), 0.25, 0.75)[..., None]
+    rgb = np.asarray(EARTH_SRGB, np.float32) * (1 - dry) + np.asarray(EARTH_DRY_SRGB, np.float32) * dry
+    rgb = rgb * (1.0 + 0.10 * tuft + 0.05 * clump)[..., None]
+    h = 0.6 * tuft + 0.4 * clump
+    du = 0.5 * (np.roll(h, -1, 1) - np.roll(h, 1, 1))
+    dv = 0.5 * (np.roll(h, -1, 0) - np.roll(h, 1, 0))
+    k = 1.5
+    return (rgb.astype(np.float32), (EARTH_SMOOTH + 0.03 * tuft).astype(np.float32),
+            np.clip(-k * du, -0.5, 0.5).astype(np.float32), np.clip(-k * dv, -0.5, 0.5).astype(np.float32))
 
 
 def _padu(arr, band):
@@ -381,15 +435,15 @@ def _padu(arr, band):
 
 def paint_sheet(tex_root):
     C = PF.Canvas(A)
-    C.put((0, 0, A, A), np.asarray(SS.CONC_SRGB, np.float32), SS.CONC_SMOOTH, ctl_r=0.0, ctl_g=0.0)
+    C.put((0, 0, A, A), np.asarray(CONC_SRGB, np.float32), SS.CONC_SMOOTH, ctl_r=0.0, ctl_g=0.0)
     rgb, sm, nu, nv = concrete_strip(tex_root)
     H, W = rgb.shape[:2]
     Q_ = (np.arange(W) + 0.5) / U_PPM                      # q (m) along a row
     # foot band: road spray darkens the lower 1.7 m, a ragged top edge that varies along the edge
     rag = PF.periodic_field(H, 1, 1.0, V_T, 0.3, 1.5, 0.8, SEED + 4)[:, 0]
-    fade = 1.0 - SS._smooth(Q_[None, :] + 0.25 * rag[:, None], 0.15, 1.7)
-    foot = rgb * (1.0 - SS.FOOT_DARK * fade)[..., None]
-    foot = foot * (1.0 - fade[..., None] + fade[..., None] * np.asarray(SS.FOOT_TINT, np.float32))
+    fade = 1.0 - SS._smooth(Q_[None, :] + 0.15 * rag[:, None], 0.15, 1.7)
+    foot = rgb * (1.0 - FOOT_DARK * fade)[..., None]
+    foot = foot * (1.0 - 0.4 * fade[..., None] + 0.4 * fade[..., None] * np.asarray(SS.FOOT_TINT, np.float32))
     # drip band: a few soft streaks under the valley roof edge (q = depth under the edge)
     st = PF.periodic_field(H, 1, 1.0, V_T, 0.25, 0.8, 0.6, SEED + 5)[:, 0]   # 2 m period cells at 240 px/m in r22: here 8 m at 128
     ln = PF.periodic_field(H, 1, 1.0, V_T, 0.2, 1.2, 0.8, SEED + 6)[:, 0]
@@ -397,7 +451,7 @@ def paint_sheet(tex_root):
     length = (0.5 + 0.9 * (0.5 + 0.5 * ln))[:, None]
     drip = streak * (1.0 - SS._smooth(Q_[None, :] / length, 0.3, 1.0))
     top = 1.0 - SS._smooth(Q_[None, :], 0.0, 0.35)
-    dk = np.clip(SS.DRIP_DARK * drip + 0.08 * top, 0.0, 0.35)
+    dk = np.clip(DRIP_DARK * drip + 0.04 * top, 0.0, 0.2)
     drip_rgb = rgb * (1.0 - dk)[..., None]
     ert = earth_strip(tex_root)
     for reg, (r, s_, u_, v_), band in (("conc", (rgb, sm, nu, nv), False), ("foot", (foot, sm, nu, nv), True),
@@ -836,6 +890,7 @@ def main(argv=None):
             if part == "Piece":
                 row["tiling_ratio_per_m"] = tiling_check(obj)
                 row["host_width_m"] = s["road"]
+                row["net_width_m"] = width_check(obj, s)
                 row["clear_m"] = round(min(CLEAR, s["rib_low"]), 2)
                 row["roof_deg"] = s["roof"]
                 row["roof_profile"] = roof_profile(s)

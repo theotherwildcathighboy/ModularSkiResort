@@ -84,10 +84,16 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>True for the net kinds whose edges and nodes the button deletes (lift lines, markers, the fence).</summary>
+        /// <summary>True for the net kinds whose edges and nodes the button deletes (lift lines, markers, the fence, the snow sheds).</summary>
         public static bool IsNetKind(CatalogKind kind)
         {
-            return kind == CatalogKind.Line || kind == CatalogKind.Marker || kind == CatalogKind.Fence;
+            return kind == CatalogKind.Line || kind == CatalogKind.Marker || kind == CatalogKind.Fence || kind == CatalogKind.Shed;
+        }
+
+        /// <summary>True for the net kinds counted as fence edges / nodes in the summary line (the fence and the snow sheds).</summary>
+        public static bool IsFenceCount(CatalogKind kind)
+        {
+            return kind == CatalogKind.Fence || kind == CatalogKind.Shed;
         }
 
         /// <summary>A net node's verdict. ourPrefab: its PrefabRef is a target net. owned: it has an Owner (a station's stub, left to

@@ -188,7 +188,7 @@ export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckS
 /** Contract 64: names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
 export const RIDER_LIST_MAX = 4;
 
-/** Build-strip ids: the 26 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
+/** Build-strip ids: the 31 ids of the ONE C# table, SkiCatalog.cs BUILD-ITEMS, in its order. Gate
  *  rule R16 compares the union, this list, BUILD_ITEM_PREFAB and buildItems.ts BUILD_ITEMS / BUILD_GROUPS /
  *  BUILD_ITEM_ICON with that table. C# owns what each id launches and which ids it SENDS. C# does not send a pending prefab
  *  that is not imported, and it does not send any item of a Shuttle lift type. The strip draws
@@ -201,7 +201,8 @@ export type BuildItemId =
   | "baseStationGondola" | "topStationGondola" | "liftGondola"
   | "baseStationTram" | "topStationTram" | "liftTram"
   | "runNatural" | "runGroomed" | "runSnowmaking" | "runNight" | "runCatTrack"
-  | "safetyFence";
+  | "safetyFence"
+  | "snowShed08" | "snowShed16" | "snowShed24";
 export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot",
   "school", "patrolHut", "patrolHQ",
@@ -211,6 +212,7 @@ export const BUILD_ITEM_IDS: readonly BuildItemId[] = [
   "baseStationTram", "topStationTram", "liftTram",
   "runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack",
   "safetyFence",
+  "snowShed08", "snowShed16", "snowShed24",
 ];
 
 /** Display only: the prefab behind each id (rule R16 compares it with the C# table row's Names.X value). */
@@ -243,6 +245,9 @@ export const BUILD_ITEM_PREFAB: Readonly<Record<BuildItemId, string>> = {
   runSnowmaking: "SkiRunSnowmakingA",
   runNight: "SkiRunNightA",
   runCatTrack: "SkiRunCatTrackA",
+  snowShed08: "SkiSnowShed08",
+  snowShed16: "SkiSnowShed16",
+  snowShed24: "SkiSnowShed24",
 };
 
 /** LiftRow.type: C# SkiCatalog.Lifts[i].Id, APPEND ONLY (Lifts[0] = fixedGrip forever). "" = unknown. Display only:

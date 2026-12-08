@@ -11,7 +11,7 @@
 //   SH-7   The strip: rows x columns vertices, every triangle up-facing, the profile height + thickness (edges just on the roof), an inverted
 //          composition mirrors x.
 //   SH-8   The class roofs: x ascending (valley first), falling to the valley, the valley edge at or above RailClearM (one tall class for
-//          rail too), inside the piece width plus the backfill reach.
+//          rail too), inside the net width (NetWidthM: the whole piece, wedge included; BatchMeshHelpers saturates x to +-m_Width / 2).
 //   SH-9   Source gates: the forge runs in OnGameLoadingComplete and replaces both masks (no OR), merge None; the system saves nothing (no
 //          ISerializable, no SaveLayouts); the portals carry LivePath; Mod.cs registers it at Modification4B.
 
@@ -200,10 +200,11 @@ namespace ResortBatch
                     falls &= c.Roof[i + 1].y >= c.Roof[i].y;
                 }
                 foreach (float2 q in c.Roof)
-                    inside &= math.abs(q.x) <= c.WidthM * 0.5f + 8f;
+                    inside &= math.abs(q.x) <= c.NetWidthM * 0.5f;
                 Check(asc && falls, "SH-8", $"{c.Net}: the roof must run valley (low) to wall (high), x ascending");
                 Check(c.Roof[0].y >= RailClearM, "SH-8", $"{c.Net}: the valley edge top {c.Roof[0].y} m is under the rail clearance {RailClearM} m");
-                Check(inside, "SH-8", $"{c.Net}: a roof point lies more than 8 m outside the piece width");
+                Check(inside, "SH-8", $"{c.Net}: a roof point lies outside the net width {c.NetWidthM} m (the game would squash it onto the side line)");
+                Check(c.NetWidthM >= c.WidthM + 2f * 8f, "SH-8", $"{c.Net}: the net width {c.NetWidthM} m must hold the host width plus the wall and the wedge");
             }
         }
 

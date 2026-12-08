@@ -10,8 +10,8 @@
 import { BUILD_ITEM_IDS, RUN_KIND } from "../bindings";
 import type { BuildItem, BuildItemId, RunKind } from "../bindings";
 
-/** C# BuildItemKind (SkiCatalog.cs) in lower camel case: Sign, Lodge, School, Patrol, Station, Line, Run, Fence. */
-export type BuildItemKind = "sign" | "lodge" | "school" | "patrol" | "station" | "line" | "run" | "fence" | "depot";
+/** C# BuildItemKind (SkiCatalog.cs) in lower camel case: Sign, Lodge, School, Patrol, Station, Line, Run, Fence, Depot, Shed. */
+export type BuildItemKind = "sign" | "lodge" | "school" | "patrol" | "station" | "line" | "run" | "fence" | "depot" | "shed";
 
 /** One row of the ONE build-item table, as C# holds it (gate R16 compares row i with C# row i). */
 export interface BuildItemMeta {
@@ -53,6 +53,9 @@ export const BUILD_ITEMS: readonly BuildItemMeta[] = [
   { id: "runNight", kind: "run", liftType: "", runKind: 2 },
   { id: "runCatTrack", kind: "run", liftType: "", runKind: 4 },
   { id: "safetyFence", kind: "fence", liftType: "", runKind: -1 },
+  { id: "snowShed08", kind: "shed", liftType: "", runKind: -1 },
+  { id: "snowShed16", kind: "shed", liftType: "", runKind: -1 },
+  { id: "snowShed24", kind: "shed", liftType: "", runKind: -1 },
 ];
 
 const ICON_SIGN = "assetdb://global/18e4c114588746cdda8369362705a36a"; // SkiResortGateCard.png
@@ -91,13 +94,18 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
   runNight: "assetdb://global/acbe49545a195c954b5d2d3cbe8e68b0", // SkiRunNightACard.png
   runCatTrack: "assetdb://global/731f946165b587fbc604cabe42137d25", // SkiRunCatTrackACard.png
   safetyFence: "assetdb://global/0e897d5b08f9709ec85c012e572319b5", // SkiSafetyFenceCard.png
+  // The snow sheds have no prefab icon (no UIObject: the hub is their only menu), only the Card
+  snowShed08: "assetdb://global/b5af650972607f61e9710f6267f11c6d", // SkiSnowShed08Card.png
+  snowShed16: "assetdb://global/b4d29d968c8c8505ecd320aab619a5c7", // SkiSnowShed16Card.png
+  snowShed24: "assetdb://global/2617c5014cb1bb831639189221fe8172", // SkiSnowShed24Card.png
 };
 
-/** Four groups in build order (gate R16 checks every id appears exactly once). Group 1's lodge tiers and group 3's
+/** The groups in build order (gate R16 checks every id appears exactly once). Group 1's lodge tiers and group 3's
  *  lift types are alternatives (hubRules.pickerSets): the hub draws only the selected one. */
 export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
   ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot"],
   ["school", "patrolHut", "patrolHQ"],
+  ["snowShed08", "snowShed16", "snowShed24"],   // the Buildings tab's safety family: the snow sheds (nets drawn over a road, track or path)
   [
     "baseStation", "topStation", "lift",
     "baseStationDetachable", "topStationDetachable", "liftDetachable",

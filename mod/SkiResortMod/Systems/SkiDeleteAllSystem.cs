@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
                         continue;   // a station's stub edge: vanilla deletes it with the station
                     output.Add(entities[i]);
                     m_DeleteEdges.Add(entities[i]);
-                    counts[(int)(kind == CatalogKind.Fence ? DeleteKind.FenceEdges : DeleteKind.LiftEdges)]++;
+                    counts[(int)(DeleteAllRules.IsFenceCount(kind) ? DeleteKind.FenceEdges : DeleteKind.LiftEdges)]++;
                 }
             }
         }
@@ -338,7 +338,7 @@ namespace SkiResortMod.Systems
                         case DeleteNodeVerdict.Delete:
                             output.Add(node);
                             m_DeleteNodes.Add(node);
-                            counts[(int)(kind == CatalogKind.Fence ? DeleteKind.FenceNodes : DeleteKind.LiftNodes)]++;
+                            counts[(int)(DeleteAllRules.IsFenceCount(kind) ? DeleteKind.FenceNodes : DeleteKind.LiftNodes)]++;
                             break;
                         case DeleteNodeVerdict.KeepShared:
                             counts[(int)DeleteKind.KeptSharedNodes]++;

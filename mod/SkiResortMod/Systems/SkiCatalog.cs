@@ -17,8 +17,9 @@ namespace SkiResortMod.Systems
     public enum StationRole : byte { Base = 0, Top = 1 }
 
     /// <summary>APPEND ONLY.
-    /// Grip = a carrier's grip (the carrier grip round): a sub-object like the carriers, NOT a carrier (no roster, census or count).</summary>
-    public enum CatalogKind : byte { Line = 0, Carrier = 1, Marker = 2, Station = 3, Lodge = 4, Sign = 5, Run = 6, School = 7, Patrol = 8, Fence = 9, Depot = 10, Grip = 11 }
+    /// Grip = a carrier's grip (the carrier grip round): a sub-object like the carriers, NOT a carrier (no roster, census or count).
+    /// Shed = a snow shed net (FencePrefab, one per width class), placed from the hub only.</summary>
+    public enum CatalogKind : byte { Line = 0, Carrier = 1, Marker = 2, Station = 3, Lodge = 4, Sign = 5, Run = 6, School = 7, Patrol = 8, Fence = 9, Depot = 10, Grip = 11, Shed = 12 }
 
     /// <summary>SkiPrefabCatalogSystem's next step for a query (NextAction; LiftBatch CT-10).</summary>
     public enum CatalogAction : byte { Serve = 0, Validate = 1, Resolve = 2 }
@@ -36,7 +37,7 @@ namespace SkiResortMod.Systems
     public enum LodgeRoadRule : byte { Base = 0, Mountain = 1, None = 2, RoadOptional = 3 }
 
     /// <summary>The build strip's item kinds (bindings.ts BuildItemMeta.kind, lower camel). APPEND ONLY.</summary>
-    public enum BuildItemKind : byte { Sign = 0, Lodge = 1, School = 2, Patrol = 3, Station = 4, Line = 5, Run = 6, Fence = 7, Depot = 8 }
+    public enum BuildItemKind : byte { Sign = 0, Lodge = 1, School = 2, Patrol = 3, Station = 4, Line = 5, Run = 6, Fence = 7, Depot = 8, Shed = 9 }
 
     /// <summary>One prefab name of the catalog: the PrefabID (type + name), its hub build item id and its Expected flag.</summary>
     public readonly struct CatalogName
@@ -593,12 +594,14 @@ namespace SkiResortMod.Systems
         public const double LunchSeatRatio = 0.28;
 
         // PrefabID type names. Pure file: no Game reference. SkiPrefabCatalogSystem.OnCreate asserts that each equals
-        // nameof(PowerLinePrefab) / nameof(StaticObjectPrefab) / nameof(BuildingPrefab) / nameof(SurfacePrefab).
+        // nameof(PowerLinePrefab) / nameof(StaticObjectPrefab) / nameof(BuildingPrefab) / nameof(SurfacePrefab) / nameof(NetFencePrefab) /
+        // nameof(FencePrefab).
         public const string TypeLine = "PowerLinePrefab";
         public const string TypeCarrier = "StaticObjectPrefab";
         public const string TypeBuilding = "BuildingPrefab";
         public const string TypeSurface = "SurfacePrefab";
         public const string TypeFence = "NetFencePrefab";
+        public const string TypeShed = "FencePrefab";   // the snow shed nets (Game.Prefabs.FencePrefab, not NetFencePrefab)
 
 
         /// <summary>Every prefab name, once. tools/preflight.ps1 (NAMES) and tests/LiftBatch CatalogTests (CT-8, CT-13) parse the lines
@@ -643,6 +646,9 @@ namespace SkiResortMod.Systems
             public const string RunNight = "SkiRunNightA"; // SurfacePrefab, item runNight
             public const string RunCatTrack = "SkiRunCatTrackA"; // SurfacePrefab, item runCatTrack
             public const string SafetyFence = "SkiSafetyFence"; // NetFencePrefab, item safetyFence
+            public const string SnowShed08 = "SkiSnowShed08"; // FencePrefab, item snowShed08
+            public const string SnowShed16 = "SkiSnowShed16"; // FencePrefab, item snowShed16
+            public const string SnowShed24 = "SkiSnowShed24"; // FencePrefab, item snowShed24
             // NAMES-END
         }
 
@@ -784,6 +790,9 @@ namespace SkiResortMod.Systems
             new BuildItemDef("runNight", Names.RunNight, BuildItemKind.Run, "", 2),
             new BuildItemDef("runCatTrack", Names.RunCatTrack, BuildItemKind.Run, "", 4),
             new BuildItemDef("safetyFence", Names.SafetyFence, BuildItemKind.Fence, "", -1),
+            new BuildItemDef("snowShed08", Names.SnowShed08, BuildItemKind.Shed, "", -1),
+            new BuildItemDef("snowShed16", Names.SnowShed16, BuildItemKind.Shed, "", -1),
+            new BuildItemDef("snowShed24", Names.SnowShed24, BuildItemKind.Shed, "", -1),
             // BUILD-ITEMS-END
         };
 
@@ -1024,7 +1033,13 @@ namespace SkiResortMod.Systems
                     new RunDef(RunKind.CatTrack, Names.RunCatTrack, "runCatTrack"),
                 };
 
-                all = NameList(lifts, MarkerPrefab, stations, lodges, schools, patrols, signs, runs, new[] { Names.SafetyFence }, depots);
+                all = NameList(lifts, MarkerPrefab, stations, lodges, schools, patrols, signs, runs, new[] { Names.SafetyFence }, depots,
+                               new[]
+                               {
+                                   new KeyValuePair<string, string>(Names.SnowShed08, "snowShed08"),
+                                   new KeyValuePair<string, string>(Names.SnowShed16, "snowShed16"),
+                                   new KeyValuePair<string, string>(Names.SnowShed24, "snowShed24"),
+                               });
                 for (int i = 0; i < all.Count; i++)
                 {
                     if (all[i].Expected)
@@ -1139,14 +1154,15 @@ namespace SkiResortMod.Systems
 
         /// <summary>The name list in NAMES-block order. The order is: each lift type's line, then its carriers and its grip, the marker,
         /// the stations, the lodges, the bus depot, the school, the patrol huts (School and Patrol rows sit between the lodges and the
-        /// sign), the sign, the runs. Internal: LiftBatch CT-16 builds its twin's names with it.</summary>
+        /// sign), the sign, the runs, the fence, the snow sheds. Internal: LiftBatch CT-16 builds its twin's names with it.</summary>
         internal static List<CatalogName> NameList(IReadOnlyList<LiftTypeDef> lifts, string marker, IReadOnlyList<StationDef> stations,
                                                    IReadOnlyList<LodgeDef> lodges, IReadOnlyList<SchoolDef> schools,
                                                    IReadOnlyList<PatrolDef> patrols, IReadOnlyList<SignDef> signs,
                                                    IReadOnlyList<RunDef> runs, IReadOnlyList<string> fences = null,
-                                                   IReadOnlyList<DepotDef> depots = null)
+                                                   IReadOnlyList<DepotDef> depots = null,
+                                                   IReadOnlyList<KeyValuePair<string, string>> sheds = null)
         {
-            var all = new List<CatalogName>(32);
+            var all = new List<CatalogName>(40);
             for (int i = 0; i < lifts.Count; i++)
             {
                 LiftTypeDef l = lifts[i];
@@ -1175,6 +1191,9 @@ namespace SkiResortMod.Systems
             // Decor: the safety net fence is a net prefab (drawn like a path) with a hub tile of its own. The item id is "safetyFence"
             for (int i = 0; fences != null && i < fences.Count; i++)
                 all.Add(new CatalogName(fences[i], TypeFence, CatalogKind.Fence, "safetyFence", true));
+            // Snow sheds: one net per width class (Key = prefab, Value = item id), placed from the hub only (no vanilla menu entry)
+            for (int i = 0; sheds != null && i < sheds.Count; i++)
+                all.Add(new CatalogName(sheds[i].Key, TypeShed, CatalogKind.Shed, sheds[i].Value, true));
             return all;
         }
 
@@ -1490,6 +1509,7 @@ namespace SkiResortMod.Systems
                 case BuildItemKind.Run: return name == CatalogKind.Run;
                 case BuildItemKind.Fence: return name == CatalogKind.Fence;
                 case BuildItemKind.Depot: return name == CatalogKind.Depot;
+                case BuildItemKind.Shed: return name == CatalogKind.Shed;
                 default: return false;
             }
         }
@@ -1637,8 +1657,8 @@ namespace SkiResortMod.Systems
             return def != null ? def.BuildItemId : null;
         }
 
-        /// <summary>The PrefabID type of an item kind. Line gives TypeLine, Run gives TypeSurface, Fence gives TypeFence, and every other
-        /// kind gives TypeBuilding.</summary>
+        /// <summary>The PrefabID type of an item kind. Line gives TypeLine, Run gives TypeSurface, Fence gives TypeFence, Shed gives
+        /// TypeShed, and every other kind gives TypeBuilding.</summary>
         public static string TypeNameOf(BuildItemKind kind)
         {
             switch (kind)
@@ -1646,6 +1666,7 @@ namespace SkiResortMod.Systems
                 case BuildItemKind.Line: return TypeLine;
                 case BuildItemKind.Run: return TypeSurface;
                 case BuildItemKind.Fence: return TypeFence;
+                case BuildItemKind.Shed: return TypeShed;
                 default: return TypeBuilding;
             }
         }

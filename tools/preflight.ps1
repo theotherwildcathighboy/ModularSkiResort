@@ -370,7 +370,7 @@ else {
         if ($rel.StartsWith($idRoot + "\", [StringComparison]::OrdinalIgnoreCase)) { $rel = $rel.Substring($idRoot.Length + 1) }
         $key = $nm.Groups[1].Value
         if (-not $roots.ContainsKey($key)) { $roots[$key] = New-Object System.Collections.Generic.List[object] }
-        $roots[$key].Add([pscustomobject]@{ Rel = $rel; Type = $type; Icon = $iconRe.IsMatch($text) })
+        $roots[$key].Add([pscustomobject]@{ Rel = $rel; Type = $type; Icon = $iconRe.IsMatch($text); UI = $text.Contains("|Game.Prefabs.UIObject, Game") })
     }
 
     foreach ($n in $catNames) {
@@ -388,6 +388,12 @@ else {
         foreach ($f in $found) { if ($f.Type -ceq $n.Type) { $hit = $f; break } }
         if ($null -eq $hit) {
             $rows.Add("FAIL  NAMES     ${label}: root type $((($found | ForEach-Object { $_.Type }) -join ', ')) != the catalog's $($n.Type) (the PrefabID type is half the save identity) <- $((($found | ForEach-Object { $_.Rel }) -join ', '))"); $failures++
+            continue
+        }
+        # A hub-only item (no UIObject: no vanilla menu, the snow sheds) carries its hub Card instead: SkiResortIcons\<Name>Card.png + .cid
+        $card = Join-Path $idRoot ("SkiResortIcons\" + $n.Name + "Card.png")
+        if ($n.Item -ne "" -and -not $hit.Icon -and -not $hit.UI -and (Test-Path -LiteralPath $card) -and (Test-Path -LiteralPath ($card + ".cid"))) {
+            $rows.Add("OK    NAMES     $label, item $($n.Item): hub only (no UIObject), Card SkiResortIcons\$($n.Name)Card.png <- $($hit.Rel)")
             continue
         }
         if ($n.Item -ne "" -and -not $hit.Icon) {
