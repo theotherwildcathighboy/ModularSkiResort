@@ -39,6 +39,7 @@ Deterministic: explicit vertices, fixed grids, numpy maps from fixed seeds. No t
 """
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -123,8 +124,9 @@ DRIP_DARK = 0.06        # under the valley roof edge (r22 0.16)
 # The earth roof and wedge: the in-game grass next to the shed (slot r24 art pass, d-plan photo, 12:30: terrain (0.239, 0.273, 0.209)
 # against the B roof (0.347, 0.342, 0.264), the same sun; the B albedo scaled by that ratio in linear light). Fine detail only (8 cm to
 # 0.9 m): nothing at or above the 2 m across period or the 8 m along period, so no stripes and no visible repeat from the game camera.
-EARTH_SRGB = (0.245, 0.271, 0.201)
-EARTH_DRY_SRGB = (0.268, 0.262, 0.205)   # small drier patches, the same lightness
+EARTH_SRGB = (0.255, 0.280, 0.210)      # the terrain grass mean (r24 art pass 3: p3-s08 grass 64 / 78 / 61, roof 61 / 75 / 59)
+EARTH_DRY_SRGB = (0.290, 0.280, 0.215)  # olive-brown drier grass, a step lighter (the light mottles of the vanilla terrain)
+EARTH_DARK_SRGB = (0.175, 0.205, 0.150) # darker, lusher patches
 EARTH_SMOOTH = 0.10
 
 
@@ -155,6 +157,8 @@ class StripMap:
 
     def __init__(self, kind):
         self.kind = kind
+        self.vphase = 0.0       # m added to v (earth only, EarthScatter)
+        self.uflip = False      # mirror u inside the strip (earth only)
 
     def __call__(self, sq, mirror):
         q = [b for _a, b in sq]
@@ -165,12 +169,24 @@ class StripMap:
         x0, ppm = STRIPS[reg] + pad_of(reg), ppm_of(reg)
         uv = []
         for a, b in sq:
-            u = x0 + (b - m * U_T) * ppm
-            v = ((VOFF - a) if mirror else (a + VOFF)) * V_PPM
+            qq = b - m * U_T
+            u = x0 + ((U_T - qq) if self.uflip else qq) * ppm
+            v = (((VOFF - a) if mirror else (a + VOFF)) + self.vphase) * V_PPM
             if not (x0 - 0.01 <= u <= x0 + U_T * ppm + 0.01) or v < -1e-6:
                 raise RuntimeError(f"{self.kind}: uv ({u:.1f}, {v:.1f}) leaves strip {reg}")
             uv.append((u, v))
         return uv
+
+
+def earth_scatter(part, poly):
+    """EarthScatter: a fixed pseudo-random (v phase in m, u mirror) per earth cell (2 m across x SEG along), from the part name and
+    the cell index. v keeps its 1/8 per m slope (the tiling check), only its offset changes, so the texture is continuous inside a
+    cell and the 8 m period no longer lines up from cell to cell."""
+    sc = sum(p[0] for p in poly) / len(poly)
+    qc = sum(p[1] for p in poly) / len(poly)
+    key = f"{part}:{math.floor(sc / SEG)}:{math.floor(qc / U_T)}"
+    h = int.from_bytes(hashlib.md5(key.encode("ascii")).digest()[:4], "little")
+    return (h % 997) / 997.0 * V_T, bool((h >> 12) & 1)
 
 
 class Builder:
@@ -206,6 +222,8 @@ class Builder:
         n0 = len(self.G.faces)
         for b in pieces:
             pts = [to_bl(self._g(tuple(O + S * s_ + Q * q_))) for s_, q_ in b]
+            if kind == "earth":
+                mapper.vphase, mapper.uflip = earth_scatter(part, b)
             self.G.face(pts, list(b), mapper, out_b)
         self.parts[part] = self.parts.get(part, 0) + len(self.G.faces) - n0
 
@@ -428,21 +446,29 @@ def concrete_strip(tex_root):
 
 
 def earth_strip(tex_root):
-    """Procedural grass over earth (r24 art pass; replaces the Rock030 scan, whose 2 m grain tiled into stripes across the roof).
-    Only fine features: tufts 6-25 cm, clumps 25-90 cm and small drier patches 30-90 cm, so no stripe at the 2 m across period and
-    no visible repeat at the 8 m along period from the game camera. The normal comes from the same fine height field."""
+    """Procedural grass over earth (r24 art pass 3, owner: "match, and make it less uniform"). The vanilla terrain next to the shed
+    has the same mean but reads mottled: olive-brown and darker green patches, grain. Here, at two scales inside the 2 x 8 m period:
+    mottles 0.3-1.0 m (value and hue) and patches 0.8-2.0 m (a few dark, a few dry), over grain 6-25 cm. The earth faces take a
+    random 8 m phase and a random mirror per 2 x 4 m cell (EarthScatter), so the patches do not repeat or line up at the game camera.
+    The normal is weak (k 0.8): a strong grain normal drew thin lines along the roof at a grazing angle (p3-s08)."""
     H, W = int(V_T * V_PPM), int(U_T * EARTH_PPM)
-    tuft = PF.periodic_field(H, W, U_T, V_T, 0.06, 0.25, 0.6, SEED + 11)
-    clump = PF.periodic_field(H, W, U_T, V_T, 0.25, 0.9, 1.0, SEED + 12)
-    dry = 0.6 * SS._smooth(PF.periodic_field(H, W, U_T, V_T, 0.3, 0.9, 1.0, SEED + 13), 0.25, 0.75)[..., None]
-    rgb = np.asarray(EARTH_SRGB, np.float32) * (1 - dry) + np.asarray(EARTH_DRY_SRGB, np.float32) * dry
-    rgb = rgb * (1.0 + 0.10 * tuft + 0.05 * clump)[..., None]
-    h = 0.6 * tuft + 0.4 * clump
+    grain = PF.periodic_field(H, W, U_T, V_T, 0.06, 0.25, 0.6, SEED + 11)
+    mottle = PF.periodic_field(H, W, U_T, V_T, 0.3, 1.0, 1.0, SEED + 12)
+    patch = PF.periodic_field(H, W, U_T, V_T, 0.8, 2.0, 1.2, SEED + 13)
+    hue = PF.periodic_field(H, W, U_T, V_T, 0.4, 1.6, 1.0, SEED + 14)
+    dry = (0.15 + 0.45 * SS._smooth(hue, -0.1, 0.6) + 0.35 * SS._smooth(patch, 0.35, 0.75))[..., None]
+    dark = (0.75 * SS._smooth(-patch, 0.35, 0.8))[..., None]
+    base = np.asarray(EARTH_SRGB, np.float32)
+    rgb = base * (1 - dry) + np.asarray(EARTH_DRY_SRGB, np.float32) * dry
+    rgb = rgb * (1 - dark) + np.asarray(EARTH_DARK_SRGB, np.float32) * dark
+    rgb = rgb * (1.0 + 0.09 * mottle + 0.07 * grain)[..., None]
+    rgb = rgb * (base / rgb.reshape(-1, 3).mean(axis=0))      # keep the mean on the terrain value
+    h = 0.6 * grain + 0.4 * mottle
     du = 0.5 * (np.roll(h, -1, 1) - np.roll(h, 1, 1))
     dv = 0.5 * (np.roll(h, -1, 0) - np.roll(h, 1, 0))
-    k = 1.5
-    return (rgb.astype(np.float32), (EARTH_SMOOTH + 0.03 * tuft).astype(np.float32),
-            np.clip(-k * du, -0.5, 0.5).astype(np.float32), np.clip(-k * dv, -0.5, 0.5).astype(np.float32))
+    k = 0.8
+    return (rgb.astype(np.float32), (EARTH_SMOOTH + 0.03 * grain).astype(np.float32),
+            np.clip(-k * du, -0.3, 0.3).astype(np.float32), np.clip(-k * dv, -0.3, 0.3).astype(np.float32))
 
 
 def _padu(arr, band, pad=PAD):
