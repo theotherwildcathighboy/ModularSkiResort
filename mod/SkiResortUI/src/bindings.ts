@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 92;
+export const HUB_CONTRACT = 93;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -368,6 +368,29 @@ export interface DrawRun {
   /** Contract 90 (1.1 T355c): the tool is in park mode (Edit features on a trail); parkPick = the palette index (PARK_PICKS). */
   park: boolean;
   parkPick: number;
+  /** Contract 93 (r25 hubbuild): a new trail gets its signs (FlagSignsOff clear). */
+  signs: boolean;
+  /** Contract 93: park mode before a trail is chosen (the dock's Park mode waits for a click on a groomed trail). park is true too. */
+  parkPicking: boolean;
+  /** Contract 93: the park mode's trail and its name (NULL_ENTITY and "" while picking or off). */
+  parkTrail: Entity;
+  parkTrailName: string;
+}
+
+/** Contract 93 (r25 hubbuild): the player's current key for each of our actions ("Ctrl+Shift+T"; "" = unbound). Keys can be rebound, so the
+ *  build dock's status line prints these, never a default (C# SkiResortHubUISystem.KeyHints.cs, KeyHintRules). */
+export interface KeyHints {
+  trail: string;
+  liftLine: string;
+  build: string;
+  catTrack: string;
+  catDelete: string;
+  skiWay: string;
+  glade: string;
+  gladeDensity: string;
+  gladeTarget: string;
+  planner: string;
+  slope: string;
 }
 
 /** Contract 70 (1.1 T6): RunRow.trailKind and TrailMapTrail.trailKind (C# TrailRules.Trail*). 0 = a 1.0.x run area. */
@@ -1893,6 +1916,7 @@ export const BINDING = {
   lodgeSeats: "lodgeSeats",  // contract 80 (1.1 T345b): seats and people inside per lodge
   runReplaced: "runReplaced",  // contract 32: a re-emitted run's old and new entity
   drawRun: "drawRun",  // contract 33: the Run tile's option row
+  keyHints: "keyHints",  // contract 93 (r25): the player's keys for the build dock's status line
   mergeCard: "mergeCard",  // contract 35: the merge card
   mergedLodges: "mergedLodges",  // contract 35: the merged buildings
   mergeOverlay: "mergeOverlay",  // contract 36: the merge overlay's armed state
@@ -2051,7 +2075,8 @@ export const FALLBACK = {
   lodgeParking: EMPTY_LODGE_PARKING,
   lodgeSeats: EMPTY_LODGE_SEATS,
   runReplaced: { seq: 0, from: NULL_ENTITY, to: NULL_ENTITY } as RunReplaced,
-  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0 } as DrawRun,
+  drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL_ENTITY, parkTrailName: "" } as DrawRun,
+  keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 0 } as MergeOverlayState,
@@ -2125,6 +2150,8 @@ export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<read
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
 /** Contract 33 (70: the Trail tile): the option row (the Runs view shows it while the trail tool is open). */
 export const drawRun$: ValueBinding<DrawRun> = bindValue<DrawRun>(GROUP, BINDING.drawRun, FALLBACK.drawRun);
+/** Contract 93 (r25): the player's keys (the build dock's key hints). Panel only (no Demand). */
+export const keyHints$: ValueBinding<KeyHints> = bindValue<KeyHints>(GROUP, BINDING.keyHints, FALLBACK.keyHints);
 /** City-wide settings and session facts. Panel only. */
 export const city$: ValueBinding<CityStats> = bindValue<CityStats>(GROUP, BINDING.city, FALLBACK.city);
 /** The piste map toggle as C# holds it. Panel only. */
@@ -2202,7 +2229,7 @@ export const hubTriggers = {
   /** Contract 32: Groomed on or off. C# re-emits the run under a new entity (runReplaced). */
   setRunGroomed: (run: Entity, groomed: boolean): void => fire(TRIGGER.setRunGroomed, wire(run), groomed),
   /** Contract 70: the Trail tile's option row, each 0 / 1: "bowl" (the tool's mode), "groomed", "guns", "lights". */
-  setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights" | "parkPick", value: number): void => fire(TRIGGER.setDrawRun, key, value),
+  setDrawRun: (key: "bowl" | "groomed" | "guns" | "lights" | "signs" | "park" | "parkPick", value: number): void => fire(TRIGGER.setDrawRun, key, value),
   /** Tree density level, clamped 1..8 here and again in C#. */
   gladeSetLevel: (level: number): void => fire(TRIGGER.gladeSetLevel, clampGladeLevel(level)),
   /** false = run interior, true = tree line. */

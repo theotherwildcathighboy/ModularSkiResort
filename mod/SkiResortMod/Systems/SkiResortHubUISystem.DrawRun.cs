@@ -7,8 +7,12 @@
 // Snow guns and Lights features as on / off (a trail's props follow the density option, TrailPropRules). They set the kind and flags the
 // tool builds with (TrailStrokeToolSystem.Kind / Flags); a natural trail and a bowl carry no features (TrailRules.FeaturesOf).
 // The retired tiles (runNatural, runSnowmaking, runNight) stay in the catalog table (gate R16) but are not sent.
+// r25 hubbuild (contract 93): the row moved into the hub's build dock and gained Signs (a new trail's FlagSignsOff, on by default as
+// before) and the Park mode's map pick: setDrawRun "park" 1 opens the tool waiting for a groomed trail (TrailStrokeToolSystem.ParkPick.cs),
+// 0 returns to the stroke. The struct carries the pick state and the picked trail (entity and name) for the dock.
 using System;
 using Colossal.UI.Binding;
+using Unity.Entities;
 
 namespace SkiResortMod.Systems
 {
@@ -20,6 +24,10 @@ namespace SkiResortMod.Systems
             public bool Active, Bowl, Groomed, Guns, Lights;
             public bool Park;      // contract 90 (T355c): the tool is in park mode (Edit features); ParkPick = the palette index
             public int ParkPick;
+            public bool Signs;           // contract 93: a new trail gets its signs (FlagSignsOff clear)
+            public bool ParkPicking;     // contract 93: park mode, waiting for a click on a groomed trail
+            public Entity ParkTrail;     // contract 93: the park mode's trail (Entity.Null while picking or off)
+            public string ParkTrailName;
 
             public void Write(IJsonWriter writer)
             {
@@ -38,12 +46,21 @@ namespace SkiResortMod.Systems
                 writer.Write(Park);
                 writer.PropertyName("parkPick");
                 writer.Write(ParkPick);
+                writer.PropertyName("signs");
+                writer.Write(Signs);
+                writer.PropertyName("parkPicking");
+                writer.Write(ParkPicking);
+                writer.PropertyName("parkTrail");
+                UnityWriters.Write(writer, ParkTrail);
+                writer.PropertyName("parkTrailName");
+                writer.Write(ParkTrailName ?? "");
                 writer.TypeEnd();
             }
 
             public bool Equals(HubDrawRun o) =>
                 Active == o.Active && Bowl == o.Bowl && Groomed == o.Groomed && Guns == o.Guns && Lights == o.Lights && Park == o.Park &&
-                ParkPick == o.ParkPick;
+                ParkPick == o.ParkPick && Signs == o.Signs && ParkPicking == o.ParkPicking && ParkTrail == o.ParkTrail &&
+                ParkTrailName == o.ParkTrailName;
             public override bool Equals(object obj) => obj is HubDrawRun o && Equals(o);
             public override int GetHashCode() => (Active ? 1 : 0) | (Bowl ? 2 : 0) | (Groomed ? 4 : 0) | (Guns ? 8 : 0) | (Lights ? 16 : 0);
         }
@@ -51,7 +68,9 @@ namespace SkiResortMod.Systems
         private const string RunItemId = "runGroomed", NaturalItemId = "runNatural";
 
         private ValueBinding<HubDrawRun> m_DrawRunBinding;
-        private bool m_DrawGroomed = true, m_DrawGuns, m_DrawLights, m_DrawBowl;
+        private bool m_DrawGroomed = true, m_DrawGuns, m_DrawLights, m_DrawBowl, m_DrawSigns = true;
+        private Entity m_ParkNameOf = Entity.Null;   // the trail m_ParkName belongs to (RunName walks the run list: once per trail)
+        private string m_ParkName = "";
         private TrailStrokeToolSystem m_TrailTool;
         private TrailSystem m_TrailSystem;
 
@@ -86,6 +105,9 @@ namespace SkiResortMod.Systems
                 flags |= TrailRules.FlagSnowmaking;
             if (m_DrawGroomed && m_DrawLights)
                 flags |= TrailRules.FlagLights;
+            flags &= ~TrailRules.FlagSignsOff;
+            if (!m_DrawSigns)
+                flags |= TrailRules.FlagSignsOff;
             tool.Flags = flags;
         }
 
@@ -114,6 +136,12 @@ namespace SkiResortMod.Systems
             bool active = DrawRowActive;
             if (active)
                 m_DrawBowl = m_TrailTool.AreaMode;   // the toggle key cycles the mode too (TrailHotkeySystem): the row follows the tool
+            Entity parkTrail = active ? m_TrailTool.ParkTarget : Entity.Null;
+            if (parkTrail != m_ParkNameOf)
+            {
+                m_ParkNameOf = parkTrail;
+                m_ParkName = parkTrail == Entity.Null ? "" : RunName(parkTrail);
+            }
             m_DrawRunBinding?.Update(new HubDrawRun
             {
                 Active = active,
@@ -121,13 +149,19 @@ namespace SkiResortMod.Systems
                 Groomed = m_DrawGroomed,
                 Guns = m_DrawGuns,
                 Lights = m_DrawLights,
-                Park = active && m_TrailTool.ParkMode,
+                // r25: the park mode while it waits for its trail pick is park mode too (the dock shows Park lit; bridge pass 2026-12-08)
+                Park = active && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking),
                 ParkPick = TrailTool?.ParkPick ?? 0,
+                Signs = m_DrawSigns,
+                ParkPicking = active && m_TrailTool.ParkPicking,
+                ParkTrail = parkTrail,
+                ParkTrailName = m_ParkName,
             });
         }
 
-        /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights" (the tool builds with them from its next stroke) and "bowl" (the
-        /// tool's mode; switches the open tool).</summary>
+        /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
+        /// (the tool's mode; switches the open tool) and "park" (r25: 1 = the park mode's map pick, opening the tool if needed; 0 = back to the
+        /// stroke).</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
             bool on = value != 0;
@@ -142,6 +176,29 @@ namespace SkiResortMod.Systems
                 case "lights":
                     m_DrawLights = on;
                     break;
+                case "signs":
+                    m_DrawSigns = on;
+                    break;
+                case "park":
+                {
+                    TrailStrokeToolSystem tool = TrailTool;
+                    string why = "hub dock" + SourceSuffix(source);
+                    string r;
+                    if (tool == null)
+                        r = "no trail tool";
+                    else if (on)
+                    {
+                        ApplyDrawToTool();
+                        r = tool.BeginParkPick(why);
+                        m_DrawBowl = false;
+                    }
+                    else
+                        r = TrailToolActive && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking) ? m_TrailTool.ActivateStroke(why) : "not in park mode";
+                    Mod.Log.Info($"Hub [draw] park = {value} -> {r} ({source})");
+                    LastTriggerText = $"setDrawRun {key} {value}: {r}";
+                    PushDrawRun();
+                    return;
+                }
                 case "bowl":
                     m_DrawBowl = on;
                     if (TrailToolActive && m_TrailTool.AreaMode != on)
@@ -163,7 +220,7 @@ namespace SkiResortMod.Systems
                     return;
             }
             ApplyDrawToTool();
-            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {m_DrawGuns}, lights {m_DrawLights}, bowl {m_DrawBowl} ({source})");
+            Mod.Log.Info($"Hub [draw] {key} = {value}: groomed {m_DrawGroomed}, guns {m_DrawGuns}, lights {m_DrawLights}, signs {m_DrawSigns}, bowl {m_DrawBowl} ({source})");
             LastTriggerText = $"setDrawRun {key} {value}";
             PushDrawRun();
         }

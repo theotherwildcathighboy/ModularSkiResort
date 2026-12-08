@@ -203,8 +203,10 @@ namespace SkiResortMod.Systems
             base.OnStartRunning();
             applyMode = ApplyMode.None;
             Entity park = m_ParkOnStart;   // r17: ActivatePark on a tool not yet running (FAIL 3 of test slot 11)
+            bool pick = m_ParkPickOnStart;   // r25: BeginParkPick on a tool not yet running, the same reason
             m_ParkOnStart = Entity.Null;
             Closed();
+            ParkPicking = pick && park == Entity.Null;
             if (park != Entity.Null && m_Trails != null && m_Trails.IsLiveTrail(park))
             {
                 ParkTarget = park;
@@ -357,6 +359,11 @@ namespace SkiResortMod.Systems
             if (AreaMode)
             {
                 UpdateArea(shift, held, pressed, mouse, overWorld);   // the bowl brush (TrailStrokeToolSystem.Area.cs)
+                return;
+            }
+            if (ParkPicking)
+            {
+                UpdateParkPick(pressed);   // r25: the dock's Park mode waits for a groomed trail (TrailStrokeToolSystem.ParkPick.cs)
                 return;
             }
             if (ParkMode)
@@ -804,6 +811,11 @@ namespace SkiResortMod.Systems
             }
             DrawJunctions(buffer, ref hd);
             DrawBowls(buffer, ref hd);
+            if (ParkPicking)
+            {
+                DrawParkPick(buffer, ref hd);   // r25: the trail under the cursor, green when it can be a park
+                return;
+            }
             if (ParkMode)
             {
                 DrawPark(buffer, ref hd);   // T355c: the park mode draws its trail, its features and the candidate only

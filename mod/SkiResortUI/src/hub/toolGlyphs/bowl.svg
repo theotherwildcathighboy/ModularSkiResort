@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+<!-- Modular Ski Resort hub glyph (r25 hubbuild, 2026-12-07). Bowl: a wide open bowl between two ridges. Drawn as a mask (the build dock), so one color: the stylesheet tints it. Our own drawing. -->
+<path d="M2 6 L5 6 C6 13 9 17 12 17 C15 17 18 13 19 6 L22 6 C21 15 17 20 12 20 C7 20 3 15 2 6 Z" fill="rgb(240,251,255)"/>
+</svg>

@@ -9,8 +9,11 @@
  */
 import { BUILD_ITEM_IDS, RUN_KIND } from "../bindings";
 import type { BuildItem, BuildItemId, RunKind } from "../bindings";
+import type { BuildFamily } from "./hubRules";
+import type { ToolGlyphName } from "./hubIcons";
 
-/** C# BuildItemKind (SkiCatalog.cs) in lower camel case: Sign, Lodge, School, Patrol, Station, Line, Run, Fence, Depot, Shed. */
+/** C# BuildItemKind (SkiCatalog.cs) in lower camel case: Sign, Lodge, School, Patrol, Station, Line, Run, Fence, Depot, Shed (the snow
+ *  sheds of r24, which draw in the Hazards family: hubRules.familyOfKind). */
 export type BuildItemKind = "sign" | "lodge" | "school" | "patrol" | "station" | "line" | "run" | "fence" | "depot" | "shed";
 
 /** One row of the ONE build-item table, as C# holds it (gate R16 compares row i with C# row i). */
@@ -105,7 +108,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
 export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
   ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot"],
   ["school", "patrolHut", "patrolHQ"],
-  ["snowShed08", "snowShed16", "snowShed24"],   // the Buildings tab's safety family: the snow sheds (nets drawn over a road, track or path)
+  ["snowShed08", "snowShed16", "snowShed24"],   // the Hazards family: the snow sheds (nets drawn over a road, track or path), ONE tile (hubRules.shedTileId)
   [
     "baseStation", "topStation", "lift",
     "baseStationDetachable", "topStationDetachable", "liftDetachable",
@@ -115,6 +118,29 @@ export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
   ["runNatural", "runGroomed", "runSnowmaking", "runNight", "runCatTrack"],
   ["safetyFence"],   // the Runs tab's decor: the safety net fence (a net prefab drawn like a path)
 ];
+
+/** r25 hubbuild: the icon of each family in the grid (hubRules.BUILD_FAMILIES). The lift families and Trails, Lodges and Services use a
+ *  card of their own items; Hazards has no card yet, so it draws the glyph card (FAMILY_GLYPH). */
+export const FAMILY_ICON: Readonly<Partial<Record<BuildFamily, string>>> = {
+  chairlift: ICON_LINE,
+  detachable: "assetdb://global/8c151f93e6073afda7201f3828902f22", // SkiDetachableLineCard.png
+  gondola: "assetdb://global/07a86bcf6968feffe19b93a5bb5fa472", // SkiGondolaLineCard.png
+  tram: "assetdb://global/3e078fee5f882252a00a10562f1521c8", // SkiTramLineCard.png
+  trails: "assetdb://global/39e0ea0cc6f2afc51df7d862cb4dc483", // SkiRunGroomedACard.png
+  lodges: ICON_LODGE,
+  services: "assetdb://global/67484b450f60a3b395c203af90404157", // SkiSchoolCard.png
+};
+export const FAMILY_GLYPH: Readonly<Partial<Record<BuildFamily, ToolGlyphName>>> = { hazards: "shed" };
+
+/** r25 hubbuild: the Trails family's tool tiles. They are no build items (C# sends none): each maps to an existing trigger. Bowl = the trail
+ *  tool in its bowl mode (setDrawRun bowl 1, then launch runGroomed), Trees = the tree tool (gladeToggle), Planner = the Resort Planner
+ *  (quickRunsToggle). Drawn on the ok panel only (they read non-core bindings). Their cards are glyph cards until card art exists. */
+export type ToolTileId = "bowl" | "trees" | "planner";
+export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { bowl: "bowl", trees: "tree", planner: "planner" };
+
+/** The Trails family's tile order: the build items and the tool tiles, interleaved (a sent id or a tool tile id). Items C# did not send
+ *  are skipped. */
+export const TRAILS_ORDER: readonly (BuildItemId | ToolTileId)[] = ["runGroomed", "bowl", "runCatTrack", "trees", "planner", "safetyFence"];
 
 /** The step number drawn on the lift tiles (stations first, then the line), for every lift type. */
 export const BUILD_STEP: Readonly<Partial<Record<BuildItemId, string>>> = {

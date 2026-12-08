@@ -31,9 +31,16 @@ Notes...
 - Layout versions: Binding 1, TreeMember 2, SeasonPass 1, HistoryMonth 2, MonthInProgress 2, RunPropMember 1, RunPropSettings 1, LodgeNumber 1, TrackSnow 1, RunName 1, MergedLodge 1, TrackPack 2, RulesStamp 1, PassPlan 1, PassArea 1, CustodyVehicle 1, LiftService 1, Trail 1, TrailPoint 1, TrailSnow 1, CoverageRow 1, Converted 1, Ability 1, TrailHazard 1, TrailNumber 1, TrailFeature 1
 - Do not load in older versions: yes
 
+**Hub:**
+- The hub's build strip has eight fixed families: Chairlift, Detachable, Gondola, Tram, Trails, Lodges, Services and Hazards. A click on the open family closes the strip.
+- A running tool shows its options in the build strip as labeled rows. More options holds the rest. The strip keeps one height and never scrolls.
+- The status line shows the running tool's keys as set under Options, Keybindings. The Slope colors and Mergeable buildings toggles sit at its end.
+- In the trail tool's Park mode, click a groomed trail on the map to build its terrain park features.
+- Snow sheds are one tile in the Hazards family. Its Width row picks 8, 16 or 24 m.
+- The safety net fence is now in the hub's Trails family only. It left the Pathways menu of the game's toolbar. Fences already built stay.
 **Trails:**
 - Trails are drawn with a brush stroke: drag along the slope, and Ctrl + mouse wheel sets the width.
-- The trail tool opens with its own key. Set one under Options, Keybindings: it has no default key.
+- The trail tool opens with Ctrl+Shift+T. Options, Keybindings sets another key.
 - A trail costs its build fee by width and length. Deleting it refunds everything it paid.
 - A right click deletes a trail, and Ctrl+Z undoes the last trail change.
 - Delete all ski resort content removes trails too.
@@ -45,7 +52,7 @@ Notes...
 - Trails show their snow: corduroy where groomed, packed snow, an icy glaze, and the ground where the snow is gone.
 - Snow guns and light masts stand along the edges of trails with snowmaking or lights.
 - At night, snow groomers drive the groomed trails and cat tracks.
-- The hub's Run tile is now the Trail tile. Its rows pick a trail or a bowl, groomed or natural, and snow guns and lights. The hub no longer paints runs.
+- The hub's Run tile is now the Trail tile. Its options pick a trail, a bowl or a terrain park, groomed or natural, Snowmaking, Night lights and Signs. The hub no longer paints runs.
 - Pick a trail in the hub to edit it, delete it, groom it, or turn its snow guns and lights on or off.
 - A trail's tooltip names its stretches with snow too thin to ski, and its icy meters.
 - Each groomed or natural trail has a number in its ski area. It stays with the trail through edits and saves. The hub's trail rows and the trail map show it before the name, and Options, Trail numbers turns that off.

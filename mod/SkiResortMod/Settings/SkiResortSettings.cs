@@ -657,9 +657,12 @@ namespace SkiResortMod.Settings
         public ProxyBinding ToggleSlopeOverlayBinding { get; set; }
 
         /// <summary>1.1 T2a: opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
-        /// No default key, as ToggleSlopeOverlay (the default-chord rule): the build-strip tile comes with T5, until then the player
-        /// binds a key in Options.</summary>
-        [SettingsUIKeyboardBinding(ActToggleTrailTool)]
+        /// Default Ctrl+Shift+T (r25 hubbuild). Before r25 it had no default key. Checked against every vanilla binding (1.7.0f1
+        /// resources.assets: T is only the plain camera tilt, Rotate Up, in a with-modifiers composite) and our own defaults (G, L, K,
+        /// D, J, Q, Enter). Matching is by exact chord (ProxyBinding.cs:822-825), so neither clashes. Known mod risk under the strict
+        /// letter rule (EngineNotes/SkiResortSettings.md, Default chords): Traffic and Toggleable Overlays use Ctrl+T, Network Tools
+        /// Shift+T. The settings file keeps only changed keys, so a player who never rebound gets the new default.</summary>
+        [SettingsUIKeyboardBinding(BindingKeyboard.T, ActToggleTrailTool, ctrl: true, shift: true)]
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding ToggleTrailToolBinding { get; set; }
 

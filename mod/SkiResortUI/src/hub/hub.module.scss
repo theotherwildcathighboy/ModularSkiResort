@@ -51,6 +51,9 @@ $tabH: calc(24rem * var(--fontScale));
   --hubPlanSale: rgba(76, 175, 80, 0.45);   // T284: a pass plan month on sale (MonthStrip)
   --hubPlanRise: rgba(255, 196, 70, 0.5);   // T284: a pass plan month that starts a price rise
   --hubKindCatTrack: rgba(110, 200, 120, 1);
+  --hubCardTop: rgba(96, 170, 232, 1);      // r25: the item cards' blue (SkiResortIcons/*Card.png), for the glyph card of a tile without art
+  --hubCardBottom: rgba(38, 104, 178, 1);
+  --hubCardGlyph: rgba(255, 255, 255, 1);
   --hubKindUnknown: rgba(150, 160, 170, 1);
   // 1.1 T6: the trail map (TrailMap.tsx). An SVG attribute cannot read a variable, so trailMapRules.ts MAP_COLOR repeats these and the
   // run ratings above; test-hub-rules T-map.1 checks the copies.
@@ -1315,73 +1318,115 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--lockedColor);
 }
 
-// Contract 6 (Catalog Phase B, code round 2, round-2-contract section 8.5): the PICKER ROW above the tiles, drawn only
-// while the lodge tiers or the lift types offer >= 2 options (BuildStrip.tsx). ONE fixed-height line (never
-// min-height: the tiles below must not move under the mouse while it shows).
-// - One segmented control per set, each as wide as its option count (flex-grow inline), lodge first.
-// - Every chip is flex 1 1 0 / min-width 0. Its label is one nowrap text node that shrinks, then ellipsis (the tile row's own rules).
-// The ONE dot (.buildHintDot) can sit on a chip.
-.pickerRow {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  height: calc(22rem * var(--fontScale));
-  margin-bottom: 4rem;
-}
+// ---- r25 hubbuild (owner pick 2026-12-07, direction C plus B's labeled options): the family grid, the dock, the status line ----------
+// The build half: the 2 x 4 family grid (always drawn on the ok panel), then while open ONE row of the same height that is either the
+// shown family's tiles or the running tool's dock, then the status line with the view toggles at its end. Every open state has the same
+// height (the dock is the tile row's height), so the views above never re-page when a tool starts (T114).
 
-// T31 (2026-10-16): the TAB ROW above the family row (.pickerRow): three top-level tabs, one fixed-height line like the family row
-// (24 tall + 4 margin = the row's whole cost). The family row below is now always drawn, so the footer never changes height
-// with the tab. Tabs reuse .pickerCell / .pickerCellNext. The chosen tab has a heavier accent underline than a family chip.
-// hubui (2026-12-04): vanilla's tabs (index.css .tab_Hrb, game-ui/common/tabs): uppercase, the top corners round, the highlight gradient
-// on the chosen tab (no underline: that is the legacy look). The row stands on a hairline, so the tabs read as the strip's folder tabs.
-.tabRow {
+// The family grid: two rows of four labeled families on a hairline (the old tab row's place and look: the chosen one wears the highlight
+// gradient). Each family is a cs2/ui Button with theme={{ button: famButton }}, $tabH tall (T46).
+.famGrid {
   display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
+  flex-direction: column;
   align-items: stretch;
-  height: $tabH;
+  flex-shrink: 0;
   margin-bottom: 5rem;
+  padding-bottom: 4rem;
   border-bottom-style: solid;
   border-bottom-width: 1rem;
   border-bottom-color: var(--hubEdge);
 }
 
-.tabButton {
+.famRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.famRowNext {
+  margin-top: 2rem;
+}
+
+.famCell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.famCellNext {
+  margin-left: 2rem;
+}
+
+.famButton {
   position: relative;
   display: flex;
   flex-direction: row;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   box-sizing: border-box;
   height: $tabH;
-  padding: 0rem 6rem;
+  padding: 0rem 5rem;
   overflow: hidden;
-  font-size: var(--fontSizeS);
-  text-transform: uppercase;
+  font-size: var(--fontSizeXS);
   color: var(--hubTextDim);
   background-color: var(--sectionBackgroundColor);
-  border-style: solid;
-  border-top-width: 0rem;
-  border-right-width: 0rem;
-  border-bottom-width: 0rem;
-  border-left-width: 0rem;
-  border-top-color: rgba(0, 0, 0, 0);
-  border-right-color: rgba(0, 0, 0, 0);
-  border-bottom-color: rgba(0, 0, 0, 0);
-  border-left-color: rgba(0, 0, 0, 0);
-  border-radius: 0rem;
-  border-top-left-radius: 5rem;
-  border-top-right-radius: 5rem;
+  border-radius: 3rem;
 }
 
-.tabButton:hover {
+.famButton:hover {
   background-color: var(--hoverColorNormal);
 }
 
-// hubui round 2 (critique item 6): the foot of the tab that holds the engaged tool while another tab is shown. Absolute, so the tab's
-// box model stays the chevron's (T300).
-.tabLiveBar {
+.famButton:active {
+  background-color: var(--activeColorNormal);
+}
+
+.famButtonOn,
+.famButtonOn:hover {
+  color: var(--normalTextColor);
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
+// A family without tiles (no item imported yet, the snow sheds before r24): drawn, inert, its icon dimmed (a glyph, so the opacity rule
+// for text does not apply; its label keeps the dim text color).
+.famButtonEmpty,
+.famButtonEmpty:hover {
+  background-color: var(--sectionBackgroundColor);
+}
+
+.famButtonEmpty .famIcon {
+  opacity: 0.38;
+}
+
+.famIcon {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(18rem * var(--fontScale));
+  height: calc(18rem * var(--fontScale));
+  margin-right: 5rem;
+  border-radius: 3rem;
+}
+
+.famLabel {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  line-height: $tabH;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  coh-font-fit-mode: shrink;
+}
+
+// The family that holds the running tool while another family shows (the old tab's live bar).
+.famLiveBar {
   position: absolute;
   left: 6rem;
   right: 6rem;
@@ -1390,81 +1435,364 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--accentColorNormal);
 }
 
-// T246: the strip's open / close chevron at the end of the tab row; the fold glyphs (fit.tsx). T281 (2026-11-20): a 24 rem square,
-// the tab buttons' own height (T262's 20 rem read smaller than the tabs in game), glyph 10 rem. Live while a mode is engaged: it cancels it (T262).
-// T300 (third round, 1.1): the chevron and the tabs are ONE box model. They share the $tabH size token (top of this file) and the same
-// box-sizing, border widths (1 / 1 / 3 / 1, transparent) and radius, so whatever Gameface does to a tab's box it does to the chevron
-// (1.0.4 matched heights only; the game drew the chevron 4 px taller at 3840). test-hub-rules T300 holds the match. Gameface-measured
-// gate: tools/testbridge (B1 report).
-.tabChevronCell {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: $tabH;
-  margin-left: 2rem;
-}
-
-.tabChevron {
+// The glyph card: the cards' blue with a white glyph, for a tile or family without card art yet (Bowl, Trees, Planner, Hazards).
+.glyphCard {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  height: $tabH;
-  padding: 0rem;
-  background-color: var(--sectionBackgroundColor);
-  border-style: solid;
-  border-top-width: 0rem;
-  border-right-width: 0rem;
-  border-bottom-width: 0rem;
-  border-left-width: 0rem;
-  border-top-color: rgba(0, 0, 0, 0);
-  border-right-color: rgba(0, 0, 0, 0);
-  border-bottom-color: rgba(0, 0, 0, 0);
-  border-left-color: rgba(0, 0, 0, 0);
-  border-radius: 0rem;
-  border-top-left-radius: 5rem;
-  border-top-right-radius: 5rem;
+  flex-grow: 0;
+  flex-shrink: 0;
+  border-radius: 4rem;
+  background-image: linear-gradient(var(--hubCardTop), var(--hubCardBottom));
 }
 
-.tabChevron:hover {
+.glyphCardGlyph {
+  width: 66%;
+  height: 66%;
+  background-color: var(--hubCardGlyph);
+}
+
+// The dock: the tile row's place and height while a tool runs. The active tile stays at the left (a click stops the tool), a hairline,
+// then DOCK_ROWS rows of labeled cells (label left, control right; hubRules.dockLayout), the More options fold at the last row's end.
+.dock {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  height: calc(12rem + 44rem * var(--fontScale));
+}
+
+.dockTile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex-grow: 0;
+  flex-shrink: 0;
+  // The width goes in flex-basis: .buildCell's flex-basis 0 beats a plain width (the dock tile measured 4 px in the harness).
+  flex-basis: calc(66rem * var(--fontScale));
+  width: calc(66rem * var(--fontScale));
+}
+
+.dockSep {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 1rem;
+  margin: 4rem 7rem 4rem 7rem;
+  background-color: var(--hubEdge);
+}
+
+.dockOpts {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  align-items: stretch;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.dockRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  height: calc(26rem * var(--fontScale));
+}
+
+.dockCell {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.dockCellWide {
+  flex-grow: 2;
+}
+
+.dockCellNext {
+  margin-left: 10rem;
+}
+
+.dockLabel {
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: 0rem;
+  margin-right: 6rem;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  coh-font-fit-mode: shrink;
+}
+
+.dockControl {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+}
+
+.dockControlFact {
+  flex-grow: 1;
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
+.dockFact {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: auto;
+  min-width: 0rem;
+  font-size: var(--fontSizeXS);
+  color: var(--normalTextColor);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dockFactDim {
+  color: var(--hubTextDim);
+}
+
+// A segmented choice (Mode, Width, Target): text chips, the old picker chips' look. T46: 22 rem.
+.dockChip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 1;
+  box-sizing: border-box;
+  height: calc(22rem * var(--fontScale));
+  min-width: calc(34rem * var(--fontScale));
+  padding: 0rem 6rem;
+  overflow: hidden;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  white-space: nowrap;
+  background-color: var(--sectionBackgroundColor);
+  border-radius: 3rem;
+}
+
+.dockChip:hover {
   background-color: var(--hoverColorNormal);
 }
 
-.tabChevron:active {
+.dockChip:active {
   background-color: var(--activeColorNormal);
 }
 
-.tabChevronGlyph {
-  width: calc(12rem * var(--fontScale));
-  height: calc(12rem * var(--fontScale));
-  background-color: var(--hubTextDim);
-}
-
-.tabButton:active {
-  background-color: var(--activeColorNormal);
-}
-
-.tabButtonOn,
-.tabButtonOn:hover {
+.dockChipOn,
+.dockChipOn:hover {
   color: var(--normalTextColor);
   background-color: rgba(0, 0, 0, 0);
   background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
 }
 
-.tabLabel {
+.dockChipNext {
+  margin-left: 2rem;
+}
+
+// An on / off option: the check box alone (the cell's label names it; DECISIONS 668, a state is never color alone). T46: 22 rem.
+.dockCheck {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: calc(22rem * var(--fontScale));
+  padding: 0rem 4rem 0rem 4rem;
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 3rem;
+}
+
+.dockCheck:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.dockCheck .checkBox {
+  margin-right: 0rem;
+}
+
+// The park palette: vanilla's tool-option icon buttons (index.css .button_yDV). T46: 22 rem.
+.dockGlyphButton {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 1;
+  box-sizing: border-box;
+  width: calc(28rem * var(--fontScale));
+  height: calc(22rem * var(--fontScale));
+  padding: 0rem;
+  background-color: var(--sectionBackgroundColor);
+  border-radius: 3rem;
+}
+
+.dockGlyphButton:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.dockGlyphButtonOn,
+.dockGlyphButtonOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
+.dockGlyph {
+  width: calc(18rem * var(--fontScale));
+  height: calc(18rem * var(--fontScale));
+  background-color: var(--normalTextColor);
+}
+
+// The More options fold (hubRules.dockLayout): a text button at the last shown row's end; lit while its page shows. T46: 22 rem.
+.dockMore {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: calc(22rem * var(--fontScale));
+  margin-left: 10rem;
+  padding: 0rem 6rem;
+  font-size: var(--fontSizeXS);
+  color: var(--normalTextColor);
+  white-space: nowrap;
+  background-color: var(--sectionBackgroundColor);
+  border-radius: 3rem;
+}
+
+.dockMore:hover {
+  background-color: var(--hoverColorNormal);
+}
+
+.dockMoreOn,
+.dockMoreOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
+// The lift tool's step readout (Base > Top > Towers): the steps before the current one dimmed, the current one bold.
+.dockStep {
+  flex-shrink: 0;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  white-space: nowrap;
+}
+
+.dockStepNext {
+  margin-left: 8rem;
+}
+
+.dockStepNow {
+  color: var(--normalTextColor);
+  font-weight: bold;
+}
+
+// The status row: the status line (or the tool's key hints), then the view toggles at its end in every state.
+.buildStatusRow {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-shrink: 0;
+  margin-top: 5rem;
+  height: calc(22rem * var(--fontScale));
+}
+
+.keyHints {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
   flex-grow: 1;
   flex-shrink: 1;
+  flex-basis: 0rem;
   min-width: 0rem;
-  line-height: calc(24rem * var(--fontScale));
-  text-align: center;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
-  coh-font-fit-mode: shrink;
+  font-size: var(--fontSizeXS);
+  color: var(--hubTextDim);
+  white-space: nowrap;
+}
+
+.keyHint {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.keyHintNext {
+  margin-left: 9rem;
+}
+
+// A key cap (vanilla's key hint look): bold key name in a box with a heavier bottom edge.
+.keyCap {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: calc(16rem * var(--fontScale));
+  padding: 0rem 4rem;
+  margin-right: 4rem;
+  font-size: var(--fontSizeXS);
+  font-weight: bold;
+  color: var(--normalTextColor);
+  white-space: nowrap;
+  border-style: solid;
+  border-top-width: 1rem;
+  border-right-width: 1rem;
+  border-bottom-width: 2rem;
+  border-left-width: 1rem;
+  border-top-color: var(--hubEdge);
+  border-right-color: var(--hubEdge);
+  border-bottom-color: var(--hubEdge);
+  border-left-color: var(--hubEdge);
+  border-radius: 3rem;
+}
+
+.keyMouse {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(14rem * var(--fontScale));
+  height: calc(18rem * var(--fontScale));
+  margin-right: 3rem;
+}
+
+.viewToggles {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 6rem;
+  padding-left: 6rem;
+  border-left-style: solid;
+  border-left-width: 1rem;
+  border-left-color: var(--hubEdge);
+}
+
+.viewToggleNext {
+  margin-left: 3rem;
 }
 
 .pickerSet {
@@ -1549,25 +1877,12 @@ $tabH: calc(24rem * var(--fontScale));
 // tool-options): a small icon square, lighter on hover, the highlight gradient while on, the glyph dim while unavailable. The name and the
 // fact are in the tooltip (vanilla's DescriptionTooltip: title, then the description). Same height as a chip, so a row of chips and tools
 // lines up. A set of tools never shrinks; the chips and the spacer take the rest of the row.
-.toolSet {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
-  flex-grow: 0;
-  flex-shrink: 0;
-}
-
 .toolCell {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   flex-grow: 0;
   flex-shrink: 0;
-}
-
-.toolCellNext {
-  margin-left: 3rem;
 }
 
 .toolButton {
@@ -1618,22 +1933,6 @@ $tabH: calc(24rem * var(--fontScale));
 
 .toolButtonOff:hover {
   background-color: var(--sectionBackgroundColor);
-}
-
-// The hairline between the row's choices (chips) and its tools.
-.toolSep {
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 1rem;
-  margin: 3rem 8rem 3rem 8rem;
-  background-color: var(--hubEdge);
-}
-
-.toolSpacer {
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 0rem;
-  min-width: 0rem;
 }
 
 // ---- hub v3: dim text colors ----------------------------------------------------------------------
@@ -3566,10 +3865,12 @@ $tabH: calc(24rem * var(--fontScale));
 // -- build strip footer (design 5.2): two one-string lines -------------------------------------------
 // T246: the 5 rem top margin sits on the line itself (it was on each tone but the locked one, so a locked tile's reason moved the strip).
 .buildStatusLine {
-  flex-shrink: 0;
-  margin-top: 5rem;
-  height: 1.3em;
-  line-height: 130%;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0rem;
+  min-width: 0rem;
+  height: calc(22rem * var(--fontScale));   // r25: the status row's height (.buildStatusRow); the 5 rem top margin moved to the row
+  line-height: calc(22rem * var(--fontScale));
   font-size: var(--fontSizeXS);
   white-space: nowrap;
   overflow: hidden;

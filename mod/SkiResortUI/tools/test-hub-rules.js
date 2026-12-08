@@ -293,50 +293,51 @@ function run(srcDir) {
   eq("T11.7 no city, no field", [null, { tripPlanner: undefined }].map(R.tripPlannerNote), ["none", "none"]);
   eq("T11.8 TRIP_PLANNER_UNKNOWN", BIND.TRIP_PLANNER_UNKNOWN, "?");
 
-  // T12 pickers over the real buildItems.ts BUILD_ITEMS.
   const META = ITEMS.BUILD_ITEMS;
   const sent = (...ids) => ids.map((id) => item({ id }));
+  // T12 (r25 hubbuild) the build half's families over the real buildItems.ts BUILD_ITEMS. The lift-type and lodge-tier choices are gone:
+  // every sent item of a complete lift type is drawn, in its type's family.
   const sorted = (s) => [...s].sort();
   const FG_ONLY = sent("sign", "lodge", "baseStation", "topStation", "lift", "runNatural", "runGroomed", "runSnowmaking", "runNight");
   const DQ = ["baseStationDetachable", "topStationDetachable", "liftDetachable"];
   const GD = ["baseStationGondola", "topStationGondola", "liftGondola"];
-  const NO = R.NO_PICK;
-  eq("T12.1 FG-only city: one option per set (no picker row)", R.pickerSets(FG_ONLY, META), { lodge: ["lodge"], lift: ["fixedGrip"] });
-  eq("T12.2 FG-only city: today's nine tiles", sorted(R.visibleIds(FG_ONLY, META, NO)),
+  eq("T12.2 FG-only city: today's nine tiles", sorted(R.visibleIds(FG_ONLY, META)),
     ["baseStation", "lift", "lodge", "runGroomed", "runNatural", "runNight", "runSnowmaking", "sign", "topStation"]);
   const TWO_LODGES = FG_ONLY.concat(sent("lodgeMid"));
-  eq("T12.3 two tiers sent: lodge set", R.pickerSets(TWO_LODGES, META).lodge, ["lodge", "lodgeMid"]);
-  // Every sent lodge tier is its own Buildings tile. The lodge choice does not filter.
-  eq("T12.4 T114: every sent tier drawn", [R.visibleIds(TWO_LODGES, META, NO).has("lodge"), R.visibleIds(TWO_LODGES, META, NO).has("lodgeMid")], [true, true]);
-  eq("T12.5 T114: a lodge choice hides no tier", [R.visibleIds(TWO_LODGES, META, { lodge: "lodgeMid", lift: "" }).has("lodge"),
-    R.visibleIds(TWO_LODGES, META, { lodge: "lodgeMid", lift: "" }).has("lodgeMid")], [true, true]);
-  const THREE_LODGES = FG_ONLY.concat(sent("lodgeHut", "lodgeGrand"));
-  eq("T12.6 three tiers, table order", R.pickerSets(THREE_LODGES, META).lodge, ["lodge", "lodgeHut", "lodgeGrand"]);
-  eq("T12.7 a chosen tier that disappeared falls back to the first", R.effectiveSelection(R.pickerSets(THREE_LODGES, META), { lodge: "lodgeMid", lift: "gondola" }),
-    { lodge: "lodge", lift: "fixedGrip" });
-  eq("T12.8 effectiveSelection of null", R.effectiveSelection({ lodge: [], lift: ["detachable"] }, null), { lodge: "", lift: "detachable" });
+  eq("T12.4 T114: every sent tier drawn", [R.visibleIds(TWO_LODGES, META).has("lodge"), R.visibleIds(TWO_LODGES, META).has("lodgeMid")], [true, true]);
   const FG_DQ = FG_ONLY.concat(sent(...DQ));
-  eq("T12.9 two lift types", R.pickerSets(FG_DQ, META).lift, ["fixedGrip", "detachable"]);
-  eq("T12.10 detachable chosen: its three tiles, no fixed-grip ones", sorted(R.visibleIds(FG_DQ, META, { lodge: "", lift: "detachable" })),
-    ["baseStationDetachable", "liftDetachable", "lodge", "runGroomed", "runNatural", "runNight", "runSnowmaking", "sign", "topStationDetachable"]);
+  eq("T12.10 two lift types: both drawn, each in its own family", [sorted(R.visibleIds(FG_DQ, META)).filter((x) => /Station|lift/.test(x)),
+    R.familyOfItem("liftDetachable", META), R.familyOfItem("baseStation", META)],
+  [["baseStation", "baseStationDetachable", "lift", "liftDetachable", "topStation", "topStationDetachable"], "detachable", "chairlift"]);
   const HALF_DQ = FG_ONLY.concat(sent("baseStationDetachable", "topStationDetachable"));
-  eq("T12.11 half-imported type (stations, no line) is not offered", R.pickerSets(HALF_DQ, META).lift, ["fixedGrip"]);
-  eq("T12.12 ... and never drawn", [R.visibleIds(HALF_DQ, META, { lodge: "", lift: "detachable" }).has("baseStationDetachable"),
-    R.visibleIds(HALF_DQ, META, { lodge: "", lift: "detachable" }).has("baseStation")], [false, true]);
-  eq("T12.13 three lift types", R.pickerSets(FG_DQ.concat(sent(...GD)), META).lift, ["fixedGrip", "detachable", "gondola"]);
-  eq("T12.14 optionOf", ["lodgeGrand", "liftGondola", "topStation", "sign", "school", "runNight", "bogus", null].map((id) => R.optionOf(id, META)),
-    [{ set: "lodge", value: "lodgeGrand" }, { set: "lift", value: "gondola" }, { set: "lift", value: "fixedGrip" }, null, null, null, null, null]);
-  eq("T12.15 dotTarget: drawn tile", R.dotTarget("topStation", FG_DQ, META, NO), { kind: "tile", id: "topStation" });
-  eq("T12.16 T114: dotTarget on a lodge tier -> its own tile (no lodge chips)", R.dotTarget("lodgeMid", TWO_LODGES, META, NO), { kind: "tile", id: "lodgeMid" });
-  eq("T12.17 dotTarget: fixed-grip item while detachable is chosen -> the fixed-grip chip",
-    R.dotTarget("baseStation", FG_DQ, META, { lodge: "", lift: "detachable" }), { kind: "chip", set: "lift", value: "fixedGrip" });
-  eq("T12.18 dotTarget: nowhere (half-imported, not sent, none)", [R.dotTarget("baseStationDetachable", HALF_DQ, META, NO),
-    R.dotTarget("school", FG_ONLY, META, NO), R.dotTarget(null, FG_ONLY, META, NO), R.dotTarget("runGroomed", FG_ONLY, META, NO)],
-    [null, null, null, { kind: "tile", id: "runGroomed" }]);
-  eq("T12.19 school and patrol huts are not alternatives", sorted(R.visibleIds(FG_ONLY.concat(sent("school", "patrolHut", "patrolHQ")), META, NO)).filter((x) => /school|patrol/.test(x)),
+  eq("T12.11 half-imported type (stations, no line): not complete", sorted(R.completeLiftTypes(HALF_DQ, META)), ["fixedGrip"]);
+  eq("T12.12 ... and never drawn", [R.visibleIds(HALF_DQ, META).has("baseStationDetachable"), R.visibleIds(HALF_DQ, META).has("baseStation")], [false, true]);
+  eq("T12.13 three lift types complete", sorted(R.completeLiftTypes(FG_DQ.concat(sent(...GD)), META)), ["detachable", "fixedGrip", "gondola"]);
+  eq("T12.19 school and patrol huts are all drawn", sorted(R.visibleIds(FG_ONLY.concat(sent("school", "patrolHut", "patrolHQ")), META)).filter((x) => /school|patrol/.test(x)),
     ["patrolHQ", "patrolHut", "school"]);
-  eq("T12.20 unknown ids and junk are ignored", R.pickerSets([null, { id: 7 }, item({ id: "runPowder" })].concat(FG_ONLY), META), { lodge: ["lodge"], lift: ["fixedGrip"] });
-
+  eq("T12.20 unknown ids and junk are ignored", sorted(R.visibleIds([null, { id: 7 }, item({ id: "runPowder" })].concat(FG_ONLY), META)), sorted(R.visibleIds(FG_ONLY, META)));
+  // r25: the family rules (hubRules familyOfKind ... dotFamily)
+  eq("T12.21 the eight families, the grid's order (2 x 4)", [R.BUILD_FAMILIES, R.FAMILY_COLUMNS],
+    [["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"], 4]);
+  eq("T12.22 familyOfKind: runs and the fence -> trails (owner pick), sign and lodges -> lodges, depot / school / patrol -> services, shed -> hazards",
+    ["run", "fence", "sign", "lodge", "depot", "school", "patrol", "shed", "weird", undefined].map((k) => R.familyOfKind(k)),
+    ["trails", "trails", "lodges", "lodges", "services", "services", "services", "hazards", null, null]);
+  eq("T12.23 familyOfKind: stations and lines by lift type; an unknown type has none",
+    [R.familyOfKind("station", "fixedGrip"), R.familyOfKind("line", "detachable"), R.familyOfKind("station", "gondola"), R.familyOfKind("line", "tram"),
+      R.familyOfKind("line", "funicular"), R.familyOfKind("station", "")], ["chairlift", "detachable", "gondola", "tram", null, null]);
+  const famHas = (ids, extra) => sorted(R.familiesWithTiles(R.visibleIds(sent(...ids), META), META, extra));
+  eq("T12.24 familiesWithTiles: drawn items, plus the tool tiles' Trails", [famHas(["sign", "baseStation", "topStation", "lift"], []),
+    famHas(["sign", "baseStation", "topStation", "lift"], ["trails"]), famHas([], [])], [["chairlift", "lodges"], ["chairlift", "lodges", "trails"], []]);
+  const HAS = new Set(["chairlift", "gondola", "trails", "lodges"]);
+  eq("T12.25 familyOfNext: sign / lodge -> lodges, run -> trails, lift -> the first lift family with tiles, done / unlinked -> none",
+    ["sign", "lodge", "run", "lift", "done", "unlinked"].map((n) => R.familyOfNext(n, HAS)), ["lodges", "lodges", "trails", "chairlift", null, null]);
+  eq("T12.26 familyOfNext lift without lift tiles: chairlift", R.familyOfNext("lift", new Set(["trails"])), "chairlift");
+  eq("T12.27 effectiveFamily: remembered with tiles > the NEXT step's > the first with tiles > \"\"",
+    [R.effectiveFamily("gondola", "run", HAS), R.effectiveFamily("tram", "run", HAS), R.effectiveFamily("", "done", HAS), R.effectiveFamily("", "sign", HAS),
+      R.effectiveFamily("hazards", "lift", HAS), R.effectiveFamily("trails", "run", new Set())], ["gondola", "trails", "chairlift", "lodges", "chairlift", ""]);
+  const VIS = R.visibleIds(FG_DQ, META);
+  eq("T12.28 dotFamily: a drawn tile's family; not drawn or none -> null", [R.dotFamily("liftDetachable", VIS, META), R.dotFamily("school", VIS, META),
+    R.dotFamily(null, VIS, META), R.dotFamily("runGroomed", VIS, META)], ["detachable", null, null, "trails"]);
   // T13 price tolerance (C# SkiDayRules.PriceFactor(price, tolerance)). ResortBatch SkiDayTests holds the C# half.
   eq("T13.1 priceFactor(price, tolerance)", [[80, 0], [80, 20], [80, 40], [200, 40], [250, 40], [0, 40], [200, 0]].map(([p, t]) => R.priceFactor(p, t)),
     [0.8, 0.9, 1, 0.4, 0.4, 1, 0.2]);
@@ -398,44 +399,51 @@ function run(srcDir) {
       R.bonusParts({ bonusPct: 0, bonusSizePct: 0, bonusLiftLines: 0, bonusTierPoints: 2, bonusOpenSharePct: 100 }),
       R.bonusParts({ bonusPct: -1, bonusSizePct: -1, bonusLiftLines: -1, bonusTierPoints: -1, bonusOpenSharePct: -1 }), R.bonusParts(null)],
     [{ base: 2, lifts: 0.5, lodges: 0.75, openPct: 90 }, { base: 0, lifts: 0, lodges: 0, openPct: 100 }, null, null]);
-  // The Build strip's three tabs over the real BUILD_ITEMS table.
-  const kindTabs = {};
-  for (const m of META) kindTabs[m.id] = R.tabOfItem(m.id, META);
-  eq("T17.1 every one of the 31 items is on exactly one tab, by kind", [Object.keys(kindTabs).length, Object.values(kindTabs).filter((x) => x === null).length], [31, 0]);
-  eq("T17.2 tab sizes: 12 lifts, 6 runs, 13 buildings", [Object.values(kindTabs).filter((x) => x === "lifts").length, Object.values(kindTabs).filter((x) => x === "runs").length,
-    Object.values(kindTabs).filter((x) => x === "buildings").length], [12, 6, 13]); // the cat track is the fifth run tile, the safety fence the sixth tile of the Runs tab
-  eq("T17.2b the cat track is a run item of kind 4 on the runs tab", [kindTabs.runCatTrack, R.runKindOfItem("runCatTrack"), R.RUN_ITEMS.has("runCatTrack")], ["runs", 4, true]);
-  eq("T17.3a the bus depot: kind depot, Buildings tab, in the lodges' group, no picker chip", [META.find((m) => m.id === "busDepot").kind, kindTabs.busDepot, R.tabOfKind("depot"), R.optionOf("busDepot", META)],
-    ["depot", "buildings", "buildings", null]);
-  eq("T17.3 spot rows", [kindTabs.sign, kindTabs.lodgeGrand, kindTabs.school, kindTabs.patrolHQ, kindTabs.liftTram, kindTabs.topStationGondola, kindTabs.runNight],
-    ["buildings", "buildings", "buildings", "buildings", "lifts", "lifts", "runs"]);
-  // The safety net fence (a net prefab drawn like a path) is a Runs-tab tile of its own kind. It is not a run item and not a lift or a building.
-  eq("T17.3b the safety fence: kind fence, Runs tab, not a run item, its own group, its own style-E icon (SkiSafetyFenceCard.png: the hub card set since T210)",
-    [META.find((m) => m.id === "safetyFence").kind, kindTabs.safetyFence, R.RUN_ITEMS.has("safetyFence"), R.runKindOfItem("safetyFence"), R.tabOfKind("fence"),
+
+  // r25 hubbuild: the build half's eight families over the real BUILD_ITEMS table (the three tabs retired).
+  const kindFams = {};
+  for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
+  const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
+  eq("T17.1 every one of the 31 items is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [31, 0]);
+  eq("T17.2 family sizes: 3 per lift type, 6 trails items, 6 lodges, 4 services, 3 hazards (the r24 snow sheds)",
+    ["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"].map(famCount), [3, 3, 3, 3, 6, 6, 4, 3]);
+  // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
+  // switches the width (BuildDock.vanillaCells: one chip per sent width, a click launches it; labels BUILD_LABEL[snowShedNN]).
+  {
+    const SH = ["snowShed08", "snowShed16", "snowShed24"];
+    const dockS = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+    const stripS = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    const textS = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+    eq("T17.3c the snow sheds: kind shed, Hazards, not a run item, their own build group of three, a Card icon each",
+      [SH.map((id) => [META.find((m) => m.id === id).kind, kindFams[id], R.RUN_ITEMS.has(id)]), R.familyOfKind("shed"),
+        ITEMS.BUILD_GROUPS.filter((g) => g.includes("snowShed08")).map((g) => g.join(",")), new Set(SH.map((id) => ITEMS.BUILD_ITEM_ICON[id])).size],
+      [SH.map(() => ["shed", "hazards", false]), "hazards", [SH.join(",")], 3]);
+    eq("T17.3d ONE shed tile: the running width, else the last started, else 16 m, else the first sent; none sent = none",
+      [R.shedTileId(SH, null, null), R.shedTileId(SH, "snowShed24", "snowShed08"), R.shedTileId(SH, "lodge", "snowShed08"), R.shedTileId(["snowShed08", "snowShed24"], null, ""),
+        R.shedTileId(SH, null, "gone"), R.shedTileId([], "snowShed16", null)],
+      ["snowShed16", "snowShed24", "snowShed08", "snowShed08", "snowShed16", null]);
+    eq("T17.3e the shed tile and its Width row: the strip filters to shedTileId, the dock's Width row has one chip per sibling width that launches it, the chips read the widths",
+      [stripS.includes('(kindOf(e.id) !== "shed" || e.id === shedTile)'), dockS.includes(`cells.push({ key: "width", label: t(HUB_LOC.dockWidth), wide: true`),
+        dockS.includes("siblings.map((s) => ({ key: s.id, label: t(BUILD_LABEL[s.id] ?? labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))"),
+        ['snowShed08: ["SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m"]', 'snowShed16: ["SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m"]', 'snowShed24: ["SkiResort.Hub.BUILD_LABEL[Shed24]", "24 m"]',
+          'shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"]'].every((x) => textS.includes(x))],
+      [true, true, true, true]);
+  }
+  eq("T17.2b the cat track is a run item of kind 4 in Trails", [kindFams.runCatTrack, R.runKindOfItem("runCatTrack"), R.RUN_ITEMS.has("runCatTrack")], ["trails", 4, true]);
+  eq("T17.3a the bus depot: kind depot, Services, in the lodges' build group", [META.find((m) => m.id === "busDepot").kind, kindFams.busDepot, R.familyOfKind("depot"),
+    ITEMS.BUILD_GROUPS[0].includes("busDepot")], ["depot", "services", "services", true]);
+  eq("T17.3 spot rows", [kindFams.sign, kindFams.lodgeGrand, kindFams.school, kindFams.patrolHQ, kindFams.liftTram, kindFams.topStationGondola, kindFams.runNight],
+    ["lodges", "lodges", "services", "services", "tram", "gondola", "trails"]);
+  // The safety net fence (a net prefab drawn like a path) is a Trails tile of its own kind (owner pick 2026-12-07: its home). It is not a run item.
+  eq("T17.3b the safety fence: kind fence, Trails, not a run item, its own group, its own style-E icon (SkiSafetyFenceCard.png: the hub card set since T210)",
+    [META.find((m) => m.id === "safetyFence").kind, kindFams.safetyFence, R.RUN_ITEMS.has("safetyFence"), R.runKindOfItem("safetyFence"), R.familyOfKind("fence"),
       ITEMS.BUILD_GROUPS.filter((g) => g.includes("safetyFence")).map((g) => g.length), ITEMS.BUILD_ITEM_ICON.safetyFence === "assetdb://global/0e897d5b08f9709ec85c012e572319b5",
       R.runToolActive([{ id: "safetyFence", active: true, locked: false, reason: "" }], false)],
-    ["fence", "runs", false, undefined, "runs", [1], true, false]);
-  // The snow sheds (r24): kind shed, Buildings tab, the services (safety) family, one group of their own, a Card icon each.
-  eq("T17.3c the snow sheds: kind shed, Buildings tab, services family, not a run item, their own group of three, a Card icon each",
-    [["snowShed08", "snowShed16", "snowShed24"].map((id) => [META.find((m) => m.id === id).kind, kindTabs[id], R.RUN_ITEMS.has(id)]),
-      R.tabOfKind("shed"), R.buildingFamily("shed"), ITEMS.BUILD_GROUPS.filter((g) => g.includes("snowShed08")).map((g) => g.join(",")),
-      new Set(["snowShed08", "snowShed16", "snowShed24"].map((id) => ITEMS.BUILD_ITEM_ICON[id])).size],
-    [[["shed", "buildings", false], ["shed", "buildings", false], ["shed", "buildings", false]], "buildings", "services",
-      ["snowShed08,snowShed16,snowShed24"], 3]);
-  eq("T17.4 tabOfItem of an unknown id / null", [R.tabOfItem("nope", META), R.tabOfItem(null, META), R.tabOfKind("weird")], [null, null, null]);
-  eq("T17.5 drawnTabs: FG-only city draws all three, table order", R.drawnTabs(R.visibleIds(FG_ONLY, META, NO), META), ["lifts", "runs", "buildings"]);
-  eq("T17.6 drawnTabs: no lift items sent -> no Lifts tab", R.drawnTabs(R.visibleIds(sent("sign", "lodge", "runNatural"), META, NO), META), ["runs", "buildings"]);
-  eq("T17.7 drawnTabs: nothing sent -> none", R.drawnTabs(new Set(), META), []);
-  const ALL3 = ["lifts", "runs", "buildings"];
-  eq("T17.8 effectiveTab: the remembered tab wins while drawn", [R.effectiveTab(ALL3, "runs", "lift"), R.effectiveTab(ALL3, "buildings", "done")], ["runs", "buildings"]);
-  eq("T17.9 effectiveTab: none remembered -> the NEXT step's tab", [R.effectiveTab(ALL3, "", "sign"), R.effectiveTab(ALL3, "", "lodge"), R.effectiveTab(ALL3, "", "lift"),
-    R.effectiveTab(ALL3, "", "run")], ["buildings", "buildings", "lifts", "runs"]);
-  eq("T17.10 effectiveTab: done / unlinked -> the first drawn; a remembered tab that is not drawn falls back", [R.effectiveTab(ALL3, "", "done"),
-    R.effectiveTab(["runs", "buildings"], "lifts", "unlinked"), R.effectiveTab(["runs", "buildings"], "lifts", "lift"), R.effectiveTab([], "runs", "run")], ["lifts", "runs", "runs", ""]);
-  eq("T17.11 tabOfNext", [R.tabOfNext("sign"), R.tabOfNext("unlinked"), R.tabOfNext("lodge"), R.tabOfNext("lift"), R.tabOfNext("run"), R.tabOfNext("done")],
-    ["buildings", null, "buildings", "lifts", "runs", null]);
-  eq("T17.12 tabOfDot: tile, chip, none", [R.tabOfDot({ kind: "tile", id: "runGroomed" }, META), R.tabOfDot({ kind: "chip", set: "lift", value: "gondola" }, META),
-    R.tabOfDot({ kind: "chip", set: "lodge", value: "lodgeMid" }, META), R.tabOfDot(null, META)], ["runs", "lifts", "buildings", null]);
+    ["fence", "trails", false, undefined, "trails", [1], true, false]);
+  eq("T17.4 familyOfItem of an unknown id / null", [R.familyOfItem("nope", META), R.familyOfItem(null, META)], [null, null]);
+  eq("T17.5 the Trails order: Trail, Bowl, Cat track, Trees, Planner, Fence (tool tiles interleaved; no build-item id twice)",
+    [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "bowl", "runCatTrack", "trees", "planner", "safetyFence"], ["bowl", "trees", "planner"]]);
+  eq("T17.6 every family has an icon: a card or a glyph card", R.BUILD_FAMILIES.map((f) => !!ITEMS.FAMILY_ICON[f] !== !!ITEMS.FAMILY_GLYPH[f]), R.BUILD_FAMILIES.map(() => true));
   eq("T14.9 BUILD_ITEMS covers every id once, table order = BUILD_ITEM_IDS", META.map((m) => m.id), BIND.BUILD_ITEM_IDS);
 
   // The Runs-tab follow: a run-making tool (a Build run item, the cat track included, or Quick runs) becoming active selects Runs once.
@@ -590,7 +598,7 @@ function run(srcDir) {
   {
     const rd = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const uses = (src, name) => new RegExp("\\b" + name + "\\[").test(src);
-    const own = ["BuildStrip.tsx", "GuestsView.tsx", "StatusBlock.tsx"].map(rd);
+    const own = ["buildTiles.tsx", "GuestsView.tsx", "StatusBlock.tsx"].map(rd);   // r25: the tile code moved to buildTiles.tsx
     const merged = ["MergeCard.tsx", "MergedFold.tsx", "OverviewView.tsx"].map(rd);
     eq("T23.3 own-lodge views name buildings", own.map((s) => [uses(s, "LODGE_BUILDING"), uses(s, "LODGE_TIER")]),
       own.map(() => [true, false]));
@@ -605,7 +613,7 @@ function run(srcDir) {
   }
   // The Lodge tile names its building. No tile says it joins the sign.
   {
-    const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    const strip = fs.readFileSync(path.join(srcDir, "hub", "buildTiles.tsx"), "utf8");
     const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
     eq("T23.2 building label, upgrade line", [strip.includes("LODGE_BUILDING[id] ?? BUILD_LABEL.lodge"),
       (strip.match(/HUB_LOC\.buildActiveUpgrade/g) || []).length], [true, 0]);
@@ -665,11 +673,12 @@ function run(srcDir) {
     const binds = fs.readFileSync(path.join(srcDir, "bindings.ts"), "utf8");
     eq("T27.1 lift generator: contract 12 or later (13 = T136), liftLine binding + liftLineToggle trigger, toggle on the Lifts tab only in the ok panel",
       [BIND.HUB_CONTRACT >= 12 ? 12 : BIND.HUB_CONTRACT, /liftLine: "liftLine"/.test(binds), /liftLineToggle: "liftLineToggle"/.test(binds), BIND.CORE_NAMES.indexOf("liftLine") < 0,
-        strip.includes("{tab === \"lifts\" && info.liftTool && <LiftToolSet t={t} />}"), strip.includes("onSelect={() => hubTriggers.liftLineToggle()}"),
-        /liftTool: true/.test(strip), !/liftTool: true/.test(strip.slice(strip.indexOf("MISMATCH_FOOTER"), strip.indexOf("MISMATCH_FOOTER") + 160))],
+        // r25: the line tiles open the lift tool; the dock's lift tool tile stops it; the dock data is the ok panel's only
+        strip.includes('return kindOf(e.id) === "line" ? d.keys.liftLine : "";'), strip.includes("onClick: () => hubTriggers.liftLineToggle()"),
+        /liftLine, catDelete:/.test(strip) || /quick, liftLine,/.test(strip), !/dock/.test(strip.slice(strip.indexOf("export const MISMATCH_FOOTER"), strip.indexOf("export const MISMATCH_FOOTER") + 120))],
       [12, true, true, true, true, true, true, true]);
-    eq("T26.8 Buildings tab: no lodge chips, the Lodges / Services family chips; Lifts tile = liftsTile",
-      [/set="lodge"/.test(strip), strip.includes("<FamilySetView family={family}"), tiles.includes("liftsTile(row, l)")], [false, true, true]);
+    eq("T26.8 r25: no lodge chips, the family grid; Lifts tile = liftsTile",
+      [/set="lodge"/.test(strip), strip.includes("<FamilyGrid has={has}"), tiles.includes("liftsTile(row, l)")], [false, true, true]);
   }
 
   // T25 problem 26 (top-level schools on no sign) renders and flies to the school. The school's hints say "goes near the sign", and
@@ -677,7 +686,7 @@ function run(srcDir) {
   eq("T25.1 code 26: variant schoolsNotLinked, click flies to the subject", [BIND.PROBLEM.SchoolsNotLinked, R.problemVariant(P(NUL, 26, 1, { count: 2 })), R.problemClick(P(NUL, 26, 1))],
     [26, "schoolsNotLinked", "sign"]);
   {
-    const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    const strip = fs.readFileSync(path.join(srcDir, "hub", "buildTiles.tsx"), "utf8");
     const status = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
     eq("T25.2 school hints: never the selected-sign hint; active line plain; row 26 drawn with its FMT text and tip",
       // The school's hint is its own BUILD_SHORT[School]. No selected-sign hint exists.
@@ -889,8 +898,10 @@ function run(srcDir) {
   const csDepthCm = (name) => { const m = snowRulesCs.match(new RegExp("const float " + name + " = ([0-9.]+)f;")); return m ? Math.round(parseFloat(m[1]) * 100) : -1; };
   eq("T29.5 hubRules snow bars equal RunSnowRules.cs (SkiableDepthM, KeepDepthM) in cm", [R.SNOW_OPEN_CM, R.SNOW_KEEP_CM], [csDepthCm("SkiableDepthM"), csDepthCm("KeepDepthM")]);
   const stripSrc = read(path.join("hub", "BuildStrip.tsx"));
-  eq("T29.5 the tile tooltip draws the vanilla rows from BUILDING_DRAW (Power / VolumePerMonth / WeightPerMonth / MoneyPerMonth) and the terrain line",
-    ["...drawRows(e.id, t)", "Unit.Power", "Unit.VolumePerMonth", "Unit.WeightPerMonth", "Unit.MoneyPerMonth", "HUB_LOC.terrainSlope", "HUB_LOC.terrainLevel", "HUB_LOC.terrainCut", "t(TERRAIN_LINE[d.terrain])"].map((x) => stripSrc.includes(x)),
+  const buildTilesSrc = read(path.join("hub", "buildTiles.tsx"));
+  const dockSrc = read(path.join("hub", "BuildDock.tsx"));
+  eq("T29.5 the tile tooltip (and the vanilla dock) draws the vanilla rows from BUILDING_DRAW (Power / VolumePerMonth / WeightPerMonth / MoneyPerMonth) and the terrain line",
+    ["...drawFacts(e.id, t)", "Unit.Power", "Unit.VolumePerMonth", "Unit.WeightPerMonth", "Unit.MoneyPerMonth", "HUB_LOC.terrainSlope", "HUB_LOC.terrainLevel", "HUB_LOC.terrainCut", "TERRAIN_LINE[d.terrain]"].map((x) => buildTilesSrc.includes(x)),
     [true, true, true, true, true, true, true, true, true]);
   // T30 the Runs and Lifts views list every row (no pager) and carry listAll, the class the layout test lets scroll.
   const listViews = ["RunsView.tsx", "LiftsView.tsx"].map((v) => read(path.join("hub", v)));
@@ -962,18 +973,20 @@ function run(srcDir) {
     [BIND.BINDING.catTrackDeleteMode, BIND.TRIGGER.setCatTrackDeleteMode, BIND.FALLBACK.catTrackDeleteMode, BIND.HUB_CONTRACT >= 19,
       BIND.CORE_NAMES.indexOf("catTrackDeleteMode") < 0],
     ["catTrackDeleteMode", "setCatTrackDeleteMode", false, true, true]);
-  const ctChip = read(path.join("hub", "CatTrackControls.tsx"));
-  eq("T32.2 the chip sends setCatTrackDeleteMode(!on) from the C# value and lights while on",
-    [ctChip.includes("useValue(catTrackDeleteMode$)"), ctChip.includes("hubTriggers.setCatTrackDeleteMode(!on)"), ctChip.includes("selected={on}"),
-      ctChip.includes("focusKey={FOCUS_DISABLED}")], [true, true, true, true]);
-  eq("T32.3 drawn on the ok panel's Runs tab beside Quick runs, unconditionally there",
-    [stripSrc.includes("{quick && <QuickRunsChip t={t} />}\n        {quick && <CatTrackDeleteChip t={t} />}"), /disabled=/.test(ctChip)], [true, false]);
-  // T32.4 (contract 45, T194) the Ski way chip: the catTrackSkiWay value (off by default, C# owns it) and the setCatTrackSkiWay(bool)
-  // trigger, drawn right after Delete cat tracks.
-  eq("T32.4 Ski way chip: binding, trigger, fallback, sends !on, drawn after Delete cat tracks",
+  // r25 hubbuild: the chips became the cat track dock's Mode (Draw | Ski way | Delete); OkFooter reads C#'s values.
+  eq("T32.2 the dock's Delete mode sends setCatTrackDeleteMode(true), Draw clears both modes, the mode lights from C#'s values",
+    [dockSrc.includes("onSelect: () => hubTriggers.setCatTrackDeleteMode(true)"),
+      dockSrc.includes("if (catDelete) hubTriggers.setCatTrackDeleteMode(false); if (skiWay) hubTriggers.setCatTrackSkiWay(false);"),
+      dockSrc.includes('const mode = catDelete ? "delete" : skiWay ? "skiWay" : "draw";'), dockSrc.includes("focusKey={FOCUS_DISABLED}")], [true, true, true, true]);
+  eq("T32.3 OkFooter reads both values (ok panel only: the mismatch footer has no dock)", [stripSrc.includes("useValue(catTrackDeleteMode$)"),
+    stripSrc.includes("useValue(catTrackSkiWay$)"),
+    /dock/.test(stripSrc.slice(stripSrc.indexOf("export const MISMATCH_FOOTER"), stripSrc.indexOf("export const MISMATCH_FOOTER") + 120))], [true, true, false]);
+  // T32.4 (contract 45, T194) the Ski way mode: the catTrackSkiWay value (off by default, C# owns it) and the setCatTrackSkiWay(bool)
+  // trigger, the dock's chip between Draw and Delete.
+  eq("T32.4 Ski way: binding, trigger, fallback, the dock sends true, drawn between Draw and Delete",
     [BIND.BINDING.catTrackSkiWay, BIND.TRIGGER.setCatTrackSkiWay, BIND.FALLBACK.catTrackSkiWay, BIND.HUB_CONTRACT >= 45,
-      BIND.CORE_NAMES.indexOf("catTrackSkiWay") < 0, ctChip.includes("useValue(catTrackSkiWay$)"), ctChip.includes("hubTriggers.setCatTrackSkiWay(!on)"),
-      stripSrc.includes("{quick && <CatTrackDeleteChip t={t} />}\n        {quick && <CatTrackSkiWayChip t={t} />}")],
+      BIND.CORE_NAMES.indexOf("catTrackSkiWay") < 0, stripSrc.includes("useValue(catTrackSkiWay$)"), dockSrc.includes("onSelect: () => hubTriggers.setCatTrackSkiWay(true)"),
+      dockSrc.indexOf('key: "skiWay"') > dockSrc.indexOf('key: "draw"') && dockSrc.indexOf('key: "delete"') > dockSrc.indexOf('key: "skiWay"')],
     ["catTrackSkiWay", "setCatTrackSkiWay", false, true, true, true, true, true]);
   // T34 hub text states what a player cannot find by trying: no how-to for a road snap, a tool's stop or a plain click (PIPELINE).
   const obvious = /\bsnap\b|like a path|point at a (bar|tile)|click (here |again )?to (stop|close|turn|fly|open|show|list|pick)|^pick (the|a) /i;
@@ -1016,10 +1029,10 @@ function run(srcDir) {
   }
   const propRows = read(path.join("hub", "RunPropControls.tsx"));
   const runsView = read(path.join("hub", "RunsView.tsx"));
-  eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, draw, tree tool, then the picked run)",
+  eq("T35.2 the rows send the two triggers, read C#'s value and are the context area's last choice (Quick runs, the reshaped trail, then the picked run; r25: the draw and tree rows are in the dock)",
     [propRows.includes("hubTriggers.setRunGunSpacing(row.entity, m)"), propRows.includes("hubTriggers.setRunLightSpacing(row.entity, m)"), propRows.includes("row.gunSpacingM"), propRows.includes("row.lightSpacingM"),
       // contract 33: the Run tile's option row takes their place while a run is drawn. T170: not while the picked run is reshaped.
-      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing draw=\{draw\} parkWhy=\{parkWhy\} \/>\s*: draw\.active \? <DrawRunRows draw=\{draw\} \/>\s*: glade\?\.active \? <TreeRows toggle=\{false\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} draw=\{draw\} parkWhy=\{parkWhy\} \/> : null;/.test(runsView)],
+      /quick\?\.active \? <QuickRunsRows \/>\s*: reshaping && focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing draw=\{draw\} parkWhy=\{parkWhy\} \/>\s*: focusedRow \? <RunPropRows key=\{focusedId\} row=\{focusedRow\} editing=\{false\} draw=\{draw\} parkWhy=\{parkWhy\} \/> : null;/.test(runsView)],
     [true, true, true, true, true]);
   // T170 -> 1.1 T6: a trail's Edit opens the trail tool at it (editTrail) and names it; a pick or the tool closing clears it. A 1.0.x run area
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
@@ -1140,11 +1153,14 @@ function run(srcDir) {
       // text buttons: one height
       actionButton: TEXT, segButton: TEXT, startButton: TEXT, treeToolButton: TEXT, areaName: TEXT,
       // icon buttons, tabs, chips, check rows
-      headerButton: "calc(24rem * var(--fontScale))", tabButton: "$tabH", tabChevron: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
+      headerButton: "calc(24rem * var(--fontScale))", famButton: "$tabH", rowPen: "calc(22rem * var(--fontScale))",
       pickerChip: "calc(22rem * var(--fontScale))", toggleAct: "calc(22rem * var(--fontScale))", pagerButton: "calc(20rem * var(--fontScale))",
       monthChip: "calc(22rem * var(--fontScale))",
       // hubui (2026-12-04): the build strip's tool icon buttons, a chip's height so chips and tools share one row
       toolButton: "calc(22rem * var(--fontScale))",
+      // r25 hubbuild: the dock's option chips, check boxes, park palette buttons and the More options fold (the chip height)
+      dockChip: "calc(22rem * var(--fontScale))", dockCheck: "calc(22rem * var(--fontScale))", dockGlyphButton: "calc(22rem * var(--fontScale))",
+      dockMore: "calc(22rem * var(--fontScale))",
       // tiles
       tile: "calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem)",
       buildTile: "calc(12rem + 44rem * var(--fontScale))",
@@ -1158,7 +1174,9 @@ function run(srcDir) {
     const NO_OWN_HEIGHT = new Set([
       "areaNameOpen", "buildTileActive", "buildTileLocked", "buttonOn", "fitText", "foldRow", "foldRowLast", "foldRowOpen", "hiddenKeepSpace", "histSeg",
       "histSegNext", "infoHeader", "lodgeRow", "mergeAction", "monthNow", "monthRise", "monthSale", "monthWinter", "overlayItemOn", "pagerButtonOff", "pagerButtonText", "pickerChipOn", "planRow", "planRowOff",
-      "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tabButtonOn", "tileOn",
+      "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
+      // r25 hubbuild: state and spacing modifiers of the family and dock buttons
+      "famButtonOn", "famButtonEmpty", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
       "mapLabel", "mapLabelDisc", "toolButtonOn", "toolButtonOff", "tileWide", "tileNarrow",
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
       "panoName", "panoLift", "panoDisc",
@@ -1200,19 +1218,15 @@ function run(srcDir) {
     eq("T46.2 the text-button classes all share one height", [...["actionButton", "segButton", "startButton", "treeToolButton"].map(heightOf)], Array(4).fill(TEXT));
     // r3/sliders: the slider row is a control of the scale too (the chip / check row height), so a slider row and a chip row line up.
     eq("T46.3 the slider row is 22 rem x fontScale", heightOf("slider"), "calc(22rem * var(--fontScale))");
-    // T300 (third round, 1.1): the build strip chevron and the tabs are ONE box model. They share the $tabH size token and declare the same
-    // box-sizing, border widths and radius, so Gameface draws the two at the same size (1.0.4 matched the heights only and the chevron
-    // was 4 px taller at 3840 in game). The measured gate is the bridge test in the B1 report; the harness checks the same in Chrome.
+    // T300 -> r25 hubbuild: the tab row and its chevron are gone; the family grid's buttons and their labels share the $tabH size token.
     {
       const block = (cls) => { const m = scssNoComments.match(new RegExp("(?:^|[\\s,}])\\." + cls + "\\s*\\{([^}]*)\\}", "m")); return m ? m[1] : ""; };
       const prop = (b, p) => { const m = b.match(new RegExp("(?<![-\\w])" + p + ":\\s*([^;]+);")); return m ? m[1].trim() : null; };
-      const tab = block("tabButton"), chev = block("tabChevron"), cell = block("tabChevronCell"), row = block("tabRow");
-      const SHAPE = ["box-sizing", "height", "border-style", "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "border-radius"];
-      eq("T300.1 tab button and chevron declare the same box (one token, one border model)",
-        SHAPE.filter((p) => prop(tab, p) === null || prop(tab, p) !== prop(chev, p)), []);
-      eq("T300.2 the size token: $tabH is declared once and the tab, the chevron, its cell width and the row use it",
-        [(scssNoComments.match(/^\$tabH:/gm) || []).length, prop(tab, "height"), prop(chev, "height"), prop(cell, "width"), prop(row, "height")],
-        [1, "$tabH", "$tabH", "$tabH", "$tabH"]);
+      eq("T300.2 the size token: $tabH is declared once and the family button and its label use it",
+        [(scssNoComments.match(/^\$tabH:/gm) || []).length, prop(block("famButton"), "height"), prop(block("famLabel"), "line-height")], [1, "$tabH", "$tabH"]);
+      // r25: every open state has one height: the dock is the tile's height (the tile row's), and its rows fit inside it at every text scale
+      eq("T300.3 fixed height: .dock height = .buildTile height; DOCK_ROWS rows of 26 rem x fontScale fit in it",
+        [prop(block("dock"), "height") === heightOf("buildTile"), prop(block("dockRow"), "height"), [1, 1.25, 1.5].every((f) => R.DOCK_ROWS * 26 * f <= 12 + 44 * f)], [true, "calc(26rem * var(--fontScale))", true]);
     }
   }
 
@@ -1485,8 +1499,10 @@ function run(srcDir) {
           if (m[1] !== "none" && m[1] !== "rgb(240,251,255)") gBad.push(`${g}: color ${m[1]} (a mask glyph is one color, rgb(240,251,255))`);
         }
       }
+      const R25_GLYPHS = ["bowl.svg", "lifttool.svg", "merge.svg", "parkBox.svg", "parkBoxWide.svg", "parkKickL.svg", "parkKickM.svg", "parkKickS.svg", "parkPipe.svg",
+        "parkRail.svg", "parkRailKink.svg", "planner.svg", "shed.svg", "skiway.svg", "tree.svg"];
       const gImported = [...iconSrc.matchAll(/from "\.\/toolGlyphs\/([\w-]+\.svg)"/g)].map((m) => m[1]).sort();
-      const strip = ["BuildStrip.tsx", "QuickRunsControls.tsx", "CatTrackControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
+      const strip = ["BuildStrip.tsx", "BuildDock.tsx", "QuickRunsControls.tsx"].map((n) => fs.readFileSync(path.join(srcDir, "hub", n), "utf8")).join("\n");
       const toolButtons = (strip.match(/button: cx\(styles\.toolButton\b/g) || []).length;
       const toolGlyphs = (strip.match(/<Glyph src=\{TOOL_GLYPH\.\w+\} className=\{styles\.toolGlyph\} \/>/g) || []).length;
       // hubui round 2 (critique item 12): one family. Every own glyph is on the 24 grid, and every stroke is 2 px (the planner's trail 2.4,
@@ -1498,8 +1514,8 @@ function run(srcDir) {
           if (!["2", "2.4", "1"].includes(m[1]) || (m[1] === "1" && g !== "tree.svg") || (m[1] === "2.4" && g !== "planner.svg")) gBad.push(`${g}: stroke ${m[1]} (the family's strokes are 2 px)`);
         }
       }
-      eq("T42.21 tool glyphs: one-color masks on the 24 grid with 2 px strokes, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (7 tools: the Trail map button left the strip, hubui round 2)",
-        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [["lifttool.svg", "merge.svg", "planner.svg", "skiway.svg", "tree.svg"], ["lifttool.svg", "merge.svg", "planner.svg", "skiway.svg", "tree.svg"], [], 7, 7]);
+      eq("T42.21 tool glyphs: one-color masks on the 24 grid with 2 px strokes, well-formed, imported by TOOL_GLYPH; every strip tool button draws a TOOL_GLYPH (r25 hubbuild: the two view toggles; the tools became tiles and dock modes; the bowl, shed and park palette glyphs are new)",
+        [gFiles, gImported, gBad, toolButtons, toolGlyphs], [R25_GLYPHS, R25_GLYPHS, [], 2, 2]);
     }
     // T42.22 (hubui round 2, critique item 13) no opacity on text (DESIGN-SYSTEM section 2: dim text takes a color, --hubTextDim): no rule
     // of the hub stylesheet sets both font-size and opacity. A glyph's opacity (no font-size) stays allowed.
@@ -1729,24 +1745,83 @@ function run(srcDir) {
     eq("T44.17 a lift started but no region: region", st({ corners: 0, liftsStarted: true, liftsToBuild: 2 }), 0);
   }
 
-  // T246 (Design A, 2026-11-17): a tab click never closes the strip; the chevron does, unless a mode the strip started is engaged.
-  // Every tab pads to the widest row's slots and gaps.
+  // T246 / T262, r25 hubbuild (owner pick 2026-12-07, direction C): a family click opens the build half on it; a click on the open family
+  // closes it and ends the tool it runs. Every family pads to one slot count. The dock's options fill two rows, the rest goes behind the
+  // "More options" fold (fixed height, never a scrollbar). Key hints never print a default (an unbound key has no hint).
   {
-    eq("T246.1 tab click on the open tab keeps it open", R.tabClick("lifts"), { open: true, tab: "lifts" });
-    eq("T246.2 tab click opens a closed strip on that tab", R.tabClick("runs"), { open: true, tab: "runs" });
-    eq("T246.3 chevron closes an open strip", R.chevronClick(true, false), false);
-    eq("T246.4 chevron opens a closed strip", R.chevronClick(false, false), true);
-    eq("T262.1 chevron while engaged closes the strip (it cancels the mode first)", R.chevronClick(true, true), false);
-    const none = { activeId: null, tree: false, quickRuns: false, liftTool: false, catDelete: false, merge: false };
-    eq("T262.2 nothing engaged: nothing to cancel", R.chevronCancel(none), []);
-    eq("T262.3 a lit tile: its launch (the lift tool and the cat track tool light theirs)", R.chevronCancel({ ...none, activeId: "run0" }), ["launch"]);
-    eq("T262.4 a lit tile and the lift tool flag: launch only (a lift toggle would open it again)", R.chevronCancel({ ...none, activeId: "liftChair", liftTool: true }), ["launch"]);
-    eq("T262.5 tree / quick runs / lift tool / cat delete without a tile", [R.chevronCancel({ ...none, tree: true }), R.chevronCancel({ ...none, quickRuns: true }), R.chevronCancel({ ...none, liftTool: true }), R.chevronCancel({ ...none, catDelete: true })],
+    eq("T246.1 a click on a closed half opens it on the family", R.familyClick("lodges", false, "trails"), { open: true, family: "lodges", cancel: false });
+    eq("T246.2 a click on another family while open shows it (no close, no cancel)", R.familyClick("gondola", true, "trails"), { open: true, family: "gondola", cancel: false });
+    eq("T246.3 a click on the open family closes it and cancels", R.familyClick("trails", true, "trails"), { open: false, family: "trails", cancel: true });
+    eq("T246.4 open state: engaged or stored keeps it open; the mismatch footer is always open",
+      [R.footerOpen(false, false, true), R.footerOpen(true, false, true), R.footerOpen(false, true, true), R.footerOpen(false, false, false)], [false, true, true, true]);
+    const none = { activeId: null, tree: false, quickRuns: false, liftTool: false, catDelete: false };
+    eq("T262.2 nothing engaged: nothing to cancel", R.closeCancel(none), []);
+    eq("T262.3 a lit tile: its launch (the lift tool and the cat track tool light theirs)", R.closeCancel({ ...none, activeId: "run0" }), ["launch"]);
+    eq("T262.4 a lit tile and the lift tool flag: launch only (a lift toggle would open it again)", R.closeCancel({ ...none, activeId: "liftChair", liftTool: true }), ["launch"]);
+    eq("T262.5 tree / quick runs / lift tool / cat delete without a tile", [R.closeCancel({ ...none, tree: true }), R.closeCancel({ ...none, quickRuns: true }), R.closeCancel({ ...none, liftTool: true }), R.closeCancel({ ...none, catDelete: true })],
       [["tree"], ["quickRuns"], ["liftTool"], ["catDelete"]]);
-    eq("T262.7 a lit tile beside the tree tool: both end", R.chevronCancel({ ...none, activeId: "run0", tree: true }), ["launch", "tree"]);
-    eq("T262.6 the merge overlay is switched off besides", R.chevronCancel({ ...none, tree: true, merge: true }), ["tree", "merge"]);
-    eq("T246.6 strip slots: the most tiles and gaps", R.stripSlots([{ tiles: 3, groups: 1 }, { tiles: 3, groups: 2 }, { tiles: 6, groups: 2 }, { tiles: 4, groups: 3 }]), { slots: 6, gaps: 2 });
-    eq("T246.7 strip slots: no rows", R.stripSlots([]), { slots: 1, gaps: 0 });
+    eq("T262.7 a lit tile beside the tree tool: both end", R.closeCancel({ ...none, activeId: "run0", tree: true }), ["launch", "tree"]);
+    eq("T262.6 the merge overlay is a view toggle: a close leaves it on", R.closeCancel({ ...none, tree: true, merge: true }), ["tree"]);
+    eq("T246.6 strip slots: the most tiles, at least 6", [R.stripSlots([3, 3, 6, 4]), R.stripSlots([3, 9, 2]), R.stripSlots([]), R.STRIP_MIN_SLOTS], [6, 9, 6, 6]);
+    // dockTool: the engaged tool, in activeToolKey's order
+    const di = (o) => Object.assign({ activeId: null, activeKind: "", trail: { active: false, bowl: false, park: false }, catDelete: false, tree: false, quickRuns: false, liftTool: false }, o);
+    const tr = (bowl, park) => ({ active: true, bowl, park });
+    eq("T246.8 dockTool: planner > trees > lift > trail (mode) > cat track > any tile > none",
+      [R.dockTool(di({ quickRuns: true, tree: true })), R.dockTool(di({ tree: true, activeId: "runGroomed", trail: tr(false, false) })), R.dockTool(di({ liftTool: true })),
+        R.dockTool(di({ activeId: "liftGondola", activeKind: "line" })), R.dockTool(di({ activeId: "runGroomed", trail: tr(false, false) })),
+        R.dockTool(di({ activeId: "runGroomed", trail: tr(true, false) })), R.dockTool(di({ activeId: "runGroomed", trail: tr(false, true) })),
+        R.dockTool(di({ catDelete: true })), R.dockTool(di({ activeId: "runCatTrack" })), R.dockTool(di({ activeId: "lodgeMid", activeKind: "lodge" })), R.dockTool(di({}))],
+      ["planner", "trees", "liftLine", "liftLine", "trail", "bowl", "park", "catTrack", "catTrack", "vanilla", null]);
+    const META = ITEMS.BUILD_ITEMS, HAS = new Set(["detachable", "trails", "lodges"]);
+    eq("T246.9 dockFamily: our trail tools -> Trails, a tile -> its family, the lift tool without a tile -> the first lift family with tiles",
+      [R.dockFamily("park", "runGroomed", META, HAS), R.dockFamily("planner", null, META, HAS), R.dockFamily("vanilla", "school", META, HAS),
+        R.dockFamily("liftLine", "liftTram", META, HAS), R.dockFamily("liftLine", null, META, HAS), R.dockFamily(null, "school", META, HAS)],
+      ["trails", "trails", "services", "tram", "detachable", null]);
+    // dockLayout: rows of DOCK_COLUMNS, a wide cell spans both, rows past DOCK_ROWS go to the fold's page
+    eq("T246.10 dock: the trail tool (Mode, Groomed / Snowmaking, Night lights / Signs) -> two rows + a fold of 1",
+      R.dockLayout([1, 1, 1, 1, 1], false), { rows: [[0, 1], [2, 3]], fold: true, hidden: 1 });
+    eq("T246.11 dock: the fold open shows the second page in place of the first", R.dockLayout([1, 1, 1, 1, 1], true), { rows: [[4]], fold: true, hidden: 1 });
+    eq("T246.12 dock: a wide cell starts its own row; the park mode fits without a fold", [R.dockLayout([1, 2], false), R.dockLayout([1, 1, 2], false)],
+      [{ rows: [[0], [1]], fold: false, hidden: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0 }]);
+    eq("T246.13 dock: a vanilla building's 7 facts (2 cost, 4 draw, terrain wide) -> 2 rows shown, 3 behind the fold", R.dockLayout([1, 1, 1, 1, 1, 1, 2], false),
+      { rows: [[0, 1], [2, 3]], fold: true, hidden: 3 });
+    let worst = 0;
+    for (let n = 0; n <= 8; n++) for (let mask = 0; mask < (1 << n); mask++) {
+      const spans = Array.from({ length: n }, (_, i) => ((mask >> i) & 1) ? 2 : 1);
+      for (const more of [false, true]) worst = Math.max(worst, R.dockLayout(spans, more).rows.length);
+    }
+    eq("T246.14 fixed height: no span list of up to 8 cells shows more than DOCK_ROWS rows, folded or not", [worst, R.DOCK_ROWS, R.DOCK_COLUMNS], [2, 2, 2]);
+    eq("T246.15 dock: no cells -> no rows, no fold; junk spans read 1", [R.dockLayout([], false), R.dockLayout([0, NaN, 5], false)],
+      [{ rows: [], fold: false, hidden: 0 }, { rows: [[0, 1], [2]], fold: false, hidden: 0 }]);
+    // toolKeyHints: the player's own chords; an unbound one is left out, never a default
+    const K = { build: "Enter", catDelete: "Ctrl+Shift+D", skiWay: "Ctrl+Shift+J", gladeDensity: "Ctrl+Shift+N", gladeTarget: "Ctrl+Shift+M" };
+    const words = (hs) => hs.map((h) => (h.cap ? h.cap + " " : "") + (h.mouse ? h.mouse + " " : "") + h.word);
+    eq("T246.16 key hints: trail, bowl, park (picking / placing), at most 4",
+      [words(R.toolKeyHints("trail", K)), words(R.toolKeyHints("bowl", K)), words(R.toolKeyHints("park", K, { parkPicking: true })), words(R.toolKeyHints("park", K))],
+      [["LMB draw", "Ctrl wheel width", "RMB delete", "Ctrl+Z undo"], ["LMB paint", "Shift LMB cut", "Ctrl wheel size", "Ctrl+Z undo"], ["LMB trail"],
+        ["1-8 feature", "LMB place", "RMB remove", "Ctrl+Z undo"]]);
+    eq("T246.17 key hints: cat track (draw / delete), trees, planner, lift (stations / towers), vanilla and none",
+      [words(R.toolKeyHints("catTrack", K)), words(R.toolKeyHints("catTrack", K, { catDelete: true })), words(R.toolKeyHints("trees", K)), words(R.toolKeyHints("planner", K)),
+        words(R.toolKeyHints("liftLine", K, { liftStep: "PickTop" })), words(R.toolKeyHints("liftLine", K, { liftStep: "Edit" })), R.toolKeyHints("vanilla", K), R.toolKeyHints(null, K)],
+      [["LMB point", "RMB back", "Enter grade", "Ctrl+Shift+J skiWay"], ["LMB delete", "RMB back"], ["LMB apply", "Ctrl+Shift+N density", "Ctrl+Shift+M target"],
+        ["LMB corner", "Enter scan", "RMB back"], ["LMB station", "Esc back"], ["LMB tower", "RMB towerOff", "Enter build", "Esc back"], [], []]);
+    const UNBOUND = { build: "", catDelete: "", skiWay: "", gladeDensity: "", gladeTarget: "" };
+    eq("T246.18 key hints: an unbound action has no hint (never a default)", [words(R.toolKeyHints("trees", UNBOUND)), words(R.toolKeyHints("catTrack", UNBOUND)),
+      R.KEY_HINTS_MAX], [["LMB apply"], ["LMB point", "RMB back"], 4]);
+    // every hint word has its hubText entry (one word after its key cap)
+    const allWords = new Set();
+    for (const tool of ["trail", "bowl", "park", "catTrack", "trees", "planner", "liftLine"]) for (const o of [{}, { parkPicking: true }, { catDelete: true }, { liftStep: "Edit" }])
+      for (const h of R.toolKeyHints(tool, K, o)) allWords.add(h.word);
+    const kwSrc = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+    eq("T246.19 every key hint word is a KEY_WORD entry", [...allWords].filter((w) => !kwSrc.includes(`  ${w}: ["SkiResort.Hub.KEY_WORD[`)), []);
+    // Labeled rows (owner pick: B's option rows): each dock cell is its label at the left, its control at the right; the fold is a
+    // button at the last shown row's end; the dock reads no binding (the mismatch footer mounts no non-core subscription).
+    const dockSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+    const stripSrc = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    eq("T246.20 dock cells: label left, control right; the fold at the last row's end; no binding read in BuildDock.tsx; the key never a default",
+      [/\{c\.label !== "" && <div className=\{styles\.dockLabel\}>\{c\.label\}<\/div>\}\s*<div className=\{cx\(styles\.dockControl, c\.fact && styles\.dockControlFact\)\}>\{c\.control\}<\/div>/.test(dockSrc),
+        /\{layout\.fold && ri === last && \(/.test(dockSrc), /useValue\(/.test(dockSrc), /Ctrl\+Shift/.test(dockSrc + stripSrc),
+        stripSrc.includes("toolKeyHints(tool, d.keys,")], [true, true, false, false, true]);
   }
 
   // T240: the Money view's price stepper (C# SkiMoneyRules.SnapTicketPrice mirrors snapTicketPrice: MoneyBatch has the same rows)
@@ -2812,9 +2887,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 92, true]);
+      [true, 93, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",

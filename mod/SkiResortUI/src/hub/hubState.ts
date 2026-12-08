@@ -38,19 +38,21 @@ export const treesOpen$ = bindLocalValue<boolean>(true);
  *  active (started while the hub was closed, or kept open meanwhile) selects its view once. */
 export const runToolSeen = { value: "" };
 
-/** The Build strip's tab ("lifts" | "runs" | "buildings", hubRules.BuildTab) the player last used. "" = none yet: the strip
- *  then opens on the tab that the idle NEXT line points at. It survives closing the hub. A UI reload resets it. */
-export const buildTab$ = bindLocalValue<string>("");
+/** r25 hubbuild: the build half's family (hubRules.BuildFamily) the player last opened. It replaces the tab and the Buildings family of the
+ *  old strip (both merged into this one value). "" = none yet: the build half then opens on the family the idle NEXT line points at. It
+ *  survives closing the hub. A UI reload resets it. Local only, nothing saved. */
+export const buildShown$ = bindLocalValue<string>("");
 
-/** The Build strip is open (the player clicked a tab, hubRules.footerOpen). It is closed by default, and closes again when a tool that the
- *  strip started ends, like the game's toolbar (DECISIONS 613). It survives closing the hub. A UI reload resets it. */
+/** The build half is open (the player clicked a family, hubRules.footerOpen). It is closed by default. r25: a click on the open family closes
+ *  it; a tool that ends leaves it open on its family's tiles (the tool's start stored open). It survives closing the hub. A UI reload resets it. */
 export const buildOpen$ = bindLocalValue<boolean>(false);
 
-/** The Buildings tab's family (hubRules.BuildingFamily): the sign and lodges, or the services. */
-export const buildFamily$ = bindLocalValue<string>("lodges");
+/** r25 hubbuild: the dock's "More options" fold is open (hubRules.dockLayout): its second page shows. A new tool closes it. Local only. */
+export const dockMore$ = bindLocalValue<boolean>(false);
+/** r25: the snow shed width started last (the Hazards family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
+export const shedLast$ = bindLocalValue<string>("");
 
-/** The footer's shape ("open|tab|family", set by BuildStrip). When it changes (a tab, a family, the strip opening or closing),
- *  the view pager re-fits at once, not on its next poll. */
+/** The footer's shape ("1" open, "0" closed, set by BuildStrip). When it changes, the view pager re-fits at once, not on its next poll. */
 export const footerShape$ = bindLocalValue<string>("");
 
 /** The History view's controls (local values, nothing sent). They survive closing the hub. A UI reload resets them. Scope
@@ -80,19 +82,6 @@ export const syncCardOpen$ = bindLocalValue<boolean>(false);
 export const todayOpen$ = bindLocalValue<boolean>(false);
 
 export const foldLast$ = bindLocalValue<string>("");
-
-/** hubui round 2 (critique item 4): the build strip tool under the pointer (its hubIcons ToolGlyphName, "" = none). The strip's status
- *  line names it at once, without the tooltip's delay. Local only, nothing sent. The strip ignores a name its shown tab does not draw
- *  (a tool that unmounted under the pointer never gets its mouseleave). */
-export const toolHover$ = bindLocalValue<string>("");
-
-/** The mouse handlers of a strip tool's cell: they set and clear toolHover$. */
-export function toolHoverProps(name: string): { onMouseEnter: () => void; onMouseLeave: () => void } {
-  return {
-    onMouseEnter: () => { if (toolHover$.value !== name) toolHover$.update(name); },
-    onMouseLeave: () => { if (toolHover$.value === name) toolHover$.update(""); },
-  };
-}
 
 /** The view's open folds as one string (ids joined by ","; "" = none). Also the pager's reset key. */
 export function openFold(folds: Readonly<Record<string, string>> | null | undefined, view: string): string {

@@ -967,7 +967,6 @@ anchor TrailTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor TrainBoneSystem after Game.Rendering.InitializeBonesSystem Rendering
 guid UnityGUID:024ff26a34d89b241b55fd5ea12c5dcc m_Object
 guid UnityGUID:03b1510ce391829409b4f09a7bffaa49 m_Object
-guid UnityGUID:05564431524791c48846dbd183fd232d m_Group
 guid UnityGUID:0bbcb0620e01694448cb78385580351b m_Object
 guid UnityGUID:0d01c98e6f7cd9b44ac31084b6ba7ccd m_Object
 guid UnityGUID:12633b57802d4a84a8e8c08bbef9091d m_Mesh
@@ -991,7 +990,6 @@ guid UnityGUID:63c46490ab59afd4dae01ee442f1e462 m_Object
 guid UnityGUID:692403ec8d6db1b43834cddde8a87f68 m_Mesh
 guid UnityGUID:6b6861547d4e1964aa977434af734126 m_Object
 guid UnityGUID:6d596175b01c2c04d9c174ecd6b96610 m_Activity
-guid UnityGUID:71df37e0fc45ade46a64fba0eedd7c54 m_Group
 guid UnityGUID:7dc1256672985f840a2e4884a5c4f31a m_Object
 guid UnityGUID:8c4ba2f38d2c91344b8dbd24be370996 m_Activity
 guid UnityGUID:8d8722db083c3564291e3778cceeb1ae m_Object

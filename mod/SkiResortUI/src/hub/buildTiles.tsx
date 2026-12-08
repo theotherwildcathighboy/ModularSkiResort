@@ -1,0 +1,259 @@
+/*
+ * src/hub/buildTiles.tsx - the build half's tiles and their texts (r25 hubbuild: split out of BuildStrip.tsx, which keeps the grid, the
+ * row, the status line and OkFooter; BuildDock.tsx draws the dock). No binding is read here: the callers pass the items and the state.
+ * A tile is a cs2/ui Button with focusKey={FOCUS_DISABLED} (rule R15): icon (a card, or the glyph card for a tile without art), short label,
+ * the run kind stripe, the lift step number, the ONE dot, the lock glyph. Its tooltip has the name, the prices, the facts and the hint.
+ */
+import { Button } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
+import { Unit } from "cs2/l10n";
+import type { BuildItem, BuildItemId, RunKind } from "../bindings";
+import type { LocEntry, Translate } from "../l10n";
+import {
+  BUILD_ITEM_ICON, BUILD_RUN_KIND, BUILD_STEP, BUILDING_DRAW, LUXURY_LODGES, LUXURY_PRICE_TOLERANCE, ROAD_OPTIONAL_LODGES, buildMeta, stationRole,
+} from "./buildItems";
+import type { OrderedBuildItem, TerrainFit } from "./buildItems";
+import { line1Variant, priceFullWith } from "./hubRules";
+import { ASSET_NAME, BUILD_LABEL, BUILD_SHORT_RUN, DRAW_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, RUN_TYPE, sentKeyEntry } from "./hubText";
+import { AssetIcon, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import type { TipLine } from "./parts";
+import { TOOL_GLYPH } from "./hubIcons";
+import type { ToolGlyphName } from "./hubIcons";
+import { IconText } from "./iconText";
+import styles from "./hub.module.scss";
+
+// Index = RunKind. 3 (natural) is drawn separately (two bars). 4 (cat track) is green.
+const KIND_STRIPE = ["stripeGroomed", "stripeSnowmaking", "stripeNight", "stripeNight", "stripeCatTrack"] as const;
+
+export function nameEntry(id: BuildItemId): LocEntry {
+  if (id === "runGroomed") return BUILD_LABEL.run0; // the Run tile draws every piste (R3)
+  const kind = BUILD_RUN_KIND[id];
+  if (kind !== undefined) return RUN_TYPE[kind];
+  return ASSET_NAME[id] ?? HUB_LOC.locked;
+}
+
+/* The C# kind of an item ("" for an id this bundle does not know: line1Variant then reads cost / name). */
+export function kindOf(id: BuildItemId): string {
+  const m = buildMeta(id);
+  return m ? m.kind : "";
+}
+
+export function Line1({ id, item, t }: { id: BuildItemId; item: BuildItem; t: Translate }): JSX.Element {
+  const NAME = t(nameEntry(id));
+  switch (line1Variant(kindOf(id), item)) {
+    case "run": return <LocText entry={HUB_FMT.buildLineRun} args={{ NAME, FEE: numArg(item.price ?? -1, Unit.Money), PERHA: numArg(item.pricePerHa ?? -1, Unit.Money) }} />;
+    case "lift": return <LocText entry={HUB_FMT.buildLineLift} args={{ NAME, PERKM: numArg(item.costPerKm ?? -1, Unit.Money) }} />;
+    case "cost": return <LocText entry={HUB_FMT.buildLineCost} args={{ NAME, COST: numArg(item.cost ?? -1, Unit.Money) }} />;
+    default: return <>{NAME}</>;
+  }
+}
+
+/*
+ * A tile's hint (its tooltip), by kind. Stations and lift lines have none: a hint only says what a player cannot
+ * find by trying.
+ */
+function hintEntry(id: BuildItemId): LocEntry | null {
+  const kind = BUILD_RUN_KIND[id];
+  if (kind !== undefined) return BUILD_SHORT_RUN[kind];
+  switch (kindOf(id)) {
+    case "sign": return HUB_LOC.buildHintSign;
+    case "fence": return HUB_LOC.buildHintFence;
+    case "lodge": return HUB_LOC.buildHintLodge;
+    case "depot": return HUB_LOC.buildShortDepot;
+    case "school": return HUB_LOC.buildShortSchool;
+    case "patrol": return HUB_LOC.buildShortPatrol;
+    default: return null;
+  }
+}
+
+export function onceValue(id: BuildItemId, item: BuildItem): JSX.Element | string {
+  switch (line1Variant(kindOf(id), item)) {
+    case "run": return <LocText entry={HUB_FMT.buildOnceRun} args={{ FEE: numArg(item.price ?? -1, Unit.Money), PERHA: numArg(item.pricePerHa ?? -1, Unit.Money) }} />;
+    case "lift": return <LocText entry={HUB_FMT.buildOnceLift} args={{ PERKM: numArg(item.costPerKm ?? -1, Unit.Money) }} />;
+    case "cost": return numArg(item.cost ?? -1, Unit.Money);
+    default: return "–";
+  }
+}
+
+export function monthValue(id: BuildItemId, item: BuildItem, t: Translate): JSX.Element | string {
+  const kind: RunKind | undefined = BUILD_RUN_KIND[id];
+  if (kind === 3 || kind === 4) return t(HUB_LOC.buildMonthNone); // natural, cat track (no snow bill)
+  if (kind !== undefined) {
+    return typeof item.monthlyPerHa === "number" && item.monthlyPerHa >= 0
+      ? <LocText entry={HUB_FMT.buildMonthRun} args={{ RATE: numArg(item.monthlyPerHa, Unit.Money) }} /> : "–";
+  }
+  const k = kindOf(id);
+  if (k === "line") {
+    return typeof item.monthly === "number" && item.monthly >= 0 && typeof item.monthlyPerKm === "number" && item.monthlyPerKm >= 0
+      ? <LocText entry={HUB_FMT.buildMonthLift} args={{ BASE: numArg(item.monthly, Unit.Money), PERKM: numArg(item.monthlyPerKm, Unit.Money) }} /> : "–";
+  }
+  if (k === "station") return t(HUB_LOC.buildMonthStation);
+  return t(HUB_LOC.buildMonthNone); // a building with upkeep draws its Upkeep row instead (drawRows)
+}
+
+/* The terrain line of each BUILDING_DRAW terrain state (buildItems.ts TerrainFit). */
+export const TERRAIN_LINE: Readonly<Record<TerrainFit, LocEntry>> = {
+  level: HUB_LOC.terrainLevel,
+  cut: HUB_LOC.terrainCut,
+  slope: HUB_LOC.terrainSlope,
+};
+
+/* One fact of a building: a label and its value (the dock's cells, the tooltip's rows). */
+export interface BuildFact { label: string; value: JSX.Element | string }
+
+/*
+ * A building's draw rows, vanilla's asset-panel rows (each only above 0) plus Workers. The Upkeep row replaces "Per month" on a building
+ * the game bills. A station keeps "Per month" (the lift's running cost covers it). The terrain line is separate (terrainLine).
+ */
+/* `short`: the dock's short labels (one word each), the tooltip keeps the game's own words. */
+export function drawFacts(id: BuildItemId, t: Translate, short = false): BuildFact[] {
+  const d = BUILDING_DRAW[id];
+  if (!d) return [];
+  const out: BuildFact[] = [];
+  if (d.power > 0) out.push({ label: t(short ? HUB_LOC.dockPower : DRAW_LABEL.electricity), value: numArg(d.power, Unit.Power) });
+  if (d.water > 0) out.push({ label: t(short ? HUB_LOC.dockWater : DRAW_LABEL.water), value: numArg(d.water, Unit.VolumePerMonth) });
+  if (d.garbage > 0) out.push({ label: t(short ? HUB_LOC.dockGarbage : DRAW_LABEL.garbage), value: numArg(d.garbage, Unit.WeightPerMonth) });
+  if (d.workers > 0) out.push({ label: t(HUB_LOC.buildTipWorkers), value: numArg(d.workers, Unit.Integer) });
+  return out;
+}
+
+export function terrainLine(id: BuildItemId): LocEntry | null {
+  const d = BUILDING_DRAW[id];
+  return d ? TERRAIN_LINE[d.terrain] : null;
+}
+
+/* The cost facts of an item: one-time, then upkeep (a billed building) or per month. */
+export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
+  const k = kindOf(e.id);
+  const draw = BUILDING_DRAW[e.id];
+  const billed = !!draw && draw.upkeep > 0 && k !== "station";
+  // A snow shed is a net: C# sends no cost (-1) and vanilla's net tool shows the price per length while drawing, so no cost rows
+  if (k === "shed" && !((e.item.cost ?? -1) >= 0)) return [];
+  return [
+    { label: t(HUB_LOC.buildTipOnce), value: onceValue(e.id, e.item) },
+    billed && draw ? { label: t(DRAW_LABEL.upkeep), value: numArg(draw.upkeep, Unit.MoneyPerMonth) }
+      : { label: t(HUB_LOC.buildTipMonth), value: monthValue(e.id, e.item, t) },
+  ];
+}
+
+/* The Run tile's options (R3, DECISIONS 578): Groomed off, then the snowmaking and lights steps, each paid once per run. */
+function runStepRows(item: BuildItem, t: Translate): TipLine[] {
+  const n = (v: number | undefined, unit: Unit) => numArg(v ?? -1, unit);
+  if (!((item.naturalPrice ?? -1) >= 0)) return [];
+  return [
+    { label: t(HUB_LOC.buildTipGroomedOff), value: <LocText entry={HUB_FMT.buildStepNatural} args={{ FEE: n(item.naturalPrice, Unit.Money), PERHA: n(item.naturalPerHa, Unit.Money) }} /> },
+    { label: t(HUB_LOC.runPropsGuns), value: <LocText entry={HUB_FMT.buildStepAdd} args={{ FEE: n(item.gunsPrice, Unit.Money), PERHA: n(item.gunsPerHa, Unit.Money), RATE: n(item.gunsMonthlyPerHa, Unit.Money) }} /> },
+    { label: t(HUB_LOC.runPropsLights), value: <LocText entry={HUB_FMT.buildStepAdd} args={{ FEE: n(item.lightsPrice, Unit.Money), PERHA: n(item.lightsPerHa, Unit.Money), RATE: n(item.lightsMonthlyPerHa, Unit.Money) }} /> },
+    t(HUB_LOC.buildTipStepsOnce),
+  ];
+}
+
+/* A tile's tooltip: the name, the costs, the facts, the hint, and (r25) the player's key for the tool it starts ("" = unbound: no line). */
+export function tileTip(e: OrderedBuildItem, t: Translate, key = ""): JSX.Element {
+  const run = BUILD_RUN_KIND[e.id] !== undefined;
+  const k = kindOf(e.id);
+  const hint = hintEntry(e.id);
+  const terrain = terrainLine(e.id);
+  return (
+    <TipLines
+      lines={[
+        t(nameEntry(e.id)),
+        ...costFacts(e, t),
+        ...drawFacts(e.id, t),
+        terrain && t(terrain),
+        e.item.active ? t(HUB_LOC.buildActive) : hint && t(hint),
+        run && t(HUB_LOC.buildTipReshape),
+        ...runStepRows(e.item, t),
+        ROAD_OPTIONAL_LODGES.has(e.id) && t(HUB_LOC.buildTipRoadOptional), // the cat track chain instead of city utilities
+        LUXURY_LODGES.has(e.id) && <LocText key="lux" entry={HUB_FMT.buildTipLuxury} args={{ FULL: numArg(priceFullWith(LUXURY_PRICE_TOLERANCE), Unit.Money) }} />, // the luxury label and its price tolerance
+        k === "depot" && t(HUB_LOC.buildTipDepot),
+        k === "school" && <IconText key="school" entry={HUB_LOC.buildTipSchool} />,
+        k === "patrol" && <IconText key="patrol" entry={HUB_LOC.buildTipPatrol} />,
+        key !== "" && <LocText key="key" entry={HUB_FMT.dockKey} args={{ KEY: key }} />,
+        e.item.locked && t(sentKeyEntry(e.item.reason, HUB_LOC.locked)),
+      ]}
+    />
+  );
+}
+
+/* A tile's visible label (hubText BUILD_LABEL): by role for stations / lines, by kind or id for the rest, by run kind for runs. */
+export function labelEntry(id: BuildItemId): LocEntry {
+  const rk = BUILD_RUN_KIND[id];
+  if (rk !== undefined) return BUILD_LABEL["run" + rk] ?? nameEntry(id);
+  switch (kindOf(id)) {
+    case "station": return BUILD_LABEL[stationRole(id) === "top" ? "top" : "base"];
+    case "line": return BUILD_LABEL.line;
+    case "fence": return BUILD_LABEL.fence;
+    case "sign": return BUILD_LABEL.sign;
+    case "lodge": return LODGE_BUILDING[id] ?? BUILD_LABEL.lodge;
+    case "depot": return BUILD_LABEL.depot;
+    case "school": return BUILD_LABEL.school;
+    case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
+    case "shed": return BUILD_LABEL.shed;   // r25: ONE tile for the three widths (the dock's Width row names them)
+    default: return nameEntry(id);
+  }
+}
+
+/* The glyph card: the cards' blue with a white glyph, for a tile or a family without card art yet. */
+export function GlyphCard({ glyph, className }: { glyph: ToolGlyphName; className: string }): JSX.Element {
+  return (
+    <div className={cx(styles.glyphCard, className)}>
+      <Glyph src={TOOL_GLYPH[glyph]} className={styles.glyphCardGlyph} />
+    </div>
+  );
+}
+
+/* What a tile draws (a build item or a tool tile). */
+export interface TileView {
+  key: string;
+  /** The build item, or null for a tool tile. */
+  id: BuildItemId | null;
+  label: string;
+  /** A card (assetdb://), else the glyph card of `glyph`. */
+  icon: string;
+  glyph: ToolGlyphName | null;
+  active: boolean;
+  locked: boolean;
+  /** The tool cannot start now (not available): the icon dims, the click does nothing. */
+  off: boolean;
+  dot: boolean;
+  tip: JSX.Element | string | null;
+  onClick: () => void;
+}
+
+/* The view of a build item's tile. */
+export function itemTile(e: OrderedBuildItem, t: Translate, dot: boolean, onClick: () => void, key = ""): TileView {
+  return {
+    key: e.id, id: e.id, label: t(labelEntry(e.id)), icon: BUILD_ITEM_ICON[e.id] ?? "", glyph: null, active: e.item.active,
+    locked: e.item.locked, off: false, dot, tip: tileTip(e, t, key), onClick,
+  };
+}
+
+/* One tile in its cell. The tile is the Tip's ONE child (a cs2/ui Button). */
+export function TileButton({ v }: { v: TileView }): JSX.Element {
+  const kind = v.id ? BUILD_RUN_KIND[v.id] : undefined;
+  const step = v.id ? BUILD_STEP[v.id] : undefined;
+  return (
+    <Tip tip={v.tip ?? undefined}>
+      <Button
+        focusKey={FOCUS_DISABLED}
+        theme={{ button: cx(styles.buildTile, v.active && styles.buildTileActive, (v.locked || v.off) && styles.buildTileLocked) }}
+        selected={v.active}
+        onSelect={v.onClick}
+      >
+        {v.glyph ? <GlyphCard glyph={v.glyph} className={styles.buildIcon} /> : <AssetIcon src={v.icon} className={styles.buildIcon} />}
+        <div className={styles.buildTileLabel}>{v.label}</div>
+        {kind === 3 && (
+          <div className={cx(styles.buildStripe, styles.stripeNatural)}>
+            <div className={styles.stripeNaturalPart} />
+            <div className={cx(styles.stripeNaturalPart, styles.stripeNaturalPartNext)} />
+          </div>
+        )}
+        {kind !== undefined && kind !== 3 && <div className={cx(styles.buildStripe, styles[KIND_STRIPE[kind]])} />}
+        {step && <div className={styles.buildStep}>{step}</div>}
+        {v.dot && !v.locked && <div className={styles.buildHintDot} />}
+        {v.locked && <Glyph src="Media/Glyphs/Lock.svg" className={styles.buildLock} />}
+      </Button>
+    </Tip>
+  );
+}

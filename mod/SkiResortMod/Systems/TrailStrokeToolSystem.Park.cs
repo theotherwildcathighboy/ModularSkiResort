@@ -78,6 +78,7 @@ namespace SkiResortMod.Systems
 
         private void ParkClosed()
         {
+            ParkPickClosed();   // r25
             ParkTarget = Entity.Null;
             m_ParkOnStart = Entity.Null;
             ParkCurrent = null;

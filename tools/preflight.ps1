@@ -114,8 +114,8 @@ $KnownVanilla = @{
     "fb4247f7a6f75b1478d9dd01ac88ce86" = "BarrelRandom01 placeholder (inferred: variants Barrel01/Barrel02/Barrel03 back-ref it; dump-verified cs2_liftdress.SUBOBJ + subobj_bounds.json)"
     # Orange safety-net fence (S1, build/safety-fence.md 4.3): the vanilla UI group and category its staged
     # NetFencePrefab references (read from the installed 1.6.2 resources.assets PrefabsMap, design/safety-fence.md).
-    "05564431524791c48846dbd183fd232d" = "UIObject group Landscaping > Pathways (vanilla; the fence's toolbar home)"
-    "71df37e0fc45ade46a64fba0eedd7c54" = "UIObjectOverrideGroup Fences category (vanilla; no menu, Find It-side only)"
+    "05564431524791c48846dbd183fd232d" = "UIObject group Landscaping > Pathways (vanilla; the fence's toolbar home until 1.1, r25 moved it to the hub only; no owned prefab holds it)"
+    "71df37e0fc45ade46a64fba0eedd7c54" = "UIObjectOverrideGroup Fences category (vanilla; no menu, Find It-side only; r25 dropped the component from the fence)"
     "dbc2499e4450e9749a7ee25125c907bf" = "FlagPole01 (S1 GUID harvest 2026-10-13: resources.assets PrefabsMap, field/2026-10-13/guid-harvest.json)"
     "fa676f526a9a7234897c82f0e27f87f9" = "FlagPole02 (S1 GUID harvest 2026-10-13: resources.assets PrefabsMap, field/2026-10-13/guid-harvest.json)"
     "3a7712ef866489b4db3fa543f5f86e74" = "SportParkFlag01 (S1 GUID harvest 2026-10-13: resources.assets PrefabsMap, field/2026-10-13/guid-harvest.json)"
