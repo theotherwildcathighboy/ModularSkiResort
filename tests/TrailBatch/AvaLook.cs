@@ -190,8 +190,8 @@ namespace TrailBatch
             int[] all = AvaFlat(TrailRibbonRules.Triangles(pc, !TrailRibbonRules.UpWinding(pc.Xz[pc.Cols] - pc.Xz[0], pc.Xz[pc.Cols - 1] - pc.Xz[0])));
             AvaFrame($"the cold Corwen case ({pc.LengthM:F0} m, {pc.Rows} x {pc.Cols} grid)", pc.Xz, pc.Lift, pc.Uv, null, null, all, big, false, out double warmMs);
             double coldMs = s_AvaFirstMs;
-            Check(pc.Rows >= 600 && pc.Cols >= 34 && pc.Cols <= 38 && all.Length / 3 >= 40000 && warmMs < 5.0, "TB-AL5",
-                $"the Corwen-size ribbon ({pc.Rows} x {pc.Cols}, {all.Length / 3} triangles): tangents + bounds in {warmMs:F2} ms warm, {coldMs:F2} ms cold (the first call, with the JIT) managed on one thread (want under 5 warm; the game runs it " +
+            Check(pc.Rows >= 600 && pc.Cols >= 34 && pc.Cols <= 38 && all.Length / 3 >= 40000 && warmMs < 5.0 * CiTimingSlack, "TB-AL5",
+                $"the Corwen-size ribbon ({pc.Rows} x {pc.Cols}, {all.Length / 3} triangles): tangents + bounds in {warmMs:F2} ms warm, {coldMs:F2} ms cold (the first call, with the JIT) managed on one thread (want under 5 warm, x {CiTimingSlack} CI slack; the game runs it " +
                 "in Burst on a worker, so the main-thread stage no longer holds it at all)");
             // a ribbon with a slide, draped on a rough mountainside
             HostTerrain ter = HostTerrain.Rough(256, new float2(0.05f, -0.32f), 1.6f, 5u);

@@ -285,12 +285,16 @@ namespace TrailBatch
                 "Release" +
 #endif
                 ")");
-            Check(p50 <= 0.5 * SnowPerfHostFactor, "TB-S8", $"p50 {p50:F3} ms over the G-P6 budget 0.5 ms x {SnowPerfHostFactor}");
+            Check(p50 <= 0.5 * SnowPerfHostFactor * CiTimingSlack, "TB-S8", $"p50 {p50:F3} ms over the G-P6 budget 0.5 ms x {SnowPerfHostFactor} x {CiTimingSlack} (CI slack)");
         }
 
         /// <summary>The host is not the game: a Debug build without Burst runs plain C#. The gate is the in-game G-P6 measurement (T3 test
         /// sheet); here the model must be within 4x of the budget so a regression shows.</summary>
         private const double SnowPerfHostFactor = 4.0;
+
+        /// <summary>Timing budgets on a shared CI runner: 2x (it runs 2-3x slower than the dev box and varies). Locally 1x, so a
+        /// regression still fails here before a push. GitHub Actions sets GITHUB_ACTIONS=true.</summary>
+        private static readonly double CiTimingSlack = System.Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" ? 2.0 : 1.0;
 
         // ---- TB-S9 G-B
 
