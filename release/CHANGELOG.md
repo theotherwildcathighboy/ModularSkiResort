@@ -169,6 +169,8 @@ Notes...
 - Dense forest around the top of a trail lowers its danger.
 - A slide that reaches a road leaves debris on it. Cars drive at half speed until a road crew clears it, at the latest after 24 hours.
 - While debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area. The hub names the road.
+- A slide that reaches a railway or tram track halves the trains' speed there until a crew clears it, at the latest after 24 hours. Debris on a footpath does not slow walkers.
+- New snow sheds in three widths, 8, 16 and 24 m: a concrete gallery with an earth roof over a road, railway or path. A slide leaves no debris under a shed.
 - Avalanche debris has a new look: rounded blocks of many sizes, a crown where the slide broke off, a longer start zone on long slides, and dirt where it crossed thin snow or trees.
 - The Today list names roads with debris, says when they are clear again, and counts the trails the evening sweep covered.
 
@@ -191,6 +193,7 @@ Notes...
 **Lodges:**
 - Off-road lodges no longer need a power line. They work without one and take power when a line reaches them.
 - The Grand Lodge has lit shop windows at night, and its entrance canopy roof is no longer black.
+- The Swanky Summit Lodge, Chalet Lodge, A-Frame Day Lodge, Mountain Hut, Ski Patrol HQ and Ski Patrol Hut light their rooms at night. A lodge glows while it is open and its guests are inside, then keeps a few rooms lit after closing. Patrol buildings stay lit all night.
 
 **Glades:**
 - Glade trees stay off cat tracks.
