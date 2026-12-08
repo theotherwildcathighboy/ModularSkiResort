@@ -42,6 +42,8 @@ namespace TrailBatch
         private static int Main()
         {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            if (AvaLookPreview())   // r21: the slide look's preview export (TB_AVALOOK_DIR; TB_AVALOOK_ONLY=1 ends the run here)
+                return 0;
             Encoding();
             SmoothStraight();
             SmoothZigZag();
@@ -80,6 +82,7 @@ namespace TrailBatch
             ParkTests();   // T355c
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
+            AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

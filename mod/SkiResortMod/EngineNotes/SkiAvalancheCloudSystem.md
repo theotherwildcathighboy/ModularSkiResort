@@ -36,6 +36,11 @@ The research and the options we rejected are in `docs/research/1.1/T357-REPORT.m
   - Past m_MaxCount, VFXSystem drops instances silently. AV-C7 keeps MaxLiveSets x MaxPoints (24) at or below 32.
 - **Clock.** The plan is in simulation frames (60 a second, SimulationSystem.cs:238). The VFX play rate is frameDelta / (60 x dt)
   (VFXSystem.cs:268). So the burst keeps its shape at 8x and freezes when the game is paused.
+- **The slide look runs on the same clock (r21).** The cloud's front runs at 30 m/s (stagger 2-10 s). The start zone's point burns 5 s,
+  the runout end's point 9-15 s. `SkiHazardSystem.TrySlideLook` reads `AvalancheCloudRules.StaggerS` for the stages of the ribbon's
+  slide look (`AvalancheLookRules.Motion`): the start zone first, the bed under the cloud, the pile after the front. A change to the
+  stagger moves both. The patrol's controlled release asks for a cloud on its own short path (`SkiHazardSystem.Look.cs`), through the
+  same admission.
 
 ## Rejected
 

@@ -139,6 +139,7 @@ namespace SkiTestBridge
                 case "cloud": return HazardCloud(args);
                 case "dayslide": return HazardDaySlide(args);   // r21/avaworld (TestBridgeSystem.R21.cs)
                 case "world": return HazardWorld();             // r21/avaworld (TestBridgeSystem.R21.cs)
+                case "look": return HazardLook(args);            // r21/avalook (TestBridgeSystem.R21Look.cs)
                 case "disasters":
                 {
                     var city = World.GetExistingSystemManaged<CityConfigurationSystem>();

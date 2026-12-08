@@ -214,7 +214,7 @@ namespace ResortBatch
             Check(System.Text.RegularExpressions.Regex.Matches(d, @"SkiHazardSystem\.StormHeld\(").Count == 3, "AV-W7", "SkiRiderSystem.Day.cs reads StormHeld three times (the boarding inputs, the wait and the loop gate)");
             Check(!s.ToLowerInvariant().Contains("fog") && !File.ReadAllText(Path.Combine(SystemsDir, "StormRules.cs")).Replace("fog term", "").ToLowerInvariant().Contains("fog("), "AV-W7", "no fog read in the storm code");
             Check(!s.Contains("Custody") && !s.Contains("ReleaseRider") && !s.Contains("Teleport"), "AV-W7", "the storm file calls no custody API");
-            Check(File.ReadAllText(rib).Contains("TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed, debris)"), "AV-W7", "the ribbon passes the debris span to Lay");
+            Check(File.ReadAllText(rib).Contains("TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at), keep, seed, look)"), "AV-W7", "the ribbon passes the slide look (r21: the debris span and its stage) to Lay");
             Check(File.ReadAllText(set).Contains("public bool StormHolds") && File.ReadAllText(loc).Contains("nameof(SkiResortSettings.StormHolds)"), "AV-W7", "the Storm holds option and its locale exist");
         }
 
