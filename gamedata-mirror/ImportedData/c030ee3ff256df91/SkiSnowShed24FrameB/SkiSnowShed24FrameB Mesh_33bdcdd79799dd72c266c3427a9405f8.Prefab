@@ -31,12 +31,12 @@
         },
         "max": {
             "$type": 4,
-            "x": 12.8000011,
-            "y": 12.1383858,
+            "x": 12.5500011,
+            "y": 12.1032524,
             "z": 0.400000066
         }
     },
-    "m_SurfaceArea": 123.358627,
+    "m_SurfaceArea": 97.38246,
     "m_IndexCount": 252,
     "m_IndexCountLODOverride": 0,
     "m_VertexCount": 168,

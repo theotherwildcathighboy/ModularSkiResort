@@ -114,20 +114,20 @@
         },
         "max": {
             "$type": 5,
-            "x": 34.66635,
-            "y": 12.7508221,
+            "x": 22.11639,
+            "y": 12.75082,
             "z": 32
         }
     },
-    "m_SurfaceArea": 6528.7,
-    "m_IndexCount": 5472,
+    "m_SurfaceArea": 5972.901,
+    "m_IndexCount": 5088,
     "m_IndexCountLODOverride": 0,
-    "m_VertexCount": 1938,
+    "m_VertexCount": 1802,
     "m_MeshCount": 1,
     "m_IsImpostor": false,
     "m_ManualVTRequired": false,
     "m_Layer": 2,
-    "m_Width": 24,
+    "m_Width": 44.3,
     "m_Length": 64,
     "m_HeightRange": {
         "$type": "12|Colossal.Mathematics.Bounds1, Colossal.Mathematics",

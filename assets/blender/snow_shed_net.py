@@ -91,14 +91,31 @@ OWNER_CLS = "16"
 # ---- texture -------------------------------------------------------------------------------------------------------
 A = 1024
 PAD = 8
+# The earth strip sits between concrete strips. At a distance the game samples small mips, where 8 px of padding is less than one
+# texel, so gray bled into every 2 m seam: light lines along the roof (r24 art pass 2, s04 / s08 at 150 m). The earth keeps 32 px of
+# wrapped padding on each side (covers mip 4), at 96 px/m across instead of 120.
+EARTH_PAD = 32
 STRIP = 256
 U_T, U_PPM = 2.0, 120.0           # across: 2 m in 240 px
+EARTH_PPM = (STRIP - 2 * EARTH_PAD) / U_T   # the earth strip: 2 m in 192 px
 V_T, V_PPM = 8.0, 128.0           # along: 8 m in 1024 px (tiling ratio 1/8 per m)
+
+
+def pad_of(reg):
+    return EARTH_PAD if reg == "earth" else PAD
+
+
+def ppm_of(reg):
+    return EARTH_PPM if reg == "earth" else U_PPM
+
+
 STRIPS = {"conc": 0, "foot": 256, "drip": 512, "earth": 768}
-# One concrete for piece, frames and portals: the lodges' concrete (Concrete034 x 0.58 linear, cs2_bldg "concrete": mean 0.565, neutral
-# gray; one architect, one palette), not the r22 pale warm (0.62, 0.61, 0.58) that read near-white in game. Calmer than r22: the scan's
-# own luminance swing is halved toward the mean, and the foot / drip bands are subtle (the owner's r24 note: two textures on one wall).
-CONC_SRGB = (0.565, 0.565, 0.56)
+# One concrete for piece, frames and portals: vanilla concrete gray. Measured in game (slot r24 art pass 2, s06b at 12:30): the vanilla
+# sidewalk in sun renders sRGB ~75, while the lodges' concrete value (Concrete034 x 0.58 linear: mean 0.565) rendered 157 on a sunlit
+# portal face and 90 on the wall in shade, still near-white. 0.40 puts the sunlit face near 110 and the shaded wall near 65. The r22 value
+# was a pale warm (0.62, 0.61, 0.58). Calmer than r22: the scan's own luminance swing is halved toward the mean, and the foot / drip bands
+# are subtle (the owner's r24 note: two textures on one wall).
+CONC_SRGB = (0.40, 0.40, 0.395)
 SS.CONC_SRGB = CONC_SRGB
 CONC_CALM = 0.5         # albedo deviation from the mean kept (1 = the r22 swatch)
 FOOT_DARK = 0.10        # road spray at the wall foot (r22 0.30)
@@ -145,12 +162,12 @@ class StripMap:
         reg = {"earth": "earth", "conc": "conc", "wall": "foot", "drip": "drip"}[self.kind]
         if reg in ("foot", "drip") and m != 0:
             reg = "conc"
-        x0 = STRIPS[reg] + PAD
+        x0, ppm = STRIPS[reg] + pad_of(reg), ppm_of(reg)
         uv = []
         for a, b in sq:
-            u = x0 + (b - m * U_T) * U_PPM
+            u = x0 + (b - m * U_T) * ppm
             v = ((VOFF - a) if mirror else (a + VOFF)) * V_PPM
-            if not (x0 - 0.01 <= u <= x0 + U_T * U_PPM + 0.01) or v < -1e-6:
+            if not (x0 - 0.01 <= u <= x0 + U_T * ppm + 0.01) or v < -1e-6:
                 raise RuntimeError(f"{self.kind}: uv ({u:.1f}, {v:.1f}) leaves strip {reg}")
             uv.append((u, v))
         return uv
@@ -414,7 +431,7 @@ def earth_strip(tex_root):
     """Procedural grass over earth (r24 art pass; replaces the Rock030 scan, whose 2 m grain tiled into stripes across the roof).
     Only fine features: tufts 6-25 cm, clumps 25-90 cm and small drier patches 30-90 cm, so no stripe at the 2 m across period and
     no visible repeat at the 8 m along period from the game camera. The normal comes from the same fine height field."""
-    H, W = int(V_T * V_PPM), int(U_T * U_PPM)
+    H, W = int(V_T * V_PPM), int(U_T * EARTH_PPM)
     tuft = PF.periodic_field(H, W, U_T, V_T, 0.06, 0.25, 0.6, SEED + 11)
     clump = PF.periodic_field(H, W, U_T, V_T, 0.25, 0.9, 1.0, SEED + 12)
     dry = 0.6 * SS._smooth(PF.periodic_field(H, W, U_T, V_T, 0.3, 0.9, 1.0, SEED + 13), 0.25, 0.75)[..., None]
@@ -428,8 +445,8 @@ def earth_strip(tex_root):
             np.clip(-k * du, -0.5, 0.5).astype(np.float32), np.clip(-k * dv, -0.5, 0.5).astype(np.float32))
 
 
-def _padu(arr, band):
-    pw = ((0, 0), (PAD, PAD)) + (((0, 0),) if arr.ndim == 3 else ())
+def _padu(arr, band, pad=PAD):
+    pw = ((0, 0), (pad, pad)) + (((0, 0),) if arr.ndim == 3 else ())
     return np.pad(arr, pw, mode="edge" if band else "wrap")
 
 
@@ -456,7 +473,8 @@ def paint_sheet(tex_root):
     ert = earth_strip(tex_root)
     for reg, (r, s_, u_, v_), band in (("conc", (rgb, sm, nu, nv), False), ("foot", (foot, sm, nu, nv), True),
                                        ("drip", (drip_rgb, sm - 0.04 * dk, nu, nv), True), ("earth", ert, False)):
-        C.put((STRIPS[reg], 0, STRIP, A), _padu(r, band), _padu(s_, band), nu=_padu(u_, band), nv=_padu(v_, band),
+        p = pad_of(reg)
+        C.put((STRIPS[reg], 0, STRIP, A), _padu(r, band, p), _padu(s_, band, p), nu=_padu(u_, band, p), nv=_padu(v_, band, p),
               ctl_r=0.0, ctl_g=0.0)
     return C.maps()
 

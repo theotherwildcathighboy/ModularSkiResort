@@ -27,19 +27,19 @@
             "$type": "4|Unity.Mathematics.float3, Unity.Mathematics",
             "x": -13.8,
             "y": -0.01,
-            "z": -1.00000048
+            "z": -1.5000006
         },
         "max": {
             "$type": 4,
-            "x": 35.0947952,
+            "x": 22.2895966,
             "y": 13.0508194,
-            "z": 1.0999999
+            "z": 1.09999979
         }
     },
-    "m_SurfaceArea": 373.019867,
-    "m_IndexCount": 498,
+    "m_SurfaceArea": 328.1255,
+    "m_IndexCount": 654,
     "m_IndexCountLODOverride": 0,
-    "m_VertexCount": 328,
+    "m_VertexCount": 432,
     "m_MeshCount": 1,
     "m_IsImpostor": false,
     "m_ManualVTRequired": false
