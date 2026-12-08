@@ -1,0 +1,11 @@
+{
+  "sharedAssets": {
+    "SkiSnowShed08PieceB_BaseColor.png": "../SkiSnowShed16PieceB/SkiSnowShed16PieceB_BaseColor.png",
+    "SkiSnowShed08PieceB_ControlMask.png": "../SkiSnowShed16PieceB/SkiSnowShed16PieceB_ControlMask.png",
+    "SkiSnowShed08PieceB_MaskMap.png": "../SkiSnowShed16PieceB/SkiSnowShed16PieceB_MaskMap.png",
+    "SkiSnowShed08PieceB_Normal.png": "../SkiSnowShed16PieceB/SkiSnowShed16PieceB_Normal.png"
+  },
+  "Surface": {
+    "materialTemplate": "NetCompositionMeshLit"
+  }
+}

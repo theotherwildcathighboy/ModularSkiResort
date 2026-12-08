@@ -77,6 +77,7 @@ CLASSES = {
 SS.CLASSES.update(CLASSES)
 CAPS = {"Piece": {"08": 1300, "16": 1700, "24": 2000}, "Frame": 120, "Portal": 250}   # proposed LOD0 caps (new family)
 OWNER = "SkiSnowShed16Piece"
+OWNER_CLS = "16"
 
 # ---- texture -------------------------------------------------------------------------------------------------------
 A = 1024
@@ -778,7 +779,38 @@ def parse_args(argv):
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--only-scene", nargs="*")
     ap.add_argument("--only-shot", nargs="*")
+    ap.add_argument("--export", help="family folder (assets/import/snowshed/B): one folder per mesh, FBX + settings.json; the four "
+                    "maps only in the texture owner's folder, the other 11 share them (one import action, PIPELINE section 5)")
     return ap.parse_args(argv)
+
+
+def export_family(fam, built, tex_dir):
+    """One folder per mesh under `fam`. The owner (SkiSnowShed16PieceB) carries the four maps; every other mesh names them through
+    settings.json sharedAssets. The pieces use the NetCompositionMeshLit surface (a net piece), frames and portals the default."""
+    import shutil
+    import cs2_asset
+    fam = os.path.abspath(fam)
+    owner = mesh_name(OWNER_CLS, "Piece")
+    rows = {}
+    for (cls, part), obj in sorted(built.items()):
+        name = mesh_name(cls, part)
+        cs2_asset.validate_asset_name(name)
+        d = os.path.join(fam, name)
+        os.makedirs(d, exist_ok=True)
+        surface = {"materialTemplate": "NetCompositionMeshLit"} if part == "Piece" else None
+        if name == owner:
+            for m in cs2_asset.SHARED_MAPS:
+                shutil.copyfile(os.path.join(tex_dir, f"{name}_{m}.png"), os.path.join(d, f"{name}_{m}.png"))
+            cs2_asset.write_settings(d, name, surface=surface)
+        else:
+            cs2_asset.write_settings(d, name, shared_from=f"../{owner}/{owner}", surface=surface)
+        cs2_asset.export_fbx(obj, os.path.join(d, f"{name}.fbx"))
+        rows[name] = {"tris": tri_count(obj), "surface": "NetCompositionMeshLit" if surface else "default",
+                      "maps": "own" if name == owner else owner}
+    pngs = [n for n in os.listdir(os.path.join(fam, owner)) if n.endswith(".png")]
+    if len(pngs) != 4:
+        raise RuntimeError(f"export: the owner folder holds {len(pngs)} PNGs, not 4")
+    return rows
 
 
 def main(argv=None):
@@ -820,6 +852,9 @@ def main(argv=None):
                    "frame_spacing_m": FRAME_SPACING, "meshes": report}, f, indent=2)
     if fails:
         raise RuntimeError("caps: " + "; ".join(fails))
+    if args.export:
+        rows = export_family(args.export, built, tex_dir)
+        print(f"[snow_shed_net] export -> {os.path.abspath(args.export)}: " + ", ".join(f"{k} {v['tris']}" for k, v in rows.items()))
     if args.previews:
         pv = os.path.abspath(args.previews)
         os.makedirs(pv, exist_ok=True)
