@@ -68,8 +68,9 @@ family scene (the same sky and the same white slope falling top-left to bottom-r
     SkiRunSnowmakingA        a bigger orange fan gun and a thicker white plume on the slope (PLUME_SPEC_T38)
     SkiRunNightA             dark navy sky, lit slope, big cream crescent, two stars, a floodlight with big amber lamps
     SkiRunCatTrackA          a level green groomed ribbon with tread marks crossing the slope and a red snowcat on it
-Later additions, each listed apart from STRIP_ORDER: SkiSafetyFence (2026-10-26) and SkiBusDepot (2026-11-01: the
-corten tower, the shed roof, the coach at the curb). The other 23 strip tiles regenerate byte-identical to the
+Later additions, each listed apart from STRIP_ORDER: SkiSafetyFence (2026-10-26), SkiBusDepot (2026-11-01: the
+corten tower, the shed roof, the coach at the curb) and the snow sheds SkiSnowShed08 / 16 / 24 (r24, SHED_NEW: hub-only,
+written straight as <name>Card.png, no bare twin). The other 23 strip tiles regenerate byte-identical to the
 set installed on 2026-10-04 / 10-11. Previews: assets/preview/hub-icons-2026-10-17/ (make_sheet.py: old vs final
 at 28 px and 56 px).
 
@@ -1191,6 +1192,88 @@ def icon_safety_fence():
         ly += two_tone(post, left_of(px), FPOST_LIT, FPOST_SHADE)
     return ly
 
+
+# Snow sheds (r24, the Buildings tab's safety family, prefabs SkiSnowShed08 / 16 / 24). The sheds have no UIObject (the hub is
+# their only menu), so each has a Card tile and no bare twin (HUB_ONLY). A concrete gallery seen from its downhill portal on the
+# family slope: the portal face toward the viewer, the gallery running back up to the right, its valley side (right) open between
+# columns, a grass roof over an earth lip, and an earth wedge on the uphill side (left) that the slope runs down onto. The road
+# runs out of the portal toward the viewer. The three differ by the opening and the road: 8 m a one-lane path, 16 m a two-lane
+# road (dashed center line), 24 m a four-lane road.
+SHED_CONC_LIT, SHED_CONC_SHADE = (158, 158, 160), (120, 122, 128)   # concrete, about sRGB 0.565 between the two tones
+SHED_DARK, SHED_FLOOR = (40, 46, 58), (66, 72, 84)                 # the gallery's interior and its floor
+EARTH_LIT, EARTH_SHADE = (150, 118, 80), (112, 86, 58)
+GRASS_LIT, GRASS_SHADE = (128, 150, 86), (96, 118, 66)
+ROAD_COL, ROAD_LINE, PATH_COL = (86, 90, 100), (240, 242, 244), (164, 140, 106)
+SHED_DEPTH = (70.0, -34.0)           # the gallery's run back up the slope (oblique)
+SHED_GROUND = 204.0                  # the portal's ground line
+SHED_SPEC = {                        # opening width (px), lanes (0 = a path)
+    "SkiSnowShed08": (44.0, 0),
+    "SkiSnowShed16": (68.0, 2),
+    "SkiSnowShed24": (92.0, 4),
+}
+
+
+def icon_snow_shed(name):
+    w_in, lanes = SHED_SPEC[name]
+    sc = RunScene()
+    ly = list(sc.layers)
+    ly += far_range([(120.0, 230.0), (168.0, 150.0), (214.0, 122.0), (262.0, 146.0)])
+    wall, col, slab, lip, h_open = 14.0, 9.0, 13.0, 7.0, 50.0
+    dx, dy = SHED_DEPTH
+    front = wall + w_in + col
+    x0 = 132.0 - (front + dx) / 2.0
+    x1 = x0 + front
+    xl, xr = x0 + wall, x0 + wall + w_in            # the opening
+    gb = SHED_GROUND
+    ot = gb - h_open                                # opening top
+    st = ot - slab                                  # concrete top
+    et = st - lip                                   # earth top (the roof surface)
+
+    def quad(a, b, t0, t1):
+        """The ground-plane band between screen points a and b, from depth t0 to t1 (1 = SHED_DEPTH)."""
+        return sd_polygon([(a[0] + dx * t0, a[1] + dy * t0), (b[0] + dx * t0, b[1] + dy * t0),
+                           (b[0] + dx * t1, b[1] + dy * t1), (a[0] + dx * t1, a[1] + dy * t1)])
+
+    # the uphill wedge: earth from the slope down onto the roof's left edge (its cut face toward the viewer)
+    hill = (x0 - 36.0, et - 24.0)                   # where the wedge meets the slope
+    foot = (x0 + 1.0, et + 30.0)                     # where the natural slope meets the uphill wall
+    ly.append(L(sd_polygon([(x0, et), (x0 + dx, et + dy), (hill[0] + dx, hill[1] + dy), hill]), GRASS_SHADE, mark=False))
+    ly.append(L(sd_polygon([(x0 + 1.0, et), hill, foot]), EARTH_SHADE, mark=False))
+    # the gallery's shadow on the snow, down to the right (light from the upper left)
+    ly.append(L(sd_polygon([(x1, gb), (x1 + dx, gb + dy), (x1 + dx + 12.0, gb + dy + 9.0), (x1 + 12.0, gb + 9.0)]), SHADOW, 0.30,
+                mark=False))
+    # the valley side: the slab band on top, columns, the dark interior between them
+    side = sd_polygon([(x1, et), (x1 + dx, et + dy), (x1 + dx, gb + dy), (x1, gb)])
+    ly.append(L(side, SHED_DARK))
+    n = 4
+    for k in range(1, n + 1):
+        t = k / n
+        cx = x1 + dx * t
+        ly.append(L(sd_polygon([(cx - col, ot + dy * t), (cx, ot + dy * t - 2.0), (cx, gb + dy * t), (cx - col, gb + dy * t)]),
+                    SHED_CONC_SHADE))
+    ly.append(L(sd_polygon([(x1, st), (x1 + dx, st + dy), (x1 + dx, ot + dy), (x1, ot)]), SHED_CONC_SHADE))
+    ly.append(L(sd_polygon([(x1, et), (x1 + dx, et + dy), (x1 + dx, st + dy), (x1, st)]), EARTH_SHADE))
+    # the roof: grass over the earth lip
+    ly.append(L(sd_polygon([(x0, et), (x1, et), (x1 + dx, et + dy), (x0 + dx, et + dy)]), GRASS_LIT))
+    # the portal face: concrete around the opening, the earth lip on top
+    ly.append(L(sd_round_rect(x0, st, x1, gb, 0.0), SHED_CONC_LIT))
+    ly.append(L(sd_round_rect(x0, et, x1, st, 0.0), EARTH_LIT))
+    opening = sd_round_rect(xl, ot, xr, gb, 0.0)
+    ly.append(L(opening, SHED_DARK))
+    ly.append(L(inter(opening, quad((xl, gb), (xr, gb), 0.0, 0.6)), SHED_FLOOR))
+    # the road out of the portal, toward the viewer (a field: it runs off the plate)
+    road = quad((xl, gb), (xr, gb), -3.0, 0.0)
+    ly.append(L(road, PATH_COL if lanes == 0 else ROAD_COL, mark=False))
+    if lanes:
+        for j in range(1, lanes):
+            u = j / lanes
+            ax = xl + (xr - xl) * u
+            solid = lanes == 4 and j == 2
+            dashes = [sd_segment(ax - dx * s, gb - dy * s, ax - dx * (s + (3.0 if solid else 0.16)), gb - dy * (s + (3.0 if solid else 0.16)),
+                                 3.2 if not solid else 4.0) for s in ((0.0,) if solid else np.arange(0.06, 3.0, 0.34))]
+            ly.append(L(inter(union(*dashes), road), ROAD_LINE, mark=False))
+    return ly
+
 # ---------------------------------------------------------------------------------------------
 # The hub launcher (SkiResortTab.png, not a Build-strip tile, Round F7 E1, 2026-10-04)
 # ---------------------------------------------------------------------------------------------
@@ -2280,13 +2363,19 @@ ICONS = {
     "SkiRunCatTrackA": icon_run_cattrack,               # runCatTrack     (T38, was the groomed tile's icon)
     "SkiSafetyFence": icon_safety_fence,                # safetyFence     (2026-10-26, was the vanilla chain-link SVG)
     "SkiBusDepot": icon_bus_depot,                      # busDepot        (2026-11-01, was the Chalet's tile)
+    "SkiSnowShed08": lambda: icon_snow_shed("SkiSnowShed08"),   # snowShed08  (r24, Card only)
+    "SkiSnowShed16": lambda: icon_snow_shed("SkiSnowShed16"),   # snowShed16  (r24, Card only)
+    "SkiSnowShed24": lambda: icon_snow_shed("SkiSnowShed24"),   # snowShed24  (r24, Card only)
 }
 # T38 (2026-10-17): the cat track tile is new (it had borrowed the groomed tile's icon). The 25-tile review
 # sheets and ROUND2 keep their meaning, so it is listed apart.
 T38_NEW = ["SkiRunCatTrackA"]
 FENCE_NEW = ["SkiSafetyFence"]      # 2026-10-26, listed apart for the same reason
 DEPOT_NEW = ["SkiBusDepot"]         # 2026-11-01, listed apart for the same reason
-STRIP_ORDER = [n for n in ICONS if n not in T38_NEW + FENCE_NEW + DEPOT_NEW]
+SHED_NEW = ["SkiSnowShed08", "SkiSnowShed16", "SkiSnowShed24"]   # r24, listed apart for the same reason
+# Hub-only tiles: no UIObject, so no prefab icon. Written as <name>Card.png with cid_for("<name>Card.png"); --bare skips them.
+HUB_ONLY = set(SHED_NEW)
+STRIP_ORDER = [n for n in ICONS if n not in T38_NEW + FENCE_NEW + DEPOT_NEW + SHED_NEW]
 # the nine tiles of the 2026-10-04 style-E round (reproduced byte for byte). The default sheet of
 # ski_icons_sheet.py shows these.
 E1_NINE = ["SkiResortGate", "SkiAFrameDayLodge", "SkiBaseStationBuilding", "SkiTopStationBuilding",
@@ -2405,7 +2494,9 @@ def main():
         # (KEEP_CID) into a second asset.
         if not only and name in LAUNCHER:
             continue
-        png_name = name + ".png"
+        if args.bare and name in HUB_ONLY:      # a hub-only tile has no prefab icon
+            continue
+        png_name = name + ("Card.png" if name in HUB_ONLY else ".png")
         rgba, mk = render(name)
         write_png(os.path.join(args.out, png_name), rgba)
         cid = cid_for(png_name)

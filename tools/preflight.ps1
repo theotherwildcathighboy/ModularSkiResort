@@ -370,7 +370,7 @@ else {
         if ($rel.StartsWith($idRoot + "\", [StringComparison]::OrdinalIgnoreCase)) { $rel = $rel.Substring($idRoot.Length + 1) }
         $key = $nm.Groups[1].Value
         if (-not $roots.ContainsKey($key)) { $roots[$key] = New-Object System.Collections.Generic.List[object] }
-        $roots[$key].Add([pscustomobject]@{ Rel = $rel; Type = $type; Icon = $iconRe.IsMatch($text) })
+        $roots[$key].Add([pscustomobject]@{ Rel = $rel; Type = $type; Icon = $iconRe.IsMatch($text); UI = $text.Contains("|Game.Prefabs.UIObject, Game") })
     }
 
     foreach ($n in $catNames) {
@@ -388,6 +388,12 @@ else {
         foreach ($f in $found) { if ($f.Type -ceq $n.Type) { $hit = $f; break } }
         if ($null -eq $hit) {
             $rows.Add("FAIL  NAMES     ${label}: root type $((($found | ForEach-Object { $_.Type }) -join ', ')) != the catalog's $($n.Type) (the PrefabID type is half the save identity) <- $((($found | ForEach-Object { $_.Rel }) -join ', '))"); $failures++
+            continue
+        }
+        # A hub-only item (no UIObject: no vanilla menu, the snow sheds) carries its hub Card instead: SkiResortIcons\<Name>Card.png + .cid
+        $card = Join-Path $idRoot ("SkiResortIcons\" + $n.Name + "Card.png")
+        if ($n.Item -ne "" -and -not $hit.Icon -and -not $hit.UI -and (Test-Path -LiteralPath $card) -and (Test-Path -LiteralPath ($card + ".cid"))) {
+            $rows.Add("OK    NAMES     $label, item $($n.Item): hub only (no UIObject), Card SkiResortIcons\$($n.Name)Card.png <- $($hit.Rel)")
             continue
         }
         if ($n.Item -ne "" -and -not $hit.Icon) {
@@ -611,6 +617,16 @@ if ($lib -and (Test-Path $lib)) {
         if ($ccBad.Count -gt 0) { $rows.Add("FAIL  CARRIERCOLOR LOD0 without ColorProperties (renders white): $($ccBad -join ', ')"); $failures++ }
         else { $rows.Add("OK    CARRIERCOLOR $($ccMeshes.Count) carrier body / grip LOD0 mesh(es) carry ColorProperties") }
     }
+    # SHEDTILING (r24 art pass 3, PIPELINE "Turn net texture tiling off"): with the game's net texture tiling on, the snow shed's
+    # grass and concrete smear along every edge. Each SkiSnowShed piece mesh carries NetPieceTiling m_DisableTextureTiling: true.
+    $shedPieces = @(Get-ChildItem $lib -Directory -Filter "SkiSnowShed*PieceB" -ErrorAction SilentlyContinue)
+    $stBad = @()
+    foreach ($d in $shedPieces) {
+        $f = @(Get-ChildItem $d.FullName -Filter "$($d.Name) Mesh_*.Prefab" -File -ErrorAction SilentlyContinue)
+        if ($f.Count -ne 1 -or -not (Select-String -Path $f[0].FullName -Pattern '"m_DisableTextureTiling":\s*true' -Quiet)) { $stBad += $d.Name }
+    }
+    if ($stBad.Count -gt 0) { $rows.Add("FAIL  SHEDTILING piece mesh(es) without NetPieceTiling m_DisableTextureTiling true (texture smears along the edge): $($stBad -join ', ')"); $failures++ }
+    elseif ($shedPieces.Count -gt 0) { $rows.Add("OK    SHEDTILING $($shedPieces.Count) snow shed piece mesh(es) turn the net texture tiling off") }
 }
 $rows.Add("OK    IDIOMS    $idiomRows hand-made prefab(s) scanned (HOSTED, SPAWN, WEATHER, NETNULL, PROP, ARRLEN; $arrSkipped skipped by ARRLEN: Odin Color literals)")
 

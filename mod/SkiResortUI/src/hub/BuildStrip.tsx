@@ -89,7 +89,7 @@ const GLYPH_STRIP_OPEN = "Media/Glyphs/ThickStrokeArrowDown.svg";
 const GLYPH_STRIP_CLOSED = "Media/Glyphs/ThickStrokeArrowUp.svg";   // hubui round 2: the strip opens upward, so the closed chevron points up
 
 /* The Buildings-tab kinds that each draw as their own tile group. */
-const SPLIT_KINDS: readonly string[] = ["sign", "lodge", "depot", "school", "patrol"];
+const SPLIT_KINDS: readonly string[] = ["sign", "lodge", "depot", "school", "patrol", "shed"];
 
 /* The pickers' choice for the UI session (local value: nothing is sent to C#. A UI reload resets it). */
 export const pick$ = bindLocalValue<PickerSelection>(NO_PICK);
@@ -273,6 +273,7 @@ function labelEntry(id: BuildItemId): LocEntry {
     case "depot": return BUILD_LABEL.depot;
     case "school": return BUILD_LABEL.school;
     case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
+    case "shed": return BUILD_LABEL[id] ?? nameEntry(id);
     default: return nameEntry(id);
   }
 }

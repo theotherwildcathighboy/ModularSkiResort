@@ -126,6 +126,9 @@
     <!-- 1.1 r21/avaworld: avalanches in the world (AV-D1..AV-D12; pure: Unity.Mathematics + AvalancheRules + SkiDayRules + HazardSlideRules). -->
     <Compile Include="HazardWorldTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardWorldRules.cs" Link="HazardWorldRules.cs" />
+    <!-- 1.1 r24/snowshed: the shed net rules (SH-1..SH-9; pure: Unity.Mathematics). HazardWorldRules asks UnderShed. -->
+    <Compile Include="SnowShedTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SnowShedRules.cs" Link="SnowShedRules.cs" />
     <!-- 1.1 T357: the avalanche powder cloud (AV-C1..AV-C8; pure: Unity.Mathematics). -->
     <Compile Include="HazardCloudTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheCloudRules.cs" Link="AvalancheCloudRules.cs" />
