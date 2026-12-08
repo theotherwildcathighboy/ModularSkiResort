@@ -386,6 +386,38 @@
     { sign: E(105), building: E(433), name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns", tier: 4, state: 0, monthly: 11500 },
     { sign: NULL, building: E(434), name: "Botanical Garden", tier: 1, state: 1, monthly: 0 },
   ];
+  // Contract 95 (r30 buildings): the Buildings view, every building of an area in C#'s order (BuildingRowRules.Compare): own lodges by entity,
+  // merged ones by name, the school, patrol huts then the HQ (one kind, by entity), the depot. The lodge entities are lodgeSeats' and
+  // lodgeParking's, so the folds join. Ash Flat: the Chalet (open), Eagle's Nest (over its seats: Full), the roadless Hut, City Park (too far:
+  // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
+  // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
+  // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0 }, o);
+  const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
+  const buildings = [
+    bRow(SIGN, E(401), 0, "lodgeMid"),
+    bRow(SIGN, E(402), 0, "lodge", { name: "Eagle's Nest" }),
+    bRow(SIGN, E(403), 0, "lodgeHut"),
+    bMerged(mergedLodges[1], 4),
+    bMerged(mergedLodges[0], 0),
+    bRow(SIGN, E(441), 1, "school"),
+    bRow(SIGN, E(442), 2, "patrolHut", { number: 1 }),
+    bRow(SIGN, E(443), 2, "patrolHut", { number: 2, state: 1 }),
+    bRow(SIGN, E(444), 2, "patrolHQ", { state: 2 }),
+    bRow(SIGN, E(445), 3, "busDepot"),
+    bRow(E(105), E(411), 0, "lodgeGrand"),
+    bRow(E(105), E(412), 0, "lodgeMid", { number: 1 }),
+    bRow(E(105), E(413), 0, "lodge", { state: 2 }),
+    bRow(E(105), E(414), 0, "lodgeMid", { number: 2, name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns" }),
+    bRow(E(105), E(415), 0, "lodgeSummit"),
+    bRow(E(105), E(416), 0, "lodgeHut"),
+    bMerged(mergedLodges[2], 0),
+    bRow(E(105), E(451), 1, "school"),
+    bRow(E(105), E(452), 2, "patrolHut"),
+    bRow(E(105), E(453), 3, "busDepot", { state: 3 }),
+    bMerged(mergedLodges[3], 4),
+    bRow(NULL, E(461), 2, "patrolHut"),
+  ];
   const mergeCard = { shown: true, building: E(435), name: "Commercial Signature", area: "Ash Flat", tier: -1, allowedMask: 15, refusal: 0, state: 6,
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
@@ -432,9 +464,9 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 94, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 95, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
-    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
+    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "" }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
@@ -1158,6 +1190,13 @@
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
+    // r30 buildings (contract 95): an area with no building (Resort 2), the Not linked view (a merged building and a patrol hut in no area),
+    // and no building anywhere. Only "buildings none" starts with the main scenario's name (the layout check runs it). The other two are for
+    // the shots: with Resort 2 or Not linked picked, the check finds text cut outside the Buildings view (the build status line hint, the
+    // History gap value at 1.25), found in r30 and left to their owners (r30 REPORT.md).
+    S["Buildings view: empty area (Resort 2)"] = ashWith({ selectedResort: SIGN2 });
+    S["Buildings view: Not linked"] = ashWith({ selectedResort: NULL });
+    S["Ash Flat (runs, lifts, problems), buildings none"] = ashWith({ buildings: [] });
     // r26 hubtext: the fence tile with a price per km (the sample price is invented; the shipped fence is free)
     S["r26 dock: fence, priced"] = ashWith({ build: buildItems({ active: "safetyFence", built: ["school"], fencePriced: true }) });
     // r25 + r24: the Hazards family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)

@@ -6,6 +6,7 @@
 // Oracle: the decision table as data (required-true / required-false fact masks per row, first match wins). It has literal expected values
 // and the exact number of combinations each row must win. This is a different encoding from Decide's if-chain.
 // HubTriggerTests (r29): every hub trigger's argument types in C# and bindings.ts agree; the r29 triggers editLift and setTrailClosed.
+// BuildingRowTests (r30): BuildingRowRules, the hub's buildings rows: one shape for every row kind (own and merged), states, order, numbers.
 // FeeTests: SkiRunFees (base + per hectare, half up to 10, area capped at 2,000 ha, -1 for an unknown kind) against a literal table.
 
 using System;
@@ -82,6 +83,7 @@ namespace BindingBatch
             WriterGuardTests.Run(Check); // HubWriterGuard: no cut object after a writer failure (R15)
             KeyHintTests.Run(Check); // KeyHintRules: the hub key hints read the player's bindings (r25, contract 93)
             HubTriggerTests.Run(Check); // r29 (contract 94): the hub triggers' argument types agree in C# and TS; editLift, setTrailClosed
+            BuildingRowTests.Run(Check); // r30 (contract 95): the buildings rows: one shape for every kind, state tables, order, numbers
 
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  BindingBatch combinations={0} checks={1} failures={2}",

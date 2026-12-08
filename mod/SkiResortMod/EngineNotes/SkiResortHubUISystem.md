@@ -580,6 +580,14 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 95 (r30 buildings, DECISIONS 821): the raw value binding `buildings` for the Buildings view (the 4th of seven tiles). A row is
+  `BuildingRow` {sign, building, kind, item, number, name, state, tier, merge, monthly}. `BuildingRowRules.cs` holds the rules and the
+  writer. `SkiResortHubUISystem.Buildings.cs` builds the rows. Own rows come from `SkiResortAttractivenessSystem.CopyTopLevelLinks`
+  (lodges, school, patrol huts and HQs, depots, Not linked included). Merged rows come from the `mergedLodges` rows (`RefreshMergedRows`).
+  `kind` and `state` are `BUILDING_KIND` and `BUILDING_STATE` (gate R17). The rows rebuild when the snapshot generation, the lodge
+  numbers or the merged rows move, and every 60 frames for the states. Every field is written on every row. Nothing is saved. The UI joins
+  `lodgeSeats` and `lodgeParking` by entity for a lodge's fold. The Guests view keeps only the totals of those two bindings.
+  The Attraction view lost its Merged buildings fold. `mergedLodges` stays registered, but no view reads it now.
 - 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,
@@ -798,7 +806,7 @@ stay the same. The hub maps names, markers and icons through src/hub/units.ts. T
 
 ## Ski way chip (contract 45, T194)
 The `catTrackSkiWay` value binding (bool) and the `setCatTrackSkiWay(on)` trigger: the Runs tab's Ski way chip beside Delete cat tracks.
-The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not; it stays on until switched off or the next load). On:
+The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not). It stays on until it is switched off or the next load. On:
 `SetSkiWay(true)`, then the tool opens out of Delete mode. Off: `SetSkiWay(false)`, the tool stays as it is. Panel binding, no Demand.
 
 ## Unit choices (contract 46)

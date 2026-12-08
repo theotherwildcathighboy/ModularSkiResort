@@ -28,10 +28,11 @@ export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
  *  editLift; this local only lights the button. */
 export const editLift$ = bindLocalValue<string>("");
 
-/** The views under the tiles */
-export type HubView = "overview" | "runs" | "lifts" | "guests" | "money" | "history";
+/** The views under the tiles. r30 (contract 95, DECISIONS 821): Buildings joins the object views (Trails, Lifts, Buildings), before the
+ *  metric ones. */
+export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history";
 
-export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "guests", "money", "history"];
+export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];
 
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
 export const view$ = bindLocalValue<HubView>("overview");

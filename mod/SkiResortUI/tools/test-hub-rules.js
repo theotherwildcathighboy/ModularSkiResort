@@ -23,6 +23,7 @@ function load(srcDir, ts) {
     "cs2/utils": {},
   };
   const rulesFile = path.resolve(path.join(srcDir, "hub", "hubRules.ts"));
+  const pureFiles = new Set([rulesFile, path.resolve(path.join(srcDir, "hub", "buildingRules.ts"))]);   // r30: buildingRules.ts is pure too
   const compile = (file) => {
     const abs = path.resolve(file);
     if (cache.has(abs)) return cache.get(abs).exports;
@@ -33,8 +34,8 @@ function load(srcDir, ts) {
     const req = (spec) => {
       // hubRules.ts itself may load no value but ../bindings. A cs2/* value import would otherwise pass against the stubs
       // below (type-only imports are erased by transpileModule and never reach here).
-      if (abs === rulesFile && spec !== "../bindings") {
-        throw new Error(`test-hub-rules: hubRules.ts imports the value(s) of "${spec}" - it must stay pure (values only from ../bindings)`);
+      if (pureFiles.has(abs) && spec !== "../bindings") {
+        throw new Error(`test-hub-rules: ${path.basename(abs)} imports the value(s) of "${spec}" - it must stay pure (values only from ../bindings)`);
       }
       if (stubs[spec]) return stubs[spec];
       if (spec.startsWith(".")) {
@@ -53,12 +54,12 @@ function load(srcDir, ts) {
   // purity check is in tools/test-history-rules.js).
   return { rules, bindings: compile(path.join(srcDir, "bindings.ts")), items: compile(path.join(srcDir, "hub", "buildItems.ts")),
     history: compile(path.join(srcDir, "hub", "historyRules.ts")), units: compile(path.join(srcDir, "hub", "units.ts")),
-    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")) };
+    map: compile(path.join(srcDir, "hub", "trailMapRules.ts")), bld: compile(path.join(srcDir, "hub", "buildingRules.ts")) };
 }
 
 function run(srcDir) {
   const ts = require("typescript");
-  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM } = load(srcDir, ts);
+  const { rules: R, bindings: BIND, items: ITEMS, history: HR, units: U, map: TM, bld: BR } = load(srcDir, ts);
   const failures = [];
   let checks = 0;
   const eq = (name, got, want) => {
@@ -593,17 +594,21 @@ function run(srcDir) {
       [true, true, true, true]);
   }
   // T23.3 tier names vs building names (DECISIONS 621). A tier is a role ("Base lodge"). A building is ours ("Chalet"). Our own
-  // lodges (build tiles, parking rows) use LODGE_BUILDING. A view that can show a MERGED building (the tier picker, the Merged
-  // buildings fold, the best tier) uses LODGE_TIER. No tier word equals a building word.
+  // lodges (build tiles, parking rows) use LODGE_BUILDING. A view that can show a MERGED building (the tier picker, the best tier) uses
+  // LODGE_TIER. r30: the Buildings view lists both, so it uses both words, LODGE_TIER only in the merged fold. No tier word equals a building word.
   {
     const rd = (f) => fs.readFileSync(path.join(srcDir, "hub", f), "utf8");
     const uses = (src, name) => new RegExp("\\b" + name + "\\[").test(src);
     const own = ["buildTiles.tsx", "GuestsView.tsx", "StatusBlock.tsx"].map(rd);   // r25: the tile code moved to buildTiles.tsx
-    const merged = ["MergeCard.tsx", "MergedFold.tsx", "OverviewView.tsx"].map(rd);
+    const merged = ["MergeCard.tsx", "OverviewView.tsx"].map(rd);
     eq("T23.3 own-lodge views name buildings", own.map((s) => [uses(s, "LODGE_BUILDING"), uses(s, "LODGE_TIER")]),
       own.map(() => [true, false]));
     eq("T23.3 merged-capable views name tiers", merged.map((s) => [uses(s, "LODGE_TIER"), uses(s, "LODGE_BUILDING"), uses(s, "ASSET_NAME")]),
       merged.map(() => [true, false, false]));
+    const bv = rd("BuildingsView.tsx");
+    eq("T23.3 r30: the Buildings view names own lodges by building, merged ones by tier (in the fold), never by asset name",
+      [uses(bv, "LODGE_BUILDING"), uses(bv, "LODGE_TIER"), uses(bv, "ASSET_NAME"), bv.includes("const tierEntry = merged ? LODGE_TIER[")],
+      [true, true, false, true]);
     const src = rd("hubText.ts");
     const words = (set) => [...src.matchAll(new RegExp("\"SkiResort\\.Hub\\." + set + "\\[\\w+\\]\", \"([^\"]+)\"", "g"))]
       .map((m) => m[1].toLowerCase());
@@ -663,12 +668,12 @@ function run(srcDir) {
     eq("T299 folds are independent: opening one never closes another; a click on an open one closes only it",
       [R.toggledFolds("", "a"), R.toggledFolds("a", "b"), R.toggledFolds("a,b", "a"), R.toggledFolds("a,b", "b"), R.toggledFolds("b", "b")],
       ["a", "a,b", "b", "a", ""]);
-    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2) + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131)",
+    eq("T26.7 never a scrollbar, source facts: folds closed by default except the Attraction view's receipt fold (hubui round 2) + independent folds (T299), pager always drawn, folds in Attraction (3 since T226) / Guests / Finances, no pager in Runs / Lifts (T131); r30: Guests 3 (the car spaces fold left for the Buildings view)",
       [/export const FOLD_DEFAULT: Readonly<Record<string, string>> = \{ overview: "terrain" \};/.test(state), /toggledFolds[(]openFold[(]cur, view[)], id[)]/.test(state),
         /<div ref=\{fit\.rowRef\} className=\{styles\.pagerRow\}/.test(fit),
         (read("OverviewView.tsx").match(/<Fold\b/g) || []).length, (read("GuestsView.tsx").match(/<Fold\b/g) || []).length,
         (read("MoneyView.tsx").match(/<Fold\b/g) || []).length, /<Pager fit=\{fit\} \/>/.test(read("RunsView.tsx")), /<Pager fit=\{fit\} \/>/.test(read("LiftsView.tsx"))],
-      [true, true, true, 4, 4, 3, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold
+      [true, true, true, 4, 3, 3, false, false]);   // Overview: Mountain, Terrain, Welcome Sign (1.1), Resort tourism bonus (T226); Merged is MergedFold
     // T27 the Lifts-tab toggle mirrors the tree tool: liftLine$ + liftLineToggle, ok panel only.
     const binds = fs.readFileSync(path.join(srcDir, "bindings.ts"), "utf8");
     eq("T27.1 lift generator: contract 12 or later (13 = T136), liftLine binding + liftLineToggle trigger, toggle on the Lifts tab only in the ok panel",
@@ -713,7 +718,8 @@ function run(srcDir) {
   const csDir = path.resolve(__dirname, "..", "..", "SkiResortMod");
   const stateSrc = read(path.join("hub", "hubState.ts"));
   const viewsLit = (stateSrc.match(/export const HUB_VIEWS: readonly HubView\[\] = \[([^\]]*)\]/) || [, ""])[1].split(",").map((s) => s.trim().replace(/"/g, "")).filter(Boolean);
-  eq("T20.1 HUB_VIEWS: six views, history after money (Finances)", viewsLit, ["overview", "runs", "lifts", "guests", "money", "history"]);
+  eq("T20.1 HUB_VIEWS: seven views, Buildings after Lifts (r30), history after money (Finances)", viewsLit,
+    ["overview", "runs", "lifts", "buildings", "guests", "money", "history"]);
   const locale = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
   const csTuples = new Map();
   for (const m of locale.matchAll(/\{\s*"([^"]+)",\s*"((?:[^"\\]|\\.)*)"\s*\}/g)) csTuples.set(m[1], m[2]);
@@ -1108,13 +1114,14 @@ function run(srcDir) {
     const text = read(path.join("hub", "hubText.ts"));
     // Run-types round: the unlinked, noRuns and runsFlat rows are title-only, and no hub text says "Month of" (tiles, tickets and
     // history name the bare month too). T182 (2026-11-14): LodgeNoRoad left the set, its tooltip states the cat track supply rule.
-    eq("T37.1 title-only band rows have no tooltip; header and rows of CAR SPACES have their own tips; no 'Month of' in hub text",
+    eq("T37.1 title-only band rows have no tooltip; header and rows of CAR SPACES have their own tips (r30: the header in Guests, each lodge's row in the Buildings fold); no 'Month of' in hub text",
       [status.includes('TITLE_ONLY_TIP: ReadonlySet<ProblemVariant> = new Set<ProblemVariant>(["unlinked", "noRuns", "runsFlat"])') &&
         status.includes('case "lodgeNoRoad": body = t(HUB_LOC.problemTipLodgeNoRoad)') &&
         status.includes("TITLE_ONLY_TIP.has(v) ? null : problemTip("),
-        guests.includes("tip={t(HUB_LOC.guestsTipCarSpacesAll)}"), (guests.match(/HUB_LOC\.guestsTipCarSpaces\b/g) || []).length,
+        guests.includes("tip={t(HUB_LOC.guestsTipCarSpacesAll)}"),
+        [(guests.match(/HUB_LOC\.guestsTipCarSpaces\b/g) || []).length, (read(path.join("hub", "BuildingsView.tsx")).match(/HUB_LOC\.guestsTipCarSpaces\b/g) || []).length],
         /guestsTipPaid: \[[^\]]*"Month of/.test(text), /skiDaysTipSent: \[[^\]]*"Month of/.test(text), /"Month of/.test(text)],
-      [true, true, 2, false, false, false]);
+      [true, true, [0, 1], false, false, false]);
   }
 
   // T40 the design language (hub redesign 2026-11-07, docs/research/ui/redesign-2026-11-07/vanilla-design-language.md section 5):
@@ -2879,17 +2886,19 @@ function run(srcDir) {
         sc["Ash Flat (runs, lifts, problems), lodge seats unknown"].lodgeSeats.every((r) => r.seats > 0 && r.inside === -1 && r.skiers === -1 && r.fullest === -1 && r.perMonth === -1)],
       [true, true]);
     const seatsTsx = read(path.join("hub", "LodgeSeats.tsx")), guestsTsx = read(path.join("hub", "GuestsView.tsx"));
-    eq("T-seats.12 GuestsView mounts the fold directly above the car spaces fold and only with rows",
-      [guestsTsx.indexOf("<LodgeSeats ") > 0, guestsTsx.indexOf("<LodgeSeats ") < guestsTsx.indexOf('id="parking"'), /seats\.length > 0 && <LodgeSeats /.test(guestsTsx),
-        /rows = parking\.filter/.test(guestsTsx) && /seats = seatRows\.filter\(\(r\) => sameEntity\(r\.sign, sign\)\)/.test(guestsTsx)],
-      [true, true, true, true]);
-    eq("T-seats.13 the fold draws the bar from seatBarParts, the value as '{N} of {SEATS}', no opacity, a row click flies to the lodge",
-      [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
+    const bldTsx = read(path.join("hub", "BuildingsView.tsx"));
+    eq("T-seats.12 r30: Guests keeps the area's seat total directly above the car spaces total, only with rows; each lodge's seat line is in its Buildings fold",
+      [guestsTsx.indexOf("<SeatTotal ") > 0, guestsTsx.indexOf("<SeatTotal ") < guestsTsx.indexOf("HUB_LOC.guestsTipCarSpacesAll"), /seats\.length > 0 && <SeatTotal /.test(guestsTsx),
+        /seats = seatRows\.filter\(\(r\) => sameEntity\(r\.sign, sign\)\)/.test(guestsTsx), guestsTsx.includes("<LodgeSeats "), guestsTsx.includes('id="parking"'),
+        bldTsx.includes("{open && fold.seats && seat && <SeatLine r={seat} t={t} />}")],
+      [true, true, true, true, false, false, true]);
+    eq("T-seats.13 the seat line draws the bar from seatBarParts, the value as '{N} of {SEATS}', no opacity; the Buildings row click flies to the building",
+      [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), bldTsx.includes("hubTriggers.focusBuilding(r.building)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94; r30 buildings: 95)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 94, true]);
+      [true, 95, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -3234,6 +3243,77 @@ function run(srcDir) {
     eq("T-picto.13 a P row on its painted lot (no leader); every other row off the lot",
       [!!pB, !!pB && pB.lead === undefined, others.length, others.every((k) => !(k.x + k.w / 2 > 440 && k.x - k.w / 2 < 560 && k.y + k.h / 2 > 470 && k.y - k.h / 2 < 530))],
       [true, true, 1, true]);
+  }
+
+  // TB r30 buildings (contract 95, DECISIONS 821): the Buildings view's pure rules (buildingRules.ts), the harness rows, and the source facts
+  // of "no fact twice" (the per-lodge seat and car space rows left Guests, the Merged buildings fold left the Attraction view).
+  {
+    const K = BIND.BUILDING_KIND, ST = BIND.BUILDING_STATE;
+    const b = (sign, building, kind, state, o) => Object.assign({ sign, building, kind, item: kind === K.Merged ? "" : "lodge", number: 0, name: "", state,
+      tier: -1, merge: -1, monthly: 0 }, o || {});
+    const s1 = E(1), s2 = E(2);
+    const rows = [b(s1, E(10), K.Lodge, ST.Open), b(s1, E(11), K.Merged, ST.NotCounted, { tier: 2, merge: 2 }), b(s1, E(12), K.School, ST.Closed),
+      b(s2, E(20), K.Patrol, ST.Off), b(NUL, E(30), K.Depot, ST.Destroyed)];
+    eq("TB.1 BUILDING_KIND / BUILDING_STATE literals (C# BuildingRowRules.cs, gate R17)", [BIND.BUILDING_KIND, BIND.BUILDING_STATE],
+      [{ Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4 }, { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 }]);
+    eq("TB.2 buildingsOf: one area's rows in C#'s order; Null = the Not linked rows; no rows / no sign -> none for a real sign",
+      [BR.buildingsOf(rows, s1).map((r) => r.building.index), BR.buildingsOf(rows, s2).map((r) => r.building.index), BR.buildingsOf(rows, NUL).map((r) => r.building.index),
+        BR.buildingsOf(rows, null).map((r) => r.building.index), BR.buildingsOf(null, s1).length, BR.buildingsOf(rows, E(3)).length],
+      [[10, 11, 12], [20], [30], [30], 0, 0]);
+    const seat = (seats, inside) => ({ seats, inside });
+    eq("TB.3 buildingWord: the state word; an open own lodge at or over its seats reads Full; never Full with no seats, unknown counts, a merged or a closed row; an unknown state reads Not counted",
+      [BR.buildingWord(rows[0], null), BR.buildingWord(rows[0], seat(100, 99)), BR.buildingWord(rows[0], seat(100, 100)), BR.buildingWord(rows[0], seat(100, 112)),
+        BR.buildingWord(rows[0], seat(0, 0)), BR.buildingWord(rows[0], seat(-1, -1)), BR.buildingWord(b(s1, E(13), K.Merged, ST.Open), seat(10, 20)),
+        BR.buildingWord(b(s1, E(14), K.Lodge, ST.Closed), seat(10, 20)), BR.buildingWord(rows[1], null), BR.buildingWord(rows[2], null), BR.buildingWord(rows[3], null),
+        BR.buildingWord(rows[4], null), BR.buildingWord(b(s1, E(15), K.Lodge, 9), null)],
+      ["open", "open", "full", "full", "open", "open", "open", "closed", "notCounted", "closed", "off", "destroyed", "notCounted"]);
+    eq("TB.4 BUILDING_WORDS: every word once, in BuildingWord order (the word cell's samples)", BR.BUILDING_WORDS, ["open", "full", "closed", "off", "destroyed", "notCounted"]);
+    eq("TB.5 buildingsTile: open (full or not) of all; the rest are not open; an empty area is 0 of 0",
+      [BR.buildingsTile(BR.buildingsOf(rows, s1)), BR.buildingsTile([]), BR.buildingsTile([rows[0], b(s1, E(16), K.Lodge, ST.Open)])],
+      [{ open: 1, total: 3, notOpen: 2 }, { open: 0, total: 0, notOpen: 0 }, { open: 2, total: 2, notOpen: 0 }]);
+    const park = { carSpaces: 10 };
+    eq("TB.6 buildingFold: an own lodge folds its seats and car spaces only while C# lists it there; a merged row always folds; school, patrol, depot never",
+      [BR.buildingFold(rows[0], seat(1, 0), park), BR.buildingFold(rows[0], seat(1, 0), null), BR.buildingFold(rows[0], null, park), BR.buildingFold(rows[0], null, null),
+        BR.buildingFold(rows[1], seat(1, 0), park), BR.buildingFold(rows[2], seat(1, 0), park)],
+      [{ seats: true, carSpaces: true, merged: false, any: true }, { seats: true, carSpaces: false, merged: false, any: true },
+        { seats: false, carSpaces: true, merged: false, any: true }, { seats: false, carSpaces: false, merged: false, any: false },
+        { seats: false, carSpaces: false, merged: true, any: true }, { seats: false, carSpaces: false, merged: false, any: false }]);
+    eq("TB.7 buildingFoldId: one id per building (its entity); byEntity joins by entity and skips holes",
+      [BR.buildingFoldId(rows[0]), BR.buildingFoldId(b(s1, E(10, 2), K.Lodge, 0)), [...BR.byEntity([{ lodge: E(10) }, null, { lodge: E(11, 3) }], (r) => r.lodge).keys()],
+        BR.byEntity(null, (r) => r.lodge).size],
+      ["b10:1", "b10:2", ["10:1", "11:3"], 0]);
+    // the harness rows: one shape (BIND BuildingRow), C#'s order per area, own lodges join their seat rows, the merged rows mirror mergedLodges
+    const sc = harnessWin.SkiScenarios;
+    const hb = sc["Ash Flat (runs, lifts, problems)"];
+    const key = (e) => e.index + ":" + e.version;
+    eq("TB.8 harness: every buildings row has the one shape of BIND BuildingRow (contract 95)",
+      [...new Set(Object.values(sc).flatMap((x) => (x.buildings || []).map((r) => Object.keys(r).join(","))))],
+      ["sign,building,kind,item,number,name,state,tier,merge,monthly"]);
+    const order = (r) => [r.kind === K.Lodge ? 0 : r.kind === K.Merged ? 1 : r.kind === K.School ? 2 : r.kind === K.Patrol ? 3 : 4, r.kind === K.Merged ? r.name : "", r.building.index];
+    const cmp = (x, y) => x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2];
+    const sorted = (rs) => rs.every((r, i) => i === 0 || cmp(order(rs[i - 1]), order(r)) <= 0);
+    const signs = [...new Set(hb.buildings.map((r) => key(r.sign)))];
+    eq("TB.9 harness: each area's rows in C#'s order (lodges, merged by name, school, patrol, depot), the Not linked rows last, every own lodge with a seat row joins it",
+      [signs.every((sg) => sorted(hb.buildings.filter((r) => key(r.sign) === sg))), signs[signs.length - 1],
+        hb.buildings.filter((r) => r.kind === K.Lodge).every((r) => hb.lodgeSeats.some((x) => key(x.lodge) === key(r.building))),
+        hb.buildings.filter((r) => r.kind === K.Merged).map((r) => key(r.building)).sort(), hb.mergedLodges.map((r) => key(r.building)).sort()],
+      [true, "0:0", true, hb.mergedLodges.map((r) => key(r.building)).sort(), hb.mergedLodges.map((r) => key(r.building)).sort()]);
+    eq("TB.10 harness: the r30 scenarios (an empty area, the Not linked view, no building at all) and every state word in Ash Flat or the big resort",
+      [BR.buildingsOf(sc["Buildings view: empty area (Resort 2)"].buildings, sc["Buildings view: empty area (Resort 2)"].selectedResort).length,
+        BR.buildingsOf(sc["Buildings view: Not linked"].buildings, NUL).length, sc["Ash Flat (runs, lifts, problems), buildings none"].buildings.length,
+        [...new Set(hb.buildings.map((r) => BR.buildingWord(r, hb.lodgeSeats.find((x) => key(x.lodge) === key(r.building)))))].sort()],
+      [0, 2, 0, ["closed", "destroyed", "full", "notCounted", "off", "open"]]);
+    // source facts: no fact twice; the view is wired as the 4th tile
+    const rd = (n) => read(path.join("hub", n));
+    const ov = rd("OverviewView.tsx"), gv = rd("GuestsView.tsx"), mf = rd("MergedFold.tsx"), panelSrc = rd("HubPanel.tsx"), tilesSrc = rd("ViewTiles.tsx");
+    eq("TB.11 no fact twice: Attraction draws no merged list (MergedFold keeps only the legend), Guests no per-lodge seat or car space row, the Buildings view both",
+      [/MergedFold\b/.test(ov.replace(/MergeLegend/g, "")), /export function MergedFold\b/.test(mf), /export function MergeLegend\b/.test(mf),
+        /LodgeParkingLines|<LodgeSeats\b|<SeatLine\b/.test(gv), /lodgeParking\$/.test(rd("BuildingsView.tsx")) && /<SeatLine /.test(rd("BuildingsView.tsx"))],
+      [false, false, true, false, true]);
+    eq("TB.12 the Buildings view is mounted for its tile; the tile reads buildingsTile over the area's rows (Not linked: the count only)",
+      [panelSrc.includes('case "buildings": shownView = <BuildingsView />'),
+        tilesSrc.includes("buildingsTile("), tilesSrc.includes("buildingsOf(")],
+      [true, true, true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);

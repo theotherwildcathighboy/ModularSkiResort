@@ -4,7 +4,7 @@
     Run from the ModularSkiResort root: see the one-line command in the Program.cs header.
     Lives OUTSIDE mod/SkiResortMod on purpose: the mod csproj globs **/*.cs, so a test host under it would be compiled into
     the net48 mod DLL. LangVersion pinned to the mod's 9.0 (Mod.props) so newer syntax in the linked file fails here too.
-    The linked file is pure (no usings), so no package reference is needed.
+    The linked files are pure. r30: SkiCatalog.cs (linked for MergeRules) needs Unity.Mathematics, the one package reference.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -27,5 +27,14 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <!-- RunKind for the SkiRunFees kind equalities (EntityRef.cs is pure, `using System;` only: still no package reference). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
+    <!-- r30 buildings (contract 95): the buildings rows. MergeRules for its State enum. MergeRules needs SkiCatalog's LodgeDef, and
+         SkiCatalog needs Unity.Mathematics (float3): the package reference below, the same one tests/BuildingBatch uses. -->
+    <Compile Include="BuildingRowTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\BuildingRowRules.cs" Link="BuildingRowRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\MergeRules.cs" Link="MergeRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
   </ItemGroup>
 </Project>
