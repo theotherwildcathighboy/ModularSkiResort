@@ -156,6 +156,8 @@ namespace SkiTestBridge
             FieldInfo geometryField = typeof(global::Game.Prefabs.RenderPrefab).GetField("m_GeometryAsset", BindingFlags.Instance | BindingFlags.NonPublic);
             var inClosure = new HashSet<AssetData>(closure);
             var renderRoots = new HashSet<AssetData>();
+            var renderExternal = new HashSet<AssetData>();
+            var renderExternalSample = new JArray();
             foreach (PrefabAsset pa in closure.OfType<PrefabAsset>())
             {
                 if (!(pa.Load() is global::Game.Prefabs.RenderPrefab rp))
@@ -174,6 +176,15 @@ namespace SkiTestBridge
                     if (!AssetDatabase.global.TryGetAsset(g, out AssetData target) || target == null)
                     {
                         renderUnresolved.Add($"{rp.name} ({rp.GetType().Name}) {what} {g}: not in any database");
+                        continue;
+                    }
+                    // Slot 15b: a reference into the game's own database (vanilla, e.g. the still rope meshes' Cable Lane Mesh geometry and the
+                    // Powerline Cables surface, preflight $VanillaAssetCids) ships with the game: never pack it. The ef63cf13 audit added the
+                    // three of them as roots (closure byDatabase Game 3, each a 3.7 GB source archive). Only user-database assets are added.
+                    if (target.database != AssetDatabase.user)
+                    {
+                        if (renderExternal.Add(target))
+                            renderExternalSample.Add($"{target.name} ({target.GetType().Name}) in {target.database}, by {rp.name} {what}");
                         continue;
                     }
                     if (!inClosure.Contains(target) && renderRoots.Add(target))
@@ -243,6 +254,8 @@ namespace SkiTestBridge
                 ["renderRefsAdded"] = renderAdded.Count,
                 ["renderRefsAddedSample"] = new JArray(renderAdded.Take(show).Select(a => a.name + " (" + a.GetType().Name + ")")),
                 ["renderRefsUnresolved"] = renderUnresolved,
+                ["renderRefsVanilla"] = renderExternal.Count,
+                ["renderRefsVanillaSample"] = renderExternalSample,
                 ["modDependencies"] = new JArray(collector.modDependencies),
                 ["dlcDependencies"] = new JArray(collector.dlcDependencies.Select(d => d.ToString())),
                 ["userPrefabs"] = userPrefabs.Count,
