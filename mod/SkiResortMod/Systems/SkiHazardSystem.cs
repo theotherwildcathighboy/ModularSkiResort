@@ -248,6 +248,8 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                if (!m_TrackSwept)
+                    SweepTracks();   // r24: TrackLane is saved; lanes left at half speed by a save mid-debris go back to full (hazards on or off)
                 bool on = On;
                 if (on != m_SeenOn)
                 {

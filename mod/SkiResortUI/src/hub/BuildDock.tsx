@@ -237,7 +237,7 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
   const shed = siblings.length > 1 && BUILD_ITEMS.some((m) => m.id === active.id && m.kind === "shed");
   if (shed) {
     cells.push({ key: "width", label: t(HUB_LOC.dockWidth), wide: true, control: (
-      <Seg items={siblings.map((s) => ({ key: s.id, label: t(labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))} />
+      <Seg items={siblings.map((s) => ({ key: s.id, label: t(BUILD_LABEL[s.id] ?? labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))} />
     ) });
   }
   const station = kindOf(active.id) === "station";

@@ -21,6 +21,9 @@ below name tabs, chips or the chevron. Those parts describe the tab strip of 1.0
 - Park mode: `setDrawRun("park", 1)` arms ParkPick in TrailStrokeToolSystem. A click on a groomed trail picks it (`parkTrail`).
   The Park chip in the trail rows of the Trails view stays as a second way in.
 - The safety fence is hub-only. Its UIObject has no group, and the UIObjectOverrideGroup is gone. Name and CID are unchanged.
+- The three snow sheds of r24 (kind `shed`) are one tile in Hazards. `hubRules.shedTileId` picks the id it launches: the running shed, then
+  the last shed started (`hubState.shedLast$`), then 16 m. The dock's Width row has one chip for each shed that C# sends. A chip click
+  launches that shed. A shed is a net, so C# sends no cost and the dock and tooltip show no cost rows.
 
 ## Why a footer
 

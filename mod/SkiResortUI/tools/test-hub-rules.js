@@ -351,7 +351,7 @@ function run(srcDir) {
   eq("T14.3 kept in the band, C# order; the mixed row's line item is the dot",
     [R.bandRowsOf([P(A, 23, 2, { buildItem: "liftDetachable" }), P(A, 24, 1, { count: 1 }), P(A, 25, 1)], A).map((p) => p.code),
       R.dotItem([P(A, 23, 2, { buildItem: "liftDetachable" })], A, true)], [[23, 24, 25], "liftDetachable"]);
-  eq("T14.4 isBuildItemId: all 28 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 28); // includes runCatTrack, safetyFence and busDepot
+  eq("T14.4 isBuildItemId: all 31 ids", BIND.BUILD_ITEM_IDS.filter((id) => R.isBuildItemId(id)).length, 31); // includes runCatTrack, safetyFence, busDepot and the 3 sheds
   eq("T14.5 isBuildItemId: strangers", ["lift2", "", null, "Lodge", "liftCable"].map((id) => R.isBuildItemId(id)), [false, false, false, false, false]);
   eq("T14.6 liftTypesOf", [R.liftTypesOf([{ type: "fixedGrip" }, { type: "fixedGrip" }, { type: "" }, { type: "detachable" }, {}]), R.liftTypesOf(null)],
     [["fixedGrip", "detachable"], []]);
@@ -404,9 +404,31 @@ function run(srcDir) {
   const kindFams = {};
   for (const m of META) kindFams[m.id] = R.familyOfItem(m.id, META);
   const famCount = (f) => Object.values(kindFams).filter((x) => x === f).length;
-  eq("T17.1 every one of the 28 items is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [28, 0]);
-  eq("T17.2 family sizes: 3 per lift type, 6 trails items, 6 lodges, 4 services, no hazards yet (r24 adds the sheds)",
-    ["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"].map(famCount), [3, 3, 3, 3, 6, 6, 4, 0]);
+  eq("T17.1 every one of the 31 items is in exactly one family, by kind", [Object.keys(kindFams).length, Object.values(kindFams).filter((x) => x === null).length], [31, 0]);
+  eq("T17.2 family sizes: 3 per lift type, 6 trails items, 6 lodges, 4 services, 3 hazards (the r24 snow sheds)",
+    ["chairlift", "detachable", "gondola", "tram", "trails", "lodges", "services", "hazards"].map(famCount), [3, 3, 3, 3, 6, 6, 4, 3]);
+  // r25 + r24: the snow sheds sit in Hazards as ONE tile (the running width, else the last started, else 16 m) and the dock's Width row
+  // switches the width (BuildDock.vanillaCells: one chip per sent width, a click launches it; labels BUILD_LABEL[snowShedNN]).
+  {
+    const SH = ["snowShed08", "snowShed16", "snowShed24"];
+    const dockS = fs.readFileSync(path.join(srcDir, "hub", "BuildDock.tsx"), "utf8");
+    const stripS = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    const textS = fs.readFileSync(path.join(srcDir, "hub", "hubText.ts"), "utf8");
+    eq("T17.3c the snow sheds: kind shed, Hazards, not a run item, their own build group of three, a Card icon each",
+      [SH.map((id) => [META.find((m) => m.id === id).kind, kindFams[id], R.RUN_ITEMS.has(id)]), R.familyOfKind("shed"),
+        ITEMS.BUILD_GROUPS.filter((g) => g.includes("snowShed08")).map((g) => g.join(",")), new Set(SH.map((id) => ITEMS.BUILD_ITEM_ICON[id])).size],
+      [SH.map(() => ["shed", "hazards", false]), "hazards", [SH.join(",")], 3]);
+    eq("T17.3d ONE shed tile: the running width, else the last started, else 16 m, else the first sent; none sent = none",
+      [R.shedTileId(SH, null, null), R.shedTileId(SH, "snowShed24", "snowShed08"), R.shedTileId(SH, "lodge", "snowShed08"), R.shedTileId(["snowShed08", "snowShed24"], null, ""),
+        R.shedTileId(SH, null, "gone"), R.shedTileId([], "snowShed16", null)],
+      ["snowShed16", "snowShed24", "snowShed08", "snowShed08", "snowShed16", null]);
+    eq("T17.3e the shed tile and its Width row: the strip filters to shedTileId, the dock's Width row has one chip per sibling width that launches it, the chips read the widths",
+      [stripS.includes('(kindOf(e.id) !== "shed" || e.id === shedTile)'), dockS.includes(`cells.push({ key: "width", label: t(HUB_LOC.dockWidth), wide: true`),
+        dockS.includes("siblings.map((s) => ({ key: s.id, label: t(BUILD_LABEL[s.id] ?? labelEntry(s.id)), on: s.id === active.id, onSelect: () => hubTriggers.launch(s.id) }))"),
+        ['snowShed08: ["SkiResort.Hub.BUILD_LABEL[Shed08]", "8 m"]', 'snowShed16: ["SkiResort.Hub.BUILD_LABEL[Shed16]", "16 m"]', 'snowShed24: ["SkiResort.Hub.BUILD_LABEL[Shed24]", "24 m"]',
+          'shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"]'].every((x) => textS.includes(x))],
+      [true, true, true, true]);
+  }
   eq("T17.2b the cat track is a run item of kind 4 in Trails", [kindFams.runCatTrack, R.runKindOfItem("runCatTrack"), R.RUN_ITEMS.has("runCatTrack")], ["trails", 4, true]);
   eq("T17.3a the bus depot: kind depot, Services, in the lodges' build group", [META.find((m) => m.id === "busDepot").kind, kindFams.busDepot, R.familyOfKind("depot"),
     ITEMS.BUILD_GROUPS[0].includes("busDepot")], ["depot", "services", "services", true]);
@@ -815,12 +837,15 @@ function run(srcDir) {
     // their twin is byte-identical on purpose. Every other Card file must differ from its twin.
     const KEEP_CARD = new Set(["SkiChairliftLine", "SkiDetachableLine", "SkiGondolaLine", "SkiTramLine", "SkiRunCatTrackA", "SkiRunGroomedA",
       "SkiRunNaturalA", "SkiRunNightA", "SkiRunSnowmakingA", "SkiSafetyFence"]);
+    // The snow sheds have no prefab icon (no UIObject: the hub is their only menu), so their Card has no bare twin.
+    const HUB_ONLY = new Set(["SkiSnowShed08", "SkiSnowShed16", "SkiSnowShed24"]);
     const cards = fs.readdirSync(iconDir).filter((f) => f.endsWith("Card.png"));
     const twins = cards.filter((c) => { const base = c.replace(/Card\.png$/, ""); const b = path.join(iconDir, base + ".png");
+      if (HUB_ONLY.has(base)) return fs.existsSync(b);
       if (!fs.existsSync(b)) return true;
       const same = fs.readFileSync(b).equals(fs.readFileSync(path.join(iconDir, c)));
       return KEEP_CARD.has(base) ? !same : same; });
-    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the ten G1 glyphs identical)", [notCard, twins, cards.length >= hubFiles.length], [[], [], true]);
+    eq("T17.13 (T210) the hub shows the Card set; each Card file has a twin (bare, other bytes; the ten G1 glyphs identical; the hub-only sheds none)", [notCard, twins, cards.length >= hubFiles.length], [[], [], true]);
   }
   const blocksOf = (txt) => {
     const re = /"\$type": "\d+\|Game\.Prefabs\.(\w+), Game"/g; const at = []; let m;
@@ -856,8 +881,8 @@ function run(srcDir) {
       terrain: terrainOf(tf) };
   };
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
-  const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence").map((m) => m.id);
-  eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations), none for lines, runs or the fence", drawIds, buildingIds);
+  const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence" && m.kind !== "shed").map((m) => m.id);
+  eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
   eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope)",
     drawIds.filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
       .map((id) => id + " prefab " + JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab))), []);

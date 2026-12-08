@@ -11,7 +11,8 @@
   const IDS = ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot", "school", "patrolHut", "patrolHQ",
     "baseStation", "topStation", "lift", "baseStationDetachable", "topStationDetachable", "liftDetachable",
     "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram",
-    "runGroomed", "runCatTrack"];   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
+    "runGroomed", "runCatTrack",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
+    "snowShed08", "snowShed16", "snowShed24"];   // r24: nets, so C# sends no cost (-1)
   function buildItems(opts) {
     const o = opts || {};
     return IDS.map((id) => {
@@ -35,8 +36,8 @@
         it.cost = { sign: 25000, lodge: 180000, lodgeHut: 60000, lodgeMid: 320000, lodgeSummit: 540000, lodgeGrand: 1400000, busDepot: 60000,
           school: 260000, patrolHut: 45000, patrolHQ: 210000, baseStation: 150000, topStation: 120000,
           baseStationDetachable: 380000, topStationDetachable: 300000, baseStationGondola: 520000, topStationGondola: 440000,
-          baseStationTram: 900000, topStationTram: 760000 }[id];
-        it.monthly = Math.round(it.cost / 80);
+          baseStationTram: 900000, topStationTram: 760000 }[id] ?? -1;
+        it.monthly = it.cost > 0 ? Math.round(it.cost / 80) : -1;
       }
       return it;
     });
@@ -1142,6 +1143,8 @@
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
+    // r25 + r24: the Hazards family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)
+    S["r25 dock: snow shed 24 m"] = ashWith({ build: onTile("snowShed24") });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
       keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });

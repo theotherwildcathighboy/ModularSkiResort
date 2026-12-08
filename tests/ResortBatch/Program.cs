@@ -88,6 +88,7 @@ namespace ResortBatch
             HazardSlideTests.Run(Check);   // 1.1 T354b: avalanche slides, the storm normalization, the destroy order (AV-S)
             HazardCloudTests.Run(Check);   // 1.1 T357: the avalanche powder cloud (AV-C)
             HazardWorldTests.Run(Check);   // 1.1 r21/avaworld: daytime slides, injuries, road debris, cut off (AV-D)
+            SnowShedTests.Run(Check);      // 1.1 r24/snowshed: the shed net (SH-1..SH-9)
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

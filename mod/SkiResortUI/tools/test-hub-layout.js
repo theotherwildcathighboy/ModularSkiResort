@@ -997,7 +997,7 @@ const R23HUB = [];
 }
 
 // r25/hubbuild (contract 93): the build half's families and every dock state (the "r25 dock" scenarios: a tool on in the mock). Families:
-// Chairlift, Trails, Lodges and Services open, nothing engaged. Docks: trail, bowl, park (picking and on a trail), cat track (delete, ski
+// Chairlift, Trails, Lodges, Services and Hazards open, nothing engaged. Docks: trail, bowl, park (picking and on a trail), cat track (delete, ski
 // way), trees, planner, lift tool (towers, base station), the vanilla lodge and school, the fence, unbound keys. 1080 and 2160.
 // `--list=r25dock` picks this list.
 const R25DOCK = [];
@@ -1005,9 +1005,9 @@ const R25DOCK = [];
   const DOCKS = [["trail", "trail"], ["bowl", "bowl"], ["park-pick", "park, picking a trail"], ["park-on", "park on a trail"],
     ["cat-delete", "cat track, delete"], ["cat-skiway", "cat track, ski way"], ["trees", "trees"], ["planner", "planner"],
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
-    ["fence", "fence"], ["trail-unbound", "trail, keys unbound"]];
+    ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"]];
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
-    for (const [i, fam] of ["chairlift", "trails", "lodges", "services"].entries()) {
+    for (const [i, fam] of ["chairlift", "trails", "lodges", "services", "hazards"].entries()) {
       R25DOCK.push([`r25-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 0, tab: fam }]);
     }
     DOCKS.forEach(([name, sc], i) => {

@@ -1,6 +1,6 @@
 // Avalanches in the world (1.1 r21/avaworld, docs/research/1.1/AVALANCHE-ROADS-INJURIES-RESEARCH.md, owner calls 2026-12-07): daytime
 // slides that hurt skiers (vanilla injury + ambulance), debris on roads (vanilla lane wear, a vanilla plow clears it), the resort cut off,
-// the snow shed. Pure file (System + Unity.Mathematics + AvalancheRules + SkiDayRules + HazardSlideRules), linked into tests/ResortBatch
+// the snow shed. Pure file (System + Unity.Mathematics + AvalancheRules + SkiDayRules + HazardSlideRules + SnowShedRules), linked into tests/ResortBatch
 // (AV-D1..AV-D12). Main thread callers only (managed arrays). It calls no custody API (gate HAZARDCUSTODY: the name matches Hazard*).
 //
 //   Daytime    a trail may roll for a DAYTIME slide only when ALL hold: "Mountain hazards", "Avalanches" and "Avalanches can injure people"
@@ -26,10 +26,20 @@
 //              (InjureStep). Vanilla's walker waits, the ambulance drives to its road edge, the hospital cures (research B4).
 //   Roads      a road edge whose curve samples lie in the corridor gets debris: its car lanes' LaneCondition wear goes to DebrisWear (10:
 //              vanilla's cap, cars -50 %, VehicleUtils.ModifyDriveSpeed 1.7.0f1 :644-648). Spared: a tunnel (Elevation < 0 on both ends
-//              AND the composition's Tunnel flag, NetPollutionSystem.cs:165), and an edge whose every hit sample lies under a snow shed's
-//              footprint. Cleared: the highest car-lane wear under ClearedWear 2.5 (no slowdown left; a vanilla plow or road crew did it,
-//              NetDeteriorationSystem files the request above wear 1.0). Fallback: RoadFallbackHours after the slide the resort's crew
-//              puts the wear back (the city has no road service that came). Memory only: after a load the wear is vanilla wear.
+//              AND the composition's Tunnel flag, NetPollutionSystem.cs:165), and an edge whose every hit sample lies under a snow shed
+//              (r24: a shed net edge's band, SnowShedRules.UnderShed). Cleared: the highest car-lane wear under ClearedWear 2.5 (no
+//              slowdown left; a vanilla plow or road crew did it, NetDeteriorationSystem files the request above wear 1.0). Fallback:
+//              RoadFallbackHours after the slide the resort's crew puts the wear back (the city has no road service that came). Memory
+//              only: after a load the wear is vanilla wear.
+//   Tracks     (r24, owner pick 2026-12-07 "Slow trains, paths visual") a train or tram edge in the corridor (same samples, tunnel and
+//              shed tests), and the tram lanes of a road edge that gets debris: each edge track lane's TrackLane.m_SpeedLimit goes to
+//              TrackDebrisFactor (half) of the composition's speed (TrackComposition, or RoadComposition for a tram road). Trains never
+//              read lane wear (TrainLaneSpeedIterator.cs:14-44, VehicleUtils.cs:708-717), so the speed limit is the lever. No Updated, no
+//              PathfindUpdated: no reroute, no line warning, no train stuck. Vanilla has no track crew: the resort's crew puts the
+//              speed back after RoadFallbackHours (memory timer, TrackRestore). TrackLane is SAVED by vanilla (Game.Net/TrackLane.cs:
+//              6-36): a load sweep puts every edge track lane at exactly half its composition speed back to full (TrackSweep).
+//   Paths      a pedestrian path edge in the corridor: no simulation effect (no vanilla lever slows walkers; OnWater would strand
+//              them). Its debris is the slide's own deposit look on the corridor; the edge is only logged and counted.
 //   Forest     dense trees in and around the start zone anchor the snow pack: the trail's danger H reads terrain T x AnchorFactor. Zone:
 //              the start zone segment (SteepFromM..SteepToM on the spine) widened by the trail's half width + AnchorEdgeM 10 m. Trees per
 //              hectare in it: up to 28 (open glade) no anchor, 100 (forest) and more the full AnchorMax 0.6 (T x 0.4), linear between. A
@@ -38,6 +48,7 @@
 //   Cut off    a ski area is cut off while debris lies on its Welcome Sign's road edge or on a base station's road edge
 //              (Building.m_RoadEdge): no new ski days start there (SkiDayRules.AreaState.CutOff) until that edge is cleared.
 
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -236,11 +247,6 @@ namespace SkiResortMod.Systems
         public const float ClearedWear = 2.5f;     // under it vanilla's slowdown is 0 (VehicleUtils.cs:646)
         public const double RoadFallbackHours = 24.0;
         public const int EdgeSamples = 9;          // curve samples per road edge (t = 0, 1/8, ..., 1)
-        /// <summary>The snow shed's object prefab name (no letter: a re-export only repoints its mesh). The asset is not built yet (the art
-        /// brief is in R21-AVAWORLD-REPORT.md): while no prefab of this name is loaded, no road edge is protected and the shed scan costs
-        /// nothing.</summary>
-        public const string SnowShedPrefabName = "SkiSnowShed";
-
         /// <summary>Vanilla's drive-speed factor of a lane at this wear (VehicleUtils.ModifyDriveSpeed, 1.7.0f1 :644-648): 1 - s^2 x 0.5,
         /// s = saturate((wear - 2.5) x 2 / 15). Mirrored for the host test and the log.</summary>
         public static float SpeedFactor(float wear)
@@ -270,6 +276,34 @@ namespace SkiResortMod.Systems
             return samplesUnderShed >= samplesIn ? RoadEdgeFate.Shed : RoadEdgeFate.Debris;
         }
 
+        // ---- tracks (r24) ------------------------------------------------------------------------------------------------------------------
+        public const float TrackDebrisFactor = 0.5f;   // a hit track lane runs at half its composition's speed (mirrors the cars' 50 %)
+        public const float TrackSweepEps = 1e-4f;       // relative: "exactly half" (vanilla sets the lane to the composition speed, LaneSystem.cs:4259)
+
+        /// <summary>The speed a slide leaves on an edge track lane: half the composition speed, never above the lane's speed now. NaN or a
+        /// composition speed of 0 or less: the lane is left as it is.</summary>
+        public static float TrackSpeedAfterSlide(float laneSpeed, float compositionSpeed)
+        {
+            if (!(compositionSpeed > 0f) || !math.isfinite(compositionSpeed))
+                return laneSpeed;
+            float half = compositionSpeed * TrackDebrisFactor;
+            return math.isfinite(laneSpeed) ? math.min(laneSpeed, half) : half;
+        }
+
+        /// <summary>The lane sits at exactly half its composition speed (our mark: vanilla builds edge track lanes at the full speed).</summary>
+        public static bool AtDebrisSpeed(float laneSpeed, float compositionSpeed) =>
+            compositionSpeed > 0f && math.isfinite(compositionSpeed) && math.isfinite(laneSpeed) &&
+            math.abs(laneSpeed - compositionSpeed * TrackDebrisFactor) <= TrackSweepEps * math.max(1f, compositionSpeed);
+
+        /// <summary>The fallback (the resort's crew, RoadFallbackHours after the slide): a lane still at our half speed gets its speed before the
+        /// slide back; a lane vanilla rebuilt meanwhile (another speed) is left alone.</summary>
+        public static float TrackRestore(float laneSpeedNow, float speedBefore, float compositionSpeed) =>
+            AtDebrisSpeed(laneSpeedNow, compositionSpeed) && math.isfinite(speedBefore) && speedBefore > 0f ? speedBefore : laneSpeedNow;
+
+        /// <summary>The load sweep: a lane at exactly half its composition speed goes back to the full speed; any other value is kept.</summary>
+        public static float TrackSweep(float laneSpeed, float compositionSpeed) =>
+            AtDebrisSpeed(laneSpeed, compositionSpeed) ? compositionSpeed : laneSpeed;
+
         /// <summary>A road edge is a tunnel: both ends below ground (Game.Net.Elevation &lt; 0) and its composition carries the Tunnel flag
         /// (vanilla's own test, NetPollutionSystem.cs:165).</summary>
         public static bool IsTunnel(bool hasElevation, float2 elevation, bool compositionTunnel) =>
@@ -279,38 +313,20 @@ namespace SkiResortMod.Systems
         public static bool InCorridor(float2[] runout, float halfWidthM, float2 p) =>
             runout != null && runout.Length > 0 && HazardSlideRules.PolylineDist2(runout, p) <= halfWidthM * halfWidthM;
 
-        /// <summary>A point lies inside a convex plan quad (a snow shed's footprint, corners in order; edges count as inside).</summary>
-        public static bool InQuad(float2 p, float2 c0, float2 c1, float2 c2, float2 c3)
-        {
-            float d0 = Cross(c0, c1, p), d1 = Cross(c1, c2, p), d2 = Cross(c2, c3, p), d3 = Cross(c3, c0, p);
-            bool neg = d0 < 0f || d1 < 0f || d2 < 0f || d3 < 0f, pos = d0 > 0f || d1 > 0f || d2 > 0f || d3 > 0f;
-            return !(neg && pos);
-        }
-
-        private static float Cross(float2 o, float2 a, float2 b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-
-        /// <summary>Counts a road edge's samples in the corridor and, of those, the ones under any snow shed footprint (4 corners per shed in
-        /// <paramref name="sheds"/>).</summary>
-        public static void CountSamples(float2[] samples, float2[] runout, float halfWidthM, float2[] sheds, out int inside, out int underShed)
+        /// <summary>Counts a road edge's samples in the corridor (plan) and, of those, the ones under a snow shed (r24: the shed net's band,
+        /// SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM in height).</summary>
+        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, out int inside, out int underShed)
         {
             inside = underShed = 0;
             if (samples == null)
                 return;
-            foreach (float2 p in samples)
+            foreach (float3 p in samples)
             {
-                if (!InCorridor(runout, halfWidthM, p))
+                if (!InCorridor(runout, halfWidthM, p.xz))
                     continue;
                 inside++;
-                if (sheds == null)
-                    continue;
-                for (int s = 0; s + 3 < sheds.Length; s += 4)
-                {
-                    if (InQuad(p, sheds[s], sheds[s + 1], sheds[s + 2], sheds[s + 3]))
-                    {
-                        underShed++;
-                        break;
-                    }
-                }
+                if (SnowShedRules.UnderShed(p, sheds))
+                    underShed++;
             }
         }
 

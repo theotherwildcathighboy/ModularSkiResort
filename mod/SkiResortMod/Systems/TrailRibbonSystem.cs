@@ -995,6 +995,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>r24: the packed-snow material for the snow shed roof strips (SnowShedSystem), or null while the staged setup runs (one
+        /// step per call, the same steps as a first ribbon build: a city with sheds and no trail still gets it). Shared: never destroy it.</summary>
+        internal Material RoofSnowMaterial() => MaterialsReady() ? m_Materials[TrailRibbonRules.SurfacePacked] : null;
+
         /// <summary>The materials now, synchronously (a fallback: a build reached stage 4 without the staged setup).</summary>
         private void EnsureMaterials()
         {

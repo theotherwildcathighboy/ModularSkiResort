@@ -49,6 +49,8 @@ export const buildOpen$ = bindLocalValue<boolean>(false);
 
 /** r25 hubbuild: the dock's "More options" fold is open (hubRules.dockLayout): its second page shows. A new tool closes it. Local only. */
 export const dockMore$ = bindLocalValue<boolean>(false);
+/** r25: the snow shed width started last (the Hazards family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
+export const shedLast$ = bindLocalValue<string>("");
 
 /** The footer's shape ("1" open, "0" closed, set by BuildStrip). When it changes, the view pager re-fits at once, not on its next poll. */
 export const footerShape$ = bindLocalValue<string>("");

@@ -557,6 +557,16 @@ export function familiesWithTiles(visible: ReadonlySet<string>, meta: readonly P
   return out;
 }
 
+/** r25 + r24: the three snow shed widths draw as ONE Hazards tile, and the dock's Width row switches the width. The tile stands for the
+ *  running shed, else the last shed started (hubState.shedLast$), else the 16 m shed, else the first one sent. Null when none is sent. */
+export const SHED_DEFAULT = "snowShed16";
+export function shedTileId(ids: readonly string[], activeId: string | null, last: string | null): string | null {
+  if (ids.length === 0) return null;
+  if (activeId && ids.indexOf(activeId) >= 0) return activeId;
+  if (last && ids.indexOf(last) >= 0) return last;
+  return ids.indexOf(SHED_DEFAULT) >= 0 ? SHED_DEFAULT : ids[0];
+}
+
 /** The family an idle NEXT line points at (null = "done" / "unlinked": no opinion). The first lift family with tiles for "lift". */
 export function familyOfNext(next: NextVariant, has: ReadonlySet<BuildFamily>): BuildFamily | null {
   switch (next) {

@@ -720,6 +720,15 @@ CatalogKind.Fence). Both enums are append-only. It launches through the generic 
 (the prefab has no PlaceableObject cost): line 1 is the name alone. Its tile icon is the prefab's own vanilla
 Media/Game/Icons/Fences path (tools/preflight.ps1 accepts Media/ as well as assetdb://).
 
+## Snow shed tiles (r24, no contract change)
+Three tiles `snowShed08` / `snowShed16` / `snowShed24` after `safetyFence` (SkiCatalog item kind Shed = 9, prefabs SkiSnowShed08 /
+16 / 24, PrefabID type FencePrefab (Game.Prefabs.FencePrefab, not NetFencePrefab: TypeShed), CatalogKind.Shed = 12). They sit on
+the Buildings tab in the services family (kind "shed", their own tile group after the school and patrol group). The hub is their
+only menu: the prefabs carry no UIObject, so there is no vanilla menu entry and no prefab icon. Each tile shows its Card,
+SkiResortIcons/<Name>Card.png (preflight NAMES accepts that for an item whose prefab has no UIObject). They launch through the
+generic path like the fence (ApplyLaunch -> ActivatePrefabTool: NetToolSystem takes any NetPrefab). The hub sends no cost: line 1
+is the name alone. Delete All counts their edges and nodes with the fence's (DeleteAllRules.IsFenceCount).
+
 ## Quick runs (contract 17)
 `SkiResortHubUISystem.QuickRuns.cs`. `quickRuns` is a `RawValueBinding` written by `WriteQuickRuns` (TypeBegin
 "SkiResortMod.QuickRunsState", rule R2). It is a panel binding with no Demand. `PushPanelData` updates it only while observed, and

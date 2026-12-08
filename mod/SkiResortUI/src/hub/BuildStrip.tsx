@@ -33,10 +33,10 @@ import { BUILD_ITEMS, FAMILY_GLYPH, FAMILY_ICON, TOOL_TILE_GLYPH, TRAILS_ORDER, 
 import type { OrderedBuildItem, ToolTileId } from "./buildItems";
 import {
   BUILD_FAMILIES, FAMILY_COLUMNS, closeCancel, dockFamily, dockTool, dotFamily, dotItem, effectiveFamily, familiesWithTiles, familyClick,
-  familyOfItem, familyOfNext, footerOpen, liveOf, nextVariant, stripSlots, toolKeyHints, visibleIds,
+  familyOfItem, familyOfNext, footerOpen, liveOf, nextVariant, shedTileId, stripSlots, toolKeyHints, visibleIds,
 } from "./hubRules";
 import type { BuildFamily, DockTool, NextVariant } from "./hubRules";
-import { buildOpen$, buildShown$, dockMore$, footerShape$ } from "./hubState";
+import { buildOpen$, buildShown$, dockMore$, footerShape$, shedLast$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
 import { AssetIcon, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { MergeLegend } from "./MergedFold";
@@ -117,6 +117,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const storedShown = useValue(buildShown$);
   const storedOpen = useValue(buildOpen$);
   const more = useValue(dockMore$);
+  const shedLast = useValue(shedLast$);
   const [lockedClick, setLockedClick] = useState<BuildItemId | null>(null);
   const d = info.dock ?? null;
   const draw = d ? d.draw : null;
@@ -134,9 +135,12 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const activeId = activeEntry ? activeEntry.id : null;
   const trailEntry = entries.find((e) => e.id === "runGroomed") ?? null;
 
-  // Each family's tiles: build items in build order; Trails in TRAILS_ORDER with the tool tiles (ok panel, with the Trail tile)
+  // Each family's tiles: build items in build order (the snow sheds as ONE tile: hubRules.shedTileId); Trails in TRAILS_ORDER with the
+  // tool tiles (ok panel, with the Trail tile)
+  const shedIds = entries.filter((e) => kindOf(e.id) === "shed").map((e) => e.id);
+  const shedTile = shedTileId(shedIds, activeId, shedLast);
   const tilesOf = (f: BuildFamily): Tile[] => {
-    const mine = entries.filter((e) => familyOfItem(e.id, BUILD_ITEMS) === f);
+    const mine = entries.filter((e) => familyOfItem(e.id, BUILD_ITEMS) === f && (kindOf(e.id) !== "shed" || e.id === shedTile));
     if (f !== "trails") return mine;
     const out: Tile[] = [];
     for (const id of TRAILS_ORDER) {
@@ -172,6 +176,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     if (toolFam && buildShown$.value !== toolFam) buildShown$.update(toolFam);
     if (info.collapsible && !buildOpen$.value) buildOpen$.update(true);
     if (dockMore$.value) dockMore$.update(false);
+    if (activeId && kindOf(activeId) === "shed" && shedLast$.value !== activeId) shedLast$.update(activeId);
   }, [toolKey]);
   // The shown family follows the idle NEXT step when it changes (not at mount: the remembered family survives closing the hub).
   const prevNext = useRef(info.next);
@@ -214,7 +219,9 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   };
   const viewOf = (tile: Tile): TileView => {
     if (typeof tile !== "string") {
-      const v = itemTile(tile, t, info.dot === tile.id, () => (tile.id === "runGroomed" ? trailClick(tile) : launch(tile)), keyOf(tile));
+      // The shed tile carries the dot of any shed width (the widths share ONE tile)
+      const dotHere = info.dot === tile.id || (kindOf(tile.id) === "shed" && !!info.dot && kindOf(info.dot) === "shed");
+      const v = itemTile(tile, t, dotHere, () => (tile.id === "runGroomed" ? trailClick(tile) : launch(tile)), keyOf(tile));
       if (tile.id === "runGroomed" && draw) v.active = draw.active && !draw.bowl;
       return v;
     }
@@ -308,7 +315,8 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   let row: JSX.Element | null = null;
   if (open && dockOn && tool) {
-    const siblings = activeEntry ? shownTiles.filter((x): x is OrderedBuildItem => typeof x !== "string" && kindOf(x.id) === kindOf(activeEntry!.id)) : [];
+    // The active item's same-kind items in its family (the shed widths: the Width row), from every sent item, not the ONE drawn tile
+    const siblings = activeEntry ? entries.filter((x) => familyOfItem(x.id, BUILD_ITEMS) === shown && kindOf(x.id) === kindOf(activeEntry!.id)) : [];
     row = <Dock tile={dockTile()} cells={dockCells(tool, d, activeEntry, siblings, t)} more={more} t={t} />;
   } else if (open) {
     const pad = Math.max(0, slots - shownTiles.length);

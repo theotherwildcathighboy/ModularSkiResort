@@ -74,7 +74,7 @@ namespace ResortBatch
             // Literal oracles: one of each kind
             string[] must = { "SkiChairliftHV", "SkiTramHV", "SkiLiftMarker", "SkiBaseStationBuilding", "SkiTramTopStationBuilding",
                               "SkiLodgeGrand", "SkiSchool", "SkiPatrolHQ", "SkiResortGate", "SkiRunCatTrackA",
-                              "SkiRunNightA", "SkiSafetyFence" };
+                              "SkiRunNightA", "SkiSafetyFence", "SkiSnowShed08", "SkiSnowShed24" };
             foreach (string m in must)
                 s_Check(map.ContainsKey(m), "DA-1e", "target " + m);
             s_Check(!map.ContainsKey("SkiLiftChair4") && !map.ContainsKey("SkiTramCabin"), "DA-1f", "carriers SkiLiftChair4 / SkiTramCabin are not targets");
@@ -123,6 +123,12 @@ namespace ResortBatch
             {
                 if (t.Key == "SkiLiftMarker" || t.Key == DeleteAllRules.ExtraMarkerLV)
                     continue;
+                // The snow sheds have no UIObject on purpose: the hub's Build strip is their only menu (no vanilla menu entry)
+                if (SkiCatalog.TryGetName(t.Key, out CatalogName shed) && shed.Kind == CatalogKind.Shed)
+                {
+                    s_Check(!placeable.Contains(t.Key), "DA-3e", $"snow shed {t.Key} has no UIObject (placed from the hub only)");
+                    continue;
+                }
                 s_Check(placeable.Contains(t.Key), "DA-3d", $"target {t.Key} is placeable (else it is a sub-element vanilla deletes)");
             }
         }
@@ -152,8 +158,11 @@ namespace ResortBatch
             CatalogKind[] buildings = { CatalogKind.Station, CatalogKind.Lodge, CatalogKind.School, CatalogKind.Patrol, CatalogKind.Sign, CatalogKind.Depot };
             foreach (CatalogKind k in buildings)
                 s_Check(DeleteAllRules.BuildingKindOf(k, out DeleteKind _) && !DeleteAllRules.IsNetKind(k), "DA-6a", $"{k} is a building kind");
-            foreach (CatalogKind k in new[] { CatalogKind.Line, CatalogKind.Marker, CatalogKind.Fence })
+            foreach (CatalogKind k in new[] { CatalogKind.Line, CatalogKind.Marker, CatalogKind.Fence, CatalogKind.Shed })
                 s_Check(DeleteAllRules.IsNetKind(k) && !DeleteAllRules.BuildingKindOf(k, out DeleteKind _), "DA-6b", $"{k} is a net kind");
+            s_Check(DeleteAllRules.IsFenceCount(CatalogKind.Fence) && DeleteAllRules.IsFenceCount(CatalogKind.Shed) &&
+                    !DeleteAllRules.IsFenceCount(CatalogKind.Line) && !DeleteAllRules.IsFenceCount(CatalogKind.Marker), "DA-6g",
+                    "the fence and the snow sheds count as fence edges / nodes, lift lines and markers as lift edges / nodes");
             s_Check(!DeleteAllRules.IsNetKind(CatalogKind.Run) && !DeleteAllRules.BuildingKindOf(CatalogKind.Run, out DeleteKind _), "DA-6c", "Run is an area kind");
             s_Check(!DeleteAllRules.IsNetKind(CatalogKind.Carrier) && !DeleteAllRules.BuildingKindOf(CatalogKind.Carrier, out DeleteKind _), "DA-6d", "Carrier is no kind");
             s_Check(Enum.GetValues(typeof(DeleteKind)).Length == DeleteAllRules.KindCount, "DA-6e", "KindCount == DeleteKind values");

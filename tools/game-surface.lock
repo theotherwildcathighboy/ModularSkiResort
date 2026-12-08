@@ -237,6 +237,7 @@ type Game.Net.Aggregated struct ac58ae07d8 burst:r:PanoramaSystem m_Aggregate:En
 type Game.Net.CarLane struct 1fd64b6da6 m_AccessRestriction:Entity m_Flags:CarLaneFlags m_DefaultSpeedLimit:float m_SpeedLimit:float m_Curviness:float m_CarriagewayGroup:ushort m_BlockageStart:byte m_BlockageEnd:byte m_CautionStart:byte m_CautionEnd:byte m_FlowOffset:byte m_LaneCrossCount:byte
 type Game.Net.CarLaneFlags enum a60f5efc91 Unsafe=1 UTurnLeft=2 Invert=4 SideConnection=8 TurnLeft=16 TurnRight=32 LevelCrossing=64 Twoway=128 IsSecured=256 Runway=512 Yield=1024 Stop=2048 SecondaryStart=4096 SecondaryEnd=8192 ForbidBicycles=16384 PublicOnly=32768 Highway=65536 UTurnRight=131072 GentleTurnLeft=262144 GentleTurnRight=524288 Forward=1048576 Approach=2097152 Roundabout=4194304 RightLimit=8388608 LeftLimit=16777216 ForbidPassing=33554432 RightOfWay=67108864 TrafficLights=134217728 ParkingLeft=268435456 ParkingRight=536870912 Forbidden=1073741824 AllowEnter=2147483648
 type Game.Net.Composition struct b13185c67f m_Edge:Entity m_StartNode:Entity m_EndNode:Entity
+type Game.Net.CompositionSelectSystem class 29578b26c6
 type Game.Net.ConnectedEdge struct f025b0f44b m_Edge:Entity
 type Game.Net.ConnectedNode struct 794dd42048 m_Node:Entity m_CurvePosition:float
 type Game.Net.ConnectionLane struct 39b5a443ce burst:r:SkiLodgeParkingSystem m_AccessRestriction:Entity m_Flags:ConnectionLaneFlags m_TrackTypes:TrackTypes m_RoadTypes:RoadTypes
@@ -281,7 +282,12 @@ type Game.Net.Segment struct 010a8a3e13 m_Left:Bezier4x3 m_Right:Bezier4x3 m_Len
 type Game.Net.SubLane struct 6f4c2ae2c8 burst:r:SkiLodgeParkingSystem m_SubLane:Entity m_PathMethods:PathMethod
 type Game.Net.SubNet struct 344f9bdc0b burst:r:SkiLodgeParkingSystem m_SubNet:Entity
 type Game.Net.SubReplacementType enum 253afc28b1 None=0 Tree=1
+type Game.Net.SubwayTrack struct f308bfffee
+type Game.Net.TrackLane struct 9c53f7d2dd m_AccessRestriction:Entity m_Flags:TrackLaneFlags m_SpeedLimit:float m_Curviness:float
+type Game.Net.TrackLaneFlags enum 738265c3ce Invert=1 Twoway=2 Switch=4 DiamondCrossing=8 Exclusive=16 LevelCrossing=32 AllowMiddle=64 CrossingTraffic=128 MergingTraffic=256 StartingLane=512 EndingLane=1024 Station=2048 TurnLeft=4096 TurnRight=8192 DoubleSwitch=16384
 type Game.Net.TrackTypes enum cb3a1750d1 burst:r:SkiLodgeParkingSystem None=0 Train=1 Tram=2 Subway=4
+type Game.Net.TrainTrack struct 44a8b5a4a0
+type Game.Net.TramTrack struct 3443df6dff
 type Game.Net.UtilityLane struct 00fdbff831 m_Flags:UtilityLaneFlags
 type Game.Net.UtilityLaneFlags enum a2fa7f6254 SecondaryStartAnchor=1 SecondaryEndAnchor=2 PipelineConnection=4 CutForTraffic=8 VerticalConnection=16
 type Game.Net.UtilityTypes enum b4a5277d58 None=0 WaterPipe=1 SewagePipe=2 StormwaterPipe=4 LowVoltageLine=8 Fence=16 Catenary=32 HighVoltageLine=64 Resource=128
@@ -424,6 +430,7 @@ type Game.Prefabs.Effects.SFX class afd0032fa5
 type Game.Prefabs.ElectricityConnection class db853f4bce
 type Game.Prefabs.ElectricityConnectionData struct 0c5e470775 m_Capacity:int m_Direction:FlowDirection m_Voltage:ElectricityConnection.Voltage m_CompositionAll:CompositionFlags m_CompositionAny:CompositionFlags m_CompositionNone:CompositionFlags
 type Game.Prefabs.ElectricityParameterData struct 44301c37e3 m_InitialBatteryCharge:float m_TemperatureConsumptionMultiplier:AnimationCurve1 m_CloudinessSolarPenalty:float m_ElectricityServicePrefab:Entity m_ElectricityNotificationPrefab:Entity m_LowVoltageNotConnectedPrefab:Entity m_HighVoltageNotConnectedPrefab:Entity m_BottleneckNotificationPrefab:Entity m_BuildingBottleneckNotificationPrefab:Entity m_NotEnoughProductionNotificationPrefab:Entity m_TransformerNotificationPrefab:Entity m_NotEnoughConnectedNotificationPrefab:Entity m_BatteryEmptyNotificationPrefab:Entity m_ElectricityAssetMenuPrefab:Entity
+type Game.Prefabs.FencePrefab class 9879a86417
 type Game.Prefabs.FireConfigurationData struct 7e8848c87c m_FireNotificationPrefab:Entity m_BurnedDownNotificationPrefab:Entity m_DefaultStructuralIntegrity:float m_BuildingStructuralIntegrity:float m_StructuralIntegrityLevel1:float m_StructuralIntegrityLevel2:float m_StructuralIntegrityLevel3:float m_StructuralIntegrityLevel4:float m_StructuralIntegrityLevel5:float m_ResponseTimeRange:Bounds1 m_TelecomResponseTimeModifier:float m_DarknessResponseTimeModifier:float m_DeathRateOfFireAccident:float
 type Game.Prefabs.GarbageParameterData struct 7e7f6bfdc4 m_GarbageServicePrefab:Entity m_GarbageNotificationPrefab:Entity m_FacilityFullNotificationPrefab:Entity m_HomelessGarbageProduce:int m_CollectionGarbageLimit:int m_RequestGarbageLimit:int m_WarningGarbageLimit:int m_MaxGarbageAccumulation:int m_BuildingLevelBalance:float m_EducationBalance:float m_HappinessEffectBaseline:int m_HappinessEffectStep:int m_AdaptiveCollectionMargin:float
 type Game.Prefabs.Gate class 37f2202d29
@@ -448,6 +455,8 @@ type Game.Prefabs.MeshSystem class 030ae09d22
 type Game.Prefabs.MeshType enum 80c2b8be3b Object=1 Net=2 Lane=4 Zone=8 First=1 Last=8
 type Game.Prefabs.Modes.GameModeSystem class 8f28f2eeb5
 type Game.Prefabs.NetCompositionData struct 382e5507ef m_SyncVertexOffsetsLeft:float4 m_SyncVertexOffsetsRight:float4 m_HeightRange:Bounds1 m_SurfaceHeight:Bounds1 m_EdgeHeights:float4 m_SideConnectionOffset:float2 m_Flags:CompositionFlags m_State:CompositionState m_Width:float m_MiddleOffset:float m_WidthOffset:float m_NodeOffset:float m_MinLod:int
+type Game.Prefabs.NetCompositionHelpers class e1111bfd54
+type Game.Prefabs.NetCompositionSystem class cf6db9a3ac
 type Game.Prefabs.NetData struct b001b7922d m_NodeArchetype:EntityArchetype m_EdgeArchetype:EntityArchetype m_RequiredLayers:Layer m_ConnectLayers:Layer m_LocalConnectLayers:Layer m_GeneralFlagMask:CompositionFlags.General m_SideFlagMask:CompositionFlags.Side m_NodePriority:float
 type Game.Prefabs.NetFencePrefab class 18c9284188
 type Game.Prefabs.NetGeometryData struct 25b15b1737 burst:r:PanoramaSystem,TrailSignSystem m_NodeCompositionArchetype:EntityArchetype m_EdgeCompositionArchetype:EntityArchetype m_AggregateType:Entity m_StyleType:Entity m_SurfaceType:Entity m_DefaultHeightRange:Bounds1 m_ElevatedHeightRange:Bounds1 m_DefaultSurfaceHeight:Bounds1 m_EdgeLengthRange:Bounds1 m_MergeLayers:Layer m_IntersectLayers:Layer m_Flags:GeometryFlags m_DefaultWidth:float m_ElevatedWidth:float m_ElevatedLength:float m_MinNodeOffset:float m_ElevationLimit:float m_MaxSlopeSteepness:float m_Hanging:float
@@ -474,6 +483,7 @@ type Game.Prefabs.ParkData struct 165a181122 m_MaintenancePool:short m_AllowHome
 type Game.Prefabs.ParkNotificationParameterData struct 2d6b1963d7 m_LowMaintenanceNotificationPrefab:Entity m_LowMaintenanceLimit:float m_LowMaintenanceClearLimit:float
 type Game.Prefabs.ParkingFacility class 523581f269
 type Game.Prefabs.ParkingLaneData struct 76f9308a2e burst:r:SkiLodgeParkingSystem m_SlotSize:float2 m_SlotAngle:float m_SlotInterval:float m_MaxCarLength:float m_RoadTypes:RoadTypes
+type Game.Prefabs.PathwayComposition struct 11581caee5 m_SpeedLimit:float
 type Game.Prefabs.PathwayData struct 88dc4a897d m_SpeedLimit:float m_LeisureProvider:bool
 type Game.Prefabs.PedestrianLane class d27502243a
 type Game.Prefabs.PedestrianPathfind class 80bd999622
@@ -504,6 +514,7 @@ type Game.Prefabs.RenderingSettingsPrefab class fb6f521fd7
 type Game.Prefabs.ResourcePrefabs struct 1b6161dfc0 m_ResourcePrefabs:NativeArray<Entity>
 type Game.Prefabs.ResourceStack struct d1ec96bc11 m_Resource:Resource m_Amount:int
 type Game.Prefabs.ResourceSystem class 7f352064a6
+type Game.Prefabs.RoadComposition struct 9b349a4478 m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Priority:float m_Flags:RoadFlags
 type Game.Prefabs.RoadData struct 09ac6f45d8 burst:r:PanoramaSystem m_ZoneBlockPrefab:Entity m_SpeedLimit:float m_Flags:RoadFlags
 type Game.Prefabs.RoadFlags enum d8b6b0ca48 burst:r:PanoramaSystem EnableZoning=1 SeparatedCarriageways=2 PreferTrafficLights=4 DefaultIsForward=8 UseHighwayRules=16 DefaultIsBackward=32 HasStreetLights=64
 type Game.Prefabs.RouteConnectionType enum 09a2d2d393 None=0 Road=1 Pedestrian=2 Track=3 Cargo=4 Air=5 Parking=6 Offroad=7
@@ -531,8 +542,13 @@ type Game.Prefabs.TerrainComposition struct cdaa4110fe m_WidthOffset:float2 m_Cl
 type Game.Prefabs.ThemePrefab class c18c0532da
 type Game.Prefabs.ToolErrorData struct 3488cdeabc m_Error:ErrorType m_Flags:ToolErrorFlags
 type Game.Prefabs.ToolErrorFlags enum 41a8ba1cb1 TemporaryOnly=1 DisableInGame=2 DisableInEditor=4
+type Game.Prefabs.TrackComposition struct 565eac384f m_TrackType:TrackTypes m_SpeedLimit:float
 type Game.Prefabs.TrackData struct 5aae0d20d0 m_TrackType:TrackTypes m_SpeedLimit:float
+type Game.Prefabs.TrackLane class 7ca63fdf6d
+type Game.Prefabs.TrackPrefab class 0e34a32759
 type Game.Prefabs.TrafficConfigurationData struct 0cfa665f20 m_BottleneckNotification:Entity m_DeadEndNotification:Entity m_RoadConnectionNotification:Entity m_TrackConnectionNotification:Entity m_CarConnectionNotification:Entity m_ShipConnectionNotification:Entity m_TrainConnectionNotification:Entity m_PedestrianConnectionNotification:Entity m_BicycleConnectionNotification:Entity
+type Game.Prefabs.TrainData struct 0ad4a6b307 m_TrackType:TrackTypes m_EnergyType:EnergyTypes m_TrainFlags:TrainFlags m_MaxSpeed:float m_Acceleration:float m_Braking:float m_Turning:float2 m_BogieOffsets:float2 m_AttachOffsets:float2
+type Game.Prefabs.TrainFlags enum 490ac735a7 MultiUnit=1 Pantograph=2
 type Game.Prefabs.TransformPrefab class 7cfaf70756
 type Game.Prefabs.TransportStopData struct 85e55eedc1 burst:r:PanoramaSystem m_ComfortFactor:float m_LoadingFactor:float m_AccessDistance:float m_BoardingTime:float m_TransportType:TransportType m_PassengerTransport:bool m_CargoTransport:bool
 type Game.Prefabs.TransportType enum efcb4a1e1f burst:r:SkiCoachSystem None=-1 Bus=0 Train=1 Taxi=2 Tram=3 Ship=4 Post=5 Helicopter=6 Airplane=7 Subway=8 Rocket=9 Work=10 Ferry=11 Bicycle=12 Car=13 Count=14
@@ -568,6 +584,7 @@ type Game.Rendering.AreaBufferSystem class 87fea5465d
 type Game.Rendering.BatchDataHelpers class d39da36f65
 type Game.Rendering.BatchDataSystem class e9997122af
 type Game.Rendering.BatchInstanceSystem class c27d40509d
+type Game.Rendering.BatchMeshHelpers class b483306a4c
 type Game.Rendering.BlendWeight struct ee5c2a6102 m_Index:int m_Weight:float
 type Game.Rendering.BlendWeights struct 68cdd84cbb m_Weight0:BlendWeight m_Weight1:BlendWeight m_Weight2:BlendWeight m_Weight3:BlendWeight m_Weight4:BlendWeight m_Weight5:BlendWeight m_Weight6:BlendWeight m_Weight7:BlendWeight
 type Game.Rendering.Bone struct 8577b30561 burst:w:BullwheelBoneSystem,TrainBoneSystem m_Position:float3 m_Rotation:quaternion m_Scale:float3
@@ -721,6 +738,7 @@ type Game.Simulation.TourismSystem class e99a955257
 type Game.Simulation.TouristLeaveSystem class c64bf37678
 type Game.Simulation.TouristSpawnSystem class 0c1830a00d
 type Game.Simulation.TrafficSpawnerAISystem class e3b9ccf2bc
+type Game.Simulation.TrainLaneSpeedIterator struct 205a2faef6 m_TransformData:ComponentLookup<Transform> m_MovingData:ComponentLookup<Moving> m_CarData:ComponentLookup<Car> m_TrainData:ComponentLookup<Train> m_CurveData:ComponentLookup<Curve> m_TrackLaneData:ComponentLookup<Game.Net.TrackLane> m_ControllerData:ComponentLookup<Controller> m_LaneReservationData:ComponentLookup<LaneReservation> m_LaneSignalData:ComponentLookup<LaneSignal> m_CreatureData:ComponentLookup<Creature> m_PrefabRefData:ComponentLookup<PrefabRef> m_PrefabObjectGeometryData:ComponentLookup<ObjectGeometryData> m_PrefabCarData:ComponentLookup<CarData> m_PrefabTrainData:ComponentLookup<TrainData> m_LaneOverlapData:BufferLookup<LaneOverlap> m_LaneObjectData:BufferLookup<LaneObject> m_Controller:Entity m_Priority:int m_TimeStep:float m_SafeTimeStep:float m_CurrentSpeed:float m_PrefabTrain:TrainData m_PrefabObjectGeometry:ObjectGeometryData m_SpeedRange:Bounds1 m_RearPosition:float3 m_PushBlockers:bool m_MaxSpeed:float m_CurrentPosition:float3 m_Distance:float m_Blocker:Entity m_BlockerType:BlockerType m_Lane:Entity m_Curve:Curve m_CurveOffset:float2 m_PrevPosition:float3 m_PrevDistance:float
 type Game.Simulation.TransportCarAISystem class 7f218c6d58
 type Game.Simulation.TreeGrowthSystem class 1d04529e50
 type Game.Simulation.TripNeededSystem class 1920ab3abc

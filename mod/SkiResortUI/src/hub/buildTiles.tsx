@@ -127,6 +127,8 @@ export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
   const k = kindOf(e.id);
   const draw = BUILDING_DRAW[e.id];
   const billed = !!draw && draw.upkeep > 0 && k !== "station";
+  // A snow shed is a net: C# sends no cost (-1) and vanilla's net tool shows the price per length while drawing, so no cost rows
+  if (k === "shed" && !((e.item.cost ?? -1) >= 0)) return [];
   return [
     { label: t(HUB_LOC.buildTipOnce), value: onceValue(e.id, e.item) },
     billed && draw ? { label: t(DRAW_LABEL.upkeep), value: numArg(draw.upkeep, Unit.MoneyPerMonth) }
@@ -187,7 +189,7 @@ export function labelEntry(id: BuildItemId): LocEntry {
     case "depot": return BUILD_LABEL.depot;
     case "school": return BUILD_LABEL.school;
     case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
-    case "shed": return BUILD_LABEL[id] ?? nameEntry(id);
+    case "shed": return BUILD_LABEL.shed;   // r25: ONE tile for the three widths (the dock's Width row names them)
     default: return nameEntry(id);
   }
 }

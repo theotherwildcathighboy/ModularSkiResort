@@ -36,6 +36,7 @@ Notes...
 - A running tool shows its options in the build strip as labeled rows. More options holds the rest. The strip keeps one height and never scrolls.
 - The status line shows the running tool's keys as set under Options, Keybindings. The Slope colors and Mergeable buildings toggles sit at its end.
 - In the trail tool's Park mode, click a groomed trail on the map to build its terrain park features.
+- Snow sheds are one tile in the Hazards family. Its Width row picks 8, 16 or 24 m.
 - The safety net fence is now in the hub's Trails family only. It left the Pathways menu of the game's toolbar. Fences already built stay.
 **Trails:**
 - Trails are drawn with a brush stroke: drag along the slope, and Ctrl + mouse wheel sets the width.
