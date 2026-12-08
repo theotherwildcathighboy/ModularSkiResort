@@ -1,0 +1,11 @@
+{
+  "sharedAssets": {
+    "SkiSkierSkisCarryA_LOD1_BaseColor.png": "SkiSkierSkisCarryA_BaseColor.png",
+    "SkiSkierSkisCarryA_LOD1_ControlMask.png": "SkiSkierSkisCarryA_ControlMask.png",
+    "SkiSkierSkisCarryA_LOD1_MaskMap.png": "SkiSkierSkisCarryA_MaskMap.png",
+    "SkiSkierSkisCarryA_LOD1_Normal.png": "SkiSkierSkisCarryA_Normal.png"
+  },
+  "LOD1": {
+    "mode": "Skip"
+  }
+}

@@ -792,6 +792,34 @@ namespace LiftBatch
             float3 goofy = BootWalkRules.CarryTopNormal(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, false));
             check(sh.x > 0.95f && hand.x > 0.95f && reg.x > 0.95f && goofy.x > 0.95f, "bootwalk/BW-14",
                   $"top sheet outward: shoulder {sh}, hand {hand}, board {reg} / {goofy}");
+
+            // r23 (BW-14b): the carry bundle. Ski 1's top sheet (mesh +y) faces outward, ski 2's (mesh -y) the body, and the gap between the two
+            // skis is within the limit; the code constant equals the builder's (assets/blender/skier_gear.py, read when the file is there).
+            float3 inner = math.mul(BootWalkRules.CarryRotation(false, 0f), new float3(0f, -1f, 0f));
+            string src = FindFile("assets/blender/skier_gear.py");
+            float built = BootWalkRules.CarryBundleGapM, limit = BootWalkRules.CarryBundleLimitM;
+            if (src != null)
+            {
+                string text = System.IO.File.ReadAllText(src);
+                var g = System.Text.RegularExpressions.Regex.Match(text, @"^SKI_BUNDLE_GAP\s*=\s*([0-9.]+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                var l = System.Text.RegularExpressions.Regex.Match(text, @"^BUNDLE_LIMIT_M\s*=\s*([0-9.]+)", System.Text.RegularExpressions.RegexOptions.Multiline);
+                built = g.Success ? float.Parse(g.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : -1f;
+                limit = l.Success ? float.Parse(l.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : -1f;
+            }
+            check(sh.x > 0.95f && inner.x < -0.95f && built >= 0f && built <= BootWalkRules.CarryBundleLimitM &&
+                  Math.Abs(built - BootWalkRules.CarryBundleGapM) < 1e-6f && Math.Abs(limit - BootWalkRules.CarryBundleLimitM) < 1e-6f, "bootwalk/BW-14b",
+                  $"carry bundle: outer sheet {sh.x:F2}, inner sheet {inner.x:F2}, gap {built * 1000f:F1} mm <= {BootWalkRules.CarryBundleLimitM * 1000f:F0} mm, builder equals the rules ({(src != null ? "read" : "file absent")})");
+        }
+
+        private static string FindFile(string rel)
+        {
+            for (string d = AppContext.BaseDirectory; !string.IsNullOrEmpty(d); d = System.IO.Path.GetDirectoryName(d))
+            {
+                string p = System.IO.Path.Combine(d, rel.Replace('/', System.IO.Path.DirectorySeparatorChar));
+                if (System.IO.File.Exists(p))
+                    return p;
+            }
+            return null;
         }
 
         private static void Stagger(Func<bool, string, string, bool> check)

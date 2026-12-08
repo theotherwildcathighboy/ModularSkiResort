@@ -311,6 +311,12 @@ namespace SkiResortMod.Systems
         public static readonly float3 SkisHandOffset = new float3(0.27f, 0.78f, 0.02f);
         public const float SkisHandPitchDeg = -8f, SkisHandRollDeg = -90f;   // r22: top sheet outward (see SkisCarryRollDeg)
 
+        /// <summary>r23: the carry bundle (prefab SkiSkierSkisCarry, the pair clamped base to base). The gap between the two bases in the mesh
+        /// (assets/blender/skier_gear.py SKI_BUNDLE_GAP, LiftBatch BW-14b reads it), and the owner's limit for "skis together". Roll and pitch
+        /// are the shoulder carry's: the bundle's thickness is the mesh y axis, so the roll puts one top sheet outward (+x) and the other
+        /// toward the body (-x), and the pair reads as one bundle over the shoulder.</summary>
+        public const float CarryBundleGapM = 0.002f, CarryBundleLimitM = 0.05f;
+
         /// <summary>r22: the gear's top-sheet normal (mesh +y) in the body frame under the carry: outward (+x, away from the body) for every
         /// carry. LiftBatch BW-14 pins it.</summary>
         public static float3 CarryTopNormal(bool board, float meshYawRad, bool hand = false) =>

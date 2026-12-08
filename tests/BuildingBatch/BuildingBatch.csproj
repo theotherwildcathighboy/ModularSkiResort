@@ -44,6 +44,9 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortLedger.cs" Link="SkiResortLedger.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRatingRules.cs" Link="SkiRunRatingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ShuttleProfile.cs" Link="ShuttleProfile.cs" />
+    <!-- r23 tram lamp backfill, TB1-TB5. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TramLampBackfillRules.cs" Link="TramLampBackfillRules.cs" />
+    <Compile Include="TramLampTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="UnityMathematics.NoDeps" Version="1.3.2" />
