@@ -25,7 +25,6 @@ namespace SkiResortMod.Systems
             public bool CanPay, HasCursor;
             public float2[] Box;
             public int HoverFeature = -1;    // an existing feature under the cursor (right click removes it)
-            public int HoverRefund;
             public int Count;                // features on the trail now
         }
 
@@ -140,7 +139,6 @@ namespace SkiResortMod.Systems
                     if (TerrainParkRules.PointToBox(m_Cursor, TerrainParkRules.Box(fo, fa, s.LengthM, s.WidthM)) <= 0f)
                     {
                         live.HoverFeature = i;
-                        live.HoverRefund = TrailRules.Refund(c.Items[i].Paid);
                         break;
                     }
                 }

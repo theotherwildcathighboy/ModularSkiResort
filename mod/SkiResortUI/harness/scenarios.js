@@ -11,7 +11,7 @@
   const IDS = ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot", "school", "patrolHut", "patrolHQ",
     "baseStation", "topStation", "lift", "baseStationDetachable", "topStationDetachable", "liftDetachable",
     "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram",
-    "runGroomed", "runCatTrack",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
+    "runGroomed", "runCatTrack", "safetyFence",   // run types R3: the Run tile draws every piste. runNatural / runSnowmaking / runNight are not sent
     "snowShed08", "snowShed16", "snowShed24"];   // r24: nets, so C# sends no cost (-1)
   function buildItems(opts) {
     const o = opts || {};
@@ -32,6 +32,12 @@
         it.costPerKm = { lift: 180000, liftDetachable: 420000, liftGondola: 650000, liftTram: 900000 }[id];
         it.monthly = { lift: 1200, liftDetachable: 2600, liftGondola: 3800, liftTram: 5200 }[id];
         it.monthlyPerKm = { lift: 400, liftDetachable: 800, liftGondola: 1100, liftTram: 1500 }[id];
+      } else if (id === "safetyFence") {
+        // r26: C# sends a net's price per km in costPerKm / monthlyPerKm (SkiResortHubUISystem ReadItemValues, case Fence). The shipped
+        // fence is free (piece cost 0), so 0 / 0 draws no rows. o.fencePriced is a sample price (a road-like one) to see the rows.
+        it.cost = -1; it.monthly = -1;
+        it.costPerKm = o.fencePriced ? 24000 : 0;
+        it.monthlyPerKm = o.fencePriced ? 500 : 0;
       } else {
         it.cost = { sign: 25000, lodge: 180000, lodgeHut: 60000, lodgeMid: 320000, lodgeSummit: 540000, lodgeGrand: 1400000, busDepot: 60000,
           school: 260000, patrolHut: 45000, patrolHQ: 210000, baseStation: 150000, topStation: 120000,
@@ -1143,6 +1149,8 @@
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
+    // r26 hubtext: the fence tile with a price per km (the sample price is invented; the shipped fence is free)
+    S["r26 dock: fence, priced"] = ashWith({ build: buildItems({ active: "safetyFence", built: ["school"], fencePriced: true }) });
     // r25 + r24: the Hazards family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)
     S["r25 dock: snow shed 24 m"] = ashWith({ build: onTile("snowShed24") });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)

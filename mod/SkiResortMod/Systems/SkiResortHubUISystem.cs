@@ -3613,6 +3613,21 @@ namespace SkiResortMod.Systems
                         }
                         break;
                     }
+                    case BuildItemKind.Fence:
+                    {
+                        // A net prefab prices by length, as vanilla's asset panel shows a road: the cost per km is the net's
+                        // m_DefaultConstructionCost x 125 (an 8 m span x 125 = 1000 m) and the upkeep per km a month is
+                        // Convert.ToInt32(m_DefaultUpkeepCost) x 125 (Game.UI.InGame/PrefabUISystem.cs:805 and :1925, decompile
+                        // 1.7.0f1). The same two fields a lift line fills; the UI draws a net's rows from them (buildTiles.tsx netFacts).
+                        // A free net (the fence is, SkiSafetyFencePiece m_ConstructionCost 0) sends 0 and draws no row, as vanilla's
+                        // omitZero does. The cost at the cursor while drawing is vanilla's own (TempCostTooltipSystem.cs, Temp.m_Cost).
+                        if (live && EntityManager.TryGetComponent(prefab, out PlaceableNetData net))
+                        {
+                            m_ItemCostPerKm[i] = ClampCost((uint)Math.Min(net.m_DefaultConstructionCost * 125UL, (ulong)int.MaxValue));
+                            m_ItemMonthlyPerKm[i] = Convert.ToInt32(net.m_DefaultUpkeepCost) * 125;
+                        }
+                        break;
+                    }
                     case BuildItemKind.Depot:
                     {
                         if (live && EntityManager.TryGetComponent(prefab, out PlaceableObjectData placeable))

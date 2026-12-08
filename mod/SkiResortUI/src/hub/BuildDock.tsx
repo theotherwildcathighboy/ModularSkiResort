@@ -245,7 +245,7 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
   // A station's monthly fact is a sentence (the whole lift is billed by length): the tile's tooltip carries it, the dock does not
   // (bridge pass 2026-12-08: it ran under More options).
   const costs = costFacts(active, t);
-  for (const f of station ? costs.slice(0, 1) : costs) cells.push({ key: "c" + cells.length, label: f.label, wide: lift, fact: true, control: <Fact>{f.value}</Fact> });
+  for (const f of station ? costs.slice(0, 1) : costs) cells.push({ key: "c" + cells.length, label: f.label, wide: lift || kindOf(active.id) === "fence", fact: true, control: <Fact>{f.value}</Fact> });
   for (const f of drawFacts(active.id, t, true)) cells.push({ key: "d" + cells.length, label: f.label, fact: true, control: <Fact>{f.value}</Fact> });
   const terrain = terrainLine(active.id);
   if (terrain) cells.push({ key: "terrain", label: "", wide: true, control: <Fact dim>{t(terrain)}</Fact> });
