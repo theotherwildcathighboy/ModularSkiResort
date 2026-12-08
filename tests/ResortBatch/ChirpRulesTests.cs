@@ -1,6 +1,6 @@
 // Tests for the chirp rules (SkiChirpRules.cs / SkiChirpBook, 1.1 T321 = H-D of docs/research/1.1/DESIGN-HUB-LIFE.md section 3). Where-tags
 // `chirps/CH-n`.
-//   CH-1  the catalog: 11 kinds and 2 accounts with their SAVED prefab names (literal), locale ids, variant counts, accounts, events
+//   CH-1  the catalog: 15 kinds and 2 accounts with their SAVED prefab names (literal), locale ids, variant counts, accounts, events
 //   CH-2  the buckets: KindOf for each event and fact; IsKid by CitizenAge; PowderDetail (NaN, the deep line)
 //   CH-3  the ledger's events -> chirp events (PowerBack, TrailThin, TrailBack make none)
 //   CH-4  the daily cap and the spacing: 3 a day, 2 in-game hours apart; the cap drops the rest of the queue; offers past the cap
@@ -13,6 +13,8 @@
 //   CH-10 the record: the bar (1.1 x the best, the floor, the month minimum) and the crossing (seen in this session, whole day, no repeat)
 //   CH-11 indexCounts from the keys (the chirp ids only, the highest index + 1)
 //   CH-12 the queue bound: a full queue sheds its lowest priority
+//   CH-13 r23/hub: slides and the all-clear: the ledger mapping (count, flag), Rank, one chirp per slide (the most serious fact wins
+//         while queued), two slides a day, the all-clear once per area and day
 //   CH-K  the constants (design 3.5) and the deep powder line against the ledger's powder mark
 // Oracles are literal hand values.
 
@@ -42,6 +44,7 @@ namespace ResortBatch
             Record();
             IndexCounts();
             QueueBound();
+            SlidesAndAllClear();
             Constants();
         }
 
@@ -69,8 +72,9 @@ namespace ResortBatch
             foreach (SkiChirpKind k in R.Kinds)
                 names.Add(R.PrefabName(k));
             C(string.Join(",", names) == "SkiChirpNoPowerRider,SkiChirpNoPowerPatrol,SkiChirpSeasonOpen,SkiChirpSeasonOpenGuns,SkiChirpRecordDay," +
-                                         "SkiChirpPowderFresh,SkiChirpPowderDeep,SkiChirpNewLift,SkiChirpNewLifts,SkiChirpLocalUpKid,SkiChirpLocalUp",
-              W, "the 11 saved chirp prefab names, in order: " + string.Join(",", names));
+                                         "SkiChirpPowderFresh,SkiChirpPowderDeep,SkiChirpNewLift,SkiChirpNewLifts,SkiChirpLocalUpKid,SkiChirpLocalUp," +
+                                         "SkiChirpAvalancheHurt,SkiChirpAvalancheCutOff,SkiChirpAvalancheRoad,SkiChirpPatrolAllClear",
+              W, "the 15 saved chirp prefab names, in order: " + string.Join(",", names));
             C(R.AccountPrefabName(SkiChirpAccount.Mountain) == "SkiChirpAccountMountain" && R.AccountPrefabName(SkiChirpAccount.Patrol) == "SkiChirpAccountPatrol",
               W, "the 2 saved account prefab names");
             C(R.Accounts.Length == 2, W, "two accounts");
@@ -82,23 +86,25 @@ namespace ResortBatch
                 if (R.Variants(k) == 3) three++;
                 else if (R.Variants(k) == 2) two++;
             }
-            C(three == 8 && two == 3, W, $"variants: 8 kinds with 3, 3 with 2 (got {three} / {two})");
-            C(R.Variants(SkiChirpKind.NoPowerPatrol) == 2 && R.Variants(SkiChirpKind.SeasonOpenGuns) == 2 && R.Variants(SkiChirpKind.NewLifts) == 2,
+            C(three == 10 && two == 5, W, $"variants: 10 kinds with 3, 5 with 2 (got {three} / {two})");
+            C(R.Variants(SkiChirpKind.NoPowerPatrol) == 2 && R.Variants(SkiChirpKind.SeasonOpenGuns) == 2 && R.Variants(SkiChirpKind.NewLifts) == 2 &&
+              R.Variants(SkiChirpKind.AvalancheCutOff) == 2 && R.Variants(SkiChirpKind.AvalancheRoad) == 2,
               W, "the two-variant kinds");
             C(R.AccountOf(SkiChirpKind.NoPowerRider) == SkiChirpAccount.None && R.AccountOf(SkiChirpKind.LocalUpKid) == SkiChirpAccount.None &&
               R.AccountOf(SkiChirpKind.LocalUp) == SkiChirpAccount.None, W, "citizen-sent kinds have no account");
-            C(R.AccountOf(SkiChirpKind.NoPowerPatrol) == SkiChirpAccount.Patrol, W, "Ski Patrol sends the stop without a rider");
+            C(R.AccountOf(SkiChirpKind.NoPowerPatrol) == SkiChirpAccount.Patrol && R.AccountOf(SkiChirpKind.AvalancheHurt) == SkiChirpAccount.Patrol &&
+              R.AccountOf(SkiChirpKind.PatrolAllClear) == SkiChirpAccount.Patrol, W, "Ski Patrol sends the stop without a rider, the injuries and the all-clear");
             int mountain = 0;
             foreach (SkiChirpKind k in R.Kinds)
                 if (R.AccountOf(k) == SkiChirpAccount.Mountain)
                     mountain++;
-            C(mountain == 7, W, $"Mountain Report sends 7 kinds (got {mountain})");
+            C(mountain == 9, W, $"Mountain Report sends 9 kinds (got {mountain})");
             var events = new HashSet<SkiChirpEvent>();
             foreach (SkiChirpKind k in R.Kinds)
                 events.Add(R.EventOfKind(k));
-            C(events.Count == 6 && !events.Contains(SkiChirpEvent.None), W, "the kinds cover the six events");
+            C(events.Count == 8 && !events.Contains(SkiChirpEvent.None), W, "the kinds cover the eight events");
             var unique = new HashSet<string>(names);
-            C(unique.Count == 11, W, "names unique");
+            C(unique.Count == 15, W, "names unique");
         }
 
         // CH-2
@@ -362,6 +368,57 @@ namespace ResortBatch
             C(b.Offer(Cand(SkiChirpEvent.LocalUp, 1, 50, 50)) == SkiChirpOffer.Limit && b.Queue.Count == R.QueueMax, W, "a lower priority newcomer is dropped");
             C(b.Offer(Cand(SkiChirpEvent.NoPower, 1, 11, 50)) == SkiChirpOffer.Queued && b.Queue.Count == R.QueueMax &&
               b.Queue.FindIndex(q => q.Sign == 100 + R.QueueMax - 1) < 0, W, "a higher priority one takes the place of the newest lowest");
+        }
+
+        // CH-13
+        private static void SlidesAndAllClear()
+        {
+            const string W = "chirps/CH-13 slides and all-clear";
+            // the ledger mapping: a slide with injuries, debris on a road (cut off or not); a sweep only when every patroller is home
+            C(R.EventOf(SkiDayEventKind.Avalanche, 2, 0) == SkiChirpEvent.Slide && R.EventOf(SkiDayEventKind.Avalanche, 0, 0) == SkiChirpEvent.None,
+              W, "a slide chirps only when it hurt skiers");
+            C(R.EventOf(SkiDayEventKind.RoadDebris, 1, 0) == SkiChirpEvent.Slide && R.EventOf(SkiDayEventKind.RoadDebris, 3, 1) == SkiChirpEvent.Slide,
+              W, "road debris chirps (one street or more, cut off or not)");
+            C(R.EventOf(SkiDayEventKind.RoadClear, 1, 0) == SkiChirpEvent.None, W, "a cleared road makes no chirp");
+            C(R.EventOf(SkiDayEventKind.PatrolSweep, 4, 1) == SkiChirpEvent.AllClear && R.EventOf(SkiDayEventKind.PatrolSweep, 4, 0) == SkiChirpEvent.None,
+              W, "the sweep chirps the all-clear only with the all-home flag");
+            C(R.EventOf(SkiDayEventKind.NoPower, 0, 0) == SkiChirpEvent.NoPower && R.EventOf(SkiDayEventKind.AvalancheControl, 3, 0) == SkiChirpEvent.None,
+              W, "the older kinds map as before");
+            C(R.SlideDetailOf(SkiDayEventKind.Avalanche, 0) == R.SlideHurt && R.SlideDetailOf(SkiDayEventKind.RoadDebris, 1) == R.SlideCutOff &&
+              R.SlideDetailOf(SkiDayEventKind.RoadDebris, 0) == R.SlideRoad && R.SlideDetailOf(SkiDayEventKind.PatrolSweep, 1) == 0,
+              W, "the slide detail: hurt > cut off > road");
+            C(R.KindOf(SkiChirpEvent.Slide, false, R.SlideHurt, false, false) == SkiChirpKind.AvalancheHurt &&
+              R.KindOf(SkiChirpEvent.Slide, false, R.SlideCutOff, false, false) == SkiChirpKind.AvalancheCutOff &&
+              R.KindOf(SkiChirpEvent.Slide, false, R.SlideRoad, false, false) == SkiChirpKind.AvalancheRoad &&
+              R.KindOf(SkiChirpEvent.AllClear, false, 0, false, false) == SkiChirpKind.PatrolAllClear, W, "the kinds by detail");
+            C(R.Rank(SkiChirpEvent.Slide) < R.Rank(SkiChirpEvent.NoPower) && R.Rank(SkiChirpEvent.LocalUp) < R.Rank(SkiChirpEvent.AllClear) &&
+              R.Rank(SkiChirpEvent.NoPower) < R.Rank(SkiChirpEvent.LocalUp), W, "Rank: Slide first, AllClear last, the rest by value");
+
+            // one chirp per slide (Subject = the slide's trail): the first fact queues, a more serious one replaces it, a lesser one is a duplicate
+            long t = 2000000;
+            var b = Book();
+            C(b.Offer(Cand(SkiChirpEvent.Slide, 1, 203, t, R.SlideRoad)) == SkiChirpOffer.Queued, W, "road debris queued");
+            C(b.Offer(Cand(SkiChirpEvent.Slide, 1, 203, t + 1, R.SlideHurt)) == SkiChirpOffer.Replaced && b.Queue.Count == 1 && b.Queue[0].Detail == R.SlideHurt,
+              W, "the injuries of the same slide replace it");
+            C(b.Offer(Cand(SkiChirpEvent.Slide, 1, 203, t + 2, R.SlideCutOff)) == SkiChirpOffer.Duplicate && b.Queue[0].Detail == R.SlideHurt,
+              W, "a lesser fact of the same slide: duplicate");
+            C(b.Offer(Cand(SkiChirpEvent.NoPower, 1, 11, t + 3)) == SkiChirpOffer.Queued, W, "a power stop queued");
+            C(b.TryPick(t + 4, out SkiChirpCandidate c) && c.Event == SkiChirpEvent.Slide && c.Subject == 203, W, "the slide goes before the stop");
+            b.Commit(c, SkiChirpKind.AvalancheHurt, t + 4);
+            C(b.SlidesToday == 1, W, "one slide said");
+            C(b.Offer(Cand(SkiChirpEvent.Slide, 1, 203, t + 5, R.SlideCutOff)) == SkiChirpOffer.Duplicate, W, "a slide already said stays said");
+            C(b.Offer(Cand(SkiChirpEvent.Slide, 1, 204, t + 6, R.SlideRoad)) == SkiChirpOffer.Queued, W, "a second slide queued");
+            C(b.Offer(Cand(SkiChirpEvent.Slide, 2, 205, t + 7, R.SlideHurt)) == SkiChirpOffer.Limit, W, "a third slide that day: SlidesPerDay");
+
+            // the all-clear: once per area and day
+            var a = Book();
+            C(a.Offer(Cand(SkiChirpEvent.AllClear, 1, 1, t)) == SkiChirpOffer.Queued, W, "all-clear queued");
+            C(a.Offer(Cand(SkiChirpEvent.AllClear, 1, 1, t + 1)) == SkiChirpOffer.Duplicate, W, "the same area again: duplicate");
+            C(a.Offer(Cand(SkiChirpEvent.AllClear, 2, 2, t + 1)) == SkiChirpOffer.Queued, W, "another area queued");
+            C(a.TryPick(t + 2, out SkiChirpCandidate d) && d.Sign == 1, W, "the older all-clear goes");
+            a.Commit(d, SkiChirpKind.PatrolAllClear, t + 2);
+            C(a.Offer(Cand(SkiChirpEvent.AllClear, 1, 1, t + 3)) == SkiChirpOffer.Duplicate, W, "area 1 already said today");
+            C(R.MaxWaitHours(SkiChirpEvent.Slide) == 3.0 && R.MaxWaitHours(SkiChirpEvent.AllClear) == 2.0 && R.SlidesPerDay == 2, W, "the slide constants");
         }
 
         // CH-K

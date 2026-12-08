@@ -1033,6 +1033,15 @@ export const HUB_LOC = {
   liftWhyDebris: ["SkiResort.Hub.LIFT_WHY[Debris]", "avalanche debris"],
   liftWhyOpening: ["SkiResort.Hub.LIFT_WHY[Opening]", "avalanche control"],
   liftWhyStorm: ["SkiResort.Hub.LIFT_WHY[Storm]", "storm"],
+  /* r23/hub (contract 92): the cut-off state line, the slide's roads, the injuries, the evening sweep */
+  skiDaysCutOffNoRoad: ["SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on its road"],
+  skiDaysTipCutOff: ["SkiResort.Hub.SKI_DAYS_TIP[CutOff]", "New day skiers cannot arrive until a road crew clears the debris, at most 24 hours. Skiers already here stay."],
+  todaySomeRoad: ["SkiResort.Hub.TODAY[SomeRoad]", "a road"],
+  todayTipAvalancheHurt: ["SkiResort.Hub.TODAY_TIP[AvalancheHurt]", "The patrol brings injured skiers to its building or the base station. There they wait for an ambulance."],
+  todayTipRoadDebris: ["SkiResort.Hub.TODAY_TIP[RoadDebris]", "Avalanche debris. Cars drive at half speed there. A road crew clears it, or the resort's crew after 24 hours."],
+  todayTipPatrolSweep: ["SkiResort.Hub.TODAY_TIP[PatrolSweep]", "After the last skier, the patrol staff on duty ski the open trails. Each patrol job sends at most one patroller."],
+  todayEventSweepOne: ["SkiResort.Hub.TODAY_EVENT[SweepOne]", "Evening sweep: the open trail swept"],
+  todayEventSweepNone: ["SkiResort.Hub.TODAY_EVENT[SweepNone]", "Evening sweep: the open trail not swept"],
 } as const;
 
 /* Placeholder entries: only as <LocText entry={HUB_FMT.x} args={...} /> (gate R5, R13). */
@@ -1477,6 +1486,13 @@ export const HUB_FMT = {
   liftServiceWhy: ["SkiResort.Hub.LIFT_SERVICE_FMT[Why]", "{WORD}: {REASON}"],
   todayEventStormStop: ["SkiResort.Hub.TODAY_EVENT[StormStop]", "{NAME} stopped: storm"],
   todayEventStormOver: ["SkiResort.Hub.TODAY_EVENT[StormOver]", "{NAME} open again: storm over"],
+  /* r23/hub (contract 92): the cut-off state line with the street, the slide's roads, the evening sweep */
+  skiDaysCutOff: ["SkiResort.Hub.SKI_DAYS[CutOff]", "Cut off: avalanche debris on {ROAD}"],
+  todayEventRoadDebris: ["SkiResort.Hub.TODAY_EVENT[RoadDebris]", "Debris on {NAME}: cars slowed until cleared"],
+  todayEventRoadDebrisMore: ["SkiResort.Hub.TODAY_EVENT[RoadDebrisMore]", "Debris on {N} roads: cars slowed until cleared"],
+  todayEventRoadClear: ["SkiResort.Hub.TODAY_EVENT[RoadClear]", "Avalanche debris cleared from {NAME}"],
+  todayEventRoadClearMore: ["SkiResort.Hub.TODAY_EVENT[RoadClearMore]", "Avalanche debris cleared from {N} roads"],
+  todayEventSweep: ["SkiResort.Hub.TODAY_EVENT[Sweep]", "Evening sweep: {N} of {TOTAL} trails swept"],
 } as const;
 
 /* STATUS_WORD by hubRules.statusWord. */

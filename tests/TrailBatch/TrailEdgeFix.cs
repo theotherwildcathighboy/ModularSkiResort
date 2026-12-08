@@ -161,7 +161,8 @@ namespace TrailBatch
             DrapeResult oldSlide = Drape(ps, gentle, false), newSlide = Drape(ps, gentle, true);
             Console.WriteLine($"INFO  TB-R14 a slide on a gentle rough slope, T3 drape: {oldSlide}");
             Console.WriteLine($"INFO  TB-R14 a slide on a gentle rough slope, r19 drape: {newSlide}");
-            Check(oldSlide.Flips > 0, "TB-R14b", $"the T3 drape turns {oldSlide.Flips} triangle(s) of a slide over (culled: a hole in the ribbon)");
+            // r21: the ribbon's slide surface is a flat bed now (the lumps are the pile's relief, draped by its own job with a vertical lift),
+            // so the T3 drape has no lumps to turn over here; its reproduction on the plain ribbon (the first TB-R14b check) stays
             Check(newSlide.Flips == 0 && Clear(newSlide), "TB-R14c", $"the r19 drape of the same slide: no hole, nothing pokes through ({newSlide})");
 
             // the cost on a Corwen-sized trail (667 m x 41 columns, the slot 10 trail): the host's managed loop, the game runs it in Burst
@@ -400,11 +401,13 @@ namespace TrailBatch
                 // the sides: away from the head and from the toe's pull-back at the walls (DebrisSpan)
                 float toeBack = math.min(TrailRibbonRules.DebrisToeBackShare * half, TrailRibbonRules.DebrisToeBackSpanShare * (span.y - span.x));
                 float sideTo = span.y - 2f - toeBack;
+                SlideLook lk = SlideLook.Of(span.x, span.y);
+                float blobFrom = lk.HeadM + 6f;   // r21: the r19 blob's sides are the deposit's (above it the track is narrower by design)
                 foreach (float2 q in debrisPts)
                 {
                     float d = TrailRibbonRules.DebrisDistance(q.y, q.x, half, span, seed);
                     float inset = half - math.abs(q.x);
-                    if (q.y > span.x + 6f && q.y < sideTo)   // the sides (away from the head and the toe)
+                    if (q.y > blobFrom && q.y < sideTo)   // the deposit's sides (away from its head and the toe)
                     {
                         minIn = math.min(minIn, inset);
                         maxIn = math.max(maxIn, inset);

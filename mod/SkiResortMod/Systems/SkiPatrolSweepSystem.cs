@@ -334,7 +334,7 @@ namespace SkiResortMod.Systems
                     m_Riders.EndPatrol(p.Body);
                 Finish(p, Stage.Done, "still out at " + why + " (a plain rider from then)");
             }
-            Summarize(area, now);
+            Summarize(area, now, m_Scratch.Count == 0);
         }
 
         // ================================================================ the call (sliced, r20)
@@ -739,7 +739,9 @@ namespace SkiResortMod.Systems
                 m_ByCreature.Remove(p.Body);
         }
 
-        private void Summarize(Area area, uint now)
+        /// <summary>The [sweep] line and, r23/hub, the ledger's PatrolSweep event ("N of M trails swept"; the "All clear" chirp when
+        /// <paramref name="allHome"/>: nobody was still out, a patroller went and a trail was swept).</summary>
+        private void Summarize(Area area, uint now, bool allHome)
         {
             area.Summarized = true;
             int swept = 0, unswept = 0, closed = 0, patrollers = 0, done = 0, lost = 0;
@@ -768,6 +770,7 @@ namespace SkiResortMod.Systems
                          $"not swept) by {patrollers} patrollers ({done} done, {lost} never reached the lift); sweep from " +
                          $"{ClockOf(now, area.SweepStart)}, over at {ClockOf(now, now)}; pass cost max {m_CostMaxMs:0.###} ms, " +
                          $"{m_OverBudget} of {m_Passes} passes over {PassBudgetMs:0.#} ms, call slice max {m_CallMaxMs:0.###} ms at frame {now}");
+            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept, allHome && patrollers > 0 && swept > 0);
         }
 
         // ================================================================ the carrier's questions (main thread)

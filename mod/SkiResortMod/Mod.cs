@@ -216,6 +216,11 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<LvServiceBackfillSystem, LiftReconnectSystem>(
                 SystemUpdatePhase.Modification4);
 
+            // Tram lamp backfill (r23): once per load, tags the old tram stations Updated so SubObjectSystem (Modification2B) rebuilds their
+            // lamps as the floodlights. Load-bearing slot: Modification1, BEFORE SubObjectSystem in the same frame (Updated is cleared at the
+            // frame end). No anchor to a vanilla system.
+            updateSystem.UpdateAt<TramLampBackfillSystem>(SystemUpdatePhase.Modification1);
+
             // Mast lean (DECISIONS 600). It runs AFTER Game.Objects.AlignSystem in Modification4. AlignSystem re-derives a node tower's
             // Transform yaw-only on every Updated (AlignSystem.cs:153-160). This also puts it before LaneSystem (SystemOrder.cs:153, :155),
             // which hangs the ropes from the leaned anchors in the same frame. Any other slot shows a plumb frame or ropes on the old

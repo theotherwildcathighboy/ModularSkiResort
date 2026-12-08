@@ -44,6 +44,10 @@ namespace SkiResortMod.Systems
         BuildingsLost = 15,     // a slide destroyed Count buildings below this trail (Subject = the trail)
         StormStop = 16,         // a storm held this lift (Subject = the lift's base station; T354e's hold)
         StormOver = 17,         // that storm is over, the lift opens again (Subject = the lift's base station)
+        // r23/hub (hub contract 92): the slide's roads and the evening sweep.
+        RoadDebris = 18,        // a slide left debris on Count streets (Subject = the first street: its Aggregated street, else the edge)
+        RoadClear = 19,         // the last debris edge of that slide is clear again (Subject and Count as the RoadDebris event)
+        PatrolSweep = 20,       // the evening sweep ended: Count trails swept of Total open trails (Subject = the sign)
     }
 
     /// <summary>The roll between two day starts.</summary>
@@ -57,6 +61,8 @@ namespace SkiResortMod.Systems
         public long Subject;   // SkiResortDayRules.Key of the entity
         /// <summary>1.1 T354c: the event's number N (trails open late, skiers in line, buildings destroyed). 0 for the older kinds.</summary>
         public int Count;
+        /// <summary>r23/hub (contract 92): the event's second number M (PatrolSweep: the open trails). 0 for the other kinds.</summary>
+        public int Total;
     }
 
     /// <summary>One lift's day (per base station).</summary>
@@ -213,9 +219,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Newest first; the ring keeps EventsMax and counts the rest.</summary>
-        public void AddEvent(SkiDayEventKind kind, int minute, long subject, int count = 0)
+        public void AddEvent(SkiDayEventKind kind, int minute, long subject, int count = 0, int total = 0)
         {
-            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject, Count = count });
+            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject, Count = count, Total = total });
             if (Events.Count > SkiResortDayRules.EventsMax)
             {
                 Events.RemoveAt(Events.Count - 1);

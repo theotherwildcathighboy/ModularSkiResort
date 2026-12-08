@@ -128,7 +128,7 @@ namespace SkiResortMod.Systems
                 ? $"Hazard [cloud] ARMED: cloud {AvalancheCloudRules.Graph} (scale {AvalancheCloudRules.BaseScale:F2}) registered, rumble " +
                   $"{(rumble ? "on" : "missing")}; a slide shows {AvalancheCloudRules.MinPoints}-" +
                   $"{AvalancheCloudRules.MaxPoints} points over {AvalancheCloudRules.StaggerMinS:F0}-{AvalancheCloudRules.StaggerMaxS:F0} s, " +
-                  $"each {AvalancheCloudRules.LifeMinS:F0}-{AvalancheCloudRules.LifeMaxS:F0} s; at most {AvalancheCloudRules.MaxLiveSets} " +
+                  $"each {AvalancheCloudRules.LifeTopS:F0}-{AvalancheCloudRules.LifeMaxS:F0} s; at most {AvalancheCloudRules.MaxLiveSets} " +
                   $"clouds at once, {AvalancheCloudRules.MaxSetsPerFrame} new a frame; never saved"
                 : $"Hazard [cloud] inert: no cloud prefab registered ({m_RegisterReport})");
         }
@@ -284,7 +284,7 @@ namespace SkiResortMod.Systems
                 m_Clouds++;
                 float staggerS = AvalancheCloudRules.StaggerS(pathM), lifeS = AvalancheCloudRules.LifeS(pathM);
                 summary = $"\"{name}\": {pts.Length} points, effect {AvalancheCloudRules.Graph} (scale " +
-                          $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {lifeS:F1} s each, path {pathM:F0} m, " +
+                          $"{AvalancheCloudRules.BaseScale:F2}), stagger {staggerS:F1} s, life {AvalancheCloudRules.LifeTopS:F0}-{lifeS:F1} s (start zone to runout), path {pathM:F0} m, " +
                           $"rumble {(rumble != Entity.Null ? "on" : "off")}; {m_Sets.Count} cloud(s) burning";
             }
             LastSummary = summary;

@@ -1339,7 +1339,8 @@ export function lastMonthMark(l: ResortLive | null): LastMonthMark {
 }
 
 // "roomLifts" / "lifts" (contract 64, 1.1 L2 + L3): SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
-export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full";
+// "cutOff" (contract 92, r23/hub): SKI_DAY_STATE.CutOff, avalanche debris on the area's road (ResortLive.cutOffRoad names the street).
+export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full" | "cutOff";
 
 /** The Guests view's one ski-day state line. Room splits by the limit that binds.
  *  An unknown state or a missing row is "unknown" ("–"). */
@@ -1352,6 +1353,7 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
     case SKI_DAY_STATE.NoLodge: return "noLodge";
     case SKI_DAY_STATE.Night: return "night";
     case SKI_DAY_STATE.Full: return "full";
+    case SKI_DAY_STATE.CutOff: return "cutOff";
     case SKI_DAY_STATE.Room:
       return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "roomRuns" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "roomLodges"
         : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "roomParking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "roomLifts" : "room";
@@ -1359,7 +1361,7 @@ export function skiDayLine(l: ResortLive | null): SkiDayLine {
   }
 }
 
-export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | "lifts" | null;
+export type SkiDayTip = "off" | "noLodge" | "runs" | "lodges" | "parking" | "lifts" | "cutOff" | null;
 
 /** The state line's tooltip: why it is off, what a ski-day lodge needs, or which limit binds
  *  (Room and Full). null = no tooltip (SignOff, NoRun, Night: the band or the line says why). */
@@ -1368,6 +1370,7 @@ export function skiDayTip(l: ResortLive | null): SkiDayTip {
   switch (l.skiDaysState) {
     case SKI_DAY_STATE.Off: return "off";
     case SKI_DAY_STATE.NoLodge: return "noLodge";
+    case SKI_DAY_STATE.CutOff: return "cutOff";
     case SKI_DAY_STATE.Room: case SKI_DAY_STATE.Full:
       return l.skiDaysLimit === SKI_DAY_LIMIT.Runs ? "runs" : l.skiDaysLimit === SKI_DAY_LIMIT.Lodges ? "lodges"
         : l.skiDaysLimit === SKI_DAY_LIMIT.Parking ? "parking" : l.skiDaysLimit === SKI_DAY_LIMIT.Lifts ? "lifts" : null;
@@ -2336,6 +2339,33 @@ export function todayLastRide(lifts: readonly LiftRow[]): number {
 export function todayNewSnowCm(a: SkiDayArea | null, report: { known: boolean; summitNew24Cm: number } | null | undefined): number {
   if (!a || !report || !report.known || !(report.summitNew24Cm >= 0)) return -1;
   return report.summitNew24Cm;
+}
+
+/** Contract 92 (r23/hub): the text of a vanilla Name (SkiDayEvent.name) as vanilla's LocalizedEntityName renders it (installed index.js:
+ *  names.CustomName -> name; LocalizedName / FormattedName -> the translated nameId, " (copy)" removed, FormattedName's {KEY} arguments
+ *  translated in turn). LocalizedEntityName itself is a plain component, not a LocComponent, so it cannot be a <LocText> argument: this
+ *  string can. "" when the name is missing or has no text. */
+export function entityNameText(name: unknown, translate: (id: string) => string | null): string {
+  if (!name || typeof name !== "object") return "";
+  const n = name as { __Type?: unknown; name?: unknown; nameId?: unknown; nameArgs?: unknown };
+  const type = typeof n.__Type === "string" ? n.__Type : "";
+  if (type.startsWith("names.CustomName")) return typeof n.name === "string" ? n.name : "";
+  if (!type.startsWith("names.LocalizedName") && !type.startsWith("names.FormattedName")) return "";
+  if (typeof n.nameId !== "string") return "";
+  const id = n.nameId.replace(" (copy)", "");
+  const text = translate(id) ?? id;
+  if (!type.startsWith("names.FormattedName") || !n.nameArgs || typeof n.nameArgs !== "object") return text;
+  const args = n.nameArgs as Record<string, unknown>;
+  return text.replace(/\{([A-Za-z0-9_]+)\}/g, (m, k: string) => {
+    const v = args[k];
+    return typeof v === "string" ? translate(v) ?? v : m;
+  });
+}
+
+/** Contract 92 (r23/hub): the evening sweep line's form. "one" / "none": the area had one open trail (no "1 of 1 trails"); "count": N of M. */
+export function sweepLine(count: number, total: number): "one" | "none" | "count" {
+  if (total === 1) return count >= 1 ? "one" : "none";
+  return "count";
 }
 
 /** The card lists at most this many events (C# keeps the newest 3 per area, TODAY_EVENTS_MAX). */

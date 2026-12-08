@@ -8,8 +8,12 @@
 //             0) to the runout end (fraction 1). Each point faces down the path (yaw of the local tangent).
 //   Timing    in simulation frames (60 a game second: SimulationSystem.cs:238). The VFX clock is the simulation clock too (VFXSystem.cs:268
 //             playRate = frameDelta / (60 x dt)), so the burst keeps its shape at 8x and freezes with the game when paused.
-//             Stagger: point i starts i / (n - 1) x StaggerS after the release, StaggerS = L / StaggerSpeedMps clamped to [1, 3] s: the
-//             cloud runs downhill. Life: each point burns LifeS = 5 + L / LifeGrowthM, clamped to [5, 15] s, from its own start.
+//             Stagger: point i starts i / (n - 1) x StaggerS after the release, StaggerS = L / StaggerSpeedMps clamped to [2, 10] s: the
+//             cloud's front runs downhill at about 30 m/s (r21: a real powder avalanche runs 20-60 m/s; it was 120 m/s, so the cloud
+//             stood everywhere at once). Life: the point at the start zone burns LifeTopS = 5 s, the one at the runout end
+//             LifeS = 5 + L / LifeGrowthM clamped to [9, 15] s, the others in between (r21): the cloud clears from the top and
+//             settles over the runout, where the debris then rises (AvalancheLookRules.Motion reads StaggerS as the front's run).
+//             A set lives at most StaggerMaxS + LifeMaxS = 25 s.
 //   Graph     one vanilla VFX graph, WaterVaporHugeVFX (r16: the test slot 10 look test, the owner's pick: the only white cloud that
 //             reads at the hub camera distance of about 400 m). BuildingCollapseVFX and DustcloudVFX (brown puffs) were removed.
 //   Scale     the graph's base scale, fixed on the carrier prefab (an instance reads its row once). The slide size drives the point
@@ -52,8 +56,9 @@ namespace SkiResortMod.Systems
         public const int MinPoints = 3, MaxPoints = 6;
         public const float PointSpacingM = 80f;
         public const float MinPathM = 1f;
-        public const float StaggerSpeedMps = 120f, StaggerMinS = 1f, StaggerMaxS = 3f;
-        public const float LifeBaseS = 5f, LifeGrowthM = 40f, LifeMinS = 5f, LifeMaxS = 15f;
+        public const float StaggerSpeedMps = 30f, StaggerMinS = 2f, StaggerMaxS = 10f;   // r21: the front at 30 m/s (was 120 m/s over 1-3 s)
+        public const float LifeBaseS = 5f, LifeGrowthM = 40f, LifeMinS = 9f, LifeMaxS = 15f;   // the runout end's life (r21: from 9 s)
+        public const float LifeTopS = 5f;   // r21: the start zone's life
         public const int MaxSetsPerFrame = 2, MaxLiveSets = 4;
         public const int CloudMaxCount = 32;              // VFX.m_MaxCount of each cloud EffectPrefab (our own budget, not vanilla's 128)
 
@@ -87,6 +92,9 @@ namespace SkiResortMod.Systems
         public static float LifeS(float pathM) =>
             math.clamp(LifeBaseS + (math.isfinite(pathM) ? math.max(0f, pathM) : 0f) / LifeGrowthM, LifeMinS, LifeMaxS);
 
+        /// <summary>r21: the life (s) of the point at fraction <paramref name="f"/> of the path (0 the start zone, 1 the runout end).</summary>
+        public static float LifeAt(float pathM, float f) => math.lerp(LifeTopS, LifeS(pathM), math.saturate(f));
+
         /// <summary>The admission of one slide's cloud, in this order: options, readiness, path, the trail's live set, the frame cap, the
         /// live cap.</summary>
         public static CloudAdmit Admit(bool hazardsOn, bool avalanchesOn, bool ready, float pathM, bool trailHasLive, int setsThisFrame,
@@ -117,7 +125,6 @@ namespace SkiResortMod.Systems
                 return Array.Empty<CloudPoint>();
             int n = PointCount(l);
             int stagger = (int)math.round(StaggerS(l) * FramesPerSecond);
-            int life = (int)math.round(LifeS(l) * FramesPerSecond);
             var pts = new CloudPoint[n];
             int mid = n / 2;   // n >= 3: the middle point (the lower of the two middles for an even n)
             for (int i = 0; i < n; i++)
@@ -129,7 +136,7 @@ namespace SkiResortMod.Systems
                     Position = pos,
                     YawRad = math.lengthsq(dir) > 1e-6f ? math.atan2(dir.x, dir.y) : 0f,
                     DelayFrames = (int)math.round(stagger * f),
-                    LifeFrames = life,
+                    LifeFrames = (int)math.round(LifeAt(l, f) * FramesPerSecond),
                     Rumble = i == mid,
                 };
             }

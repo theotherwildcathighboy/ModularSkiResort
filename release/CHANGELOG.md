@@ -115,6 +115,7 @@ Notes...
 - Each lift row shows its last ride: day skiers board until then, never after closing time.
 - Tower and trailhead numbers stay visible as far as the tower or sign they are on.
 - Tram stations light their decks with the same floodlights as the other lift stations.
+- Tram stations from older saves switch to the new floodlights when the save loads.
 
 **Skiing:**
 - Skiers ski from one trail onto the next where trails meet, all the way down to a lift.
@@ -134,6 +135,9 @@ Notes...
 - The Skiing tooltip of a lift says when no trail and no other lift starts at its top.
 - Skiers walk from their lodge to the lift line with their skis or board on the shoulder, and walk back to the lodge at the end of their day. Walks go around buildings, and a lodge's forecourt is walkable.
 - When no walkable way exists or it is too long, skiers go to the line out of sight.
+- Skiers carry their pair of skis together on one shoulder, base to base.
+- Skiers walk back to their lodge however their day ends: at a lift base, at a lift top, or as a family.
+- Walks keep off the roads.
 - Families ride a lift together and ski as a group.
 - Around midday, skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once, and a family eats together.
 - Lunches start between 11:15 and 13:45. A skier who finds no seat by then skips lunch. The lodge rows in the hub show who eats there and how many lunches the day had.
@@ -153,9 +157,17 @@ Notes...
 - A slide can destroy up to 3 buildings in its path, including houses and other city buildings. Welcome Signs are spared.
 - During a storm, lifts high on the mountain stop and run again after it. Chairs stop first and trams last.
 - The hub says why a trail or lift is closed and when it reopens, and the Today list names each slide, closure and storm stop.
+- During lift hours, an open trail without patrol cover can slide too, though rarely. Skiers above its start zone make it more likely.
+- A slide that catches skiers can injure up to 2 of them, or 1 with a patrol building in the ski area. An ambulance takes them to a hospital.
+- Dense forest around the top of a trail lowers its danger.
+- A slide that reaches a road leaves debris on it. Cars drive at half speed until a road crew clears it, at the latest after 24 hours.
+- While debris blocks the road to a Welcome Sign or a base station, no new guests arrive at that ski area. The hub names the road.
+- Avalanche debris has a new look: rounded blocks of many sizes, a crown where the slide broke off, a longer start zone on long slides, and dirt where it crossed thin snow or trees.
+- The Today list names roads with debris, says when they are clear again, and counts the trails the evening sweep covered.
 
 **Chirper:**
 - Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts and lifts without power. Locals post when they ski their first black trail. At most three posts come each day.
+- Each avalanche gets one post with its most serious news, at most 2 a day. Ski Patrol posts an all clear once every patroller is home.
 
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
@@ -163,6 +175,7 @@ Notes...
 - New option "Snow on trails" shows or hides the snow on trails.
 - New option "Guns and lights along trails" sets how many snow guns and light masts stand along trails.
 - New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Trail signs, Trail numbers, and Chirps from ski areas. Hazard frequency sets how often hazards come. The others turn their feature on or off.
+- New option "Avalanches can injure people", on by default. Off, it also turns off the slides during lift hours.
 
 **Money:**
 - Resort income now shows on the Park Fees line of the Budget instead of Public Transport Fees. Income booked before this version stays on the old line, so a year's chart splits between the two.

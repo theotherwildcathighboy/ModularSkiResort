@@ -1,6 +1,7 @@
 // tests/ResortBatch/HazardCloudTests.cs - 1.1 T357: the avalanche powder cloud's plan (AvalancheCloudRules, pure) and its source gates.
 //   AV-C1  Point count: 1 + ceil(L / 80 m), clamped to [3, 6]; no path (L < 1 m) = no points.
-//   AV-C2  Stagger 1-3 s (L / 120 m/s), life 5-15 s (5 + L / 40 m), in simulation frames (60 a second); every point burns the same life.
+//   AV-C2  Stagger 2-10 s (L / 30 m/s, r21), life 5 s at the start zone rising to 9-15 s (5 + L / 40 m) at the runout end, in simulation
+//          frames (60 a second); a set lives at most 25 s.
 //   AV-C3  The points run downhill: the first at the path's start (the start zone), the last at its end (the runout end), evenly spaced by
 //          plan length, delays rising from 0 to the stagger; each faces down its segment.
 //   AV-C4  One rumble, on the middle point.
@@ -10,6 +11,12 @@
 //   AV-C8  Source gate: the owner archetype carries EffectInstance (never saved) and none of Object / Static / EditorContainer / CullingInfo
 //          / Owner; Slide asks for the cloud once, through the try/catch helper (a cloud error never breaks a slide); the system is
 //          registered after SkiHazardSystem.
+//   AV-C9  r21 source gate: the slide look's partial (SkiHazardSystem.Look.cs) is a look only: it writes no component, makes no entity,
+//          closes no lift, destroys no building, notes no ledger event; the controlled release reads the trail's occupancy before it
+//          releases, is gated by "Avalanches" and not by the city's Natural disasters; the pass calls it once.
+//   AV-C10 r21 source gate: the ribbon system (both files) never calls Mesh.RecalculateTangents / RecalculateBounds / RecalculateNormals
+//          (test slot 14: 5.2 ms of the main thread on Corwen's cold load); every mesh takes its tangents from MeshFrameJob. The slide's
+//          objects are no entities (nothing can reach a save).
 
 using System;
 using System.IO;
@@ -35,6 +42,7 @@ namespace ResortBatch
             OptionsOff();
             Budget();
             Source();
+            LookSource();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -56,18 +64,28 @@ namespace ResortBatch
 
         private static void Timing()
         {
-            Check(AvalancheCloudRules.StaggerS(60f) == 1f, "AV-C2", "a short path does not stagger the minimum 1 s");
-            Check(Math.Abs(AvalancheCloudRules.StaggerS(240f) - 2f) < 1e-4, "AV-C2", "a 240 m path does not stagger 2 s");
-            Check(AvalancheCloudRules.StaggerS(1000f) == 3f, "AV-C2", "a long path does not stagger the maximum 3 s");
-            Check(AvalancheCloudRules.LifeS(0f) == 5f, "AV-C2", "no path does not burn the minimum 5 s");
-            Check(Math.Abs(AvalancheCloudRules.LifeS(200f) - 10f) < 1e-4, "AV-C2", "a 200 m path does not burn 10 s");
-            Check(AvalancheCloudRules.LifeS(2000f) == 15f, "AV-C2", "a long path does not burn the maximum 15 s");
+            // r21: the front runs at 30 m/s (2-10 s); the start zone's point burns 5 s, the runout end's 9-15 s, the others in between
+            Check(AvalancheCloudRules.StaggerS(30f) == 2f, "AV-C2", "a short path does not stagger the minimum 2 s");
+            Check(Math.Abs(AvalancheCloudRules.StaggerS(240f) - 8f) < 1e-4, "AV-C2", "a 240 m path does not stagger 8 s (30 m/s)");
+            Check(AvalancheCloudRules.StaggerS(1000f) == 10f, "AV-C2", "a long path does not stagger the maximum 10 s");
+            Check(AvalancheCloudRules.LifeS(0f) == 9f, "AV-C2", "no path does not burn the minimum 9 s at its runout end");
+            Check(Math.Abs(AvalancheCloudRules.LifeS(200f) - 10f) < 1e-4, "AV-C2", "a 200 m path does not burn 10 s at its runout end");
+            Check(AvalancheCloudRules.LifeS(2000f) == 15f, "AV-C2", "a long path does not burn the maximum 15 s at its runout end");
+            Check(AvalancheCloudRules.LifeAt(240f, 0f) == AvalancheCloudRules.LifeTopS && Math.Abs(AvalancheCloudRules.LifeAt(240f, 1f) - AvalancheCloudRules.LifeS(240f)) < 1e-4,
+                  "AV-C2", "the life does not run from LifeTopS at the start zone to LifeS at the runout end");
             CloudPoint[] p = AvalancheCloudRules.Plan(Line(240f));
-            Check(p.Length > 0 && p[p.Length - 1].DelayFrames == 120, "AV-C2", "the last point of a 240 m path does not start 120 frames (2 s) in");
-            bool same = true;
-            foreach (CloudPoint q in p)
-                same &= q.LifeFrames == (int)Math.Round(AvalancheCloudRules.LifeS(240f) * AvalancheCloudRules.FramesPerSecond);
-            Check(same, "AV-C2", "a point does not burn LifeS x 60 frames");
+            Check(p.Length > 0 && p[p.Length - 1].DelayFrames == 480, "AV-C2", "the last point of a 240 m path does not start 480 frames (8 s) in");
+            bool rising = p.Length > 1 && p[0].LifeFrames == 300 && p[p.Length - 1].LifeFrames == (int)Math.Round(AvalancheCloudRules.LifeS(240f) * AvalancheCloudRules.FramesPerSecond);
+            int longest = 0;
+            for (int i = 0; i < p.Length; i++)
+            {
+                rising &= i == 0 || p[i].LifeFrames >= p[i - 1].LifeFrames;
+                longest = Math.Max(longest, p[i].DelayFrames + p[i].LifeFrames);
+            }
+            Check(rising, "AV-C2", "the points do not burn longer toward the runout (5 s at the start zone, LifeS at the end)");
+            Check(longest <= (int)((AvalancheCloudRules.StaggerMaxS + AvalancheCloudRules.LifeMaxS) * AvalancheCloudRules.FramesPerSecond) &&
+                  AvalancheCloudRules.MaxLiveSets * AvalancheCloudRules.MaxPoints <= AvalancheCloudRules.CloudMaxCount,
+                  "AV-C2", "a set outlives 25 s or the live sets pass the effect's instance cap");
         }
 
         private static void Downhill()
@@ -140,6 +158,31 @@ namespace ResortBatch
             Check(!assetSrc.Contains("BuildingCollapseVFX") && !assetSrc.Contains("DustcloudVFX") &&
                   !File.ReadAllText(Path.Combine(SystemsDir, "SkiAvalancheCloudSystem.cs")).Contains("GraphOverride"), "AV-C7",
                   "a removed cloud graph or the graph A/B is back");
+        }
+
+        private static void LookSource()
+        {
+            string lookPath = Path.Combine(SystemsDir, "SkiHazardSystem.Look.cs"), passPath = Path.Combine(SystemsDir, "SkiHazardSystem.cs");
+            string ribPath = Path.Combine(SystemsDir, "TrailRibbonSystem.cs"), ribSlidePath = Path.Combine(SystemsDir, "TrailRibbonSystem.Slide.cs");
+            if (!Check(File.Exists(lookPath) && File.Exists(passPath) && File.Exists(ribPath) && File.Exists(ribSlidePath), "AV-C9", "missing a slide look source file (run from the repo root)"))
+                return;
+            string look = Code(File.ReadAllText(lookPath));
+            foreach (string no in new[] { "SetComponentData", "AddComponent", "RemoveComponent", "CreateEntity", "DestroyEntity", "CloseLiftForDebris", "DestroyBuilding", "NoteHazardEvent",
+                                          "SetReason(", "RoadDebrisFor", "WithDebris(", "Published(" })
+                Check(Count(look, no) == 0, "AV-C9", "the slide look's partial calls " + no.TrimEnd('(') + ": it must stay a look only");
+            string step = Body(look, "private void ControlStep(");
+            int occupancy = step == null ? -1 : step.IndexOf("m_Carriers.CarriersOn(trail) != 0", StringComparison.Ordinal);
+            int release = step == null ? -1 : step.IndexOf("m_ControlLook[trail] = new ControlLook", StringComparison.Ordinal);
+            Check(occupancy >= 0 && release > occupancy, "AV-C9", "the controlled release does not read the trail's occupancy before it releases (never with people)");
+            Check(step != null && step.Contains("SkiResortSettings.AvalanchesOn") && !look.Contains("NaturalDisastersOn"), "AV-C9",
+                  "the controlled release is not gated by \"Avalanches\", or it reads the city's Natural disasters (it must not: the patrol's work harms nothing)");
+            Check(Count(Code(File.ReadAllText(passPath)), "ControlStep(trail, m, now, hourOfDay, dayKey)") == 1, "AV-C9", "the hazard pass does not call ControlStep exactly once");
+            string rib = Code(File.ReadAllText(ribPath)), ribSlide = Code(File.ReadAllText(ribSlidePath));
+            foreach (string no in new[] { "RecalculateTangents", "RecalculateBounds", "RecalculateNormals" })
+                Check(Count(rib, no) == 0 && Count(ribSlide, no) == 0, "AV-C10", "the ribbon system calls Mesh." + no + " (a main-thread cost per triangle: MeshFrameJob does it on a worker)");
+            Check(Count(rib, "mesh.SetTangents(p.Tan, 0, n)") == 1 && Count(ribSlide, "mesh.SetTangents(m.Tan, 0, n)") == 1 && Count(rib, "new MeshFrameJob") == 1 &&
+                  Count(ribSlide, "new MeshFrameJob") == 1, "AV-C10", "a ribbon or relief mesh does not take its tangents from MeshFrameJob");
+            Check(Count(ribSlide, "EntityManager.") == 0 && Count(ribSlide, "CreateEntity") == 0, "AV-C10", "the slide's objects touch the EntityManager: they must stay plain GameObjects (never saved)");
         }
 
         private static void Source()

@@ -1,12 +1,14 @@
 // The pure rules of the ski areas' vanilla chirps (1.1 T321 = round H-D of docs/research/1.1/DESIGN-HUB-LIFE.md section 3). SkiChirpSystem
 // sends; SkiChirpCatalog makes the prefabs; the day ledger (SkiResortDaySystem) raises the events. Nothing here is saved: the chirp
 // entities are vanilla's (CreateChirpSystem makes and saves them), and every "already said" memory below is memory or saved history.
-//   Catalog   11 chirp kinds (SkiChirpKind) and 2 accounts (SkiChirpAccount). Their prefab names are SAVED (each chirp entity has a
+//   Catalog   15 chirp kinds (SkiChirpKind) and 2 accounts (SkiChirpAccount). Their prefab names are SAVED (each chirp entity has a
 //             PrefabRef): "SkiChirp<Kind>" and "SkiChirpAccount<Account>" never change (tools/shipped-prefabs.json at the 1.1 freeze).
 //             Text: "SkiResort.Chirp[<Kind>]:0..n-1" with indexCounts n (IndexCounts derives n from the keys, ChirpLocaleEN).
-//   Events    six, in priority order (SkiChirpEvent): NoPower, SeasonOpen, Record, Powder, NewLift, LocalUp. KindOf picks the prefab
-//             (the bucket) from facts read at the send: a rider of the stopped lift, made snow only, deep powder, a second new lift, a
-//             child with a household adult.
+//   Events    eight, in priority order (Rank): Slide (r23/hub), NoPower, SeasonOpen, Record, Powder, NewLift, LocalUp, AllClear (r23/hub).
+//             KindOf picks the prefab (the bucket) from facts read at the send: a rider of the stopped lift, made snow only, deep powder,
+//             a second new lift, a child with a household adult, the slide's worst fact (hurt, cut off, road).
+//   Slide     r23/hub: one chirp per slide (the trail's key), the most serious fact the slide offered before the send; SlidesPerDay.
+//   AllClear  r23/hub: once per area and day, only when every patroller came home and a trail was swept (the ledger's flag).
 //   Book      the rate rules (SkiChirpBook): at most DayCap chirps per ledger day (05:00 to 05:00), SpacingHours apart; a queue ordered by
 //             priority, then age; each event's own limit (per lift, per area, per day, per season); a queued candidate that waits longer
 //             than its event's MaxWaitHours is dropped; when the day's cap is reached the rest of the queue is dropped. A roll drops the queue.
@@ -21,7 +23,8 @@ using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>The six chirp events. The value is the priority: lower sends first when the daily cap bites (design 3.3).</summary>
+    /// <summary>The eight chirp events. The priority is SkiChirpRules.Rank (lower sends first when the daily cap bites, design 3.3): the
+    /// value order for the first six, Slide before all of them, AllClear after all of them (r23/hub).</summary>
     public enum SkiChirpEvent : byte
     {
         None = 0,
@@ -31,9 +34,11 @@ namespace SkiResortMod.Systems
         Powder = 4,
         NewLift = 5,
         LocalUp = 6,
+        Slide = 7,      // r23/hub: a slide hurt skiers, cut the area off or left debris on a road (one chirp per slide)
+        AllClear = 8,   // r23/hub: the evening sweep is over and every patroller is home
     }
 
-    /// <summary>The 11 chirp prefabs. The name is saved ("SkiChirp" + the member name): never rename a member.</summary>
+    /// <summary>The 15 chirp prefabs. The name is saved ("SkiChirp" + the member name): never rename a member, append only.</summary>
     public enum SkiChirpKind : byte
     {
         NoPowerRider = 0,
@@ -47,6 +52,10 @@ namespace SkiResortMod.Systems
         NewLifts = 8,
         LocalUpKid = 9,
         LocalUp = 10,
+        AvalancheHurt = 11,     // r23/hub: Ski Patrol; a slide injured skiers
+        AvalancheCutOff = 12,   // r23/hub: Mountain Report; debris on the area's road, no new skiers
+        AvalancheRoad = 13,     // r23/hub: Mountain Report; debris on a road, cars slowed
+        PatrolAllClear = 14,    // r23/hub: Ski Patrol; the last patroller is home after the evening sweep
     }
 
     /// <summary>The two Chirper accounts. The name is saved ("SkiChirpAccount" + the member name): never rename a member.</summary>
@@ -116,12 +125,21 @@ namespace SkiResortMod.Systems
         public const string LocalePrefix = "SkiResort.Chirp[";
         public const string AccountLocalePrefix = "SkiResort.ChirpAccount[";
 
+        /// <summary>r23/hub: slide chirps per ledger day, city-wide (each slide says one thing at most).</summary>
+        public const int SlidesPerDay = 2;
+        /// <summary>r23/hub: a Slide candidate's Detail, the more serious wins when one slide offers twice: debris on a road, on the area's
+        /// own road (cut off), skiers hurt.</summary>
+        public const int SlideRoad = 1, SlideCutOff = 2, SlideHurt = 3;
+
         public static readonly SkiChirpKind[] Kinds =
         {
             SkiChirpKind.NoPowerRider, SkiChirpKind.NoPowerPatrol, SkiChirpKind.SeasonOpen, SkiChirpKind.SeasonOpenGuns, SkiChirpKind.RecordDay,
             SkiChirpKind.PowderFresh, SkiChirpKind.PowderDeep, SkiChirpKind.NewLift, SkiChirpKind.NewLifts, SkiChirpKind.LocalUpKid,
-            SkiChirpKind.LocalUp,
+            SkiChirpKind.LocalUp, SkiChirpKind.AvalancheHurt, SkiChirpKind.AvalancheCutOff, SkiChirpKind.AvalancheRoad, SkiChirpKind.PatrolAllClear,
         };
+
+        /// <summary>r23/hub: the send order. Slide first (people hurt, an area cut off), then NoPower .. LocalUp by value, AllClear last.</summary>
+        public static int Rank(SkiChirpEvent e) => e == SkiChirpEvent.Slide ? 0 : e == SkiChirpEvent.AllClear ? 7 : (int)e;
 
         public static readonly SkiChirpAccount[] Accounts = { SkiChirpAccount.Mountain, SkiChirpAccount.Patrol };
 
@@ -145,6 +163,8 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.NoPowerPatrol:
                 case SkiChirpKind.SeasonOpenGuns:
                 case SkiChirpKind.NewLifts:
+                case SkiChirpKind.AvalancheCutOff:
+                case SkiChirpKind.AvalancheRoad:
                     return 2;
                 default:
                     return 3;
@@ -161,6 +181,8 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.LocalUp:
                     return SkiChirpAccount.None;
                 case SkiChirpKind.NoPowerPatrol:
+                case SkiChirpKind.AvalancheHurt:
+                case SkiChirpKind.PatrolAllClear:
                     return SkiChirpAccount.Patrol;
                 default:
                     return SkiChirpAccount.Mountain;
@@ -181,9 +203,31 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.PowderDeep: return SkiChirpEvent.Powder;
                 case SkiChirpKind.NewLift:
                 case SkiChirpKind.NewLifts: return SkiChirpEvent.NewLift;
+                case SkiChirpKind.AvalancheHurt:
+                case SkiChirpKind.AvalancheCutOff:
+                case SkiChirpKind.AvalancheRoad: return SkiChirpEvent.Slide;
+                case SkiChirpKind.PatrolAllClear: return SkiChirpEvent.AllClear;
                 default: return SkiChirpEvent.LocalUp;
             }
         }
+
+        /// <summary>r23/hub: the ledger's event with its number -> the chirp event. An avalanche chirps only when it hurt skiers
+        /// (<paramref name="count"/> above 0); debris on a road always (the book keeps one chirp per slide); the evening sweep only when
+        /// <paramref name="flag"/> says every patroller is home. The other kinds as EventOf(kind).</summary>
+        public static SkiChirpEvent EventOf(SkiDayEventKind k, int count, int flag)
+        {
+            switch (k)
+            {
+                case SkiDayEventKind.Avalanche: return count > 0 ? SkiChirpEvent.Slide : SkiChirpEvent.None;
+                case SkiDayEventKind.RoadDebris: return SkiChirpEvent.Slide;
+                case SkiDayEventKind.PatrolSweep: return flag != 0 ? SkiChirpEvent.AllClear : SkiChirpEvent.None;
+                default: return EventOf(k);
+            }
+        }
+
+        /// <summary>r23/hub: a Slide candidate's Detail from the ledger event (SlideHurt, SlideCutOff, SlideRoad); 0 for any other kind.</summary>
+        public static int SlideDetailOf(SkiDayEventKind k, int flag) =>
+            k == SkiDayEventKind.Avalanche ? SlideHurt : k == SkiDayEventKind.RoadDebris ? (flag != 0 ? SlideCutOff : SlideRoad) : 0;
 
         /// <summary>The ledger's event -> the chirp event. PowerBack, TrailThin and TrailBack make no chirp (PowerBack cancels a queued stop).</summary>
         public static SkiChirpEvent EventOf(SkiDayEventKind k)
@@ -210,6 +254,9 @@ namespace SkiResortMod.Systems
                 case SkiChirpEvent.Record: return SkiChirpKind.RecordDay;
                 case SkiChirpEvent.Powder: return detail >= PowderDetail(PowderDeepAt) ? SkiChirpKind.PowderDeep : SkiChirpKind.PowderFresh;
                 case SkiChirpEvent.NewLift: return merged ? SkiChirpKind.NewLifts : SkiChirpKind.NewLift;
+                case SkiChirpEvent.Slide:
+                    return detail >= SlideHurt ? SkiChirpKind.AvalancheHurt : detail == SlideCutOff ? SkiChirpKind.AvalancheCutOff : SkiChirpKind.AvalancheRoad;
+                case SkiChirpEvent.AllClear: return SkiChirpKind.PatrolAllClear;
                 default: return kidWithAdult ? SkiChirpKind.LocalUpKid : SkiChirpKind.LocalUp;
             }
         }
@@ -231,7 +278,9 @@ namespace SkiResortMod.Systems
         {
             switch (e)
             {
-                case SkiChirpEvent.NoPower: return 3.0;
+                case SkiChirpEvent.NoPower:
+                case SkiChirpEvent.Slide: return 3.0;
+                case SkiChirpEvent.AllClear: return 2.0;
                 case SkiChirpEvent.Powder: return 4.0;
                 case SkiChirpEvent.Record:
                 case SkiChirpEvent.NewLift: return 6.0;
@@ -348,6 +397,9 @@ namespace SkiResortMod.Systems
         public int DroppedCap, DroppedLimit, DroppedExpired, DroppedGone;
         public readonly List<SkiChirpKind> SentKinds = new List<SkiChirpKind>(SkiChirpRules.DayCap);
         private readonly HashSet<long> m_NoPowerLifts = new HashSet<long>(), m_RecordAreas = new HashSet<long>(), m_NewLiftAreas = new HashSet<long>();
+        /// <summary>r23/hub: the slides (trail keys) and the areas (sign keys) that already had their Slide / AllClear chirp today.</summary>
+        private readonly HashSet<long> m_Slides = new HashSet<long>(), m_AllClearAreas = new HashSet<long>();
+        public int SlidesToday;
         private readonly HashSet<(long, int)> m_SeasonOpen = new HashSet<(long, int)>();
         private readonly Dictionary<int, int> m_PowderBySeason = new Dictionary<int, int>();
 
@@ -366,13 +418,15 @@ namespace SkiResortMod.Systems
 
         private void ClearDay()
         {
-            SentToday = NoPowerToday = 0;
+            SentToday = NoPowerToday = SlidesToday = 0;
             PowderToday = LocalUpToday = false;
             DroppedCap = DroppedLimit = DroppedExpired = DroppedGone = 0;
             SentKinds.Clear();
             m_NoPowerLifts.Clear();
             m_RecordAreas.Clear();
             m_NewLiftAreas.Clear();
+            m_Slides.Clear();
+            m_AllClearAreas.Clear();
         }
 
         /// <summary>The ledger day changed (or is first known): the day's counters start at 0 and the queue is dropped. Returns the number
@@ -486,16 +540,38 @@ namespace SkiResortMod.Systems
                     if (LocalUpToday || FindQueued(c.Event) >= 0)
                         return Drop(SkiChirpOffer.Duplicate);
                     break;
+                case SkiChirpEvent.Slide:
+                    // r23/hub: one chirp per slide (Subject = the trail): a second offer of the same slide replaces a queued one only when
+                    // it is more serious (Detail: road < cut off < hurt); a slide already said stays said
+                    if (m_Slides.Contains(c.Subject))
+                        return Drop(SkiChirpOffer.Duplicate);
+                    q = FindQueued(c.Event, c.Subject, false);
+                    if (q >= 0)
+                    {
+                        SkiChirpCandidate old = Queue[q];
+                        if (c.Detail <= old.Detail)
+                            return Drop(SkiChirpOffer.Duplicate);
+                        old.Detail = c.Detail;
+                        Queue[q] = old;
+                        return SkiChirpOffer.Replaced;
+                    }
+                    if (SlidesToday + CountQueued(c.Event) >= SkiChirpRules.SlidesPerDay)
+                        return Drop(SkiChirpOffer.Limit);
+                    break;
+                case SkiChirpEvent.AllClear:
+                    if (m_AllClearAreas.Contains(c.Sign) || FindQueued(c.Event, c.Sign, true) >= 0)
+                        return Drop(SkiChirpOffer.Duplicate);
+                    break;
             }
             if (Queue.Count >= SkiChirpRules.QueueMax)
             {
                 // the full queue sheds its lowest priority (the newest of the lowest); the newcomer goes when it is that one
                 int worst = -1;
                 for (int i = 0; i < Queue.Count; i++)
-                    if (worst < 0 || Queue[i].Event > Queue[worst].Event ||
+                    if (worst < 0 || SkiChirpRules.Rank(Queue[i].Event) > SkiChirpRules.Rank(Queue[worst].Event) ||
                         (Queue[i].Event == Queue[worst].Event && Queue[i].Frame >= Queue[worst].Frame))
                         worst = i;
-                if (worst < 0 || c.Event >= Queue[worst].Event)
+                if (worst < 0 || SkiChirpRules.Rank(c.Event) >= SkiChirpRules.Rank(Queue[worst].Event))
                 {
                     DroppedCap++;
                     return SkiChirpOffer.Limit;
@@ -540,7 +616,8 @@ namespace SkiResortMod.Systems
                 return false;
             int best = 0;
             for (int i = 1; i < Queue.Count; i++)
-                if (Queue[i].Event < Queue[best].Event || (Queue[i].Event == Queue[best].Event && Queue[i].Frame < Queue[best].Frame))
+                if (SkiChirpRules.Rank(Queue[i].Event) < SkiChirpRules.Rank(Queue[best].Event) ||
+                    (Queue[i].Event == Queue[best].Event && Queue[i].Frame < Queue[best].Frame))
                     best = i;
             c = Queue[best];
             Queue.RemoveAt(best);
@@ -576,6 +653,13 @@ namespace SkiResortMod.Systems
                     break;
                 case SkiChirpEvent.LocalUp:
                     LocalUpToday = true;
+                    break;
+                case SkiChirpEvent.Slide:
+                    SlidesToday++;
+                    m_Slides.Add(c.Subject);
+                    break;
+                case SkiChirpEvent.AllClear:
+                    m_AllClearAreas.Add(c.Sign);
                     break;
             }
             if (SentToday >= SkiChirpRules.DayCap && Queue.Count > 0)

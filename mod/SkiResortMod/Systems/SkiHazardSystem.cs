@@ -190,6 +190,7 @@ namespace SkiResortMod.Systems
         {
             m_Disabled = m_SeenOn = m_ArmLogged = m_CostLogged = m_InactiveLogged = m_WaitLogged = m_Seeded = m_ReplayEmpty = false;
             ResetSlides();
+            ResetLook();   // r21/avalook (SkiHazardSystem.Look.cs)
             ResetStorm();
             m_FactsVersion = m_FactsCatalog = m_SeenCatalog = m_SeenRecomputes = m_SeenClimate = m_ReplayClimate = int.MinValue;
             m_SeenFrequency = 0;
@@ -676,6 +677,7 @@ namespace SkiResortMod.Systems
                     m_AreaDanger[m.Gate] = m_AreaDanger.TryGetValue(m.Gate, out double d) ? Math.Max(d, h) : h;
                 changed |= SlideStep(trail, m, now, hourOfDay, dayKey, frequency);   // 1.1 T354b (SkiHazardSystem.Slide.cs)
                 changed |= DaySlideStep(trail, m, now, hourOfDay, dayKey);           // r21/avaworld: daytime slides (SkiHazardSystem.Daytime.cs)
+                ControlStep(trail, m, now, hourOfDay, dayKey);                       // r21/avalook: the visible controlled release, a look only (SkiHazardSystem.Look.cs)
                 NoteDebrisExpiry(trail, now);
             }
             changed |= ExpireLifts(now);

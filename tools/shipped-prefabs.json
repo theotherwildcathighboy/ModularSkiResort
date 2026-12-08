@@ -172,6 +172,7 @@
     { "name": "SkiSkierBoard", "type": "StaticObjectPrefab", "cid": "6b2a56cf124a38177498e559e73a31ee", "file": "SkiSkierBoard/SkiSkierBoard.Prefab" },
     { "name": "SkiSkierPoles", "type": "StaticObjectPrefab", "cid": "8a7f0ae871904cf3b8d1055383008eda", "file": "SkiSkierPoles/SkiSkierPoles.Prefab" },
     { "name": "SkiSkierSkis", "type": "StaticObjectPrefab", "cid": "a27a4493d2a9287838716b0d0ede2def", "file": "SkiSkierSkis/SkiSkierSkis.Prefab" },
+    { "name": "SkiSkierSkisCarry", "type": "StaticObjectPrefab", "cid": "49afd77113b823d94a953f23e4f77322", "file": "SkiSkierSkisCarry/SkiSkierSkisCarry.Prefab" },
     { "name": "SkiSnowGunBeaconSource", "type": "EffectPrefab", "cid": "d487a21aa832aaea20c94fb8d04ac3f4", "file": "SkiSnowGunBeaconSource/SkiSnowGunBeaconSource.Prefab" },
     { "name": "SkiSnowGunFan", "type": "StaticObjectPrefab", "cid": "ac515756608d9601c7ba1813c7a159fc", "file": "SkiSnowGunFan/SkiSnowGunFan.Prefab" },
     { "name": "SkiSnowGunFanIdle", "type": "StaticObjectPrefab", "cid": "dcadf9ebca4e6449d93afb83b364e215", "file": "SkiSnowGunFanIdle/SkiSnowGunFanIdle.Prefab" },

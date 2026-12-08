@@ -43,11 +43,12 @@ namespace TrailBatch
             Func<float, RibbonSegment> seg = at => at >= 90f && at <= 100f ? Seg(0f) : Seg(1f);
             RibbonPlan p = TrailRibbonRules.Lay(s, seg, keep, 9u, new float2(60f, 120f));
             RibbonPlan bare = TrailRibbonRules.Lay(s, seg, keep, 9u);
+            SlideLook lk = SlideLook.Of(60f, 120f);   // r21: the slide draws from its crown (the start zone above the span) to the toe
             int inside = 0, outsideDebris = 0, bareRowDebris = 0, bareRowAll = 0, keepDebris = 0, keepHoles = 0;
             for (int k = 0; k < p.Rows - 1; k++)
             {
                 float a = p.Uv[k * p.Cols].y * TrailRibbonRules.TileM, b = p.Uv[(k + 1) * p.Cols].y * TrailRibbonRules.TileM;
-                bool rowIn = a >= 66f && b <= 116f, rowOut = b < 58f || a > 128f;   // the tongue runs up to 3 rows (6 m) past the toe
+                bool rowIn = a >= 66f && b <= 116f, rowOut = b < lk.CrownM - 4f || a > 128f;   // the tongue runs up to 3 rows (6 m) past the toe; r21: the start zone above the span is slide too
                 for (int c = 0; c < p.Cols - 1; c++)
                 {
                     byte cell = p.Cell[p.CellIndex(k, c)];
@@ -104,32 +105,46 @@ namespace TrailBatch
             Check(distinct >= 2 && lastRow[(cols - 1) / 2] >= lastRow[1] + 1 && lastRow[(cols - 1) / 2] >= 60 && lastRow[(cols - 1) / 2] <= 66, "TB-R12c",
                 $"the toe is a tongue: last Debris row by column {string.Join(",", lastRow)} (middle at least one row past the wall, 120-132 m)");
 
-            // the lift: 0.2-1.2 m over the packed lift inside the span, lumpy, deeper toward the toe, ramped at the ends, tapered at the walls
+            // r21: the ribbon's part of a slide is the scoured bed, FLAT at BedLiftM under the snow around it (the r19 lumps, 0.2-1.2 m of
+            // lift on the ribbon's own vertices, are gone: the height is the pile's, a separate relief object)
             float Base(int k) => TrailRibbonRules.BaseLiftM + TrailRibbonRules.OverlapBias(9u) + (p.Uv[k * cols].y * TrailRibbonRules.TileM >= 90f && p.Uv[k * cols].y * TrailRibbonRules.TileM <= 100f ? 0f
                 : math.min(TrailRibbonRules.MaxDepthLiftM, TrailRibbonRules.DepthLiftPerM * 1f));
-            var extra = new List<float>();
+            float bed = AvalancheLookRules.BedLiftM + TrailRibbonRules.OverlapBias(9u), bedOff = 0f;
+            int bedN = 0;
+            for (int k = 0; k < p.Rows; k++)
+                for (int c = 0; c < cols; c++)
+                {
+                    float2 q = p.Xz[k * cols + c];
+                    if (AvalancheLookRules.Distance(q.y, q.x, 12f, lk, 9u) < AvalancheLookRules.BedBlendM + 0.5f || p.Field[k * cols + c] < TrailRibbonRules.FeatherM)
+                        continue;   // within the blend at the slide's line, or the taper of an outline (the circle)
+                    bedOff = math.max(bedOff, math.abs(p.Lift[k * cols + c] - bed));
+                    bedN++;
+                }
+            Console.WriteLine($"INFO  TB-R12 the slide's bed: {bedN} vertices well inside the line, at most {bedOff * 1000f:F1} mm off the bed lift {bed:F3} m");
+            Check(bedN > 150 && bedOff <= 0.002f && bed < Base(40) - 0.05f, "TB-R12c",
+                $"the slide's bed is flat at the bed lift, under the snow around it ({bedN} vertices, at most {bedOff * 1000f:F1} mm off; bed {bed:F3} m, snow {Base(40):F3} m)");
+            int mid = cols / 2, crownRow = (int)math.round(lk.CrownM / TrailRibbonRules.RowStepM);
+            float l0 = p.Lift[(crownRow - 4) * cols + mid], l2 = p.Lift[(crownRow + 4) * cols + mid];
+            Check(Near(l0, Base(crownRow - 4), 1e-3f) && Near(l2, bed, 2e-3f), "TB-R12c",
+                $"the lift turns from snow to bed across the crown (4 rows above {l0:F3}, 4 rows below {l2:F3} m)");
+            // the height is the pile's: a mound PileMinM..PileMaxM high by the slide's size (plus blocks), higher toward the toe
+            ReliefPlan pile = AvalancheLookRules.Pile(s, lk, 9u, 0);
             double headSum = 0, toeSum = 0;
             int headN = 0, toeN = 0;
-            for (int k = (int)(66f / TrailRibbonRules.RowStepM); k <= (int)(114f / TrailRibbonRules.RowStepM); k++)
-                for (int c = 2; c <= 8; c++)
-                {
-                    if (p.Field[k * cols + c] < TrailRibbonRules.FeatherM)
-                        continue;   // within the taper of an outline: the circle, a gap (r17)
-                    float e = p.Lift[k * cols + c] - Base(k);
-                    extra.Add(e);
-                    if (k <= 40) { headSum += e; headN++; }
-                    if (k >= 50) { toeSum += e; toeN++; }
-                }
-            float lo = extra.Min(), hi = extra.Max();
-            double meanE = extra.Average(), sd = Math.Sqrt(extra.Sum(v => (v - meanE) * (v - meanE)) / extra.Count);
-            Console.WriteLine($"INFO  TB-R12 debris lift over the base: min {lo:F2}, max {hi:F2}, mean {meanE:F2}, sd {sd:F2}; head {headSum / headN:F2}, toe {toeSum / toeN:F2}");
-            Check(lo >= TrailRibbonRules.DebrisLiftMinM - 0.02f && hi <= TrailRibbonRules.DebrisLiftMaxM + 0.02f, "TB-R12c", $"the span lifts {TrailRibbonRules.DebrisLiftMinM}-{TrailRibbonRules.DebrisLiftMaxM} m over the base ({lo:F2}-{hi:F2})");
-            Check(sd > 0.1 && hi - lo > 0.5, "TB-R12c", $"the lift is lumpy (sd {sd:F2} m, range {hi - lo:F2} m)");
-            Check(toeSum / toeN > headSum / headN + 0.05, "TB-R12c", "the pile is deeper toward the toe than at the head");
-            int rowStart = (int)math.round(60f / TrailRibbonRules.RowStepM), mid = cols / 2;
-            float l0 = p.Lift[(rowStart - 3) * cols + mid], l1 = p.Lift[rowStart * cols + mid], l2 = p.Lift[(rowStart + 2) * cols + mid];
-            Check(Near(l0, Base(rowStart - 3), 1e-3f) && l1 > l0 + 0.05f && l2 > l0 + 0.2f - 0.01f, "TB-R12c",
-                $"the lift ramps in at the head (3 rows before {l0:F3}, at {l1:F3}, 2 rows in {l2:F3} m)");
+            float third = (lk.ToM - lk.HeadM) / 3f;
+            for (int i = 0; i < pile.Vertices; i++)
+            {
+                if (!pile.Anchor[i].Equals(pile.Xz[i]) || pile.Lift[i] <= AvalancheLookRules.BedLiftM || math.abs(pile.Xz[i].x) > 3f)
+                    continue;   // the base grid's middle, where debris lies
+                float at = pile.Xz[i].y;
+                if (at >= lk.HeadM && at < lk.HeadM + third) { headSum += pile.Lift[i]; headN++; }
+                if (at >= lk.ToM - third - 2f && at < lk.ToM - 2f) { toeSum += pile.Lift[i]; toeN++; }
+            }
+            float pileWant = math.lerp(AvalancheLookRules.PileMinM, AvalancheLookRules.PileMaxM, AvalancheLookRules.Size(lk));
+            Console.WriteLine($"INFO  TB-R12 the pile: {pile.Vertices} vertices, top {pile.TopM:F2} m (mound {pileWant:F2} m by size); mean lift at the head {headSum / Math.Max(1, headN):F2} m, at the toe {toeSum / Math.Max(1, toeN):F2} m");
+            Check(pile.TopM >= 0.6f * pileWant && pile.TopM <= pileWant + AvalancheLookRules.BlockMaxHeightM + 0.6f, "TB-R12c",
+                $"the pile is {AvalancheLookRules.PileMinM}-{AvalancheLookRules.PileMaxM} m high by size, plus its blocks (top {pile.TopM:F2} m, mound {pileWant:F2} m)");
+            Check(headN > 10 && toeN > 10 && toeSum / toeN > headSum / headN + 0.05, "TB-R12c", "the pile is deeper toward the toe than at the head");
             Check(Near(p.Lift[(int)(70f / TrailRibbonRules.RowStepM) * cols], TrailRibbonRules.EdgeLiftM, 1e-4f), "TB-R12c", "the wall stays at the edge lift: the pile tapers into the wall");
 
             // triangles
@@ -158,7 +173,7 @@ namespace TrailBatch
                         debrisTop++;
                         if (d < -0.15f) wrongSide++;
                         for (int j = 0; j < 3; j++)
-                            if (p.Xz[list[i + j]].y < 60f - 2f * TrailRibbonRules.RowStepM - 1f || p.Xz[list[i + j]].y > 120f + (TrailRibbonRules.DebrisTongueRows + 1f) * TrailRibbonRules.RowStepM + 1f)
+                            if (p.Xz[list[i + j]].y < lk.CrownM - AvalancheLookRules.CrownJagM - 2f * TrailRibbonRules.RowStepM - 1f || p.Xz[list[i + j]].y > 120f + (TrailRibbonRules.DebrisTongueRows + 1f) * TrailRibbonRules.RowStepM + 1f)
                                 debrisInSpan = false;
                     }
                     else if (d > 0.15f)
@@ -173,8 +188,10 @@ namespace TrailBatch
             // the prefilter reference holds with a span
             RibbonPlan full = TrailRibbonRules.Lay(s, seg, keep, 9u, false, new float2(60f, 120f));
             Check(full.Cell.AsSpan().SequenceEqual(p.Cell) && full.Lift.AsSpan().SequenceEqual(p.Lift), "TB-R12d", "the keep-clear prefilter lays the same plan with a span");
-            Check(TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceDebris) < TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceGroomed), "TB-R12d",
-                "debris is rougher than corduroy");
+            Check(TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceDebris) > TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceGroomed) &&
+                  TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceDebris) < TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceIcy) &&
+                  AvalancheLookRules.BlockSmoothness < TrailRibbonRules.Smoothness(TrailRibbonRules.SurfaceGroomed), "TB-R12d",
+                "r21: the scoured bed is harder than corduroy and softer than ice; the pile's blocks are rougher than corduroy");
 
             DebrisSmooth("200 m x 24 m, span 60-120 m, bare stretch and a circle inside", p, span, 9u, 12f);
             TrailShape lit = TrailRules.Line(float2.zero, new float2(0f, 48f), 22f);
@@ -192,7 +209,7 @@ namespace TrailBatch
             // a long slide has gaps, all round
             TrailShape longS = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
             RibbonPlan lg = TrailRibbonRules.Lay(longS, _ => Seg(1f), null, 21u, new float2(40f, 260f));
-            DebrisSmooth("a long slide (300 m x 30 m, span 40-260 m)", lg, new float2(40f, 260f), 21u, 15f, 1);   // r19: 1 (was 3), the side insets narrow the room for gaps
+            DebrisSmooth("a long slide (300 m x 30 m, span 40-260 m)", lg, new float2(40f, 260f), 21u, 15f, 0);   // r21: 0 gaps (the bed has none: where the debris is a film, the pile's own vertices hide)
         }
 
         /// <summary>TB-R12g (r17 follow-up: "the debris met the snow in squares, and its gaps were square holes"): the debris line is
@@ -253,9 +270,11 @@ namespace TrailBatch
                               $"at most {offLine:F2} m off the field's zero; {gaps} gap loop(s), least round {gapRound:F2} (4 pi area / perimeter^2: circle 1, square 0.79), {gapFewPoints} under 6 points");
             // r19: the line now also runs along the debris sides and rounds two corners per end (DebrisRoundM), so it turns a little more
             // and its field bends more between grid points: p95 28 (was 20; a short slide is mostly rounded corners), 0.25 m off the zero (was 0.2)
-            Check(adj.Count > 8 && p95 <= 28f && max <= 45f && branch == 0 && offLine <= 0.25f, "TB-R12g",
-                $"{name}: the debris meets the snow on one smooth line (p95 {p95:F1} deg, want 28; max {max:F1}, want 45; the old cells turned 90 at every corner), on its field's zero ({offLine:F2} m, want 0.25)");
-            Check(closed && gaps >= minGaps && gapRound >= 0.82f && gapFewPoints == 0, "TB-R12g",
+            // r21: the line now also runs around the start zone (a crown with small jags, CrownJagM, and two rounded crown corners): max 60
+            // (was 45), 0.3 m off the zero (was 0.25)
+            Check(adj.Count > 8 && p95 <= 28f && max <= 60f && branch == 0 && offLine <= 0.3f, "TB-R12g",
+                $"{name}: the slide meets the snow on one smooth line (p95 {p95:F1} deg, want 28; max {max:F1}, want 60; the old cells turned 90 at every corner), on its field's zero ({offLine:F2} m, want 0.3)");
+            Check(closed && gaps >= minGaps && (minGaps > 0 || gaps == 0) && gapRound >= 0.82f && gapFewPoints == 0, "TB-R12g",
                 $"{name}: {gaps} gap(s), each a closed round loop of 6 points or more (roundness at least {gapRound:F2}, want 0.82; a square cell hole is 0.79, the two-lobe wobble alone 0.96)");
             Check(Watertight(p, out string why), "TB-R12g", $"{name}: one sheet whose open edges are exactly the outline ({why})");
         }

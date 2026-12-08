@@ -52,6 +52,7 @@ namespace BuildingBatch
             LodgeSupplyTests.Run(Check);
             MergeTests.Run(Check);
             LightTests.Run(Check);
+            TramLampTests.Run(Check);   // r23
             foreach (Gate g in Gates)
                 PrefabGate(g);
             Console.WriteLine($"BuildingBatch: {s_Pass} passed, {s_Fail} failed");

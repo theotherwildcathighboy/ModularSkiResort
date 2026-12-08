@@ -1,5 +1,5 @@
 // The ski areas' vanilla chirps (1.1 T321 = round H-D of docs/research/1.1/DESIGN-HUB-LIFE.md section 3; DECISIONS 757, 769: vanilla Chirper
-// only, no chirper mod). The day ledger (SkiResortDaySystem) raises six events and offers each one here (OfferFromLedger). This system
+// only, no chirper mod). The day ledger (SkiResortDaySystem) raises the ledger events and offers each one here (OfferFromLedger). This system
 // applies the Options toggle and the rate rules (SkiChirpRules / SkiChirpBook: at most 3 a ledger day, 2 in-game hours apart, a priority
 // queue, each event's own limit), picks the prefab (the bucket) and the sender at the send, and enqueues one ChirpCreationData into
 // CreateChirpSystem's queue on the main thread (GetQueue, then Complete the queue's job; CreateChirpSystem.cs:456-466, 1.7.0f1). The
@@ -12,7 +12,7 @@
 //   Saved    nothing of ours. The chirp entities are vanilla's (Chirp, ChirpEntity, PrefabRef to our prefab by name).
 // Logs: "created"; "Chirp [catalog]" once per session; "Chirp [armed]" per Game load; "Chirp [offer]" / "[sent]" / "[dropped]" (capped per
 // load, LogLinesMax); one "Chirp [day]" summary per ledger day; "!!!" once on an exception (then off until the next load).
-// Dev (tools/testbridge `chirp`): DevFire fires one chirp of a kind or of all 11 at once, past the toggle and the rate rules; DevRead.
+// Dev (tools/testbridge `chirp`): DevFire fires one chirp of a kind or of all 15 at once, past the toggle and the rate rules; DevRead.
 
 using System;
 using System.Collections.Generic;
@@ -148,8 +148,10 @@ namespace SkiResortMod.Systems
 
         // ================================================================ offers (from the ledger)
 
-        /// <summary>SkiResortDaySystem.AddEvent: a ledger event. Never throws into the ledger.</summary>
-        internal void OfferFromLedger(Entity sign, SkiDayEventKind kind, long subject)
+        /// <summary>SkiResortDaySystem.AddEvent: a ledger event. Never throws into the ledger. r23/hub: <paramref name="count"/> is the event's
+        /// number, <paramref name="slide"/> the trail of a road event, <paramref name="flag"/> cut off (a road event) or every patroller home
+        /// (the sweep): SkiChirpRules.EventOf(kind, count, flag).</summary>
+        internal void OfferFromLedger(Entity sign, SkiDayEventKind kind, long subject, int count = 0, long slide = 0L, int flag = 0)
         {
             if (!m_Armed || m_Disabled)
                 return;
@@ -161,9 +163,11 @@ namespace SkiResortMod.Systems
                         Line($"Chirp [offer] the power is back at {Ent(SkiResortDaySystem.EntityOf(subject))}: its queued stop chirp is not sent");
                     return;
                 }
-                SkiChirpEvent e = SkiChirpRules.EventOf(kind);
+                SkiChirpEvent e = SkiChirpRules.EventOf(kind, count, flag);
                 if (e == SkiChirpEvent.None || !On)
                     return;
+                if (e == SkiChirpEvent.Slide && kind == SkiDayEventKind.RoadDebris)
+                    subject = slide;   // the book keys a slide by its trail (the Avalanche event's own subject)
                 uint frame = m_Simulation.frameIndex;
                 EnsureDay(frame);
                 var c = new SkiChirpCandidate
@@ -174,6 +178,8 @@ namespace SkiResortMod.Systems
                     c.Detail = SeasonHintOf(sign) == (int)SeasonHint.SnowGunsOnly ? 1 : 0;
                 else if (e == SkiChirpEvent.Powder)
                     c.Detail = m_SkiDays.TryGetArea(sign, out SkiDayAreaView view) ? SkiChirpRules.PowderDetail(view.Powder) : 0;
+                else if (e == SkiChirpEvent.Slide)
+                    c.Detail = SkiChirpRules.SlideDetailOf(kind, flag);
                 SkiChirpOffer r = m_Book.Offer(c);
                 m_OffersLoad++;
                 Line($"Chirp [offer] {e} at ski area {Ent(sign)}, subject {Ent(SkiResortDaySystem.EntityOf(subject))}" +
@@ -294,8 +300,9 @@ namespace SkiResortMod.Systems
                     target = c.Merged ? sign : subject;
                     break;
                 default:
+                    // SeasonOpen, Record, Powder; r23/hub: Slide and AllClear (the Ski Patrol sends the injuries and the all clear)
                     kind = SkiChirpRules.KindOf(c.Event, c.Merged, c.Detail, false, false);
-                    sender = m_Mountain;
+                    sender = SkiChirpRules.AccountOf(kind) == SkiChirpAccount.Patrol ? m_Patrol : m_Mountain;
                     target = sign;
                     break;
             }
@@ -439,7 +446,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ dev (tools/testbridge `chirp`)
 
-        /// <summary>Dev: fires one chirp of <paramref name="what"/> (a SkiChirpKind name) or of all 11 ("all") at once, past the Options toggle and
+        /// <summary>Dev: fires one chirp of <paramref name="what"/> (a SkiChirpKind name) or of all 15 ("all") at once, past the Options toggle and
         /// the rate rules, with the real senders where the city has them (a rider of a lift, a kid with a household adult; a resident adult
         /// stands in for a rider when no lift has one). Returns JSON: fired and skipped kinds.</summary>
         public string DevFire(string what)
@@ -488,6 +495,8 @@ namespace SkiResortMod.Systems
                         case SkiChirpKind.NewLift: sender = m_Mountain; target = lift; break;
                         case SkiChirpKind.LocalUpKid: sender = kidAdult; target = kid; break;
                         case SkiChirpKind.LocalUp: sender = adult; target = sign; break;
+                        case SkiChirpKind.AvalancheHurt:
+                        case SkiChirpKind.PatrolAllClear: sender = m_Patrol; target = sign; break;   // r23/hub
                         default: sender = m_Mountain; target = sign; break;
                     }
                     string why = sender == Entity.Null ? "no sender (an account is not registered, or no fitting citizen)"
