@@ -7,7 +7,9 @@
 //               net lists bit 30, so NetUtils.CanConnect is false both ways (1.7.0f1 Game.Net/NetUtils.cs:499-503): a shed never splits a
 //               road, never shares a node, and traffic passes under it (P0c). Merge None keeps shed X nodes and joints placeable (P0c fact
 //               P3); then every shed node is DeadEnd, so the end portals are ours (below). The lift types own bits 24..29.
-//   Wall side   the piece is asymmetric: its wall (the uphill side) sits at +x of the piece frame. The frame runs along the drawing
+//   Wall side   the piece is asymmetric: its wall (the uphill side) sits at +x of the piece frame (the imported generation B piece lays
+//               it on the left, so the net's section carries m_Invert and the frame row is authored at 180 deg with m_FlipWhenInverted:
+//               slot r24, NetCompositionSystem.cs:484-499). The frame runs along the drawing
 //               direction (start node to end node), except where the composition carries CompositionFlags.General.Invert (vanilla sets it
 //               for an InvertLefthandTraffic net in a left-hand-traffic city, Game.Net/CompositionSelectSystem.cs:481-495, and reverses the
 //               sections, Game.Prefabs/NetCompositionHelpers.cs:615-640): then the frame runs backward. Flip after placement: the vanilla
@@ -58,6 +60,13 @@ namespace SkiResortMod.Systems
         /// The piece is 64 m long and stretches over the whole edge, so a longer edge would stretch the art; it also keeps each validation
         /// sub-quad at 8 m or less (an edge is tested in 8 quads, Game.Net/ValidationHelpers.cs:3451-3500), which the band margin relies on.</summary>
         public const float EdgeLengthMaxM = 64f;
+        public const string FrameSuffix = "Frame";
+
+        /// <summary>A frame row prefab (SkiSnowShed&lt;w&gt;Frame, the piece's NetPieceObjects every 6 m). Vanilla gives such a plain static
+        /// object GeometryFlags.Overridable (Game.Prefabs/ObjectInitializeSystem.cs:624-627), and Game.Objects.OverrideSystem then hides
+        /// every frame whose footprint meets the host road or track under the shed (NetIterator, OverrideSystem.cs:1095-1150; slot r24: all
+        /// frames over a host carried Overridden). The forge clears the flag on these prefabs.</summary>
+        public static bool IsFrameName(string name) => IsShedName(name) && name.EndsWith(FrameSuffix, StringComparison.Ordinal);
         public const float StripStepM = 4f;          // the roof strip's segments along the edge (the piece's own 4 m segments)
         public const float RoofSnowFromM = 0.05f;    // no strip under this ground snow depth
         public const float RoofSnowMinM = 0.06f;

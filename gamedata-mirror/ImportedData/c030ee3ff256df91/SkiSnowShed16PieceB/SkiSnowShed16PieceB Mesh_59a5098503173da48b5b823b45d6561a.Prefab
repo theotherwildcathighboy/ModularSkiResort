@@ -1,0 +1,147 @@
+{
+    "$id": 0,
+    "$type": "0|Game.Prefabs.NetPiecePrefab, Game",
+    "name": "SkiSnowShed16PieceB Mesh",
+    "active": true,
+    "version": 1,
+    "m_prefabFormat": 0,
+    "components": {
+        "$id": 1,
+        "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
+        "$rlength": 1,
+        "$rcontent": [
+            {
+                "$id": 2,
+                "$type": "2|Game.Prefabs.NetPieceObjects, Game",
+                "name": "NetPieceObjects",
+                "active": true,
+                "m_PieceObjects": {
+                    "$id": 3,
+                    "$type": "3|Game.Prefabs.NetPieceObjectInfo[], Game",
+                    "$rlength": 1,
+                    "$rcontent": [
+                        {
+                            "$id": 4,
+                            "$type": "4|Game.Prefabs.NetPieceObjectInfo, Game",
+                            "m_Object": $fstrref:"CID:e192cb4b547a29b1ec37962d4efdd91e",
+                            "m_Position": {
+                                "$type": "5|Unity.Mathematics.float3, Unity.Mathematics",
+                                "x": 0,
+                                "y": 0,
+                                "z": 0
+                            },
+                            "m_Offset": {
+                                "$type": 5,
+                                "x": 0,
+                                "y": 0,
+                                "z": 0
+                            },
+                            "m_Rotation": {
+                                "$type": "6|Unity.Mathematics.quaternion, Unity.Mathematics",
+                                "value": {
+                                    "$type": "7|Unity.Mathematics.float4, Unity.Mathematics",
+                                    "x": 0,
+                                    "y": 1,
+                                    "z": 0,
+                                    "w": 0
+                                }
+                            },
+                            "m_RequireAll": {
+                                "$id": 5,
+                                "$type": "8|Game.Prefabs.NetPieceRequirements[], Game",
+                                "$rlength": 1,
+                                "$rcontent": [
+                                    25
+                                ]
+                            },
+                            "m_RequireAny": {
+                                "$id": 6,
+                                "$type": 8,
+                                "$rlength": 0,
+                                "$rcontent": [
+                                ]
+                            },
+                            "m_RequireNone": {
+                                "$id": 7,
+                                "$type": 8,
+                                "$rlength": 0,
+                                "$rcontent": [
+                                ]
+                            },
+                            "m_Probability": 100,
+                            "m_MinLength": 0,
+                            "m_CurveOffsetRange": {
+                                "$type": "9|Unity.Mathematics.float2, Unity.Mathematics",
+                                "x": 0.5,
+                                "y": 0.5
+                            },
+                            "m_Spacing": {
+                                "$type": 5,
+                                "x": 0,
+                                "y": 0,
+                                "z": 6
+                            },
+                            "m_UseCurveRotation": {
+                                "$type": 9,
+                                "x": 0,
+                                "y": 1
+                            },
+                            "m_FlipWhenInverted": true,
+                            "m_EvenSpacing": false,
+                            "m_SpacingOverride": false
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    "m_GeometryAsset": $fstrref:"CID:58c65461b482727347a876c85c088a3a",
+    "m_SurfaceAssets": {
+        "$id": 8,
+        "$type": "10|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$rlength": 1,
+        "$rcontent": [
+            $fstrref:"CID:b2031066465dfa7d20b64448212df020"
+        ]
+    },
+    "m_Bounds": {
+        "$type": "11|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "min": {
+            "$type": 5,
+            "x": -9.7,
+            "y": -2.00000143,
+            "z": -32
+        },
+        "max": {
+            "$type": 5,
+            "x": 29.2053337,
+            "y": 11.8678455,
+            "z": 32
+        }
+    },
+    "m_SurfaceArea": 5277.16357,
+    "m_IndexCount": 4608,
+    "m_IndexCountLODOverride": 0,
+    "m_VertexCount": 1632,
+    "m_MeshCount": 1,
+    "m_IsImpostor": false,
+    "m_ManualVTRequired": false,
+    "m_Layer": 2,
+    "m_Width": 16,
+    "m_Length": 64,
+    "m_HeightRange": {
+        "$type": "12|Colossal.Mathematics.Bounds1, Colossal.Mathematics",
+        "min": 8,
+        "max": 9.5
+    },
+    "m_WidthOffset": 0,
+    "m_NodeOffset": 0.5,
+    "m_SideConnectionOffset": 0,
+    "m_SurfaceHeights": {
+        "$type": 7,
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 0
+    }
+}

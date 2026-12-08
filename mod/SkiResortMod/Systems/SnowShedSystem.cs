@@ -3,7 +3,8 @@
 //   * Forge, at EVERY load (OnGameLoadingComplete, Game and Editor; prefab entities outlive a city, so the forge is idempotent): each net
 //     prefab named SkiSnowShed* gets NetData.m_RequiredLayers = m_ConnectLayers = bit 30 (SnowShedRules.LayerMask) and
 //     NetGeometryData.m_MergeLayers = None, m_EdgeLengthRange.max = 64 m (SnowShedRules.EdgeLengthMaxM), plus PlacementFlags.AllowMirror
-//     (the vanilla Reverse option and the Replace-mode flip, NetToolSystem.cs:5825, :3482, :3637-3640). Same pattern as
+//     (the vanilla Reverse option and the Replace-mode flip, NetToolSystem.cs:5825, :3482, :3637-3640); each SkiSnowShed*Frame object
+//     prefab loses ObjectGeometryData's Overridable (SnowShedRules.IsFrameName: the host hid them). Same pattern as
 //     LiftLineToolSystem.SetTypeLayers (bits 24 + type; bit 30 is clear of them). The FencePrefab placement and geometry flags stay (OnGround, DisallowZoneOverlay; StrictNodes, BlockZone, FlattenTerrain:
 //     FlattenTerrain keeps the hill out of the shed interior between the host's edge and the wall).
 //   * Portals: never-saved props (PIPELINE "never-saved props": the archetype minus Static, plus Stopped, InterpolatedTransform, LivePath)
@@ -190,8 +191,21 @@ namespace SkiResortMod.Systems
                 }
             }
             Forged = m_ShedPrefabs.Count;
+            int frames = 0;
+            using (NativeArray<Entity> all = m_ObjectPrefabQuery.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity p in all)
+                {
+                    if (!SnowShedRules.IsFrameName(m_Prefabs.GetPrefabName(p)) || !EntityManager.TryGetComponent(p, out ObjectGeometryData og))
+                        continue;
+                    og.m_Flags &= ~Game.Objects.GeometryFlags.Overridable;   // else the host hides every frame (SnowShedRules.IsFrameName)
+                    EntityManager.SetComponentData(p, og);
+                    frames++;
+                }
+            }
             Mod.Log.Info($"{Tag} [forge] {Forged} shed net prefab(s) on layer bit {SnowShedRules.LayerBit} (required = connect = 0x" +
-                         $"{SnowShedRules.LayerMask:X}, merge None, edges up to {SnowShedRules.EdgeLengthMaxM:F0} m): {(Forged == 0 ? "none loaded" : sb.ToString())}");
+                         $"{SnowShedRules.LayerMask:X}, merge None, edges up to {SnowShedRules.EdgeLengthMaxM:F0} m), " +
+                         $"{frames} frame prefab(s) not overridable: {(Forged == 0 ? "none loaded" : sb.ToString())}");
         }
 
         /// <summary>The edge is a shed edge: its prefab carries the shed bit (after the forge). For other systems (the debris test).</summary>

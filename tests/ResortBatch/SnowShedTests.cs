@@ -175,6 +175,9 @@ namespace ResortBatch
             Check(v.Count == 0 && t.Count == 0, "SH-7", "no strip at zero thickness");
             Check(SnowShedRules.EdgeLengthMaxM == 64f, "SH-7", "the forged edge length max is the 64 m piece (no stretched art, 8 m validation quads)");
             Check(SnowShedRules.StripSamples(64f) == 17 && SnowShedRules.StripSamples(1f) == 2, "SH-7", "strip samples every 4 m");
+            Check(SnowShedRules.IsFrameName("SkiSnowShed16Frame") && !SnowShedRules.IsFrameName("SkiSnowShed16PortalR")
+                  && !SnowShedRules.IsFrameName("SkiSnowShed16") && !SnowShedRules.IsFrameName(null), "SH-7",
+                  "only the frame row prefabs lose Overridable (the host road hid them, slot r24)");
         }
 
         private static void Roofs()
