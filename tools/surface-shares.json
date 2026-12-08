@@ -3,13 +3,13 @@
   "shares": [
     {
       "surface": "SkiLodgeSwankyBottomCommercialHighK",
-      "why": "r21 looks (1.1 T304): the Grand Lodge K draws the shipped T family sheet; only its MaskMap is its own (the porte-cochere roof painted, metal 0)",
+      "why": "r21 looks (1.1 T304): the Grand Lodge K draws the shipped T family sheet; r22 darkroofs: it draws the repainted T sheet in full, MaskMap included (the dk cells are painted there now), so K adds about 0 MB",
       "set": {
         "_BaseColorMap": "SkiSchoolT_BaseColor",
         "_NormalMap": "SkiSchoolT_Normal",
         "_ControlMask": "SkiSchoolT_ControlMask",
         "_EmissiveColorMap": "SkiSchoolT_Emissive",
-        "_MaskMap": "SkiLodgeSwankyBottomCommercialHighK_MaskMap"
+        "_MaskMap": "SkiSchoolT_MaskMap"
       }
     }
   ]
