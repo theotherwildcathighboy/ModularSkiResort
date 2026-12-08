@@ -618,7 +618,9 @@ It fills the game's own `DependencyCollector` with the prefabs of `tools/shipped
 - **Render audit** (slot 15, 2026-12-08): the game's collector skips the Geometry and Surfaces of a `RenderPrefab` subclass (`NetPiecePrefab`:
   private base fields are invisible to its `GetFields`). The op checks every RenderPrefab of the closure, adds each mesh / surface the closure
   lacks as an extra root, and replies `renderPrefabs`, `renderRefs`, `renderRefsAdded` (+ sample) and `renderRefsUnresolved`. A real run is
-  refused while `renderRefsUnresolved` is not empty. Then run `node tools/check-cok.js` on the result: RENDER must be 0.
+  refused while `renderRefsUnresolved` is not empty. A reference into the game's own database (vanilla: the still rope meshes' cable
+  geometry and the Powerline Cables surface) ships with the game and is never added; the reply counts it as `renderRefsVanilla` (+ sample)
+  (slot 15b: without this rule the audit pulled three vanilla assets into the closure). Then run `node tools/check-cok.js` on the result: RENDER must be 0.
 - **Dry** (the default, any game mode) writes nothing. It resolves each list entry by its frozen content id in the user database
   (ImportedData), then by name, and replies with `found`, `missing`, `cidMismatch` (resolved by name only), the closure the package
   would hold (`assets`, `mb` of the source files, `byType`, `byDatabase`, the 10 biggest), `extraPrefabsInClosure` (prefabs pulled in
