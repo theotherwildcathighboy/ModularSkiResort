@@ -1,6 +1,6 @@
 // 1.1 r24/snowshed: the snow shed net's pure rules (SnowShedRules; pure: Unity.Mathematics).
 //   SH-1   The layer: bit 30, above the lift type bits (24 + lift count stays under 30); the forge sets required = connect = the bit alone.
-//   SH-2   Names: the SkiSnowShed prefix, the class table (8 / 16 / 24 m, unique names, portals R and L), none shipped in 1.0
+//   SH-2   Names: the SkiSnowShed prefix, the class table (8 / 16 / 24 m, unique names, portals R and L), the 18 frozen for 1.1
 //          (tools/shipped-prefabs.json: new prefabs only).
 //   SH-3   A real end is a node with exactly 1 shed edge (a joint 2, an X 4, none 0).
 //   SH-4   The wall side: right of the drawing direction, left when the composition is inverted (left-hand traffic); the portal at the end
@@ -72,7 +72,16 @@ namespace ResortBatch
             Check(widths.Count == 3 && widths[0] == 8f && widths[1] == 16f && widths[2] == 24f, "SH-2", "the width classes are 8, 16, 24 m");
             Check(SnowShedRules.ClassOf("SkiSnowShed99") == null && SnowShedRules.ClassOf(null) == null, "SH-2", "ClassOf an unknown name");
             string shipped = File.ReadAllText("tools/shipped-prefabs.json");
-            Check(!shipped.Contains("\"" + SnowShedRules.NamePrefix), "SH-2", "a SkiSnowShed* prefab was shipped in 1.0: the shed names must be new");
+            // r24 Phase C froze the 18 shed prefabs for the 1.1 pack (none existed in 1.0): each class's net, section, piece, frame and
+            // portals, and nothing else under the prefix.
+            int shedLines = 0;
+            for (int i = shipped.IndexOf("\"name\": \"" + SnowShedRules.NamePrefix, StringComparison.Ordinal); i >= 0;
+                 i = shipped.IndexOf("\"name\": \"" + SnowShedRules.NamePrefix, i + 1, StringComparison.Ordinal))
+                shedLines++;
+            Check(shedLines == 6 * SnowShedRules.Classes.Length, "SH-2", $"the shipped list holds {shedLines} SkiSnowShed* prefabs, not 6 per class");
+            foreach (ShedClass c in SnowShedRules.Classes)
+                foreach (string n in new[] { c.Net, c.Net + "Section", c.Net + "PieceB Mesh", c.Net + SnowShedRules.FrameSuffix, c.PortalR, c.PortalL })
+                    Check(shipped.Contains("\"name\": \"" + n + "\""), "SH-2", $"{n} is not in tools/shipped-prefabs.json");
         }
 
         private static void Ends()

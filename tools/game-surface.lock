@@ -455,6 +455,7 @@ type Game.Prefabs.MeshType enum 80c2b8be3b Object=1 Net=2 Lane=4 Zone=8 First=1 
 type Game.Prefabs.Modes.GameModeSystem class 8f28f2eeb5
 type Game.Prefabs.NetCompositionData struct 382e5507ef m_SyncVertexOffsetsLeft:float4 m_SyncVertexOffsetsRight:float4 m_HeightRange:Bounds1 m_SurfaceHeight:Bounds1 m_EdgeHeights:float4 m_SideConnectionOffset:float2 m_Flags:CompositionFlags m_State:CompositionState m_Width:float m_MiddleOffset:float m_WidthOffset:float m_NodeOffset:float m_MinLod:int
 type Game.Prefabs.NetCompositionHelpers class e1111bfd54
+type Game.Prefabs.NetCompositionSystem class cf6db9a3ac
 type Game.Prefabs.NetData struct b001b7922d m_NodeArchetype:EntityArchetype m_EdgeArchetype:EntityArchetype m_RequiredLayers:Layer m_ConnectLayers:Layer m_LocalConnectLayers:Layer m_GeneralFlagMask:CompositionFlags.General m_SideFlagMask:CompositionFlags.Side m_NodePriority:float
 type Game.Prefabs.NetFencePrefab class 18c9284188
 type Game.Prefabs.NetGeometryData struct 25b15b1737 burst:r:PanoramaSystem,TrailSignSystem m_NodeCompositionArchetype:EntityArchetype m_EdgeCompositionArchetype:EntityArchetype m_AggregateType:Entity m_StyleType:Entity m_SurfaceType:Entity m_DefaultHeightRange:Bounds1 m_ElevatedHeightRange:Bounds1 m_DefaultSurfaceHeight:Bounds1 m_EdgeLengthRange:Bounds1 m_MergeLayers:Layer m_IntersectLayers:Layer m_Flags:GeometryFlags m_DefaultWidth:float m_ElevatedWidth:float m_ElevatedLength:float m_MinNodeOffset:float m_ElevationLimit:float m_MaxSlopeSteepness:float m_Hanging:float
