@@ -1321,6 +1321,7 @@ a15-problems-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; rad
 a15-problems-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a15-problems-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1374,6 +1375,7 @@ a15-problems-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; rad
 a15-problems-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a15-problems-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1830,6 +1832,7 @@ a19-runs-big-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; rad
 a19-runs-big-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a19-runs-big-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1937,6 +1940,7 @@ a19-runs-big-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; rad
 a19-runs-big-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a19-runs-big-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -2092,6 +2096,7 @@ a21-trail-map-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; ra
 a21-trail-map-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a21-trail-map-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -2164,6 +2169,7 @@ a21-trail-map-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; ra
 a21-trail-map-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a21-trail-map-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -2236,6 +2242,7 @@ a22-trail-map-panorama-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; fo
 a22-trail-map-panorama-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -2316,6 +2323,7 @@ a22-trail-map-panorama-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; fo
 a22-trail-map-panorama-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a22-trail-map-panorama-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-

@@ -122,9 +122,23 @@ export function terrainLine(id: BuildItemId): LocEntry | null {
   return d ? TERRAIN_LINE[d.terrain] : null;
 }
 
+/*
+ * A net's cost rows (the safety fence), the way vanilla's asset panel gives a road's: "Cost" and "Upkeep", each only above 0
+ * (PrefabUISystem.cs:805 PlaceableNetCostBinder, omitZero, and :1925 Properties.UPKEEP, decompile 1.7.0f1), per length.
+ * C# sends the net's prices per km in costPerKm / monthlyPerKm (SkiResortHubUISystem ReadItemValues, case Fence). A free net
+ * (the fence is today) draws no row. The drawn total at the cursor is vanilla's own (TempCostTooltipSystem).
+ */
+function netFacts(item: BuildItem, t: Translate): BuildFact[] {
+  const out: BuildFact[] = [];
+  if ((item.costPerKm ?? -1) > 0) out.push({ label: t(DRAW_LABEL.cost), value: <LocText entry={HUB_FMT.buildNetCost} args={{ PERKM: numArg(item.costPerKm ?? -1, Unit.Money) }} /> });
+  if ((item.monthlyPerKm ?? -1) > 0) out.push({ label: t(DRAW_LABEL.upkeep), value: <LocText entry={HUB_FMT.buildNetUpkeep} args={{ PERKM: numArg(item.monthlyPerKm ?? -1, Unit.Money) }} /> });
+  return out;
+}
+
 /* The cost facts of an item: one-time, then upkeep (a billed building) or per month. */
 export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
   const k = kindOf(e.id);
+  if (k === "fence") return netFacts(e.item, t);
   const draw = BUILDING_DRAW[e.id];
   const billed = !!draw && draw.upkeep > 0 && k !== "station";
   // A snow shed is a net: C# sends no cost (-1) and vanilla's net tool shows the price per length while drawing, so no cost rows

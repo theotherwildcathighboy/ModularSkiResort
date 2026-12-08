@@ -1,5 +1,5 @@
 // The trail tool's park mode lines (1.1 T355c): the prompt with the picked feature, its price (red when the city cannot pay), why it does
-// not fit (the same REFUSE_PARK_* text as the click's notice), the refund of a feature under the cursor, and the season rule. The notice line
+// not fit (the same REFUSE_PARK_* text as the click's notice), and the season rule. The notice line
 // carries the picked feature's numbers (W, MIN, MAX, N): a REFUSE_PARK_* notice names the same limit as the live warning.
 
 using System;
@@ -22,12 +22,9 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_Prompt);
             if (live == null || !live.HasCursor)
                 return;
+            // A feature under the cursor gets no line: right click to go back is standard (DECISIONS 819).
             if (live.HoverFeature >= 0)
-            {
-                m_HoverRefund.value = LocalizedString.Id(Prefix + "PARK_HOVER_REFUND", ("MONEY", new LocalizedNumber<int>(live.HoverRefund, "money")));
-                AddMouseTooltip(m_HoverRefund);
                 return;
-            }
             if (m_ParkFee == null)
                 m_ParkFee = new IntTooltip
                 {

@@ -514,7 +514,6 @@ namespace SkiResortMod
                 // r25: the hub dock's Park mode opens the tool before a trail is chosen (TrailStrokeToolSystem.ParkPick.cs)
                 { "SkiResort.Trail.PROMPT_PARK_PICK", "Click a groomed trail to place terrain park features on it" },
                 { "SkiResort.Trail.PROMPT_PARK_PICK_OTHER", "Only a groomed trail can hold terrain park features" },
-                { "SkiResort.Trail.PARK_HOVER_REFUND", "Right-click removes this feature and refunds {MONEY}" },
                 { "SkiResort.Trail.PARK_FEE", "Feature fee (one-time)" },
                 { "SkiResort.Trail.PARK_SEASON", "It stands while the trail is open" },
                 { "SkiResort.Trail.PARK_SEASON_PIPE", "It stands while the trail is open and its snow guns keep {D} of snow" },
@@ -2434,6 +2433,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_STEP_ADD", "+{FEE} + {PERHA} per ha, +{RATE} per ha a month" },
                 { "SkiResort.Hub.BUILD_STEP_NATURAL", "{FEE} + {PERHA} per ha, nothing a month" },
                 { "SkiResort.Hub.BUILD_MONTH_LIFT", "{BASE} per complete lift + {PERKM} per km of line" },
+                { "SkiResort.Hub.BUILD_NET_COST", "{PERKM} per km" },
+                { "SkiResort.Hub.BUILD_NET_UPKEEP", "{PERKM} per km a month" },
                 { "SkiResort.Hub.FOLLOW", "Now showing {NAME}." },
                 // The History view (src/hub/hubText.ts HISTORY entries, identical text, gate R4).
                 { "SkiResort.Hub.TILE[History]", "History" },

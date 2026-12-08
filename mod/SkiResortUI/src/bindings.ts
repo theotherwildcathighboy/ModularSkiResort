@@ -277,13 +277,13 @@ export interface BuildItem {
   pricePerHa?: number;
   /** Sign and stations: construction cost. Lodges, school, patrol huts: upgrade cost. -1 unknown. */
   cost?: number;
-  /** Line items: line construction per km (the type's row). -1 for other items. */
+  /** Line items: line construction per km (the type's row). The fence: its net cost per km (same unit as vanilla's road panel). -1 for other items. */
   costPerKm?: number;
   /** Line items: fixed running cost per complete lift a month (the type's row). -1 for other items. */
   monthly?: number;
   /** Run items: running cost per active hectare a month. -1 for other items. */
   monthlyPerHa?: number;
-  /** Line items: running cost per km of line a month (the type's row). -1 for other items. */
+  /** Line items: running cost per km of line a month (the type's row). The fence: its upkeep per km a month. -1 for other items. */
   monthlyPerKm?: number;
   /** The Run tile only (contract 33). Groomed off: the run pays the natural fee and nothing a month. Snow guns and lights each add a one-time
    *  step (base + per ha) and an upkeep step per ha a month. -1 on every other item. C# writes every field on every BuildItem:

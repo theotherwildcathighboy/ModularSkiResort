@@ -1354,6 +1354,9 @@ export const HUB_FMT = {
   buildStepAdd: ["SkiResort.Hub.BUILD_STEP_ADD", "+{FEE} + {PERHA} per ha, +{RATE} per ha a month"],
   buildStepNatural: ["SkiResort.Hub.BUILD_STEP_NATURAL", "{FEE} + {PERHA} per ha, nothing a month"],
   buildMonthLift: ["SkiResort.Hub.BUILD_MONTH_LIFT", "{BASE} per complete lift + {PERKM} per km of line"],
+  // A net's rows (the fence): the price per length, as vanilla's asset panel gives a road's (buildTiles.tsx netFacts)
+  buildNetCost: ["SkiResort.Hub.BUILD_NET_COST", "{PERKM} per km"],
+  buildNetUpkeep: ["SkiResort.Hub.BUILD_NET_UPKEEP", "{PERKM} per km a month"],
   follow: ["SkiResort.Hub.FOLLOW", "Now showing {NAME}."],
   dockMore: ["SkiResort.Hub.DOCK_FMT[More]", "More options ({N})"],
   dockKey: ["SkiResort.Hub.DOCK_FMT[Key]", "Key: {KEY}"],
@@ -1978,6 +1981,7 @@ export const EFFICIENCY_FACTOR_FALLBACK: Readonly<Record<string, string>> = {
  */
 export const DRAW_LABEL = {
   upkeep: ["Properties.UPKEEP", "Upkeep"],
+  cost: ["Properties.CONSTRUCTION_COST", "Cost"],   // the game's en-US text (Locale.cok), a net's cost row
   electricity: ["Properties.ELECTRICITY_CONSUMPTION", "Electricity Consumption"],
   water: ["Properties.WATER_CONSUMPTION", "Water Consumption"],
   garbage: ["Properties.GARBAGE_ACCUMULATION", "Garbage Accumulation"],
