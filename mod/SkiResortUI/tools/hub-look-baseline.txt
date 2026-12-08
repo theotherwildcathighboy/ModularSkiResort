@@ -1,21 +1,15 @@
 a01-start-card-1080 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a01-start-card-1080 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
-a01-start-card-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a01-start-card-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a01-start-card-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a01-start-card-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-1080 | control | buildTile "Sign" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | buildTile "A-frame" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | buildTile "Hut" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | buildTile "Chalet" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | buildTile "Summit" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a01-start-card-1080 | control | buildTile.buildTileLocked "Grand" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a01-start-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a01-start-card-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a01-start-card-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a01-start-card-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a01-start-card-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a01-start-card-1080 | control | toolButton.toolButtonOff | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(16, 16, 16, 0.3); border=-
 a01-start-card-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a01-start-card-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -32,22 +26,16 @@ a01-start-card-1080 | color | rgb(75, 195, 241) | busCardTitle plainTitle startN
 a01-start-card-1080 | color | rgba(240, 251, 255, 0.7) | famLabel infoLabel mergeTierFee pickerLabel
 a01-start-card-2160 | control | h-panel-close "×" | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a01-start-card-2160 | control | h-btn.actionButton.startButton.fitText "Place Welcome Sign" | h=26; pad=6 12 6 12; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
-a01-start-card-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a01-start-card-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a01-start-card-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
+a01-start-card-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a01-start-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a01-start-card-2160 | control | buildTile "Sign" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | buildTile "A-frame" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | buildTile "Hut" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | buildTile "Chalet" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | buildTile "Summit" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a01-start-card-2160 | control | buildTile.buildTileLocked "Grand" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a01-start-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a01-start-card-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a01-start-card-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a01-start-card-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a01-start-card-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a01-start-card-2160 | control | toolButton.toolButtonOff | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(16, 16, 16, 0.3); border=-
 a01-start-card-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a01-start-card-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -109,20 +97,16 @@ a03-attraction-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad
 a03-attraction-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a03-attraction-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a03-attraction-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a03-attraction-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a03-attraction-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a03-attraction-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a03-attraction-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -158,20 +142,16 @@ a03-attraction-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad
 a03-attraction-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a03-attraction-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a03-attraction-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a03-attraction-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a03-attraction-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a03-attraction-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a03-attraction-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a03-attraction-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -207,20 +187,16 @@ a04-attraction-fold0-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.
 a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a04-attraction-fold0-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a04-attraction-fold0-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a04-attraction-fold0-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a04-attraction-fold0-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a04-attraction-fold0-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a04-attraction-fold0-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -256,20 +232,16 @@ a04-attraction-fold0-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.
 a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a04-attraction-fold0-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a04-attraction-fold0-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a04-attraction-fold0-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a04-attraction-fold0-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a04-attraction-fold0-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a04-attraction-fold0-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a04-attraction-fold0-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -302,21 +274,18 @@ a05-attraction-fold1-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.
 a05-attraction-fold1-1080 | control | tile.tileNarrow "History" | h=41.6; pad=0 3 0 3; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-1080 | control | pagerButton.pagerButtonText "Tourism" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a05-attraction-fold1-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a05-attraction-fold1-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-1080 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a05-attraction-fold1-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a05-attraction-fold1-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a05-attraction-fold1-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a05-attraction-fold1-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a05-attraction-fold1-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a05-attraction-fold1-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -349,21 +318,18 @@ a05-attraction-fold1-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.
 a05-attraction-fold1-2160 | control | tile.tileNarrow "History" | h=41.6; pad=0 3 0 3; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-2160 | control | pagerButton.pagerButtonText "Tourism" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a05-attraction-fold1-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a05-attraction-fold1-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-2160 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a05-attraction-fold1-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a05-attraction-fold1-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a05-attraction-fold1-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a05-attraction-fold1-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a05-attraction-fold1-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a05-attraction-fold1-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a05-attraction-fold1-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -398,20 +364,16 @@ a06-attraction-fold2-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lift
 a06-attraction-fold2-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a06-attraction-fold2-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a06-attraction-fold2-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a06-attraction-fold2-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a06-attraction-fold2-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a06-attraction-fold2-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a06-attraction-fold2-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a06-attraction-fold2-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -445,21 +407,18 @@ a06-attraction-fold2-2160 | control | tile.tileNarrow "History" | h=41.6; pad=0 
 a06-attraction-fold2-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a06-attraction-fold2-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a06-attraction-fold2-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | pagerButton.pagerButtonText "Merged buildings" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
+a06-attraction-fold2-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a06-attraction-fold2-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a06-attraction-fold2-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a06-attraction-fold2-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a06-attraction-fold2-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a06-attraction-fold2-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a06-attraction-fold2-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -468,12 +427,12 @@ a06-attraction-fold2-2160 | control | h-btn.actionButton.mergeAction.fitText "Me
 a06-attraction-fold2-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a06-attraction-fold2-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a06-attraction-fold2-2160 | font | 12 | buildTileLabel div dockChip.dockChipNext dockChip.dockChipOn.h-selected dockLabel famLabel keyCap mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn subLine tileCaption
-a06-attraction-fold2-2160 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText
+a06-attraction-fold2-2160 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton problemText stableValue statusText valueLead
 a06-attraction-fold2-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a06-attraction-fold2-2160 | font | 22 | h-panel-close
 a06-attraction-fold2-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel dockChip.dockChipOn.h-selected famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue keyCap mergeTierFee pickerLabel problemText scoreLabel span stableValue statusHint.statusHintOn statusText tileValue
 a06-attraction-fold2-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton
-a06-attraction-fold2-2160 | color | rgba(240, 251, 255, 0.7) | div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel subLine tileCaption
+a06-attraction-fold2-2160 | color | rgba(240, 251, 255, 0.7) | div dockChip.dockChipNext dockLabel famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel subLine tileCaption valueLead
 a07-runs-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | areaName "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -501,20 +460,16 @@ a07-runs-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=
 a07-runs-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a07-runs-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a07-runs-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a07-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a07-runs-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a07-runs-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a07-runs-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a07-runs-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -557,20 +512,16 @@ a07-runs-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; pad=
 a07-runs-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a07-runs-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a07-runs-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a07-runs-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a07-runs-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a07-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a07-runs-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a07-runs-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a07-runs-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a07-runs-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a07-runs-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a07-runs-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -608,20 +559,16 @@ a08-lifts-1080 | control | liftFly "Lift 2Fixed-gripFixed-gripDe" | h=19.6; pad=
 a08-lifts-1080 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-1080 | control | liftFly "Lift 3GondolaFixed-gripDetac" | h=19.6; pad=1 0 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a08-lifts-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a08-lifts-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a08-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a08-lifts-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08-lifts-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a08-lifts-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08-lifts-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a08-lifts-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -659,20 +606,16 @@ a08-lifts-2160 | control | liftFly "Lift 2Fixed-gripFixed-gripDe" | h=19.6; pad=
 a08-lifts-2160 | control | h-iconbtn.rowPen #2 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a08-lifts-2160 | control | liftFly "Lift 3GondolaFixed-gripDetac" | h=19.6; pad=0.5 0 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | h-iconbtn.rowPen #3 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a08-lifts-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a08-lifts-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a08-lifts-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a08-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a08-lifts-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08-lifts-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08-lifts-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a08-lifts-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08-lifts-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a08-lifts-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -711,20 +654,16 @@ a09-guests-1080 | control | infoLine.foldRow.infoHeader "Residents on skis3,870"
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lodge seats237 of 355" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | infoLine.foldRow.infoHeader "Car spaces124" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a09-guests-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a09-guests-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a09-guests-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a09-guests-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a09-guests-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a09-guests-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -763,20 +702,16 @@ a09-guests-2160 | control | infoLine.foldRow.infoHeader "Residents on skis3,870"
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lodge seats237 of 355" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | infoLine.foldRow.infoHeader "Car spaces124" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a09-guests-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a09-guests-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a09-guests-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a09-guests-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a09-guests-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a09-guests-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a09-guests-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -811,20 +746,16 @@ a10-finances-1080 | control | tile.tileNarrow "History" | h=41.6; pad=0 3 0 3; f
 a10-finances-1080 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a10-finances-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a10-finances-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a10-finances-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a10-finances-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a10-finances-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a10-finances-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -858,20 +789,16 @@ a10-finances-2160 | control | tile.tileNarrow "History" | h=41.6; pad=0 3 0 3; f
 a10-finances-2160 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a10-finances-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a10-finances-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a10-finances-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a10-finances-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a10-finances-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a10-finances-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a10-finances-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -908,20 +835,16 @@ a11-history-1080 | control | h-btn.h-selected.segButton.histSeg.buttonOn "12 mon
 a11-history-1080 | control | h-btn.segButton.histSeg.histSegNext "This season vs last" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | h-btn.segButton.histSeg.histSegNext "By season" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=1 rgba(255, 255, 255, 0.12)
 a11-history-1080 | control | pagerButton.pagerButtonText "This season" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a11-history-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a11-history-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a11-history-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a11-history-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a11-history-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a11-history-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a11-history-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a11-history-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -959,20 +882,16 @@ a11-history-2160 | control | h-btn.h-selected.segButton.histSeg.buttonOn "12 mon
 a11-history-2160 | control | h-btn.segButton.histSeg.histSegNext "This season vs last" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | h-btn.segButton.histSeg.histSegNext "By season" | h=26; pad=6 5 6 5; font=14; radius=4; bg=rgba(255, 255, 255, 0.06); img=-; color=rgb(255, 255, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a11-history-2160 | control | pagerButton.pagerButtonText "This season" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a11-history-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a11-history-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a11-history-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a11-history-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a11-history-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a11-history-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a11-history-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a11-history-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a11-history-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a11-history-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1009,19 +928,15 @@ a12-tab-lifts-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=
 a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | famButton.famButtonOn.h-selected "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a12-tab-lifts-1080 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a12-tab-lifts-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | buildTile "Base1" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | buildTile "Top2" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | buildTile "Lift line3" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a12-tab-lifts-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a12-tab-lifts-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a12-tab-lifts-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1057,19 +972,15 @@ a12-tab-lifts-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=
 a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | famButton.famButtonOn.h-selected "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a12-tab-lifts-2160 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a12-tab-lifts-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a12-tab-lifts-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | buildTile "Base1" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | buildTile "Top2" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | buildTile "Lift line3" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a12-tab-lifts-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a12-tab-lifts-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a12-tab-lifts-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1105,20 +1016,16 @@ a13-tab-runs-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1
 a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a13-tab-runs-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a13-tab-runs-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a13-tab-runs-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a13-tab-runs-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a13-tab-runs-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a13-tab-runs-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1154,20 +1061,16 @@ a13-tab-runs-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0
 a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a13-tab-runs-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a13-tab-runs-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a13-tab-runs-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a13-tab-runs-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a13-tab-runs-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a13-tab-runs-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a13-tab-runs-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1203,22 +1106,18 @@ a14-tab-buildings-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; 
 a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a14-tab-buildings-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-1080 | control | buildTile "Sign" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a14-tab-buildings-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | buildTile "A-frame" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | buildTile "Hut" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | buildTile "Chalet" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | buildTile "Summit" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | buildTile "Grand" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a14-tab-buildings-1080 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a14-tab-buildings-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a14-tab-buildings-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a14-tab-buildings-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1254,22 +1153,18 @@ a14-tab-buildings-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; 
 a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a14-tab-buildings-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a14-tab-buildings-2160 | control | buildTile "Sign" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a14-tab-buildings-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | buildTile "A-frame" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | buildTile "Hut" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | buildTile "Chalet" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | buildTile "Summit" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | buildTile "Grand" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a14-tab-buildings-2160 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a14-tab-buildings-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a14-tab-buildings-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a14-tab-buildings-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1308,22 +1203,16 @@ a15-problems-1080 | control | tile.tileNarrow "History" | h=41.6; pad=0 3 0 3; f
 a15-problems-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | pagerButton.pagerButtonText "Tourism" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a15-problems-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a15-problems-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a15-problems-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a15-problems-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a15-problems-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a15-problems-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a15-problems-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1332,12 +1221,12 @@ a15-problems-1080 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a15-problems-1080 | control | h-floating.h-selected | h=48; pad=1 6 1 6; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=1 rgba(255, 255, 255, 0.2)
 a15-problems-1080 | control | h-btn.h-selected | h=14; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.12)
 a15-problems-1080 | font | 12 | buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn subLine tileCaption
-a15-problems-1080 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText
+a15-problems-1080 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText
 a15-problems-1080 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a15-problems-1080 | font | 22 | h-panel-close
 a15-problems-1080 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
 a15-problems-1080 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn
-a15-problems-1080 | color | rgba(240, 251, 255, 0.7) | famLabel infoLabel infoOp mergeTierFee pickerLabel subLine tileCaption
+a15-problems-1080 | color | rgba(240, 251, 255, 0.7) | famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel subLine tileCaption
 a15-problems-2160 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a15-problems-2160 | control | areaName "Mount Saint Bernadette Backc" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1362,22 +1251,16 @@ a15-problems-2160 | control | tile.tileNarrow "History" | h=41.6; pad=0 3 0 3; f
 a15-problems-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | pagerButton.pagerButtonText "Tourism" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a15-problems-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a15-problems-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a15-problems-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a15-problems-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a15-problems-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a15-problems-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a15-problems-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a15-problems-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1386,12 +1269,12 @@ a15-problems-2160 | control | h-btn.actionButton.mergeAction.fitText "Merge" | h
 a15-problems-2160 | control | h-floating.h-selected | h=48; pad=0.5 3 0.5 3; font=16; radius=8; bg=rgba(42, 55, 83, 0.55); img=-; color=rgb(0, 0, 0); border=0.5 rgba(255, 255, 255, 0.2)
 a15-problems-2160 | control | h-btn.h-selected | h=13; pad=6 12 6 12; font=16; radius=4; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.12)
 a15-problems-2160 | font | 12 | buildTileLabel famLabel mergeTierFee pickerLabel scoreLabel statusHint.statusHintOn subLine tileCaption
-a15-problems-2160 | font | 14 | infoLabel infoOp infoValue pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText
+a15-problems-2160 | font | 14 | infoLabel infoOp infoValue markSlot pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn problemText statusText
 a15-problems-2160 | font | 16 | areaNameText busCardTitle h-btn.actionButton.mergeAction.fitText span tileValue
 a15-problems-2160 | font | 22 | h-panel-close
 a15-problems-2160 | color | rgb(240, 251, 255) | areaNameText buildTileLabel famLabel h-btn.actionButton.mergeAction.fitText h-panel-close infoLabel infoValue mergeTierFee pickerLabel problemText scoreLabel span statusHint.statusHintOn statusText tileValue
 a15-problems-2160 | color | rgb(75, 195, 241) | busCardTitle pagerLabel.pagerLabelNext problemMoreButton.problemMoreOn
-a15-problems-2160 | color | rgba(240, 251, 255, 0.7) | famLabel infoLabel infoOp mergeTierFee pickerLabel subLine tileCaption
+a15-problems-2160 | color | rgba(240, 251, 255, 0.7) | famLabel infoLabel infoOp markSlot mergeTierFee pickerLabel subLine tileCaption
 a16-areas-1080 | control | h-iconbtn.headerButton | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a16-areas-1080 | control | areaName.areaNameOpen "Ash Flat" | h=26; pad=0 6 0 6; font=16; radius=4; bg=rgba(255, 255, 255, 0.1); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | h-iconbtn.headerButton #2 | h=24; pad=0 0 0 0; font=16; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
@@ -1416,20 +1299,17 @@ a16-areas-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=2
 a16-areas-1080 | control | overlayItem.overlayItemOn.h-selected "Ash Flat5 trails · 3 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | overlayItem "Resort 20 trails · 0 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | overlayItem "Not linked to a ski area1 tr" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a16-areas-1080 | control | overlayItem.areaNew "New ski area" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=1 rgba(255, 255, 255, 0.15)
+a16-areas-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a16-areas-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a16-areas-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a16-areas-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a16-areas-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a16-areas-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1469,20 +1349,17 @@ a16-areas-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=2
 a16-areas-2160 | control | overlayItem.overlayItemOn.h-selected "Ash Flat5 trails · 3 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | overlayItem "Resort 20 trails · 0 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | overlayItem "Not linked to a ski area1 tr" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a16-areas-2160 | control | overlayItem.areaNew "New ski area" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=0.5 rgba(255, 255, 255, 0.15)
+a16-areas-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a16-areas-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a16-areas-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a16-areas-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a16-areas-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a16-areas-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a16-areas-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a16-areas-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1519,22 +1396,18 @@ a17-merge-card-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad
 a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a17-merge-card-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-1080 | control | buildTile "Sign" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a17-merge-card-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | buildTile "A-frame" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | buildTile "Hut" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | buildTile "Chalet" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | buildTile "Summit" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | buildTile "Grand" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
+a17-merge-card-1080 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a17-merge-card-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a17-merge-card-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a17-merge-card-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1571,22 +1444,18 @@ a17-merge-card-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad
 a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a17-merge-card-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a17-merge-card-2160 | control | buildTile "Sign" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a17-merge-card-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | buildTile "A-frame" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | buildTile "Hut" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | buildTile "Chalet" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | buildTile "Summit" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | buildTile "Grand" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
+a17-merge-card-2160 | control | buildTile "Merge" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a17-merge-card-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a17-merge-card-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a17-merge-card-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1644,17 +1513,13 @@ a18-planner-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; p
 a18-planner-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a18-planner-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a18-planner-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a18-planner-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a18-planner-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-1080 | control | buildTile.buildTileActive.h-selected "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a18-planner-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a18-planner-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a18-planner-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1714,17 +1579,13 @@ a18-planner-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6; p
 a18-planner-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a18-planner-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a18-planner-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a18-planner-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a18-planner-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a18-planner-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a18-planner-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a18-planner-2160 | control | buildTile.buildTileActive.h-selected "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a18-planner-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a18-planner-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a18-planner-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a18-planner-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1819,22 +1680,16 @@ a19-runs-big-1080 | control | runFly "Lower Meadow Traverse 29↑960" | h=26.6; 
 a19-runs-big-1080 | control | h-iconbtn.rowPen #29 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-1080 | control | runFly "Summit Chute 30↑2.4 km000 m0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | h-iconbtn.rowPen #30 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a19-runs-big-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a19-runs-big-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a19-runs-big-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a19-runs-big-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a19-runs-big-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a19-runs-big-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a19-runs-big-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a19-runs-big-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -1927,22 +1782,16 @@ a19-runs-big-2160 | control | runFly "Lower Meadow Traverse 29↑960" | h=26.6; 
 a19-runs-big-2160 | control | h-iconbtn.rowPen #29 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a19-runs-big-2160 | control | runFly "Summit Chute 30↑2.4 km000 m0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | h-iconbtn.rowPen #30 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a19-runs-big-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a19-runs-big-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a19-runs-big-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a19-runs-big-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a19-runs-big-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a19-runs-big-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a19-runs-big-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a19-runs-big-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a19-runs-big-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a19-runs-big-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a19-runs-big-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -1979,20 +1828,16 @@ a20-tip-status-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad
 a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a20-tip-status-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a20-tip-status-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1 rgb(75, 195, 241)
 a20-tip-status-1080 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a20-tip-status-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a20-tip-status-1080 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a20-tip-status-1080 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -2028,20 +1873,16 @@ a20-tip-status-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad
 a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "Merged buildings2" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a20-tip-status-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a20-tip-status-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a20-tip-status-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | buildTile.buildTileActive.h-selected "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(0, 0, 0); border=1.5 rgb(75, 195, 241)
 a20-tip-status-2160 | control | sliderHit | h=22; pad=0 8 0 8; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | dockChip.dockChipOn.h-selected "Trail interior" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | dockChip.dockChipNext "Tree line" | h=22; pad=0 6 0 6; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a20-tip-status-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a20-tip-status-2160 | control | pickerChip "Day lodge¢180,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Warming hut¢120,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a20-tip-status-2160 | control | pickerChip "Base lodge¢410,000" | h=22; pad=0 4 0 4; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -2083,22 +1924,16 @@ a21-trail-map-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6;
 a21-trail-map-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a21-trail-map-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a21-trail-map-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a21-trail-map-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a21-trail-map-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a21-trail-map-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a21-trail-map-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-1080 | control | pickerChip.mapViewChip.pickerChipOn "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
 a21-trail-map-1080 | control | pickerChip.mapViewChip.mapViewChipNext "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
@@ -2156,22 +1991,16 @@ a21-trail-map-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" | h=26.6;
 a21-trail-map-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a21-trail-map-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a21-trail-map-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a21-trail-map-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a21-trail-map-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a21-trail-map-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a21-trail-map-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a21-trail-map-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a21-trail-map-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a21-trail-map-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a21-trail-map-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a21-trail-map-2160 | control | pickerChip.mapViewChip.pickerChipOn "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
 a21-trail-map-2160 | control | pickerChip.mapViewChip.mapViewChipNext "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
@@ -2229,22 +2058,16 @@ a22-trail-map-panorama-1080 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" 
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-1080 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=1 0 1 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=50; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a22-trail-map-panorama-1080 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-1080 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-1080 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-1080 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a22-trail-map-panorama-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-1080 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a22-trail-map-panorama-1080 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-1080 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a22-trail-map-panorama-1080 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
-a22-trail-map-panorama-1080 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a22-trail-map-panorama-1080 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-1080 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=1 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-1080 | control | pickerChip.mapViewChip.mapViewChipNext.pickerChipOn "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=1 rgba(0, 0, 0, 0)
@@ -2310,22 +2133,16 @@ a22-trail-map-panorama-2160 | control | runFly "Trail 4↑960 m000 m0.0 km00.0" 
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen #4 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
 a22-trail-map-panorama-2160 | control | runFly "Cat Track↑2.4 km000 m0.0 km0" | h=26.6; pad=0.5 0 0.5 0; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | h-iconbtn.rowPen #5 | h=22; pad=0 0 0 0; font=14; radius=25; bg=rgba(0, 0, 0, 0); img=-; color=rgb(75, 195, 241); border=-
-a22-trail-map-panorama-2160 | control | famButton "Chairlift" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-2160 | control | famButton "Detachable" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-2160 | control | famButton "Gondola" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-2160 | control | famButton "Tram" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a22-trail-map-panorama-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | famButton "Services" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
-a22-trail-map-panorama-2160 | control | famButton "Hazards" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
+a22-trail-map-panorama-2160 | control | famButton "Safety" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a22-trail-map-panorama-2160 | control | buildTile "Trail" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a22-trail-map-panorama-2160 | control | buildTile "Bowl" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | buildTile "Cat track" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | buildTile "Trees" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | buildTile "Planner" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
-a22-trail-map-panorama-2160 | control | buildTile "Fence" | h=56; pad=8 0 0 0; font=14; radius=5; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=1.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | toolButton | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
-a22-trail-map-panorama-2160 | control | toolButton #2 | h=22; pad=0 0 0 0; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a22-trail-map-panorama-2160 | control | h-panel-close "×" #2 | h=22; pad=0 4 0 4; font=22; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip "Plan" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=0.5 rgba(0, 0, 0, 0)
 a22-trail-map-panorama-2160 | control | pickerChip.mapViewChip.mapViewChipNext.pickerChipOn "Panorama" | h=22; pad=0 10 0 10; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=0.5 rgba(0, 0, 0, 0)
