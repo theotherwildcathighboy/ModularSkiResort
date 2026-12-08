@@ -11,7 +11,7 @@
  * longest run, complete lifts by type, uphill capacity, snowmaking share, lit runs (hubRules.mountainFacts over the area's rows).
  * Fixed heights only, so a value change never changes layout. Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$,
  * problems$, city$.
- * Its MergedFold subscribes mergedLodges$ (contract 35). Contract 51: SyncLine / SyncCard subscribe sync$; the card replaces the sections while
+ * r30 buildings (contract 95): the Merged buildings fold moved to the Buildings view (one list of own and merged buildings). Contract 51: SyncLine / SyncCard subscribe sync$; the card replaces the sections while
  * syncCardOpen$ is on.
  */
 import { useEffect } from "react";
@@ -36,7 +36,6 @@ import {
 } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import { Fold } from "./fit";
-import { MergedFold } from "./MergedFold";
 import { syncCardOpen$ } from "./hubState";
 import { SyncCard, SyncLine } from "./SyncCard";
 import styles from "./hub.module.scss";
@@ -560,8 +559,6 @@ export function OverviewView(): JSX.Element {
         <PagePart name={t(HUB_LOC.pageOverviewMountain)} />
         <SyncLine sign={null} />
         <MountainSection row={row} live={l} city={city} unrateable={unrateable} areaRuns={areaRuns} areaLifts={areaLifts} t={t} />
-        <PagePart name={t(HUB_LOC.pageOverviewMerged)} />
-        <MergedFold sign={null} />
         <Divider />
         <div className={styles.noteArea}>
           <div className={styles.note2}>{t(HUB_LOC.unlinkedNote)}</div>
@@ -576,14 +573,11 @@ export function OverviewView(): JSX.Element {
       <SyncLine sign={row.sign} />
       <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} t={t} />
       {/* hubui round 2 (critique item 10): one rule system. A divider stands above the total (Attraction) and above every uppercase lead
-          (RESORT TOURISM BONUS, MOUNTAIN, MERGED BUILDINGS), nowhere else. So "Tourist spending drawn" joins the result group above. */}
+          (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending drawn" joins the result group above. */}
       <PagePart name={t(HUB_LOC.pageOverviewTourism)} />
       <TourismGroup l={l} city={city} t={t} />
       <PagePart name={t(HUB_LOC.pageOverviewMountain)} />
       <MountainSection row={row} live={l} city={city} unrateable={unrateable} areaRuns={areaRuns} areaLifts={areaLifts} t={t} folded />
-      <PagePart name={t(HUB_LOC.pageOverviewMerged)} />
-      <Divider />
-      <MergedFold sign={row.sign} />
     </>
   );
 }

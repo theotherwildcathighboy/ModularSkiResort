@@ -205,6 +205,7 @@ const PANEL_FILES = new Set([
   "hub/TrailMap.tsx",   // 1.1 T6
   "hub/SkierFolds.tsx", "hub/TodayCard.tsx",   // 1.1 hub life (H-B, H-C)
   "hub/LodgeSeats.tsx",   // 1.1 T345b
+  "hub/BuildingsView.tsx",   // r30 buildings (contract 95)
 ]);
 /** Rule R16: the TS file that holds BUILD_GROUPS */
 const BUILD_ITEMS_TS = path.join("hub", "buildItems.ts");
@@ -233,6 +234,8 @@ const ENUM_PAIRS = [
   ["SKI_DAY_EVENT", "Systems/SkiResortDayRules.cs", "SkiDayEventKind"],  // contract 76 (1.1 T342)
   ["LIFT_CLOSED_WHY", "Systems/HubRules.cs", "LiftClosedWhy"],  // contract 88 (T354c)
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)
+  ["BUILDING_KIND", "Systems/BuildingRowRules.cs", "BuildingKind"],  // contract 95 (r30 buildings)
+  ["BUILDING_STATE", "Systems/BuildingRowRules.cs", "BuildingState"],  // contract 95
 ];
 /** Rule R19: components the game can render as a placeholder argument (a renderString and a propsAreEqual: LocText carries
  * LocalizedString's, src/hub/parts.tsx) */

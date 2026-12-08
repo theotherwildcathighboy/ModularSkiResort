@@ -1,6 +1,6 @@
 ---
 title: Ski Resort Hub
-description: "Ski Resort hub reference: header, status line, problem line, tiles, the six views and the build strip."
+description: "Ski Resort hub reference: header, status line, problem line, tiles, the seven views and the build strip."
 ---
 
 import Shot from '../../../components/Shot.astro';
@@ -18,7 +18,7 @@ The **Ski Resort hub** is the mod's single panel.
 - **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. Its last row, **New ski area**, places another Welcome Sign. Pen: rename (an empty name restores the default). Info button: [Symbols](#hub-symbols). Runs and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
 - **Status line:** *Open* (every run is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. *≈* marks estimated snow. Tooltip: run counts by state, whether the snow is measured or estimated, and the snow report. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
 - **Problem line:** the worst problem (*Lodge or school: road required*), with a button for the rest. Hover: why it matters, and for a missing lodge, stopped lodges or low efficiency, the attraction score once it is fixed. Click: fly to the cause. See [Troubleshooting](/guides/troubleshooting/).
-- **Tiles:** Attraction, Trails, Lifts, Guests, Finances, History. Each opens its view.
+- **Tiles:** Attraction, Trails, Lifts, Buildings, Guests, Finances, History. Each opens its view.
 - **Start card:** while the city has no Welcome Sign. Replaces all content with the four steps to a first resort. Step 2 names the lift's low-voltage power.
 - **Snow report:** a card beside the game's panel of a selected Welcome Sign, and in the status tooltip. It has two columns, **Summit** and **Base**: the highest and lowest point of the runs. Rows: temperature, snow depth, new snow in the last 24 hours, and the snowfall of this season.
 
@@ -29,7 +29,6 @@ Ski area score on the game's attraction scale, **0** to **200** (a landmark is *
 - **Receipt:** **Lodge base**, the fold *Runs, lifts and school* (**Runs**, **Lifts**, **Ski school**, **Variety**, **Vertical**), **Efficiency** and the result, **Attraction**. The fold's number is the attraction scale × the square root of its terms combined. The section header tooltip has the full equation.
 - **Missing lines:** a row tooltip ends with what the row misses, in yellow (*Missing: blue run*, *Not in full: 2 closed · 1 no lift*).
 - **Mountain fold:** the mountain's fact sheet. The **vertical** (lowest run bottom to highest run top), the run difficulty mix and the **skiable area**. Snow depth and run coverage. **Runs** by rating, with the cat tracks. **Longest run**, measured flat on the map. **Lifts** by type and **Uphill capacity**. **Snowmaking**: the share of the run area with snow guns on. **Lit runs**.
-- **Merged buildings:** a fold, while the ski area has one, with the buildings merged in as lodges and their tier or state. See [Merged Buildings](/guides/lodges-school-patrol/#merged-buildings).
 - **Share of city tourism:** sets how many tourists come to the city, not where they go. See [Tourist Draw](/reference/attraction/#tourist-draw).
 - **Tourist spending drawn ≈:** this ski area's share of what tourists spend in the city in a month, at hotels, shops and leisure places. It is an estimate. Businesses earn it, so it is not part of the resort's net.
 - **Resort tourism bonus:** a fold with the bonus that the ski areas add to the city's Tourist Appeal, as an airport does. The limit is an option, default **10 %**. The tooltip shows this ski area's part. Rows: **Tourists in the city** (the average over the last game day) and, with merged buildings, **Staying at resort hotels**. See [Resort Tourism Bonus](/reference/attraction/#resort-tourism-bonus).
@@ -52,13 +51,22 @@ Per lift: a status mark, the name and a status word, then capacity (skiers per h
 - **Status words:** *Running*, *No power*, *Chairs stopped*, *Section missing*, *Unfinished*, *Closed*.
 - **Total row:** *Capacity, all lifts*, summed across complete lifts with power and an open run. Its tooltip has the total length.
 
+## Buildings
+
+Every building of the ski area: its lodges, its merged buildings, the Ski School, the patrol buildings and the Ski Bus Depot. Per building: its icon, its name and one state word. The tile shows the buildings that are open now, of all.
+
+- **State words:** *Open*, *Full*, *Closed*, *Deactivated*, *Destroyed* and *Not counted*. *Full* is a lodge with every seat taken. *Closed* is closed by the resort for the off-season. *Not counted* is a merged building that does not count now, for example one too far from the runs.
+- **Row click:** fly to the building. A lodge row also opens its **Seats** (people inside, of its seats) and its **Car spaces** within **600 m**. A merged building's row opens its lodge tier, its status and its monthly fee ([Merged Buildings](/guides/lodges-school-patrol/#merged-buildings)).
+- **Names:** buildings of one type are numbered (*Chalet 1*, *Chalet 2*, *Patrol hut 1*) unless renamed. Lodges keep their numbers. The other buildings get their numbers from the list order.
+- **Not linked:** the list of buildings outside every Welcome Sign's radius. They count for no ski area.
+
 ## Guests
 
 Counts tourists arriving at the ski area's lodge or Welcome Sign, and residents arriving at a lodge for leisure.
 
 - **Folds:** *At the lodges* (**Tourists**, **Residents**. The Tourists tooltip counts the tourist groups), *Ski-day trips* (**Reached a lodge**, with the state line) and *Lift tickets* (**Paid**, **Season pass**, **Lessons**). The ticket money is in Finances.
 - **Tourists drawn ≈:** the tourists the ski area adds to the city at one time, from the game's tourist formula. Not guests a month: each tourist skis at most once a game day.
-- **Car spaces:** one row per active lodge with a road: its car spaces within **600 m**. Lodges of one building type are numbered (*Chalet 1*, *Chalet 2*) unless renamed.
+- **Lodge seats** and **Car spaces:** the totals of the ski area's lodges. The numbers of each lodge are in its row in [Buildings](#buildings).
 - **State line:** ski days off, closed, or *Full right now*, with the limiting factor (runs or lodges).
 - **Tourism mod replacing the game formula** (such as Tourism Overhaul): notice shown, no tourist estimate.
 

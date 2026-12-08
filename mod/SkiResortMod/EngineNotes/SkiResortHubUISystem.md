@@ -105,7 +105,8 @@ Every trigger body follows these rules:
 - It has a try/catch.
 - It checks Enabled. A `UISystemBase` is disabled outside its gameMode at `OnGamePreload` (UISystemBase.cs:60-64), but its bindings
   stay attached until `OnDestroy` (:29-37). So triggers still arrive.
-- It checks that any entity argument exists. A Null argument is allowed only for `selectResort` and the `top` of `focusLift`.
+- It checks that any entity argument exists. A Null argument is allowed only for `selectResort` and the `top` of `focusLift` and
+  `editLift`.
 - It QUEUES the request. OnUpdate (main thread, UIUpdate) applies the request and writes one log line per trigger.
 
 Exceptions to the one log line per trigger: `uiError` logs once per distinct message. `uiLayout` logs only when the string changed.
@@ -278,6 +279,13 @@ identical in 1.6.2.
 - `focusLift(node, Null)` comes from the LiftBend problem row (code 30). If no row matches (id, top) and top is Null, the hub looks
   for a row whose sharpest bent tower stands on that node (`LiftCensusSystem.TryGetRowOfBendNode`). The camera flies to that row's
   `BendAt` at `FocusGapZoomM` (one `Hub [focus] lift bend` line).
+- `editLift(entity, top)` (contract 94, the lift row's Edit): `LiftLineToolSystem.TryActivate("hub edit", type)`, the same entry as
+  the lift-line tile, with the census row's lift type (any type for an untyped or mixed row). When the tool opens, the camera flies
+  as `focusLift(entity, top)`. The tool starts in PickBase, whose first click on a section of that type is the section redo. One
+  `Hub [editLift]` line plus the `[focus]` line. A second Edit while the tool is on closes it through `liftLineToggle` (UI side).
+- `setTrailClosed(trail, closed)` (contract 94, the trail's Closed check): `TrailSystem.RequestClosed`, a features request of
+  `FlagClosed` only (`TrailSystem.SetFeatures`: KeepKind, no fee change because `Fee` ignores `FlagClosed`, one undo step). The bit lives in the saved `SkiTrail.m_Flags`. An
+  unchanged bit is refused as "already".
 - The orbit's `m_ZoomRange` clamps the zoom (:25). Rotation x = `FocusPitchDeg` (DebugSystemSearch.cs:634). Any camera input
   releases the camera back to the gameplay controller (`EventCameraMove` → `SelectedInfoUISystem.StopFollowing`,
   SelectedInfoUISystem.cs:311, :316-341).
@@ -572,6 +580,14 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 95 (r30 buildings, DECISIONS 821): the raw value binding `buildings` for the Buildings view (the 4th of seven tiles). A row is
+  `BuildingRow` {sign, building, kind, item, number, name, state, tier, merge, monthly}. `BuildingRowRules.cs` holds the rules and the
+  writer. `SkiResortHubUISystem.Buildings.cs` builds the rows. Own rows come from `SkiResortAttractivenessSystem.CopyTopLevelLinks`
+  (lodges, school, patrol huts and HQs, depots, Not linked included). Merged rows come from the `mergedLodges` rows (`RefreshMergedRows`).
+  `kind` and `state` are `BUILDING_KIND` and `BUILDING_STATE` (gate R17). The rows rebuild when the snapshot generation, the lodge
+  numbers or the merged rows move, and every 60 frames for the states. Every field is written on every row. Nothing is saved. The UI joins
+  `lodgeSeats` and `lodgeParking` by entity for a lodge's fold. The Guests view keeps only the totals of those two bindings.
+  The Attraction view lost its Merged buildings fold. `mergedLodges` stays registered, but no view reads it now.
 - 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,
@@ -790,7 +806,7 @@ stay the same. The hub maps names, markers and icons through src/hub/units.ts. T
 
 ## Ski way chip (contract 45, T194)
 The `catTrackSkiWay` value binding (bool) and the `setCatTrackSkiWay(on)` trigger: the Runs tab's Ski way chip beside Delete cat tracks.
-The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not; it stays on until switched off or the next load). On:
+The value is `CatTrackGradeToolSystem.SkiWay` (the tool's profile, open or not). It stays on until it is switched off or the next load. On:
 `SetSkiWay(true)`, then the tool opens out of Delete mode. Off: `SetSkiWay(false)`, the tool stays as it is. Panel binding, no Demand.
 
 ## Unit choices (contract 46)

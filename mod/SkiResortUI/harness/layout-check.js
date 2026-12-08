@@ -4,7 +4,7 @@
  * URL parameters (read once the bundle is mounted):
  *   ?layout=1   run the whole check and write its JSON into <pre id="layout-result"> (tools/test-hub-layout.js reads it
  *               with a headless browser's --dump-dom). You can also call window.SkiLayout.run() from the console.
- *   ?scenario=<name>&view=<0-5>&fs=<text scale>&tab=<a family: lifts|trails|lodges|services|safety, or runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
+ *   ?scenario=<name>&view=<0-6>&fs=<text scale>&tab=<a family: lifts|trails|lodges|services|safety, or runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
  *               set up one state for a screenshot (tools/test-hub-layout.js --shots).
  * Scale: the game's rem rule (html font-size from the window height) and its text scale (index.js applyTextScale sets
  * --fontScale = s and --fontScaleChange = s - 1). The font sizes use both.

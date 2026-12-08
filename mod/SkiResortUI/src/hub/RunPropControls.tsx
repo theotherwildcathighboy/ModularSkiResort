@@ -3,7 +3,8 @@
  * r25 hubbuild: the trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette moved to the build dock
  * (BuildDock.tsx). The rows here are the per-trail ones, with the dock's words.
  * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
- * click closes the tool) and the trash (deleteTrail: refunded). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
+ * click closes the tool) and the trash (deleteTrail: refunded). Then Closed (contract 94, r29 objectactions: a check box, setTrailClosed; C# owns
+ * the value, RunRow.closed, the saved FlagClosed; any trail kind). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
  * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why), then Signs On / Off (1.1 T7, setTrailSigns:
  * the trail's generated signs; a bowl carries none). A groomed trail then has Terrain park On / Off (1.1 T355c, setTrailPark) and, while on,
  * its facts line and Features: Edit (editParkFeatures: the trail tool's park mode on it, with the palette below), Auto line, Remove all.
@@ -26,7 +27,7 @@ import { LocText, TipLines, cx, numArg } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
 import { TrashButton } from "./RunList";
-import { Act, Caption } from "./QuickRunsControls";
+import { Act, Caption, ToggleAct } from "./QuickRunsControls";
 import styles from "./hub.module.scss";
 
 /** A spacing row (r3/sliders): caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
@@ -173,6 +174,10 @@ function TrailPropRows({ row, editing, draw, parkWhy }: { row: RunRow; editing: 
             hubTriggers.editTrail(row.entity);
           }} />
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
+      </div>
+      <div className={styles.quickRow}>
+        <ToggleAct label={t(HUB_LOC.trailClosed)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
+          onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
       </div>
       {groomable && (
         <OnOffRow caption={t(HUB_LOC.runPropsGroomed)} tip={t(HUB_LOC.trailPropsGroomedTip)} on={kind === TRAIL_KIND.Groomed}

@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 93;   // 93 (r25 hubbuild): the build dock. DrawRun.signs / parkPicking / parkTrail / parkTrailName, setDrawRun keys "signs" and "park" (the Park mode's map pick), binding keyHints (KeyHints: the player's own keys). 92 (r23/hub): HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep). 91 (T352f): TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view). 90 (T355c): terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear. 89 (r15 hazfix): ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles). 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 87 (T355a): RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off), TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always), TrailMapState.numbersOn (Options switch). 88 (T354c): mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris
+        public const int HubContract = 95;   // 95 (r30 buildings, DECISIONS 821): binding buildings (BuildingRow: every own and merged building of every area, kind / item / number / name / state, a merged one's tier / merge / monthly; BUILDING_KIND, BUILDING_STATE), the Buildings view. 94 (r29 objectactions, DECISIONS 821): triggers editLift (lift, top: the lift tool on that lift + focusLift) and setTrailClosed (trail, closed: FlagClosed), RunRow.closed (the player closed the trail), TrailMapTrail.openState reads Closed for a player-closed trail. 93 (r25 hubbuild): the build dock. DrawRun.signs / parkPicking / parkTrail / parkTrailName, setDrawRun keys "signs" and "park" (the Park mode's map pick), binding keyHints (KeyHints: the player's own keys). 92 (r23/hub): HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep). 91 (T352f): TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view). 90 (T355c): terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear. 89 (r15 hazfix): ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles). 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 87 (T355a): RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off), TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always), TrailMapState.numbersOn (Options switch). 88 (T354c): mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -546,6 +546,7 @@ namespace SkiResortMod.Systems
             TrailMapView, TrailMapPanoFailed,   // contract 78 (1.1 panorama P1): Plan / Panorama (Int = view), the panorama image failed in the UI
             TrailMapExport,                  // contract 81 (1.1 T346): save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
             SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // contract 90 (1.1 T355c): the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
+            EditLift, SetTrailClosed,        // contract 94 (r29): the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
         }
 
         private struct Request
@@ -555,7 +556,7 @@ namespace SkiResortMod.Systems
             public int Int;
             public string Text;
             public Entity Entity;
-            public Entity Entity2;   // focusLift: the row's top station (may be Null)
+            public Entity Entity2;   // focusLift, editLift: the row's top station (may be Null)
             public string Source;    // "ui" or "dev tab"
         }
 
@@ -841,6 +842,7 @@ namespace SkiResortMod.Systems
             m_LodgeParkingPush.Binding = m_LodgeParking = new RawValueBinding(Group, "lodgeParking", GuardWriter("lodgeParking", WriteLodgeParking));
             m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", GuardWriter("lodgeSeats", WriteLodgeSeats));   // contract 80 (1.1 T345b)
             m_MergedPush.Binding = m_Merged = new RawValueBinding(Group, "mergedLodges", GuardWriter("mergedLodges", WriteMergedLodges));   // contract 35
+            m_BuildingsPush.Binding = m_Buildings = new RawValueBinding(Group, "buildings", GuardWriter("buildings", WriteBuildings));   // contract 95 (r30)
 
             // Values (C# → UI), in bindings.ts order (gate R1 needs the literals).
             AddBinding(m_HubOpen = new ValueBinding<bool>(Group, "hubOpen", false));
@@ -890,6 +892,8 @@ namespace SkiResortMod.Systems
             InitSkiDay();
             AddBinding(m_LodgeSeats);   // contract 80 (1.1 T345b): lodge seats and the people inside (the Guests view), panel binding, no Demand
             InitLodgeSeats();
+            AddBinding(m_Buildings);   // contract 95 (r30 buildings): every building of every area (the Buildings view and tile), panel binding, no Demand
+            InitBuildings();
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
             AddBinding(new TriggerBinding(Group, "toggleHub", OnToggleHub));
@@ -964,6 +968,10 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<int>(Group, "trailMapView", OnTrailMapView));
             AddBinding(new TriggerBinding(Group, "trailMapPanoFailed", OnTrailMapPanoFailed));
             AddBinding(new TriggerBinding<int, bool>(Group, "trailMapExport", OnTrailMapExport));   // contract 81 (T346)
+            // Contract 94 (r29 objectactions, DECISIONS 821): the lift row's Edit (the lift tool on that lift, the camera flies there) and the
+            // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
+            AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
+            AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
 
             Mod.Log.Info($"{nameof(SkiResortHubUISystem)} created — group '{Group}', contract {HubContract}, " +
                          $"DLL stamp {s_DllStamp} (UI bundled at build: {BuildStamp.UiBundled}); 21 value bindings, " +
@@ -999,6 +1007,7 @@ namespace SkiResortMod.Systems
                 ResetHistoryPush();   // drop the last city's rows
                 m_LodgeParkingPush.Reset();
                 ResetLodgeSeats();   // contract 80
+                ResetBuildings();    // contract 95
                 m_MergedPush.Reset();
                 ResetMergeCard();
                 ResetSnowCard();
@@ -1124,7 +1133,7 @@ namespace SkiResortMod.Systems
                              "toggleHub, setHubOpen, uiHello, uiError, launch, focusRun, deleteCatTrack (contract 18), gladeToggle, gladeSetLevel, " +
                              "gladeSetTreeLine, dumpHub, selectResort, rename, focusLift, focusBuilding, uiLayout, setPisteMap " +
                              "liftLineToggle (contract 12), setCatTrackDeleteMode (contract 19), setCatTrackSkiWay (contract 45), setSlopeOverlay (contract 60), " +
-                             "ridersOpen, selectRider, followSkier (lift), setLiftClosed (contract 64; binding liftRiders, the Lifts view only, no Demand) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
+                             "ridersOpen, selectRider, followSkier (lift), setLiftClosed (contract 64; binding liftRiders, the Lifts view only, no Demand), editLift, setTrailClosed (contract 94) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
                              "write, validated next update, counted; first per load logged); settings " +
                              $"ShowHubButton={Mod.Settings == null || Mod.Settings.ShowHubButton} OpenHubOnSignSelect=" +
                              $"{Mod.Settings == null || Mod.Settings.OpenHubOnSignSelect}; {itemText}; {catalogItems}; item " +
@@ -1411,6 +1420,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
+                case RequestKind.EditLift:        // contract 94: the row id (its second argument may be Null, checked in Apply)
+                case RequestKind.SetTrailClosed:  // contract 94
                     return true;
                 case RequestKind.SelectResort:
                     return entity != Entity.Null;
@@ -1615,7 +1626,11 @@ namespace SkiResortMod.Systems
                 case RequestKind.ParkClear:
                 case RequestKind.DeleteTrail:
                 case RequestKind.EditTrail:
+                case RequestKind.SetTrailClosed:
                     ApplyTrailRequest(r);
+                    break;
+                case RequestKind.EditLift:
+                    ApplyEditLift(r.Entity, r.Entity2, r.Source);
                     break;
                 case RequestKind.TrailMapOpen:
                     ApplyTrailMapOpen(r.Bool, "hub" + SourceSuffix(r.Source));
@@ -2606,6 +2621,7 @@ namespace SkiResortMod.Systems
                 case "lodgeParking": return m_LodgeParking;
                 case "lodgeSeats": return m_LodgeSeats;
                 case "mergedLodges": return m_Merged;
+                case "buildings": return m_Buildings;
                 case "quickRuns": return m_QuickRuns;
                 case "sync": return m_SyncBinding;
                 case "liftRiders": return m_LiftRidersBinding;
@@ -3388,6 +3404,7 @@ namespace SkiResortMod.Systems
             PushLodgeSeats();   // contract 80: its own refresh while observed, after the rename poll
             PushArray(m_LodgeParkingPush, lodgeParkingActive, m_LodgeParkingRevision, m_LodgeParkingRows.Count);
             PushMerged();
+            PushBuildings();   // contract 95: after PushMerged (its merged rows are current this frame)
             PushMergeOverlay();
             PushSync();
             PushConvert();   // contract 66 (1.1 T5): also opens the hub once at a load with old runs waiting
@@ -3497,7 +3514,7 @@ namespace SkiResortMod.Systems
         {
             float now = UnityEngine.Time.realtimeSinceStartup;
             ArrayPush[] all = { m_ResortsPush, m_ResortLivePush, m_RunsPush, m_RunLivePush, m_LiftsPush, m_ProblemsPush, m_HistoryPush,
-                                m_LodgeParkingPush, m_LodgeSeatsPush, m_MergedPush };
+                                m_LodgeParkingPush, m_LodgeSeatsPush, m_MergedPush, m_BuildingsPush };
             for (int i = 0; i < all.Length; i++)
             {
                 if (all[i].RowsLog.Count > 0)
@@ -4382,6 +4399,8 @@ namespace SkiResortMod.Systems
                 writer.Write(r.TrailKind);
                 writer.PropertyName("signsOff");      // contract 71 (1.1 T7): the trail's generated signs are off
                 writer.Write(r.SignsOff);
+                writer.PropertyName("closed");        // contract 94 (r29): the player closed the trail (FlagClosed)
+                writer.Write(r.Closed);
                 // contract 90 (1.1 T355c): the terrain park (every path writes every field)
                 writer.PropertyName("park");
                 writer.Write(r.Park);

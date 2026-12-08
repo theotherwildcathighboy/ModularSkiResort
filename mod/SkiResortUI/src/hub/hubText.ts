@@ -10,6 +10,7 @@ import type { LocEntry } from "../l10n";
 import { BAND, clampGladeLevel } from "../bindings";
 import type { BuildItemId, RunKind } from "../bindings";
 import type { DemandWord, NextVariant, StatusWord } from "./hubRules";
+import type { BuildingWord } from "./buildingRules";
 import { euClassOf, isEuropean } from "./units";
 
 /* Plain entries (no placeholder). */
@@ -482,6 +483,9 @@ export const HUB_LOC = {
   liftCloseTip: ["SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city."],
   liftCloseTipLine: ["SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave."],
   // Contract 64 (1.1 L2 LQ6): the Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
+  // Contract 94 (r29 objectactions, DECISIONS 821): the picked lift's Edit (the lift tool on that lift; the camera flies there)
+  liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
+  liftEditTip: ["SkiResort.Hub.LIFT_EDIT_TIP", "Opens the lift tool at this lift."],
   liftServiceClosing: ["SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing"],
   liftServiceClosed: ["SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed"],
   liftRidersRiding: ["SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding"],
@@ -656,6 +660,13 @@ export const HUB_LOC = {
 
   tileHistory: ["SkiResort.Hub.TILE[History]", "History"],
   tileTipHistory: ["SkiResort.Hub.TILE_TIP[History]", "Guests and finances of every month this ski area has recorded."],
+  /* r30 buildings (contract 95): the Buildings view and its tile */
+  tileBuildings: ["SkiResort.Hub.TILE[Buildings]", "Buildings"],
+  tileTipBuildings: ["SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of every building of this ski area. Merged buildings count too."],
+  buildingsEmpty: ["SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet."],
+  buildingsRowSeats: ["SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats"],
+  buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closed it for the off-season. It opens again with the season."],
+  buildingsUnlinked: ["SkiResort.Hub.BUILDINGS_UNLINKED", "These buildings belong to no ski area, so they count for none."],
   historyScopeArea: ["SkiResort.Hub.HISTORY[ScopeArea]", "This ski area"],
   historyScopeCity: ["SkiResort.Hub.HISTORY[ScopeCity]", "Whole city"],
   historyTipScope: ["SkiResort.Hub.HISTORY_TIP[Scope]", "Whole city adds every ski area that exists now. A deleted one takes its history with it. No attraction line: each area has its own."],
@@ -844,6 +855,9 @@ export const HUB_LOC = {
   trailSigns: ["SkiResort.Hub.TRAIL_SIGNS", "Signs"],
   trailSignsTip: ["SkiResort.Hub.TRAIL_SIGNS_TIP", "Junction signs, difficulty markers and a board at the bottom, plus edge poles on groomed trails and cat tracks."],
   trailSignsBowl: ["SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs."],
+  // Contract 94 (r29 objectactions): the picked trail's Closed check (FlagClosed); the word is also the trail row's tooltip line
+  trailClosed: ["SkiResort.Hub.TRAIL_CLOSED", "Closed"],
+  trailClosedTip: ["SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. The choice is saved with the city."],
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailEditTip: ["SkiResort.Hub.TRAIL_EDIT_TIP", "A larger trail pays the difference. A smaller one gets nothing back until it is deleted."],
@@ -1684,6 +1698,17 @@ export const LODGE_BUILDING: Readonly<Partial<Record<BuildItemId, LocEntry>>> = 
   lodgeMid: ["SkiResort.Hub.LODGE_BUILDING[lodgeMid]", "Chalet"],
   lodgeSummit: ["SkiResort.Hub.LODGE_BUILDING[lodgeSummit]", "Summit"],
   lodgeGrand: ["SkiResort.Hub.LODGE_BUILDING[lodgeGrand]", "Grand"],
+};
+
+/* r30 buildings (contract 95): the word of a Buildings row (buildingRules.BuildingWord): the binding's state, Full for an open lodge whose
+   seats are all taken. */
+export const BUILDING_WORD: Readonly<Record<BuildingWord, LocEntry>> = {
+  open: ["SkiResort.Hub.BUILDING_WORD[Open]", "Open"],
+  full: ["SkiResort.Hub.BUILDING_WORD[Full]", "Full"],
+  closed: ["SkiResort.Hub.BUILDING_WORD[Closed]", "Closed"],
+  off: ["SkiResort.Hub.BUILDING_WORD[Off]", "Deactivated"],
+  destroyed: ["SkiResort.Hub.BUILDING_WORD[Destroyed]", "Destroyed"],
+  notCounted: ["SkiResort.Hub.BUILDING_WORD[NotCounted]", "Not counted"],
 };
 
 /* The lodge TIERS by role name (DECISIONS 621), keyed by the tier's build item id (SkiCatalog.Lodges order: day lodge, warming hut,

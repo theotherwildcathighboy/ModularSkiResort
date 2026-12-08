@@ -381,7 +381,8 @@ namespace SkiResortMod.Systems
                 mt.Number = r.Number;
                 mt.DefaultName = r.DefaultName;
                 mt.ParkSize = r.Park ? r.ParkSize : 0;   // T355c
-                mt.OpenState = live.Entity == r.Entity ? live.OpenState : -1;
+                // contract 94 (r29): a trail the player closed draws closed (hollow), whatever its snow says
+                mt.OpenState = r.Closed ? (int)RunOpenState.Closed : live.Entity == r.Entity ? live.OpenState : -1;
                 float2[] geom = m_MapGeom[t];
                 TrailMapRules.Simplify(geom, tol, TrailMapRules.MaxPointsPerTrail, m_MapKeep);
                 for (int k = 0; k < m_MapKeep.Count; k++)

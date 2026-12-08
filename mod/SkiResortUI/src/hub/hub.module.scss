@@ -4425,6 +4425,23 @@ $tabH: calc(24rem * var(--fontScale));
   padding-left: 10rem;
 }
 
+// r30 buildings (contract 95): a Buildings row = [chevron | card | name | state word]. The card is the build tile's picture at the row's text
+// height (a merged building: the merge glyph card). The word sits in a StableWidth cell (every word sampled) at the row's end.
+.bldIcon {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(1.3em + 4rem);
+  height: calc(1.3em + 4rem);
+  margin-right: 6rem;
+  border-radius: 3rem;
+}
+
+.bldWord {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
+}
+
 // 1.1 T345b: a Lodge seats row = [name | fill bar | "{N} of {SEATS}"] in the lodge row's button. The name and the bar share the room the value
 // leaves, five parts to four; the name cuts with an ellipsis like the car space rows' (infoLabel, lodgeNameLabel). The bar is the guest bar's
 // track and fill (a dim fill, no opacity); an over-full lodge fills it whole. The value sits in a StableWidth slot (three digits each way) and
@@ -5011,6 +5028,15 @@ $tabH: calc(24rem * var(--fontScale));
   justify-content: space-between;
   flex-wrap: nowrap;
   padding-right: 4rem;
+}
+
+// r29 (contract 94): the Close row's right end, the service word then Edit, kept together so the word stays beside the button.
+.liftActEnd {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 // 1.1 T6: the trail map (TrailMap.tsx), a second draggable panel. The map is a fixed square: trailMapRules.LABEL_CHAR_U / LABEL_LINE_U

@@ -6,6 +6,12 @@
 // 1.1 T7 (contract 71): Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
 // TrailSignSystem re-plans from the flag).
 // Every request is queued: TrailSystem applies it at its PostTool update, so no Deleted tag is added from UIUpdate (gate UIPHASEDEL).
+// r29 objectactions (contract 94, DECISIONS 821): Closed sets or clears the trail's FlagClosed (TrailSystem.RequestClosed: the features edit
+// with the mask FlagClosed alone, free, undoable, any trail kind). The readers were there before the writer: HazardRules.TakesSkiers (the
+// routing, through TrailRunSource's Open), TrailSignRules.ShowsClosed (the ropes), SkiResortDaySystem.WatchTrails (no event), the stats'
+// runsClosed. And the lift row's Edit (editLift): THE lift tool's own entry, the one the lift-line tile uses (TryActivate with the row's
+// lift type: its first step is the section redo, LiftLineToolSystem.Sections.cs), then the focusLift camera path (the gap while a section
+// is missing, else the whole lift). No second edit path. Closing it again is the UI's liftLineToggle.
 
 using Unity.Entities;
 
@@ -41,6 +47,42 @@ namespace SkiResortMod.Systems
 
         private void OnParkClear(Entity trail) =>
             Trigger("parkClear", new Request { Kind = RequestKind.ParkClear, Entity = trail });
+
+        private void OnSetTrailClosed(Entity trail, bool closed) =>
+            Trigger("setTrailClosed", new Request { Kind = RequestKind.SetTrailClosed, Entity = trail, Bool = closed });
+
+        private void OnEditLift(Entity lift, Entity top) =>
+            Trigger("editLift", new Request { Kind = RequestKind.EditLift, Entity = lift, Entity2 = top });
+
+        /// <summary>editLift (contract 94): the lift tool on the row's lift type (null for an untyped or mixed row: any type), as the lift-line
+        /// tile opens it (ApplyLaunch), then the camera as focusLift. A tool that is already open keeps its line when the type matches
+        /// (TryActivate). The row is the census row (id, top), a stale top falls back to the id alone (as ApplyFocusLift).</summary>
+        private void ApplyEditLift(Entity id, Entity top, string source)
+        {
+            if (m_LiftLineTool == null || !m_LiftLineTool.Usable)
+            {
+                Mod.Log.Info($"Hub [editLift] {Ent(id)} refused: the lift tool is {(m_LiftLineTool == null ? "missing" : "not usable (not armed, or disabled after an exception)")} ({source})");
+                LastTriggerText = $"editLift {Ent(id)}: no lift tool";
+                return;
+            }
+            bool found = m_Census.TryGetRow(id, top, out LiftCensus.Row row);
+            if (!found && top != Entity.Null)
+                found = m_Census.TryGetRow(id, Entity.Null, out row);
+            LiftTypeDef type = found ? EditToolType(row.Type, row.Mixed) : null;
+            bool opened = m_LiftLineTool.TryActivate("hub edit" + SourceSuffix(source), type);
+            Mod.Log.Info($"Hub [editLift] {Ent(id)} (top {Ent(top)}{(found ? "" : ", no census row")}) -> lift tool (type {type?.Id ?? "any"}) " +
+                         $"ok={opened} ({source})");
+            if (!opened)
+            {
+                LastTriggerText = $"editLift {Ent(id)}: lift tool refused";
+                return;
+            }
+            ApplyFocusLift(id, top, source);   // the gap while a section is missing, else the whole lift (one more [focus] line)
+            LastTriggerText = $"editLift {Ent(id)}: lift tool (type {type?.Id ?? "any"})";
+        }
+
+        /// <summary>The lift type the Edit opens the tool with: the row's type, or null (any) when the row is untyped or mixed.</summary>
+        internal static LiftTypeDef EditToolType(byte type, bool mixed) => mixed || type == LiftCensus.NoType ? null : SkiCatalog.LiftByIndex(type);
 
         private void ApplyTrailRequest(Request r)
         {
@@ -126,6 +168,20 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Hub [trail] edit features {Ent(r.Entity)} -> {opened} ({r.Source})");
                     LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: {opened}";
                     PushDrawRun();
+                    break;
+                }
+                case RequestKind.SetTrailClosed:
+                {
+                    bool now = TrailRules.PlayerClosed(t.m_Flags);
+                    if (now == r.Bool)
+                    {
+                        LastTriggerText = $"setTrailClosed {Ent(r.Entity)} {r.Bool}: already";
+                        Mod.Log.Info($"Hub [trail] closed {r.Bool} on {Ent(r.Entity)}: nothing to do, already {(now ? "closed" : "open")} ({r.Source})");
+                        return;
+                    }
+                    trails.RequestClosed(r.Entity, r.Bool, source);
+                    Mod.Log.Info($"Hub [trail] closed {r.Bool} on {Ent(r.Entity)}: queued (FlagClosed, flags 0x{t.m_Flags:X}) ({r.Source})");
+                    LastTriggerText = $"setTrailClosed {Ent(r.Entity)} {r.Bool}: queued";
                     break;
                 }
                 case RequestKind.DeleteTrail:

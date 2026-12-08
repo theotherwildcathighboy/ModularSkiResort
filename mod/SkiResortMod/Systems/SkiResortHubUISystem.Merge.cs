@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
         private SkiMergeSystem m_Merge;
         private Entity m_MergeCardSelected, m_MergeCardBuilding;
         private int m_MergeCardTicks;
-        private int m_MergedRowsRevision = int.MinValue, m_MergedPushRevision;
+        private int m_MergedRowsRevision = int.MinValue, m_MergedPushRevision, m_MergedRowsTickFrame = -1;
         private readonly List<SkiResortAttractivenessSystem.MergedView> m_MergedViewScratch = new List<SkiResortAttractivenessSystem.MergedView>(4);
         private readonly List<MergedRow> m_MergedRows = new List<MergedRow>(4);
 
@@ -401,15 +401,21 @@ namespace SkiResortMod.Systems
         {
             bool active = m_Merged.active;
             if (active)
-            {
-                int revision = m_Attractiveness.MergedRevision;
-                if (revision != m_MergedRowsRevision || m_MergeCardTicks == MergeCardRefreshFrames)
-                {
-                    m_MergedRowsRevision = revision;
-                    RebuildMergedRows();
-                }
-            }
+                RefreshMergedRows();
             PushArray(m_MergedPush, active, m_MergedPushRevision, m_MergedRows.Count);
+        }
+
+        /// <summary>The merged rows, rebuilt when the merged views moved (or on the merge card's refresh tick for names and fees). Called
+        /// by `mergedLodges` and, contract 95, by `buildings` (its merged rows are these): the second call in one frame finds them current.</summary>
+        private void RefreshMergedRows()
+        {
+            int revision = m_Attractiveness.MergedRevision;
+            if (revision != m_MergedRowsRevision || (m_MergeCardTicks == MergeCardRefreshFrames && m_MergedRowsTickFrame != UnityEngine.Time.frameCount))
+            {
+                m_MergedRowsRevision = revision;
+                m_MergedRowsTickFrame = UnityEngine.Time.frameCount;
+                RebuildMergedRows();
+            }
         }
 
         private void RebuildMergedRows()

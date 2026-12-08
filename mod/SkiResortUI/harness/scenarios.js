@@ -59,12 +59,12 @@
 
   const SIGN = E(101), SIGN2 = E(102);
   const runs = [
-    { entity: E(201), name: "Ash Flat Meadow", kind: 0, bound: true, lengthM: 1420, dropM: 210, areaM2: 84000, sign: SIGN, ordinal: 1, customName: true, number: 1, band: 1, gradePct: 15, steepestPct: 22, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.0, bandValue: 1.0, sizeFactor: 1.1, typeFactor: 1.0, servedFactor: 1.0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 4, trailKind: 1, signsOff: false },
-    { entity: E(202), name: "Trail 2", kind: 1, bound: true, lengthM: 2180, dropM: 480, areaM2: 126000, sign: SIGN, ordinal: 2, customName: false, number: 0, band: 2, gradePct: 24, steepestPct: 38, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.6, bandValue: 1.4, sizeFactor: 1.3, typeFactor: 1.2, servedFactor: 1.0, gunSpacingM: 50, lightSpacingM: 0, paidSteps: 12, trailKind: 1, signsOff: false },
-    { entity: E(203), name: "North Face", kind: 3, bound: true, lengthM: 1760, dropM: 610, areaM2: 61000, sign: SIGN, ordinal: 3, customName: true, number: 3, band: 3, gradePct: 38, steepestPct: 55, approx: true, member: true, served: false, servedBy: NULL, valueFull: 1.9, bandValue: 1.8, sizeFactor: 1.0, typeFactor: 0.9, servedFactor: 0.5, gunSpacingM: -1, lightSpacingM: -1, paidSteps: 0, trailKind: 2, signsOff: true },
-    { entity: E(204), name: "Trail 4", kind: 2, bound: true, lengthM: 960, dropM: 140, areaM2: 38000, sign: SIGN, ordinal: 4, customName: false, number: 0, band: 1, gradePct: 11, steepestPct: 19, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.8, bandValue: 1.0, sizeFactor: 0.8, typeFactor: 1.1, servedFactor: 1.0, gunSpacingM: 90, lightSpacingM: 90, paidSteps: 28, trailKind: 0, signsOff: false },
-    { entity: E(205), name: "Cat Track", kind: 4, bound: true, lengthM: 2400, dropM: 90, areaM2: 24000, sign: SIGN, ordinal: 5, customName: false, number: 0, band: 0, gradePct: 4, steepestPct: 8, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.2, bandValue: 0.2, sizeFactor: 1.0, typeFactor: 0.5, servedFactor: 1.0, gunSpacingM: 60, lightSpacingM: 0, paidSteps: 0, trailKind: 3, signsOff: false },
-    { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, number: 0, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false },
+    { entity: E(201), name: "Ash Flat Meadow", kind: 0, bound: true, lengthM: 1420, dropM: 210, areaM2: 84000, sign: SIGN, ordinal: 1, customName: true, number: 1, band: 1, gradePct: 15, steepestPct: 22, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.0, bandValue: 1.0, sizeFactor: 1.1, typeFactor: 1.0, servedFactor: 1.0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 4, trailKind: 1, signsOff: false, closed: false },
+    { entity: E(202), name: "Trail 2", kind: 1, bound: true, lengthM: 2180, dropM: 480, areaM2: 126000, sign: SIGN, ordinal: 2, customName: false, number: 0, band: 2, gradePct: 24, steepestPct: 38, approx: false, member: true, served: true, servedBy: E(301), valueFull: 1.6, bandValue: 1.4, sizeFactor: 1.3, typeFactor: 1.2, servedFactor: 1.0, gunSpacingM: 50, lightSpacingM: 0, paidSteps: 12, trailKind: 1, signsOff: false, closed: false },
+    { entity: E(203), name: "North Face", kind: 3, bound: true, lengthM: 1760, dropM: 610, areaM2: 61000, sign: SIGN, ordinal: 3, customName: true, number: 3, band: 3, gradePct: 38, steepestPct: 55, approx: true, member: true, served: false, servedBy: NULL, valueFull: 1.9, bandValue: 1.8, sizeFactor: 1.0, typeFactor: 0.9, servedFactor: 0.5, gunSpacingM: -1, lightSpacingM: -1, paidSteps: 0, trailKind: 2, signsOff: true, closed: false },
+    { entity: E(204), name: "Trail 4", kind: 2, bound: true, lengthM: 960, dropM: 140, areaM2: 38000, sign: SIGN, ordinal: 4, customName: false, number: 0, band: 1, gradePct: 11, steepestPct: 19, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.8, bandValue: 1.0, sizeFactor: 0.8, typeFactor: 1.1, servedFactor: 1.0, gunSpacingM: 90, lightSpacingM: 90, paidSteps: 28, trailKind: 0, signsOff: false, closed: false },
+    { entity: E(205), name: "Cat Track", kind: 4, bound: true, lengthM: 2400, dropM: 90, areaM2: 24000, sign: SIGN, ordinal: 5, customName: false, number: 0, band: 0, gradePct: 4, steepestPct: 8, approx: false, member: true, served: true, servedBy: E(302), valueFull: 0.2, bandValue: 0.2, sizeFactor: 1.0, typeFactor: 0.5, servedFactor: 1.0, gunSpacingM: 60, lightSpacingM: 0, paidSteps: 0, trailKind: 3, signsOff: false, closed: false },
+    { entity: E(206), name: "Trail 6", kind: 0, bound: false, lengthM: 640, dropM: 95, areaM2: 19000, sign: NULL, ordinal: 6, customName: false, number: 0, band: -1, gradePct: 0, steepestPct: 0, approx: true, member: false, served: false, servedBy: NULL, valueFull: 0, bandValue: 0, sizeFactor: 0, typeFactor: 0, servedFactor: 0, gunSpacingM: 0, lightSpacingM: 0, paidSteps: 0, trailKind: 0, signsOff: false, closed: false },
   ];
   const runLive = [
     { entity: E(201), openState: 2, openFactor: 1.0, snowPct: 92, snowEstimated: false, valueNow: 1.0, costMonth: 4600, snowDepthCm: 180, gunWhy: 1, snowGap: 0, runEnd: 1, thinM: 0, thinCount: 0, icyM: 120, hazard: 0, hazardUntilMin: -1, hazardLevel: -1 },
@@ -386,6 +386,38 @@
     { sign: E(105), building: E(433), name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns", tier: 4, state: 0, monthly: 11500 },
     { sign: NULL, building: E(434), name: "Botanical Garden", tier: 1, state: 1, monthly: 0 },
   ];
+  // Contract 95 (r30 buildings): the Buildings view, every building of an area in C#'s order (BuildingRowRules.Compare): own lodges by entity,
+  // merged ones by name, the school, patrol huts then the HQ (one kind, by entity), the depot. The lodge entities are lodgeSeats' and
+  // lodgeParking's, so the folds join. Ash Flat: the Chalet (open), Eagle's Nest (over its seats: Full), the roadless Hut, City Park (too far:
+  // Not counted), Landhaus Dresden (merged, open), the school, two patrol huts (numbered; the second closed for the off-season), the HQ
+  // switched off, the depot. The big resort: six lodges (the 64 character name, the not-read-yet lodge switched off), its merged lodge, a
+  // school, a hut and a destroyed depot. Not linked: the Botanical Garden (merged, no area) and a patrol hut. Resort 2 has none.
+  const bRow = (sign, building, kind, item, o) => Object.assign({ sign, building, kind, item, number: 0, name: "", state: 0, tier: -1, merge: -1, monthly: 0 }, o);
+  const bMerged = (m, state) => bRow(m.sign, m.building, 4, "", { name: m.name, state, tier: m.tier, merge: m.state, monthly: m.monthly });
+  const buildings = [
+    bRow(SIGN, E(401), 0, "lodgeMid"),
+    bRow(SIGN, E(402), 0, "lodge", { name: "Eagle's Nest" }),
+    bRow(SIGN, E(403), 0, "lodgeHut"),
+    bMerged(mergedLodges[1], 4),
+    bMerged(mergedLodges[0], 0),
+    bRow(SIGN, E(441), 1, "school"),
+    bRow(SIGN, E(442), 2, "patrolHut", { number: 1 }),
+    bRow(SIGN, E(443), 2, "patrolHut", { number: 2, state: 1 }),
+    bRow(SIGN, E(444), 2, "patrolHQ", { state: 2 }),
+    bRow(SIGN, E(445), 3, "busDepot"),
+    bRow(E(105), E(411), 0, "lodgeGrand"),
+    bRow(E(105), E(412), 0, "lodgeMid", { number: 1 }),
+    bRow(E(105), E(413), 0, "lodge", { state: 2 }),
+    bRow(E(105), E(414), 0, "lodgeMid", { number: 2, name: "Grand Mountain Hospitality Warming Hut and Apres Ski Lounge Inns" }),
+    bRow(E(105), E(415), 0, "lodgeSummit"),
+    bRow(E(105), E(416), 0, "lodgeHut"),
+    bMerged(mergedLodges[2], 0),
+    bRow(E(105), E(451), 1, "school"),
+    bRow(E(105), E(452), 2, "patrolHut"),
+    bRow(E(105), E(453), 3, "busDepot", { state: 3 }),
+    bMerged(mergedLodges[3], 4),
+    bRow(NULL, E(461), 2, "patrolHut"),
+  ];
   const mergeCard = { shown: true, building: E(435), name: "Commercial Signature", area: "Ash Flat", tier: -1, allowedMask: 15, refusal: 0, state: 6,
     outcome: 0, charge: [180000, 120000, 410000, 640000, 0], monthly: [1800, 1200, 4200, 6100, 0], near: true, geometry: true, reachM: 800, affordMask: 31 };
   const snowCardHidden = { shown: false, report: Object.assign({}, snowReport, { known: false }) };
@@ -432,9 +464,9 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 93, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 95, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
-    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats,
+    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "" }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
@@ -851,7 +883,16 @@
     ] };
   window.SkiScenarios["Trail map open, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
     selectedResort: SIGN, runs, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }), mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapOpen });
-  window.SkiScenarios["Trail map open, European grading, Ash Flat (runs, lifts, problems)"] = Object.assign({}, base, { hubOpen: true, resorts,
+  // r29 objectactions (contract 94): Trail 2 closed by the player (RunRow.closed). Its row reads Closed (the ring, the row dimmed, the
+  // tooltip's Closed line), its detail's Closed check is on, and the map draws it hollow (C# sends openState Closed for a player-closed trail).
+  const closedRuns = runs.map((r) => (r.entity.index === 202 ? Object.assign({}, r, { closed: true }) : r));
+  window.SkiScenarios["Ash Flat, no tool on, a closed trail"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs: closedRuns, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }) });
+  window.SkiScenarios["Trail map open, Ash Flat, a closed trail"] = Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2],
+    selectedResort: SIGN, runs: closedRuns, runLive, lifts, problems, history, build: buildItems({ built: ["school"] }),
+    mergeCard: Object.assign({}, mergeCard, { shown: false }),
+    trailMap: Object.assign({}, trailMapOpen, { trails: trailMapOpen.trails.map((t) => (t.entity.index === 202 ? Object.assign({}, t, { openState: 0 }) : t)) }) });
+  window.SkiScenarios["Trail map open, European grading, Ash Flat (runs, lifts, problems)"] =Object.assign({}, base, { hubOpen: true, resorts,
     resortLive: [live, live2], selectedResort: SIGN, runs, runLive, lifts, problems, history, gradeScheme: 1, build: buildItems({ built: ["school"] }),
     mergeCard: Object.assign({}, mergeCard, { shown: false }), trailMap: trailMapOpen });
   // T328: the relief image fails (a 404 here, a live:// error in the game): the map draws its cells, never a blank map.
@@ -1149,6 +1190,13 @@
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
+    // r30 buildings (contract 95): an area with no building (Resort 2), the Not linked view (a merged building and a patrol hut in no area),
+    // and no building anywhere. Only "buildings none" starts with the main scenario's name (the layout check runs it). The other two are for
+    // the shots: with Resort 2 or Not linked picked, the check finds text cut outside the Buildings view (the build status line hint, the
+    // History gap value at 1.25), found in r30 and left to their owners (r30 REPORT.md).
+    S["Buildings view: empty area (Resort 2)"] = ashWith({ selectedResort: SIGN2 });
+    S["Buildings view: Not linked"] = ashWith({ selectedResort: NULL });
+    S["Ash Flat (runs, lifts, problems), buildings none"] = ashWith({ buildings: [] });
     // r26 hubtext: the fence tile with a price per km (the sample price is invented; the shipped fence is free)
     S["r26 dock: fence, priced"] = ashWith({ build: buildItems({ active: "safetyFence", built: ["school"], fencePriced: true }) });
     // r25 + r24: the Safety family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)

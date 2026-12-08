@@ -60,8 +60,9 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
   const { row, live, liftName, t, gating } = p;
   const rated = row.band >= 0;
   let openLine: string | JSX.Element | null = null;
-  // r15 (slot 9 note): a trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why
-  const shut = !!live && live.hazard !== RUN_HAZARD.None;
+  // r15 (slot 9 note): a trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
+  // Contract 94 (r29): so does a trail the player closed (RunRow.closed), with the Closed line below
+  const shut = (!!live && live.hazard !== RUN_HAZARD.None) || !!row.closed;
   if (!row.bound) openLine = t(HUB_LOC.runOpenNone);
   else if (!gating) openLine = t(HUB_LOC.runOpenGating);
   else if (live && live.snowEstimated) {
@@ -132,6 +133,7 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         name,
         `${typeName} · ${t(bandEntry(row.band, gradeScheme$.value, row.gradePct))}`,
         openLine,
+        !!row.closed && t(HUB_LOC.trailClosed),
         ...hazardLines,
         gapLine,
         thinLine,
@@ -221,7 +223,8 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
   const name = trailLabel(row.number, row.name || typeName);   // contract 87 (T355a): "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
-  const state = live ? live.openState : OPEN_STATE.None;
+  // Contract 94 (r29): a trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
+  const state = row.closed ? OPEN_STATE.Closed : live ? live.openState : OPEN_STATE.None;
   const hazard = live ? live.hazard : RUN_HAZARD.None;
   const loc = useLocalization();
   const twelve = !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;   // TimeFormat.TwelveHours (TodayCard's rule)
@@ -282,6 +285,7 @@ function sameRunRow(a: RunRow, b: RunRow): boolean {
     a.valueFull === b.valueFull && a.bandValue === b.bandValue && a.sizeFactor === b.sizeFactor &&
     a.typeFactor === b.typeFactor && a.servedFactor === b.servedFactor &&
     a.gunSpacingM === b.gunSpacingM && a.lightSpacingM === b.lightSpacingM && a.trailKind === b.trailKind && a.signsOff === b.signsOff &&
+    a.closed === b.closed &&   // contract 94 (r29)
     a.paidSteps === b.paidSteps &&   // wave 3 (T7 found it): the paid-once lines read it
     a.entity?.index === b.entity?.index && a.entity?.version === b.entity?.version;
 }

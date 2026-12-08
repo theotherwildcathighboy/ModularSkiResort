@@ -1,0 +1,177 @@
+// BuildingRowTests (r30 buildings, contract 95): BuildingRowRules, the hub's `buildings` rows.
+//   * Shape: every row kind (own lodge, school, patrol, depot, merged; linked and Not linked) writes the same ten properties in the same
+//     order under one TypeBegin name (the Gameface one-shape rule, DECISIONS 578), and the payload passes HubWriterSlot's shape check.
+//   * State: OwnState and MergedState against literal tables (every MergeRules.State, an unknown number).
+//   * Order and numbers: Compare (area rank, kind order, merged by name, entity) and NumberServices (per area and item, two or more).
+
+using System;
+using System.Collections.Generic;
+using Colossal.UI.Binding;
+using SkiResortMod.Systems;
+
+namespace BindingBatch
+{
+    internal static class BuildingRowTests
+    {
+        private const string Shape = ".sign=.building=.kind=.item=.number=.name=.state=.tier=.merge=.monthly=";
+
+        private static EntityRef E(int i) => new EntityRef(i, 1);
+
+        private static BuildingRowRules.Row Own(EntityRef sign, int building, BuildingKind kind, string item, int rank,
+            BuildingState state = BuildingState.Open, string name = null, int number = 0)
+        {
+            return new BuildingRowRules.Row
+            {
+                Sign = sign, Building = E(building), Kind = kind, Item = item, Number = number, RawName = name, Name = name, State = state,
+                Tier = -1, Merge = -1, Monthly = 0, Rank = rank,
+            };
+        }
+
+        private static BuildingRowRules.Row Merged(EntityRef sign, int building, string name, int tier, MergeRules.State merge, int monthly, int rank)
+        {
+            return new BuildingRowRules.Row
+            {
+                Sign = sign, Building = E(building), Kind = BuildingKind.Merged, Item = "", Number = 0, Name = name,
+                State = BuildingRowRules.MergedState((int)merge, false), Tier = tier, Merge = (int)merge, Monthly = monthly, Rank = rank,
+            };
+        }
+
+        private static void WriteEntity(IJsonWriter w, EntityRef e)
+        {
+            w.TypeBegin("Unity.Entities.Entity");
+            w.PropertyName("index");
+            w.Write(e.Index);
+            w.PropertyName("version");
+            w.Write(e.Version);
+            w.TypeEnd();
+        }
+
+        /// <summary>The property names of each SkiResortMod.BuildingRow object in a wire, in order.</summary>
+        private static List<string> RowShapes(string wire)
+        {
+            var shapes = new List<string>();
+            const string Begin = "T(SkiResortMod.BuildingRow)";
+            int at = 0;
+            while ((at = wire.IndexOf(Begin, at, StringComparison.Ordinal)) >= 0)
+            {
+                at += Begin.Length;
+                int depth = 0;
+                var props = new System.Text.StringBuilder();
+                for (int i = at; i < wire.Length; i++)
+                {
+                    if (wire[i] == 'T' && i + 1 < wire.Length && wire[i + 1] == '(')
+                        depth++;
+                    else if (wire[i] == 't' && i + 1 < wire.Length && wire[i + 1] == ';')
+                    {
+                        if (depth == 0)
+                            break;
+                        depth--;
+                    }
+                    else if (wire[i] == '.' && depth == 0)
+                    {
+                        int eq = wire.IndexOf('=', i);
+                        props.Append(wire, i, eq - i + 1);
+                        i = eq;
+                    }
+                }
+                shapes.Add(props.ToString());
+            }
+            return shapes;
+        }
+
+        internal static void Run(Func<bool, string, string, bool> check)
+        {
+            const string W = "building rows";
+            EntityRef ash = E(101), big = E(105), none = default;
+
+            // ---- state tables (literal)
+            check(BuildingRowRules.OwnState(true, true, false, false) == BuildingState.Open, W, "on -> Open");
+            check(BuildingRowRules.OwnState(true, false, false, true) == BuildingState.Closed, W, "off, closed by the resort -> Closed");
+            check(BuildingRowRules.OwnState(true, false, false, false) == BuildingState.Off, W, "off by the player -> Off");
+            check(BuildingRowRules.OwnState(true, true, true, false) == BuildingState.Destroyed, W, "destroyed wins over on");
+            check(BuildingRowRules.OwnState(false, false, true, true) == BuildingState.Destroyed, W, "destroyed with no Building data");
+            check(BuildingRowRules.OwnState(false, true, false, true) == BuildingState.Off, W, "no Building data -> Off (runs nothing)");
+            BuildingState[] mergedOpen = { BuildingState.Open, BuildingState.NotCounted, BuildingState.NotCounted, BuildingState.NotCounted,
+                BuildingState.Off, BuildingState.Destroyed, BuildingState.NotCounted };
+            for (int s = 0; s <= 6; s++)
+                check(BuildingRowRules.MergedState(s, false) == mergedOpen[s], W, "MergedState(" + (MergeRules.State)s + ") = " + BuildingRowRules.MergedState(s, false));
+            check(BuildingRowRules.MergedState((int)MergeRules.State.Inactive, true) == BuildingState.Closed, W, "merged Inactive closed by the resort -> Closed");
+            check(BuildingRowRules.MergedState((int)MergeRules.State.Counted, true) == BuildingState.Open, W, "merged Counted stays Open whatever the resort");
+            check(BuildingRowRules.MergedState(99, false) == BuildingState.NotCounted, W, "an unknown merge state reads NotCounted");
+            check((int)BuildingKind.Merged == 4 && (int)BuildingState.NotCounted == 4, W, "enum literals (bindings.ts BUILDING_KIND / BUILDING_STATE, gate R17)");
+
+            // ---- order and numbers: a shuffled list of every kind in two areas and Not linked
+            var rows = new List<BuildingRowRules.Row>
+            {
+                Own(none, 461, BuildingKind.Patrol, "patrolHut", int.MaxValue),
+                Own(ash, 445, BuildingKind.Depot, "busDepot", 0),
+                Own(ash, 443, BuildingKind.Patrol, "patrolHut", 0, BuildingState.Closed),
+                Merged(ash, 431, "Landhaus Dresden", 2, MergeRules.State.Counted, 4200, 0),
+                Own(big, 452, BuildingKind.Patrol, "patrolHut", 1),
+                Own(ash, 444, BuildingKind.Patrol, "patrolHQ", 0, BuildingState.Off),
+                Own(ash, 402, BuildingKind.Lodge, "lodge", 0, name: "Eagle's Nest"),
+                Merged(ash, 432, "City Park", 0, MergeRules.State.TooFar, 0, 0),
+                Own(ash, 442, BuildingKind.Patrol, "patrolHut", 0),
+                Own(ash, 441, BuildingKind.School, "school", 0),
+                Own(big, 412, BuildingKind.Lodge, "lodgeMid", 1, number: 1),
+                Own(ash, 401, BuildingKind.Lodge, "lodgeMid", 0),
+                Merged(none, 434, "Botanical Garden", 1, MergeRules.State.NoArea, 0, int.MaxValue),
+                Own(big, 451, BuildingKind.School, "school", 1),
+            };
+            rows.Sort(BuildingRowRules.Compare);
+            BuildingRowRules.NumberServices(rows);
+            var order = new List<int>();
+            foreach (var r in rows)
+                order.Add(r.Building.Index);
+            string got = string.Join(",", order);
+            check(got == "401,402,432,431,441,442,443,444,445,412,451,452,434,461", W,
+                "order: rank, then lodges, merged by name, school, patrol (huts and HQ by entity), depot; Not linked last: " + got);
+            var numbers = new List<string>();
+            foreach (var r in rows)
+                numbers.Add(r.Building.Index + ":" + r.Number);
+            got = string.Join(",", numbers);
+            check(got == "401:0,402:0,432:0,431:0,441:0,442:1,443:2,444:0,445:0,412:1,451:0,452:0,434:0,461:0", W,
+                "numbers: two Ash Flat huts 1 and 2, the HQ and the lone school / depot / big hut none, the saved lodge number kept: " + got);
+            var twice = new List<BuildingRowRules.Row>(rows);
+            BuildingRowRules.NumberServices(twice);
+            bool same = true;
+            for (int i = 0; i < rows.Count; i++)
+                same &= rows[i].SameAs(twice[i]);
+            check(same, W, "NumberServices is idempotent (a refresh with nothing changed keeps every row SameAs)");
+            var renamed = rows[0];
+            renamed.Name = "Chalet";
+            check(!renamed.SameAs(rows[0]), W, "SameAs sees a name change");
+            var ranked = rows[0];
+            ranked.Rank = 3;
+            check(!ranked.SameAs(rows[0]), W, "SameAs sees a rank change (the area order moved)");
+
+            // ---- shape: every kind, one shape, the guard's shape check passes
+            var wire = new WireWriter();
+            BuildingRowRules.Write(wire, rows, WriteEntity);
+            string text = wire.Wire.ToString();
+            List<string> shapes = RowShapes(text);
+            check(shapes.Count == rows.Count, W, "one object per row: " + shapes.Count + " of " + rows.Count);
+            bool oneShape = true;
+            foreach (string s in shapes)
+                oneShape &= s == Shape;
+            check(oneShape, W, "every row kind writes the ten properties in order: " + string.Join(" | ", new HashSet<string>(shapes)));
+            check(text.StartsWith("A" + rows.Count + "(", StringComparison.Ordinal) && text.EndsWith("a;", StringComparison.Ordinal), W, "one array of the rows");
+            check(text.Contains(".item=s\"\";.number=i0;.name=s\"City Park\";.state=i4;.tier=i0;.merge=i2;.monthly=i0;"), W,
+                "a merged row writes item \"\", its name, NotCounted, its tier and merge state");
+            check(text.Contains(".kind=i0;.item=s\"lodgeMid\";.number=i0;.name=s\"\";.state=i0;.tier=i-1;.merge=i-1;.monthly=i0;"), W,
+                "an own lodge with no custom name writes name \"\" (never null), tier and merge -1");
+            check(text.Contains(".kind=i2;.item=s\"patrolHut\";.number=i2;.name=s\"\";.state=i1;"), W, "the closed second hut");
+
+            var slot = new HubWriterSlot();
+            var shapesSeen = new Dictionary<string, ulong>();
+            bool ok = slot.Write(new WireWriter(), w => BuildingRowRules.Write(w, rows, WriteEntity), shapesSeen, out string problem, out _);
+            check(ok && problem == null, W, "HubWriterSlot passes the payload of every kind (" + problem + ")");
+            ok = slot.Write(new WireWriter(), w => BuildingRowRules.Write(w, new List<BuildingRowRules.Row>(), WriteEntity), shapesSeen, out problem, out _);
+            check(ok && problem == null, W, "an empty list passes (" + problem + ")");
+            var nullName = new List<BuildingRowRules.Row> { Own(ash, 401, BuildingKind.Lodge, null, 0) };
+            var nw = new WireWriter();
+            BuildingRowRules.Write(nw, nullName, WriteEntity);
+            check(nw.Wire.ToString().Contains(".item=s\"\";") && !nw.Wire.ToString().Contains("null;"), W, "a null item or name writes \"\", never null");
+        }
+    }
+}
