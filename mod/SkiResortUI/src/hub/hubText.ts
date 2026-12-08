@@ -1488,8 +1488,8 @@ export const HUB_FMT = {
   todayEventStormOver: ["SkiResort.Hub.TODAY_EVENT[StormOver]", "{NAME} open again: storm over"],
   /* r23/hub (contract 92): the cut-off state line with the street, the slide's roads, the evening sweep */
   skiDaysCutOff: ["SkiResort.Hub.SKI_DAYS[CutOff]", "Cut off: avalanche debris on {ROAD}"],
-  todayEventRoadDebris: ["SkiResort.Hub.TODAY_EVENT[RoadDebris]", "Debris on {NAME}: cars slowed until plowed"],
-  todayEventRoadDebrisMore: ["SkiResort.Hub.TODAY_EVENT[RoadDebrisMore]", "Debris on {N} roads: cars slowed until plowed"],
+  todayEventRoadDebris: ["SkiResort.Hub.TODAY_EVENT[RoadDebris]", "Debris on {NAME}: cars slowed until cleared"],
+  todayEventRoadDebrisMore: ["SkiResort.Hub.TODAY_EVENT[RoadDebrisMore]", "Debris on {N} roads: cars slowed until cleared"],
   todayEventRoadClear: ["SkiResort.Hub.TODAY_EVENT[RoadClear]", "Avalanche debris cleared from {NAME}"],
   todayEventRoadClearMore: ["SkiResort.Hub.TODAY_EVENT[RoadClearMore]", "Avalanche debris cleared from {N} roads"],
   todayEventSweep: ["SkiResort.Hub.TODAY_EVENT[Sweep]", "Evening sweep: {N} of {TOTAL} trails swept"],

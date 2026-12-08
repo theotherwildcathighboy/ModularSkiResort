@@ -18,7 +18,7 @@ Decompile baseline `Game.dll` 1.7.0f1 (`tools/decompile/1.7.0f1`). Pure rule: `D
 - The leave event disables `AreaVisitor` (:210-211).
 - Our ski-day claim writes `Leisure.m_TargetAgent` and `TripNeeded`. It never starts a district visit.
   So it has no `AreaVisitor` and pays no district fee.
-- Unverified (no DLC copy, game slot reserved): `GetLeisureDistrict` (:999-1014) first looks at the PROVIDER's `CurrentOverlayDistrict`.
+- Unverified (the owner has the DLC, so a bridge test can settle it): `GetLeisureDistrict` (:999-1014) first looks at the PROVIDER's `CurrentOverlayDistrict`.
   An event whose provider is a lodge inside a district could charge the fee without a visit.
   The first bridge step reads this: the Leisure fee line must grow only for guests who came through the district (B5-REPORT).
 
