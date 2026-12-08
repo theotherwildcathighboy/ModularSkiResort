@@ -1007,13 +1007,50 @@ const R25DOCK = [];
     ["lift-towers", "lift tool, towers"], ["lift-base", "lift tool, base station"], ["lodge", "vanilla lodge"], ["school", "vanilla school"],
     ["fence", "fence"], ["trail-unbound", "trail, keys unbound"], ["shed", "snow shed 24 m"]];
   for (const [h, tag] of [[1080, "1080"], [2160, "2160"]]) {
-    for (const [i, fam] of ["chairlift", "trails", "lodges", "services", "hazards"].entries()) {
+    for (const [i, fam] of ["lifts", "trails", "lodges", "services", "safety"].entries()) {   // r28: the five families
       R25DOCK.push([`r25-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 0, tab: fam }]);
     }
     DOCKS.forEach(([name, sc], i) => {
       R25DOCK.push([`r25-${String(i + 10)}-dock-${name}-${tag}`, h, { scenario: `r25 dock: ${sc}`, view: 0 }]);
     });
   }
+}
+
+// r28/families (DECISIONS 820, 821): the five families in one row, the Lifts family's Type row (a station: free; the lift tool before its
+// base: free; a line drawn: locked; the key-opened tool: no chip lit), the Safety family, Lodges with the Merge tile and the overlay armed (the
+// dock and the status line's legend), the Merge tile's tooltip, the bowl mode (no Bowl tile), the area list with New ski area (and its lock).
+// 1080, 2160 and 1080 at text scale 1.25. `--list=r28families` picks this list.
+// r27 tooltip sweep: before / after shots of the three views whose text shrank most (Attraction, Trails, Finances), each plain and with a
+// shortened tooltip. 1080 only (the dock's Slope colors tip sits off the harness viewport, so it has no shot). `--list=r27tips` picks this list.
+const R27TIPS = [
+  ["r27-01-attraction-1080", 1080, { scenario: ASH, view: 0 }],
+  ["r27-02-attraction-terrain-tip-1080", 1080, { scenario: ASH, view: 0, hover: "Trails, lifts and school", whole: true }],
+  ["r27-03-attraction-lifts-tile-tip-1080", 1080, { scenario: ASH, view: 0, hoverSel: '.h-panel [class*="sr-tile_"]', hoverIdx: 2, whole: true }],
+  ["r27-04-trails-planner-1080", 1080, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
+  ["r27-05-trails-planner-build-tip-1080", 1080, { scenario: "Resort Planner plan, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs", hover: "Build", whole: true }],
+  ["r27-06-finances-1080", 1080, { scenario: ASH, view: 4 }],
+  ["r27-07-finances-net-tip-1080", 1080, { scenario: ASH, view: 4, hover: "Net", whole: true }],
+];
+
+const R28FAMILIES = [];
+for (const [h, tag, fs] of [[1080, "1080", 1], [2160, "2160", 1], [1080, "1080-fs125", 1.25]]) {
+  ["lifts", "trails", "lodges", "services", "safety"].forEach((fam, i) =>
+    R28FAMILIES.push([`r28-0${i + 1}-family-${fam}-${tag}`, h, { scenario: ASH, view: 0, tab: fam, fs }]));
+  R28FAMILIES.push(
+    [`r28-10-lifts-type-line-base-${tag}`, h, { scenario: "r25 dock: lift tool, base station", view: 0, fs }],
+    [`r28-11-lifts-type-line-locked-${tag}`, h, { scenario: "r25 dock: lift tool, towers", view: 0, fs }],
+    [`r28-12-lifts-type-top-station-${tag}`, h, { scenario: "r28 dock: gondola top station", view: 0, fs }],
+    [`r28-13-lifts-type-key-no-type-${tag}`, h, { scenario: "r28 dock: lift tool by its key, no type yet", view: 0, fs }],
+    [`r28-14-lifts-type-key-line-drawn-${tag}`, h, { scenario: "r28 dock: lift tool by its key, line drawn", view: 0, fs }],
+    [`r28-20-safety-shed-${tag}`, h, { scenario: "r25 dock: snow shed 24 m", view: 0, fs }],
+    [`r28-30-lodges-merge-armed-${tag}`, h, { scenario: "Ash Flat, merge overlay armed", view: 0, fs }],
+    [`r28-31-lodges-merge-no-geometry-${tag}`, h, { scenario: "Ash Flat, merge overlay armed no geometry", view: 0, fs }],
+    [`r28-32-lodges-merge-tip-${tag}`, h, { scenario: ASH, view: 0, tab: "lodges", hover: "Merge", fs }],
+    [`r28-40-trails-bowl-mode-${tag}`, h, { scenario: "r25 dock: bowl", view: 0, fs }],
+    [`r28-50-area-list-new-${tag}`, h, { scenario: ASH, view: 0, areas: 1, fs }],
+    [`r28-51-area-list-new-tip-${tag}`, h, { scenario: ASH, view: 0, areas: 1, hover: "New ski area", fs }],
+    [`r28-52-area-list-sign-locked-${tag}`, h, { scenario: "r28: sign locked", view: 0, areas: 1, fs }],
+  );
 }
 
 // r26/hubtext: the fence tile's dock and tooltip, free (as shipped) and with a sample price per km. `--list=r26hubtext` picks this list.
@@ -1302,7 +1339,7 @@ async function main() {
     const b = browsers[0];
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
-        process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
+        process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);
       return 0;
     }
     if (process.argv.includes("--map-fixtures")) {

@@ -343,8 +343,8 @@ namespace SkiResortMod.Systems
             m_DelArmed = Entity.Null;
             m_DelRingsFrame = int.MinValue;
             m_DragIndex = m_HoverPoint = -1;
-            Say($"Grade [delete]: delete mode {(on ? "ON" : "off")} ({why}){(on ? " — click a cat track twice to delete it" : string.Empty)}",
-                on ? GradeMsg.Of("DEL_ON") : GradeMsg.Of("DEL_OFF"));
+            // r27 tooltip sweep: no notice, the prompt line names Delete mode while it is on
+            Say($"Grade [delete]: delete mode {(on ? "ON" : "off")} ({why}){(on ? " — click a cat track twice to delete it" : string.Empty)}");
             return true;
         }
 
@@ -546,7 +546,7 @@ namespace SkiResortMod.Systems
             {
                 case GradeDeleteClick.Arm:
                     m_DelArmed = m_DelTracks[m_DelHover];
-                    Say($"Grade [delete]: cat track {Describe(m_DelArmed)} selected — click it again to delete", GradeMsg.Of("DEL_ARM"));
+                    Say($"Grade [delete]: cat track {Describe(m_DelArmed)} selected — click it again to delete");   // PROMPT_DEL_ARMED says it
                     return;
                 case GradeDeleteClick.Disarm:
                     Say($"Grade [delete]: cat track {Describe(m_DelArmed)} deselected (click off the track)");

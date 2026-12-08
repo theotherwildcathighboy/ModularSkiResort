@@ -50,7 +50,8 @@ namespace SkiResortMod.Systems
                     m_LoggedPrompt = promptKey;
                     Mod.Log.Info($"Grade [tooltip]: step {m_Tool.Step} — prompt {promptKey}");
                 }
-                Show(m_Prompt, ref m_LastPrompt, GradeMsg.Of(promptKey));
+                if (promptKey != null)
+                    Show(m_Prompt, ref m_LastPrompt, GradeMsg.Of(promptKey));
                 string modeKey = m_Tool.DeleteMode ? null : m_Tool.ModeKey;   // the Ski way names itself under the step hint (T194)
                 if (modeKey != null)
                     Show(m_Mode, ref m_LastMode, GradeMsg.Of(modeKey));

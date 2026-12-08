@@ -5,11 +5,12 @@
  * - The dock takes the tile row's place and height while a tool runs: the active tile at the left (a click stops the tool), a hairline, then
  *   DOCK_ROWS rows of labeled cells (label left, control right; hubRules.dockLayout). Cells past two rows go to a second page behind the
  *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls (T114).
- * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, a vanilla tool's facts). Each control is a cs2/ui
+ * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, a vanilla tool's facts; the merge overlay has none).
+ *   r28: a lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
  *   Button with focusKey={FOCUS_DISABLED} (rule R15) in its own Tip (one focusable child per vanilla Tooltip).
  * - The key hints: the tool's mouse and keys (hubRules.toolKeyHints) with the player's own chords (C# keyHints, contract 93). An unbound
  *   action has no hint; the hub never prints a default.
- * - The view toggles (Slope colors, Mergeable buildings) at the status row's end, in every state.
+ * - The view toggle (Slope colors) at the status row's end, in every state. r28: Mergeable buildings is the Lodges family's Merge tile.
  */
 import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
@@ -18,13 +19,14 @@ import { Unit } from "cs2/l10n";
 import { GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, PARK_PICKS, clampGladeLevel, hubTriggers } from "../bindings";
 import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, QuickRunsState } from "../bindings";
 import type { Translate } from "../l10n";
-import { BUILD_ITEMS } from "./buildItems";
+import { BUILD_ITEMS, buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
-import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, dockLayout } from "./hubRules";
+import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, dockLayout, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
-import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, gladeLevelEntry } from "./hubText";
+import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry } from "./hubText";
 import { CheckBox, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { IconText } from "./iconText";
 import { PARK_GLYPH, TOOL_GLYPH } from "./hubIcons";
 import { STEP_TEXT, STEP_TIP, plannerNow } from "./QuickRunsControls";
 import { PARK_FEATURE_TEXT } from "./RunPropControls";
@@ -55,7 +57,7 @@ export interface DockInfo {
   slope: boolean;
   /** The European run grading is in use (the Slope colors tip). */
   eu: boolean;
-  /** A Welcome Sign exists: the merge overlay can arm (C# refuses without one). */
+  /** A Welcome Sign exists: the merge overlay can arm (C# refuses without one). The Lodges family's Merge tile (r28). */
   mergeTile: boolean;
   mergeOverlay: MergeOverlayState | null;
 }
@@ -220,11 +222,33 @@ export function liftStepIndex(state: string): number {
   return state === "PickBase" || state === "" ? 0 : state === "PickTop" ? 1 : 2;
 }
 
-function liftCells(line: LiftLineState, active: OrderedBuildItem | null, t: Translate): DockCell[] {
+/** r28 (DECISIONS 820): the Type row of a lift station or line. `types` = the same role (base, top or line) in each complete lift type, in
+ *  LIFT_TYPE_IDS order (BuildStrip). A chip starts that type's item; the lit one does nothing (a launch of the active item would stop the
+ *  tool). Locked while a line is drawn: the type follows the base station, and a change would drop the line. The lift tool opened by its key
+ *  (no lit tile) lights no chip: C# takes the type from the first station. */
+function typeCell(types: readonly OrderedBuildItem[], activeId: string | null, locked: boolean, t: Translate): DockCell | null {
+  if (types.length < 2) return null;
+  return {
+    key: "type", label: t(HUB_LOC.dockType), wide: true,
+    control: (
+      <Seg items={types.map((s) => {
+        const type = buildMeta(s.id)?.liftType ?? "";
+        const on = s.id === activeId;
+        return { key: s.id, label: LIFT_TYPE[type] ? t(LIFT_TYPE[type]) : type, on, disabled: locked && !on,
+          onSelect: () => { if (!on) hubTriggers.launch(s.id); } };
+      })} />
+    ),
+  };
+}
+
+function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   const steps = [
     { key: "base", label: t(BUILD_LABEL.base) }, { key: "top", label: t(BUILD_LABEL.top) }, { key: "towers", label: t(HUB_LOC.dockTowers) },
   ];
-  const cells: DockCell[] = [{ key: "step", label: t(HUB_LOC.dockStep), wide: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> }];
+  const cells: DockCell[] = [];
+  const type = typeCell(types, active ? active.id : null, liftTypeLocked(line.active, line.state), t);
+  if (type) cells.push(type);
+  cells.push({ key: "step", label: t(HUB_LOC.dockStep), wide: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> });
   // The lift costs read "<money> per km of line": one cell each over the whole row.
   if (active) for (const f of costFacts(active, t)) cells.push({ key: "f" + cells.length, label: f.label, wide: true, fact: true, control: <Fact>{f.value}</Fact> });
   return cells;
@@ -234,6 +258,11 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, t: Tran
  *  shed adds the width choice: its siblings in the family, one chip each (a click starts that shed). */
 function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   const cells: DockCell[] = [];
+  // r28: a lift station's siblings are its role in the other lift types (BuildStrip): the Type row
+  if (kindOf(active.id) === "station") {
+    const type = typeCell(siblings, active.id, false, t);
+    if (type) cells.push(type);
+  }
   const shed = siblings.length > 1 && BUILD_ITEMS.some((m) => m.id === active.id && m.kind === "shed");
   if (shed) {
     cells.push({ key: "width", label: t(HUB_LOC.dockWidth), wide: true, control: (
@@ -252,8 +281,8 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
   return cells;
 }
 
-/** The cells of the engaged tool. `active` = the lit build tile (null for the tree tool and the planner), `siblings` = its family's tiles
- *  of the same kind (the shed widths). */
+/** The cells of the engaged tool. `active` = the lit build tile (null for the tree tool and the planner), `siblings` = its alternatives:
+ *  the shed widths, or (r28) a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
 export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBuildItem | null, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   switch (tool) {
     case "trail": return d ? trailCells(d.draw, t) : [];
@@ -262,7 +291,8 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
     case "catTrack": return d ? catTrackCells(d.catDelete, d.skiWay, t) : [];
     case "trees": return d ? treeCells(d.glade, t) : [];
     case "planner": return d ? plannerCells(d.quick, t) : [];
-    case "liftLine": return d ? liftCells(d.liftLine, active, t) : active ? vanillaCells(active, [], t) : [];
+    case "liftLine": return d ? liftCells(d.liftLine, active, siblings, t) : active ? vanillaCells(active, [], t) : [];
+    case "merge": return [];   // r28: the status line carries the overlay's legend, the Merge tile's tooltip its facts
     default: return active ? vanillaCells(active, siblings, t) : [];
   }
 }
@@ -327,28 +357,17 @@ export function KeyHintsView({ hints, t }: { hints: readonly KeyHint[]; t: Trans
 
 /* ---- the view toggles ---------------------------------------------------------------------------------------------------------- */
 
-/** Slope colors (contract 60: C# owns the option; its key and the Options page change it too) and Mergeable buildings (contract 37: arms
- *  the merge overlay; C# refuses without a Welcome Sign). Views, not tools: a family close leaves them as they are. */
+/** Slope colors (contract 60: C# owns the option; its key and the Options page change it too). A view, not a tool: a family close leaves it as
+ *  it is. r28: the Mergeable buildings toggle left the status line; the Lodges family's Merge tile arms the overlay (BuildStrip). */
 export function ViewToggles({ d, t }: { d: DockInfo; t: Translate }): JSX.Element {
-  const merge = !!d.mergeOverlay?.armed;
-  const noGeometry = merge && d.mergeOverlay?.geometry === false;
   return (
     <div className={styles.viewToggles}>
       <div className={styles.toolCell} data-tool="slope">
-        <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), t(d.eu ? HUB_LOC.slopeOverlayTipEu : HUB_LOC.slopeOverlayTip),
+        <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), d.eu ? t(HUB_LOC.slopeOverlayTipEu) : <IconText key="bands" entry={HUB_LOC.slopeOverlayTip} />,
           d.keys.slope !== "" && <LocText key="key" entry={HUB_FMT.dockKey} args={{ KEY: d.keys.slope }} />]} />} up>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.toolButton, d.slope && styles.toolButtonOn) }} selected={d.slope}
             onSelect={() => hubTriggers.setSlopeOverlay(!d.slope)}>
             <Glyph src={TOOL_GLYPH.slope} className={styles.toolGlyph} />
-          </Button>
-        </Tip>
-      </div>
-      <div className={cx(styles.toolCell, styles.viewToggleNext)} data-tool="merge">
-        <Tip tip={<TipLines lines={[t(HUB_LOC.mergeOverlay), t(HUB_LOC.mergeTileFact), merge && !noGeometry && t(HUB_LOC.mergeTileArmed),
-          noGeometry && <LocText key="warn" entry={HUB_FMT.mergeWarnNoGeometry} args={{ M: numArg(d.mergeOverlay?.reachM ?? 0, Unit.Length) }} />]} />} up>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.toolButton, merge && styles.toolButtonOn, !d.mergeTile && !merge && styles.toolButtonOff) }}
-            selected={merge} disabled={!d.mergeTile && !merge} onSelect={() => hubTriggers.armMergeOverlay(!merge)}>
-            <Glyph src={TOOL_GLYPH.merge} className={styles.toolGlyph} />
           </Button>
         </Tip>
       </div>

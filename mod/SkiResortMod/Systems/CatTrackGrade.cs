@@ -1350,11 +1350,12 @@ namespace SkiResortMod.Systems
             return undoDepth > 0 ? GradeBack.UndoEdit : GradeBack.CloseTool;
         }
 
-        /// <summary>The step hint: always a non-empty line naming what the next click does in this step.</summary>
+        /// <summary>The step hint: a line naming what the next click does in this step. Null while a point is dragged (r27 tooltip sweep:
+        /// releasing a drag is standard).</summary>
         public static string PromptKey(GradeStep step, bool dragging)
         {
             if (dragging)
-                return "PROMPT_DRAG";
+                return null;
             switch (step)
             {
                 case GradeStep.Empty:

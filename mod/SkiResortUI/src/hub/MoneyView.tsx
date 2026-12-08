@@ -188,8 +188,8 @@ function RunsRow({ l, feats, samples, t }: { l: ResortLive | null; feats: RunFea
 }
 
 /** Buildings / wages so far = today's rate × the share of the month simulated (C#'s rows, nothing multiplied here). */
-function SoFarRow({ label, value, rateNow, l, rwh, samples, t, extra }: {
-  label: string; value: number; rateNow: number; l: ResortLive | null; rwh: boolean; samples: NumberSamples; t: Translate; extra?: string;
+function SoFarRow({ label, value, rateNow, l, samples, t, extra }: {
+  label: string; value: number; rateNow: number; l: ResortLive | null; samples: NumberSamples; t: Translate; extra?: string;
 }): JSX.Element {
   return (
     <InfoLine
@@ -205,7 +205,6 @@ function SoFarRow({ label, value, rateNow, l, rwh, samples, t, extra }: {
           UPKEEP: numArg(l ? l.buildingsMonth : -1, Unit.Money), WAGES: numArg(l ? l.wagesMonth : -1, Unit.Money),
           FILLED: numArg(l ? l.jobsFilled : -1, Unit.Integer), JOBS: numArg(l ? l.jobs : -1, Unit.Integer),
         }} />,
-        rwh && t(HUB_LOC.moneyTipRwh),
         extra,
       ]} />}
     />
@@ -304,7 +303,7 @@ function CityIncomeRow({ l, city, samples, t }: { l: ResortLive | null; city: Ci
       label={t(HUB_LOC.moneyRowCityIncome)}
       mark="≈"
       value={<Cell samples={samples}><Num value={l.cityIncomeEst} unit={Unit.Money} /></Cell>}
-      tip={<TipLines lines={[t(HUB_LOC.moneyTipCityIncome), t(HUB_LOC.spendTipBusiness), city.tourismOverhaul && t(HUB_LOC.spendTipTo)]} />}
+      tip={<TipLines lines={[t(HUB_LOC.spendTipBusiness), city.tourismOverhaul && t(HUB_LOC.spendTipTo)]} />}
     />
   );
 }
@@ -647,7 +646,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}
         value={<Cell samples={samples}>{incomeValue(l ? l.incomeMonth ?? -1 : -1)}</Cell>}>
       <TicketsRow l={l} price={areaTicketOf(l, city)} samples={samples} t={t} />
-      {city.parkDistrictBuildings > 0 && <SubLine tip={t(HUB_LOC.moneyTipDistrict)}>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
+      {city.parkDistrictBuildings > 0 && <SubLine>{t(HUB_LOC.moneyNoteDistrict)}</SubLine>}
       <PriceLine sign={row.sign} own={!!l && l.ticketOwn} price={hubPrice(city) < 0 ? -1 : areaTicketOf(l, city)}
         tolerance={l ? l.priceTolerance : -1} passPrice={l && l.passEarly > 0 ? l.passEarly : city.passPrice} passShare={city.passShare} t={t} />
       <PassLine sign={row.sign} city={city} l={l} t={t} />
@@ -662,10 +661,10 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
       <RunsRow l={l} feats={feats} samples={samples} t={t} />
       <BusRow l={l} city={city} samples={samples} t={t} />
       <SoFarRow label={t(HUB_LOC.moneyRowBuildings)} value={l ? l.buildingsSoFar : -1} rateNow={l ? l.buildingsMonth : -1} l={l}
-        rwh={city.realisticWorkplaces} samples={samples} t={t} />
+        samples={samples} t={t} />
       <SoFarRow label={t(HUB_LOC.moneyRowWages)} value={l ? l.wagesSoFar : -1} rateNow={l ? l.wagesMonth : -1} l={l}
-        rwh={city.realisticWorkplaces} samples={samples} t={t} extra={t(HUB_LOC.moneyTipOffSeason)} />
-      {city.realisticWorkplaces && <SubLine tip={t(HUB_LOC.moneyTipRwh)}>{t(HUB_LOC.moneyNoteRwh)}</SubLine>}
+        samples={samples} t={t} extra={t(HUB_LOC.moneyTipOffSeason)} />
+      {city.realisticWorkplaces && <SubLine>{t(HUB_LOC.moneyNoteRwh)}</SubLine>}
       </Fold>
       <PagePart name={t(HUB_LOC.pageMoneyNet)} />
       <Divider />

@@ -140,7 +140,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   const inches = units.depthImperial; // snow depth in cm or inches (Options > Weather)
   const snowMark = live && live.snowEstimated && (snowPct >= 0 || depthCm >= 0) ? "≈" : null;
   const how = live && live.snowEstimated && t(HUB_LOC.runEstimated);   // measured is the default: no line (T142)
-  const snowTip = (head: string, body: string): JSX.Element => (
+  const snowTip = (head: string, body?: string): JSX.Element => (
     <TipLines lines={[head, body, how, city.snowVisualsOff && t(HUB_LOC.statusTipVisuals)]} />
   );
   // T213: the header's value names itself ("Vertical drop: 4,681 ft"). No "≈" mark: a run is rated within a second of its drawing, so
@@ -183,12 +183,10 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
       <InfoLine
         label={t(HUB_LOC.mountainSnowmaking)}
         value={f.snowmakingPct >= 0 ? <Num value={f.snowmakingPct} unit={Unit.Percentage} /> : DASH}
-        tip={t(HUB_LOC.mountainTipSnowmaking)}
       />
       <InfoLine
         label={t(HUB_LOC.mountainNight)}
         value={<Num value={f.nightRuns} unit={Unit.Integer} />}
-        tip={t(HUB_LOC.mountainTipNight)}
       />
       {patrolPct >= 0 && (
         <InfoLine
@@ -209,7 +207,7 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
         value={depthCm < 0 ? DASH : inches
           ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(depthCm, true), Unit.Integer) }} />
           : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(depthCm, Unit.Integer) }} />}
-        tip={snowTip(t(HUB_LOC.mountainSnowDepth), t(HUB_LOC.mountainTipDepth))}
+        tip={(how || city.snowVisualsOff) && snowTip(t(HUB_LOC.mountainSnowDepth))}
       />}
       {!folded && <InfoLine
         label={t(HUB_LOC.mountainSnowCover)}
@@ -356,7 +354,6 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
               : partsVariant === "school" ? <LocText key="p" entry={HUB_FMT.receiptPartsSchool} args={partsAll} />
                 : <LocText key="p" entry={HUB_FMT.receiptParts} args={parts} />,
           <LocText key="r" entry={HUB_FMT.receiptRoot} args={{ K, TERRAIN: l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction) : DASH }} />,
-          <LocText key="k" entry={HUB_FMT.receiptTipTerrain} args={{ K }} />,
         ]} />}
       >
       {/* The open share (why the runs term drops in a thaw) is in the Runs row's tooltip with the all-open value (DECISIONS 613). */}

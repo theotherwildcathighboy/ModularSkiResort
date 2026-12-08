@@ -1,7 +1,8 @@
 /*
  * src/hub/HubHeader.tsx - the panel's title bar: the ski-area selector, or the plain title.
  * Row `‹ [name ▾] › [pen] [fly]`. It has no "N / COUNT" since DECISIONS 613: that read like the pager's page count, and the list shows every area.
- * The name button toggles hubState.areaListOpen$, and HubPanel draws AreaList as an overlay in our body (no Portal).
+ * The name button toggles hubState.areaListOpen$, and HubPanel draws AreaList as an overlay in our body (no Portal). r28 (DECISIONS 821): the
+ * list ends with "New ski area", which places a Welcome Sign (launch("sign"); the sign has no build tile; the Start card keeps its button).
  * The arrows cycle the entries (resortData.ts) and send selectResort(sign | Null). C# may refuse, and the UI never assumes.
  * The Not linked entry has no sign: its pen / fly keep their space (visibility hidden). The arrows also keep their space with one area.
  * Rename: pen -> RenameField. Commit -> rename(sign, text).
@@ -17,7 +18,7 @@ import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
-import { hubTriggers, isNullEntity, resorts$, selectedResort$ } from "../bindings";
+import { build$, hubTriggers, isNullEntity, resorts$, selectedResort$ } from "../bindings";
 import type { ResortRow } from "../bindings";
 import { LOC, useT } from "../l10n";
 import type { Translate } from "../l10n";
@@ -27,6 +28,8 @@ import { areaListOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { RenameField } from "./RenameField";
+import { findBuildItem } from "./buildItems";
+import { tileTip } from "./buildTiles";
 import { trailMapTip, useTrailMapOpen } from "./TrailMap";
 import { currentResort, entryKey, entrySign, resortEntries, stepResort } from "./resortData";
 import styles from "./hub.module.scss";
@@ -103,15 +106,18 @@ function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean
 
 /*
  * The ski-area list, drawn by HubPanel at the top of its content while areaListOpen$ is on (a panel file: resorts$,
- * selectedResort$). It has the same entries and order as the arrows. Picking one sends selectResort and closes the list.
- * The backdrop closes the list too.
+ * selectedResort$, build$). It has the same entries and order as the arrows. Picking one sends selectResort and closes the list.
+ * The backdrop closes the list too. r28: the last row, "New ski area", starts the Welcome Sign (its tooltip is the sign tile's: name, cost,
+ * what it covers, a lock reason). Drawn while C# sends the sign item; lit while its tool runs (a click then stops it, as a tile).
  */
 export function AreaList(): JSX.Element | null {
   const t = useT();
   const open = useValue(areaListOpen$);
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);
+  const build = useValue(build$);
   if (!open) return null;
+  const sign = findBuildItem(build, "sign");
   const e = resortEntries(resorts);
   const cur = currentResort(e, selected);
   const curKey = cur.row ? entryKey(cur.row) : "";
@@ -139,7 +145,15 @@ export function AreaList(): JSX.Element | null {
             </Button>
           );
         })}
-        <div className={styles.overlayNote}>{t(HUB_LOC.resortMenuNote)}</div>
+        {sign && (
+          <Tip tip={tileTip({ id: "sign", item: sign }, t)}>
+            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.overlayItem, styles.areaNew, sign.active && styles.overlayItemOn) }}
+              selected={sign.active} onSelect={() => { close(); hubTriggers.launch("sign"); }}>
+              <div className={styles.overlayItemName}>{t(HUB_LOC.resortNew)}</div>
+              {sign.locked && <Glyph src="Media/Glyphs/Lock.svg" className={styles.areaNewLock} />}
+            </Button>
+          </Tip>
+        )}
       </div>
     </>
   );

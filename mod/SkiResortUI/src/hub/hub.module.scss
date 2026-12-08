@@ -1319,7 +1319,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // ---- r25 hubbuild (owner pick 2026-12-07, direction C plus B's labeled options): the family grid, the dock, the status line ----------
-// The build half: the 2 x 4 family grid (always drawn on the ok panel), then while open ONE row of the same height that is either the
+// The build half: the family grid, one row of 5 since r28 (always drawn on the ok panel), then while open ONE row of the same height that is either the
 // shown family's tiles or the running tool's dock, then the status line with the view toggles at its end. Every open state has the same
 // height (the dock is the tile row's height), so the views above never re-page when a tool starts (T114).
 
@@ -1342,10 +1342,6 @@ $tabH: calc(24rem * var(--fontScale));
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: stretch;
-}
-
-.famRowNext {
-  margin-top: 2rem;
 }
 
 .famCell {
@@ -1435,7 +1431,7 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--accentColorNormal);
 }
 
-// The glyph card: the cards' blue with a white glyph, for a tile or family without card art yet (Bowl, Trees, Planner, Hazards).
+// The glyph card: the cards' blue with a white glyph, for a tile or family without card art yet (Trees, Planner, Merge).
 .glyphCard {
   display: flex;
   flex-direction: row;
@@ -1921,18 +1917,6 @@ $tabH: calc(24rem * var(--fontScale));
 .toolButton:hover .toolGlyph,
 .toolButtonOn .toolGlyph {
   background-color: var(--normalTextColor);
-}
-
-// hubui round 2: a tool that is not available now. The glyph dims (vanilla dims a disabled tool button's icon the same way; a glyph, not text,
-// so the no-opacity-on-text rule does not apply) and the button has no hover.
-.toolButtonOff .toolGlyph,
-.toolButtonOff:hover .toolGlyph {
-  background-color: var(--normalTextColor);
-  opacity: 0.38;
-}
-
-.toolButtonOff:hover {
-  background-color: var(--sectionBackgroundColor);
 }
 
 // ---- hub v3: dim text colors ----------------------------------------------------------------------
@@ -4741,23 +4725,27 @@ $tabH: calc(24rem * var(--fontScale));
   text-overflow: ellipsis;
 }
 
+// r28: the area list's "New ski area" row: set apart from the areas by a hairline; a lock glyph when the sign is locked (its reason in the tooltip)
+.areaNew {
+  border-top-style: solid;
+  border-top-width: 1rem;
+  border-top-color: var(--hubEdge);
+}
+
+.areaNewLock {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  margin-left: 12rem;
+  background-color: var(--lockedColor);
+}
+
 .overlayItemCounts {
   flex-grow: 0;
   flex-shrink: 0;
   margin-left: 12rem;
   white-space: nowrap;
-  color: var(--hubTextDim);
-}
-
-.overlayNote {
-  margin-top: 4rem;
-  padding: 6rem 10rem 2rem 10rem;
-  border-top-style: solid;
-  border-top-width: 1rem;
-  border-top-color: var(--dividerColor);
-  font-size: var(--fontSizeXS);
-  line-height: 130%;
-  white-space: normal;
   color: var(--hubTextDim);
 }
 

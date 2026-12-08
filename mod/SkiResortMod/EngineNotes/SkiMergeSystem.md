@@ -85,7 +85,8 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
 ## Overlay (P2.6, contract 36; SkiMergeOverlaySystem)
 - Two controls arm the overlay:
   - The Buildings tab's Mergeable buildings toggle (contract 37, the top-level entry). It is a full-width switch under the building
-    tiles. The legend and counts are in it while armed.
+    tiles. The legend and counts are in it while armed. r25 moved it to the build status line; r28 made it the Lodges family's Merge
+    tile (a tool: the legend in the status line while armed; BuildStrip.tsx.md, r28).
   - The Overview's Merged buildings fold chip (drawn in every area view).
 
   Both fire `armMergeOverlay`. `mergeOverlay` {armed, allowed, tooSmall} drives the tile, the chip and the green / gray legend with its

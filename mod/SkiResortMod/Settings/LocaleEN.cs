@@ -36,9 +36,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowHubButton)),
-                    "Shows a Ski Resort button at the top left of the screen. The button opens " +
-                    "the hub: your trails, the resort totals and every building tool in one place. " +
-                    "The hub is also always in the Universal Mod Panel."
+                    "Shows a Ski Resort button at the top left. The hub is also always in the Universal Mod Panel."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.OpenHubOnSignSelect)),
@@ -46,8 +44,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OpenHubOnSignSelect)),
-                    "Selecting a Ski Area Welcome Sign opens the Ski Resort hub beside its panel. " +
-                    "It never closes the hub. The hub closes with its X or Escape."
+                    "Selecting a Ski Area Welcome Sign opens the hub beside its panel. It never closes the hub."
                 },
                 // 1.1 T321: the ski areas' chirps (SkiChirpSystem). Its own block (the hub round touches the lines around it).
                 {
@@ -161,10 +158,8 @@ namespace SkiResortMod.Settings
                 // Description: a lower price does not bring more (false at or below 40 plus the best lodge's tolerance: the price factor is 1 there, SkiDayRules)
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
-                    "How often residents spend a day out skiing. More attraction, fresh snow and a shorter trip " +
-                    "bring more. A lift ticket price above ¢40 brings fewer. To raise that ticket tolerance, build a bigger lodge: ¢60 " +
-                    "with a Chalet Lodge, ¢80 with a Swanky Summit or Grand Lodge. 0 turns ski days off for residents. " +
-                    "Default 25 %."
+                    "How often residents spend a day out skiing. More attraction, fresh snow and a shorter trip bring more. A ticket above ¢40 " +
+                    "brings fewer. 0 turns ski days off for residents. Default 25 %."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayTouristsPct)),
@@ -229,11 +224,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.AttractivenessScaleK)),
-                    "How much a ski area's trails and lifts add to its attraction score. Score = (lodge base " +
-                    "+ K × the square root of (trails and running lifts × variety × vertical)) × the Welcome " +
-                    "Sign's efficiency. The score is at most 200. Default 4. In winter, with every trail open " +
-                    "at full efficiency, a small ski area scores about 50. A medium one scores about 95, a " +
-                    "large one about 160."
+                    "Scales how much trails and lifts add to the attraction score (the hub shows the terms). The score is at most 200. " +
+                    "Default 4. A small ski area scores about 50 in winter, a medium one 95, a large one 160."
                 },
                 // T226 (DECISIONS 666): numbers are TourismBonusRules' (ResortBatch TB-1 holds them).
                 {
@@ -276,12 +268,10 @@ namespace SkiResortMod.Settings
                 // ticket notes, not here. 1.0.3 T258: the outing line is SkiDayRules.PartyPriceFactor (1 up to 100 + tolerance, 0.5 at 200).
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
-                    "What each guest pays on arrival, at every ski area without a ticket price of its own. An area's Finances view can set one. " +
-                    "Above ¢40, the ticket tolerance, fewer guests choose a ski " +
-                    "day: about 30 % fewer at ¢100, 80 % fewer at ¢200. To raise ticket tolerance, build better lodges: ¢60 with a Chalet Lodge, " +
-                    "¢80 with a Swanky Summit or Grand Lodge. Season pass holders come at any price. Tourist groups the game sends on outings turn " +
-                    "away only above ¢100 plus that tolerance, about half at ¢200. Other visitors the game sends on its own come at any price. Income " +
-                    "shows in the Economy panel under Park Fees. 0 turns lift tickets off at every area that uses this price. Default 100."
+                    "What each guest pays on arrival where an area has no price of its own. Above ¢40 fewer guests choose a ski day: about " +
+                    "30 % fewer at ¢100, 80 % fewer at ¢200. To raise ticket tolerance, build better lodges: ¢60 with a Chalet Lodge, ¢80 " +
+                    "with a Swanky Summit or Grand Lodge. Pass holders come at any price. Tourist outings turn away only above ¢100 plus " +
+                    "that tolerance. 0 turns tickets off. Default 100."
                 },
                 // Lodge spend per guest: "price 0 = nothing charged" is documented in the slider tip. Multipliers: SkiCatalog.LodgeDef.SpendMultiplier.
                 {
@@ -367,12 +357,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
-                    "On: a trail adds to its ski area's score only while snow lies on it. A trail opens when " +
-                    "60 % of it has 91 cm (3 ft) of snow, and stays open while 40 % has 30 cm (1 ft). Each " +
-                    "trail's snow is read from the game's snow. Until the first reading, it is estimated from " +
-                    "the day's temperature. A ski area with no open trail counts as summer sightseeing. Off: every trail counts as " +
-                    "open all year, for maps without winter. Trails pay upkeep only while their grooming " +
-                    "or snow guns run, so on a warm map with gating off they cost no upkeep. Default on."
+                    "On: a trail adds to the score only while snow lies on it. It opens when 60 % of it has 91 cm (3 ft) of snow and stays " +
+                    "open while 40 % has 30 cm (1 ft). Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
+                    "only while grooming or snow guns run, so with gating off on a warm map they cost none. Default on."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SnowmakingBonusCelsius)),
@@ -440,10 +427,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSlopeOverlay)),
-                    "When enabled, the ground within 300 m of the cursor shows its slope in the ski trail colors. Green is under 25 %, " +
-                    "blue to 40 %, black to 60 % and double black above. The European grading uses its own colors. A trail is rated by " +
-                    "its steepest stretch that skiers cannot go around. A steep patch beside an easier line does not set the trail's " +
-                    "color. The hub's Trails tab has a Slope colors button too. Default off."
+                    "Shows the slope within 300 m of the cursor in the trail colors. The hub's Trails tab has a Slope colors button too. " +
+                    "Default off."
                 },
                 // The ski area ring
                 {
@@ -452,11 +437,9 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowSkiAreaRadius)),
-                    "When enabled, a ring on the ground shows how far a ski area reaches (the ski area radius). It appears around " +
-                    "the cursor while placing a Welcome Sign, around a selected sign, and around every sign while placing a trail or " +
-                    "lift. It also appears around every sign while placing a resort building. A blue ring shows the lodge parking " +
-                    "radius. Car spaces inside it count for the lodge. It appears around the cursor while placing an A-frame, " +
-                    "Chalet or Grand lodge, and around a selected one. Default on."
+                    "A ring shows how far a ski area reaches. It circles the cursor while placing a sign, a selected sign, and every sign " +
+                    "while placing a trail, lift or resort building. A blue ring shows the lodge parking radius while placing or selecting " +
+                    "an A-frame, Chalet or Grand lodge. Default on."
                 },
                 // The run names on the hill
                 {
@@ -697,10 +680,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleGladeToolBinding)),
-                    "Opens or closes the tree tool. Point at a trail of a ski area to " +
-                    "preview it at the chosen tree density (felled, removed and planted " +
-                    "trees). Left click applies. Works in a loaded city only. Default " +
-                    "Ctrl+Shift+G."
+                    "Opens or closes the tree tool. Works in a loaded city only. Default Ctrl+Shift+G."
                 },
                 // The lift tool
                 {
@@ -709,10 +689,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleLiftLineToolBinding)),
-                    "Opens or closes the lift tool. Click a lift station, then the other station of the same lift. " +
-                    "The planned towers appear (fewest towers, tall ones where they save a tower). Click on the line to " +
-                    "add a tower. Drag a tower to move it, or release it off the line to remove it. Right click a tower to remove it. " +
-                    "Right click elsewhere or Esc steps back. Then press the Build key. Default Ctrl+Shift+L."
+                    "Opens or closes the lift tool. Default Ctrl+Shift+L."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleLiftLine), "Toggle lift tool" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleLiftLine), "Lift tool" },
@@ -734,9 +711,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleCatTrackGradeToolBinding)),
-                    "Opens or closes the cat track tool (the hub's Cat track tile). In the tool, click points up the mountain " +
-                    "and drag a point to move it. Right click steps back. Enter grades the ground and builds the track. Default " +
-                    "Ctrl+Shift+K."
+                    "Opens or closes the cat track tool. Default Ctrl+Shift+K."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleCatTrackGrade), "Toggle cat track tool" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleCatTrackGrade), "Cat track tool" },
@@ -746,9 +721,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackDeleteModeBinding)),
-                    "Turns the cat track tool's delete mode on or off. In delete mode, click a cat track to select it and click it " +
-                    "again to delete it (the ground stays graded, no refund). Right click or Esc leaves delete mode. Only while the " +
-                    "tool is open. The Delete mode in the hub's Cat track options does the same. Default Ctrl+Shift+D."
+                    "Turns the cat track tool's delete mode on or off. The hub's Cat track options do the same. Default Ctrl+Shift+D."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Cat track delete mode" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackDeleteMode), "Delete mode" },
@@ -758,9 +731,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.CatTrackSkiWayBinding)),
-                    "Switches the cat track tool between a standard cat track and a ski way. A ski way is a narrow 10 m track cut " +
-                    "into a steep hillside, with nothing filled below it. Only while the tool is open. The Ski way mode in the hub's " +
-                    "Cat track options does the same. Default Ctrl+Shift+J."
+                    "Switches the cat track tool between a standard track and a ski way. The hub's Cat track options do the same. Default " +
+                    "Ctrl+Shift+J."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Cat track ski way" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActCatTrackSkiWay), "Ski way" },
@@ -771,9 +743,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleQuickRunsToolBinding)),
-                    "Opens or closes the Resort Planner (also a tile in the hub's Trails group). In the planner, click the " +
-                    "corners of a region, then press Enter to scan it. Click a trail to exclude it, then press Enter to build. " +
-                    "Inert while the Resort Planner is off. Default Ctrl+Shift+Q."
+                    "Opens or closes the Resort Planner. Inert while it is off. Default Ctrl+Shift+Q."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleQuickRuns), "Toggle Resort Planner" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleQuickRuns), "Resort Planner" },
@@ -796,9 +766,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
-                    "Opens the trail tool, then the bowl brush, then closes. Drag along the slope to draw a trail, or drag to paint a " +
-                    "bowl. Ctrl + mouse wheel sets the width or the brush size. A right click on a trail or a bowl deletes it and refunds " +
-                    "what it cost. Ctrl+Z undoes the last change. Default Ctrl+Shift+T."
+                    "Opens the trail tool, then the bowl brush, then closes. Ctrl + mouse wheel sets the width or brush size. Default " +
+                    "Ctrl+Shift+T."
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleTrailTool), "Toggle trail tool" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleTrailTool), "Trail tool" },
