@@ -68,6 +68,11 @@ namespace SkiResortMod.Systems
         public void RequestFeatures(Entity trail, byte kind, int mask, int bits, string source) =>
             m_Requests.Add(new Request { Op = Op.Features, Target = trail, Kind = kind, Mask = mask, Flags = bits, Source = source });
 
+        /// <summary>r29 A2 (DECISIONS 821): the hub's Closed check. FlagClosed set or clear through the features edit (KeepKind, mask
+        /// FlagClosed alone: free, one undo step, Version bumps so the catalog's Open and the routing follow). Any trail kind.</summary>
+        public void RequestClosed(Entity trail, bool closed, string source) =>
+            RequestFeatures(trail, KeepKind, TrailRules.FlagClosed, TrailRules.ClosedBits(closed), source);
+
         /// <summary>The hub's Groomed toggle on a trail (SkiRunReemitSystem routes trails here): checks now, applies at the next PostTool.
         /// Returns what happens (the trigger's log line).</summary>
         internal string RequestGroomed(Entity trail, bool groomed, string source)
@@ -348,8 +353,9 @@ namespace SkiResortMod.Systems
             }
             if ((mask & TrailRules.FeatureMask) != 0 && RefuseBowl(e, "features", source))
                 return;   // a bowl is natural (T4): no snowmaking, no lights; closing it and its sign bit stay open
-            mask &= ~TrailRules.FlagBandPinned;   // the pin is T5's (conversion) and a geometry edit's, never a feature toggle's
-            mask &= ~TrailRules.FlagPark;         // T355c: the park flag is the park actions' (TrailSystem.Park.cs)
+            // The pin is T5's (conversion) and a geometry edit's, never a feature toggle's; T355c: the park flag is the park actions'
+            // (TrailSystem.Park.cs)
+            mask = TrailRules.FeatureRequestMask(mask);
             int f2 = (t.m_Flags & ~mask) | (bits & mask);
             // T355c: a park that becomes natural is no park: the flag goes (design 2.1). Critique v1 M4: its layout stays dormant (saved, paid,
             // not stood, not billed); groomed again and Terrain park On bring it back. Only the hub's Remove all refunds it.

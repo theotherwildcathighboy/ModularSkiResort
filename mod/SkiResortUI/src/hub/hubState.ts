@@ -23,6 +23,11 @@ import {
  *  tool closes and on every pick. C# gets editTrail; this local only picks which rows show. */
 export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
 
+/** r29 (contract 94): the lift row (LiftTable liftId, "entity/top") whose Edit opened the lift tool ("" = none). While the tool is on
+ *  (liftLine$.active), that lift's Edit is lit and a click closes the tool (liftLineToggle). LiftsView clears it when the tool closes. C# gets
+ *  editLift; this local only lights the button. */
+export const editLift$ = bindLocalValue<string>("");
+
 /** The views under the tiles */
 export type HubView = "overview" | "runs" | "lifts" | "guests" | "money" | "history";
 

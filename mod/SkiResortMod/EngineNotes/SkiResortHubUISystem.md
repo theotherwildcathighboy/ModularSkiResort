@@ -105,7 +105,8 @@ Every trigger body follows these rules:
 - It has a try/catch.
 - It checks Enabled. A `UISystemBase` is disabled outside its gameMode at `OnGamePreload` (UISystemBase.cs:60-64), but its bindings
   stay attached until `OnDestroy` (:29-37). So triggers still arrive.
-- It checks that any entity argument exists. A Null argument is allowed only for `selectResort` and the `top` of `focusLift`.
+- It checks that any entity argument exists. A Null argument is allowed only for `selectResort` and the `top` of `focusLift` and
+  `editLift`.
 - It QUEUES the request. OnUpdate (main thread, UIUpdate) applies the request and writes one log line per trigger.
 
 Exceptions to the one log line per trigger: `uiError` logs once per distinct message. `uiLayout` logs only when the string changed.
@@ -278,6 +279,13 @@ identical in 1.6.2.
 - `focusLift(node, Null)` comes from the LiftBend problem row (code 30). If no row matches (id, top) and top is Null, the hub looks
   for a row whose sharpest bent tower stands on that node (`LiftCensusSystem.TryGetRowOfBendNode`). The camera flies to that row's
   `BendAt` at `FocusGapZoomM` (one `Hub [focus] lift bend` line).
+- `editLift(entity, top)` (contract 94, the lift row's Edit): `LiftLineToolSystem.TryActivate("hub edit", type)`, the same entry as
+  the lift-line tile, with the census row's lift type (any type for an untyped or mixed row). When the tool opens, the camera flies
+  as `focusLift(entity, top)`. The tool starts in PickBase, whose first click on a section of that type is the section redo. One
+  `Hub [editLift]` line plus the `[focus]` line. A second Edit while the tool is on closes it through `liftLineToggle` (UI side).
+- `setTrailClosed(trail, closed)` (contract 94, the trail's Closed check): `TrailSystem.RequestClosed`, a features request of
+  `FlagClosed` only (`TrailSystem.SetFeatures`: KeepKind, no fee change because `Fee` ignores `FlagClosed`, one undo step). The bit lives in the saved `SkiTrail.m_Flags`. An
+  unchanged bit is refused as "already".
 - The orbit's `m_ZoomRange` clamps the zoom (:25). Rotation x = `FocusPitchDeg` (DebugSystemSearch.cs:634). Any camera input
   releases the camera back to the gameplay controller (`EventCameraMove` → `SelectedInfoUISystem.StopFollowing`,
   SelectedInfoUISystem.cs:311, :316-341).

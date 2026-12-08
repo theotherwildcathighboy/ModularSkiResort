@@ -2887,9 +2887,9 @@ function run(srcDir) {
       [seatsTsx.includes("seatBarParts(r.inside, r.seats)"), seatsTsx.includes("HUB_FMT.seatsOf"), /opacity/.test(seatsTsx), seatsTsx.includes("hubTriggers.focusBuilding(r.lodge)")],
       [true, true, false, true]);
     const seatsCs = fs.readFileSync(path.join(csDir, "Systems", "SeatRules.cs"), "utf8");
-    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93)",
+    eq("T-seats.14 C# SeatRules counts the park visitor counter's month in 262,144 frames (vanilla's) and the hub contract is the same number in both (T351b: 82; T353a: 83; T352d: 84; T353b: 85; r12: 86; T355a: 87; T354c: 88; r15 hazfix: 89; T355c: 90; T352f: 91; r23 hub: 92; r25 hubbuild: 93; r29 objectactions: 94)",
       [/MonthFrames = 262144\.0/.test(seatsCs), BIND.HUB_CONTRACT, new RegExp("HubContract = " + BIND.HUB_CONTRACT + ";").test(fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.cs"), "utf8"))],
-      [true, 93, true]);
+      [true, 94, true]);
     // 1.1 T351b: the harness scenarios of the lunch break: a roadless linked row, a roadless unlinked row, the break off (header tip), the Today row
     const lunchSc = (n) => sc["Ash Flat (runs, lifts, problems), " + n];
     eq("T-seats.15 harness (T351b): roadless linked and roadless unlinked rows exist in the scenarios; the lunch off scenario turns every row off and has no lunches",
@@ -2901,6 +2901,32 @@ function run(srcDir) {
       [R.lunchesShown(base.skiDay.areas[0]), R.lunchesShown(lunchSc("today lunches long name").skiDay.areas[0]), R.lunchesShown(lunchSc("today no lunches yet").skiDay.areas[0]),
         lunchSc("today lunches long name").lodgeSeats.some((r) => r.lodge.index === lunchSc("today lunches long name").skiDay.areas[0].busiestLodge.index)],
       [true, true, false, true]);
+  }
+
+  // T-r29 (r29 objectactions, contract 94, DECISIONS 821): the lift's Edit and the trail's Closed. Edit opens THE lift tool through editLift and
+  // closes it through liftLineToggle, lit only for the lift whose Edit opened it. Closed is a check box (ToggleAct) that sends !closed. A closed
+  // trail reads Closed in its row (the state, the tooltip line, the memo) and on the map (C# sends openState Closed). Every harness run row
+  // writes `closed` (the one-shape rule).
+  {
+    const rd = (...a) => fs.readFileSync(path.join(srcDir, ...a), "utf8");
+    const liftsTsx = rd("hub", "LiftsView.tsx"), ridersTsx = rd("hub", "LiftRiders.tsx"), propsTsx = rd("hub", "RunPropControls.tsx"), listTsx = rd("hub", "RunList.tsx");
+    const mapCs = fs.readFileSync(path.join(csDir, "Systems", "SkiResortHubUISystem.TrailMap.cs"), "utf8");
+    eq("T-r29.1 Edit: editLift opens, liftLineToggle closes, lit only while the tool is on from this lift; every picked lift has it",
+      [liftsTsx.includes("hubTriggers.editLift(focusedRow.entity, focusedRow.top)"), liftsTsx.includes("hubTriggers.liftLineToggle()"),
+        liftsTsx.includes("liftTool.active && editing === focusedId"), liftsTsx.includes("<LiftEditRow edit={edit} />"), ridersTsx.includes("<EditAct edit={edit}")],
+      [true, true, true, true, true]);
+    eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
+      [/<ToggleAct label=\{t\(HUB_LOC\.trailClosed\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
+    eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
+      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!row.closed && t(HUB_LOC.trailClosed)"), listTsx.includes("a.closed === b.closed"),
+        /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],
+      [true, true, true, true]);
+    const rsc = harnessWin.SkiScenarios;
+    const runRows = Object.values(rsc).flatMap((x) => x.runs || []);
+    eq("T-r29.4 harness: every run row writes closed, the closed-trail scenarios close Trail 2 in its row and on the map",
+      [runRows.every((r) => typeof r.closed === "boolean"), rsc["Ash Flat, no tool on, a closed trail"].runs.filter((r) => r.closed).map((r) => r.name).join(","),
+        rsc["Trail map open, Ash Flat, a closed trail"].trailMap.trails.find((t) => t.entity.index === 202).openState],
+      [true, "Trail 2", 0]);
   }
 
   // T-slot3 (1.1 r9/slot3-map, test slot 3 D and G): ONE number for summit, base and vertical, the hub's totals in the frame, the picture that

@@ -5025,6 +5025,15 @@ $tabH: calc(24rem * var(--fontScale));
   padding-right: 4rem;
 }
 
+// r29 (contract 94): the Close row's right end, the service word then Edit, kept together so the word stays beside the button.
+.liftActEnd {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
 // 1.1 T6: the trail map (TrailMap.tsx), a second draggable panel. The map is a fixed square: trailMapRules.LABEL_CHAR_U / LABEL_LINE_U
 // assume MAP_SIDE (520 rem) and the label font below. The SVG takes no CSS variables, so its colors are the MAP_COLOR literals
 // (test-hub-rules T-map checks them against the tokens). Labels are HTML over the SVG, black on a light chip, readable on any rating.

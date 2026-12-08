@@ -90,6 +90,9 @@
     <Compile Include="Signs.cs" />
     <Compile Include="SignsDerived.cs" />
     <Compile Include="Park.cs" />
+    <!-- r29 objectactions (Closed.cs, TB-CL1..TB-CL5): the Closed check's FlagClosed writer on the real SkiTrail and its save codec -->
+    <Compile Include="Closed.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrail.cs" Link="SkiTrail.cs" />
     <Compile Include="TrailTrees.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailTreeRules.cs" Link="TrailTreeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TerrainParkRules.cs" Link="TerrainParkRules.cs" />

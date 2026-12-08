@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 93;
+export const HUB_CONTRACT = 94;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -421,7 +421,7 @@ export interface TrailMapTrail {
   /** Contract 87 (T355a): the name is the generated fallback "Trail N" with N = number, which already holds the number: the label takes no
    *  prefix. A pool name ("Falcon Plunge") and a player's name take it. */
   defaultName: boolean;
-  /** OPEN_STATE, -1 unknown. */
+  /** OPEN_STATE, -1 unknown. Contract 94 (r29): Closed for a trail the player closed (RunRow.closed), whatever its snow says. */
   openState: number;
   loop: boolean;
   /** Mean width of a spine, m (0 for a loop). */
@@ -1386,6 +1386,9 @@ export interface RunRow {
   trailKind: number;
   /** Contract 71 (1.1 T7): the trail's generated signs are off (C# SkiTrail FlagSignsOff; setTrailSigns). False for a run area. */
   signsOff: boolean;
+  /** Contract 94 (r29 objectactions): the player closed the trail (C# SkiTrail FlagClosed; setTrailClosed). Skiers do not enter it. False
+   *  for a run area. */
+  closed: boolean;
   /** Contract 90 (1.1 T355c): a terrain park (C# FlagPark); parkSize = its largest feature built (0 none, 1 S, 2 M, 3 L, all year);
    *  parkFeatures = built; parkStanding = standing now (the season rule); parkUpkeep = the month's upkeep of what stands. */
   park: boolean;
@@ -1998,6 +2001,8 @@ export const TRIGGER = {
   trailMapView: "trailMapView",  // contract 78 (1.1 panorama P1): the map's view (TRAIL_MAP_VIEW)
   trailMapPanoFailed: "trailMapPanoFailed",  // contract 78: the panorama image failed (error, or no load in time)
   trailMapExport: "trailMapExport",  // contract 81 (1.1 T346): save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
+  editLift: "editLift",  // contract 94 (r29): a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
+  setTrailClosed: "setTrailClosed",  // contract 94 (r29): a trail row's Closed check (trail, closed)
 } as const;
 
 /**
@@ -2313,6 +2318,12 @@ export const hubTriggers = {
   deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
   /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */
   editTrail: (trail: Entity): void => fire(TRIGGER.editTrail, wire(trail)),
+  /** Contract 94 (r29 objectactions): a lift's Edit. C# opens THE lift tool for the row's lift type (the lift-line tile's entry: its first step
+   *  is the section redo) and flies to the lift as focusLift. Closing it again is liftLineToggle. */
+  editLift: (lift: Entity, top: Entity): void => fire(TRIGGER.editLift, wire(lift), wire(top)),
+  /** Contract 94: a trail's Closed check. C# queues TrailSystem.RequestClosed (FlagClosed only: free, undoable) and answers by pushing
+   *  RunRow.closed. */
+  setTrailClosed: (trail: Entity, closed: boolean): void => fire(TRIGGER.setTrailClosed, wire(trail), closed),
   /** Open (true) or close (false) the trail map. C# owns the value (trailMap$.open). */
   trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
   /** Contract 74 (T328): the relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */

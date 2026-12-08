@@ -5,6 +5,10 @@
  *     SkiLiftService choice, L2): a click sends !closed, and C# answers by pushing it. Its right end says Closing (caution: skiers still
  *     ride to the top) or Closed (LIFT_SERVICE), in a fixed-width cell. The tooltip adds the line's fate and, when 2 or more lifts load at
  *     the base station (LQ6), that the choice closes all of them. Drawn only for a complete lift with a base station.
+ *   - Edit (contract 94, r29 objectactions, DECISIONS 821): at the right end of the same row, on every picked lift. It opens THE lift tool on
+ *     this lift (editLift: the lift-line tile's entry, whose first step is the section redo) and the camera flies there. It is lit while
+ *     that tool is on from this Edit, and a click then closes it (liftLineToggle). LiftsView owns the state (LiftEdit). A picked lift that
+ *     C# lists no count for (no base station, or the riders off) shows this row alone (LiftEditRow).
  *   - Riding, Skiing, In line, On the way, Wait: five data rows (L2 DayCounts: on the carriers, on a run after the lift (contract 65,
  *     DECISIONS 722), standing in line + held, walking or back down hidden). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
  *     longer than the ride carries the warning flag (LIFT_WAIT.Long: the lift limits the skiers it serves).
@@ -29,7 +33,7 @@ import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
 import { LIFT_WHY_WORDS, liftWhyIndex } from "./hubRules";
 import { BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
-import { ToggleAct } from "./QuickRunsControls";
+import { Act, ToggleAct } from "./QuickRunsControls";
 import styles from "./hub.module.scss";
 
 /** The count row of a lift (LiftRow.entity = its base station), or undefined while C# lists none for it. */
@@ -74,8 +78,29 @@ const RiderSlot = memo(function RiderSlot({ rider, words, t }: { rider: RiderRow
   );
 }, (a, b) => a.t === b.t && a.words === b.words && a.rider === b.rider);
 
+/** r29 (contract 94): the picked lift's Edit. `on` = the lift tool is on from this Edit; onSelect opens it (editLift) or closes it. */
+export interface LiftEdit {
+  on: boolean;
+  onSelect: () => void;
+}
+
+function EditAct({ edit, next }: { edit: LiftEdit; next: boolean }): JSX.Element {
+  const t = useT();
+  return <Act label={t(HUB_LOC.liftEdit)} tip={t(HUB_LOC.liftEditTip)} on={edit.on} next={next} onSelect={edit.onSelect} />;
+}
+
+/** A picked lift that C# lists no rider count for: its Edit alone, in the Close row's place. */
+export function LiftEditRow({ edit }: { edit: LiftEdit }): JSX.Element {
+  return (
+    <div className={cx(styles.quickRow, styles.liftCloseRow)}>
+      <div />
+      <EditAct edit={edit} next={false} />
+    </div>
+  );
+}
+
 /** The picked lift's rider rows. `riders` = liftRiders$; its list is this lift's only while `open` is this lift. */
-export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRidersState }): JSX.Element | null {
+export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: LiftRidersState; edit: LiftEdit }): JSX.Element | null {
   const t = useT();
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
   const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
@@ -103,21 +128,25 @@ export function LiftRiderRows({ row, riders }: { row: LiftRow; riders: LiftRider
   for (let i = 0; i < RIDER_LIST_MAX; i++) slots.push(listed[i]);
   return (
     <>
-      {(complete || ruin) && (
-        <div className={cx(styles.quickRow, styles.liftCloseRow)}>
-          {complete ? (
-            <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
-            tip={<TipLines lines={[
-              t(HUB_LOC.liftCloseTip),
-              t(HUB_LOC.liftCloseTipLine),
-              c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
-            ]} />} />
-          ) : <div />}
-          <StableWidth samples={[...serviceWords, ...whySamples]} align="end" className={cx(styles.liftWord, closing ? styles.liftWordWarn : styles.liftWordDim)}>
-            {serviceShown}
-          </StableWidth>
+      {/* The Close row: the check box (a complete lift), the service word (a closed or ruined one), Edit (every lift) */}
+      <div className={cx(styles.quickRow, styles.liftCloseRow)}>
+        {complete ? (
+          <ToggleAct label={t(HUB_LOC.liftClose)} on={!!c.closed} onSelect={() => hubTriggers.setLiftClosed(row.entity, !c.closed)}
+          tip={<TipLines lines={[
+            t(HUB_LOC.liftCloseTip),
+            t(HUB_LOC.liftCloseTipLine),
+            c.shared >= 2 && <LocText key="shared" entry={HUB_FMT.liftCloseTipShared} args={{ N: numArg(c.shared, Unit.Integer) }} />,
+          ]} />} />
+        ) : <div />}
+        <div className={styles.liftActEnd}>
+          {(complete || ruin) && (
+            <StableWidth samples={[...serviceWords, ...whySamples]} align="end" className={cx(styles.liftWord, closing ? styles.liftWordWarn : styles.liftWordDim)}>
+              {serviceShown}
+            </StableWidth>
+          )}
+          <EditAct edit={edit} next={complete || ruin} />
         </div>
-      )}
+      </div>
       <InfoLine label={t(HUB_LOC.liftRidersRiding)} value={<Num value={c.chair} unit={Unit.Integer} />} tip={t(HUB_LOC.liftRidersRidingTip)} />
       <InfoLine
         label={t(HUB_LOC.liftRidersSkiing)}

@@ -1238,6 +1238,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_SIGNS", "Signs" },
                 { "SkiResort.Hub.TRAIL_SIGNS_TIP", "Junction signs, difficulty markers and a board at the bottom. Groomed trails and cat tracks add edge poles. They follow the trail." },
                 { "SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs." },
+                { "SkiResort.Hub.TRAIL_CLOSED", "Closed" },
+                { "SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. The choice is saved with the city." },
                 { "SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options." },
                 { "SkiResort.Hub.TRAIL_EDIT", "Edit" },
                 { "SkiResort.Hub.TRAIL_EDIT_TIP", "Opens the trail tool at this trail. A larger trail pays the difference, a smaller one gets nothing back until it is deleted." },
@@ -1470,6 +1472,8 @@ namespace SkiResortMod
                 // Contract 64 (1.1 L3): the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. The chairs run until the skiers on them reach the top, then they stop. The choice is saved with the city." },
+                { "SkiResort.Hub.LIFT_EDIT", "Edit" },
+                { "SkiResort.Hub.LIFT_EDIT_TIP", "Opens the lift tool at this lift." },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP[Line]", "The skiers in line go to another lift in reach, or leave." },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP[Shared]", "{N} lifts load at this base station. The choice applies to all of them." },
                 { "SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing" },

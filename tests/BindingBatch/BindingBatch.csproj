@@ -21,6 +21,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="WriterGuardTests.cs" />
     <Compile Include="KeyHintTests.cs" />
+    <Compile Include="HubTriggerTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\KeyHintRules.cs" Link="KeyHintRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HubWriterGuard.cs" Link="HubWriterGuard.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
