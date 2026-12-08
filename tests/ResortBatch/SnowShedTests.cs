@@ -165,8 +165,15 @@ namespace ResortBatch
             for (int i = 0; i + 2 < t.Count; i += 3)
                 up &= SnowShedRules.UpFacing(v[t[i]], v[t[i + 1]], v[t[i + 2]]);
             Check(up, "SH-7", "an inverted strip triangle faces down");
+            SnowShedRules.LayStrip(left, right, roof, 16f, false, 0.3f, v, uv, t, closeStart: true);
+            Check(math.abs(v[1].y - (9f + SnowShedRules.RoofSnowEdgeM)) < 1e-4f && math.abs(v[4].y - 9.3f) < 1e-4f &&
+                  math.abs(v[7].y - 9.3f) < 1e-4f, "SH-7", "a real start end must close the strip (end row on the roof), the rest full");
+            SnowShedRules.LayStrip(left, right, roof, 16f, false, 0.3f, v, uv, t, closeEnd: true);
+            Check(math.abs(v[7].y - (9f + SnowShedRules.RoofSnowEdgeM)) < 1e-4f && math.abs(v[1].y - 9.3f) < 1e-4f, "SH-7",
+                  "a real end must close the strip at the last row only");
             SnowShedRules.LayStrip(left, right, roof, 16f, false, 0f, v, uv, t);
             Check(v.Count == 0 && t.Count == 0, "SH-7", "no strip at zero thickness");
+            Check(SnowShedRules.EdgeLengthMaxM == 64f, "SH-7", "the forged edge length max is the 64 m piece (no stretched art, 8 m validation quads)");
             Check(SnowShedRules.StripSamples(64f) == 17 && SnowShedRules.StripSamples(1f) == 2, "SH-7", "strip samples every 4 m");
         }
 

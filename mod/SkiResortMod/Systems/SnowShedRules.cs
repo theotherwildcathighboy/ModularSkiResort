@@ -54,12 +54,16 @@ namespace SkiResortMod.Systems
         public const int LiftTypeFirstBit = 24;
         public const float SpineStepM = 2f;          // the debris test's spine sampling (P0c: every 2 m)
         public const float BandDyM = 3f;             // a host under the shed: |dy| at the nearest spine point (P0c)
+        /// <summary>The forged NetGeometryData.m_EdgeLengthRange.max (vanilla sets 200 m for every net, Game.Prefabs/NetInitializeSystem.cs:931).
+        /// The piece is 64 m long and stretches over the whole edge, so a longer edge would stretch the art; it also keeps each validation
+        /// sub-quad at 8 m or less (an edge is tested in 8 quads, Game.Net/ValidationHelpers.cs:3451-3500), which the band margin relies on.</summary>
+        public const float EdgeLengthMaxM = 64f;
         public const float StripStepM = 4f;          // the roof strip's segments along the edge (the piece's own 4 m segments)
         public const float RoofSnowFromM = 0.05f;    // no strip under this ground snow depth
         public const float RoofSnowMinM = 0.06f;
         public const float RoofSnowMaxM = 0.45f;
         public const float RoofSnowStepM = 0.05f;    // the thickness is quantized: a rebuild only on a 5 cm change
-        public const float RoofSnowEdgeM = 0.02f;    // the strip's two long edges sit just on the roof (a soft mound, no wall)
+        public const float RoofSnowEdgeM = 0.02f;    // the strip's two long edges sit just on the roof (a soft mound, no wall); at a real end the end row too
 
         /// <summary>The shed width classes: 8 m (path, one track, alley, gravel), 16 m (Small Road, two tracks), 24 m (Medium Road). The roof
         /// falls to the valley (-x) from the wall (+x). Roof = the generator's manifest roof_profile (assets/blender/snow_shed_net.py,
@@ -194,9 +198,11 @@ namespace SkiResortMod.Systems
         /// <summary>Lays the roof snow strip: rows along the edge (<paramref name="left"/>[i] / <paramref name="right"/>[i] are the edge's left
         /// and right curve points, as the piece is deformed between them), columns across the roof profile. A vertex at piece x lies at
         /// lerp(left, right, x / width + 0.5) raised by the profile height plus the thickness (RoofSnowEdgeM on the two long edges). An
-        /// inverted composition mirrors x (the sections are reversed). Two triangles per cell, wound up. UV: plan meters / 4.</summary>
+        /// inverted composition mirrors x (the sections are reversed). Two triangles per cell, wound up. UV: plan meters / 4.
+        /// <paramref name="closeStart"/> / <paramref name="closeEnd"/>: the first / last row lies at RoofSnowEdgeM over the whole profile (a real
+        /// end: the mound runs down onto the portal top, so no open slit shows above the portal).</summary>
         public static void LayStrip(float3[] left, float3[] right, float2[] roof, float widthM, bool inverted, float thicknessM,
-                                    List<float3> verts, List<float2> uvs, List<int> tris)
+                                    List<float3> verts, List<float2> uvs, List<int> tris, bool closeStart = false, bool closeEnd = false)
         {
             verts.Clear();
             uvs.Clear();
@@ -213,7 +219,7 @@ namespace SkiResortMod.Systems
                     float x = inverted ? -q.x : q.x;
                     float u = x / widthM + 0.5f;
                     float3 p = left[i] + (right[i] - left[i]) * u;
-                    bool edge = k == 0 || k == cols - 1;
+                    bool edge = k == 0 || k == cols - 1 || (closeStart && i == 0) || (closeEnd && i == left.Length - 1);
                     p.y += q.y + (edge ? RoofSnowEdgeM : thicknessM);
                     verts.Add(p);
                     uvs.Add(p.xz * 0.25f);

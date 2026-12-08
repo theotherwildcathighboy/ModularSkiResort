@@ -206,11 +206,17 @@ def build_piece(cls):
     return B, s
 
 
+HIDE = 0.01   # a face that runs on into the edge beam stays 1 cm behind the beam face (coplanar faces render black / z-fight)
+
+
 def _column(B, s, z0, z1, top, part):
-    B.rect(part, (s["xc1"], 0, 0), GZ, GY, z0, z1, -SS.SKIRT, top, GX, "wall")
+    """The column runs OVERLAP into the edge beam. Its inner face (xc1 = xei) would lie in the beam's inner face there, and a
+    portal pier's front (z1 = 0) in the end face: both sit HIDE back (the r24 black marks at the pier tops)."""
+    xc1 = s["xc1"] - HIDE
+    B.rect(part, (xc1, 0, 0), GZ, GY, z0, z1, -SS.SKIRT, top, GX, "wall")
     B.rect(part, (s["xc0"], 0, 0), GZ, GY, z0, z1, -SS.SKIRT, top, NGX, "wall")
-    B.rect(part, (0, 0, z0), GX, GY, s["xc0"], s["xc1"], -SS.SKIRT, top, NGZ, "wall")
-    B.rect(part, (0, 0, z1), GX, GY, s["xc0"], s["xc1"], -SS.SKIRT, top, GZ, "wall")
+    B.rect(part, (0, 0, z0), GX, GY, s["xc0"], xc1, -SS.SKIRT, top, NGZ, "wall")
+    B.rect(part, (0, 0, z1), GX, GY, s["xc0"], xc1, -SS.SKIRT, top, GZ, "wall")
 
 
 def _rib(B, s, z0, z1, top_over, faces, part):
@@ -245,7 +251,7 @@ def build_portal(cls, hand):
     zt, zs = SS.ztop, SS.zsof
     rib_d = s["rib"][1]
     # pier and lintel, inside the end plane
-    _column(B, s, -SS.PIER, 0.0, CLEAR + OVERLAP, "pier")
+    _column(B, s, -SS.PIER, -HIDE, CLEAR + OVERLAP, "pier")
     _rib(B, s, -SS.PIER, 0.0, 0.0, ("lo",), "lintel")
     # end faces at z = 0 (normal +z): edge beam, slab, lintel
     xe0, xei, xw, xb = s["xe0"], s["xei"], s["xw"], s["xb"]
@@ -464,6 +470,10 @@ def new_mesh(rig, name, verts, polys, mat, uv=None, smooth=True):
         lay.data.foreach_set("uv", uv.reshape(-1))
     for p in me.polygons:
         p.use_smooth = smooth
+    if smooth:
+        # the source meshes carry sharp edges (shade_by_angle 40 deg); a fresh mesh without them smooths across the 90 deg
+        # and back-to-back edges and renders black slivers (the r24 portal-top marks were this, not the art)
+        me.set_sharp_from_angle(angle=math.radians(40.0))
     o = rig.track(bpy.data.objects.new(name, me))
     bpy.context.collection.objects.link(o)
     me.materials.append(mat)
@@ -602,8 +612,9 @@ def build_terrain(rig, path, s, half_len, d_mid, mat, host_w, margin=95.0, step=
     return new_mesh(rig, "ctx_terrain", W, polys, mat)
 
 
-def roof_strip(rig, path, d0, d1, s, mat, thick=0.25, step=2.0):
-    """Our roof snow strip (SnowShedRules.LayStrip): the roof profile raised by the thickness, 2 cm at the two edges."""
+def roof_strip(rig, path, d0, d1, s, mat, thick=0.25, step=2.0, close_start=False, close_end=False):
+    """Our roof snow strip (SnowShedRules.LayStrip): the roof profile raised by the thickness, 2 cm at the two edges and on the
+    end row at a real end (closeStart / closeEnd)."""
     prof = roof_profile(s)
     n = max(2, int(math.ceil((d1 - d0) / step)) + 1)
     d = np.linspace(d0, d1, n)
@@ -612,7 +623,7 @@ def roof_strip(rig, path, d0, d1, s, mat, thick=0.25, step=2.0):
     verts = []
     for i in range(n):
         for k, (x, y) in enumerate(prof):
-            e = k == 0 or k == cols - 1
+            e = k == 0 or k == cols - 1 or (close_start and i == 0) or (close_end and i == n - 1)
             verts.append(P[i] + x * R[i] + np.array([0, 0, y + (0.02 if e else thick)]))
     polys = [(i * cols + k, i * cols + k + 1, (i + 1) * cols + k + 1, (i + 1) * cols + k)
              for i in range(n - 1) for k in range(cols - 1)]
@@ -675,7 +686,7 @@ def render_scene(name, spec, built, tex_dir, out_dir, samples, shots_only=None):
         build_host(rig, path, spec["host"], mats)
         snow = SS.noise_material(rig, "ctx_roofsnow", (0.88, 0.91, 0.95), 0.9, var=0.04, bump=0.3, rough=0.7)
         for i in range(0 if summer else n_edges):
-            roof_strip(rig, path, d_s + i * edge, d_s + (i + 1) * edge, s, snow)
+            roof_strip(rig, path, d_s + i * edge, d_s + (i + 1) * edge, s, snow, close_start=(i == 0), close_end=(i == n_edges - 1))
         kind = HOSTS[spec["host"]][1]
         if kind == "road":
             lane = 1.5 if host_w <= 16 else 3.5
@@ -739,7 +750,8 @@ def render_scene(name, spec, built, tex_dir, out_dir, samples, shots_only=None):
             for side, dv in sides.items():
                 shot(f"{side}_near", tgt, dv, 45.0, fov=55.0)
             shot("endA_near", Ps + Zv * 4.0, -Ts * 0.85 - Rm * 0.45 + Zv * 0.22, 30.0, fov=55.0)
-            shot("endB_near", Pe + Zv * 4.0, Te * 0.85 + Rm * 0.55 + Zv * 0.30, 34.0, fov=55.0)
+            # high enough to see the roof: it falls away from a wall-side camera (r24-05 read as columns without a roof at Zv 0.30)
+            shot("endB_near", Pe + Zv * 4.0, Te * 0.85 + Rm * 0.55 + Zv * 0.75, 34.0, fov=55.0)
             shot("game_150m", Pm + Zv * 2.0, -Rm * 0.55 - Tm * 0.60 + Zv * 0.78, 150.0)
         if name.startswith("class"):
             shot("valley_near", tgt, sides["valley"], 34.0, fov=55.0)

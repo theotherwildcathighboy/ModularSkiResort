@@ -2,9 +2,9 @@
 // reports are docs/research/1.1/R23-SHEDPROBE-REPORT.md (P0b, P0c) and R24-SNOWSHED-REPORT.md.
 //   * Forge, at EVERY load (OnGameLoadingComplete, Game and Editor; prefab entities outlive a city, so the forge is idempotent): each net
 //     prefab named SkiSnowShed* gets NetData.m_RequiredLayers = m_ConnectLayers = bit 30 (SnowShedRules.LayerMask) and
-//     NetGeometryData.m_MergeLayers = None, plus PlacementFlags.AllowMirror (the vanilla Reverse option and the Replace-mode flip,
-//     NetToolSystem.cs:5825, :3482, :3637-3640). Same pattern as LiftLineToolSystem.SetTypeLayers (bits 24 + type; bit 30 is clear of
-//     them). The FencePrefab placement and geometry flags stay (OnGround, DisallowZoneOverlay; StrictNodes, BlockZone, FlattenTerrain:
+//     NetGeometryData.m_MergeLayers = None, m_EdgeLengthRange.max = 64 m (SnowShedRules.EdgeLengthMaxM), plus PlacementFlags.AllowMirror
+//     (the vanilla Reverse option and the Replace-mode flip, NetToolSystem.cs:5825, :3482, :3637-3640). Same pattern as
+//     LiftLineToolSystem.SetTypeLayers (bits 24 + type; bit 30 is clear of them). The FencePrefab placement and geometry flags stay (OnGround, DisallowZoneOverlay; StrictNodes, BlockZone, FlattenTerrain:
 //     FlattenTerrain keeps the hill out of the shed interior between the host's edge and the wall).
 //   * Portals: never-saved props (PIPELINE "never-saved props": the archetype minus Static, plus Stopped, InterpolatedTransform, LivePath)
 //     at every real end (a node with exactly 1 shed edge, SnowShedRules.RealEnd), facing out, R or L by SnowShedRules.PortalWallRight.
@@ -62,6 +62,7 @@ namespace SkiResortMod.Systems
             public Mesh Mesh;
             public float Thickness;
             public uint Key;
+            public int Ends;   // bit 0: the start node is a real end, bit 1: the end node (the strip closes there)
         }
 
         private struct ShedEdgeInfo
@@ -171,6 +172,7 @@ namespace SkiResortMod.Systems
                     net.m_ConnectLayers = (Layer)connect;
                     EntityManager.SetComponentData(p, net);
                     geo.m_MergeLayers = Layer.None;
+                    geo.m_EdgeLengthRange.max = SnowShedRules.EdgeLengthMaxM;
                     EntityManager.SetComponentData(p, geo);
                     string mirror = "no PlaceableNetData";
                     if (EntityManager.TryGetComponent(p, out PlaceableNetData place))
@@ -189,7 +191,7 @@ namespace SkiResortMod.Systems
             }
             Forged = m_ShedPrefabs.Count;
             Mod.Log.Info($"{Tag} [forge] {Forged} shed net prefab(s) on layer bit {SnowShedRules.LayerBit} (required = connect = 0x" +
-                         $"{SnowShedRules.LayerMask:X}, merge None): {(Forged == 0 ? "none loaded" : sb.ToString())}");
+                         $"{SnowShedRules.LayerMask:X}, merge None, edges up to {SnowShedRules.EdgeLengthMaxM:F0} m): {(Forged == 0 ? "none loaded" : sb.ToString())}");
         }
 
         /// <summary>The edge is a shed edge: its prefab carries the shed bit (after the forge). For other systems (the debris test).</summary>
@@ -405,10 +407,11 @@ namespace SkiResortMod.Systems
             if (mat == null)
                 return false;
             var live = new HashSet<Entity>();
+            foreach (ShedEdgeInfo e in m_Edges)
+                live.Add(e.Edge);
             int built = 0, hidden = 0, shown = 0;
             foreach (ShedEdgeInfo e in m_Edges)
             {
-                live.Add(e.Edge);
                 Bezier4x3 b = EntityManager.GetComponentData<Curve>(e.Edge).m_Bezier;
                 float3 mid = MathUtils.Position(b, 0.5f);
                 float depth = m_Snow != null && m_Snow.TrySampleDepthM(mid.xz, out float d) ? d : float.NaN;
@@ -428,9 +431,10 @@ namespace SkiResortMod.Systems
                     s = new Strip();
                     m_Strips[e.Edge] = s;
                 }
-                if (s.Mesh == null || s.Key != e.Key || s.Thickness != thick)
+                int ends = EndBits(e.Edge, live);
+                if (s.Mesh == null || s.Key != e.Key || s.Thickness != thick || s.Ends != ends)
                 {
-                    if (!Build(e, s, thick, mat))
+                    if (!Build(e, s, thick, ends, mat))
                         continue;
                     built++;
                 }
@@ -454,7 +458,27 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private bool Build(ShedEdgeInfo e, Strip s, float thick, Material mat)
+        /// <summary>Bit 0: the edge's start node is a real end (SnowShedRules.RealEnd over the shed edges), bit 1: its end node.</summary>
+        private int EndBits(Entity edgeEntity, HashSet<Entity> shedEdges)
+        {
+            if (!EntityManager.TryGetComponent(edgeEntity, out Edge edge))
+                return 0;
+            int bits = 0;
+            for (int side = 0; side < 2; side++)
+            {
+                Entity node = side == 0 ? edge.m_Start : edge.m_End;
+                int n = 0;
+                if (EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> connected))
+                    for (int i = 0; i < connected.Length; i++)
+                        if (shedEdges.Contains(connected[i].m_Edge))
+                            n++;
+                if (SnowShedRules.RealEnd(n))
+                    bits |= 1 << side;
+            }
+            return bits;
+        }
+
+        private bool Build(ShedEdgeInfo e, Strip s, float thick, int ends, Material mat)
         {
             if (!EntityManager.TryGetComponent(e.Edge, out EdgeGeometry geo) || !EntityManager.TryGetComponent(e.Edge, out Composition comp) ||
                 !EntityManager.TryGetComponent(comp.m_Edge, out NetCompositionData data) || !(data.m_Width > 0f))
@@ -466,7 +490,8 @@ namespace SkiResortMod.Systems
             var right = new List<float3>();
             AddSegment(geo.m_Start, left, right, true);
             AddSegment(geo.m_End, left, right, false);
-            SnowShedRules.LayStrip(left.ToArray(), right.ToArray(), roof, data.m_Width, inverted, thick, m_Verts, m_Uvs, m_Tris);
+            SnowShedRules.LayStrip(left.ToArray(), right.ToArray(), roof, data.m_Width, inverted, thick, m_Verts, m_Uvs, m_Tris,
+                                   (ends & 1) != 0, (ends & 2) != 0);
             if (m_Tris.Count == 0)
                 return false;
             m_V.Clear();
@@ -501,6 +526,7 @@ namespace SkiResortMod.Systems
             s.Mesh = mesh;
             s.Key = e.Key;
             s.Thickness = thick;
+            s.Ends = ends;
             return true;
         }
 
