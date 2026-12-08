@@ -11,6 +11,72 @@
         "_EmissiveColorMap": "SkiSchoolT_Emissive",
         "_MaskMap": "SkiSchoolT_MaskMap"
       }
+    },
+    {
+      "surface": "SkiLodgeSwankyTopCommercialHighK",
+      "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiLodgeChaletCommercialHighK",
+      "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiLodgeAFrameCommercialHighK",
+      "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiLodgeHutResidentialLowK",
+      "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiPatrolHQOfficeK",
+      "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
+    },
+    {
+      "surface": "SkiPatrolHutOfficeK",
+      "why": "r23 windows (1.1 lit night windows): the K LOD0 (_Win interior rooms) draws the shipped T family sheet in full, so K adds about 0 MB for LOD0",
+      "set": {
+        "_BaseColorMap": "SkiSchoolT_BaseColor",
+        "_NormalMap": "SkiSchoolT_Normal",
+        "_ControlMask": "SkiSchoolT_ControlMask",
+        "_EmissiveColorMap": "SkiSchoolT_Emissive",
+        "_MaskMap": "SkiSchoolT_MaskMap"
+      }
     }
   ]
 }

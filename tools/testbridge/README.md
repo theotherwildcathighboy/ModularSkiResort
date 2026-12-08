@@ -140,7 +140,7 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the mod'
 | `wind` | optional `x`, `y`, `force`; optional `wx`, `wz` | sets `WindSimulationSystem.constantWind` (default 0.275, 0.275). With `force`, it also writes that velocity into every cell of the wind simulation. Both are saved values. It reads the wind map at a point. See "Filming" |
 | `fps` | optional `target` (-1 = no cap, or 24 to 240), `capture` (0 = off, or 24 to 240) | `Application.targetFrameRate` and `Time.captureFramerate` for this run of the game. Not game settings, not saved. See "Filming" |
 | `overlay` | optional `hidden`, `seconds` (default 120, at most 900) | the game's own hide-overlay switch (`RenderingSystem.hideOverlay`): notification icons and the piste map are not drawn, nothing is deleted, the active tool stays. It turns itself off after `seconds`. No argument: the state. See "Filming" |
-| `pointer` | optional `hold`, `seconds` (default 120, at most 900), `x`, `y` (screen pixels from the top left, default the center) | a game-side cursor without window focus: each frame it sets the game's focus flag (`InputManager.OnFocusChanged(true)`), `mouseOverUI` false and the InputSystem mouse position. Systems that read the cursor (the tool raycast, the slope overlay) then see it at that pixel. No OS input, no clicks or keys. It ends after `seconds` or on `hold: false`. No argument: the state (`held`, `mouseOnScreen`, `mouseOverUI`, `appFocused`, `mousePosition`). See "Rules of use" |
+| `pointer` | optional `hold`, `seconds` (default 120, at most 900), `x`, `y` (screen pixels from the top left, default the center) | a game-side cursor without window focus: each frame it sets the game's focus flag (`InputManager.OnFocusChanged(true)`), `mouseOverUI` false and the InputSystem mouse position. Systems that read the cursor (the tool raycast, the slope overlay) then see it at that pixel. No OS input, no clicks or keys. It ends after `seconds` or on `hold: false`. No argument: the state (`held`, `mouseOnScreen`, `mouseOverUI`, `appFocused`, `mousePosition`). To start it, pass `hold: true` (without it, the call only reads the state). Never park it on a screen-edge pixel: the game edge-scrolls the camera and every `__aim` misses. To keep the hover outline off a photo subject, park it at the top center (1920,160). See "Rules of use" |
 | `package` | `list` (absolute path of `tools/shipped-prefabs.json`), optional `dry` (default true), `main`, `show`; or `status` | the Editor's package step for the release `.cok`, without the hand selection. See "Packaging the release .cok". It never uploads |
 | `loadcheck` | `action`: `begin` (`save`, a label), `report` (`month`, default true; `speed`, default 8; `motionFrames`, default 300; `monthTimeoutMinutes`, default 45), `status`, `census` | the machine half of the old-save checklist. See "Old-save load check" |
 | `seat` | `action`: `seat` (`n`; `on`: `chairs` (default), `anchors`, `skis`; `perCarrier`, `perAnchor` 16, `at`, `walkers`, `spawn`, `mark`), `read`, `release`, `gear` (`prefab`, `per` 2) | synthetic custody riders for the 1.1 tests. See "Custody riders" |
@@ -595,7 +595,11 @@ wind fell to 0.70 in the next 8 s.
 
 Launch with `--startEditor`. The first port 9444 reply comes before the Editor is ready, so wait for "Workspace" in the UI. `helpers.js` has `__rows` and `__enter` for the file browser. The controls:
 
-- Toolbar icon (1647,1968): opens the importer.
+- Toolbar icon: opens the importer. Click it by its image, not by a coordinate: the `button` whose `img` src matches
+  `AssetImport.svg` (at 1660,1912, 112 x 112 in December 2026; the old 1647,1968 misses). In the Gameface UI,
+  `document.body.innerText` is undefined, so wait for that button instead of the "Workspace" text.
+- The playset can only switch at the main menu. For an ASSET-world import, start in game mode with
+  `start-game.ps1 -Playset 'SRM Test Asset Base'`, quit, then start with `-Editor`. A `-Playset` together with `-Editor` is refused.
 - Project root button (3300,134).
 - Assets folder button (3300,220).
 - Back arrow (2947,217).
