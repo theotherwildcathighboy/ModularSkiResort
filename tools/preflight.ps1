@@ -617,6 +617,16 @@ if ($lib -and (Test-Path $lib)) {
         if ($ccBad.Count -gt 0) { $rows.Add("FAIL  CARRIERCOLOR LOD0 without ColorProperties (renders white): $($ccBad -join ', ')"); $failures++ }
         else { $rows.Add("OK    CARRIERCOLOR $($ccMeshes.Count) carrier body / grip LOD0 mesh(es) carry ColorProperties") }
     }
+    # SHEDTILING (r24 art pass 3, PIPELINE "Turn net texture tiling off"): with the game's net texture tiling on, the snow shed's
+    # grass and concrete smear along every edge. Each SkiSnowShed piece mesh carries NetPieceTiling m_DisableTextureTiling: true.
+    $shedPieces = @(Get-ChildItem $lib -Directory -Filter "SkiSnowShed*PieceB" -ErrorAction SilentlyContinue)
+    $stBad = @()
+    foreach ($d in $shedPieces) {
+        $f = @(Get-ChildItem $d.FullName -Filter "$($d.Name) Mesh_*.Prefab" -File -ErrorAction SilentlyContinue)
+        if ($f.Count -ne 1 -or -not (Select-String -Path $f[0].FullName -Pattern '"m_DisableTextureTiling":\s*true' -Quiet)) { $stBad += $d.Name }
+    }
+    if ($stBad.Count -gt 0) { $rows.Add("FAIL  SHEDTILING piece mesh(es) without NetPieceTiling m_DisableTextureTiling true (texture smears along the edge): $($stBad -join ', ')"); $failures++ }
+    elseif ($shedPieces.Count -gt 0) { $rows.Add("OK    SHEDTILING $($shedPieces.Count) snow shed piece mesh(es) turn the net texture tiling off") }
 }
 $rows.Add("OK    IDIOMS    $idiomRows hand-made prefab(s) scanned (HOSTED, SPAWN, WEATHER, NETNULL, PROP, ARRLEN; $arrSkipped skipped by ARRLEN: Odin Color literals)")
 

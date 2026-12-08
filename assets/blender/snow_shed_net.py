@@ -34,6 +34,11 @@ STRIPS, each periodic along v (8 m = 1024 px, 128 px/m) and holding one across p
 gutters): concrete, the foot band (road spray, q = height 0..2 m), the drip band (under the valley roof edge), earth. Faces are
 cut every 2 m across (q) and map into their strip; along z every piece face has v = (z + 32) / 8 (no v below 0, no face across
 z, so the tiling ratio is exactly 1/8 per m, asserted). Albedo near-flat, detail in the normal map (the r22 swatches).
+MEASURED in game (r24 art pass 3, p5 vs p6x shots): with the tiling on, the texture smeared along every edge (round 1-3 m grass
+patches drew as unbroken lines over the whole 59 m edge; only the node band showed the true pattern). The cause in the shader is
+unverified. The piece prefab now carries NetPieceTiling m_DisableTextureTiling (surgery), so the game keeps the authored v
+(v - ceil(max v), BatchMeshHelpers.cs:749-768) and the 64 m mesh maps onto the edge: the texture follows the mesh, scaled by
+edge length / 64 m. The 1/8 per m check stays, it keeps the authored v uniform along z.
 
 Deterministic: explicit vertices, fixed grids, numpy maps from fixed seeds. No top-level side effects.
 """
@@ -94,11 +99,14 @@ A = 1024
 PAD = 8
 # The earth strip sits between concrete strips. At a distance the game samples small mips, where 8 px of padding is less than one
 # texel, so gray bled into every 2 m seam: light lines along the roof (r24 art pass 2, s04 / s08 at 150 m). The earth keeps 32 px of
-# wrapped padding on each side (covers mip 4), at 96 px/m across instead of 120.
+# wrapped padding on each side (covers mip 4).
+# Art pass 3: the earth period across is 4 m (48 px/m), not 2 m. A 2 m period only holds noise frequencies in steps of 0.5 per m
+# across, so patches of 1-2 m came out as long bars along the roof (p4 first try). 4 m x 8 m holds round patches up to ~3 m.
 EARTH_PAD = 32
 STRIP = 256
 U_T, U_PPM = 2.0, 120.0           # across: 2 m in 240 px
-EARTH_PPM = (STRIP - 2 * EARTH_PAD) / U_T   # the earth strip: 2 m in 192 px
+EARTH_UT = 4.0
+EARTH_PPM = (STRIP - 2 * EARTH_PAD) / EARTH_UT   # the earth strip: 4 m in 192 px
 V_T, V_PPM = 8.0, 128.0           # along: 8 m in 1024 px (tiling ratio 1/8 per m)
 
 
@@ -108,6 +116,10 @@ def pad_of(reg):
 
 def ppm_of(reg):
     return EARTH_PPM if reg == "earth" else U_PPM
+
+
+def period_of(reg):
+    return EARTH_UT if reg == "earth" else U_T
 
 
 STRIPS = {"conc": 0, "foot": 256, "drip": 512, "earth": 768}
@@ -155,38 +167,36 @@ class StripMap:
     """(s, q) meters -> px. s = along (v, periodic), q = across (u, cut on the 2 m grid). Kinds: conc, wall (the foot band
     where 0 <= q < 2), drip (the drip band where 0 <= q < 2), earth."""
 
-    def __init__(self, kind):
+    def __init__(self, kind, part=""):
         self.kind = kind
-        self.vphase = 0.0       # m added to v (earth only, EarthScatter)
-        self.uflip = False      # mirror u inside the strip (earth only)
+        self.part = part
+
+    def _uflip(self, m):
+        """Earth only: a fixed pseudo-random u mirror per 4 m column (whole length of the part). A periodic texture meets itself at
+        the column edge in both orientations (tex(T) = tex(0)), so the mirror leaves no seam, and the across repeat turns irregular.
+        A per-cell v phase was tried and dropped: a seam at every cell edge."""
+        if self.kind != "earth":
+            return False
+        return bool(hashlib.md5(f"{self.part}:{m}".encode("ascii")).digest()[0] & 1)
 
     def __call__(self, sq, mirror):
         q = [b for _a, b in sq]
-        m = math.floor(sum(q) / len(q) / U_T)
         reg = {"earth": "earth", "conc": "conc", "wall": "foot", "drip": "drip"}[self.kind]
+        T = period_of(reg)
+        m = math.floor(sum(q) / len(q) / T)
         if reg in ("foot", "drip") and m != 0:
             reg = "conc"
         x0, ppm = STRIPS[reg] + pad_of(reg), ppm_of(reg)
         uv = []
+        flip = self._uflip(m)
         for a, b in sq:
-            qq = b - m * U_T
-            u = x0 + ((U_T - qq) if self.uflip else qq) * ppm
-            v = (((VOFF - a) if mirror else (a + VOFF)) + self.vphase) * V_PPM
-            if not (x0 - 0.01 <= u <= x0 + U_T * ppm + 0.01) or v < -1e-6:
+            qq = b - m * T
+            u = x0 + ((T - qq) if flip else qq) * ppm
+            v = ((VOFF - a) if mirror else (a + VOFF)) * V_PPM
+            if not (x0 - 0.01 <= u <= x0 + T * ppm + 0.01) or v < -1e-6:
                 raise RuntimeError(f"{self.kind}: uv ({u:.1f}, {v:.1f}) leaves strip {reg}")
             uv.append((u, v))
         return uv
-
-
-def earth_scatter(part, poly):
-    """EarthScatter: a fixed pseudo-random (v phase in m, u mirror) per earth cell (2 m across x SEG along), from the part name and
-    the cell index. v keeps its 1/8 per m slope (the tiling check), only its offset changes, so the texture is continuous inside a
-    cell and the 8 m period no longer lines up from cell to cell."""
-    sc = sum(p[0] for p in poly) / len(poly)
-    qc = sum(p[1] for p in poly) / len(poly)
-    key = f"{part}:{math.floor(sc / SEG)}:{math.floor(qc / U_T)}"
-    h = int.from_bytes(hashlib.md5(key.encode("ascii")).digest()[:4], "little")
-    return (h % 997) / 997.0 * V_T, bool((h >> 12) & 1)
 
 
 class Builder:
@@ -217,13 +227,11 @@ class Builder:
                     if len(b) >= 3 and SS._area(b) > 1e-6:
                         nxt.append(b)
             pieces = nxt
-        mapper = StripMap(kind)
+        mapper = StripMap(kind, part)
         out_b = to_bl(self._g(out))
         n0 = len(self.G.faces)
         for b in pieces:
             pts = [to_bl(self._g(tuple(O + S * s_ + Q * q_))) for s_, q_ in b]
-            if kind == "earth":
-                mapper.vphase, mapper.uflip = earth_scatter(part, b)
             self.G.face(pts, list(b), mapper, out_b)
         self.parts[part] = self.parts.get(part, 0) + len(self.G.faces) - n0
 
@@ -447,23 +455,26 @@ def concrete_strip(tex_root):
 
 def earth_strip(tex_root):
     """Procedural grass over earth (r24 art pass 3, owner: "match, and make it less uniform"). The vanilla terrain next to the shed
-    has the same mean but reads mottled: olive-brown and darker green patches, grain. Here, at two scales inside the 2 x 8 m period:
-    mottles 0.3-1.0 m (value and hue) and patches 0.8-2.0 m (a few dark, a few dry), over grain 6-25 cm. The earth faces take a
-    random 8 m phase and a random mirror per 2 x 4 m cell (EarthScatter), so the patches do not repeat or line up at the game camera.
+    has the same mean but reads mottled: olive-brown and darker green patches, grain. Here, at two scales inside the 4 x 8 m period:
+    mottles 0.4-1.2 m (value) and patches 1.0-3.0 m (soft dark and dry areas, hue drift 0.6-2.5 m), over grain 6-25 cm. No per-cell
+    phase scatter: a random phase per cell put a hard seam at every cell edge, a patchwork of bars at the game camera (p4 first try).
     The normal is weak (k 0.8): a strong grain normal drew thin lines along the roof at a grazing angle (p3-s08)."""
-    H, W = int(V_T * V_PPM), int(U_T * EARTH_PPM)
-    grain = PF.periodic_field(H, W, U_T, V_T, 0.06, 0.25, 0.6, SEED + 11)
-    mottle = PF.periodic_field(H, W, U_T, V_T, 0.3, 1.0, 1.0, SEED + 12)
-    patch = PF.periodic_field(H, W, U_T, V_T, 0.8, 2.0, 1.2, SEED + 13)
-    hue = PF.periodic_field(H, W, U_T, V_T, 0.4, 1.6, 1.0, SEED + 14)
-    dry = (0.15 + 0.45 * SS._smooth(hue, -0.1, 0.6) + 0.35 * SS._smooth(patch, 0.35, 0.75))[..., None]
-    dark = (0.75 * SS._smooth(-patch, 0.35, 0.8))[..., None]
+    H, W = int(V_T * V_PPM), int(EARTH_UT * EARTH_PPM)
+    grain = PF.periodic_field(H, W, EARTH_UT, V_T, 0.06, 0.25, 0.6, SEED + 11)
+    mottle = PF.periodic_field(H, W, EARTH_UT, V_T, 0.4, 1.2, 1.0, SEED + 12)
+    patch = PF.periodic_field(H, W, EARTH_UT, V_T, 1.0, 3.0, 1.2, SEED + 13)
+    hue = PF.periodic_field(H, W, EARTH_UT, V_T, 0.6, 2.5, 1.0, SEED + 14)
+    # broad ramps, no thresholds: a thresholded patch made one standout blob per period, and a blob repeats visibly every 4 x 8 m
+    # and the period-scale fields stay faint: the eye locks onto a repeat by its biggest shapes, so the mid-scale mottle carries more
+    dry = (0.15 + 0.22 * SS._smooth(hue, -0.6, 0.8) + 0.12 * SS._smooth(patch, -0.2, 0.9))[..., None]
+    # the mid-scale mottle is kept soft too: at 0.2 dark + 0.10 value it read as a faint repeating print on the shaded berm (p6x-s08)
+    dark = (0.25 * SS._smooth(-patch, -0.2, 0.9) + 0.1 * SS._smooth(-mottle, 0.0, 0.8))[..., None]
     base = np.asarray(EARTH_SRGB, np.float32)
     rgb = base * (1 - dry) + np.asarray(EARTH_DRY_SRGB, np.float32) * dry
     rgb = rgb * (1 - dark) + np.asarray(EARTH_DARK_SRGB, np.float32) * dark
-    rgb = rgb * (1.0 + 0.09 * mottle + 0.07 * grain)[..., None]
+    rgb = rgb * (1.0 + 0.07 * mottle + 0.08 * grain)[..., None]
     rgb = rgb * (base / rgb.reshape(-1, 3).mean(axis=0))      # keep the mean on the terrain value
-    h = 0.6 * grain + 0.4 * mottle
+    h = 0.75 * grain + 0.25 * mottle
     du = 0.5 * (np.roll(h, -1, 1) - np.roll(h, 1, 1))
     dv = 0.5 * (np.roll(h, -1, 0) - np.roll(h, 1, 0))
     k = 0.8

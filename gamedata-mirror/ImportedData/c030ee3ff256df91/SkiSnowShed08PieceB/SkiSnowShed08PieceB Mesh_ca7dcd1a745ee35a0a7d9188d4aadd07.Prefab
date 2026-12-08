@@ -8,7 +8,7 @@
     "components": {
         "$id": 1,
         "$type": "1|System.Collections.Generic.List`1[[Game.Prefabs.ComponentBase, Game]], mscorlib",
-        "$rlength": 1,
+        "$rlength": 2,
         "$rcontent": [
             {
                 "$id": 2,
@@ -92,20 +92,27 @@
                         }
                     ]
                 }
+            },
+            {
+                "$id": 8,
+                "$type": "10|Game.Prefabs.NetPieceTiling, Game",
+                "name": "NetPieceTiling",
+                "active": true,
+                "m_DisableTextureTiling": true
             }
         ]
     },
     "m_GeometryAsset": $fstrref:"CID:7dd45c0453186b4649889167cdb207b0",
     "m_SurfaceAssets": {
-        "$id": 8,
-        "$type": "10|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
+        "$id": 9,
+        "$type": "11|Colossal.IO.AssetDatabase.AssetReference`1[[Colossal.IO.AssetDatabase.SurfaceAsset, Colossal.IO.AssetDatabase, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null]][], Colossal.IO.AssetDatabase",
         "$rlength": 1,
         "$rcontent": [
             $fstrref:"CID:2d1537fc38016ffc994b08a4c40b6984"
         ]
     },
     "m_Bounds": {
-        "$type": "11|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
+        "$type": "12|Colossal.Mathematics.Bounds3, Colossal.Mathematics",
         "min": {
             "$type": 5,
             "x": -5.60000038,
@@ -119,10 +126,10 @@
             "z": 32
         }
     },
-    "m_SurfaceArea": 3506.8064,
+    "m_SurfaceArea": 3506.806,
     "m_IndexCount": 3264,
     "m_IndexCountLODOverride": 0,
-    "m_VertexCount": 1576,
+    "m_VertexCount": 1054,
     "m_MeshCount": 1,
     "m_IsImpostor": false,
     "m_ManualVTRequired": false,
@@ -130,7 +137,7 @@
     "m_Width": 25.2,
     "m_Length": 64,
     "m_HeightRange": {
-        "$type": "12|Colossal.Mathematics.Bounds1, Colossal.Mathematics",
+        "$type": "13|Colossal.Mathematics.Bounds1, Colossal.Mathematics",
         "min": 8,
         "max": 9.5
     },
