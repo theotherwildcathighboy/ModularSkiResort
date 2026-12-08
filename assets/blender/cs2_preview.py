@@ -236,7 +236,9 @@ class _Rig:
             shading=(sc.display.shading.light, sc.display.shading.color_type,
                      tuple(sc.display.shading.single_color)),
         )
-        # only `obj` renders unless a mode says otherwise
+        # only `obj` renders unless a mode says otherwise. A script that reuses _Rig for a building with a separate glass
+        # object (`_Gls` / `_Win` sub-mesh) must set that object's hide_render = False after this, or the sheet shows no
+        # windows (r23: the glass never drew and the panes read as wall). Building reviews use cs2_review.py, which handles subs.
         for o in sc.objects:
             o.hide_render = (o is not obj)
         obj.hide_render = False
