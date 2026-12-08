@@ -176,6 +176,7 @@ namespace SkiTestBridge
                 case "meltprobe": return MeltProbeCommand(args);
                 case "vfxprobe": return VfxProbeCommand(args);
                 case "shed": return ShedCommand(args);   // 1.1 r24 snow sheds: status, edges, hosts under, traffic under (TestBridgeSystem.Shed.cs)
+                case "windows": return WindowsCommand(args);   // 1.1 r23: _Win lit share (presence read / forced set, texture census; TestBridgeSystem.R23.cs)
                 case "looks": return LooksCommand(args);   // look A/Bs: lodge mesh, tram-station lights (TestBridgeSystem.Looks.cs; r21 removed spray + rock)
                 case "upkeep": return UpkeepCommand();
                 case "dayLedger": return DayLedgerCommand();   // 1.1 hub life: SkiResortDaySystem.DevRead (per-area day rows)

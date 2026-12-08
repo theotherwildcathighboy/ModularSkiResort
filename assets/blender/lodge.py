@@ -236,6 +236,11 @@ def parse_args(argv=None):
                          "(Colossal.AssetPipeline 1.6.2f1 SettingsImporter.cs:295-301; no Hotel set exists; a name with "
                          "'Residential' also gets ResidentialDecoration, :305-307). _Win rooms light only at night "
                          "(BatchDataSystem.cs:2644-2648, 1.6.4f1). Default: the recipe's keyword")
+    ap.add_argument("--sheet-owner-keyword", default=None,
+                    choices=("ResidentialLow", "ResidentialHigh", "CommercialHigh", "Office"),
+                    help="r23 (with --glass win): the interior keyword the sheet owner (the school) was built with, so every "
+                         "sharer's sharedAssets and --finalize name the same owner folder. Pass it to all builds of the letter. "
+                         "Default: the school recipe's keyword")
     ap.add_argument("--far-glass", default="lod1", choices=("lod1", "lod12"),
                     help="B2 / T310: which far LODs carry the plain-glass `_Gls` sub-mesh (tiled kit v2, --glass gls; `_Win` lit rooms keep LOD2 "
                          "so rooms stay lit past the LOD2 switch). lod1 (default) = LOD1 only: "
@@ -2402,6 +2407,9 @@ def sheet_owner(args, letter):
     """(owner asset dir, owner name): the ski school of the same letter (rollout doc section 7: the sheet travels as the
     school's own LOD0 maps. The seven others share them cross-asset)."""
     rc = R.get_recipe(SHEET_OWNER_KEY)
+    kw = getattr(args, "sheet_owner_keyword", None)
+    if kw and kw != rc.interior:   # r23: the school built with --interior-keyword <kw> owns the sheet; every sharer names it the same
+        rc = replace(rc, asset=rc.asset.replace(rc.interior, kw), interior=kw)
     oname = asset_base(rc, getattr(args, "glass", "win")) + letter
     root = os.path.abspath(args.out) if args.out else os.path.join(IMPORT_ROOT, rc.category, letter)
     return os.path.join(root, oname), oname
