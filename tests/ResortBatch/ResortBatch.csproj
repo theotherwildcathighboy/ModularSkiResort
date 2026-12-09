@@ -54,6 +54,7 @@
     <Compile Include="RatingServiceTests.cs" />
     <Compile Include="SnowRulesTests.cs" />
     <Compile Include="MoneyBatch.cs" />
+    <Compile Include="FinanceReferenceTests.cs" />
     <Compile Include="HubRulesTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSnowRules.cs" Link="RunSnowRules.cs" />

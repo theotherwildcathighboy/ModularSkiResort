@@ -323,11 +323,11 @@ namespace BuildingBatch
 
             // J1: one sign carries every live linked mountain building. A base lodge (own Workplace) adds 0.
             var j1 = Sum((SignA, summit.SignJobs, true), (SignA, hut.SignJobs, true), (SignA, ph.SignJobs, true), (SignA, mid.SignJobs, true));
-            Check(At(j1, SignA) == 14 && j1.Count == 1, "J1", $"summit 8 + hut 4 + patrol hut 2 + mid 0 on sign A = {At(j1, SignA)} (14)");
+            Check(At(j1, SignA) == 8 && j1.Count == 1, "J1", $"summit 4 + hut 2 + patrol hut 2 + mid 0 on sign A = {At(j1, SignA)} (8)");
 
-            // J2: the summit relinks to B (Move It, or a nearer new sign): A drops 8, B gains 8.
+            // J2: the summit relinks to B (Move It, or a nearer new sign): A drops 4, B gains 4.
             var j2 = Sum((SignB, summit.SignJobs, true), (SignA, hut.SignJobs, true), (SignA, ph.SignJobs, true));
-            Check(At(j2, SignA) == 6 && At(j2, SignB) == 8, "J2", $"relink: A {At(j2, SignA)} (6), B {At(j2, SignB)} (8)");
+            Check(At(j2, SignA) == 4 && At(j2, SignB) == 4, "J2", $"relink: A {At(j2, SignA)} (4), B {At(j2, SignB)} (4)");
             Check(MountainJobsRules.NeedsWrite(true, 14, 6) && MountainJobsRules.NeedsWrite(false, 0, 8) &&
                   !MountainJobsRules.StartsGrace(true, 14, 6) && MountainJobsRules.StartsGrace(false, 0, 8), "J2b",
                   "relink writes both signs; only B (new workplaces) gets the vanilla grace");
@@ -343,9 +343,9 @@ namespace BuildingBatch
             Check(!MountainJobsRules.NeedsWrite(true, 8, 8) && MountainJobsRules.NeedsWrite(true, 0, 8) && MountainJobsRules.StartsGrace(true, 0, 8) &&
                   !MountainJobsRules.StartsGrace(true, 8, 0), "J4", "equal = no write; 0 -> 8 writes with grace; 8 -> 0 without grace");
 
-            // J5: the catalog rows: the old Workplace numbers, carried only by roadless rows with no own jobs.
-            Check(hut.SignJobs == 4 && summit.SignJobs == 8 && ph.SignJobs == 2 && pq.SignJobs == 2, "J5",
-                  $"SignJobs hut {hut.SignJobs} summit {summit.SignJobs} patrol hut {ph.SignJobs} patrol HQ {pq.SignJobs} (4 / 8 / 2 / 2)");
+            // J5: the catalog rows, carried only by roadless rows with no own jobs.
+            Check(hut.SignJobs == 2 && summit.SignJobs == 4 && ph.SignJobs == 2 && pq.SignJobs == 2, "J5",
+                  $"SignJobs hut {hut.SignJobs} summit {summit.SignJobs} patrol hut {ph.SignJobs} patrol HQ {pq.SignJobs} (2 / 4 / 2 / 2)");
             bool rowsOk = true;
             foreach (LodgeDef l in SkiCatalog.Lodges)
                 rowsOk &= l.SignJobs == 0 || (l.Jobs == 0 && l.RoadRule != LodgeRoadRule.Base);
@@ -363,9 +363,9 @@ namespace BuildingBatch
             Check(MountainJobsRules.MountainEfficiency(0.9f, float.NaN) == 0f && MountainJobsRules.MountainEfficiency(0.9f, -1f) == 0f,
                   "J6c", "non-finite / negative staffing reads 0");
 
-            // J7: the four mountain buildings by one sign = 16, the jobs they had as ServiceUpgrade children.
+            // J7: the four mountain buildings by one sign = 10.
             var j7 = Sum((SignA, summit.SignJobs, true), (SignA, hut.SignJobs, true), (SignA, pq.SignJobs, true), (SignA, ph.SignJobs, true));
-            Check(At(j7, SignA) == 16, "J7", $"the four mountain buildings on one sign: {At(j7, SignA)} jobs (16)");
+            Check(At(j7, SignA) == 10, "J7", $"the four mountain buildings on one sign: {At(j7, SignA)} jobs (10)");
             Check(MountainJobsRules.Breakdown(new[] { "summit 1:1", "hut 2:1" }, new[] { 8, 4 }) == "summit 1:1 8 + hut 2:1 4" &&
                   MountainJobsRules.Breakdown(new string[0], new int[0]) == "none linked", "J7b", "log breakdown words");
 
@@ -419,7 +419,7 @@ namespace BuildingBatch
             {
                 if (SkiCatalog.Lodges[i].Prefab == prefab)
                 {
-                    cost = SkiCatalog.Lodges[i].BuildCost; jobs = SkiCatalog.Lodges[i].Jobs; upkeep = SkiCatalog.Lodges[i].Upkeep;
+                    cost = SkiCatalog.Lodges[i].BuildCost; jobs = SkiCatalog.Lodges[i].PrefabJobs; upkeep = SkiCatalog.Lodges[i].PrefabUpkeep;   // the file; the running row is written at load
                     return true;
                 }
             }

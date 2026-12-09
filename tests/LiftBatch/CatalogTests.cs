@@ -440,24 +440,24 @@ namespace LiftBatch
         {
             new LiftOracle { Id = "fixedGrip", Line = "SkiChairliftHV", Piece = "SkiChairliftPiece", Item = "lift", Carrier = "SkiLiftChair4",
                 Mover = MoverKind.Loop, Seats = 3, Speed = 2.5f, Gauge = 1.8f, Hang = 2.4f, Grip = 0.08f, Axle = 7.04f, Aim = 8.0f,
-                Spacing = 8f, Design = 15f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 2500f, PerKm = 1000f,
+                Spacing = 8f, Design = 15f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 1250f, PerKm = 500f,
                 Build8 = 60, Elev10 = 5, StBase = 60000, StTop = 30000, LinePerKm = 7500, Ceiling = 4.0, Value = 6, Summer = 0.25,
                 MaxPylon = 60f, Slope = 0.8f, NetH = 0.02f, LaneH = 0.02f, HMin = 4f, ElevMax = 16f, Expected = true },
                 // ElevMax 16: SkiCatalog FixedGrip Envelope and SkiChairliftHV.Prefab:19 m_ElevationRange.max 16 landed together (the only
                 // departure from the original table).
             new LiftOracle { Id = "detachable", Line = "SkiDetachableHV", Piece = "SkiDetachablePiece", Item = "liftDetachable", Carrier = "SkiLiftChairDQ4",
                 Mover = MoverKind.Loop, Seats = 4, Speed = 5.0f, Gauge = 2.6f, Hang = 3.3f, Grip = 0.22f, Axle = 8.0f, Aim = 9.0f,
-                Spacing = 22.5f, Design = 30f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 5000f, PerKm = 2000f,
+                Spacing = 22.5f, Design = 30f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 2500f, PerKm = 1000f,
                 Build8 = 120, Elev10 = 10, StBase = 125000, StTop = 65000, LinePerKm = 15000, Ceiling = 4.8, Value = 15, Summer = 0.25,
                 MaxPylon = 90f, Slope = 0.9f, NetH = 0.025f, LaneH = 0.025f, HMin = 3.8f, ElevMax = 11f, Expected = true },   // 11 with SkiDetachableHV (art-601: DQ20 Hold E 10.52)
             new LiftOracle { Id = "gondola", Line = "SkiGondolaHV", Piece = "SkiGondolaPiece", Item = "liftGondola", Carrier = "SkiGondolaCabin8",
                 Mover = MoverKind.Loop, Seats = 8, Speed = 5.5f, Gauge = 3.0f, Hang = 4.5f, Grip = 0.08f, Axle = 10.0f, Aim = 11.0f,
-                Spacing = 40f /* T43 2026-10-16: was 45f */, Design = 60f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 8000f, PerKm = 3000f,
+                Spacing = 40f /* T43 2026-10-16: was 45f */, Design = 60f, Rule = ServeRuleKind.AlongLine, Radius = 150f, Margin = 15f, Fixed = 4000f, PerKm = 1500f,
                 Build8 = 175, Elev10 = 15, StBase = 190000, StTop = 110000, LinePerKm = 21875, Ceiling = 6.0, Value = 25, Summer = 0.25,
                 MaxPylon = 250f, Slope = 1.2f, NetH = 0.025f, LaneH = 0.025f, HMin = 4f, ElevMax = 28f, Expected = true },
             new LiftOracle { Id = "tram", Line = "SkiTramHV", Piece = "SkiTramPiece", Item = "liftTram", Carrier = "SkiTramCabin",
                 Mover = MoverKind.Shuttle, Seats = 100, Speed = 10.0f, Gauge = 5.5f, Hang = 10.5f, Grip = 0.5f, Axle = 26.25f, Aim = 26.25f,
-                Spacing = 0f, Design = 0f, Rule = ServeRuleKind.TerminalsOnly, Radius = 300f, Margin = 15f, Fixed = 11000f, PerKm = 4500f,
+                Spacing = 0f, Design = 0f, Rule = ServeRuleKind.TerminalsOnly, Radius = 300f, Margin = 15f, Fixed = 5500f, PerKm = 2250f,
                 Build8 = 270, Elev10 = 25, StBase = 300000, StTop = 190000, LinePerKm = 33750, Ceiling = 12.0, Value = 30, Summer = 1.0,
                 MaxPylon = 1000f, Slope = 2.5f, NetH = 0.04f, LaneH = 0.04f, HMin = 11.75f, ElevMax = 30f, Expected = true,
                 Accel = 0.8f, Dwell = 60f },
@@ -549,7 +549,7 @@ namespace LiftBatch
             Eq(1000f, SkiCatalog.Patrol.RadiusM, W, "Patrol.RadiusM (R13)");
             Eq(1.15, SkiCatalog.Patrol.ExpertFactor, W, "Patrol.ExpertFactor (R13)");
             Eq(0.70, SkiCatalog.Patrol.BackcountryServedMin, W, "Patrol.BackcountryServedMin (R13)");
-            Eq(15, SkiCatalog.LodgeSpend.Default, W, "LodgeSpend.Default (econ-2 round 2: 15; was R11 off)");
+            Eq(30, SkiCatalog.LodgeSpend.Default, W, "LodgeSpend.Default (30: about half the ticket at a typical arrival mix)");
             Eq(50, SkiCatalog.LodgeSpend.Max, W, "LodgeSpend.Max");
             Eq(5, SkiCatalog.LodgeSpend.Step, W, "LodgeSpend.Step");
             Eq(4.0f, SkiCatalog.ApproachPinCeilingFloorM, W, "ApproachPinCeilingFloorM (D9)");
@@ -585,11 +585,11 @@ namespace LiftBatch
             // There is no limit on how many lodges a player builds. Every tier is imported, so every row is Expected.
             object[][] rows =
             {
-                new object[] { "aFrame", "SkiAFrameDayLodge", "lodge", 20.0, 4.0, 0.5, 0.5, 360, 0, 4, 40000, 3000, false, false, 1.0f, LodgeRoadRule.RoadOptional, true },
-                new object[] { "hut", "SkiLodgeHut", "lodgeHut", 16.0, 4.0, 0.5, 0.75, 200, 0, 0, 50000, 3000, false, false, 1.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
-                new object[] { "mid", "SkiLodgeMid", "lodgeMid", 30.0, 8.0, 0.5, 0.5, 720, 20, 12, 200000, 8000, false, false, 1.5f, LodgeRoadRule.RoadOptional, true },
-                new object[] { "summit", "SkiLodgeSummit", "lodgeSummit", 40.0, 12.0, 0.5, 1.0, 480, 40, 0, 1500000, 18000, false, true, 3.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
-                new object[] { "grand", "SkiLodgeGrand", "lodgeGrand", 40.0, 12.0, 0.6, 0.6, 1080, 40, 18, 1200000, 20000, false, true, 3.0f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "aFrame", "SkiAFrameDayLodge", "lodge", 20.0, 4.0, 0.5, 0.5, 360, 0, 2, 40000, 1500, false, false, 1.0f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "hut", "SkiLodgeHut", "lodgeHut", 16.0, 4.0, 0.5, 0.75, 200, 0, 0, 50000, 1500, false, false, 1.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
+                new object[] { "mid", "SkiLodgeMid", "lodgeMid", 30.0, 8.0, 0.5, 0.5, 720, 20, 6, 200000, 4000, false, false, 1.5f, LodgeRoadRule.RoadOptional, true },
+                new object[] { "summit", "SkiLodgeSummit", "lodgeSummit", 40.0, 12.0, 0.5, 1.0, 480, 40, 0, 1500000, 8000, false, true, 3.0f, LodgeRoadRule.Mountain, true }, // jobs 0: roadless
+                new object[] { "grand", "SkiLodgeGrand", "lodgeGrand", 40.0, 12.0, 0.6, 0.6, 1080, 40, 10, 1200000, 10000, false, true, 3.0f, LodgeRoadRule.RoadOptional, true },
             };
             Eq(rows.Length, SkiCatalog.Lodges.Count, W, "Lodges.Count");
             for (int i = 0; i < rows.Length && i < SkiCatalog.Lodges.Count; i++)
@@ -1273,7 +1273,7 @@ namespace LiftBatch
                 if (text == null)
                     continue;
                 compared++;
-                UpgradeFields(text, d.Prefab, d.BuildCost, d.ForbidMultiple, d.Jobs, d.Upkeep, W);
+                UpgradeFields(text, d.Prefab, d.BuildCost, d.ForbidMultiple, d.PrefabJobs, d.PrefabUpkeep, W);   // the file; Jobs / Upkeep run in game
             }
             foreach (SchoolDef d in SkiCatalog.Schools)
             {

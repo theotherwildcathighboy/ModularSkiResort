@@ -57,14 +57,14 @@ namespace BuildingBatch
                      grand = SkiCatalog.LodgeByPrefab(SkiCatalog.Names.LodgeGrand), hut = SkiCatalog.LodgeByPrefab(SkiCatalog.Names.LodgeHut),
                      summit = SkiCatalog.LodgeByPrefab(SkiCatalog.Names.LodgeSummit);
             SchoolDef school = SkiCatalog.SchoolByPrefab(SkiCatalog.Names.School);
-            check(OffSeasonRules.HalfJobs(aFrame.Jobs) == 2 && OffSeasonRules.HalfJobs(mid.Jobs) == 6 && OffSeasonRules.HalfJobs(grand.Jobs) == 9 &&
-                  OffSeasonRules.HalfJobs(school.Jobs) == 2 && OffSeasonRules.HalfJobs(hut.SignJobs) == 2 && OffSeasonRules.HalfJobs(summit.SignJobs) == 4,
-                  "OS4c", "off-season workplaces: A-frame 2, chalet 6, grand 9, school 2, hut (sign) 2, summit (sign) 4");
+            check(OffSeasonRules.HalfJobs(aFrame.Jobs) == 1 && OffSeasonRules.HalfJobs(mid.Jobs) == 3 && OffSeasonRules.HalfJobs(grand.Jobs) == 5 &&
+                  OffSeasonRules.HalfJobs(school.Jobs) == 2 && OffSeasonRules.HalfJobs(hut.SignJobs) == 1 && OffSeasonRules.HalfJobs(summit.SignJobs) == 2,
+                  "OS4c", "off-season workplaces: A-frame 1, chalet 3, grand 5, school 2, hut (sign) 1, summit (sign) 2");
 
             check(OffSeasonRules.IsSeasonal(true, false) && OffSeasonRules.IsSeasonal(false, true) && !OffSeasonRules.IsSeasonal(false, false),
                   "OS5", "lodges and the school are seasonal; patrol (neither) is not");
-            check(aFrame.Jobs == 4 && school.Jobs == 4 && school.Upkeep == 3000 && aFrame.Upkeep == 3000, "OS5b",
-                  $"T137 C1 / C2 catalog: A-frame jobs {aFrame.Jobs} (4), school jobs {school.Jobs} (4) upkeep {school.Upkeep} (3,000)");
+            check(aFrame.Jobs == 2 && school.Jobs == 4 && school.Upkeep == 3000 && aFrame.Upkeep == 1500, "OS5b",
+                  $"catalog: A-frame jobs {aFrame.Jobs} (2) upkeep {aFrame.Upkeep} (1,500), school jobs {school.Jobs} (4) upkeep {school.Upkeep} (3,000)");
             check(OffSeasonRules.DefaultEnabled, "OS5c", "the setting defaults to on");
 
             // OS6: one game day per month, polled every 256 frames: days 0-5 closed, 6-11 open, 12 closed again
@@ -89,9 +89,9 @@ namespace BuildingBatch
                   $"the next May: half staff 12 game hours after the last run closed (frame {secondOff})");
 
             // OS7: sign jobs of the roadless buildings
-            check(MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, false) == 8 && MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, true) == 4 &&
-                  MountainJobsRules.SignJobsFor(hut.SignJobs, false, true, true) == 2, "OS7",
-                  "summit 8 in season, 4 off-season; hut 2 off-season");
+            check(MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, false) == 4 && MountainJobsRules.SignJobsFor(summit.SignJobs, false, true, true) == 2 &&
+                  MountainJobsRules.SignJobsFor(hut.SignJobs, false, true, true) == 1, "OS7",
+                  "summit 4 in season, 2 off-season; hut 1 off-season");
             check(MountainJobsRules.SignJobsFor(2, false, false, true) == 2, "OS7b", "a patrol row keeps its 2 off-season");
             check(MountainJobsRules.SignJobsFor(summit.SignJobs, true, true, false) == 0 && MountainJobsRules.SignJobsFor(2, true, false, false) == 0 &&
                   MountainJobsRules.SignJobsFor(0, false, true, true) == 0 && MountainJobsRules.SignJobsFor(-4, false, true, false) == 0, "OS7c",

@@ -40,6 +40,7 @@ namespace ResortBatch
             RatingServiceTests.Run(Check);
             SnowRulesTests.Run(Check);
             MoneyBatch.Run(Check);
+            FinanceReferenceTests.Run(Check);
             HubRulesTests.Run(Check);
             RunOutlineTests.Run(Check);
             RunLabelTests.Run(Check);

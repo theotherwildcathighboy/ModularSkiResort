@@ -584,14 +584,14 @@ namespace ResortBatch
                   w, "a non-finite or negative length counts as 0 m");
             check(SkiMoneyRules.LiftFullRate(1000f, float.NaN, -2000f) == 0f, w, "non-finite / negative rate parts read 0");
 
-            // The one-length overloads are the fixed-grip row's (T1-T7 unchanged): ≡ the 3-argument form with 2500 + 1000.
+            // The one-length overloads are the fixed-grip row's: ≡ the 3-argument form with 1250 + 500.
             float[] lengths = { 0f, 991f, 1000f, 2281f, -5f, float.NaN, float.PositiveInfinity };
             Billing[] billings = { Billing.Full, Billing.NoPower, Billing.Unfinished, Billing.NoOpenRun };
             bool same = true;
             string first = "";
             for (int i = 0; i < lengths.Length; i++)
             {
-                if (SkiMoneyRules.LiftFullRate(lengths[i]) != SkiMoneyRules.LiftFullRate(lengths[i], 2500f, 1000f) && same)
+                if (SkiMoneyRules.LiftFullRate(lengths[i]) != SkiMoneyRules.LiftFullRate(lengths[i], 1250f, 500f) && same)
                 {
                     same = false;
                     first = "LiftFullRate(" + lengths[i] + ")";
@@ -599,17 +599,17 @@ namespace ResortBatch
                 for (int b = 0; b < billings.Length; b++)
                 {
                     if (SkiMoneyRules.LiftRate(billings[b], lengths[i]) !=
-                        SkiMoneyRules.LiftRate(billings[b], lengths[i], 2500f, 1000f) && same)
+                        SkiMoneyRules.LiftRate(billings[b], lengths[i], 1250f, 500f) && same)
                     {
                         same = false;
                         first = "LiftRate(" + billings[b] + ", " + lengths[i] + ")";
                     }
                 }
             }
-            check(same, w, "the fixed-grip overloads ≡ (…, 2500, 1000): " + first);
+            check(same, w, "the fixed-grip overloads ≡ (…, 1250, 500): " + first);
 
             // Every catalog row's rate at 1 km: 3,500 / 7,000 / 11,000 / 15,500.
-            float[] perKm1 = { 3500f, 7000f, 11000f, 15500f };
+            float[] perKm1 = { 1750f, 3500f, 5500f, 7750f };
             IReadOnlyList<LiftTypeDef> lifts = SkiCatalog.Lifts;
             check(lifts.Count == perKm1.Length, w, "SkiCatalog.Lifts has " + lifts.Count + " rows, the oracle 4");
             for (int t = 0; t < lifts.Count && t < perKm1.Length; t++)
@@ -618,13 +618,13 @@ namespace ResortBatch
                 check(got == perKm1[t], w, lifts[t].Id + " LiftFullRate(1 km) " + got + ", want " + perKm1[t]);
             }
 
-            check(SkiMoneyRules.LodgeSpendDefault == 15 && SkiMoneyRules.LodgeSpendMax == 50 && SkiMoneyRules.LodgeSpendStep == 5, w,
-                  "LodgeSpendDefault / Max / Step = 15 / 50 / 5 (15 since econ-2 round 2; was 0)");
+            check(SkiMoneyRules.LodgeSpendDefault == 30 && SkiMoneyRules.LodgeSpendMax == 50 && SkiMoneyRules.LodgeSpendStep == 5, w,
+                  "LodgeSpendDefault / Max / Step = 30 / 50 / 5 (30: about half the ticket at a typical arrival mix)");
             // The default per tier (x1 / x1.5 / x3, rounded half up) = 15 / 23 / 45 per paying guest.
-            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 1.0f) == 15 &&
-                  SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 1.5f) == 23 &&
-                  SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 3.0f) == 45, w,
-                  "LodgeSpendOf(default 15) = 15 / 23 / 45 at x1 / x1.5 / x3");
+            check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 1.0f) == 30 &&
+                  SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 1.5f) == 45 &&
+                  SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendDefault, 3.0f) == 90, w,
+                  "LodgeSpendOf(default 30) = 30 / 45 / 90 at x1 / x1.5 / x3");
             // Slider alignment: the default sits on the slider step.
             check(SkiMoneyRules.LodgeSpendDefault % SkiMoneyRules.LodgeSpendStep == 0 &&
                   SkiMoneyRules.TicketPriceDefault % SkiMoneyRules.TicketPriceStep == 0, w,
@@ -698,8 +698,8 @@ namespace ResortBatch
         private static void Constants(Func<bool, string, string, bool> check)
         {
             const string w = "money T1";
-            check(SkiMoneyRules.LiftFixedPerMonth == 2500f, w, "LiftFixedPerMonth " + SkiMoneyRules.LiftFixedPerMonth);
-            check(SkiMoneyRules.LiftPerKmPerMonth == 1000f, w, "LiftPerKmPerMonth " + SkiMoneyRules.LiftPerKmPerMonth);
+            check(SkiMoneyRules.LiftFixedPerMonth == 1250f, w, "LiftFixedPerMonth " + SkiMoneyRules.LiftFixedPerMonth);
+            check(SkiMoneyRules.LiftPerKmPerMonth == 500f, w, "LiftPerKmPerMonth " + SkiMoneyRules.LiftPerKmPerMonth);
             check(SkiMoneyRules.LiftReducedShare == 0.25f, w, "LiftReducedShare " + SkiMoneyRules.LiftReducedShare);
             check(SkiMoneyRules.TicketPriceDefault == 100, w, "TicketPriceDefault " + SkiMoneyRules.TicketPriceDefault + " (100 since post-release round 1; 80 before, 60 before that)");
             check(SkiMoneyRules.TicketPriceMax == 200, w, "TicketPriceMax " + SkiMoneyRules.TicketPriceMax);
@@ -715,13 +715,13 @@ namespace ResortBatch
         private static void LiftRates(Func<bool, string, string, bool> check)
         {
             const string w = "money T2";
-            check(SkiMoneyRules.LiftFullRate(1000f) == 3500f, w, "LiftFullRate(1000) " + SkiMoneyRules.LiftFullRate(1000f));
-            check(SkiMoneyRules.LiftFullRate(991f) == 3491f, w, "LiftFullRate(991) " + SkiMoneyRules.LiftFullRate(991f));
-            check(SkiMoneyRules.LiftFullRate(2281f) == 4781f, w, "LiftFullRate(2281) " + SkiMoneyRules.LiftFullRate(2281f));
-            check(SkiMoneyRules.LiftFullRate(0f) == 2500f, w, "LiftFullRate(0) " + SkiMoneyRules.LiftFullRate(0f));
-            check(SkiMoneyRules.LiftFullRate(-5f) == 2500f, w, "LiftFullRate(-5) " + SkiMoneyRules.LiftFullRate(-5f));
-            check(SkiMoneyRules.LiftFullRate(float.NaN) == 2500f, w, "LiftFullRate(NaN) " + SkiMoneyRules.LiftFullRate(float.NaN));
-            check(SkiMoneyRules.LiftFullRate(float.PositiveInfinity) == 2500f, w,
+            check(SkiMoneyRules.LiftFullRate(1000f) == 1750f, w, "LiftFullRate(1000) " + SkiMoneyRules.LiftFullRate(1000f));
+            check(SkiMoneyRules.LiftFullRate(991f) == 1745.5f, w, "LiftFullRate(991) " + SkiMoneyRules.LiftFullRate(991f));
+            check(SkiMoneyRules.LiftFullRate(2281f) == 2390.5f, w, "LiftFullRate(2281) " + SkiMoneyRules.LiftFullRate(2281f));
+            check(SkiMoneyRules.LiftFullRate(0f) == 1250f, w, "LiftFullRate(0) " + SkiMoneyRules.LiftFullRate(0f));
+            check(SkiMoneyRules.LiftFullRate(-5f) == 1250f, w, "LiftFullRate(-5) " + SkiMoneyRules.LiftFullRate(-5f));
+            check(SkiMoneyRules.LiftFullRate(float.NaN) == 1250f, w, "LiftFullRate(NaN) " + SkiMoneyRules.LiftFullRate(float.NaN));
+            check(SkiMoneyRules.LiftFullRate(float.PositiveInfinity) == 1250f, w,
                   "LiftFullRate(+inf) " + SkiMoneyRules.LiftFullRate(float.PositiveInfinity));
 
             // The third argument is LiftAreaRunOpen. Precedence: unfinished, no power, no counted run.
@@ -732,19 +732,19 @@ namespace ResortBatch
             check(SkiMoneyRules.LiftBillingOf(false, true, false) == Billing.Unfinished, w, "LiftBillingOf(open, powered, no run)");
             check(SkiMoneyRules.LiftBillingOf(false, false, true) == Billing.Unfinished, w, "LiftBillingOf(open, no power, run open)");
 
-            check(SkiMoneyRules.LiftRate(Billing.Full, 1000f) == 3500f, w, "LiftRate(Full, 1000) " + SkiMoneyRules.LiftRate(Billing.Full, 1000f));
-            check(SkiMoneyRules.LiftRate(Billing.NoPower, 1000f) == 875f, w, "LiftRate(NoPower, 1000) " + SkiMoneyRules.LiftRate(Billing.NoPower, 1000f));
-            check(SkiMoneyRules.LiftRate(Billing.Unfinished, 0f) == 625f, w, "LiftRate(Unfinished, 0) " + SkiMoneyRules.LiftRate(Billing.Unfinished, 0f));
-            check(SkiMoneyRules.LiftRate(Billing.Unfinished, 991f) == 872.75f, w,
+            check(SkiMoneyRules.LiftRate(Billing.Full, 1000f) == 1750f, w, "LiftRate(Full, 1000) " + SkiMoneyRules.LiftRate(Billing.Full, 1000f));
+            check(SkiMoneyRules.LiftRate(Billing.NoPower, 1000f) == 437.5f, w, "LiftRate(NoPower, 1000) " + SkiMoneyRules.LiftRate(Billing.NoPower, 1000f));
+            check(SkiMoneyRules.LiftRate(Billing.Unfinished, 0f) == 312.5f, w, "LiftRate(Unfinished, 0) " + SkiMoneyRules.LiftRate(Billing.Unfinished, 0f));
+            check(SkiMoneyRules.LiftRate(Billing.Unfinished, 991f) == 436.375f, w,
                   "LiftRate(Unfinished, 991) " + SkiMoneyRules.LiftRate(Billing.Unfinished, 991f));
-            check(SkiMoneyRules.LiftRate(Billing.NoPower, 2281f) == 1195.25f, w,
+            check(SkiMoneyRules.LiftRate(Billing.NoPower, 2281f) == 597.625f, w,
                   "LiftRate(NoPower, 2281) " + SkiMoneyRules.LiftRate(Billing.NoPower, 2281f));
             // NoOpenRun bills the reduced share like the other non-Full billings.
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 1000f) == 875f, w,
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 1000f) == 437.5f, w,
                   "LiftRate(NoOpenRun, 1000) " + SkiMoneyRules.LiftRate(Billing.NoOpenRun, 1000f));
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2281f) == 1195.25f, w,
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2281f) == 597.625f, w,
                   "LiftRate(NoOpenRun, 2281) " + SkiMoneyRules.LiftRate(Billing.NoOpenRun, 2281f));
-            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 0f) == 625f, w,
+            check(SkiMoneyRules.LiftRate(Billing.NoOpenRun, 0f) == 312.5f, w,
                   "LiftRate(NoOpenRun, 0) " + SkiMoneyRules.LiftRate(Billing.NoOpenRun, 0f));
 
             check(SkiMoneyRules.LiftOperating(true, true), w, "LiftOperating(complete, powered)");
