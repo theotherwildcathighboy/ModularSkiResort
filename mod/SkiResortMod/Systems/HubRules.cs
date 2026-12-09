@@ -233,6 +233,13 @@ namespace SkiResortMod.Systems
     /// <summary>The hub's pure rules. Rules: EngineNotes/HubRules.md, RULES.</summary>
     public static class HubRules
     {
+        /// <summary>r37 (in game: the planner's "Build lifts / Clear list / All 3 lifts built" showed on another area's Lifts view): the plan
+        /// sheet's block shows on the hub's shown area only when it is the sheet's area (SkiResortIndex.TryResolveMost of its base spots;
+        /// Null = Not linked, as the shown area). The open planner shows it always (its own region), and so does a running build queue
+        /// (Stop stays in reach). The hub writes a hidden sheet as the empty sheet (no new binding field).</summary>
+        public static bool PlanSheetShown(bool plannerActive, bool queueRunning, EntityRef sheetArea, EntityRef shownArea) =>
+            plannerActive || queueRunning || sheetArea == shownArea;
+
         /// <summary>1.1 T354c: the reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
         /// box says it), a timed morning control (the line waits), every trail at the top closed. None while it takes riders
         /// (HazardRules.IsClosedForRiders says none of the inputs holds).</summary>
