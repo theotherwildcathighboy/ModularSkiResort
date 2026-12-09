@@ -45,7 +45,8 @@ The overlay uses a world-anchored 96 x 96 grid at 40 m (3.8 km square, 9,216 hei
 - Segments go into `OverlayRenderSystem.Buffer.DrawLine` with StyleFlags.Projected (drapes on the terrain, OverlayRenderSystem.cs:99-104,
   :207-211). The writes happen on the main thread, as the glade tool does (:3560-3567). They complete the buffer's earlier writers first
   (GetBuffer + Complete, :603-634) and need no AddBufferWriter.
-- Width = base x `PisteMapRules.WidthScale(zoom)`, so the line stays readable when the camera is high.
+- Width = base x the line scale of the piste map at the camera zoom (r50, `VanillaOutline.LineScaleAt`). The snow line (3 m base) is as
+  wide as a 1.7 district border, and the guns line (2 m) is 2/3 of it. Before r50: `PisteMapRules.WidthScale(zoom)`.
 
 ## Phase and cost
 

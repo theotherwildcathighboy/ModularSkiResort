@@ -18,6 +18,9 @@
 //              from sqrt(d x 0.001) to (0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500) (Game.Areas/AreaUtils.cs:127-132 at
 //              1.7.0f1): a name keeps its size on screen out to 2100 m and fades out from 6000 m to 6500 m. The factor matches the 1.6 name
 //              size at MidZoomM (VanillaLabelScale, OldLabelScale). PlanNameScaleK does the same for the planner's labels.
+//   PlayerNameScale r50: the player's 1.7 district name scale (Game.City.DistrictVisibilitySetting.m_NameScale of the city district type,
+//              the district panel's slider) multiplies both, as vanilla multiplies the district names (AreaBufferSystem.cs:543 at 1.7.0f1).
+//              Clamped to the panel's 0.5..2 (DistrictVisibilitySection.OnSetNameScale); anything that is not a positive number gives 1.
 // Pure file: `using System;` and Unity.Mathematics only (the ResortBatch host links it, with PisteMapRules).
 
 using System;
@@ -32,7 +35,8 @@ namespace SkiResortMod.Systems
         public const float ZoomHideBelowM = 100f;   // closer than this: the run itself is the thing to look at
         public const float ZoomFullFromM = 250f;
         public const float ZoomFullToM = 1500f;
-        public const float ZoomHideAboveM = 3000f;  // the piste map's wide view ends here (vanilla hides district names only from 6500 m)
+        public const float ZoomHideAboveM = 4000f;  // r50: was 3000 (1.6 names shrank on screen). 1.7 names keep their size; FitLabel hides the narrow
+                                                    // trails' names. Vanilla hides district names only from 6500 m
 
         public const int AlphaSteps = 8;
         public const int MaxChars = 32;
@@ -79,6 +83,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>The game 1.6 curve (Game.Areas/AreaUtils.cs:126-129 at 1.6.4f1), the reference the factors were tuned on.</summary>
         public static float OldLabelScale(float distanceM) => math.max(0.01f, math.sqrt(math.max(distanceM, 0f) * 0.001f));
+
+        public const float PlayerNameScaleMin = 0.5f;   // DistrictVisibilityUtils.kMinimumScale
+        public const float PlayerNameScaleMax = 2f;     // kMaximumScale
+
+        /// <summary>The player's district name scale as a factor: clamped to PlayerNameScaleMin..Max, 1 for NaN, infinity, 0 or less.</summary>
+        public static float PlayerNameScale(float raw)
+        {
+            if (!(raw > 0f) || float.IsInfinity(raw))
+                return 1f;
+            return math.clamp(raw, PlayerNameScaleMin, PlayerNameScaleMax);
+        }
 
         /// <summary>False when vanilla's label scale is 0 or not a number at the label (beyond its label distance): no label, and not a
         /// trail too narrow for its name either.</summary>

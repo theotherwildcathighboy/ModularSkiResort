@@ -6,6 +6,7 @@
 // the playable area, water deeper than SurveyWetDepthM left out). Game mode only.
 // r36: a line at or under the map's lowest ground (ScanFloor) is stated as reaching the valley floor, never as an elevation
 // (SnowLineRules.Readout).
+// r50 (game 1.7): the line widths are the piste map's line scale (VanillaOutline), one line family with the trail outlines.
 // Phase: Rendering, anchored UpdateBefore<SkiSnowLineOverlaySystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). Load-bearing:
 // OverlayRenderSystem uploads and clears its lists in the same frame, :738-741, :781, :790.
 // Logs: ONE INFO line per load (ARMED) with the elevations. WARN once per load for a missing climate and for a slow build. A one-shot
@@ -35,7 +36,7 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            public const float SnowLineWidthM = 3f;      // plan-view width at zoom ≤ PisteMapRules.RefZoomM (× WidthScale)
+            public const float SnowLineWidthM = 3f;      // plan-view width at line scale 1 (r50: × the piste map's line scale, VanillaOutline)
             public const float GunsLineWidthM = 2f;
             public const float SlowBuildWarnMs = 3f;     // one cache build
             public const string WinterSeasonName = "SeasonWinter";   // ClimateSystem.SeasonInfo.name (the vanilla prefab name)
@@ -139,9 +140,12 @@ namespace SkiResortMod.Systems
                                   $"{Survey.SkiableVerticalM.ToString("F0", ci)} m skiable vertical, {Survey.PctAboveSnow} % above the snow line" : "-");
         }
 
+        private EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData, the line width (VanillaOutline)
+
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());
             m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
             m_AreaTool = World.GetOrCreateSystemManaged<AreaToolSystem>();
             m_ObjectTool = World.GetOrCreateSystemManaged<ObjectToolSystem>();
@@ -450,7 +454,7 @@ namespace SkiResortMod.Systems
         {
             if (m_SnowCount == 0 && m_GunsCount == 0)
                 return;
-            float scale = PisteMapRules.WidthScale(ReadZoom());
+            float scale = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(ReadZoom());   // r50: one line family with the piste map (game 1.7)
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);   // :603-634
             deps.Complete();                                                               // main-thread write, no AddBufferWriter
             var flags = OverlayRenderSystem.StyleFlags.Projected;                          // drape on the terrain (:99-104)

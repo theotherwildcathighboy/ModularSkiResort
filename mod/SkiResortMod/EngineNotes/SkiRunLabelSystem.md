@@ -117,11 +117,18 @@ At the old factor of 0.7, a run name at 1000 m would be 25 % larger than at 1.6.
 | run name, 1.7 curve at 0.7 | 0.235 | 0.449 | 0.876 | 1.732 | 1.817 | 1.817 |
 | run name from r50 (0.56) | 0.188 | 0.359 | 0.701 | 1.385 | 1.454 | 1.454 |
 
-The zoom fade (`FadeAlpha`) hides the names above a camera zoom of 3000 m. So it ends before vanilla starts to shrink district names.
+The zoom fade (`FadeAlpha`) hides the names above a camera zoom of 4000 m (3000 m before the r50 follow-up). A 1.7 name keeps its size
+on screen, so it is still readable there. The fade ends before vanilla starts to shrink district names.
 The system draws no label where the vanilla scale is 0 (6500 m or more from the camera). It does not count that label as too narrow
 (`InLabelDistance`). The outline clearance (`StrokeInside`) uses the 1.7 line width of the piste map at the distance of the label.
 The r48 fit rule is unchanged: a 0.25 gap, hidden under 0.5, back from 0.6. A 1.7 name keeps its size on screen, so in a wide view
 a name needs a wider trail. Example: a text height of 20 local units. At 1000 m, the name hides on a trail under 13.8 m
-(14.5 m at 1.6). At 2000 m, the limit is 28.6 m (22.9 m at 1.6).
+(14.5 m at 1.6). At 2000 m, the limit is 28.6 m (22.9 m at 1.6). At 4000 m, it is 36.2 m.
+
+The player's district name scale also sizes the names. It is the name size slider of the 1.7 district visibility panel (0.5 to 2,
+default 1). Vanilla keeps it in the `DistrictVisibilitySetting` buffer of the city entity, one row per district type, and multiplies the
+district names by it. `VanillaNameScale` reads the CityDistrict row once per drawn frame. With no city, no buffer or no row, the value is 1.
+`RunLabelRules.PlayerNameScale` clamps it to 0.5..2. The run names and the plan labels multiply their size by it. A larger name needs a
+wider trail, so FitLabel hides more names at 2. The dev state text names the value ("x the district name scale").
 
 The halo of the text is the game's overlay text shader. Its properties are not in the decompile, so the mod does not change it.

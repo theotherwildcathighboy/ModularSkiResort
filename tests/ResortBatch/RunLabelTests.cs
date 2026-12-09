@@ -23,6 +23,7 @@ namespace ResortBatch
             SectionG();
             SectionH();
             SectionI();
+            SectionJ();
             s_Check = null;
         }
 
@@ -79,8 +80,11 @@ namespace ResortBatch
             Check(RunLabelRules.FadeAlpha(250f) == 1f, W, "250 m is full");
             Check(RunLabelRules.FadeAlpha(800f) == 1f, W, "800 m is full");
             Check(RunLabelRules.FadeAlpha(1500f) == 1f, W, "1500 m is still full");
-            Check(Near(RunLabelRules.FadeAlpha(2250f), 0.5, 1e-6), W, "2250 m is half faded out");
-            Check(RunLabelRules.FadeAlpha(3000f) == 0f, W, "3000 m is the far edge");
+            // r50: the far edge moved from 3000 m to 4000 m (1.7 names keep their size on screen)
+            Check(Near(RunLabelRules.FadeAlpha(2750f), 0.5, 1e-6), W, "2750 m is half faded out");
+            Check(Near(RunLabelRules.FadeAlpha(3000f), 0.4, 1e-6), W, "3000 m (the old far edge) still shows at 0.4");
+            Check(Near(RunLabelRules.FadeAlpha(3500f), 0.2, 1e-6), W, "3500 m shows at 0.2");
+            Check(RunLabelRules.FadeAlpha(4000f) == 0f, W, "4000 m is the far edge");
             Check(RunLabelRules.FadeAlpha(4500f) == 0f, W, "4500 m (the piste map's widest) has no labels");
         }
 
@@ -294,6 +298,64 @@ namespace ResortBatch
             Check(Near(wide, 3.9, 1e-4), W, "stroke inside at 2000 m = 3.9 m");
             Check(RunLabelRules.FitLabel(natFar, 120f, 20f, 800f, 29f, wide, false, out _), W, "a 29 m trail at 2000 m: shows");
             Check(!RunLabelRules.FitLabel(natFar, 120f, 20f, 800f, 28f, wide, false, out _), W, "a 28 m trail at 2000 m: hidden");
+
+            // r50 follow-up: at the new far edge, 4000 m. Natural 0.56 x 2.5962 = 1.45387, stroke inside 1.5 x 4.8 = 7.2 m. Hidden under
+            // 0.72694 x 30 + 14.4 = 36.2 m; full size from 1.45387 x 30 + 14.4 = 58.0 m. FitLabel keeps the narrow trails' names off.
+            float nat4 = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(4000f);
+            float edge4 = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(4000f));
+            Check(Near(edge4, 7.2, 1e-4), W, "stroke inside at 4000 m = 7.2 m");
+            Check(RunLabelRules.FitLabel(nat4, 120f, 20f, 2000f, 37f, edge4, false, out _), W, "a 37 m trail at 4000 m: shows (shrunk)");
+            Check(!RunLabelRules.FitLabel(nat4, 120f, 20f, 2000f, 36f, edge4, false, out _), W, "a 36 m trail at 4000 m: hidden");
+            Check(RunLabelRules.FitLabel(nat4, 120f, 20f, 2000f, 60f, edge4, false, out float s4) && Near(s4, nat4, 1e-5), W, "a 60 m trail at 4000 m: full size");
+        }
+
+        /// <summary>r50 follow-up: the player's 1.7 district name scale (the district panel), and the systems' wiring of it and of the line family.</summary>
+        private static void SectionJ()
+        {
+            const string W = "RunLabel J";
+            Check(RunLabelRules.PlayerNameScale(1f) == 1f, W, "default 1");
+            Check(RunLabelRules.PlayerNameScale(0.5f) == 0.5f && RunLabelRules.PlayerNameScale(2f) == 2f, W, "the panel's ends 0.5 and 2");
+            Check(RunLabelRules.PlayerNameScale(1.4f) == 1.4f, W, "1.4 as set");
+            Check(RunLabelRules.PlayerNameScale(0.3f) == 0.5f, W, "under 0.5: clamped to 0.5 (DistrictVisibilitySection clamps the same)");
+            Check(RunLabelRules.PlayerNameScale(3f) == 2f, W, "over 2: clamped to 2");
+            Check(RunLabelRules.PlayerNameScale(0f) == 1f && RunLabelRules.PlayerNameScale(-1f) == 1f, W, "0 or less (no row written): 1");
+            Check(RunLabelRules.PlayerNameScale(float.NaN) == 1f && RunLabelRules.PlayerNameScale(float.PositiveInfinity) == 1f, W, "not a number: 1");
+            // The name at 1000 m with the panel at 2: 0.56 x 1.252 x 2 = 1.40224. A 25 m trail fits it at 1 (needs 24.3 m) but not at 2: the
+            // fit gives (25 - 3.2625) / 30 = 0.7246 = 0.52 of 1.40224, still shown; a 20 m trail (0.5579 = 0.40) hides.
+            float mid = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(1000f));
+            float big = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(1000f) * RunLabelRules.PlayerNameScale(2f);
+            Check(Near(big, 1.40224, 1e-4), W, "name scale 2 doubles the name (1.402 at 1000 m)");
+            Check(RunLabelRules.FitLabel(big, 120f, 20f, 800f, 25f, mid, false, out float b25) && Near(b25, (25.0 - 3.2625) / 30.0, 1e-4), W, "scale 2, 25 m trail: shrunk, shows");
+            Check(!RunLabelRules.FitLabel(big, 120f, 20f, 800f, 20f, mid, false, out _), W, "scale 2, 20 m trail: hidden");
+            Check(RunLabelRules.FitLabel(RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(1000f), 120f, 20f, 800f, 20f, mid, false, out _), W, "scale 1, 20 m trail: shows");
+
+            // Wiring (source scan, comments stripped): both label systems multiply by the panel's scale; every line drawer of the family sizes its
+            // lines with VanillaOutline's line scale; the snow line and the ski area ring no longer use the marker scale.
+            string runLabels = Code("SkiRunLabelSystem.cs"), planLabels = Code("ResortPlanLabelSystem.cs");
+            Check(runLabels.Contains("VanillaNameScale.Read(") && runLabels.Contains("Tuning.ScaleK * nameScale"), W, "run names follow the district name scale");
+            Check(planLabels.Contains("VanillaNameScale.Read(") && planLabels.Contains("Tuning.ScaleK * nameScale"), W, "plan labels follow the district name scale");
+            foreach (string f in new[] { "SkiPisteMapSystem.cs", "QuickRunsToolSystem.Draw.cs", "ResortPlanMarksSystem.cs", "SkiSnowLineOverlaySystem.cs", "SkiAreaRingOverlaySystem.cs", "SkiRunLabelSystem.cs" })
+                Check(Code(f).Contains("LineScaleAt("), W, f + " sizes its lines with VanillaOutline's line scale");
+            foreach (string f in new[] { "SkiSnowLineOverlaySystem.cs", "SkiAreaRingOverlaySystem.cs" })
+            {
+                string c = Code(f);
+                Check(!c.Contains("PisteMapRules.WidthScale(") && !c.Contains("RefZoomM"), W, f + " no longer uses the marker scale for its lines");
+            }
+        }
+
+        /// <summary>A system file with the // comments removed ("" when missing, so every wiring check fails).</summary>
+        private static string Code(string file)
+        {
+            string path = System.IO.Path.Combine("mod/SkiResortMod/Systems", file);
+            if (!System.IO.File.Exists(path))
+                return "";
+            var sb = new System.Text.StringBuilder();
+            foreach (string line in System.IO.File.ReadAllText(path).Split('\n'))
+            {
+                int c = line.IndexOf("//", StringComparison.Ordinal);
+                sb.Append(c >= 0 ? line.Substring(0, c) : line).Append('\n');
+            }
+            return sb.ToString();
         }
     }
 }

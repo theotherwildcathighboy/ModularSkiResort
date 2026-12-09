@@ -15,6 +15,8 @@ type Game.Areas.AreaTypeMask enum a5df155c67 None=0 Lots=1 Districts=2 MapTiles=
 type Game.Areas.AreaUtils class c66b172ed0
 type Game.Areas.Clear struct 9768c602ec
 type Game.Areas.CurrentOverlayDistrict struct bb565b984b m_District:Entity
+type Game.Areas.DistrictVisibilityMode enum edb4741f08 NameAndMarker=0 NameOnly=1 MarkerOnly=2
+type Game.Areas.DistrictVisibilityType enum 774494cc7d CityDistrict=0 LeisureDistrict=1
 type Game.Areas.Geometry struct a191a019a5 burst:r:SkiDaySystem m_Bounds:Bounds3 m_CenterPosition:float3 m_SurfaceArea:float
 type Game.Areas.GeometryFlags enum f1b9e4315c burst:r:SkiRunOutlineSystem PhysicalGeometry=1 CanOverrideObjects=2 ProtectedArea=4 ClearArea=8 ClipTerrain=16 ShiftTerrain=32 OnWaterSurface=64 PseudoRandom=128 RequireWater=256 HiddenIngame=512 SubAreaBatch=1024
 type Game.Areas.GeometrySystem class 62c5293e71
@@ -136,6 +138,7 @@ type Game.City.CityModifier struct 34a69c9611 m_Delta:float2
 type Game.City.CityModifierType enum 1ce7792da6 Attractiveness=0 CrimeAccumulation=1 DisasterWarningTime=3 DisasterDamageRate=4 DiseaseProbability=5 ParkEntertainment=6 CriminalMonitorProbability=7 IndustrialAirPollution=8 IndustrialGroundPollution=9 IndustrialGarbage=10 RecoveryFailChange=11 OreResourceAmount=12 OilResourceAmount=13 UniversityInterest=14 OfficeSoftwareDemand=15 IndustrialElectronicsDemand=16 OfficeSoftwareEfficiency=17 IndustrialElectronicsEfficiency=18 TelecomCapacity=19 Entertainment=20 HighwayTrafficSafety=21 PrisonTime=22 CrimeProbability=23 CollegeGraduation=24 UniversityGraduation=25 ImportCost=26 LoanInterest=27 BuildingLevelingCost=28 ExportCost=29 TaxiStartingFee=30 IndustrialEfficiency=31 OfficeEfficiency=32 PollutionHealthAffect=33 HospitalEfficiency=34 IndustrialFishInputEfficiency=35 IndustrialFishHubEfficiency=36 CityServiceImportCost=37 CityServiceBuildingBaseUpkeepCost=38 CrimeResponseTime=39 TaxHappiness=40 ParkPride=41 MaintenanceEfficiency=42
 type Game.City.CityServiceUpkeep struct 7b842a4d6a
 type Game.City.CityUtils class 0347fe3494
+type Game.City.DistrictVisibilitySetting struct ddc8e6713d m_Type:DistrictVisibilityType m_Mode:DistrictVisibilityMode m_AreaVisible:bool m_NameScale:float m_MarkerScale:float
 type Game.City.PlayerMoney struct 8512188490 burst:r:SkiLiftTicketSystem m_Money:int m_Unlimited:bool
 type Game.City.PlayerResource enum 68fa8a35f1 Electricity=0 Healthcare=1 BasicEducation=2 SecondaryEducation=3 HigherEducation=4 Garbage=5 Water=6 Mail=7 PublicTransport=8 FireResponse=9 Police=10 Sewage=11 Parking=12 Leisure=13 Count=14
 type Game.City.Population struct 44f43669fb burst:r:SkiDaySystem m_Population:int m_PopulationWithMoveIn:int m_AverageHappiness:int m_AverageHealth:int

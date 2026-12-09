@@ -13,6 +13,8 @@
 // Geometry: SkiAreaRadiusRules.RingSegments chords per ring, StyleFlags.Projected. A projected overlay covers the whole terrain height
 // range (OverlayRenderSystem.GetBuffer passes heightScaleOffset.y - 50 .. heightScaleOffset.x + 100, OverlayRenderSystem.cs:633 in
 // 1.6.2f1). So a chord drapes over a ridge between its ends and no terrain sampling is needed.
+// r50 (game 1.7): the ring width is the piste map's line scale (VanillaOutline), one line family with the trail outlines and the 1.7
+// district borders: the bright ring is 5 / 3 of a district border wide (24 m from 4000 m out; the old x10 cap gave 50 m at 7500 m).
 // Sign positions: SkiRunOwnershipSystem.CollectGatePositions (a managed scan of every building) on activation and every RescanFrames.
 // Phase: Rendering, anchored UpdateBefore<SkiAreaRingOverlaySystem, Game.Rendering.OverlayRenderSystem> (Mod.cs, load-bearing like the snow
 // line's: the renderer uploads and clears its lists in the same frame).
@@ -39,10 +41,9 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            public const float BrightWidthM = 5f;     // plan-view width at zoom <= PisteMapRules.RefZoomM (x the zoom scale)
+            public const float BrightWidthM = 5f;     // plan-view width at line scale 1 (r50: x the piste map's line scale, VanillaOutline)
             public const float FaintWidthM = 3f;
             public const int RescanFrames = 60;       // sign positions refresh while active
-            public const float MaxWidthScale = 10f;   // a whole 10 km ring is in view only far out: wider than the piste map's x6 cap
         }
 
         public enum RingMode : byte { None = 0, PlacingSign = 1, SignSelected = 2, PlacingLinked = 3 }
@@ -68,6 +69,7 @@ namespace SkiResortMod.Systems
         private CameraUpdateSystem m_Camera;
         private SkiLodgeParkingSystem m_Parking;
         private EntityQuery m_TempBuildingQuery;   // the ghost of the object tool (Temp building)
+        private EntityQuery m_OutlineQuery;        // r50: AreaOutlineSettingsData, the line width (VanillaOutline)
 
         private PrefabBase m_AreaPrefabRef, m_ObjectPrefabRef;
         private Entity m_ObjectPrefabEntity;
@@ -106,6 +108,7 @@ namespace SkiResortMod.Systems
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Parking = World.GetOrCreateSystemManaged<SkiLodgeParkingSystem>();
+            m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());
             m_TempBuildingQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -160,7 +163,7 @@ namespace SkiResortMod.Systems
                     return;
 
                 float zoom = ReadZoom();
-                float scale = zoom > 0f ? math.clamp(zoom / PisteMapRules.RefZoomM, 1f, Tuning.MaxWidthScale) : 1f;
+                float scale = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);   // r50: one line family with the piste map (game 1.7)
                 OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);   // OverlayRenderSystem.cs:603-634
                 deps.Complete();                                                               // main-thread write, no AddBufferWriter
                 if (mode != RingMode.None)

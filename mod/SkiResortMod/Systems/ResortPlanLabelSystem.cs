@@ -10,7 +10,8 @@
 // buffers). r41: the label material takes the render queue after the overlay curve material (the plan lines), RunLabelRules.QueueAbove,
 // so the labels draw over the lines. One INFO line per load names both queues.
 // Zoom: shown between the same camera zooms as SkiRunLabelSystem (RunLabelRules.FadeAlpha > 0) and fitted to the chord / ring they name
-// (RunLabelRules.FitScale). The rebuild waits for a visible zoom. r50: sized on the game 1.7 label curve (RunLabelRules.PlanNameScaleK). Pod letters come from QuickRunsPlanRules.Letter (the hub's and
+// (RunLabelRules.FitScale). The rebuild waits for a visible zoom. r50: sized on the game 1.7 label curve (RunLabelRules.PlanNameScaleK) x the
+// player's district name scale (VanillaNameScale). Pod letters come from QuickRunsPlanRules.Letter (the hub's and
 // tooltip's).
 // Logs: one INFO line per load, one WARN if the overlay text material is missing, a one-shot `!!!` that switches the labels off, and with
 // Options > Diagnostics > Measurement diagnostics a `[cost]` line per rebuild (ms, labels built, labels dropped by the cap).
@@ -67,6 +68,7 @@ namespace SkiResortMod.Systems
         private CameraUpdateSystem m_Camera;
         private TerrainSystem m_Terrain;
         private RenderingSystem m_Rendering;
+        private CitySystem m_CitySystem;   // r50: the player's district name scale (VanillaNameScale)
         private EntityQuery m_OverlayConfigQuery;
 
         private readonly List<Label> m_Labels = new List<Label>(Tuning.MaxLabels);
@@ -95,6 +97,7 @@ namespace SkiResortMod.Systems
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Rendering = World.GetOrCreateSystemManaged<RenderingSystem>();
+            m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_OverlayConfigQuery = GetEntityQuery(ComponentType.ReadOnly<OverlayConfigurationData>());
             Mod.Log.Info($"{nameof(ResortPlanLabelSystem)} created");
         }
@@ -390,6 +393,7 @@ namespace SkiResortMod.Systems
         private void Draw(Camera cam)
         {
             float3 camPos = m_Camera.position;
+            float nameScale = VanillaNameScale.Read(EntityManager, m_CitySystem.City);   // r50: the district panel's name size
             quaternion q = AreaUtils.CalculateLabelRotation(cam.transform.right);
             var rotation = new Quaternion(q.value.x, q.value.y, q.value.z, q.value.w);
             float3 axisX = math.rotate(q, new float3(1f, 0f, 0f));
@@ -398,7 +402,7 @@ namespace SkiResortMod.Systems
             int drawn = 0;
             foreach (Label label in m_Labels)
             {
-                float scale = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK;
+                float scale = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK * nameScale;
                 if (!RunLabelRules.InLabelDistance(scale))
                     continue;                               // r50: beyond vanilla's label distance
                 scale = RunLabelRules.FitScale(scale, label.TextWidth, label.ExtentM);
