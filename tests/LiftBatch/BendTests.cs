@@ -37,6 +37,7 @@ namespace LiftBatch
             Bt10ToolJoint();
             Bt11TrainLimit();
             Bt12LowSpan();
+            Bt12bLowSpanRule();
         }
 
         private static LiftCensus.Row Only(Program.World w, string where)
@@ -186,6 +187,56 @@ namespace LiftBatch
             a.SetTrainOver(203, 2f);
             a.Build();
             Check(a.Census.Revision != rev, W, "a tower going past its train's limits does not bump Revision");
+        }
+
+        /// <summary>r55 (field r49, Corwen, game 1.7): the planner plans spans to exactly the floor and the fit keeps a line within
+        /// LiftTowerPlanner.KeepTolM of it, but the hub warned at 0.1 m under the floor. "Gully Express" (fixed grip, floor 3 m) measured 2.5 m live
+        /// (log: LiftLowSpan detail=25) and the hub read "chairs pass 3 m above the ground": vanilla's Unit.Height writes whole meters
+        /// (installed index.js: toFixed(0)) or whole feet (x 3.28084). Oracles: the field figures and the display arithmetic, by hand.</summary>
+        private static void Bt12bLowSpanRule()
+        {
+            const string W = "bend/BT-12b low-span rule";
+            float fg = LiftTowerPlanConstants.For("fixedGrip").FloorM, dq = LiftTowerPlanConstants.For("detachable").FloorM;
+            float gd = LiftTowerPlanConstants.For("gondola").FloorM, tram = LiftTowerPlanConstants.For("tram").FloorM;
+            Check(fg == 3f && dq == 3f && gd == 3f && tram == 5f, W, $"floors FG/DQ/GD 3 m, tram 5 m; got {fg}/{dq}/{gd}/{tram}");
+            Check(LiftTowerPlanner.LowSpanTolM == LiftTowerPlanner.KeepTolM, W, "the warning's tolerance is the fit's keep tolerance");
+            // The field figures (r49 Corwen; DECISIONS 588's bridge cases)
+            Check(!LiftTowerPlanner.LowSpan(2.5f, fg), W, "Gully Express 2.5 m (FG, the planner's own line within KeepTolM): no warning");
+            Check(!LiftTowerPlanner.LowSpan(2.59f, fg), W, "2.59 m (detail 25 rounds down from up to 2.59): no warning");
+            Check(!LiftTowerPlanner.LowSpan(fg, fg) && !LiftTowerPlanner.LowSpan(fg - 0.1f, fg), W, "a span planned to exactly the floor (margin +0.0) and 0.1 m of live noise: no warning");
+            Check(LiftTowerPlanner.LowSpan(2.27f, dq), W, "Lift 4 2.27 m (DQ, 0.73 m under): still warns");
+            Check(LiftTowerPlanner.LowSpan(1.47f, tram), W, "588: the tram's cabins 1.47 m over a 5 m floor (the deeper sag): still warns");
+            Check(LiftTowerPlanner.LowSpan(1.9f, fg) && LiftTowerPlanner.LowSpan(1.55f, fg), W, "588: terrain raised under an FG span (1.9 / 1.55 m): still warns");
+            Check(LiftTowerPlanner.LowSpan(-2f, fg), W, "below the ground: warns");
+            // Every margin the fit keeps (KeepClear: >= -KeepTolM) never warns; just past it warns.
+            for (float m = -LiftTowerPlanner.KeepTolM; m <= 2f; m += 0.01f)
+                if (LiftTowerPlanner.LowSpan(fg + m + 1e-4f, fg))
+                {
+                    Check(false, W, "a margin the fit keeps warns: " + m);
+                    break;
+                }
+            Check(LiftTowerPlanner.LowSpan(fg - LiftTowerPlanner.KeepTolM - 0.01f, fg), W, "0.01 m past the keep tolerance warns");
+            // What the hub shows (LiftCensus.LowTenths, then vanilla's Unit.Height): every warned figure reads under the floor in both unit systems.
+            foreach (float floor in new[] { fg, tram })
+            {
+                int bad = 0;
+                string first = "";
+                for (int cm = 1; cm < 600; cm++)
+                {
+                    float clear = cm / 100f;
+                    if (!LiftTowerPlanner.LowSpan(clear, floor))
+                        continue;
+                    double shownM = LiftCensus.LowTenths(clear) / 10.0;
+                    bool metric = Math.Floor(shownM + 0.5) < Math.Floor(floor + 0.5);
+                    bool feet = Math.Floor(shownM * 3.28084 + 0.5) < Math.Floor(floor * 3.28084 + 0.5);
+                    if (!metric || !feet)
+                    {
+                        if (bad++ == 0)
+                            first = $"{clear:F2} m reads {Math.Floor(shownM + 0.5)} m / {Math.Floor(shownM * 3.28084 + 0.5)} ft";
+                    }
+                }
+                Check(bad == 0, W, $"floor {floor} m: every warned span reads under the floor in m and ft ({bad} do not; first {first})");
+            }
         }
 
         private static void Bt12LowSpan()

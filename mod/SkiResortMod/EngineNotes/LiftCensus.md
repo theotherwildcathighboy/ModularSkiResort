@@ -120,7 +120,10 @@ it. Tests: LiftBatch BT-11 (and AL-11 for the figure).
 ## Low spans (2026-11-03, owner: a fact in the hub, never a refusal)
 LiftClearanceSystem measures every lift edge's HV rope lanes (the carriers' lanes, whose Curve carries the sag) against the terrain:
 - carrier = rope point - `CarrierDropM`, every `StepM`, skipping `StationClearM` from a station end.
-- An edge whose lowest carrier passes more than 0.1 m under `FloorM` (3 m, tram 5 m) is `Edge.Low` with `LowClearM` / `LowAt`.
+- An edge whose lowest carrier passes more than `LiftTowerPlanner.LowSpanTolM` under `FloorM` (3 m, tram 5 m) is `Edge.Low` with
+  `LowClearM` / `LowAt`. `LowSpanTolM` is `KeepTolM` (0.5 m, r55. It was 0.1 m before). The planner plans to the floor. The fit keeps a
+  line within `KeepTolM` of it. So a line that the planner accepted does not warn. The hub shows whole meters or feet (vanilla
+  Unit.Height), so a warned figure always reads below the floor.
 
 `MeasureBends` keeps the row's lowest such edge in the same walk. The row fields are `LowSpan`, `LowClearM`, `LowFrom` (the last tower
 walked, 0 = the start station), `LowTo` (the next tower walked, 0 = the walk ends first), `LowEdge` and `LowAt`. They are hashed. The

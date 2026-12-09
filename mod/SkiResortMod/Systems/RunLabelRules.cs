@@ -14,6 +14,11 @@
 //              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (the November and
 //              December release critics: names on narrow trails in wide views smeared into the outlines). A hidden label needs
 //              FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
+//   Place / FitLabel(profile)  r55 (field r49 on Corwen): the text is a straight bar up to some 100 m long, so the room at its middle is
+//              not enough on a bending trail ("Gully Washer Run" ran over its dashed outline from zoom 1000 to 1750). AcrossProfile samples the
+//              room on both sides of the text's center line along its whole length, and the fit keeps every covered sample clear. A spot off
+//              the run ("Steep Gullies" sat on its outline) moves to the run's deepest point (DeepestPoint); a sound ring with no spot on it
+//              hides the name.
 //   NameScaleK r50 (game 1.7): the run name's factor on vanilla's label scale (AreaUtils.CalculateLabelScale). Game 1.7 changed that curve
 //              from sqrt(d x 0.001) to (0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500) (Game.Areas/AreaUtils.cs:127-132 at
 //              1.7.0f1): a name keeps its size on screen out to 2100 m and fades out from 6000 m to 6500 m. The factor matches the 1.6 name
@@ -197,6 +202,202 @@ namespace SkiResortMod.Systems
             }
             float min = (wasHidden ? MinFitFraction + FitHysteresis : MinFitFraction) * naturalScale;
             return scale >= min;
+        }
+
+        // r55: the fit along the whole text. Field r49 (Corwen, game 1.7): "Gully Washer Run" was drawn over its dashed outline from zoom
+        // about 1000 to 1750. The chord at the text's middle was clear, but the text is a straight bar some 100 m long and the trail bends
+        // under it: its ends ran over the sides. FitLabel(profile) takes the least room over every sample the text covers.
+        public const float ProfileMinStepM = 2f;    // the profile's sample spacing along the text: Extent / ProfileSamples, in these bounds
+        public const float ProfileMaxStepM = 8f;
+        public const int ProfileSamples = 64;       // per side, at most (half the extent / the step)
+        public const int DeepGrid = 24;             // DeepestPoint: a DeepGrid x DeepGrid sampling of the bounds, then one finer pass around the best
+        public const float DeepMoveFraction = 0.5f; // a label with no direction moves to the deepest point when its own room is under this x the deepest
+
+        /// <summary>The room on either side of the text's center line at every StepM along it (r55). Clear[Half + j] is the least of the two
+        /// distances to the outline (ChordAt across the axis) at j steps from the label's spot, 0 where that point is off the run. A text
+        /// whose half length reaches past the last sample has no room (it runs off the run).</summary>
+        public struct ClearProfile
+        {
+            public float StepM;
+            public float[] Clear;
+            public int Half => Clear == null ? 0 : (Clear.Length - 1) / 2;
+            public bool Known => Clear != null && Clear.Length > 0 && StepM > 0f;
+        }
+
+        /// <summary>The ClearProfile of a label at <paramref name="center"/> along <paramref name="axis"/>, out to half the run's extent and
+        /// one sample past it. Default (unknown) for a bad outline, spot or axis.</summary>
+        public static ClearProfile AcrossProfile(float2[] outlineXZ, float2 center, float2 axis)
+        {
+            float extent = Extent(outlineXZ);
+            if (outlineXZ == null || outlineXZ.Length < 3 || !(extent > 0f) || !math.all(math.isfinite(center)) ||
+                !math.all(math.isfinite(axis)) || !(math.lengthsq(axis) > 0f))
+                return default;
+            float step = math.clamp(0.5f * extent / ProfileSamples, ProfileMinStepM, ProfileMaxStepM);
+            int half = math.min(ProfileSamples, (int)math.ceil(0.5f * extent / step)) + 1;
+            float2 d = math.normalize(axis), side = new float2(-d.y, d.x);
+            var clear = new float[2 * half + 1];
+            for (int j = -half; j <= half; j++)
+            {
+                float2 p = center + d * (j * step);
+                clear[half + j] = Inside(outlineXZ, p) && ChordAt(outlineXZ, p, side, out float plus, out float minus) ? math.min(plus, minus) : 0f;
+            }
+            return new ClearProfile { StepM = step, Clear = clear };
+        }
+
+        /// <summary>The least room over the samples a text of <paramref name="halfLengthM"/> covers from its middle, rounded out to the next
+        /// sample. 0 when it reaches past the profile (off the run).</summary>
+        public static float ClearOver(ClearProfile profile, float halfLengthM)
+        {
+            if (!profile.Known)
+                return float.PositiveInfinity;
+            int half = profile.Half;
+            int reach = (int)math.ceil(math.max(halfLengthM, 0f) / profile.StepM - 1e-4f);
+            if (reach > half)
+                return 0f;
+            float least = float.PositiveInfinity;
+            for (int j = -reach; j <= reach; j++)
+                least = math.min(least, profile.Clear[half + j]);
+            return least;
+        }
+
+        /// <summary>FitLabel with the room along the whole text (r55). The zoom scale, capped to the extent (FitScale), then the largest scale
+        /// whose text, half its height plus GapFraction of it on each side, stays strokeInsideM inside the outline at every sample it
+        /// covers. On a straight trail this is FitLabel(acrossM) (the middle sample is half the chord). An unknown profile: no cap
+        /// across. False = hide, as FitLabel.</summary>
+        public static bool FitLabel(float naturalScale, float textWidthLocal, float textHeightLocal, float extentM, ClearProfile profile,
+                                    float strokeInsideM, bool wasHidden, out float scale)
+        {
+            scale = naturalScale;
+            if (!(naturalScale > 0f) || float.IsInfinity(naturalScale))
+                return false;
+            scale = FitScale(naturalScale, textWidthLocal, extentM);
+            if (profile.Known && textHeightLocal > 0f)
+            {
+                float top = scale;
+                if (!FitsAt(top, textWidthLocal, textHeightLocal, profile, strokeInsideM))
+                {
+                    // CapAt never rises with the scale, so CapAt(top) is a scale that fits; bisect up from it.
+                    float lo = math.max(0f, CapAt(top, textWidthLocal, textHeightLocal, profile, strokeInsideM)), hi = top;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float mid = 0.5f * (lo + hi);
+                        if (FitsAt(mid, textWidthLocal, textHeightLocal, profile, strokeInsideM))
+                            lo = mid;
+                        else
+                            hi = mid;
+                    }
+                    scale = lo;
+                }
+            }
+            float min = (wasHidden ? MinFitFraction + FitHysteresis : MinFitFraction) * naturalScale;
+            return scale >= min;
+        }
+
+        /// <summary>The largest scale the room along a text drawn at <paramref name="scale"/> allows (its height plus the gaps within the
+        /// room less the stroke).</summary>
+        public static float CapAt(float scale, float textWidthLocal, float textHeightLocal, ClearProfile profile, float strokeInsideM)
+        {
+            float room = ClearOver(profile, 0.5f * math.max(textWidthLocal, 0f) * scale) - (strokeInsideM > 0f ? strokeInsideM : 0f);
+            return 2f * room / (textHeightLocal * (1f + 2f * GapFraction));
+        }
+
+        private static bool FitsAt(float scale, float textWidthLocal, float textHeightLocal, ClearProfile profile, float strokeInsideM) =>
+            scale <= CapAt(scale, textWidthLocal, textHeightLocal, profile, strokeInsideM);
+
+        /// <summary>The distance from p to the nearest outline edge.</summary>
+        public static float EdgeDistance(float2[] outlineXZ, float2 p)
+        {
+            float best = float.PositiveInfinity;
+            int n = outlineXZ == null ? 0 : outlineXZ.Length;
+            for (int i = 0; i < n; i++)
+                best = math.min(best, math.distance(p, NearestOnEdge(p, outlineXZ[i], outlineXZ[(i + 1) % n])));
+            return best;
+        }
+
+        /// <summary>The point inside the ring farthest from its edges (a DeepGrid sampling of its bounds, then a finer one around the best
+        /// sample) and that distance. False for a bad ring or when no sample lands inside.</summary>
+        public static bool DeepestPoint(float2[] outlineXZ, out float2 point, out float depth)
+        {
+            point = float2.zero;
+            depth = 0f;
+            if (outlineXZ == null || outlineXZ.Length < 3)
+                return false;
+            float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
+            for (int i = 0; i < outlineXZ.Length; i++)
+            {
+                if (!math.all(math.isfinite(outlineXZ[i])))
+                    return false;
+                lo = math.min(lo, outlineXZ[i]);
+                hi = math.max(hi, outlineXZ[i]);
+            }
+            float2 cell = (hi - lo) / DeepGrid;
+            bool found = false;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                float2 from = pass == 0 ? lo + 0.5f * cell : point - cell, size = pass == 0 ? cell : 2f * cell / DeepGrid;
+                for (int ix = 0; ix < DeepGrid; ix++)
+                    for (int iz = 0; iz < DeepGrid; iz++)
+                    {
+                        float2 p = from + new float2(ix, iz) * size;
+                        if (!Inside(outlineXZ, p))
+                            continue;
+                        float dist = EdgeDistance(outlineXZ, p);
+                        if (dist > depth)
+                        {
+                            depth = dist;
+                            point = p;
+                            found = true;
+                        }
+                    }
+                if (!found)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>Where a run's name sits and how much room it has (r55: the Rebuild steps of SkiRunLabelSystem as one pure function).</summary>
+        public struct LabelPlace
+        {
+            public float2 Pos;              // the text's middle on the map
+            public bool HasAxis;            // the text lies along Axis; false = it faces the camera
+            public float2 Axis;
+            public float AcrossM;           // AcrossAt's width at Pos, 0 = unknown (no cap across)
+            public ClearProfile Profile;    // the room along the text (HasAxis only)
+            public bool OffRun;             // the ring is sound but no spot on the run was found: the name hides
+        }
+
+        /// <summary>The label's spot, direction and room. LongAxis, CurvedAnchor, then AcrossAt (the middle of the chord across). r55 (field r49:
+        /// the "Steep Gullies" name drawn on its outline): a spot off the run moves to its deepest point (DeepestPoint), and a label with no
+        /// direction moves there too when its own room is under DeepMoveFraction of the deepest. A sound ring with no spot on it: OffRun. A bad
+        /// ring keeps the old rule: the center, no cap across.</summary>
+        public static LabelPlace Place(float2[] outlineXZ, float2 center)
+        {
+            var place = new LabelPlace { Pos = center };
+            place.HasAxis = LongAxis(outlineXZ, out place.Axis);
+            if (CurvedAnchor(outlineXZ, center, place.HasAxis, place.Axis, out float2 anchor, out float2 local))
+            {
+                place.Pos = anchor;
+                place.HasAxis = true;
+                place.Axis = local;
+            }
+            bool sound = outlineXZ != null && outlineXZ.Length >= 3 && Extent(outlineXZ) > 0f;
+            bool on = AcrossAt(outlineXZ, place.Pos, place.HasAxis, place.Axis, out float2 middle, out float across);
+            if (sound && (!on || !place.HasAxis) && DeepestPoint(outlineXZ, out float2 deep, out float depth) &&
+                (!on || 0.5f * across < DeepMoveFraction * depth))
+            {
+                place.Pos = deep;
+                on = AcrossAt(outlineXZ, deep, place.HasAxis, place.Axis, out middle, out across);
+            }
+            if (!on)
+            {
+                place.OffRun = sound;
+                return place;
+            }
+            place.Pos = middle;
+            place.AcrossM = across;
+            if (place.HasAxis)
+                place.Profile = AcrossProfile(outlineXZ, middle, place.Axis);
+            return place;
         }
 
         /// <summary>Sample i of count as a fraction of the half extent: -1 at one edge, +1 at the other, 0 for one sample.</summary>

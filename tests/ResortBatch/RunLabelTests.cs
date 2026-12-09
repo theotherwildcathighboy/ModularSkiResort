@@ -24,6 +24,7 @@ namespace ResortBatch
             SectionH();
             SectionI();
             SectionJ();
+            SectionK();
             s_Check = null;
         }
 
@@ -341,6 +342,134 @@ namespace ResortBatch
                 string c = Code(f);
                 Check(!c.Contains("PisteMapRules.WidthScale(") && !c.Contains("RefZoomM"), W, f + " no longer uses the marker scale for its lines");
             }
+        }
+
+        /// <summary>r55 (field r49 on Corwen, game 1.7): "Gully Washer Run" was drawn over its dashed outline from zoom about 1000 to 1750 and
+        /// hidden from 1800; the "Steep Gullies" name sat on its outline. Oracle: geometry. The text bar, its gaps and the outline's inner
+        /// half must lie inside the ring at every half meter along the text (Inside), never a second run of FitLabel.</summary>
+        private static void SectionK()
+        {
+            const string W = "RunLabel K";
+            // The measured case: a 25 m gully (the r48 limits put its chord at 25 m: shown at 1750, needs 24.78 m; hidden at 1800, needs
+            // 25.54 m) that bends on a 400 m radius through 70 degrees. Text 170 x 20 local ("Gully Washer Run", 16 characters; the height
+            // is r50's 20-unit text, the width an estimate at 0.53 em a character).
+            float2[] gully = Arc(400f, 35f, 25f);
+            const float textW = 170f, textH = 20f;
+            RunLabelRules.LabelPlace place = RunLabelRules.Place(gully, RingCentroid(gully));
+            Check(place.HasAxis && !place.OffRun && place.Profile.Known, W, "the gully label has a direction and a profile");
+            Check(Near(place.Pos.x, 0.0, 0.5) && Near(place.Pos.y, 0.0, 0.5), W, $"the label sits on the gully's middle (0, 0), got ({place.Pos.x:F2}, {place.Pos.y:F2})");
+            Check(Near(Math.Abs(place.Axis.x), 1.0, 1e-3), W, "the label runs along the gully there (x)");
+            Check(Near(place.AcrossM, 25.0, 0.05), W, "25 m across, got " + place.AcrossM);
+            int oldOver = 0, newOver = 0, oldShown = 0, newShown = 0;
+            for (float zoom = 1000f; zoom <= 1750f; zoom += 50f)
+            {
+                float nat = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(zoom);
+                float stroke = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(zoom));
+                // r48's rule (the chord at the middle only): shown at every zoom of the field sweep, and the text runs over the outline
+                if (RunLabelRules.FitLabel(nat, textW, textH, 500f, place.AcrossM, stroke, false, out float so))
+                {
+                    oldShown++;
+                    if (!BarInside(gully, place, so, textW, textH, stroke))
+                        oldOver++;
+                }
+                if (RunLabelRules.FitLabel(nat, textW, textH, 500f, place.Profile, stroke, false, out float sn))
+                {
+                    newShown++;
+                    if (!BarInside(gully, place, sn, textW, textH, stroke))
+                        newOver++;
+                }
+            }
+            Check(oldShown == 16 && oldOver == 16, W, $"the field case: r48's fit shows the name at all 16 zooms 1000-1750 and it runs over the outline at {oldOver} of {oldShown}");
+            Check(newOver == 0, W, $"r55: a shown name never runs over the outline (over at {newOver} of {newShown})");
+            Check(newShown > 0 && newShown < 16, W, $"r55: shrunk at the close zooms, hidden in the wide view ({newShown} of 16 shown)");
+            float nat18 = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(1800f);
+            float stroke18 = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(1800f));
+            Check(!RunLabelRules.FitLabel(nat18, textW, textH, 500f, place.Profile, stroke18, false, out _), W, "1800: hidden, as in the field");
+
+            // A straight trail: the profile fit is r48's fit (the middle sample is half the chord).
+            var straight = new[] { new float2(-250f, -12.5f), new float2(250f, -12.5f), new float2(250f, 12.5f), new float2(-250f, 12.5f) };
+            RunLabelRules.LabelPlace sp = RunLabelRules.Place(straight, new float2(0f, 3f));
+            Check(sp.HasAxis && Near(sp.Pos.y, 0.0, 1e-3) && sp.Profile.Known, W, "straight trail: centered, with a profile");
+            for (float zoom = 1000f; zoom <= 1800f; zoom += 100f)
+            {
+                float nat = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(zoom);
+                float stroke = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(zoom));
+                bool a = RunLabelRules.FitLabel(nat, textW, textH, 500f, sp.AcrossM, stroke, false, out float s1);
+                bool b = RunLabelRules.FitLabel(nat, textW, textH, 500f, sp.Profile, stroke, false, out float s2);
+                Check(a == b && Near(s1, s2, 1e-3), W, $"straight trail at {zoom}: the same fit ({a} {s1:F4} / {b} {s2:F4})");
+            }
+            // A text longer than the run's room ends hides (the profile ends one sample past half the extent).
+            Check(RunLabelRules.ClearOver(sp.Profile, 1000f) == 0f, W, "a text reaching past the run has no room");
+
+            // The spot off the run: a square run (no direction, as wide as long) whose catalog center lies outside it. r48 kept the old rule
+            // there (no cap across): the name sat off the run or on its outline. r55: it moves to the deepest point.
+            var square = new[] { new float2(0f, 0f), new float2(100f, 0f), new float2(100f, 100f), new float2(0f, 100f) };
+            Check(!RunLabelRules.AcrossAt(square, new float2(150f, 50f), false, new float2(1f, 0f), out _, out _), W, "r48: (150, 50) is off the run");
+            RunLabelRules.LabelPlace off = RunLabelRules.Place(square, new float2(150f, 50f));
+            Check(!off.OffRun && RunLabelRules.Inside(square, off.Pos) && RunLabelRules.EdgeDistance(square, off.Pos) > 45f, W,
+                  $"off the run: moved to the deepest point, got ({off.Pos.x:F1}, {off.Pos.y:F1})");
+            Check(Near(off.AcrossM, 2.0 * RunLabelRules.EdgeDistance(square, off.Pos), 0.5), W, "and its room is measured there");
+            RunLabelRules.LabelPlace edge = RunLabelRules.Place(square, new float2(99.5f, 50f));
+            Check(RunLabelRules.EdgeDistance(square, edge.Pos) > 45f, W, $"a spot on the outline: moved to the deepest point, got ({edge.Pos.x:F1}, {edge.Pos.y:F1})");
+            RunLabelRules.LabelPlace inner = RunLabelRules.Place(square, new float2(40f, 55f));
+            Check(Near(inner.Pos.x, 40.0, 1e-4) && Near(inner.Pos.y, 55.0, 1e-4), W, "a spot with room (40 of the deepest 50 m): stays");
+            Check(RunLabelRules.DeepestPoint(gully, out float2 gd, out float gdepth) && gdepth > 11.5f && gdepth <= 12.5f, W,
+                  $"the gully's deepest point is about half its width from the sides ({gdepth:F2} m at ({gd.x:F1}, {gd.y:F1}))");
+            // A bad ring keeps the old rule.
+            RunLabelRules.LabelPlace bad = RunLabelRules.Place(new[] { new float2(0f, 0f), new float2(1f, 0f) }, new float2(0f, 0f));
+            Check(!bad.OffRun && bad.AcrossM == 0f && !bad.Profile.Known, W, "a bad ring: no cap, not hidden (the old rule)");
+            RunLabelRules.LabelPlace none = RunLabelRules.Place(null, new float2(5f, 5f));
+            Check(!none.OffRun && none.Pos.Equals(new float2(5f, 5f)), W, "no ring: the center, not hidden");
+            // Wiring: the label system places with Place and fits with the profile, and an OffRun label never draws.
+            string sys = Code("SkiRunLabelSystem.cs");
+            Check(sys.Contains("RunLabelRules.Place(row.OutlineXZ") && sys.Contains("label.Profile, stroke") && sys.Contains("!label.OffRun &&"), W,
+                  "SkiRunLabelSystem uses Place, the profile fit and OffRun");
+        }
+
+        /// <summary>A trail ring along an arc: spine (R sin t, R (1 - cos t)) for t in -deg..deg, `width` wide (left wall out, right wall back).</summary>
+        private static float2[] Arc(float radius, float deg, float width)
+        {
+            int n = (int)(2 * deg) + 1;
+            var ring = new float2[2 * n];
+            for (int i = 0; i < n; i++)
+            {
+                double t = (-deg + i) * Math.PI / 180.0;
+                var p = new float2((float)(radius * Math.Sin(t)), (float)(radius * (1.0 - Math.Cos(t))));
+                var normal = new float2((float)-Math.Sin(t), (float)Math.Cos(t));
+                ring[i] = p + normal * (0.5f * width);
+                ring[2 * n - 1 - i] = p - normal * (0.5f * width);
+            }
+            return ring;
+        }
+
+        /// <summary>Shoelace centroid (the trail rows' center, RunSourceRules.Centroid, which this host does not link).</summary>
+        private static float2 RingCentroid(float2[] ring)
+        {
+            double a2 = 0, cx = 0, cz = 0;
+            for (int i = 0; i < ring.Length; i++)
+            {
+                float2 p = ring[i], q = ring[(i + 1) % ring.Length];
+                double cr = (double)p.x * q.y - (double)q.x * p.y;
+                a2 += cr;
+                cx += (p.x + q.x) * cr;
+                cz += (p.y + q.y) * cr;
+            }
+            return new float2((float)(cx / (3.0 * a2)), (float)(cz / (3.0 * a2)));
+        }
+
+        /// <summary>The oracle: the text bar at `scale` (half its length along the axis; across, half its height plus the gaps plus the
+        /// outline's inner half, less 5 cm for the profile's sample spacing) lies inside the ring at every half meter.</summary>
+        private static bool BarInside(float2[] ring, RunLabelRules.LabelPlace place, float scale, float textW, float textH, float stroke)
+        {
+            float2 d = math.normalize(place.Axis), side = new float2(-d.y, d.x);
+            float half = 0.5f * textW * scale, band = 0.5f * textH * scale * (1f + 2f * RunLabelRules.GapFraction) + stroke - 0.05f;
+            for (float a = -half; a <= half; a += 0.5f)
+            {
+                float2 p = place.Pos + d * a;
+                if (!RunLabelRules.Inside(ring, p + side * band) || !RunLabelRules.Inside(ring, p - side * band))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>A system file with the // comments removed ("" when missing, so every wiring check fails).</summary>

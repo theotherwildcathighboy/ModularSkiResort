@@ -2347,6 +2347,18 @@ namespace SkiResortMod.Systems
         /// base, and the fit called it Short.</summary>
         public const float KeepTolM = 0.5f;
 
+        /// <summary>r55: the hub's low-span warning (LiftClearanceSystem, LiftLowSpan, DECISIONS 588) fires only where the carriers pass more
+        /// than this under the floor. It is KeepTolM: the live rope over the live terrain is one more sampling of the same line, and a span
+        /// the fit keeps (within KeepTolM) is one the planner accepted. Field r49 (Corwen): the planner plans spans to exactly the floor
+        /// (margin +0.0), the warning fired at 0.1 m under it, and "Gully Express" (2.5 m live, 3 m floor) showed "chairs pass 3 m above the
+        /// ground" (vanilla's Unit.Height rounds 2.5 to 3) on every frame. With this tolerance a shown height in whole meters or feet always
+        /// reads under the shown floor (LiftBatch BT-12b).</summary>
+        public const float LowSpanTolM = KeepTolM;
+
+        /// <summary>A span whose lowest carrier passes <paramref name="clearM"/> above the ground warns (LiftLowSpan) under the floor
+        /// <paramref name="floorM"/> less LowSpanTolM. Warn only: the line is never changed.</summary>
+        public static bool LowSpan(float clearM, float floorM) => clearM < floorM - LowSpanTolM;
+
         private static bool KeepClear(LiftTowerPlan p)
         {
             for (int i = 0; i < p.Spans.Length; i++)

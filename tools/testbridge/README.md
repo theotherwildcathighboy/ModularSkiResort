@@ -17,6 +17,11 @@ dotnet build -c Release
 That deploys to `<Mods>\SkiTestBridge`. Set the Steam launch options to `--developerMode --uiDeveloperMode`. The mod log is
 `SkiTestBridge.log` in the game's Logs folder. Its first line says Active or Inert. To remove the mod, delete `<Mods>\SkiTestBridge`.
 
+The build compiles a source stamp into the DLL (r55, csproj target `SkiBridgeStamp`): the last commit that changed a `*.cs` file or
+the csproj, with `+` when those files have uncommitted changes. `tools\deploy-check.ps1` checks 9 and 10 (`bridge`, `bridge-log`)
+compare it with the checkout and the bridge log. Run deploy-check before a bridge session. A STALE `bridge` line means: rebuild the
+bridge with the game closed. A bridge built before r55 has no stamp, so file times decide for it.
+
 ### Starting the game without the launcher
 
 Do this only where the owner has allowed a restart. The Steam URL opens the Paradox Launcher. A direct start skips the launcher,
