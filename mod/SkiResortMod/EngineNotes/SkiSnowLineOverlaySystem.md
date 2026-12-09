@@ -90,3 +90,16 @@ A one-shot `!!!` switches the system off until the next load. Nothing is logged 
 
   The line also names the skiable vertical, MaxM - max(MinM, snow line) (AREA_SURVEY), or says no ground reaches the snow line
   (AREA_SURVEY_NO_SNOW). Water at the cursor's own spot still shows "Here". The sign cannot be placed there anyway.
+
+## r36: a line under the map is not an elevation
+
+A cold climate puts the winter snow line under the lowest ground (Mt Corwen: "snow line ≈ -182 m · guns ≈ -512 m"). A negative
+elevation reads like a defect, and the line is drawn nowhere. The tooltip now states the fact:
+
+- At each activation, `ScanFloor` reads the map's lowest ground: the lowest of every 4th texel each way of `TerrainHeightData.heights`
+  (row-major, `resolution.x` by `resolution.z`), through `TerrainUtils.ToWorldSpace` (TerrainUtils.cs:30-33 in 1.7.0f1). A heightmap
+  that is not ready (resolution 2 x 2, TerrainSystem.cs:2748) gives no floor. The tooltip then shows the elevations as before.
+- The sea bed counts as ground. "Reaches the valley floor" is then true of every dry spot too.
+- `SnowLineRules.Readout` (ResortBatch AR-4) picks the sentence. SNOW_LINE: both elevations. SNOW_LINE_GUNS_FLOOR: the guns line is at or
+  under the floor. SNOW_LINE_FLOOR: the snow line is at or under it too. The cursor line then shows only the height (HERE).
+- One `SnowLine [cost] floor` INFO line per load names the floor, the lines, the readout and the ms.

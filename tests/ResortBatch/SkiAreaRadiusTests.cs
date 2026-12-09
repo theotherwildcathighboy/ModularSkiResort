@@ -2,9 +2,11 @@
 //   AR-1 clamp and step
 //   AR-2 ring points
 //   AR-3 survey: flat, slope, skiable vertical, water, playable clip, lines
+//   AR-4 the snow-line readout (r36, SnowLineRules.Readout): a line at or below the map's lowest ground is never an elevation
 // Oracles are literal hand values (the comments show the arithmetic).
 
 using System;
+using System.IO;
 using SkiResortMod.Systems;
 using R = SkiResortMod.Systems.SkiAreaRadiusRules;
 
@@ -20,6 +22,7 @@ namespace ResortBatch
             Clamp();
             Ring();
             Survey();
+            Readout();
         }
 
         private static bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
@@ -100,6 +103,39 @@ namespace ResortBatch
             C(noLine.Samples > 0 && noLine.PctAboveSnow == 0 && noLine.PctAboveGuns == 0 && noLine.SkiableVerticalM == 0f, W, "NaN lines: 0 % above, 0 skiable");
             C(R.Survey(null, 0f, 0f, 5000f, -big, -big, big, big, 1000f, 900f).InDisc == 0 &&
               R.Survey((x, z) => 1f, 0f, 0f, 0f, -big, -big, big, big, 1000f, 900f).InDisc == 0, W, "null sampler or zero radius: empty");
+        }
+
+        // AR-4 (r36): Mt Corwen's docs frame read "Winter snow line ≈ -182 m · guns work above ≈ -512 m" on a map whose snow reaches the
+        // valley floor. The readout states the floor instead of an elevation under the lowest ground.
+        private static void Readout()
+        {
+            const string W = "radius AR-4 snow-line readout";
+            SnowLineRules.LineReadout Rd(float snow, float guns, float floor) => SnowLineRules.Readout(snow, guns, floor);
+            C(Rd(-182f, -512f, 40f) == SnowLineRules.LineReadout.SnowFloor, W, "the Corwen frame: both lines under the lowest ground -> the floor sentence");
+            C(Rd(40f, -290f, 40f) == SnowLineRules.LineReadout.SnowFloor, W, "a snow line exactly at the lowest ground reaches it");
+            C(Rd(600f, 270f, 300f) == SnowLineRules.LineReadout.GunsFloor, W, "only the guns line under the lowest ground -> guns to the floor");
+            C(Rd(600f, 300f, 300f) == SnowLineRules.LineReadout.GunsFloor, W, "a guns line exactly at the lowest ground reaches it");
+            C(Rd(1767f, 1437f, 300f) == SnowLineRules.LineReadout.Lines, W, "both lines above the lowest ground -> both elevations");
+            C(Rd(-182f, -512f, float.NaN) == SnowLineRules.LineReadout.Lines, W, "no floor known (heightmap not ready) -> the elevations as before");
+            C(Rd(float.NaN, float.NaN, 40f) == SnowLineRules.LineReadout.Lines, W, "no lines -> nothing claimed about the floor");
+            C(!SnowLineRules.HereNamesSnowLine(SnowLineRules.LineReadout.SnowFloor) && SnowLineRules.HereNamesSnowLine(SnowLineRules.LineReadout.GunsFloor) &&
+              SnowLineRules.HereNamesSnowLine(SnowLineRules.LineReadout.Lines), W, "the cursor line drops the snow line only when it lies under the map");
+            // the elevation the old line printed comes from the same formula (base 0, lapse 0.01 C/m): a winter mean of -1.82 C gives -182 m
+            float line = SnowLineRules.ElevationAt(0f, -1.82f, 0f, 0.01f);
+            C(Math.Abs(line + 182f) < 0.01f && Rd(line, line - 330f, 0f) == SnowLineRules.LineReadout.SnowFloor, W,
+              $"a cold winter's line {line:F1} m on sea-level ground -> the floor sentence");
+            // The wiring: the overlay feeds the rule the map's lowest ground, and the tooltip picks its key from the readout
+            string sys = CatalogGuardTests.RepoFile("mod/SkiResortMod/Systems/SkiSnowLineOverlaySystem.cs");
+            string loc = CatalogGuardTests.RepoFile("mod/SkiResortMod/LocaleEN.cs");
+            if (!s_Check(sys != null && loc != null, W, "SkiSnowLineOverlaySystem.cs or LocaleEN.cs not found"))
+                return;
+            string code = File.ReadAllText(sys), text = File.ReadAllText(loc);
+            C(code.Contains("Readout = SnowLineRules.Readout(m_SnowLineM, m_GunsLineM, m_FloorM);") && code.Contains("LocalizedString.Id(KeySnowLineFloor)") &&
+              code.Contains("readout == SnowLineRules.LineReadout.GunsFloor") && code.Contains("!SnowLineRules.HereNamesSnowLine(readout)"), W,
+              "the overlay or the tooltip no longer goes through SnowLineRules.Readout");
+            C(text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_FLOOR\", \"Winter snow reaches the valley floor\" }") &&
+              text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR\", \"Winter snow line ≈ {SNOW_LINE} · guns work down to the valley floor\" }") &&
+              text.Contains("{ \"SkiResort.Tooltip.HERE\", \"Here {HERE}\" }"), W, "the floor strings changed: keep them free of any elevation");
         }
     }
 }

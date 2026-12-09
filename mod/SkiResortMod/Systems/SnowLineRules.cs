@@ -5,6 +5,8 @@
 //   ElevationAt     the game's own lapse formula (SnowSystem.SnowTransfer): T_local(h) = T - (h - temperatureBaseHeight) * lapse,
 //                   solved for T_local(h) = threshold.
 //   MarchingSquares the contour of a height grid at one level. The cell mean resolves the two ambiguous saddle cases.
+//   Readout        r36: what the tooltip says about the two lines. A line at or below the map's lowest ground is stated as "reaches the
+//                   valley floor", never as an elevation (a cold climate gave "snow line ≈ -182 m" on Mt Corwen).
 
 using System;
 
@@ -95,6 +97,28 @@ namespace SkiResortMod.Systems
                 return NoSnowLine;
             return baseHeight + (meanC - thresholdC) / lapsePerM;
         }
+
+        /// <summary>What the snow-line tooltip states (r36). Lines: both elevations. GunsFloor: the snow line, and the guns work down to the
+        /// valley floor. SnowFloor: winter snow reaches the valley floor (the guns line, never above the snow line, is then there too).</summary>
+        public enum LineReadout : byte { Lines, GunsFloor, SnowFloor }
+
+        /// <summary>The map's lowest ground sits at or above the line, so no ground on the map lies below it. False while either is unknown.</summary>
+        public static bool ReachesFloor(float lineM, float floorM) => !float.IsNaN(lineM) && !float.IsNaN(floorM) && lineM <= floorM;
+
+        /// <summary>The readout for a snow line, a guns line and the map's lowest ground (<paramref name="floorM"/>, NaN = unknown: the
+        /// elevations as before). The guns line takes the snow line's state when it lies above it (a margin under 0, which the option
+        /// does not allow).</summary>
+        public static LineReadout Readout(float snowLineM, float gunsLineM, float floorM)
+        {
+            if (ReachesFloor(snowLineM, floorM))
+                return LineReadout.SnowFloor;
+            if (ReachesFloor(gunsLineM, floorM))
+                return LineReadout.GunsFloor;
+            return LineReadout.Lines;
+        }
+
+        /// <summary>The cursor line names its distance to the snow line only while that line lies on the map (not SnowFloor).</summary>
+        public static bool HereNamesSnowLine(LineReadout r) => r != LineReadout.SnowFloor;
 
         /// <summary>Grid origin that keeps the lattice world-anchored (a multiple of the cell size) so the contour does not shimmer as
         /// the pivot moves.</summary>

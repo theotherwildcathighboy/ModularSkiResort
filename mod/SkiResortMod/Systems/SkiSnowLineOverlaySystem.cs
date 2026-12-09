@@ -4,6 +4,8 @@
 // The tooltip (SkiSnowLineTooltipSystem, same file) names both elevations once and the ground height under the cursor. While the sign is
 // placed, it also names the site survey: the dry ground within the ski area radius of the cursor (SkiAreaRadiusRules.Survey, clipped to
 // the playable area, water deeper than SurveyWetDepthM left out). Game mode only.
+// r36: a line at or under the map's lowest ground (ScanFloor) is stated as reaching the valley floor, never as an elevation
+// (SnowLineRules.Readout).
 // Phase: Rendering, anchored UpdateBefore<SkiSnowLineOverlaySystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). Load-bearing:
 // OverlayRenderSystem uploads and clears its lists in the same frame, :738-741, :781, :790.
 // Logs: ONE INFO line per load (ARMED) with the elevations. WARN once per load for a missing climate and for a slow build. A one-shot
@@ -40,6 +42,8 @@ namespace SkiResortMod.Systems
             public const float SurveyWetDepthM = 0.5f;   // a survey sample under deeper water is not dry ground
             public const int SurveyMinFrames = 6;        // at most one survey per this many frames while the cursor moves
             public const float SlowSurveyWarnMs = 3f;
+            public const int FloorStride = 4;            // r36: the map's lowest ground from every 4th texel each way (~1 M reads at 4096)
+            public const int FloorMinResolution = 64;    // a heightmap not ready yet reports 2 x 2: no floor then (the elevations show)
         }
 
         // Pale ice for the snow line, the same hue fainter for the guns line (sRGB / 255: OverlayRenderSystem converts
@@ -73,6 +77,8 @@ namespace SkiResortMod.Systems
         private float m_MarginC; // a float on purpose: an int cast drew the guns line ~30 m low
         private float m_BaseHeight, m_Lapse, m_Freezing;
         private float m_SnowLineM = float.NaN, m_GunsLineM = float.NaN;
+        private float m_FloorM = float.NaN;   // r36: the map's lowest ground, read once per activation (NaN = unknown)
+        private bool m_FloorLogged;
         private string m_ClimateName = "-", m_WinterSource = "-";
 
         // The cache.
@@ -94,6 +100,10 @@ namespace SkiResortMod.Systems
         /// <summary>Rounded world elevations of the two lines for the tooltip (valid while <see cref="Showing"/>).</summary>
         public int SnowLineRounded { get; private set; }
         public int GunsLineRounded { get; private set; }
+
+        /// <summary>r36: what the tooltip states about the two lines (SnowLineRules.Readout against the map's lowest ground). Valid while
+        /// <see cref="Showing"/>.</summary>
+        internal SnowLineRules.LineReadout Readout { get; private set; }
 
         /// <summary>The ground under the cursor (valid while <see cref="HereValid"/>): rounded height and rounded height minus the snow line.</summary>
         public bool HereValid { get; private set; }
@@ -122,7 +132,7 @@ namespace SkiResortMod.Systems
             var ci = CultureInfo.InvariantCulture;
             return $"armed {m_Armed}, disabled {m_Disabled}, showing {Showing}, winter mean {m_WinterMeanC.ToString("F1", ci)} C " +
                    $"({m_WinterSource}), snow line {m_SnowLineM.ToString("F0", ci)} m, guns line {m_GunsLineM.ToString("F0", ci)} m " +
-                   $"(margin {m_MarginC.ToString("F1", ci)} C), segments {m_SnowCount}+{m_GunsCount}, builds {Builds} (last {LastBuildMs.ToString("F2", ci)} " +
+                   $"(margin {m_MarginC.ToString("F1", ci)} C), lowest ground {m_FloorM.ToString("F0", ci)} m ({Readout}), segments {m_SnowCount}+{m_GunsCount}, builds {Builds} (last {LastBuildMs.ToString("F2", ci)} " +
                    $"ms, max {MaxBuildMs.ToString("F2", ci)}), draws {Draws}, here {(HereValid ? HereRounded.ToString(ci) : "-")} m, surveys {Surveys} " +
                    $"(last {LastSurveyMs.ToString("F2", ci)} ms, max {MaxSurveyMs.ToString("F2", ci)}), survey " +
                    (SurveyValid ? $"{Survey.Samples}/{Survey.InDisc} samples {Survey.MinM.ToString("F0", ci)}..{Survey.MaxM.ToString("F0", ci)} m, " +
@@ -165,6 +175,9 @@ namespace SkiResortMod.Systems
             m_WinterValid = false;
             m_WinterTried = false;
             m_SnowLineM = m_GunsLineM = float.NaN;
+            m_FloorM = float.NaN;
+            m_FloorLogged = false;
+            Readout = SnowLineRules.LineReadout.Lines;
             Showing = false;
             Builds = Draws = 0;
             LastBuildMs = MaxBuildMs = 0f;
@@ -206,6 +219,7 @@ namespace SkiResortMod.Systems
                     m_Dirty = true;                       // the tool changed
                     if (!m_WinterValid && !m_WinterTried) // the climate was not ready at load: one more try per activation
                         ComputeWinter(logArmed: false);
+                    ScanFloor();                          // r36: terraforming since the last activation may have moved it
                 }
                 if (!m_WinterValid)
                 {
@@ -227,6 +241,7 @@ namespace SkiResortMod.Systems
                 Showing = true;
                 SnowLineRounded = (int)math.round(m_SnowLineM);
                 GunsLineRounded = (int)math.round(m_GunsLineM);
+                Readout = SnowLineRules.Readout(m_SnowLineM, m_GunsLineM, m_FloorM);
                 UpdateCursor();
             }
             catch (Exception e)
@@ -359,6 +374,45 @@ namespace SkiResortMod.Systems
                          (problem != null ? $"; PROBLEM: {problem}" : ""));
         }
 
+
+        /// <summary>r36: the map's lowest ground (world meters) for the readout: the lowest of every FloorStride-th texel each way of the CPU
+        /// heightmap (TerrainHeightData.heights, row-major resolution.x by resolution.z, TerrainSystem.cs:2748-2753), in world meters by
+        /// TerrainUtils.ToWorldSpace (TerrainUtils.cs:30-33). Water does not count: the sea bed is ground, so "reaches the valley floor" is
+        /// true of every dry spot too. A skipped texel can lie a little lower: the tooltip rounds to whole meters. NaN while the heightmap
+        /// is not ready. One INFO line per load with the cost.</summary>
+        private void ScanFloor()
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            m_FloorM = float.NaN;
+            TerrainHeightData hd = m_Terrain.GetHeightData();
+            if (!hd.isCreated)
+                return;
+            Unity.Collections.NativeArray<ushort> heights = hd.heights;
+            int resX = hd.resolution.x, resZ = hd.resolution.z;
+            if (resX < Tuning.FloorMinResolution || resZ < Tuning.FloorMinResolution || heights.Length != resX * resZ)
+                return;
+            int lowest = int.MaxValue;
+            for (int z = 0; z < resZ; z += Tuning.FloorStride)
+            {
+                int row = z * resX;
+                for (int x = 0; x < resX; x += Tuning.FloorStride)
+                {
+                    int v = heights[row + x];
+                    if (v < lowest)
+                        lowest = v;
+                }
+            }
+            m_FloorM = TerrainUtils.ToWorldSpace(ref hd, lowest);
+            if (!m_FloorLogged)
+            {
+                m_FloorLogged = true;
+                var ci = CultureInfo.InvariantCulture;
+                float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                Mod.Log.Info($"SnowLine [cost] floor: the map's lowest ground {m_FloorM.ToString("F1", ci)} m from {resX}x{resZ} texels (every " +
+                             $"{Tuning.FloorStride}th) in {ms.ToString("F2", ci)} ms; snow line {m_SnowLineM.ToString("F0", ci)} m, guns line " +
+                             $"{m_GunsLineM.ToString("F0", ci)} m → {SnowLineRules.Readout(m_SnowLineM, m_GunsLineM, m_FloorM)} (once per load)");
+            }
+        }
 
         private void Build(float3 pivot)
         {
@@ -546,7 +600,9 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The one tooltip line of the overlay: "Winter snow line ≈ N m · guns work above ≈ M m" (locale key
-    /// SkiResort.Tooltip.SNOW_LINE with {SNOW_LINE} / {GUN_LINE} as integers). UITooltip phase, anchored after the run
+    /// SkiResort.Tooltip.SNOW_LINE with {SNOW_LINE} / {GUN_LINE} as integers). r36: a line at or below the map's lowest ground is never an
+    /// elevation (SnowLineRules.Readout): SNOW_LINE_GUNS_FLOOR or SNOW_LINE_FLOOR, and the cursor line then drops the snow line
+    /// (HERE). UITooltip phase, anchored after the run
     /// tooltip (Mod.cs). Built like SkiRunTooltipSystem: one StringTooltip widget as a field. It rebuilds the LocalizedString
     /// only when a rounded elevation changes (never per frame: LocalizedString.Id(key, args) builds a Dictionary).</summary>
     public sealed partial class SkiSnowLineTooltipSystem : TooltipSystemBase
@@ -559,6 +615,9 @@ namespace SkiResortMod.Systems
         }
 
         public const string KeySnowLine = "SkiResort.Tooltip.SNOW_LINE";
+        public const string KeySnowLineGunsFloor = "SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR";
+        public const string KeySnowLineFloor = "SkiResort.Tooltip.SNOW_LINE_FLOOR";
+        public const string KeyHere = "SkiResort.Tooltip.HERE";
 
         private SkiSnowLineOverlaySystem m_Overlay;
         public const string KeyHereAbove = "SkiResort.Tooltip.HERE_ABOVE";
@@ -569,6 +628,7 @@ namespace SkiResortMod.Systems
 
         private StringTooltip m_Line, m_Here, m_Survey;
         private int m_ShownSnow = int.MinValue, m_ShownGuns = int.MinValue;
+        private SnowLineRules.LineReadout m_ShownReadout;
         private int m_ShownHere = int.MinValue, m_ShownDiff = int.MinValue;
         private SkiAreaRadiusRules.SurveyResult m_ShownSurvey;
         private float m_ShownRadiusKm = float.NaN;
@@ -602,6 +662,7 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_ErrorLogged = false;
             m_ShownSnow = m_ShownGuns = int.MinValue;
+            m_ShownReadout = SnowLineRules.LineReadout.Lines;
             m_ShownHere = m_ShownDiff = int.MinValue;
             m_ShownSurvey = default;
             m_ShownRadiusKm = float.NaN;
@@ -614,26 +675,35 @@ namespace SkiResortMod.Systems
             try
             {
                 int snow = m_Overlay.SnowLineRounded, guns = m_Overlay.GunsLineRounded;
-                if (snow != m_ShownSnow || guns != m_ShownGuns)
+                SnowLineRules.LineReadout readout = m_Overlay.Readout;
+                bool readoutChanged = readout != m_ShownReadout;
+                if (snow != m_ShownSnow || guns != m_ShownGuns || readoutChanged)
                 {
                     m_ShownSnow = snow;
                     m_ShownGuns = guns;
-                    m_Line.value = LocalizedString.Id(KeySnowLine,
-                        ("SNOW_LINE", DisplayText.Height(snow)),
-                        ("GUN_LINE", DisplayText.Height(guns)));
+                    m_ShownReadout = readout;
+                    m_Line.value = readout == SnowLineRules.LineReadout.SnowFloor
+                        ? LocalizedString.Id(KeySnowLineFloor)
+                        : readout == SnowLineRules.LineReadout.GunsFloor
+                            ? LocalizedString.Id(KeySnowLineGunsFloor, ("SNOW_LINE", DisplayText.Height(snow)))
+                            : LocalizedString.Id(KeySnowLine,
+                                ("SNOW_LINE", DisplayText.Height(snow)),
+                                ("GUN_LINE", DisplayText.Height(guns)));
                 }
                 AddMouseTooltip(m_Line);
 
                 if (m_Overlay.HereValid)
                 {
                     int here = m_Overlay.HereRounded, diff = m_Overlay.HereAboveSnowRounded;
-                    if (here != m_ShownHere || diff != m_ShownDiff)
+                    if (here != m_ShownHere || diff != m_ShownDiff || readoutChanged)
                     {
                         m_ShownHere = here;
                         m_ShownDiff = diff;
-                        m_Here.value = LocalizedString.Id(diff >= 0 ? KeyHereAbove : KeyHereBelow,
-                            ("HERE", DisplayText.Height(here)),
-                            ("DIFF", DisplayText.Height(Math.Abs(diff))));
+                        m_Here.value = !SnowLineRules.HereNamesSnowLine(readout)
+                            ? LocalizedString.Id(KeyHere, ("HERE", DisplayText.Height(here)))
+                            : LocalizedString.Id(diff >= 0 ? KeyHereAbove : KeyHereBelow,
+                                ("HERE", DisplayText.Height(here)),
+                                ("DIFF", DisplayText.Height(Math.Abs(diff))));
                     }
                     AddMouseTooltip(m_Here);
                 }
