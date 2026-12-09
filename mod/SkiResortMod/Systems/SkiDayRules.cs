@@ -63,6 +63,10 @@ namespace SkiResortMod.Systems
         public const double ResidentRushShare = 1.0, TouristRushShare = 0.5;
         public const double RushEventHour = 8.5;
         public const int RushLineMark = 20;
+        // r53 L1: the morning tilt (MorningTilt). A resident's ski-day chance follows the hour: raw weight TiltMorningRatio from 05:00 to
+        // 09:00, linear down to 1 at 11:00, 1 after. The weight is divided by its mean over the hours a claim can fit (05:00 to closing
+        // minus MinStayHours), so a flat decision curve keeps its daily claim volume (TL-2). TiltMorningRatio 3 is a design value.
+        public const double TiltHighEndHour = 9.0, TiltLowFromHour = 11.0, TiltMorningRatio = 3.0;
         public const double LodgeSkiersPerDay = SkiCatalog.AFrameLodge.SkiersPerDay, PowderCapacityBoost = 0.25;   // Catalog const alias of the A-frame lodge's capacity
         public const int MaxCapacityPeople = 1000000;                // guard
         public const float SlopesideMaxM = 800f;
@@ -652,6 +656,63 @@ namespace SkiResortMod.Systems
         /// <summary>Chance after the rush: <paramref name="chance"/> x <paramref name="rush"/>, clamped to [0, 1]. With a rush of exactly 1
         /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
         public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);
+
+        /// <summary>r53 L1: the last hour of the tilt's window, exclusive: closing minus MinStayHours (14:30, or 19:00 with a night run).
+        /// A decision at or after it never fits (ClaimFits needs the stay before closing, even with no travel).</summary>
+        public static double TiltWindowEnd(bool nightRunOpen) => CloseHourOf(nightRunOpen) - MinStayHours;
+
+        /// <summary>r53 L1: the tilt's raw weight: TiltMorningRatio up to 09:00, linear to 1 at 11:00, 1 after. NaN reads 1.</summary>
+        public static double TiltRaw(double hour)
+        {
+            if (hour <= TiltHighEndHour)
+                return TiltMorningRatio;
+            if (!(hour < TiltLowFromHour))
+                return 1.0;   // NaN too
+            return TiltMorningRatio + (1.0 - TiltMorningRatio) * (hour - TiltHighEndHour) / (TiltLowFromHour - TiltHighEndHour);
+        }
+
+        /// <summary>r53 L1: the integral of TiltRaw from ClaimStartHour to <paramref name="end"/> (closed form, end clamped to
+        /// [ClaimStartHour, 24]).</summary>
+        public static double TiltRawIntegral(double end)
+        {
+            double e = math.clamp(end, ClaimStartHour, 24.0);
+            double high = math.min(e, TiltHighEndHour) - ClaimStartHour;   // ClaimStartHour < TiltHighEndHour
+            double sum = high * TiltMorningRatio;
+            if (e > TiltHighEndHour)
+            {
+                double r = math.min(e, TiltLowFromHour);
+                sum += (r - TiltHighEndHour) * (TiltMorningRatio + TiltRaw(r)) * 0.5;   // the ramp: a trapezoid
+            }
+            if (e > TiltLowFromHour)
+                sum += e - TiltLowFromHour;
+            return sum;
+        }
+
+        /// <summary>r53 L1: the scale that makes the mean of the tilt over [ClaimStartHour, TiltWindowEnd) exactly 1.</summary>
+        public static double TiltScale(bool nightRunOpen)
+        {
+            double end = TiltWindowEnd(nightRunOpen);
+            double integral = TiltRawIntegral(end);
+            return integral > 0.0 ? (end - ClaimStartHour) / integral : 1.0;
+        }
+
+        /// <summary>r53 L1, the morning tilt: the factor on a RESIDENT's ski-day chance at this clock. It is TiltRaw(hour) x
+        /// TiltScale(night) inside the claim window (05:00 to closing), so it is 1.46 before 09:00 and 0.49 after 11:00 on a day hill,
+        /// 1.75 and 0.58 with a night run. Exactly 1 when the option is off, for tourists, outside the claim window, or for a NaN hour.
+        /// Tourists keep 1: their roll is once per party per day (TouristRoll), so a party already goes at its first decision of the day,
+        /// and a tilt would raise their daily volume to the peak factor instead of moving it.</summary>
+        public static double MorningTilt(GuestKind who, double hour, bool nightRunOpen, bool on)
+        {
+            if (!on || who != GuestKind.Resident || !(hour >= ClaimStartHour) || !(hour < CloseHourOf(nightRunOpen)))
+                return 1.0;
+            return TiltRaw(hour) * TiltScale(nightRunOpen);
+        }
+
+        /// <summary>r53 L1: the chance after the tilt, <paramref name="chance"/> x <paramref name="tilt"/> clamped to [0, 1]. A factor
+        /// of exactly 1 returns <paramref name="chance"/> unchanged (TL-OFF: the same double as before the tilt existed). The tilt acts
+        /// outside the caps (ResidentCap bounds the base share before W, P and the school factor), so a capped hill keeps its daily volume
+        /// too. Only the clamp at 1 can lose volume: a chance above 1 / peak (0.68 day, 0.57 night) loses the part over 1 (TL-3).</summary>
+        public static double WithTilt(double chance, double tilt) => tilt == 1.0 ? chance : Unit01(chance * tilt);
 
         /// <summary>base = min(cap, pct/100 × share × distanceFactor), share A/100 residents, A/200 tourists. The factors × W × P ×
         /// confidence apply outside the cap (powder and price always act). Knobs are clamped and every input is sanitized, so the result is

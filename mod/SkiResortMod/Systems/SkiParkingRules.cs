@@ -171,5 +171,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>T353b: a group with MinLotSpaces or more spaces gets a badge.</summary>
         public static bool HasBadge(int spaces) => spaces >= MinLotSpaces;
+
+        /// <summary>r53 L3: one counted lane's or garage's fee into a lodge's census: the lowest and highest fee (min starts at -1 = none),
+        /// the sum of fee x spaces, and the free spaces (fee 0). No spaces add nothing. A negative fee reads 0.</summary>
+        public static void AddFee(ref int feeMin, ref int feeMax, ref long feeSpaceSum, ref int freeSpaces, int fee, int spaces)
+        {
+            if (spaces <= 0)
+                return;
+            int f = math.max(0, fee);
+            feeMin = feeMin < 0 ? f : math.min(feeMin, f);
+            feeMax = math.max(feeMax, f);
+            feeSpaceSum += (long)f * spaces;
+            if (f == 0)
+                freeSpaces += spaces;
+        }
     }
 }

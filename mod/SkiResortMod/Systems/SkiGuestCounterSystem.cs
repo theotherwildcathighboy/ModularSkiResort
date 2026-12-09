@@ -155,6 +155,10 @@ namespace SkiResortMod.Systems
         private long m_Ticks;
         private int m_LastMeetings, m_LastAttendingOurs, m_LastLeisure, m_LastOnSite;
         private long m_ArrivalsTotal;
+        // r53 L3: outing (meeting) arrivals this load, for SkiDaySystem's hourly trip measure (it books the change since its last pass).
+        public long OutingPeopleTotal { get; private set; }
+        public long OutingPartiesTotal { get; private set; }
+        public long OutingAtLodgeTotal { get; private set; }   // people of the outings whose target is a lodge (not the Welcome Sign)
         // The day key (int.MinValue = none yet), its rolls, and the day rule's skips since the last roll. Also managed copies of the day sets'
         // counts, made after Complete (the DUMP reads only these).
         private int m_DayKey = int.MinValue;
@@ -532,6 +536,7 @@ namespace SkiResortMod.Systems
             m_IdleReason = null;
             m_Ticks = 0;
             m_LastMeetings = m_LastAttendingOurs = m_LastLeisure = m_LastOnSite = 0;
+            OutingPeopleTotal = OutingPartiesTotal = OutingAtLodgeTotal = 0;   // r53 L3
             m_ArrivalsTotal = 0;
             m_DayKey = int.MinValue;   // the first tick starts the day (not counted as a roll)
             m_DayRolls = m_DaySkippedLeisure = m_DaySkippedOuting = m_LastTouristsOnSite = 0;
@@ -909,6 +914,14 @@ namespace SkiResortMod.Systems
                 m_Ledger.AddArrival(Ref(a.Sign), a.Tourist, a.People, a.NewGroup, a.OnLeisure);
                 m_Pending.Add(a);
                 m_ArrivalsTotal++;
+                if (!a.OnLeisure)
+                {
+                    // r53 L3: a meeting-scan arrival (a tourist outing, MeetingScanJob)
+                    OutingPeopleTotal += a.People;
+                    OutingPartiesTotal++;
+                    if (a.Building != a.Sign)
+                        OutingAtLodgeTotal += a.People;
+                }
                 if (a.Tourist && a.OnLeisure)
                     m_TouristLeisureTotal++;
                 if (!a.Tourist && a.OnLeisure && a.Citizen != Entity.Null)

@@ -158,6 +158,8 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Game.Vehicles.Taxi> m_TaxiLookup;
         private ComponentLookup<Game.Vehicles.PublicTransport> m_PublicTransportLookup;
         private ComponentLookup<Game.Prefabs.PublicTransportVehicleData> m_TransportVehicleDataLookup;
+        private ComponentLookup<Game.Routes.CurrentRoute> m_CurrentRouteLookup;     // r53 L3: the fare (ResolveJob.FareOf)
+        private ComponentLookup<Game.Routes.TransportLine> m_TransportLineLookup;   // r53 L3: the fare (ResolveJob.FareOf)
         private ComponentLookup<HealthProblem> m_HealthProblemLookup;
         private ComponentLookup<HouseholdMember> m_HouseholdMemberLookup;
         private ComponentLookup<Game.Companies.ResourceBuyer> m_ResourceBuyerLookup;
@@ -279,6 +281,14 @@ namespace SkiResortMod.Systems
         private bool m_RingValid;
         private float m_BaseHeight, m_Lapse, m_Freezing;
         private uint m_PassFrame, m_LastPassFrame, m_CensusFrame, m_CensusAppliedFrame;
+        // r53: the clock, day and tilt option of the pass in flight (Schedule), read by ClaimJob (TiltOn) and the trip day (TripDayPass).
+        private float m_PassClock;
+        private int m_PassDay = SkiDayRules.NoMonth;
+        private bool m_PassTiltOn = SkiResortSettings.DefaultMorningTilt;
+        // r53 L3: the trip measure of the game day in progress (SkiDayTripDay), its hour (-1 none) and the outing totals booked so far.
+        private readonly SkiDayTripDay m_TripDay = new SkiDayTripDay();
+        private int m_TripHour = -1;
+        private long m_OutingPeopleSeen, m_OutingPartiesSeen, m_OutingAtLodgeSeen;
         private bool m_LastPassKnown, m_CensusKnown;
         private long m_PassesLoad, m_WalkPassesLoad, m_Rebuilds, m_SiteJobs;
         private int m_TrackedLast, m_OnTheWayLast, m_OnSiteLast;
@@ -755,6 +765,8 @@ namespace SkiResortMod.Systems
             m_TaxiLookup = GetComponentLookup<Game.Vehicles.Taxi>(isReadOnly: true);
             m_PublicTransportLookup = GetComponentLookup<Game.Vehicles.PublicTransport>(isReadOnly: true);
             m_TransportVehicleDataLookup = GetComponentLookup<Game.Prefabs.PublicTransportVehicleData>(isReadOnly: true);
+            m_CurrentRouteLookup = GetComponentLookup<Game.Routes.CurrentRoute>(isReadOnly: true);
+            m_TransportLineLookup = GetComponentLookup<Game.Routes.TransportLine>(isReadOnly: true);
             m_HealthProblemLookup = GetComponentLookup<HealthProblem>(isReadOnly: true);
             m_HouseholdMemberLookup = GetComponentLookup<HouseholdMember>(isReadOnly: true);
             m_ResourceBuyerLookup = GetComponentLookup<Game.Companies.ResourceBuyer>(isReadOnly: true);
@@ -904,6 +916,7 @@ namespace SkiResortMod.Systems
                         ApplyPass();
                     if (m_Month.Key != SkiDayRules.NoMonth)
                         WriteDayLines(m_Month.Key, SinceText() + " (until the load)");
+                    WriteTripLines(" (until the load)");   // r53 L3: the partial trip day
                     // A ledger check still waiting is lost with the load (also on a return to the menu, which comes through here too).
                     if (m_LedgerCheckDue)
                         Mod.Log.Info($"SkiDays [day] {MonthText(m_VisitsClosedKey)} ledger check lost (a load or a return to the menu came " +
@@ -933,6 +946,9 @@ namespace SkiResortMod.Systems
             m_Month = SkiDayRules.NewMonthFlags();
             m_CityThis = default;
             m_KnobsKnown = false;
+            m_TripDay.Reset(SkiDayTripDay.NoDay);   // r53 L3: a load starts a partial trip day
+            m_TripHour = -1;
+            m_OutingPeopleSeen = m_OutingPartiesSeen = m_OutingAtLodgeSeen = 0;
             m_SnapshotValid = false;
             m_SiteDue = false;
             m_CensusDue = true; // the first pass after a load
@@ -1379,9 +1395,11 @@ namespace SkiResortMod.Systems
 
             int areas = m_Areas.Length;
             int onTheWay = 0, onSite = 0, leaving = 0, watching = 0, following = 0, followSkipped = 0, sent = 0;
+            int sentTourists = 0, arrivedPass = 0;   // r53 L3: the trip day's hourly counts
             if (m_ResolveOut.Length > areas)
             {
                 ResolveOut orphan = m_ResolveOut[areas];
+                arrivedPass += orphan.ArrivedWalk + orphan.ArrivedCar + orphan.ArrivedNoCar;
                 AddLoad(orphan);
                 m_LoadOrphaned += orphan.ArrivedWalk + orphan.ArrivedCar + orphan.ArrivedNoCar + orphan.Gone + orphan.Retargeted +
                                   orphan.Expired + orphan.Left;
@@ -1464,6 +1482,8 @@ namespace SkiResortMod.Systems
                 following += ro.Following;
                 followSkipped += ro.FollowSkipped;
                 sent += co.Sent;
+                sentTourists += co.SentTourists;
+                arrivedPass += ro.ArrivedWalk + ro.ArrivedCar + ro.ArrivedNoCar;
 
                 // Tracks back into memory. The car track's "cannot reach" (hub row 20) is written to both.
                 bool wasCannot = mem.Tracks[(int)SkiDayRules.TravelClass.Car].CannotReachShown;
@@ -1587,6 +1607,7 @@ namespace SkiResortMod.Systems
             m_WatchingLast = watching;
             m_FollowingLast = following; // the next ResolveJob's FollowingLast (the cap's input)
             m_SentLast = sent; // the DUMP's "sent this pass" (tracked = the exact bucket sum)
+            TripDayPass(sent, sentTourists, arrivedPass);   // r53 L3
             if (followSkipped > 0 && !m_FollowWarned)
             {
                 m_FollowWarned = true;
@@ -1611,6 +1632,98 @@ namespace SkiResortMod.Systems
             b = a * CM.Count;
             for (int k = 0; k < CM.Count && b + k < cm.Length; k++)
                 mem.CThis[k] += cm[b + k];
+        }
+
+        /// <summary>r53 L3: the trip day at each applied pass, by the clock the pass ran at (Schedule). A new day writes the finished day's
+        /// `SkiDays [trips]` line (its last `[hour]` line first) and starts over. A new hour writes the finished hour's `SkiDays [hour]`
+        /// line (Options > Diagnostics > Measurement diagnostics only). Then the pass's counts: sent, fresh decisions, on-time arrivals,
+        /// the outing arrivals the guest counter booked since the last pass, and the trip cells of every measure row (areas and orphans).</summary>
+        private void TripDayPass(int sent, int sentTourists, int arrived)
+        {
+            int minute = SkiDayTiming.MinuteOfDay(m_PassClock);
+            int hour = SkiDayTripDay.HourOf(minute);
+            if (m_TripDay.DayKey != m_PassDay)
+            {
+                WriteTripLines("");
+                m_TripDay.Reset(m_PassDay);
+                m_TripHour = -1;
+            }
+            else if (m_TripHour >= 0 && hour != m_TripHour)
+            {
+                TripHourLine(m_TripHour);
+            }
+            m_TripHour = hour;
+            m_TripDay.AddPass(minute, m_PassTiltOn, sent, sentTourists,
+                              m_LastPassStats[Stat.FreshLocals] + m_LastPassStats[Stat.FreshTourists], m_LastPassStats[Stat.FreshWithCar], arrived);
+            if (m_Counter != null)
+            {
+                // The counter's totals restart at a load: a total under the booked one is all new.
+                long people = m_Counter.OutingPeopleTotal, parties = m_Counter.OutingPartiesTotal, lodge = m_Counter.OutingAtLodgeTotal;
+                long dPeople = people >= m_OutingPeopleSeen ? people - m_OutingPeopleSeen : people;
+                long dParties = parties >= m_OutingPartiesSeen ? parties - m_OutingPartiesSeen : parties;
+                long dLodge = lodge >= m_OutingAtLodgeSeen ? lodge - m_OutingAtLodgeSeen : lodge;
+                m_OutingPeopleSeen = people;
+                m_OutingPartiesSeen = parties;
+                m_OutingAtLodgeSeen = lodge;
+                if (dPeople + dParties > 0)
+                    m_TripDay.AddOuting(minute, (int)Math.Min(dPeople, int.MaxValue), (int)Math.Min(dParties, int.MaxValue), (int)Math.Min(dLodge, int.MaxValue));
+            }
+            NativeArray<int> rm = m_ResolveMeasure.AsArray();
+            NativeArray<double> rh = m_ResolveHours.AsArray();
+            int rows = Math.Min(rm.Length / RM.Count, rh.Length / RH.Count);
+            for (int r = 0; r < rows; r++)
+            {
+                int mb = r * RM.Count, hb = r * RH.Count;
+                for (int cell = 0; cell < SkiDayTripDay.Cells; cell++)
+                {
+                    int n = rm[mb + RM.TripN + cell];
+                    if (n == 0)
+                        continue;
+                    m_TripDay.AddCell(cell, n, rm[mb + RM.TripStopN + cell], rm[mb + RM.TripHeld + cell], rm[mb + RM.TripFareN + cell],
+                                      rm[mb + RM.TripWaited + cell], rh[hb + RH.TripWalkTo + cell], rh[hb + RH.TripWait + cell],
+                                      rh[hb + RH.TripRide + cell], rh[hb + RH.TripWalkFrom + cell], rh[hb + RH.TripWaitAll + cell],
+                                      rh[hb + RH.TripStopM + cell], rh[hb + RH.TripFare + cell]);
+                }
+            }
+        }
+
+        /// <summary>r53 L3: the finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours).</summary>
+        private void TripHourLine(int hour)
+        {
+            if (m_TripDay.HasData && SkiResortSettings.DiagnosticsOn && ResortPresence.EverSeen)
+                Mod.Log.Info(m_TripDay.HourLine(TripDayText(m_TripDay.DayKey), hour));
+        }
+
+        /// <summary>r53 L3: the day's last `[hour]` line and its `SkiDays [trips]` line, when the day has counts. <paramref name="label"/>
+        /// follows the day text ("" at a day change, " (until the load)" before a load).</summary>
+        private void WriteTripLines(string label)
+        {
+            if (!m_TripDay.HasData || m_TripDay.DayKey == SkiDayTripDay.NoDay || !ResortPresence.EverSeen)
+                return;
+            if (m_TripHour >= 0)
+                TripHourLine(m_TripHour);
+            Mod.Log.Info(m_TripDay.DayLine(TripDayText(m_TripDay.DayKey) + label, TripParking()));
+        }
+
+        /// <summary>The day text: the month text at 12 days a year (DayKey = MonthKey there, SkiDayRules.DayKey), else "day key N".</summary>
+        private string TripDayText(int dayKey)
+            => m_Time != null && m_Time.daysPerYear == 12 ? MonthText(dayKey) : "day key " + dayKey.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>r53 L3: the parking census of the snapshot's target road lodges (no depot, no roadless or merged lodge), summed.</summary>
+        private ParkingFees TripParking()
+        {
+            ParkingFees f = ParkingFees.None;
+            if (m_Parking == null)
+                return f;
+            for (int li = 0; li < m_Lodges.Length; li++)
+            {
+                LodgeJob lj = m_Lodges[li];
+                if (lj.IsDepot != 0 || lj.NoRoadNeeded != 0 || lj.Merged != 0 || lj.Lodge == Entity.Null)
+                    continue;
+                if (m_Parking.TryGetParking(lj.Lodge, out LodgeParking p) && p.Done)
+                    f.AddLodge(p.CarSpaces, p.FreeSpaces, p.FeeMin, p.FeeMax, p.FeeSpaceSum);
+            }
+            return f;
         }
 
         private void CopyRing()
@@ -3499,6 +3612,9 @@ namespace SkiResortMod.Systems
         {
             uint now = m_Simulation.frameIndex;
             m_PassFrame = now;
+            m_PassClock = m_Time.normalizedTime;   // r53: the pass's clock, day and tilt option
+            m_PassDay = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
+            m_PassTiltOn = SkiResortSettings.MorningTiltOn;
             for (int i = 0; i < m_PassStats.Length; i++)
                 m_PassStats[i] = 0;
             for (int i = 0; i < m_ClaimMeasure.Length; i++)
@@ -3626,6 +3742,8 @@ namespace SkiResortMod.Systems
             m_TaxiLookup.Update(this);
             m_PublicTransportLookup.Update(this);
             m_TransportVehicleDataLookup.Update(this);
+            m_CurrentRouteLookup.Update(this);
+            m_TransportLineLookup.Update(this);
             m_HealthProblemLookup.Update(this);
             m_HouseholdMemberLookup.Update(this);
             m_ResourceBuyerLookup.Update(this);
@@ -3675,6 +3793,8 @@ namespace SkiResortMod.Systems
                 Taxis = m_TaxiLookup,
                 PublicTransports = m_PublicTransportLookup,
                 TransportVehicleDatas = m_TransportVehicleDataLookup,
+                CurrentRoutes = m_CurrentRouteLookup,
+                TransportLines = m_TransportLineLookup,
                 HealthProblems = m_HealthProblemLookup,
                 HouseholdMembers = m_HouseholdMemberLookup,
                 ResourceBuyers = m_ResourceBuyerLookup,
@@ -3804,6 +3924,7 @@ namespace SkiResortMod.Systems
                     DayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear),
                     Knobs = m_Knobs,
                     RushOn = (byte)(SkiResortSettings.PowderRushOn ? 1 : 0),   // 1.1 T354d
+                    TiltOn = (byte)(m_PassTiltOn ? 1 : 0),                      // r53 L1 (read once per pass, with the trip day's clock)
                     PassShare = m_Ticket.PassShare,          // 1.0.3 destination pass (read live by the ticket system); prices per area (AreaJob)
                     LeisureInterval = m_LeisureInterval,
                     BehaviorInterval = m_BehaviorInterval,

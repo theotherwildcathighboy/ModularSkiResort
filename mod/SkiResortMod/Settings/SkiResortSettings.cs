@@ -88,6 +88,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultAvalancheInjuries = true;  // 1.1 r21/avaworld: daytime slides that hurt skiers, on by default (owner call 4)
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const bool DefaultPowderRush = true;         // 1.1 T354d: the powder-day rush is on by default (T354-DESIGN owner call 6)
+        public const bool DefaultMorningTilt = true;        // r53 L1: the morning tilt is on by default (travel-scope R-a)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
         public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
@@ -317,6 +318,14 @@ namespace SkiResortMod.Settings
 
         /// <summary>Null-tolerant read. Main thread only.</summary>
         public static bool PowderRushOn => Mod.Settings?.PowderRush ?? DefaultPowderRush;
+
+        /// <summary>r53 L1: the morning tilt (SkiDayRules.MorningTilt). Off = the ski-day chance is exactly the chance before r53 (TL-OFF).
+        /// Read every pass through MorningTiltOn.</summary>
+        [SettingsUISection(SectionMain, GroupSkiDays)]
+        public bool MorningTilt { get; set; }
+
+        /// <summary>Null-tolerant read. Main thread only.</summary>
+        public static bool MorningTiltOn => Mod.Settings?.MorningTilt ?? DefaultMorningTilt;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int SkiDayLocalsPctOf(SkiResortSettings s)
@@ -728,6 +737,7 @@ namespace SkiResortMod.Settings
             SkiDayPowderPct = DefaultSkiDayPowderPct;
             LunchBreak = DefaultLunchBreak;
             PowderRush = DefaultPowderRush;
+            MorningTilt = DefaultMorningTilt;
             MountainHazards = DefaultMountainHazards;
             HazardFrequencyPct = DefaultHazardFrequencyPct;
             Avalanches = DefaultAvalanches;

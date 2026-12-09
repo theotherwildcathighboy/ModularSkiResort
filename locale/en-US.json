@@ -50,6 +50,8 @@
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.LunchBreak]": "Around midday, some skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.PowderRush]": "Powder-day rush",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.PowderRush]": "On a powder day, more skiers come in the early morning for the fresh snow. Lift lines grow.",
+  "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.MorningTilt]": "Early skiers",
+  "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.MorningTilt]": "Residents decide on a ski day mostly in the early morning, as at a real ski area. Fewer decide after late morning. The number of skiers a day stays about the same.",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiAreaRadiusKm]": "Ski area radius (km)",
   "Options.OPTION_DESCRIPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.SkiAreaRadiusKm]": "How far a ski area reaches from its Welcome Sign, measured in a straight line, not along roads. Lifts, lodges, ski schools and patrol huts belong to the nearest sign within this distance. They update when this value changes, also while the game runs. A trail links to the nearest sign within it when you draw it and keeps that sign. Default 5 km (3.1 mi).",
   "Options.OPTION[SkiResortMod.SkiResortMod.Mod.SkiResortSettings.AttractivenessScaleK]": "Attraction scale (K)",

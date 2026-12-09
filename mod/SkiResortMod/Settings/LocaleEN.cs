@@ -205,6 +205,15 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.PowderRush)),
                     "On a powder day, more skiers come in the early morning for the fresh snow. Lift lines grow."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.MorningTilt)),
+                    "Early skiers"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.MorningTilt)),
+                    "Residents decide on a ski day mostly in the early morning, as at a real ski area. Fewer decide after late morning. " +
+                    "The number of skiers a day stays about the same."
+                },
 
                 // --- Balance and Snow, continued ---
 
