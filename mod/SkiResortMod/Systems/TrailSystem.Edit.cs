@@ -148,8 +148,8 @@ namespace SkiResortMod.Systems
             // sets them). Felled trees stay on this step's undo (the bulldozer's rule).
             if (TrailTreeRules.EditFells(IsGladeTrail(e)))
                 FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
-            SlopeBand band = RateRing(shape, out SlopeBand b, out float _) ? b : SlopeBand.Flat;
-            Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band);
+            SlopeBand band = RateRing(shape, out SlopeBand b, out float g) ? b : SlopeBand.Flat;
+            Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band, band == SlopeBand.Flat ? float.NaN : g);
             DropNotice(fs);
             Mod.Log.Info($"{Tag} [{what}] {Id(e)}: {snap.Points.Length} -> {shape.Count} points, fee now {fee}, charged {charge}, m_Paid " +
                          $"{t.m_Paid} -> {newPaid}, rated {band} (ring){((t.m_Flags & TrailRules.FlagBandPinned) != 0 ? ", band pin cleared" : "")}" +

@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
             {
                 TrailProfile p = live.Profile;
                 m_Rating.value = LocalizedString.Id(Prefix + "RATING",
-                    ("BAND", Band(p.Band)), ("SD", DisplayText.Slope(p.MaxGrade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
+                    ("BAND", Band(p.Band, p.MaxGrade)), ("SD", DisplayText.Slope(p.MaxGrade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
                 m_Size.value = LocalizedString.Id(Prefix + "SIZE", ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.DropM)));
                 AddMouseTooltip(m_Size);
@@ -175,8 +175,8 @@ namespace SkiResortMod.Systems
         private void HoverLines()
         {
             m_HoverName.value = m_Tool.HoverPinned
-                ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)))
-                : LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
+                ? LocalizedString.Id(Prefix + "HOVER_PINNED", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)))
+                : LocalizedString.Id(Prefix + "HOVER", ("NAME", Name()), ("BAND", Band(m_Tool.HoverBand, m_Tool.HoverGrade)), ("SD", DisplayText.Slope(m_Tool.HoverGrade)));
             AddMouseTooltip(m_HoverName);
             m_HoverRefund.value = LocalizedString.Id(Prefix + "HOVER_REFUND", ("MONEY", new LocalizedNumber<int>(m_Tool.HoverRefund, "money")));
             AddMouseTooltip(m_HoverRefund);
@@ -193,7 +193,7 @@ namespace SkiResortMod.Systems
                 m_Notice.value = LocalizedString.Id(Prefix + "NOTICE_" + notice,
                     ("MONEY", new LocalizedNumber<int>(m_Trails.NoticeMoney, "money")),
                     ("MIN", DisplayText.Length(TrailRules.MinLengthM)),
-                    ("BAND", Band(m_Trails.NoticeBand)),
+                    ("BAND", Band(m_Trails.NoticeBand, m_Trails.NoticeGrade)),
                     ("MINAREA", DisplayText.Area(CoverageRules.MinAreaM2)),
                     ("MAXAREA", DisplayText.Area(CoverageRules.MaxAreaM2)));
                 AddMouseTooltip(m_Notice);
@@ -241,7 +241,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static LocalizedString Band(SlopeBand band) => LocalizedString.Id(DisplayText.Key("SkiResort.SlopeBand[" + band + "]"));
+        /// <summary>r39: a rating name in the grading scheme shown (DisplayUnits.RatingNameKey): European grading names the piste class at
+        /// the crux grade (a fraction; NaN = unknown, the hardest class the band can be). Before r39 it named the North American band in both.</summary>
+        private static LocalizedString Band(SlopeBand band, float grade) =>
+            LocalizedString.Id(DisplayUnits.RatingNameKey((int)band, grade, DisplayState.Scheme == GradeScheme.European));
 
         private LocalizedString Name()
         {

@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
             {
                 if (live.Rated)
                 {
-                    m_Rating.value = LocalizedString.Id(Prefix + "BOWL_RATING", ("BAND", Band(live.Band)));
+                    m_Rating.value = LocalizedString.Id(Prefix + "BOWL_RATING", ("BAND", Band(live.Band, float.NaN)));
                     AddMouseTooltip(m_Rating);
                 }
                 m_BowlSize.value = LocalizedString.Id(Prefix + "BOWL_SIZE", ("A", DisplayText.Area(live.AreaM2)));
