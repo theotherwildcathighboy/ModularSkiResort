@@ -28,8 +28,9 @@
 //            as a plain rider. The day resets at ResetHour (04:00), not at midnight: the r18 midnight reset dropped a patroller in the middle
 //            of its descent.
 //   roster   (r47) the patrollers are the P lowest ranks of the staff on duty, then (when fewer than P are on duty) of the patrol staff
-//            called in from home (CalledIn: at home, idle). A night close (21:00) calls at about 20:10, after every day shift's end (15:00 to
-//            17:00); the Welcome Sign carries day shifts only, so r20 found 0-3 of 30-50 staff on duty and swept nothing on those nights.
+//            called in from home (CalledIn: at home, idle). A night close (21:00) calls at about 19:10 (20:10 before r47's CallLeadHours
+//            1.5), still after every day shift's end (15:00 to 17:00); the Welcome Sign carries day shifts only, so r20 found 0-3 of 30-50
+//            staff on duty and swept nothing on those nights. A day close (16:30) now calls while most of the day shift is on duty (PS-DAY).
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
 //            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
 //            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
@@ -51,8 +52,12 @@ namespace SkiResortMod.Systems
     public static class PatrolSweepRules
     {
         /// <summary>The call goes out this long before the area's first patrol boarding (h): time for the trip from the carrier to the lift.
-        /// Also the latest call: this long before the closing.</summary>
-        public const double CallLeadHours = 0.5;
+        /// Also the latest call: this long before the closing. r47 (r45 check: a night call at 20:10 left a patroller about 2.5 game hours,
+        /// 760 m on foot at 300 m a game hour, to reach its line by LastBoard): 1.5 h, so the reach is 1,064 m on the r45 night close
+        /// (LiftBatch PS-NIGHT prints the reach for every lead). The reach grows 304 m an hour of lead with no knee; 3,000 m would need the
+        /// call 8.2 h before the closing, past MaxCallLeadHours. A day close calls more of the day shift while it is still on duty
+        /// (PS-DAY). The call moves nothing else: BoardAt, the sweep start and LastBoard come from the closing and the rides.</summary>
+        public const double CallLeadHours = 1.5;
 
         /// <summary>r22 (test slot 14: one 5.68 ms call slice in the first passes after a load): after a load no call slice runs for this
         /// many passes (the first frames sync the jobs and fill the caches); longer, up to LoadSettleMaxPasses, while the patrol warm-up
