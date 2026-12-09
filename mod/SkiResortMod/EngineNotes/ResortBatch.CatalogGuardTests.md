@@ -30,9 +30,15 @@ enough here. Every number in the texts is derived from the catalog:
 5. `SkiResort.Hub.RECEIPT_TIP[LodgeBase]` contains "up to <Ladder.ExtraCap>" (24).
 6. These tips carry derived numbers:
    - `BUILD_TIP_SCHOOL` has "+<School.ScoreValue>" and "<(DemandFactor - 1) x 100> %" (+12, 20 %).
-   - `BUILD_TIP_PATROL` has "<RadiusM / 1000> km", "<(ExpertFactor - 1) x 100> %" and "<BackcountryServedMin x 100> %" (1 km, 15 %, 70 %).
+   - `BUILD_TIP_PATROL` has "Within {DIST}," (the hub fills `RadiusM` in the player's length unit), "<(ExpertFactor - 1) x 100> %" and
+     "<BackcountryServedMin x 100> %" (15 %, 70 %).
    - `BUILD_TIP_LUXURY` has the `{FULL}` argument. The luxury tiers' `PriceTolerance` is 40, so full demand reaches 80 (`PriceFullAt - PriceSpan + 40`, T239).
-   - `PROBLEM_TIP[SummitLodgeNotLiftServed]` has "<Ladder.SummitServedRadiusM> m" (300 m).
+   - `PROBLEM_TIP[SummitLodgeNotLiftServed]` has "{LIFT}" and "{TRAIL}" (`Ladder.SummitServedRadiusM`, `SummitRunRadiusM`).
+   - T6c: `BUILD_TIP_ROAD_OPTIONAL`, `GUESTS_TIP[CarSpaces]` / `[CarSpacesAll]` and `PROBLEM_TIP[NoParkingNearLodge]` carry their distances
+     as placeholders ({DIST}, {PARK} / {WALK}).
+   - T6d (r34): no rule-distance text (`s_RuleDistanceKeys`, 20 keys) states a distance in m or km. Each has a placeholder that the hub (or,
+     for `LiftTooltip.ALIGN_NO_PARTNER`, `DisplayText.Length`) fills in the player's unit. `mod/SkiResortUI/tools/test-hub-rules.js`
+     T-units.3 ties every hub copy (`hubRules.ts` `SLOPESIDE_M`, `RULE_DIST_M`) to its C# constant.
 7. Both `LIFT_RIDE_TIP` and `LIFT_CAPACITY_TIP` are shown for a tram row too. So `LIFT_RIDE_TIP` contains no "loop" and
    `LIFT_CAPACITY_TIP` no "spaced" (case-insensitive). The same holds for `LIFTS_TOTAL_CAPACITY_TIP`, the totals row that sums a tram too (no
    "spaced", and it names the tram's "station stops").

@@ -19,7 +19,7 @@ import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
   areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, passesShown, priceTurnedShown, seatTotals, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
-  tripPlannerNote,
+  RULE_DIST_M, SLOPESIDE_M, tripPlannerNote,
 } from "./hubRules";
 import type { LastMonthMark, TicketNote, TripPlannerNote } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING, allMonthNames, monthName } from "./hubText";
@@ -112,9 +112,9 @@ function skiDayLineTip(l: ResortLive | null, t: Translate, trip: TripPlannerNote
   if (skiDaysBlocked(l, trip)) return t(HUB_LOC.tripPlannerTip);
   switch (skiDayTip(l)) {
     case "off": return t(HUB_LOC.skiDaysTipOff);
-    case "noLodge": return t(HUB_LOC.skiDaysTipNoLodge);
+    case "noLodge": return <LocText entry={HUB_FMT.skiDaysTipNoLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />;
     case "runs": return t(HUB_LOC.skiDaysTipRuns);
-    case "parking": return t(HUB_LOC.skiDaysTipParking);
+    case "parking": return <LocText entry={HUB_FMT.skiDaysTipParking} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />;
     case "lifts": return t(HUB_LOC.skiDaysTipLifts);
     case "cutOff": return t(HUB_LOC.skiDaysTipCutOff);
     case "lodges": return <TipLines lines={[t(HUB_LOC.skiDaysTipLodges), ...LODGE_SKIER_ROOM.map(([id, n]) => {
@@ -330,7 +330,8 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       {seats.length > 0 && <SeatTotal rows={seats} l={l} t={t} />}
       {/* the car spaces total ("–" before the first count) */}
       {parking.length > 0 && (
-        <InfoLine header label={t(HUB_LOC.guestsGroupCarSpaces)} tip={t(HUB_LOC.guestsTipCarSpacesAll)} value={parkingTotal(parking)} />
+        <InfoLine header label={t(HUB_LOC.guestsGroupCarSpaces)} value={parkingTotal(parking)}
+          tip={<LocText entry={HUB_FMT.guestsTipCarSpacesAll} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />} />
       )}
       {/* T225 (DECISIONS 668): the formula estimate "Tourists drawn" gave way to the measured "Tourists in the city" (Overview tourism group). */}
       {tripNote !== "none" && (

@@ -22,7 +22,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
   BAND_SLOTS, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
-  statusHint, statusVariant, statusWord, todayAvailable,
+  RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant } from "./hubRules";
 import { problemsOpen$, todayOpen$, view$ } from "./hubState";
@@ -255,20 +255,22 @@ function reachTip(cause: number): LocEntry {
 
 function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element {
   const PCT = numArg(p.pct, Unit.Percentage);
+  // r34: the lift reach (along the line) and its top margin (a height), in the player's units (hubRules RULE_DIST_M)
+  const LIFT_SERVE = numArg(RULE_DIST_M.liftServe, Unit.Length), LIFT_RISE = numArg(RULE_DIST_M.liftTopMargin, Unit.Height);
   const v = problemVariant(p);
   let body: string | JSX.Element | null = null;
   switch (v) {
-    case "noLodge": body = t(HUB_LOC.problemTipNoLodge); break;
+    case "noLodge": body = <LocText entry={HUB_FMT.problemTipNoLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />; break;
     case "lodgesAllOff": body = t(HUB_LOC.problemTipLodgesAllOff); break;
     case "lodgesSomeOff": body = t(HUB_LOC.problemTipLodgesSomeOff); break;
     case "efficiency": case "efficiencyMore": case "notRunning": case "notRunningMore": body = t(HUB_LOC.problemTipEfficiency); break;
     case "liftNoPower": body = t(HUB_LOC.problemTipLiftNoPower); break;
     case "liftSectionMissing": body = t(HUB_LOC.problemTipLiftSectionMissing); break;
     case "liftUnfinished": body = t(HUB_LOC.problemTipLiftUnfinished); break;
-    case "noLift": body = <LocText entry={HUB_FMT.problemTipNoLift} args={{ PCT }} />; break;
+    case "noLift": body = <LocText entry={HUB_FMT.problemTipNoLift} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "stationsPair": case "stationsBaseOnly": case "stationsTopOnly": body = t(HUB_LOC.problemTipStations); break;
     case "liftChairsStopped": body = t(HUB_LOC.problemTipLiftChairsStopped); break;
-    case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT }} />; break;
+    case "runsUnserved": body = <LocText entry={HUB_FMT.problemTipRunsUnserved} args={{ PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE }} />; break;
     case "runsUnrateable": body = t(HUB_LOC.problemTipRunsUnrateable); break;
     case "runsRating": body = t(HUB_LOC.problemTipRunsRating); break;
     case "freeLodges": body = t(HUB_LOC.problemTipFreeLodges); break;
@@ -276,8 +278,10 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "hazardDebris": body = t(HUB_LOC.problemTipHazardDebris); break;
     case "skiDaysCannotReach": body = t(reachTip(p.detail)); break;
     case "skiDaysNoGuestsNear": body = t(HUB_LOC.problemTipSkiDaysNoGuestsNear); break;
-    case "noParkingNearLodge": body = t(HUB_LOC.problemTipNoParkingNearLodge); break;
-    case "lodgeNotSlopeside": body = t(HUB_LOC.problemTipLodgeNotSlopeside); break;
+    case "noParkingNearLodge":
+      body = <LocText entry={HUB_FMT.problemTipNoParkingNearLodge} args={{ PARK: numArg(RULE_DIST_M.parking, Unit.Length), WALK: numArg(RULE_DIST_M.walk, Unit.Length) }} />;
+      break;
+    case "lodgeNotSlopeside": body = <LocText entry={HUB_FMT.problemTipLodgeNotSlopeside} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />; break;
     case "depotNoHillLodge": body = t(HUB_LOC.problemTipDepotNoHillLodge); break;
     case "depotNoRoad": body = t(HUB_LOC.problemTipDepotNoRoad); break;
     case "signNoRoad": body = t(HUB_LOC.problemTipSignNoRoad); break;
@@ -286,7 +290,10 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     case "liftBend": body = t(HUB_LOC.problemTipLiftBend); break;
     case "liftTrainLimit": body = t(HUB_LOC.problemTipLiftTrainLimit); break;
     case "liftLowSpan": body = <LowSpanTip p={p} t={t} />; break;
-    case "summitLodgeNotLiftServed": body = t(HUB_LOC.problemTipSummitLodgeNotLiftServed); break;
+    case "summitLodgeNotLiftServed":
+      body = <LocText entry={HUB_FMT.problemTipSummitLodgeNotLiftServed}
+        args={{ LIFT: numArg(RULE_DIST_M.summitLift, Unit.Length), TRAIL: numArg(RULE_DIST_M.summitTrail, Unit.Length) }} />;
+      break;
     case "schoolNoGreenRun": body = <IconText entry={HUB_LOC.problemTipSchoolNoGreenRun} />; break;
     case "schoolsNotLinked": body = t(HUB_LOC.problemTipSchoolsNotLinked); break;
     default: body = null;

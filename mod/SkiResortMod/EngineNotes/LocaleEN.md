@@ -24,6 +24,9 @@ Verified against `PrefabUISystem.GetTitleAndDescription` (PrefabUISystem.cs:1498
 - The numbers in `BUILD_TIP_SCHOOL` / `PATROL` / `LUXURY`, `PROBLEM_TIP[SummitLodgeNotLiftServed]`, `RECEIPT_TIP[LodgeBase]` and
   `RECEIPT_TIP[Lifts]` are SkiCatalog's. CatalogGuardTests CG-T2..T6 derive them from the catalog. So each of those keys stays a
   single-line `{ "key", "value" },` entry.
+- A rule distance is never a literal "800 m" (r34). The text carries a placeholder ({DIST}, or two named ones). The hub fills it with
+  `numArg(<hubRules copy>, Unit.Length)` (a height: `Unit.Height`), and C# with `DisplayText.Length`. So an imperial player reads
+  yards or miles. CatalogGuardTests T6d lists the keys. test-hub-rules T-units.3..5 tie each copy to the C# constant that enforces it.
 - Keep every entry unique. A duplicate key throws inside `ReadEntries`, and `LocalizationManager.LoadLocaleSource` drops this whole source.
 
 ## Asset-name scheme

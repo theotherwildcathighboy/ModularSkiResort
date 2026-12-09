@@ -13,7 +13,7 @@ import {
   BUILD_ITEM_ICON, BUILD_RUN_KIND, BUILD_STEP, BUILDING_DRAW, LUXURY_LODGES, LUXURY_PRICE_TOLERANCE, ROAD_OPTIONAL_LODGES, buildMeta, stationRole,
 } from "./buildItems";
 import type { OrderedBuildItem, TerrainFit } from "./buildItems";
-import { line1Variant, priceFullWith } from "./hubRules";
+import { RULE_DIST_M, SLOPESIDE_M, line1Variant, priceFullWith } from "./hubRules";
 import { ASSET_NAME, BUILD_LABEL, BUILD_SHORT_RUN, DRAW_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, RUN_TYPE, sentKeyEntry } from "./hubText";
 import { AssetIcon, Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import type { TipLine } from "./parts";
@@ -58,7 +58,6 @@ function hintEntry(id: BuildItemId): LocEntry | null {
   switch (kindOf(id)) {
     case "sign": return HUB_LOC.buildHintSign;
     case "fence": return HUB_LOC.buildHintFence;
-    case "lodge": return HUB_LOC.buildHintLodge;
     case "depot": return HUB_LOC.buildShortDepot;
     case "school": return HUB_LOC.buildShortSchool;
     case "patrol": return HUB_LOC.buildShortPatrol;
@@ -175,14 +174,16 @@ export function tileTip(e: OrderedBuildItem, t: Translate, key = ""): JSX.Elemen
         ...costFacts(e, t),
         ...drawFacts(e.id, t),
         terrain && t(terrain),
-        e.item.active ? t(HUB_LOC.buildActive) : hint && t(hint),
+        e.item.active ? t(HUB_LOC.buildActive)
+          : k === "lodge" ? <LocText key="hint" entry={HUB_FMT.buildHintLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} /> // r34: the reach in the player's unit
+            : hint && t(hint),
         run && t(HUB_LOC.buildTipReshape),
         ...runStepRows(e.item, t),
-        ROAD_OPTIONAL_LODGES.has(e.id) && t(HUB_LOC.buildTipRoadOptional), // the cat track chain instead of city utilities
+        ROAD_OPTIONAL_LODGES.has(e.id) && <LocText key="road" entry={HUB_FMT.buildTipRoadOptional} args={{ DIST: numArg(RULE_DIST_M.catTrackLink, Unit.Length) }} />, // the cat track chain instead of city utilities
         LUXURY_LODGES.has(e.id) && <LocText key="lux" entry={HUB_FMT.buildTipLuxury} args={{ FULL: numArg(priceFullWith(LUXURY_PRICE_TOLERANCE), Unit.Money) }} />, // the luxury label and its price tolerance
         k === "depot" && t(HUB_LOC.buildTipDepot),
         k === "school" && <IconText key="school" entry={HUB_LOC.buildTipSchool} />,
-        k === "patrol" && <IconText key="patrol" entry={HUB_LOC.buildTipPatrol} />,
+        k === "patrol" && <IconText key="patrol" entry={HUB_FMT.buildTipPatrol} args={{ DIST: numArg(RULE_DIST_M.patrol, Unit.Length) }} />,
         key !== "" && <LocText key="key" entry={HUB_FMT.dockKey} args={{ KEY: key }} />,
         e.item.locked && t(sentKeyEntry(e.item.reason, HUB_LOC.locked)),
       ]}

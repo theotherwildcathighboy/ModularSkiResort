@@ -56,7 +56,8 @@ here, and |v| < 0.05 is sent as 0.
 
 ### No partner
 
-ALIGN_NO_PARTNER goes on the MOUSE (StringTooltip, Warning). It shows in two cases:
+ALIGN_NO_PARTNER goes on the MOUSE (StringTooltip, Warning). Its {DIST} is `SkiStationAlignSystem.PartnerRadiusM` in the player's length
+unit (`DisplayText.Length`, set at show time by `NoPartnerText`, r34). It shows in two cases:
 
 - The subject is a TOP station.
 - A free station of the other kind exists but is behind / too far.

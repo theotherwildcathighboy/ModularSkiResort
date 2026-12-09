@@ -21,7 +21,7 @@ import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, Q
 import type { Translate } from "../l10n";
 import { BUILD_ITEMS, buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
-import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, dockLayout, liftTypeChip, liftTypeLocked } from "./hubRules";
+import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, RULE_DIST_M, dockLayout, liftTypeChip, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry } from "./hubText";
@@ -184,7 +184,7 @@ function catTrackCells(catDelete: boolean, skiWay: boolean, t: Translate): DockC
       <Seg items={[
         { key: "draw", label: t(HUB_LOC.dockDraw), on: mode === "draw",
           onSelect: () => { if (catDelete) hubTriggers.setCatTrackDeleteMode(false); if (skiWay) hubTriggers.setCatTrackSkiWay(false); } },
-        { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), on: mode === "skiWay", tip: t(HUB_LOC.catTrackSkiWayTip),
+        { key: "skiWay", label: t(HUB_LOC.catTrackSkiWay), on: mode === "skiWay", tip: <LocText entry={HUB_FMT.catTrackSkiWayTip} args={{ DIST: numArg(RULE_DIST_M.skiWay, Unit.Length) }} />,
           onSelect: () => hubTriggers.setCatTrackSkiWay(true) },
         { key: "delete", label: t(HUB_LOC.dockDelete), on: mode === "delete", tip: t(HUB_LOC.catTrackDeleteTip),
           onSelect: () => hubTriggers.setCatTrackDeleteMode(true) },
@@ -364,7 +364,9 @@ export function ViewToggles({ d, t }: { d: DockInfo; t: Translate }): JSX.Elemen
   return (
     <div className={styles.viewToggles}>
       <div className={styles.toolCell} data-tool="slope">
-        <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), d.eu ? t(HUB_LOC.slopeOverlayTipEu) : <IconText key="bands" entry={HUB_LOC.slopeOverlayTip} />,
+        <Tip tip={<TipLines lines={[t(HUB_LOC.slopeOverlay), d.eu
+          ? <LocText key="bands" entry={HUB_FMT.slopeOverlayTipEu} args={{ DIST: numArg(RULE_DIST_M.slopeOverlay, Unit.Length) }} />
+          : <IconText key="bands" entry={HUB_FMT.slopeOverlayTip} args={{ DIST: numArg(RULE_DIST_M.slopeOverlay, Unit.Length) }} />,
           d.keys.slope !== "" && <LocText key="key" entry={HUB_FMT.dockKey} args={{ KEY: d.keys.slope }} />]} />} up>
           <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.toolButton, d.slope && styles.toolButtonOn) }} selected={d.slope}
             onSelect={() => hubTriggers.setSlopeOverlay(!d.slope)}>

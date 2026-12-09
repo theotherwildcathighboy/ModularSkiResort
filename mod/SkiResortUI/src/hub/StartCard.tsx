@@ -8,16 +8,19 @@
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
+import { Unit } from "cs2/l10n";
 import { build$, hubTriggers } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry } from "../l10n";
 import { findBuildItem } from "./buildItems";
-import { HUB_LOC, sentKeyEntry } from "./hubText";
-import { InfoLine, cx } from "./parts";
+import { SLOPESIDE_M } from "./hubRules";
+import { HUB_FMT, HUB_LOC, sentKeyEntry } from "./hubText";
+import { InfoLine, LocText, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
-const STEPS: readonly LocEntry[] = [
-  HUB_LOC.startStep1, HUB_LOC.startStep2, HUB_LOC.startStep3, HUB_LOC.startStep4,
+/* r34: step 4 states the lodge reach in the player's length unit (hubRules SLOPESIDE_M), so it is drawn through LocText. */
+const STEPS: ReadonlyArray<LocEntry | "lodge"> = [
+  HUB_LOC.startStep1, HUB_LOC.startStep2, HUB_LOC.startStep3, "lodge",
 ];
 
 export function StartCard(): JSX.Element {
@@ -30,7 +33,9 @@ export function StartCard(): JSX.Element {
       {STEPS.map((step, i) => (
         <div key={i} className={styles.startStep}>
           <div className={styles.startNum}>{String(i + 1)}</div>
-          <div className={styles.startText}>{t(step)}</div>
+          <div className={styles.startText}>
+            {step === "lodge" ? <LocText entry={HUB_FMT.startStep4} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} /> : t(step)}
+          </div>
           {i === 0 && (
             <Button
               focusKey={FOCUS_DISABLED}

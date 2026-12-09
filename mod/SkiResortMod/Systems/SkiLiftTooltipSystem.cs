@@ -141,8 +141,7 @@ namespace SkiResortMod.Systems
             };
             m_NoPartner = new StringTooltip
             {
-                path = "skiLiftAlignNoPartner",
-                value = LocalizedString.Id(KeyAlignNoPartner),
+                path = "skiLiftAlignNoPartner",   // r34: its value carries the search radius in the player's length unit (NoPartnerText)
                 color = TooltipColor.Warning,
             };
 
@@ -259,7 +258,10 @@ namespace SkiResortMod.Systems
                 // - for a top station,
                 // - when a free station of the other kind exists but is behind it or farther than the radius.
                 if (!m_Align.SubjectIsBase || m_Align.OtherKindExists)
+                {
+                    m_NoPartner.value = NoPartnerText();
                     AddMouseTooltip(m_NoPartner);
+                }
                 return;
             }
             StationAlign.Result r = m_Align.Last;
@@ -317,6 +319,12 @@ namespace SkiResortMod.Systems
             AddGroup(m_AlignGroup);
             AlignFramesShown++;
         }
+
+        /// <summary>r34: ALIGN_NO_PARTNER with {DIST} = the partner search radius (SkiStationAlignSystem.PartnerRadiusM) in the player's
+        /// length unit (DisplayText.Length: vanilla "length" or the SkiResort.Unit.* keys, Options > Lengths and elevation). Built at show
+        /// time, so a unit change mid-game shows at once.</summary>
+        internal static LocalizedString NoPartnerText() =>
+            LocalizedString.Id(KeyAlignNoPartner, ("DIST", DisplayText.Length(SkiStationAlignSystem.PartnerRadiusM)));
 
         /// <summary>Rounded to 0.1, and exactly 0 below 0.05 (the UI shows any non-zero |v| &lt; 0.1 as 0.1).</summary>
         private static float Tenths(float v)

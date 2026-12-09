@@ -132,13 +132,13 @@ namespace TrailBatch
 
         /// <summary>What TrailSystem.SetFeatures charges and writes for a request on <paramref name="t"/> (kind kept, the given mask and bits),
         /// with today's fee <paramref name="fee"/> and the park features' paid sum <paramref name="featPaid"/>: the same call, the same inputs.</summary>
-        private static int FeaturesMoney(SkiTrail t, int mask, int bits, int fee, int featPaid, out int newPaid, out SkiTrail written)
+        private static int FeaturesMoney(SkiTrail t, int mask, int bits, int oldFee, int fee, int featPaid, out int newPaid, out SkiTrail written)
         {
             int m = TrailRules.FeatureRequestMask(mask);
             int f2 = (t.m_Flags & ~m) | (bits & m);
             int geo = Math.Max(0, t.m_Paid - Math.Max(0, featPaid));   // TerrainParkRules.GeometryPaid
             Check(geo == TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), "TB-CL6", "the replay's geometry share is not TerrainParkRules.GeometryPaid");
-            int charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, t.m_Kind, f2, t.m_Paid, geo, featPaid, fee, out newPaid);
+            int charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, t.m_Kind, f2, t.m_Paid, geo, featPaid, oldFee, fee, out newPaid);
             written = t.WithFlags(m, bits & ~TrailRules.FlagPark).WithPaid(newPaid);
             return charge;
         }
@@ -157,26 +157,26 @@ namespace TrailBatch
             SkiTrail lag = ClosedSample(flags).WithPaid(paid);
             Check(TrailRules.EditCharge(paid, fee, out int oldPaid) == 60 && oldPaid == fee, "TB-CL6", "the premise: EditCharge on the lag is not 60");
 
-            int c1 = FeaturesMoney(lag, TrailRules.FlagClosed, TrailRules.ClosedBits(true), fee, 0, out int p1, out SkiTrail closed);
+            int c1 = FeaturesMoney(lag, TrailRules.FlagClosed, TrailRules.ClosedBits(true), fee, fee, 0, out int p1, out SkiTrail closed);
             Check(c1 == 0 && p1 == paid && closed.m_Paid == paid, "TB-CL6", $"Close on a lagging trail charged {c1}, m_Paid {paid} -> {p1} (want 0, {paid})");
             Check(closed.m_Flags == 0x18E && TrailRules.PlayerClosed(closed.m_Flags), "TB-CL6", $"Close wrote flags 0x{closed.m_Flags:X} (want 0x18E)");
-            int c2 = FeaturesMoney(closed, TrailRules.FlagClosed, TrailRules.ClosedBits(false), fee, 0, out int p2, out SkiTrail reopened);
+            int c2 = FeaturesMoney(closed, TrailRules.FlagClosed, TrailRules.ClosedBits(false), fee, fee, 0, out int p2, out SkiTrail reopened);
             Check(c2 == 0 && p2 == paid && SameTrail(reopened, lag), "TB-CL6", $"Reopen charged {c2}, m_Paid {paid} -> {p2}, or did not restore the trail");
             int charged = TrailRules.ChargedForCost(c1);
             Check(charged == 0 && TrailRules.StepMoney(charged) == 0 && TrailRules.UndoMoney(charged) == 0, "TB-CL6",
                 "the Close's undo step books money (Charged " + charged + ")");
 
-            int c3 = FeaturesMoney(lag, TrailRules.FlagSignsOff, TrailRules.FlagSignsOff, fee, 0, out int p3, out _);
-            int c4 = FeaturesMoney(lag.WithFlags(TrailRules.FlagSignsOff, TrailRules.FlagSignsOff), TrailRules.FlagSignsOff, 0, fee, 0, out int p4, out _);
+            int c3 = FeaturesMoney(lag, TrailRules.FlagSignsOff, TrailRules.FlagSignsOff, fee, fee, 0, out int p3, out _);
+            int c4 = FeaturesMoney(lag.WithFlags(TrailRules.FlagSignsOff, TrailRules.FlagSignsOff), TrailRules.FlagSignsOff, 0, fee, fee, 0, out int p4, out _);
             Check(c3 == 0 && c4 == 0 && p3 == paid && p4 == paid, "TB-CL7", $"Signs off / on on a lagging trail charged {c3} / {c4}, m_Paid {p3} / {p4}");
             SkiTrail park = ClosedSample(TrailRules.FlagOpen | TrailRules.FlagPark).WithPaid(15000);
-            int c5 = FeaturesMoney(park, TrailRules.FlagClosed, TrailRules.ClosedBits(true), 30000, 4000, out int p5, out _);
+            int c5 = FeaturesMoney(park, TrailRules.FlagClosed, TrailRules.ClosedBits(true), 30000, 30000, 4000, out int p5, out _);
             Check(c5 == 0 && p5 == 15000, "TB-CL7", $"Close on a lagging park trail charged {c5}, m_Paid 15000 -> {p5}");
 
             SkiTrail plain = ClosedSample(TrailRules.FlagOpen).WithPaid(paid);
-            int c6 = FeaturesMoney(plain, TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking, 25000, 0, out int p6, out _);
+            int c6 = FeaturesMoney(plain, TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking, fee, 25000, 0, out int p6, out _);
             Check(c6 == 25000 - paid && p6 == 25000, "TB-CL8", $"Snowmaking on charged {c6}, m_Paid -> {p6} (want {25000 - paid}, 25000)");
-            int c7 = FeaturesMoney(park, TrailRules.FlagLights, TrailRules.FlagLights, 30000, 4000, out int p7, out _);
+            int c7 = FeaturesMoney(park, TrailRules.FlagLights, TrailRules.FlagLights, 25000, 30000, 4000, out int p7, out _);
             Check(c7 == 30000 - 11000 && p7 == 30000 + 4000, "TB-CL8", $"Lights on a park trail charged {c7}, m_Paid -> {p7} (want 19000, 34000)");
             Check(TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailGroomed, TrailRules.FlagClosed | TrailRules.FlagSignsOff | TrailRules.FlagTwoWay |
                                         TrailRules.GroomingPlanMask | TrailRules.FlagOpen) &&
@@ -185,6 +185,86 @@ namespace TrailBatch
                   !TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailGroomed, TrailRules.FlagLights) &&
                   !TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailNatural, 0), "TB-CL8",
                 "FeeNeutral does not read exactly the kind, snowmaking and lights");
+
+            FeeLowerTests();
+        }
+
+        /// <summary>What TrailSystem.SetFeatures charges and writes for a request (the new kind, mask, bits) on <paramref name="t"/> with plan
+        /// area <paramref name="areaM2"/>: the same fee calls (TrailRules.Fee of the new flags and of the old ones, same area), FeaturesFree and
+        /// FeaturesCharge with the same inputs.</summary>
+        private static int FeaturesMoneyAt(SkiTrail t, byte kind, int mask, int bits, float areaM2, int featPaid, out int newPaid, out int oldFee,
+                                           out int newFee, out bool free)
+        {
+            int m = TrailRules.FeatureRequestMask(mask);
+            int f2 = (t.m_Flags & ~m) | (bits & m);
+            newFee = TrailRules.Fee(kind, f2, areaM2);
+            oldFee = TrailRules.Fee(t.m_Kind, t.m_Flags, areaM2);
+            free = TrailRules.FeaturesFree(t.m_Kind, t.m_Flags, kind, f2, oldFee, newFee);
+            return TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, kind, f2, t.m_Paid, TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), featPaid,
+                                             oldFee, newFee, out newPaid);
+        }
+
+        // r34 (the r33 open idea, owner-approved): a features request whose new fee is at most the old flags' fee at today's rates charges 0,
+        // and m_Paid stays exactly as it was (never raised, never lowered: Off has never refunded, the delete refunds m_Paid).
+        // - TB-CL9  the premise: a lagging groomed trail (snowmaking, lights; m_Paid under even the natural fee) where the old arithmetic
+        //           (EditCharge on the lag) charges for guns Off, lights Off and Groomed -> natural
+        // - TB-CL10 guns Off, lights Off, Groomed -> natural each charge 0, m_Paid kept, the undo step books 0
+        // - TB-CL11 turning something on still pays the full catch-up (guns On, natural -> Groomed), and Off then On pays exactly what On alone
+        //           would (no saving, no double charge); a park trail's m_Paid (geometry + features) is kept exactly by Off
+        // - TB-CL12 FeeNotRaised needs both fees known (an unknown kind's -1 is never free by this rule)
+        private static void FeeLowerTests()
+        {
+            const float area = 20000f;
+            const int full = TrailRules.FlagOpen | TrailRules.FlagSnowmaking | TrailRules.FlagLights;
+            byte g = TrailRules.TrailGroomed, n = TrailRules.TrailNatural;
+            int feeFull = TrailRules.Fee(g, full, area), feeNoGuns = TrailRules.Fee(g, full & ~TrailRules.FlagSnowmaking, area);
+            int feeNoLights = TrailRules.Fee(g, full & ~TrailRules.FlagLights, area), feeNatural = TrailRules.Fee(n, full, area);
+            int paid = feeNatural - 100;
+            SkiTrail lag = ClosedSample(full).WithPaid(paid);
+
+            // TB-CL9 the premise
+            Check(paid > 0 && feeNatural < feeNoGuns && feeNatural < feeNoLights && feeNoGuns < feeFull && feeNoLights < feeFull, "TB-CL9",
+                  $"fees not ordered: full {feeFull}, no guns {feeNoGuns}, no lights {feeNoLights}, natural {feeNatural}");
+            Check(TrailRules.EditCharge(paid, feeNoGuns, out _) > 0 && TrailRules.EditCharge(paid, feeNoLights, out _) > 0 &&
+                  TrailRules.EditCharge(paid, feeNatural, out _) == 100, "TB-CL9", "the premise: EditCharge on the lag does not charge for an Off");
+
+            // TB-CL10 Off is free and keeps m_Paid
+            var offs = new (string What, byte Kind, int Mask, int Bits)[]
+            {
+                ("guns Off", g, TrailRules.FlagSnowmaking, 0),
+                ("lights Off", g, TrailRules.FlagLights, 0),
+                ("Groomed -> natural", n, 0, 0),
+            };
+            foreach (var o in offs)
+            {
+                int c = FeaturesMoneyAt(lag, o.Kind, o.Mask, o.Bits, area, 0, out int p, out int before, out int after, out bool free);
+                Check(c == 0 && p == paid && free && after < before, "TB-CL10",
+                      $"{o.What} on a lagging trail charged {c}, m_Paid {paid} -> {p}, fee {before} -> {after} (want 0, m_Paid kept)");
+                int charged = TrailRules.ChargedForCost(c);
+                Check(TrailRules.StepMoney(charged) == 0 && TrailRules.UndoMoney(charged) == 0, "TB-CL10", $"{o.What}: the undo step books money");
+            }
+
+            // TB-CL11 On pays the catch-up; Off then On pays what On alone pays
+            SkiTrail noGuns = ClosedSample(full & ~TrailRules.FlagSnowmaking).WithPaid(paid);
+            int cOn = FeaturesMoneyAt(noGuns, g, TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking, area, 0, out int pOn, out _, out _, out bool freeOn);
+            Check(!freeOn && cOn == feeFull - paid && pOn == feeFull, "TB-CL11", $"guns On charged {cOn}, m_Paid -> {pOn} (want {feeFull - paid}, {feeFull})");
+            SkiTrail natural = new SkiTrail { m_Kind = n, m_Flags = full, m_Paid = paid };
+            int cGroom = FeaturesMoneyAt(natural, g, 0, 0, area, 0, out int pGroom, out _, out _, out bool freeGroom);
+            Check(!freeGroom && cGroom == feeFull - paid && pGroom == feeFull, "TB-CL11",
+                  $"natural -> Groomed charged {cGroom}, m_Paid -> {pGroom} (want {feeFull - paid}, {feeFull})");
+            int cOff = FeaturesMoneyAt(lag, g, TrailRules.FlagSnowmaking, 0, area, 0, out int pOff, out _, out _, out _);
+            int cBack = FeaturesMoneyAt(lag.WithFlags(TrailRules.FlagSnowmaking, 0).WithPaid(pOff), g, TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking,
+                                        area, 0, out int pBack, out _, out _, out _);
+            Check(cOff + cBack == TrailRules.EditCharge(paid, feeFull, out int pDirect) && pBack == pDirect, "TB-CL11",
+                  $"Off then On charged {cOff} + {cBack}, m_Paid {pBack}; On alone would charge {feeFull - paid}, m_Paid {pDirect}");
+            SkiTrail park = ClosedSample(full | TrailRules.FlagPark).WithPaid(paid + 4000);
+            int cPark = FeaturesMoneyAt(park, g, TrailRules.FlagLights, 0, area, 4000, out int pPark, out _, out _, out _);
+            Check(cPark == 0 && pPark == paid + 4000, "TB-CL11", $"lights Off on a lagging park trail charged {cPark}, m_Paid {paid + 4000} -> {pPark}");
+
+            // TB-CL12 unknown fees
+            Check(TrailRules.FeeNotRaised(100, 100) && TrailRules.FeeNotRaised(100, 40) && !TrailRules.FeeNotRaised(100, 101) &&
+                  !TrailRules.FeeNotRaised(-1, -1) && !TrailRules.FeeNotRaised(100, -1) && !TrailRules.FeeNotRaised(-1, 0), "TB-CL12",
+                  "FeeNotRaised is not 0 <= new <= old");
         }
     }
 }

@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1136,6 +1136,18 @@ R33.push(
   ["r33-04b-buildings-not-counted-tip-imperial-1080", 1080, { scenario: ASH + ", imperial", view: 3, hover: "City Park" }],
 );
 
+// r34 feesunits: rule distances in the player's length unit (imperial: the patrol and lodge tile tips, the Guests car spaces tip, the status
+// problem tips), and the spacing slider tip whose lines all end in a period (FeeFirst). `--list=r34` picks this list.
+const R34_IMP = ASH + ", imperial";
+const R34 = [
+  ["r34-01-tile-patrol-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, tab: "safety", hover: "Patrol hut" }],
+  ["r34-02-tile-lodge-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, tab: "buildings", hover: "Chalet" }],
+  ["r34-03-guests-car-spaces-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 4, allFolds: 1, hover: "Car spaces" }],
+  ["r34-04-problem-trails-no-lift-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, problems: 1, hover: "Trails without a lift" }],
+  ["r34-04b-problem-no-parking-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, problems: 1, hover: "No parking" }],
+  ["r34-05-spacing-tip-1080", 1080, { scenario: "Ash Flat, no tool on (runs, lifts, problems)", view: 1, clickRun: "Trail 4", hover: "90 m" }],
+];
+
 // r31 batch13 (DECISIONS 821): the header with the History button (normal, lit on the History view, its tooltip), the six-tile row at 1080
 // and text scale 1.25 (the tightest fit), the Buildings view, the Lifts Type chip lit for the key-opened lift tool with a line drawn
 // (liftLine.type), and the build status line with Resort 2 (no lodge) and Not linked picked. `--list=r31` picks this list.
@@ -1438,6 +1450,7 @@ async function main() {
     browsers.push(await startBrowser());
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
+    if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
