@@ -202,7 +202,7 @@ namespace SkiResortMod.Systems
                              $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's first patrol boarding (at most " +
                              $"{PatrolSweepRules.MaxCallLeadHours:0.##} h before its closing), earlier when a line lies far from its walk target " +
                              $"(in line {PatrolSweepRules.ReadySlackHours:0.##} h before the last useful boarding after a {PatrolSweepRules.TripAllowanceHours:0.##} h " +
-                             $"trip and the walk, at most {PatrolSweepRules.MaxWalkCallLeadHours:0.##} h before the closing); staff called in from home: " +
+                             $"trip and the move at {PatrolSweepRules.PatrolMoveMps * 3.6f:0} km/h, at most {PatrolSweepRules.MaxWalkCallLeadHours:0.##} h before the closing); staff called in from home: " +
                              $"nearest home first, vanilla's car reservation before the trip; patrollers board ahead of the line; one [patroller] line " +
                              $"each; the day state is memory only and resets at {PatrolSweepRules.ResetHour:00}:00");
         }
@@ -587,7 +587,7 @@ namespace SkiResortMod.Systems
                         calledIn++;
                 }
                 area.Log.Append($" lift {b.Index} ({trailsAt[k]} open trails): {planned} to {Name(target)} ({calledIn} called in from home), " +
-                                $"walk to the line {walkM:F0} m ({PatrolSweepRules.WalkHours(walkM):0.0} h), its call {HourText(due)}, " +
+                                $"move to the line {walkM:F0} m ({PatrolSweepRules.MoveHours(walkM):0.0} h at the patrol pace), its call {HourText(due)}, " +
                                 $"boarding from {ClockOf(now, boardAt)} ahead of the line, by {ClockOf(now, lastBoard)} at the latest, sweep from " +
                                 $"{ClockOf(now, sweepStart)};");
             }
@@ -667,8 +667,9 @@ namespace SkiResortMod.Systems
             m_Calls++;
             m_Sent += area.Sent;
             string when = double.IsNaN(area.NeedHour) ? "" :
-                $" called at {ClockOf(now, area.CallFrame)}: the walk to the line of lift {Name(area.NeedLift)} ({area.NeedWalkM:F0} m) needs a call by " +
-                $"{HourText(area.NeedHour)} (the r47 lead alone: {HourText(area.BaseCallHour)});";
+                $" called at {ClockOf(now, area.CallFrame)}: the move to the line of lift {Name(area.NeedLift)} ({area.NeedWalkM:F0} m, {PatrolSweepRules.MoveHours(area.NeedWalkM):0.0} h) needs a call by " +
+                $"{HourText(area.NeedHour)} (the r47 lead alone: {HourText(area.BaseCallHour)}: " +
+                (area.NeedHour < area.BaseCallHour ? "the move sets the call" : "the r47 lead sets the call") + ");";
             Mod.Log.Info($"Patrol [call] area {Name(area.Sign)}: {area.Jobs} patrol jobs on {Name(area.Carrier)}, {area.OnDuty} of " +
                          $"{area.Staff} staff on duty, {area.AtHome} free at home, {area.Sent} called of {area.Sends.Count} picked" +
                          (area.NoLongerFree > 0 ? $" ({area.NoLongerFree} no longer free at their lift's call)" : "") +
@@ -923,7 +924,7 @@ namespace SkiResortMod.Systems
                     // r54: in line only after its last useful boarding: not seated (no hours hidden in a line), its trip goes on
                     p.ReadyAt = readyAt;
                     p.TakenAt = now == 0 ? 1u : now;
-                    Finish(p, Stage.Lost, $"at its target {ClockOf(now, now)}, but the walk to the line ({p.WalkM:F0} m) ends {ClockOf(now, readyAt)}, " +
+                    Finish(p, Stage.Lost, $"at its target {ClockOf(now, now)}, but the move to the line ({p.WalkM:F0} m) ends {ClockOf(now, readyAt)}, " +
                                           $"after its last useful boarding {ClockOf(now, p.LastBoard)} (not seated; its trip goes on as vanilla's)");
                 }
                 return false;
@@ -1014,8 +1015,8 @@ namespace SkiResortMod.Systems
                          (p.CalledIn ? $"called in from home {(float.IsNaN(p.HomeM) ? "-" : p.HomeM.ToString("F0", CultureInfo.InvariantCulture))} m from the target"
                                      : $"on duty, the carrier {(float.IsNaN(p.HomeM) ? "-" : p.HomeM.ToString("F0", CultureInfo.InvariantCulture))} m from the target") +
                          $" {Name(p.Target)}{(p.CalledIn ? (p.CarAsked ? ", car asked" : ", no car asked") : "")}; called {Clock(p.SentAt)}, left " +
-                         $"{Clock(p.LeftAt)}, mode {PatrolSweepRules.ModeText(p.Modes)}, at the target {Clock(p.TakenAt)}; walk to the line " +
-                         $"{p.WalkM:F0} m; readyAt {Clock(p.ReadyAt)}, boardAt {Clock(p.BoardAt)}, boardEnd {Clock(p.BoardEnd)}, last boarding " +
+                         $"{Clock(p.LeftAt)}, mode {PatrolSweepRules.ModeText(p.Modes)}, at the target {Clock(p.TakenAt)}; move to the line " +
+                         $"{p.WalkM:F0} m ({(float.IsNaN(p.WalkM) ? 0.0 : PatrolSweepRules.MoveHours(p.WalkM)):0.0} h); readyAt {Clock(p.ReadyAt)}, boardAt {Clock(p.BoardAt)}, boardEnd {Clock(p.BoardEnd)}, last boarding " +
                          $"{Clock(p.LastBoard)}; {p.Stage}, swept {p.Swept}: {p.Why}");
         }
 

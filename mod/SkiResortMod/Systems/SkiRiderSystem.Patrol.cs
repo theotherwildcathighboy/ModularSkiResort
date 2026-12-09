@@ -8,7 +8,8 @@
 //                    from a lift closed for riders (a closed or hazard top: no patroller rides there).
 //                    No boot walk (r18, SkiRiderSystem.BootWalk.cs): the visible walk is for day riders only, so a patroller keeps the
 //                    hidden walk from its intercept to the line (LiftBatch PS-WALK pins it). r54: one that would stand in line only at or
-//                    after its LastBoard is not seated (late: its vanilla trip goes on; no hours hidden in a line for nothing).
+//                    after its LastBoard is not seated (late: its vanilla trip goes on; no hours hidden in a line for nothing). The hidden
+//                    move goes at the patrol pace (PatrolSweepRules.MoveFrames, 20 km/h); guests keep the walk.
 //   ReleasePatroller the sweep's watchdog: a patroller still in line past its board window leaves: it is marked Leaving, and the
 //                    budgeted line pass releases it at its station (LeaveNow). r20 (slot 13 FAIL 2): the release ran in the sweep's
 //                    pass before (ReleaseRider: the walk-lane ring search, 20.6-23.1 ms in one pass); the sweep writes nothing now.
@@ -51,7 +52,7 @@ namespace SkiResortMod.Systems
                 return false;
             uint now = m_Simulation.frameIndex;
             float3 at = em.GetComponentData<Transform>(creature).m_Position;
-            uint walkEnd = now + SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(baseStation).xz));
+            uint walkEnd = now + PatrolSweepRules.MoveFrames(math.distance(at.xz, LoadPointOf(baseStation).xz));   // r54: the patrol pace
             uint inLine = SkiLiftDayRules.AtOrAfter(readyAt, walkEnd) ? readyAt : walkEnd;
             if (SkiLiftDayRules.AtOrAfter(inLine, lastBoard))
             {

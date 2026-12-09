@@ -34,10 +34,10 @@
 //   reach    (r54, r49 check: nights 1-2 swept 0 of 6, 0 of 30 staff on duty, 6 called in from home, 5 never reached the lift, the one in
 //            line had a hidden walk of 5.2 game hours, about 1,550 m, and stood ready after its LastBoard) the target a trip can reach is a
 //            road lodge or the Welcome Sign, and on Corwen the nearest one lies about 1.5 km from Lift 4's loading point: the hidden walk
-//            from the target to the line alone (304 m a game hour) outlasted the r47 call (19:10) to LastBoard (22:40). The call now also
-//            comes NeedHourOf before each planned lift's LastBoard (ReadySlackHours, the walk from its target to its loading point,
-//            TripAllowanceHours for the trip to the target), never earlier than MaxWalkCallLeadHours before the closing (CallHourFor). A
-//            short walk keeps the r47 call. Called-in staff are ranked by the home's distance to the carrier (HomeRank, nearest first)
+//            from the target to the line alone (304 m a game hour) outlasted the r47 call (17:41) to LastBoard (22:40). The hidden move now
+//            goes at the patrol pace (PatrolMoveMps 20 km/h, MoveFrames: 1.6 h for that line), and the call also comes NeedHourOf before
+//            each planned lift's LastBoard (ReadySlackHours, the move from its target to its loading point, TripAllowanceHours for the trip
+//            to the target), never earlier than MaxWalkCallLeadHours before the closing (CallHourFor). A short move keeps the r47 call. Called-in staff are ranked by the home's distance to the carrier (HomeRank, nearest first)
 //            and get vanilla's own car reservation before their trip (the commute handshake WorkerSystem does: without it a citizen at
 //            home holds no car and travels on foot, by taxi or by transit only, TripNeededSystem.cs:1123-1183 1.7.0f1).
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
@@ -80,8 +80,8 @@ namespace SkiResortMod.Systems
         public const double MaxCallLeadHours = 4.0;
 
         /// <summary>(r54) The earliest call when a planned lift's walk from its target to its loading point needs it (h before the closing):
-        /// 13:00 for a 21:00 closing, 08:30 for 16:30. At this cap a patroller reaches a line about 2.1 km from its target on Lift 4
-        /// (LiftBatch PS-REACH prints the reach per lift).</summary>
+        /// 13:00 for a 21:00 closing, 08:30 for 16:30. At the patrol pace this cap reaches a line about 7 km from its target on Lift 4
+        /// (LiftBatch PS-NIGHT reach prints the reach per lift); it guards a bad layout, Corwen's lines never need it.</summary>
         public const double MaxWalkCallLeadHours = 8.0;
 
         /// <summary>(r54) A called patroller should stand in line this long before its LastBoard (h): a held lift or a slow trip still
@@ -351,17 +351,33 @@ namespace SkiResortMod.Systems
             return Math.Max(closeHour - MaxCallLeadHours, Math.Min(closeHour - CallLeadHours, call));
         }
 
-        /// <summary>(r54) Game hours of the hidden walk of <paramref name="walkM"/> meters (SkiLiftDayRules.WalkFrames: 304 m an hour).</summary>
+        /// <summary>(r54) Game hours of a walk of <paramref name="walkM"/> meters at the guests' pace (SkiLiftDayRules.WalkFrames: 304 m an
+        /// hour). Reports only; a patroller's hidden move uses MoveHours.</summary>
         public static double WalkHours(float walkM) => SkiLiftDayRules.WalkFrames(walkM) / (262144.0 / 24.0);
 
+        /// <summary>(r54) The patrol pace (m/s) of a patroller's hidden move from its trip target to the loading point: 20 km/h, a patrol
+        /// snowmobile (or a patroller skating on skis) through the base area. Why this number: vanilla's people walk 6 km/h and run 12 km/h
+        /// (HumanPrefab.cs:14-16 1.7.0f1, WalkMps 1.67 mirrors the walk); a snowmobile among people is held to about 15 mph (24 km/h, US
+        /// winter trail rules near developed areas); 20 km/h sits under that, 3.3 x the walk (1,012 m a game hour instead of 304 m). Guests
+        /// keep the walk (SkiLiftDayRules.WalkFrames): the pace is the patrol's tool, not a rule of the line.</summary>
+        public const float PatrolMoveMps = 20f / 3.6f;
+
+        /// <summary>(r54) Frames of the hidden move of <paramref name="distanceM"/> at PatrolMoveMps (rounded up, as WalkFrames).</summary>
+        public static uint MoveFrames(float distanceM) =>
+            (uint)math.ceil(math.max(0f, distanceM) / PatrolMoveMps * SkiLiftDayRules.FramesPerSecond);
+
+        /// <summary>(r54) Game hours of the hidden move of <paramref name="walkM"/> meters (MoveFrames): what the call plans and the take
+        /// waits, the same number.</summary>
+        public static double MoveHours(float walkM) => MoveFrames(walkM) / (262144.0 / 24.0);
+
         /// <summary>(r54) The latest call hour that still puts a patroller of this lift in line ReadySlackHours before its LastBoard
-        /// (<paramref name="lastBoardHour"/>, may run past 24): the trip to the target (TripAllowanceHours) and the hidden walk of
-        /// <paramref name="walkM"/> from the target to the loading point come first. NaN for a bad walk.</summary>
+        /// (<paramref name="lastBoardHour"/>, may run past 24): the trip to the target (TripAllowanceHours) and the hidden move of
+        /// <paramref name="walkM"/> from the target to the loading point at the patrol pace (MoveHours) come first. NaN for a bad walk.</summary>
         public static double NeedHourOf(double lastBoardHour, float walkM)
         {
             if (!(walkM >= 0f) || float.IsInfinity(walkM) || double.IsNaN(lastBoardHour))
                 return double.NaN;
-            return lastBoardHour - ReadySlackHours - WalkHours(walkM) - TripAllowanceHours;
+            return lastBoardHour - ReadySlackHours - MoveHours(walkM) - TripAllowanceHours;
         }
 
         /// <summary>(r54) The call hour with the walks: the r47 call (CallHourOf), or the earliest NeedHourOf of the planned lifts
