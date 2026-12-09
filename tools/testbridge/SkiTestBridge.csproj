@@ -52,6 +52,53 @@
 		<Exec Command="$(ModPostProcessorArgs)" LogStandardErrorAsError="true" EnvironmentVariables="DOTNET_ROLL_FORWARD=LatestMajor" />
 	</Target>
 
+	<!--
+	r55 source stamp (tools/deploy-check.ps1 check 9 "bridge"): the last commit that changed a compiled bridge source (*.cs, this csproj)
+	at build time, "+" appended when those files had uncommitted changes, "nogit" when git failed. r49 (2026-12-09) ran a bridge built
+	before r48 and nobody noticed: deploy-check now compares this tag with the checkout. Same pattern as SkiResortMod.csproj SkiBuildStamp
+	(the file in obj\ is rewritten only when the value changes, so an unchanged source forces no recompile).
+	-->
+	<Target Name="SkiBridgeStamp" BeforeTargets="CoreCompile" DependsOnTargets="PrepareForBuild">
+		<PropertyGroup>
+			<SkiBridgeStampFile>$(IntermediateOutputPath)SkiBridgeStamp.g.cs</SkiBridgeStampFile>
+			<SkiBridgeSrcValue>nogit</SkiBridgeSrcValue>
+		</PropertyGroup>
+		<Exec Command="git rev-list -1 HEAD -- &quot;*.cs&quot; SkiTestBridge.csproj 2&gt;nul" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true"
+		      StandardOutputImportance="low" StandardErrorImportance="low" IgnoreStandardErrorWarningFormat="true">
+			<Output TaskParameter="ConsoleOutput" PropertyName="SkiBridgeSrc" />
+			<Output TaskParameter="ExitCode" PropertyName="SkiBridgeSrcExit" />
+		</Exec>
+		<PropertyGroup>
+			<SkiBridgeSrcOk>false</SkiBridgeSrcOk>
+			<SkiBridgeSrcOk Condition="'$(SkiBridgeSrcExit)' == '0' And $([System.Text.RegularExpressions.Regex]::IsMatch('$(SkiBridgeSrc)', '^[0-9a-f]{40}$'))">true</SkiBridgeSrcOk>
+		</PropertyGroup>
+		<Exec Condition="'$(SkiBridgeSrcOk)' == 'true'" Command="git status --porcelain -- &quot;*.cs&quot; SkiTestBridge.csproj 2&gt;nul" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" IgnoreExitCode="true"
+		      StandardOutputImportance="low" StandardErrorImportance="low" IgnoreStandardErrorWarningFormat="true">
+			<Output TaskParameter="ConsoleOutput" ItemName="SkiBridgeDirty" />
+		</Exec>
+		<PropertyGroup Condition="'$(SkiBridgeSrcOk)' == 'true'">
+			<SkiBridgeSrcValue>$(SkiBridgeSrc)</SkiBridgeSrcValue>
+			<SkiBridgeSrcValue Condition="'@(SkiBridgeDirty)' != ''">$(SkiBridgeSrc)+</SkiBridgeSrcValue>
+		</PropertyGroup>
+		<!-- One item per generated line: ';' is written %3B, and no line may contain '*', '?', '$(' or '@(' (MSBuild item syntax). -->
+		<ItemGroup>
+			<SkiBridgeStampLine Include="// &lt;auto-generated&gt; by SkiTestBridge.csproj, target SkiBridgeStamp. Do not edit%3B lives in obj\, never committed." />
+			<SkiBridgeStampLine Include="namespace SkiTestBridge" />
+			<SkiBridgeStampLine Include="{" />
+			<SkiBridgeStampLine Include="/// &lt;summary&gt;The last commit that changed a compiled bridge source, with the prefix tools/deploy-check.ps1 scans the DLL for.&lt;/summary&gt;" />
+			<SkiBridgeStampLine Include="internal static class BridgeStamp" />
+			<SkiBridgeStampLine Include="{" />
+			<SkiBridgeStampLine Include="internal const string SourceTag = &quot;ski-bridge-src:$(SkiBridgeSrcValue)&quot;%3B" />
+			<SkiBridgeStampLine Include="}" />
+			<SkiBridgeStampLine Include="}" />
+		</ItemGroup>
+		<WriteLinesToFile File="$(SkiBridgeStampFile)" Lines="@(SkiBridgeStampLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+		<ItemGroup>
+			<Compile Include="$(SkiBridgeStampFile)" />
+			<FileWrites Include="$(SkiBridgeStampFile)" />
+		</ItemGroup>
+	</Target>
+
 	<Target Name="SkiTestBridgeNeverPublishes" BeforeTargets="Publish">
 		<Error Text="SkiTestBridge is a dev-only tool and is never published." />
 	</Target>

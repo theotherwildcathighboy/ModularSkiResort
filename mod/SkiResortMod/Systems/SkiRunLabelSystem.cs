@@ -1,7 +1,8 @@
 // The run names on the hill. Each of our runs gets its name written on the ground at the run's center. The name lies along the run and
 // tilts with the slope like a road name, never upside down (RunLabelRules.LongAxis, ReadsFlipped, TextBasis). A curved run takes its
 // direction at the label (CurvedAnchor). A run with no clear direction faces the camera. r48: the name sits halfway across the trail and
-// fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. It draws
+// fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. r55: the
+// fit holds along the whole text, and a spot off the run moves to the run's deepest point (RunLabelRules.Place). It draws
 // over the piste map outlines (RunLabelRules.QueueAbove, as the plan labels). The name uses the piste-map color of the
 // difficulty. It shows at the zoom range where the piste map reads, and fades in and out like the district names. Default on
 // (option ShowRunNamesOnTheHill). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh), because
@@ -65,6 +66,8 @@ namespace SkiResortMod.Systems
             public float TextHeight;    // the same
             public float ExtentM;       // RunLabelRules.Extent of the outline
             public float AcrossM;       // r48: RunLabelRules.AcrossAt, the clear width across the trail at the label (0 = unknown)
+            public RunLabelRules.ClearProfile Profile;   // r55: the room along the whole text (a label with a direction)
+            public bool OffRun;         // r55: no spot on the run (RunLabelRules.Place): hidden
             public bool NarrowHidden;   // r48: hidden last frame because the trail is too narrow for the name (FitLabel hysteresis)
             public bool HasAxis;        // RunLabelRules.LongAxis found a direction
             public float2 Axis;
@@ -300,8 +303,6 @@ namespace SkiResortMod.Systems
                 if (text.Length == 0)
                     continue;
                 m_Seen.Add(row.Entity);
-                float3 pos = new float3(row.CenterX, 0f, row.CenterZ);
-                pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
                 float extent = RunLabelRules.Extent(row.OutlineXZ);
                 if (!m_Labels.TryGetValue(row.Entity, out Label label))
                 {
@@ -310,28 +311,15 @@ namespace SkiResortMod.Systems
                     label = new Label { Run = row.Entity };
                     m_Labels[row.Entity] = label;
                 }
-                label.HasAxis = RunLabelRules.LongAxis(row.OutlineXZ, out label.Axis);
-                if (RunLabelRules.CurvedAnchor(row.OutlineXZ, new float2(row.CenterX, row.CenterZ), label.HasAxis, label.Axis, out float2 anchor, out float2 local))
-                {
-                    pos = new float3(anchor.x, 0f, anchor.y);
-                    pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
-                    label.HasAxis = true;
-                    label.Axis = local;
-                }
-                // r48: halfway across the trail, and the clear width there (FitLabel caps the text height to it)
-                if (RunLabelRules.AcrossAt(row.OutlineXZ, pos.xz, label.HasAxis, label.Axis, out float2 middle, out float across))
-                {
-                    if (math.distancesq(middle, pos.xz) > 0.01f)
-                    {
-                        pos = new float3(middle.x, 0f, middle.y);
-                        pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
-                    }
-                    label.AcrossM = across;
-                }
-                else
-                {
-                    label.AcrossM = 0f;
-                }
+                // r48 / r55: the spot halfway across the trail, its direction and the room along the whole text (RunLabelRules.Place)
+                RunLabelRules.LabelPlace place = RunLabelRules.Place(row.OutlineXZ, new float2(row.CenterX, row.CenterZ));
+                label.HasAxis = place.HasAxis;
+                label.Axis = place.Axis;
+                label.AcrossM = place.AcrossM;
+                label.Profile = place.Profile;
+                label.OffRun = place.OffRun;
+                float3 pos = new float3(place.Pos.x, 0f, place.Pos.y);
+                pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
                 label.Pos = pos;
                 label.ExtentM = extent;
                 if (label.Parts.Count == 0 || label.Text != text || label.Band != row.Band || label.GradePct != row.GradePct ||
@@ -517,8 +505,11 @@ namespace SkiResortMod.Systems
                 float stroke = RunLabelRules.StrokeInside(outline.LineScaleAt(math.distance(camPos, label.Pos)));
                 LastStrokeM = stroke;
                 // r48: fitted along and across the trail; a trail too narrow on screen for its name hides the name
-                bool fits = RunLabelRules.FitLabel(natural, label.TextWidth, label.TextHeight, label.ExtentM, label.AcrossM, stroke,
-                                                   label.NarrowHidden, out float scale);
+                // r55: along the whole text where the label has a direction (its ends must stay inside a bending trail too)
+                float scale = 0f;
+                bool fits = !label.OffRun && (label.Profile.Known
+                    ? RunLabelRules.FitLabel(natural, label.TextWidth, label.TextHeight, label.ExtentM, label.Profile, stroke, label.NarrowHidden, out scale)
+                    : RunLabelRules.FitLabel(natural, label.TextWidth, label.TextHeight, label.ExtentM, label.AcrossM, stroke, label.NarrowHidden, out scale));
                 label.NarrowHidden = !fits;
                 if (!fits)
                 {

@@ -6,8 +6,8 @@
 // every StepM. The Curve of a lane already carries its sag. The carrier's lowest point is the rope point minus the type's CarrierDropM
 // (catalog HangM). The ground is the terrain under it. Samples within StationClearM of a station end are skipped (the carriers come down to
 // loading height there, and the planner's floor ramps to 0 the same way, LiftTowerPlanConstants.ApproachFloor). An edge whose lowest
-// carrier passes more than TolM under the floor enters Low. When that set changes, the pass asks LiftCensusSystem for a coalesced build.
-// The build reads the set into LiftCensus.Edge.Low*.
+// carrier passes more than TolM under the floor enters Low (r55: TolM = LiftTowerPlanner.LowSpanTolM, the fit's keep tolerance).
+// When that set changes, the pass asks LiftCensusSystem for a coalesced build. The build reads the set into LiftCensus.Edge.Low*.
 // When: after each census build (its edge list), when a lift edge is Updated (a tower moved: its lanes are rebuilt this frame), and every
 // RemeasureFrames (terrain raised under a line updates no lift entity). A pass measures whole edges until SliceSamples terrain samples per
 // frame. Field test 2026-11-03: about 0.9 us a sample, 62 rope lanes / 1,682 samples took 1.2 ms in one frame, 16 edges a frame still 1.34
@@ -37,9 +37,10 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class LiftClearanceSystem : GameSystemBase
     {
-        /// <summary>A span warns when its lowest carrier passes more than this under the floor (the planner's own tolerance is 0.05 m.
-        /// The live rope and the terrain under it are read, not planned).</summary>
-        internal const float TolM = 0.1f;
+        /// <summary>A span warns when its lowest carrier passes more than this under the floor (LiftTowerPlanner.LowSpan). r55: was 0.1 m.
+        /// The planner plans spans to exactly the floor and the fit keeps a line within KeepTolM of it, so 0.1 m flagged lines the planner
+        /// had accepted (field r49, Corwen: "Gully Express" 2.5 m live, shown as 3 m).</summary>
+        internal const float TolM = LiftTowerPlanner.LowSpanTolM;
 
         /// <summary>Re-measure period, frames (about 10 s at 60 fps): terrain raised under a line updates no lift entity.</summary>
         internal const int RemeasureFrames = 600;
@@ -233,7 +234,7 @@ namespace SkiResortMod.Systems
                     float clear = carrier.y - TerrainUtils.SampleHeight(ref hd, carrier);
                     if (clear < worst.ClearM)
                         worst = new Low { ClearM = clear, At = carrier };
-                    if (clear < c.FloorM - TolM)
+                    if (LiftTowerPlanner.LowSpan(clear, c.FloorM))
                         low = true;
                 }
             }

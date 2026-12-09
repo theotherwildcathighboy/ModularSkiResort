@@ -30,6 +30,11 @@
 #                 or the game lacks a file. Mirror-only files are reported, not fatal.
 #   8 commit      the deployed DLL's BuildStamp.Commit is HEAD of this checkout, or HEAD changes nothing under mod/ since it (PASS / STALE). "+" = built from uncommitted
 #                 changes, "nogit" = built without git: both are STALE (the build cannot be tied to a commit).
+#   9 bridge      r55: the deployed test bridge (<Mods>\SkiTestBridge\SkiTestBridge.dll) is built from the compiled sources under
+#                 tools\testbridge at HEAD. Its source stamp (SkiTestBridge.csproj target SkiBridgeStamp: "ski-bridge-src:<commit>[+]", the
+#                 last commit that changed a *.cs or the csproj) must name HEAD's, or one with no source change since. A bridge built before
+#                 r55 has no stamp: file times and the last commit time decide (a fresh worktree reads STALE then). No bridge: PASS.
+#  10 bridge-log  r55: the bridge log's first line is newer than the bridge DLL (the game started after the bridge deploy).
 # Never builds. Do not build while Cities2.exe runs. This script only reads.
 
 
@@ -238,6 +243,87 @@ try {
     }
 } catch {
     Add-Result "commit" "UNKNOWN" "[git] $($_.Exception.Message)"
+}
+
+# 9 + 10 bridge: the deployed test bridge (tools\testbridge, dev only, deploys to <Mods>\SkiTestBridge) vs its sources. r49 (2026-12-09)
+# ran a bridge built before r48: the r48 ops `labels` and `denyNames` were missing and nobody noticed until the ops failed. The bridge has
+# source stamp since r55 (the last commit that changed a compiled source, SkiTestBridge.csproj SkiBridgeStamp). A bridge built before
+# r55 has none: then file times and git decide, as check 5 does for the mod (a compiled source newer than the deployed DLL, or a commit
+# that touched one after the deploy, is STALE). The page helpers (helpers.js etc.) are injected from the repo at run time
+# and are not checked. No bridge deployed: nothing to check (PASS).
+$bridgeDll = Join-Path $userData "Mods\SkiTestBridge\SkiTestBridge.dll"
+$bridgeLog = Join-Path $userData "Logs\SkiTestBridge.log"
+$bridgeSrc = Join-Path $root "tools\testbridge"
+if (-not (Test-Path $bridgeDll)) {
+    Add-Result "bridge" "PASS" "[bridge dll] not deployed (no bridge test can run here)"
+    Add-Result "bridge-log" "PASS" "[bridge dll] not deployed"
+} else {
+    $bridgeTime = (Get-Item $bridgeDll).LastWriteTime
+    $bsrc = @(Get-ChildItem $bridgeSrc -Recurse -File -Include *.cs, *.csproj -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' })
+    $bnewer = @($bsrc | Where-Object { $_.LastWriteTime -gt $bridgeTime } | Sort-Object LastWriteTime -Descending)
+    $bcommit = $null; $bexpect = $null
+    try {
+        $ct = (git -C $root log -1 --format=%ct -- "tools/testbridge/*.cs" "tools/testbridge/SkiTestBridge.csproj" 2>$null)
+        if ($ct) { $bcommit = [DateTimeOffset]::FromUnixTimeSeconds([long]$ct.Trim()).LocalDateTime }
+        $bexpect = (git -C $root rev-list -1 HEAD -- "tools/testbridge/*.cs" "tools/testbridge/SkiTestBridge.csproj" 2>$null)
+        if ($bexpect) { $bexpect = $bexpect.Trim() }
+    } catch { $bcommit = $null; $bexpect = $null }
+    # The source stamp (SkiTestBridge.csproj target SkiBridgeStamp, r55): "ski-bridge-src:<commit>[+]" in the DLL bytes (UTF-16).
+    $btags = @()
+    $bbytes = [System.IO.File]::ReadAllBytes($bridgeDll)
+    foreach ($skip in 0, 1) {
+        $btext = [System.Text.Encoding]::Unicode.GetString($bbytes, $skip, $bbytes.Length - $skip - (($bbytes.Length - $skip) % 2))
+        foreach ($m in [regex]::Matches($btext, 'ski-bridge-src:([0-9a-f]{40}\+?|nogit)')) { $btags += $m.Groups[1].Value }
+    }
+    $btags = @($btags | Select-Object -Unique)
+    $btag = if ($btags.Count -eq 1) { $btags[0] } else { $null }
+    if ($btag) {
+        $bbase = $btag.TrimEnd('+')
+        $bsame = $false
+        if ($bexpect -and $bbase -ne "nogit") {
+            if ($bbase -eq $bexpect) { $bsame = $true }
+            else {
+                git -C $root cat-file -e "$bbase^{commit}" 2>$null
+                if ($LASTEXITCODE -eq 0) {
+                    git -C $root diff --quiet $bbase HEAD -- "tools/testbridge/*.cs" "tools/testbridge/SkiTestBridge.csproj"
+                    $bsame = ($LASTEXITCODE -eq 0)
+                }
+            }
+        }
+        if ($btag -eq "nogit") {
+            Add-Result "bridge" "STALE" "[bridge dll source stamp] built without git (nogit): cannot be tied to the sources. Rebuild it with the game closed: dotnet build tools\testbridge -c Release"
+        } elseif ($btag.EndsWith("+")) {
+            Add-Result "bridge" "STALE" "[bridge dll source stamp vs HEAD] built from $($bbase.Substring(0, 8)) WITH uncommitted bridge source changes: commit, then rebuild it with the game closed (dotnet build tools\testbridge -c Release)"
+        } elseif ($bsame) {
+            Add-Result "bridge" "PASS" ("[bridge dll source stamp vs HEAD] built from {0}, the bridge sources at HEAD are the same (deployed {1:yyyy-MM-dd HH:mm})" -f $bbase.Substring(0, 8), $bridgeTime)
+        } else {
+            $bnow = if ($bexpect) { $bexpect.Substring(0, 8) } else { "unknown" }
+            Add-Result "bridge" "STALE" ("[bridge dll source stamp vs HEAD] built from {0}, the bridge sources changed since (last change {1}). Rebuild it with the game closed: dotnet build tools\testbridge -c Release" -f $bbase.Substring(0, 8), $bnow)
+        }
+    } elseif ($bsrc.Count -eq 0) {
+        Add-Result "bridge" "UNKNOWN" "[tools\testbridge] no sources found under $bridgeSrc"
+    } elseif ($bnewer.Count -gt 0) {
+        $btop = ($bnewer | Select-Object -First 3 | ForEach-Object { "{0} ({1:MM-dd HH:mm})" -f $_.Name, $_.LastWriteTime }) -join ", "
+        Add-Result "bridge" "STALE" ("[no source stamp: tools\testbridge file times vs bridge dll] {0} of {1} source files are newer than the deployed bridge ({2:yyyy-MM-dd HH:mm}); newest: {3}. Rebuild it with the game closed: dotnet build tools\testbridge -c Release" -f $bnewer.Count, $bsrc.Count, $bridgeTime, $btop)
+    } elseif ($bcommit -and $bcommit -gt $bridgeTime) {
+        Add-Result "bridge" "STALE" ("[no source stamp: git log tools\testbridge vs bridge dll] a commit of {0:yyyy-MM-dd HH:mm} changed the bridge sources after the deploy ({1:yyyy-MM-dd HH:mm}). Rebuild it with the game closed: dotnet build tools\testbridge -c Release" -f $bcommit, $bridgeTime)
+    } else {
+        Add-Result "bridge" "PASS" ("[no source stamp: {0} bridge sources vs bridge dll] none newer than {1:yyyy-MM-dd HH:mm}" -f $bsrc.Count, $bridgeTime)
+    }
+    $bstart = $null
+    if (Test-Path $bridgeLog) {
+        $bfirst = @(Get-Content $bridgeLog -TotalCount 1)
+        if ($bfirst.Count -gt 0 -and $bfirst[0] -match '^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})') {
+            $bstart = [datetime]::ParseExact($Matches[1], "yyyy-MM-dd HH:mm:ss", $null)
+        }
+    }
+    if (-not $bstart) {
+        Add-Result "bridge-log" "UNKNOWN" "[bridge log line 1] not found or unreadable: $bridgeLog"
+    } elseif ($bstart -ge $bridgeTime) {
+        Add-Result "bridge-log" "PASS" ("[bridge log line 1 vs bridge dll] game started {0:yyyy-MM-dd HH:mm}, after the bridge deploy {1:yyyy-MM-dd HH:mm}" -f $bstart, $bridgeTime)
+    } else {
+        Add-Result "bridge-log" "STALE" ("[bridge log line 1 vs bridge dll] game started {0:yyyy-MM-dd HH:mm}, BEFORE the bridge deploy {1:yyyy-MM-dd HH:mm}: the running game has the older bridge" -f $bstart, $bridgeTime)
+    }
 }
 
 $stale = @($results | Where-Object Status -eq "STALE").Count
