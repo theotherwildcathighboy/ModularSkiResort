@@ -5,6 +5,13 @@
 // ticket, holds a pass, takes a lesson, spends at the lodge) and the wage per job are measured at the field resort Mt Corwen in a February
 // (513 guests: 389 tickets, 100 pass holders, 137 lessons, 474 lodge spends; 74 jobs cost 114,300). Building costs follow the running
 // rows ResortParkRulesSystem writes to the prefabs (LodgeDef.Upkeep / Jobs).
+// r51 re-anchor: the first in-game month on the r44 rules (r45-check, Mt Corwen February 2028, ticket 135) measured 784 guests (595 tickets,
+// 129 destination-pass fees, 199 lessons, 727 lodge spenders) and income 201,753 = tickets 80,325 + pass 17,415 + lessons 40,397 + lodge
+// spend 63,616: 257 a guest against this model's 232. Every cost line matched. The shares barely moved; the gap was (1) the pass fee
+// (the field's pass price 960 puts the fee at the ticket, 135; the model used the 400 default, a fee of 100), (2) the arrival mix (the
+// Grand takes about 75 % of the arrivals, its share of the two road lodges' ski-day capacity 1080 : 360, not the 35 % assumed) and
+// (3) the lunch on the hill, which was rare (28 of 737 spends, not the lunch simulation's 49 %), so most lunch is booked at the
+// arrival lodge's tier (34.4 each, as the model gives at a 75 % Grand mix).
 // r44 lunch spend: the lodge spend splits into the arrival part (at the arrival lodge) and the lunch part (SkiMoneyRules.LunchSpendPercent,
 // at the lodge where the guest lunches on the hill, else at the arrival lodge). LunchRate and each resort's Lunches (where the lunches
 // go) come from the lunch simulation on the real Corwen link table (docs: R12-LUNCH2 "400 skiers, asked" shares, R14-LUNCH3 lunches a day).
@@ -20,14 +27,27 @@ namespace ResortBatch
     {
         private const string W = "finance";
 
-        private const double PaidShare = 389.0 / 513.0;
-        private const double PassShare = 100.0 / 513.0;
-        private const double LessonShare = 137.0 / 513.0;
-        private const double SpendShare = 474.0 / 513.0;
+        // r51: the mix, from the r45 measurement of Mt Corwen, February 2028 (784 guests; docs/research/field/2026-12-09/r45-check).
+        // Before: 389 / 100 / 137 / 474 of 513 (the r43 month).
+        private const double MeasuredGuests = 784.0;
+        private const double PaidShare = 595.0 / MeasuredGuests;        // tickets paid (46 more could not pay)
+        private const double PassShare = 129.0 / MeasuredGuests;        // destination-pass fees paid (17,415 at 135 each); 143 holders in all
+        private const double LessonShare = 199.0 / MeasuredGuests;      // lessons taken (40,397 = 203 each at 1.5 x the 135 ticket)
+        private const double SpendShare = 727.0 / MeasuredGuests;       // lodge spenders (63,616 = 87.5 each)
         private const double WagePerJob = 114300.0 / 74.0;
-        /// <summary>r44: the share of guests who lunch on the hill: the lunch simulation's real Corwen table at 400 skiers, 195 lunches a day
-        /// (TakerPermille 775, about a quarter of the takers too late). The split makes the totals barely depend on it (FR10).</summary>
-        private const double LunchRate = 195.0 / 400.0;
+        /// <summary>The field resort's pass price option (the plan's early price 960 at the 135 ticket): the destination fee is
+        /// min(ticket, price / 4) = 135. The mod default is 400 (PassPriceDefault); the reference resorts at default prices keep it.</summary>
+        private const int CorwenPassPrice = 960;
+        /// <summary>r51: the measured February 2028 month at Corwen (income 201,753 of 784 guests; spend 63,616 of 727 spenders; net), FR13.</summary>
+        private const double MeasuredPerGuest = 201753.0 / MeasuredGuests;
+        private const double MeasuredSpendPerSpender = 63616.0 / 727.0;
+        private const double MeasuredNet = 59114.0;
+        /// <summary>r51: the share of guests who lunch on the hill, measured at Corwen in February 2028: 28 of 737 spends (the ticket dump's
+        /// "on the hill 28 +595"; the other 402 lunches were booked at the arrival lodge, 34.4 each). The lunch simulation said 49 % (below).</summary>
+        private const double LunchRate = 28.0 / 737.0;
+        /// <summary>r44: the lunch simulation's real Corwen table at 400 skiers, 195 lunches a day (TakerPermille 775, about a quarter of the
+        /// takers too late). The field did not match it (r51: 3.8 %); kept for FR10 / FR11, which hold the totals nearly independent of it.</summary>
+        private const double SimLunchRate = 195.0 / 400.0;
         /// <summary>r43's mid-size reference net at 500 guests (the band FR1b keeps it in).</summary>
         private const double R43MidNet = 953.0;
         /// <summary>r43's Corwen-as-built net at a 135 ticket, 500 guests.</summary>
@@ -87,12 +107,26 @@ namespace ResortBatch
             check(b.Net / 1000.0 > m500.Net / 500.0, W, "FR6 net per guest grows with size (big beats mid)");
 
             Resort corwen = CorwenAsBuilt();
-            Month c = Winter(corwen, guests: 500, ticket: 135);
+            Month c = Winter(corwen, guests: 500, ticket: 135, passPrice: CorwenPassPrice);
             Print(corwen.Name + " at a 135 ticket, 500 guests", c);
             check(c.Net >= -45000, W,
                   $"FR7 the field resort as built (a chalet and a summit that only sell lunch, a merged hotel) at its 135 ticket: net {c.Net:0} >= -45,000 " +
-                  "(was about -147,000)");
+                  "(was about -147,000; r51: at 500 guests, not the measured 784, a month at the field mix is about -15,000)");
             PrintSpend(corwen.Name, c, WholeAtArrival(corwen, 500, 135));
+
+            // FR13 (r51) the measured month: Corwen as built at its 784 February guests, 135 ticket, pass price 960. The field measured income
+            // 257 a guest (201,753), lodge spend 87.5 a spender, net +59,114 (r45-check). The band keeps the model honest both ways.
+            Month f784 = Winter(corwen, guests: 784, ticket: 135, passPrice: CorwenPassPrice);
+            Print(corwen.Name + " at a 135 ticket, 784 guests (the measured February)", f784);
+            check(Math.Abs(f784.PerGuest / MeasuredPerGuest - 1.0) <= 0.04, W,
+                  $"FR13a Corwen as built, 784 guests: income {f784.PerGuest:0} a guest within 4 % of the measured {MeasuredPerGuest:0}");
+            double spendPerSpender = f784.Spend / (784 * SpendShare);
+            check(Math.Abs(spendPerSpender / MeasuredSpendPerSpender - 1.0) <= 0.05, W,
+                  $"FR13b Corwen as built: lodge spend {spendPerSpender:0.0} a spender within 5 % of the measured {MeasuredSpendPerSpender:0.0}");
+            check(f784.Net >= 20000 && f784.Net <= 80000, W,
+                  $"FR13c Corwen as built, 784 guests: net {f784.Net:0} in +20,000..+80,000 (measured {MeasuredNet:0}: the cost lines matched, wages {f784.Wages:0}" +
+                  $" vs 67,400, cost {f784.Cost:0} vs 142,639)");
+            check(Math.Abs(f784.Cost / 142639.0 - 1.0) <= 0.03, W, $"FR13d Corwen as built: month cost {f784.Cost:0} within 3 % of the measured 142,639");
 
             // r44: the split moves the spend to where it happens. At the mid-size reference it stays within 10,000 of r43's tune.
             check(Math.Abs(m500.Net - R43MidNet) <= 10000, W,
@@ -112,16 +146,18 @@ namespace ResortBatch
             // FR10 a one-lodge resort earns what r43 tuned, at any lunch rate: the arrival part + the lunch part at one lodge = the whole spend.
             double whole = WholeAtArrival(small, 150, SkiMoneyRules.TicketPriceDefault);
             bool same = true;
-            foreach (double rate in new[] { 0.0, LunchRate, 0.775, 1.0 })
+            foreach (double rate in new[] { 0.0, LunchRate, SimLunchRate, 0.775, 1.0 })
                 same &= Math.Abs(SpendOf(Winter(small, 150, SkiMoneyRules.TicketPriceDefault, rate)) - whole) < 0.01;
-            check(same, W, $"FR10 the one-lodge resort's lodge spend is {whole:0} a month at lunch rates 0, {LunchRate:0.00}, 0.78 and 1 (r43: the same)");
-            // FR11 the split barely depends on the lunch rate (no field number for it yet): Corwen and the mid-size move under 3,000
-            // between no lunch on the hill and the taker share (0.775).
-            double c0 = Winter(corwen, 500, 135, 0.0).Net, c1 = Winter(corwen, 500, 135, 0.775).Net;
+            check(same, W, $"FR10 the one-lodge resort's lodge spend is {whole:0} a month at lunch rates 0, {LunchRate:0.00}, {SimLunchRate:0.00}, 0.78 and 1 (r43: the same)");
+            // FR11 lunch-rate sensitivity. r51: with the measured Grand-heavy arrivals (75 %), a lunch on the hill is booked at a lower tier
+            // (hut, chalet, A-frame) than the Grand the guest arrived at, so each hill lunch costs the resort income: net falls about 3,500 at
+            // 500 guests from no lunch on the hill to the takers share (0.775). Held under 5,000 (r43: 3,000). The measured rate 3.8 % moves it by
+            // under 300; the lunch simulation said 49 % and the field did not show it.
+            double c0 = Winter(corwen, 500, 135, 0.0, CorwenPassPrice).Net, c1 = Winter(corwen, 500, 135, 0.775, CorwenPassPrice).Net;
             double m0 = Winter(mid, 500, SkiMoneyRules.TicketPriceDefault, 0.0).Net, m1 = Winter(mid, 500, SkiMoneyRules.TicketPriceDefault, 0.775).Net;
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture, "INFO  {0}: lunch rate 0 / {1:0.00} / 0.775: Corwen {2:0} / {3:0} / {4:0}, mid-size {5:0} / {6:0} / {7:0}",
                 W, LunchRate, c0, c.Net, c1, m0, m500.Net, m1));
-            check(Math.Abs(c1 - c0) < 3000 && Math.Abs(m1 - m0) < 3000, W,
+            check(Math.Abs(c1 - c0) < 5000 && Math.Abs(m1 - m0) < 5000 && Math.Abs(c.Net - c0) < 1000 && Math.Abs(m500.Net - m0) < 1000, W,
                   $"FR11 lunch-rate sensitivity: Corwen {c0:0} .. {c1:0}, mid-size {m0:0} .. {m1:0} (rate 0 .. 0.775)");
 
             LunchWiring(check);
@@ -143,8 +179,11 @@ namespace ResortBatch
             r.Patrols = 3;
             r.Depots = 1;
             r.BusKm = 3.16;
-            r.Arrivals.Add(("grand", 0.35));
-            r.Arrivals.Add(("aFrame", 0.65));
+            // r51: arrivals split by ski-day capacity (Grand 1080 : A-frame 360 = 75 : 25), the field's mix: Corwen's spenders averaged 87.5
+            // and the 75 % Grand mix gives 87 at the 135 ticket (r43 assumed 35 : 65)
+            double grandArrivals = (double)Lodge("grand").Capacity / (Lodge("grand").Capacity + Lodge("aFrame").Capacity);
+            r.Arrivals.Add(("grand", grandArrivals));
+            r.Arrivals.Add(("aFrame", 1.0 - grandArrivals));
             // the Corwen lunch shares of the three lodges it has (A-frame 19, Grand 16, Hut 13 of 48)
             r.Lunches.Add(("aFrame", 19.0 / 48.0));
             r.Lunches.Add(("grand", 16.0 / 48.0));
@@ -220,7 +259,7 @@ namespace ResortBatch
             r.RunHaCatTrack = 7.7;
         }
 
-        private static Month Winter(Resort r, int guests, int ticket, double lunchRate = LunchRate)
+        private static Month Winter(Resort r, int guests, int ticket, double lunchRate = LunchRate, int passPrice = SkiMoneyRules.PassPriceDefault)
         {
             var m = new Month { LodgeSpend = new Dictionary<string, double>() };
             foreach ((string type, double km) in r.Lifts)
@@ -260,7 +299,7 @@ namespace ResortBatch
                 AddSpend(m, lodge, guests * SpendShare * lunchRate * weight * SkiMoneyRules.LunchSpendOf(sd, Lodge(lodge).SpendMultiplier, ticket));
             m.Spend = SpendOf(m);
             m.PerGuest = PaidShare * ticket
-                         + PassShare * SkiPassRules.DestFee(SkiMoneyRules.PassPriceDefault, ticket)
+                         + PassShare * SkiPassRules.DestFee(passPrice, ticket)
                          + (r.Schools > 0 ? LessonShare * SkiMoneyRules.LessonPrice(SkiMoneyRules.LessonMultiplierDefault, ticket) : 0)
                          + m.Spend / guests;
             m.Income = guests * m.PerGuest;
