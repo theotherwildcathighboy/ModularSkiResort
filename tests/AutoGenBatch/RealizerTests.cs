@@ -174,8 +174,8 @@ namespace AutoGenBatch
                 bool inside = ring.All(p => GradeRaster.Inside(input.Region, p)) &&
                     !(PlanGeometry.EdgeDistance(ring, input.Region, RunsFirstRealizer.RegionClearanceM, out _, out _, out _, out _) < RunsFirstRealizer.RegionClearanceM - 1e-3f);
                 Check(inside, w, "a node outside the region (or an edge within 0.25 m of its edge)");
-                // the type rule: a piste keeps every hard obstacle's clearance, a track only the unowned tiles'
-                List<AutoObstacle> hard = r.Kind == RunKind.CatTrack ? input.Obstacles?.Where(o => o.Kind == AutoObstacleKind.Unowned).ToList() : input.Obstacles;
+                // the type rule: a piste keeps every hard obstacle's clearance, a track only the unowned tiles' and rail's (r36, PlanGeometry.BlocksTracks)
+                List<AutoObstacle> hard = r.Kind == RunKind.CatTrack ? input.Obstacles?.Where(o => PlanGeometry.BlocksTracks(o.Kind)).ToList() : input.Obstacles;
                 Check(PlanGeometry.ObstaclesClear(ring, hard, input.Knobs.Density), w, "the ring violates an obstacle's clearance");
                 if (r.Kind != RunKind.CatTrack)
                 {

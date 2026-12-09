@@ -100,13 +100,17 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>Obstacle classes (owner rulings, BUILD-BRIEF 1): every existing Surface area and unowned map tile blocks. Cat tracks
-    /// are a soft cost runs may cross. Roads, lots, lift stations and water are NOT obstacles (no class for them on purpose).</summary>
+    /// are a soft cost runs may cross. Roads, lots, lift stations and water are NOT obstacles (no class for them on purpose).
+    /// r36: at-grade rail is (Rail): a run or cat track across a train line has no crossing the game draws. Trams on a road stay with
+    /// the road. Memory only (the scan dump writes the byte): append, never renumber.</summary>
     public enum AutoObstacleKind : byte
     {
         Surface,      // any Surface area of any origin: painted surfaces, building sub-surfaces, surface packs, park mods
         ExistingRun,  // one of our runs (Surface too, but kept a tree island apart and eligible for junction links)
         Unowned,      // a map tile the city does not own (ExceedsCityLimits)
         CatTrack,     // soft: crossing costs, never blocks (ValidationHelpers.cs:529-532)
+        Rail,         // r36: an at-grade train, tram or subway track edge (not in a tunnel, not raised at both ends, not a tram road). Hard
+                      // like an unowned tile: blocks pistes, cat tracks, the planner's cells (lift lines included) with RailClearanceM.
     }
 
     public sealed class AutoObstacle

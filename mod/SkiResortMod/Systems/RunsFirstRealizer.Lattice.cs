@@ -157,6 +157,7 @@ namespace SkiResortMod.Systems
                 switch (ob.Kind)
                 {
                     case AutoObstacleKind.Unowned: bit = FBlockHard; clear = PlanGeometry.UnownedClearanceM; break;
+                    case AutoObstacleKind.Rail: bit = FBlockHard; clear = PlanGeometry.RailClearanceM; break;   // r36: no run or track across a train line
                     case AutoObstacleKind.CatTrack: bit = FBlockTrack; clear = 0f; break;
                     case AutoObstacleKind.ExistingRun: bit = FBlockPiste; clear = PlanGeometry.ClearanceOf(ob.Kind, m_Density); break;
                     default: bit = FBlockPiste; clear = PlanGeometry.SurfaceClearanceM; break;

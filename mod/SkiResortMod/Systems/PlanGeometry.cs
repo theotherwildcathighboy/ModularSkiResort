@@ -32,6 +32,11 @@ namespace SkiResortMod.Systems
         public const float SparseGapM = 30f, NormalGapM = 15f, DenseGapM = 10f;
         public const float MergeGapM = 2f;                                       // abutting is legal (ValidationHelpers.cs:575)
         public const float SurfaceClearanceM = MergeGapM, UnownedClearanceM = 0.5f;
+        /// <summary>r36: rail (AutoObstacleKind.Rail). The ring is the track's own width (RailRings), the clearance a ballast shoulder.</summary>
+        public const float RailClearanceM = 3f;
+        public const float RailStepM = 16f;              // RailRings: one quad per this much curve (a curve's chord error stays under 1 m)
+        public const float RailHalfWidthFallbackM = 4f;  // RailRings: no composition width read (a single track is about 4 m wide)
+        public const float RailRaisedM = 4f;             // RailAtGrade: both ends this far up, the line is a bridge a run passes under
         public const int StageCount = 16;    // the v1 probe slots (AutoPlanResult.StageMs)
         public const int SelectPhases = 5;   // stage 13's m_SelPhase as probe slots: pick, A* (reroute), build, rate, chamfer (4 and 5)
 
@@ -117,7 +122,40 @@ namespace SkiResortMod.Systems
                 case AutoObstacleKind.ExistingRun: return GapOf(density, TargetWidthM[2]);
                 case AutoObstacleKind.Unowned: return UnownedClearanceM;
                 case AutoObstacleKind.CatTrack: return 0f;
+                case AutoObstacleKind.Rail: return RailClearanceM;
                 default: return SurfaceClearanceM;
+            }
+        }
+
+        /// <summary>The obstacles a cat track keeps clear of (spec 6.2): unowned tiles and rail. Pistes and other surfaces never block a track.</summary>
+        public static bool BlocksTracks(AutoObstacleKind kind) => kind == AutoObstacleKind.Unowned || kind == AutoObstacleKind.Rail;
+
+        /// <summary>r36: a rail edge the planner keeps clear of: not a tunnel (both ends below ground and the composition's Tunnel flag,
+        /// vanilla's test as HazardWorldRules.IsTunnel states it, NetPollutionSystem.cs:165) and not raised at both ends (Game.Net.Elevation
+        /// at RailRaisedM or more: a bridge a run passes under). No Elevation component = on the ground.</summary>
+        public static bool RailAtGrade(bool hasElevation, float2 elevation, bool compositionTunnel) =>
+            !(hasElevation && elevation.x < 0f && elevation.y < 0f && compositionTunnel) &&
+            !(hasElevation && elevation.x >= RailRaisedM && elevation.y >= RailRaisedM);
+
+        /// <summary>r36: a rail edge's curve (cubic Bezier a, b, c, d in xz) as quads of the track's width, one per RailStepM of its length
+        /// (at least one). Each quad spans two samples, offset by halfWidthM along the chord's normal. Appends to into.</summary>
+        public static void RailRings(float2 a, float2 b, float2 c, float2 d, float lengthM, float halfWidthM, List<float2[]> into)
+        {
+            if (!(halfWidthM > 0f) || !math.isfinite(halfWidthM))
+                halfWidthM = RailHalfWidthFallbackM;
+            int n = math.clamp((int)math.ceil((math.isfinite(lengthM) ? lengthM : 0f) / RailStepM), 1, 256);
+            float2 prev = a;
+            for (int i = 1; i <= n; i++)
+            {
+                float t = (float)i / n, u = 1f - t;
+                float2 p = u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
+                float2 along = p - prev;
+                if (math.lengthsq(along) > 1e-6f)
+                {
+                    float2 nrm = math.normalize(new float2(-along.y, along.x)) * halfWidthM;
+                    into.Add(new[] { prev + nrm, p + nrm, p - nrm, prev - nrm });
+                }
+                prev = p;
             }
         }
 

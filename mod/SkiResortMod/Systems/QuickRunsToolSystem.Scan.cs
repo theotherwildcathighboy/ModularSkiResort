@@ -335,8 +335,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The obstacle model (BUILD-BRIEF 1): our runs (cat tracks soft), every other Surface area, every map tile the city does
-        /// not own (MapTile + Native: the game's ExceedsCityLimits, Game.Areas/ValidationHelpers.cs:555-582). Bounds-filtered to the
-        /// snapshot rectangle. Fingerprinted so Enter can tell a changed world.</summary>
+        /// not own (MapTile + Native: the game's ExceedsCityLimits, Game.Areas/ValidationHelpers.cs:555-582), and (r36) at-grade rail
+        /// (CollectRail). Bounds-filtered to the snapshot rectangle. Fingerprinted so Enter can tell a changed world.</summary>
         private void CollectObstacles(float2[] region)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -402,8 +402,52 @@ namespace SkiResortMod.Systems
                     h = (h ^ (ulong)(uint)math.asint(ring[k].y)) * 1099511628211UL;
                 }
             }
+            h = CollectRail(area, h);
             m_ObstaclePrint = h;
             m_ObstacleMs = QuickRunsRules.MsSince(t0);
+        }
+
+        /// <summary>r36: every at-grade rail edge in the snapshot rectangle (PlanGeometry.RailAtGrade: Game.Net.Elevation and the
+        /// composition's Tunnel flag, as SkiHazardSystem.TunnelEdge reads them) as quads of its composition's width (NetCompositionData.m_Width,
+        /// PlanGeometry.RailRings). Returns the print with them hashed in.</summary>
+        private ulong CollectRail(Bounds2 area, ulong h)
+        {
+            var rings = new List<float2[]>();
+            using (var edges = m_RailQuery.ToEntityArray(Allocator.Temp))
+                for (int i = 0; i < edges.Length; i++)
+                {
+                    Entity e = edges[i];
+                    Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(e);
+                    Bezier4x3 bz = curve.m_Bezier;
+                    Bounds2 cb = new Bounds2(math.min(math.min(bz.a.xz, bz.b.xz), math.min(bz.c.xz, bz.d.xz)),
+                                             math.max(math.max(bz.a.xz, bz.b.xz), math.max(bz.c.xz, bz.d.xz)));
+                    if (!MathUtils.Intersect(cb, area))
+                        continue;
+                    bool hasElevation = EntityManager.TryGetComponent(e, out Game.Net.Elevation el);
+                    float halfWidth = 0f;
+                    bool tunnel = false;
+                    if (EntityManager.TryGetComponent(e, out Game.Net.Composition comp) && comp.m_Edge != Entity.Null &&
+                        EntityManager.TryGetComponent(comp.m_Edge, out NetCompositionData data))
+                    {
+                        halfWidth = 0.5f * data.m_Width;
+                        tunnel = (data.m_Flags.m_General & CompositionFlags.General.Tunnel) != 0;
+                    }
+                    if (!PlanGeometry.RailAtGrade(hasElevation, hasElevation ? el.m_Elevation : float2.zero, tunnel))
+                        continue;
+                    rings.Clear();
+                    PlanGeometry.RailRings(bz.a.xz, bz.b.xz, bz.c.xz, bz.d.xz, curve.m_Length, halfWidth, rings);
+                    foreach (float2[] ring in rings)
+                    {
+                        m_Obstacles.Add(new AutoObstacle { Kind = AutoObstacleKind.Rail, Ring = ring });
+                        h = (h ^ (ulong)AutoObstacleKind.Rail) * 1099511628211UL;
+                        for (int k = 0; k < ring.Length; k++)
+                        {
+                            h = (h ^ (ulong)(uint)math.asint(ring[k].x)) * 1099511628211UL;
+                            h = (h ^ (ulong)(uint)math.asint(ring[k].y)) * 1099511628211UL;
+                        }
+                    }
+                }
+            return h;
         }
 
         private Bounds2 SnapBounds()
@@ -429,7 +473,7 @@ namespace SkiResortMod.Systems
             if (m_SnapPrint != snap)
                 what = "the terrain or water changed";
             else if (m_ObstaclePrint != obstacles)
-                what = "areas or runs changed";
+                what = "areas, runs or rail changed";
             return what == null;
         }
 
