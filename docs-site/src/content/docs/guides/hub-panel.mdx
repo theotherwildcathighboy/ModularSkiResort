@@ -15,10 +15,10 @@ The **Ski Resort hub** is the mod's single panel.
 
 ## Frame
 
-- **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. Its last row, **New ski area**, places another Welcome Sign. Pen: rename (an empty name restores the default). Info button: [Symbols](#hub-symbols). Runs and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
+- **Header:** one ski area, keyed to its Welcome Sign. The name opens the list of ski areas. Its last row, **New ski area**, places another Welcome Sign. Pen: rename (an empty name restores the default). Map button: the trail map. History button: the [History](#history) view, lit while it shows. Info button: [Symbols](#hub-symbols). Runs and lifts outside every sign's radius (**5 km** by default, option **Ski area radius**) are listed as *Not linked to a ski area* and score **0**.
 - **Status line:** *Open* (every run is open), *Patchy* or *Closed*, with snow depth and cover, *Powder day* or a season word. Off-season, when it is too warm for snow guns, it reads *Closed for the summer*. *≈* marks estimated snow. Tooltip: run counts by state, whether the snow is measured or estimated, and the snow report. The rule: [Snow Conditions](/guides/runs-and-snow/#snow-conditions).
 - **Problem line:** the worst problem (*Lodge or school: road required*), with a button for the rest. Hover: why it matters, and for a missing lodge, stopped lodges or low efficiency, the attraction score once it is fixed. Click: fly to the cause. See [Troubleshooting](/guides/troubleshooting/).
-- **Tiles:** Attraction, Trails, Lifts, Buildings, Guests, Finances, History. Each opens its view.
+- **Tiles:** Attraction, Trails, Lifts, Buildings, Guests, Finances. Each opens its view. History opens from its header button.
 - **Start card:** while the city has no Welcome Sign. Replaces all content with the four steps to a first resort. Step 2 names the lift's low-voltage power.
 - **Snow report:** a card beside the game's panel of a selected Welcome Sign, and in the status tooltip. It has two columns, **Summit** and **Base**: the highest and lowest point of the runs. Rows: temperature, snow depth, new snow in the last 24 hours, and the snowfall of this season.
 
@@ -41,13 +41,15 @@ Per trail: a state dot, the difficulty (in the grading of option **Run grading**
 
 - **Row click:** fly to the trail and show its feature rows (Groomed, Snow guns, Lights) above the list. A cat track's trash button is there too.
 - **Edit:** the button on the selected trail opens the trail tool at it. A larger trail pays the difference. A smaller one gets nothing back until it is deleted.
-- **Also here:** the **Piste map** switch, the tree rows while the Tree tool is on, and the Resort Planner's rows and lift list ([Resort Planner](/guides/runs-and-snow/#resort-planner)).
+- **Closed:** a check on the selected trail. Skiers do not enter a closed trail, and a lift top that serves only closed trails stops boarding. The trail map and the list show it closed. Saved with the city.
+- **Also here:** the **Ground colors** switch, the tree rows while the Tree tool is on, and the Resort Planner's rows and lift list ([Resort Planner](/guides/runs-and-snow/#resort-planner)).
 
 ## Lifts
 
 Per lift: a status mark, the name and a status word, then capacity (skiers per hour) and the number of runs it serves. The lift type shows while the ski area mixes types. Tooltip: length, rise, ride time and upkeep.
 
 - **Row click:** fly to the lift. An unfinished lift with stations and no line yet flies to its stations.
+- **Edit:** on the selected lift, opens the lift tool on that lift and flies the camera there. A click on a section redraws it ([Section Redo](/guides/lifts/#section-redo)).
 - **Status words:** *Running*, *No power*, *Chairs stopped*, *Section missing*, *Unfinished*, *Closed*.
 - **Total row:** *Capacity, all lifts*, summed across complete lifts with power and an open run. Its tooltip has the total length.
 
