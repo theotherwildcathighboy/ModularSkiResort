@@ -335,24 +335,83 @@ namespace SkiResortMod.Systems
         /// <summary>Counts a road edge's samples in the corridor (plan) and, of those, the bridge samples (r46: more than BridgeClearanceM over
         /// the terrain under them, <paramref name="groundY"/>[k]; null: no bridge test) and the ones under a snow shed (r24: the shed net's
         /// band, SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM of the spine's height there).
-        /// A bridge sample counts as a bridge only, never also under a shed.</summary>
+        /// A bridge sample counts as a bridge only, never also under a shed. r54: an end sample on the ground (t = 0 or 1: the node the edge
+        /// shares with its neighbors) of an edge with a bridge sample between its ends in the corridor does not count (JoinsOnGround).</summary>
         public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
-                                        out int inside, out int underShed, out int bridged)
+                                        out int inside, out int underShed, out int bridged) =>
+            CountSamples(samples, runout, halfWidthM, sheds, groundY, out inside, out underShed, out bridged, out _);
+
+        /// <summary>CountSamples, with <paramref name="joints"/> (r54): the end samples on the ground left out because the edge has a bridge
+        /// sample between its ends in the corridor. Why (r49 check, edge 57046:3, Elevation 8 / 12.3 m, debris while its neighbor bridge
+        /// 57044:3 with a 7.0 m deck was spared): an edge's two end samples lie on its nodes, where the bridge meets the road on the ground (an
+        /// abutment, a junction); the terrain there is honestly at deck height, but that point is the neighbor edge's too, and the neighbor on
+        /// the ground takes the debris through its own samples. A bridge edge is judged by its body: debris only when a sample between its
+        /// ends lies on the ground in the corridor (the r46 abutment rule), never for its joint alone. An edge with no bridge sample between
+        /// its ends keeps every sample (a ground road whose node alone lies in the corridor still gets debris).</summary>
+        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
+                                        out int inside, out int underShed, out int bridged, out int joints)
         {
-            inside = underShed = bridged = 0;
+            inside = underShed = bridged = joints = 0;
             if (samples == null)
                 return;
+            int last = samples.Length - 1, bodyBridged = 0, endsOnGround = 0;
             for (int k = 0; k < samples.Length; k++)
             {
                 float3 p = samples[k];
                 if (!InCorridor(runout, halfWidthM, p.xz))
                     continue;
                 inside++;
+                bool end = k == 0 || k == last;
                 if (groundY != null && k < groundY.Length && Bridged(p.y, groundY[k]))
+                {
                     bridged++;
+                    if (!end)
+                        bodyBridged++;
+                }
                 else if (SnowShedRules.UnderShed(p, sheds))
                     underShed++;
+                else if (end)
+                    endsOnGround++;
             }
+            if (JoinsOnGround(bodyBridged, endsOnGround))
+            {
+                joints = endsOnGround;
+                inside -= endsOnGround;
+            }
+        }
+
+        /// <summary>(r54) The edge's end samples on the ground in the corridor are joints, left out of its fate: it has a bridge sample between
+        /// its ends in the corridor.</summary>
+        public static bool JoinsOnGround(int bodySamplesBridged, int endSamplesOnGround) => bodySamplesBridged > 0 && endSamplesOnGround > 0;
+
+        /// <summary>(r54) The debris line's height list: each sample's height over the terrain (m, one decimal), "*" after one in the corridor,
+        /// "-" without terrain. For an edge with any sample more than BridgeClearanceM up, so the next session reads which part was low.</summary>
+        public static string HeightsText(float3[] samples, float[] groundY, float2[] runout, float halfWidthM)
+        {
+            if (samples == null || groundY == null)
+                return "-";
+            var sb = new System.Text.StringBuilder(samples.Length * 6);
+            for (int k = 0; k < samples.Length; k++)
+            {
+                if (k > 0)
+                    sb.Append(' ');
+                float g = k < groundY.Length ? groundY[k] : float.NaN;
+                sb.Append(math.isfinite(g) ? (samples[k].y - g).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) : "-");
+                if (InCorridor(runout, halfWidthM, samples[k].xz))
+                    sb.Append('*');
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>(r54) Any sample of the edge stands more than BridgeClearanceM over the terrain (in the corridor or not).</summary>
+        public static bool AnyRaised(float3[] samples, float[] groundY)
+        {
+            if (samples == null || groundY == null)
+                return false;
+            for (int k = 0; k < samples.Length && k < groundY.Length; k++)
+                if (Bridged(samples[k].y, groundY[k]))
+                    return true;
+            return false;
         }
 
         /// <summary>The lowest height over the terrain among the corridor samples that are bridge samples (the log's "deck N m up"); NaN when

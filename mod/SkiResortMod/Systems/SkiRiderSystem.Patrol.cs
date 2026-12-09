@@ -7,13 +7,15 @@
 //                    seats patrollers first; a non-day rider boards whenever the lift is not held). The line pass reroutes or releases it
 //                    from a lift closed for riders (a closed or hazard top: no patroller rides there).
 //                    No boot walk (r18, SkiRiderSystem.BootWalk.cs): the visible walk is for day riders only, so a patroller keeps the
-//                    hidden walk from its intercept to the line (LiftBatch PS-WALK pins it).
+//                    hidden walk from its intercept to the line (LiftBatch PS-WALK pins it). r54: one that would stand in line only at or
+//                    after its LastBoard is not seated (late: its vanilla trip goes on; no hours hidden in a line for nothing).
 //   ReleasePatroller the sweep's watchdog: a patroller still in line past its board window leaves: it is marked Leaving, and the
 //                    budgeted line pass releases it at its station (LeaveNow). r20 (slot 13 FAIL 2): the release ran in the sweep's
 //                    pass before (ReleaseRider: the walk-lane ring search, 20.6-23.1 ms in one pass); the sweep writes nothing now.
 //   EndPatrol        the sweep let it go (its hard end, the board window): a plain non-day rider from now on (no priority).
 //   ShortestRideFramesAt the rope's length over its speed: the ride a patroller's BoardAt subtracts (a real ride is never shorter).
 //   PatrolInLine     whether the creature still stands in a line (hidden or not).
+//   PatrolLoadPoint  (r54) the loading point: the sweep's call times the walk from the trip target to it.
 //   CopyLiftPairs    the known lifts (base, top) for the sweep's plan.
 // Every touch goes through Live / CanSeat first; every exit is ReleaseRider (EngagedInActivity removed). Nothing here is saved: a load adopts
 // a patroller as a plain non-day rider (it boards, skis an open trail at its own pace and goes home at the bottom).
@@ -36,25 +38,34 @@ namespace SkiResortMod.Systems
         /// <paramref name="baseStation"/>'s lift, hidden; it is in line at the later of the walk's end and <paramref name="readyAt"/>.
         /// False when custody is off, the station has no lift of ours, the anchor cannot be made or the creature cannot be seated.
         /// <paramref name="ready"/> (r47): the frame it stands in line (the later of the walk's end and readyAt); the sweep's board window
-        /// runs from it.</summary>
-        internal bool TakePatroller(Entity creature, Entity baseStation, uint readyAt, out uint ready)
+        /// runs from it. (r54) <paramref name="late"/>: it would stand in line only at or after <paramref name="lastBoard"/> (the walk from here
+        /// to the loading point is too long): not seated, false; <paramref name="ready"/> says when it would have been.</summary>
+        internal bool TakePatroller(Entity creature, Entity baseStation, uint readyAt, uint lastBoard, out uint ready, out bool late)
         {
             ready = readyAt;
+            late = false;
             if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation) || !CanSeat(creature))
                 return false;
             EntityManager em = EntityManager;
             if (!em.HasComponent<HumanCurrentLane>(creature) || em.HasComponent<Unspawned>(creature) || !em.HasComponent<Transform>(creature))
                 return false;
-            Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
-            if (a == null)
-                return false;
             uint now = m_Simulation.frameIndex;
             float3 at = em.GetComponentData<Transform>(creature).m_Position;
             uint walkEnd = now + SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(baseStation).xz));
+            uint inLine = SkiLiftDayRules.AtOrAfter(readyAt, walkEnd) ? readyAt : walkEnd;
+            if (SkiLiftDayRules.AtOrAfter(inLine, lastBoard))
+            {
+                ready = inLine;
+                late = true;
+                return false;
+            }
+            Anchor a = AnchorAt(baseStation, SkiCustodyRules.KindLineAnchor);
+            if (a == null)
+                return false;
             var r = new Rider
             {
                 Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = baseStation, HeldSince = now, Day = false,
-                ReadyAt = SkiLiftDayRules.AtOrAfter(readyAt, walkEnd) ? readyAt : walkEnd, Patrol = true,
+                ReadyAt = inLine, Patrol = true,
             };
             Board(r, a.Entity, float3.zero, ActivityType.Standing);
             Hide(r);
@@ -63,6 +74,11 @@ namespace SkiResortMod.Systems
             ready = r.ReadyAt;
             return true;
         }
+
+        /// <summary>(r54) The lift's loading point (the line's place; the station's position before the loop knows it): the end of a
+        /// patroller's hidden walk, so the sweep's call can time it. NaN for a station that is gone.</summary>
+        internal float3 PatrolLoadPoint(Entity baseStation) =>
+            Live(baseStation) ? LoadPointOf(baseStation) : new float3(float.NaN);
 
         /// <summary>The creature stands in a lift line (custody state Line).</summary>
         internal bool PatrolInLine(Entity creature) => m_Riders.TryGetValue(creature, out Rider r) && r.State == CustodyState.Line;

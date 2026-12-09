@@ -23,6 +23,11 @@
 //   own ready frame up to LastBoard (r20's window from the call is reproduced and fails), the roster called in from home; PS-1 CalledIn.
 //   The call lead 0.5 -> 1.5 h: PS-NIGHT prints the reach and the lost walks for every lead; PS-DAY the day close (nobody boards before its
 //   BoardAt or is let go before BoardAt + window, the day shift on duty at the call by the vanilla shift model).
+// - r54 (r49 check, Corwen nights 1-2: 0 of 6 swept, 5 called in from home never reached the lift, the one in line had a hidden walk of
+//   5.2 game hours and stood ready after its LastBoard): PS-NIGHT reach, the call timed by each lift's walk from its target to its line
+//   (NeedHourOf / CallHourFor) boards a called-in crew with walks up to 2 km and trips up to TripAllowanceHours before LastBoard, the r47
+//   call is reproduced and loses them; nearest home first (HomeRank); TripDropped / ModeText (the [patroller] line); PS-SRC the car
+//   reservation through vanilla's queue, the late take refused, the pick read again at its lift's call.
 
 using System;
 using System.Collections.Generic;
@@ -60,6 +65,7 @@ namespace LiftBatch
             Source();
             Settle();
             Night();
+            NightReach();
             Day();
         }
 
@@ -194,6 +200,119 @@ namespace LiftBatch
             R.Roster(new List<uint> { 1, 2, 3, 4, 5, 6, 7 }, new List<int> { 1, 2, 3, 4, 5, 6, 7 }, new List<uint> { 0 }, new List<int> { 9 }, 6,
                      picked, scratch);
             Check(picked.Count == 6 && !picked.Contains(7), "PS-NIGHT", "enough on duty: nobody is called in");
+        }
+
+        // ---------------------------------------------------------------- PS-NIGHT reach (r54)
+        // The r49 check on Corwen, night 2 (docs/research/field/2026-12-09/r49-check): "[call] ... 0 of 30 staff on duty, 9 free at home, 6
+        // called of 6 picked; lift 410211 (4 open trails): 4 to 144408:1 (4 called in from home), boarding from 20:40 ..., by 22:40 at the
+        // latest"; lift 116115 by 23:02, lift 137663 by 22:16; the call at about 17:40 (Gully Express, 1,284 m at 2.5 m/s, sets the area's
+        // r47 call). The one patroller taken had a hidden walk of 5.2 game hours from its target (the Welcome Sign) to Lift 4's line and
+        // stood ready after 22:40: Lost with the other five.
+        private static void NightReach()
+        {
+            const uint C = 9000000u;                                   // the closing, 21:00
+            double fph = FramesPerHour;
+            uint At(double hour) => C - (uint)Math.Round((21.0 - hour) * fph);
+            double H(uint f) => 21.0 + (int)(f - C) / fph;
+            uint ride4 = SkiLiftDayRules.RideFrames(1209f, 5.0f), gully = SkiLiftDayRules.RideFrames(1284f, 2.5f);
+            double longestH = gully / fph;
+            uint lapEnd = C + R.Frames(R.LapEndHours), hardEnd = C + R.Frames(R.HardEndHours);
+            uint sweepStart = R.SweepStartAt(C, Math.Max(ride4, SkiLiftDayRules.LastRideGraceFrames));
+            uint boardAt = R.BoardAt(sweepStart, ride4), lastBoard = R.LastBoard(lapEnd, ride4);
+            double lastBoardH = H(lastBoard);
+            // the measured walk: 5.2 game hours at the hidden pace (WalkMps, 304 m a game hour)
+            float measuredM = (float)(5.2 * fph / SkiLiftDayRules.FramesPerSecond * SkiLiftDayRules.WalkMps);
+            Check(Math.Abs(R.WalkHours(measuredM) - 5.2) < 0.01 && measuredM > 1500f && measuredM < 1650f && Math.Abs(lastBoardH - (22.0 + 40.0 / 60.0)) < 1.0 / 60.0,
+                  "PS-NIGHT", $"the measured walk: 5.2 h = {measuredM:0} m; Lift 4's LastBoard {lastBoardH:0.00} h (the log's 22:40)");
+            // reproduced: the r47 call (about 17:40) with no trip time at all still puts the patroller in line after LastBoard
+            double r47 = R.CallHourOf(21.0, longestH);
+            uint oldReady = At(r47) + SkiLiftDayRules.WalkFrames(measuredM);
+            Check(Math.Abs(r47 - (17.0 + 41.0 / 60.0)) < 2.0 / 60.0 && SkiLiftDayRules.AtOrAfter(oldReady, lastBoard), "PS-NIGHT",
+                  $"reproduced: the r47 call {r47:0.00} h + the 5.2 h walk = ready {H(oldReady):0.00} h, after LastBoard {lastBoardH:0.00} h (Lost)");
+            // r54: the lift's own call from its walk
+            double need = R.NeedHourOf(lastBoardH, measuredM), call = R.CallHourFor(21.0, longestH, need);
+            uint ready = At(call) + R.Frames(R.TripAllowanceHours) + SkiLiftDayRules.WalkFrames(measuredM);
+            Check(call < r47 && call >= 21.0 - R.MaxWalkCallLeadHours && !SkiLiftDayRules.AtOrAfter(ready + R.Frames(R.ReadySlackHours) - 1u, lastBoard),
+                  "PS-NIGHT", $"r54: Lift 4's call {call:0.00} h; after a {R.TripAllowanceHours} h trip and the 5.2 h walk it stands in line at " +
+                              $"{H(ready):0.00} h, {R.ReadySlackHours} h before LastBoard");
+            // every walk 0-2,000 m (25 m steps) and every trip 0-TripAllowanceHours (15 min steps): the lift's own call boards it before
+            // LastBoard, never before BoardAt, its top after the sweep start, its first descent before the hard end; the r47 call loses some
+            int walks = 0, lostNew = 0, lostOld = 0;
+            bool ok = true;
+            float worstM = 0f;
+            for (float m = 0f; m <= 2000f; m += 25f)
+            {
+                double due = R.CallHourFor(21.0, longestH, R.NeedHourOf(lastBoardH, m));
+                for (double trip = 0.0; trip <= R.TripAllowanceHours + 1e-9; trip += 0.25)
+                {
+                    walks++;
+                    foreach (bool r54 in new[] { true, false })
+                    {
+                        uint c = At(r54 ? due : r47);
+                        uint walkEnd = c + R.Frames(trip) + SkiLiftDayRules.WalkFrames(m);
+                        uint lineReady = SkiLiftDayRules.AtOrAfter(boardAt, walkEnd) ? boardAt : walkEnd;   // TakePatroller's ReadyAt
+                        bool lost = SkiLiftDayRules.AtOrAfter(lineReady, lastBoard);                        // TakePatroller refuses (late)
+                        if (!r54)
+                        {
+                            if (lost)
+                                lostOld++;
+                            continue;
+                        }
+                        if (lost)
+                        {
+                            lostNew++;
+                            worstM = Math.Max(worstM, m);
+                            continue;
+                        }
+                        uint end = R.BoardEnd(boardAt, lineReady, lastBoard);
+                        uint top = lineReady + ride4;
+                        ok &= SkiLiftDayRules.AtOrAfter(lineReady, boardAt) && SkiLiftDayRules.AtOrAfter(end, lineReady + 1u) &&
+                              SkiLiftDayRules.AtOrAfter(top, sweepStart) && !SkiLiftDayRules.AtOrAfter(top + R.DescentFrames(1278f), hardEnd);
+                    }
+                }
+            }
+            Check(ok && lostNew == 0 && lostOld > 0, "PS-NIGHT",
+                  $"r54 boards every called-in patroller with a walk up to 2,000 m and a trip up to {R.TripAllowanceHours} h before LastBoard " +
+                  $"(lost {lostNew} of {walks}, the farthest lost {worstM:0} m); the r47 call loses {lostOld}");
+            // the r47 rules stand where the walk is short: no need, or a need later than the r47 call, gives the r47 call
+            Check(R.CallHourFor(21.0, longestH, double.NaN) == r47 && R.CallHourFor(21.0, longestH, R.NeedHourOf(lastBoardH, 100f)) == r47 &&
+                  R.CallHourFor(16.5, 0.5, R.NeedHourOf(19.4, 300f)) == R.CallHourOf(16.5, 0.5), "PS-NIGHT",
+                  "a short walk keeps the r47 call (the on-duty rules and a near line unchanged)");
+            Check(R.CallHourFor(21.0, longestH, 5.0) == 21.0 - R.MaxWalkCallLeadHours && double.IsNaN(R.NeedHourOf(22.0, float.NaN)) &&
+                  double.IsNaN(R.NeedHourOf(22.0, -1f)), "PS-NIGHT", $"the call is never earlier than {R.MaxWalkCallLeadHours} h before the closing; a bad walk gives no need");
+            // the reach at the cap per measured lift (LastBoard from the r49 [call] line)
+            var reach = new System.Text.StringBuilder();
+            foreach ((string name, double lb) in new[] { ("410211 Lift 4", lastBoardH), ("116115", 23.0 + 2.0 / 60.0), ("137663", 22.0 + 16.0 / 60.0),
+                                                         ("Gully Express", 24.0 - longestH) })
+            {
+                double hours = lb - R.ReadySlackHours - R.TripAllowanceHours - (21.0 - R.MaxWalkCallLeadHours);
+                float m = (float)(hours * fph / SkiLiftDayRules.FramesPerSecond * SkiLiftDayRules.WalkMps);
+                reach.Append($" | {name}: LastBoard {lb:0.00} h, reach {m:0} m");
+                if (name.StartsWith("410211"))
+                    Check(m >= 2000f, "PS-NIGHT", $"at the {R.MaxWalkCallLeadHours} h cap a Lift 4 patroller reaches a line {m:0} m from its target");
+            }
+            double dayShare = OnDutyShare(call, 0.0);
+            Check(dayShare > 0.5, "PS-NIGHT", $"Lift 4's call {call:0.00} h finds {dayShare:P0} of the day shift on duty (on duty first, r47)");
+            Report.Add($"PS-NIGHT reach (r54): measured walk 5.2 h = {measuredM:0} m; r47 call {r47:0.00} h -> ready {H(oldReady):0.00} h (Lost); " +
+                       $"r54 Lift 4 call {call:0.00} h -> in line {H(ready):0.00} h; walks 0-2,000 m x trips 0-{R.TripAllowanceHours} h: lost {lostNew} " +
+                       $"of {walks} (r47 {lostOld}); day shift on duty at the call {dayShare:P0}; reach at the {R.MaxWalkCallLeadHours} h cap{reach}");
+            // the day close (16:30): Lift 4's far line calls at
+            double dayLb = 16.5 + R.LapEndHours - ride4 / fph;
+            double dayCall = R.CallHourFor(16.5, longestH, R.NeedHourOf(dayLb, measuredM));
+            Report.Add($"PS-NIGHT reach, day close 16:30: Lift 4 with the 5.2 h walk calls at {dayCall:0.00} h (r47 {R.CallHourOf(16.5, longestH):0.00} h)");
+            // nearest home first (HomeRank): homes 1,800 / 250 / 900 / 4,000 m and one without a place; 3 jobs: 250, 900, 1,800 m
+            var picked = new List<int>();
+            var scratch = new List<int>();
+            R.Roster(new List<uint>(), new List<int>(), new List<uint> { R.HomeRank(1800f), R.HomeRank(250f), R.HomeRank(900f), R.HomeRank(4000f), R.HomeRank(float.NaN) },
+                     new List<int> { 10, 11, 12, 13, 14 }, 3, picked, scratch);
+            Check(picked.Count == 3 && picked[0] == 1 && picked[1] == 2 && picked[2] == 0 && R.HomeRank(float.NaN) == uint.MaxValue, "PS-NIGHT",
+                  $"called in nearest home first (got {string.Join(",", picked)})");
+            // the [patroller] line's trip reading
+            Check(R.TripDropped(true, false, 0, 2) && !R.TripDropped(false, false, 0, 2) && !R.TripDropped(true, true, 0, 2) &&
+                  !R.TripDropped(true, false, 1, 2) && !R.TripDropped(true, false, 0, 1), "PS-NIGHT",
+                  "a trip counts as dropped only at home, never left, none queued, 2 passes after the send (each condition alone)");
+            Check(R.ModeText(R.TripMode.None) == "not seen" && R.ModeText(R.TripMode.Car | R.TripMode.Walk) == "walk, car" &&
+                  R.ModeText(R.TripMode.Home | R.TripMode.Transit) == "at home, transit", "PS-NIGHT", "the [patroller] line names the modes seen");
         }
 
         /// <summary>Vanilla's share of one shift's workers on duty at <paramref name="hour"/> (WorkerSystem.GetTimeToWork / IsTimeToWork,
@@ -1047,6 +1166,17 @@ namespace LiftBatch
                       !reset.Contains("FindPrefabEntity("), "PS-SRC",
                       "bridge looks reset names no prefab a PLAYER world may lack (spray removed in r21, slot 13)");
             }
+            // r54: the car through vanilla's reserve queue (one Enqueue, the writers completed first); the late take refused before any seat;
+            // the pick read again at its lift's call
+            Check(s.Contains("m_Behavior.GetCarReserveQueue(out Unity.Jobs.JobHandle deps);") && s.Contains("deps.Complete();") &&
+                  Regex.Matches(s, @"\.Enqueue\(").Count == 1, "PS-SRC", "r54: the car reservation goes through vanilla's queue, one Enqueue");
+            string takeSrc = patrolRider == null ? null : Body(File.ReadAllText(patrolRider), "internal bool TakePatroller(", "/// <summary>");
+            Check(takeSrc != null && takeSrc.Contains("if (SkiLiftDayRules.AtOrAfter(inLine, lastBoard))") &&
+                  takeSrc.IndexOf("late = true", StringComparison.Ordinal) < takeSrc.IndexOf("AnchorAt(", StringComparison.Ordinal), "PS-SRC",
+                  "r54: a take that would stand in line at or after LastBoard is refused before it is seated");
+            string sendSrc = Body(s, "private void CallSend(", "private void SendTo(");
+            Check(sendSrc != null && sendSrc.Contains("Availability(s.Citizen, area.Carrier, out _, out _)") && sendSrc.Contains("AskCar(s.Citizen)"),
+                  "PS-SRC", "r54: each pick is read again at its lift's call; a called-in one gets the car ask first");
             BootWalkSeam();
         }
 
