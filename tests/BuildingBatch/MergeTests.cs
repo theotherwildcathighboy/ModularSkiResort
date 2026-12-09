@@ -80,8 +80,8 @@ namespace BuildingBatch
             // MF: cost parity, the research doc's examples.
             LodgeDef aFrame = lodges[0], mid = lodges[2], grand = lodges[4];
             check(MergeRules.MergeFee(aFrame.BuildCost, 0) == 40000 &&
-                  MergeRules.MonthlyFee(aFrame.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Signature, 5000)) == 3000,
-                  "MF1", "a signature as an A-frame: 40,000 once, 3,000 a month (renters pay its own upkeep)");
+                  MergeRules.MonthlyFee(aFrame.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Signature, 5000)) == 1500,
+                  "MF1", "a signature as an A-frame: 40,000 once, 1,500 a month (renters pay its own upkeep)");
             check(MergeRules.MergeFee(grand.BuildCost, 4800000) == 0 &&
                   MergeRules.MonthlyFee(grand.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Park, 240000)) == 0,
                   "MF2", "OldCastle01 as a Grand lodge: nothing once, nothing a month");
@@ -89,19 +89,19 @@ namespace BuildingBatch
                   MergeRules.MonthlyFee(mid.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Park, 12500)) == 0,
                   "MF3", "CityPark04 as a Chalet: 144,000 once, 0 a month");
             check(MergeRules.MergeFee(grand.BuildCost, 42000) == 1158000 &&
-                  MergeRules.MonthlyFee(grand.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Park, 8500)) == 11500,
-                  "MF4", "CityPark03 as a Grand lodge: 1,158,000 once, 11,500 a month");
+                  MergeRules.MonthlyFee(grand.Upkeep, MergeRules.OwnCityUpkeep(MergeRules.Kind.Park, 8500)) == 1500,
+                  "MF4", "CityPark03 as a Grand lodge: 1,158,000 once, 1,500 a month");
             check(MergeRules.OwnCityUpkeep(MergeRules.Kind.Decor, 900) == 0, "MF5", "decor costs the city nothing of its own");
             check(MergeRules.TierChangeCharge(1200000, 40000) == 1160000, "MF6", "a tier up charges the difference to what was paid");
             check(MergeRules.TierChangeCharge(40000, 1200000) == 0, "MF7", "a tier down refunds nothing");
             check(MergeRules.MergeFee(40000, -5) == 40000 && MergeRules.MonthlyFee(3000, -1) == 3000, "MF8", "negative own costs read as 0");
 
             // MJ: carried jobs.
-            check(MergeRules.TierJobs(lodges[0]) == 4 && MergeRules.TierJobs(lodges[1]) == 4 && MergeRules.TierJobs(lodges[2]) == 12 &&
-                  MergeRules.TierJobs(lodges[3]) == 8 && MergeRules.TierJobs(lodges[4]) == 18, "MJ1", "tier jobs 4, 4, 12, 8, 18");
+            check(MergeRules.TierJobs(lodges[0]) == 2 && MergeRules.TierJobs(lodges[1]) == 2 && MergeRules.TierJobs(lodges[2]) == 6 &&
+                  MergeRules.TierJobs(lodges[3]) == 4 && MergeRules.TierJobs(lodges[4]) == 10, "MJ1", "tier jobs 2, 2, 6, 4, 10");
             check(MergeRules.CarriedJobs(grand, 30) == 0, "MJ2", "OldCastle01 (30 own) as Grand carries 0");
-            check(MergeRules.CarriedJobs(aFrame, 0) == 4, "MJ3", "a signature as an A-frame carries 4");
-            check(MergeRules.CarriedJobs(mid, 5) == 7, "MJ4", "a park with 5 own jobs as a Chalet carries 7");
+            check(MergeRules.CarriedJobs(aFrame, 0) == 2, "MJ3", "a signature as an A-frame carries 2");
+            check(MergeRules.CarriedJobs(mid, 5) == 1, "MJ4", "a park with 5 own jobs as a Chalet carries 1");
             check(MergeRules.CarriedJobs(null, 0) == 0, "MJ5", "no row, no jobs");
 
             // MA: attraction.

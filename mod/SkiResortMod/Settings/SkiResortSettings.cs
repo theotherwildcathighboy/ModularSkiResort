@@ -222,7 +222,7 @@ namespace SkiResortMod.Settings
         public int LiftTicketPrice { get; set; }
 
         /// <summary>What each paying ski guest also spends at the lodge they arrive at (x the tier's SpendMultiplier), charged with the
-        /// ticket. Read live by SkiLiftTicketSystem through SkiMoneyRules.ClampLodgeSpend. 0 = off. The default is 15
+        /// ticket. Read live by SkiLiftTicketSystem through SkiMoneyRules.ClampLodgeSpend. 0 = off. The default is 30
         /// (DefaultLodgeSpendPerGuest). unit "money" as LiftTicketPrice.</summary>
         [SettingsUISlider(min = 0f, max = LodgeSpendPerGuestMax, step = LodgeSpendPerGuestStep, unit = "money")]
         [SettingsUISection(SectionMain, GroupBalance)]

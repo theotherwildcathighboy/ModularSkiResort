@@ -120,10 +120,10 @@ namespace LiftBatch
             Eq(0.25f, LiftClosedRule.NoOpenRunShare(null), W, "an untyped row's no-open-run share is 25 %");
             if (tram != null)
             {
-                // A 2,233 m tram: 11,000 + 4,500/km = 21,048.5 full. Off-season 10,524.25
+                // A 2,233 m tram: 5,500 + 2,250/km = 10,524.25 full. Off-season 5,262.125
                 float off = SkiMoneyRules.LiftRate(SkiMoneyRules.LiftUpkeepBillingOf(true, LiftClosedRule.AreaOpenForBilling(false, tram)),
                                                    2233f, tram.FixedPerMonth, tram.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(tram));
-                Check(Math.Abs(off - 10524.25f) < 0.01f, W, "tram 2,233 m off-season bill " + off + " (T137 S1: half of 21,048.5)");
+                Check(Math.Abs(off - 5262.125f) < 0.01f, W, "tram 2,233 m off-season bill " + off + " (half of 10,524.25)");
             }
             Check(LiftClosedRule.HoldsWhenClosed(null) && LiftClosedRule.ClosedForLift(true, null), W,
                   "an untyped row keeps the hold (as before)");

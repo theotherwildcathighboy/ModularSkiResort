@@ -398,10 +398,12 @@ namespace SkiResortMod.Systems
         public readonly int Capacity;            // skiers a day (ski-day capacity)
         public readonly int Seats;               // lunch seats = the lodge's VisitLocationData capacity (1.0.5): SeatsFor(Capacity)
         public readonly int PriceTolerance;      // ticket price added before the ski-day price factor falls
-        public readonly int Jobs;                // informational: the prefab's Workplace is the truth
+        public readonly int Jobs;                // running workplaces: ResortParkRulesSystem writes them to the prefab's WorkplaceData at every load
         public readonly int SignJobs;            // jobs the linked Welcome Sign carries for a roadless row (MountainJobsSystem)
         public readonly int BuildCost;           // informational: PlaceableObject.m_ConstructionCost
-        public readonly int Upkeep;              // informational: ServiceConsumption.m_Upkeep
+        public readonly int Upkeep;              // running upkeep a month: ResortParkRulesSystem writes it to the prefab's ServiceUpkeepData at every load
+        public readonly int PrefabJobs;          // the shipped prefab file's Workplace.m_Workplaces (CT-12). Jobs replaces it in game
+        public readonly int PrefabUpkeep;        // the shipped prefab file's ServiceConsumption.m_Upkeep (CT-12). Upkeep replaces it in game
         public readonly bool ForbidMultiple;     // ServiceUpgrade.m_ForbidMultiple (engine-validated per prefab per owner). False on every lodge tier
         public readonly bool Luxury;             // the luxury tiers (summit, grand): a LABEL for the tip's price-tolerance line and the logs. NO count limit
                                                  // (any number per ski area. The 24-point extras cap of the ladder is the only limiter)
@@ -411,9 +413,12 @@ namespace SkiResortMod.Systems
 
         public LodgeDef(int index, string id, string prefab, string buildItemId, double b, double e, double mu, double muSummit,
                         int capacity, int priceTolerance, int jobs, int buildCost, int upkeep, bool forbidMultiple,
-                        bool luxury, float spendMultiplier, LodgeRoadRule roadRule, bool expected, int signJobs = 0)
+                        bool luxury, float spendMultiplier, LodgeRoadRule roadRule, bool expected, int signJobs = 0, int prefabJobs = -1,
+                        int prefabUpkeep = -1)
         {
             Index = index;
+            PrefabJobs = prefabJobs < 0 ? jobs : prefabJobs;
+            PrefabUpkeep = prefabUpkeep < 0 ? upkeep : prefabUpkeep;
             SignJobs = signJobs;
             Id = id;
             Prefab = prefab;
@@ -663,8 +668,9 @@ namespace SkiResortMod.Systems
             public const float AimHeightM = 8.0f;          // tower head: axle 7.04, comm 8.15
             public const float ServeRadiusM = 150f;
             public const float TopMarginM = 15f;
-            public const float FixedPerMonth = 2500f;
-            public const float PerKmPerMonth = 1000f;
+            // Lift running costs sit at vanilla transit scale (about 3,700 a month per bus, 5,200 per tram): a 1 km detachable bills 3,500.
+            public const float FixedPerMonth = 1250f;
+            public const float PerKmPerMonth = 500f;
             public const double ScoreValue = 6.0;
             public const string BuildItemId = "lift";
             public const bool CloseElectricityView = true;
@@ -717,9 +723,10 @@ namespace SkiResortMod.Systems
         /// <summary>The "Lodge spend per guest" option (SkiMoneyRules aliases these).</summary>
         public static class LodgeSpend
         {
-            // Default 15 / 23 / 45 per paying guest at the A-frame and hut / the chalet / the summit and grand lodges (x1 / x1.5 / x3). 0
-            // turns it off.
-            public const int Default = 15, Max = 50, Step = 5;
+            // Default 30 / 45 / 90 per paying guest at the A-frame and hut / the chalet / the summit and grand lodges (x1 / x1.5 / x3). 0
+            // turns it off. At a typical arrival mix (x1.7) that is about half the ticket, the share food, rental and shops add to lift
+            // tickets at real resorts.
+            public const int Default = 30, Max = 50, Step = 5;
         }
 
         /// <summary>The approach pin ceiling is max(this, HangM + ApproachPinHangMarginM).</summary>
@@ -875,7 +882,7 @@ namespace SkiResortMod.Systems
                         AimHeightM = 9.0f,                                              // SkiLiftTowerDQ10O.manifest.json catalog_handoff.AimHeightM
                         SpacingM = 22.5f, DesignSpacingM = 30f,                         // rides ≈ 31 m. Design 30 m
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
-                        FixedPerMonth = 5000f, PerKmPerMonth = 2000f, LineBuildPer8m = 120, ElevationCostPer10m = 10,
+                        FixedPerMonth = 2500f, PerKmPerMonth = 1000f, LineBuildPer8m = 120, ElevationCostPer10m = 10,
                         StationCostBase = 125000, StationCostTop = 65000, ScoreValue = 15.0, SummerShare = 0.25,
                         Envelope = new LiftEnvelope(90f, 0.9f, 0.025f, 0.025f, 3.8f, 11f),   // max 11: DQ20 Hold E 10.52 (art-601)
                         CloseElectricityView = true, LineExpected = true,
@@ -899,7 +906,7 @@ namespace SkiResortMod.Systems
                         AimHeightM = 11.0f,                                            // axle 10 / comm 11.2
                         SpacingM = 40f, DesignSpacingM = 60f,                           // rides ≈ 60 m. Design 60 m. SpacingM mirrors SkiGondolaHV m_Spacing (140 m edges spawn 3 cabins, not 2)
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
-                        FixedPerMonth = 8000f, PerKmPerMonth = 3000f, LineBuildPer8m = 175, ElevationCostPer10m = 15,
+                        FixedPerMonth = 4000f, PerKmPerMonth = 1500f, LineBuildPer8m = 175, ElevationCostPer10m = 15,
                         StationCostBase = 190000, StationCostTop = 110000, ScoreValue = 25.0, SummerShare = 0.25,
                         Envelope = new LiftEnvelope(250f, 1.2f, 0.025f, 0.025f, 4f, 28f),
                         CloseElectricityView = true, LineExpected = true,
@@ -923,7 +930,7 @@ namespace SkiResortMod.Systems
                         AimHeightM = 26.25f,                                            // lattice-towers §15.1
                         SpacingM = 0f, DesignSpacingM = 0f,                             // 2 cabins hosted on the base station
                         ServeRule = ServeRuleKind.TerminalsOnly, ServeRadiusM = 300f, TopMarginM = 15f,
-                        FixedPerMonth = 11000f, PerKmPerMonth = 4500f, LineBuildPer8m = 270, ElevationCostPer10m = 25,
+                        FixedPerMonth = 5500f, PerKmPerMonth = 2250f, LineBuildPer8m = 270, ElevationCostPer10m = 25,
                         StationCostBase = 300000, StationCostTop = 190000, ScoreValue = 30.0, SummerShare = 1.0,
                         Envelope = new LiftEnvelope(1000f, 2.5f, 0.04f, 0.04f, 11.75f, 30f),
                         CloseElectricityView = true, LineExpected = true,
@@ -969,29 +976,36 @@ namespace SkiResortMod.Systems
                             new float3(-5.50f, 16.00f, -5.50f), new float3(5.50f, 16.00f, -5.50f), false, 0f, 16.00f, 12f, nan),
                 };
 
-                // Lodge ladder. Jobs / BuildCost / Upkeep are informational (the prefab is the truth, and CT-12 compares an expected row).
-                // Every row is top-level (BuildCost = PlaceableObject.m_ConstructionCost). The hut, the summit lodge and both patrol huts
-                // demand nothing: jobs 0 = no Workplace. Their jobs (hut 4, summit 8, patrol 2 + 2) are signJobs. The WorkProvider of the
-                // linked Welcome Sign carries them (MountainJobsSystem, staff ride up).
+                // Lodge ladder. Jobs and Upkeep are the running numbers: ResortParkRulesSystem writes them over the prefab's at every load,
+                // so a save keeps its lodges and bills these. prefabJobs / prefabUpkeep are the shipped files (CT-12). Each lodge costs about
+                // what a vanilla leisure park of its pull costs (balance-pass anchors): A-frame and hut ~ CCP4_Park04 (3,500 + 2 jobs), the
+                // chalet ~ CCP4_Park01 (6,000 + 5), the summit restaurant ~ ParkRestaurant02 (16.4k all in), the Grand = CCP4_Park03
+                // (10,000 + 10, attraction 40 = its base score). Every row is top-level (BuildCost = PlaceableObject.m_ConstructionCost). The
+                // hut, the summit lodge and both patrol huts demand nothing: jobs 0 = no Workplace. Their jobs (hut 2, summit 4, patrol
+                // 2 + 2) are signJobs. The WorkProvider of the linked Welcome Sign carries them (MountainJobsSystem, staff ride up).
                 lodges = new[]
                 {
-                    // The A-frame = SkiAFrameDayLodge.Prefab (m_UpgradeCost 40000, m_Upkeep 3000, m_Workplaces 4, ForbidMultiple false). Jobs 4
-                    // (vanilla leisure parks of attraction 30-40 carry 2-10 jobs).
+                    // The A-frame = SkiAFrameDayLodge.Prefab (m_UpgradeCost 40000, m_Upkeep 3000, m_Workplaces 4, ForbidMultiple false).
                     new LodgeDef(0, "aFrame", Names.LodgeAFrame, "lodge", b: 20, e: 4, mu: 0.5, muSummit: 0.5, capacity: 360,
-                                 priceTolerance: 0, jobs: 4, buildCost: 40000, upkeep: 3000, forbidMultiple: false,
-                                 luxury: false, spendMultiplier: 1.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true),
+                                 priceTolerance: 0, jobs: 2, buildCost: 40000, upkeep: 1500, forbidMultiple: false,
+                                 luxury: false, spendMultiplier: 1.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
+                                 prefabJobs: 4, prefabUpkeep: 3000),
                     new LodgeDef(1, "hut", Names.LodgeHut, "lodgeHut", b: 16, e: 4, mu: 0.5, muSummit: 0.75, capacity: 200,
-                                 priceTolerance: 0, jobs: 0, buildCost: 50000, upkeep: 3000, forbidMultiple: false,
-                                 luxury: false, spendMultiplier: 1.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 4),
+                                 priceTolerance: 0, jobs: 0, buildCost: 50000, upkeep: 1500, forbidMultiple: false,
+                                 luxury: false, spendMultiplier: 1.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 2,
+                                 prefabUpkeep: 3000),
                     new LodgeDef(2, "mid", Names.LodgeMid, "lodgeMid", b: 30, e: 8, mu: 0.5, muSummit: 0.5, capacity: 720,
-                                 priceTolerance: 20, jobs: 12, buildCost: 200000, upkeep: 8000, forbidMultiple: false,
-                                 luxury: false, spendMultiplier: 1.5f, roadRule: LodgeRoadRule.RoadOptional, expected: true),
+                                 priceTolerance: 20, jobs: 6, buildCost: 200000, upkeep: 4000, forbidMultiple: false,
+                                 luxury: false, spendMultiplier: 1.5f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
+                                 prefabJobs: 12, prefabUpkeep: 8000),
                     new LodgeDef(3, "summit", Names.LodgeSummit, "lodgeSummit", b: 40, e: 12, mu: 0.5, muSummit: 1.0, capacity: 480,
-                                 priceTolerance: 40, jobs: 0, buildCost: 1500000, upkeep: 18000, forbidMultiple: false,
-                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 8),
+                                 priceTolerance: 40, jobs: 0, buildCost: 1500000, upkeep: 8000, forbidMultiple: false,
+                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.Mountain, expected: true, signJobs: 4,
+                                 prefabUpkeep: 18000),
                     new LodgeDef(4, "grand", Names.LodgeGrand, "lodgeGrand", b: 40, e: 12, mu: 0.6, muSummit: 0.6, capacity: 1080,
-                                 priceTolerance: 40, jobs: 18, buildCost: 1200000, upkeep: 20000, forbidMultiple: false,
-                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true),
+                                 priceTolerance: 40, jobs: 10, buildCost: 1200000, upkeep: 10000, forbidMultiple: false,
+                                 luxury: true, spendMultiplier: 3.0f, roadRule: LodgeRoadRule.RoadOptional, expected: true,
+                                 prefabJobs: 18, prefabUpkeep: 20000),
                 };
 
                 // The bus depot = SkiBusDepot.Prefab: a Base road row, jobs 0, upkeep 2,000, a 2 x 1 lot on mesh SkiBusDepotA.

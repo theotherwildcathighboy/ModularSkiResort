@@ -85,7 +85,7 @@ namespace SkiResortMod.Systems
             return share * full;
         }
 
-        public const int LodgeSpendDefault = SkiCatalog.LodgeSpend.Default; // 15
+        public const int LodgeSpendDefault = SkiCatalog.LodgeSpend.Default; // 30
         public const int LodgeSpendMax = SkiCatalog.LodgeSpend.Max;
         public const int LodgeSpendStep = SkiCatalog.LodgeSpend.Step;
 

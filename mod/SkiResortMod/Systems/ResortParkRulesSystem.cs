@@ -27,6 +27,13 @@
 //     GetArchetypeComponents, saved as IEmptySerializable) removed from placed depots by the pass, so the leisure target query, city
 //     leisure statistics and leisure district updates skip them. Nothing re-adds the tag at load (RequiredComponentSystem's re-add query
 //     m_LeisureQuery needs CompanyData). LocationVisitor stays (Park adds it too; vanilla empties it as visitors leave).
+//  P5 lodge running costs: each lodge prefab entity's money upkeep and workplaces are set to its SkiCatalog row (LodgeDef.Upkeep / Jobs)
+//     at every Game load, so a released save keeps its buildings and bills the catalog. Decompile 1.6.0f1 for P5: the budget and the upkeep payment read the
+//     prefab's ServiceUpkeepData buffer on every update (CityServiceBudgetSystem.cs:392-397, CityServiceUpkeepSystem.cs:140 and :268),
+//     which BuildingInitializeSystem.cs:1166-1192 filled from ServiceConsumption.m_Upkeep; the building panel and the build tooltip read
+//     the same buffer. OffSeasonStaffSystem takes a lodge's full staff from WorkplaceData.m_MaxWorkers on every poll and MountainJobs
+//     reads it for an off-road lodge, so placed lodges follow and the game's tick lays the surplus off. A new lodge starts at the row
+//     (CityServiceWorkplaceInitializeSystem.cs:98-102). The shipped prefab files keep their numbers (LodgeDef.PrefabUpkeep / PrefabJobs).
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
@@ -61,7 +68,7 @@ namespace SkiResortMod.Systems
 
         // Counts for the DUMP / the first-pass line (this load).
         private int m_Passes, m_Buildings, m_Refilled, m_FactorsReset, m_LowMaintCleared, m_VisitorRemoved, m_CapacityRemoved, m_SeatsSet,
-            m_DepotLeisureDataRemoved, m_DepotLeisureTagRemoved;
+            m_DepotLeisureDataRemoved, m_DepotLeisureTagRemoved, m_CostsSet;
 
         public override int GetUpdateInterval(SystemUpdatePhase phase) => 262144 / Game.Simulation.ParkAISystem.kUpdatesPerDay;
 
@@ -95,7 +102,7 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             m_Disabled = m_ErrorLogged = m_FirstPassLogged = false;
             m_Passes = m_Buildings = m_Refilled = m_FactorsReset = m_LowMaintCleared = m_VisitorRemoved = m_CapacityRemoved = m_SeatsSet = 0;
-            m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = 0;
+            m_DepotLeisureDataRemoved = m_DepotLeisureTagRemoved = m_CostsSet = 0;
             m_OurPrefabs.Clear();
             m_DepotPrefabs.Clear();
             if (!m_Armed)
@@ -160,9 +167,56 @@ namespace SkiResortMod.Systems
                     m_DepotLeisureDataRemoved++;
                 }
             }
+            string costs = WriteRunningCosts();
             Mod.Log.Info($"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
                          $"full (factor 1, no Low maintenance icon, no van), no visitor icons, lodge capacity = lunch seats ({m_SeatsSet} set:{seatsLine}), " +
-                         $"no visitor capacity on the others ({m_CapacityRemoved} capacities removed); bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed)");
+                         $"no visitor capacity on the others ({m_CapacityRemoved} capacities removed); bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed); " +
+                         $"lodge running costs ({m_CostsSet} set:{costs})");
+        }
+
+        /// <summary>P5: each lodge prefab's money upkeep and workplaces become its catalog row (LodgeDef.Upkeep / Jobs). A prefab without
+        /// a Workplace stays without one: its jobs ride on the sign (SignJobs).</summary>
+        private string WriteRunningCosts()
+        {
+            var line = new System.Text.StringBuilder();
+            for (int i = 0; i < SkiCatalog.Lodges.Count; i++)
+            {
+                LodgeDef d = SkiCatalog.Lodges[i];
+                Entity prefab = m_PrefabCatalog.EntityOf(d.Prefab);
+                if (prefab == Entity.Null)
+                    continue;
+                int upkeepWas = -1, jobsWas = -1;
+                if (EntityManager.TryGetBuffer(prefab, isReadOnly: false, out DynamicBuffer<ServiceUpkeepData> upkeeps))
+                {
+                    for (int k = 0; k < upkeeps.Length; k++)
+                    {
+                        ServiceUpkeepData u = upkeeps[k];
+                        if (u.m_Upkeep.m_Resource != Game.Economy.Resource.Money)
+                            continue;
+                        upkeepWas = u.m_Upkeep.m_Amount;
+                        u.m_Upkeep.m_Amount = d.Upkeep;
+                        upkeeps[k] = u;
+                        break;
+                    }
+                }
+                if (upkeepWas >= 0 && EntityManager.TryGetComponent(prefab, out ConsumptionData consumption))
+                {
+                    consumption.m_Upkeep = d.Upkeep;   // the editor's and the dev panel's readers
+                    EntityManager.SetComponentData(prefab, consumption);
+                }
+                if (d.Jobs > 0 && EntityManager.TryGetComponent(prefab, out WorkplaceData workplace))
+                {
+                    jobsWas = workplace.m_MaxWorkers;
+                    workplace.m_MaxWorkers = d.Jobs;
+                    EntityManager.SetComponentData(prefab, workplace);
+                }
+                if (upkeepWas < 0 && jobsWas < 0)
+                    continue;
+                m_CostsSet++;
+                line.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas < 0 ? "none" : upkeepWas + " -> " + d.Upkeep)
+                    .Append(", jobs ").Append(jobsWas < 0 ? "on the sign" : jobsWas + " -> " + d.Jobs).Append(';');
+            }
+            return line.ToString();
         }
 
         protected override void OnUpdate()
@@ -281,7 +335,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>DUMP line (Ctrl+Alt+G and the bridge).</summary>
         internal void AppendDump(System.Text.StringBuilder sb) => sb.Append("  ").Append(
-            $"ParkRules: armed {m_Armed}, disabled {m_Disabled}, prefabs {m_OurPrefabs.Count} (seats set {m_SeatsSet}, capacity removed {m_CapacityRemoved}), passes " +
+            $"ParkRules: armed {m_Armed}, disabled {m_Disabled}, prefabs {m_OurPrefabs.Count} (seats set {m_SeatsSet}, capacity removed {m_CapacityRemoved}, lodge costs set {m_CostsSet}), passes " +
             $"{m_Passes}, buildings {m_Buildings}; refilled {m_Refilled}, factor reset {m_FactorsReset}, Low maintenance cleared " +
             $"{m_LowMaintCleared}, visitor component removed {m_VisitorRemoved}, depot leisure data/tag removed {m_DepotLeisureDataRemoved}/" +
             $"{m_DepotLeisureTagRemoved}").Append('\n');
