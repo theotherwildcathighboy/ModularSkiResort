@@ -21,6 +21,8 @@
 //   end      EndRoute: ski off the top, back into the base's line, another lift's line, home, or a release (not a day rider).
 //   off      Gate: off (the Options switch, or an exception) ends every lunch, holds no memo and decides nothing (T350-OFF pattern).
 //   buffer   LunchBufferRule.Classify: one rule per LocationVisitor entry of our lodges (design section 5.1).
+//   tally    r52 LunchWindowTally (diagnostics only): the day skiers in custody while lunch could start, the lunch rate's denominator
+//            in the hourly "Riders [day]" line and the rider read (LiftBatch LU-16).
 // Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
 
 using System.Collections.Generic;
@@ -488,6 +490,58 @@ namespace SkiResortMod.Systems
 
         /// <summary>A party memo is kept only while the feature is on.</summary>
         public static bool KeepMemo(bool on, bool failed) => MayDecide(on, failed);
+
+        /// <summary>r52: a lunch decision can be asked at this minute of the day (HungryFromMinute to LastStartMinute, 11:15-13:45).</summary>
+        public static bool InAskWindow(int minuteOfDay) => minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute;
+    }
+
+    /// <summary>r52 (diagnostics only): the day skiers that were in custody while lunch could start today, the denominator of the lunch
+    /// rate. The r45 check read 28 lunches on the hill against 737 lodge spenders (3.8 %), but most of those guests were tourist outings
+    /// that never ski in custody, and two thirds of the custody skiers came after 13:45 (night skiing). The skiers in custody at the
+    /// first pass inside the window (11:15-13:45) plus the skiers taken in until the window closes are the skiers that could lunch.
+    /// The caller passes its load's intercept counter (it starts at 0 at a load, and so does a new tally).</summary>
+    public struct LunchWindowTally
+    {
+        public int Day;         // the hash day of the tally
+        public bool Seen;       // the window was open at one pass today
+        public int AtOpen;      // day skiers in custody at the first pass inside the window
+        public int TakenBase;   // the intercept counter at that pass
+        public int Taken;       // day skiers taken in from that pass to the window's close
+
+        /// <summary>A tally that has seen no day yet (also after a load).</summary>
+        public static LunchWindowTally None => new LunchWindowTally { Day = int.MinValue };
+
+        /// <summary>The day skiers in custody while lunch could start today.</summary>
+        public int Skiers => AtOpen + Taken;
+
+        /// <summary>One pass at <paramref name="minuteOfDay"/> of hash day <paramref name="day"/>, the intercept counter at
+        /// <paramref name="intercepted"/>. A new day starts an empty tally. True when this pass is the first inside the window today: the
+        /// caller then calls Open with the day skiers in custody now (one count a day, not one each pass).</summary>
+        public bool Tick(int day, int minuteOfDay, int intercepted)
+        {
+            if (day != Day)
+            {
+                Day = day;
+                Seen = false;
+                AtOpen = TakenBase = Taken = 0;
+            }
+            if (!SkiLunchRules.InAskWindow(minuteOfDay))
+                return false;
+            if (!Seen)
+                return true;
+            Taken = math.max(0, intercepted - TakenBase);
+            return false;
+        }
+
+        /// <summary>The first pass inside the window today: <paramref name="custody"/> day skiers in custody, the intercept counter at
+        /// <paramref name="intercepted"/>.</summary>
+        public void Open(int custody, int intercepted)
+        {
+            Seen = true;
+            AtOpen = math.max(0, custody);
+            TakenBase = intercepted;
+            Taken = 0;
+        }
     }
 
     /// <summary>The lunch job's rule per LocationVisitor entry of our lodges (design section 5.1). SkiDayLunchShareSystem is the only writer of

@@ -708,6 +708,22 @@ namespace ResortBatch
             check(SkiMoneyRules.LodgeSpendOf(SkiMoneyRules.LodgeSpendMax, 3.0f, SkiMoneyRules.TicketPriceMax) == 424, w, "LodgeSpendOf(100, x3, 200) = 424");
             check(SkiLunchRules.LunchWindowOpen(0) && SkiLunchRules.LunchWindowOpen(13 * 60 + 45) && !SkiLunchRules.LunchWindowOpen(13 * 60 + 46), w,
                   "the lunch window is open up to 13:45 (SkiLunchRules.LastStartMinute), closed from 13:46");
+            // r52 (the r45 check read 28 hill lunches against 737 lodge spenders): the ticket dump splits the guests still owed at the
+            // window's close into tourists on an outing (never in lift custody) and the others. A hill lunch takes a non-outing guest first.
+            check(SkiMoneyRules.OutingsOwedAfterHillLunch(5, 3) == 3 && SkiMoneyRules.OutingsOwedAfterHillLunch(4, 3) == 3 &&
+                  SkiMoneyRules.OutingsOwedAfterHillLunch(3, 3) == 2 && SkiMoneyRules.OutingsOwedAfterHillLunch(1, 1) == 0 &&
+                  SkiMoneyRules.OutingsOwedAfterHillLunch(2, 0) == 0, w, "a hill lunch takes a guest not on an outing first (5/3 -> 3, 3/3 -> 2)");
+            check(SkiMoneyRules.OutingsOwedAfterHillLunch(0, 2) == 0 && SkiMoneyRules.OutingsOwedAfterHillLunch(3, -1) == 0, w,
+                  "outings owed stay in 0 .. owed - 1 (nothing owed, a negative count)");
+            // one household the way SkiLiftTicketSystem.Lunch.cs books it: 2 skiers + a 3-person outing owe 5; both skiers lunch on the hill
+            int owed = 5, outings = 3;
+            for (int i = 0; i < 2; i++)
+            {
+                outings = SkiMoneyRules.OutingsOwedAfterHillLunch(owed, outings);
+                owed--;
+            }
+            check(owed == 3 && outings == 3, w, "2 hill lunches of a household owing 5 (3 on an outing): the 3 outing guests are swept, " +
+                  $"owed {owed}, outings {outings}");
         }
 
         private static void SpendOf(Func<bool, string, string, bool> check, string w, int setting, float multiplier, int expected)

@@ -24,6 +24,8 @@
 //        lunch break is off (1.0.5 boarding), asked at this arrival, lunched today, a non-taker, or AskHoldFrames after it was ready.
 // - LU-15 NotTooLate / LateStayMinutes (r14/lunch3, test slot 8): no lunch over LateMinutes after the hungry minute; a late lunch ends
 //        with its slot (hungry minute + stay), at least LateStayMinMinutes.
+// - LU-16 LunchWindowTally (r52, diagnostics): the day skiers in custody while lunch could start (custody at the first pass after
+//        11:15 + taken in by 13:45); frozen after 13:45, empty on a new day, never negative.
 
 using System;
 using System.Collections.Generic;
@@ -54,7 +56,35 @@ namespace LiftBatch
             Lu13BySeats();
             Lu14HoldForAsk();
             Lu15Late();
+            Lu16Window();
             s_Check = null;
+        }
+
+        /// <summary>LU-16 (r52, the r45 check: 28 lunches against 162 skiers taken in, but only about 52 of them came before 13:45): the
+        /// lunch window tally counts the day skiers in custody at the first pass after 11:15 once, adds the skiers taken in until 13:45,
+        /// freezes after 13:45 and starts empty on a new day.</summary>
+        private static void Lu16Window()
+        {
+            const string W = "lunch/LU-16";
+            const int day = 42;
+            LunchWindowTally t = LunchWindowTally.None;
+            s_Check(t.Skiers == 0 && !t.Seen, W, "a new tally is empty");
+            s_Check(!t.Tick(day, 9 * 60, 20) && !t.Tick(day, SkiLunchRules.HungryFromMinute - 1, 25) && !t.Seen, W, "before 11:15: no open");
+            bool opens = t.Tick(day, SkiLunchRules.HungryFromMinute, 30);
+            if (opens)
+                t.Open(38, 30);
+            s_Check(opens && t.Seen && t.AtOpen == 38 && t.Taken == 0, W, "the first pass at 11:15 opens it with the custody count (38)");
+            s_Check(!t.Tick(day, 12 * 60, 40) && t.Taken == 10 && t.Skiers == 48, W, "taken in since the open: 10, skiers 48");
+            s_Check(!t.Tick(day, SkiLunchRules.LastStartMinute, 44) && t.Taken == 14, W, "13:45 still counts: 14");
+            s_Check(!t.Tick(day, SkiLunchRules.LastStartMinute + 1, 90) && !t.Tick(day, 20 * 60, 160) && t.Taken == 14 && t.Skiers == 52, W,
+                    "after 13:45 the tally freezes (afternoon and night arrivals could not lunch): 52");
+            s_Check(!t.Tick(day + 1, 8 * 60, 170) && t.Skiers == 0 && !t.Seen, W, "a new day starts empty");
+            s_Check(t.Tick(day + 1, 13 * 60, 170), W, "a load or a late first pass inside the window opens it there");
+            t.Open(-3, 170);
+            s_Check(t.AtOpen == 0 && !t.Tick(day + 1, 13 * 60 + 5, 165) && t.Taken == 0, W, "never negative (a counter below its base counts 0)");
+            s_Check(SkiLunchRules.InAskWindow(SkiLunchRules.HungryFromMinute) && SkiLunchRules.InAskWindow(SkiLunchRules.LastStartMinute) &&
+                    !SkiLunchRules.InAskWindow(SkiLunchRules.HungryFromMinute - 1) && !SkiLunchRules.InAskWindow(SkiLunchRules.LastStartMinute + 1),
+                    W, "InAskWindow = 11:15-13:45 (HoldForAsk's and LunchAskOpen's window)");
         }
 
         /// <summary>LU-15 (r14/lunch3, test slot 8: the busiest lunch hour 13:30-14:30): no lunch over LateMinutes after the hungry
