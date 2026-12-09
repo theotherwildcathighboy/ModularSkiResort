@@ -10,7 +10,7 @@
 // buffers). r41: the label material takes the render queue after the overlay curve material (the plan lines), RunLabelRules.QueueAbove,
 // so the labels draw over the lines. One INFO line per load names both queues.
 // Zoom: shown between the same camera zooms as SkiRunLabelSystem (RunLabelRules.FadeAlpha > 0) and fitted to the chord / ring they name
-// (RunLabelRules.FitScale). The rebuild waits for a visible zoom. Pod letters come from QuickRunsPlanRules.Letter (the hub's and
+// (RunLabelRules.FitScale). The rebuild waits for a visible zoom. r50: sized on the game 1.7 label curve (RunLabelRules.PlanNameScaleK). Pod letters come from QuickRunsPlanRules.Letter (the hub's and
 // tooltip's).
 // Logs: one INFO line per load, one WARN if the overlay text material is missing, a one-shot `!!!` that switches the labels off, and with
 // Options > Diagnostics > Measurement diagnostics a `[cost]` line per rebuild (ms, labels built, labels dropped by the cap).
@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         private static class Tuning
         {
             public const float LiftM = 2f;            // label height above the terrain
-            public const float ScaleK = 0.6f;         // x AreaUtils.CalculateLabelScale (districts are ~1.0)
+            public const float ScaleK = RunLabelRules.PlanNameScaleK;   // x AreaUtils.CalculateLabelScale; r50: game 1.7's curve (RunLabelRules)
             public const float FontSize = 200f;       // = SkiRunLabelSystem
             public const float SizeW = 400f, SizeH = 100f;
             public const int MaxLabels = 64;
@@ -399,6 +399,8 @@ namespace SkiResortMod.Systems
             foreach (Label label in m_Labels)
             {
                 float scale = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK;
+                if (!RunLabelRules.InLabelDistance(scale))
+                    continue;                               // r50: beyond vanilla's label distance
                 scale = RunLabelRules.FitScale(scale, label.TextWidth, label.ExtentM);
                 float y = SkiRunLabelSystem.ClearY(ref hd, label.Pos, axisX, axisY, 0.5f * label.TextWidth * scale, 0.5f * label.TextHeight * scale, Tuning.LiftM);
                 Matrix4x4 matrix = Matrix4x4.TRS(new Vector3(label.Pos.x, y, label.Pos.z), rotation, new Vector3(scale, scale, scale));

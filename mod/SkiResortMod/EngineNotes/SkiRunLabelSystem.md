@@ -95,4 +95,33 @@ than a narrow trail. Three changes:
 * The label material takes the render queue after the overlay curves (`RunLabelRules.QueueAbove`, as `ResortPlanLabelSystem` since r41).
   One more INFO line per load names both queues.
 
+## r50: the game 1.7 label curve
+
+Game 1.7 changed `AreaUtils.CalculateLabelScale` (Game.Areas/AreaUtils.cs:127-132 at 1.7.0f1, :126-129 at 1.6.4f1):
+
+* 1.6: `max(0.01, sqrt(d x 0.001))`. A name gets smaller on screen as the camera moves away.
+* 1.7: `(0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500)`. A name keeps its size on screen out to 2100 m. Then it gets
+  smaller. From 6000 m to 6500 m it shrinks to nothing.
+
+The system calls the game's function, so the names already follow the 1.7 curve. District names in 1.7 also take
+`DistrictVisibilityUtils.GetLabelScale`: 1.0 for a district of 20000 m2 or more, and 0.7 for a smaller one. They also take the player's
+name scale from the district visibility panel (0.5 to 2, default 1). `AreaBufferSystem` multiplies the label vertices by these values (:543, :576).
+At the old factor of 0.7, a run name at 1000 m would be 25 % larger than at 1.6. At 2000 m it would be 75 % larger. `RunLabelRules.NameScaleK`
+(0.56) gives the 1.6 size at `MidZoomM` (1000 m). The plan labels use `PlanNameScaleK` (0.48, was 0.6) the same way.
+
+| camera distance (m) | 250 | 500 | 1000 | 2000 | 4000 | 6000 |
+|---|---|---|---|---|---|---|
+| vanilla 1.6 label scale | 0.500 | 0.707 | 1.000 | 1.414 | 2.000 | 2.449 |
+| vanilla 1.7 label scale (a large district) | 0.336 | 0.641 | 1.252 | 2.474 | 2.596 | 2.596 |
+| run name at 1.6 (0.7) | 0.350 | 0.495 | 0.700 | 0.990 | 1.400 | 1.715 |
+| run name, 1.7 curve at 0.7 | 0.235 | 0.449 | 0.876 | 1.732 | 1.817 | 1.817 |
+| run name from r50 (0.56) | 0.188 | 0.359 | 0.701 | 1.385 | 1.454 | 1.454 |
+
+The zoom fade (`FadeAlpha`) hides the names above a camera zoom of 3000 m. So it ends before vanilla starts to shrink district names.
+The system draws no label where the vanilla scale is 0 (6500 m or more from the camera). It does not count that label as too narrow
+(`InLabelDistance`). The outline clearance (`StrokeInside`) uses the 1.7 line width of the piste map at the distance of the label.
+The r48 fit rule is unchanged: a 0.25 gap, hidden under 0.5, back from 0.6. A 1.7 name keeps its size on screen, so in a wide view
+a name needs a wider trail. Example: a text height of 20 local units. At 1000 m, the name hides on a trail under 13.8 m
+(14.5 m at 1.6). At 2000 m, the limit is 28.6 m (22.9 m at 1.6).
+
 The halo of the text is the game's overlay text shader. Its properties are not in the decompile, so the mod does not change it.

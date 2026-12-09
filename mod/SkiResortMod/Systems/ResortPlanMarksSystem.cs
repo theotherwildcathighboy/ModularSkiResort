@@ -9,6 +9,7 @@
 // complete its writers (OverlayRenderSystem.cs:603-634), as SkiStationAlignSystem does.
 // Logs (silence impossible): ARMED / NOT ARMED per load, one line when the marks show and when they hide. An exception disables the marks
 // until the next load.
+// r50 (game 1.7): the chord's width and the lot edge take the piste map's line scale (VanillaOutline); the dashes keep the marker scale.
 // Engine notes: EngineNotes/StationPlaceToolSystem.md (Plan marks outside the planner)
 
 using System;
@@ -39,6 +40,7 @@ namespace SkiResortMod.Systems
         private OverlayRenderSystem m_Overlay;
         private TerrainSystem m_TerrainSystem;
         private CameraUpdateSystem m_Camera;
+        private Unity.Entities.EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData (VanillaOutline)
         private bool m_Armed, m_Disabled, m_Shown;
 
         protected override void OnCreate()
@@ -52,6 +54,7 @@ namespace SkiResortMod.Systems
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
+            m_OutlineQuery = GetEntityQuery(Unity.Entities.ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
             Mod.Log.Info($"{nameof(ResortPlanMarksSystem)} created");
         }
 
@@ -112,7 +115,9 @@ namespace SkiResortMod.Systems
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);
             deps.Complete();
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
-            float k = PisteMapRules.WidthScale(SkiPisteMapSystem.ReadZoom(m_Camera));
+            float zoom = SkiPisteMapSystem.ReadZoom(m_Camera);
+            float k = PisteMapRules.WidthScale(zoom);                            // dashes
+            float lk = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);     // r50: line widths, as the piste map
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
             var ring = new float2(0f, 1f);
@@ -126,13 +131,13 @@ namespace SkiResortMod.Systems
                 if (!r.On)
                     c.a *= 0.4f;
                 float3 b = RunAreaEmit.Ground(ref hd, r.Bottom.xz), t = RunAreaEmit.Ground(ref hd, r.Top.xz);
-                buffer.DrawDashedLine(c, c, 0f, projected, new Line3.Segment(b, t), ChordWidthM * k, DashM * k, GapM * k, round);
+                buffer.DrawDashedLine(c, c, 0f, projected, new Line3.Segment(b, t), ChordWidthM * lk, DashM * k, GapM * k, round);
                 float lot = 2f * hds[Math.Min((int)r.TypeIndex, hds.Length - 1)];
                 var fill = new UnityEngine.Color(c.r, c.g, c.b, c.a * 0.3f);
                 if (r.BaseStation.IsNull)
-                    buffer.DrawCircle(c, fill, LotEdgeM * math.min(k, 3f), projected, ring, b, lot);
+                    buffer.DrawCircle(c, fill, LotEdgeM * math.min(lk, 3f), projected, ring, b, lot);
                 if (r.TopStation.IsNull)
-                    buffer.DrawCircle(c, fill, LotEdgeM * math.min(k, 3f), projected, ring, t, lot);
+                    buffer.DrawCircle(c, fill, LotEdgeM * math.min(lk, 3f), projected, ring, t, lot);
             }
         }
 

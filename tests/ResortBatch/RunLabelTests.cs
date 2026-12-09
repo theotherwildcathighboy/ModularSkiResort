@@ -22,6 +22,7 @@ namespace ResortBatch
             SectionF();
             SectionG();
             SectionH();
+            SectionI();
             s_Check = null;
         }
 
@@ -218,10 +219,10 @@ namespace ResortBatch
             var u = new[] { new float2(-60f, 0f), new float2(60f, 0f), new float2(60f, 200f), new float2(40f, 200f), new float2(40f, 20f), new float2(-40f, 20f), new float2(-40f, 200f), new float2(-60f, 200f) };
             Check(RunLabelRules.AcrossAt(u, new float2(0f, 4f), true, new float2(1f, 0f), out float2 um, out float uw) && Near(um.y, 10.0, 1e-3) && Near(uw, 20.0, 1e-3), W, "a U's bar: 20 m, label at 10 m");
 
-            // The stroke inside the trail: half the 3 m outline, x the piste map's zoom scale (1 to 750 m, 2 at 1500 m, capped at 6).
-            Check(Near(RunLabelRules.StrokeInsideM(500f), 1.5, 1e-4), W, "stroke inside at a close zoom = 1.5 m");
-            Check(Near(RunLabelRules.StrokeInsideM(1500f), 3.0, 1e-4), W, "stroke inside at 1500 m zoom = 3 m");
-            Check(Near(RunLabelRules.StrokeInsideM(9000f), 9.0, 1e-4), W, "stroke inside capped at 9 m");
+            // The stroke inside the trail: half the 3 m outline x the piste map's line scale (r50: the 1.7 district border's, PisteMapRules).
+            Check(Near(RunLabelRules.StrokeInside(1f), 1.5, 1e-4), W, "stroke inside at line scale 1 = 1.5 m");
+            Check(Near(RunLabelRules.StrokeInside(2f), 3.0, 1e-4), W, "stroke inside at line scale 2 = 3 m");
+            Check(RunLabelRules.StrokeInside(0f) == 0f && RunLabelRules.StrokeInside(float.NaN) == 0f, W, "no line scale: no stroke");
 
             // FitLabel: text 50 x 10 local, zoom scale 1, a 1000 m run. Needed across = 10 x 1.5 = 15 m per unit of scale.
             Check(RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 40f, 0f, false, out float s1) && s1 == 1f, W, "a 40 m trail fits the text at its zoom size");
@@ -237,12 +238,62 @@ namespace ResortBatch
             Check(!RunLabelRules.FitLabel(0f, 50f, 10f, 1000f, 40f, 0f, false, out _), W, "zoom scale 0 (beyond the label distance): hidden");
             Check(!RunLabelRules.FitLabel(float.NaN, 50f, 10f, 1000f, 40f, 0f, false, out _), W, "NaN zoom scale: hidden");
             Check(!RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 4f, 3f, false, out _), W, "outline wider than the trail: hidden");
-            // The r45 case in numbers: a wide view (zoom 1500, label about 1700 m away: zoom scale (0.03 + 1700 x 0.001222) x 0.7 = 1.475),
-            // text height 20 local, a 35 m gully. Needed across 1.475 x 20 x 1.5 = 44 m + 2 x 3 m outline > 35 m: capped to 29 / 30 = 0.967, 0.66 of the zoom size: shows.
-            // The same gully at 20 m: (20 - 6) / 30 = 0.467 = 0.32 of the zoom size: hidden.
-            float far = (0.03f + 1700f * 0.001222f) * 0.7f;
-            Check(RunLabelRules.FitLabel(far, 120f, 20f, 800f, 35f, RunLabelRules.StrokeInsideM(1500f), false, out float s8) && Near(s8, 29.0 / 30.0, 1e-4), W, "a 35 m gully in a wide view: shrunk to fit, shows");
-            Check(!RunLabelRules.FitLabel(far, 120f, 20f, 800f, 20f, RunLabelRules.StrokeInsideM(1500f), false, out _), W, "a 20 m gully in a wide view: hidden");
+            // The r45 case in numbers (r50 sizes): a wide view, label 1700 m away: zoom scale (0.03 + 1700 x 0.001222) x 0.56 = 1.180, text
+            // height 20 local, a 35 m gully. Line scale at 1700 m: 0.8 x 2.6358906 = 2.1087 (stroke inside 3.163 m). Needed across 1.18 x 20 x 1.5
+            // = 35.4 m + 2 x 3.163 m > 35 m: capped to (35 - 6.326) / 30 = 0.9558, 0.81 of the zoom size: shows. At 20 m: 0.4558 = 0.39: hidden.
+            float far = (0.03f + 1700f * 0.001222f) * 0.56f;
+            float farStroke = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(1700f));
+            Check(Near(farStroke, 3.163069, 1e-4), W, "stroke inside at 1700 m = 3.163 m");
+            Check(RunLabelRules.FitLabel(far, 120f, 20f, 800f, 35f, farStroke, false, out float s8) && Near(s8, 0.9557954, 1e-4), W, "a 35 m gully in a wide view: shrunk to fit, shows");
+            Check(!RunLabelRules.FitLabel(far, 120f, 20f, 800f, 20f, farStroke, false, out _), W, "a 20 m gully in a wide view: hidden");
+        }
+
+        /// <summary>r50 (game 1.7): the label curve, the name factors, vanilla's fade-out and r48's fit limits on the new sizes.</summary>
+        private static void SectionI()
+        {
+            const string W = "RunLabel I";
+            // Vanilla 1.7 (AreaUtils.cs:127-132): (0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500). 1.6: sqrt(d x 0.001).
+            float[] d = { 250f, 500f, 1000f, 2000f, 4000f, 6000f, 6250f, 6500f, 9000f };
+            double[] v17 = { 0.3355, 0.641, 1.252, 2.474, 2.5962, 2.5962, 1.2981, 0.0, 0.0 };
+            double[] v16 = { 0.5, 0.7071068, 1.0, 1.4142136, 2.0, 2.4494897, 2.5, 2.5495098, 3.0 };
+            for (int i = 0; i < d.Length; i++)
+            {
+                Check(Near(RunLabelRules.VanillaLabelScale(d[i]), v17[i], 1e-4), W, $"1.7 label scale at {d[i]} m = {v17[i]}");
+                Check(Near(RunLabelRules.OldLabelScale(d[i]), v16[i], 1e-4), W, $"1.6 label scale at {d[i]} m = {v16[i]}");
+            }
+            // The factors: at MidZoomM the run name is as large as at 1.6 (0.7 x 1.0), the plan label too (0.6 x 1.0). With 0.7 on the 1.7 curve
+            // it would be 0.876 (25 % larger); at 2000 m 0.56 x 2.474 = 1.385 vs 0.99 at 1.6 (1.7 names keep their size on screen).
+            Check(RunLabelRules.MidZoomM == 1000f, W, "mid zoom is 1000 m");
+            Check(Near(RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(1000f), 0.7 * RunLabelRules.OldLabelScale(1000f), 0.005), W,
+                  "a run name at 1000 m is the 1.6 size (0.56 x 1.252 = 0.701 vs 0.700)");
+            Check(Near(RunLabelRules.PlanNameScaleK * RunLabelRules.VanillaLabelScale(1000f), 0.6 * RunLabelRules.OldLabelScale(1000f), 0.005), W,
+                  "a plan label at 1000 m is the 1.6 size (0.48 x 1.252 = 0.601 vs 0.600)");
+            Check(RunLabelRules.NameScaleK < 0.7f && RunLabelRules.PlanNameScaleK < RunLabelRules.NameScaleK, W,
+                  "run names stay under a small district's 0.7, plan labels under run names");
+
+            // Vanilla's fade-out: no label where the 1.7 scale is 0, and the zoom fade ends before vanilla's starts.
+            Check(!RunLabelRules.InLabelDistance(RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(6500f)), W, "6500 m: beyond the label distance");
+            Check(!RunLabelRules.InLabelDistance(RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(8000f)), W, "8000 m: beyond the label distance");
+            Check(RunLabelRules.InLabelDistance(RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(6000f)), W, "6000 m: in the label distance");
+            Check(!RunLabelRules.InLabelDistance(float.NaN) && !RunLabelRules.InLabelDistance(float.PositiveInfinity), W, "no number: not drawn");
+            Check(RunLabelRules.ZoomHideAboveM <= RunLabelRules.LabelFadeFromM && RunLabelRules.FadeAlpha(RunLabelRules.LabelFadeFromM) == 0f, W,
+                  "the zoom fade hides the names before vanilla starts to shrink district names");
+
+            // r48's fit limit at mid zoom on the r50 sizes: 1000 m, text 20 local, natural 0.56 x 1.252 = 0.70112, stroke inside 1.5 x 1.0875
+            // = 1.63125 m. Hidden under 0.5 x natural: (across - 3.2625) / 30 < 0.35056, across < 13.78 m. At 1.6 the limit was 14.5 m (0.35 x 30 + 4).
+            float nat = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(1000f);
+            float mid = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(1000f));
+            Check(Near(mid, 1.63125, 1e-4), W, "stroke inside at 1000 m = 1.631 m");
+            Check(RunLabelRules.FitLabel(nat, 120f, 20f, 800f, 14f, mid, false, out float a) && Near(a, (14.0 - 3.2625) / 30.0, 1e-4), W, "a 14 m trail at 1000 m: name shrunk, shows");
+            Check(!RunLabelRules.FitLabel(nat, 120f, 20f, 800f, 13.5f, mid, false, out _), W, "a 13.5 m trail at 1000 m: hidden");
+            Check(RunLabelRules.FitLabel(nat, 120f, 20f, 800f, 25f, mid, false, out float full) && Near(full, nat, 1e-5), W, "a 25 m trail at 1000 m: full size (needs 24.3 m)");
+            // Wide view, 2000 m: natural 0.56 x 2.474 = 1.38544, stroke inside 1.5 x 2.6 = 3.9 m. Limit 0.69272 x 30 + 7.8 = 28.58 m (1.6: 22.85 m):
+            // the 1.7 names keep their size on screen, so a name needs a wider trail in a wide view.
+            float natFar = RunLabelRules.NameScaleK * RunLabelRules.VanillaLabelScale(2000f);
+            float wide = RunLabelRules.StrokeInside(PisteMapRules.FallbackLineScale(2000f));
+            Check(Near(wide, 3.9, 1e-4), W, "stroke inside at 2000 m = 3.9 m");
+            Check(RunLabelRules.FitLabel(natFar, 120f, 20f, 800f, 29f, wide, false, out _), W, "a 29 m trail at 2000 m: shows");
+            Check(!RunLabelRules.FitLabel(natFar, 120f, 20f, 800f, 28f, wide, false, out _), W, "a 28 m trail at 2000 m: hidden");
         }
     }
 }

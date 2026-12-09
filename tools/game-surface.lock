@@ -391,6 +391,7 @@ type Game.Prefabs.AnimationType enum c62e006f27 None=0 Idle=1 Move=2 Start=3 End
 type Game.Prefabs.AreaData struct c4cd89421d m_Archetype:EntityArchetype
 type Game.Prefabs.AreaGeometryData struct 4c997acc89 burst:r:SkiRunOutlineSystem m_Type:AreaType m_Flags:GeometryFlags m_SnapDistance:float m_MaxHeight:float m_LodBias:float
 type Game.Prefabs.AreaInitializeSystem class 6ddf022b65
+type Game.Prefabs.AreaOutlineSettingsData struct 2acdaefb9c m_OutlineWidth:float m_OutlineHeightFalloff:float m_BorderLineWidth:float m_BorderDashedLineWidth:float m_NodeCircleRadius:float m_LineScaleCurve:AnimationCurve1 m_NodeCircleBaseScale:float m_NodeCircleGrowth:float
 type Game.Prefabs.AreaPrefab class 4e1984dcc4
 type Game.Prefabs.Attraction class ff41a5a3bf
 type Game.Prefabs.AttractivenessParameterData struct c5ec827f70 m_ForestEffect:float m_ForestDistance:float m_ShoreEffect:float m_ShoreDistance:float m_HeightBonus:float3 m_AttractiveTemperature:float2 m_ExtremeTemperature:float2 m_TemperatureAffect:float2 m_RainEffectRange:float2 m_SnowEffectRange:float2 m_SnowRainExtremeAffect:float3

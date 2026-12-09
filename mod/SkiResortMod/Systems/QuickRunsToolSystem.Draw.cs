@@ -15,6 +15,9 @@
 // piste (round 2 paints it). Rings and lines are thinned to DrawSimplifyM before they are cut into pieces (a realized ring keeps a vertex
 // each meter or so for the game, and the overlay needs none of that). The piece budget is MaxPieces. An area that does not fit in the
 // budget is skipped whole and counted, and one WARN line per published plan says how many (a silent cut would show a half plan).
+// r50 (game 1.7): the plan lines (run and cat track pieces, lift chords, the marks' edges) take the piste map's line scale (VanillaOutline:
+// vanilla's 1.7 district border width at the camera zoom), so a preview reads like the map it builds. The region, its corners, the tree line
+// and the disc sizes keep the marker scale (PisteMapRules.WidthScale).
 // Engine notes: EngineNotes/QuickRunsToolSystem.md (Overlay)
 
 using System;
@@ -30,7 +33,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class QuickRunsToolSystem
     {
-        private const float RunWidthM = 3f;           // the piste map's BaseWidthM
+        private const float RunWidthM = PisteMapRules.OutlineBaseWidthM;   // the piste map's BaseWidthM (x the line scale)
         private const float OffWidthM = 1.2f;
         private const float DashM = 20f, GapM = 12f;  // the piste map's natural dash
         private const int MaxPieces = 12288;           // was 4096: a runs-first plan of 170 areas needs about 6000 thinned pieces
@@ -97,7 +100,9 @@ namespace SkiResortMod.Systems
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
             var ring = new float2(0f, 1f);
-            float k = PisteMapRules.WidthScale(SkiPisteMapSystem.ReadZoom(m_Camera));
+            float zoom = SkiPisteMapSystem.ReadZoom(m_Camera);
+            float k = PisteMapRules.WidthScale(zoom);                            // markers: discs, dashes, the region
+            float lk = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);     // r50: plan lines, as the piste map
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
 
             if (m_DrawDirty)
@@ -118,11 +123,11 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_Pieces.Count; i++)
                 {
                     Piece p = m_Pieces[i];
-                    buffer.DrawLine(p.Outline, p.Fill, p.OutlineWidth * k, projected, p.Seg, p.Width * k, round);
+                    buffer.DrawLine(p.Outline, p.Fill, p.OutlineWidth * lk, projected, p.Seg, p.Width * lk, round);
                 }
                 AutoPlanResult r = m_Published;
                 if (m_Marks.Count > 0)
-                    DrawMarks(buffer, k);
+                    DrawMarks(buffer, k, lk);
                 if (m_Phase == ToolPhase.Preview && (r.Resort == null || r.Resort.Pods.Length == 0))
                     for (int c = 0; c < r.Clusters.Count; c++)
                         buffer.DrawCircle(ClusterColor, ClusterColor, 0f, projected, ring, Ground(ref hd, r.Clusters[c].Center), 2f * ClusterPickM);
@@ -169,7 +174,7 @@ namespace SkiResortMod.Systems
             CostSample(t0);
         }
 
-        private void DrawMarks(OverlayRenderSystem.Buffer buffer, float k)
+        private void DrawMarks(OverlayRenderSystem.Buffer buffer, float k, float lk)
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var grid = OverlayRenderSystem.StyleFlags.Grid | OverlayRenderSystem.StyleFlags.Projected;
@@ -185,9 +190,9 @@ namespace SkiResortMod.Systems
                     m.Outline = Dimmed(m.Outline);
                 }
                 if (m.Dashed)
-                    buffer.DrawDashedLine(m.Outline, m.Fill, m.OutlineWidth * k, projected, new Line3.Segment(m.A, m.B), m.Size * k, LiftDashM * k, LiftGapM * k, round);
+                    buffer.DrawDashedLine(m.Outline, m.Fill, m.OutlineWidth * lk, projected, new Line3.Segment(m.A, m.B), m.Size * lk, LiftDashM * k, LiftGapM * k, round);
                 else
-                    buffer.DrawCircle(m.Outline, m.Fill, m.OutlineWidth * math.min(k, 3f), m.Grid ? grid : projected, dir, m.A, m.Size);
+                    buffer.DrawCircle(m.Outline, m.Fill, m.OutlineWidth * math.min(lk, 3f), m.Grid ? grid : projected, dir, m.A, m.Size);
             }
         }
 

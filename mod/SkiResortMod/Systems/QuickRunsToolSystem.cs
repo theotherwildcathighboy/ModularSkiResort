@@ -111,6 +111,7 @@ namespace SkiResortMod.Systems
         private NameSystem m_NameSystem;
         private ToolOutputBarrier m_Barrier;
         private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TempAreaQuery, m_TreePrefabQuery, m_RailQuery;
+        private EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData, the plan lines' width (VanillaOutline)
 
         private bool m_Armed, m_Disabled, m_ErrorLogged;
         private int m_Frame;
@@ -161,6 +162,7 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Deleted>() },
             });
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
+            m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
             // r36: rail the planner keeps clear of (AutoObstacleKind.Rail): train, tram and subway track edges, not a tram road (Road),
             // the same shape as SkiHazardSystem.Tracks' track query
             m_RailQuery = GetEntityQuery(new EntityQueryDesc
