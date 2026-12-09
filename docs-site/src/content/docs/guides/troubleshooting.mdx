@@ -11,27 +11,27 @@ Start with the hub's problem line. If the hub shows nothing, or a hub line point
 
 | Line | Cause and fix |
 |---|---|
-| *Out of range of every Welcome Sign* | Outside every sign's ski area radius (**5 km** by default, option *Ski area radius* in Options > Modular Ski Resort > Ski area balance). Unlinked runs and lifts score **0**. |
-| *No runs yet* | Draw a run inside a Welcome Sign's ski area. See [Runs and Snow](/guides/runs-and-snow/). |
-| *Runs being rated: N* | The mod rates runs one at a time. A new run adds **0** until it has a rating. A reshaped run keeps its last rating. |
+| *Out of range of every Welcome Sign* | Outside every sign's ski area radius (**5 km** by default, option *Ski area radius* in Options > Modular Ski Resort > Ski area balance). Unlinked trails and lifts score **0**. |
+| *No trails yet* | Draw a trail inside a Welcome Sign's ski area. See [Trails and Snow](/guides/runs-and-snow/). |
+| *Trails being rated: N* | The mod rates trails one at a time. A new trail adds **0** until it has a rating. A reshaped trail keeps its last rating. |
 | *Lodges in no ski area: N* / *Ski schools in no ski area: N* | Out of range of every Welcome Sign, so they add nothing (a school teaches nobody). Move them closer or place a sign. |
 | *No lodge* | Build one near the sign from the hub's Lodges family. |
 | *All lodges deactivated* / *Lodges deactivated: N* | A lodge counts only while it is active. Reactivate it in its own info panel. |
-| *Lodge or school: road required* / *Welcome Sign: road required* | The lodge or sign needs a road. An off-road A-Frame, Chalet or Grand also passes with a cat track within 25 m chained to a lodge with a road or the Ski Bus Depot ([Guest Requirements](/guides/lodges-school-patrol/#guest-requirements)). The sign's line shows only while no active lodge of the ski area has a road, because the sign then employs the hill staff. Move the sign with **Relocate** in its info panel: bulldozing it deletes every run linked to it. |
+| *Lodge or school: road required* / *Welcome Sign: road required* | The lodge or sign needs a road. An off-road A-Frame, Chalet or Grand also passes with a cat track within 25 m chained to a lodge with a road or the Ski Bus Depot ([Guest Requirements](/guides/lodges-school-patrol/#guest-requirements)). The sign's line shows only while no active lodge of the ski area has a road, because the sign then employs the hill staff. Move the sign with **Relocate** in its info panel: bulldozing it deletes every trail linked to it. |
 | *Efficiency 74 %: …* / *Welcome Sign stopped: …* | Efficiency of the sign and its lodges below **100 %** (at **0 %**: stopped). Causes: staff, power, water, sewage, garbage, budget. The largest cause is named. The tooltip lists the others. |
-| *No lift yet* / *Runs without a lift: N* | A run counts less until a running lift reaches its top: within **150 m** of the line, at most **15 m** above the top station ([Lift Service](/guides/runs-and-snow/#lift-service)). |
+| *No lift yet* / *Trails without a lift: N* | A trail counts less until a running lift reaches its top: within **150 m** of the line, at most **15 m** above the top station ([Lift Service](/guides/runs-and-snow/#lift-service)). |
 | *Lift X: no power* | Connect a low-voltage line to the base station. Upkeep is still charged. |
 | Other *Lift X* lines (*section missing*, *mixes lift types*, *rope turns N° at tower N*, *tower N's wheels cannot follow the rope*, *chairs pass N m above the ground*) | See [Lifts: Problem States](/guides/lifts/#problem-states). |
-| *Summit lodges unreached: N* | A Mountain Hut or Swanky Summit Lodge with no complete, powered lift top station within **300 m** and no lift-served run within **100 m**. It scores the plain summer share (**0.5**) instead of its higher one. See [Buildings](/reference/buildings/). |
-| *Runs that cannot be rated: N* | Outline too large, too thin, or without terrain. |
-| *Runs too flat to score: N* | Flat run adds **0**. Draw on steeper ground. |
+| *Summit lodges unreached: N* | A Mountain Hut or Swanky Summit Lodge with no complete, powered lift top station within **300 m** and no lift-served trail within **100 m**. It scores the plain summer share (**0.5**) instead of its higher one. See [Buildings](/reference/buildings/). |
+| *Trails that cannot be rated: N* | Outline too large, too thin, or without terrain. |
+| *Trails too flat to score: N* | Flat trail adds **0**. Draw on steeper ground. |
 | *Ski-day cars not arriving* | Many recent ski-day guests with a car did not reach the lodge. Fewer are sent until more arrive. When one cause stands out, the tooltip names it. Check the roads to the lodge and the traffic on them. |
 | *Lodge without parking* / *No parking: Lodge X* | No car spaces within **600 m** of the lodge (the blue ring on a selected lodge). Tourist parties from outside the city drive, and none arrive without them. Hotel guests within **900 m** walk. |
-| *Lodge is far from the runs* | Ski-day guests target lodges within **800 m** of runs or lift stations only. |
+| *Lodge is far from the trails* | Ski-day guests target lodges within **800 m** of trails or lift stations only. |
 | *Nearest guests: N* | Ski-day guests drive from homes and hotels, and few make a trip beyond about **7 km**. Build homes or hotels near the hill, or a [Ski Bus Depot](/guides/lodges-school-patrol/#ski-bus-depot) in town. |
 | *Bus depot: road required* | A depot with no road sends nobody and bills nothing. |
 | *Bus depot: no hill lodge* | A depot sends guests only while its ski area has an active hill lodge. A Mountain Hut or Swanky Summit Lodge counts. |
-| *Ski school: no green run or cat track* (European: *no green or blue run or cat track*) | Ski School adds to score only while a green run or a cat track counts (European: green or blue). With *no open*, they exist but all are closed. |
+| *Ski school: no green trail or cat track* (European: *no green or blue trail or cat track*) | Ski School adds to score only while a green trail or a cat track counts (European: green or blue). With *no open*, they exist but all are closed. |
 
 ## Log File
 
@@ -55,14 +55,14 @@ Problem reports: include the lines around any `!!!`. Where to send them: [Bug Re
 | `Lifts [state]` | Lift state change: complete, unfinished, missing a section, chairs stopped. |
 | `Towers [summary]` | One line per lift line: towers placed, the lowest clearance. Use for floating towers or a section that will not place. Needs Measurement diagnostics on. |
 | `Towers [fit]` | Tower fitting. At a load: how many lines are kept as saved. |
-| `Snow [open]` | Run opened or closed, with the snow reading. |
+| `Snow [open]` | Trail opened or closed, with the snow reading. |
 | `Snow [measure]` | Snow measurement runs, and a warning when one could not finish before a load. |
-| `Tickets [gate]` | Ticket gate open or closed, with reason (for example no open run, sign not running). |
+| `Tickets [gate]` | Ticket gate open or closed, with reason (for example no open trail, sign not running). |
 | `Tickets [first]` | The first paying guests of a ski area: guests, tickets paid, the income and the city balance. |
 | `SkiDays [idle]` | No ski area exists. Nothing is sent. |
 | `SkiDays [day]` | Tally of a closed month, one line per ski area and a total: sent, reached a lodge. |
 | `Lodge [road]` | Road edge that satisfied each lodge's access. |
-| `Catalog [rate]` | Run rated, with band. |
+| `Catalog [rate]` | Trail rated, with band. |
 | `Hub [items]` | Hub build tiles disagree with the prefabs (price drift warning). |
 | `QuickRuns [scan]` | Resort Planner scan started, done or canceled, with the region and the plan. |
 
@@ -70,12 +70,12 @@ Tickets missing from the Economy panel: check the log first, then [Economy](/gui
 
 ## Common Cases
 
-- **Run never opens.** Open requires **91 cm** of snow on **60 %** of the run and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the run's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the run higher up. Fixes: turn on the run's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Snow & season gating**. Both options are in Options > Modular Ski Resort > Snow.
+- **Trail never opens.** Open requires **91 cm** of snow on **60 %** of the trail and snow from top to bottom ([Snow Conditions](/guides/runs-and-snow/#snow-conditions)). When the trail's tooltip says the snow is too thin at the bottom, the lower end is too warm. End the trail higher up. Fixes: turn on the trail's **Snow guns** or raise *Snowmaking margin*. On a map without winter, turn off **Snow & season gating**. Both options are in Options > Modular Ski Resort > Snow.
 - **Chairs stopped.** Hub: *Lift X: chairs stopped*. The lift still counts. Log: `Lifts [state]`, `Lift [power]`.
 - **Hub button missing.** Options > Modular Ski Resort > Ski Resort hub. The hub is always in the Universal Mod Panel.
 - **DLL and UI version mismatch notice.** Reinstall the mod. Building works. Resort statistics stay hidden until both halves match.
 - **Resort Planner scan stops with an error.** The planner stays usable: change the outline and scan again. An error elsewhere in the tool turns it off until the next game load (hub: *The Resort Planner hit an error and is off until the next load*). Reload the save. Log: `QuickRuns [scan]`.
-- **Runs gone after a Welcome Sign was bulldozed.** Bulldozing a sign deletes every run linked to it, with the runs' glade trees, after a warning. Run fees are not refunded. **Relocate** in the sign's info panel moves it and keeps its runs.
+- **Trails gone after a Welcome Sign was bulldozed.** Bulldozing a sign deletes every trail linked to it, with the trails' glade trees, after a warning. Trail fees are not refunded. **Relocate** in the sign's info panel moves it and keeps its trails.
 
 ## Bug Reports
 

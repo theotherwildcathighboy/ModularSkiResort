@@ -1,11 +1,11 @@
 ---
 title: Welcome
-description: "Ski resorts: lifts that fit your terrain, runs on natural or machine-made snow, lodges, ski school and patrol, a resort planner, resort economics, and merging your own buildings."
+description: "Ski resorts: lifts that fit your terrain, trails on natural or machine-made snow, lodges, ski school and patrol, a resort planner, resort economics, and merging your own buildings."
 template: splash
 hero:
   title: Modular Ski Resort
   image:
-    alt: "Modular Ski Resort badge: a chairlift, a run and a peak with snowflakes"
+    alt: "Modular Ski Resort badge: a chairlift, a trail and a peak with snowflakes"
     file: ../../assets/resort-badge.svg
   tagline: "Build a ski resort in Cities: Skylines II."
   actions:
@@ -21,7 +21,7 @@ import ShotCarousel from '../../components/ShotCarousel.astro'
 
 <Shot src="hero.jpg" label="Two detachable chairlift base stations and the Swanky Summit Lodge on a bench above the town, with the mountain range beyond." />
 
-Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it, and natural or artificial snow will open the runs. Guests ski (simulated, not visualized, yet), buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
+Draw chairlifts, gondolas and an aerial tram up your mountain, draw trails down it, and natural or artificial snow will open the trails. Guests ski (simulated, not visualized, yet), buy tickets and lessons, and the resort draws tourists to your city. No mods required, but Anarchy and Move It are highly recommended, along with Write Everywhere.
 
 ## Features
 
@@ -30,16 +30,16 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it
     Fixed-grip and detachable chairlifts, gondolas and an aerial tram. Chairs and cabins ride the rope.
     Tower height follows the terrain and the rope sags under the carriers.
   </FeatureCard>
-  <FeatureCard title="Runs" icon="run-groomed" alt="Groomed run icon">
-    Draw a run. Its slope sets the rating, in North American or European grading. Snow comes from the game's own simulation.
-    Where it is cold enough, snow guns build a 2 m base that keeps a run open through a thaw.
+  <FeatureCard title="Trails" icon="run-groomed" alt="Groomed trail icon">
+    Draw a trail. Its slope sets the rating, in North American or European grading. Snow comes from the game's own simulation.
+    Where it is cold enough, snow guns build a 2 m base that keeps a trail open through a thaw.
   </FeatureCard>
   <FeatureCard title="Lodges, Ski School, Patrol" icon="lodge-grand" alt="Swanky Grand Lodge icon">
     Five lodges, a Ski School and two patrol buildings. The Welcome Sign starts the ski area.
     Residents and tourists ski, and a bigger resort draws more tourists to the city.
   </FeatureCard>
   <FeatureCard title="Hub" icon="glyph-history" alt="Hub History button glyph">
-    One panel with views for the attraction score, runs, lifts, guests, finances and history, plus every building tool.
+    One panel with views for the attraction score, trails, lifts, guests, finances and history, plus every building tool.
   </FeatureCard>
 </CardGrid>
 
@@ -47,12 +47,12 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it
 
 <ShotCarousel>
   <Shot src="tram.jpg" label="The aerial tram: a cabin passes the tower, with the valley and the town below." />
-  <Shot src="night-groomer.jpg" label="Night at the base: a groomer works the lit run above the Ski School." />
+  <Shot src="night-groomer.jpg" label="Night at the base: a groomer works the lit trail above the Ski School." />
   <Shot src="wide-mountains.jpg" label="Groomers spread across the slopes below the peaks, with a lift station in front." />
   <Shot src="gondola-snow.jpg" label="Gondola cabins climb past a tower in falling snow, below a rocky peak." />
   <Shot src="ski-bus-train.jpg" label="A ski bus on the valley road at night, a train passing behind it." />
   <Shot src="top-station.jpg" label="A detachable chairlift top station from below, a chair coming up the line." />
-  <Shot src="overview.jpg" label="The piste map on the mountain: the runs by difficulty and the cat tracks, with the base village at the upper left." />
+  <Shot src="overview.jpg" label="The piste map on the mountain: the trails by difficulty and the cat tracks, with the base village at the upper left." />
   <Shot src="welcome-sign.jpg" label="The Welcome Sign with the ski area's name. The name on the board needs Write Everywhere." />
   <Shot src="lift-line.jpg" label="From a top station down the lift line to the valley, the river and the town." />
   <Shot src="summer.jpg" label="Summer: the aerial tram keeps running as sightseeing, above the green valley and the town." />
@@ -71,14 +71,14 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it
 ## Compatibility
 
 - **Game version:** Cities: Skylines II 1.7.0f1
-- **Partly incompatible:** Realistic Trips. It replaces the game's own leisure and citizen-behavior systems, which ski days need. With it installed, the resort sends no skiers of its own (the hub shows a notice). Lifts, runs, snow and the buildings still work.
+- **Partly incompatible:** Realistic Trips. It replaces the game's own leisure and citizen-behavior systems, which ski days need. With it installed, the resort sends no skiers of its own (the hub shows a notice). Lifts, trails, snow and the buildings still work.
 
 ## Known Limitations
 
 - **Riders:** chairs and cabins move empty. Skiers are counted, not simulated.
 - **Chair numbers:** towers are numbered. Chairs all show the same number.
 - **Ground:** the Welcome Sign, the Bus Depot, the A-Frame and Grand lodges and the tram base level their ground, and most stations cut a level pad. The other lodges, the Ski School, both patrol buildings and the two top stations noted there keep the slope and are meant to be built into the hillside by hand. See [Ground and Slopes](/reference/buildings/#ground-and-slopes).
-- **Summer:** chairlifts and gondolas stop when no run is open. The aerial tram keeps running as sightseeing.
+- **Summer:** chairlifts and gondolas stop when no trail is open. The aerial tram keeps running as sightseeing.
 - **Power:** a lift needs a low-voltage line at its base station. The game refuses a city high-voltage line at a lift.
 - **Crossing lifts:** two lifts of the same type cannot cross. Other crossings need room from stations and towers and an angle of at least 15°. See [Lifts, Terrain](/guides/lifts/#terrain).
 - **Cat tracks and lifts:** a cat track cannot pass under a lift that is already built. Build cat tracks first.
@@ -86,8 +86,8 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it
 - **Trees:** a lift fells the trees along its whole corridor, also where the rope runs high above them.
 - **Far hills:** a hill far from the city's homes and hotels gets few ski-day guests. A [Ski Bus Depot](/guides/lodges-school-patrol/#ski-bus-depot) in town helps.
 - **Language:** English only for now.
-- **Uninstall:** first bulldoze all lifts and runs, or use **Delete all ski resort content** (Options > Modular Ski Resort > Reset), then save. Otherwise buildings and stations turn into checkered placeholder blocks. See [Uninstall](/guides/lifts/#uninstall).
-- **Resort Planner:** its Undo covers runs only. On steep ground expect mostly black runs and few greens. See [Resort Planner](/guides/runs-and-snow/#resort-planner).
+- **Uninstall:** first bulldoze all lifts and trails, or use **Delete all ski resort content** (Options > Modular Ski Resort > Reset), then save. Otherwise buildings and stations turn into checkered placeholder blocks. See [Uninstall](/guides/lifts/#uninstall).
+- **Resort Planner:** its Undo covers trails only. On steep ground expect mostly black trails and few greens. See [Resort Planner](/guides/runs-and-snow/#resort-planner).
 
 ## Rough Roadmap
 
@@ -95,7 +95,7 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it
 
 **In 1.0, the first release:**
 
-- Four lift types, drawn runs on the game's own snow, snow guns and cat tracks.
+- Four lift types, drawn trails on the game's own snow, snow guns and cat tracks.
 - Five lodges, the Ski School, two patrol buildings and the Ski Bus Depot.
 - The hub, the resort economy and the Resort Planner.
 - The [Changelog](/changelog/) has the full list.
@@ -114,7 +114,7 @@ Draw chairlifts, gondolas and an aerial tram up your mountain, draw runs down it
 - Summer activities, for example mountain biking and hiking trails.
 - More lift types, for example T-bars and eight-seat chairlifts.
 - Chair numbers, and riders on the chairs.
-- Possibly Cims that ski. The travel time down a run is not solved.
+- Possibly Cims that ski. The travel time down a trail is not solved.
 
 ## Next
 
