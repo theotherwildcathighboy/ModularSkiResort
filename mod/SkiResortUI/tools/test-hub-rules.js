@@ -396,6 +396,16 @@ function run(srcDir) {
         header.includes("todayOpen$.update(false);"), header.includes("selected && styles.headerButtonOn")],
       [true, true, true, false, true, true, true, true, true, true]);
   }
+  // T12.36 (r32) the header's map button is lit while the trail map is open: it reads trailMap.open (useTrailMapOpen), the same signal
+  // that decides its click (open or close), so a hotkey open or a close from the map itself lights or clears it too. No new binding.
+  {
+    const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
+    const mapTsx = fs.readFileSync(path.join(srcDir, "hub", "TrailMap.tsx"), "utf8");
+    eq("T12.36 the map header button is lit from trailMap.open",
+      [header.includes("tip={trailMapTip(t)} selected={mapOpen} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)}"), header.includes("const mapOpen = useTrailMapOpen();"),
+        mapTsx.includes("return !!useValue(trailMap$).open;")],
+      [true, true, true]);
+  }
   // T13 price tolerance (C# SkiDayRules.PriceFactor(price, tolerance)). ResortBatch SkiDayTests holds the C# half.
   eq("T13.1 priceFactor(price, tolerance)", [[80, 0], [80, 20], [80, 40], [200, 40], [250, 40], [0, 40], [200, 0]].map(([p, t]) => R.priceFactor(p, t)),
     [0.8, 0.9, 1, 0.4, 0.4, 1, 0.2]);
