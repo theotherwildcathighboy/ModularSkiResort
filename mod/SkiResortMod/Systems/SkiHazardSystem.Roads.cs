@@ -7,7 +7,8 @@
 //              SnowShedRules.UnderShed, the P0c band test, within BandDyM of the shed's own height); r46: an edge whose every other hit
 //              sample lies more than HazardWorldRules.BridgeClearanceM (5 m) over the terrain under it is a bridge: the slide runs under
 //              it (TerrainUtils.SampleHeight, the heightmap the game shaped; one "Hazard [bridge]" line per slide, roads + tracks + paths);
-//              any other gets
+//              r54: a bridge edge's end samples on the ground (its joints with the road on the ground) are left to the neighbor edge
+//              (HazardWorldRules.JoinsOnGround); any other gets
 //              vanilla lane wear: each car lane's LaneCondition.m_Wear goes to 10 (cars at 50 %, VehicleUtils.cs:644-648). Vanilla files a
 //              MaintenanceRequest above wear 1.0 (NetDeteriorationSystem.cs:184-194, :333-336) and its plow (a snowy road: Surface snow
 //              >= 15, BuildingUtils.cs:775-797) or road crew lowers the wear (MaintenanceVehicleAISystem.cs:1330-1356). The traffic is slowed,
@@ -25,7 +26,8 @@
 // Tracks and paths (r24): SkiHazardSystem.Tracks.cs, called from this scan (the train / tram edges, the tram lanes of a hit road edge) and
 // from RoadTick.
 // Logs: "Hazard [road]" per edge hit, spared or cleared, one line per slide's roads, one line per cut-off change; "Hazard [bridge]" one
-// line per slide (r46: the edges it ran under, roads + tracks + paths).
+// line per slide (r46: the edges it ran under, roads + tracks + paths); "Hazard [raised]" (r54) per raised road edge with debris or a
+// bridge spared at a ground joint: its heights over the terrain per sample.
 // Engine notes: EngineNotes/SkiHazardSystem.Roads.md
 
 using System.Collections.Generic;
@@ -140,17 +142,24 @@ namespace SkiResortMod.Systems
                     for (int k = 0; k < samples.Length; k++)
                         samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));
                     HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, null, out int inside, out _, out _);
-                    int underShed = 0, bridged = 0;
+                    int underShed = 0, bridged = 0, joints = 0;
                     if (inside > 0)
                     {
                         ShedsOver(edges[i], b, sheds);
                         GroundUnder(samples, ground);   // r46: a bridge sample lies more than BridgeClearanceM over the terrain
-                        HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged);
+                        HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged, out joints);
                     }
                     Entity edge = edges[i];
                     RoadEdgeFate fate = HazardWorldRules.EdgeFate(TunnelEdge(edge), inside, underShed, bridged);
                     if (fate == RoadEdgeFate.Miss)
                         continue;
+                    // r54: a raised edge (any sample more than BridgeClearanceM up) that got debris, or a bridge spared with a joint on the
+                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the corridor)
+                    if ((fate == RoadEdgeFate.Debris && HazardWorldRules.AnyRaised(samples, ground)) || (fate == RoadEdgeFate.Bridge && joints > 0))
+                        Mod.Log.Info($"Hazard [raised] edge {edge.Index}:{edge.Version} under the avalanche on \"{NameOf(trail)}\": " +
+                                     (fate == RoadEdgeFate.Debris ? "debris (a sample between its ends on the ground in the corridor)" :
+                                                                    $"spared as a bridge ({joints} end(s) on the ground at a joint, left to the neighbor edge)") +
+                                     $"; heights over the terrain {HazardWorldRules.HeightsText(samples, ground, m.Runout, m.HalfWidthM)} m");
                     if (fate == RoadEdgeFate.Bridge)
                     {
                         m_RoadsBridge++;

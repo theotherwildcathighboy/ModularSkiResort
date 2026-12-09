@@ -31,6 +31,15 @@
 //            called in from home (CalledIn: at home, idle). A night close (21:00) calls at about 19:10 (20:10 before r47's CallLeadHours
 //            1.5), still after every day shift's end (15:00 to 17:00); the Welcome Sign carries day shifts only, so r20 found 0-3 of 30-50
 //            staff on duty and swept nothing on those nights. A day close (16:30) now calls while most of the day shift is on duty (PS-DAY).
+//   reach    (r54, r49 check: nights 1-2 swept 0 of 6, 0 of 30 staff on duty, 6 called in from home, 5 never reached the lift, the one in
+//            line had a hidden walk of 5.2 game hours, about 1,550 m, and stood ready after its LastBoard) the target a trip can reach is a
+//            road lodge or the Welcome Sign, and on Corwen the nearest one lies about 1.5 km from Lift 4's loading point: the hidden walk
+//            from the target to the line alone (304 m a game hour) outlasted the r47 call (17:41) to LastBoard (22:40). The hidden move now
+//            goes at the patrol pace (PatrolMoveMps 20 km/h, MoveFrames: 1.6 h for that line), and the call also comes NeedHourOf before
+//            each planned lift's LastBoard (ReadySlackHours, the move from its target to its loading point, TripAllowanceHours for the trip
+//            to the target), never earlier than MaxWalkCallLeadHours before the closing (CallHourFor). A short move keeps the r47 call. Called-in staff are ranked by the home's distance to the carrier (HomeRank, nearest first)
+//            and get vanilla's own car reservation before their trip (the commute handshake WorkerSystem does: without it a citizen at
+//            home holds no car and travels on foot, by taxi or by transit only, TripNeededSystem.cs:1123-1183 1.7.0f1).
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
 //            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
 //            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
@@ -69,6 +78,19 @@ namespace SkiResortMod.Systems
             passesSinceLoad < LoadSettlePasses || (!warmDone && passesSinceLoad < LoadSettleMaxPasses);
         /// <summary>The earliest call: this long before the closing (h), however long the area's longest ride.</summary>
         public const double MaxCallLeadHours = 4.0;
+
+        /// <summary>(r54) The earliest call when a planned lift's walk from its target to its loading point needs it (h before the closing):
+        /// 13:00 for a 21:00 closing, 08:30 for 16:30. At the patrol pace this cap reaches a line about 7 km from its target on Lift 4
+        /// (LiftBatch PS-NIGHT reach prints the reach per lift); it guards a bad layout, Corwen's lines never need it.</summary>
+        public const double MaxWalkCallLeadHours = 8.0;
+
+        /// <summary>(r54) A called patroller should stand in line this long before its LastBoard (h): a held lift or a slow trip still
+        /// boards.</summary>
+        public const double ReadySlackHours = 1.0;
+
+        /// <summary>(r54) The time allowed for the vanilla trip from home or the carrier to the walk target (h): CallLeadHours, the r47 lead
+        /// that covered the trip from the carrier.</summary>
+        public const double TripAllowanceHours = CallLeadHours;
         /// <summary>A patroller not on a chair by its BoardAt (or its arrival) + this (h) leaves the sweep (the lift held or closed).</summary>
         public const double BoardWindowHours = 1.0;
         /// <summary>A lap (the ride up again and the descent) starts only when it ends by the closing + this (h): 21:00 -> 00:00.</summary>
@@ -328,6 +350,76 @@ namespace SkiResortMod.Systems
             double call = firstBoard - CallLeadHours;
             return Math.Max(closeHour - MaxCallLeadHours, Math.Min(closeHour - CallLeadHours, call));
         }
+
+        /// <summary>(r54) Game hours of a walk of <paramref name="walkM"/> meters at the guests' pace (SkiLiftDayRules.WalkFrames: 304 m an
+        /// hour). Reports only; a patroller's hidden move uses MoveHours.</summary>
+        public static double WalkHours(float walkM) => SkiLiftDayRules.WalkFrames(walkM) / (262144.0 / 24.0);
+
+        /// <summary>(r54) The patrol pace (m/s) of a patroller's hidden move from its trip target to the loading point: 20 km/h, a patrol
+        /// snowmobile (or a patroller skating on skis) through the base area. Why this number: vanilla's people walk 6 km/h and run 12 km/h
+        /// (HumanPrefab.cs:14-16 1.7.0f1, WalkMps 1.67 mirrors the walk); a snowmobile among people is held to about 15 mph (24 km/h, US
+        /// winter trail rules near developed areas); 20 km/h sits under that, 3.3 x the walk (1,012 m a game hour instead of 304 m). Guests
+        /// keep the walk (SkiLiftDayRules.WalkFrames): the pace is the patrol's tool, not a rule of the line.</summary>
+        public const float PatrolMoveMps = 20f / 3.6f;
+
+        /// <summary>(r54) Frames of the hidden move of <paramref name="distanceM"/> at PatrolMoveMps (rounded up, as WalkFrames).</summary>
+        public static uint MoveFrames(float distanceM) =>
+            (uint)math.ceil(math.max(0f, distanceM) / PatrolMoveMps * SkiLiftDayRules.FramesPerSecond);
+
+        /// <summary>(r54) Game hours of the hidden move of <paramref name="walkM"/> meters (MoveFrames): what the call plans and the take
+        /// waits, the same number.</summary>
+        public static double MoveHours(float walkM) => MoveFrames(walkM) / (262144.0 / 24.0);
+
+        /// <summary>(r54) The latest call hour that still puts a patroller of this lift in line ReadySlackHours before its LastBoard
+        /// (<paramref name="lastBoardHour"/>, may run past 24): the trip to the target (TripAllowanceHours) and the hidden move of
+        /// <paramref name="walkM"/> from the target to the loading point at the patrol pace (MoveHours) come first. NaN for a bad walk.</summary>
+        public static double NeedHourOf(double lastBoardHour, float walkM)
+        {
+            if (!(walkM >= 0f) || float.IsInfinity(walkM) || double.IsNaN(lastBoardHour))
+                return double.NaN;
+            return lastBoardHour - ReadySlackHours - MoveHours(walkM) - TripAllowanceHours;
+        }
+
+        /// <summary>(r54) The call hour with the walks: the r47 call (CallHourOf), or the earliest NeedHourOf of the planned lifts
+        /// (<paramref name="earliestNeedHour"/>; NaN = none) when that is earlier, never earlier than MaxWalkCallLeadHours before the
+        /// closing. A short walk keeps the r47 call, so the on-duty rules and a day close without a far line stay as they were.</summary>
+        public static double CallHourFor(double closeHour, double longestRideHours, double earliestNeedHour)
+        {
+            double call = CallHourOf(closeHour, longestRideHours);
+            if (double.IsNaN(earliestNeedHour) || double.IsInfinity(earliestNeedHour) || earliestNeedHour >= call)
+                return call;
+            return Math.Max(closeHour - MaxWalkCallLeadHours, earliestNeedHour);
+        }
+
+        /// <summary>(r54) A called-in candidate's rank: the straight distance (m) from its home to the carrier, rounded; nearest first
+        /// (Roster's home list). A bad distance ranks last.</summary>
+        public static uint HomeRank(float homeM) =>
+            homeM >= 0f && homeM < 4.0e9f ? (uint)math.round(homeM) : uint.MaxValue;
+
+        /// <summary>(r54) How a called patroller travels, as the watch saw it (bits; the per-patroller log line names them).</summary>
+        [Flags]
+        public enum TripMode : byte { None = 0, Home = 1, Walk = 2, Car = 4, Taxi = 8, Transit = 16, Bike = 32, Other = 64 }
+
+        /// <summary>(r54) The modes seen, in words ("car, walk"; "not seen" for none).</summary>
+        public static string ModeText(TripMode m)
+        {
+            if (m == TripMode.None)
+                return "not seen";
+            var parts = new List<string>(4);
+            if ((m & TripMode.Home) != 0) parts.Add("at home");
+            if ((m & TripMode.Walk) != 0) parts.Add("walk");
+            if ((m & TripMode.Car) != 0) parts.Add("car");
+            if ((m & TripMode.Taxi) != 0) parts.Add("taxi");
+            if ((m & TripMode.Transit) != 0) parts.Add("transit");
+            if ((m & TripMode.Bike) != 0) parts.Add("bike");
+            if ((m & TripMode.Other) != 0) parts.Add("other vehicle");
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>(r54) The trip was dropped: a called patroller still at home, never seen away, with no trip queued (vanilla removes a
+        /// trip whose path failed, TripNeededSystem), and its send at least 2 passes (128 frames) ago (<paramref name="passesSinceSend"/>).</summary>
+        public static bool TripDropped(bool atHome, bool everLeft, int tripsQueued, int passesSinceSend) =>
+            atHome && !everLeft && tripsQueued == 0 && passesSinceSend >= 2;
 
         /// <summary>Frames of a descent of <paramref name="lengthM"/> at the sweep pace (60 frames a second, the carrier's clock).</summary>
         public static uint DescentFrames(float lengthM) =>

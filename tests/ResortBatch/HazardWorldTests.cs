@@ -12,7 +12,9 @@
 //           test, along, across, 12 m above, beside; source gate: net search tree + layer bit, no object name). r46 (owner decision
 //           2026-12-09, r42's host Elevation widening taken back): a shed on the terrain does not cover a road raised 4.5 m over it (debris),
 //           a shed at the road's height does; a host sample more than BridgeClearanceM over the terrain is a bridge (spared: slot 15b's
-//           8-17 m road), a road on the ground or on raised terrain is not, an abutment edge with a sample on the ground gets debris; the
+//           8-17 m road), a road on the ground or on raised terrain is not, an abutment edge with a sample on the ground gets debris (r54:
+//           a sample between its ends; an end on the ground of an edge with a body bridge sample is a joint, left to the neighbor: the
+//           r49 check's edge 57046 at 8.0 / 10.2 m with its rim joint on the ground is spared, the rim road keeps its debris); the
 //           clearance clears AvalancheLookRules' pile + block + 2 m and stays under vanilla's 8 m pillars; source gates: no HostElevation /
 //           hostLiftM, the terrain sample in both scans, one Hazard [bridge] line per slide.
 //   AV-D7   The cut-off gate on and off: SkiDayRules.AreaStateOf gives CutOff while debris lies on the sign's or a base's road, Open once
@@ -269,7 +271,47 @@ namespace ResortBatch
             HazardWorldRules.CountSamples(abutment, runout, 30f, null, Ground(25, 0f), out inside, out under, out bridged);
             Check(inside == 3 && bridged == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"an edge with samples on the ground in the corridor is spared as a bridge (inside {inside}, bridged {bridged})");
+            // r54 (r49 check: edge 57046:3, Elevation 8 / 12.3 m, got debris; its neighbor bridge 57044:3, lowest deck 7.0 m, was spared; the
+            // ground edges 57045 / 57047 / 57048 got debris): a level deck leaving the valley rim. The end sample on the rim (t = 0, the node
+            // it shares with the road on the ground) sits on the terrain; the terrain falls away under the body: 8.0, then the middle's mean
+            // (8 + 12.3) / 2, then 12.3 m, and the far end joins 57044 at 7.0 m. The corridor (x 0 .. 50) holds the rim joint and two deck samples.
+            float[] clear57046 = { 0f, 8.0f, 10.15f, 12.3f, 12.3f, 12.3f, 12.3f, 12.3f, 7.0f };
+            var deck = new float3[HazardWorldRules.EdgeSamples];
+            var valley = new float[HazardWorldRules.EdgeSamples];
+            for (int k = 0; k < deck.Length; k++)
+            {
+                deck[k] = new float3(20f * k, 100f, 100f);
+                valley[k] = 100f - clear57046[k];
+            }
+            float2[] gully = { new float2(20f, 0f), new float2(20f, 100f), new float2(20f, 200f) };
+            HazardWorldRules.CountSamples(deck, gully, 30f, null, valley, out inside, out under, out bridged, out int joints);
+            Check(inside == 2 && bridged == 2 && joints == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge, "AV-D6",
+                  $"r54: the 57046 deck (8.0 / 10.2 m over the terrain, its rim joint on the ground) is not spared as a bridge (inside {inside}, " +
+                  $"bridged {bridged}, joints {joints})");
+            string heights = HazardWorldRules.HeightsText(deck, valley, gully, 30f);
+            Check(heights.StartsWith("0.0* 8.0* 10.", StringComparison.Ordinal) && heights.EndsWith(" 12.3 7.0", StringComparison.Ordinal) && heights.Split(' ').Length == 9 &&
+                  HazardWorldRules.AnyRaised(deck, valley) && !HazardWorldRules.AnyRaised(road, flat) && HazardWorldRules.HeightsText(deck, null, gully, 30f) == "-",
+                  "AV-D6", $"r54: the [raised] line's heights ({heights})");
+            // the ground road on the rim (57045) ends at the same node, in the corridor: it keeps the debris (no bridge sample in its body)
+            var rim = new float3[HazardWorldRules.EdgeSamples];
+            for (int k = 0; k < rim.Length; k++)
+                rim[k] = new float3(-20f * (rim.Length - 1 - k), 100f, 100f);   // x -160 .. 0, the last sample on the shared node
+            HazardWorldRules.CountSamples(rim, gully, 30f, null, Ground(HazardWorldRules.EdgeSamples, 100f), out inside, out under, out bridged, out joints);
+            Check(inside == 1 && joints == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  $"r54: the ground road whose end node alone lies in the corridor lost its debris (inside {inside}, joints {joints})");
+            // a ramp whose body is still on the ground in the corridor (4.0 m at t = 1/8, under BridgeClearanceM): debris, as r46
+            float[] ramp = (float[])valley.Clone();
+            ramp[1] = 100f - 4.0f;
+            HazardWorldRules.CountSamples(deck, gully, 30f, null, ramp, out inside, out under, out bridged, out joints);
+            Check(inside == 2 && bridged == 1 && joints == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  $"r54: a ramp with a body sample on the ground in the corridor is spared (inside {inside}, bridged {bridged}, joints {joints})");
+            // the joint rule needs both: a bridge sample in the body and an end on the ground
+            Check(HazardWorldRules.JoinsOnGround(1, 1) && !HazardWorldRules.JoinsOnGround(0, 1) && !HazardWorldRules.JoinsOnGround(2, 0), "AV-D6",
+                  "r54: JoinsOnGround is not 'a body bridge sample and an end on the ground'");
             string pathSrc = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs"));
+            Check(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("out inside, out underShed, out bridged, out joints);") &&
+                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("Hazard [raised] edge"), "AV-D6",
+                  "source gate (r54): the road scan reads the joints and prints the [raised] heights");
             Check(System.Text.RegularExpressions.Regex.Matches(pathSrc, @"Log\.Info\(\$""Hazard \[path\]").Count == 1 && pathSrc.Contains("pathEdges++ == 0"), "AV-D6",
                   "source gate (r42): one Hazard [path] line per slide (count + first edge), not one per path edge");
             string roads = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs"));
