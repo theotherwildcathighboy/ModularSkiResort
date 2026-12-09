@@ -280,9 +280,10 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
-                    "What each paying ski guest also spends at the lodge they arrive at, at a ¢100 ticket. The spend follows " +
+                    "What each paying ski guest also spends at the lodges, at a ¢100 ticket. The spend follows " +
                     "the ticket price, but slower: about 30 % less at ¢50, about 40 % more at ¢200. Bigger lodges get more: at the default, 30 at a hut or " +
-                    "A-frame, 45 at a chalet and 90 at a summit or grand lodge. It comes out of " +
+                    "A-frame, 45 at a chalet and 90 at a summit or grand lodge. Lunch is 40 % of it, spent at the lodge where the guest eats. " +
+                    "The rest is spent at the lodge they arrive at. It comes out of " +
                     "what the household has left after the lift ticket and any lesson, so nothing is spent while lift tickets " +
                     "are off. 0 turns it off. Default 30."
                 },

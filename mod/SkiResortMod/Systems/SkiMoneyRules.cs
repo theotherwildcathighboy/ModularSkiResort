@@ -109,6 +109,27 @@ namespace SkiResortMod.Systems
             return (int)math.floor(v + 0.5);
         }
 
+        /// <summary>r44: the lunch share of the lodge spend, in percent (SkiCatalog.LodgeSpend.LunchPercent).</summary>
+        public const int LunchSpendPercent = SkiCatalog.LodgeSpend.LunchPercent;
+
+        /// <summary>r44: the lunch part of one guest's lodge spend at a lodge of this tier: LodgeSpendOf rounded to LunchSpendPercent
+        /// (half away from zero). Booked at the lodge where the guest lunches (or, with no lunch on the hill, at the arrival lodge when the
+        /// lunch window closes).</summary>
+        public static int LunchSpendOf(int setting, float multiplier, int ticketPrice)
+        {
+            int full = LodgeSpendOf(setting, multiplier, ticketPrice);
+            return full <= 0 ? 0 : (full * LunchSpendPercent + 50) / 100;
+        }
+
+        /// <summary>r44: what a paying guest spends at the arrival lodge on arrival. With <paramref name="lunchLater"/> (the lunch break
+        /// on and the lunch window still open) the arrival part only: LodgeSpendOf less LunchSpendOf of the same lodge, so arrival plus
+        /// lunch at one lodge is exactly LodgeSpendOf. Without it the whole spend, as before r44.</summary>
+        public static int ArrivalSpendOf(int setting, float multiplier, int ticketPrice, bool lunchLater)
+        {
+            int full = LodgeSpendOf(setting, multiplier, ticketPrice);
+            return lunchLater ? full - LunchSpendOf(setting, multiplier, ticketPrice) : full;
+        }
+
         /// <summary>Paying guests of a household that also spend at the lodge: min(paid, money left after the tickets /
         /// spend per person), never into debt. The result is 0 when any input is not &gt; 0.</summary>
         public static int SpendPaid(int paidPeople, int spendPerPerson, int moneyAfterTickets)
