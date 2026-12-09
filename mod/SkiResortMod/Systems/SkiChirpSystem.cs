@@ -12,7 +12,7 @@
 //   Saved    nothing of ours. The chirp entities are vanilla's (Chirp, ChirpEntity, PrefabRef to our prefab by name).
 // Logs: "created"; "Chirp [catalog]" once per session; "Chirp [armed]" per Game load; "Chirp [offer]" / "[sent]" / "[dropped]" (capped per
 // load, LogLinesMax); one "Chirp [day]" summary per ledger day; "!!!" once on an exception (then off until the next load).
-// Dev (tools/testbridge `chirp`): DevFire fires one chirp of a kind or of all 15 at once, past the toggle and the rate rules; DevRead.
+// Dev (tools/testbridge `chirp`): DevFire fires one chirp of a kind or of all 16 at once, past the toggle and the rate rules; DevRead.
 
 using System;
 using System.Collections.Generic;
@@ -180,6 +180,8 @@ namespace SkiResortMod.Systems
                     c.Detail = m_SkiDays.TryGetArea(sign, out SkiDayAreaView view) ? SkiChirpRules.PowderDetail(view.Powder) : 0;
                 else if (e == SkiChirpEvent.Slide)
                     c.Detail = SkiChirpRules.SlideDetailOf(kind, flag);
+                else if (e == SkiChirpEvent.AllClear)
+                    c.Detail = flag == SkiChirpRules.SweepPartial ? SkiChirpRules.AllClearPartial : 0;
                 SkiChirpOffer r = m_Book.Offer(c);
                 m_OffersLoad++;
                 Line($"Chirp [offer] {e} at ski area {Ent(sign)}, subject {Ent(SkiResortDaySystem.EntityOf(subject))}" +
@@ -446,7 +448,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ dev (tools/testbridge `chirp`)
 
-        /// <summary>Dev: fires one chirp of <paramref name="what"/> (a SkiChirpKind name) or of all 15 ("all") at once, past the Options toggle and
+        /// <summary>Dev: fires one chirp of <paramref name="what"/> (a SkiChirpKind name) or of all 16 ("all") at once, past the Options toggle and
         /// the rate rules, with the real senders where the city has them (a rider of a lift, a kid with a household adult; a resident adult
         /// stands in for a rider when no lift has one). Returns JSON: fired and skipped kinds.</summary>
         public string DevFire(string what)
@@ -496,7 +498,8 @@ namespace SkiResortMod.Systems
                         case SkiChirpKind.LocalUpKid: sender = kidAdult; target = kid; break;
                         case SkiChirpKind.LocalUp: sender = adult; target = sign; break;
                         case SkiChirpKind.AvalancheHurt:
-                        case SkiChirpKind.PatrolAllClear: sender = m_Patrol; target = sign; break;   // r23/hub
+                        case SkiChirpKind.PatrolAllClear:
+                        case SkiChirpKind.PatrolSweepPartial: sender = m_Patrol; target = sign; break;   // r23/hub
                         default: sender = m_Mountain; target = sign; break;
                     }
                     string why = sender == Entity.Null ? "no sender (an account is not registered, or no fitting citizen)"

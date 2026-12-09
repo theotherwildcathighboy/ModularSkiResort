@@ -1,6 +1,13 @@
 // Generic build helpers for player-like city building through the bridge `tool` op + real clicks (citybuilder round).
 // __net(prefab, pts): a straight net (road, pipe, power line) through the points, one click per point, Esc at the end.
+// r42: __net and __put refuse while `pointer hold` is on (see __heldRefusal). Refuse, not release: a release would drop the held pixel and
+// its deadline that the test chose, and the clicks of both helpers are real input that needs the window focus the hold stands in for.
+window.__heldRefusal = async (what) => {
+  const p = JSON.parse(await __cmd({ op: "pointer" }));
+  return p.held ? what + " refused: pointer hold is on (the net and put clicks are real input and the hold fakes only the cursor); run {op:\"pointer\",hold:false} first, focus the game (focus-game.ps1), then build" : null;
+};
 window.__net = async (prefab, pts, mode = "Straight") => {
+  const refused = await __heldRefusal("__net"); if (refused) return refused;
   const t = JSON.parse(await __cmd({ op: "tool", prefab, mode })); if (!t.ok) return "tool " + JSON.stringify(t);
   const steps = []; for (const p of pts) steps.push({ op: "move", wx: p[0], wz: p[1], frames: 3 }, { op: "wait", frames: 10 }, { op: "click", after: 12 });
   steps.push({ op: "key", keys: "esc", after: 10 });
@@ -9,6 +16,7 @@ window.__net = async (prefab, pts, mode = "Straight") => {
 };
 // __put(prefab, x, z): hover, optional rotation by mouse wheel-free keys is not used; returns what the tool hit + the result.
 window.__put = async (prefab, x, z) => {
+  const refused = await __heldRefusal("__put"); if (refused) return refused;
   const t = JSON.parse(await __cmd({ op: "tool", prefab })); if (!t.ok) return "tool " + JSON.stringify(t);
   const r = JSON.parse(await __st({ op: "seq", steps: [{ op: "move", wx: x, wz: z, frames: 3 }, { op: "wait", frames: 20 }, { op: "hover" }, { op: "click", after: 20 }, { op: "key", keys: "esc", after: 10 }] }));
   await __cmd({ op: "tool" });

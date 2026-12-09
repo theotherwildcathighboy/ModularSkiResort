@@ -1,6 +1,6 @@
 // Tests for the chirp rules (SkiChirpRules.cs / SkiChirpBook, 1.1 T321 = H-D of docs/research/1.1/DESIGN-HUB-LIFE.md section 3). Where-tags
 // `chirps/CH-n`.
-//   CH-1  the catalog: 15 kinds and 2 accounts with their SAVED prefab names (literal), locale ids, variant counts, accounts, events
+//   CH-1  the catalog: 16 kinds and 2 accounts with their SAVED prefab names (literal), locale ids, variant counts, accounts, events
 //   CH-2  the buckets: KindOf for each event and fact; IsKid by CitizenAge; PowderDetail (NaN, the deep line)
 //   CH-3  the ledger's events -> chirp events (PowerBack, TrailThin, TrailBack make none)
 //   CH-4  the daily cap and the spacing: 3 a day, 2 in-game hours apart; the cap drops the rest of the queue; offers past the cap
@@ -18,6 +18,7 @@
 //   CH-K  the constants (design 3.5) and the deep powder line against the ledger's powder mark
 // Oracles are literal hand values.
 
+using System.IO;
 using System;
 using System.Collections.Generic;
 using SkiResortMod.Systems;
@@ -73,8 +74,8 @@ namespace ResortBatch
                 names.Add(R.PrefabName(k));
             C(string.Join(",", names) == "SkiChirpNoPowerRider,SkiChirpNoPowerPatrol,SkiChirpSeasonOpen,SkiChirpSeasonOpenGuns,SkiChirpRecordDay," +
                                          "SkiChirpPowderFresh,SkiChirpPowderDeep,SkiChirpNewLift,SkiChirpNewLifts,SkiChirpLocalUpKid,SkiChirpLocalUp," +
-                                         "SkiChirpAvalancheHurt,SkiChirpAvalancheCutOff,SkiChirpAvalancheRoad,SkiChirpPatrolAllClear",
-              W, "the 15 saved chirp prefab names, in order: " + string.Join(",", names));
+                                         "SkiChirpAvalancheHurt,SkiChirpAvalancheCutOff,SkiChirpAvalancheRoad,SkiChirpPatrolAllClear,SkiChirpPatrolSweepPartial",
+              W, "the 16 saved chirp prefab names, in order: " + string.Join(",", names));
             C(R.AccountPrefabName(SkiChirpAccount.Mountain) == "SkiChirpAccountMountain" && R.AccountPrefabName(SkiChirpAccount.Patrol) == "SkiChirpAccountPatrol",
               W, "the 2 saved account prefab names");
             C(R.Accounts.Length == 2, W, "two accounts");
@@ -86,14 +87,14 @@ namespace ResortBatch
                 if (R.Variants(k) == 3) three++;
                 else if (R.Variants(k) == 2) two++;
             }
-            C(three == 10 && two == 5, W, $"variants: 10 kinds with 3, 5 with 2 (got {three} / {two})");
+            C(three == 10 && two == 6, W, $"variants: 10 kinds with 3, 6 with 2 (got {three} / {two})");
             C(R.Variants(SkiChirpKind.NoPowerPatrol) == 2 && R.Variants(SkiChirpKind.SeasonOpenGuns) == 2 && R.Variants(SkiChirpKind.NewLifts) == 2 &&
-              R.Variants(SkiChirpKind.AvalancheCutOff) == 2 && R.Variants(SkiChirpKind.AvalancheRoad) == 2,
+              R.Variants(SkiChirpKind.AvalancheCutOff) == 2 && R.Variants(SkiChirpKind.AvalancheRoad) == 2 && R.Variants(SkiChirpKind.PatrolSweepPartial) == 2,
               W, "the two-variant kinds");
             C(R.AccountOf(SkiChirpKind.NoPowerRider) == SkiChirpAccount.None && R.AccountOf(SkiChirpKind.LocalUpKid) == SkiChirpAccount.None &&
               R.AccountOf(SkiChirpKind.LocalUp) == SkiChirpAccount.None, W, "citizen-sent kinds have no account");
             C(R.AccountOf(SkiChirpKind.NoPowerPatrol) == SkiChirpAccount.Patrol && R.AccountOf(SkiChirpKind.AvalancheHurt) == SkiChirpAccount.Patrol &&
-              R.AccountOf(SkiChirpKind.PatrolAllClear) == SkiChirpAccount.Patrol, W, "Ski Patrol sends the stop without a rider, the injuries and the all-clear");
+              R.AccountOf(SkiChirpKind.PatrolAllClear) == SkiChirpAccount.Patrol && R.AccountOf(SkiChirpKind.PatrolSweepPartial) == SkiChirpAccount.Patrol, W, "Ski Patrol sends the stop without a rider, the injuries and the all-clear");
             int mountain = 0;
             foreach (SkiChirpKind k in R.Kinds)
                 if (R.AccountOf(k) == SkiChirpAccount.Mountain)
@@ -104,7 +105,7 @@ namespace ResortBatch
                 events.Add(R.EventOfKind(k));
             C(events.Count == 8 && !events.Contains(SkiChirpEvent.None), W, "the kinds cover the eight events");
             var unique = new HashSet<string>(names);
-            C(unique.Count == 15, W, "names unique");
+            C(unique.Count == 16, W, "names unique");
         }
 
         // CH-2
@@ -391,6 +392,17 @@ namespace ResortBatch
               R.KindOf(SkiChirpEvent.Slide, false, R.SlideCutOff, false, false) == SkiChirpKind.AvalancheCutOff &&
               R.KindOf(SkiChirpEvent.Slide, false, R.SlideRoad, false, false) == SkiChirpKind.AvalancheRoad &&
               R.KindOf(SkiChirpEvent.AllClear, false, 0, false, false) == SkiChirpKind.PatrolAllClear, W, "the kinds by detail");
+            // r42: "All clear" only when every open trail was swept (4 of 6 swept: the partial sweep chirp, which states the fact)
+            C(R.SweepFlag(true, 6, 6) == R.SweepAll && R.SweepFlag(true, 4, 6) == R.SweepPartial && R.SweepFlag(false, 6, 6) == 0 && R.SweepFlag(true, 0, 6) == 0,
+              W, "the sweep flag: all swept, partly swept, a patroller still out, nothing swept");
+            C(R.EventOf(SkiDayEventKind.PatrolSweep, 4, R.SweepPartial) == SkiChirpEvent.AllClear &&
+              R.KindOf(SkiChirpEvent.AllClear, false, R.AllClearPartial, false, false) == SkiChirpKind.PatrolSweepPartial &&
+              R.KindOf(SkiChirpEvent.AllClear, false, 0, false, false) == SkiChirpKind.PatrolAllClear,
+              W, "a partly swept evening gets the partial chirp, not the all clear");
+            C(R.EventOfKind(SkiChirpKind.PatrolSweepPartial) == SkiChirpEvent.AllClear, W, "the partial chirp shares the once-a-day event");
+            string localeText = File.ReadAllText(Path.Combine("mod/SkiResortMod", "LocaleEN.Chirps.cs"));
+            int at = localeText.IndexOf("Chirp[PatrolSweepPartial]:0", StringComparison.Ordinal);
+            C(at > 0 && !localeText.Substring(at, 600).ToLowerInvariant().Contains("all clear"), W, "the partial sweep text never says all clear");
             C(R.Rank(SkiChirpEvent.Slide) < R.Rank(SkiChirpEvent.NoPower) && R.Rank(SkiChirpEvent.LocalUp) < R.Rank(SkiChirpEvent.AllClear) &&
               R.Rank(SkiChirpEvent.NoPower) < R.Rank(SkiChirpEvent.LocalUp), W, "Rank: Slide first, AllClear last, the rest by value");
 

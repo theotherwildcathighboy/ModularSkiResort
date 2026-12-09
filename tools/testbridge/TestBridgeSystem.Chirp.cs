@@ -1,7 +1,7 @@
 // 1.1 T321 (H-D) dev op on the ski areas' vanilla chirps (SkiChirpSystem, reflection: the bridge does not reference the mod). Dev bridge
 // code, never player code.
 // Op {op:"chirp", action:...}:
-//   fire  {kind: a SkiChirpKind name | "all" (default)}: SkiChirpSystem.DevFire. One chirp of that kind (or of all 15) goes into the game's
+//   fire  {kind: a SkiChirpKind name | "all" (default)}: SkiChirpSystem.DevFire. One chirp of that kind (or of all 16) goes into the game's
 //         CreateChirpSystem queue at once, past the Options toggle and the rate rules, with the real senders where the city has them.
 //         Reply: the mod's JSON (catalog, fired [kind, prefab, sender, target], skipped [kind, why], count). The chirps appear in Chirper on
 //         the next simulation frames: run `chirp list` after a short wait.

@@ -124,6 +124,8 @@ namespace SkiResortMod.Systems
                     SlowTrackLanes(edge, trail, fallback, "track");
                 }
             }
+            int pathEdges = 0;   // r42: one "Hazard [path]" line per slide, not one per path edge
+            Entity firstPath = Entity.Null;
             using (NativeArray<Entity> edges = m_PathQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_PathQuery.ToComponentDataArray<Curve>(Allocator.Temp))
             {
@@ -142,10 +144,13 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     m_PathsHit++;
-                    Mod.Log.Info($"Hazard [path] edge {edge.Index}:{edge.Version}: avalanche debris from \"{NameOf(trail)}\" lies on the path " +
-                                 "(a look only: walkers keep their speed)");
+                    if (pathEdges++ == 0)
+                        firstPath = edge;
                 }
             }
+            if (pathEdges > 0)
+                Mod.Log.Info($"Hazard [path] the avalanche on \"{NameOf(trail)}\" left debris on {pathEdges} path edge(s), the first " +
+                             $"{firstPath.Index}:{firstPath.Version} (a look only: walkers keep their speed)");
         }
 
         /// <summary>The road rule's edge test: the control-point box against the corridor box, the samples in the corridor, the sheds over
@@ -164,7 +169,7 @@ namespace SkiResortMod.Systems
             {
                 ShedsOver(edge, b, sheds);
                 if (sheds.Count > 0)
-                    HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out inside, out underShed);
+                    HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out inside, out underShed, HostElevation(edge));
             }
             return HazardWorldRules.EdgeFate(inside > 0 && TunnelEdge(edge), inside, underShed);
         }

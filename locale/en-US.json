@@ -2599,5 +2599,7 @@
   "SkiResort.Chirp[AvalancheRoad]:1": "Drive with care near {LINK_1}: avalanche debris on the road slows the cars until it is plowed.",
   "SkiResort.Chirp[PatrolAllClear]:0": "All clear at {LINK_1}. The last patroller is off the mountain. Good night.",
   "SkiResort.Chirp[PatrolAllClear]:1": "The evening sweep at {LINK_1} is over, and the patrol is home. All clear.",
-  "SkiResort.Chirp[PatrolAllClear]:2": "All clear: the patrol at {LINK_1} is home after the last sweep of the day."
+  "SkiResort.Chirp[PatrolAllClear]:2": "All clear: the patrol at {LINK_1} is home after the last sweep of the day.",
+  "SkiResort.Chirp[PatrolSweepPartial]:0": "The patrol at {LINK_1} is home after the evening sweep. Some open trails were not swept tonight.",
+  "SkiResort.Chirp[PatrolSweepPartial]:1": "The evening sweep at {LINK_1} is over. Not every open trail had a patroller tonight."
 }

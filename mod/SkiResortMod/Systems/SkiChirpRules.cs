@@ -1,14 +1,15 @@
 // The pure rules of the ski areas' vanilla chirps (1.1 T321 = round H-D of docs/research/1.1/DESIGN-HUB-LIFE.md section 3). SkiChirpSystem
 // sends; SkiChirpCatalog makes the prefabs; the day ledger (SkiResortDaySystem) raises the events. Nothing here is saved: the chirp
 // entities are vanilla's (CreateChirpSystem makes and saves them), and every "already said" memory below is memory or saved history.
-//   Catalog   15 chirp kinds (SkiChirpKind) and 2 accounts (SkiChirpAccount). Their prefab names are SAVED (each chirp entity has a
+//   Catalog   16 chirp kinds (SkiChirpKind) and 2 accounts (SkiChirpAccount). Their prefab names are SAVED (each chirp entity has a
 //             PrefabRef): "SkiChirp<Kind>" and "SkiChirpAccount<Account>" never change (tools/shipped-prefabs.json at the 1.1 freeze).
 //             Text: "SkiResort.Chirp[<Kind>]:0..n-1" with indexCounts n (IndexCounts derives n from the keys, ChirpLocaleEN).
 //   Events    eight, in priority order (Rank): Slide (r23/hub), NoPower, SeasonOpen, Record, Powder, NewLift, LocalUp, AllClear (r23/hub).
 //             KindOf picks the prefab (the bucket) from facts read at the send: a rider of the stopped lift, made snow only, deep powder,
 //             a second new lift, a child with a household adult, the slide's worst fact (hurt, cut off, road).
 //   Slide     r23/hub: one chirp per slide (the trail's key), the most serious fact the slide offered before the send; SlidesPerDay.
-//   AllClear  r23/hub: once per area and day, only when every patroller came home and a trail was swept (the ledger's flag).
+//   AllClear  r23/hub: once per area and day, only when every patroller came home and a trail was swept (the ledger's flag). r42: "All clear" only when every open
+//             trail was swept (flag 1); else PatrolSweepPartial says the sweep ended with trails left (flag 2, Detail AllClearPartial).
 //   Book      the rate rules (SkiChirpBook): at most DayCap chirps per ledger day (05:00 to 05:00), SpacingHours apart; a queue ordered by
 //             priority, then age; each event's own limit (per lift, per area, per day, per season); a queued candidate that waits longer
 //             than its event's MaxWaitHours is dropped; when the day's cap is reached the rest of the queue is dropped. A roll drops the queue.
@@ -38,7 +39,7 @@ namespace SkiResortMod.Systems
         AllClear = 8,   // r23/hub: the evening sweep is over and every patroller is home
     }
 
-    /// <summary>The 15 chirp prefabs. The name is saved ("SkiChirp" + the member name): never rename a member, append only.</summary>
+    /// <summary>The 16 chirp prefabs. The name is saved ("SkiChirp" + the member name): never rename a member, append only.</summary>
     public enum SkiChirpKind : byte
     {
         NoPowerRider = 0,
@@ -55,7 +56,8 @@ namespace SkiResortMod.Systems
         AvalancheHurt = 11,     // r23/hub: Ski Patrol; a slide injured skiers
         AvalancheCutOff = 12,   // r23/hub: Mountain Report; debris on the area's road, no new skiers
         AvalancheRoad = 13,     // r23/hub: Mountain Report; debris on a road, cars slowed
-        PatrolAllClear = 14,    // r23/hub: Ski Patrol; the last patroller is home after the evening sweep
+        PatrolAllClear = 14,    // r23/hub: Ski Patrol; the last patroller is home after the evening sweep and every open trail was swept
+        PatrolSweepPartial = 15, // r42: Ski Patrol; the patrol is home, but not every open trail was swept
     }
 
     /// <summary>The two Chirper accounts. The name is saved ("SkiChirpAccount" + the member name): never rename a member.</summary>
@@ -130,12 +132,19 @@ namespace SkiResortMod.Systems
         /// <summary>r23/hub: a Slide candidate's Detail, the more serious wins when one slide offers twice: debris on a road, on the area's
         /// own road (cut off), skiers hurt.</summary>
         public const int SlideRoad = 1, SlideCutOff = 2, SlideHurt = 3;
+        /// <summary>r42: the sweep's ledger flag (every patroller home): 1 = every open trail swept, 2 = some open trails were not. An AllClear
+        /// candidate's Detail: AllClearPartial for the second.</summary>
+        public const int SweepAll = 1, SweepPartial = 2, AllClearPartial = 1;
+
+        /// <summary>r42: the sweep flag from the facts: 0 when a patroller is not home or nothing was swept, else SweepAll when every open trail was swept.</summary>
+        public static int SweepFlag(bool allHome, int swept, int open) => !allHome || swept <= 0 ? 0 : swept >= open ? SweepAll : SweepPartial;
 
         public static readonly SkiChirpKind[] Kinds =
         {
             SkiChirpKind.NoPowerRider, SkiChirpKind.NoPowerPatrol, SkiChirpKind.SeasonOpen, SkiChirpKind.SeasonOpenGuns, SkiChirpKind.RecordDay,
             SkiChirpKind.PowderFresh, SkiChirpKind.PowderDeep, SkiChirpKind.NewLift, SkiChirpKind.NewLifts, SkiChirpKind.LocalUpKid,
             SkiChirpKind.LocalUp, SkiChirpKind.AvalancheHurt, SkiChirpKind.AvalancheCutOff, SkiChirpKind.AvalancheRoad, SkiChirpKind.PatrolAllClear,
+            SkiChirpKind.PatrolSweepPartial,
         };
 
         /// <summary>r23/hub: the send order. Slide first (people hurt, an area cut off), then NoPower .. LocalUp by value, AllClear last.</summary>
@@ -165,6 +174,7 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.NewLifts:
                 case SkiChirpKind.AvalancheCutOff:
                 case SkiChirpKind.AvalancheRoad:
+                case SkiChirpKind.PatrolSweepPartial:
                     return 2;
                 default:
                     return 3;
@@ -183,6 +193,7 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.NoPowerPatrol:
                 case SkiChirpKind.AvalancheHurt:
                 case SkiChirpKind.PatrolAllClear:
+                case SkiChirpKind.PatrolSweepPartial:
                     return SkiChirpAccount.Patrol;
                 default:
                     return SkiChirpAccount.Mountain;
@@ -206,7 +217,8 @@ namespace SkiResortMod.Systems
                 case SkiChirpKind.AvalancheHurt:
                 case SkiChirpKind.AvalancheCutOff:
                 case SkiChirpKind.AvalancheRoad: return SkiChirpEvent.Slide;
-                case SkiChirpKind.PatrolAllClear: return SkiChirpEvent.AllClear;
+                case SkiChirpKind.PatrolAllClear:
+                case SkiChirpKind.PatrolSweepPartial: return SkiChirpEvent.AllClear;
                 default: return SkiChirpEvent.LocalUp;
             }
         }
@@ -256,7 +268,7 @@ namespace SkiResortMod.Systems
                 case SkiChirpEvent.NewLift: return merged ? SkiChirpKind.NewLifts : SkiChirpKind.NewLift;
                 case SkiChirpEvent.Slide:
                     return detail >= SlideHurt ? SkiChirpKind.AvalancheHurt : detail == SlideCutOff ? SkiChirpKind.AvalancheCutOff : SkiChirpKind.AvalancheRoad;
-                case SkiChirpEvent.AllClear: return SkiChirpKind.PatrolAllClear;
+                case SkiChirpEvent.AllClear: return detail == AllClearPartial ? SkiChirpKind.PatrolSweepPartial : SkiChirpKind.PatrolAllClear;
                 default: return kidWithAdult ? SkiChirpKind.LocalUpKid : SkiChirpKind.LocalUp;
             }
         }

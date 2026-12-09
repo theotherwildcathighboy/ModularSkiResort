@@ -171,8 +171,10 @@ namespace SkiResortMod.Systems
         public const float EndSlackM = 0.25f;
 
         /// <summary>The point lies under one of the sheds: within its half width of its spine in plan (square ends) and within BandDyM in
-        /// height there.</summary>
-        public static bool UnderShed(float3 p, IReadOnlyList<ShedBand> sheds)
+        /// height there. <paramref name="hostLiftM"/> (r42): the host edge's own height over the terrain at the point (|Game.Net.Elevation|,
+        /// raised or cut by the net tool); the shed stands on the terrain, so the allowed height difference grows by it and a shed drawn
+        /// along a raised road still covers it.</summary>
+        public static bool UnderShed(float3 p, IReadOnlyList<ShedBand> sheds, float hostLiftM = 0f)
         {
             if (sheds == null)
                 return false;
@@ -182,7 +184,7 @@ namespace SkiResortMod.Systems
                 if (s == null || !(s.Half > 0f))
                     continue;
                 float d2 = SpineNearest(s.Spine, p, out float y, out bool pastEnd);
-                if (!pastEnd && d2 <= s.Half * s.Half && math.abs(p.y - y) < BandDyM)
+                if (!pastEnd && d2 <= s.Half * s.Half && math.abs(p.y - y) < BandDyM + math.max(0f, hostLiftM))
                     return true;
             }
             return false;
