@@ -21,6 +21,7 @@ namespace ResortBatch
             SectionE();
             SectionF();
             SectionG();
+            SectionH();
             s_Check = null;
         }
 
@@ -188,6 +189,60 @@ namespace ResortBatch
             Check(RunLabelRules.QueueAbove(3000, 3900) == 3000, W, "a label in an earlier band keeps its queue (its shader may lack the later pass)");
             Check(RunLabelRules.QueueAbove(3000, 3200) == 3000, W, "curves outside every band: the label keeps its queue");
             Check(RunLabelRules.QueueAbove(4000, 4000) == 4001, W, "the overlay band");
+        }
+
+        // r48: the name fits across its trail with a gap, halfway between the sides, or hides (r45 critic: "Gully Washer Run" smeared into
+        // its outline in a wide view). Oracles are hand values on rectangles.
+        private static void SectionH()
+        {
+            const string W = "RunLabel H";
+            // A 300 x 40 run along x, centered on the origin.
+            var run = new[] { new float2(-150f, -20f), new float2(150f, -20f), new float2(150f, 20f), new float2(-150f, 20f) };
+            Check(RunLabelRules.ChordAt(run, new float2(0f, 5f), new float2(0f, 1f), out float plus, out float minus) && Near(plus, 15.0, 1e-3) && Near(minus, 25.0, 1e-3), W, "chord across from 5 m off center: 15 m one way, 25 m the other");
+            Check(RunLabelRules.ChordAt(run, new float2(0f, 5f), new float2(0f, 3f), out float p3, out _) && Near(p3, 15.0, 1e-3), W, "a direction of any length is a direction");
+            Check(!RunLabelRules.ChordAt(run, new float2(0f, 60f), new float2(0f, 1f), out _, out _), W, "outside the run: no crossing one way");
+            Check(!RunLabelRules.ChordAt(run, new float2(0f, 0f), new float2(0f, 0f), out _, out _), W, "no direction");
+            Check(!RunLabelRules.ChordAt(null, new float2(0f, 0f), new float2(0f, 1f), out _, out _), W, "no outline");
+            Check(RunLabelRules.Inside(run, new float2(0f, 0f)) && !RunLabelRules.Inside(run, new float2(0f, 30f)), W, "in and out of the ring");
+
+            // With a direction the label moves to the middle of the chord across it and the width is the whole chord.
+            Check(RunLabelRules.AcrossAt(run, new float2(10f, 12f), true, new float2(1f, 0f), out float2 mid, out float width) &&
+                  Near(mid.x, 10.0, 1e-3) && Near(mid.y, 0.0, 1e-3) && Near(width, 40.0, 1e-3), W, "a label 12 m off the middle moves to it; 40 m across");
+            Check(RunLabelRules.AcrossAt(run, new float2(10f, 12f), true, new float2(-1f, 0f), out float2 mid2, out _) && Near(mid2.y, 0.0, 1e-3), W, "the axis sign does not matter");
+            // Without a direction: twice the distance to the nearer side, the least over the directions. At (0, 10) the side at y = 20 is 10 m away.
+            Check(RunLabelRules.AcrossAt(run, new float2(0f, 10f), false, new float2(1f, 0f), out float2 same, out float w2) &&
+                  Near(w2, 20.0, 1e-3) && same.Equals(new float2(0f, 10f)), W, "no direction: 2 x 10 m to the nearer side, the label stays");
+            Check(!RunLabelRules.AcrossAt(run, new float2(0f, 30f), true, new float2(1f, 0f), out float2 off, out float w3) && w3 == 0f && off.Equals(new float2(0f, 30f)), W, "off the run: unknown width, the label stays");
+            Check(!RunLabelRules.AcrossAt(run, new float2(float.NaN, 0f), true, new float2(1f, 0f), out _, out _), W, "NaN spot");
+            // A U run: across its 20 m bar at the bottom.
+            var u = new[] { new float2(-60f, 0f), new float2(60f, 0f), new float2(60f, 200f), new float2(40f, 200f), new float2(40f, 20f), new float2(-40f, 20f), new float2(-40f, 200f), new float2(-60f, 200f) };
+            Check(RunLabelRules.AcrossAt(u, new float2(0f, 4f), true, new float2(1f, 0f), out float2 um, out float uw) && Near(um.y, 10.0, 1e-3) && Near(uw, 20.0, 1e-3), W, "a U's bar: 20 m, label at 10 m");
+
+            // The stroke inside the trail: half the 3 m outline, x the piste map's zoom scale (1 to 750 m, 2 at 1500 m, capped at 6).
+            Check(Near(RunLabelRules.StrokeInsideM(500f), 1.5, 1e-4), W, "stroke inside at a close zoom = 1.5 m");
+            Check(Near(RunLabelRules.StrokeInsideM(1500f), 3.0, 1e-4), W, "stroke inside at 1500 m zoom = 3 m");
+            Check(Near(RunLabelRules.StrokeInsideM(9000f), 9.0, 1e-4), W, "stroke inside capped at 9 m");
+
+            // FitLabel: text 50 x 10 local, zoom scale 1, a 1000 m run. Needed across = 10 x 1.5 = 15 m per unit of scale.
+            Check(RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 40f, 0f, false, out float s1) && s1 == 1f, W, "a 40 m trail fits the text at its zoom size");
+            Check(RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 12f, 0f, false, out float s2) && Near(s2, 0.8, 1e-5), W, "12 m: shrunk to 0.8 (12 / 15)");
+            Check(!RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 6f, 0f, false, out float s3) && Near(s3, 0.4, 1e-5), W, "6 m: 0.4 of the zoom size is under 0.5, hidden");
+            Check(RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 8f, 0f, false, out _), W, "8 m: 0.533 shows");
+            Check(!RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 8f, 0f, true, out _), W, "8 m, hidden last frame: 0.533 is under 0.6, stays hidden");
+            Check(RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 9.5f, 0f, true, out _), W, "9.5 m, hidden last frame: 0.633 shows again");
+            Check(!RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 12f, 3f, false, out float s5) && Near(s5, 0.4, 1e-5), W, "12 m less 2 x 3 m of outline: 6 / 15 = 0.4, hidden");
+            Check(RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 0f, 3f, false, out float s6) && s6 == 1f, W, "unknown width: no cap across (the old rule)");
+            Check(RunLabelRules.FitLabel(2f, 100f, 10f, 150f, 0f, 0f, false, out float s7) && Near(s7, 1.5, 1e-5), W, "along: a 100 wide text on a 150 m run at scale 2 is capped to 1.5");
+            Check(!RunLabelRules.FitLabel(2f, 100f, 10f, 50f, 0f, 0f, false, out _), W, "along: 0.5 of scale 2 is under half, hidden");
+            Check(!RunLabelRules.FitLabel(0f, 50f, 10f, 1000f, 40f, 0f, false, out _), W, "zoom scale 0 (beyond the label distance): hidden");
+            Check(!RunLabelRules.FitLabel(float.NaN, 50f, 10f, 1000f, 40f, 0f, false, out _), W, "NaN zoom scale: hidden");
+            Check(!RunLabelRules.FitLabel(1f, 50f, 10f, 1000f, 4f, 3f, false, out _), W, "outline wider than the trail: hidden");
+            // The r45 case in numbers: a wide view (zoom 1500, label about 1700 m away: zoom scale (0.03 + 1700 x 0.001222) x 0.7 = 1.475),
+            // text height 20 local, a 35 m gully. Needed across 1.475 x 20 x 1.5 = 44 m + 2 x 3 m outline > 35 m: capped to 29 / 30 = 0.967, 0.66 of the zoom size: shows.
+            // The same gully at 20 m: (20 - 6) / 30 = 0.467 = 0.32 of the zoom size: hidden.
+            float far = (0.03f + 1700f * 0.001222f) * 0.7f;
+            Check(RunLabelRules.FitLabel(far, 120f, 20f, 800f, 35f, RunLabelRules.StrokeInsideM(1500f), false, out float s8) && Near(s8, 29.0 / 30.0, 1e-4), W, "a 35 m gully in a wide view: shrunk to fit, shows");
+            Check(!RunLabelRules.FitLabel(far, 120f, 20f, 800f, 20f, RunLabelRules.StrokeInsideM(1500f), false, out _), W, "a 20 m gully in a wide view: hidden");
         }
     }
 }

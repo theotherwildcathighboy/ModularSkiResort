@@ -44,6 +44,7 @@ namespace ResortBatch
             HubRulesTests.Run(Check);
             RunOutlineTests.Run(Check);
             RunLabelTests.Run(Check);
+            DenyNameTests.Run(Check);   // r48: the test bridge's deny-name matching (tools/testbridge/DenyNameRules.cs)
             SkiDayTests.Run(Check);
             SkiDayTimingTests.Run(Check);
             ResortDayTests.Run(Check);

@@ -40,6 +40,8 @@
 #  12b3. ARCHSWAP - tools/check-archetype-swap.js: no released prefab's mesh rows point to meshes that need archetype components
 #                  (MeshColor, Stack, Skeleton, Momentum, PlaybackLayer, Emissive, Animated) its meshes did not need at a release
 #                  tag; old saves never get them (T256 F1). Bones on Ski prefabs are covered by BoneRetrofitSystem. Needs the tags.
+#  12c1b. TRIGGERS - tools/testbridge/trigger-table.mjs --check: the bridge's trigger guard table (helpers.js) matches the mod's
+#                  TriggerBinding registrations (r48; a short trigger call killed the game in r45).
 #  12c2. SPARERULE - tools/check-spare-rule.js: every `new SkiCustodyVehicle(` (a spare-rule type) carries `// SPARE-OK: <reason>`.
 #  12c3. STATIONLANES - tools/check-station-lanes.js: no walk lane in a station's ObjectSubLanes, no walk-path sub-net in its ObjectSubNets
 #                  (DECISIONS 742, PEDLANES-RESEARCH option A: island lanes switch the road-front fallback off; releases onto them vanish).
@@ -1071,6 +1073,17 @@ $chSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-chirps.js") --self-test)
 if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  CHIRPS self-test: $(($chSelf | Select-Object -Last 1))"); $failures++ }
 elseif ($chCode -ne 0) { foreach ($l in $chOut) { $rows.Add("FAIL  CHIRPS $($l -replace '^FAIL\s+', '')") }; $failures++ }
 else { $rows.Add("OK    CHIRPS $(($chOut | Select-Object -Last 1) -replace '^PASS\s+', '')") }
+
+# ---- 12c1b. TRIGGERS: the test bridge's trigger guard table matches the mod's trigger registrations (r48) ----------------------------
+# tools/testbridge/trigger-table.mjs --check reads every new TriggerBinding<...>(Group, "name", ...) in mod/SkiResortMod and compares the
+# argument types with the table in tools/testbridge/helpers.js (the page guard that refuses a short trigger call: r45 killed the game).
+$trJs = Join-Path $PSScriptRoot "testbridge\trigger-table.mjs"
+$trOut = @(Invoke-Node $trJs --check)
+$trCode = $LASTEXITCODE
+$trSelf = @(Invoke-Node $trJs --self-test)
+if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  TRIGGERS self-test: $(($trSelf | Select-Object -Last 1))"); $failures++ }
+elseif ($trCode -ne 0) { $rows.Add("FAIL  TRIGGERS $(($trOut | Select-Object -Last 1) -replace '^FAIL\s+', '')"); $failures++ }
+else { $rows.Add("OK    TRIGGERS $(($trOut | Select-Object -Last 1) -replace '^PASS\s+', '')") }
 
 # ---- 12c2. SYMBOLS: the docs-site symbol table matches the hub's icon table (round 622) ------------------------------------------
 # tools/export-hub-symbols.js --check regenerates docs-site/src/data/hub-symbols.json and the icon copies in docs-site/public/icons/hub
