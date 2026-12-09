@@ -1131,7 +1131,7 @@ for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "1080-fs125", 1.25], [2160
   );
 }
 R33.push(
-  ["r33-03-snowmaking-tip-1080", 1080, { scenario: PICK, view: 1, clickRun: "Trail 2", hoverSel: '.h-panel [class*="sr-quickRow_"] button', hoverIdx: 2 }],
+  ["r33-03-snowmaking-tip-1080", 1080, { scenario: "r25 dock: trail", view: 0, hoverSel: '[class*="sr-checkBox_"]', hoverIdx: 1 }],
   ["r33-04-buildings-not-counted-tip-1080", 1080, { scenario: ASH, view: 3, hover: "City Park" }],
   ["r33-04b-buildings-not-counted-tip-imperial-1080", 1080, { scenario: ASH + ", imperial", view: 3, hover: "City Park" }],
 );
