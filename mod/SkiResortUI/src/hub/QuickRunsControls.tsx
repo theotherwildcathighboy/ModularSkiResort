@@ -67,6 +67,8 @@ const liftsAct = (action: QuickLiftsAction, key = 0): void => hubTriggers.quickL
 const POD_BEGINNER = "SkiResort.Tooltip.QUICK_POD[Beginner]";
 /* The one warning with numbers (C# QuickToolWarning.NoSignSome): N = quickRuns.unbound of M = quickRuns.enabled. */
 const WARN_NO_SIGN_SOME = "SkiResort.Tooltip.QUICK_WARN[NoSignSome]";
+// r36: the one status that names a rule distance (HUB_FMT.quickStatusTooLarge fills {DIST})
+const STATUS_TOO_LARGE = "SkiResort.Tooltip.QUICK_STATUS[TooLarge]";
 const POD_MID = "SkiResort.Tooltip.QUICK_POD[MidStation]";
 /* The reason a plan sheet row falls back to when C# sends none (the text is in SENT_KEYS). */
 const LIFT_WHY_GAME = "SkiResort.Tooltip.QUICK_LIFT_WHY[GAME]";
@@ -212,7 +214,7 @@ function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Elemen
 function NoticeLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   return (
     <>
-      {q.status && <div className={cx(styles.quickLine, styles.warnText)}>{q.status === HUB_FMT.quickStatusTooLarge[0]
+      {q.status && <div className={cx(styles.quickLine, styles.warnText)}>{q.status === STATUS_TOO_LARGE
         ? <LocText entry={HUB_FMT.quickStatusTooLarge} args={{ DIST: numArg(RULE_DIST_M.plannerScanSide, Unit.Length) }} />
         : t(sentKeyEntry(q.status, HUB_LOC.quickUnavailable))}</div>}
       {q.notice && <div className={styles.quickLine}>{t(sentKeyEntry(q.notice, HUB_LOC.quickUnavailable))}</div>}
