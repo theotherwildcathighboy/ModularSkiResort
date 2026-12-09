@@ -627,6 +627,7 @@ type Game.Rendering.UndergroundViewSystem class ef72630ff5
 type Game.Rendering.Viewer class 61c2e21eb0
 type Game.Routes.CarParking struct 10a21b7a4e burst:r:SkiLodgeParkingSystem
 type Game.Routes.Color struct 58f62b4d05 m_Color:Color32
+type Game.Routes.CurrentRoute struct b3541dadf4 burst:r:SkiDaySystem m_Route:Entity
 type Game.Routes.InitializeSystem class 93852051f6
 type Game.Routes.LivePath struct c85c32c878 burst:r:TrailSignSystem
 type Game.Routes.Position struct 7ad4eac721 burst:r:SkiDaySystem m_Position:float3
@@ -638,6 +639,8 @@ type Game.Routes.SegmentCurveSystem class 7e4dbcc527
 type Game.Routes.StopFlags enum d5c8539c75 Active=1 AllowEnter=2
 type Game.Routes.TakeoffLocation struct b5840309b4 m_AccessRestriction:Entity m_Flags:TakeoffLocationFlags
 type Game.Routes.TakeoffLocationFlags enum 97445d6412 AllowEnter=1 AllowExit=2 RequireAuthorization=4 RequireEntryAccess=16 RequireExitAccess=32
+type Game.Routes.TransportLine struct 02afa5f995 burst:r:SkiDaySystem m_VehicleRequest:Entity m_VehicleInterval:float m_UnbunchingFactor:float m_Flags:TransportLineFlags m_TicketPrice:ushort
+type Game.Routes.TransportLineFlags enum a8dd10eac5 burst:r:SkiDaySystem RequireVehicles=1 NotEnoughVehicles=2
 type Game.Routes.TransportStop struct d30cfcf450 m_AccessRestriction:Entity m_ComfortFactor:float m_LoadingFactor:float m_Flags:StopFlags
 type Game.Routes.ValidationHelpers class af5b9ecfa4
 type Game.Routes.WaitingPassengers struct f391506c5a burst:r:SkiDaySystem m_Count:int m_OngoingAccumulation:int m_ConcludedAccumulation:int m_SuccessAccumulation:ushort m_AverageWaitingTime:ushort

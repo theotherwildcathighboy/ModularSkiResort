@@ -70,6 +70,10 @@ namespace SkiResortMod.Systems
         public float NearestM;               // nearest counted lane / garage entrance, −1 none
         public float2 Position;              // the lodge xz the census measured from (the parking ring)
         public uint Frame;                   // SimulationSystem.frameIndex at schedule
+        // r53 L3: the fees of the counted spaces (ParkingLane / GarageLane m_ParkingFee, the value the pathfinder charges, PathUtils.cs:1243,
+        // :1391). FeeMin -1 = no counted space. SkiParkingRules.AddFee keeps them.
+        public int FeeMin, FeeMax, FreeSpaces;
+        public long FeeSpaceSum;             // sum of fee x spaces
         public int CarSpaces => StreetSpaces + LotSpaces + GarageSpaces;
         public int Parked => StreetParked + LotParked + GarageParked;
     }
@@ -951,7 +955,7 @@ namespace SkiResortMod.Systems
                 {
                     Entity lodge = Lodges[i];
                     Entity sign = Signs[i];
-                    var r = new LodgeParking { Lodge = lodge, Sign = sign, NearestM = -1f, Frame = Frame };
+                    var r = new LodgeParking { Lodge = lodge, Sign = sign, NearestM = -1f, Frame = Frame, FeeMin = -1 };
 
                     // 1. The lodge verdict: slope-side is not judged here.
                     bool hasBuilding = Buildings.TryGetComponent(lodge, out Building building);
@@ -1056,6 +1060,7 @@ namespace SkiResortMod.Systems
                         }
                         int slots = math.max(0, Game.Net.NetUtils.GetParkingSlotCount(curve, parkingLane, laneData));   // NetUtils.cs:954-957
                         int parked = ParkedOn(lane);
+                        SkiParkingRules.AddFee(ref r.FeeMin, ref r.FeeMax, ref r.FeeSpaceSum, ref r.FreeSpaces, parkingLane.m_ParkingFee, slots);   // r53 L3
                         if (root == ParkingRoot.Street)
                         {
                             r.StreetSpaces += slots;
@@ -1209,6 +1214,8 @@ namespace SkiResortMod.Systems
                             }
                             r.GarageSpaces += garage.m_VehicleCapacity;
                             r.GarageParked += garage.m_VehicleCount;
+                            SkiParkingRules.AddFee(ref r.FeeMin, ref r.FeeMax, ref r.FeeSpaceSum, ref r.FreeSpaces, garage.m_ParkingFee,
+                                                   garage.m_VehicleCapacity);   // r53 L3
                             AddPiece(counted, lane, sign, facility, facilityAt, garage.m_VehicleCapacity, garage.m_ParkingFee > 0);
                             if (r.NearestM < 0f || d < r.NearestM)
                                 r.NearestM = d;

@@ -578,6 +578,50 @@ namespace SkiResortMod.Systems
             public const int Count = 13;
         }
 
+        /// <summary>r53 L3: one arrived trip in four phases (game hours), from moving off to the arrival. Waited: a wait at a stop was seen
+        /// before the first ride.</summary>
+        public struct TripPhases
+        {
+            public double WalkTo, Wait, Ride, WalkFrom;
+            public bool Waited;
+        }
+
+        /// <summary>r53 L3: the phases of one arrived trip. With no ride (on foot): WalkTo = move-off to arrival, the rest 0. With a ride: the
+        /// first stop is the first wait when it came at or before the first ride, else the first ride (a car, or a vehicle boarded with no
+        /// wait seen). WalkTo = move-off to the first stop, Wait = first stop to the first ride, Ride = first ride to the last ride
+        /// (transfers included), WalkFrom = last ride to the arrival. Each step is 0 when the later frame is not after the earlier one
+        /// (frames wrap like the frame counter). In frame order the four add up to move-off to arrival exactly (TR-1).</summary>
+        public static TripPhases TripPhasesOf(bool rode, uint moveFrame, uint waitFirstFrame, uint rideFirstFrame, uint rideLastFrame,
+                                              uint arrivalFrame)
+        {
+            var p = new TripPhases();
+            if (!rode)
+            {
+                p.WalkTo = HoursAfter(arrivalFrame, moveFrame);
+                return p;
+            }
+            p.Waited = waitFirstFrame != 0u && (int)(rideFirstFrame - waitFirstFrame) >= 0;
+            uint stop = p.Waited ? waitFirstFrame : rideFirstFrame;
+            p.WalkTo = HoursAfter(stop, moveFrame);
+            p.Wait = HoursAfter(rideFirstFrame, stop);
+            p.Ride = HoursAfter(rideLastFrame, rideFirstFrame);
+            p.WalkFrom = HoursAfter(arrivalFrame, rideLastFrame);
+            return p;
+        }
+
+        /// <summary>r53 L3: the trip measure's cell, travel class (0 walk, 1 car, 2 no car; clamped) x 5 + main mode (SkiDayRules.ArrivalMode,
+        /// clamped). 15 cells: SkiDayTripDay.Cells.</summary>
+        public static int TripCellOf(int travelClass, int mode)
+            => math.clamp(travelClass, 0, 2) * SkiDayRules.ArrivalModes + math.clamp(mode, 0, SkiDayRules.ArrivalModes - 1);
+
+        /// <summary>Game hours from <paramref name="earlier"/> to <paramref name="later"/>, 0 when later is not after earlier (wrapping
+        /// frames compared as int).</summary>
+        public static double HoursAfter(uint later, uint earlier)
+        {
+            uint d = later - earlier;
+            return (int)d > 0 ? HoursFor(d) : 0.0;
+        }
+
         /// <summary>Minute of the day: floor(timeOfDay x 1440) clamped to 0..1439. NaN -> 0</summary>
         public static int MinuteOfDay(float timeOfDay)
         {
