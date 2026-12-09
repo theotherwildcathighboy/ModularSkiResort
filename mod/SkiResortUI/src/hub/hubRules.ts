@@ -1537,6 +1537,8 @@ export const RULE_DIST_M = {
   slopeOverlay: 300,
   /** the Ski way's top width (C# GradeParams.NarrowTopWidthM, CatTrackGrade.cs) */
   skiWay: 10,
+  /** r36: the widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
+  plannerScanSide: 10000,
 } as const;
 
 /** 1.1 T351b: how far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */

@@ -36,7 +36,7 @@ import { BAND } from "../bindings";
 import type { QuickLiftsAction, QuickRunsKey, QuickRunsLift, QuickRunsPod, QuickRunsSheetRow, QuickRunsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { GLADE_STOPS, plannerStepIndex, rejectSummary } from "./hubRules";
+import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
 import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
@@ -212,7 +212,9 @@ function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Elemen
 function NoticeLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   return (
     <>
-      {q.status && <div className={cx(styles.quickLine, styles.warnText)}>{t(sentKeyEntry(q.status, HUB_LOC.quickUnavailable))}</div>}
+      {q.status && <div className={cx(styles.quickLine, styles.warnText)}>{q.status === HUB_FMT.quickStatusTooLarge[0]
+        ? <LocText entry={HUB_FMT.quickStatusTooLarge} args={{ DIST: numArg(RULE_DIST_M.plannerScanSide, Unit.Length) }} />
+        : t(sentKeyEntry(q.status, HUB_LOC.quickUnavailable))}</div>}
       {q.notice && <div className={styles.quickLine}>{t(sentKeyEntry(q.notice, HUB_LOC.quickUnavailable))}</div>}
       {q.warnings.filter((w) => w !== q.status).map((w) => <div key={w} className={cx(styles.quickLine, styles.warnText)}>{w === WARN_NO_SIGN_SOME
         ? <LocText entry={HUB_FMT.quickNoSignSome} args={{ N: numArg(q.unbound, Unit.Integer), M: numArg(q.enabled, Unit.Integer) }} />

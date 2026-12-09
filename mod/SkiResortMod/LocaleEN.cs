@@ -1011,10 +1011,10 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_POD[Beginner]", "Beginner lift here: {N} trails" },
                 { "SkiResort.Tooltip.QUICK_POD[MidStation]", "Mid-station here: {N} trails" },
                 { "SkiResort.Tooltip.QUICK_STATUS[BadInput]", "The region could not be read. Draw it again." },
-                { "SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about 5 km by 5 km." },
+                // r36: {DIST} = PlanGeometry.MaxScanSideM in the player's length unit (C# QuickRunsTooltipSystem.ShowTooLarge, hub
+                // RULE_DIST_M.plannerScanSide). The area cap is the limit shown beside it (PlanGeometry.V1MaxAreaM2).
+                { "SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about {DIST} across." },
                 { "SkiResort.Tooltip.QUICK_STATUS[TooSmall]", "Too small for a trail." },
-                // Review F2: no usable ground EdgeSeedMarginM (35 m) inside the region and clear of other areas: 70 m across
-                { "SkiResort.Tooltip.QUICK_STATUS[TooNarrow]", "Too narrow: a trail needs open slope about 70 m across, clear of other areas." },
                 { "SkiResort.Tooltip.QUICK_STATUS[Blocked]", "Most of the region is taken by other areas or land the city does not own." },
                 { "SkiResort.Tooltip.QUICK_STATUS[NoVertical]", "Too little vertical for ski trails." },
                 { "SkiResort.Tooltip.QUICK_STATUS[OutsideTiles]", "Partly outside the city's map tiles: no trails can go there." },

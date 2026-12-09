@@ -16,7 +16,16 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- constants (sources: design.md 3.2, FEASIBILITY 4/9)
         public const float V1MaxAreaM2 = 9.0e6f, ReadyMaxAreaM2 = 9.0e6f;      // owner ruling 9 km2 (DECISIONS 419). The code is tested to it
         public const float DefaultMinAreaM2 = 40000f, DefaultMinVerticalM = 50f;
-        public const int MaxLatticeCells = 1 << 21;                              // scan rectangle cap (5 x 5 km at 3.5 m, seed keys pack 21 bits)
+        public const int MaxLatticeCells = 1 << 21;                              // the v1 lattice cap (about 5 x 5 km at 3.5 m); the live cap is MaxSnapshotTexels
+        /// <summary>r36: the tool's scan cap (QuickRunsToolSystem.TakeSnapshot). A region whose snapshot rectangle (SnapshotRect) holds more
+        /// texels is refused as TooLarge. 2^23, the realizer's lattice cap too (RunsFirstRealizer.MaxCells), whose margin is smaller, so
+        /// this cap refuses first.</summary>
+        public const long MaxSnapshotTexels = MaxLatticeCells * 4L;
+        public const float NominalTexelM = 3.5f;                                 // a vanilla map: 14,336 m over 4,096 texels (TerrainSystem.cs:2749)
+        /// <summary>r36: the side of the widest square region the scan cap allows on a vanilla map, rounded down to 1 km. QUICK_STATUS[TooLarge]
+        /// states it as {DIST} (hub RULE_DIST_M.plannerScanSide, C# QuickRunsTooltipSystem). AutoGenBatch QR-size derives it from
+        /// MaxSnapshotTexels and NominalTexelM and checks both sides of it through SnapshotRect.</summary>
+        public const float MaxScanSideM = 10000f;
         public const float LatticeMarginM = 40f;                                 // 20 m windows + Dilation + bilinear reach
         public const float MeanGradeCap = 2.0f;                                  // one cell counts at most 200 % in the region mean (a sheer face must not drown the rest)
         public static readonly float[] TargetWidthM = { 40f, 35f, 30f, 20f };
@@ -80,6 +89,9 @@ namespace SkiResortMod.Systems
             depth = (int)(l1 - l0 + 1);
             return true;
         }
+
+        /// <summary>r36: the scan cap: a snapshot rectangle of more than MaxSnapshotTexels texels is too large to plan (TooLarge).</summary>
+        public static bool SnapshotTooLarge(int width, int depth) => (long)width * depth > MaxSnapshotTexels;
 
         /// <summary>The station lot half diagonal of a lift type (SkiCatalog index, clamped to 0..StationTypes - 1).</summary>
         public static float StationHalfDiagonalOf(int type) => s_StationHalfDiagonal[Math.Max(0, Math.Min(StationTypes - 1, type))];

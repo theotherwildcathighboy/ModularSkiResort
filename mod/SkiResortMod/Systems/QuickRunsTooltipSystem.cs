@@ -151,7 +151,12 @@ namespace SkiResortMod.Systems
                 }
                 string status = m_Tool.StatusKey;
                 if (detail && status != null && phase == QuickRunsToolSystem.ToolPhase.Region)
-                    Show(m_Status, ref m_LastStatus, status);
+                {
+                    if (status == TooLargeKey)
+                        ShowTooLarge();
+                    else
+                        Show(m_Status, ref m_LastStatus, status);
+                }
                 if (detail && m_Tool.HasPreview)
                     ShowTotals();
                 if (detail && m_Tool.TreesOn)
@@ -378,6 +383,21 @@ namespace SkiResortMod.Systems
             }
             AddMouseTooltip(tip);
         }
+
+        /// <summary>r36: QUICK_STATUS[TooLarge] names the scan cap's side (PlanGeometry.MaxScanSideM) in the player's length unit. It re-sets
+        /// only on a change of the unit (the key and the number are fixed).</summary>
+        private void ShowTooLarge()
+        {
+            string shown = TooLargeKey + (DisplayState.LengthImperial ? "|imperial" : "|metric");
+            if (!string.Equals(shown, m_LastStatus, StringComparison.Ordinal))
+            {
+                m_LastStatus = shown;
+                m_Status.value = LocalizedString.Id(TooLargeKey, ("DIST", DisplayText.Length(PlanGeometry.MaxScanSideM)));
+            }
+            AddMouseTooltip(m_Status);
+        }
+
+        private static readonly string TooLargeKey = QuickRunsRules.StatusKey(AutoPlanStatus.TooLarge);
 
         private void ShowValue(StringTooltip tip, ref string last, string text)
         {

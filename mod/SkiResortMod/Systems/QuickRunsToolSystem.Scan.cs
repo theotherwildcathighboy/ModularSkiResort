@@ -34,6 +34,7 @@ namespace SkiResortMod.Systems
         private readonly HeightSnapshot[] m_SnapBuf = new HeightSnapshot[2];
         private HeightSnapshot m_PlannerSnap;                                 // the buffer the planner holds (never rewritten)
         private ulong m_SnapPrint, m_ObstaclePrint;
+        private bool m_SnapTooLarge;   // r36: the last TakeSnapshot failed on the scan cap (PlanGeometry.SnapshotTooLarge)
         private AutoPlanKnobs m_Knobs = AutoPlanKnobs.Default(0);
         private uint m_Shuffle;
         private string m_ScanWhy;
@@ -79,7 +80,8 @@ namespace SkiResortMod.Systems
                 SetTrees(false, "scan");
             if (!TakeSnapshot(region, out string failure))
             {
-                Say($"QuickRuns [scan]: REFUSED — {failure}", QuickRunsRules.StatusKey(AutoPlanStatus.BadInput));
+                // r36: a region wider than the scan cap is too large (QUICK_STATUS[TooLarge] names PlanGeometry.MaxScanSideM), not unreadable
+                Say($"QuickRuns [scan]: REFUSED — {failure}", QuickRunsRules.StatusKey(m_SnapTooLarge ? AutoPlanStatus.TooLarge : AutoPlanStatus.BadInput));
                 return;
             }
             CollectObstacles(region);
@@ -202,6 +204,7 @@ namespace SkiResortMod.Systems
         private bool TakeSnapshot(float2[] region, out string failure)
         {
             failure = null;
+            m_SnapTooLarge = false;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             if (!hd.isCreated)
@@ -215,9 +218,10 @@ namespace SkiResortMod.Systems
                 failure = "the region is degenerate";
                 return false;
             }
-            if ((long)w * d > PlanGeometry.MaxLatticeCells * 4L)
+            if (PlanGeometry.SnapshotTooLarge(w, d))
             {
-                failure = $"the scan rectangle is {w} x {d} texels";
+                m_SnapTooLarge = true;
+                failure = $"the scan rectangle is {w} x {d} texels (cap {PlanGeometry.MaxSnapshotTexels})";
                 return false;
             }
             // The back buffer: never the one the planner holds (a running worker reads it)
