@@ -53,6 +53,19 @@ namespace SkiResortMod.Systems
         public static bool TopBlocksBoarding(int runsAtTop, int openRunsAtTop, int transfersAtTop, bool shuttle) =>
             !shuttle && runsAtTop > 0 && openRunsAtTop <= 0 && transfersAtTop <= 0;
 
+        /// <summary>r33: one run in a lift top's reach, counted for TopBlocksBoarding (SkiCarrierSystem.CountAtTop calls it once per run the
+        /// top reaches, open or not: the reach never filters by state). <paramref name="runOpen"/> = the catalog's Open (TakesSkiers: a run
+        /// the player closed reads false), <paramref name="closedOnlyTimed"/> = ClosedOnlyTimed (read only for a closed run). So a top whose
+        /// only run is closed counts 1 run, 0 open, and blocks.</summary>
+        public static void TallyTopRun(bool runOpen, bool closedOnlyTimed, ref int all, ref int open, ref int timed)
+        {
+            all++;
+            if (runOpen)
+                open++;
+            else if (closedOnlyTimed)
+                timed++;
+        }
+
         /// <summary>No new riders at this lift: the player's Close (base or top), its top blocked, or a destroyed base or top station.
         /// Boarding readers only; the loop gate reads IsClosedForLoop.</summary>
         public static bool IsClosedForRiders(bool playerClosed, bool topBlocked, bool baseDestroyed, bool topDestroyed) =>

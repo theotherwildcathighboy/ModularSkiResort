@@ -1320,12 +1320,10 @@ namespace SkiResortMod.Systems
                 return;
             foreach (Candidate k in TopReachAt(topStation))   // r14: the cached reach, no NearestArc per closure
             {
-                Spine sp = k.Spine;
-                all++;
-                if (sp.Owner.Open)
-                    open++;
-                else if (TrailRunSource.ClosedOnlyTimed(EntityManager, sp.Owner.Run))
-                    timed++;   // 1.1 T354b (fix-check N1): closed only by a timed morning Control: it opens by itself
+                // r33: the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
+                // 1.1 T354b (fix-check N1): closed only by a timed morning Control: it opens by itself (read only for a closed run).
+                bool runOpen = k.Spine.Owner.Open;
+                HazardRules.TallyTopRun(runOpen, !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run), ref all, ref open, ref timed);
             }
         }
 

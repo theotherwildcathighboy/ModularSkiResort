@@ -150,6 +150,28 @@ namespace SkiResortMod.Systems
             return charge;
         }
 
+        /// <summary>r33: a features request leaves the fee's inputs as they were (FeaturesOf: the kind, snowmaking and lights as the fee reads
+        /// them). The Closed check, Signs on / off, a grooming plan or two-way bit: these are free.</summary>
+        public static bool FeeNeutral(byte kind, int flags, byte newKind, int newFlags) => FeaturesOf(kind, flags).Equals(FeaturesOf(newKind, newFlags));
+
+        /// <summary>What a features request (TrailSystem.SetFeatures) costs and the m_Paid it writes. A fee-neutral request (FeeNeutral)
+        /// costs 0 and keeps <paramref name="paid"/> exactly, even when it lags today's fee (a rates change, a converted run): EditCharge
+        /// would settle that lag, and the Closed check and the Signs toggle are promised free (r33, in-game: closing a trail charged ¢60).
+        /// Any other request: EditCharge on the geometry share (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the
+        /// park features' own paid sum (<paramref name="featuresPaid"/>) goes back on top.</summary>
+        public static int FeaturesCharge(byte kind, int flags, byte newKind, int newFlags, int paid, int geometryPaid, int featuresPaid, int newFee,
+                                         out int newPaid)
+        {
+            if (FeeNeutral(kind, flags, newKind, newFlags))
+            {
+                newPaid = paid;
+                return 0;
+            }
+            int charge = EditCharge(geometryPaid, newFee, out int geo);
+            newPaid = geo + featuresPaid;
+            return charge;
+        }
+
         /// <summary>The refund of a deleted trail: everything it paid (SkiTrail.m_Paid), never a fee recomputed from today's rates (a
         /// balance change or a rules sync must not change a refund). Negative or zero: nothing.</summary>
         public static int Refund(int paid) => paid > 0 ? paid : 0;
