@@ -174,6 +174,9 @@ The overlay draws candidates in the palette of the piste map (`SkiPisteMapSystem
 top cluster (hover: "beginner lift", "mid-station", "one lift here serves N runs": pods are kept and labeled, DECISIONS 409). The region
 is white, amber near the 9 km2 cap, and red over it. The tree-line contour is green. The code caches the pieces when the preview changes.
 Widths follow the camera zoom like the map. The piste map hides itself while this tool is open (`SkiPisteMapSystem.ToolHidesMap`).
+r50 (game 1.7): the plan lines take the line scale of the map at the camera zoom (`VanillaOutline`, SkiPisteMapSystem.md "Line width").
+These are the run and cat track pieces, the lift chords and the edges of the marks. The region, its corners, the tree line, the disc sizes
+and the dash lengths keep the marker scale (`PisteMapRules.WidthScale`).
 
 Runs-first plans (task R2-b) have up to about 170 areas, and 60 to 100 of them are cat tracks:
 - A cat track draws as its center line in yellow (`CatTrackColor`, 2.4 m wide). A ring of 10 m is two lines next to the pistes, and the two would not read apart.

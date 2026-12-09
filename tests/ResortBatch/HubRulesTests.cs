@@ -1399,6 +1399,32 @@ namespace ResortBatch
             for (int i = 0; i < zooms.Length; i++)
                 NearF(PisteMapRules.WidthScale(zooms[i]), scales[i], 1e-4, w, $"WidthScale({zooms[i]})");
 
+            // r50 (game 1.7): line widths follow the zoom-scaled district border. Vanilla: 2.4 m x EaseInOut(0 m, 0.5 .. 4000 m, 6)
+            // (AreaOutlineSettings.cs, AreaBorderRenderSystem.cs:641-666 at 1.7.0f1). EaseInOut = 0.5 + 5.5 x (3t^2 - 2t^3), t = d / 4000.
+            // Hand values: 250 m t = 0.0625 -> 0.5617676; 500 m -> 0.7363281; 1000 m -> 1.359375; 2000 m -> 3.25; from 4000 m 6.
+            float[] dists = { 0f, -5f, float.NaN, 250f, 500f, 1000f, 2000f, 4000f, 6000f, float.PositiveInfinity };
+            float[] curve = { 0.5f, 0.5f, 0.5f, 0.5617676f, 0.7363281f, 1.359375f, 3.25f, 6f, 6f, 6f };
+            for (int i = 0; i < dists.Length; i++)
+                NearF(PisteMapRules.FallbackCurve(dists[i]), curve[i], 1e-5, w, $"FallbackCurve({dists[i]})");
+            // The run outline (3 m x line scale) equals vanilla's solid district border (2.4 m x curve) at every distance. Before r50 it was
+            // 3 m x clamp(zoom / 750, 1, 6): 3.00 / 3.00 / 4.00 / 8.00 / 16.00 / 18.00 m at 250 / 500 / 1000 / 2000 / 4000 / 6000 m.
+            float[] outline = { 1.348242f, 1.767188f, 3.2625f, 7.8f, 14.4f, 14.4f };
+            for (int i = 3; i <= 8; i++)
+            {
+                float k = PisteMapRules.FallbackLineScale(dists[i]);
+                NearF(PisteMapRules.OutlineBaseWidthM * k, outline[i - 3], 1e-4, w, $"run outline at {dists[i]} m = the 1.7 district border");
+                NearF(PisteMapRules.OutlineBaseWidthM * k, PisteMapRules.VanillaBorderLineWidthM * curve[i], 1e-4, w, $"run outline at {dists[i]} m vs 2.4 m x curve");
+            }
+            NearF(PisteMapRules.LineScale(1.359375f, 2.4f), 1.0875f, 1e-5, w, "LineScale(curve 1000 m, 2.4 m) = 1.0875");
+            NearF(PisteMapRules.LineScale(1f, 3f), 1f, 1e-6, w, "a 3 m border at curve 1: scale 1");
+            NearF(PisteMapRules.LineScale(float.NaN, 2.4f), 0.8f, 1e-6, w, "NaN curve: unscaled border (vanilla without a camera)");
+            NearF(PisteMapRules.LineScale(-1f, 2.4f), 0.8f, 1e-6, w, "negative curve: unscaled border");
+            NearF(PisteMapRules.LineScale(1f, 0f), 0.8f, 1e-6, w, "no border width: the 2.4 m default");
+            NearF(PisteMapRules.LineScale(1f, float.PositiveInfinity), 0.8f, 1e-6, w, "infinite border width: the 2.4 m default");
+            NearF(PisteMapRules.LineScale(100f, 2.4f), 6f, 1e-6, w, "a modded curve is capped at MaxWidthScale");
+            Check(PisteMapRules.TrailBorderFactor == 1f && PisteMapRules.VanillaBorderLineWidthM == 2.4f && PisteMapRules.VanillaBorderDashedLineWidthM == 1.6f,
+                w, "fallback = the AreaOutlineSettings defaults; a trail is one solid district border wide");
+
             var a = new List<float3>();
             var b = new List<float3>();
 

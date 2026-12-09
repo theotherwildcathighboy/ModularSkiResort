@@ -21,8 +21,8 @@ Options page show the number.
 **The ring** (`SkiAreaRingOverlaySystem`). 160 projected chords per ring (`SkiAreaRadiusRules.RingSegments`, sag under 2 m at 10 km).
 A projected overlay covers the whole terrain height range (`OverlayRenderSystem.GetBuffer` passes `heightScaleOffset.y - 50 ..
 heightScaleOffset.x + 100`, OverlayRenderSystem.cs:633 in 1.6.2f1). So a chord drapes over a ridge between its ends, and the ring needs
-no terrain sampling. Width scales with zoom up to x10 (wider than the piste map's x6, because a whole 10 km ring is only in view far
-out). The rings show in these cases:
+no terrain sampling. Since r50 the width is the line scale of the piste map (`VanillaOutline`, game 1.7). The bright ring is 5 / 3 of a
+district border: 2.25 m at 250 m, 24 m from 4000 m. Before r50 it scaled with zoom up to x10 (50 m at 7500 m). The rings show in these cases:
 - Placing a sign: bright ring at the cursor's raycast hit, faint rings at every sign.
 - A sign selected (`ToolSystem.selected`): its ring bright.
 - Placing a run (area tool, our run prefab).

@@ -1,5 +1,7 @@
 // The piste-map overlay draws the shown ski area's run outlines draped on the terrain in their difficulty colors. It draws only while
 // the hub is open with its Piste map toggle on (and the tree tool and the Quick runs tool off). Natural runs are dashed. The hovered run is twice as wide.
+// r50 (game 1.7): the line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (VanillaOutline,
+// PisteMapRules.LineScale), so a trail outline is as wide as a 1.7 district border next to it.
 // It reads hub state (PisteMapVisible, ShownSign, HoveredRun), SkiGladeToolSystem.IsActive, QuickRunsToolSystem.IsActive, SkiRunCatalogSystem rows and each run's
 // Game.Areas.Node buffer. It makes no ECS write. m_Segments is written only in Build, after CompleteDraw(). The draw job reads no ECS data.
 // Phase: Rendering, UpdateBefore<SkiPisteMapSystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). The order is load-bearing: the job must be
@@ -29,12 +31,12 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            public const float BaseWidthM = PisteMapRules.OutlineBaseWidthM;   // outline width at zoom ≤ RefZoomM (× PisteMapRules.WidthScale)
+            public const float BaseWidthM = PisteMapRules.OutlineBaseWidthM;   // outline width at line scale 1 (× PisteMapRules.LineScale)
             // T165 (post-release round 1): a cat track is a 10-20 m strip. Its ring in BaseWidthM x the zoom scale (up to 18 m per edge) read as
             // one fat band in the green of the green runs after a planner build (44 tracks). A track draws both edges thin in CatTrackLine, the
             // planner preview's cat-track color, and stops growing at CatTrackMaxScale: two thin lines, a track and not a run.
             public const float CatTrackWidthM = 0.8f;
-            public const float CatTrackMaxScale = 2.5f;
+            public const float CatTrackMaxScale = 2.5f;      // line scale cap of a cat track: 2 m per edge from about 2100 m out
             public const float HoverWidthFactor = 2f;        // the hovered run
             public const float DashM = 20f, GapM = 12f;      // natural runs (world meters along the outline)
             public const float OutlineBlackM = 0.6f;         // white edge of black runs (× width scale)
@@ -60,14 +62,18 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One draw: every cached segment into the overlay buffer. Field layout follows AreaBorderRenderSystem.cs:40-41, 97
-        /// (the Buffer field carries no attribute), as StripDrawJob. Reads only our own NativeArray, no ECS data.</summary>
+        /// (the Buffer field carries no attribute), as StripDrawJob. Reads only our own NativeArray, no ECS data. r50: each segment's line
+        /// scale comes from its middle's distance to the camera, as vanilla's CalculateZoomScale (AreaBorderRenderSystem.cs:659-666 at 1.7.0f1).</summary>
         [BurstCompile]
         private struct PisteDrawJob : IJob
         {
             [ReadOnly] public NativeArray<PisteSegment> Segments;
             public int Count;
             public int HoverSlot;            // −1 = none
-            public float WidthScale;         // PisteMapRules.WidthScale(zoom)
+            public VanillaOutline Outline;   // r50: vanilla's curve and border width (or the fallback)
+            public float3 CameraPos;
+            public bool PerSegment;          // false (no camera): FlatScale for every segment
+            public float FlatScale;
             public float HoverWidthFactor;
             public OverlayRenderSystem.Buffer Overlay;
 
@@ -80,7 +86,8 @@ namespace SkiResortMod.Systems
                 {
                     PisteSegment g = Segments[s];
                     bool hover = g.Slot == HoverSlot;
-                    float k = (WidthScale < g.MaxScale ? WidthScale : g.MaxScale) * (hover ? HoverWidthFactor : 1f);
+                    float scale = PerSegment ? Outline.LineScaleAt(math.distance(CameraPos, 0.5f * (g.A + g.B))) : FlatScale;
+                    float k = (scale < g.MaxScale ? scale : g.MaxScale) * (hover ? HoverWidthFactor : 1f);
                     UnityEngine.Color fill = g.Fill, outline = g.Outline;
                     if (hover)
                     {
@@ -124,6 +131,8 @@ namespace SkiResortMod.Systems
         private CatTrackGradeToolSystem m_CatGrade;   // ... and while the cat track tool is in Delete mode (its red ring)
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
+        private EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData (VanillaOutline)
+        private string m_OutlineSource = "-";
 
         private NativeArray<PisteSegment> m_Segments;                       // Persistent, MaxSegments
         private readonly PisteSegment[] m_Stage = new PisteSegment[Tuning.MaxSegments];
@@ -195,7 +204,9 @@ namespace SkiResortMod.Systems
                   .Append(MaxBuildMs.ToString("F2", CultureInfo.InvariantCulture)).Append("), draws ").Append(Draws)
                   .Append(" (last ").Append(LastDrawMs.ToString("F3", CultureInfo.InvariantCulture)).Append(" ms, max ")
                   .Append(MaxDrawMs.ToString("F3", CultureInfo.InvariantCulture)).Append("), hover slot ").Append(m_HoverSlot)
-                  .Append(", width scale ").Append(m_LastWidthScale.ToString("F2", CultureInfo.InvariantCulture)).Append('\n');
+                  .Append(", width scale ").Append(m_LastWidthScale.ToString("F2", CultureInfo.InvariantCulture))
+                  .Append(" at the pivot (r50: run outline ").Append((Tuning.BaseWidthM * m_LastWidthScale).ToString("F2", CultureInfo.InvariantCulture))
+                  .Append(" m, ").Append(m_OutlineSource).Append(")\n");
             }
             catch (Exception e)
             {
@@ -214,6 +225,7 @@ namespace SkiResortMod.Systems
             m_CatGrade = World.GetOrCreateSystemManaged<CatTrackGradeToolSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
+            m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
             m_Segments = new NativeArray<PisteSegment>(Tuning.MaxSegments, Allocator.Persistent);
             try
             {
@@ -272,6 +284,7 @@ namespace SkiResortMod.Systems
             m_CostDraws = 0;
             m_LastBuildWhy = "-";
             m_LastWidthScale = 1f;
+            m_OutlineSource = "-";
             m_FirstBuildLogged = m_TruncLogged = m_SlowDrawLogged = m_SlowBuildLogged = m_CostLogged = false;
             m_Armed = mode == GameMode.Game;
             if (!m_Armed)
@@ -280,13 +293,17 @@ namespace SkiResortMod.Systems
                          "the shown ski area's run outlines on the ground before OverlayRenderSystem (Rendering, every frame, " +
                          "paused included): color by difficulty (flat gray, green, blue, black and double black with a white " +
                          "edge, being rated faint white, cannot be rated amber), natural runs dashed " +
-                         $"DashM={Tuning.DashM:0} m / GapM={Tuning.GapM:0} m, width BaseWidthM={Tuning.BaseWidthM:0} m × zoom / " +
-                         $"RefZoomM={PisteMapRules.RefZoomM:0} m (1× to MaxWidthScale={PisteMapRules.MaxWidthScale:0}×), the run " +
+                         $"DashM={Tuning.DashM:0} m / GapM={Tuning.GapM:0} m, width BaseWidthM={Tuning.BaseWidthM:0} m × the line scale " +
+                         $"(r50: {PisteMapRules.TrailBorderFactor:0.##} vanilla district border wide per segment by its camera distance, cat tracks " +
+                         $"{Tuning.CatTrackWidthM:0.0} m × at most {Tuning.CatTrackMaxScale:0.0}), the run " +
                          $"under the mouse in the hub's list HoverWidthFactor={Tuning.HoverWidthFactor:0}× wider; outlines cached " +
                          "(rebuilt on a ski-area change, a catalog revision, or every " +
                          $"BackstopS={Tuning.BackstopS:0} s while drawn; at most MaxSegments={Tuning.MaxSegments} segments) and " +
                          "drawn by one Burst job per frame (main thread: GetBuffer + schedule + AddBufferWriter); nothing runs " +
                          "while hidden; cost logged once per load");
+            VanillaOutline outline = VanillaOutline.Read(m_OutlineQuery);
+            m_OutlineSource = outline.HasCurve ? "vanilla curve" : "fallback curve";
+            Mod.Log.Info("PisteMap: line widths from " + outline.Describe() + $" (run outline = {Tuning.BaseWidthM:0} m × line scale)");
         }
 
         protected override void OnStopRunning()
@@ -466,15 +483,21 @@ namespace SkiResortMod.Systems
                 return;
             // Timed with raw timestamps (no allocation): GetBuffer + schedule + AddBufferWriter only.
             long t0 = Stopwatch.GetTimestamp();
-            float scale = PisteMapRules.WidthScale(ReadZoom(m_Camera));
+            VanillaOutline outline = VanillaOutline.Read(m_OutlineQuery);
+            float zoom = ReadZoom(m_Camera);
+            float scale = outline.LineScaleAt(zoom);   // the pivot's: the dump line and a frame with no camera
             m_LastWidthScale = scale;
+            float3 camPos = m_Camera.position;
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);   // :603-634
             var job = new PisteDrawJob
             {
                 Segments = m_Segments,
                 Count = m_Count,
                 HoverSlot = m_HoverSlot,
-                WidthScale = scale,
+                Outline = outline,
+                CameraPos = camPos,
+                PerSegment = zoom > 0f && math.all(math.isfinite(camPos)),
+                FlatScale = scale,
                 HoverWidthFactor = Tuning.HoverWidthFactor,
                 Overlay = buffer,
             };

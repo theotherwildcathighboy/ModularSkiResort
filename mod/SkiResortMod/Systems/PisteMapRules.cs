@@ -3,7 +3,15 @@
 // Natural runs draw nothing on the ground, so their outline is dashed to read as "a surface, not a groomed piste".
 // Dashes are cut on the CPU: OverlayRenderSystem.Buffer.DrawDashedLine (OverlayRenderSystem.cs:218-221) restarts its pattern on every edge,
 // so an outline of short edges would read solid. A bad dash or gap uses SolidRing instead.
-// WidthScale: a projected line keeps its width in meters, so a far camera needs wider lines to see them.
+// WidthScale: a projected line keeps its width in meters, so a far camera needs wider lines to see them. Since r50 (game 1.7) it sizes
+// markers only (circle diameters, dash lengths, the planner's region lines, the snow line, the ski area ring).
+// LineScale (r50): the line widths of the trail outlines, cat tracks and plan lines follow the game 1.7 district border. Vanilla draws a
+// district / map tile border m_BorderLineWidth (solid) or m_BorderDashedLineWidth (dashed) x m_LineScaleCurve.Evaluate(distance from the
+// camera to the edge's middle) (Game.Rendering/AreaBorderRenderSystem.cs:641-666 at 1.7.0f1, AreaUtils.HasZoomScaledBorder :499-506).
+// The systems read AreaOutlineSettingsData at run time (VanillaOutline). FallbackCurve and the Vanilla* constants mirror the prefab defaults
+// (Game.Prefabs/AreaOutlineSettings.cs: 2.4 m, 1.6 m, EaseInOut(0 m, 0.5, 4000 m, 6)) for a game without the singleton and for the tests.
+// A width authored for k = 1 (OutlineBaseWidthM for a run outline) is multiplied by LineScale, so a trail outline is TrailBorderFactor
+// solid district borders wide at every distance.
 // Both ring cutters append to the caller's lists and stop at maxPieces (return value == maxPieces means the cap was reached).
 // Pure file: only System, System.Collections.Generic and Unity.Mathematics (ResortBatch links it with UnityMathematics.NoDeps).
 
@@ -21,9 +29,16 @@ namespace SkiResortMod.Systems
     /// <summary>The overlay's pure rules.</summary>
     public static class PisteMapRules
     {
-        public const float RefZoomM = 750f;      // width x1 up to this camera zoom (m)
-        public const float OutlineBaseWidthM = 3f;   // a run outline's full width at zoom <= RefZoomM (x WidthScale); r48: the run labels keep clear of its inner half
-        public const float MaxWidthScale = 6f;   // capped at x6
+        public const float RefZoomM = 750f;      // marker size x1 up to this camera zoom (m), WidthScale
+        public const float OutlineBaseWidthM = 3f;   // a run outline's width at line scale 1 (x LineScale); r48: the run labels keep clear of its inner half
+        public const float MaxWidthScale = 6f;   // WidthScale and LineScale are capped at x6
+
+        // r50: vanilla's zoom-scaled district border (game 1.7), the fallback of AreaOutlineSettingsData
+        public const float VanillaBorderLineWidthM = 2.4f;        // m_BorderLineWidth
+        public const float VanillaBorderDashedLineWidthM = 1.6f;  // m_BorderDashedLineWidth
+        public const float CurveStartM = 0f, CurveStartScale = 0.5f;   // m_LineScaleCurve = AnimationCurve.EaseInOut(0, 0.5, 4000, 6): its end
+        public const float CurveEndM = 4000f, CurveEndScale = 6f;      // keys clamp it (the prefab field's tooltip)
+        public const float TrailBorderFactor = 1f;   // a trail outline is this many solid district borders wide
         public const float MinPieceM = 0.05f;    // vanilla drops pieces under 0.01 m
         public const int KindNatural = 3;        // RunKind.Natural
 
@@ -77,6 +92,33 @@ namespace SkiResortMod.Systems
                 return 1f;
             return s < MaxWidthScale ? s : MaxWidthScale;
         }
+
+        /// <summary>The default m_LineScaleCurve at a camera distance (m): EaseInOut has flat end tangents, so between its keys it is the
+        /// Hermite smoothstep from CurveStartScale to CurveEndScale; outside them it holds the end value. NaN or a distance at or below the
+        /// start gives CurveStartScale. The game's AnimationCurve1 samples the curve 31 times and interpolates (within 0.5 % of this).</summary>
+        public static float FallbackCurve(float distanceM)
+        {
+            if (!(distanceM > CurveStartM))
+                return CurveStartScale;
+            if (!(distanceM < CurveEndM))
+                return CurveEndScale;
+            float t = (distanceM - CurveStartM) / (CurveEndM - CurveStartM);
+            return CurveStartScale + (CurveEndScale - CurveStartScale) * t * t * (3f - 2f * t);
+        }
+
+        /// <summary>The factor for a line width authored at k = 1: the vanilla curve's value x the vanilla solid border width x
+        /// TrailBorderFactor / OutlineBaseWidthM, capped at MaxWidthScale. A curve value that is not a positive finite number counts as 1 (vanilla
+        /// draws the border unscaled without a camera); a border width that is not one counts as VanillaBorderLineWidthM.</summary>
+        public static float LineScale(float curveValue, float borderLineWidthM)
+        {
+            float c = curveValue > 0f && !float.IsInfinity(curveValue) ? curveValue : 1f;
+            float w = borderLineWidthM > 0f && !float.IsInfinity(borderLineWidthM) ? borderLineWidthM : VanillaBorderLineWidthM;
+            float k = c * w * TrailBorderFactor / OutlineBaseWidthM;
+            return k < MaxWidthScale ? k : MaxWidthScale;
+        }
+
+        /// <summary>LineScale with the default curve and border width at a camera distance (m).</summary>
+        public static float FallbackLineScale(float distanceM) => LineScale(FallbackCurve(distanceM), VanillaBorderLineWidthM);
 
         /// <summary>Every edge of the closed ring (closing edge included) with finite ends and xz length &gt;= MinPieceM, appended as
         /// one piece. Returns the number appended.</summary>

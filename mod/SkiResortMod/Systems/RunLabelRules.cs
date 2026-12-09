@@ -14,6 +14,13 @@
 //              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (the November and
 //              December release critics: names on narrow trails in wide views smeared into the outlines). A hidden label needs
 //              FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
+//   NameScaleK r50 (game 1.7): the run name's factor on vanilla's label scale (AreaUtils.CalculateLabelScale). Game 1.7 changed that curve
+//              from sqrt(d x 0.001) to (0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500) (Game.Areas/AreaUtils.cs:127-132 at
+//              1.7.0f1): a name keeps its size on screen out to 2100 m and fades out from 6000 m to 6500 m. The factor matches the 1.6 name
+//              size at MidZoomM (VanillaLabelScale, OldLabelScale). PlanNameScaleK does the same for the planner's labels.
+//   PlayerNameScale r50: the player's 1.7 district name scale (Game.City.DistrictVisibilitySetting.m_NameScale of the city district type,
+//              the district panel's slider) multiplies both, as vanilla multiplies the district names (AreaBufferSystem.cs:543 at 1.7.0f1).
+//              Clamped to the panel's 0.5..2 (DistrictVisibilitySection.OnSetNameScale); anything that is not a positive number gives 1.
 // Pure file: `using System;` and Unity.Mathematics only (the ResortBatch host links it, with PisteMapRules).
 
 using System;
@@ -28,7 +35,8 @@ namespace SkiResortMod.Systems
         public const float ZoomHideBelowM = 100f;   // closer than this: the run itself is the thing to look at
         public const float ZoomFullFromM = 250f;
         public const float ZoomFullToM = 1500f;
-        public const float ZoomHideAboveM = 3000f;  // the label's screen size falls with sqrt(distance): unreadable beyond this
+        public const float ZoomHideAboveM = 4000f;  // r50: was 3000 (1.6 names shrank on screen). 1.7 names keep their size; FitLabel hides the narrow
+                                                    // trails' names. Vanilla hides district names only from 6500 m
 
         public const int AlphaSteps = 8;
         public const int MaxChars = 32;
@@ -52,8 +60,44 @@ namespace SkiResortMod.Systems
         public const float FitHysteresis = 0.1f;    // a hidden label shows again from MinFitFraction + this
         public const int AcrossDirections = 8;      // a label with no direction: the narrowest of this many chords through it
 
-        /// <summary>The inner half of the piste map's outline at this zoom (m): the outline is drawn centered on the trail's edge.</summary>
-        public static float StrokeInsideM(float zoom) => 0.5f * PisteMapRules.OutlineBaseWidthM * PisteMapRules.WidthScale(zoom);
+        // r50: the label size on vanilla's 1.7 curve
+        public const float NameScaleK = 0.56f;      // x AreaUtils.CalculateLabelScale: a run name at MidZoomM is as large as at 1.6 (0.7 x the 1.6 curve)
+        public const float PlanNameScaleK = 0.48f;  // the planner's labels: 0.6 x the 1.6 curve at MidZoomM
+        public const float MidZoomM = 1000f;        // the camera distance the factors match the 1.6 size at
+        public const float LabelFadeFromM = 6000f;  // vanilla's 1.7 label scale falls to 0 between these camera distances
+        public const float LabelHiddenFromM = 6500f;
+
+        /// <summary>The inner half of the piste map's outline (m) at its line scale (PisteMapRules.LineScale at the label's camera distance):
+        /// the outline is drawn centered on the trail's edge.</summary>
+        public static float StrokeInside(float lineScale) =>
+            lineScale > 0f && !float.IsInfinity(lineScale) ? 0.5f * PisteMapRules.OutlineBaseWidthM * lineScale : 0f;
+
+        /// <summary>A mirror of the game 1.7 AreaUtils.CalculateLabelScale (Game.Areas/AreaUtils.cs:127-132 at 1.7.0f1) for the tests: the
+        /// systems call the game's own function.</summary>
+        public static float VanillaLabelScale(float distanceM)
+        {
+            float d = distanceM > 0f ? distanceM : 0f;
+            float fade = math.saturate((LabelHiddenFromM - d) / (LabelHiddenFromM - LabelFadeFromM));
+            return (0.03f + math.min(d, 2100f) * 0.001222f) * fade;
+        }
+
+        /// <summary>The game 1.6 curve (Game.Areas/AreaUtils.cs:126-129 at 1.6.4f1), the reference the factors were tuned on.</summary>
+        public static float OldLabelScale(float distanceM) => math.max(0.01f, math.sqrt(math.max(distanceM, 0f) * 0.001f));
+
+        public const float PlayerNameScaleMin = 0.5f;   // DistrictVisibilityUtils.kMinimumScale
+        public const float PlayerNameScaleMax = 2f;     // kMaximumScale
+
+        /// <summary>The player's district name scale as a factor: clamped to PlayerNameScaleMin..Max, 1 for NaN, infinity, 0 or less.</summary>
+        public static float PlayerNameScale(float raw)
+        {
+            if (!(raw > 0f) || float.IsInfinity(raw))
+                return 1f;
+            return math.clamp(raw, PlayerNameScaleMin, PlayerNameScaleMax);
+        }
+
+        /// <summary>False when vanilla's label scale is 0 or not a number at the label (beyond its label distance): no label, and not a
+        /// trail too narrow for its name either.</summary>
+        public static bool InLabelDistance(float naturalScale) => naturalScale > 0f && !float.IsInfinity(naturalScale);
 
         /// <summary>The distances from p to the outline along +dir (plus) and -dir (minus), the nearest crossing each way. False when either
         /// way meets no edge (p outside the ring or a bad outline), dir zero, or a value is not finite.</summary>
