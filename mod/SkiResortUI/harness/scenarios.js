@@ -1194,6 +1194,8 @@
     // and no building anywhere. r31: all three start with the main scenario's name, so the layout check runs them (r30 had renamed the first
     // two to keep the cut texts they found outside the Buildings view out of the check; r31 fixed those texts).
     S["Ash Flat (runs, lifts, problems), Resort 2 picked (no building)"] = ashWith({ selectedResort: SIGN2 });
+    // r32: the trail map open over the hub: the header's map button is lit (trailMap.open).
+    S["Ash Flat (runs, lifts, problems), trail map open"] = ashWith({ trailMap: trailMapOpen });
     S["Ash Flat (runs, lifts, problems), Not linked picked"] = ashWith({ selectedResort: NULL });
     S["Ash Flat (runs, lifts, problems), buildings none"] = ashWith({ buildings: [] });
     // r26 hubtext: the fence tile with a price per km (the sample price is invented; the shipped fence is free)

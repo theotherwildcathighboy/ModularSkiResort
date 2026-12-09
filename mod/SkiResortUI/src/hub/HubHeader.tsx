@@ -233,7 +233,8 @@ export function HubHeader(): JSX.Element {
           if (!isNullEntity(row.sign)) hubTriggers.focusBuilding(row.sign);
         }}
       />
-      <HeaderButton src="Media/Game/Icons/MapTile.svg" tip={trailMapTip(t)} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)} />
+      {/* r32: lit while the trail map is open (trailMap.open, which C# owns): the button, the hotkey and the map's own close all follow it. */}
+      <HeaderButton src="Media/Game/Icons/MapTile.svg" tip={trailMapTip(t)} selected={mapOpen} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)} />
       <HeaderButton
         src={HISTORY_GLYPH}
         tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}
