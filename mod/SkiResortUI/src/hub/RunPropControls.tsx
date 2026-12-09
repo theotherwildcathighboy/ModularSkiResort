@@ -3,7 +3,8 @@
  * r25 hubbuild: the trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette moved to the build dock
  * (BuildDock.tsx). The rows here are the per-trail ones, with the dock's words.
  * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
- * click closes the tool) and the trash (deleteTrail: refunded). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
+ * click closes the tool) and the trash (deleteTrail: refunded). Then Closed (contract 94, r29 objectactions: a check box, setTrailClosed; C# owns
+ * the value, RunRow.closed, the saved FlagClosed; any trail kind). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
  * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why), then Signs On / Off (1.1 T7, setTrailSigns:
  * the trail's generated signs; a bowl carries none). A groomed trail then has Terrain park On / Off (1.1 T355c, setTrailPark) and, while on,
  * its facts line and Features: Edit (editParkFeatures: the trail tool's park mode on it, with the palette below), Auto line, Remove all.
@@ -26,7 +27,7 @@ import { LocText, TipLines, cx, numArg } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
 import { TrashButton } from "./RunList";
-import { Act, Caption } from "./QuickRunsControls";
+import { Act, Caption, ToggleAct } from "./QuickRunsControls";
 import styles from "./hub.module.scss";
 
 /** A spacing row (r3/sliders): caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
@@ -82,7 +83,8 @@ function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
   const t = useT();
   const piste = !!row && row.kind !== RUN_KIND.CatTrack;
   const groomed = piste && row.kind !== RUN_KIND.Natural;
-  const tip = !row ? t(HUB_LOC.runPropsGroomedTip) : `${t(HUB_LOC.runPropsGroomedTip)} ${paidNote(t, row, RUN_PAID.Groomed)}`;
+  const paid = row ? paidNote(t, row, RUN_PAID.Groomed) : null;
+  const tip = paid ? `${t(HUB_LOC.runPropsGroomedTip)} ${paid}` : t(HUB_LOC.runPropsGroomedTip);
   return (
     <div className={styles.quickRow}>
       <Caption text={t(HUB_LOC.runPropsGroomed)} />
@@ -94,10 +96,11 @@ function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
   );
 }
 
-/* The paid-once note of a feature. The feature is free again once its step is paid. Otherwise its first time on pays a step.
- * A cat track pays its fee once at bind and nothing per feature (SkiRunFees), so its sliders say nothing about fees. */
-function paidNote(t: Translate, row: RunRow, bit: number): string {
-  return (row.paidSteps & bit) !== 0 ? t(HUB_LOC.runPropsPaid) : t(HUB_LOC.runPropsUnpaid);
+/* The paid-once note of a feature: free again once its step is paid. r31 sweep: nothing while unpaid (RUN_PROPS_TIP[FeeFirst] beside it
+ * already says the first time on pays a one-time fee by trail area). A cat track pays its fee once at bind and nothing per feature
+ * (SkiRunFees), so its sliders say nothing about fees. */
+function paidNote(t: Translate, row: RunRow, bit: number): string | null {
+  return (row.paidSteps & bit) !== 0 ? t(HUB_LOC.runPropsPaid) : null;
 }
 
 /** The terrain park features' tooltips, by PARK_PICKS name (the build dock's palette, BuildDock.tsx). */
@@ -173,6 +176,10 @@ function TrailPropRows({ row, editing, draw, parkWhy }: { row: RunRow; editing: 
             hubTriggers.editTrail(row.entity);
           }} />
         <TrashButton lines={del} armed={armed} setArmed={setArmed} onDelete={() => hubTriggers.deleteTrail(row.entity)} />
+      </div>
+      <div className={styles.quickRow}>
+        <ToggleAct label={t(HUB_LOC.trailClosed)} tip={t(HUB_LOC.trailClosedTip)} on={!!row.closed}
+          onSelect={() => hubTriggers.setTrailClosed(row.entity, !row.closed)} />
       </div>
       {groomable && (
         <OnOffRow caption={t(HUB_LOC.runPropsGroomed)} tip={t(HUB_LOC.trailPropsGroomedTip)} on={kind === TRAIL_KIND.Groomed}

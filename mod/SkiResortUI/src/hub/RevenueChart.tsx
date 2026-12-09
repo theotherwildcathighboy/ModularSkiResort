@@ -144,7 +144,9 @@ export function RevenueChart({ s, t }: { s: SeasonSoFar; t: Translate }): JSX.El
   );
 
   // One scale: the longer total fills the track; the shorter bar ends early and the gap to the longer one is the net
-  // (an outlined box: the loss on the income bar, the profit on the cost bar).
+  // (an outlined box: the loss on the income bar, the profit on the cost bar). r31: the box holds no number. The Net line under the bars
+  // shows it (one number in one place, DESIGN-SYSTEM section 3), and a narrow gap cut it ("¢-45,855" at text scale 1.25, r30). Its tooltip
+  // still carries the net.
   const scale = Math.max(income.total, costs.total);
   const wI = scale > 0 ? (income.total / scale) * 100 : 0, wC = scale > 0 ? (costs.total / scale) * 100 : 0;
   const netTip = (
@@ -161,16 +163,14 @@ export function RevenueChart({ s, t }: { s: SeasonSoFar; t: Translate }): JSX.El
     const rgb = side === "loss" ? HISTORY_RGB.costs : HISTORY_RGB.income;
     return (
       <Tip tip={netTip}>
-        <div className={styles.revGap} style={{ width: `${gw}%`, borderColor: rgba(rgb, 0.9), backgroundColor: rgba(rgb, 0.22) }}>
-          <SignedNum value={round(net)} unit={Unit.Money} />
-        </div>
+        <div className={styles.revGap} style={{ width: `${gw}%`, borderColor: rgba(rgb, 0.9), backgroundColor: rgba(rgb, 0.22) }} />
       </Tip>
     );
   };
 
   return (
     <>
-      <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.historyRevenueHead)} tip={t(HUB_LOC.historyRevenueTip)} />
+      <InfoLine header className={styles.pagerKeepTail} label={t(HUB_LOC.historyRevenueHead)} />
       {none ? <div className={styles.histNote}>{"–"}</div> : (
         <>
           <div className={styles.revBlock}>

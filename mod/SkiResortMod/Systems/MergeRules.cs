@@ -304,8 +304,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The overlay's armed state after one frame's events. The hub button sets <paramref name="request"/> (1 arm, 0 disarm, -1
-        /// none). Escape, a merge (or tier change) and a load always disarm, whatever the button said in the same frame. Arming needs a
-        /// Welcome Sign in the city.</summary>
+        /// none). Escape or a right click in the world (<paramref name="escape"/>), a merge (or tier change) and a load always disarm, whatever
+        /// the button said in the same frame. Arming needs a Welcome Sign in the city.</summary>
         public static bool NextArmed(bool armed, int request, bool escape, bool merged, bool loaded, bool hasSign)
         {
             if (loaded || escape || merged || !hasSign)
@@ -315,6 +315,17 @@ namespace SkiResortMod.Systems
             if (request == 0)
                 return false;
             return armed;
+        }
+
+        /// <summary>r31: how far (screen pixels) the pointer may move between a right press and its release for a click. TrailStrokeToolSystem
+        /// uses the same 6 px for its right click.</summary>
+        public const float RightClickPixels = 6f;
+
+        /// <summary>r31: a right press and release disarm the overlay when the press started over the world (not on a panel) and the pointer
+        /// moved at most <see cref="RightClickPixels"/>. A longer move is a camera turn (the right drag), and the overlay stays.</summary>
+        public static bool RightClickDisarms(bool pressedOverWorld, float movedPixels)
+        {
+            return pressedOverWorld && movedPixels <= RightClickPixels;
         }
 
         /// <summary>The candidate list is rebuilt:

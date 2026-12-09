@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 93;
+export const HUB_CONTRACT = 95;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -181,6 +181,14 @@ export const LIFT_CLOSED_WHY = { None: 0, Player: 1, NoTrail: 2, Destroyed: 3, D
 
 /** Contract 88 (T354c): RunLive.hazard. C# HazardReason (HazardRules.cs). Control = a timed morning avalanche control, Danger = closed for avalanche danger, Debris = buried by a slide. */
 export const RUN_HAZARD = { None: 0, Control: 1, Danger: 2, Debris: 3 } as const;
+
+/** Contract 95 (r30 buildings): BuildingRow.kind. C# BuildingKind (BuildingRowRules.cs). Lodge = one of our five lodge tiers, Merged = a city
+ *  building merged as a lodge. */
+export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged: 4 } as const;
+
+/** Contract 95: BuildingRow.state. C# BuildingState (BuildingRowRules.cs). Closed = the resort closed it for the off-season, Off = the player
+ *  deactivated it, NotCounted = a merged building that adds nothing now (BuildingRow.merge says why). */
+export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
 
 /** Contract 64: RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
  *  boards first. SkiCarrier and DeckSeat are later rounds (S1a, S4). */
@@ -421,7 +429,7 @@ export interface TrailMapTrail {
   /** Contract 87 (T355a): the name is the generated fallback "Trail N" with N = number, which already holds the number: the label takes no
    *  prefix. A pool name ("Falcon Plunge") and a player's name take it. */
   defaultName: boolean;
-  /** OPEN_STATE, -1 unknown. */
+  /** OPEN_STATE, -1 unknown. Contract 94 (r29): Closed for a trail the player closed (RunRow.closed), whatever its snow says. */
   openState: number;
   loop: boolean;
   /** Mean width of a spine, m (0 for a loop). */
@@ -725,6 +733,9 @@ export interface LiftLineState {
   active: boolean;
   /** LiftLineToolSystem.ToolState name: PickBase, PickTop, Edit, Emitted, Applying ("" while unknown). */
   state: string;
+  /** r31 (contract 95): the LiftTypeDef.Id the tool uses (fixedGrip, detachable, gondola, tram): the base station's type once a line
+   *  starts, else the preset type (a tile or a lift's Edit), else "" (the tool opened by its key, before the first station). "" while off. */
+  type: string;
 }
 
 /** One top cluster of the Quick runs preview: `label` is a locale key (QUICK_POD[Beginner], QUICK_POD[MidStation], QUICK_CLUSTER). */
@@ -1386,6 +1397,9 @@ export interface RunRow {
   trailKind: number;
   /** Contract 71 (1.1 T7): the trail's generated signs are off (C# SkiTrail FlagSignsOff; setTrailSigns). False for a run area. */
   signsOff: boolean;
+  /** Contract 94 (r29 objectactions): the player closed the trail (C# SkiTrail FlagClosed; setTrailClosed). Skiers do not enter it. False
+   *  for a run area. */
+  closed: boolean;
   /** Contract 90 (1.1 T355c): a terrain park (C# FlagPark); parkSize = its largest feature built (0 none, 1 S, 2 M, 3 L, all year);
    *  parkFeatures = built; parkStanding = standing now (the season rule); parkUpkeep = the month's upkeep of what stands. */
   park: boolean;
@@ -1781,6 +1795,32 @@ export interface LodgeSeatRow {
   lunchOn: boolean;
 }
 
+/** Contract 95 (r30 buildings, DECISIONS 821): one building of an area, own or merged (the Buildings view and tile). Rows come per sign in
+ *  snapshot order, Not linked (sign Entity.Null) last; inside an area: own lodges, merged lodges, school, patrol, depot, by entity (merged ones by
+ *  name). Every field is written on every row (one shape). A lodge row's seats and car spaces are its LodgeSeatRow / LodgeParkingRow (same
+ *  entity). Nothing saved. */
+export interface BuildingRow {
+  sign: Entity;
+  building: Entity;
+  /** BUILDING_KIND. */
+  kind: number;
+  /** An own building's BuildItemId ("lodgeMid", "school", "patrolHQ", "busDepot", ...). "" for a merged one. */
+  item: string;
+  /** Its number among the area's buildings of its item: a lodge's saved LodgeParkingRow.number; a school, patrol or depot numbered by entity
+   *  (not saved). 0 = the only one, no number shown. */
+  number: number;
+  /** Own: the name the player gave it, "" = none (the building word and number show). Merged: the building's name. A plain string argument. */
+  name: string;
+  /** BUILDING_STATE. */
+  state: number;
+  /** Merged: its tier (MERGE_TIER_ITEM index). Own: -1. */
+  tier: number;
+  /** Merged: MergeRules.State (MERGE_STATE words). Own: -1. */
+  merge: number;
+  /** Merged: its monthly fee while billed, else 0. Own: 0. */
+  monthly: number;
+}
+
 /** City-wide settings and session facts. */
 export interface CityStats {
   known: boolean;
@@ -1918,7 +1958,8 @@ export const BINDING = {
   drawRun: "drawRun",  // contract 33: the Run tile's option row
   keyHints: "keyHints",  // contract 93 (r25): the player's keys for the build dock's status line
   mergeCard: "mergeCard",  // contract 35: the merge card
-  mergedLodges: "mergedLodges",  // contract 35: the merged buildings
+  mergedLodges: "mergedLodges",  // contract 35: the merged buildings (r30: no view reads it; buildings carries them)
+  buildings: "buildings",  // contract 95 (r30): every building of every area, own and merged
   mergeOverlay: "mergeOverlay",  // contract 36: the merge overlay's armed state
   gradeScheme: "gradeScheme",  // contract 44: the run grading the player sees (GRADE_SCHEME), always observed
   displayUnits: "displayUnits",  // contract 46: the resolved unit and slope choices (UNITS bits), always observed
@@ -1998,6 +2039,8 @@ export const TRIGGER = {
   trailMapView: "trailMapView",  // contract 78 (1.1 panorama P1): the map's view (TRAIL_MAP_VIEW)
   trailMapPanoFailed: "trailMapPanoFailed",  // contract 78: the panorama image failed (error, or no load in time)
   trailMapExport: "trailMapExport",  // contract 81 (1.1 T346): save the map as a picture (TRAIL_MAP_EXPORT_SIZE, names on or off)
+  editLift: "editLift",  // contract 94 (r29): a lift row's Edit (lift, top): the lift tool on that lift, the camera flies there
+  setTrailClosed: "setTrailClosed",  // contract 94 (r29): a trail row's Closed check (trail, closed)
 } as const;
 
 /**
@@ -2025,6 +2068,7 @@ const EMPTY_HISTORY: readonly HistoryArea[] = [];
 const EMPTY_LODGE_PARKING: readonly LodgeParkingRow[] = [];
 const EMPTY_LODGE_SEATS: readonly LodgeSeatRow[] = [];
 const EMPTY_MERGED: readonly MergedLodgeRow[] = [];
+const EMPTY_BUILDINGS: readonly BuildingRow[] = [];
 const EMPTY_QUICK_RUNS: QuickRunsState = {
   available: false, active: false, reason: "", phase: "", corners: 0, canPlanAround: false, areaM2: 0, maxAreaM2: 1000000, verticalM: 0, regionState: "Open",
   progress: 0, density: 1, kinds: 3, runs: 0, enabled: 0, tracks: 0, count: [0, 0, 0, 0, 0], euGreen: 0, target: [0, 0, 0, 0, 0], fee: 0, skiers: 0,
@@ -2065,7 +2109,7 @@ export const FALLBACK = {
   /** Metric, °C, degrees until C# says otherwise. */
   displayUnits: 0,
   history: EMPTY_HISTORY,
-  liftLine: { available: false, active: false, state: "" } as LiftLineState,
+  liftLine: { available: false, active: false, state: "", type: "" } as LiftLineState,
   quickRuns: EMPTY_QUICK_RUNS,
   catTrackDeleteMode: false,
   catTrackSkiWay: false,
@@ -2079,6 +2123,7 @@ export const FALLBACK = {
   keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } as KeyHints,
   mergeCard: { shown: false, building: { index: 0, version: 0 }, name: "", area: "", tier: -1, allowedMask: 0, refusal: 0, state: 6, outcome: 0, charge: [], monthly: [], near: false, geometry: true, reachM: 0, affordMask: 0 } as MergeCardState,
   mergedLodges: EMPTY_MERGED,
+  buildings: EMPTY_BUILDINGS,
   mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 0 } as MergeOverlayState,
   sync: { ready: false, areas: [], open: false, sign: { index: 0, version: 0 }, rows: [], running: false, done: 0, failed: 0, total: 0 } as SyncState,
   snowCard: { shown: false, report: UNKNOWN_SNOW_REPORT } as SnowCardState,
@@ -2122,8 +2167,10 @@ export const busCard$: ValueBinding<BusCardState> = bindValue<BusCardState>(GROU
 export const mergeCard$: ValueBinding<MergeCardState> = bindValue<MergeCardState>(GROUP, BINDING.mergeCard, FALLBACK.mergeCard);
 /** The snow report card (contract 48). Always mounted: C# sends it only while a Welcome Sign is selected. */
 export const snowCard$: ValueBinding<SnowCardState> = bindValue<SnowCardState>(GROUP, BINDING.snowCard, FALLBACK.snowCard);
-/** Every merged building, any state. Panel only, and only the Overview subscribes it (no Demand). */
+/** Every merged building, any state. Panel only. Since contract 95 no view subscribes it (buildings$ carries the merged rows). */
 export const mergedLodges$: ValueBinding<readonly MergedLodgeRow[]> = bindValue<readonly MergedLodgeRow[]>(GROUP, BINDING.mergedLodges, FALLBACK.mergedLodges);
+/** Contract 95 (r30): every building of every area, own and merged. Panel only: the Buildings view and the view tiles (no Demand). */
+export const buildings$: ValueBinding<readonly BuildingRow[]> = bindValue<readonly BuildingRow[]>(GROUP, BINDING.buildings, FALLBACK.buildings);
 /** The merge overlay's armed state. Panel only, the Overview's Merged buildings fold (no Demand). */
 export const mergeOverlay$: ValueBinding<MergeOverlayState> = bindValue<MergeOverlayState>(GROUP, BINDING.mergeOverlay, FALLBACK.mergeOverlay);
 /** Contract 51: Sync Resort. Panel only, the Overview subscribes it (no Demand). */
@@ -2142,9 +2189,9 @@ export const runLive$: ValueBinding<readonly RunLive[]> = bindValue<readonly Run
 export const lifts$: ValueBinding<readonly LiftRow[]> = bindValue<readonly LiftRow[]>(GROUP, BINDING.lifts, FALLBACK.lifts);
 /** The problems band and the efficiency factors of every area. Panel only. */
 export const problems$: ValueBinding<readonly ProblemRow[]> = bindValue<readonly ProblemRow[]>(GROUP, BINDING.problems, FALLBACK.problems);
-/** The car spaces of every active road lodge. Panel only, and only the Guests view subscribes it (no Demand). */
+/** The car spaces of every active road lodge. Panel only, and the Guests view (the total) and the Buildings view (the rows) subscribe it (no Demand). */
 export const lodgeParking$: ValueBinding<readonly LodgeParkingRow[]> = bindValue<readonly LodgeParkingRow[]>(GROUP, BINDING.lodgeParking, FALLBACK.lodgeParking);
-/** Contract 80: the seats and people inside of every active own lodge. Panel only, and only the Guests view subscribes it (no Demand). */
+/** Contract 80: the seats and people inside of every active own lodge. Panel only, and the Guests view (the total) and the Buildings view (the rows) subscribe it (no Demand). */
 export const lodgeSeats$: ValueBinding<readonly LodgeSeatRow[]> = bindValue<readonly LodgeSeatRow[]>(GROUP, BINDING.lodgeSeats, FALLBACK.lodgeSeats);
 /** Contract 32: the last re-emitted run (HubPanel moves the focus to the new entity). */
 export const runReplaced$: ValueBinding<RunReplaced> = bindValue<RunReplaced>(GROUP, BINDING.runReplaced, FALLBACK.runReplaced);
@@ -2313,6 +2360,12 @@ export const hubTriggers = {
   deleteTrail: (trail: Entity): void => fire(TRIGGER.deleteTrail, wire(trail)),
   /** Edit a trail: C# opens the trail tool in the trail's mode and flies to it; again closes the tool. */
   editTrail: (trail: Entity): void => fire(TRIGGER.editTrail, wire(trail)),
+  /** Contract 94 (r29 objectactions): a lift's Edit. C# opens THE lift tool for the row's lift type (the lift-line tile's entry: its first step
+   *  is the section redo) and flies to the lift as focusLift. Closing it again is liftLineToggle. */
+  editLift: (lift: Entity, top: Entity): void => fire(TRIGGER.editLift, wire(lift), wire(top)),
+  /** Contract 94: a trail's Closed check. C# queues TrailSystem.RequestClosed (FlagClosed only: free, undoable) and answers by pushing
+   *  RunRow.closed. */
+  setTrailClosed: (trail: Entity, closed: boolean): void => fire(TRIGGER.setTrailClosed, wire(trail), closed),
   /** Open (true) or close (false) the trail map. C# owns the value (trailMap$.open). */
   trailMapOpen: (open: boolean): void => fire(TRIGGER.trailMapOpen, open),
   /** Contract 74 (T328): the relief image did not show. C# logs one line and sends "" for the rest of the load: the map draws its cells. */

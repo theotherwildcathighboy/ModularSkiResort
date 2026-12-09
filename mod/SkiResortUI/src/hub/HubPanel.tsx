@@ -20,6 +20,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { GuestsView } from "./GuestsView";
 import { HistoryView } from "./HistoryView";
 import { AreaList, HubHeader } from "./HubHeader";
+import { BuildingsView } from "./BuildingsView";
 import { NO_FOCUS, areaListOpen$, focused$, footerShape$, folds$, openFold, problemsOpen$, resetHoverRun, runToolSeen, sendHoverRun, syncCardOpen$, todayOpen$, useHubConnection, view$ } from "./hubState";
 import { FitContext, Pager, useViewPager } from "./fit";
 import type { HubConnection } from "./hubState";
@@ -182,6 +183,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     switch (view) {
       case "runs": shownView = <RunsView listRef={listRef} />; break;
       case "lifts": shownView = <LiftsView listRef={listRef} />; break;
+      case "buildings": shownView = <BuildingsView />; break;   // r30 (contract 95)
       case "guests": shownView = <GuestsView />; break;
       case "money": shownView = <MoneyView />; break;
       case "history": shownView = <HistoryView />; break;

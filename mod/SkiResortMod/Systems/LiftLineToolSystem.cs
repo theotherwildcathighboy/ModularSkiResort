@@ -80,7 +80,7 @@ namespace SkiResortMod.Systems
         internal bool Dragging => !float.IsNaN(m_DragFrom);
         internal bool DragOff => Dragging && m_DragOff;
         internal string LastMessage { get; private set; } = string.Empty;
-        internal string PendingTypeName => m_Type != null ? m_Type.Id : m_Preset != null ? m_Preset.Id : string.Empty;
+        internal string PendingTypeName => LiftLineTypeRule.ShownTypeId(m_Type, m_Preset);   // the prompt and the hub (liftLine.type, r31)
         internal LiftTypeDef PresetType => m_Preset;
         /// <summary>The notice line of the tooltip (a LocaleEN SkiResort.LiftTool.* key), else null. A refusal shows for NoticeSeconds and
         /// wins while live. Under it, the STANDING notices show for as long as the plan has the condition. The notices are: the line runs

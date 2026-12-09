@@ -1,10 +1,13 @@
 /*
  * src/hub/ViewTiles.tsx - the tiles: they are the navigation.
- * `div.tileRow` with one cs2/ui Button per HUB_VIEWS entry (selected = on). A click sets the local view$. A value change never changes a tile's size.
- * hubui round 2: the History tile holds only a glyph, so it gives width to the Money tile (a six-digit signed sum fits at every text scale).
- * The Money tile's "≈" sits in a fixed trailing slot (a corner mark overlapped the last digit at 130-150 % text). The History tile shows a glyph,
- * never a number: it must not subscribe `history`, which only the History view observes. Not linked: Runs and Lifts show totals.
+ * `div.tileRow` with one cs2/ui Button per HUB_TILES entry (selected = on). A click sets the local view$. A value change never changes a tile's size.
+ * The Money tile is wider (a six-digit signed sum fits at every text scale). Its "≈" sits in a fixed trailing slot (a corner mark overlapped
+ * the last digit at 130-150 % text). Not linked: Runs and Lifts show totals.
+ * r31 (DECISIONS 821): six tiles. History left the row for the header's History button (HubHeader.tsx): seven tiles cut "Attraction",
+ * "History" and the Finances value at text scale 1.25. test-hub-layout.js checks that every caption and value shows whole in the harness.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$.
+ * r30 (contract 95): the Buildings tile shows the area's buildings open now, of all (buildingRules.buildingsTile over buildings$, which it
+ * subscribes: C# builds those rows while the hub is open); on Not linked, the count of buildings in no area.
  */
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
@@ -12,31 +15,28 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { city$, resortLive$, resorts$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, buildings$, city$, resortLive$, resorts$, selectedResort$ } from "../bindings";
 import type { ResortLive, ResortRow } from "../bindings";
+import { buildingsOf, buildingsTile } from "./buildingRules";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { buildingsAndWages, liftsPoweredTip, liftsTile, liveOf, moneyShort, runsTile, unfinishedLifts } from "./hubRules";
-import { HUB_VIEWS, todayOpen$, view$ } from "./hubState";
+import { HUB_TILES, todayOpen$, view$ } from "./hubState";
 import type { HubView } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Glyph, LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
+import { LocText, ShortMoney, Tip, TipLines, cx, numArg } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
-import historyGlyph from "./HistoryGlyph.svg";
 import styles from "./hub.module.scss";
 
 const CAPTION: Readonly<Record<HubView, LocEntry>> = {
   overview: HUB_LOC.tileAttraction,
   runs: HUB_LOC.tileRuns,
   lifts: HUB_LOC.tileLifts,
+  buildings: HUB_LOC.tileBuildings,
   guests: HUB_LOC.tileGuests,
   money: HUB_LOC.tileMoney,
-  history: HUB_LOC.tileHistory,
+  history: HUB_LOC.tileHistory,   // the header's History button names it (no tile since r31)
 };
-
-/** The History tile's value: our own flat glyph (the game's CityStatistics.svg is isometric and reads as a blob when masked flat
- *  at tile size). It is drawn as a mask in the tile's text color. It is a webpack asset/resource, like SkiLauncherGlyph.svg. */
-const HISTORY_GLYPH: string = historyGlyph;
 
 const DASH = <span>{"–"}</span>;
 const HELD = <span>{"…"}</span>;
@@ -51,7 +51,10 @@ function numArgEl(n: number): JSX.Element {
   return typeof a === "string" ? <span>{a}</span> : a;
 }
 
-function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean): JSX.Element {
+/** The Buildings tile's numbers (buildingRules.buildingsTile) of the shown area, or of no area. */
+type BuildingsTile = ReturnType<typeof buildingsTile>;
+
+function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boolean, bt: BuildingsTile): JSX.Element {
   switch (v) {
     case "overview":
       // While the first write after a load is held the game keeps the SAVED provider, not this Result, so the tile shows "…".
@@ -69,11 +72,12 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       const lt = liftsTile(row, l);
       return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : DASH;
     }
+    case "buildings":
+      // r30: open now / all (an open lodge whose seats are full is open); Not linked shows the count, like the Trails and Lifts tiles
+      if (unlinked) return numArgEl(bt.total);
+      return <LocalizedFraction value={bt.open} total={bt.total} unit={Unit.Integer} />;
     case "guests":
       return !unlinked && l && l.guestsThisMonth >= 0 ? numArgEl(l.guestsThisMonth) : DASH;
-    case "history":
-      // A glyph, not a number: the tile must not subscribe `history` (only the History view does).
-      return <Glyph src={HISTORY_GLYPH} className={styles.tileGlyph} />;
     default:
       // runsOpen -1 on a linked row: not known yet (paused right after a load)
       return l && (unlinked || l.runsOpen >= 0) ? <ShortMoney value={l.netMonth} signed /> : DASH;
@@ -112,6 +116,9 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         !!lt && lt.closed > 0 && <LocText key="c" entry={HUB_FMT.tileTipClosed} args={{ N: numArg(lt.closed, Unit.Integer) }} />,
         powered !== null && <LocText key="p" entry={HUB_FMT.tileTipPowered} args={{ N: numArg(powered, Unit.Integer) }} />]} />;
     }
+    case "buildings":
+      // the value already reads open / all; the rest is not one word (closed, deactivated, not counted), so the row words say it
+      return <>{unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipBuildings)}</>;
     case "guests":
       // This month and the one before by name (city.month).
       return <TipLines lines={[<LocText key="g" entry={HUB_FMT.tileTipGuests} args={{ MONTH: monthName(month, t) }} />,
@@ -119,8 +126,6 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
         l && l.lastMonthFull && l.guestsLastMonth >= 0 && <LocText key="l" entry={HUB_FMT.tileTipLast} args={{
           MONTH: monthName(month, t, 1), N: numArg(l.guestsLastMonth, Unit.Integer),
         }} />]} />;
-    case "history":
-      return <TipLines lines={[t(HUB_LOC.tileTipHistory)]} />;
     default:
       // The tile is the Finances view's Net, this month so far. It shows "≈" only while a term is unknown (netEstimated).
       return <TipLines lines={[t(HUB_LOC.tileTipMoney),
@@ -138,24 +143,26 @@ export function ViewTiles({ tilesRef }: { tilesRef: RefObject<HTMLDivElement> })
   const live = useValue(resortLive$);
   const view = useValue(view$);
   const city = useValue(city$);
+  const buildingRows = useValue(buildings$);
   const cur = currentResort(resortEntries(resorts), selected);
   const row = cur.row;
   const unlinked = cur.isUnlinked;
   const l = row ? liveOf(live, unlinked ? null : row.sign) : null;
+  const bt = buildingsTile(buildingsOf(buildingRows, row && !unlinked ? row.sign : NULL_ENTITY));
   return (
     <div ref={tilesRef} className={styles.tileRow}>
-      {HUB_VIEWS.map((v) => {
+      {HUB_TILES.map((v) => {
         const on = v === view;
         const mark = tileMark(v, l, unlinked);
         return (
           <Tip key={v} tip={row ? tileTip(v, row, l, unlinked, city.month, t) : undefined}>
             <Button
               focusKey={FOCUS_DISABLED}
-              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide, v === "history" && styles.tileNarrow) }}
+              theme={{ button: cx(styles.tile, on && styles.tileOn, v === "money" && styles.tileWide) }}
               selected={on}
               onSelect={() => { todayOpen$.update(false); if (!on) view$.update(v); }}
             >
-              <div className={styles.tileValue}>{row ? tileValue(v, row, l, unlinked) : DASH}</div>
+              <div className={styles.tileValue}>{row ? tileValue(v, row, l, unlinked, bt) : DASH}</div>
               {v === "money" ? (
                 // The Money tile's "≈" sits in a fixed trailing slot of the caption (always reserved), because the absolute corner
                 // mark overlapped the last digit at 130-150 % text. The slot is a fixed-width flex item in a flex row. It is not an

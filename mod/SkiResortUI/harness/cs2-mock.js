@@ -115,7 +115,14 @@
     ridersOpen: (lift) => { const g = get("liftRiders"); if (g) set("liftRiders", Object.assign({}, g, { open: lift || { index: 0, version: 0 } })); },
     setLiftClosed: (lift, closed) => { const g = get("liftRiders"); if (g) set("liftRiders", Object.assign({}, g, { lifts: (g.lifts || []).map((c) =>
       (c.entity && lift && c.entity.index === lift.index ? Object.assign({}, c, { closed: !!closed, service: closed ? (c.chair > 0 ? 1 : 2) : 0 }) : c)) })); },
-    liftLineToggle: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: !g.active, state: "PickBase" })); },
+    liftLineToggle: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: !g.active, state: "PickBase", type: "" })); },
+    // contract 94 (r29): a lift's Edit opens the lift tool (its first step, PickBase: the section redo); C# also flies the camera there
+    editLift: () => { const g = get("liftLine"); if (g) set("liftLine", Object.assign({}, g, { active: true, state: "PickBase", type: "" })); },
+    // contract 94 (r29): a trail's Closed check (C# pushes RunRow.closed; its map line draws closed, as C# sends openState 0)
+    setTrailClosed: (run, closed) => {
+      const k = (e) => e && run && e.index === run.index;
+      set("runs", (get("runs") || []).map((r) => (k(r.entity) ? Object.assign({}, r, { closed: !!closed }) : r)));
+    },
     quickRunsToggle: () => { const g = get("quickRuns"); if (g && (g.available || g.active)) set("quickRuns", Object.assign({}, g, { active: !g.active })); },
     setCatTrackDeleteMode: (on) => set("catTrackDeleteMode", !!on),
     setCatTrackSkiWay: (on) => set("catTrackSkiWay", !!on),

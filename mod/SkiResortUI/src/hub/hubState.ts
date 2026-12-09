@@ -23,10 +23,23 @@ import {
  *  tool closes and on every pick. C# gets editTrail; this local only picks which rows show. */
 export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
 
-/** The views under the tiles */
-export type HubView = "overview" | "runs" | "lifts" | "guests" | "money" | "history";
+/** r29 (contract 94): the lift row (LiftTable liftId, "entity/top") whose Edit opened the lift tool ("" = none). While the tool is on
+ *  (liftLine$.active), that lift's Edit is lit and a click closes the tool (liftLineToggle). LiftsView clears it when the tool closes. C# gets
+ *  editLift; this local only lights the button. */
+export const editLift$ = bindLocalValue<string>("");
 
-export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "guests", "money", "history"];
+/** The views under the tiles. r30 (contract 95, DECISIONS 821): Buildings joins the object views (Trails, Lifts, Buildings), before the
+ *  metric ones. */
+export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history";
+
+export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];
+
+/** r31 (DECISIONS 821): the views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
+ *  header's History button (HubHeader.tsx) opens it. HUB_VIEWS keeps History last, so a view's index is the same in both lists. */
+export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history");
+
+/** r31: the view the History button left. A second click on the lit button goes back there. Local only. */
+export const historyBack$ = bindLocalValue<HubView>("overview");
 
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
 export const view$ = bindLocalValue<HubView>("overview");
@@ -49,8 +62,11 @@ export const buildOpen$ = bindLocalValue<boolean>(false);
 
 /** r25 hubbuild: the dock's "More options" fold is open (hubRules.dockLayout): its second page shows. A new tool closes it. Local only. */
 export const dockMore$ = bindLocalValue<boolean>(false);
-/** r25: the snow shed width started last (the Hazards family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
+/** r25: the snow shed width started last (the Safety family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
 export const shedLast$ = bindLocalValue<string>("");
+/** r28 (DECISIONS 820): the lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
+ *  first complete type. Local only, nothing saved; a UI reload resets it. */
+export const liftTypeLast$ = bindLocalValue<string>("");
 
 /** The footer's shape ("1" open, "0" closed, set by BuildStrip). When it changes, the view pager re-fits at once, not on its next poll. */
 export const footerShape$ = bindLocalValue<string>("");

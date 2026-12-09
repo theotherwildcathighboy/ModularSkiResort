@@ -23,6 +23,7 @@
 // - T324 (Junctions.cs, TB-JS1..TB-JS14): junction sign gantries and lift-base boards (JunctionSignRules.cs), the T7 lift-line rule
 // - T338 (Determinism.cs, TB-JS21..TB-JS24): one plan per city (shuffled inputs), the whole footprint clear, stations, unsigned reasons
 // - T355c (Park.cs, TB-PK1..TB-PK8): terrain park features (TerrainParkRules.cs): placement, the halfpipe, Auto line, re-projection, money, season
+// - r29 (Closed.cs, TB-CL1..TB-CL5): the hub's Closed check: FlagClosed set and clear, no other bit, the save round trip, the readers' bit
 // Run from the repo root: dotnet run --project tests/TrailBatch/TrailBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -80,6 +81,7 @@ namespace TrailBatch
             DeterminismTests();
             DerivedTests();   // T355b
             ParkTests();   // T355c
+            ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)

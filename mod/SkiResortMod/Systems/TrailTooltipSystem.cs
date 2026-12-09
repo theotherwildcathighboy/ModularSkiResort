@@ -110,8 +110,12 @@ namespace SkiResortMod.Systems
             TrailStrokeToolSystem.Mode mode = m_Tool.ModeNow;
             bool dragging = mode == TrailStrokeToolSystem.Mode.DragNode || mode == TrailStrokeToolSystem.Mode.DragEdge;
             Entity hover = drawing || dragging ? Entity.Null : m_Tool.Hover;
-            m_Prompt.value = LocalizedString.Id(Prefix + PromptKey(mode, hover));
-            AddMouseTooltip(m_Prompt);
+            string promptKey = PromptKey(mode, hover);
+            if (promptKey != null)
+            {
+                m_Prompt.value = LocalizedString.Id(Prefix + promptKey);
+                AddMouseTooltip(m_Prompt);
+            }
             m_Width.value = LocalizedString.Id(Prefix + "WIDTH", ("W", DisplayText.Length(dragging ? m_Tool.DragWidthM : m_Tool.WidthM)));
             AddMouseTooltip(m_Width);
             if (drawing || dragging)
@@ -195,17 +199,16 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The prompt: what the left button does now (T2b: the handle under the cursor).</summary>
+        /// <summary>The prompt: what the left button does now (T2b: the handle under the cursor). Null = no prompt line (r27 tooltip sweep:
+        /// a drag in progress and an edge handle need none, the width and slope readouts show the state).</summary>
         private string PromptKey(TrailStrokeToolSystem.Mode mode, Entity hover)
         {
             switch (mode)
             {
                 case TrailStrokeToolSystem.Mode.Drawing:
-                    return "PROMPT_DRAWING";
                 case TrailStrokeToolSystem.Mode.DragNode:
-                    return "PROMPT_DRAG_NODE";
                 case TrailStrokeToolSystem.Mode.DragEdge:
-                    return "PROMPT_DRAG_EDGE";
+                    return null;
             }
             if (hover == Entity.Null)
                 return "PROMPT";
@@ -215,7 +218,7 @@ namespace SkiResortMod.Systems
                     return m_Tool.HoverNode == 0 || (m_Trails.IsLiveTrail(hover) && m_Tool.HoverNode >= m_Trails.ShapeOf(hover).Count - 1)
                         ? "PROMPT_END" : "PROMPT_NODE";
                 case TrailStrokeToolSystem.HandleKind.Edge:
-                    return "PROMPT_EDGE";
+                    return null;
                 default:
                     return m_Tool.HoverIsBowl ? "PROMPT_HOVER_BOWL" : "PROMPT_HOVER";
             }

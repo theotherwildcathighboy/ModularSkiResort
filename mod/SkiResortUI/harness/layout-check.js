@@ -4,7 +4,7 @@
  * URL parameters (read once the bundle is mounted):
  *   ?layout=1   run the whole check and write its JSON into <pre id="layout-result"> (tools/test-hub-layout.js reads it
  *               with a headless browser's --dump-dom). You can also call window.SkiLayout.run() from the console.
- *   ?scenario=<name>&view=<0-5>&fs=<text scale>&tab=<a family: chairlift|...|hazards, or lifts|runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
+ *   ?scenario=<name>&view=<0-6>&fs=<text scale>&tab=<a family: lifts|trails|lodges|services|safety, or runs|buildings>&fold=<n>&foldText=<regex>&allFolds=1&today=1&areas=1&problems=1&page=<n>
  *               set up one state for a screenshot (tools/test-hub-layout.js --shots).
  * Scale: the game's rem rule (html font-size from the window height) and its text scale (index.js applyTextScale sets
  * --fontScale = s and --fontScaleChange = s - 1). The font sizes use both.
@@ -16,7 +16,7 @@
  *   - Runs / Lifts views are the one exception. Their list (class listAll) draws every row with no pager and may
  *     scroll. The check asserts that no pager row is drawn and records their overflow as "scrolls".
  *   - The tab row and the first tile row keep their place on every build tab (2026-11-07).
- *   - Buildings tab: one tile row (family chips Lodges | Services, the Mergeable buildings chip) and no tile label cut at
+ *   - Lodges family: one tile row (r28: the five tiers and the Merge tile) and no tile label cut at
  *     text scale 1. Lifts tile "built / drawn". The footer opens like the game's toolbar (openTab).
  * The harness panel frame is a stand-in for the game's, so the report also gives each case's slack (rem left).
  * MIN_SLACK_REM is a margin rule for the title bar / padding difference.
@@ -145,13 +145,37 @@
         playerName: scenarioNames.find((n) => text.includes(n)) || null };
     }
   }
-  function tiles() { const r = q(cls("tileRow")); return r ? qa("button", r) : []; }
-  // r25 hubbuild: the build half's families (a fixed 2 x 4 grid). The enabled family buttons, in grid order (a family without tiles is
+  // r31 (DECISIONS 821): the view buttons: the six tiles, then the header's History button (the last header icon button), so a button's index
+  // is the view's index in HUB_VIEWS (History = 6), as the ?view= parameter and the shot lists use it.
+  function tiles() {
+    const r = q(cls("tileRow"));
+    const t = r ? qa("button", r) : [];
+    const sw = q(cls("switcher"));
+    const hb = sw ? qa(cls("headerButton"), sw) : [];
+    return t.length && hb.length ? [...t, hb[hb.length - 1]] : t;
+  }
+  /**
+   * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
+   * text pass skips them; the harness has no shrink, so a cut here is the width the game would have to shrink away (r30: seven tiles cut
+   * "Attraction", "History" and the Finances value at text scale 1.25). The box with overflow hidden is the measured one, so a value drawn
+   * in child spans (LocalizedFraction, ShortMoney) counts too. Returns the cut texts.
+   */
+  function tileCuts() {
+    const r = q(cls("tileRow"));
+    const out = [];
+    if (!r) return out;
+    for (const e of qa(`${cls("tileCaption")}, ${cls("tileValue")}`, r)) {
+      const text = (e.textContent || "").trim();
+      if (text && e.scrollWidth > e.clientWidth + 1) out.push(`${/tileValue/.test(String(e.className)) ? "value" : "caption"} "${text}" +${Math.round(e.scrollWidth - e.clientWidth)}px`);
+    }
+    return out;
+  }
+  // r25 hubbuild, r28 families: the build half's families (one fixed row of 5). The enabled family buttons, in grid order (a family without tiles is
   // drawn disabled and is no "tab"). A click on a closed half or another family opens it there; a click on the open family closes it.
   function buildTabs() { const g = q(cls("famGrid")); return g ? qa("[data-family] button", g).filter((b) => !b.disabled) : []; }
   function famOf(b) { const c = b && b.closest("[data-family]"); return c ? c.getAttribute("data-family") : ""; }
   // The old tab names in shot lists map to the family that holds those items now.
-  const TAB_FAMILY = { lifts: "chairlift", runs: "trails", buildings: "lodges" };
+  const TAB_FAMILY = { runs: "trails", buildings: "lodges" };
   function familyButton(name) { const f = TAB_FAMILY[name] || name; return buildTabs().find((b) => famOf(b) === f || b.textContent.trim().toLowerCase() === f) || null; }
   // r25: a tool runs (the mock keeps it on): its family carries the live bar, or its dock shows. A close then ends the tool in C#, not here.
   function toolEngaged() { return !!q(cls("famLiveBar")) || !!q("[data-dock]"); }
@@ -330,6 +354,7 @@
       await closeFolds();
       await settle();
       const pt = await allPages(v, "default");
+      for (const c of tileCuts()) fail(`tile text cut (r31 tile fit): view ${v} ${c}`);
       // r3/ui-history (pass 2 of the Corwen playtest): the History season block must stay on one page, and paging must not change the count
       if (fs === 1 && q(cls("pagerKeepTail"))) await historyPaging(name, v, fs, fail, (t) => out.pagers.push({ scenario: name, fs, view: v, pager: t }));
       out.pagers.push({ scenario: name, fs, view: v, pager: pt || "(one page)" });
@@ -392,10 +417,20 @@
     }
     // Overlays (on the Attraction view): the ski-area list and the +N popover.
     tiles()[0].click(); await settle();
-    const nameBtn = q(cls("areaName"));
-    if (nameBtn) { nameBtn.click(); await settle(); rec(0, "area list open", measure()); nameBtn.click(); await settle(); }
-    const more = q(cls("problemMoreButton"));
-    if (more) { more.click(); await settle(); rec(0, "problems popover open", measure()); more.click(); await settle(); }
+    // r31: each click finds its button again. The Not linked name button is a new element once the list is open (its Tip drops the
+    // hint), so a click on the old one was lost: the list stayed open and leaked into every later scenario (it toggled each pass).
+    // An overlay still open after its second click fails here, where it happens.
+    const overlayOpen = () => !!q(cls("overlayCard"), panel());
+    if (q(cls("areaName"))) {
+      q(cls("areaName")).click(); await settle(); rec(0, "area list open", measure());
+      if (q(cls("areaName"))) { q(cls("areaName")).click(); await settle(); }
+      if (overlayOpen()) fail("the area list stayed open after a second click on the area name");
+    }
+    if (q(cls("problemMoreButton"))) {
+      q(cls("problemMoreButton")).click(); await settle(); rec(0, "problems popover open", measure());
+      if (q(cls("problemMoreButton"))) { q(cls("problemMoreButton")).click(); await settle(); }
+      if (overlayOpen()) fail("the problems popover stayed open after a second click on its button");
+    }
     // r25 hubbuild: the build half's families. The footer must not change the content's fit; the family grid and the row under it stay
     // in place across families (2026-11-07: tabs moved them once); every family draws one tile width, one slot count and one footer height
     // (T246); a running tool's dock has the tile row's height (T114: the views never re-page when a tool starts).
@@ -490,11 +525,11 @@
       if (qa(cls("buildRow")).length > 1) fail("Lodges family draws more than one tile row", { rows: qa(cls("buildRow")).length });
       if (fs === 1 && cut.length > 0) fail("Lodges family tile labels cut at text scale 1", { cut });
     }
-    // The family grid: no family label cut at text scale 1 (the lift families read apart by their words)
+    // The family grid: no family label cut at text scale 1
     const famCut = qa(cls("famLabel"), q(cls("famGrid"))).filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent.trim());
     if (fs === 1 && famCut.length > 0) fail("family labels cut at text scale 1", { famCut });
-    // End where prime() starts the next scenario: the Chairlift family (else the first with tiles)
-    const endTab = familyButton("chairlift") || buildTabs()[0];
+    // End where prime() starts the next scenario: the Lifts family (else the first with tiles)
+    const endTab = familyButton("lifts") || buildTabs()[0];
     if (endTab) await openTab(endTab);
     const liftsTile = tiles()[2];
     out.liftsTile.push({ scenario: name, fs, text: liftsTile ? liftsTile.textContent.trim() : "" });
@@ -1187,7 +1222,7 @@
   }
 
   /**
-   * The state a finished checkOne leaves the hub in: the Attraction view, the footer open on the Chairlift family (else the first family
+   * The state a finished checkOne leaves the hub in: the Attraction view, the footer open on the Lifts family (else the first family
    * with tiles). In a serial run every scenario but the first starts from it. A sharded run's page that begins mid-list calls this
    * first, so each scenario starts as it would in the serial run.
    */
@@ -1198,7 +1233,7 @@
     if (fs !== undefined) { setScale(fs); await settle(); }
     const t = tiles();
     if (t[0]) { t[0].click(); await settle(); }
-    const last = familyButton("chairlift") || buildTabs()[0];   // r25: where checkOne ends
+    const last = familyButton("lifts") || buildTabs()[0];   // r25: where checkOne ends
     if (last) await openTab(last);
     return true;
   }

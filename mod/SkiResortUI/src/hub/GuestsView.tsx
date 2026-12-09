@@ -3,25 +3,22 @@
  * on what is counted and what tickets do. Two bars share one scale (hubRules.guestBarScale, integer flex-grow via guestBarParts).
  * The table is three Folds (Lodges, Sent, Tickets). Their populations differ by design. The view uses fixed slots only (StableWidth cells,
  * fixed-height note slots), so a state change moves nothing. Last month is never a fake 0 (hubRules.lastMonthMark):
- * "full" = a whole month, "partial" = counted since the load, "none" = -1 shown as "–". Under the folds the view always shows
- * one car space row per active road lodge of the area (lodgeParking$). The Hut, the Summit and an off-road lodge have no row.
- * A row is numbered per building while the area has two of that building. If the player renamed the lodge in the game, the row shows that name.
- * A click flies to the lodge.
- * 1.1 T345b: a "Lodge seats" fold (LodgeSeats.tsx, lodgeSeats$) sits directly above the car spaces, one row per active own lodge, road or not.
+ * "full" = a whole month, "partial" = counted since the load, "none" = -1 shown as "–".
+ * r30 buildings (contract 95, DECISIONS 821): the per-lodge seat and car space rows moved into each lodge's fold of the Buildings view. Under the
+ * folds the view keeps the area's totals only: "Lodge seats" (the people inside of the seats over the active own lodges, lodgeSeats$) and "Car
+ * spaces" (the area's spaces, each counted once, lodgeParking$). Each line shows while the area has a row of its kind.
  * Panel file: subscribes resorts$, selectedResort$, resortLive$, city$, lodgeParking$, lodgeSeats$. 1.1 hub life: SkierFolds (its own file) adds the
  * "Skiers today" and "Residents on skis" folds after the trips.
  */
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { Button } from "cs2/ui";
-import { FOCUS_DISABLED } from "cs2/input";
-import { city$, hubTriggers, lodgeParking$, lodgeSeats$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
-import type { BuildItemId, CityStats, LodgeParkingRow, LodgeSeatRow, ResortLive } from "../bindings";
+import { city$, lodgeParking$, lodgeSeats$, resortLive$, resorts$, sameEntity, selectedResort$ } from "../bindings";
+import type { CityStats, LodgeParkingRow, LodgeSeatRow, ResortLive } from "../bindings";
 import type { Entity } from "cs2/utils";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, passesShown, priceTurnedShown, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
+  areaTicketOf, guestBarParts, guestBarScale, lastMonthMark, lessonsShown, liveOf, passesShown, priceTurnedShown, seatTotals, skiDayLine, skiDayTip, skiDayWalk, ticketNote,
   tripPlannerNote,
 } from "./hubRules";
 import type { LastMonthMark, TicketNote, TripPlannerNote } from "./hubRules";
@@ -33,7 +30,7 @@ import {
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
 import { Fold } from "./fit";
-import { LodgeSeats } from "./LodgeSeats";
+import { ofText, seatTotalTip } from "./LodgeSeats";
 import { SkierFolds } from "./SkierFolds";
 import styles from "./hub.module.scss";
 
@@ -157,48 +154,17 @@ function TripPlannerNoteText({ note, name, t }: { note: TripPlannerNote; name: s
   }
 }
 
-/*
- * One row per active road lodge of the area (LodgeParkingRow, C# order). The row reads "Car spaces at {NAME}", with the count or "–"
- * before the first census. {NAME} is the building word, or "Chalet 2" (LODGE_BUILDING_NUMBERED) while the area has two or more of that building.
- * Own lodges only: a merged building has no parking row, so a tier name never shows here (DECISIONS 621).
- * The number is C#'s and C# persists it on the lodge, so it stays the same across saves. If the player renamed the lodge in the game,
- * the row shows that name instead (contract 31, `name`). C# cleans the name to one line of at most 64 characters, the game's rename
- * field length. The name is a plain string argument, never an element (gate R19). It uses the player-name label class (ellipsis, as the
- * game cuts long names in its own lists, and the layout test allows it). The whole row text leads the tooltip. The row is a Button
- * like a Fold row: a click flies to the lodge. It has no chevron, so lodgeRow puts its text at the plain rows' indent
- * (10rem, not the fold's 4rem). No road lodge: no row.
- */
-function LodgeParkingLines({ rows, samples, t }: { rows: readonly LodgeParkingRow[]; samples: NumberSamples; t: Translate }): JSX.Element {
-  return (
-    <>
-      {rows.map((r) => {
-        const building = LODGE_BUILDING[r.item as BuildItemId];
-        const custom = r.name !== "";
-        const name = custom ? r.name
-          : !building ? DASH
-            : r.number > 0 ? <LocText entry={HUB_FMT.lodgeBuildingNumbered} args={{ NAME: t(building), N: numArg(r.number, Unit.Integer) }} />
-              : t(building);
-        const tip = custom
-          ? <TipLines lines={[<LocText key="n" entry={HUB_FMT.guestsRowCarSpaces} args={{ NAME: r.name }} />, t(HUB_LOC.guestsTipCarSpaces)]} />
-          : t(HUB_LOC.guestsTipCarSpaces);
-        return (
-          <Tip key={`${r.lodge.index}:${r.lodge.version}`} tip={tip}>
-            <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, styles.lodgeRow) }} onSelect={() => hubTriggers.focusBuilding(r.lodge)}>
-              <div className={custom ? styles.lodgeNameLabel : styles.infoLabel}><LocText entry={HUB_FMT.guestsRowCarSpaces} args={{ NAME: name }} /></div>
-              <StableWidth samples={samples.count} align="end">{countCell(r.carSpaces)}</StableWidth>
-            </Button>
-          </Tip>
-        );
-      })}
-    </>
-  );
-}
-
 /* The area's car spaces, each counted once (contract 86, r12: the rows' sum counted a lot near two lodges twice, Corwen 1,072 for 536). It
  * shows "–" while none is counted yet (areaSpaces -1). */
 function parkingTotal(rows: readonly LodgeParkingRow[]): JSX.Element | string {
   const known = rows.find((r) => r.areaSpaces >= 0);
   return known ? countCell(known.areaSpaces) : DASH;
+}
+
+/* The area's seats total: the people inside of the seats over the rows with a known count ("–" while none is known). */
+function SeatTotal({ rows, l, t }: { rows: readonly LodgeSeatRow[]; l: ResortLive | null; t: Translate }): JSX.Element {
+  const total = seatTotals(rows);
+  return <InfoLine header label={t(HUB_LOC.guestsGroupSeats)} tip={seatTotalTip(rows, l, t)} value={total.inside < 0 ? DASH : ofText(total.inside, total.seats)} />;
 }
 
 /* The GUESTS header with its Info glyph. The notes are its tooltip. */
@@ -358,17 +324,13 @@ function SignGuests({ sign, l, city, parking, seats, samples, t }: {
       )}
       {/* the ticket money is Finances' Income row (DECISIONS 613) */}
       </Fold>
-      {/* 1.1 T345b: the lodge seats fold sits directly above the car spaces. The page part names whichever lodge fold starts the part. */}
+      {/* r30 buildings: the area's lodge totals (each lodge's own seats and car spaces are in its Buildings fold). */}
       {seats.length > 0 ? <PagePart name={t(HUB_LOC.pageGuestsSeats)} /> : parking.length > 0 && <PagePart name={t(HUB_LOC.pageGuestsParking)} />}
       <Divider />
-      {seats.length > 0 && <LodgeSeats rows={seats} l={l} t={t} />}
-      {seats.length > 0 && parking.length > 0 && <PagePart name={t(HUB_LOC.pageGuestsParking)} />}
-      {/* group 4: the car spaces, one row per road lodge under one header whose value is their total ("–" before the first count). */}
+      {seats.length > 0 && <SeatTotal rows={seats} l={l} t={t} />}
+      {/* the car spaces total ("–" before the first count) */}
       {parking.length > 0 && (
-        <Fold view="guests" id="parking" header label={t(HUB_LOC.guestsGroupCarSpaces)} tip={t(HUB_LOC.guestsTipCarSpacesAll)}
-          value={parkingTotal(parking)}>
-          <LodgeParkingLines rows={parking} samples={samples} t={t} />
-        </Fold>
+        <InfoLine header label={t(HUB_LOC.guestsGroupCarSpaces)} tip={t(HUB_LOC.guestsTipCarSpacesAll)} value={parkingTotal(parking)} />
       )}
       {/* T225 (DECISIONS 668): the formula estimate "Tourists drawn" gave way to the measured "Tourists in the city" (Overview tourism group). */}
       {tripNote !== "none" && (

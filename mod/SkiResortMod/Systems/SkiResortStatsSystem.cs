@@ -197,6 +197,7 @@ namespace SkiResortMod.Systems
         public int PaidSteps;                  // the one-time steps already paid by this run (SkiRunFees.PaidSteps bits of its binding): on again is free
         public int TrailKind;                  // 1.1 T6: the SkiTrail kind (TrailRules.Trail*), 0 = a 1.0.x run area
         public bool SignsOff;                  // 1.1 T7: the trail's FlagSignsOff (no generated signs); false for a run area
+        public bool Closed;                    // contract 94 (r29): the trail's FlagClosed (the player closed it); false for a run area
         public bool DefaultName;               // 1.1 T355a: the name is the fallback "Trail {N}" with N = Number (no prefix: it already holds the number)
         public int Number;                     // 1.1 T355a: the piste's saved number (TrailNumberSystem), 0 = none (a cat track, a bowl, an area run)
         // 1.1 T355c (contract 90): the terrain park. Park = FlagPark; ParkSize = the largest feature built (0-3, all year); ParkFeatures = built;
@@ -1756,7 +1757,7 @@ namespace SkiResortMod.Systems
                 // 1.1 T6: a trail's features are flags (on / off at the density's spacing), not a per-run spacing: the spacing in use, 0 = off,
                 // -1 = its kind carries none (natural, bowl). And its snow marks from the per-segment model.
                 int trailKind = 0, thinM = 0, thinCount = 0, icyM = 0;
-                bool signsOff = false;
+                bool signsOff = false, closed = false;
                 int trailFlags = 0;
                 bool park = false;
                 int parkSize = 0, parkFeatures = 0;
@@ -1765,6 +1766,7 @@ namespace SkiResortMod.Systems
                     trailKind = trail.m_Kind;
                     trailFlags = trail.m_Flags;
                     signsOff = (trail.m_Flags & TrailRules.FlagSignsOff) != 0;
+                    closed = TrailRules.PlayerClosed(trail.m_Flags);   // contract 94 (r29)
                     park = (trail.m_Flags & TrailRules.FlagPark) != 0;   // T355c
                     if (EntityManager.HasBuffer<SkiTrailFeature>(row.Entity))
                     {
@@ -1828,6 +1830,7 @@ namespace SkiResortMod.Systems
                     PaidSteps = EntityManager.TryGetComponent(row.Entity, out SkiRunBinding binding) ? binding.m_Flags & SkiRunFees.PaidSteps : 0,
                     TrailKind = trailKind,
                     SignsOff = signsOff,
+                    Closed = closed,
                     Number = savedNumber,
                     Park = park,
                     ParkSize = parkSize,
@@ -3779,6 +3782,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, (uint)r.PaidSteps);
                 h = Mix(h, (uint)r.TrailKind);   // 1.1 T6
                 h = Mix(h, r.SignsOff ? 1u : 0u);   // 1.1 T7
+                h = Mix(h, r.Closed ? 1u : 0u);   // contract 94 (r29)
                 h = Mix(h, (r.Park ? 1u : 0u) | ((uint)r.ParkSize << 1) | ((uint)r.ParkFeatures << 3) | ((uint)r.ParkStanding << 9));   // 1.1 T355c
                 h = Mix(h, (uint)r.ParkUpkeep);
                 h = Mix(h, (uint)r.Number | (shownNumbers ? 1u << 31 : 0u) | (r.DefaultName ? 1u << 30 : 0u));   // 1.1 T355a: the number and the Options switch that shows it

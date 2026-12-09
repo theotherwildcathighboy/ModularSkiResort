@@ -181,11 +181,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The step prompt key by phase (root LocaleEN QUICK_PROMPT[*]).</summary>
+        /// <summary>The step prompt key by phase (root LocaleEN QUICK_PROMPT[*]). Null while a corner is dragged (r27 tooltip sweep).</summary>
         private string PromptKey()
         {
             if (m_Tool.Dragging)
-                return P + "PROMPT[Drag]";
+                return null;
             if (m_Tool.Planting)
                 return P + "PROMPT[Planting]";
             if (m_Tool.TreesOn && (m_Tool.Phase == QuickRunsToolSystem.ToolPhase.Region || m_Tool.Phase == QuickRunsToolSystem.ToolPhase.Preview))
@@ -203,7 +203,7 @@ namespace SkiResortMod.Systems
                 default:
                     if (m_Tool.CanUndoBatch && m_Tool.Corners >= 3)
                         return P + "PROMPT[Built]";
-                    return m_Tool.Corners == 0 ? P + "PROMPT[Start]" : m_Tool.Corners < 3 ? P + "PROMPT[Corners]" : !m_Tool.RegionClosed ? P + "PROMPT[Close]" : m_Tool.Readout.State == QuickRegionState.Over ? P + "PROMPT[Over]" : P + "PROMPT[Ready]";
+                    return m_Tool.Corners < 3 ? P + "PROMPT[Start]" : !m_Tool.RegionClosed ? P + "PROMPT[Close]" : m_Tool.Readout.State == QuickRegionState.Over ? P + "PROMPT[Over]" : P + "PROMPT[Ready]";
             }
         }
 

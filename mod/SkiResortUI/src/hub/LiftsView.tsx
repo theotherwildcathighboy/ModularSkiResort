@@ -11,19 +11,24 @@
  * row and its .liftDetail share the focus tint), so the rows plainly belong to that lift. Nothing is drawn while no lift is picked or while
  * C# lists no count for it. The view tells C# which lift's riders to list (ridersOpen: the picked row's base station, Null when none or on
  * unmount). "Follow a skier" is in the block and follows a rider of that lift.
+ * Contract 94 (r29 objectactions, DECISIONS 821): the block's first row ends in Edit, on every picked lift (a lift with no rider count shows
+ * that row alone): editLift opens THE lift tool on this lift (the lift-line tile's entry; its first step is the section redo) and flies the
+ * camera there. editLift$ remembers which lift's Edit opened it, so only that Edit is lit while liftLine$ is active; a click on a lit Edit
+ * closes the tool (liftLineToggle). The tool closing by any path clears editLift$. Subscribes liftLine$ too.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, entityId, hubTriggers, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
+import { NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
 import type { LiftRow } from "../bindings";
 import { useT } from "../l10n";
 import { liftTypesOf, loneStations, partnerPlaced } from "./hubRules";
-import { focused$ } from "./hubState";
+import { editLift$, focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
-import { LiftRiderRows, riderCountOf } from "./LiftRiders";
+import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
+import type { LiftEdit } from "./LiftRiders";
 import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg } from "./parts";
 import { LiftSheetAside } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -36,6 +41,8 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const liftRows = useValue(lifts$);
   const focused = useValue(focused$);
   const riders = useValue(liftRiders$);
+  const liftTool = useValue(liftLine$);
+  const editing = useValue(editLift$);
   const [renaming, setRenaming] = useState<string | null>(null);
 
   // The status words plus r15's Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
@@ -61,6 +68,12 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     hubTriggers.rename(row.entity, text);
   }, []);
   const onRenameClose = useCallback(() => setRenaming(null), []);
+  // r29: the tool closed (on -> off) by any path: no lift's Edit is lit any more
+  const toolWas = useRef(liftTool.active);
+  useEffect(() => {
+    if (toolWas.current && !liftTool.active) editLift$.update("");
+    toolWas.current = liftTool.active;
+  }, [liftTool.active]);
 
   const row = currentResort(resortEntries(resorts), selected).row;
   const lifts = liftsOf(liftRows, selected);
@@ -77,7 +90,23 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     // keyed on the base station, not on the row object (a stats push renews it)
   }, [openKey]);
   useEffect(() => () => hubTriggers.ridersOpen(NULL_ENTITY), []);
-  const detail = focusedRow && riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} /> : null;
+  // r29: the picked lift's Edit, lit while the tool is on from it; a lit one closes the tool
+  const editOn = !!focusedRow && liftTool.active && editing === focusedId;
+  const edit: LiftEdit | null = focusedRow ? {
+    on: editOn,
+    onSelect: () => {
+      if (editOn) {
+        editLift$.update("");
+        hubTriggers.liftLineToggle();
+      } else {
+        editLift$.update(focusedId);
+        hubTriggers.editLift(focusedRow.entity, focusedRow.top);
+      }
+    },
+  } : null;
+  const detail = !focusedRow || !edit ? null
+    : riderCountOf(riders, focusedRow) ? <LiftRiderRows key={openKey} row={focusedRow} riders={riders} edit={edit} />
+    : <LiftEditRow edit={edit} />;
 
   return (
     <>

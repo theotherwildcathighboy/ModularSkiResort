@@ -125,6 +125,19 @@ namespace SkiResortMod.Systems
         /// <summary>The paid-steps bits a new trail's SkiRunBinding carries (SkiRunFees.PaidSteps): every step its fee included.</summary>
         public static byte PaidStepsOf(byte kind, int flags) => SkiRunFees.StepsOf(FeaturesOf(kind, flags));
 
+        // ---- the player's Close (r29 A2, DECISIONS 821): the hub's Closed check writes FlagClosed through TrailSystem.RequestClosed
+
+        /// <summary>The player closed the trail (FlagClosed). Readers: HazardRules.TakesSkiers (routing), TrailSignRules.ShowsClosed (ropes),
+        /// SkiResortDaySystem.WatchTrails (no thin-snow event), the hub's trail row and map.</summary>
+        public static bool PlayerClosed(int flags) => (flags & FlagClosed) != 0;
+
+        /// <summary>The RequestFeatures bits of the Closed check (the mask is FlagClosed alone, so no other bit moves: spare rule P3).</summary>
+        public static int ClosedBits(bool closed) => closed ? FlagClosed : 0;
+
+        /// <summary>A features request's mask without the bits no toggle may write: the band pin (T5 and the geometry edits own it) and the
+        /// park flag (the park actions own it). TrailSystem.SetFeatures applies it before it writes.</summary>
+        public static int FeatureRequestMask(int mask) => mask & ~(FlagBandPinned | FlagPark);
+
         /// <summary>What an edit (a width change, a reshape, a feature added) costs: the new fee minus what the trail paid so far, never
         /// below 0. A smaller trail is not refunded now: m_Paid keeps the most it ever paid and the delete refunds it all. So any
         /// sequence of edits pays exactly the fee of the largest version (the 1.0.x StepCharge idea). <paramref name="newPaid"/> is the

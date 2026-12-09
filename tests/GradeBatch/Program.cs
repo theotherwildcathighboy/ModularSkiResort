@@ -502,6 +502,12 @@ namespace GradeBatch
                 foreach (bool drag in new[] { false, true })
                 {
                     string pr = GradeInput.PromptKey(st, drag);
+                    if (drag)
+                    {
+                        // r27 tooltip sweep: no prompt line while a point is dragged (releasing a drag is standard)
+                        Check(pr == null, "GR-15 no prompt while dragging", $"{st}: {pr}");
+                        continue;
+                    }
                     Check(!string.IsNullOrWhiteSpace(pr), "GR-15 prompt", $"{st} empty");
                     seen.Add(pr);
                     string low = pr.ToLowerInvariant();
@@ -510,7 +516,7 @@ namespace GradeBatch
                 }
             }
             Check(seen.Count >= 4, "GR-15 prompt per step", $"{seen.Count} distinct");
-            Check(GradeInput.PromptKey(GradeStep.Path, true) == "PROMPT_DRAG" && GradeInput.PromptKey(GradeStep.Empty, false) == "PROMPT_EMPTY", "GR-15 prompt keys", "");
+            Check(GradeInput.PromptKey(GradeStep.Path, true) == null && GradeInput.PromptKey(GradeStep.Empty, false) == "PROMPT_EMPTY", "GR-15 prompt keys", "");
 
             // GR-15d Delete mode (field test 2026-10-26b): right click / Esc only leave the mode, in any step but Applying, whatever is
             // placed. The two-click confirm. The pick is point in outline.
@@ -586,7 +592,8 @@ namespace GradeBatch
                     used.Add(m.Groups[1].Value);
             foreach (GradeStep st in Enum.GetValues(typeof(GradeStep)))
                 foreach (bool drag in new[] { false, true })
-                    used.Add(GradeInput.PromptKey(st, drag));
+                    if (GradeInput.PromptKey(st, drag) is string pk)   // null while dragging: no prompt line (r27)
+                        used.Add(pk);
             foreach (var ha in new[] { (-1, -1), (0, -1), (0, 0), (1, 0) })
                 used.Add(GradeDeleteInput.PromptKey(ha.Item1, ha.Item2));
             used.Add(GradeInput.ModeKey(GradeParams.SkiWay(new GradeParams())));   // the tooltip's mode line (T194)

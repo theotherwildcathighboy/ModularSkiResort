@@ -7,11 +7,11 @@ import { Aside } from '@astrojs/starlight/components';
 import Shot from '../../../components/Shot.astro';
 import Icon from '../../../components/Icon.astro';
 
-All three are standalone buildings, placed from the hub **Buildings** tab like any other building. Each belongs to the
+All three are standalone buildings. The hub places them like any other building: lodges from the **Lodges** family, the Ski School from **Services**, patrol from **Safety**. Each belongs to the
 nearest **Welcome Sign** within the ski area radius (**5 km** by default, measured in a straight line, not along roads). Placing one
 does not leave the game's Happiness view open. A view you opened yourself stays open. Costs and numbers: [Buildings](/reference/buildings/).
 
-<Shot src="buildings-tab.jpg" label="The hub's Buildings tab: the Lodges, Services and Mergeable buildings chips, with the Welcome Sign and the five lodge tiles." />
+<Shot src="buildings-tab.jpg" label="The hub's lodge tiles." />
 
 ## Lodges
 
@@ -39,7 +39,7 @@ Guest entry point and skier room source. No lodge: attraction score **0**.
 A park, landmark, signature or decor building of the city can be merged into the nearest ski area as a lodge tier,
 without being rebuilt.
 
-- **Merge:** the **Mergeable buildings** button at the end of the hub's status line. Buildings within **800 m** of a ski area's runs or lift
+- **Merge:** the **Merge** tile in the hub's **Lodges** family. Buildings within **800 m** of a ski area's runs or lift
   stations are outlined: **green** when a lodge tier fits the lot, **gray** when the lot is too small. Select one (outlined
   or not) to open the **merge card**, pick a tier and click **Merge**. The card shows while the hub is open, and always for a
   merged building. A tier the city cannot pay for shows its fee in the warning color. **Merge** stays off for it.
@@ -53,7 +53,7 @@ without being rebuilt.
   less a park's own upkeep). A tier change charges the difference. Unmerging keeps the building and refunds nothing.
 - **Tourism:** the building's attraction combines its own with the ski area's (square root of the sum of squares). Only the
   ski area's part counts toward its share of city tourism.
-- **Finding them:** the Attraction view's **Merged buildings** fold. Select a merged building to change its tier or unmerge it.
+- **Finding them:** the hub's [Buildings](/guides/hub-panel/#buildings) view lists them with their tier and state. Select a merged building to change its tier or unmerge it.
 
 ## Guest Requirements
 

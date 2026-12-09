@@ -251,6 +251,14 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--activeColorNormal);
 }
 
+// r31 (DECISIONS 821): the History button while the History view shows. It wears the look of a shown view's tile (.tileOn), because the
+// button stands in for the History tile. A modifier: no height of its own (T46).
+.headerButtonOn,
+.headerButtonOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
 // Keeps its space so nothing moves (the Not linked entry has no pen and no fly-to).
 .hiddenKeepSpace {
   visibility: hidden;
@@ -1319,7 +1327,7 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // ---- r25 hubbuild (owner pick 2026-12-07, direction C plus B's labeled options): the family grid, the dock, the status line ----------
-// The build half: the 2 x 4 family grid (always drawn on the ok panel), then while open ONE row of the same height that is either the
+// The build half: the family grid, one row of 5 since r28 (always drawn on the ok panel), then while open ONE row of the same height that is either the
 // shown family's tiles or the running tool's dock, then the status line with the view toggles at its end. Every open state has the same
 // height (the dock is the tile row's height), so the views above never re-page when a tool starts (T114).
 
@@ -1342,10 +1350,6 @@ $tabH: calc(24rem * var(--fontScale));
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: stretch;
-}
-
-.famRowNext {
-  margin-top: 2rem;
 }
 
 .famCell {
@@ -1435,7 +1439,7 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--accentColorNormal);
 }
 
-// The glyph card: the cards' blue with a white glyph, for a tile or family without card art yet (Bowl, Trees, Planner, Hazards).
+// The glyph card: the cards' blue with a white glyph, for a tile or family without card art yet (Trees, Planner, Merge).
 .glyphCard {
   display: flex;
   flex-direction: row;
@@ -1923,18 +1927,6 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--normalTextColor);
 }
 
-// hubui round 2: a tool that is not available now. The glyph dims (vanilla dims a disabled tool button's icon the same way; a glyph, not text,
-// so the no-opacity-on-text rule does not apply) and the button has no hover.
-.toolButtonOff .toolGlyph,
-.toolButtonOff:hover .toolGlyph {
-  background-color: var(--normalTextColor);
-  opacity: 0.38;
-}
-
-.toolButtonOff:hover {
-  background-color: var(--sectionBackgroundColor);
-}
-
 // ---- hub v3: dim text colors ----------------------------------------------------------------------
 // Dim text: literal colors, NOT --textColorDim / --textColorDimmer. Both resolve to white in the
 // game's :root, and Dimmer is white in the dark-gray-orange style (installed index.css @2587, @3184,
@@ -2213,8 +2205,8 @@ $tabH: calc(24rem * var(--fontScale));
   height: calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem);
   padding-top: 0rem;
   padding-bottom: 0rem;
-  padding-left: 3rem;
-  padding-right: 3rem;
+  padding-left: 2rem;   // r31: 2 rem (was 3), see .tileWide
+  padding-right: 2rem;
   color: var(--normalTextColor);
   background-color: var(--sectionBackgroundColor);
   border-style: solid;
@@ -2227,17 +2219,14 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .tile + .tile {
-  margin-left: 4rem;
+  margin-left: 2rem;   // r31: 2 rem (was 4): six tiles at text scale 1.25 need the room for "Attraction" and a six-digit signed sum
 }
 
-// hubui round 2 (critique item 2): the History tile shows a glyph only, the Money tile a signed sum ("+¢173,230" was cut at both ends).
-// The row's width moves from one to the other; the four other tiles keep theirs.
+// hubui round 2 (critique item 2): the Money tile shows a signed sum ("+¢173,230" was cut at both ends), so it is wider. r31: the narrow
+// History tile left the row (the header's History button), so the six tiles are 1, 1, 1, 1, 1 and 1.3 wide. At text scale 1.25 the
+// six-digit sum needs 1.3 (1.2 cut it by 3 px), and "Attraction" needs the narrower tile padding and gap (test-hub-layout tile fit).
 .tileWide {
   flex-grow: 1.3;
-}
-
-.tileNarrow {
-  flex-grow: 0.7;
 }
 
 .tile:hover {
@@ -3948,12 +3937,6 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // -- History view (T78 build 2, contract 10, src/hub/HistoryView.tsx, HistoryChart.tsx) ----------------------------------------
-// The tile's value: our HistoryGlyph.svg (T82 B8, three bars on a baseline, a mask in the tile's text color), about a tile number's height.
-.tileGlyph {
-  width: 1.2em;
-  height: 1.2em;
-}
-
 .histView {
   display: flex;
   flex-direction: column;
@@ -4441,6 +4424,23 @@ $tabH: calc(24rem * var(--fontScale));
   padding-left: 10rem;
 }
 
+// r30 buildings (contract 95): a Buildings row = [chevron | card | name | state word]. The card is the build tile's picture at the row's text
+// height (a merged building: the merge glyph card). The word sits in a StableWidth cell (every word sampled) at the row's end.
+.bldIcon {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(1.3em + 4rem);
+  height: calc(1.3em + 4rem);
+  margin-right: 6rem;
+  border-radius: 3rem;
+}
+
+.bldWord {
+  flex-shrink: 0;
+  margin-left: 8rem;
+  white-space: nowrap;
+}
+
 // 1.1 T345b: a Lodge seats row = [name | fill bar | "{N} of {SEATS}"] in the lodge row's button. The name and the bar share the room the value
 // leaves, five parts to four; the name cuts with an ellipsis like the car space rows' (infoLabel, lodgeNameLabel). The bar is the guest bar's
 // track and fill (a dim fill, no opacity); an over-full lodge fills it whole. The value sits in a StableWidth slot (three digits each way) and
@@ -4741,23 +4741,27 @@ $tabH: calc(24rem * var(--fontScale));
   text-overflow: ellipsis;
 }
 
+// r28: the area list's "New ski area" row: set apart from the areas by a hairline; a lock glyph when the sign is locked (its reason in the tooltip)
+.areaNew {
+  border-top-style: solid;
+  border-top-width: 1rem;
+  border-top-color: var(--hubEdge);
+}
+
+.areaNewLock {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: calc(12rem * var(--fontScale));
+  height: calc(12rem * var(--fontScale));
+  margin-left: 12rem;
+  background-color: var(--lockedColor);
+}
+
 .overlayItemCounts {
   flex-grow: 0;
   flex-shrink: 0;
   margin-left: 12rem;
   white-space: nowrap;
-  color: var(--hubTextDim);
-}
-
-.overlayNote {
-  margin-top: 4rem;
-  padding: 6rem 10rem 2rem 10rem;
-  border-top-style: solid;
-  border-top-width: 1rem;
-  border-top-color: var(--dividerColor);
-  font-size: var(--fontSizeXS);
-  line-height: 130%;
-  white-space: normal;
   color: var(--hubTextDim);
 }
 
@@ -5023,6 +5027,15 @@ $tabH: calc(24rem * var(--fontScale));
   justify-content: space-between;
   flex-wrap: nowrap;
   padding-right: 4rem;
+}
+
+// r29 (contract 94): the Close row's right end, the service word then Edit, kept together so the word stays beside the button.
+.liftActEnd {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
 }
 
 // 1.1 T6: the trail map (TrailMap.tsx), a second draggable panel. The map is a fixed square: trailMapRules.LABEL_CHAR_U / LABEL_LINE_U
