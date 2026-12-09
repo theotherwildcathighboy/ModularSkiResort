@@ -1514,6 +1514,31 @@ export function guestBarParts(value: number, max: number): [number, number] {
  *  MergeRules TooFar; test-hub-rules T-units checks the copy). The hub shows it in the player's length unit (numArg, Unit.Length). */
 export const SLOPESIDE_M = 800;
 
+/** r34: the other rule distances the hub text states, each a copy of the C# constant that enforces it (test-hub-rules T-units.3 checks every
+ *  copy). The texts carry a placeholder and show them in the player's unit: numArg(..., Unit.Length), the lift's top margin Unit.Height. */
+export const RULE_DIST_M = {
+  /** a lodge's car spaces count within this (C# SkiParkingRules.RadiusM) */
+  parking: 600,
+  /** a guest walks to a lodge up to this, farther takes a car (C# SkiDayRules.WalkMaxM) */
+  walk: 900,
+  /** a summit lodge is lift-served within this of a working lift's top (C# SkiCatalog.Ladder.SummitServedRadiusM) */
+  summitLift: 300,
+  /** or within this of a served trail (C# SkiCatalog.Ladder.SummitRunRadiusM) */
+  summitTrail: 100,
+  /** a lift reaches a trail top within this of its line (C# SkiCatalog.FixedGrip.ServeRadiusM, every along-line lift type) */
+  liftServe: 150,
+  /** and at most this above the top station, a height (C# SkiCatalog.FixedGrip.TopMarginM) */
+  liftTopMargin: 15,
+  /** an off-road lodge links to a cat track within this (C# LiftServedRule.LinkMeters) */
+  catTrackLink: 25,
+  /** a patrol building covers trail tops within this (C# SkiCatalog.Patrol.RadiusM) */
+  patrol: 1000,
+  /** the slope colors' radius around the cursor (C# SkiSlopeOverlaySystem.Tuning.RadiusM) */
+  slopeOverlay: 300,
+  /** the Ski way's top width (C# GradeParams.NarrowTopWidthM, CatTrackGrade.cs) */
+  skiWay: 10,
+} as const;
+
 /** 1.1 T351b: how far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;
 

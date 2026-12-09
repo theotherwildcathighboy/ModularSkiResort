@@ -24,7 +24,7 @@ import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildin
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
-import { SLOPESIDE_M } from "./hubRules";
+import { RULE_DIST_M, SLOPESIDE_M } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
@@ -106,7 +106,8 @@ function BuildingLine({ r, seat, parking, words, t }: {
       </Tip>
       {open && fold.seats && seat && <SeatLine r={seat} t={t} />}
       {open && fold.carSpaces && parking && (
-        <InfoLine sub label={t(HUB_LOC.guestsGroupCarSpaces)} value={numArg(parking.carSpaces, Unit.Integer)} tip={t(HUB_LOC.guestsTipCarSpaces)} />
+        <InfoLine sub label={t(HUB_LOC.guestsGroupCarSpaces)} value={numArg(parking.carSpaces, Unit.Integer)}
+          tip={<LocText entry={HUB_FMT.guestsTipCarSpaces} args={{ DIST: numArg(RULE_DIST_M.parking, Unit.Length) }} />} />
       )}
       {open && merged && (
         <>

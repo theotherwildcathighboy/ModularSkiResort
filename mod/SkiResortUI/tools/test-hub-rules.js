@@ -1198,6 +1198,78 @@ function run(srcDir) {
         /\{ "SkiResort\.Hub\.NEXT\[Lodge\]", "[^"]*\{DIST\}[^"]*" \}/.test(locale)],
       [true, false, true, true, true]);
   }
+  // T-units.3..5 (r34, the r33 list of metric player strings) every rule distance a player string states comes from the C# constant that
+  // enforces it, in the player's unit. .3: each hubRules RULE_DIST_M copy equals its C# constant (every along-line lift row's serve radius and
+  // top margin too, so a per-type change cannot hide behind the fixed-grip const). .4: each text is a HUB_FMT entry whose placeholders the
+  // render site fills with numArg of that copy (lengths Unit.Length, the lift's top margin Unit.Height), and no HUB_LOC reference is left.
+  // .5: the C#-drawn ALIGN_NO_PARTNER takes {DIST} from SkiStationAlignSystem.PartnerRadiusM through DisplayText.Length.
+  {
+    const cs = (rel) => fs.readFileSync(path.join(csDir, "Systems", rel), "utf8");
+    const D = R.RULE_DIST_M || {};
+    const catalog = cs("SkiCatalog.cs");
+    const patrolBlock = catalog.slice(catalog.indexOf("public static class Patrol"), catalog.indexOf("}", catalog.indexOf("public static class Patrol")));
+    const fixedGrip = catalog.slice(catalog.indexOf("public static class FixedGrip"), catalog.indexOf("}", catalog.indexOf("public static class FixedGrip")));
+    const tuning = cs("SkiSlopeOverlaySystem.cs");
+    const rows = [...catalog.matchAll(/ServeRule = ServeRuleKind\.AlongLine, ServeRadiusM = ([^,]+), TopMarginM = ([^,]+),/g)].map((m) => [m[1], m[2]]);
+    const rowOk = (v, want, fg) => v === fg || v === want + "f";
+    const consts = [
+      ["parking", /public const float RadiusM = (\d+)f;/.exec(cs("SkiParkingRules.cs"))],
+      ["walk", /public const double WalkMaxM = (\d+)\.0;/.exec(cs("SkiDayRules.cs"))],
+      ["summitLift", /public const float SummitServedRadiusM = (\d+)f;/.exec(catalog)],
+      ["summitTrail", /public const float SummitRunRadiusM = (\d+)f;/.exec(catalog)],
+      ["liftServe", /public const float ServeRadiusM = (\d+)f;/.exec(fixedGrip)],
+      ["liftTopMargin", /public const float TopMarginM = (\d+)f;/.exec(fixedGrip)],
+      ["catTrackLink", /public const float LinkMeters = (\d+)f;/.exec(cs("LiftServedRule.cs"))],
+      ["patrol", /public const float RadiusM = (\d+)f;/.exec(patrolBlock)],
+      ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
+      ["skiWay", /public const float NarrowTopWidthM = (\d+)f;/.exec(cs("CatTrackGrade.cs"))],
+    ];
+    eq("T-units.3 every RULE_DIST_M copy equals its C# constant; every along-line lift row serves within liftServe and liftTopMargin (name: hub / C#)",
+      [Object.keys(D).length, consts.filter(([k, m]) => !m || Number(m[1]) !== D[k]).map(([k, m]) => `${k}: ${D[k]} / ${m ? m[1] : "not found"}`),
+        rows.length >= 2 && rows.every(([r, t]) => rowOk(r, D.liftServe, "FixedGrip.ServeRadiusM") && rowOk(t, D.liftTopMargin, "FixedGrip.TopMarginM"))],
+      [consts.length, [], true]);
+    const fmtEnglish = new Map();
+    const hubTextAll = read(path.join("hub", "hubText.ts"));
+    const fmtBlock = hubTextAll.slice(hubTextAll.indexOf("export const HUB_FMT"));
+    for (const m of fmtBlock.matchAll(/^\s*([A-Za-z0-9_]+): \["[^"]+", "((?:[^"\\]|\\.)*)"\]/gm)) if (!fmtEnglish.has(m[1])) fmtEnglish.set(m[1], m[2]);
+    const L = (c) => `numArg(${c}, Unit.Length)`;
+    // [file, entry, the args text at the render site, the placeholders it fills]
+    const sites = [
+      ["StartCard", "startStep4", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
+      ["buildTiles", "buildHintLodge", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
+      ["StatusBlock", "problemTipNoLodge", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
+      ["StatusBlock", "problemTipLodgeNotSlopeside", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
+      ["GuestsView", "skiDaysTipNoLodge", `DIST: ${L("SLOPESIDE_M")}`, ["DIST"]],
+      ["StatusBlock", "problemTipNoParkingNearLodge", `PARK: ${L("RULE_DIST_M.parking")}, WALK: ${L("RULE_DIST_M.walk")}`, ["PARK", "WALK"]],
+      ["BuildingsView", "guestsTipCarSpaces", `DIST: ${L("RULE_DIST_M.parking")}`, ["DIST"]],
+      ["GuestsView", "guestsTipCarSpacesAll", `DIST: ${L("RULE_DIST_M.parking")}`, ["DIST"]],
+      ["GuestsView", "skiDaysTipParking", `DIST: ${L("RULE_DIST_M.parking")}`, ["DIST"]],
+      ["StatusBlock", "problemTipSummitLodgeNotLiftServed", `LIFT: ${L("RULE_DIST_M.summitLift")}, TRAIL: ${L("RULE_DIST_M.summitTrail")}`, ["LIFT", "TRAIL"]],
+      ["StatusBlock", "problemTipNoLift", "PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE", ["PCT", "DIST", "RISE"]],
+      ["StatusBlock", "problemTipRunsUnserved", "PCT, DIST: LIFT_SERVE, RISE: LIFT_RISE", ["PCT", "DIST", "RISE"]],
+      ["buildTiles", "buildTipRoadOptional", `DIST: ${L("RULE_DIST_M.catTrackLink")}`, ["DIST"]],
+      ["buildTiles", "buildTipPatrol", `DIST: ${L("RULE_DIST_M.patrol")}`, ["DIST"]],
+      ["BuildDock", "slopeOverlayTip", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
+      ["BuildDock", "slopeOverlayTipEu", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
+      ["BuildDock", "catTrackSkiWayTip", `DIST: ${L("RULE_DIST_M.skiWay")}`, ["DIST"]],
+    ];
+    const hubSrc = fs.readdirSync(path.join(srcDir, "hub")).filter((n) => /\.tsx?$/.test(n)).map((n) => read(path.join("hub", n))).join("\n");
+    const status = read(path.join("hub", "StatusBlock.tsx"));
+    eq("T-units.4 each rule-distance text is a HUB_FMT entry with its placeholders, filled at its render site from the constant in the player's unit; no HUB_LOC reference left (bad list)",
+      [sites.length, sites.filter(([f, e, args, ph]) => {
+        const en = fmtEnglish.get(e) || "";
+        return !ph.every((p) => en.includes("{" + p + "}")) || /\d\s*(m|km)\b/.test(en) ||
+          !read(path.join("hub", f + ".tsx")).replace(/\s+/g, " ").includes(`entry={HUB_FMT.${e}} args={{ ${args} }}`) || new RegExp("HUB_LOC\\." + e + "\\b").test(hubSrc);
+      }).map(([f, e]) => f + ":" + e),
+        status.includes(`const LIFT_SERVE = ${L("RULE_DIST_M.liftServe")}, LIFT_RISE = numArg(RULE_DIST_M.liftTopMargin, Unit.Height);`)],
+      [17, [], true]);
+    const liftTip = cs("SkiLiftTooltipSystem.cs");
+    eq("T-units.5 ALIGN_NO_PARTNER: {DIST} in LocaleEN, filled from SkiStationAlignSystem.PartnerRadiusM by DisplayText.Length at show time",
+      [/\{ "SkiResort\.LiftTooltip\.ALIGN_NO_PARTNER", "[^"]*within \{DIST\}" \}/.test(locale),
+        liftTip.includes('LocalizedString.Id(KeyAlignNoPartner, ("DIST", DisplayText.Length(SkiStationAlignSystem.PartnerRadiusM)))'),
+        liftTip.includes("m_NoPartner.value = NoPartnerText();"), /internal const float PartnerRadiusM = \d+f;/.test(cs("SkiStationAlignSystem.cs"))],
+      [true, true, true, true]);
+  }
   // TB.11 (r33, in-game: a Not counted row's hover showed only its name) buildingStateTip: Closed says why; a merged Not counted row says
   // why (too far: the reach; another reason: its MERGE_STATE word); every other row adds nothing. MERGE_TOO_FAR is C#'s TooFar.
   {
@@ -1331,8 +1403,8 @@ function run(srcDir) {
       [status.includes('TITLE_ONLY_TIP: ReadonlySet<ProblemVariant> = new Set<ProblemVariant>(["unlinked", "noRuns", "runsFlat"])') &&
         status.includes('case "lodgeNoRoad": body = t(HUB_LOC.problemTipLodgeNoRoad)') &&
         status.includes("TITLE_ONLY_TIP.has(v) ? null : problemTip("),
-        guests.includes("tip={t(HUB_LOC.guestsTipCarSpacesAll)}"),
-        [(guests.match(/HUB_LOC\.guestsTipCarSpaces\b/g) || []).length, (read(path.join("hub", "BuildingsView.tsx")).match(/HUB_LOC\.guestsTipCarSpaces\b/g) || []).length],
+        guests.includes("tip={<LocText entry={HUB_FMT.guestsTipCarSpacesAll}"),   // r34: HUB_FMT, the radius in the player's unit (T-units.4)
+        [(guests.match(/HUB_FMT\.guestsTipCarSpaces\b/g) || []).length, (read(path.join("hub", "BuildingsView.tsx")).match(/HUB_FMT\.guestsTipCarSpaces\b/g) || []).length],
         /guestsTipPaid: \[[^\]]*"Month of/.test(text), /skiDaysTipSent: \[[^\]]*"Month of/.test(text), /"Month of/.test(text)],
       [true, true, [0, 1], false, false, false]);
   }
@@ -3115,7 +3187,7 @@ function run(srcDir) {
     const seatsTsx = read(path.join("hub", "LodgeSeats.tsx")), guestsTsx = read(path.join("hub", "GuestsView.tsx"));
     const bldTsx = read(path.join("hub", "BuildingsView.tsx"));
     eq("T-seats.12 r30: Guests keeps the area's seat total directly above the car spaces total, only with rows; each lodge's seat line is in its Buildings fold",
-      [guestsTsx.indexOf("<SeatTotal ") > 0, guestsTsx.indexOf("<SeatTotal ") < guestsTsx.indexOf("HUB_LOC.guestsTipCarSpacesAll"), /seats\.length > 0 && <SeatTotal /.test(guestsTsx),
+      [guestsTsx.indexOf("<SeatTotal ") > 0, guestsTsx.indexOf("<SeatTotal ") < guestsTsx.indexOf("HUB_FMT.guestsTipCarSpacesAll"), /seats\.length > 0 && <SeatTotal /.test(guestsTsx),
         /seats = seatRows\.filter\(\(r\) => sameEntity\(r\.sign, sign\)\)/.test(guestsTsx), guestsTsx.includes("<LodgeSeats "), guestsTsx.includes('id="parking"'),
         bldTsx.includes("{open && fold.seats && seat && <SeatLine r={seat} t={t} />}")],
       [true, true, true, true, false, false, true]);

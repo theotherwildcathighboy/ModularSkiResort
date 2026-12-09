@@ -834,7 +834,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_EMPTY", "No building tools were reported. See SkiResortMod.Mod.log." },
                 { "SkiResort.Hub.BUILD_ACTIVE", "In use" },
                 // BUILD_HINT_LODGE: the hub shows a ski area, so the lodge goes on its sign.
-                { "SkiResort.Hub.BUILD_HINT_LODGE", "Ski-day guests only use lodges within 800 m of trails or stations." },
+                { "SkiResort.Hub.BUILD_HINT_LODGE", "Ski-day guests only use lodges within {DIST} of trails or stations." },
                 { "SkiResort.Hub.LOCKED", "Not available yet" },
                 { "SkiResort.Hub.TREES_APPLY_TO", "Apply to" },
                 { "SkiResort.Hub.TREES_UNAVAILABLE", "The tree tool is not available right now." },
@@ -901,11 +901,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CAT_TRACK_DELETE", "Delete cat tracks" },
                 { "SkiResort.Hub.CAT_TRACK_DELETE_TIP", "Removes cat tracks. The ground stays graded, no refund." },
                 { "SkiResort.Hub.CAT_TRACK_SKI_WAY", "Ski way" },
-                { "SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Ski way: 10 m wide, cut into the hillside, nothing filled below. For steep faces." },
+                { "SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Ski way: {DIST} wide, cut into the hillside, nothing filled below. For steep faces." },
                 // contract 59 (T253): the Runs tab's Slope colors chip
                 { "SkiResort.Hub.SLOPE_OVERLAY", "Slope colors" },
-                { "SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within 300 m of the cursor: <icon:green> under 25 %, <icon:blue> to 40 %, <icon:black> to 60 %, <icon:dblack> above." },
-                { "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within 300 m of the cursor: green under 15 %, blue to 25 %, red to 40 %, black to 60 %, ski route above." },
+                { "SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25 %, <icon:blue> to 40 %, <icon:black> to 60 %, <icon:dblack> above." },
+                { "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15 %, blue to 25 %, red to 40 %, black to 60 %, ski route above." },
                 { "SkiResort.Hub.QUICK_REASON[Off]", "Resort Planner is off. Its switch is in Options > Modular Ski Resort > Trails." },
                 { "SkiResort.Hub.QUICK_REASON[NotArmed]", "Available once a city is loaded." },
                 { "SkiResort.Hub.QUICK_REASON[Disabled]", "The Resort Planner hit an error and is off until the next load. Details are in the mod log." },
@@ -1497,7 +1497,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.START_STEP[1]", "Welcome Sign" },
                 { "SkiResort.Hub.START_STEP[2]", "A lift: two stations, the line, and low-voltage power" },
                 { "SkiResort.Hub.START_STEP[3]", "Trails from the top of the lift" },
-                { "SkiResort.Hub.START_STEP[4]", "A lodge within 800 m of the trails" },
+                { "SkiResort.Hub.START_STEP[4]", "A lodge within {DIST} of the trails" },
                 { "SkiResort.Hub.STATUS_NO_RUNS", "Closed" },
                 { "SkiResort.Hub.STATUS_UNLINKED", "No Welcome Sign in range" },
                 { "SkiResort.Hub.STATUS_SETTLING", "Resort numbers fill in once time runs" },
@@ -1530,7 +1530,7 @@ namespace SkiResortMod
                 // The same row with detail 1 (T212): such runs exist, none is open.
                 { "SkiResort.Hub.PROBLEM[SchoolNoGreenRun.Closed]", "Ski school: no open green trail or cat track" },
                 { "SkiResort.Hub.PROBLEM[SchoolNoGreenRun.Closed]@EU", "Ski school: no open green or blue trail or cat track" },
-                { "SkiResort.Hub.PROBLEM_TIP[NoLodge]", "Ski days need any lodge within 800 m of the trails or lift stations. With no lodge, attraction is 0." },
+                { "SkiResort.Hub.PROBLEM_TIP[NoLodge]", "Ski days need any lodge within {DIST} of the trails or lift stations. With no lodge, attraction is 0." },
                 { "SkiResort.Hub.PROBLEM_TIP[LodgesAllOff]", "Deactivated lodges do not count." },
                 { "SkiResort.Hub.PROBLEM_TIP[LodgesSomeOff]", "Deactivated lodges do not count in the lodge base." },
                 // Names garbage and points at the factor rows below it.
@@ -1563,8 +1563,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },
                 { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options. To reach a farther town, build a Ski Bus Depot there." },
-                { "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "No car spaces within 600 m. Tourists from outside the city drive here, so none arrive. Hotel guests within 900 m walk." },
-                { "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within 800 m of this ski area's trails or lift stations." },
+                { "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "No car spaces within {PARK}. Tourists from outside the city drive here, so none arrive. Hotel guests within {WALK} walk." },
+                { "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]", "Ski-day guests only go to a lodge within {DIST} of this ski area's trails or lift stations." },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed (summit-served 300 m = SkiCatalog.Ladder
                 // .SummitServedRadiusM, CG-T6), SchoolNoGreenRun (the school's green run).
                 { "SkiResort.Hub.PROBLEM_TIP[MixedLiftTypes]", "A line and its stations must be one lift type. Until then, the lift adds no points." },
@@ -1576,7 +1576,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LOW_SPAN[Stations]", "Between the stations" },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftTrainLimit]", "Wheels tilt 30° beyond the tower's lean (detachables, gondolas 40°, tram saddles 60°) and fold 40° (trams 60°). Past that the rope leaves them." },
                 { "SkiResort.Hub.PROBLEM_TIP[LiftBend]", "Past 5° at a tower the rope runs off the outer wheels. The lift still runs and scores." },
-                { "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score while every trail is closed, end a working lift within 300 m of them, or serve a trail within 100 m." },
+                { "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", "To raise their score while every trail is closed, end a working lift within {LIFT} of them, or serve a trail within {TRAIL}." },
                 { "SkiResort.Hub.PROBLEM_TIP[SchoolNoGreenRun]", "The ski school adds to the score only while at least one <icon:green> trail or cat track is <icon:openpatchy>." },
                 { "SkiResort.Hub.TILE[Attraction]", "Attraction" },
                 { "SkiResort.Hub.TILE[Runs]", "Trails" },
@@ -1855,9 +1855,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.GUESTS_ROW[Groups]", "Tourist groups" },
                 { "SkiResort.Hub.GUESTS_ROW[Residents]", "Residents" },
                 { "SkiResort.Hub.GUESTS_ROW[Paid]", "Paid" },
-                { "SkiResort.Hub.GUESTS_TIP[CarSpaces]", "Street, lot and garage spaces within 600 m of this lodge. Tourist parties drive here." },
+                { "SkiResort.Hub.GUESTS_TIP[CarSpaces]", "Street, lot and garage spaces within {DIST} of this lodge. Tourist parties drive here." },
                 // The CAR SPACES fold header: its value is the total over the rows, one per active road lodge.
-                { "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "Street, lot and garage spaces within 600 m of the active road lodges, each counted once. A lodge's row can count a shared space twice." },
+                { "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "Street, lot and garage spaces within {DIST} of the active road lodges, each counted once. A lodge's row can count a shared space twice." },
                 { "SkiResort.Hub.GUESTS_TIP[Tourists]", "People in tourist groups that arrived at this ski area's lodges or Welcome Sign." },
                 { "SkiResort.Hub.GUESTS_TIP[Groups]", "Tourists arrive in groups. Each group counts once." },
                 { "SkiResort.Hub.GUESTS_TIP[Residents]", "Residents of your city who came to a lodge for leisure." },
@@ -1874,7 +1874,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SKI_DAYS[Night]", "Closed for the night" },
                 { "SkiResort.Hub.SKI_DAYS[Full]", "Full right now" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Off]", "Locals who ski and Tourists who ski are both 0 in Options." },
-                { "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within 800 m of trails or stations, with a road or a cat track. The Hut and Summit need neither." },
+                { "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within {DIST} of trails or stations, with a road or a cat track. The Hut and Summit need neither." },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger trails. A green trail holds 3 times a black one, a natural trail half as much." },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25 %." },
                 // T226 / T225 (DECISIONS 666, 668): the Overview tourism group (hubText.ts HUB_LOC / HUB_FMT).
@@ -1972,8 +1972,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_TIP_DEPOT", "1,500 per month + 300 per km (straight line) to the nearest hill lodge. No skier room, no score." },
                 { "SkiResort.Hub.BUILD_SHORT[Patrol]", "Covers the steep trails nearby." },
                 { "SkiResort.Hub.BUILD_TIP_SCHOOL", "+12 score while a <icon:green> trail or cat track is <icon:openpatchy>. Residents ski 20 % more often." },
-                { "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within 25 m linked to a road lodge or bus depot. A cat track brings utilities, not guests." },
-                { "SkiResort.Hub.BUILD_TIP_PATROL", "Within 1 km, <icon:black> and <icon:dblack> trails score 15 % more. Trails there without a lift still score at least 70 %." },
+                { "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "Needs a road, or a cat track within {DIST} linked to a road lodge or bus depot. A cat track brings utilities, not guests." },
+                { "SkiResort.Hub.BUILD_TIP_PATROL", "Within {DIST}, <icon:black> and <icon:dblack> trails score 15 % more. Trails there without a lift still score at least 70 %." },
                 { "SkiResort.Hub.BUILD_TIP_LUXURY", "Luxury lodge. Ski days come in full numbers at any lift ticket price up to {FULL}." },
                 { "SkiResort.Hub.LIFT_TYPE[fixedGrip]", "Fixed-grip" },
                 { "SkiResort.Hub.LIFT_TYPE[detachable]", "Detachable" },
@@ -2130,8 +2130,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[SchoolsNotLinked]", "Ski schools in no ski area: {N}" },
                 { "SkiResort.Hub.PROBLEM_MORE", "{N} more problems" },
                 { "SkiResort.Hub.PROBLEM_MORE_ONE", "1 more problem" },
-                { "SkiResort.Hub.PROBLEM_TIP[NoLift]", "A trail scores {PCT} until a running lift reaches its top: within 150 m of the line, at most 15 m above the top station." },
-                { "SkiResort.Hub.PROBLEM_TIP[RunsUnserved]", "Each scores {PCT} until a running lift reaches its top: within 150 m of the line, at most 15 m above the top station." },
+                { "SkiResort.Hub.PROBLEM_TIP[NoLift]", "A trail scores {PCT} until a running lift reaches its top: within {DIST} of the line, at most {RISE} above the top station." },
+                { "SkiResort.Hub.PROBLEM_TIP[RunsUnserved]", "Each scores {PCT} until a running lift reaches its top: within {DIST} of the line, at most {RISE} above the top station." },
                 { "SkiResort.Hub.PROBLEM_GAIN[Efficiency]", "To raise the attraction to {FULL}, raise efficiency to 100 %." },
                 { "SkiResort.Hub.PROBLEM_GAIN[Lodge]", "To raise the attraction to {A}, build a lodge." },
                 { "SkiResort.Hub.PROBLEM_GAIN[LodgesOn]", "To raise the attraction to {A}, activate them." },
@@ -2539,7 +2539,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.NEXT[Run]", "Natural trails have no upkeep. The others pay upkeep per hectare." },
                 // 1.0.5 parking gate (DECISIONS 704): the Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
-                { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within 600 m of a road lodge. To raise it, add parking there." },
+                { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there." },
                 // B5 park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
                 // Contract 64 (1.1 L3 text; L2 appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
@@ -2555,7 +2555,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTooltip.ALIGN_DISTANCE", "Distance to the other station" },
                 { "SkiResort.LiftTooltip.ALIGN_RISE", "Rise" },
                 { "SkiResort.LiftTooltip.ALIGN_STRAIGHT", "Straight: 180°" },
-                { "SkiResort.LiftTooltip.ALIGN_NO_PARTNER", "No free station of the other kind within 3 km" },
+                { "SkiResort.LiftTooltip.ALIGN_NO_PARTNER", "No free station of the other kind within {DIST}" },
                 // In place of the angle row when the yaw is beyond 90°, and when this station sits behind
                 // the other one's stub (StationAlign READOUT CLASS).
                 { "SkiResort.LiftTooltip.ALIGN_FACING_AWAY", "Facing away from the other station: turn it around" },

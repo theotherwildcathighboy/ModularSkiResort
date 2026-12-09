@@ -303,8 +303,10 @@ namespace ResortBatch
             Contains(loc, "SkiResort.Hub.BUILD_TIP_SCHOOL", W + "-t6",
                      "+" + SkiCatalog.School.ScoreValue.ToString("0", CultureInfo.InvariantCulture),
                      Pct(SkiCatalog.School.DemandFactor - 1.0) + " %");
+            // r34: the radius is {DIST}, filled in the player's length unit from hubRules RULE_DIST_M.patrol (test-hub-rules T-units.3 ties
+            // that copy to SkiCatalog.Patrol.RadiusM); the shares stay literal
             Contains(loc, "SkiResort.Hub.BUILD_TIP_PATROL", W + "-t6",
-                     (SkiCatalog.Patrol.RadiusM / 1000f).ToString("0.#", CultureInfo.InvariantCulture) + " km",
+                     "Within {DIST},",
                      Pct(SkiCatalog.Patrol.ExpertFactor - 1.0) + " %",
                      Pct(SkiCatalog.Patrol.BackcountryServedMin) + " %");
             int luxuryTolerance = 0;
@@ -318,12 +320,13 @@ namespace ResortBatch
             Contains(loc, "SkiResort.Hub.BUILD_TIP_LUXURY", W + "-t6", "{FULL}");
             Check(luxuryTolerance == 40 && SkiDayRules.PriceFullAt - SkiDayRules.PriceSpan + luxuryTolerance == 80, W + "-t6",
                   "the luxury tolerance is " + luxuryTolerance + " (hub buildItems.ts LUXURY_PRICE_TOLERANCE 40, full demand up to 80)");
-            // T6c: the road-optional lodge text states the cat track link distance, the parking texts the census radius (per lodge).
-            Contains(loc, "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", W + "-t6c",
-                     LiftServedRule.LinkMeters.ToString("0", CultureInfo.InvariantCulture) + " m");
-            string parkingRadius = SkiParkingRules.RadiusM.ToString("0", CultureInfo.InvariantCulture) + " m";
-            Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpaces]", W + "-t6c", parkingRadius);
-            Contains(loc, "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", W + "-t6c", parkingRadius);
+            // T6c: the road-optional lodge text states the cat track link distance, the parking texts the census radius (per lodge). r34: as
+            // placeholders the hub fills in the player's length unit (hubRules RULE_DIST_M, T-units.3 ties each copy to the C# constant:
+            // LiftServedRule.LinkMeters, SkiParkingRules.RadiusM, SkiDayRules.WalkMaxM).
+            Contains(loc, "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", W + "-t6c", "within {DIST} linked");
+            Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpaces]", W + "-t6c", "within {DIST} of this lodge");
+            Contains(loc, "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", W + "-t6c", "within {DIST} of the active road lodges");
+            Contains(loc, "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", W + "-t6c", "within {PARK}.", "within {WALK} walk");
             // T6b: no text states the one-luxury-lodge-per-area rule (there is no limit on lodges), and its two keys (REASON[OneLuxury],
             // RECEIPT_TIP_LUXURY_IGNORED) are gone from the locale.
             Check(!loc.ContainsKey("SkiResort.Hub.REASON[OneLuxury]") && !loc.ContainsKey("SkiResort.Hub.RECEIPT_TIP_LUXURY_IGNORED"),
@@ -338,8 +341,15 @@ namespace ResortBatch
                     limitText = kv.Key + " = \"" + kv.Value + "\"";
             }
             Check(limitText == null, W + "-t6b", "no locale text states a per-area limit on luxury lodges: " + limitText);
-            Contains(loc, "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", W + "-t6",
-                     SkiCatalog.Ladder.SummitServedRadiusM.ToString("0", CultureInfo.InvariantCulture) + " m");
+            // r34: {LIFT} = Ladder.SummitServedRadiusM, {TRAIL} = Ladder.SummitRunRadiusM, in the player's length unit (T-units.3)
+            Contains(loc, "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]", W + "-t6", "within {LIFT} of them", "within {TRAIL}.");
+            // T6d (r34): no rule-distance text keeps a metric number of its own (an imperial player read "800 m"): each carries a placeholder
+            foreach (string key in s_RuleDistanceKeys)
+            {
+                if (Check(loc.TryGetValue(key, out string ruleText), W + "-t6d", key + " not found as a single-line entry"))
+                    Check(ruleText.Contains("{") && !System.Text.RegularExpressions.Regex.IsMatch(ruleText, @"\d\s*(m|km)\b"), W + "-t6d",
+                          key + " = \"" + ruleText + "\" states a distance in meters (want a placeholder in the player's unit)");
+            }
         }
 
         /// <summary>CG-T8: an unpowered lift of every type stops, has no capacity and serves no run. Power never lowers its upkeep. Its
@@ -422,6 +432,17 @@ namespace ResortBatch
         {
             return text.Split(new[] { ' ', '\t', '\n' }, StringSplitOptions.RemoveEmptyEntries).Length;
         }
+
+        /// <summary>r34: the texts that state a rule distance (each through a placeholder, T6d).</summary>
+        private static readonly string[] s_RuleDistanceKeys =
+        {
+            "SkiResort.Hub.BUILD_HINT_LODGE", "SkiResort.Hub.START_STEP[4]", "SkiResort.Hub.PROBLEM_TIP[NoLodge]", "SkiResort.Hub.PROBLEM_TIP[LodgeNotSlopeside]",
+            "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "SkiResort.Hub.PROBLEM_TIP[NoParkingNearLodge]", "SkiResort.Hub.GUESTS_TIP[CarSpaces]",
+            "SkiResort.Hub.GUESTS_TIP[CarSpacesAll]", "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "SkiResort.Hub.PROBLEM_TIP[SummitLodgeNotLiftServed]",
+            "SkiResort.Hub.PROBLEM_TIP[NoLift]", "SkiResort.Hub.PROBLEM_TIP[RunsUnserved]", "SkiResort.Hub.BUILD_TIP_ROAD_OPTIONAL", "SkiResort.Hub.BUILD_TIP_PATROL",
+            "SkiResort.Hub.SLOPE_OVERLAY_TIP", "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "SkiResort.Hub.NEXT[Lodge]",
+            "SkiResort.Hub.BUILDINGS_TIP[TooFar]", "SkiResort.LiftTooltip.ALIGN_NO_PARTNER",
+        };
 
         private static void Contains(Dictionary<string, string> loc, string key, string w, params string[] parts)
         {
