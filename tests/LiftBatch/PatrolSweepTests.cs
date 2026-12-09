@@ -19,6 +19,8 @@
 //   numbers through r18's rules, PS-SLOT13 the Corwen scenario under the new rules, PS-BENCH the call's rule work at Corwen size, PS-SRC
 //   the line priority, the release moved to the line pass and the bridge's looks reset.
 // - r22 (test slot 14 item 5a): PS-SETTLE no call slice in the first LoadSettlePasses passes after a load, longer while the warm-up runs.
+// - r47 (r45 check, slots 13 / 15: "sweep from 22:00, over at 21:40" on every night close): PS-NIGHT the board window from the patroller's
+//   own ready frame up to LastBoard (r20's window from the call is reproduced and fails), the roster called in from home; PS-1 CalledIn.
 
 using System;
 using System.Collections.Generic;
@@ -55,6 +57,85 @@ namespace LiftBatch
             Bench();
             Source();
             Settle();
+            Night();
+        }
+
+        // ---------------------------------------------------------------- PS-NIGHT (r47)
+        // The r45 check on Corwen (and slots 13 / 15, every night close): "[call] ... lift 410210 (4 open trails): 3 to <sign>, boarding from
+        // 20:40 ahead of the line, sweep from 22:00", then "[sweep] 0 of 6 open trails swept by 3 patrollers (3 done ...); sweep from 22:00,
+        // over at 21:40". Lift 4 is a detachable at 5 m/s with a 1,209 m rope (ride 242 s = 1.33 game hours); the call is 30 min before its
+        // BoardAt. r20's window ran from the call + CallLeadHours: it ended at 21:40 for every patroller, whatever its walk, so one still on
+        // its hidden walk to the line was let go before the sweep start. r47: the window runs from the patroller's own ready frame, up to
+        // LastBoard. And the roster: at 20:10 every day shift is over, so the night call fills from staff called in from home.
+        private static void Night()
+        {
+            const uint C = 9000000u;                                   // the closing, 21:00
+            double fph = FramesPerHour;
+            uint g = SkiLiftDayRules.LastRideGraceFrames;
+            uint ride = SkiLiftDayRules.RideFrames(1209f, 5.0f);        // the rope's ride (the [call] line's "boarding from 20:40")
+            uint sweepStart = R.SweepStartAt(C, Math.Max(ride, g));     // the 4 trails are shared with a longer lift: closing + grace + 1
+            uint boardAt = R.BoardAt(sweepStart, ride);
+            uint call = boardAt - R.Frames(R.CallLeadHours);
+            uint lapEnd = C + R.Frames(R.LapEndHours), hardEnd = C + R.Frames(R.HardEndHours);
+            uint lastBoard = R.LastBoard(lapEnd, ride);
+            double H(uint f) => 21.0 + (int)(f - C) / fph;
+            Check(Math.Abs(H(sweepStart) - 22.0) < 1.0 / 60.0 && Math.Abs(H(boardAt) - (20.0 + 40.0 / 60.0)) < 1.0 / 60.0 &&
+                  Math.Abs(H(call) - (20.0 + 10.0 / 60.0)) < 1.0 / 60.0, "PS-NIGHT",
+                  $"the r45 plan: call {H(call):0.00} h, BoardAt {H(boardAt):0.00} h, sweep start {H(sweepStart):0.00} h");
+            // r20's window, literally: the later of BoardAt and the call + CallLeadHours, + BoardWindowHours
+            uint arrive = call + R.Frames(R.CallLeadHours);
+            uint oldEnd = (SkiLiftDayRules.AtOrAfter(boardAt, arrive) ? boardAt : arrive) + R.Frames(R.BoardWindowHours);
+            Check(Math.Abs(H(oldEnd) - (21.0 + 40.0 / 60.0)) < 1.0 / 60.0 && !SkiLiftDayRules.AtOrAfter(oldEnd, sweepStart), "PS-NIGHT",
+                  $"reproduced: r20's board window ends at {H(oldEnd):0.00} h (the log's 21:40), before the sweep start 22:00");
+            // the walk between the call and the line r20 tolerated: 1.5 game hours of walking (the trip plus the hidden walk)
+            float oldMaxWalkM = (oldEnd - call) / (float)SkiLiftDayRules.FramesPerSecond * SkiLiftDayRules.WalkMps;
+            Report.Add($"PS-NIGHT r45 Corwen night close: call {H(call):0.00} h, BoardAt {H(boardAt):0.00} h, sweep start {H(sweepStart):0.00} h, " +
+                       $"r20 window end {H(oldEnd):0.00} h (tolerates {oldMaxWalkM:0} m of walking from the call to the line), LastBoard {H(lastBoard):0.00} h");
+            // every walk from the carrier to the line up to two lift reaches (the trip to the target plus the hidden walk): r47 boards the
+            // patroller whenever it is ready by LastBoard, it reaches the top at the sweep start or later and the first descent ends
+            // before the hard end; r20 let it go for every walk past its tolerance
+            int oldLost = 0, newLost = 0, walks = 0;
+            bool ok = true;
+            for (float m = 0f; m <= 2f * SkiLiftDayRules.LiftReachM; m += 25f)
+            {
+                walks++;
+                uint ready = call + SkiLiftDayRules.WalkFrames(m);
+                uint lineReady = SkiLiftDayRules.AtOrAfter(boardAt, ready) ? boardAt : ready;   // TakePatroller's ReadyAt
+                if (SkiLiftDayRules.AtOrAfter(lineReady, oldEnd))
+                    oldLost++;
+                if (SkiLiftDayRules.AtOrAfter(lineReady, lastBoard))
+                {
+                    newLost++;   // not taken by LastBoard: Lost (its vanilla trip goes on), as the system reads it
+                    continue;
+                }
+                uint end = R.BoardEnd(boardAt, lineReady, lastBoard);
+                uint top = lineReady + ride;
+                ok &= SkiLiftDayRules.AtOrAfter(end, lineReady + 1u) && !SkiLiftDayRules.AtOrAfter(end, lastBoard + 1u);
+                ok &= SkiLiftDayRules.AtOrAfter(top, sweepStart) && !SkiLiftDayRules.AtOrAfter(top, lapEnd + 1u);
+                ok &= !SkiLiftDayRules.AtOrAfter(top + R.DescentFrames(1278f), hardEnd);   // the longest Corwen trail
+                if (!ok)
+                {
+                    Check(false, "PS-NIGHT", $"a walk of {m} m: ready {H(lineReady):0.00} h, board end {H(end):0.00} h, top {H(top):0.00} h");
+                    break;
+                }
+            }
+            Check(ok && oldLost > 0 && newLost < oldLost, "PS-NIGHT",
+                  $"r47 boards every patroller ready by LastBoard ({walks - newLost} of {walks} walks); r20 boarded {walks - oldLost}");
+            Report.Add($"PS-NIGHT walks 0-{2f * SkiLiftDayRules.LiftReachM:0} m: r20 let {oldLost} of {walks} go before the sweep start, r47 {newLost} (ready after LastBoard)");
+            // the roster: none on duty at 20:10 (the r45 load: "none of the 30 staff is on duty"), 5 free at home: 5 called in; 3 on duty
+            // and 10 at home with 6 jobs: the 3 on duty first, then the 3 lowest ranks at home
+            var picked = new List<int>();
+            var scratch = new List<int>();
+            R.Roster(new List<uint>(), new List<int>(), new List<uint> { 5, 1, 4, 2, 3 }, new List<int> { 10, 11, 12, 13, 14 }, 6, picked, scratch);
+            Check(picked.Count == 5 && picked[0] == 1 && picked[1] == 3 && picked[2] == 4 && picked[3] == 2 && picked[4] == 0, "PS-NIGHT",
+                  $"nobody on duty: every free one at home is called in, lowest rank first (got {string.Join(",", picked)})");
+            R.Roster(new List<uint> { 9, 7, 8 }, new List<int> { 1, 2, 3 }, new List<uint> { 6, 1, 5, 2, 9, 3, 8, 4, 7, 0 },
+                     new List<int> { 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 }, 6, picked, scratch);
+            Check(picked.Count == 6 && picked[0] == 1 && picked[1] == 2 && picked[2] == 0 && picked[3] == 3 + 9 && picked[4] == 3 + 1 &&
+                  picked[5] == 3 + 3, "PS-NIGHT", $"on duty first, then the lowest ranks at home (got {string.Join(",", picked)})");
+            R.Roster(new List<uint> { 1, 2, 3, 4, 5, 6, 7 }, new List<int> { 1, 2, 3, 4, 5, 6, 7 }, new List<uint> { 0 }, new List<int> { 9 }, 6,
+                     picked, scratch);
+            Check(picked.Count == 6 && !picked.Contains(7), "PS-NIGHT", "enough on duty: nobody is called in");
         }
 
         // ---------------------------------------------------------------- PS-SETTLE (r22)
@@ -93,7 +174,24 @@ namespace LiftBatch
             s = Free(); s.TripsQueued = 1; cases.Add(("trip queued", s));
             foreach ((string why, R.Staff st) in cases)
                 Check(!R.OnDuty(st), "PS-1", why + " must not be on duty");
+            // r47: off shift at home, idle: called in (never when on duty, out, asleep or busy)
+            R.Staff h = Home();
+            Check(R.CalledIn(h) && !R.OnDuty(h), "PS-1", "a free worker idle at home is called in, not on duty");
+            Check(!R.CalledIn(Free()), "PS-1", "a worker on duty is not called in");
+            var homeCases = new List<(string, R.Staff)>();
+            s = Home(); s.WorksHere = false; homeCases.Add(("works elsewhere", s));
+            s = Home(); s.AtHome = false; homeCases.Add(("not at home", s));
+            s = Home(); s.Idle = false; homeCases.Add(("asleep or going somewhere (a TravelPurpose)", s));
+            s = Home(); s.Sick = true; homeCases.Add(("sick", s));
+            s = Home(); s.HasLeisure = true; homeCases.Add(("leisure", s));
+            s = Home(); s.TripsQueued = 1; homeCases.Add(("trip queued", s));
+            s = Home(); s.MovingAway = true; homeCases.Add(("moving away", s));
+            s = Home(); s.Engaged = true; homeCases.Add(("engaged", s));
+            foreach ((string why, R.Staff st) in homeCases)
+                Check(!R.CalledIn(st), "PS-1", why + " must not be called in");
         }
+
+        private static R.Staff Home() => new R.Staff { WorksHere = true, AtHome = true, Idle = true, HasHousehold = true };
 
         // ---------------------------------------------------------------- PS-2
         private static void Pick()
@@ -270,9 +368,12 @@ namespace LiftBatch
             Check(R.BoardAt(R.SweepStartAt(1000u, 30816u), 30816u) == 1000u + g + 1u - 30816u, "PS-4",
                   "Gully Express (2.82 h): board before the closing, behind the last public chair");
             Check(R.BoardAt(R.SweepStartAt(uint.MaxValue - 10u, 50u), 50u) == unchecked(uint.MaxValue - 10u + 1u), "PS-4", "wraps like vanilla frames");
-            Check(R.BoardEnd(50000u, 1000u) == 50000u + R.Frames(R.BoardWindowHours) &&
-                  R.BoardEnd(1000u, 5000u) == 5000u + R.Frames(R.CallLeadHours) + R.Frames(R.BoardWindowHours), "PS-4",
-                  "the board window runs from the later of BoardAt and the earliest arrival");
+            Check(R.BoardEnd(50000u, 1000u, 900000u) == 50000u + R.Frames(R.BoardWindowHours) &&
+                  R.BoardEnd(1000u, 5000u, 900000u) == 5000u + R.Frames(R.BoardWindowHours), "PS-4",
+                  "the board window runs from the later of BoardAt and the patroller's own ready frame (r47)");
+            Check(R.BoardEnd(1000u, 5000u, 6000u) == 6000u && R.LastBoard(100000u, 30000u) == 70000u &&
+                  R.BoardEnd(uint.MaxValue - 10u, 5u, uint.MaxValue - 10u + R.Frames(5.0)) == 5u + R.Frames(R.BoardWindowHours),
+                  "PS-4", "never past LastBoard (the lap cap less the ride up); wrap-safe");
             double gully = R.CallHourOf(21.0, 30816 / FramesPerHour);
             Check(Math.Abs(gully - (21.0 + 1.0 - 30816 / FramesPerHour - 0.5)) < 0.01, "PS-4",
                   $"Corwen's call: half an hour before Gully's first patrol boarding (19:11): got {gully:0.###} h");

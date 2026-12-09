@@ -15,6 +15,8 @@
  * that row alone): editLift opens THE lift tool on this lift (the lift-line tile's entry; its first step is the section redo) and flies the
  * camera there. editLift$ remembers which lift's Edit opened it, so only that Edit is lit while liftLine$ is active; a click on a lit Edit
  * closes the tool (liftLineToggle). The tool closing by any path clears editLift$. Subscribes liftLine$ too.
+ * r47 (r45 check: an unfolded lift row would not collapse): a click on the open row's header folds it (hubRules.pickFolds; no camera
+ * fly), and a view switch (this view unmounts) folds a picked lift, as the Overview closes its Sync card.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
@@ -23,8 +25,8 @@ import { Unit } from "cs2/l10n";
 import { NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
 import type { LiftRow } from "../bindings";
 import { useT } from "../l10n";
-import { liftTypesOf, loneStations, partnerPlaced } from "./hubRules";
-import { editLift$, focused$ } from "./hubState";
+import { liftTypesOf, loneStations, partnerPlaced, pickFolds } from "./hubRules";
+import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
 import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
@@ -56,6 +58,11 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   // StableWidth samples for the type words: every known type, so a row's cell never changes width
   const allTypeWords = useMemo(() => Object.keys(LIFT_TYPE).map((k) => t(LIFT_TYPE[k])), [t]);
   const onPick = useCallback((row: LiftRow) => {
+    const f = focused$.value;
+    if (pickFolds(f.kind === "lift" ? `${entityId(f.entity)}/${entityId(f.top)}` : "", liftId(row))) {
+      focused$.update(NO_FOCUS);   // r47: a second click on the open row folds it
+      return;
+    }
     focused$.update({ kind: "lift", entity: row.entity, top: row.top });
     hubTriggers.focusLift(row.entity, row.top);
   }, []);
@@ -89,7 +96,10 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
     hubTriggers.ridersOpen(focusedRow && focusedRow.hasBase ? focusedRow.entity : NULL_ENTITY);
     // keyed on the base station, not on the row object (a stats push renews it)
   }, [openKey]);
-  useEffect(() => () => hubTriggers.ridersOpen(NULL_ENTITY), []);
+  useEffect(() => () => {
+    hubTriggers.ridersOpen(NULL_ENTITY);
+    if (focused$.value.kind === "lift") focused$.update(NO_FOCUS);   // r47: a view switch folds the picked lift
+  }, []);
   // r29: the picked lift's Edit, lit while the tool is on from it; a lit one closes the tool
   const editOn = !!focusedRow && liftTool.active && editing === focusedId;
   const edit: LiftEdit | null = focusedRow ? {

@@ -34,9 +34,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>Seats <paramref name="creature"/> (a walking patroller, no vehicle, spawned) on the line anchor of
         /// <paramref name="baseStation"/>'s lift, hidden; it is in line at the later of the walk's end and <paramref name="readyAt"/>.
-        /// False when custody is off, the station has no lift of ours, the anchor cannot be made or the creature cannot be seated.</summary>
-        internal bool TakePatroller(Entity creature, Entity baseStation, uint readyAt)
+        /// False when custody is off, the station has no lift of ours, the anchor cannot be made or the creature cannot be seated.
+        /// <paramref name="ready"/> (r47): the frame it stands in line (the later of the walk's end and readyAt); the sweep's board window
+        /// runs from it.</summary>
+        internal bool TakePatroller(Entity creature, Entity baseStation, uint readyAt, out uint ready)
         {
+            ready = readyAt;
             if (!m_InGame || m_Disabled || !Live(baseStation) || !m_BaseLoop.ContainsKey(baseStation) || !CanSeat(creature))
                 return false;
             EntityManager em = EntityManager;
@@ -57,6 +60,7 @@ namespace SkiResortMod.Systems
             Hide(r);
             m_DirtyLines.Add(baseStation);
             m_PatrolTaken++;
+            ready = r.ReadyAt;
             return true;
         }
 

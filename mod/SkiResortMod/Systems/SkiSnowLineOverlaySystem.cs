@@ -604,7 +604,9 @@ namespace SkiResortMod.Systems
     /// elevation (SnowLineRules.Readout): SNOW_LINE_GUNS_FLOOR or SNOW_LINE_FLOOR, and the cursor line then drops the snow line
     /// (HERE). UITooltip phase, anchored after the run
     /// tooltip (Mod.cs). Built like SkiRunTooltipSystem: one StringTooltip widget as a field. It rebuilds the LocalizedString
-    /// only when a rounded elevation changes (never per frame: LocalizedString.Id(key, args) builds a Dictionary).</summary>
+    /// only when a rounded elevation or the display units change (never per frame: LocalizedString.Id(key, args) builds a Dictionary).
+    /// r47 (r45 check: "Here 2,169 ft" stayed imperial after Options went metric until the cursor moved): DisplayState.Packed is part of
+    /// every line's cache key, as SnowShedTooltipSystem and SkiRunTooltipSystem do.</summary>
     public sealed partial class SkiSnowLineTooltipSystem : TooltipSystemBase
     {
         /// <summary>Same text: the rounded numbers the line shows.</summary>
@@ -632,6 +634,7 @@ namespace SkiResortMod.Systems
         private int m_ShownHere = int.MinValue, m_ShownDiff = int.MinValue;
         private SkiAreaRadiusRules.SurveyResult m_ShownSurvey;
         private float m_ShownRadiusKm = float.NaN;
+        private int m_ShownUnits = -1;   // r47: DisplayState.Packed the lines were built in
         private bool m_Disabled, m_ErrorLogged;
 
         protected override void OnCreate()
@@ -666,6 +669,7 @@ namespace SkiResortMod.Systems
             m_ShownHere = m_ShownDiff = int.MinValue;
             m_ShownSurvey = default;
             m_ShownRadiusKm = float.NaN;
+            m_ShownUnits = -1;
         }
 
         protected override void OnUpdate()
@@ -676,8 +680,16 @@ namespace SkiResortMod.Systems
             {
                 int snow = m_Overlay.SnowLineRounded, guns = m_Overlay.GunsLineRounded;
                 SnowLineRules.LineReadout readout = m_Overlay.Readout;
+                int units = DisplayState.Packed;   // r47: a units change in Options re-sets every line at once
+                bool unitsChanged = units != m_ShownUnits;
+                m_ShownUnits = units;
+                if (unitsChanged)
+                {
+                    m_ShownHere = int.MinValue;          // the cursor and survey lines rebuild when they next show, even if hidden now
+                    m_ShownRadiusKm = float.NaN;
+                }
                 bool readoutChanged = readout != m_ShownReadout;
-                if (snow != m_ShownSnow || guns != m_ShownGuns || readoutChanged)
+                if (snow != m_ShownSnow || guns != m_ShownGuns || readoutChanged || unitsChanged)
                 {
                     m_ShownSnow = snow;
                     m_ShownGuns = guns;

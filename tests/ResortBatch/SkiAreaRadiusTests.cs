@@ -3,6 +3,7 @@
 //   AR-2 ring points
 //   AR-3 survey: flat, slope, skiable vertical, water, playable clip, lines
 //   AR-4 the snow-line readout (r36, SnowLineRules.Readout): a line at or below the map's lowest ground is never an elevation
+//   AR-5 (r47) a units change re-sets the snow-line tooltip; every caching tooltip keys on the display units
 // Oracles are literal hand values (the comments show the arithmetic).
 
 using System;
@@ -136,6 +137,28 @@ namespace ResortBatch
             C(text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_FLOOR\", \"Winter snow reaches the valley floor\" }") &&
               text.Contains("{ \"SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR\", \"Winter snow line ≈ {SNOW_LINE} · guns work down to the valley floor\" }") &&
               text.Contains("{ \"SkiResort.Tooltip.HERE\", \"Here {HERE}\" }"), W, "the floor strings changed: keep them free of any elevation");
+            // AR-5 r47 (r45 check: "Here 2,169 ft" stayed imperial after Options went metric until the cursor moved): the snow-line
+            // tooltip keys its cached lines on DisplayState.Packed, and a units change re-sets the hidden cursor and survey lines too
+            const string W5 = "radius AR-5 units";
+            C(code.Contains("int units = DisplayState.Packed;") && code.Contains("|| readoutChanged || unitsChanged)") &&
+              code.Contains("m_ShownHere = int.MinValue;") && code.Contains("m_ShownRadiusKm = float.NaN;"), W5,
+              "the snow-line tooltip no longer re-sets its lines on a units change");
+            // the gate for every tooltip: a tooltip system that caches a shown line (m_Shown / m_Last) built with a unit-bearing
+            // DisplayText call keys the cache on the display units (DisplayState.Packed or LengthImperial)
+            string dir = Path.GetDirectoryName(sys);
+            foreach (string f in Directory.GetFiles(dir, "*TooltipSystem*.cs"))
+            {
+                string name = Path.GetFileName(f);
+                if (name.IndexOf('.') != name.LastIndexOf('.'))
+                    continue;   // a partial: read with its main file below
+                string all = File.ReadAllText(f);
+                foreach (string part in Directory.GetFiles(dir, Path.GetFileNameWithoutExtension(f) + ".*.cs"))
+                    all += File.ReadAllText(part);
+                bool caches = System.Text.RegularExpressions.Regex.IsMatch(all, @"\bm_(Shown|Last)\w*\s*(=|!=)");
+                bool units = System.Text.RegularExpressions.Regex.IsMatch(all, @"DisplayText\.(Height|Length|Slope|SlopeDeg|Area|Speed|Depth)\(");
+                C(!(caches && units) || all.Contains("DisplayState.Packed") || all.Contains("DisplayState.LengthImperial"), W5,
+                  $"{name} caches a line with units but never reads DisplayState.Packed: a units change in Options stays stale");
+            }
         }
     }
 }

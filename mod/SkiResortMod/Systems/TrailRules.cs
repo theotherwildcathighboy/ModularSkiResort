@@ -37,7 +37,12 @@ namespace SkiResortMod.Systems
     /// <summary>A trail's profile on the terrain (never saved: the terrain is the truth).</summary>
     public struct TrailProfile
     {
+        /// <summary>DropM: the first point's height less the last one's, so negative for a stroke drawn uphill. Players see SkiedDropM.</summary>
         public float LengthM, AreaM2, DropM, TopM, BottomM, MeanGrade, MaxGrade, MinWidthM, MaxWidthM;
+
+        /// <summary>(r47, r45 check: an uphill stroke read "drop -232 m") The drop a skier skis: the carriers ski a trail downhill whatever way
+        /// it was drawn (SkiCarrierSystem's spine, "reversed"), so it is the absolute DropM. 0 for NaN.</summary>
+        public float SkiedDropM => float.IsNaN(DropM) ? 0f : Math.Abs(DropM);
         /// <summary>The steepest window: its start and end as arc lengths (m) along the spine.</summary>
         public float SteepFromM, SteepToM;
         public SlopeBand Band;
