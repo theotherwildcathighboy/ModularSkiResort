@@ -130,6 +130,12 @@ namespace SkiResortMod.Systems
             return lunchLater ? full - LunchSpendOf(setting, multiplier, ticketPrice) : full;
         }
 
+        /// <summary>r52 (diagnostics only): a household owes <paramref name="owed"/> lunches, <paramref name="outings"/> of them by tourists
+        /// on an outing (a CoordinatedMeeting party: never a claimed ski day, so never in lift custody and never at lunch on the hill). One
+        /// of its skiers sits down for lunch on the hill: the lunch is taken from a guest that is not on an outing first. Returns the outing
+        /// guests still owed (0 to owed - 1).</summary>
+        public static int OutingsOwedAfterHillLunch(int owed, int outings) => math.clamp(outings, 0, math.max(0, owed - 1));
+
         /// <summary>Paying guests of a household that also spend at the lodge: min(paid, money left after the tickets /
         /// spend per person), never into debt. The result is 0 when any input is not &gt; 0.</summary>
         public static int SpendPaid(int paidPeople, int spendPerPerson, int moneyAfterTickets)

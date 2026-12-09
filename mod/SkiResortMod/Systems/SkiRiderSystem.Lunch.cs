@@ -147,6 +147,8 @@ namespace SkiResortMod.Systems
         // r12/lunch2 (slot 7): the decisions asked and the lunches started at a base line arrival and at a top unload, and the board
         // passes that held a ready rider for its ask (one rider can be held in two passes). Memory only, reset per load.
         private int m_LunchAskBase, m_LunchAskTop, m_LunchStartBase, m_LunchStartTop, m_LunchAskHolds;
+        // r52: the day skiers in custody while lunch could start today (the lunch rate's denominator). Memory only, reset per load.
+        private LunchWindowTally m_LunchWindow = LunchWindowTally.None;
 
         /// <summary>r12 (slot 6 finding 3): a lodge with lunchers was removed; its Info line is written after the frame's timer.</summary>
         private struct LunchGoneNote
@@ -190,6 +192,7 @@ namespace SkiResortMod.Systems
             m_LunchForced = m_LunchAdopted = m_LunchWatchdogs = m_LunchDrained = m_LunchSplits = m_LunchJoinRefused = m_LunchStuck = 0;
             m_LunchPendingGone = 0;
             m_LunchAskBase = m_LunchAskTop = m_LunchStartBase = m_LunchStartTop = m_LunchAskHolds = 0;
+            m_LunchWindow = LunchWindowTally.None;
         }
 
         // ================================================================ the switch, the clock, the guard
@@ -775,7 +778,9 @@ namespace SkiResortMod.Systems
 
         private void LunchPassCore(uint now)
         {
-            LunchClock(out _, out _);   // critique L2: the day roll of "lunches today"
+            // critique L2: the day roll of "lunches today"; r52: the lunch window's skiers (one CountDay a day)
+            if (LunchClock(out int day, out int minute) && m_LunchWindow.Tick(day, minute, m_Intercepted))
+                m_LunchWindow.Open(CountDay(), m_Intercepted);
             bool option = LunchOption();
             bool on = SkiLunchRules.MayDecide(option, m_LunchFailed);
             if (!SkiLunchRules.KeepMemo(option, m_LunchFailed))
@@ -1318,7 +1323,8 @@ namespace SkiResortMod.Systems
         /// <summary>The lunch phrase of the hourly "Riders [day]" line.</summary>
         private string LunchText() =>
             $"lunch {(LunchOn ? "on" : "off")}{(m_LunchFailed ? " (failed)" : "")}{(m_DevLunch != 0 ? $" (bridge mode {m_DevLunch})" : "")}: " +
-            $"{AtLunchAll()} at lunch, {LunchesTodayAll()} lunches today; this load {m_LunchStarted} started ({m_LunchJoined} joined a family's, " +
+            $"{AtLunchAll()} at lunch, {LunchesTodayAll()} lunches today of {m_LunchWindow.Skiers} day skiers in custody while lunch could start " +
+            $"({m_LunchWindow.AtOpen} at the first pass after 11:15, {m_LunchWindow.Taken} taken in by 13:45); this load {m_LunchStarted} started ({m_LunchJoined} joined a family's, " +
             $"{m_LunchJoinRefused} joins refused, {m_LunchSplits} family members left out, {m_LunchPendingGone} went home first), skipped {m_LunchSkipNoSeat} for no seat, " +
             $"{m_LunchSkipNoLink} for no linked lodge, {m_LunchSkipGuard} for the day's end, {m_LunchSkipApart} for a family apart; ended " +
             $"{m_LunchEnded}: {m_LunchEndSkiOff} skied off, {m_LunchEndBase} to the base line, {m_LunchEndOther} to another lift, " +
@@ -1344,7 +1350,8 @@ namespace SkiResortMod.Systems
             $"\"lunchEndMaxMs\":{Ms4(TicksMs(m_LunchEndMaxTicks))},\"lunchFirstEndMs\":{(m_LunchFirstEndTicks >= 0 ? Ms4(TicksMs(m_LunchFirstEndTicks)) : "-1")}," +
             $"\"lunchWarm\":\"{LunchWarmState()}\",\"lunchEarly\":{m_LunchEarly},\"lunchMissed\":{m_LunchMissed.Count}," +
             $"\"lunchStartBase\":{m_LunchStartBase},\"lunchStartTop\":{m_LunchStartTop},\"lunchAskBase\":{m_LunchAskBase},\"lunchAskTop\":{m_LunchAskTop}," +
-            $"\"lunchAskHolds\":{m_LunchAskHolds},\"lunchLate\":{m_LunchLate.Count},";
+            $"\"lunchAskHolds\":{m_LunchAskHolds},\"lunchLate\":{m_LunchLate.Count},\"lunchWindowSkiers\":{m_LunchWindow.Skiers}," +
+            $"\"lunchWindowAtOpen\":{m_LunchWindow.AtOpen},\"lunchWindowTaken\":{m_LunchWindow.Taken},";
 
         /// <summary>Dev seam (bridge rider lunch): 0 = the Option, 1 = forced on, 2 = forced off. Returns the read.</summary>
         public string DevLunch(int mode)
