@@ -3,7 +3,8 @@
 // Lines, all LocaleEN keys SkiResort.Trail.* in display units (DisplayText):
 //   * always: the prompt (drawing, a hovered trail, or idle) and the width;
 //   * while drawing (TrailStrokeToolSystem.Current): the rating band and the steepest window (marked on the trail), length and drop, the
-//     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares, no sign in range, too short;
+//     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares (r37: the snowmaking share only with
+//     the dock's Snow guns box on, TrailRules.SnowLineKey), no sign in range, too short;
 //   * on a hovered trail: its name, rating (the ring rater, the hub band, W17; a pinned band says so) and the refund a right click gives;
 //   * T2b: the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
 //     new width and the fee of the edit;
@@ -142,7 +143,7 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_Skiers);
                 if (!float.IsNaN(live.NaturalShare))
                 {
-                    m_Snow.value = LocalizedString.Id(Prefix + "SNOW",
+                    m_Snow.value = LocalizedString.Id(Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags),   // r37: guns only with the box on
                         ("NAT", new LocalizedNumber<int>((int)math.round(live.NaturalShare * 100f), "percentage")),
                         ("GUNS", new LocalizedNumber<int>((int)math.round(live.GunsShare * 100f), "percentage")));
                     AddMouseTooltip(m_Snow);

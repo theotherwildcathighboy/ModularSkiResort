@@ -75,6 +75,10 @@ namespace SkiResortMod.Systems
             public bool CanPay, HasGate;
             public float NaturalShare = float.NaN, GunsShare = float.NaN;
             public string Refusal;
+            /// <summary>r37: the kind and flags this readout was computed with (the fee, the skiers, the snow line). A dock change while
+            /// drawing recomputes it (LiveStale).</summary>
+            public byte Kind;
+            public int Flags;
         }
 
         private sealed class Drawn
@@ -411,7 +415,7 @@ namespace SkiResortMod.Systems
                             TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, m_WidthM);
                             EndSnap = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, m_Shapes, -1);
                         }
-                        if (m_Raw.Count != m_RawAtLive && m_Frame % LiveEveryFrames == 0)
+                        if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
                             Recompute();
                     }
                     else
@@ -496,6 +500,9 @@ namespace SkiResortMod.Systems
             m_Trails.RequestCreate(shape, Kind, Flags, src);   // a null shape is refused there (REFUSE_SHORT)
         }
 
+        /// <summary>r37: the dock changed the kind or flags since the live readout.</summary>
+        private bool LiveStale => Current != null && (Current.Kind != Kind || Current.Flags != Flags);
+
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn).</summary>
         private void Recompute()
         {
@@ -506,7 +513,7 @@ namespace SkiResortMod.Systems
                 Current = null;
                 return;
             }
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape) };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape), Kind = Kind, Flags = Flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);

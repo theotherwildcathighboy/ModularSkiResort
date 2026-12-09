@@ -534,6 +534,11 @@ namespace SkiResortMod.Systems
         /// <summary>Winter snow reliability of a trail by height: the share of its length (0..1) above the winter snow line (natural
         /// snow) and above the snowmaking line (guns can work). Heights every SmoothStepM along the spine. A NaN line (no climate) gives
         /// NaN shares; a shape without length gives 0.</summary>
+        /// <summary>r37: the trail tool's winter snow line (SkiResort.Trail.SNOW / SNOW_NO_GUNS). The guns share of SnowShares is where guns
+        /// could make snow; it counts only for a trail built with snowmaking (FeaturesOf: groomed and FlagSnowmaking, the dock's Snow guns box).
+        /// In game the tooltip read "snowmaking on 100 %" with the box unchecked.</summary>
+        public static string SnowLineKey(byte kind, int flags) => FeaturesOf(kind, flags).Snowmaking ? "SNOW" : "SNOW_NO_GUNS";
+
         public static void SnowShares(TrailShape s, Func<float2, float> heightAt, float snowLineM, float gunsLineM,
                                       out float naturalShare, out float gunsShare)
         {
