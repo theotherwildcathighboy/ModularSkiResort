@@ -1106,7 +1106,7 @@ namespace SkiResortMod.Systems
 
         private static bool Linked(float2 q, Area target) => GradeRaster.Inside(target.Ring, q) || PlanGeometry.PointRingDistance(target.Ring, q) <= TrackReachM;
 
-        /// <summary>6.2 checks: region, unowned tiles (their clearance), and ExactGapShare x MergeGapM from every accepted and existing cat
+        /// <summary>6.2 checks: region, unowned tiles and rail (their clearance, PlanGeometry.BlocksTracks), and ExactGapShare x MergeGapM from every accepted and existing cat
         /// track (self: the accepted track this ring replaces, skipped). Pistes never block a track.</summary>
         private AutoReject CheckTrack(float2[] ring, int self = -1)
         {
@@ -1116,9 +1116,10 @@ namespace SkiResortMod.Systems
             if (obs != null)
                 foreach (AutoObstacle ob in obs)
                 {
-                    if (ob == null || ob.Kind != AutoObstacleKind.Unowned || ob.Ring == null || ob.Ring.Length < 3)
+                    if (ob == null || !PlanGeometry.BlocksTracks(ob.Kind) || ob.Ring == null || ob.Ring.Length < 3)
                         continue;
-                    if (PlanGeometry.RingDistance(ring, ob.Ring, PlanGeometry.UnownedClearanceM, out _, out _, out _, out _) < PlanGeometry.UnownedClearanceM)
+                    float clear = PlanGeometry.ClearanceOf(ob.Kind, m_Density);
+                    if (PlanGeometry.RingDistance(ring, ob.Ring, clear, out _, out _, out _, out _) < clear)
                         return AutoReject.Obstacle;
                 }
             PlanGeometry.BBox(ring, out float2 lo, out float2 hi);

@@ -282,3 +282,20 @@ reports the real number. UNVERIFIED: the chunk and slice sizes (4 runs, 2000 tre
   So every tree-line crossing in that square drew, outside the polygon too. It is now clipped to the region. No other overlay draws
   green while this tool is active. The piste map hides, and the merge overlay is hub-armed. The lift-tool, station and outline
   overlays need their own tool. Lift chords take the Home color (green for a green home) but stay between plan stations inside the region.
+
+## r36: rail is an obstacle
+
+- The docs critic (2026-12-09) saw the planner lay trails and lifts across a rail line. Roads stay passable on purpose. Rail is a new
+  class, `AutoObstacleKind.Rail`, appended. It is memory only (the scan dump writes the byte).
+- `CollectRail` reads every Edge + Curve + Composition with TrainTrack, TramTrack or SubwayTrack and no Road (a tram in a road stays with
+  the road). It is the same query shape as SkiHazardSystem.Tracks. Kept only at grade (`PlanGeometry.RailAtGrade`): not a tunnel
+  (vanilla's test, as SkiHazardSystem.TunnelEdge reads it), not raised at both ends (Elevation of RailRaisedM or more, a bridge).
+- Each edge becomes quads of its composition's width (`NetCompositionData.m_Width`, fallback 4 m half width), one per RailStepM
+  (`PlanGeometry.RailRings`). The quads enter the obstacle print, so Enter sees a new or removed line.
+- Three layers keep it. The planner's cells (`InputsFrom`, clearance RailClearanceM). The realizer's lattice (FBlockHard, so pistes and
+  cat tracks, `CheckTrack` through `PlanGeometry.BlocksTracks`). The final `ObstaclesClear`. The bite proof had to switch off all
+  three: with any one of them on, nothing crossed.
+- Open (owner call): a lift line may still span the line. The planner blocks cells, not chords, as for water. A station's center
+  keeps only the cell-level gap (7 m in the AutoGenBatch fixture), so its lot can reach the track. Whether the game then refuses that
+  station at build time is unverified.
+- Gate: AutoGenBatch RailTests (rules + the ft5-r1 fixture with a line across the region).

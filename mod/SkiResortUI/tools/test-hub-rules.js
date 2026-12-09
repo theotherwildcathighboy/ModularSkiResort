@@ -1223,6 +1223,7 @@ function run(srcDir) {
       ["patrol", /public const float RadiusM = (\d+)f;/.exec(patrolBlock)],
       ["slopeOverlay", /public static class Tuning[\s\S]*?public const float RadiusM = (\d+)f;/.exec(tuning)],
       ["skiWay", /public const float NarrowTopWidthM = (\d+)f;/.exec(cs("CatTrackGrade.cs"))],
+      ["plannerScanSide", /public const float MaxScanSideM = (\d+)f;/.exec(cs("PlanGeometry.cs"))],   // r36: QUICK_STATUS[TooLarge]
     ];
     eq("T-units.3 every RULE_DIST_M copy equals its C# constant; every along-line lift row serves within liftServe and liftTopMargin (name: hub / C#)",
       [Object.keys(D).length, consts.filter(([k, m]) => !m || Number(m[1]) !== D[k]).map(([k, m]) => `${k}: ${D[k]} / ${m ? m[1] : "not found"}`),
@@ -1252,6 +1253,7 @@ function run(srcDir) {
       ["BuildDock", "slopeOverlayTip", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
       ["BuildDock", "slopeOverlayTipEu", `DIST: ${L("RULE_DIST_M.slopeOverlay")}`, ["DIST"]],
       ["BuildDock", "catTrackSkiWayTip", `DIST: ${L("RULE_DIST_M.skiWay")}`, ["DIST"]],
+      ["QuickRunsControls", "quickStatusTooLarge", `DIST: ${L("RULE_DIST_M.plannerScanSide")}`, ["DIST"]],
     ];
     const hubSrc = fs.readdirSync(path.join(srcDir, "hub")).filter((n) => /\.tsx?$/.test(n)).map((n) => read(path.join("hub", n))).join("\n");
     const status = read(path.join("hub", "StatusBlock.tsx"));
@@ -1262,13 +1264,24 @@ function run(srcDir) {
           !read(path.join("hub", f + ".tsx")).replace(/\s+/g, " ").includes(`entry={HUB_FMT.${e}} args={{ ${args} }}`) || new RegExp("HUB_LOC\\." + e + "\\b").test(hubSrc);
       }).map(([f, e]) => f + ":" + e),
         status.includes(`const LIFT_SERVE = ${L("RULE_DIST_M.liftServe")}, LIFT_RISE = numArg(RULE_DIST_M.liftTopMargin, Unit.Height);`)],
-      [17, [], true]);
+      [18, [], true]);
     const liftTip = cs("SkiLiftTooltipSystem.cs");
     eq("T-units.5 ALIGN_NO_PARTNER: {DIST} in LocaleEN, filled from SkiStationAlignSystem.PartnerRadiusM by DisplayText.Length at show time",
       [/\{ "SkiResort\.LiftTooltip\.ALIGN_NO_PARTNER", "[^"]*within \{DIST\}" \}/.test(locale),
         liftTip.includes('LocalizedString.Id(KeyAlignNoPartner, ("DIST", DisplayText.Length(SkiStationAlignSystem.PartnerRadiusM)))'),
         liftTip.includes("m_NoPartner.value = NoPartnerText();"), /internal const float PartnerRadiusM = \d+f;/.test(cs("SkiStationAlignSystem.cs"))],
       [true, true, true, true]);
+    // T-units.6 (r36, the r34 report) QUICK_STATUS[TooLarge] stated "about 5 km by 5 km", a cap that no longer applied. It now takes {DIST} =
+    // PlanGeometry.MaxScanSideM: the C# planner tooltip through DisplayText.Length, the hub through RULE_DIST_M.plannerScanSide (T-units.3/.4).
+    // The tool reports the scan cap as TooLarge, not BadInput. TooNarrow (never returned) has no string and no enum value left.
+    const quickTip = cs("QuickRunsTooltipSystem.cs"), scan = cs("QuickRunsToolSystem.Scan.cs"), contract = cs("PlanContract.cs");
+    const hubText6 = read(path.join("hub", "hubText.ts"));
+    eq("T-units.6 QUICK_STATUS[TooLarge] names PlanGeometry.MaxScanSideM in the player's unit (C# tooltip and hub); the scan cap says TooLarge; no TooNarrow left",
+      [/\{ "SkiResort\.Tooltip\.QUICK_STATUS\[TooLarge\]", "[^"]*about \{DIST\} across\." \}/.test(locale),
+        quickTip.includes('LocalizedString.Id(TooLargeKey, ("DIST", DisplayText.Length(PlanGeometry.MaxScanSideM)))'),
+        scan.includes("if (PlanGeometry.SnapshotTooLarge(w, d))") && scan.includes("m_SnapTooLarge ? AutoPlanStatus.TooLarge : AutoPlanStatus.BadInput"),
+        /QUICK_STATUS\[TooNarrow\]/.test(locale) || /QUICK_STATUS\[TooNarrow\]/.test(hubText6) || /^\s*TooNarrow\b/m.test(contract)],
+      [true, true, true, false]);
   }
   // TB.11 (r33, in-game: a Not counted row's hover showed only its name) buildingStateTip: Closed says why; a merged Not counted row says
   // why (too far: the reach; another reason: its MERGE_STATE word); every other row adds nothing. MERGE_TOO_FAR is C#'s TooFar.
@@ -1292,7 +1305,8 @@ function run(srcDir) {
     const header = read(path.join("hub", "HubHeader.tsx")), partsSrc = read(path.join("hub", "parts.tsx"));
     const btn = header.slice(header.indexOf("function AreaNameButton"), header.indexOf("\n}\n", header.indexOf("function AreaNameButton")));
     eq("T24.4 AreaNameButton: one Tip in every state (off, never an undefined tip); Tip hands off to Tooltip disabled",
-      [btn.includes("<Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>"), /tip=\{[^}]*\? undefined/.test(btn),
+      // r36: the tip leads with the long entry (the header shows the short form, HUB_LOC.unlinkedShort)
+      [btn.includes("<Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedEntry), t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>"), /tip=\{[^}]*\? undefined/.test(btn),
         (partsSrc.match(/disabled=\{off \|\| undefined\}/g) || []).length], [true, false, 2]);
   }
   // T43 (DECISIONS 677) the Guests view's lodge skier-room table equals C# SkiCatalog.Lodges Capacity per tier, and SKI_DAYS_TIP[Lodges]

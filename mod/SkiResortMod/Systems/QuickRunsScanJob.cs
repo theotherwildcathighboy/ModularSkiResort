@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- the planner's inputs from the tool's input
 
         /// <summary>What the planner must leave alone (plan 7.5), from the tool's input. bare = no input (the host's golden plans with none).
-        /// Obstacles: Surface areas with SurfaceClearanceM, unowned tiles with UnownedClearanceM, existing runs with the density's gap
+        /// Obstacles: Surface areas with SurfaceClearanceM, unowned tiles with UnownedClearanceM, rail with RailClearanceM, existing runs with the density's gap
         /// (PlanGeometry.ClearanceOf, the realizer's clearances), cat tracks none (passable). Water: the snapshot's wet layer. Existing lifts:
         /// each station lot (StationSpot: its center and the disc that holds it, blocked ground and a RunsFirstInputs.Station) and each
         /// chord (ExistingLiftCorridorM). A row with no chord (stations with no line yet) still gives its stations.</summary>
@@ -240,7 +240,7 @@ namespace SkiResortMod.Systems
         {
             if (inp == null)
                 return "inputs: none (bare)";
-            int areas = 0, tiles = 0, runs = 0;
+            int areas = 0, tiles = 0, runs = 0, rails = 0;
             if (input?.Obstacles != null)
                 foreach (AutoObstacle ob in input.Obstacles)
                 {
@@ -252,10 +252,12 @@ namespace SkiResortMod.Systems
                         tiles++;
                     else if (ob.Kind == AutoObstacleKind.ExistingRun)
                         runs++;
+                    else if (ob.Kind == AutoObstacleKind.Rail)
+                        rails++;
                 }
             return string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "inputs: {0} blocked shape(s) ({1} area, {2} unowned tile, {3} run, {4} existing lift), water {5}, {6} access point(s)",
-                inp.Blocked.Count, areas, tiles, runs, input?.Pinned?.Count ?? 0, inp.Water ? "on" : "off", inp.Access?.Length ?? 0);
+                "inputs: {0} blocked shape(s) ({1} area, {2} unowned tile, {3} run, {4} existing lift, {7} rail piece), water {5}, {6} access point(s)",
+                inp.Blocked.Count, areas, tiles, runs, input?.Pinned?.Count ?? 0, inp.Water ? "on" : "off", inp.Access?.Length ?? 0, rails);
         }
 
         // ---------------------------------------------------------------- the cache key

@@ -874,7 +874,7 @@ namespace SkiResortMod.Systems
                         RopeSeatM = 0.2589f,                                            // SkiLiftTowerDQ*Q manifests rope_on_crown.seat (T27)
                         AimHeightM = 9.0f,                                              // SkiLiftTowerDQ10O.manifest.json catalog_handoff.AimHeightM
                         SpacingM = 22.5f, DesignSpacingM = 30f,                         // rides ≈ 31 m. Design 30 m
-                        ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = 150f, TopMarginM = 15f,
+                        ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
                         FixedPerMonth = 5000f, PerKmPerMonth = 2000f, LineBuildPer8m = 120, ElevationCostPer10m = 10,
                         StationCostBase = 125000, StationCostTop = 65000, ScoreValue = 15.0, SummerShare = 0.25,
                         Envelope = new LiftEnvelope(90f, 0.9f, 0.025f, 0.025f, 3.8f, 11f),   // max 11: DQ20 Hold E 10.52 (art-601)
@@ -898,7 +898,7 @@ namespace SkiResortMod.Systems
                         RopeSeatM = 0.284f,                                             // SkiLiftTowerGD*Q manifests rope_on_crown.seat (T27)
                         AimHeightM = 11.0f,                                            // axle 10 / comm 11.2
                         SpacingM = 40f, DesignSpacingM = 60f,                           // rides ≈ 60 m. Design 60 m. SpacingM mirrors SkiGondolaHV m_Spacing (140 m edges spawn 3 cabins, not 2)
-                        ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = 150f, TopMarginM = 15f,
+                        ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
                         FixedPerMonth = 8000f, PerKmPerMonth = 3000f, LineBuildPer8m = 175, ElevationCostPer10m = 15,
                         StationCostBase = 190000, StationCostTop = 110000, ScoreValue = 25.0, SummerShare = 0.25,
                         Envelope = new LiftEnvelope(250f, 1.2f, 0.025f, 0.025f, 4f, 28f),

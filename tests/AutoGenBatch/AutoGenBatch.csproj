@@ -58,6 +58,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.Layout.cs" Link="RunsFirstPlanner.Layout.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunsFirstPlanner.Learning.cs" Link="RunsFirstPlanner.Learning.cs" />
     <Compile Include="RealizerTests.cs" />
+    <Compile Include="RailTests.cs" />
     <Compile Include="RealizerHost.cs" />
     <Compile Include="RealizerHost.Seen.cs" />
     <Compile Include="GamePlans.cs" />

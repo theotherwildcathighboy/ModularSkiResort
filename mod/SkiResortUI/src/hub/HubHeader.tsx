@@ -102,7 +102,7 @@ function ResortCounts({ row, t }: { row: ResortRow; t: Translate }): JSX.Element
 function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean; t: Translate }): JSX.Element {
   const open = useValue(areaListOpen$);
   return (
-    <Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>
+    <Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedEntry), t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>
       <Button
         focusKey={FOCUS_DISABLED}
         theme={{ button: cx(styles.areaName, open && styles.areaNameOpen) }}
@@ -189,7 +189,7 @@ export function HubHeader(): JSX.Element {
   const single = count < 2;
   const signKey = unlinked ? "" : `${row.sign.index}:${row.sign.version}`;
   const isRenaming = !unlinked && renaming === signKey;
-  const name = unlinked ? t(HUB_LOC.unlinkedEntry) : row.name;
+  const name = unlinked ? t(HUB_LOC.unlinkedShort) : row.name;   // r36: the short form fits the header at text scale 1 (layout-check.js checkOne)
 
   const go = (step: number): void => {
     const to = stepResort(e, cur, step);

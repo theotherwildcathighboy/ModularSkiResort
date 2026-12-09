@@ -203,6 +203,26 @@ namespace AutoGenBatch
             Check(QuickRunsRules.StatusKey(AutoPlanStatus.NoVertical, true) == "SkiResort.Tooltip.QUICK_STATUS[OutsideTiles]", W, "no vertical with unowned tiles names the tiles");
             Check(QuickRunsRules.StatusKey(AutoPlanStatus.NoVertical, false) == "SkiResort.Tooltip.QUICK_STATUS[NoVertical]", W, "no vertical on owned ground keeps its reason");
             Check(QuickRunsRules.StatusKey(AutoPlanStatus.Ok, true) == null && QuickRunsRules.StatusKey(AutoPlanStatus.TooLarge, true) == "SkiResort.Tooltip.QUICK_STATUS[TooLarge]", W, "tiles never replace Ok or a size refusal");
+            // QR-size (r36): QUICK_STATUS[TooLarge] states PlanGeometry.MaxScanSideM as "about {DIST} across". On a vanilla map (4096 texels,
+            // 3.5 m) a square of that side passes the scan cap and one 2 % wider does not; the constant is the cap's square side less the
+            // snapshot pads, rounded down to 1 km. The realizer's own lattice cap is no tighter (MaxCells, a smaller margin).
+            {
+                const string WS = "quick QR-size";
+                var scale = new float3(1f / PlanGeometry.NominalTexelM, 1f, 1f / PlanGeometry.NominalTexelM);
+                var offset = new float3(7168f, 0f, 7168f);
+                bool TooLarge(float side)
+                {
+                    PlanGeometry.SnapshotRect(Square(-side / 2f, -side / 2f, side), 4096, 4096, scale, offset, out _, out _, out int w, out int d);
+                    return PlanGeometry.SnapshotTooLarge(w, d);
+                }
+                int pad = (int)math.ceil(PlanGeometry.LatticeMarginM / PlanGeometry.NominalTexelM) + 3;
+                double sideM = (System.Math.Floor(System.Math.Sqrt(PlanGeometry.MaxSnapshotTexels)) - 2 * pad - 2) * PlanGeometry.NominalTexelM;
+                Check(PlanGeometry.MaxScanSideM == (float)(System.Math.Floor(sideM / 1000.0) * 1000.0), WS,
+                    $"MaxScanSideM {PlanGeometry.MaxScanSideM} is not the cap's square side {sideM:F0} m rounded down to 1 km");
+                Check(!TooLarge(PlanGeometry.MaxScanSideM), WS, $"a {PlanGeometry.MaxScanSideM} m square is refused: the text's number is too big");
+                Check(TooLarge(PlanGeometry.MaxScanSideM * 1.02f), WS, $"a {PlanGeometry.MaxScanSideM * 1.02f} m square passes: the text's \"about\" is too low");
+                Check(PlanGeometry.MaxSnapshotTexels == RunsFirstRealizer.MaxCells, WS, "the tool's scan cap and the realizer's lattice cap differ");
+            }
             var keys = new List<string> { "stale" };
             QuickRunsRules.WarningKeys(AutoPlanWarning.OverWater | AutoPlanWarning.NoGreen, QuickToolWarning.NoSign | QuickToolWarning.Renumber | (QuickToolWarning)16, keys);
             Check(keys.Count == 4 && keys[0] == "SkiResort.Tooltip.QUICK_WARN[NoGreen]" && keys[1] == "SkiResort.Tooltip.QUICK_WARN[OverWater]" &&

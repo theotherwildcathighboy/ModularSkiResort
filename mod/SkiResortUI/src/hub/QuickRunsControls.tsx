@@ -36,7 +36,7 @@ import { BAND } from "../bindings";
 import type { QuickLiftsAction, QuickRunsKey, QuickRunsLift, QuickRunsPod, QuickRunsSheetRow, QuickRunsState } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { GLADE_STOPS, plannerStepIndex, rejectSummary } from "./hubRules";
+import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
 import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
@@ -67,6 +67,8 @@ const liftsAct = (action: QuickLiftsAction, key = 0): void => hubTriggers.quickL
 const POD_BEGINNER = "SkiResort.Tooltip.QUICK_POD[Beginner]";
 /* The one warning with numbers (C# QuickToolWarning.NoSignSome): N = quickRuns.unbound of M = quickRuns.enabled. */
 const WARN_NO_SIGN_SOME = "SkiResort.Tooltip.QUICK_WARN[NoSignSome]";
+// r36: the one status that names a rule distance (HUB_FMT.quickStatusTooLarge fills {DIST})
+const STATUS_TOO_LARGE = "SkiResort.Tooltip.QUICK_STATUS[TooLarge]";
 const POD_MID = "SkiResort.Tooltip.QUICK_POD[MidStation]";
 /* The reason a plan sheet row falls back to when C# sends none (the text is in SENT_KEYS). */
 const LIFT_WHY_GAME = "SkiResort.Tooltip.QUICK_LIFT_WHY[GAME]";
@@ -212,7 +214,9 @@ function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Elemen
 function NoticeLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   return (
     <>
-      {q.status && <div className={cx(styles.quickLine, styles.warnText)}>{t(sentKeyEntry(q.status, HUB_LOC.quickUnavailable))}</div>}
+      {q.status && <div className={cx(styles.quickLine, styles.warnText)}>{q.status === STATUS_TOO_LARGE
+        ? <LocText entry={HUB_FMT.quickStatusTooLarge} args={{ DIST: numArg(RULE_DIST_M.plannerScanSide, Unit.Length) }} />
+        : t(sentKeyEntry(q.status, HUB_LOC.quickUnavailable))}</div>}
       {q.notice && <div className={styles.quickLine}>{t(sentKeyEntry(q.notice, HUB_LOC.quickUnavailable))}</div>}
       {q.warnings.filter((w) => w !== q.status).map((w) => <div key={w} className={cx(styles.quickLine, styles.warnText)}>{w === WARN_NO_SIGN_SOME
         ? <LocText entry={HUB_FMT.quickNoSignSome} args={{ N: numArg(q.unbound, Unit.Integer), M: numArg(q.enabled, Unit.Integer) }} />

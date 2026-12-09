@@ -110,7 +110,7 @@ namespace SkiResortMod.Systems
         private CitySystem m_CitySystem;
         private NameSystem m_NameSystem;
         private ToolOutputBarrier m_Barrier;
-        private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TempAreaQuery, m_TreePrefabQuery;
+        private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TempAreaQuery, m_TreePrefabQuery, m_RailQuery;
 
         private bool m_Armed, m_Disabled, m_ErrorLogged;
         private int m_Frame;
@@ -161,6 +161,14 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Deleted>() },
             });
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
+            // r36: rail the planner keeps clear of (AutoObstacleKind.Rail): train, tram and subway track edges, not a tram road (Road),
+            // the same shape as SkiHazardSystem.Tracks' track query
+            m_RailQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Game.Net.Edge>(), ComponentType.ReadOnly<Game.Net.Curve>(), ComponentType.ReadOnly<Game.Net.Composition>() },
+                Any = new[] { ComponentType.ReadOnly<Game.Net.TrainTrack>(), ComponentType.ReadOnly<Game.Net.TramTrack>(), ComponentType.ReadOnly<Game.Net.SubwayTrack>() },
+                None = new[] { ComponentType.ReadOnly<Game.Net.Road>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
             Mod.Log.Info($"{nameof(QuickRunsToolSystem)} created");
         }
 

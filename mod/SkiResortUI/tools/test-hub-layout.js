@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1138,6 +1138,14 @@ R33.push(
 
 // r34 feesunits: rule distances in the player's length unit (imperial: the patrol and lodge tile tips, the Guests car spaces tip, the status
 // problem tips), and the spacing slider tip whose lines all end in a period (FeeFirst). `--list=r34` picks this list.
+// r36 polish: the header's Not linked entry in its short form (text scale 1 and 1.25), its tooltip with the long entry, and the planner's
+// TooLarge line with the scan cap in the player's unit. `--list=r36` picks this list.
+const R36 = [
+  ["r36-01-header-not-linked-1080", 1080, { scenario: ASH + ", Not linked shown", view: 0 }],
+  ["r36-02-header-not-linked-1080-fs125", 1080, { scenario: ASH + ", Not linked shown", view: 0, fs: 1.25 }],
+  ["r36-03-header-not-linked-tip-1080", 1080, { scenario: ASH + ", Not linked shown", view: 0, hoverSel: '.h-panel [class*="sr-areaNameText_"]' }],
+  ["r36-04-planner-too-large-imperial-1080", 1080, { scenario: ASH + ", planner region too large, imperial", view: 1, tab: "runs" }],
+];
 const R34_IMP = ASH + ", imperial";
 const R34 = [
   ["r34-01-tile-patrol-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, tab: "safety", hover: "Patrol hut" }],
@@ -1326,7 +1334,7 @@ async function shots(b, base, dir, list) {
 /** One unit's result appended to the size's merged result. Units arrive in report order (scenario, then text scale), as one run() makes them. */
 function mergeInto(r, u) {
   r.remPx = u.remPx;
-  for (const k of ["cases", "fails", "pagers", "buildings", "liftsTile", "band", "liftTool", "tabShape", "edges", "maps", "discs"]) r[k].push(...(u[k] || []));
+  for (const k of ["cases", "fails", "pagers", "buildings", "liftsTile", "band", "liftTool", "tabShape", "edges", "maps", "discs", "areaNames"]) r[k].push(...(u[k] || []));
   for (const [k, v] of Object.entries(u.clipped)) if (!r.clipped[k]) r.clipped[k] = v;   // first sighting wins, as in one page
   for (const [fs, x] of Object.entries(u.fullest)) if (!r.fullest[fs] || x.full > r.fullest[fs].full) r.fullest[fs] = x;
   r.maxOverRem = r.cases.reduce((m, c) => Math.max(m, c.overRem || 0), 0);
@@ -1336,7 +1344,7 @@ function mergeInto(r, u) {
   r.tips.n += u.tips.n; r.tips.keys += u.tips.keys; r.tips.keyRows = Math.max(r.tips.keyRows, u.tips.keyRows);
   for (const n of u.tips.scenarios) if (!r.tips.scenarios.includes(n)) r.tips.scenarios.push(n);
 }
-const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {},
+const emptyResult = () => ({ remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], areaNames: [], clipped: {}, fullest: {},
   maxOverRem: 0, minSlackRem: 1e9, timing: { ms: 0, settles: 0, frames: 0, capped: 0, cappedWhere: [] }, tips: { n: 0, keys: 0, keyRows: 0, scenarios: [] } });
 
 /**
@@ -1451,6 +1459,7 @@ async function main() {
     const b = browsers[0];
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
+    if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
@@ -1509,6 +1518,11 @@ async function main() {
       for (const x of r.buildings.filter((x) => x.fs === 1)) console.log(`  buildings tab [${x.scenario}]: ${x.tiles} tiles in ${x.rows} row(s), chips "${x.caption.trim()}", cut labels: ${x.cut || "none"}`);
       for (const lt of r.liftsTile.filter((x) => x.fs === 1)) console.log(`  lifts tile [${lt.scenario}]: ${lt.text}`);
       for (const x of r.liftTool) console.log(`  lift generator [${x.scenario.split(" ")[0]} fs ${x.fs}]: ${x.present ? "present" : "MISSING"}, family row ${x.rowRem} rem`);
+      // r36: the header's area name (layout-check.js checkOne): our own text (the Not linked entry) fits at text scale 1, else FAIL there
+      const ownNames = r.areaNames.filter((x) => x.own);
+      const ownText = [...new Set(ownNames.map((x) => `"${x.text}" fs ${x.fs} ${x.need} of ${x.budget} px${x.over > 1 ? " cut +" + x.over + " px" : ""}`))].join("; ");
+      console.log(`  header area name: ${r.areaNames.length} measured, of ours: ${ownText || "none"}`);
+      if (!filter && names.length > 0 && !ownNames.some((x) => x.fs === 1)) r.fails.push({ scenario: "header area name", fs: 1, what: "no area name of ours measured at text scale 1: the fit check is blind (the Not linked scenario is gone?)" });
       for (const x of r.tabShape) console.log(`  strip shape [${x.scenario.split(" ")[0]} fs ${x.fs}]: ${x.tabs.map((t) => `${t.tab} ${t.tiles}/${t.slots} tiles ${t.tileW} px (spread ${t.tileSpread}), strip ${t.stripH} px`).join("; ")}`);
       for (const bd of r.band.filter((x) => x.fs === 1)) console.log(`  band [${bd.scenario}]: ${bd.text.join(" | ")}`);
       const sc = r.cases.filter((c) => c.scrolls && c.fs === 1 && c.overPx > 1).map((c) => `${c.scenario.split(" ")[0]} view ${c.view} +${c.overRem} rem`);

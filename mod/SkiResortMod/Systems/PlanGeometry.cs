@@ -16,13 +16,27 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- constants (sources: design.md 3.2, FEASIBILITY 4/9)
         public const float V1MaxAreaM2 = 9.0e6f, ReadyMaxAreaM2 = 9.0e6f;      // owner ruling 9 km2 (DECISIONS 419). The code is tested to it
         public const float DefaultMinAreaM2 = 40000f, DefaultMinVerticalM = 50f;
-        public const int MaxLatticeCells = 1 << 21;                              // scan rectangle cap (5 x 5 km at 3.5 m, seed keys pack 21 bits)
+        public const int MaxLatticeCells = 1 << 21;                              // the v1 lattice cap (about 5 x 5 km at 3.5 m); the live cap is MaxSnapshotTexels
+        /// <summary>r36: the tool's scan cap (QuickRunsToolSystem.TakeSnapshot). A region whose snapshot rectangle (SnapshotRect) holds more
+        /// texels is refused as TooLarge. 2^23, the realizer's lattice cap too (RunsFirstRealizer.MaxCells), whose margin is smaller, so
+        /// this cap refuses first.</summary>
+        public const long MaxSnapshotTexels = MaxLatticeCells * 4L;
+        public const float NominalTexelM = 3.5f;                                 // a vanilla map: 14,336 m over 4,096 texels (TerrainSystem.cs:2749)
+        /// <summary>r36: the side of the widest square region the scan cap allows on a vanilla map, rounded down to 1 km. QUICK_STATUS[TooLarge]
+        /// states it as {DIST} (hub RULE_DIST_M.plannerScanSide, C# QuickRunsTooltipSystem). AutoGenBatch QR-size derives it from
+        /// MaxSnapshotTexels and NominalTexelM and checks both sides of it through SnapshotRect.</summary>
+        public const float MaxScanSideM = 10000f;
         public const float LatticeMarginM = 40f;                                 // 20 m windows + Dilation + bilinear reach
         public const float MeanGradeCap = 2.0f;                                  // one cell counts at most 200 % in the region mean (a sheer face must not drown the rest)
         public static readonly float[] TargetWidthM = { 40f, 35f, 30f, 20f };
         public const float SparseGapM = 30f, NormalGapM = 15f, DenseGapM = 10f;
         public const float MergeGapM = 2f;                                       // abutting is legal (ValidationHelpers.cs:575)
         public const float SurfaceClearanceM = MergeGapM, UnownedClearanceM = 0.5f;
+        /// <summary>r36: rail (AutoObstacleKind.Rail). The ring is the track's own width (RailRings), the clearance a ballast shoulder.</summary>
+        public const float RailClearanceM = 3f;
+        public const float RailStepM = 16f;              // RailRings: one quad per this much curve (a curve's chord error stays under 1 m)
+        public const float RailHalfWidthFallbackM = 4f;  // RailRings: no composition width read (a single track is about 4 m wide)
+        public const float RailRaisedM = 4f;             // RailAtGrade: both ends this far up, the line is a bridge a run passes under
         public const int StageCount = 16;    // the v1 probe slots (AutoPlanResult.StageMs)
         public const int SelectPhases = 5;   // stage 13's m_SelPhase as probe slots: pick, A* (reroute), build, rate, chamfer (4 and 5)
 
@@ -81,6 +95,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
+        /// <summary>r36: the scan cap: a snapshot rectangle of more than MaxSnapshotTexels texels is too large to plan (TooLarge).</summary>
+        public static bool SnapshotTooLarge(int width, int depth) => (long)width * depth > MaxSnapshotTexels;
+
         /// <summary>The station lot half diagonal of a lift type (SkiCatalog index, clamped to 0..StationTypes - 1).</summary>
         public static float StationHalfDiagonalOf(int type) => s_StationHalfDiagonal[Math.Max(0, Math.Min(StationTypes - 1, type))];
 
@@ -105,7 +122,40 @@ namespace SkiResortMod.Systems
                 case AutoObstacleKind.ExistingRun: return GapOf(density, TargetWidthM[2]);
                 case AutoObstacleKind.Unowned: return UnownedClearanceM;
                 case AutoObstacleKind.CatTrack: return 0f;
+                case AutoObstacleKind.Rail: return RailClearanceM;
                 default: return SurfaceClearanceM;
+            }
+        }
+
+        /// <summary>The obstacles a cat track keeps clear of (spec 6.2): unowned tiles and rail. Pistes and other surfaces never block a track.</summary>
+        public static bool BlocksTracks(AutoObstacleKind kind) => kind == AutoObstacleKind.Unowned || kind == AutoObstacleKind.Rail;
+
+        /// <summary>r36: a rail edge the planner keeps clear of: not a tunnel (both ends below ground and the composition's Tunnel flag,
+        /// vanilla's test as HazardWorldRules.IsTunnel states it, NetPollutionSystem.cs:165) and not raised at both ends (Game.Net.Elevation
+        /// at RailRaisedM or more: a bridge a run passes under). No Elevation component = on the ground.</summary>
+        public static bool RailAtGrade(bool hasElevation, float2 elevation, bool compositionTunnel) =>
+            !(hasElevation && elevation.x < 0f && elevation.y < 0f && compositionTunnel) &&
+            !(hasElevation && elevation.x >= RailRaisedM && elevation.y >= RailRaisedM);
+
+        /// <summary>r36: a rail edge's curve (cubic Bezier a, b, c, d in xz) as quads of the track's width, one per RailStepM of its length
+        /// (at least one). Each quad spans two samples, offset by halfWidthM along the chord's normal. Appends to into.</summary>
+        public static void RailRings(float2 a, float2 b, float2 c, float2 d, float lengthM, float halfWidthM, List<float2[]> into)
+        {
+            if (!(halfWidthM > 0f) || !math.isfinite(halfWidthM))
+                halfWidthM = RailHalfWidthFallbackM;
+            int n = math.clamp((int)math.ceil((math.isfinite(lengthM) ? lengthM : 0f) / RailStepM), 1, 256);
+            float2 prev = a;
+            for (int i = 1; i <= n; i++)
+            {
+                float t = (float)i / n, u = 1f - t;
+                float2 p = u * u * u * a + 3f * u * u * t * b + 3f * u * t * t * c + t * t * t * d;
+                float2 along = p - prev;
+                if (math.lengthsq(along) > 1e-6f)
+                {
+                    float2 nrm = math.normalize(new float2(-along.y, along.x)) * halfWidthM;
+                    into.Add(new[] { prev + nrm, p + nrm, p - nrm, prev - nrm });
+                }
+                prev = p;
             }
         }
 

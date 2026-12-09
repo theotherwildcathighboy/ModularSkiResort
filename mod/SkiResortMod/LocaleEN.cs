@@ -1011,10 +1011,10 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_POD[Beginner]", "Beginner lift here: {N} trails" },
                 { "SkiResort.Tooltip.QUICK_POD[MidStation]", "Mid-station here: {N} trails" },
                 { "SkiResort.Tooltip.QUICK_STATUS[BadInput]", "The region could not be read. Draw it again." },
-                { "SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about 5 km by 5 km." },
+                // r36: {DIST} = PlanGeometry.MaxScanSideM in the player's length unit (C# QuickRunsTooltipSystem.ShowTooLarge, hub
+                // RULE_DIST_M.plannerScanSide). The area cap is the limit shown beside it (PlanGeometry.V1MaxAreaM2).
+                { "SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about {DIST} across." },
                 { "SkiResort.Tooltip.QUICK_STATUS[TooSmall]", "Too small for a trail." },
-                // Review F2: no usable ground EdgeSeedMarginM (35 m) inside the region and clear of other areas: 70 m across
-                { "SkiResort.Tooltip.QUICK_STATUS[TooNarrow]", "Too narrow: a trail needs open slope about 70 m across, clear of other areas." },
                 { "SkiResort.Tooltip.QUICK_STATUS[Blocked]", "Most of the region is taken by other areas or land the city does not own." },
                 { "SkiResort.Tooltip.QUICK_STATUS[NoVertical]", "Too little vertical for ski trails." },
                 { "SkiResort.Tooltip.QUICK_STATUS[OutsideTiles]", "Partly outside the city's map tiles: no trails can go there." },
@@ -1424,6 +1424,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge" },
                 { "SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area" },
                 { "SkiResort.Hub.UNLINKED_HINT", "Out of range of every Welcome Sign (straight line, not roads)." },
+                // r36: the hub header's short form of UNLINKED_ENTRY. The long entry cut there at text scale 1. The list and the header tooltip keep it.
+                { "SkiResort.Hub.UNLINKED_SHORT", "Not linked" },
                 { "SkiResort.Hub.RENAME", "Rename" },
                 { "SkiResort.Hub.RENAME_TIP", "An empty name restores the default." },
                 // The trash button of a cat track's Runs row (DECISIONS 423b): first click arms, second deletes.
@@ -2707,6 +2709,10 @@ namespace SkiResortMod
                 // placed. {SNOW_LINE} and {GUN_LINE} are integer elevations in world meters (LocalizedNumber<int>, unit "integer");
                 // "≈" and "·" are on the UI glyph allowlist.
                 { "SkiResort.Tooltip.SNOW_LINE", "Winter snow line ≈ {SNOW_LINE} · guns work above ≈ {GUN_LINE}" },
+                // r36 (SnowLineRules.Readout): a line at or below the map's lowest ground is never shown as an elevation. GUNS_FLOOR: the
+                // guns line is there, the snow line is not. FLOOR: the snow line is there too.
+                { "SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR", "Winter snow line ≈ {SNOW_LINE} · guns work down to the valley floor" },
+                { "SkiResort.Tooltip.SNOW_LINE_FLOOR", "Winter snow reaches the valley floor" },
                 // SkiParkingRingTooltipSystem (T263), the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
                 // by the unit setting). SkiParkingRules.RadiusM is the radius.
                 { "SkiResort.Tooltip.PARKING_RING", "Guests who drive need car spaces inside the bright blue ring, {RADIUS} around this lodge." },
@@ -2716,6 +2722,8 @@ namespace SkiResortMod
                 // percentage of that ground at or above the snow line, {SKI} the skiable vertical (highest ground minus the snow line, or minus
                 // the lowest ground when that is higher; integer meters). AREA_SURVEY_NO_SNOW: no ground reaches the snow line.
                 // AREA_SURVEY_WET: no dry ground on the map within the radius.
+                // HERE (r36): the cursor line while winter snow reaches the valley floor (no snow line on the map to measure from).
+                { "SkiResort.Tooltip.HERE", "Here {HERE}" },
                 { "SkiResort.Tooltip.HERE_ABOVE", "Here {HERE} · {DIFF} above the snow line" },
                 { "SkiResort.Tooltip.HERE_BELOW", "Here {HERE} · {DIFF} below the snow line" },
                 { "SkiResort.Tooltip.AREA_SURVEY", "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical, {SKI} of it above the snow line · {PCT} of the ground above it" },

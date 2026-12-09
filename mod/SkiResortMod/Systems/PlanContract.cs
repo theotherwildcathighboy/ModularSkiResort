@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
         Running,
         Ok,
         BadInput,   // null / non-finite input, under 3 region points, a snapshot that does not cover the scan rectangle
-        TooLarge,   // region area over MaxAreaM2, or its scan rectangle over MaxLatticeCells
+        TooLarge,   // region area over MaxAreaM2, or its scan rectangle over PlanGeometry.MaxSnapshotTexels (the tool) / MaxCells (the realizer)
         TooSmall,   // region under MinAreaM2, or no open spot MinHalfWidthM from every edge
         Blocked,    // under BlockedShare of the region is open (other surfaces, unowned tiles, off the map)
         NoVertical, // under MinVerticalM between the highest and lowest open ground
@@ -25,8 +25,8 @@ namespace SkiResortMod.Systems
                     // or no route keeps any pass's band from MinDropM above its sources (review F11)
         TooFlat,    // under TooFlatShare of the usable ground is steeper than the green floor
         NoRuns,     // the field was fine but no candidate survived (Rejects says why)
-        TooNarrow,  // no usable ground EdgeSeedMarginM inside the region and clear of obstacles: no seed (checked after TooSmall, and
-                    // again after the routes for the ground they reach. Review F2: it used to end as NoRuns with no reject)
+        // r36: TooNarrow (the last value) is gone: no rung returned it since the runs-first port, and no save or binding holds the enum
+        // (the hub gets the QUICK_STATUS key as a string). Its QUICK_STATUS string went with it.
     }
 
     /// <summary>Preview warnings (the planner's share, the tool adds money, sign, renumbering and game-check warnings).</summary>
@@ -100,13 +100,17 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>Obstacle classes (owner rulings, BUILD-BRIEF 1): every existing Surface area and unowned map tile blocks. Cat tracks
-    /// are a soft cost runs may cross. Roads, lots, lift stations and water are NOT obstacles (no class for them on purpose).</summary>
+    /// are a soft cost runs may cross. Roads, lots, lift stations and water are NOT obstacles (no class for them on purpose).
+    /// r36: at-grade rail is (Rail): a run or cat track across a train line has no crossing the game draws. Trams on a road stay with
+    /// the road. Memory only (the scan dump writes the byte): append, never renumber.</summary>
     public enum AutoObstacleKind : byte
     {
         Surface,      // any Surface area of any origin: painted surfaces, building sub-surfaces, surface packs, park mods
         ExistingRun,  // one of our runs (Surface too, but kept a tree island apart and eligible for junction links)
         Unowned,      // a map tile the city does not own (ExceedsCityLimits)
         CatTrack,     // soft: crossing costs, never blocks (ValidationHelpers.cs:529-532)
+        Rail,         // r36: an at-grade train, tram or subway track edge (not in a tunnel, not raised at both ends, not a tram road). Hard
+                      // like an unowned tile: blocks pistes, cat tracks, the planner's cells (lift lines included) with RailClearanceM.
     }
 
     public sealed class AutoObstacle

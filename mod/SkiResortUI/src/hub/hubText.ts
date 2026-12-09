@@ -91,6 +91,8 @@ export const HUB_LOC = {
   resortCountsOne: ["SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge"],
   unlinkedEntry: ["SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area"],
   unlinkedHint: ["SkiResort.Hub.UNLINKED_HINT", "Out of range of every Welcome Sign (straight line, not roads)."],
+  // r36: the header's short form (the long entry cut in game at text scale 1). The area list and the header tooltip keep the long entry.
+  unlinkedShort: ["SkiResort.Hub.UNLINKED_SHORT", "Not linked"],
   rename: ["SkiResort.Hub.RENAME", "Rename"],
   renameTip: ["SkiResort.Hub.RENAME_TIP", "An empty name restores the default."],
   runDelete: ["SkiResort.Hub.RUN_DELETE", "Delete this cat track"],
@@ -1496,6 +1498,9 @@ export const HUB_FMT = {
   slopeOverlayTip: ["SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25 %, <icon:blue> to 40 %, <icon:black> to 60 %, <icon:dblack> above."],
   slopeOverlayTipEu: ["SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15 %, blue to 25 %, red to 40 %, black to 60 %, ski route above."],
   catTrackSkiWayTip: ["SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Ski way: {DIST} wide, cut into the hillside, nothing filled below. For steep faces."],
+  /* r36: a C#-sent status (quickRuns.status) with a rule distance: {DIST} = RULE_DIST_M.plannerScanSide (C# PlanGeometry.MaxScanSideM). Moved
+   * here from SENT_KEYS: NoticeLines fills it, every other status stays a plain sent key. */
+  quickStatusTooLarge: ["SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about {DIST} across."],
   todayEventPowderRush: ["SkiResort.Hub.TODAY_EVENT[PowderRush]", "Powder rush: {N} skiers in line at {NAME}"],
   todayEventControl: ["SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails opened late"],
   todayEventHazardClosed: ["SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger"],
@@ -1853,9 +1858,7 @@ export const SENT_KEYS: readonly LocEntry[] = [
   ["SkiResort.Hub.QUICK_REASON[NotArmed]", "Available once a city is loaded."],
   ["SkiResort.Hub.QUICK_REASON[Disabled]", "The Resort Planner hit an error and is off until the next load. Details are in the mod log."],
   ["SkiResort.Tooltip.QUICK_STATUS[BadInput]", "The region could not be read. Draw it again."],
-  ["SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about 5 km by 5 km."],
   ["SkiResort.Tooltip.QUICK_STATUS[TooSmall]", "Too small for a trail."],
-  ["SkiResort.Tooltip.QUICK_STATUS[TooNarrow]", "Too narrow: a trail needs open slope about 70 m across, clear of other areas."],
   ["SkiResort.Tooltip.QUICK_STATUS[Blocked]", "Most of the region is taken by other areas or land the city does not own."],
   ["SkiResort.Tooltip.QUICK_STATUS[NoVertical]", "Too little vertical for ski trails."],
   ["SkiResort.Tooltip.QUICK_STATUS[OutsideTiles]", "Partly outside the city's map tiles: no trails can go there."],
