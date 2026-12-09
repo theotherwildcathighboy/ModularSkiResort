@@ -14,6 +14,8 @@
 //   * Features: the kind (groomed / natural; a cat track or a bowl keeps its kind) and the feature flags; a richer trail pays the fee
 //     delta and its binding gets the paid steps. The pinned band stays (no geometry changed). r33: a request that leaves the fee's inputs
 //     (Closed, Signs, TrailRules.FeeNeutral) charges 0 and keeps m_Paid, even when m_Paid lags today's fee (TrailRules.FeaturesCharge).
+//     r34: so does a request whose new fee is at most the old flags' fee at today's rates (guns Off, lights Off, Groomed -> natural,
+//     TrailRules.FeeNotRaised). m_Paid is kept, never lowered (Off never refunds; the delete refunds m_Paid); On pays the catch-up as before.
 //   * Every edit is one undo step (TrailSystem.Undo) and bumps Version (catalog, consumers, the tool's cache).
 // Riders: the cut and the join release riders on the trail that loses ground first (ReleaseRidersOn, the S1a seam), as a delete does.
 // Never DestroyEntity (preflight TRAILDEL); never a terrain write (preflight TRAILTERRAIN).
@@ -366,16 +368,19 @@ namespace SkiResortMod.Systems
             bool unpark = !TerrainParkRules.ParkKind(k2) && (t.m_Flags & TrailRules.FlagPark) != 0;
             if (unpark)
                 f2 &= ~TrailRules.FlagPark;
-            int fee = TrailRules.Fee(k2, f2, TrailRules.AreaM2(ShapeOf(e)));
+            float area = TrailRules.AreaM2(ShapeOf(e));
+            int fee = TrailRules.Fee(k2, f2, area);
             if (fee < 0)
             {
                 Refuse("REFUSE_SHAPE", 0, $"[features] {Id(e)}: unknown kind {k2}", source);
                 return;
             }
-            // r33: a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee (TrailRules.FeaturesCharge)
-            bool neutral = TrailRules.FeeNeutral(t.m_Kind, t.m_Flags, k2, f2);
+            // r33: a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee. r34: so is a request that does
+            // not raise the fee at today's rates (guns Off, lights Off, Groomed -> natural): TrailRules.FeaturesCharge
+            int oldFee = TrailRules.Fee(t.m_Kind, t.m_Flags, area);
+            bool free = TrailRules.FeaturesFree(t.m_Kind, t.m_Flags, k2, f2, oldFee, fee);
             int charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, k2, f2, t.m_Paid, TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), featPaid,
-                                                   fee, out int newPaid);
+                                                   oldFee, fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
                 Refuse("REFUSE_MONEY", charge, $"[features] {Id(e)}: costs {charge}, the city has {money}", source);
@@ -386,7 +391,7 @@ namespace SkiResortMod.Systems
             if (unpark)
                 Mod.Log.Info($"{Tag} [features] {Id(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
             EntityManager.SetComponentData(e, t.WithKind(k2).WithFlags(mask | (unpark ? TrailRules.FlagPark : 0), bits & ~TrailRules.FlagPark).WithPaid(newPaid));
-            if (!neutral && EntityManager.TryGetComponent(e, out SkiRunBinding b))   // nothing paid: no paid step to note
+            if (!free && EntityManager.TryGetComponent(e, out SkiRunBinding b))   // nothing paid: no paid step to note
             {
                 b.m_Flags = (byte)(b.m_Flags | TrailRules.PaidStepsOf(k2, f2));   // a step paid once stays paid (spare rule: only these bits)
                 EntityManager.SetComponentData(e, b);
@@ -396,7 +401,8 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             Notice(charge > 0 ? "FEATURES" : "FEATURES_FREE", charge);
-            Mod.Log.Info($"{Tag} [features] {Id(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee now {fee}, charged {charge} " +
+            Mod.Log.Info($"{Tag} [features] {Id(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee {oldFee} -> {fee}" +
+                         $"{(free ? " (not raised: free)" : "")}, charged {charge} " +
                          $"(m_Paid {t.m_Paid} -> {newPaid}){((f2 & TrailRules.FlagBandPinned) != 0 ? ", band pin kept" : "")} ({source})");
         }
 

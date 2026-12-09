@@ -154,15 +154,26 @@ namespace SkiResortMod.Systems
         /// them). The Closed check, Signs on / off, a grooming plan or two-way bit: these are free.</summary>
         public static bool FeeNeutral(byte kind, int flags, byte newKind, int newFlags) => FeaturesOf(kind, flags).Equals(FeaturesOf(newKind, newFlags));
 
-        /// <summary>What a features request (TrailSystem.SetFeatures) costs and the m_Paid it writes. A fee-neutral request (FeeNeutral)
-        /// costs 0 and keeps <paramref name="paid"/> exactly, even when it lags today's fee (a rates change, a converted run): EditCharge
-        /// would settle that lag, and the Closed check and the Signs toggle are promised free (r33, in-game: closing a trail charged ¢60).
-        /// Any other request: EditCharge on the geometry share (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the
-        /// park features' own paid sum (<paramref name="featuresPaid"/>) goes back on top.</summary>
-        public static int FeaturesCharge(byte kind, int flags, byte newKind, int newFlags, int paid, int geometryPaid, int featuresPaid, int newFee,
-                                         out int newPaid)
+        /// <summary>r34: a features request whose new fee is at most the fee of the old flags at today's rates (same area): snowmaking Off,
+        /// lights Off, Groomed to natural. Both fees known (an unknown kind's -1 is never "not raised").</summary>
+        public static bool FeeNotRaised(int oldFee, int newFee) => oldFee >= 0 && newFee >= 0 && newFee <= oldFee;
+
+        /// <summary>A features request that costs nothing and keeps m_Paid: fee-neutral (FeeNeutral) or fee-lowering (FeeNotRaised).</summary>
+        public static bool FeaturesFree(byte kind, int flags, byte newKind, int newFlags, int oldFee, int newFee) =>
+            FeeNeutral(kind, flags, newKind, newFlags) || FeeNotRaised(oldFee, newFee);
+
+        /// <summary>What a features request (TrailSystem.SetFeatures) costs and the m_Paid it writes. A free request (FeaturesFree: fee-neutral,
+        /// or a new fee at most the old flags' fee <paramref name="oldFee"/>) costs 0 and keeps <paramref name="paid"/> exactly, even when it
+        /// lags today's fee (a rates change, a converted run): EditCharge would settle that lag, and the Closed check, the Signs toggle (r33,
+        /// in-game: closing a trail charged ¢60) and turning a feature off (r34) are promised free. m_Paid is kept, never lowered: Off has never
+        /// refunded (EditCharge: m_Paid keeps the most the trail ever paid, the delete refunds it all), so a lower m_Paid would only cut the
+        /// later delete refund; and On again pays only what today's fee exceeds the kept m_Paid. Any other request (a feature On, natural to
+        /// Groomed): EditCharge on the geometry share (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the park features'
+        /// own paid sum (<paramref name="featuresPaid"/>) goes back on top.</summary>
+        public static int FeaturesCharge(byte kind, int flags, byte newKind, int newFlags, int paid, int geometryPaid, int featuresPaid, int oldFee,
+                                         int newFee, out int newPaid)
         {
-            if (FeeNeutral(kind, flags, newKind, newFlags))
+            if (FeaturesFree(kind, flags, newKind, newFlags, oldFee, newFee))
             {
                 newPaid = paid;
                 return 0;
