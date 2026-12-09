@@ -1424,6 +1424,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge" },
                 { "SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area" },
                 { "SkiResort.Hub.UNLINKED_HINT", "Out of range of every Welcome Sign (straight line, not roads)." },
+                // r36: the hub header's short form of UNLINKED_ENTRY. The long entry cut there at text scale 1. The list and the header tooltip keep it.
+                { "SkiResort.Hub.UNLINKED_SHORT", "Not linked" },
                 { "SkiResort.Hub.RENAME", "Rename" },
                 { "SkiResort.Hub.RENAME_TIP", "An empty name restores the default." },
                 // The trash button of a cat track's Runs row (DECISIONS 423b): first click arms, second deletes.

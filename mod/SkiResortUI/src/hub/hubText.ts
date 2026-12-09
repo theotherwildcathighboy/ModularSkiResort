@@ -91,6 +91,8 @@ export const HUB_LOC = {
   resortCountsOne: ["SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge"],
   unlinkedEntry: ["SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area"],
   unlinkedHint: ["SkiResort.Hub.UNLINKED_HINT", "Out of range of every Welcome Sign (straight line, not roads)."],
+  // r36: the header's short form (the long entry cut in game at text scale 1). The area list and the header tooltip keep the long entry.
+  unlinkedShort: ["SkiResort.Hub.UNLINKED_SHORT", "Not linked"],
   rename: ["SkiResort.Hub.RENAME", "Rename"],
   renameTip: ["SkiResort.Hub.RENAME_TIP", "An empty name restores the default."],
   runDelete: ["SkiResort.Hub.RUN_DELETE", "Delete this cat track"],

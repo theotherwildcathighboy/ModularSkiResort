@@ -99,6 +99,9 @@
     if (sel && sel.value !== "game") { sel.value = "game"; sel.onchange && sel.onchange(); }
     document.documentElement.style.fontSize = "";
   }
+  // r36: the part of "Not linked to a ski area" Gameface drew in the header before its ellipsis (2026-12-09 raw frame u4-start-c). The
+  // header's own text (HUB_LOC.unlinkedShort) must be no wider than this at text scale 1 (checkOne).
+  const HEADER_SHOWN_IN_GAME = "Not linked to a s";
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 1; }
   function panel() { return q(".h-panel"); }
   function content() { const p = panel(); return p ? q(".h-panel-content", p) : null; }
@@ -300,6 +303,32 @@
     await settle();
     const nViews = tiles().length;
     const fail = (what, m) => out.fails.push(Object.assign({ scenario: name, fs, what }, m || {}));
+    // r36 (docs critic 2026-12-09: the header read "Not linked to a s..."): the header's area name shows text of ours whole at text scale 1.
+    // Only a name the player chose may cut there (PLAYER_NAMES: the area list and the tooltip have it whole). At 1.25 a cut is allowed: the
+    // area list and the name's tooltip show the whole text. The harness drew the long text whole, Gameface did not (raw frame u4-start-c,
+    // 3840 x 2160, room to spare beside it). So the budget is what the game showed: text of ours may be no wider than HEADER_SHOWN_IN_GAME,
+    // measured in the same element here. A plain cut in the harness fails too.
+    {
+      const n = q(cls("areaNameText"), panel());
+      if (n) {
+        const text = (n.textContent || "").trim();
+        const own = !!text && !scenarioNames.some((s) => text.includes(s));
+        const over = Math.round(n.scrollWidth - n.clientWidth);
+        const widthOf = (t) => {
+          const c = n.cloneNode(false);
+          c.textContent = t;
+          Object.assign(c.style, { position: "absolute", visibility: "hidden", overflow: "visible", maxWidth: "none", width: "auto", whiteSpace: "nowrap" });
+          n.parentElement.appendChild(c);
+          const w = c.getBoundingClientRect().width;
+          c.remove();
+          return w;
+        };
+        const need = Math.round(widthOf(text) * 10) / 10, budget = Math.round(widthOf(HEADER_SHOWN_IN_GAME) * 10) / 10;
+        out.areaNames.push({ scenario: name, fs, text, own, over, need, budget });
+        if (own && fs === 1 && (over > 1 || need > budget))
+          fail(`header area name at text scale 1: "${text}" is ${need} px, the game showed only ${budget} px of text there ("${HEADER_SHOWN_IN_GAME}")${over > 1 ? `, cut +${over} px here` : ""}: text of ours must fit, only a name the player chose may cut`);
+      }
+    }
     const rec = (view, state, m) => {
       // A Runs / Lifts view (its full list carries listAll) may scroll. It must list every row (no pager row).
       const scrolls = !!q(cls("listAll"), panel());
@@ -1193,7 +1222,7 @@
     fixedSettle = !!o.fixedSettle;
     gameRem();
     const t0 = performance.now(), s0 = Object.assign({}, stats);
-    const out = { viewport: `${window.innerWidth}x${window.innerHeight}`, remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], clipped: {}, fullest: {} };
+    const out = { viewport: `${window.innerWidth}x${window.innerHeight}`, remPx: 0, cases: [], fails: [], pagers: [], edges: [], maps: [], discs: [], buildings: [], liftsTile: [], band: [], liftTool: [], tabShape: [], areaNames: [], clipped: {}, fullest: {} };
     out.remPx = Math.round(rem() * 1000) / 1000;
     const names = o.scenarios || (o.edges || o.maps ? [] : checkScenarios());
     for (const name of names) for (const fs of o.scales || SCALES) {

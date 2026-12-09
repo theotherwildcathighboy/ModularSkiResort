@@ -1305,7 +1305,8 @@ function run(srcDir) {
     const header = read(path.join("hub", "HubHeader.tsx")), partsSrc = read(path.join("hub", "parts.tsx"));
     const btn = header.slice(header.indexOf("function AreaNameButton"), header.indexOf("\n}\n", header.indexOf("function AreaNameButton")));
     eq("T24.4 AreaNameButton: one Tip in every state (off, never an undefined tip); Tip hands off to Tooltip disabled",
-      [btn.includes("<Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>"), /tip=\{[^}]*\? undefined/.test(btn),
+      // r36: the tip leads with the long entry (the header shows the short form, HUB_LOC.unlinkedShort)
+      [btn.includes("<Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedEntry), t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>"), /tip=\{[^}]*\? undefined/.test(btn),
         (partsSrc.match(/disabled=\{off \|\| undefined\}/g) || []).length], [true, false, 2]);
   }
   // T43 (DECISIONS 677) the Guests view's lodge skier-room table equals C# SkiCatalog.Lodges Capacity per tier, and SKI_DAYS_TIP[Lodges]

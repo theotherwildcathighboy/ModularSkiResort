@@ -1423,6 +1423,7 @@
   "SkiResort.Hub.RESORT_COUNTS[One]": "1 trail · 1 lodge",
   "SkiResort.Hub.UNLINKED_ENTRY": "Not linked to a ski area",
   "SkiResort.Hub.UNLINKED_HINT": "Out of range of every Welcome Sign (straight line, not roads).",
+  "SkiResort.Hub.UNLINKED_SHORT": "Not linked",
   "SkiResort.Hub.RENAME": "Rename",
   "SkiResort.Hub.RENAME_TIP": "An empty name restores the default.",
   "SkiResort.Hub.RUN_DELETE": "Delete this cat track",

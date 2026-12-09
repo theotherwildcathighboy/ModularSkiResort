@@ -1043,6 +1043,12 @@
     // no lunch line on any row, no lunches today).
     S["Ash Flat (runs, lifts, problems), lodge seats roadless linked"] = ashWith({ lodgeSeats: seatsOf((r) => (r.road ? {} : { lunchLink: true, lunches: r.inside > 0 ? 7 : 0 })) });
     S["Ash Flat (runs, lifts, problems), lodge seats roadless unlinked"] = ashWith({ lodgeSeats: seatsOf((r) => (r.road ? {} : { lunchLink: false, lunches: 0 })) });
+    // r36 (docs critic 2026-12-09): the Not linked entry picked in the header, with the arrows (three entries). The header's area name is then
+    // text of ours (HUB_LOC.unlinkedShort), which must fit at text scale 1 (layout-check.js checkOne).
+    S["Ash Flat (runs, lifts, problems), Not linked shown"] = ashWith({ selectedResort: NULL });
+    // r36: the planner's region over the scan cap. QUICK_STATUS[TooLarge] names the cap in the player's length unit (imperial here: about 6.2 mi).
+    S["Ash Flat (runs, lifts, problems), planner region too large, imperial"] = ashWith({ displayUnits: 1, quickRuns: Object.assign({}, quickRuns, { active: true,
+      phase: "Region", corners: 5, areaM2: 12400000, maxAreaM2: 9000000, verticalM: 820, regionState: "Over", status: "SkiResort.Tooltip.QUICK_STATUS[TooLarge]" }) });
     S["Ash Flat (runs, lifts, problems), lodge seats lunch off"] = ashWith({ lodgeSeats: seatsOf(() => ({ lunchOn: false, lunches: 0 })),
       skiDay: { ready: true, areas: [Object.assign({}, dayAsh, { lunches: 0, busiestLodge: NULL, busiestLodgeLunches: 0, busiestLodgePeak: 0, busiestLodgeMin: -1,
         yesterday: Object.assign({}, dayYesterday, { lunches: 0 }) }), dayEmpty(SIGN2)] } });
