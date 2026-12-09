@@ -155,6 +155,10 @@ namespace SkiResortMod.Systems
         /// <summary>No lunch starts after 13:45: a skier that found no seat by then skips lunch.</summary>
         public const int LastStartMinute = 13 * 60 + 45;
 
+        /// <summary>r44 lunch spend: a lunch on the hill can still start today (minute of the day at most LastStartMinute). While it is open an
+        /// arriving guest owes the lunch part of the lodge spend; once it closes the owed lunches book at the arrival lodge.</summary>
+        public static bool LunchWindowOpen(int minuteOfDay) => minuteOfDay <= LastStartMinute;
+
         /// <summary>The stay: 30 to 50 game minutes (stable per hash).</summary>
         public const int StayMinMinutes = 30, StayMaxMinutes = 50;
 

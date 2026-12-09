@@ -19,8 +19,8 @@ namespace SkiResortMod.Systems
             public int TicketsPaid, TicketsUnpaid, TicketsFree;
             public long TicketIncome;
             public double LiftCharged;
-            public int LodgeSpends;          // paying guests who also spent at the lodge they arrived at
-            public long LodgeSpendIncome;    // ₵ moved from their households to the city for it
+            public int LodgeSpends;          // paying guests who also spent at the lodge they arrived at (r44: their lunch adds income, not a count)
+            public long LodgeSpendIncome;    // ₵ moved from their households to the city for it (arrival part and lunch part, r44)
             // Passes sold at this ski area's gate, what they paid, and the guests who came in on a pass (a holder's arrival: not
             // Paid, not Unpaid, not Free). All 0 while passes are off.
             public int PassesSold;

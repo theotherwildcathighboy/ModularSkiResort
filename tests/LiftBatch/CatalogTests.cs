@@ -550,7 +550,8 @@ namespace LiftBatch
             Eq(1.15, SkiCatalog.Patrol.ExpertFactor, W, "Patrol.ExpertFactor (R13)");
             Eq(0.70, SkiCatalog.Patrol.BackcountryServedMin, W, "Patrol.BackcountryServedMin (R13)");
             Eq(30, SkiCatalog.LodgeSpend.Default, W, "LodgeSpend.Default (30: about half the ticket at a typical arrival mix)");
-            Eq(50, SkiCatalog.LodgeSpend.Max, W, "LodgeSpend.Max");
+            Eq(100, SkiCatalog.LodgeSpend.Max, W, "LodgeSpend.Max (r44: 50 -> 100)");
+            Eq(40, SkiCatalog.LodgeSpend.LunchPercent, W, "LodgeSpend.LunchPercent (r44: the lunch part, booked at the lunch lodge)");
             Eq(5, SkiCatalog.LodgeSpend.Step, W, "LodgeSpend.Step");
             Eq(4.0f, SkiCatalog.ApproachPinCeilingFloorM, W, "ApproachPinCeilingFloorM (D9)");
 

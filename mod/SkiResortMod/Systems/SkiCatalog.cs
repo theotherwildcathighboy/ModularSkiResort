@@ -725,8 +725,16 @@ namespace SkiResortMod.Systems
         {
             // Default 30 / 45 / 90 per paying guest at the A-frame and hut / the chalet / the summit and grand lodges (x1 / x1.5 / x3). 0
             // turns it off. At a typical arrival mix (x1.7) that is about half the ticket, the share food, rental and shops add to lift
-            // tickets at real resorts.
-            public const int Default = 30, Max = 50, Step = 5;
+            // tickets at real resorts. r44: Max 50 -> 100 (the default stays 30; the slider gets room above it).
+            public const int Default = 30, Max = 100, Step = 5;
+
+            /// <summary>r44: the share of a guest's lodge spend that is lunch, in percent. It books at the lodge where the guest sits down for
+            /// lunch on the hill (that lodge's tier), the rest (rentals, shops, breakfast, coffee) at the arrival lodge. A guest who does not
+            /// lunch on the hill eats at the arrival lodge: the lunch share books there when the lunch window closes. So a one-lodge
+            /// resort earns what it did before; only the tier of the lodge that sells the lunch changes. 40: at real resorts dining is
+            /// about as large as rentals and retail together, and lunch is the larger part of dining but not all of it (breakfast, coffee
+            /// and apres stay at the base; unverified ratio, a design pick).</summary>
+            public const int LunchPercent = 40;
         }
 
         /// <summary>The approach pin ceiling is max(this, HangM + ApproachPinHangMarginM).</summary>

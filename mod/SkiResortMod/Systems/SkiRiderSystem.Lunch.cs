@@ -736,6 +736,7 @@ namespace SkiResortMod.Systems
                 m_LunchStartBase++;
             m_LunchTallyRev++;
             SkiResortDaySystem.Current?.NoteLunch(lodge, station, LoadOf(seat.Entity));   // T351b: the day ledger (fields only)
+            SkiLiftTicketSystem.Current?.NoteLunch(r.Citizen, lodge);   // r44: the lunch part of the lodge spend books at this lodge (queued)
             if (from != Entity.Null)
                 m_DirtyLines.Add(from);
             return true;
