@@ -97,11 +97,12 @@ function ResortCounts({ row, t }: { row: ResortRow; t: Translate }): JSX.Element
 }
 
 
-/* The area name as a plain text button with a chevron. A click opens or closes the AreaList overlay. */
+/* The area name as a plain text button with a chevron. A click opens or closes the AreaList overlay. r33: the Tip is always there (`off`
+ * while the list is open or the area is linked): a Tip that came and went remounted the button when the list opened. */
 function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean; t: Translate }): JSX.Element {
   const open = useValue(areaListOpen$);
   return (
-    <Tip tip={open || !unlinked ? undefined : <TipLines lines={[t(HUB_LOC.unlinkedHint)]} />}>
+    <Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>
       <Button
         focusKey={FOCUS_DISABLED}
         theme={{ button: cx(styles.areaName, open && styles.areaNameOpen) }}

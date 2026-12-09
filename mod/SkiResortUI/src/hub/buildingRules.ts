@@ -13,6 +13,20 @@ export type BuildingWord = "open" | "full" | "closed" | "off" | "destroyed" | "n
 /** Every word, in BuildingWord order (the word cell's StableWidth samples). */
 export const BUILDING_WORDS: readonly BuildingWord[] = ["open", "full", "closed", "off", "destroyed", "notCounted"];
 
+/** C# MergeRules.State.TooFar (a merged building linked to an area, farther than SkiDayRules.SlopesideMaxM from its trails and stations). */
+export const MERGE_TOO_FAR = 2;
+
+/** r33: the state line of a row's tooltip. "closed": the resort's off-season close (BUILDINGS_TIP[Closed]). "tooFar": a merged building out of
+ *  the area's reach (BUILDINGS_TIP[TooFar], the reach in the player's unit). "reason": another Not counted merged building (its MERGE_STATE
+ *  word: no area, asset changed, checking). null: the word says it all (Open, Full, Deactivated, Destroyed). */
+export type BuildingStateTip = "closed" | "tooFar" | "reason" | null;
+
+export function buildingStateTip(r: BuildingRow): BuildingStateTip {
+  if (r.state === BUILDING_STATE.Closed) return "closed";
+  if (buildingWord(r, null) !== "notCounted" || r.kind !== BUILDING_KIND.Merged) return null;
+  return r.merge === MERGE_TOO_FAR ? "tooFar" : "reason";
+}
+
 /** The rows of one area (sign), or of none (Entity.Null: the Not linked view), in C#'s order. */
 export function buildingsOf(rows: readonly BuildingRow[] | null | undefined, sign: Entity | null | undefined): BuildingRow[] {
   const out: BuildingRow[] = [];

@@ -711,10 +711,17 @@ function run(srcDir) {
   // drag guard around it, the note.
   eq("T24.1 resortCountsVariant", [[5, 3], [1, 3], [5, 1], [1, 1], [0, 0], [1, 0], [0, 1]].map(([r, l]) => R.resortCountsVariant(r, l)),
     ["many", "runOne", "lodgeOne", "one", "many", "runOne", "lodgeOne"]);
-  eq("T24.2 resortListCounts: a sign's own lodges; Not linked adds its free lodges; null and negatives read 0",
-    [R.resortListCounts({ kind: 0, runs: 5, lodges: 3, freeLodges: 1 }), R.resortListCounts({ kind: 1, runs: 1, lodges: 0, freeLodges: 1 }),
+  // r33 (in-game, a562bbd3): the Not linked row read "0 trails · 2 lodges" with the binding's lodges 1 + freeLodges 1 (C# counts a free
+  // lodge in both: SkiResortAggregate Lodges++ and FreeLodges++) while the Buildings view listed 1. The row counts `lodges` only.
+  eq("T24.2 resortListCounts: the row's own lodges (Not linked's free ones are already in them); null and negatives read 0",
+    [R.resortListCounts({ kind: 0, runs: 5, lodges: 3, freeLodges: 1 }), R.resortListCounts({ kind: 1, runs: 0, lodges: 1, freeLodges: 1 }),
       R.resortListCounts(null), R.resortListCounts({ kind: 0, runs: -1, lodges: -1, freeLodges: 4 })],
-    [{ runs: 5, lodges: 3 }, { runs: 1, lodges: 1 }, { runs: 0, lodges: 0 }, { runs: 0, lodges: 0 }]);
+    [{ runs: 5, lodges: 3 }, { runs: 0, lodges: 1 }, { runs: 0, lodges: 0 }, { runs: 0, lodges: 0 }]);
+  {
+    // T24.2b the C# half: a free lodge is counted in the row's Lodges and again in FreeLodges (so the UI must not add them)
+    const agg = fs.readFileSync(path.resolve(__dirname, "..", "..", "SkiResortMod", "Systems", "SkiResortAggregate.cs"), "utf8");
+    eq("T24.2b C# SkiResortAggregate counts a free lodge in Lodges and FreeLodges", /a\.Lodges\+\+;\s*if \(d\.Free\)\s*a\.FreeLodges\+\+;/.test(agg), true);
+  }
   {
     // The name is a plain Button (FOCUS_DISABLED, drag guard) that opens AreaList, an overlay in the content (no Dropdown, no
     // Portal). Picking = selectResort(entrySign(r)). The caption (the list title) stays. r27 tooltip sweep: the how-to note is gone (no note).
@@ -1106,10 +1113,11 @@ function run(srcDir) {
   // back. A view's count is the English of every HUB_LOC / HUB_FMT entry its files name (each entry once per view); "tools" is every tool
   // prompt and notice of T34c. The limits are the r27 result plus about 3 %. A view that needs more text cuts elsewhere first; raising a
   // limit is a decision with its reason in this comment. r31: the Buildings view (r30) joins at its merged size, 245, plus 3 % (the
-  // r31 sweep cut MERGED_FOLD_TIP, LIFT_EDIT_TIP and RUN_PROPS_UNPAID and shortened the Buildings tooltips first). HUB_BUDGET_PRINT=1
+  // r31 sweep cut MERGED_FOLD_TIP, LIFT_EDIT_TIP and RUN_PROPS_UNPAID and shortened the Buildings tooltips first). r33: 253 -> 307 (+54) for
+  // BUILDINGS_TIP[TooFar] (53 characters, the reach a Not counted merged row lacked in game), 298 used plus 3 %. HUB_BUDGET_PRINT=1
   // prints every view's count.
   {
-    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, buildings: 253, money: 5200, history: 2250, build: 3100, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3100, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -1132,6 +1140,73 @@ function run(srcDir) {
     if (process.env.HUB_BUDGET_PRINT) console.log("T-budget used: " + JSON.stringify(used));
     eq("T-budget hub text per view within its budget (characters; view: used > budget)", [english.size > 1000,
       Object.keys(HUB_TEXT_BUDGET).filter((v) => !(used[v] > 0) || used[v] > HUB_TEXT_BUDGET[v]).map((v) => `${v}: ${used[v]} > ${HUB_TEXT_BUDGET[v]}`)], [true, []]);
+  }
+  // T-join (r33, in-game a562bbd3: "Off: no made snow, no upkeep To change how many stand ...") a hub function that joins strings with
+  // " " into one tooltip (RunPropControls / BuildDock featureTip) runs sentences together unless every part ends a sentence. The joined
+  // sets: every HUB_LOC entry named in a src/hub function body that calls .join(" ") (functions with no HUB_LOC entry, such as class name
+  // or SVG point joins, are not text). Each such entry's English ends in ".", "!" or "?". The check also names the sets it found, so a
+  // parse that finds none cannot pass.
+  {
+    const english = new Map();
+    for (const m of read(path.join("hub", "hubText.ts")).matchAll(/^\s*([A-Za-z0-9_]+): \["[^"]+", "((?:[^"\\]|\\.)*)"\]/gm)) if (!english.has(m[1])) english.set(m[1], m[2]);
+    const hubDir = path.join(srcDir, "hub");
+    const sets = [];
+    for (const f of fs.readdirSync(hubDir).filter((n) => /\.tsx?$/.test(n)).sort()) {
+      const src = fs.readFileSync(path.join(hubDir, f), "utf8");
+      for (const jm of src.matchAll(/\.join\(" "\)/g)) {
+        const start = Math.max(src.lastIndexOf("\nfunction ", jm.index), src.lastIndexOf("\nexport function ", jm.index));
+        const body = src.slice(start < 0 ? 0 : start, jm.index);
+        const keys = [...new Set([...body.matchAll(/\bHUB_LOC\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))];
+        if (keys.length > 0) sets.push({ at: f + ":" + (src.slice(0, jm.index).split("\n").length), keys });
+      }
+    }
+    const bad = [];
+    for (const s of sets) for (const k of s.keys) if (!/[.!?]$/.test(english.get(k) || "")) bad.push(`${s.at} ${k}: "${english.get(k)}"`);
+    eq("T-join every hub string joined with \" \" into one tooltip ends a sentence (found the RunPropControls and BuildDock sets; bad list)",
+      [sets.filter((s) => /^(RunPropControls|BuildDock)\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length, bad],
+      [2, []]);
+  }
+  // T-units (r33, in-game a562bbd3 on an imperial save: the status line read "within 800 m") the lodge reach is SLOPESIDE_M (C#
+  // SkiDayRules.SlopesideMaxM, also MergeRules' TooFar), shown through numArg(..., Unit.Length) in the player's unit: NEXT[Lodge] and
+  // BUILDINGS_TIP[TooFar] carry {DIST}, BuildStrip and BuildingsView fill it, NEXT_LINE1 has no lodge entry left.
+  {
+    const dayCs = fs.readFileSync(path.join(csDir, "Systems", "SkiDayRules.cs"), "utf8");
+    const mergeCs = fs.readFileSync(path.join(csDir, "Systems", "MergeRules.cs"), "utf8");
+    const hubTextSrc = read(path.join("hub", "hubText.ts")), strip = read(path.join("hub", "BuildStrip.tsx")), bldView = read(path.join("hub", "BuildingsView.tsx"));
+    const nextBlock = hubTextSrc.slice(hubTextSrc.indexOf("export const NEXT_LINE1"), hubTextSrc.indexOf("};", hubTextSrc.indexOf("export const NEXT_LINE1")));
+    eq("T-units.1 SLOPESIDE_M equals C# SkiDayRules.SlopesideMaxM, and MergeRules' TooFar is that reach",
+      [R.SLOPESIDE_M, new RegExp("SlopesideMaxM = " + R.SLOPESIDE_M + "f;").test(dayCs), /TooFar = 2,\s*\/\/ linked, but farther than SlopesideMaxM/.test(mergeCs)], [800, true, true]);
+    eq("T-units.2 the lodge hint and the too-far tooltip take {DIST} in the player's length unit; no lodge entry in NEXT_LINE1",
+      [/nextLodge: \["SkiResort\.Hub\.NEXT\[Lodge\]", "[^"]*\{DIST\}[^"]*"\]/.test(hubTextSrc), /\blodge:/.test(nextBlock),
+        strip.includes("<LocText entry={HUB_FMT.nextLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />"),
+        bldView.includes("entry={HUB_FMT.buildingsTipTooFar} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }}"),
+        /\{ "SkiResort\.Hub\.NEXT\[Lodge\]", "[^"]*\{DIST\}[^"]*" \}/.test(locale)],
+      [true, false, true, true, true]);
+  }
+  // TB.11 (r33, in-game: a Not counted row's hover showed only its name) buildingStateTip: Closed says why; a merged Not counted row says
+  // why (too far: the reach; another reason: its MERGE_STATE word); every other row adds nothing. MERGE_TOO_FAR is C#'s TooFar.
+  {
+    const K = BIND.BUILDING_KIND, ST = BIND.BUILDING_STATE;
+    const b = (kind, state, merge) => ({ sign: E(1), building: E(2), kind, item: "", number: 0, name: "", state, tier: -1, merge, monthly: 0 });
+    eq("TB.11 buildingStateTip and MERGE_TOO_FAR",
+      [BR.MERGE_TOO_FAR, BR.buildingStateTip(b(K.Merged, ST.NotCounted, 2)), BR.buildingStateTip(b(K.Merged, ST.NotCounted, 1)),
+        BR.buildingStateTip(b(K.Merged, ST.NotCounted, 3)), BR.buildingStateTip(b(K.Merged, ST.NotCounted, 6)), BR.buildingStateTip(b(K.Lodge, ST.Closed, -1)),
+        BR.buildingStateTip(b(K.Merged, ST.Closed, 4)), BR.buildingStateTip(b(K.Lodge, ST.Open, -1)), BR.buildingStateTip(b(K.Merged, ST.Open, 0)),
+        BR.buildingStateTip(b(K.Patrol, ST.Off, -1)), BR.buildingStateTip(b(K.Depot, ST.Destroyed, -1)), BR.buildingStateTip(b(K.Lodge, 9, -1))],
+      [2, "tooFar", "reason", "reason", "reason", "closed", "closed", null, null, null, null, null]);
+    const bldView = read(path.join("hub", "BuildingsView.tsx"));
+    eq("TB.12 the Buildings row tooltip draws every buildingStateTip case",
+      [bldView.includes('why === "closed" && t(HUB_LOC.buildingsTipClosed)'), bldView.includes('why === "tooFar" && <LocText'),
+        bldView.includes('const reason = why === "reason" ? MERGE_STATE[r.merge] : undefined;'), bldView.includes("!!reason && t(reason)")], [true, true, true, true]);
+  }
+  // T24.4 (r33) AreaNameButton keeps its Tip in every state (`off` while the list is open or the area is linked): a Tip that came and went
+  // remounted the button when the area list opened in the Not linked view. Tip passes `off` as the cs2/ui Tooltip's `disabled`.
+  {
+    const header = read(path.join("hub", "HubHeader.tsx")), partsSrc = read(path.join("hub", "parts.tsx"));
+    const btn = header.slice(header.indexOf("function AreaNameButton"), header.indexOf("\n}\n", header.indexOf("function AreaNameButton")));
+    eq("T24.4 AreaNameButton: one Tip in every state (off, never an undefined tip); Tip hands off to Tooltip disabled",
+      [btn.includes("<Tip tip={<TipLines lines={[t(HUB_LOC.unlinkedHint)]} />} off={open || !unlinked}>"), /tip=\{[^}]*\? undefined/.test(btn),
+        (partsSrc.match(/disabled=\{off \|\| undefined\}/g) || []).length], [true, false, 2]);
   }
   // T43 (DECISIONS 677) the Guests view's lodge skier-room table equals C# SkiCatalog.Lodges Capacity per tier, and SKI_DAYS_TIP[Lodges]
   // states the powder boost of SkiDayRules (PowderCapacityBoost 0.25 = "25 %").

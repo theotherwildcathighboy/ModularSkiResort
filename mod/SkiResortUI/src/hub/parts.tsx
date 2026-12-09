@@ -174,11 +174,13 @@ export function Glyph({ src, className }: { src: string; className?: string }): 
  */
 /** A tooltip. `up` (hubui round 2): the balloon opens above its control, used by the build strip's tools so it does not cover the strip's
  *  tiles and status line, the things the player reads next. */
-export function Tip({ tip, children, up }: { tip?: ReactNode; children: JSX.Element; up?: boolean }): JSX.Element {
+/** r33: `off` keeps the Tooltip around the child with its balloon disabled (cs2/ui Tooltip `disabled`). A control whose tip comes and goes
+ *  passes the tip always and `off` instead: dropping the wrapper would remount the child (AreaNameButton when the area list opens). */
+export function Tip({ tip, children, up, off }: { tip?: ReactNode; children: JSX.Element; up?: boolean; off?: boolean }): JSX.Element {
   if (tip === undefined || tip === null || tip === "" || tip === false) return children;
   const keyRows = iconKeyOf(tip);
   const body = keyRows.length ? <div className={styles.tipStack}>{tip}<IconKey rows={keyRows} /></div> : tip;
-  return up ? <Tooltip tooltip={body} direction="up">{children}</Tooltip> : <Tooltip tooltip={body}>{children}</Tooltip>;
+  return up ? <Tooltip tooltip={body} direction="up" disabled={off || undefined}>{children}</Tooltip> : <Tooltip tooltip={body} disabled={off || undefined}>{children}</Tooltip>;
 }
 
 /** One tooltip line: a plain text, ONE element (a <LocText>: one text node), or a label (a string or ONE <LocText>) with a value */
