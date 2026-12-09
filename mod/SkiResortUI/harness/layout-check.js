@@ -417,10 +417,20 @@
     }
     // Overlays (on the Attraction view): the ski-area list and the +N popover.
     tiles()[0].click(); await settle();
-    const nameBtn = q(cls("areaName"));
-    if (nameBtn) { nameBtn.click(); await settle(); rec(0, "area list open", measure()); nameBtn.click(); await settle(); }
-    const more = q(cls("problemMoreButton"));
-    if (more) { more.click(); await settle(); rec(0, "problems popover open", measure()); more.click(); await settle(); }
+    // r31: each click finds its button again. The Not linked name button is a new element once the list is open (its Tip drops the
+    // hint), so a click on the old one was lost: the list stayed open and leaked into every later scenario (it toggled each pass).
+    // An overlay still open after its second click fails here, where it happens.
+    const overlayOpen = () => !!q(cls("overlayCard"), panel());
+    if (q(cls("areaName"))) {
+      q(cls("areaName")).click(); await settle(); rec(0, "area list open", measure());
+      if (q(cls("areaName"))) { q(cls("areaName")).click(); await settle(); }
+      if (overlayOpen()) fail("the area list stayed open after a second click on the area name");
+    }
+    if (q(cls("problemMoreButton"))) {
+      q(cls("problemMoreButton")).click(); await settle(); rec(0, "problems popover open", measure());
+      if (q(cls("problemMoreButton"))) { q(cls("problemMoreButton")).click(); await settle(); }
+      if (overlayOpen()) fail("the problems popover stayed open after a second click on its button");
+    }
     // r25 hubbuild: the build half's families. The footer must not change the content's fit; the family grid and the row under it stay
     // in place across families (2026-11-07: tabs moved them once); every family draws one tile width, one slot count and one footer height
     // (T246); a running tool's dock has the tile row's height (T114: the views never re-page when a tool starts).
