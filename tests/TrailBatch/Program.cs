@@ -82,6 +82,7 @@ namespace TrailBatch
             DerivedTests();   // T355b
             ParkTests();   // T355c
             ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
+            SchemeColorTests();   // r37: the trail tool paints in the shown grading scheme (SchemeColors.cs)
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)
@@ -317,6 +318,24 @@ namespace TrailBatch
             Check(n3 == 1f && g3 == 1f, "TB-14c", "all above");
             TrailRules.SnowShares(null, h, 900f, 850f, out float n4, out _);
             Check(n4 == 0f, "TB-14d", "no shape -> 0");
+
+            // TB-14e r37 (in game: "snowmaking on 100 %" with the dock's Snow guns box unchecked): the tooltip's snow line names the guns share
+            // only for a trail built with snowmaking (the box sets FlagSnowmaking on a groomed trail, SkiResortHubUISystem.ApplyDrawToTool)
+            byte g = TrailRules.TrailGroomed;
+            Check(TrailRules.SnowLineKey(g, TrailRules.FlagSnowmaking) == "SNOW" && TrailRules.SnowLineKey(g, TrailRules.FlagSnowmaking | TrailRules.FlagLights) == "SNOW" &&
+                  TrailRules.SnowLineKey(g, 0) == "SNOW_NO_GUNS" && TrailRules.SnowLineKey(g, TrailRules.FlagLights) == "SNOW_NO_GUNS" &&
+                  TrailRules.SnowLineKey(TrailRules.TrailNatural, TrailRules.FlagSnowmaking) == "SNOW_NO_GUNS", "TB-14e",
+                  "the snow line names snowmaking for a trail built without it, or drops it for one built with it");
+            // TB-14f both keys exist, the guns share only in SNOW, and the tooltip picks the key by SnowLineKey with the readout's kind and flags
+            string root = FindRepoRoot();
+            string loc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "LocaleEN.cs"));
+            string tip = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailTooltipSystem.cs"));
+            System.Text.RegularExpressions.Match withGuns = System.Text.RegularExpressions.Regex.Match(loc, @"""SkiResort\.Trail\.SNOW"", ""([^""]*)""");
+            System.Text.RegularExpressions.Match noGuns = System.Text.RegularExpressions.Regex.Match(loc, @"""SkiResort\.Trail\.SNOW_NO_GUNS"", ""([^""]*)""");
+            Check(withGuns.Success && withGuns.Groups[1].Value.Contains("{GUNS}") && noGuns.Success && !noGuns.Groups[1].Value.Contains("{GUNS}") &&
+                  noGuns.Groups[1].Value.Contains("{NAT}"), "TB-14f", "LocaleEN lacks SkiResort.Trail.SNOW with {GUNS} or SNOW_NO_GUNS without it");
+            Check(tip.Contains("Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags)") && !tip.Contains("Prefix + \"SNOW\""), "TB-14f",
+                  "TrailTooltipSystem does not pick the snow line by TrailRules.SnowLineKey(live.Kind, live.Flags)");
         }
 
         // TB-15/16: PolylineSpine

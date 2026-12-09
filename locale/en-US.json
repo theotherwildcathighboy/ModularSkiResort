@@ -513,6 +513,7 @@
   "SkiResort.Trail.FEE": "Trail fee (one-time)",
   "SkiResort.Trail.SKIERS": "Room for {N} skiers a day",
   "SkiResort.Trail.SNOW": "Winter snow: natural on {NAT} of its length, snowmaking on {GUNS}",
+  "SkiResort.Trail.SNOW_NO_GUNS": "Winter snow: natural on {NAT} of its length, no snowmaking",
   "SkiResort.Trail.TOO_SHORT": "Too short: a trail is at least {MIN} long",
   "SkiResort.Trail.NO_MONEY": "The city cannot pay this fee",
   "SkiResort.Trail.NO_SIGN": "No Welcome Sign within {RADIUS}: this trail will not count",

@@ -859,7 +859,8 @@ export interface QuickRunsSheetRow {
   overLimitCapDeg: number;
 }
 
-/** The plan sheet and the lift build queue (contract 41). Empty and zero while the sheet is empty. */
+/** The plan sheet and the lift build queue (contract 41). Empty and zero while the sheet is empty, and (r37) while the hub shows another area
+ *  than the sheet's with the planner closed and the queue idle (C# HubRules.PlanSheetShown). */
 export interface QuickRunsSheet {
   rows: QuickRunsSheetRow[];
   /** The queue is on (a lift in flight or lifts waiting). */

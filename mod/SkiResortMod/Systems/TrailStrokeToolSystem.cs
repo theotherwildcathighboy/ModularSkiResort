@@ -75,6 +75,10 @@ namespace SkiResortMod.Systems
             public bool CanPay, HasGate;
             public float NaturalShare = float.NaN, GunsShare = float.NaN;
             public string Refusal;
+            /// <summary>r37: the kind and flags this readout was computed with (the fee, the skiers, the snow line). A dock change while
+            /// drawing recomputes it (LiveStale).</summary>
+            public byte Kind;
+            public int Flags;
         }
 
         private sealed class Drawn
@@ -95,6 +99,7 @@ namespace SkiResortMod.Systems
         private Mode m_Mode;
         private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
         private int m_RawAtLive = -1, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
+        private bool m_DrawnEu;   // r37: the grading scheme m_Drawn was colored in
         private float3 m_Hit;
         private bool m_HasCursor;
         private float2 m_Cursor;
@@ -411,7 +416,7 @@ namespace SkiResortMod.Systems
                             TrailRules.AddSegment(m_Raw, hadCursor ? last : m_Cursor, m_Cursor, m_WidthM);
                             EndSnap = TrailEditRules.SnapEnd(m_Cursor, m_LiftBottoms, m_Shapes, -1);
                         }
-                        if (m_Raw.Count != m_RawAtLive && m_Frame % LiveEveryFrames == 0)
+                        if ((m_Raw.Count != m_RawAtLive || LiveStale) && m_Frame % LiveEveryFrames == 0)
                             Recompute();
                     }
                     else
@@ -496,6 +501,9 @@ namespace SkiResortMod.Systems
             m_Trails.RequestCreate(shape, Kind, Flags, src);   // a null shape is refused there (REFUSE_SHORT)
         }
 
+        /// <summary>r37: the dock changed the kind or flags since the live readout.</summary>
+        private bool LiveStale => Current != null && (Current.Kind != Kind || Current.Flags != Flags);
+
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn).</summary>
         private void Recompute()
         {
@@ -506,7 +514,7 @@ namespace SkiResortMod.Systems
                 Current = null;
                 return;
             }
-            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape) };
+            var live = new Live { Shape = shape, Refusal = TrailRules.Refusal(shape), Kind = Kind, Flags = Flags };
             Func<float2, float> height = Height();
             live.Profile = TrailRules.Profile(shape, height);
             live.Fee = TrailRules.Fee(Kind, Flags, live.Profile.AreaM2);
@@ -791,7 +799,7 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            if (m_DrawnVersion != m_Trails.Version || m_Frame - m_DrawnFrame >= RedrawEveryFrames)
+            if (m_DrawnVersion != m_Trails.Version || m_Frame - m_DrawnFrame >= RedrawEveryFrames || m_DrawnEu != SkiRunDrawFeedbackSystem.EuNow)
                 BuildDrawn(ref hd);
             var edge = new UnityEngine.Color(1f, 1f, 1f, 0.45f);
             var edgeHover = new UnityEngine.Color(1f, 0.35f, 0.25f, 0.95f);
@@ -911,10 +919,10 @@ namespace SkiResortMod.Systems
         {
             m_DrawnVersion = m_Trails.Version;
             m_DrawnFrame = m_Frame;
+            bool eu = m_DrawnEu = SkiRunDrawFeedbackSystem.EuNow;   // r37: the stretches in the shown grading scheme (SchemeColor)
             m_Drawn.Clear();
             BuildDrawnBowls(ref hd);
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();
-            UnityEngine.Color[] colors = SkiRunDrawFeedbackSystem.BandColors;
             for (int t = 0; t < trails.Count; t++)
             {
                 if (trails[t].Trail.m_Kind == TrailRules.TrailBowl)
@@ -938,7 +946,7 @@ namespace SkiResortMod.Systems
                     {
                         float run = math.distance(d.Spine[i - 1].xz, d.Spine[i].xz);
                         float grade = run > 0.5f ? math.abs(d.Spine[i - 1].y - d.Spine[i].y) / run : 0f;
-                        UnityEngine.Color c = colors[(int)SkiSlopeClassifier.BandOf(grade)];
+                        UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                         c.a = 0.9f;
                         d.Colors[i] = c;
                     }
@@ -952,14 +960,14 @@ namespace SkiResortMod.Systems
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
             var edge = new UnityEngine.Color(1f, 1f, 1f, 0.6f);
-            UnityEngine.Color[] colors = SkiRunDrawFeedbackSystem.BandColors;
+            bool eu = SkiRunDrawFeedbackSystem.EuNow;
             for (int i = 1; i < s.Count; i++)
             {
                 float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);
                 float3 b = RunAreaEmit.Ground(ref hd, s.Pos[i]);
                 float run = math.distance(a.xz, b.xz);
                 float grade = run > 0.5f ? math.abs(a.y - b.y) / run : 0f;
-                UnityEngine.Color c = colors[(int)SkiSlopeClassifier.BandOf(grade)];
+                UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)SkiSlopeClassifier.BandOf(grade), grade, eu);
                 c.a = alpha;
                 buffer.DrawLine(c, c, 0f, projected, new Line3.Segment(a, b), 3f, round);
                 float2 tan = SpineMath.Tangent(s.Pos[i - 1], s.Pos[i]);
@@ -979,7 +987,7 @@ namespace SkiResortMod.Systems
                 return;
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            UnityEngine.Color c = SkiRunDrawFeedbackSystem.BandColors[(int)p.Band];
+            UnityEngine.Color c = SkiRunDrawFeedbackSystem.SchemeColor((byte)p.Band, p.MaxGrade, SkiRunDrawFeedbackSystem.EuNow);
             c.a = 1f;
             var rim = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
             float[] arc = TrailRules.Arc(s.Pos);

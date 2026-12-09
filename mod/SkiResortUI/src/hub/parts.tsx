@@ -20,7 +20,7 @@ import { displayUnits$, gradeScheme$ } from "../bindings";
 import type { LocEntry } from "../l10n";
 import { GLYPH_INFO, moneyShort, moneySign, unitNbsp } from "./hubRules";
 import { EU_TEXT, HUB_FMT } from "./hubText";
-import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
+import { areaHa, bandShape, euClassShape, imperialMiles, imperialYards, isEuropean, labelMeters, schemeEntry, slopeValue, speed, unitSettingsFor, unpackUnits } from "./units";
 import type { DisplayUnits } from "./units";
 import { IconKey, iconKeyOf } from "./iconKey";
 import styles from "./hub.module.scss";
@@ -364,6 +364,12 @@ export function BandMarker({ band, gradePct, euClass }: {
 export function numArg(value: number, unit: Unit, signed?: boolean, minusIsUnknown = true): JSX.Element | string {
   if (typeof value !== "number" || !Number.isFinite(value) || (minusIsUnknown && value < 0 && !signed)) return "–";
   return <UnitNumber value={value} unit={unit} signed={!!signed && value !== 0} />;
+}
+
+/** r37: a planner length or height in meters as a <LocText> argument, rounded as the planner's map labels round it (units.ts labelMeters):
+ *  never a whole-meter value converted to feet. `imperial`: useUnits().lengthImperial. */
+export function meterArg(m: number, unit: Unit.Length | Unit.Height, imperial: boolean): JSX.Element | string {
+  return numArg(labelMeters(m, imperial), unit);
 }
 
 /** A percent grade (25 = 25 %) as the shown slope, a value or a <LocText> argument: degrees with one decimal (Unit.Angle), or whole

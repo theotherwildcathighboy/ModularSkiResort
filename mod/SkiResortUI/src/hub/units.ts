@@ -44,6 +44,15 @@ export function imperialYards(m: number, imperial: boolean): number {
   return Math.sign(m) * Math.round(Math.abs(m) / METERS_PER_YARD);
 }
 
+/** r37: the meters a planner length or height hands the formatter, so the hub row shows what the planner's map label writes (C#
+ *  DisplayUnits.LengthText / HeightText). Imperial converts the raw meters: rounding to whole meters first moved a 214.3 m rise from
+ *  703 ft (the label) to 702 ft (the row). Metric rounds to whole meters under 1 km, as C# writes them (vanilla's Unit.Length keeps one
+ *  decimal under 100 m). Not finite stays as is (numArg shows "–"). */
+export function labelMeters(m: number, imperial: boolean): number {
+  if (!Number.isFinite(m) || imperial || Math.abs(m) >= 1000) return m;
+  return Math.sign(m) * Math.round(Math.abs(m));
+}
+
 /** The key suffix of a European text variant. */
 export const EU_SUFFIX = "@EU";
 

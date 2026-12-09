@@ -617,6 +617,9 @@ namespace SkiResortMod.Systems
         public bool Demand;
 
         public int ResortsRevision { get; private set; }
+
+        /// <summary>r37: the signs by position, as this pass resolved every lift's area (the hub's plan sheet area, HubRules.PlanSheetShown).</summary>
+        internal SkiResortIndex SignIndex => m_Index;
         public int ResortLiveRevision { get; private set; }
         public int RunsRevision { get; private set; }
         public int RunLiveRevision { get; private set; }

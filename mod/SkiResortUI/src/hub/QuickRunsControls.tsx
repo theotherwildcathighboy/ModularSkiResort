@@ -39,7 +39,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
-import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, numArg, slopeArg, useUnits } from "./parts";
+import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, meterArg, numArg, slopeArg, useUnits } from "./parts";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
@@ -292,9 +292,10 @@ function verdictText(key: string, t: Translate): string {
 function LiftPlanRow({ l, pod, t, wait }: { l: QuickRunsLift; pod: QuickRunsPod | undefined; t: Translate; wait: boolean }): JSX.Element {
   const type = LIFT_TYPE[l.typeKey];
   const id = l.origin === 1 ? t(HUB_LOC.quickLiftIdPinned) : "P" + String(l.ordinal);
+  const imperial = useUnits().lengthImperial;   // r37: the map label's rounding (meterArg), never feet of a rounded meter
   const first = (
     <LocText entry={HUB_FMT.quickLiftLine} args={{
-      ID: id, TYPE: type ? t(type) : l.typeKey, LENGTH: numArg(Math.round(l.lengthM), Unit.Length), RISE: numArg(Math.round(l.riseM), Unit.Height),
+      ID: id, TYPE: type ? t(type) : l.typeKey, LENGTH: meterArg(l.lengthM, Unit.Length, imperial), RISE: meterArg(l.riseM, Unit.Height, imperial),
     }} />
   );
   const second = (
@@ -472,18 +473,19 @@ function SheetRow({ r, t, blocked }: { r: QuickRunsSheetRow; t: Translate; block
   const type = LIFT_TYPE[r.typeKey];
   const state = sheetState(r, t);
   const canBuild = r.state !== "Built" && !r.step;
+  const imperial = useUnits().lengthImperial;   // r37: as LiftPlanRow
   const sub = <div className={cx(styles.planRowSub, state.warn && styles.warnText)}>{state.text}</div>;
   /* A flagged built line says where its tower stands (one text node: a <LocText>) */
   const flagTip = r.state === "Built" && r.overLimitTowers > 0 && !r.step
-    ? <TipLines lines={[<LocText entry={HUB_FMT.quickLiftFlagTip} args={{ TOWER: numArg(r.overLimitTower, Unit.Integer), ALONG: numArg(Math.round(r.overLimitAlongM), Unit.Length) }} />]} />
+    ? <TipLines lines={[<LocText entry={HUB_FMT.quickLiftFlagTip} args={{ TOWER: numArg(r.overLimitTower, Unit.Integer), ALONG: meterArg(r.overLimitAlongM, Unit.Length, imperial) }} />]} />
     : undefined;
   return (
     <div className={cx(styles.sheetRow, !r.on && r.state !== "Built" && styles.planRowOff)}>
       <div className={styles.planRowText}>
         <div>
           <LocText entry={HUB_FMT.quickSheetLine} args={{
-            ID: r.name, TYPE: type ? t(type) : r.typeKey, LENGTH: numArg(Math.round(r.lengthM), Unit.Length),
-            RISE: numArg(Math.round(r.riseM), Unit.Height), COST: numArg(r.cost, Unit.Money),
+            ID: r.name, TYPE: type ? t(type) : r.typeKey, LENGTH: meterArg(r.lengthM, Unit.Length, imperial),
+            RISE: meterArg(r.riseM, Unit.Height, imperial), COST: numArg(r.cost, Unit.Money),
           }} />
         </div>
         {flagTip ? <Tip tip={flagTip}>{sub}</Tip> : sub}

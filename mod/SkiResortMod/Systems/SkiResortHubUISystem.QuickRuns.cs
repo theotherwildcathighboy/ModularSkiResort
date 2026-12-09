@@ -105,6 +105,8 @@ namespace SkiResortMod.Systems
         private int m_QuickRunsKey = int.MinValue;
         private int m_LiftsSheetRev = -1, m_LiftsQueueRev = -1;
         private bool m_LiftsNotice;
+        private bool m_LiftsSheetShown = true;                         // r37: the sheet shows on the shown area (PlanSheetShownNow)
+        private readonly List<Unity.Mathematics.float2> m_SheetSpots = new List<Unity.Mathematics.float2>();
         private bool m_QuickRunsWasActive;
 
         private void OnQuickRunsToggle() => Trigger("quickRunsToggle", new Request { Kind = RequestKind.QuickRunsToggle });
@@ -174,8 +176,11 @@ namespace SkiResortMod.Systems
             ResortLiftBuildSystem lb = LiftBuildSys();
             int sheetRev = lb != null ? lb.Sheet.Revision : -1, queueRev = lb != null ? lb.QueueRevision : -1;
             bool notice = lb != null && lb.Notice != null;
-            if (!resubscribed && key == m_QuickRunsKey && sheetRev == m_LiftsSheetRev && queueRev == m_LiftsQueueRev && notice == m_LiftsNotice)
+            bool shown = PlanSheetShownNow(t.IsActive, lb);   // r37: a change of the shown area or of the sheet's area pushes too
+            if (!resubscribed && key == m_QuickRunsKey && sheetRev == m_LiftsSheetRev && queueRev == m_LiftsQueueRev && notice == m_LiftsNotice &&
+                shown == m_LiftsSheetShown)
                 return;
+            m_LiftsSheetShown = shown;
             m_QuickRunsKey = key;
             m_LiftsSheetRev = sheetRev;
             m_LiftsQueueRev = queueRev;
@@ -459,7 +464,10 @@ namespace SkiResortMod.Systems
             writer.TypeEnd();
             // Contract 41: the plan sheet and the lift queue (the rows come from the sheet, not from the preview; same function as the state, rule R2)
             ResortLiftBuildSystem lb = LiftBuildSys();
-            ResortPlanSheet sheet = lb?.Sheet;
+            // r37: the sheet of another area is written as the empty sheet (HubRules.PlanSheetShown), so the Lifts and Runs views of the
+            // shown area do not list it
+            bool sheetShown = PlanSheetShownNow(active, lb);
+            ResortPlanSheet sheet = sheetShown ? lb?.Sheet : null;
             int n = sheet != null ? sheet.Count : 0;
             ResortPlan sheetPlan = t.Result?.Resort;   // the plan the rows came from, while the tool still holds it (FindPlanLift)
             writer.PropertyName("sheet");
@@ -543,9 +551,24 @@ namespace SkiResortMod.Systems
             writer.PropertyName("cost");
             writer.Write(sheet != null ? (int)System.Math.Min(sheet.CostToBuild(), int.MaxValue) : 0);
             writer.PropertyName("notice");
-            writer.Write(lb?.Notice ?? "");
+            writer.Write(sheetShown ? lb?.Notice ?? "" : "");
             writer.TypeEnd();
             writer.TypeEnd();
+        }
+
+        /// <summary>r37: the plan sheet shows on the hub's shown area (HubRules.PlanSheetShown): the sheet's area is the sign most of its
+        /// lifts' base spots resolve to (the stats pass's sign index and tether, as a built lift's area). An empty sheet shows (nothing to hide).</summary>
+        private bool PlanSheetShownNow(bool plannerActive, ResortLiftBuildSystem lb)
+        {
+            ResortPlanSheet sheet = lb?.Sheet;
+            if (sheet == null || sheet.Count == 0 || m_Stats == null)
+                return true;
+            m_SheetSpots.Clear();
+            for (int i = 0; i < sheet.Count; i++)
+                m_SheetSpots.Add(sheet.Rows[i].Bottom.xz);
+            EntityRef area = m_Stats.SignIndex.TryResolveMost(m_SheetSpots, SkiRunOwnershipSystem.TetherMeters, out EntityRef a) ? a : EntityRef.Null;
+            EntityRef shownArea = new EntityRef(m_SelectedResort.Index, m_SelectedResort.Version);
+            return HubRules.PlanSheetShown(plannerActive, lb.QueueRunning, area, shownArea);
         }
 
         private static readonly string[] s_SheetStateNames = System.Enum.GetNames(typeof(SheetLiftState));

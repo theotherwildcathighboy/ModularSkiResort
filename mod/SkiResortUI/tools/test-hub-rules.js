@@ -1282,6 +1282,33 @@ function run(srcDir) {
         scan.includes("if (PlanGeometry.SnapshotTooLarge(w, d))") && scan.includes("m_SnapTooLarge ? AutoPlanStatus.TooLarge : AutoPlanStatus.BadInput"),
         /QUICK_STATUS\[TooNarrow\]/.test(locale) || /QUICK_STATUS\[TooNarrow\]/.test(hubText6) || /^\s*TooNarrow\b/m.test(contract)],
       [true, true, true, false]);
+    // T-units.7 (r37, in-game 2026-12-09) the planner's map label read 703 ft / 637 ft where the hub row read 702 ft / 636 ft (metric 214 m /
+    // 194 m both): the row rounded to whole meters, then converted. Both now convert the raw meters (C# DisplayUnits.HeightText /
+    // LengthText; hub meterArg -> units.ts labelMeters -> vanilla Unit.Height: toFixed(0) of 3.28084 m). The sweep replays both roundings on
+    // float32 meters (the binding writes C# floats). C# converts in double with vanilla's factor (DisplayUnits.FeetPerMeterExact /
+    // MetersPerYardExact); the yards path (units.ts imperialYards) is swept the same way. Both must agree everywhere; the old row path must not.
+    const f32 = Math.fround, whole = (v) => Math.sign(v) * Math.round(Math.abs(v));
+    const csFeet = (m) => whole(f32(m) * 3.28084), csYards = (m) => whole(f32(m) / 0.9144);
+    const vanillaFeet = (m) => Number((3.28084 * m).toFixed(0));
+    const hubFeet = (m) => vanillaFeet(U.labelMeters(f32(m), true)), oldFeet = (m) => vanillaFeet(Math.round(f32(m)));
+    let csDiff = 0, oldDiff = 0, ydDiff = 0;
+    for (let i = 0; i <= 15000; i++) {
+      const m = i * 0.1 + 0.03;
+      if (hubFeet(m) !== csFeet(m)) csDiff++;
+      if (oldFeet(m) !== csFeet(m)) oldDiff++;
+      if (m < 457.2 && U.imperialYards(U.labelMeters(f32(m), true), true) !== csYards(m)) ydDiff++;
+    }
+    const qrc = read(path.join("hub", "QuickRunsControls.tsx")), du = cs("DisplayUnits.cs");
+    eq("T-units.7 planner rows round lengths and heights as the map labels do: labelMeters cases, the field case, a 0..1500 m sweep, the render sites",
+      [[U.labelMeters(214.3, true), U.labelMeters(214.3, false), U.labelMeters(65.44, false), U.labelMeters(-2.5, false), U.labelMeters(1234.5, false),
+        Number.isNaN(U.labelMeters(NaN, false))],
+        [hubFeet(214.3), csFeet(214.3), oldFeet(214.3), hubFeet(194.2), csFeet(194.2), oldFeet(194.2)], csDiff, ydDiff, oldDiff > 1000,
+        du.includes("long v = imperial ? WholeD(m * FeetPerMeterExact) : Whole(m);") && du.includes("WholeD(m / MetersPerYardExact)") &&
+          du.includes("public const double FeetPerMeterExact = 3.28084, MetersPerYardExact = 0.9144;"),
+        /numArg\(Math\.round\([^)]*\), Unit\.(Length|Height)\)/.test(qrc.replace("numArg(Math.round(q.treeLine), Unit.Length)", "")),
+        (qrc.match(/RISE: meterArg\([lr]\.riseM, Unit\.Height, imperial\)/g) || []).length,
+        (qrc.match(/LENGTH: meterArg\([lr]\.lengthM, Unit\.Length, imperial\)/g) || []).length],
+      [[214.3, 214, 65, -3, 1234.5, true], [703, 703, 702, 637, 637, 636], 0, 0, true, true, false, 2, 2]);
   }
   // TB.11 (r33, in-game: a Not counted row's hover showed only its name) buildingStateTip: Closed says why; a merged Not counted row says
   // why (too far: the reach; another reason: its MERGE_STATE word); every other row adds nothing. MERGE_TOO_FAR is C#'s TooFar.

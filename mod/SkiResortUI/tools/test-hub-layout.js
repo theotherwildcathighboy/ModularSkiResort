@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1146,6 +1146,12 @@ const R36 = [
   ["r36-03-header-not-linked-tip-1080", 1080, { scenario: ASH + ", Not linked shown", view: 0, hoverSel: '.h-panel [class*="sr-areaNameText_"]' }],
   ["r36-04-planner-too-large-imperial-1080", 1080, { scenario: ASH + ", planner region too large, imperial", view: 1, tab: "runs" }],
 ];
+// r37 shootfixes: the planner's plan rows and sheet rows in imperial with the field's rises (214.3 m, 194.2 m): 703 ft and 637 ft, as the
+// planner's map labels write them (it read 702 / 636 ft). `--list=r37` picks this list.
+const R37 = [
+  ["r37-01-planner-plan-rows-imperial-1080", 1080, { scenario: "Resort Planner plan, imperial field rises, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
+  ["r37-02-planner-sheet-built-imperial-1080", 1080, { scenario: "Resort Planner lifts, all built, imperial field rises, Ash Flat (runs, lifts, problems)", view: 1, tab: "runs" }],
+];
 const R34_IMP = ASH + ", imperial";
 const R34 = [
   ["r34-01-tile-patrol-tip-imperial-1080", 1080, { scenario: R34_IMP, view: 0, tab: "safety", hover: "Patrol hut" }],
@@ -1460,6 +1466,7 @@ async function main() {
     // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
+    if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),

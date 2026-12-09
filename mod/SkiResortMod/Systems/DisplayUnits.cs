@@ -129,6 +129,12 @@ namespace SkiResortMod.Systems
         // Imperial lengths show whole yards under 500 yd and miles with one decimal from 500 yd (T215). Vanilla's "length" switches at
         // 1,609 m (one mile), so the mod formats 457.2-1,609 m itself (DisplayText.Length, hub units.ts IMPERIAL_MILES_FROM_M).
         public const float ImperialMilesFromM = 457.2f;   // 500 x 0.9144
+        // r37: the text formatters convert feet and yards in double with vanilla's factors (index.js toFeet: 3.28084 * m), as the hub's
+        // formatter does on the same meters. The planner's map label read 703 ft where the hub row read 702 ft (test-hub-rules T-units.7).
+        public const double FeetPerMeterExact = 3.28084, MetersPerYardExact = 0.9144;
+
+        /// <summary>A whole number for display from a double, half away from zero (0 when not finite).</summary>
+        public static long WholeD(double v) => double.IsNaN(v) || double.IsInfinity(v) ? 0 : (long)Math.Round(v, MidpointRounding.AwayFromZero);
 
         /// <summary>True when an imperial length of <paramref name="m"/> meters shows in miles (500 yd and up). NaN gives false.</summary>
         public static bool ShowsMiles(float m) => Math.Abs(m) >= ImperialMilesFromM;
@@ -184,7 +190,7 @@ namespace SkiResortMod.Systems
             if (float.IsNaN(m) || float.IsInfinity(m))
                 return "–";
             if (imperial)
-                return !ShowsMiles(m) ? Whole(m / MetersPerYard).ToString("#,0", inv) + " yd" : (m / MetersPerMile).ToString("#,0.0", inv) + " mi";
+                return !ShowsMiles(m) ? WholeD(m / MetersPerYardExact).ToString("#,0", inv) + " yd" : (m / MetersPerMile).ToString("#,0.0", inv) + " mi";
             return Math.Abs(m) < 1000f ? Whole(m).ToString("#,0", inv) + " m" : (m / 1000.0).ToString("#,0.0", inv) + " km";
         }
 
@@ -207,7 +213,7 @@ namespace SkiResortMod.Systems
         /// <summary>A height as text for a 3D label: "350 m", or "1,148 ft" when imperial (whole, thousands separated, invariant).</summary>
         public static string HeightText(float m, bool imperial)
         {
-            int v = Whole(imperial ? m * FeetPerMeter : m);
+            long v = imperial ? WholeD(m * FeetPerMeterExact) : Whole(m);
             return v.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture) + (imperial ? " ft" : " m");
         }
 
