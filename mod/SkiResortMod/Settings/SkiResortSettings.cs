@@ -408,18 +408,18 @@ namespace SkiResortMod.Settings
         // Runs: read live every frame by the consuming systems, so a change takes effect at once
 
         /// <summary>Bind a run to its Ski Area Welcome Sign the frame it is drawn (and waiting runs the frame a sign is placed), paused or
-        /// not (SkiRunBindTriggerSystem). Off = binding only by the 64-sim-frame sweep, which never runs while paused.</summary>
-        [SettingsUISection(SectionMain, GroupRuns)]
+        /// not (SkiRunBindTriggerSystem). Off = binding only by the 64-sim-frame sweep, which never runs while paused. Hidden in 1.1 (dead: the trail tool never reads it). Kept so an options file loads. Never rename.</summary>
+        [SettingsUIHidden]
         public bool EnableBindOnDraw { get; set; }
 
         /// <summary>Slope heat-map overlay and grade tooltip while drawing or editing a run with the area tool (SkiRunDrawFeedbackSystem +
         /// SkiRunTooltipSystem).</summary>
-        [SettingsUISection(SectionMain, GroupRuns)]
+        [SettingsUIHidden]
         public bool ShowRunGradeWhileDrawing { get; set; }
 
         /// <summary>Terrain contour lines on while a run prefab is selected in the area tool, restored afterwards
         /// (SkiRunContourSystem).</summary>
-        [SettingsUISection(SectionMain, GroupRuns)]
+        [SettingsUIHidden]
         public bool ContourLinesWhileDrawingRuns { get; set; }
 
         /// <summary>While the area tool holds one of our run prefabs or the object tool places the Ski Area Welcome Sign, draw the winter

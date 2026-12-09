@@ -372,40 +372,8 @@ namespace SkiResortMod.Settings
                     "the trail has 91 cm (3 ft) of snow. Higher means a longer season and a bigger snowmaking bill. " +
                     "Default 3.3 °C (6 °F): guns run in air up to 3.3 °C (38 °F)."
                 },
-                // --- Runs (bind on draw + drawing feedback) ---
+                // --- Runs ---
                 { m_Setting.GetOptionGroupLocaleID(SkiResortSettings.GroupRuns), "Trails" },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.EnableBindOnDraw)),
-                    "Link trails the moment they are drawn"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableBindOnDraw)),
-                    "When enabled, a trail drawn within the ski area radius of a Welcome Sign links to that " +
-                    "ski area at once. It pays its fee at that moment, also while the game is paused. " +
-                    "Waiting trails link the moment a sign is placed. Disabled: trails link at the next " +
-                    "periodic check, which happens only while the game is running. Default on."
-                },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowRunGradeWhileDrawing)),
-                    "Show trail difficulty while drawing"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ShowRunGradeWhileDrawing)),
-                    "When enabled, drawing or editing a ski trail shows a slope heat-map over " +
-                    "the trail: gray flat, green, blue, black, red double black. A tooltip " +
-                    "shows its rating, hardest unavoidable pitch, length and vertical drop. " +
-                    "Default on."
-                },
-                {
-                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ContourLinesWhileDrawingRuns)),
-                    "Contour lines while drawing trails"
-                },
-                {
-                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ContourLinesWhileDrawingRuns)),
-                    "When enabled, terrain contour lines turn on while a ski trail is selected " +
-                    "in the area tool and turn off again afterward. If you already had them " +
-                    "on, they stay on. Default on."
-                },
                 // The winter snow line while placing
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowSnowLineWhilePlacing)),
@@ -455,11 +423,11 @@ namespace SkiResortMod.Settings
                 // The setting is thickness only (no corner rule, no snapping)
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.RunOutlineSize)),
-                    "Trail outline width"
+                    "Outline width of 1.0 runs"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.RunOutlineSize)),
-                    "How thick the outline and corner dots are while you draw, edit or bulldoze a ski trail. " +
+                    "Outline width of runs from version 1.0 that are not yet converted to trails. They show under the bulldozer. " +
                     "Each step adds 0.3 m (1 ft). 0 keeps the game's thin outline. Default 8: 2.4 m (8 ft)."
                 },
                 // Look only. The guns' start / stop rule is not a setting
