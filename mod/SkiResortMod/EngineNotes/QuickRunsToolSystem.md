@@ -295,7 +295,25 @@ reports the real number. UNVERIFIED: the chunk and slice sizes (4 runs, 2000 tre
 - Three layers keep it. The planner's cells (`InputsFrom`, clearance RailClearanceM). The realizer's lattice (FBlockHard, so pistes and
   cat tracks, `CheckTrack` through `PlanGeometry.BlocksTracks`). The final `ObstaclesClear`. The bite proof had to switch off all
   three: with any one of them on, nothing crossed.
-- Open (owner call): a lift line may still span the line. The planner blocks cells, not chords, as for water. A station's center
+- Open (owner call, settled in r41 below): a lift line may still span the line. The planner blocks cells, not chords, as for water. A station's center
   keeps only the cell-level gap (7 m in the AutoGenBatch fixture), so its lot can reach the track. Whether the game then refuses that
   station at build time is unverified.
 - Gate: AutoGenBatch RailTests (rules + the ft5-r1 fixture with a line across the region).
+
+## r41: station lots clear of rail, the region's vertical, plan labels
+
+- Station lots and rail (closes the r36 open point). Lift lines still span rail (real lifts cross it). A planned station's whole lot
+  now keeps RailClearanceM from the track: `PlanGeometry.LotClearOfRail(center, StationHalfDiagonalOf(type), rails)`. The scan job
+  hands the rail rings to the planner (`RunsFirstInputs.Rail`, `Grid.Rail`). `PadFree` reads them, so every pad pick (`FlatCell`,
+  `LineFits`, the spread moves) refuses such a spot, and `LotClashes` counts a lot on rail, so `ClearLots` moves it as the last word.
+  Before r41 the fixture's lift 3 bottom stood 7.2 m from the line with a 20 m lot half diagonal. Now the nearest station is 44 m off.
+  Gate: AutoGenBatch RailTests (LotClearOfRail rules, the fixture check over every lot). Bite: `g.Rail = null` fails the fixture.
+- Region vertical. The readout took the ground range under the corners only, so a crest inside the outline was missed ("201 m
+  vertical" with a 216 m lift in it, winter shots 2026-12-09). `QuickRunsRules.GroundRange` samples the corners, each edge and a grid
+  of at most 4000 points inside (10 m apart at least). The tooltip reads "Vertical in the region". The hub row shows it as a height
+  (`meterArg(..., Unit.Height)`), not as a length (it showed yards in imperial). Grid sampling can miss a sharp summit by a few meters.
+- Plan labels: `PLAN_LIFT` / `PLAN_LIFT_ONE` by `QuickRunsPlanRules.CountKey` ("reaches 1 trail", "reaches 3 trails"). The pod
+  tooltip's counts use `QUICK_TRAIL_COUNT(_ONE)` and `QUICK_TRACK_COUNT(_ONE)`. The labels' material takes the render queue after the
+  overlay curve material's (`RunLabelRules.QueueAbove`, HDRP bands read from the game's HDRP DLL), so they draw over the plan lines.
+  UNVERIFIED in game: that the curve and text materials share an HDRP band. The INFO line "PlanLabels: text queue N, plan line queue M,
+  labels drawn at K" says which case applies.

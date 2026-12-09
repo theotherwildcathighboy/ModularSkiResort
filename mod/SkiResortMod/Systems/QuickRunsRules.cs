@@ -112,8 +112,8 @@ namespace SkiResortMod.Systems
             return closed ? QuickRegionClick.Ignore : QuickRegionClick.AddCorner;
         }
 
-        /// <summary>Area and vertical of the outline drawn so far. minY / maxY = the ground range under the corners (the tool samples
-        /// them). The planner measures the real vertical over open ground on Enter.</summary>
+        /// <summary>Area and vertical of the outline drawn so far. minY / maxY = the ground range of the outline (r41: GroundRange,
+        /// corners, edges and inside; the corners only before). The planner measures the vertical over open ground on Enter.</summary>
         public static QuickRegionReadout Readout(float2[] corners, float minY, float maxY, float maxAreaM2, float minAreaM2)
         {
             var r = new QuickRegionReadout { State = QuickRegionState.Open };
@@ -187,6 +187,50 @@ namespace SkiResortMod.Systems
                     n++;
                 }
             return n > 0 ? (float)(sum / n) : float.NaN;
+        }
+
+        /// <summary>r41: the ground range of the ring before any scan, for the region line's vertical. Before r41 the readout took the
+        /// corners only, so a ridge or a hollow inside the outline was missed (winter shots 2026-12-09: "201 m vertical" over a region whose
+        /// first planned lift rises 216 m). It samples the corners, every edge at the grid step, and a grid of at most maxSamples points
+        /// inside the ring (at least 10 m apart, as EstimateMeanGrade). lo / hi stay infinite (and false returns) with fewer than 3
+        /// corners or no finite height.</summary>
+        public static bool GroundRange(float2[] ring, Func<float2, float> height, out float lo, out float hi, int maxSamples = 4000)
+        {
+            lo = float.PositiveInfinity;
+            hi = float.NegativeInfinity;
+            if (ring == null || ring.Length < 3 || height == null)
+                return false;
+            float2 bl = ring[0], bh = ring[0];
+            for (int i = 1; i < ring.Length; i++)
+            {
+                bl = math.min(bl, ring[i]);
+                bh = math.max(bh, ring[i]);
+            }
+            double area = PlanGeometry.PolygonArea(ring);
+            float step = math.max(10f, (float)Math.Sqrt(Math.Max(0.0, area) / Math.Max(1, maxSamples)));
+            float l = float.PositiveInfinity, h = float.NegativeInfinity;
+            void Take(float2 p)
+            {
+                float y = height(p);
+                if (!math.isfinite(y))
+                    return;
+                l = math.min(l, y);
+                h = math.max(h, y);
+            }
+            for (int i = 0; i < ring.Length; i++)
+            {
+                float2 a = ring[i], b = ring[(i + 1) % ring.Length];
+                int n = math.max(1, (int)math.ceil(math.distance(a, b) / step));
+                for (int k = 0; k < n; k++)
+                    Take(math.lerp(a, b, (float)k / n));
+            }
+            for (float z = bl.y + 0.5f * step; z < bh.y; z += step)
+                for (float x = bl.x + 0.5f * step; x < bh.x; x += step)
+                    if (InsideRing(ring, new float2(x, z)))
+                        Take(new float2(x, z));
+            lo = l;
+            hi = h;
+            return l <= h;
         }
 
         private static bool InsideRing(float2[] ring, float2 p)

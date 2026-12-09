@@ -137,6 +137,32 @@ namespace SkiResortMod.Systems
             !(hasElevation && elevation.x < 0f && elevation.y < 0f && compositionTunnel) &&
             !(hasElevation && elevation.x >= RailRaisedM && elevation.y >= RailRaisedM);
 
+        /// <summary>r41: a planned station lot (the disc of half diagonal lotR around its center p, StationHalfDiagonalOf) keeps
+        /// RailClearanceM from every rail ring (RailRings: the track's own width): no lot on or beside a track. The lift line itself may span
+        /// the track (real lifts cross rail). Null rails: clear.</summary>
+        public static bool LotClearOfRail(float2 p, float lotR, float2[][] rails)
+        {
+            if (rails == null)
+                return true;
+            float need = lotR + RailClearanceM;
+            foreach (float2[] ring in rails)
+            {
+                if (ring == null || ring.Length == 0)
+                    continue;
+                float2 lo = ring[0], hi = ring[0];
+                for (int i = 1; i < ring.Length; i++)
+                {
+                    lo = math.min(lo, ring[i]);
+                    hi = math.max(hi, ring[i]);
+                }
+                if (p.x < lo.x - need || p.x > hi.x + need || p.y < lo.y - need || p.y > hi.y + need)
+                    continue;
+                if ((ring.Length >= 3 && GradeRaster.Inside(ring, p)) || PointRingDistance(ring, p) < need)
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>r36: a rail edge's curve (cubic Bezier a, b, c, d in xz) as quads of the track's width, one per RailStepM of its length
         /// (at least one). Each quad spans two samples, offset by halfWidthM along the chord's normal. Appends to into.</summary>
         public static void RailRings(float2 a, float2 b, float2 c, float2 d, float lengthM, float halfWidthM, List<float2[]> into)

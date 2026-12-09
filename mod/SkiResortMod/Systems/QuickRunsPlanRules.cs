@@ -37,6 +37,11 @@ namespace SkiResortMod.Systems
         private const float MinSideM = 20f;
         private const float EpsM = 1f;
 
+        /// <summary>r41: the locale key of a counted text: the key itself ("{N} trails"), or key + "_ONE" ("1 trail") for exactly one. 0 and
+        /// every other count read plural ("reaches 0 trails"). Used by the plan labels (PLAN_LIFT) and the pod tooltip's counts
+        /// (QUICK_TRAIL_COUNT, QUICK_TRACK_COUNT), which wrote "trail(s)" before.</summary>
+        public static string CountKey(string key, int n) => n == 1 ? key + "_ONE" : key;
+
         /// <summary>Lifts a plan may hold (plan 7.8: runs-first plans 6 to 15). The hub lists that many lift rows.
         /// The old Lifts knob is hidden and ignored (DECISIONS 632).</summary>
         public const int MaxLifts = 15;

@@ -113,7 +113,7 @@ Files: `SkiResortHubUISystem.QuickRuns.cs`, `QuickRunsToolSystem.Draw.cs`, `Reso
 Details: `QuickRunsControls.tsx.md`, `SkiResortHubUISystem.md` (contract 42), `QuickRunsToolSystem.md` (Overlay, Tooltip).
 - Hidden knobs: Lifts, Mix, Shuffle, Way home. The planner has no key for any knob, so no hotkey went.
 - The counts are pistes only and the cat tracks have their own. `QuickTotals` counts a cat track as green, so the hub and the tooltip count again (`QuickRunsShown`).
-- Labels: "Runs from P2: Intermediate" for a lift group and "Other runs" for the last group. "Cat track" marks the longest tracks. They are at least 150 m long. There are at most 24.
+- Labels: "Trails from P2: Intermediate" for a lift group and "Other trails" for the last group (r41: lift labels say "reaches 1 trail" / "reaches 3 trails" and draw over the plan lines). "Cat track" marks the longest tracks. They are at least 150 m long. There are at most 24.
   A plan holds at most 15 lifts, 16 groups and 24 track labels. The cap of 64 labels is not reached. If it is, one WARN line says so.
 - Caps found and changed:
   - Overlay pieces: 4096 became 12288, plus thinning of rings and a WARN line. Before, the first runs that filled the budget drew and the rest vanished.

@@ -9,7 +9,10 @@
 // - Knob clamps and tree-line clamp.
 // - The mean grade the scan ladder reports.
 
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
 
@@ -103,8 +106,66 @@ namespace AutoGenBatch
                 Check(QuickRunsRules.RejectCounts(null).Length == QuickRunsRules.RejectBuckets, W, "a null histogram gives zeros");
             }
 
+            // r41: the region line's vertical is the ground range of the whole outline (QuickRunsRules.GroundRange), not of its corners.
+            // Winter shots 2026-12-09: "201 m vertical" over a region whose first planned lift rises 216 m (a crest inside the outline).
+            {
+                float2[] ring41 = Square(-500f, -500f, 1000f);
+                // a cone peak 250 m high at the center, 0 at every corner and edge midpoint beyond 500 m
+                Func<float2, float> peak = p => math.max(0f, 250f - 0.5f * math.length(p));
+                Check(QuickRunsRules.GroundRange(ring41, peak, out float lo, out float hi) && lo == 0f && hi > 245f && hi <= 250f, W,
+                    $"ground range finds the peak inside the outline: {lo:F1}..{hi:F1} m (corners alone: 0..0)");
+                float cornerHi = ring41.Max(p => peak(p));
+                Check(cornerHi == 0f, W, "the fixture bites: the corners alone see no vertical");
+                // a valley inside: the low point is inside, the corners are high
+                Check(QuickRunsRules.GroundRange(ring41, p => math.min(300f, 0.6f * math.length(p)), out lo, out hi) && lo < 10f && hi == 300f, W,
+                    $"ground range finds the hollow inside: {lo:F1}..{hi:F1} m");
+                // a plane: exactly the corners' range (edges and inside add nothing)
+                Check(QuickRunsRules.GroundRange(ring41, p => 0.3f * p.x, out lo, out hi) && math.abs(lo + 150f) < 1e-3f && math.abs(hi - 150f) < 1e-3f, W,
+                    $"ground range on a plane is the corners' range: {lo}..{hi}");
+                // unknown heights are skipped; none known, or under 3 corners: false and infinite
+                Check(!QuickRunsRules.GroundRange(ring41, p => float.NaN, out lo, out hi) && float.IsPositiveInfinity(lo) && float.IsNegativeInfinity(hi), W,
+                    "ground range with no finite height is empty");
+                Check(!QuickRunsRules.GroundRange(new[] { new float2(0, 0), new float2(10, 0) }, peak, out _, out _) && !QuickRunsRules.GroundRange(null, peak, out _, out _), W,
+                    "ground range needs 3 corners");
+                int calls = 0;
+                QuickRunsRules.GroundRange(Square(-1500f, -1500f, 3000f), p => { calls++; return 0f; }, out _, out _);
+                Check(calls > 3000 && calls <= 4000 + 400, W, $"ground range sampled {calls} heights on 9 km2 (at most 4000 inside plus the edges)");
+                QuickRegionReadout rr = QuickRunsRules.Readout(ring41, 0f, 250f, 1e7f, 4e4f);
+                Check(rr.VerticalM == 250f, W, "the readout's vertical is the range it is handed");
+            }
+
+            // r41: counted texts read "1 trail" / "3 trails", never "trail(s)" (QuickRunsPlanRules.CountKey, LocaleEN's _ONE forms)
+            {
+                Check(QuickRunsPlanRules.CountKey("SkiResort.Label.PLAN_LIFT", 1) == "SkiResort.Label.PLAN_LIFT_ONE" &&
+                      QuickRunsPlanRules.CountKey("SkiResort.Label.PLAN_LIFT", 0) == "SkiResort.Label.PLAN_LIFT" &&
+                      QuickRunsPlanRules.CountKey("SkiResort.Label.PLAN_LIFT", 3) == "SkiResort.Label.PLAN_LIFT", W, "CountKey: _ONE for exactly 1, 0 reads plural");
+                string locale = File.Exists("mod/SkiResortMod/LocaleEN.cs") ? File.ReadAllText("mod/SkiResortMod/LocaleEN.cs") : null;
+                Check(locale != null, W, "mod/SkiResortMod/LocaleEN.cs not found from the repo root");
+                if (locale != null)
+                {
+                    string Value(string key)
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(locale, "\\{ \"" + System.Text.RegularExpressions.Regex.Escape(key) + "\", \"([^\"]*)\" \\}");
+                        return m.Success ? m.Groups[1].Value : null;
+                    }
+                    foreach (var (key, many, one) in new[]
+                    {
+                        ("SkiResort.Label.PLAN_LIFT", "reaches {RUNS} trails", "reaches 1 trail"),
+                        ("SkiResort.Tooltip.QUICK_TRAIL_COUNT", "{N} trails", "1 trail"),
+                        ("SkiResort.Tooltip.QUICK_TRACK_COUNT", "{N} cat tracks", "1 cat track"),
+                    })
+                    {
+                        string vm = Value(key), vo = Value(key + "_ONE");
+                        Check(vm != null && vm.EndsWith(many) && vo != null && vo.EndsWith(one), W, $"{key}: \"{vm}\" / _ONE \"{vo}\"");
+                    }
+                    Check(Value("SkiResort.Tooltip.QUICK_POD_LINE") == "Trails from {ID}: {CLASS}, {RUNS}, {TRACKS}, {VERDICT}", W, "QUICK_POD_LINE takes the counted texts");
+                    int paren = System.Text.RegularExpressions.Regex.Matches(locale, "\\{ \"SkiResort\\.[^\"]*\", \"[^\"]*\\(s\\)[^\"]*\" \\}").Count;
+                    Check(paren == 0, W, $"{paren} player string(s) still write \"(s)\"");
+                }
+            }
+
             // Readout
-            QuickRegionReadout r = QuickRunsRules.Readout(new[] { new float2(0, 0), new float2(10, 0) }, 0, 10, 1e6f, 4e4f);
+            QuickRegionReadout r =QuickRunsRules.Readout(new[] { new float2(0, 0), new float2(10, 0) }, 0, 10, 1e6f, 4e4f);
             Check(r.State == QuickRegionState.Open, W, "2 corners read Open, got " + r.State);
             r = QuickRunsRules.Readout(Square(0, 0, 100), 100, 160, 1e6f, 4e4f);
             Check(r.State == QuickRegionState.TooSmall && math.abs(r.AreaM2 - 1e4f) < 1f && r.VerticalM == 60f, W,

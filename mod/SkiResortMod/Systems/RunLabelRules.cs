@@ -313,5 +313,28 @@ namespace SkiResortMod.Systems
             float r = CullRadius(zoom);
             return dx * dx + dz * dz <= r * r;
         }
+
+        /// <summary>HDRP's render queue bands (HDRenderQueue.Priority in the game's Unity.RenderPipelines.HighDefinition.Runtime.dll, read
+        /// with ilspycmd at 1.7.0f1): pre-refraction 2650..2850, transparent 2900..3100, low-res transparent 3300..3500, after
+        /// post-process 3600..3800, after DRS 3850..3950 (the game's OutlinesWorldUIPass), overlay 4000..5000. Each band is drawn by one
+        /// renderer list, sorted by queue first: a queue moved outside every band is never drawn.</summary>
+        private static readonly int[] s_QueueBands = { 2650, 2850, 2900, 3100, 3300, 3500, 3600, 3800, 3850, 3950, 4000, 5000 };
+
+        /// <summary>r41: the render queue of a label material that must draw over the overlay curves (the planner's plan lines drew over
+        /// the plan labels, winter shots 2026-12-09). A label already queued after the curves keeps its queue. One in the curves' band
+        /// moves to curveQueue + 1 when that stays in the band (else it keeps its queue: a tie, sorted by distance). A label in another,
+        /// earlier band keeps its queue too: its shader may lack the pass that band's list draws.</summary>
+        public static int QueueAbove(int textQueue, int curveQueue)
+        {
+            if (textQueue > curveQueue)
+                return textQueue;
+            for (int i = 0; i < s_QueueBands.Length; i += 2)
+            {
+                int lo = s_QueueBands[i], hi = s_QueueBands[i + 1];
+                if (curveQueue >= lo && curveQueue <= hi)
+                    return textQueue >= lo && curveQueue + 1 <= hi ? curveQueue + 1 : textQueue;
+            }
+            return textQueue;
+        }
     }
 }

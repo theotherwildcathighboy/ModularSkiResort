@@ -20,6 +20,7 @@ namespace ResortBatch
             SectionD();
             SectionE();
             SectionF();
+            SectionG();
             s_Check = null;
         }
 
@@ -171,6 +172,22 @@ namespace ResortBatch
             Check(RunLabelRules.InRange(3000f, 0f, 1000f), W, "exactly on the cull radius is in");
             Check(!RunLabelRules.InRange(3001f, 0f, 1000f), W, "beyond the cull radius is out");
             Check(RunLabelRules.InRange(1800f, 2400f, 1000f), W, "the 3-4-5 case: 3000 m away is in");
+        }
+
+        // r41: the plan labels draw over the plan lines (winter shots 2026-12-09: the overlay curves drew over them). Oracles from HDRP's
+        // HDRenderQueue.Priority bands (the game's Unity.RenderPipelines.HighDefinition.Runtime.dll, 1.7.0f1).
+        private static void SectionG()
+        {
+            const string W = "RunLabel G";
+            Check(RunLabelRules.QueueAbove(3000, 3000) == 3001, W, "a tie in the transparent band moves the label one after the curves");
+            Check(RunLabelRules.QueueAbove(3900, 3900) == 3901, W, "a tie in the after-DRS band (the world UI pass) moves it too");
+            Check(RunLabelRules.QueueAbove(2950, 3000) == 3001, W, "a label before the curves in their band moves after them");
+            Check(RunLabelRules.QueueAbove(3050, 3000) == 3050, W, "a label already after the curves keeps its queue");
+            Check(RunLabelRules.QueueAbove(3100, 3100) == 3100, W, "no room after the curves in the band: the label keeps its queue (never 3101, which no list draws)");
+            Check(RunLabelRules.QueueAbove(3950, 3950) == 3950, W, "the after-DRS band's top: no room either");
+            Check(RunLabelRules.QueueAbove(3000, 3900) == 3000, W, "a label in an earlier band keeps its queue (its shader may lack the later pass)");
+            Check(RunLabelRules.QueueAbove(3000, 3200) == 3000, W, "curves outside every band: the label keeps its queue");
+            Check(RunLabelRules.QueueAbove(4000, 4000) == 4001, W, "the overlay band");
         }
     }
 }

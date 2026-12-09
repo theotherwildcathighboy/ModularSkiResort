@@ -1,5 +1,5 @@
-// Resort Planner world labels: one label per proposed lift ("P2: Detachable, 1.3 km, 540 m up, 7 runs") at the chord midpoint and one
-// per lift group ("Runs from P2: Intermediate") at its top. The group without a lift reads "Other runs". The longest cat tracks (at least
+// Resort Planner world labels: one label per proposed lift ("P2: Detachable, 1.3 km, 540 m up, reaches 7 trails"; PLAN_LIFT_ONE for 1)
+// at the chord midpoint and one per lift group ("Trails from P2: Intermediate") at its top. The group without a lift reads "Other trails". The longest cat tracks (at least
 // MinTrackLabelM, at most MaxTrackLabels) get "Cat track" at the middle of their center line, in the overlay's cat track color. The labels
 // are read from the quick runs tool's published result (never the live planner).
 // They are built once per published plan (at most MaxLabels) with the same TextMeshPro mesh pattern as SkiRunLabelSystem. A plan holds
@@ -7,7 +7,8 @@
 // lifts get no label: the game already names an existing lift. Labels are drawn only while the tool is open in Preview. Locale:
 // SkiResort.Label.PLAN_LIFT / PLAN_POD / PLAN_OTHER / PLAN_TRACK, {TYPE} = SkiResort.Hub.LIFT_TYPE[id], {CLASS} = SkiResort.Tooltip.QUICK_CLASS[band].
 // Phase: Rendering, NOT anchored to OverlayRenderSystem (the labels are Graphics.DrawMesh calls, and nothing is written to the overlay
-// buffers).
+// buffers). r41: the label material takes the render queue after the overlay curve material (the plan lines), RunLabelRules.QueueAbove,
+// so the labels draw over the lines. One INFO line per load names both queues.
 // Zoom: shown between the same camera zooms as SkiRunLabelSystem (RunLabelRules.FadeAlpha > 0) and fitted to the chord / ring they name
 // (RunLabelRules.FitScale). The rebuild waits for a visible zoom. Pod letters come from QuickRunsPlanRules.Letter (the hub's and
 // tooltip's).
@@ -71,6 +72,7 @@ namespace SkiResortMod.Systems
         private readonly List<Label> m_Labels = new List<Label>(Tuning.MaxLabels);
         private readonly Dictionary<Texture, Material> m_Materials = new Dictionary<Texture, Material>();
         private Material m_TextMaterialSource;
+        private int m_LabelQueue;                    // r41: the labels' render queue (RunLabelRules.QueueAbove), 0 = the source's own
         private ResortPlan m_BuiltFor;               // reference compare: m_Published is an immutable snapshot per publish
         private bool m_BuiltImperial;                // the unit setting the lift labels were written in (T161): a change rebuilds
         private GradeScheme m_BuiltScheme;           // the run grading the group labels were colored in (T216): a change rebuilds
@@ -188,7 +190,7 @@ namespace SkiResortMod.Systems
             Rebuilds++;
             ReleaseLabels();
             TerrainHeightData hd = m_Terrain.GetHeightData();
-            string liftT = Template("SkiResort.Label.PLAN_LIFT"), podT = Template("SkiResort.Label.PLAN_POD");
+            string podT = Template("SkiResort.Label.PLAN_POD");
             string otherT = Template("SkiResort.Label.PLAN_OTHER"), trackT = Template("SkiResort.Label.PLAN_TRACK");
             for (int li = 0; li < plan.Lifts.Length; li++)
             {
@@ -197,7 +199,9 @@ namespace SkiResortMod.Systems
                     continue;
                 float2 mid = 0.5f * (l.Bottom.xz + l.Top.xz);
                 string type = SkiCatalog.Lifts[Math.Min((int)l.TypeIndex, SkiCatalog.Lifts.Count - 1)].Id;
-                string text = liftT.Replace("{ID}", "P" + QuickRunsPlanRules.Ordinal(plan, li).ToString(CultureInfo.InvariantCulture))
+                // r41: "reaches 1 trail" / "reaches 3 trails" (PLAN_LIFT_ONE / PLAN_LIFT), never "trail(s)"
+                string text = Template(QuickRunsPlanRules.CountKey("SkiResort.Label.PLAN_LIFT", l.Serves))
+                    .Replace("{ID}", "P" + QuickRunsPlanRules.Ordinal(plan, li).ToString(CultureInfo.InvariantCulture))
                     .Replace("{TYPE}", Template("SkiResort.Hub.LIFT_TYPE[" + type + "]"))
                     .Replace("{LENGTH}", DisplayUnits.LengthText(l.LengthM, imperial))
                     .Replace("{RISE}", DisplayUnits.HeightText(l.RiseM, imperial))
@@ -368,9 +372,17 @@ namespace SkiResortMod.Systems
                     return null;
                 }
                 m_TextMaterialSource = config.m_TextMaterial;
+                // r41: the plan lines (the overlay curves, OverlayRenderSystem.GetCurveMaterial copies config.m_CurveMaterial) drew over the
+                // labels. The labels take the queue after the curves' when it stays in the curves' HDRP band (RunLabelRules.QueueAbove).
+                int textQ = m_TextMaterialSource.renderQueue, curveQ = config.m_CurveMaterial != null ? config.m_CurveMaterial.renderQueue : -1;
+                m_LabelQueue = curveQ >= 0 ? RunLabelRules.QueueAbove(textQ, curveQ) : textQ;
+                Mod.Log.Info($"PlanLabels: text queue {textQ}, plan line queue {curveQ}, labels drawn at {m_LabelQueue}" +
+                             (m_LabelQueue > curveQ ? " (over the plan lines)" : " (NOT over the plan lines: another HDRP band or no room in it)"));
             }
             var material = new Material(m_TextMaterialSource) { name = "ResortPlanLabel text" };
             m_Overlay.CopyFontAtlasParameters(tmpMaterial, material);
+            if (m_LabelQueue > 0)
+                material.renderQueue = m_LabelQueue;
             m_Materials[atlas] = material;
             return material;
         }
@@ -421,6 +433,7 @@ namespace SkiResortMod.Systems
                     UnityEngine.Object.Destroy(m);
             m_Materials.Clear();
             m_TextMaterialSource = null;
+            m_LabelQueue = 0;
             m_BuiltFor = null;
         }
 
