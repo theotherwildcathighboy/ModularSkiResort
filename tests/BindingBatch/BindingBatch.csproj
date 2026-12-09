@@ -30,6 +30,9 @@
     <!-- r30 buildings (contract 95): the buildings rows. MergeRules for its State enum. MergeRules needs SkiCatalog's LodgeDef, and
          SkiCatalog needs Unity.Mathematics (float3): the package reference below, the same one tests/BuildingBatch uses. -->
     <Compile Include="BuildingRowTests.cs" />
+    <Compile Include="LiftTypeTests.cs" />
+    <!-- r31 (contract 95): the lift tool's shown type (liftLine.type). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\LiftLineTypeRule.cs" Link="LiftLineTypeRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BuildingRowRules.cs" Link="BuildingRowRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\MergeRules.cs" Link="MergeRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCatalog.cs" Link="SkiCatalog.cs" />

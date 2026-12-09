@@ -251,6 +251,14 @@ $tabH: calc(24rem * var(--fontScale));
   background-color: var(--activeColorNormal);
 }
 
+// r31 (DECISIONS 821): the History button while the History view shows. It wears the look of a shown view's tile (.tileOn), because the
+// button stands in for the History tile. A modifier: no height of its own (T46).
+.headerButtonOn,
+.headerButtonOn:hover {
+  background-color: rgba(0, 0, 0, 0);
+  background-image: linear-gradient(var(--gradientHighlightStart), var(--gradientHighlightEnd));
+}
+
 // Keeps its space so nothing moves (the Not linked entry has no pen and no fly-to).
 .hiddenKeepSpace {
   visibility: hidden;
@@ -2197,8 +2205,8 @@ $tabH: calc(24rem * var(--fontScale));
   height: calc(33.1rem * var(--fontScale) + 36.315rem * var(--fontScaleChange) + 8.5rem);
   padding-top: 0rem;
   padding-bottom: 0rem;
-  padding-left: 3rem;
-  padding-right: 3rem;
+  padding-left: 2rem;   // r31: 2 rem (was 3), see .tileWide
+  padding-right: 2rem;
   color: var(--normalTextColor);
   background-color: var(--sectionBackgroundColor);
   border-style: solid;
@@ -2211,17 +2219,14 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 .tile + .tile {
-  margin-left: 4rem;
+  margin-left: 2rem;   // r31: 2 rem (was 4): six tiles at text scale 1.25 need the room for "Attraction" and a six-digit signed sum
 }
 
-// hubui round 2 (critique item 2): the History tile shows a glyph only, the Money tile a signed sum ("+¢173,230" was cut at both ends).
-// The row's width moves from one to the other; the four other tiles keep theirs.
+// hubui round 2 (critique item 2): the Money tile shows a signed sum ("+¢173,230" was cut at both ends), so it is wider. r31: the narrow
+// History tile left the row (the header's History button), so the six tiles are 1, 1, 1, 1, 1 and 1.3 wide. At text scale 1.25 the
+// six-digit sum needs 1.3 (1.2 cut it by 3 px), and "Attraction" needs the narrower tile padding and gap (test-hub-layout tile fit).
 .tileWide {
   flex-grow: 1.3;
-}
-
-.tileNarrow {
-  flex-grow: 0.7;
 }
 
 .tile:hover {
@@ -3932,12 +3937,6 @@ $tabH: calc(24rem * var(--fontScale));
 }
 
 // -- History view (T78 build 2, contract 10, src/hub/HistoryView.tsx, HistoryChart.tsx) ----------------------------------------
-// The tile's value: our HistoryGlyph.svg (T82 B8, three bars on a baseline, a mask in the tile's text color), about a tile number's height.
-.tileGlyph {
-  width: 1.2em;
-  height: 1.2em;
-}
-
 .histView {
   display: flex;
   flex-direction: column;

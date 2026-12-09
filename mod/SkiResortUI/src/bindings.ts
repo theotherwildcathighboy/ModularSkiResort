@@ -733,6 +733,9 @@ export interface LiftLineState {
   active: boolean;
   /** LiftLineToolSystem.ToolState name: PickBase, PickTop, Edit, Emitted, Applying ("" while unknown). */
   state: string;
+  /** r31 (contract 95): the LiftTypeDef.Id the tool uses (fixedGrip, detachable, gondola, tram): the base station's type once a line
+   *  starts, else the preset type (a tile or a lift's Edit), else "" (the tool opened by its key, before the first station). "" while off. */
+  type: string;
 }
 
 /** One top cluster of the Quick runs preview: `label` is a locale key (QUICK_POD[Beginner], QUICK_POD[MidStation], QUICK_CLUSTER). */
@@ -2106,7 +2109,7 @@ export const FALLBACK = {
   /** Metric, °C, degrees until C# says otherwise. */
   displayUnits: 0,
   history: EMPTY_HISTORY,
-  liftLine: { available: false, active: false, state: "" } as LiftLineState,
+  liftLine: { available: false, active: false, state: "", type: "" } as LiftLineState,
   quickRuns: EMPTY_QUICK_RUNS,
   catTrackDeleteMode: false,
   catTrackSkiWay: false,

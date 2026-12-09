@@ -21,7 +21,7 @@ import type { DrawRun, GladeState, KeyHints, LiftLineState, MergeOverlayState, Q
 import type { Translate } from "../l10n";
 import { BUILD_ITEMS, buildMeta } from "./buildItems";
 import type { OrderedBuildItem } from "./buildItems";
-import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, dockLayout, liftTypeLocked } from "./hubRules";
+import { DOCK_COLUMNS, DOCK_ROWS, GLADE_STOPS, PLANNER_STEPS, dockLayout, liftTypeChip, liftTypeLocked } from "./hubRules";
 import type { DockTool, KeyHint } from "./hubRules";
 import { dockMore$ } from "./hubState";
 import { BUILD_LABEL, HUB_FMT, HUB_LOC, KEY_WORD, LIFT_TYPE, gladeLevelEntry } from "./hubText";
@@ -225,7 +225,7 @@ export function liftStepIndex(state: string): number {
 /** r28 (DECISIONS 820): the Type row of a lift station or line. `types` = the same role (base, top or line) in each complete lift type, in
  *  LIFT_TYPE_IDS order (BuildStrip). A chip starts that type's item; the lit one does nothing (a launch of the active item would stop the
  *  tool). Locked while a line is drawn: the type follows the base station, and a change would drop the line. The lift tool opened by its key
- *  (no lit tile) lights no chip: C# takes the type from the first station. */
+ *  (no lit tile) lights the chip of liftLine.type (r31, hubRules.liftTypeChip): none before the first station, the base's type after it. */
 function typeCell(types: readonly OrderedBuildItem[], activeId: string | null, locked: boolean, t: Translate): DockCell | null {
   if (types.length < 2) return null;
   return {
@@ -246,7 +246,8 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: 
     { key: "base", label: t(BUILD_LABEL.base) }, { key: "top", label: t(BUILD_LABEL.top) }, { key: "towers", label: t(HUB_LOC.dockTowers) },
   ];
   const cells: DockCell[] = [];
-  const type = typeCell(types, active ? active.id : null, liftTypeLocked(line.active, line.state), t);
+  const lit = liftTypeChip(active ? active.id : null, types.map((s) => [s.id, buildMeta(s.id)?.liftType ?? ""] as const), line.active ? line.type : "");
+  const type = typeCell(types, lit, liftTypeLocked(line.active, line.state), t);
   if (type) cells.push(type);
   cells.push({ key: "step", label: t(HUB_LOC.dockStep), wide: true, control: <Steps steps={steps} now={liftStepIndex(line.state)} /> });
   // The lift costs read "<money> per km of line": one cell each over the whole row.

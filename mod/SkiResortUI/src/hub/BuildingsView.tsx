@@ -52,7 +52,7 @@ function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
 }
 
 /** The row's tooltip: the full name when one may be cut (a player's or a merged building's), the building word under a player's name,
- *  what a merged building is, and why a closed one is closed. */
+ *  and why a closed one is closed. r31 sweep: no "what a merged building is" line (the merge glyph and the fold's Lodge tier say it). */
 function rowTip(r: BuildingRow, t: Translate): JSX.Element {
   const merged = r.kind === BUILDING_KIND.Merged;
   const custom = !merged && r.name !== "";
@@ -60,7 +60,6 @@ function rowTip(r: BuildingRow, t: Translate): JSX.Element {
     <TipLines lines={[
       (merged || custom) && r.name,
       custom && ownWord(r, t),
-      merged && t(HUB_LOC.mergedFoldTip),
       r.state === BUILDING_STATE.Closed && t(HUB_LOC.buildingsTipClosed),
     ]} />
   );

@@ -83,7 +83,8 @@ function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
   const t = useT();
   const piste = !!row && row.kind !== RUN_KIND.CatTrack;
   const groomed = piste && row.kind !== RUN_KIND.Natural;
-  const tip = !row ? t(HUB_LOC.runPropsGroomedTip) : `${t(HUB_LOC.runPropsGroomedTip)} ${paidNote(t, row, RUN_PAID.Groomed)}`;
+  const paid = row ? paidNote(t, row, RUN_PAID.Groomed) : null;
+  const tip = paid ? `${t(HUB_LOC.runPropsGroomedTip)} ${paid}` : t(HUB_LOC.runPropsGroomedTip);
   return (
     <div className={styles.quickRow}>
       <Caption text={t(HUB_LOC.runPropsGroomed)} />
@@ -95,10 +96,11 @@ function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
   );
 }
 
-/* The paid-once note of a feature. The feature is free again once its step is paid. Otherwise its first time on pays a step.
- * A cat track pays its fee once at bind and nothing per feature (SkiRunFees), so its sliders say nothing about fees. */
-function paidNote(t: Translate, row: RunRow, bit: number): string {
-  return (row.paidSteps & bit) !== 0 ? t(HUB_LOC.runPropsPaid) : t(HUB_LOC.runPropsUnpaid);
+/* The paid-once note of a feature: free again once its step is paid. r31 sweep: nothing while unpaid (RUN_PROPS_TIP[FeeFirst] beside it
+ * already says the first time on pays a one-time fee by trail area). A cat track pays its fee once at bind and nothing per feature
+ * (SkiRunFees), so its sliders say nothing about fees. */
+function paidNote(t: Translate, row: RunRow, bit: number): string | null {
+  return (row.paidSteps & bit) !== 0 ? t(HUB_LOC.runPropsPaid) : null;
 }
 
 /** The terrain park features' tooltips, by PARK_PICKS name (the build dock's palette, BuildDock.tsx). */

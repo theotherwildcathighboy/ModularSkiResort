@@ -86,7 +86,7 @@ export interface LiftEdit {
 
 function EditAct({ edit, next }: { edit: LiftEdit; next: boolean }): JSX.Element {
   const t = useT();
-  return <Act label={t(HUB_LOC.liftEdit)} tip={t(HUB_LOC.liftEditTip)} on={edit.on} next={next} onSelect={edit.onSelect} />;
+  return <Act label={t(HUB_LOC.liftEdit)} on={edit.on} next={next} onSelect={edit.onSelect} />;
 }
 
 /** A picked lift that C# lists no rider count for: its Edit alone, in the Close row's place. */

@@ -581,6 +581,16 @@ export function liftTypeLocked(liftToolActive: boolean, state: string): boolean 
   return liftToolActive && state !== "" && state !== "PickBase";
 }
 
+/** r31 (contract 95): the lit chip of the Type row. The lit build item when there is one (a tile or a lift's Edit started the tool), else
+ *  the chip of the type the lift tool reports (liftLine.type: the base station's type once a line starts; the tool opened by its key has no
+ *  lit item). Null while the key-opened tool has no base yet: it takes any station, so no chip is true. `chips` = [item id, lift type]. */
+export function liftTypeChip(activeId: string | null, chips: readonly (readonly [string, string])[], toolType: string): string | null {
+  if (activeId) return activeId;
+  if (!toolType) return null;
+  for (const [id, type] of chips) if (type === toolType) return id;
+  return null;
+}
+
 /** r28: the item a Type chip starts: the lit lift item's role (base station, top station or line) in the chosen type. The ids follow
  *  baseStation{Suffix} / topStation{Suffix} / lift{Suffix} (BUILD_ITEMS). Null when that type has no such item. */
 export function liftItemOfType(meta: readonly PickerMeta[], role: "base" | "top" | "line", type: string): string | null {

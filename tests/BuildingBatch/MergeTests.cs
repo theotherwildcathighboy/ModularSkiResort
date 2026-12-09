@@ -180,6 +180,13 @@ namespace BuildingBatch
             check(MergeRules.OverlayRebuild(true, false, 6, 5, 10, 10, false) && MergeRules.OverlayRebuild(true, false, 5, 5, 11, 10, false) &&
                   MergeRules.OverlayRebuild(true, false, 5, 5, 10, 10, true), "MO14", "the areas, the building count or an unmerge rebuild it");
             check(!MergeRules.OverlayRebuild(false, true, 6, 5, 11, 10, true), "MO15", "never while disarmed");
+            // MO16-MO17 (r31): a right click in the world disarms like Escape; a right drag (camera turn) and a press on a panel do not.
+            check(MergeRules.RightClickDisarms(true, 0f) && MergeRules.RightClickDisarms(true, MergeRules.RightClickPixels) &&
+                  !MergeRules.NextArmed(true, -1, MergeRules.RightClickDisarms(true, 3f), false, false, true), "MO16",
+                  "a right click over the world (moved at most 6 px) disarms");
+            check(!MergeRules.RightClickDisarms(true, MergeRules.RightClickPixels + 0.5f) && !MergeRules.RightClickDisarms(true, 200f) &&
+                  !MergeRules.RightClickDisarms(false, 0f) && MergeRules.NextArmed(true, -1, MergeRules.RightClickDisarms(false, 0f), false, false, true) &&
+                  MergeRules.RightClickPixels == 6f, "MO17", "a right drag and a right click on a panel keep the overlay armed");
 
             // ME1-ME5: a merged building's vanilla LackResources never reaches the area (the off-season 0 % / 99 % flap, Corwen 2026-11-17).
             check(MergeRules.OwnFactor(true, 0f) == 1f && MergeRules.OwnFactor(true, 1f) == 1f, "ME1",

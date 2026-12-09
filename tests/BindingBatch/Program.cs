@@ -7,6 +7,7 @@
 // and the exact number of combinations each row must win. This is a different encoding from Decide's if-chain.
 // HubTriggerTests (r29): every hub trigger's argument types in C# and bindings.ts agree; the r29 triggers editLift and setTrailClosed.
 // BuildingRowTests (r30): BuildingRowRules, the hub's buildings rows: one shape for every row kind (own and merged), states, order, numbers.
+// LiftTypeTests (r31): LiftLineTypeRule (the lift tool's shown type) and the liftLine binding's one shape in C# and TS.
 // FeeTests: SkiRunFees (base + per hectare, half up to 10, area capped at 2,000 ha, -1 for an unknown kind) against a literal table.
 
 using System;
@@ -84,6 +85,7 @@ namespace BindingBatch
             KeyHintTests.Run(Check); // KeyHintRules: the hub key hints read the player's bindings (r25, contract 93)
             HubTriggerTests.Run(Check); // r29 (contract 94): the hub triggers' argument types agree in C# and TS; editLift, setTrailClosed
             BuildingRowTests.Run(Check); // r30 (contract 95): the buildings rows: one shape for every kind, state tables, order, numbers
+            LiftTypeTests.Run(Check); // r31 (contract 95): liftLine.type, the lift tool's type for the dock's Type row (key-opened tool)
 
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  BindingBatch combinations={0} checks={1} failures={2}",

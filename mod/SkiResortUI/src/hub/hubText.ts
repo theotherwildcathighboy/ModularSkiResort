@@ -74,7 +74,6 @@ export const HUB_LOC = {
   mergeStateDestroyed: ["SkiResort.Hub.MERGE_STATE[Destroyed]", "Destroyed"],
   mergeStateUnknown: ["SkiResort.Hub.MERGE_STATE[Unknown]", "Checking"],
   mergedFold: ["SkiResort.Hub.MERGED_FOLD", "Merged buildings"],
-  mergedFoldTip: ["SkiResort.Hub.MERGED_FOLD_TIP", "Buildings merged into this ski area as lodges. Each keeps working as before and adds its tier's score, skier room and staff."],
   /* the merge overlay chip in the merged buildings fold (contract 36) */
   mergeOverlay: ["SkiResort.Hub.MERGE_OVERLAY", "Mergeable buildings"],
   /* the Merge tile's tooltip (r28, Lodges; was the status-line toggle, contract 37; its first line is MERGE_OVERLAY) and the green / gray legend */
@@ -384,7 +383,6 @@ export const HUB_LOC = {
   runPropsGroomedTip: ["SkiResort.Hub.RUN_PROPS_GROOMED_TIP", "Counts in full and can carry snow guns and lights. Off: no upkeep, natural snow only."],
   runPropsNeedsGroomed: ["SkiResort.Hub.RUN_PROPS_NEEDS_GROOMED", "Snow guns and lights need a groomed trail."],
   runPropsPaid: ["SkiResort.Hub.RUN_PROPS_PAID", "Its one-time fee is paid: turning it back on costs nothing."],
-  runPropsUnpaid: ["SkiResort.Hub.RUN_PROPS_UNPAID", "Turning it on for the first time charges a one-time fee based on the trail's area."],
   /* r3/sliders: the slider tooltips, one idea per line */
   runPropsSpacingTip: ["SkiResort.Hub.RUN_PROPS_TIP[Spacing]", "Spacing on the trail's edge"],
   runPropsSpacingTipCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[SpacingCatTrack]", "Spacing on the track's edge"],
@@ -485,7 +483,6 @@ export const HUB_LOC = {
   // Contract 64 (1.1 L2 LQ6): the Close lift flag is the base station's, so it closes every lift loading there (LiftRiderCount.shared >= 2)
   // Contract 94 (r29 objectactions, DECISIONS 821): the picked lift's Edit (the lift tool on that lift; the camera flies there)
   liftEdit: ["SkiResort.Hub.LIFT_EDIT", "Edit"],
-  liftEditTip: ["SkiResort.Hub.LIFT_EDIT_TIP", "Opens the lift tool at this lift."],
   liftServiceClosing: ["SkiResort.Hub.LIFT_SERVICE[Closing]", "Closing"],
   liftServiceClosed: ["SkiResort.Hub.LIFT_SERVICE[Closed]", "Closed"],
   liftRidersRiding: ["SkiResort.Hub.LIFT_RIDERS[Riding]", "Riding"],
@@ -521,7 +518,7 @@ export const HUB_LOC = {
   /* 1.1 T345b (contract 80): the LODGE SEATS fold above the car spaces, one row per active own lodge (LodgeSeats.tsx). Its value is the area's
      people inside over its seats ("{N} of {SEATS}"). Words: seats = the lodge's visitor capacity (vanilla), people inside = vanilla's count. */
   guestsGroupSeats: ["SkiResort.Hub.GUESTS_GROUP[Seats]", "Lodge seats"],
-  guestsTipSeatsAll: ["SkiResort.Hub.GUESTS_TIP[SeatsAll]", "People inside each lodge now, of its seats, as its info panel shows. Skiers at lunch and other visitors share the seats."],
+  guestsTipSeatsAll: ["SkiResort.Hub.GUESTS_TIP[SeatsAll]", "People inside each lodge now, of its seats. Lunch skiers and other visitors share the seats."],
   /* only while the shown area's lodges are over full now or were today */
   seatsTipOverFull: ["SkiResort.Hub.SEATS_TIP[OverFull]", "Over full: skiers leave earlier, and visitors from town choose other places."],
   seatsTipLever: ["SkiResort.Hub.SEATS_TIP[Lever]", "To seat more guests, build another road lodge."],
@@ -662,11 +659,11 @@ export const HUB_LOC = {
   tileTipHistory: ["SkiResort.Hub.TILE_TIP[History]", "Guests and finances of every month this ski area has recorded."],
   /* r30 buildings (contract 95): the Buildings view and its tile */
   tileBuildings: ["SkiResort.Hub.TILE[Buildings]", "Buildings"],
-  tileTipBuildings: ["SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of every building of this ski area. Merged buildings count too."],
+  tileTipBuildings: ["SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of all buildings in this ski area, merged ones too."],
   buildingsEmpty: ["SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet."],
   buildingsRowSeats: ["SkiResort.Hub.BUILDINGS_ROW[Seats]", "Seats"],
-  buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closed it for the off-season. It opens again with the season."],
-  buildingsUnlinked: ["SkiResort.Hub.BUILDINGS_UNLINKED", "These buildings belong to no ski area, so they count for none."],
+  buildingsTipClosed: ["SkiResort.Hub.BUILDINGS_TIP[Closed]", "The resort closes it in the off-season."],
+  buildingsUnlinked: ["SkiResort.Hub.BUILDINGS_UNLINKED", "These buildings belong to no ski area and count for none."],
   historyScopeArea: ["SkiResort.Hub.HISTORY[ScopeArea]", "This ski area"],
   historyScopeCity: ["SkiResort.Hub.HISTORY[ScopeCity]", "Whole city"],
   historyTipScope: ["SkiResort.Hub.HISTORY_TIP[Scope]", "Whole city adds every ski area that exists now. A deleted one takes its history with it. No attraction line: each area has its own."],
@@ -857,7 +854,7 @@ export const HUB_LOC = {
   trailSignsBowl: ["SkiResort.Hub.TRAIL_SIGNS_TIP[Bowl]", "A bowl carries no signs."],
   // Contract 94 (r29 objectactions): the picked trail's Closed check (FlagClosed); the word is also the trail row's tooltip line
   trailClosed: ["SkiResort.Hub.TRAIL_CLOSED", "Closed"],
-  trailClosedTip: ["SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. The choice is saved with the city."],
+  trailClosedTip: ["SkiResort.Hub.TRAIL_CLOSED_TIP", "Skiers do not enter it. Saved with the city."],
   trailPropsSpacing: ["SkiResort.Hub.TRAIL_PROPS[Spacing]", "To change how many stand along the edges, set Guns and lights along trails in Options."],
   trailEdit: ["SkiResort.Hub.TRAIL_EDIT", "Edit"],
   trailEditTip: ["SkiResort.Hub.TRAIL_EDIT_TIP", "A larger trail pays the difference. A smaller one gets nothing back until it is deleted."],
@@ -1637,8 +1634,8 @@ export const BUILD_SHORT_RUN: Readonly<Record<RunKind, LocEntry>> = {
  */
 export const NEXT_LINE1: Readonly<Record<NextVariant, LocEntry | null>> = {
   sign: HUB_LOC.buildHintSign,
-  unlinked: ["SkiResort.Hub.NEXT[Unlinked]", "Trails and lifts join the nearest Welcome Sign in range (straight line)."],
-  lodge: ["SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within 800 m of the trails or lift stations."],
+  unlinked: ["SkiResort.Hub.NEXT[Unlinked]", "Trails and lifts join the nearest Welcome Sign in range."],
+  lodge: ["SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within 800 m of the trails."],
   lift: ["SkiResort.Hub.NEXT[Lift]", "To score trails in full, build a lift to their tops."],
   run: ["SkiResort.Hub.NEXT[Run]", "Natural trails have no upkeep. The others pay upkeep per hectare."],
   done: null,

@@ -7,6 +7,9 @@
  * The Not linked entry has no sign: its pen / fly keep their space (visibility hidden). The arrows also keep their space with one area.
  * Rename: pen -> RenameField. Commit -> rename(sign, text).
  * 1.1 T6: the map button (the game's MapTile glyph) opens and closes the trail map of the shown area (trailMapOpen; TrailMap.tsx).
+ * r31 (DECISIONS 821): the History button (our HistoryGlyph.svg, three bars on a baseline) opens the History view. It replaces the History
+ * tile (seven tiles cut their captions at text scale 1.25). Lit (.headerButtonOn, the shown tile's look) while the view shows; a click on the
+ * lit button goes back to the view it left (historyBack$). It closes the Today card like a tile. It subscribes view$ (a local value).
  * The row ends with the icon legend: an Info glyph that looks and hovers like the header buttons, whose tooltip is the symbol table
  * "Symbols" (iconText.tsx IconLegend). Every tooltip with icon images also carries its own key (iconKey.tsx).
  * Every button stops mousedown (the Panel title bar is a drag handle) and passes focusKey={FOCUS_DISABLED} (rule R15).
@@ -24,7 +27,7 @@ import { LOC, useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { GLYPH_INFO, resortCountsVariant, resortListCounts } from "./hubRules";
 import { IconLegend } from "./iconText";
-import { areaListOpen$ } from "./hubState";
+import { areaListOpen$, historyBack$, todayOpen$, view$ } from "./hubState";
 import { HUB_FMT, HUB_LOC } from "./hubText";
 import { Glyph, LocText, Tip, TipLines, cx, numArg } from "./parts";
 import { RenameField } from "./RenameField";
@@ -32,7 +35,12 @@ import { findBuildItem } from "./buildItems";
 import { tileTip } from "./buildTiles";
 import { trailMapTip, useTrailMapOpen } from "./TrailMap";
 import { currentResort, entryKey, entrySign, resortEntries, stepResort } from "./resortData";
+import historyGlyph from "./HistoryGlyph.svg";
 import styles from "./hub.module.scss";
+
+/** The History button's glyph: our own flat bars (the game's CityStatistics.svg is isometric and reads as a blob when masked flat at 16 px).
+ *  A webpack asset/resource, like SkiLauncherGlyph.svg. */
+const HISTORY_GLYPH: string = historyGlyph;
 
 /* The vanilla close button's guard against the title bar's drag (index.js@686490). */
 function noDrag(e: MouseEvent): void {
@@ -51,10 +59,12 @@ export interface HeaderButtonProps {
   tip: ReactNode;
   onSelect: () => void;
   hidden?: boolean;
+  /** r31: a view toggle that is on (the History button while its view shows). */
+  selected?: boolean;
 }
 
 /* An icon button of the title bar: never starts a drag. `hidden` keeps its space. */
-function HeaderButton({ src, tip, onSelect, hidden }: HeaderButtonProps): JSX.Element {
+function HeaderButton({ src, tip, onSelect, hidden, selected }: HeaderButtonProps): JSX.Element {
   return (
     <Tip tip={hidden ? undefined : tip}>
       <Button
@@ -62,7 +72,8 @@ function HeaderButton({ src, tip, onSelect, hidden }: HeaderButtonProps): JSX.El
         src={src}
         tinted
         focusKey={FOCUS_DISABLED}
-        className={cx(styles.headerButton, hidden && styles.hiddenKeepSpace)}
+        selected={!!selected}
+        className={cx(styles.headerButton, selected && styles.headerButtonOn, hidden && styles.hiddenKeepSpace)}
         onMouseDown={noDrag}
         onSelect={() => {
           if (!hidden) onSelect();
@@ -165,6 +176,7 @@ export function HubHeader(): JSX.Element {
   const selected = useValue(selectedResort$);
   const [renaming, setRenaming] = useState<string | null>(null);
   const mapOpen = useTrailMapOpen();
+  const view = useValue(view$);
 
   const e = resortEntries(resorts);
   const cur = currentResort(e, selected);
@@ -222,6 +234,16 @@ export function HubHeader(): JSX.Element {
         }}
       />
       <HeaderButton src="Media/Game/Icons/MapTile.svg" tip={trailMapTip(t)} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)} />
+      <HeaderButton
+        src={HISTORY_GLYPH}
+        tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}
+        selected={view === "history"}
+        onSelect={() => {
+          todayOpen$.update(false);
+          if (view === "history") view$.update(historyBack$.value);
+          else { historyBack$.update(view); view$.update("history"); }
+        }}
+      />
       {/* The icon legend (icon scheme): an Info glyph styled as a header button, whose tooltip is the symbol table. Hover only. */}
       <Tip tip={<IconLegend t={t} />}>
         <div className={styles.legendInfoBox}>

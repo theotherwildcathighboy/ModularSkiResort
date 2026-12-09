@@ -365,9 +365,36 @@ function run(srcDir) {
       [true, true, true, true, true]);
     eq("T12.33 the Type row: label Type, chips read LIFT_TYPE, the lit chip does nothing, the others launch their item; locked while a line is drawn; a station's row is never locked",
       [dock.includes('key: "type", label: t(HUB_LOC.dockType), wide: true'), dock.includes("label: LIFT_TYPE[type] ? t(LIFT_TYPE[type]) : type, on, disabled: locked && !on"),
-        dock.includes("onSelect: () => { if (!on) hubTriggers.launch(s.id); }"), dock.includes("typeCell(types, active ? active.id : null, liftTypeLocked(line.active, line.state), t)"),
+        dock.includes("onSelect: () => { if (!on) hubTriggers.launch(s.id); }"), dock.includes("typeCell(types, lit, liftTypeLocked(line.active, line.state), t)") &&
+          dock.includes("liftTypeChip(active ? active.id : null, types.map((s) => [s.id, buildMeta(s.id)?.liftType ?? \"\"] as const), line.active ? line.type : \"\")"),
         dock.includes("typeCell(siblings, active.id, false, t)")],
       [true, true, true, true, true]);
+  }
+  // T12.34 (r31, contract 95) the key-opened lift tool lights the Type chip of liftLine.type: none before the base (the tool takes any
+  // station), the base's type after it; a lit build item (a tile, a lift's Edit) wins. The Lifts tiles follow the same type.
+  {
+    const chips = [["lift", "fixedGrip"], ["liftDetachable", "detachable"], ["liftGondola", "gondola"], ["liftTram", "tram"]];
+    const strip = fs.readFileSync(path.join(srcDir, "hub", "BuildStrip.tsx"), "utf8");
+    eq("T12.34 liftTypeChip: the lit item, else the chip of the tool's type, else none; BuildStrip's lift type falls back to liftLine.type",
+      [R.liftTypeChip(null, chips, ""), R.liftTypeChip(null, chips, "detachable"), R.liftTypeChip("liftGondola", chips, "detachable"),
+        R.liftTypeChip(null, chips, "unknown"), R.liftTypeChip(null, [], "gondola"),
+        strip.includes(": d?.liftLine.active && d.liftLine.type ? d.liftLine.type : null;")],
+      [null, "liftDetachable", "liftGondola", null, null, true]);
+  }
+  // T12.35 (r31, DECISIONS 821) History left the tile row: six tiles (HUB_TILES), History opens from the header's History button, lit
+  // (.headerButtonOn) while its view shows; a second click goes back to the view it left. HUB_VIEWS keeps History last (same indices).
+  {
+    const state = fs.readFileSync(path.join(srcDir, "hub", "hubState.ts"), "utf8");
+    const tilesTs = fs.readFileSync(path.join(srcDir, "hub", "ViewTiles.tsx"), "utf8");
+    const header = fs.readFileSync(path.join(srcDir, "hub", "HubHeader.tsx"), "utf8");
+    eq("T12.35 six view tiles; the History view opens from a lit header button that goes back on a second click",
+      [state.includes('export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];'),
+        state.includes('export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history");'),
+        tilesTs.includes("{HUB_TILES.map((v) => {"), tilesTs.includes("HUB_VIEWS.map"),
+        header.includes('selected={view === "history"}'), header.includes("tip={<TipLines lines={[t(HUB_LOC.tileHistory), t(HUB_LOC.tileTipHistory)]} />}"),
+        header.includes('if (view === "history") view$.update(historyBack$.value);'), header.includes('else { historyBack$.update(view); view$.update("history"); }'),
+        header.includes("todayOpen$.update(false);"), header.includes("selected && styles.headerButtonOn")],
+      [true, true, true, false, true, true, true, true, true, true]);
   }
   // T13 price tolerance (C# SkiDayRules.PriceFactor(price, tolerance)). ResortBatch SkiDayTests holds the C# half.
   eq("T13.1 priceFactor(price, tolerance)", [[80, 0], [80, 20], [80, 40], [200, 40], [250, 40], [0, 40], [200, 0]].map(([p, t]) => R.priceFactor(p, t)),
@@ -829,8 +856,10 @@ function run(srcDir) {
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
   const glyphSvg = fs.readFileSync(path.join(srcDir, "hub", "HistoryGlyph.svg"), "utf8");
-  eq("T21.6 B8: the History tile uses our HistoryGlyph.svg (three bars + a baseline), not the game's CityStatistics.svg",
-    [tilesSrc.includes('from "./HistoryGlyph.svg"'), tilesSrc.includes('"Media/Game/Icons/CityStatistics.svg"'), (glyphSvg.match(/<rect /g) || []).length], [true, false, 4]);
+  // r31: the History tile became the header's History button (HubHeader.tsx); the glyph moved with it
+  const headerSrc = read(path.join("hub", "HubHeader.tsx"));
+  eq("T21.6 B8: the History button uses our HistoryGlyph.svg (three bars + a baseline), not the game's CityStatistics.svg",
+    [headerSrc.includes('from "./HistoryGlyph.svg"'), headerSrc.includes('"Media/Game/Icons/CityStatistics.svg"'), (glyphSvg.match(/<rect /g) || []).length], [true, false, 4]);
   // T22 the Finances column holds the Net's eight rows in order, and they add up to netMonth (C#'s invariant: Σ max(0, income) −
   // Σ max(0, cost). -1 reads 0). An income row is hidden only while it is 0. The harness rows satisfy the invariant and equal
   // their area's month in progress in History.
@@ -1076,14 +1105,17 @@ function run(srcDir) {
   // T-budget (r27 tooltip sweep, "a picture is worth 1000 words") a per-view character budget of the hub text, so the text cannot creep
   // back. A view's count is the English of every HUB_LOC / HUB_FMT entry its files name (each entry once per view); "tools" is every tool
   // prompt and notice of T34c. The limits are the r27 result plus about 3 %. A view that needs more text cuts elsewhere first; raising a
-  // limit is a decision with its reason in this comment.
+  // limit is a decision with its reason in this comment. r31: the Buildings view (r30) joins at its merged size, 245, plus 3 % (the
+  // r31 sweep cut MERGED_FOLD_TIP, LIFT_EDIT_TIP and RUN_PROPS_UNPAID and shortened the Buildings tooltips first). HUB_BUDGET_PRINT=1
+  // prints every view's count.
   {
-    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, money: 5200, history: 2250, build: 3100, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 17300, trails: 10500, lifts: 2450, guests: 5650, buildings: 253, money: 5200, history: 2250, build: 3100, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
       lifts: ["LiftsView", "LiftTable", "LiftRiders"],
       guests: ["GuestsView", "LodgeSeats", "SkierFolds"],
+      buildings: ["BuildingsView"],
       money: ["MoneyView"],
       history: ["HistoryView", "HistoryChart", "RevenueChart"],
       build: ["BuildDock", "BuildStrip", "buildTiles"],
@@ -1097,6 +1129,7 @@ function run(srcDir) {
       used[view] = [...props].reduce((a, p) => a + (english.get(p) || "").length, 0);
     }
     used.tools = toolPairs.reduce((a, m) => a + m[2].length, 0);
+    if (process.env.HUB_BUDGET_PRINT) console.log("T-budget used: " + JSON.stringify(used));
     eq("T-budget hub text per view within its budget (characters; view: used > budget)", [english.size > 1000,
       Object.keys(HUB_TEXT_BUDGET).filter((v) => !(used[v] > 0) || used[v] > HUB_TEXT_BUDGET[v]).map((v) => `${v}: ${used[v]} > ${HUB_TEXT_BUDGET[v]}`)], [true, []]);
   }
@@ -1274,7 +1307,9 @@ function run(srcDir) {
       "problemClickable", "problemDim", "problemMoreButton", "problemMoreOn", "rowTrashArmed", "segButtonNext", "tileOn",
       // r25 hubbuild: state and spacing modifiers of the family and dock buttons
       "famButtonOn", "famButtonEmpty", "dockChipOn", "dockChipNext", "dockGlyphButtonOn", "dockMoreOn",
-      "mapLabel", "mapLabelDisc", "toolButtonOn", "tileWide", "tileNarrow",
+      "mapLabel", "mapLabelDisc", "toolButtonOn", "tileWide",
+      // r31: the History header button while its view shows (a headerButton modifier)
+      "headerButtonOn",
       // r28: the area list's New ski area row (an overlayItem with a top hairline)
       "areaNew",
       // 1.1 panorama P1: the panorama names sit at painted positions and take their height from their text, like the map chips
@@ -3401,8 +3436,8 @@ function run(srcDir) {
         hb.buildings.filter((r) => r.kind === K.Merged).map((r) => key(r.building)).sort(), hb.mergedLodges.map((r) => key(r.building)).sort()],
       [true, "0:0", true, hb.mergedLodges.map((r) => key(r.building)).sort(), hb.mergedLodges.map((r) => key(r.building)).sort()]);
     eq("TB.10 harness: the r30 scenarios (an empty area, the Not linked view, no building at all) and every state word in Ash Flat or the big resort",
-      [BR.buildingsOf(sc["Buildings view: empty area (Resort 2)"].buildings, sc["Buildings view: empty area (Resort 2)"].selectedResort).length,
-        BR.buildingsOf(sc["Buildings view: Not linked"].buildings, NUL).length, sc["Ash Flat (runs, lifts, problems), buildings none"].buildings.length,
+      [BR.buildingsOf(sc["Ash Flat (runs, lifts, problems), Resort 2 picked (no building)"].buildings, sc["Ash Flat (runs, lifts, problems), Resort 2 picked (no building)"].selectedResort).length,
+        BR.buildingsOf(sc["Ash Flat (runs, lifts, problems), Not linked picked"].buildings, NUL).length, sc["Ash Flat (runs, lifts, problems), buildings none"].buildings.length,
         [...new Set(hb.buildings.map((r) => BR.buildingWord(r, hb.lodgeSeats.find((x) => key(x.lodge) === key(r.building)))))].sort()],
       [0, 2, 0, ["closed", "destroyed", "full", "notCounted", "off", "open"]]);
     // source facts: no fact twice; the view is wired as the 4th tile

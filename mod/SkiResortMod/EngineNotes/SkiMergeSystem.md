@@ -83,18 +83,19 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
 - Delete all (Options): every merged building is unmerged. The buildings stay.
 
 ## Overlay (P2.6, contract 36; SkiMergeOverlaySystem)
-- Two controls arm the overlay:
-  - The Buildings tab's Mergeable buildings toggle (contract 37, the top-level entry). It is a full-width switch under the building
-    tiles. The legend and counts are in it while armed. r25 moved it to the build status line; r28 made it the Lodges family's Merge
-    tile (a tool: the legend in the status line while armed; BuildStrip.tsx.md, r28).
-  - The Overview's Merged buildings fold chip (drawn in every area view).
-
-  Both fire `armMergeOverlay`. `mergeOverlay` {armed, allowed, tooSmall} drives the tile, the chip and the green / gray legend with its
-  counts.
+- The control that arms the overlay is the Merge tile of the Lodges family (r28, a tool tile). It fires `armMergeOverlay`. While the
+  overlay is armed, the build status line shows the green / gray legend with its counts. `mergeOverlay` {armed, allowed, tooSmall} drives
+  the tile and the legend.
+- History of the control: the Buildings tab's Mergeable buildings toggle (contract 37), then the build status line (r25), then the Merge
+  tile (r28). The Overview's Merged buildings fold had a second chip. r30 removed that fold. The Buildings view lists merged buildings.
+- Disarm: the tile, Escape, a right click in the world (r31), a merge or tier change, a load, no Welcome Sign (`MergeRules.NextArmed`).
+  The overlay is no tool. The default tool runs and owns the right button (its cancel action, DefaultToolSystem.cs:743, 1.7.0f1). So the
+  system reads the mouse. The press must start over the world (`InputManager.controlOverWorld`). The release must come within
+  `MergeRules.RightClickPixels` (6 px, as TrailStrokeToolSystem). A right drag turns the camera and keeps the overlay.
 - Tint: `MergeRules.TintOf` over the card's own classification (`ReadFacts`, `Classify`, `AllowedMask`):
   - green = a tier fits.
   - gray = the kind qualifies but no tier fits (AllowedMask 0).
-  - nothing for a wrong kind, a transient state, or an already merged building (the fold lists those).
+  - nothing for a wrong kind, a transient state, or an already merged building (the Buildings view lists those).
 
   Near = within `SkiDayRules.SlopesideMaxM` of any area's lift station or run outline. The attractiveness system publishes that geometry
   at the end of `PlaceMerged` (`PublishSlopeside`, revision only on a real change). `NearAnySlopeside` is `Slopeside` over every area.

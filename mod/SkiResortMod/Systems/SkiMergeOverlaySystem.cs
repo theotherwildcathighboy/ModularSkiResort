@@ -13,7 +13,8 @@
 // - the building count changed (polled every CountPollFrames),
 // - an unmerge happened (MergeRules.OverlayRebuild).
 // Drawing reads the cached corners only. One `Merge [cost] overlay` line per build.
-// It disarms on the hub button, Escape, a merge or tier change, a load, and when the city has no Welcome Sign (MergeRules.NextArmed).
+// It disarms on the hub button, Escape, a right click in the world, a merge or tier change, a load, and when the city has no Welcome Sign
+// (MergeRules.NextArmed). The right click is a click (MergeRules.RightClickDisarms): a right drag turns the camera and keeps the overlay.
 // Phase: Rendering, anchored UpdateBefore<SkiMergeOverlaySystem, OverlayRenderSystem> (Mod.cs). The order is load-bearing like the snow line's:
 // the renderer uploads and clears its lists in the same frame.
 // Engine notes: EngineNotes/SkiMergeSystem.md (Overlay)
@@ -67,6 +68,8 @@ namespace SkiResortMod.Systems
         private bool m_MergedPending, m_RebuildPending, m_LoadPending;
         private int m_BuiltGeometry = int.MinValue, m_BuiltCount = -1, m_Count = -1;
         private int m_PollTicks;
+        private bool m_RightDown;             // a right press over the world while armed, not released yet
+        private UnityEngine.Vector2 m_RightDownAt;
 
         /// <summary>The armed state (the hub's mergeOverlay binding).</summary>
         internal bool Armed => m_Armed;
@@ -118,11 +121,14 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Game)
                     return;
                 bool escape = m_Armed && EscapePressed();
+                bool rightClick = m_Armed && RightClickInWorld();
                 bool hasSign = ResortPresence.Signs > 0;
                 bool was = m_Armed;
-                m_Armed = MergeRules.NextArmed(m_Armed, m_Request, escape, m_MergedPending, m_LoadPending, hasSign);
+                m_Armed = MergeRules.NextArmed(m_Armed, m_Request, escape || rightClick, m_MergedPending, m_LoadPending, hasSign);
+                if (!m_Armed)
+                    m_RightDown = false;
                 if (was != m_Armed || m_Request >= 0)
-                    LogArmed(was, escape, hasSign);
+                    LogArmed(was, escape, rightClick, hasSign);
                 m_Request = -1;
                 m_MergedPending = m_LoadPending = false;
                 if (!m_Armed)
@@ -163,12 +169,36 @@ namespace SkiResortMod.Systems
             return (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
         }
 
-        private void LogArmed(bool was, bool escape, bool hasSign)
+        /// <summary>r31: a right click in the world disarms, as it ends our tools. The overlay is no tool: the default tool runs and owns the
+        /// right button (its cancel action, DefaultToolSystem.cs:743, 1.7.0f1), so the system reads the mouse like TrailStrokeToolSystem.Area does.
+        /// The press must start over the world (InputManager.controlOverWorld: not on the hub or any panel), and the release must come within
+        /// MergeRules.RightClickPixels of it. A right drag turns the camera and keeps the overlay.</summary>
+        private bool RightClickInWorld()
+        {
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            if (mouse == null)
+            {
+                m_RightDown = false;
+                return false;
+            }
+            if (mouse.rightButton.wasPressedThisFrame)
+            {
+                m_RightDown = Game.Input.InputManager.instance != null && Game.Input.InputManager.instance.controlOverWorld;
+                m_RightDownAt = mouse.position.ReadValue();
+                return false;
+            }
+            if (!m_RightDown || !mouse.rightButton.wasReleasedThisFrame)
+                return false;
+            m_RightDown = false;
+            return MergeRules.RightClickDisarms(true, (mouse.position.ReadValue() - m_RightDownAt).magnitude);
+        }
+
+        private void LogArmed(bool was, bool escape, bool rightClick, bool hasSign)
         {
             if (m_Armed && !was)
                 Mod.Log.Info("Merge [overlay] armed: green = a lodge tier fits the lot, gray = the lot is too small for every tier");
             else if (!m_Armed && was)
-                Mod.Log.Info($"Merge [overlay] disarmed ({(m_LoadPending ? "load" : escape ? "Escape" : m_MergedPending ? "merged" : !hasSign ? "no Welcome Sign" : "hub button")})");
+                Mod.Log.Info($"Merge [overlay] disarmed ({(m_LoadPending ? "load" : escape ? "Escape" : rightClick ? "right click" : m_MergedPending ? "merged" : !hasSign ? "no Welcome Sign" : "hub button")})");
             else if (m_Request == 1 && !m_Armed)
                 Mod.Log.Info("Merge [overlay] not armed: the city has no Welcome Sign");
         }

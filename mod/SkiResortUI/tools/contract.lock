@@ -258,6 +258,7 @@ shape KeyHints.trail : string
 shape LiftLineState.active : boolean
 shape LiftLineState.available : boolean
 shape LiftLineState.state : string
+shape LiftLineState.type : string
 shape LiftRiderCount.chair : number
 shape LiftRiderCount.closed : boolean
 shape LiftRiderCount.closedWhy : number

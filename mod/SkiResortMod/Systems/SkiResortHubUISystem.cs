@@ -310,18 +310,22 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>bindings.ts LiftLineState: the lift-line generator's state for the Lifts tab toggle. State is the
-        /// LiftLineToolSystem.ToolState name (a cached enum string, reference-stable).</summary>
+        /// LiftLineToolSystem.ToolState name (a cached enum string, reference-stable). Type (r31, contract 95) is the LiftTypeDef.Id the
+        /// tool uses (LiftLineTypeRule.ShownTypeId: the base station's type once a line starts, else the preset type, else ""). The tool
+        /// opened by its key has no preset, so the dock's Type row lights its chip from this field once the base is picked.</summary>
         public struct HubLiftLineState : IJsonWritable, IEquatable<HubLiftLineState>
         {
             public bool Available;
             public bool Active;
             public string State;
+            public string Type;
 
-            public HubLiftLineState(bool available, bool active, string state)
+            public HubLiftLineState(bool available, bool active, string state, string type = "")
             {
                 Available = available;
                 Active = active;
                 State = state ?? "";
+                Type = type ?? "";
             }
 
             public void Write(IJsonWriter writer)
@@ -333,11 +337,14 @@ namespace SkiResortMod.Systems
                 writer.Write(Active);
                 writer.PropertyName("state");
                 writer.Write(State ?? "");
+                writer.PropertyName("type");
+                writer.Write(Type ?? "");
                 writer.TypeEnd();
             }
 
             public bool Equals(HubLiftLineState other) =>
-                Available == other.Available && Active == other.Active && string.Equals(State, other.State, StringComparison.Ordinal);
+                Available == other.Available && Active == other.Active && string.Equals(State, other.State, StringComparison.Ordinal) &&
+                string.Equals(Type, other.Type, StringComparison.Ordinal);
 
             public override bool Equals(object obj) => obj is HubLiftLineState other && Equals(other);
 
@@ -347,7 +354,8 @@ namespace SkiResortMod.Systems
                 {
                     int h = Available ? 1 : 0;
                     h = h * 31 + (Active ? 1 : 0);
-                    return h * 31 + (State == null ? 0 : State.GetHashCode());
+                    h = h * 31 + (State == null ? 0 : State.GetHashCode());
+                    return h * 31 + (Type == null ? 0 : Type.GetHashCode());
                 }
             }
         }
@@ -3287,7 +3295,7 @@ namespace SkiResortMod.Systems
             int i = (int)t.State;
             string state = i >= 0 && i < s_LiftLineStateNames.Length ? s_LiftLineStateNames[i] : "";
             bool inGame = GameManager.instance != null && GameManager.instance.gameMode == GameMode.Game;
-            return new HubLiftLineState(inGame, t.IsActive, state);
+            return new HubLiftLineState(inGame, t.IsActive, state, t.IsActive ? t.PendingTypeName : "");
         }
 
         private HubGladeState GladeNow()

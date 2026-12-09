@@ -466,7 +466,7 @@
     advancedPlus: 905, localAdvanced: 88 };
   const base = { hubOpen: false, contract: 95, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
-    liftLine: { available: true, active: false, state: "PickBase" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
+    liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
     drawRun: { active: false, bowl: false, groomed: true, guns: false, lights: false, park: false, parkPick: 0, signs: true, parkPicking: false, parkTrail: NULL, parkTrailName: "" }, mergedLodges, mergeCard,
     mergeOverlay: { armed: false, allowed: 0, tooSmall: 0, geometry: true, reachM: 800 }, snowCard: snowCardHidden,
@@ -491,7 +491,7 @@
       lifts, problems, history, build: buildItems({ built: ["school"] }) }),
     // hubui round 2: the states no other scenario shows: locked build tiles and tools that are not available (tree tool, lift generator).
     "Ash Flat, locked tiles, tools unavailable": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [live, live2], selectedResort: SIGN, runs, runLive,
-      lifts, problems, history, glade: Object.assign({}, glade, { available: false }), liftLine: { available: false, active: false, state: "PickBase" },
+      lifts, problems, history, glade: Object.assign({}, glade, { available: false }), liftLine: { available: false, active: false, state: "PickBase", type: "" },
       build: buildItems({ built: ["school"], locked: ["lodgeGrand", "patrolHQ", "baseStationGondola", "topStationGondola", "liftGondola", "baseStationTram", "topStationTram", "liftTram"] }) }),
     // r3/sliders (DECISIONS 676): a luxury lodge counted (tolerance 40), so the price tooltip says ticket tolerance is at its maximum.
     "Ash Flat, luxury lodge (price tolerance at its maximum)": Object.assign({}, base, { hubOpen: true, resorts, resortLive: [Object.assign({}, live, { lodgeBest: "lodgeSummit", priceTolerance: 40 }), live2],
@@ -1185,28 +1185,28 @@
     S["r25 dock: cat track, ski way"] = ashWith({ build: onTile("runCatTrack"), catTrackSkiWay: true });
     S["r25 dock: trees"] = ashWith({ build: buildItems({ built: ["school"] }), glade: Object.assign({}, glade, { active: true }) });
     S["r25 dock: planner"] = ashWith({ build: buildItems({ built: ["school"] }), quickRuns: quickPreview });
-    S["r25 dock: lift tool, towers"] = ashWith({ build: onTile("liftGondola"), liftLine: { available: true, active: true, state: "Edit" } });
-    S["r25 dock: lift tool, base station"] = ashWith({ build: onTile("lift"), liftLine: { available: true, active: true, state: "PickBase" } });
+    S["r25 dock: lift tool, towers"] = ashWith({ build: onTile("liftGondola"), liftLine: { available: true, active: true, state: "Edit", type: "gondola" } });
+    S["r25 dock: lift tool, base station"] = ashWith({ build: onTile("lift"), liftLine: { available: true, active: true, state: "PickBase", type: "fixedGrip" } });
     S["r25 dock: vanilla lodge"] = ashWith({ build: onTile("lodgeMid") });
     S["r25 dock: vanilla school"] = ashWith({ build: buildItems({ active: "school" }) });
     S["r25 dock: fence"] = ashWith({ build: onTile("safetyFence") });
     // r30 buildings (contract 95): an area with no building (Resort 2), the Not linked view (a merged building and a patrol hut in no area),
-    // and no building anywhere. Only "buildings none" starts with the main scenario's name (the layout check runs it). The other two are for
-    // the shots: with Resort 2 or Not linked picked, the check finds text cut outside the Buildings view (the build status line hint, the
-    // History gap value at 1.25), found in r30 and left to their owners (r30 REPORT.md).
-    S["Buildings view: empty area (Resort 2)"] = ashWith({ selectedResort: SIGN2 });
-    S["Buildings view: Not linked"] = ashWith({ selectedResort: NULL });
+    // and no building anywhere. r31: all three start with the main scenario's name, so the layout check runs them (r30 had renamed the first
+    // two to keep the cut texts they found outside the Buildings view out of the check; r31 fixed those texts).
+    S["Ash Flat (runs, lifts, problems), Resort 2 picked (no building)"] = ashWith({ selectedResort: SIGN2 });
+    S["Ash Flat (runs, lifts, problems), Not linked picked"] = ashWith({ selectedResort: NULL });
     S["Ash Flat (runs, lifts, problems), buildings none"] = ashWith({ buildings: [] });
     // r26 hubtext: the fence tile with a price per km (the sample price is invented; the shipped fence is free)
     S["r26 dock: fence, priced"] = ashWith({ build: buildItems({ active: "safetyFence", built: ["school"], fencePriced: true }) });
     // r25 + r24: the Safety family's ONE snow shed tile; the 24 m shed running shows the dock's Width row (8 / 16 / 24 m)
     S["r25 dock: snow shed 24 m"] = ashWith({ build: onTile("snowShed24") });
     // r28 families (DECISIONS 820): the ONE Lifts family's Type row. A gondola top station (a vanilla tool: the row is free), the lift tool
-    // opened by its key before the first station (no lit tile: no chip lit, the row free), and the trail tool in its bowl mode (the Trail
+    // opened by its key before the first station (no lit tile: no chip lit, the row free), the same tool with a line drawn from a detachable
+    // base (r31: C# sends liftLine.type, so the Detachable chip is lit and the others are locked), and the trail tool in its bowl mode (the Trail
     // tile is the dock's tile: no Bowl tile). A sign locked by the progression (the area list's New ski area row shows the lock).
     S["r28 dock: gondola top station"] = ashWith({ build: onTile("topStationGondola") });
-    S["r28 dock: lift tool by its key, no type yet"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "PickBase" } });
-    S["r28 dock: lift tool by its key, line drawn"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "Edit" } });
+    S["r28 dock: lift tool by its key, no type yet"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "PickBase", type: "" } });
+    S["r28 dock: lift tool by its key, line drawn"] = ashWith({ build: buildItems({ built: ["school"] }), liftLine: { available: true, active: true, state: "Edit", type: "detachable" } });
     S["r28: sign locked"] = ashWith({ build: buildItems({ built: ["school"], locked: ["sign"] }) });
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),

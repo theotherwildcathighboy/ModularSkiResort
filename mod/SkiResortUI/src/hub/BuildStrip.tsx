@@ -145,7 +145,8 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const liftTypeOf = (id: BuildItemId): string => buildMeta(id)?.liftType ?? "";
   const isLiftItem = (id: BuildItemId): boolean => kindOf(id) === "station" || kindOf(id) === "line";
   const liftTypes = LIFT_TYPE_IDS.filter((ty) => entries.some((e) => isLiftItem(e.id) && liftTypeOf(e.id) === ty));
-  const activeLiftType = activeEntry && isLiftItem(activeEntry.id) ? liftTypeOf(activeEntry.id) : null;
+  // r31: the key-opened lift tool has no lit item; once its base is picked, C# sends the line's type (liftLine.type), and the tiles follow it
+  const activeLiftType = activeEntry && isLiftItem(activeEntry.id) ? liftTypeOf(activeEntry.id) : d?.liftLine.active && d.liftLine.type ? d.liftLine.type : null;
   const liftType = liftTileType(liftTypes, activeLiftType, liftLast);
   // The same lift role in each complete type (the dock's Type row): "base" / "top" for a station, else the line
   const liftRoleItems = (role: "base" | "top" | "line"): OrderedBuildItem[] => {

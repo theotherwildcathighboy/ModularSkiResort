@@ -145,7 +145,31 @@
         playerName: scenarioNames.find((n) => text.includes(n)) || null };
     }
   }
-  function tiles() { const r = q(cls("tileRow")); return r ? qa("button", r) : []; }
+  // r31 (DECISIONS 821): the view buttons: the six tiles, then the header's History button (the last header icon button), so a button's index
+  // is the view's index in HUB_VIEWS (History = 6), as the ?view= parameter and the shot lists use it.
+  function tiles() {
+    const r = q(cls("tileRow"));
+    const t = r ? qa("button", r) : [];
+    const sw = q(cls("switcher"));
+    const hb = sw ? qa(cls("headerButton"), sw) : [];
+    return t.length && hb.length ? [...t, hb[hb.length - 1]] : t;
+  }
+  /**
+   * r31 tile fit: every tile caption and value shows whole. tileCaption / tileValue shrink to fit in the game (coh-font-fit-mode), so the cut
+   * text pass skips them; the harness has no shrink, so a cut here is the width the game would have to shrink away (r30: seven tiles cut
+   * "Attraction", "History" and the Finances value at text scale 1.25). The box with overflow hidden is the measured one, so a value drawn
+   * in child spans (LocalizedFraction, ShortMoney) counts too. Returns the cut texts.
+   */
+  function tileCuts() {
+    const r = q(cls("tileRow"));
+    const out = [];
+    if (!r) return out;
+    for (const e of qa(`${cls("tileCaption")}, ${cls("tileValue")}`, r)) {
+      const text = (e.textContent || "").trim();
+      if (text && e.scrollWidth > e.clientWidth + 1) out.push(`${/tileValue/.test(String(e.className)) ? "value" : "caption"} "${text}" +${Math.round(e.scrollWidth - e.clientWidth)}px`);
+    }
+    return out;
+  }
   // r25 hubbuild, r28 families: the build half's families (one fixed row of 5). The enabled family buttons, in grid order (a family without tiles is
   // drawn disabled and is no "tab"). A click on a closed half or another family opens it there; a click on the open family closes it.
   function buildTabs() { const g = q(cls("famGrid")); return g ? qa("[data-family] button", g).filter((b) => !b.disabled) : []; }
@@ -330,6 +354,7 @@
       await closeFolds();
       await settle();
       const pt = await allPages(v, "default");
+      for (const c of tileCuts()) fail(`tile text cut (r31 tile fit): view ${v} ${c}`);
       // r3/ui-history (pass 2 of the Corwen playtest): the History season block must stay on one page, and paging must not change the count
       if (fs === 1 && q(cls("pagerKeepTail"))) await historyPaging(name, v, fs, fail, (t) => out.pagers.push({ scenario: name, fs, view: v, pager: t }));
       out.pagers.push({ scenario: name, fs, view: v, pager: pt || "(one page)" });
