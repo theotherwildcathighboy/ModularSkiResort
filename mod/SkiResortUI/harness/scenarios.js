@@ -1228,5 +1228,12 @@
     // r33: imperial lengths (displayUnits 1): the status line's lodge reach and the Buildings too-far tooltip read yards / miles, not "800 m"
     S["Ash Flat (runs, lifts, problems), Resort 2 picked, imperial"] = ashWith({ selectedResort: SIGN2, displayUnits: 1 });
     S["Ash Flat (runs, lifts, problems), imperial"] = ashWith({ displayUnits: 1 });
+    // r37 (in-game 2026-12-09): the planner's map label read 703 ft / 637 ft where the hub rows read 702 ft / 636 ft (rises 214.3 m and 194.2 m).
+    // The plan rows and the sheet rows (planner closed, all built) in imperial with those rises: 703 ft and 637 ft, as the labels write them.
+    const fieldRise = (rows) => rows.map((r, i) => (i === 0 ? Object.assign({}, r, { riseM: 214.3 }) : i === 1 ? Object.assign({}, r, { riseM: 194.2 }) : r));
+    S["Resort Planner plan, imperial field rises, Ash Flat (runs, lifts, problems)"] = Object.assign({}, S["Resort Planner plan, Ash Flat (runs, lifts, problems)"],
+      { displayUnits: 1, quickRuns: Object.assign({}, quickPlan, { planLifts: fieldRise(quickPlan.planLifts) }) });
+    S["Resort Planner lifts, all built, imperial field rises, Ash Flat (runs, lifts, problems)"] = Object.assign({}, S["Resort Planner lifts, all built, Ash Flat (runs, lifts, problems)"],
+      { displayUnits: 1, quickRuns: Object.assign({}, quickSheetBuilt, { sheet: Object.assign({}, quickSheetBuilt.sheet, { rows: fieldRise(quickSheetBuilt.sheet.rows) }) }) });
   }
 })();
