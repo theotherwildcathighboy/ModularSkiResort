@@ -1,0 +1,56 @@
+# SkiHazardSystem.Roads: which road, track and path edges a slide leaves debris on (tunnels, snow sheds, bridges)
+
+Decompile-verified against Game.dll 1.7.0f1 (`tools/decompile/1.7.0f1`), except where a line says "unverified".
+The pure rules are `HazardWorldRules.cs` (EdgeFate, CountSamples, Bridged) and `SnowShedRules.cs` (UnderShed). The track and path
+half is `SkiHazardSystem.Tracks.cs` (FateOf). It uses the same samples, terrain heights and shed bands.
+
+## The test per edge (9 curve samples)
+
+1. **Miss.** No sample in the corridor (the runout polyline widened by its half width, plan only).
+2. **Tunnel.** Elevation below 0 at both ends and the composition's Tunnel flag (vanilla's test, NetPollutionSystem.cs:165).
+3. **Bridge sample (r46).** A corridor sample more than `HazardWorldRules.BridgeClearanceM` (5 m) over the terrain under it. The
+   slide runs under it. A bridge sample never counts as under a shed too.
+4. **Shed sample (r24).** A corridor sample within a shed edge's half width of its spine in plan, and within `SnowShedRules.BandDyM`
+   (3 m) of the spine's height there.
+5. **Fate.** Every corridor sample is a bridge or a shed sample: spared. It is a Shed when any sample needed the shed, else a Bridge.
+   Any sample left on the ground: debris. So an abutment edge with one sample on the ground gets debris.
+
+## Why the terrain under the sample, not Game.Net.Elevation (r46)
+
+- `Game.Net.Elevation.m_Elevation` on an EDGE is the elevation at the edge's MIDDLE, as (left side, right side). It is not (start,
+  end). Vanilla reads it that way: `NetCompositionHelpers.GetElevationFlags(start, middle, end, ...)` takes the edge's Elevation as the
+  middle (NetCompositionHelpers.cs:1710-1716, CompositionSelectSystem.cs:346-356). The geometry offset lerps x and y at 0.5 to one
+  middle value (RaycastJobs.cs:396-400). r42 read the edge's value as (start, end) and widened the shed band by it. That reading was
+  wrong, and r46 removed the widening.
+- The Elevation value is only a number the net tool set. It does not say what lies under the deck at a sample. The terrain under a
+  span can dip far below a blend of the end values. A player can also raise the terrain under a road later.
+- `TerrainUtils.SampleHeight` on `TerrainSystem.GetHeightData()` reads `m_CPUHeights`, the CPU copy of the heightmap cascade
+  (TerrainSystem.cs:2733-2753). That cascade is the terrain as the game shaped it around the nets:
+  - A road on the ground (FlattenTerrain) pulls the terrain to its surface from both sides: sample minus terrain is about 0.
+  - An Elevated composition (pillars, from 2 x ElevationLimit = 8 m) sets no upper offset: the terrain under it is not raised
+    (TerrainSystem.cs:1555-1561).
+  - A Raised side (retaining walls, from ElevationLimit = 4 m) sets no upper offset either (TerrainSystem.cs:1593-1611). The wall
+    is mesh, not terrain. A road on 4 m walls reads 4 m and gets debris. A road on 6 m walls reads 6 m and is spared. That is
+    honest: the deposit (at most 2.7 m) cannot reach a 6 m deck.
+  - A road on terrain the player raised (a berm) reads about 0 there and gets debris.
+- ElevationLimit is 4 m for every net prefab (NetInitializeSystem.cs:934).
+- No heightmap yet (`isCreated` false): every terrain height is NaN and no sample is a bridge. The slide's bridge line then says
+  that the terrain heights were not ready.
+
+## The clearance
+
+`BridgeClearanceM` is 5 m. The deposit's top is AvalancheLookRules.PileMaxM (2.0 m of mound) + BlockMaxHeightM (0.7 m of block).
+The other 2.3 m are the deck's own depth and the moving flow above the deposit. ResortBatch AV-D6 reads the two look constants
+from the source. It keeps the clearance at least 2 m over their sum and under 8 m (every pillar bridge is spared).
+
+## Logs
+
+- One `Hazard [bridge]` line per slide (roads, tracks and paths together): the count per kind, the first edge and its lowest bridge
+  sample's height over the terrain. Per-edge lines stay for tunnels and sheds on roads and tracks.
+- The `Hazard [cost]` counters: roads `bridges`, tracks `bridges`, paths `bridges`.
+
+## Open (in game, unverified)
+
+- Is the CPU heightmap under a long span current right after the bridge is built? The cascade readback is asynchronous. A slide
+  comes hours after a build, so this should not matter.
+- The debris look (the pile mesh) still lies on the terrain under a bridge. That is the intended picture: debris below, deck clear.

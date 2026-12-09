@@ -204,6 +204,9 @@ namespace SkiResortMod
             // phase-bound). Its portals are never-saved props (LivePath) and its roof snow strips GameObjects: same phase and reasons as the
             // trail signs above (a Deleted tag at 4B reaches Modification5 before CleanUpSystem; a paused edit re-stands).
             updateSystem.UpdateAt<SnowShedSystem>(SystemUpdatePhase.Modification4B);
+            // Its height line while a shed is drawn (r46): a road, track or path out of the shed's height band. Anchor is load-bearing like
+            // the other placement lines: after TempCostTooltipSystem (TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
+            updateSystem.UpdateAfter<SnowShedTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
             // Power bridging must run BEFORE ElectricityBuildingGraphSystem in the same phase. Then the valve we add to the station stub is
             // visible the frame a station is created/updated (ElectricityBuildingGraphSystem's orphan gate otherwise deletes the connection).

@@ -14,6 +14,11 @@
 //          rail too), inside the net width (NetWidthM: the whole piece, wedge included; BatchMeshHelpers saturates x to +-m_Width / 2).
 //   SH-9   Source gates: the forge runs in OnGameLoadingComplete and replaces both masks (no OR), merge None; the system saves nothing (no
 //          ISerializable, no SaveLayouts); the portals carry LivePath; Mod.cs registers it at Modification4B.
+//   SH-10  r46, the host offset (the shed tooltip): a road along the shed at its height says nothing, a road raised 12 m along all of it
+//          gives +12 (above), a road cut 6 m below gives -6 (below), a host off the band along under OffShareMin of the length says
+//          nothing, a host beside the shed (outside the half width) says nothing, the kind is the most frequent one (a track); the tooltip
+//          source: Mod.cs anchors it after TempCostTooltipSystem, every key it builds is in LocaleEN, the median height goes through
+//          DisplayText.Height, and it reads Temp shed edges by the layer bit.
 
 using System;
 using System.Collections.Generic;
@@ -41,6 +46,7 @@ namespace ResortBatch
             Strip();
             Roofs();
             Sources();
+            HostOffset();
         }
 
         private static void Layer()
@@ -224,6 +230,48 @@ namespace ResortBatch
             Check(stat > 0 && live > stat, "SH-9", "the portals must be never-saved props (LivePath)");
             string mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
             Check(mod.Contains("updateSystem.UpdateAt<SnowShedSystem>(SystemUpdatePhase.Modification4B);"), "SH-9", "Mod.cs must register SnowShedSystem at Modification4B");
+        }
+
+        private static void HostOffset()
+        {
+            // a 64 m shed along x at y = 0, half width 8 m (the 16 m class), spine every 2 m
+            var spine = Line(new float3(0f, 0f, 0f), new float3(64f, 0f, 0f), 8f).Spine;
+            float3[] Host(float y, float z, float x0 = -20f, float x1 = 84f) => Line(new float3(x0, y, z), new float3(x1, y, z), 1f).Spine;
+            var kinds = new List<int> { SnowShedRules.HostRoad };
+            Check(!SnowShedRules.HostOffset(spine, 8f, new List<float3[]> { Host(1f, 0f) }, kinds, out float share, out _, out int kind) && share == 0f &&
+                  kind == -1, "SH-10", "a road along the shed at its height (1 m off) is named");
+            Check(SnowShedRules.HostOffset(spine, 8f, new List<float3[]> { Host(12f, 0f) }, kinds, out share, out float off, out kind) && share == 1f &&
+                  Math.Abs(off - 12f) < 1e-4f && kind == SnowShedRules.HostRoad, "SH-10", $"a road 12 m above along the shed (share {share}, offset {off})");
+            Check(SnowShedRules.HostOffset(spine, 8f, new List<float3[]> { Host(-6f, 2f) }, kinds, out share, out off, out kind) && Math.Abs(off + 6f) < 1e-4f,
+                  "SH-10", $"a road cut 6 m below the shed (offset {off})");
+            // raised only over the first 10 m of 64 (6 of 33 spine points: under a quarter)
+            Check(!SnowShedRules.HostOffset(spine, 8f, new List<float3[]> { Host(12f, 0f, -20f, 10f), Host(0f, 0f, 10f, 84f) },
+                  new List<int> { SnowShedRules.HostRoad, SnowShedRules.HostRoad }, out share, out _, out _) && share > 0f && share < SnowShedRules.OffShareMin,
+                  "SH-10", $"a host off the band along under a quarter of the shed is named (share {share})");
+            Check(!SnowShedRules.HostOffset(spine, 8f, new List<float3[]> { Host(12f, 10f) }, kinds, out share, out _, out _) && share == 0f,
+                  "SH-10", "a road 10 m beside a shed of half width 8 m is named");
+            // a path cut 8 m below, 1 m off the spine, and a raised track 6 m off: the nearer host (the path) is named
+            Check(SnowShedRules.HostOffset(spine, 8f, new List<float3[]> { Host(-8f, 1f), Host(10f, 6f) },
+                  new List<int> { SnowShedRules.HostPath, SnowShedRules.HostTrack }, out _, out off, out kind) && kind == SnowShedRules.HostPath &&
+                  Math.Abs(off + 8f) < 1e-4f, "SH-10", $"the nearest host's kind and offset (kind {kind}, offset {off})");
+            Check(!SnowShedRules.HostOffset(null, 8f, new List<float3[]>(), kinds, out _, out _, out _) &&
+                  !SnowShedRules.HostOffset(spine, 0f, new List<float3[]> { Host(12f, 0f) }, kinds, out _, out _, out _), "SH-10", "no spine or no width names a host");
+            string mod = File.ReadAllText("mod/SkiResortMod/Mod.cs");
+            Check(mod.Contains("updateSystem.UpdateAfter<SnowShedTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);"), "SH-10",
+                  "Mod.cs must run SnowShedTooltipSystem after TempCostTooltipSystem at UITooltip");
+            string tip = File.ReadAllText(Path.Combine(SystemsDir, "SnowShedTooltipSystem.cs"));
+            string locale = File.ReadAllText("mod/SkiResortMod/LocaleEN.cs");
+            Check(tip.Contains("KeyPrefix = \"SkiResort.ShedTooltip.\"") && tip.Contains("(offset > 0f ? \"ABOVE\" : \"BELOW\")") &&
+                  tip.Contains("SnowShedRules.HostKindNames[kind]") && tip.Contains("DisplayText.Height(") && tip.Contains("SnowShedSystem.IsShedPrefab"),
+                  "SH-10", "the tooltip must build its key from ABOVE / BELOW and HostKindNames, show the height through DisplayText.Height and find sheds by the layer bit");
+            foreach (string side in new[] { "ABOVE", "BELOW" })
+                foreach (string k in SnowShedRules.HostKindNames)
+                {
+                    string key = "\"SkiResort.ShedTooltip." + side + "[" + k + "]\", \"";
+                    int at = locale.IndexOf(key, StringComparison.Ordinal);
+                    int end = at < 0 ? -1 : locale.IndexOf("\n", at, StringComparison.Ordinal);
+                    Check(at >= 0 && locale.Substring(at, end - at).Contains("{HEIGHT}"), "SH-10", $"LocaleEN lacks SkiResort.ShedTooltip.{side}[{k}] with {{HEIGHT}}");
+                }
         }
     }
 }

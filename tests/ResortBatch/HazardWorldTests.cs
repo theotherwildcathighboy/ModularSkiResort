@@ -9,7 +9,12 @@
 //           already hurt or past the wait drops. The vanilla flags Injured | RequireTransport.
 //   AV-D6   Roads: vanilla's speed factor at the debris wear (50 %), the wear after a slide, cleared, the fallback; a road across the corridor
 //           is worn, a tunnel is untouched, a snow shed net edge over the crossing spares it (part of the crossing does not; r24: the band
-//           test, along, across, 12 m above, beside; source gate: net search tree + layer bit, no object name).
+//           test, along, across, 12 m above, beside; source gate: net search tree + layer bit, no object name). r46 (owner decision
+//           2026-12-09, r42's host Elevation widening taken back): a shed on the terrain does not cover a road raised 4.5 m over it (debris),
+//           a shed at the road's height does; a host sample more than BridgeClearanceM over the terrain is a bridge (spared: slot 15b's
+//           8-17 m road), a road on the ground or on raised terrain is not, an abutment edge with a sample on the ground gets debris; the
+//           clearance clears AvalancheLookRules' pile + block + 2 m and stays under vanilla's 8 m pillars; source gates: no HostElevation /
+//           hostLiftM, the terrain sample in both scans, one Hazard [bridge] line per slide.
 //   AV-D7   The cut-off gate on and off: SkiDayRules.AreaStateOf gives CutOff while debris lies on the sign's or a base's road, Open once
 //           cleared; the [area] log key.
 //   AV-D8   The season replay with daytime slides (ReplayDaytime) over the fixture climates and Corwen's measured year: INFO lines, the
@@ -174,64 +179,96 @@ namespace ResortBatch
                   "AV-D6", "cleared is not wear under 2.5");
             Check(HazardWorldRules.WearAfterFallback(10f, 1.5f) == 1.5f && HazardWorldRules.WearAfterFallback(1f, 1.5f) == 1f &&
                   HazardWorldRules.WearAfterFallback(10f, float.NaN) == 0f, "AV-D6", "the fallback is not the wear before, never higher than now");
-            Check(HazardWorldRules.EdgeFate(false, 0, 0) == RoadEdgeFate.Miss && HazardWorldRules.EdgeFate(true, 3, 0) == RoadEdgeFate.Tunnel &&
-                  HazardWorldRules.EdgeFate(false, 3, 3) == RoadEdgeFate.Shed && HazardWorldRules.EdgeFate(false, 3, 2) == RoadEdgeFate.Debris &&
-                  HazardWorldRules.EdgeFate(true, 0, 0) == RoadEdgeFate.Miss, "AV-D6", "the edge fate order");
+            Check(HazardWorldRules.EdgeFate(false, 0, 0, 0) == RoadEdgeFate.Miss && HazardWorldRules.EdgeFate(true, 3, 0, 0) == RoadEdgeFate.Tunnel &&
+                  HazardWorldRules.EdgeFate(false, 3, 3, 0) == RoadEdgeFate.Shed && HazardWorldRules.EdgeFate(false, 3, 2, 0) == RoadEdgeFate.Debris &&
+                  HazardWorldRules.EdgeFate(true, 0, 0, 0) == RoadEdgeFate.Miss && HazardWorldRules.EdgeFate(false, 3, 0, 3) == RoadEdgeFate.Bridge &&
+                  HazardWorldRules.EdgeFate(false, 3, 1, 2) == RoadEdgeFate.Shed && HazardWorldRules.EdgeFate(false, 3, 0, 2) == RoadEdgeFate.Debris &&
+                  HazardWorldRules.EdgeFate(true, 3, 0, 3) == RoadEdgeFate.Tunnel, "AV-D6", "the edge fate order (r46: bridge after shed, a sample on the ground wins)");
             Check(HazardWorldRules.IsTunnel(true, new float2(-8f, -6f), true) && !HazardWorldRules.IsTunnel(true, new float2(-8f, 0f), true) &&
                   !HazardWorldRules.IsTunnel(true, new float2(-8f, -6f), false) && !HazardWorldRules.IsTunnel(false, new float2(-8f, -6f), true), "AV-D6",
                   "the tunnel test is not vanilla's (both ends below and the Tunnel flag)");
-            // the runout runs north along x = 0 (y 0..200), half width 30 m; a road runs east-west at y = 100 from x -200 to 200
+            // r46: the bridge clearance. Strictly more than BridgeClearanceM over the terrain; a NaN terrain (no heightmap) is never a bridge
+            Check(HazardWorldRules.Bridged(105.01f, 100f) && !HazardWorldRules.Bridged(105f, 100f) && !HazardWorldRules.Bridged(100.3f, 100f) &&
+                  !HazardWorldRules.Bridged(130f, float.NaN) && !HazardWorldRules.Bridged(float.NaN, 0f) && !HazardWorldRules.Bridged(-20f, 0f), "AV-D6",
+                  "the bridge test is not 'more than BridgeClearanceM over the terrain'");
+            // the clearance clears the deposit: AvalancheLookRules' pile top plus its tallest block, plus 2 m (deck, flow); under vanilla's 8 m
+            // pillar threshold (every pillar bridge is spared). AvalancheLookRules is not linked here: its constants are read from the source.
+            string look = File.ReadAllText(Path.Combine(SystemsDir, "AvalancheLookRules.cs"));
+            float pileMax = LookConst(look, "PileMaxM"), blockMax = LookConst(look, "BlockMaxHeightM");
+            Check(!float.IsNaN(pileMax) && !float.IsNaN(blockMax) && HazardWorldRules.BridgeClearanceM >= pileMax + blockMax + 2f &&
+                  HazardWorldRules.BridgeClearanceM < 8f, "AV-D6",
+                  $"BridgeClearanceM {HazardWorldRules.BridgeClearanceM} must be at least the pile top {pileMax} + block {blockMax} + 2 m and under 8 m");
+            // the runout runs north along x = 0 (y 0..200), half width 30 m; a road runs east-west at y = 100 from x -200 to 200, terrain 0
             float2[] runout = { new float2(0f, 0f), new float2(0f, 100f), new float2(0f, 200f) };
-            var road = new float3[HazardWorldRules.EdgeSamples];
-            for (int k = 0; k < road.Length; k++)
-                road[k] = new float3(-200f + 400f * k / (road.Length - 1), 0f, 100f);
-            HazardWorldRules.CountSamples(road, runout, 30f, null, out int inside, out int under);
-            Check(inside == 1 && under == 0 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Debris, "AV-D6",
-                  $"a road across the corridor is not worn (inside {inside})");
-            Check(HazardWorldRules.EdgeFate(true, inside, under) == RoadEdgeFate.Tunnel, "AV-D6", "a tunnel across the corridor is touched");
+            var road = Line(HazardWorldRules.EdgeSamples, 0f);
+            float[] flat = Ground(HazardWorldRules.EdgeSamples, 0f);
+            HazardWorldRules.CountSamples(road, runout, 30f, null, flat, out int inside, out int under, out int bridged);
+            Check(inside == 1 && under == 0 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  $"a road on the ground across the corridor is not worn (inside {inside}, bridged {bridged})");
+            Check(HazardWorldRules.EdgeFate(true, inside, under, bridged) == RoadEdgeFate.Tunnel, "AV-D6", "a tunnel across the corridor is touched");
+            // a road on raised terrain (the player's berm 30 m up, the road on it) is on the ground: debris
+            HazardWorldRules.CountSamples(Line(HazardWorldRules.EdgeSamples, 30f), runout, 30f, null, Ground(HazardWorldRules.EdgeSamples, 30f),
+                out inside, out under, out bridged);
+            Check(inside == 1 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  "a road on raised terrain counts as a bridge (the terrain under it is the measure, not its elevation)");
             // r24: a shed net edge along the road over the crossing (x -20..20, half width 8 m, at road height)
             ShedBand[] shed = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, shed, out inside, out under);
-            Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Shed, "AV-D6",
+            HazardWorldRules.CountSamples(road, runout, 30f, shed, flat, out inside, out under, out bridged);
+            Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Shed, "AV-D6",
                   "a snow shed edge over the crossing does not protect the edge");
             // a denser road (25 samples, 3 in the corridor) with a shed over the east half of the crossing only
-            var dense = new float3[25];
-            for (int k = 0; k < dense.Length; k++)
-                dense[k] = new float3(-200f + 400f * k / (dense.Length - 1), 0f, 100f);
+            var dense = Line(25, 0f);
             ShedBand[] half = { Band(new float3(1f, 0f, 100f), new float3(40f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(dense, runout, 30f, half, out inside, out under);
-            Check(inside == 3 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Debris, "AV-D6",
+            HazardWorldRules.CountSamples(dense, runout, 30f, half, Ground(25, 0f), out inside, out under, out bridged);
+            Check(inside == 3 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
                   $"a shed over part of the crossing spares the edge (inside {inside}, under {under})");
             ShedBand[] far = { Band(new float3(500f, 0f, 100f), new float3(540f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, far, out inside, out under);
+            HazardWorldRules.CountSamples(road, runout, 30f, far, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0, "AV-D6", "a shed elsewhere protects the edge");
             // a shed crossing the road at right angles (x = 0, z 80..120): the crossing sample lies inside its band
             ShedBand[] across = { Band(new float3(0f, 0f, 80f), new float3(0f, 0f, 120f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, across, out inside, out under);
+            HazardWorldRules.CountSamples(road, runout, 30f, across, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 1, "AV-D6", "a shed across the road over the crossing does not protect it");
             // a shed on a bridge 12 m above the road (the band's height test): no protection
             ShedBand[] above = { Band(new float3(-20f, 12f, 100f), new float3(20f, 12f, 100f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, above, out inside, out under);
+            HazardWorldRules.CountSamples(road, runout, 30f, above, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0, "AV-D6", "a shed 12 m above the road protects it (the band's height test)");
             // the shed beside the road (spine 10 m off, half width 8 m): no protection
             ShedBand[] beside = { Band(new float3(-20f, 0f, 110f), new float3(20f, 0f, 110f), 8f) };
-            HazardWorldRules.CountSamples(road, runout, 30f, beside, out inside, out under);
+            HazardWorldRules.CountSamples(road, runout, 30f, beside, flat, out inside, out under, out bridged);
             Check(inside == 1 && under == 0, "AV-D6", "a shed 10 m beside the road (half width 8 m) protects it");
-            // r42: a road the net tool raised 8 .. 17 m (Elevation) under a shed that stands on the terrain: the host's own height counts
+            // r46 (r42 taken back): a road the net tool raised 4.5 m (retaining walls, under the bridge clearance) and a shed on the terrain
+            // under it: the shed does not cover it (only BandDyM of the shed's own height counts) and it is no bridge: debris
+            ShedBand[] onTerrain = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
+            var walled = Line(HazardWorldRules.EdgeSamples, 4.5f);
+            HazardWorldRules.CountSamples(walled, runout, 30f, onTerrain, flat, out inside, out under, out bridged);
+            Check(inside == 1 && under == 0 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  "a shed on the terrain covers a road raised 4.5 m over it (r42's widening must stay gone)");
+            Check(!SnowShedRules.UnderShed(walled[4], onTerrain), "AV-D6", "UnderShed widens the band beyond BandDyM");
+            // the same shed at the road's own height covers it
+            ShedBand[] atRoad = { Band(new float3(-20f, 4.5f, 100f), new float3(20f, 4.5f, 100f), 8f) };
+            HazardWorldRules.CountSamples(walled, runout, 30f, atRoad, flat, out inside, out under, out bridged);
+            Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Shed, "AV-D6",
+                  "a shed at the road's own height does not cover it");
+            // slot 15b's road: raised 8 .. 17 m over terrain 0 (Elevation 8.0 / 17.07): a bridge sample (12.5 m at the crossing), spared as a
+            // bridge with or without a shed on the terrain under it; without terrain heights it is on the ground and the terrain shed does not cover it
             var raised = new float3[HazardWorldRules.EdgeSamples];
             for (int k = 0; k < raised.Length; k++)
-                raised[k] = new float3(-200f + 400f * k / (raised.Length - 1), 8f + 9f * k / (raised.Length - 1), 100f);   // terrain 0
-            ShedBand[] onTerrain = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
-            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, out inside, out under);
-            Check(inside == 1 && under == 0, "AV-D6", "without the host elevation a shed on the terrain does not cover a road 12 m above it");
-            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, out inside, out under, new float2(8f, 17f));
-            Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Shed, "AV-D6",
-                  "a shed on the terrain covers a road raised by the net tool (its own Elevation widens the band)");
-            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, out inside, out under, new float2(-4.9f, 4.8f));
-            Check(inside == 1 && under == 0, "AV-D6", "a smaller host elevation than the real height gap still does not cover the road");
-            ShedBand[] bridgeOver = { Band(new float3(-20f, 40f, 100f), new float3(20f, 40f, 100f), 8f) };
-            HazardWorldRules.CountSamples(raised, runout, 30f, bridgeOver, out inside, out under, new float2(8f, 17f));
-            Check(inside == 1 && under == 0, "AV-D6", "a shed far above a raised road still does not cover it");
+                raised[k] = new float3(-200f + 400f * k / (raised.Length - 1), 8f + 9f * k / (raised.Length - 1), 100f);
+            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, null, out inside, out under, out bridged);
+            Check(inside == 1 && under == 0 && bridged == 0 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  "without terrain heights a shed on the terrain covers a road 12 m above it");
+            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, flat, out inside, out under, out bridged);
+            Check(inside == 1 && under == 0 && bridged == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge, "AV-D6",
+                  $"a road 12.5 m over the terrain at the crossing is not spared as a bridge (under {under}, bridged {bridged})");
+            Check(Near(HazardWorldRules.LowestDeckM(raised, runout, 30f, flat), 12.5, 1e-4) && float.IsNaN(HazardWorldRules.LowestDeckM(road, runout, 30f, flat)),
+                  "AV-D6", "the lowest deck is not the bridge sample's height over the terrain (NaN without one)");
+            // a bridge whose corridor holds one sample on the ground (an abutment): debris
+            var abutment = Line(25, 0f);
+            abutment[12].y = 9f;   // x = 0 on a 9 m deck, x = -16.7 and 16.7 on the ground
+            HazardWorldRules.CountSamples(abutment, runout, 30f, null, Ground(25, 0f), out inside, out under, out bridged);
+            Check(inside == 3 && bridged == 1 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  $"an edge with samples on the ground in the corridor is spared as a bridge (inside {inside}, bridged {bridged})");
             string pathSrc = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs"));
             Check(System.Text.RegularExpressions.Regex.Matches(pathSrc, @"Log\.Info\(\$""Hazard \[path\]").Count == 1 && pathSrc.Contains("pathEdges++ == 0"), "AV-D6",
                   "source gate (r42): one Hazard [path] line per slide (count + first edge), not one per path edge");
@@ -239,6 +276,45 @@ namespace ResortBatch
             Check(!roads.Contains("SnowShedPrefabName") && !roads.Contains("ShedQuads") && roads.Contains("GetNetSearchTree") &&
                   roads.Contains("SnowShedSystem.IsShedPrefab"), "AV-D6",
                   "source gate (r24): the road debris test must find sheds through the net search tree and the shed layer bit, not by an object name");
+            // r46 source gates: r42's host elevation plumbing is gone; the terrain under the samples decides; roads, tracks and paths all
+            // count bridges into one tally with one "Hazard [bridge]" summary per slide
+            string tracks = pathSrc;
+            string shedRules = File.ReadAllText(Path.Combine(SystemsDir, "SnowShedRules.cs"));
+            Check(!roads.Contains("HostElevation") && !tracks.Contains("HostElevation") && !shedRules.Contains("hostLiftM") &&
+                  !roads.Contains("Game.Net.Elevation el) ? el.m_Elevation : float2.zero"), "AV-D6",
+                  "source gate (r46): r42's host Elevation widening is back (HostElevation / hostLiftM)");
+            Check(roads.Contains("TerrainUtils.SampleHeight") && System.Text.RegularExpressions.Regex.Matches(roads, @"GroundUnder\(samples, ground\)").Count == 1 &&
+                  System.Text.RegularExpressions.Regex.Matches(tracks, @"GroundUnder\(samples, ground\)").Count == 1, "AV-D6",
+                  "source gate (r46): the road scan and the track / path test (FateOf) must sample the terrain under the samples");
+            Check(roads.Contains("bridges.Note(edge,") && roads.Contains("SnowShedRules.HostRoad") && tracks.Contains("SnowShedRules.HostTrack") &&
+                  tracks.Contains("SnowShedRules.HostPath") && System.Text.RegularExpressions.Regex.Matches(roads, @"bridges\.Log\(").Count == 1 &&
+                  System.Text.RegularExpressions.Regex.Matches(roads, @"Hazard \[bridge\] the avalanche on .+ ran under").Count == 1, "AV-D6",
+                  "source gate (r46): roads, tracks and paths must note their bridges into the slide's tally, logged once per slide");
+        }
+
+        /// <summary>A road of n samples east-west at z = 100 from x -200 to 200, at height y.</summary>
+        private static float3[] Line(int n, float y)
+        {
+            var line = new float3[n];
+            for (int k = 0; k < n; k++)
+                line[k] = new float3(-200f + 400f * k / (n - 1), y, 100f);
+            return line;
+        }
+
+        /// <summary>The terrain height under n samples: all at y.</summary>
+        private static float[] Ground(int n, float y)
+        {
+            var g = new float[n];
+            for (int k = 0; k < n; k++)
+                g[k] = y;
+            return g;
+        }
+
+        /// <summary>A "public const float Name = 1.5f" value read from a source text (several per line allowed); NaN when absent.</summary>
+        private static float LookConst(string src, string name)
+        {
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(src, @"\b" + name + @"\s*=\s*([0-9.]+)f");
+            return m.Success ? float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : float.NaN;
         }
 
         /// <summary>A straight shed band from a to b, its spine sampled every SnowShedRules.SpineStepM.</summary>

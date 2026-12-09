@@ -62,6 +62,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`Settings.LocaleEN.md`](Settings.LocaleEN.md) -> Settings/LocaleEN: which locale keys the options UI and key bindings read
 - [`ShuttleProfile.md`](ShuttleProfile.md) -> ShuttleProfile: the jig-back tram's speed profile, cycle, clock and length quantum
 - [`SkiAvalancheCloudSystem.md`](SkiAvalancheCloudSystem.md) -> SkiAvalancheCloudSystem: a never-saved, short-lived effect at a world position (the avalanche powder cloud), its prefabs and frame order
+- [`SkiHazardSystem.Roads.md`](SkiHazardSystem.Roads.md) -> SkiHazardSystem.Roads: which road, track and path edges get avalanche debris, and why the terrain decides a bridge
 - [`SkiCatalog.md`](SkiCatalog.md) -> SkiCatalog: the prefab catalog's contract (save-identity names, pending flags, text-parsed blocks, readers) and the tram frames
 - [`SkiDarkSignalSystem.md`](SkiDarkSignalSystem.md) -> SkiDarkSignalSystem: the shared dark signal from the sun, and how our Night-gated lights follow it without Harmony
 - [`SkiDayRules.md`](SkiDayRules.md) -> SkiDayRules: Burst-callable pure rules, overload families and the trip model
@@ -129,6 +130,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiStationAlignSystem.md`](SkiStationAlignSystem.md) -> SkiStationAlignSystem: how the station alignment aid picks subject and partner, draws guides and logs placements
 - [`SlopeBatch.Program.md`](SlopeBatch.Program.md) -> SlopeBatch: terrain stand-in, oracle design and run-length checks for the slope classifier tests
 - [`SnowGunPlumeRules.md`](SnowGunPlumeRules.md) -> SnowGunPlumeRules: when a run's snow guns count as running, how the pack is measured, and the plume lease
+- [`SnowShedTooltipSystem.md`](SnowShedTooltipSystem.md) -> SnowShedTooltipSystem: the height line while a snow shed is drawn (a road, track or path out of the shed's height band)
 - [`SnowLineSystem.md`](SnowLineSystem.md) -> SnowLineSystem: the shared climate oracle (ambient temperature, snow line, day mean) and why it samples the climate curve
 - [`StationAlign.md`](StationAlign.md) -> StationAlign: station stub-tip geometry, the sign convention, readout classes and place, and move episodes
 - [`StationPlaceToolSystem.md`](StationPlaceToolSystem.md) -> StationPlaceToolSystem: the station placer, the plan sheet, the lift build queue and the plan marks outside the planner

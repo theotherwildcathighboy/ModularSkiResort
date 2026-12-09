@@ -27,12 +27,13 @@
 //   Roads      a road edge whose curve samples lie in the corridor gets debris: its car lanes' LaneCondition wear goes to DebrisWear (10:
 //              vanilla's cap, cars -50 %, VehicleUtils.ModifyDriveSpeed 1.7.0f1 :644-648). Spared: a tunnel (Elevation < 0 on both ends
 //              AND the composition's Tunnel flag, NetPollutionSystem.cs:165), and an edge whose every hit sample lies under a snow shed
-//              (r24: a shed net edge's band, SnowShedRules.UnderShed). Cleared: the highest car-lane wear under ClearedWear 2.5 (no
+//              (r24: a shed net edge's band, SnowShedRules.UnderShed, within BandDyM of the shed's own height), or that is a bridge (r46:
+//              every hit sample not under a shed lies more than BridgeClearanceM over the terrain under it: the slide runs under). Cleared: the highest car-lane wear under ClearedWear 2.5 (no
 //              slowdown left; a vanilla plow or road crew did it, NetDeteriorationSystem files the request above wear 1.0). Fallback:
 //              RoadFallbackHours after the slide the resort's crew puts the wear back (the city has no road service that came). Memory
 //              only: after a load the wear is vanilla wear.
-//   Tracks     (r24, owner pick 2026-12-07 "Slow trains, paths visual") a train or tram edge in the corridor (same samples, tunnel and
-//              shed tests), and the tram lanes of a road edge that gets debris: each edge track lane's TrackLane.m_SpeedLimit goes to
+//   Tracks     (r24, owner pick 2026-12-07 "Slow trains, paths visual") a train or tram edge in the corridor (same samples, tunnel, shed and
+//              bridge tests), and the tram lanes of a road edge that gets debris: each edge track lane's TrackLane.m_SpeedLimit goes to
 //              TrackDebrisFactor (half) of the composition's speed (TrackComposition, or RoadComposition for a tram road). Trains never
 //              read lane wear (TrainLaneSpeedIterator.cs:14-44, VehicleUtils.cs:708-717), so the speed limit is the lever. No Updated, no
 //              PathfindUpdated: no reroute, no line warning, no train stuck. Vanilla has no track crew: the resort's crew puts the
@@ -74,7 +75,7 @@ namespace SkiResortMod.Systems
     public enum InjureStep : byte { Wait = 0, Injure = 1, Drop = 2 }
 
     /// <summary>What a slide does to one road edge (HazardWorldRules.EdgeFate).</summary>
-    public enum RoadEdgeFate : byte { Miss = 0, Tunnel = 1, Shed = 2, Debris = 3 }
+    public enum RoadEdgeFate : byte { Miss = 0, Tunnel = 1, Shed = 2, Debris = 3, Bridge = 4 }
 
     public static class HazardWorldRules
     {
@@ -266,15 +267,33 @@ namespace SkiResortMod.Systems
             math.isfinite(wearBefore) ? math.min(math.isfinite(wearNow) ? wearNow : wearBefore, math.max(0f, wearBefore)) : 0f;
 
         /// <summary>A road edge in a slide: a tunnel is never hit; with no curve sample in the corridor it is a miss; when every sample in the
-        /// corridor lies under a snow shed it is spared by the shed; else debris.</summary>
-        public static RoadEdgeFate EdgeFate(bool tunnel, int samplesIn, int samplesUnderShed)
+        /// corridor is either under a snow shed or a bridge sample (r46, Bridged) it is spared: by the shed when any sample needed the shed,
+        /// else as a bridge; any sample left on the ground: debris.</summary>
+        public static RoadEdgeFate EdgeFate(bool tunnel, int samplesIn, int samplesUnderShed, int samplesBridged)
         {
             if (samplesIn <= 0)
                 return RoadEdgeFate.Miss;
             if (tunnel)
                 return RoadEdgeFate.Tunnel;
-            return samplesUnderShed >= samplesIn ? RoadEdgeFate.Shed : RoadEdgeFate.Debris;
+            if (math.max(0, samplesUnderShed) + math.max(0, samplesBridged) < samplesIn)
+                return RoadEdgeFate.Debris;
+            return samplesUnderShed > 0 ? RoadEdgeFate.Shed : RoadEdgeFate.Bridge;
         }
+
+        // ---- bridges (r46, owner decision 2026-12-09 "option 2 now for 1.1": debris and sheds use height honestly) ---------------------
+        /// <summary>A host sample (road, track, path) more than this over the terrain under it is a bridge deck: the slide runs under it and
+        /// leaves no debris there. The deposit is at most AvalancheLookRules.PileMaxM 2.0 m of mound plus BlockMaxHeightM 0.7 m of block on
+        /// top (2.7 m); the other 2.3 m are the deck's own depth (a vanilla road deck is about 1-2 m) and the moving flow above the
+        /// deposit. Vanilla puts a road on retaining walls from its ElevationLimit 4 m and on pillars from 8 m
+        /// (NetCompositionHelpers.GetElevationFlags; NetInitializeSystem.cs:934), so a 4 m wall road still gets debris and every pillar
+        /// bridge is spared. ResortBatch AV-D6 reads the two look constants from AvalancheLookRules.cs and keeps this at least 2 m over
+        /// their sum.</summary>
+        public const float BridgeClearanceM = 5f;
+
+        /// <summary>The host sample at <paramref name="sampleY"/> lies more than BridgeClearanceM over the terrain under it
+        /// (<paramref name="groundY"/>: TerrainUtils.SampleHeight there; NaN while the heightmap is not ready: never a bridge).</summary>
+        public static bool Bridged(float sampleY, float groundY) =>
+            math.isfinite(groundY) && math.isfinite(sampleY) && sampleY - groundY > BridgeClearanceM;
 
         // ---- tracks (r24) ------------------------------------------------------------------------------------------------------------------
         public const float TrackDebrisFactor = 0.5f;   // a hit track lane runs at half its composition's speed (mirrors the cars' 50 %)
@@ -313,13 +332,14 @@ namespace SkiResortMod.Systems
         public static bool InCorridor(float2[] runout, float halfWidthM, float2 p) =>
             runout != null && runout.Length > 0 && HazardSlideRules.PolylineDist2(runout, p) <= halfWidthM * halfWidthM;
 
-        /// <summary>Counts a road edge's samples in the corridor (plan) and, of those, the ones under a snow shed (r24: the shed net's band,
-        /// SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM in height, plus the host's own elevation, r42).
-        /// <paramref name="hostElevation"/>: the host edge's Game.Net.Elevation (start, end; zero when it has none), interpolated along the samples.</summary>
-        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, out int inside, out int underShed,
-                                        float2 hostElevation = default)
+        /// <summary>Counts a road edge's samples in the corridor (plan) and, of those, the bridge samples (r46: more than BridgeClearanceM over
+        /// the terrain under them, <paramref name="groundY"/>[k]; null: no bridge test) and the ones under a snow shed (r24: the shed net's
+        /// band, SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM of the spine's height there).
+        /// A bridge sample counts as a bridge only, never also under a shed.</summary>
+        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
+                                        out int inside, out int underShed, out int bridged)
         {
-            inside = underShed = 0;
+            inside = underShed = bridged = 0;
             if (samples == null)
                 return;
             for (int k = 0; k < samples.Length; k++)
@@ -328,10 +348,28 @@ namespace SkiResortMod.Systems
                 if (!InCorridor(runout, halfWidthM, p.xz))
                     continue;
                 inside++;
-                float t = samples.Length > 1 ? k / (float)(samples.Length - 1) : 0f;
-                if (SnowShedRules.UnderShed(p, sheds, math.lerp(math.abs(hostElevation.x), math.abs(hostElevation.y), t)))
+                if (groundY != null && k < groundY.Length && Bridged(p.y, groundY[k]))
+                    bridged++;
+                else if (SnowShedRules.UnderShed(p, sheds))
                     underShed++;
             }
+        }
+
+        /// <summary>The lowest height over the terrain among the corridor samples that are bridge samples (the log's "deck N m up"); NaN when
+        /// there is none.</summary>
+        public static float LowestDeckM(float3[] samples, float2[] runout, float halfWidthM, float[] groundY)
+        {
+            float low = float.NaN;
+            if (samples == null || groundY == null)
+                return low;
+            for (int k = 0; k < samples.Length && k < groundY.Length; k++)
+            {
+                if (!InCorridor(runout, halfWidthM, samples[k].xz) || !Bridged(samples[k].y, groundY[k]))
+                    continue;
+                float h = samples[k].y - groundY[k];
+                low = float.IsNaN(low) ? h : math.min(low, h);
+            }
+            return low;
         }
 
         /// <summary>The ski area is cut off: debris lies on its Welcome Sign's road edge or on one of its base stations' road edges.</summary>
