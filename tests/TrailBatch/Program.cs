@@ -82,6 +82,7 @@ namespace TrailBatch
             DerivedTests();   // T355b
             ParkTests();   // T355c
             ClosedTests();   // r29 objectactions: the Closed check's writer (Closed.cs)
+            SchemeColorTests();   // r37: the trail tool paints in the shown grading scheme (SchemeColors.cs)
             TrailTreeTests();   // r17: trails fell trees like the planner
             EdgeFixTests();   // r19: the drape, round ends, the debris outline, the glade log (TrailEdgeFix.cs)
             AvaLookTests();   // r21: the slide look and the mesh frame (AvaLook.cs)

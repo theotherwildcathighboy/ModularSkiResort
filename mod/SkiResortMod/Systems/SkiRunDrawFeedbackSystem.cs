@@ -129,6 +129,20 @@ namespace SkiResortMod.Systems
         /// <summary>The strip key of a cell or segment (DisplayUnits.StripKey, shared with the slope overlay).</summary>
         private static byte CellKey(byte band, float grade, bool eu) => DisplayUnits.StripKey(band, grade, eu);
 
+        /// <summary>r37: THE band color of a stretch in the grading scheme shown: the North American table at the band, or the European table
+        /// at the cell key (DisplayUnits.StripKey: a green-band stretch at 15 % or more is the blue piste, the blue band the red piste, double
+        /// black the route). This tool's strips and the 1.1 trail tool (stroke, built trails, steepest bar, fall lines) both use it. A band
+        /// past DoubleBlack (none is drawn) reads Flat gray.</summary>
+        internal static UnityEngine.Color SchemeColor(byte band, float grade, bool eu)
+        {
+            if (band > (byte)SlopeBand.DoubleBlack)
+                band = (byte)SlopeBand.Flat;
+            return eu ? BandColorsEu[CellKey(band, grade, true)] : BandColors[band];
+        }
+
+        /// <summary>r37: the grading scheme the overlays draw in (Options, or the city theme for Auto).</summary>
+        internal static bool EuNow => DisplayState.Scheme == GradeScheme.European;
+
         /// <summary>Crux ring: white outline, no fill (fill = outline with alpha 0, the vanilla
         /// range-circle style, EffectRangeRenderSystem.cs:166-169).</summary>
         private static readonly UnityEngine.Color CruxOutlineColor = new UnityEngine.Color(1f, 1f, 1f, 0.9f);
@@ -1724,8 +1738,7 @@ namespace SkiResortMod.Systems
                 int segs = r.SegmentCount;
                 byte[] segBand = r.SegmentBand;
                 float[] segGrade = r.SegmentGrade;
-                bool eu = DisplayState.Scheme == GradeScheme.European;
-                UnityEngine.Color[] colors = eu ? BandColorsEu : BandColors;
+                bool eu = EuNow;
                 if (pts != null && segBand != null)
                 {
                     for (int s = 0; s < segs && s + 1 < grid.PointCount && s < segBand.Length; s++)
@@ -1745,7 +1758,7 @@ namespace SkiResortMod.Systems
                             Width = Tuning.PolylineWidthM,
                             YLo = 1f,
                             YHi = 0f,   // the vanilla box: no node heights along a polyline segment
-                            Color = colors[CellKey(b, segGrade != null && s < segGrade.Length ? segGrade[s] : 0f, eu)],
+                            Color = SchemeColor(b, segGrade != null && s < segGrade.Length ? segGrade[s] : 0f, eu),
                         };
                         m_StripCount++;
                     }
