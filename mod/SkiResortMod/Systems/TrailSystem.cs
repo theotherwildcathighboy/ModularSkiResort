@@ -151,6 +151,8 @@ namespace SkiResortMod.Systems
         public int NoticeMoney { get; private set; }
         /// <summary>The ring band of a built or edited trail (W17), Flat when the notice has none.</summary>
         public SlopeBand NoticeBand { get; private set; }
+        /// <summary>r39: the crux grade (a fraction) behind NoticeBand, NaN when unknown (the European class name needs it).</summary>
+        public float NoticeGrade { get; private set; } = float.NaN;
         public int NoticeFrame { get; private set; } = -100000;
 
         /// <summary>Created / deleted / undone this load (the dev report).</summary>
@@ -392,7 +394,9 @@ namespace SkiResortMod.Systems
             TrailProfile profile = ProfileOf(shape);
             // W17: the band of a new trail is the area rater's on its outline ring (the catalog's and the hub's), rated once per stroke
             // end; the steepest window stays the live readout while drawing. Without terrain heights the window band stands in.
-            SlopeBand band = RateRing(shape, out SlopeBand ringBand, out float _) ? ringBand : profile.Band;
+            bool ringRated = RateRing(shape, out SlopeBand ringBand, out float ringGrade);
+            SlopeBand band = ringRated ? ringBand : profile.Band;
+            float bandGrade = ringRated ? ringGrade : profile.MaxGrade;   // r39: the grade behind the band, for the European class name
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             Entity e = EntityManager.CreateEntity();
             EntityManager.AddComponentData(e, SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, fee, day));
@@ -415,7 +419,7 @@ namespace SkiResortMod.Systems
             LastCreated = e;
             Created++;
             Version++;
-            Notice("BUILT", fee, band);
+            Notice("BUILT", fee, band, bandGrade);
             Mod.Log.Info($"{Tag} [create] {Id(e)} kind {kind} flags 0x{flags:X}: {shape.Count} points, {profile.LengthM:F0} m, width " +
                          $"{profile.MinWidthM:F0}-{profile.MaxWidthM:F0} m, {area / 10000f:F2} ha, drop {profile.DropM:F0} m, steepest " +
                          $"{TrailRules.GradeWindowM:F0} m {profile.MaxGrade:P0} = {profile.Band} (window), rated {band} (ring); fee {fee} " +
@@ -992,13 +996,14 @@ namespace SkiResortMod.Systems
         /// <summary>The money the city has now (long.MaxValue without a city or PlayerMoney): the tool's cost color.</summary>
         internal long CityMoney => Money();
 
-        private void Notice(string key, int money, SlopeBand band = SlopeBand.Flat)
+        private void Notice(string key, int money, SlopeBand band = SlopeBand.Flat, float grade = float.NaN)
         {
             if (m_QuietNotices)
                 return;   // T7: a planner build sets no trail-tool notice per trail (the planner says what it built)
             NoticeKey = key;
             NoticeMoney = money;
             NoticeBand = band;
+            NoticeGrade = grade;
             NoticeFrame = UnityEngine.Time.frameCount;
         }
 

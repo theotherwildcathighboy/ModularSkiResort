@@ -326,6 +326,20 @@ namespace SkiResortMod.Systems
         /// can be, so the Green band reads blue ("blue or easier"). Never claims a run is easier than it may be.</summary>
         public static EuClass EuClassOfBand(int band) => EuClassOf(band, EuGreenMaxPct);
 
+        private static readonly string[] BandKeyNames = { "Flat", "Green", "Blue", "Black", "DoubleBlack" };
+
+        /// <summary>r39: the locale key of a rating name in the grading scheme shown. North American: the band's name
+        /// (SkiResort.SlopeBand[..]). European: the class name (EuClassKey) at the crux grade (a fraction, as RatingGrade);
+        /// NaN = no grade known, the hardest class the band can be (EuClassOfBand). Flat and out-of-range bands keep the band name.</summary>
+        public static string RatingNameKey(int band, float grade, bool eu)
+        {
+            if (band < 0 || band >= BandKeyNames.Length)
+                band = 0;
+            if (eu && band >= 1)
+                return EuClassKey(float.IsNaN(grade) ? EuClassOfBand(band) : EuClassOf(band, grade * 100f));
+            return "SkiResort.SlopeBand[" + BandKeyNames[band] + "]";
+        }
+
         /// <summary>The display color of a run class in a scheme, sRGB bytes (the piste map, the labels and the hub share them). North
         /// American: the band colors. European: the class colors.</summary>
         public static void ClassRgb(GradeScheme scheme, int band, float gradePct, out byte r, out byte g, out byte b)
