@@ -1155,7 +1155,9 @@ function run(srcDir) {
   // " " into one tooltip (RunPropControls / BuildDock featureTip) runs sentences together unless every part ends a sentence. The joined
   // sets: every HUB_LOC entry named in a src/hub function body that calls .join(" ") (functions with no HUB_LOC entry, such as class name
   // or SVG point joins, are not text). Each such entry's English ends in ".", "!" or "?". The check also names the sets it found, so a
-  // parse that finds none cannot pass.
+  // parse that finds none cannot pass. r34: also every function that builds a sentence tooltip from a `lines` array and hands it to
+  // TipLines (`<TipLines lines={[...lines`: the spacing slider's tip, RunPropControls spacingTip, whose FeeFirst / FeePaid / Spacing lines
+  // had no final period), title line included.
   {
     const english = new Map();
     for (const m of read(path.join("hub", "hubText.ts")).matchAll(/^\s*([A-Za-z0-9_]+): \["[^"]+", "((?:[^"\\]|\\.)*)"\]/gm)) if (!english.has(m[1])) english.set(m[1], m[2]);
@@ -1163,7 +1165,7 @@ function run(srcDir) {
     const sets = [];
     for (const f of fs.readdirSync(hubDir).filter((n) => /\.tsx?$/.test(n)).sort()) {
       const src = fs.readFileSync(path.join(hubDir, f), "utf8");
-      for (const jm of src.matchAll(/\.join\(" "\)/g)) {
+      for (const jm of src.matchAll(/\.join\(" "\)|<TipLines lines=\{\[\.\.\.lines\b/g)) {
         const start = Math.max(src.lastIndexOf("\nfunction ", jm.index), src.lastIndexOf("\nexport function ", jm.index));
         const body = src.slice(start < 0 ? 0 : start, jm.index);
         const keys = [...new Set([...body.matchAll(/\bHUB_LOC\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))];
@@ -1172,9 +1174,12 @@ function run(srcDir) {
     }
     const bad = [];
     for (const s of sets) for (const k of s.keys) if (!/[.!?]$/.test(english.get(k) || "")) bad.push(`${s.at} ${k}: "${english.get(k)}"`);
-    eq("T-join every hub string joined with \" \" into one tooltip ends a sentence (found the RunPropControls and BuildDock sets; bad list)",
-      [sets.filter((s) => /^(RunPropControls|BuildDock)\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length, bad],
-      [2, []]);
+    eq("T-join every hub string joined with \" \" or listed as lines into one tooltip ends a sentence (found the RunPropControls and BuildDock " +
+      "sets and the spacing tip set; bad list)",
+      [sets.filter((s) => /^(RunPropControls|BuildDock)\.tsx:/.test(s.at) && s.keys.includes("runPropsGunsOff") && s.keys.includes("trailPropsSpacing")).length,
+        sets.filter((s) => /^RunPropControls\.tsx:/.test(s.at) && ["runPropsSpacingTip", "runPropsSpacingTipCatTrack", "runPropsFeeFirst", "runPropsFeePaid"]
+          .every((k) => s.keys.includes(k))).length, bad],
+      [2, 1, []]);
   }
   // T-units (r33, in-game a562bbd3 on an imperial save: the status line read "within 800 m") the lodge reach is SLOPESIDE_M (C#
   // SkiDayRules.SlopesideMaxM, also MergeRules' TooFar), shown through numArg(..., Unit.Length) in the player's unit: NEXT[Lodge] and

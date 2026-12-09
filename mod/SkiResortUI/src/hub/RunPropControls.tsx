@@ -47,13 +47,16 @@ function SpacingRow({ caption, tip, value, onSet }: { caption: string; tip: Reac
 }
 const SPACING_SAMPLES: readonly number[] = [RUN_PROP_SPACING_OFF, 200];
 
-/* The feature tooltip, one idea per line (r3/sliders): what the spacing is on, what it does, what Off saves, and the one-time fee. */
-function spacingTip(t: Translate, what: "guns" | "lights", catTrack: boolean, fee: string | null): JSX.Element {
+/* The feature tooltip, one idea per line (r3/sliders): what the spacing is on, what it does, what Off saves, and the one-time fee (paid or
+ * not: RunRow.paidSteps). A cat track pays its fee once at bind and nothing per feature (SkiRunFees), so its sliders say nothing about fees.
+ * r34: every line ends a sentence (test-hub-rules T-join reads this body). */
+function spacingTip(t: Translate, what: "guns" | "lights", catTrack: boolean, paid: boolean): JSX.Element {
   const lines = what === "guns"
     ? catTrack ? [t(HUB_LOC.runPropsSpacingTipCatTrack), t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)]
       : [t(HUB_LOC.runPropsSpacingTip), t(HUB_LOC.runPropsGunsOff)]
     : catTrack ? [t(HUB_LOC.runPropsSpacingTipCatTrack), t(HUB_LOC.runPropsLightsCatTrack), t(HUB_LOC.runPropsLightsOff)]
       : [t(HUB_LOC.runPropsSpacingTip), t(HUB_LOC.runPropsLightsEvening), t(HUB_LOC.runPropsLightsOff)];
+  const fee = catTrack ? null : paid ? t(HUB_LOC.runPropsFeePaid) : t(HUB_LOC.runPropsFeeFirst);
   return <TipLines lines={[...lines, fee]} />;
 }
 
@@ -203,7 +206,6 @@ function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
   const guns = row.gunSpacingM;
   const lights = row.lightSpacingM;
   const catTrack = row.kind === RUN_KIND.CatTrack;
-  const feeLine = (bit: number): string | null => (catTrack ? null : (row.paidSteps & bit) !== 0 ? t(HUB_LOC.runPropsFeePaid) : t(HUB_LOC.runPropsFeeFirst));
   return (
     <>
       <div className={cx(styles.quickLine, styles.quickLineRow)}>
@@ -216,13 +218,13 @@ function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
       {!catTrack && <GroomedRow row={row} />}
       <SpacingRow
         caption={t(HUB_LOC.runPropsGuns)}
-        tip={guns < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "guns", catTrack, feeLine(RUN_PAID.Snowmaking))}
+        tip={guns < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "guns", catTrack, (row.paidSteps & RUN_PAID.Snowmaking) !== 0)}
         value={guns}
         onSet={(m) => hubTriggers.setRunGunSpacing(row.entity, m)}
       />
       <SpacingRow
         caption={t(HUB_LOC.runPropsLights)}
-        tip={lights < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "lights", catTrack, feeLine(RUN_PAID.Lights))}
+        tip={lights < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "lights", catTrack, (row.paidSteps & RUN_PAID.Lights) !== 0)}
         value={lights}
         onSet={(m) => hubTriggers.setRunLightSpacing(row.entity, m)}
       />
