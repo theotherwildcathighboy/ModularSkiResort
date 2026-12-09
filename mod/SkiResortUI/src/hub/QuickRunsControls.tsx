@@ -163,7 +163,7 @@ function StepLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
     if (q.corners === 0 && q.canPlanAround) lines.push(<>{t(HUB_LOC.quickAroundLift)}</>);
   } else {
     lines.push(<LocText key="region" entry={HUB_FMT.quickRegion} args={{
-      N: numArg(q.corners, Unit.Integer), AREA: numArg(q.areaM2, Unit.Area), MAX: numArg(q.maxAreaM2, Unit.Area), V: numArg(q.verticalM, Unit.Length),
+      N: numArg(q.corners, Unit.Integer), AREA: numArg(q.areaM2, Unit.Area), MAX: numArg(q.maxAreaM2, Unit.Area), V: meterArg(q.verticalM, Unit.Height, units.lengthImperial),
     }} />);
     if (site) lines.push(site);
   }
@@ -336,6 +336,7 @@ function TreeRowsQuick({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: 
   const level = clampGladeLevel(q.treeLevel);
   const none = q.treeLine < 0 || q.treeLine > q.groundMax;
   const line = none ? q.groundMax + TREE_LINE_STEP : q.treeLine;
+  const imperial = useUnits().lengthImperial;   // r41: an elevation, rounded as the map labels round it (meterArg)
   const nSpecies = q.speciesNames.length;
   const speciesName = q.species >= 0 && q.species < nSpecies ? t(treeNameEntry(q.speciesNames[q.species])) : t(HUB_LOC.quickSpeciesGroup);
   const step = (d: number): void => set("species", q.species + d < -1 ? nSpecies - 1 : q.species + d >= nSpecies ? -1 : q.species + d);
@@ -365,7 +366,7 @@ function TreeRowsQuick({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: 
             <Act label="–50" tip={t(HUB_LOC.quickLower)} disabled={wait} onSelect={() => set("treeLine", line - TREE_LINE_STEP_COARSE)} />
             <Act label="–10" tip={t(HUB_LOC.quickLower)} next disabled={wait} onSelect={() => set("treeLine", line - TREE_LINE_STEP)} />
             <Tip tip={t(HUB_LOC.quickTreeLineTip)}>
-              <div className={styles.stepValue}>{none ? t(HUB_LOC.quickTreeLineNone) : numArg(Math.round(q.treeLine), Unit.Length)}</div>
+              <div className={styles.stepValue}>{none ? t(HUB_LOC.quickTreeLineNone) : meterArg(q.treeLine, Unit.Height, imperial)}</div>
             </Tip>
             <Act label="+10" tip={t(HUB_LOC.quickHigher)} disabled={wait || none} onSelect={() => set("treeLine", line + TREE_LINE_STEP)} />
             <Act label="+50" tip={t(HUB_LOC.quickHigher)} next disabled={wait || none} onSelect={() => set("treeLine", line + TREE_LINE_STEP_COARSE)} />

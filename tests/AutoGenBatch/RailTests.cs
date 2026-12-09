@@ -1,7 +1,8 @@
 // Rail as a planner obstacle (r36, docs critic 2026-12-09: the Resort Planner laid trails and lifts across a rail line). The pure rules
 // (PlanGeometry.RailAtGrade, RailRings, ClearanceOf, BlocksTracks) and one fixture: a rail line straight across the ft5-r1 region on the
 // MountainVillage heightmap. The plan without the line crosses it (the fixture bites). With the line as AutoObstacleKind.Rail obstacles,
-// no run or cat track comes near it and no lift station sits on it. A lift line may span it (reported, like a lift over water).
+// no run or cat track comes near it and (r41) no station lot comes within RailClearanceM of it. A lift line may span it (reported,
+// like a lift over water; real lifts cross rail).
 
 using System;
 using System.Collections.Generic;
@@ -35,6 +36,17 @@ namespace AutoGenBatch
                 rings.Clear();
                 PlanGeometry.RailRings(new float2(0, 0), new float2(0, 0), new float2(0, 0), new float2(10, 0), float.NaN, 0f, rings);
                 Check(rings.Count == 1 && math.abs(rings[0][0].y - PlanGeometry.RailHalfWidthFallbackM) < 1e-3f, w, "no width read: the fallback half width");
+                // r41: a station lot keeps RailClearanceM from the track: the lot disc (half diagonal r) plus the clearance from the quads
+                rings.Clear();
+                PlanGeometry.RailRings(new float2(0, 0), new float2(33, 0), new float2(67, 0), new float2(100, 0), 100f, 4f, rings);
+                float2[][] rail = rings.ToArray();
+                float r = PlanGeometry.StationHalfDiagonalOf(1);   // a detachable lot, 17.9 m
+                Check(PlanGeometry.LotClearOfRail(new float2(50f, 0f), r, null), w, "no rail: every lot is clear");
+                Check(!PlanGeometry.LotClearOfRail(new float2(50f, 0f), r, rail), w, "a lot centered on the track is not clear");
+                Check(!PlanGeometry.LotClearOfRail(new float2(50f, 4f + r + PlanGeometry.RailClearanceM - 0.5f), r, rail), w, "a lot 0.5 m inside the clearance is not clear");
+                Check(PlanGeometry.LotClearOfRail(new float2(50f, 4f + r + PlanGeometry.RailClearanceM + 0.5f), r, rail), w, "a lot 0.5 m past the clearance is clear");
+                Check(!PlanGeometry.LotClearOfRail(new float2(-r - 1f, 0f), r, rail) && PlanGeometry.LotClearOfRail(new float2(-r - PlanGeometry.RailClearanceM - 1f, 0f), r, rail),
+                      w, "the track's end keeps the clearance too");
             }
 
             // The fixture: ft5-r1 (RealizerTests "Realizer rescan ft5-r1") with a rail line from the middle of its west side to the middle of its east side
@@ -82,12 +94,22 @@ namespace AutoGenBatch
                         near++;
                 }
                 Check(near == 0, w, $"{near} planned area(s) cross the rail line or come within {need} m of the track");
-                // A lift line may span the line (an aerial crossing, like water: the planner blocks cells, not chords). Its stations may not
-                // sit on it: each end keeps the track's half width and the clearance from the line.
+                // A lift line may span the line (an aerial crossing, like water: the planner blocks cells, not chords; real lifts cross rail).
+                // r41: its stations' whole lots may not reach it: each lot (the disc of its type's half diagonal around the station) keeps the
+                // track's half width and RailClearanceM from the line. r36 kept only the station centers 7 m off (the cell gap): a lot on the track.
                 int lifts = job.Plan.Plan.Lifts.Count(l => SegmentsCross(l.Bottom.xz, l.Top.xz, r0, r1));
                 float endNear = job.Plan.Plan.Lifts.SelectMany(l => new[] { l.Bottom.xz, l.Top.xz }).Select(p => SegmentDistance(p, r0, r1)).DefaultIfEmpty(float.MaxValue).Min();
-                Check(endNear >= 4f + need - 0.01f, w, $"a planned lift station sits {endNear:F1} m from the rail line (want at least {4f + need} m)");
-                Console.WriteLine($"REPORT {w}: nearest lift end {endNear:F0} m from the line");
+                float2[][] railRings = quads.ToArray();
+                var onRail = new List<string>();
+                foreach (RunsFirstResult.Lift l in job.Plan.Plan.Lifts)
+                {
+                    float lotR = PlanGeometry.StationHalfDiagonalOf(RunsFirstRealizer.TypeIndexOf(l.Type));
+                    foreach (var (end, p) in new[] { ("bottom", l.Bottom.xz), ("top", l.Top.xz) })
+                        if (!PlanGeometry.LotClearOfRail(p, lotR, railRings) || SegmentDistance(p, r0, r1) < 4f + lotR + need - 0.01f)
+                            onRail.Add($"lift {l.Id} {end} {SegmentDistance(p, r0, r1):F1} m (lot half diagonal {lotR:F1} m)");
+                }
+                Check(onRail.Count == 0, w, $"{onRail.Count} planned station lot(s) on or within {need} m of the rail track: {string.Join("; ", onRail)}");
+                Console.WriteLine($"REPORT {w}: nearest lift end {endNear:F0} m from the line, {onRail.Count} lot(s) on the track");
                 Console.WriteLine($"REPORT {w}: with rail {job.Result.Runs.Count} areas, {job.Plan.Plan.Lifts.Count} lifts, {near} near the line, {lifts} lift(s) across; " +
                                   QuickRunsScanJob.InputsText(withRail, QuickRunsScanJob.InputsFrom(withRail, false)));
             }

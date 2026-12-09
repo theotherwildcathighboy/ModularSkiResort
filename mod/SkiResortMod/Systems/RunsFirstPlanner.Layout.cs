@@ -31,14 +31,15 @@ namespace SkiResortMod.Systems
         /// <summary>The half diagonal of a lift type's station lot.</summary>
         private static float LotR(string type) => PlanGeometry.StationHalfDiagonalOf(TowerTypeOf(type));
 
-        /// <summary>A station lot of half diagonal r at p keeps LotGapM from every station the game already has.</summary>
+        /// <summary>A station lot of half diagonal r at p keeps LotGapM from every station the game already has, and (r41)
+        /// RailClearanceM from every at-grade rail track (PlanGeometry.LotClearOfRail).</summary>
         private static bool PadFree(Grid g, float2 p, float r)
         {
             if (g.Stations != null)
                 foreach (RunsFirstInputs.Station s in g.Stations)
                     if (math.distance(s.Xz, p) < s.RadiusM + r + LotGapM)
                         return false;
-            return true;
+            return PlanGeometry.LotClearOfRail(p, r, g.Rail);
         }
 
         /// <summary>A station lot of half diagonal r at p is closer than LotGapM to the lot of one of these lifts' stations (either end),
@@ -54,8 +55,8 @@ namespace SkiResortMod.Systems
             return !PadFree(g, p, r);
         }
 
-        /// <summary>The station lots that overlap: each pair of stations of two lifts (any ends), and each planned station on a station
-        /// the game already has.</summary>
+        /// <summary>The station lots that overlap: each pair of stations of two lifts (any ends), each planned station on a station
+        /// the game already has, and (r41) each planned station lot on or beside a rail track.</summary>
         private static int LotClashes(Grid g, List<Lift> lifts)
         {
             int n = 0;
@@ -73,6 +74,8 @@ namespace SkiResortMod.Systems
                 if (g.Stations != null)
                     foreach (RunsFirstInputs.Station s in g.Stations)
                         n += (math.distance(s.Xz, ab) < s.RadiusM + ra ? 1 : 0) + (math.distance(s.Xz, at) < s.RadiusM + ra ? 1 : 0);
+                if (g.Rail != null)
+                    n += (PlanGeometry.LotClearOfRail(ab, ra, g.Rail) ? 0 : 1) + (PlanGeometry.LotClearOfRail(at, ra, g.Rail) ? 0 : 1);
             }
             return n;
         }

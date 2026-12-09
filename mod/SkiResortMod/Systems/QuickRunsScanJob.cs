@@ -197,6 +197,8 @@ namespace SkiResortMod.Systems
                     if (ob?.Ring == null || ob.Ring.Length == 0 || ob.Kind == AutoObstacleKind.CatTrack)
                         continue;
                     inp.Blocked.Add(new RunsFirstInputs.Shape { Pts = ob.Ring, ClearM = PlanGeometry.ClearanceOf(ob.Kind, input.Knobs.Density) });
+                    if (ob.Kind == AutoObstacleKind.Rail)
+                        inp.Rail.Add(ob.Ring);   // r41: a planned station's whole lot keeps clear of it (PlanGeometry.LotClearOfRail)
                 }
             if (input.Pinned != null)
                 foreach (PinnedLift lift in input.Pinned)

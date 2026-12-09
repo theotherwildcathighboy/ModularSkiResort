@@ -114,6 +114,8 @@ namespace SkiResortMod.Systems
             public float[] Hr;             // raw height at each cell center
             public BandRater Rater;        // the mod rater's band of a polyline, cached (RunsFirstPlanner.Rater.cs)
             public RunsFirstInputs.Station[] Stations;   // the station lots the game already has (null: none), RunsFirstPlanner.Inputs.cs
+            public float2[][] Rail;                      // r41: the at-grade rail rings a planned lot keeps clear of (null: none)
+            public bool HasLots => Stations != null || Rail != null;   // PadFree has something to check
             public float2 World(int c) => new float2((float)(OX + (c % W) * CellM), (float)(OZ + (c / W) * CellM));
         }
 

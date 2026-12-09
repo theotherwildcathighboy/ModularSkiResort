@@ -268,7 +268,7 @@ namespace SkiResortMod.Systems
                     .Replace("{HA}", DisplayUnits.AreaHaText(plan.Site.LargestBenchHa, imperial)));
         }
 
-        /// <summary>The pod or lift under the cursor: "Pod B: Beginner, 4 run(s), Green way home" / "P1: Detachable, 1.3 km, 540 m up, reaches 7 run(s)"
+        /// <summary>The pod or lift under the cursor: "Trails from P2: Beginner, 4 trails, 1 cat track, Green way home" / "P1 · Detachable · 1.3 km · 540 m up"
         /// (then the lift's way-home verdict).</summary>
         private void ShowHoverPlan(ResortPlan plan)
         {
@@ -298,17 +298,18 @@ namespace SkiResortMod.Systems
                 return;
             PlanPod p = plan.Pods[pod];
             QuickRunsShown sh = Shown();
-            string runs = (pod < sh.PodPistes.Length ? sh.PodPistes[pod] : 0).ToString(CultureInfo.InvariantCulture);
-            string tracks = (pod < sh.PodTracks.Length ? sh.PodTracks[pod] : 0).ToString(CultureInfo.InvariantCulture);
+            int nRuns = pod < sh.PodPistes.Length ? sh.PodPistes[pod] : 0, nTracks = pod < sh.PodTracks.Length ? sh.PodTracks[pod] : 0;
+            string runs = nRuns.ToString(CultureInfo.InvariantCulture), tracks = nTracks.ToString(CultureInfo.InvariantCulture);
             string line;
             if (p.Lift >= 0 && p.Lift < plan.Lifts.Length)
             {
-                // A lift's group: "Runs from P2: Intermediate, 5 run(s), 3 cat track(s), Green way home"
+                // A lift's group: "Trails from P2: Intermediate, 5 trails, 1 cat track, Green way home" (r41: real plurals, CountKey)
                 PlanLift l = plan.Lifts[p.Lift];
                 string id = l.Origin == LiftOrigin.Pinned ? Template(P + "LIFT_ID_PINNED") : "P" + QuickRunsPlanRules.Ordinal(plan, p.Lift).ToString(CultureInfo.InvariantCulture);
                 line = Template(P + "POD_LINE")
                     .Replace("{ID}", id).Replace("{CLASS}", Template(P + "CLASS[" + p.PrimaryClass + "]"))
-                    .Replace("{RUNS}", runs).Replace("{TRACKS}", tracks)
+                    .Replace("{RUNS}", Template(QuickRunsPlanRules.CountKey(P + "TRAIL_COUNT", nRuns)).Replace("{N}", runs))
+                    .Replace("{TRACKS}", Template(QuickRunsPlanRules.CountKey(P + "TRACK_COUNT", nTracks)).Replace("{N}", tracks))
                     .Replace("{VERDICT}", l.Home != HomeVerdict.None ? Template(P + "VERDICT[" + l.Home + "]") : string.Empty);
             }
             else

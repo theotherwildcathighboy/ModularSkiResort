@@ -1299,16 +1299,20 @@ function run(srcDir) {
       if (m < 457.2 && U.imperialYards(U.labelMeters(f32(m), true), true) !== csYards(m)) ydDiff++;
     }
     const qrc = read(path.join("hub", "QuickRunsControls.tsx")), du = cs("DisplayUnits.cs");
-    eq("T-units.7 planner rows round lengths and heights as the map labels do: labelMeters cases, the field case, a 0..1500 m sweep, the render sites",
+    eq("T-units.7 planner rows round lengths and heights as the map labels do: labelMeters cases, the field case, a 0..1500 m sweep, the render sites (r41: tree line, region vertical)",
       [[U.labelMeters(214.3, true), U.labelMeters(214.3, false), U.labelMeters(65.44, false), U.labelMeters(-2.5, false), U.labelMeters(1234.5, false),
         Number.isNaN(U.labelMeters(NaN, false))],
         [hubFeet(214.3), csFeet(214.3), oldFeet(214.3), hubFeet(194.2), csFeet(194.2), oldFeet(194.2)], csDiff, ydDiff, oldDiff > 1000,
         du.includes("long v = imperial ? WholeD(m * FeetPerMeterExact) : Whole(m);") && du.includes("WholeD(m / MetersPerYardExact)") &&
           du.includes("public const double FeetPerMeterExact = 3.28084, MetersPerYardExact = 0.9144;"),
-        /numArg\(Math\.round\([^)]*\), Unit\.(Length|Height)\)/.test(qrc.replace("numArg(Math.round(q.treeLine), Unit.Length)", "")),
+        /numArg\(Math\.round\([^)]*\), Unit\.(Length|Height)\)/.test(qrc),
         (qrc.match(/RISE: meterArg\([lr]\.riseM, Unit\.Height, imperial\)/g) || []).length,
-        (qrc.match(/LENGTH: meterArg\([lr]\.lengthM, Unit\.Length, imperial\)/g) || []).length],
-      [[214.3, 214, 65, -3, 1234.5, true], [703, 703, 702, 637, 637, 636], 0, 0, true, true, false, 2, 2]);
+        (qrc.match(/LENGTH: meterArg\([lr]\.lengthM, Unit\.Length, imperial\)/g) || []).length,
+        // r41: the tree line and the region line's vertical are elevations: meterArg with Unit.Height (never feet of a rounded meter,
+        // never yards or miles of Unit.Length)
+        qrc.includes("meterArg(q.treeLine, Unit.Height, imperial)"), qrc.includes("V: meterArg(q.verticalM, Unit.Height, units.lengthImperial)"),
+        /numArg\(q\.(treeLine|verticalM)\b/.test(qrc)],
+      [[214.3, 214, 65, -3, 1234.5, true], [703, 703, 702, 637, 637, 636], 0, 0, true, true, false, 2, 2, true, true, false]);
   }
   // TB.11 (r33, in-game: a Not counted row's hover showed only its name) buildingStateTip: Closed says why; a merged Not counted row says
   // why (too far: the reach; another reason: its MERGE_STATE word); every other row adds nothing. MERGE_TOO_FAR is C#'s TooFar.

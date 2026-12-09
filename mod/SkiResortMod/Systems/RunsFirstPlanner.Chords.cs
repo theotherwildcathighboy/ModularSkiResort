@@ -319,7 +319,8 @@ namespace SkiResortMod.Systems
                 if (o != lf && Aerial(o.Type) == Aerial(lf.Type) && SegCrossScore(o.Bottom.xz, o.Top.xz, pb, pt))
                     return false;
             // T171: no station lot on a station the game already has
-            return g.Stations == null || (PadFree(g, pb, LotR(lf.Type)) && PadFree(g, pt, LotR(lf.Type)));
+            // r41: nor on or beside a rail track (PadFree)
+            return !g.HasLots || (PadFree(g, pb, LotR(lf.Type)) && PadFree(g, pt, LotR(lf.Type)));
         }
     }
 }

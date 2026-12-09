@@ -617,13 +617,9 @@ namespace SkiResortMod.Systems
             m_SiteGrade = float.NaN;
             if (corners != null && hd.isCreated)
             {
-                for (int i = 0; i < corners.Length; i++)
-                {
-                    float y = RunAreaEmit.Ground(ref hd, corners[i]).y;
-                    lo = math.min(lo, y);
-                    hi = math.max(hi, y);
-                }
                 TerrainHeightData terrain = hd;   // a copy: a lambda cannot capture the struct by reference
+                // r41: the ground range over the whole outline (corners, edges and inside), not the corners only
+                QuickRunsRules.GroundRange(corners, p => RunAreaEmit.Ground(ref terrain, p).y, out lo, out hi);
                 m_SiteGrade = QuickRunsRules.EstimateMeanGrade(corners, p => RunAreaEmit.Ground(ref terrain, p).y);
             }
             m_Readout = QuickRunsRules.Readout(corners, lo, hi, PlanGeometry.V1MaxAreaM2, PlanGeometry.DefaultMinAreaM2);
@@ -631,7 +627,7 @@ namespace SkiResortMod.Systems
 
         private string ReadoutText() => m_Readout.State == QuickRegionState.Open
             ? "region open (under 3 corners)"
-            : string.Format(CultureInfo.InvariantCulture, "region {0:F1} ha of {1:F0} ha ({2}), vertical under the corners {3:F0} m",
+            : string.Format(CultureInfo.InvariantCulture, "region {0:F1} ha of {1:F0} ha ({2}), vertical in the outline {3:F0} m",
                 m_Readout.AreaM2 / 10000f, PlanGeometry.V1MaxAreaM2 / 10000f, m_Readout.State, m_Readout.VerticalM);
 
         private float2[] CornerArray()
