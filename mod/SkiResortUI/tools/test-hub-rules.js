@@ -983,15 +983,19 @@ function run(srcDir) {
     const own = rows.find((r) => r.includes('"' + id + '"'));
     const sj = own ? /signJobs: (\d+)/.exec(own) : null;
     const signJobs = sj ? Number(sj[1]) : 0;
-    return { prefab, upkeep: cons && billed ? num(cons.text, "m_Upkeep") : 0, power: cons ? num(cons.text, "m_ElectricityConsumption") : 0,
+    // r43: a lodge row with prefabUpkeep / prefabJobs bills its running Upkeep / Jobs (ResortParkRulesSystem P5 writes them over the
+    // prefab at every load), so the tile shows the running numbers, not the shipped file's.
+    const runUpkeep = own && /prefabUpkeep:/.test(own) ? Number(/ upkeep: (\d+)/.exec(own)[1]) : -1;
+    const runJobs = own && /prefabJobs:/.test(own) ? Number(/ jobs: (\d+)/.exec(own)[1]) : -1;
+    return { prefab, upkeep: cons && billed ? (runUpkeep >= 0 ? runUpkeep : num(cons.text, "m_Upkeep")) : 0, power: cons ? num(cons.text, "m_ElectricityConsumption") : 0,
       water: cons ? num(cons.text, "m_WaterConsumption") : 0, garbage: cons ? num(cons.text, "m_GarbageAccumulation") : 0,
-      workers: (work ? num(work.text, "m_Workplaces") : 0) || signJobs,
+      workers: (runJobs >= 0 ? runJobs : (work ? num(work.text, "m_Workplaces") : 0)) || signJobs,
       terrain: terrainOf(tf) };
   };
   const drawIds = Object.keys(ITEMS.BUILDING_DRAW);
   const buildingIds = ITEMS.BUILD_ITEMS.filter((m) => m.kind !== "line" && m.kind !== "run" && m.kind !== "fence" && m.kind !== "shed").map((m) => m.id);
   eq("T29.1 BUILDING_DRAW has one row per building tile (sign, lodges, school, patrol, stations), none for lines, runs, the fence or the sheds", drawIds, buildingIds);
-  eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope)",
+  eq("T29.2 every BUILDING_DRAW row equals its prefab (consumption, billed upkeep, workers / SignJobs, terrain state level / cut / slope; a lodge's running upkeep / jobs from SkiCatalog, r43)",
     drawIds.filter((id) => JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab)) !== JSON.stringify(ITEMS.BUILDING_DRAW[id]))
       .map((id) => id + " prefab " + JSON.stringify(prefabDraw(id, ITEMS.BUILDING_DRAW[id].prefab))), []);
   const linkText = [...tuples.entries()].filter(([, v]) => /join(s|ed)? (this ski area's |the )?Welcome Sign|(near|on) (this ski area's |the |a )?(selected )?Welcome Sign|needs staff/i.test(v)).map(([k]) => k);

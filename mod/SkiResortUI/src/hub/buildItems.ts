@@ -202,15 +202,15 @@ export interface BuildingDraw {
  *  the terrain stays as it is (block A). A prefab with m_DontLower only has no state here and fails gate T29.2. */
 export type TerrainFit = "level" | "cut" | "slope";
 
-/** One row per building tile, from the prefabs (gate: tools/test-hub-rules.js T22 reads every prefab and SkiCatalog's SignJobs
+/** One row per building tile, from the prefabs; a lodge's upkeep and workers are its running SkiCatalog numbers (r43) (gate: tools/test-hub-rules.js T22 reads every prefab and SkiCatalog's SignJobs
  *  and fails on a difference). A value 0 draws no row (as vanilla's asset panel). Lines and runs are not buildings and have no row. */
 export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>> = {
   sign: { prefab: "SkiResortGate", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },
-  lodge: { prefab: "SkiAFrameDayLodge", upkeep: 3000, power: 1500, water: 1000, garbage: 80, workers: 4, terrain: "level" },
-  lodgeHut: { prefab: "SkiLodgeHut", upkeep: 3000, power: 0, water: 0, garbage: 0, workers: 4, terrain: "slope" },
-  lodgeMid: { prefab: "SkiLodgeMid", upkeep: 8000, power: 3500, water: 2300, garbage: 190, workers: 12, terrain: "slope" },
-  lodgeSummit: { prefab: "SkiLodgeSummit", upkeep: 18000, power: 0, water: 0, garbage: 0, workers: 8, terrain: "slope" },
-  lodgeGrand: { prefab: "SkiLodgeGrand", upkeep: 20000, power: 3500, water: 5000, garbage: 430, workers: 18, terrain: "level" },
+  lodge: { prefab: "SkiAFrameDayLodge", upkeep: 1500, power: 1500, water: 1000, garbage: 80, workers: 2, terrain: "level" },
+  lodgeHut: { prefab: "SkiLodgeHut", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
+  lodgeMid: { prefab: "SkiLodgeMid", upkeep: 4000, power: 3500, water: 2300, garbage: 190, workers: 6, terrain: "slope" },
+  lodgeSummit: { prefab: "SkiLodgeSummit", upkeep: 8000, power: 0, water: 0, garbage: 0, workers: 4, terrain: "slope" },
+  lodgeGrand: { prefab: "SkiLodgeGrand", upkeep: 10000, power: 3500, water: 5000, garbage: 430, workers: 10, terrain: "level" },
   busDepot: { prefab: "SkiBusDepot", upkeep: 2000, power: 1000, water: 600, garbage: 50, workers: 0, terrain: "level" },
   school: { prefab: "SkiSchool", upkeep: 3000, power: 2500, water: 1700, garbage: 130, workers: 4, terrain: "slope" },
   patrolHut: { prefab: "SkiPatrolHut", upkeep: 1500, power: 0, water: 0, garbage: 0, workers: 2, terrain: "slope" },
