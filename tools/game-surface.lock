@@ -955,6 +955,7 @@ anchor SkiSnowLineOverlaySystem before Game.Rendering.OverlayRenderSystem Render
 anchor SkiStationAlignSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SkiStubCleanupSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiSyncOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
+anchor SnowShedTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationFacingRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd
 anchor StationFacingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering

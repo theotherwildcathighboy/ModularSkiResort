@@ -2,7 +2,7 @@
 // docs/research/1.1/R24-SNOWSHED-REPORT.md "Debris on rail and paths"). The pure rules are HazardWorldRules.cs ("Tracks", "Paths"); this
 // partial applies them from the road scan (RoadDebrisFor: one scan per slide) and the expiry check.
 //   Tracks     every train or tram edge (Edge + Curve + SubLane + Composition, TrainTrack or TramTrack, not a road) whose curve samples
-//              touch the corridor, with the road rule's tunnel and snow-shed tests; and the tram lanes of a road edge that gets debris.
+//              touch the corridor, with the road rule's tunnel, snow-shed and bridge (r46) tests; and the tram lanes of a road edge that gets debris.
 //              Each edge track lane (TrackLane) runs at HazardWorldRules.TrackSpeedAfterSlide: half the composition speed
 //              (TrackComposition, RoadComposition on a tram road). Nothing else: no Updated, no PathfindUpdated (no reroute, no line
 //              warning, no train stuck; trains read TrackLane.m_SpeedLimit each step, VehicleUtils.cs:708-717). Node lanes untouched.
@@ -12,7 +12,8 @@
 //              after a load puts every edge track lane at exactly half its composition speed back to full (TrackSweep), retried while
 //              compositions are not resolved yet (Composition is not saved, IEmptySerializable). One "Hazard [load]" line.
 //              Residue: a player who removes the mod keeps the half speed on those lanes until the edge is rebuilt.
-//   Paths      a pedestrian path edge (composition with PathwayComposition) in the corridor: logged and counted only. No vanilla lever slows
+//   Paths      a pedestrian path edge (composition with PathwayComposition) in the corridor (tunnels, sheds and bridges spared, as above):
+//              logged and counted only. No vanilla lever slows
 //              walkers (HumanNavigationSystem.cs:700-781); the debris look is the slide's own deposit on the corridor.
 // Saved: nothing of ours (the speed is vanilla's TrackLane field; the list and the timers are memory only).
 
@@ -48,7 +49,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, TrackDebris> m_TrackDebris = new Dictionary<Entity, TrackDebris>();
         private bool m_TrackSwept;
         private int m_TrackSweepTries;
-        private int m_TracksHit, m_TracksTunnel, m_TracksShed, m_TramRoads, m_TracksFallback, m_TracksVanilla, m_PathsHit, m_PathsShed, m_Swept;
+        private int m_TracksHit, m_TracksTunnel, m_TracksShed, m_TracksBridge, m_TramRoads, m_TracksFallback, m_TracksVanilla, m_PathsHit, m_PathsShed,
+                    m_PathsBridge, m_Swept;
 
         private void CreateTracks()
         {
@@ -80,7 +82,8 @@ namespace SkiResortMod.Systems
             m_TrackDebris.Clear();
             m_TrackSwept = false;
             m_TrackSweepTries = 0;
-            m_TracksHit = m_TracksTunnel = m_TracksShed = m_TramRoads = m_TracksFallback = m_TracksVanilla = m_PathsHit = m_PathsShed = m_Swept = 0;
+            m_TracksHit = m_TracksTunnel = m_TracksShed = m_TracksBridge = m_TramRoads = m_TracksFallback = m_TracksVanilla = m_PathsHit = m_PathsShed =
+                m_PathsBridge = m_Swept = 0;
         }
 
         /// <summary>The composition speed of an edge: TrackComposition (a track) or RoadComposition (a tram road). False while the
@@ -98,17 +101,24 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Slide: the train / tram edges and the path edges in the corridor (the road scan's sample, tunnel and shed tests).</summary>
-        private void TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, List<ShedBand> sheds)
+        private void TrackDebrisFor(Entity trail, in TrailMemo m, float2 lo, float2 hi, int fallback, float3[] samples, float[] ground,
+                                    List<ShedBand> sheds, BridgeTally bridges)
         {
             using (NativeArray<Entity> edges = m_TrackQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_TrackQuery.ToComponentDataArray<Curve>(Allocator.Temp))
             {
                 for (int i = 0; i < edges.Length; i++)
                 {
-                    RoadEdgeFate fate = FateOf(edges[i], curves[i].m_Bezier, m, lo, hi, samples, sheds);
+                    RoadEdgeFate fate = FateOf(edges[i], curves[i].m_Bezier, m, lo, hi, samples, ground, sheds, out float deck);
                     if (fate == RoadEdgeFate.Miss)
                         continue;
                     Entity edge = edges[i];
+                    if (fate == RoadEdgeFate.Bridge)
+                    {
+                        m_TracksBridge++;
+                        bridges.Note(edge, deck, SnowShedRules.HostTrack);
+                        continue;
+                    }
                     if (fate == RoadEdgeFate.Tunnel)
                     {
                         m_TracksTunnel++;
@@ -135,9 +145,15 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.TryGetComponent(edge, out Composition comp) || comp.m_Edge == Entity.Null ||
                         !EntityManager.HasComponent<PathwayComposition>(comp.m_Edge))
                         continue;   // not a pedestrian path (a fence, a shed net, a power line ...)
-                    RoadEdgeFate fate = FateOf(edge, curves[i].m_Bezier, m, lo, hi, samples, sheds);
+                    RoadEdgeFate fate = FateOf(edge, curves[i].m_Bezier, m, lo, hi, samples, ground, sheds, out float deck);
                     if (fate == RoadEdgeFate.Miss || fate == RoadEdgeFate.Tunnel)
                         continue;
+                    if (fate == RoadEdgeFate.Bridge)
+                    {
+                        m_PathsBridge++;
+                        bridges.Note(edge, deck, SnowShedRules.HostPath);
+                        continue;
+                    }
                     if (fate == RoadEdgeFate.Shed)
                     {
                         m_PathsShed++;
@@ -153,25 +169,30 @@ namespace SkiResortMod.Systems
                              $"{firstPath.Index}:{firstPath.Version} (a look only: walkers keep their speed)");
         }
 
-        /// <summary>The road rule's edge test: the control-point box against the corridor box, the samples in the corridor, the sheds over
-        /// them, the tunnel.</summary>
-        private RoadEdgeFate FateOf(Entity edge, Bezier4x3 b, in TrailMemo m, float2 lo, float2 hi, float3[] samples, List<ShedBand> sheds)
+        /// <summary>The road rule's edge test: the control-point box against the corridor box, the samples in the corridor, the bridge
+        /// samples (r46: the terrain under them), the sheds over them, the tunnel. <paramref name="deck"/>: the lowest bridge sample's height
+        /// over the terrain (NaN: none).</summary>
+        private RoadEdgeFate FateOf(Entity edge, Bezier4x3 b, in TrailMemo m, float2 lo, float2 hi, float3[] samples, float[] ground,
+                                    List<ShedBand> sheds, out float deck)
         {
+            deck = float.NaN;
             float2 bmin = math.min(math.min(b.a.xz, b.b.xz), math.min(b.c.xz, b.d.xz));
             float2 bmax = math.max(math.max(b.a.xz, b.b.xz), math.max(b.c.xz, b.d.xz));
             if (math.any(bmax < lo) || math.any(bmin > hi))
                 return RoadEdgeFate.Miss;
             for (int k = 0; k < samples.Length; k++)
                 samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));
-            HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, out int inside, out _);
-            int underShed = 0;
+            HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, null, out int inside, out _, out _);
+            int underShed = 0, bridged = 0;
             if (inside > 0)
             {
                 ShedsOver(edge, b, sheds);
-                if (sheds.Count > 0)
-                    HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out inside, out underShed, HostElevation(edge));
+                GroundUnder(samples, ground);
+                HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged);
+                if (bridged > 0)
+                    deck = HazardWorldRules.LowestDeckM(samples, m.Runout, m.HalfWidthM, ground);
             }
-            return HazardWorldRules.EdgeFate(inside > 0 && TunnelEdge(edge), inside, underShed);
+            return HazardWorldRules.EdgeFate(inside > 0 && TunnelEdge(edge), inside, underShed, bridged);
         }
 
         /// <summary>Debris on one edge's track lanes: each to half the composition speed, the speed before kept for the fallback. A second
@@ -314,8 +335,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The track and path counters for the "Hazard [cost]" line.</summary>
         private string TrackCounters() =>
-            $"tracks: edges hit {m_TracksHit} (tunnels {m_TracksTunnel}, sheds {m_TracksShed}), tram roads {m_TramRoads}, cleared by the fallback " +
+            $"tracks: edges hit {m_TracksHit} (tunnels {m_TracksTunnel}, sheds {m_TracksShed}, bridges {m_TracksBridge}), tram roads {m_TramRoads}, cleared by the fallback " +
             $"{m_TracksFallback} ({m_TracksVanilla} with a lane rebuilt meanwhile), under debris now {m_TrackDebris.Count}, swept at load {m_Swept}; " +
-            $"paths: hit {m_PathsHit}, under a shed {m_PathsShed}";
+            $"paths: hit {m_PathsHit}, under a shed {m_PathsShed}, bridges {m_PathsBridge}";
     }
 }

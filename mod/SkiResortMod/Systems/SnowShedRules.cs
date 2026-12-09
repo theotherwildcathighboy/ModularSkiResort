@@ -20,7 +20,11 @@
 //               gets one never-saved portal prop, facing out along the edge's end tangent. The portal mesh is authored looking out (+z
 //               outward) with the wall at +x ("R"); its mirror ("L") stands where the wall is on the left of the outward direction.
 //   Debris      a road (later track / path) edge sample is under a shed when a shed edge's spine (sampled every SpineStepM) passes within
-//               the shed's half width in plan and within BandDyM in height at the nearest spine point (P0c section "debris query").
+//               the shed's half width in plan and within BandDyM in height at the nearest spine point (P0c section "debris query"). The
+//               shed's own height only (r46 took back r42's widening by the host's Elevation): a shed on the terrain under a raised road
+//               does not cover it. A host sample more than HazardWorldRules.BridgeClearanceM over the terrain is a bridge (no debris).
+//   Tooltip     r46: while a shed is drawn, HostOffset finds a road, track or path that runs BandDyM or more above or below the shed along
+//               OffShareMin of its length; SnowShedTooltipSystem states it as a fact (the height in the player's units).
 //   Roof snow   one strip per shed edge on the roof top (the class profile laid between the edge's left and right curves, as the piece is
 //               deformed), RoofSnowM thick from our snow depth at the edge (the r10 readback, altitude-correct). Never saved.
 
@@ -171,10 +175,9 @@ namespace SkiResortMod.Systems
         public const float EndSlackM = 0.25f;
 
         /// <summary>The point lies under one of the sheds: within its half width of its spine in plan (square ends) and within BandDyM in
-        /// height there. <paramref name="hostLiftM"/> (r42): the host edge's own height over the terrain at the point (|Game.Net.Elevation|,
-        /// raised or cut by the net tool); the shed stands on the terrain, so the allowed height difference grows by it and a shed drawn
-        /// along a raised road still covers it.</summary>
-        public static bool UnderShed(float3 p, IReadOnlyList<ShedBand> sheds, float hostLiftM = 0f)
+        /// height there (the shed's own height: r46 took back r42's widening by the host's Game.Net.Elevation, owner decision 2026-12-09;
+        /// a shed on the terrain under a raised road does not cover it, the shed tooltip says so while drawing, HostOffset).</summary>
+        public static bool UnderShed(float3 p, IReadOnlyList<ShedBand> sheds)
         {
             if (sheds == null)
                 return false;
@@ -184,10 +187,90 @@ namespace SkiResortMod.Systems
                 if (s == null || !(s.Half > 0f))
                     continue;
                 float d2 = SpineNearest(s.Spine, p, out float y, out bool pastEnd);
-                if (!pastEnd && d2 <= s.Half * s.Half && math.abs(p.y - y) < BandDyM + math.max(0f, hostLiftM))
+                if (!pastEnd && d2 <= s.Half * s.Half && math.abs(p.y - y) < BandDyM)
                     return true;
             }
             return false;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- the host offset (r46)
+
+        /// <summary>The share of a shed's spine points (of all of them) along which a host runs out of the band before the tooltip names it:
+        /// a quarter of the shed's length. Under it the offset is a ramp or a crossing end, not a host the shed misses.</summary>
+        public const float OffShareMin = 0.25f;
+
+        /// <summary>The host kinds of HostOffset (the tooltip's key suffix: Road, Track, Path).</summary>
+        public const int HostRoad = 0, HostTrack = 1, HostPath = 2;
+        public static readonly string[] HostKindNames = { "Road", "Track", "Path" };
+
+        /// <summary>The host offset of one shed: for each spine point, the nearest host point in plan (hosts: polylines of the road, track
+        /// or path edges near the shed, their kind in <paramref name="hostKinds"/>) within the shed's half width; its height minus the
+        /// spine's height there. <paramref name="offShare"/>: the share of all spine points whose host lies BandDyM or more above or below;
+        /// <paramref name="offsetM"/>: the median height difference of those points of the most frequent kind (positive: the host runs
+        /// above the shed); <paramref name="kind"/>: that kind (-1 with no such point). True when the share reaches OffShareMin: the shed
+        /// does not cover the host along a meaningful part of its length. Allocates (managed lists): call it on a change only.</summary>
+        public static bool HostOffset(float3[] spine, float half, IReadOnlyList<float3[]> hosts, IReadOnlyList<int> hostKinds,
+                                      out float offShare, out float offsetM, out int kind)
+        {
+            offShare = 0f;
+            offsetM = 0f;
+            kind = -1;
+            if (spine == null || spine.Length == 0 || hosts == null || hostKinds == null || !(half > 0f))
+                return false;
+            var dys = new List<float>(spine.Length);
+            var kinds = new List<int>(spine.Length);
+            for (int i = 0; i < spine.Length; i++)
+            {
+                float best = half * half;
+                bool found = false;
+                float dy = 0f;
+                int k = -1;
+                for (int h = 0; h < hosts.Count && h < hostKinds.Count; h++)
+                {
+                    float3[] host = hosts[h];
+                    if (host == null || host.Length < 2)
+                        continue;
+                    float d2 = SpineNearest(host, spine[i], out float hy, out _);
+                    if (d2 <= best)
+                    {
+                        best = d2;
+                        found = true;
+                        dy = hy - spine[i].y;
+                        k = hostKinds[h];
+                    }
+                }
+                if (found && math.abs(dy) >= BandDyM)
+                {
+                    dys.Add(dy);
+                    kinds.Add(k);
+                }
+            }
+            offShare = dys.Count / (float)spine.Length;
+            if (dys.Count == 0)
+                return false;
+            // the kind with the most off points (ties: the lower kind id), then the median of its offsets
+            int bestKind = -1, bestCount = 0;
+            for (int i = 0; i < kinds.Count; i++)
+            {
+                int c = 0;
+                for (int j = 0; j < kinds.Count; j++)
+                    if (kinds[j] == kinds[i])
+                        c++;
+                if (c > bestCount || (c == bestCount && kinds[i] < bestKind))
+                {
+                    bestCount = c;
+                    bestKind = kinds[i];
+                }
+            }
+            var mine = new List<float>(bestCount);
+            for (int i = 0; i < dys.Count; i++)
+                if (kinds[i] == bestKind)
+                    mine.Add(dys[i]);
+            mine.Sort();
+            int n = mine.Count;
+            offsetM = n % 2 == 1 ? mine[n / 2] : 0.5f * (mine[n / 2 - 1] + mine[n / 2]);
+            kind = bestKind;
+            return offShare >= OffShareMin;
         }
 
         /// <summary>The spine sample count of an edge of this length (every SpineStepM, both ends included).</summary>

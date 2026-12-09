@@ -305,11 +305,11 @@ namespace SkiResortMod
 
                 // --- Snow sheds (one net per width class; the hub's Build strip is their only menu) --------------------------------
                 { "Assets.NAME[SkiSnowShed08]", "Snow Shed: Path or Track (8 m)" },
-                { "Assets.DESCRIPTION[SkiSnowShed08]", "Keeps avalanche debris off the road, track or path under it." },
+                { "Assets.DESCRIPTION[SkiSnowShed08]", "Keeps avalanche debris off the road, track or path that runs through it." },
                 { "Assets.NAME[SkiSnowShed16]", "Snow Shed: Small Road (16 m)" },
-                { "Assets.DESCRIPTION[SkiSnowShed16]", "Keeps avalanche debris off the road, track or path under it." },
+                { "Assets.DESCRIPTION[SkiSnowShed16]", "Keeps avalanche debris off the road, track or path that runs through it." },
                 { "Assets.NAME[SkiSnowShed24]", "Snow Shed: Medium Road (24 m)" },
-                { "Assets.DESCRIPTION[SkiSnowShed24]", "Keeps avalanche debris off the road, track or path under it." },
+                { "Assets.DESCRIPTION[SkiSnowShed24]", "Keeps avalanche debris off the road, track or path that runs through it." },
 
                 // --- Run dressing (deployed; the runs place them along their edges) ---------------------------------------------
                 { "Assets.NAME[SkiSnowGunTowerLow]", "Fan Gun, Tower (Low)" },
@@ -2724,6 +2724,15 @@ namespace SkiResortMod
                 // SkiParkingRingTooltipSystem (T263), the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
                 // by the unit setting). SkiParkingRules.RadiusM is the radius.
                 { "SkiResort.Tooltip.PARKING_RING", "Guests who drive need car spaces inside the bright blue ring, {RADIUS} around this lodge." },
+                // SnowShedTooltipSystem (r46), the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
+                // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
+                // difference (m / ft by the unit setting).
+                { "SkiResort.ShedTooltip.ABOVE[Road]", "The road here runs {HEIGHT} above this shed, so the shed does not cover it." },
+                { "SkiResort.ShedTooltip.BELOW[Road]", "The road here runs {HEIGHT} below this shed, so the shed does not cover it." },
+                { "SkiResort.ShedTooltip.ABOVE[Track]", "The track here runs {HEIGHT} above this shed, so the shed does not cover it." },
+                { "SkiResort.ShedTooltip.BELOW[Track]", "The track here runs {HEIGHT} below this shed, so the shed does not cover it." },
+                { "SkiResort.ShedTooltip.ABOVE[Path]", "The path here runs {HEIGHT} above this shed, so the shed does not cover it." },
+                { "SkiResort.ShedTooltip.BELOW[Path]", "The path here runs {HEIGHT} below this shed, so the shed does not cover it." },
                 // SkiSnowLineTooltipSystem, the cursor lines. HERE_ABOVE / HERE_BELOW: {HERE} the ground under the cursor, {DIFF} its
                 // distance to the snow line (both integer meters). AREA_SURVEY (only while the Welcome Sign is placed): the dry ground within
                 // the ski area radius of the cursor, {RADIUS} km (floatSingleFraction), {LOW} / {HIGH} / {VERT} integer meters, {PCT}
