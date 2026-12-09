@@ -1,6 +1,8 @@
 // The run names on the hill. Each of our runs gets its name written on the ground at the run's center. The name lies along the run and
 // tilts with the slope like a road name, never upside down (RunLabelRules.LongAxis, ReadsFlipped, TextBasis). A curved run takes its
-// direction at the label (CurvedAnchor). A run with no clear direction faces the camera. The name uses the piste-map color of the
+// direction at the label (CurvedAnchor). A run with no clear direction faces the camera. r48: the name sits halfway across the trail and
+// fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. It draws
+// over the piste map outlines (RunLabelRules.QueueAbove, as the plan labels). The name uses the piste-map color of the
 // difficulty. It shows at the zoom range where the piste map reads, and fades in and out like the district names. Default on
 // (option ShowRunNamesOnTheHill). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh), because
 // vanilla's label paths cannot target a Surface-area run.
@@ -59,6 +61,8 @@ namespace SkiResortMod.Systems
             public float TextWidth;     // local units of the mesh (before the scale)
             public float TextHeight;    // the same
             public float ExtentM;       // RunLabelRules.Extent of the outline
+            public float AcrossM;       // r48: RunLabelRules.AcrossAt, the clear width across the trail at the label (0 = unknown)
+            public bool NarrowHidden;   // r48: hidden last frame because the trail is too narrow for the name (FitLabel hysteresis)
             public bool HasAxis;        // RunLabelRules.LongAxis found a direction
             public float2 Axis;
             public bool Flipped;        // RunLabelRules.ReadsFlipped, kept between frames
@@ -86,6 +90,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Gone = new List<Entity>(8);
         private readonly HashSet<Entity> m_Editing = new HashSet<Entity>();
         private Material m_TextMaterialSource;
+        private int m_LabelQueue;            // r48: the labels' render queue (RunLabelRules.QueueAbove: over the piste map outlines), 0 = the source's own
         private int m_BuiltRevision = int.MinValue;
         private long m_BuiltRebuilds = -1;
         private GradeScheme m_BuiltScheme;   // the label color follows the run grading (T162): a change rebuilds
@@ -101,10 +106,11 @@ namespace SkiResortMod.Systems
         /// <summary>Counters this load (dev tab, DUMP).</summary>
         public int Rebuilds, MeshBuilds, Draws;
         public int LastDrawn { get; private set; }
+        public int LastNarrow { get; private set; }   // r48: labels hidden last frame because their trail is too narrow on screen
 
         public string StateText()
         {
-            return $"armed {m_Armed}, disabled {m_Disabled}, {m_Labels.Count} label(s), last drawn {LastDrawn}, step {m_Step}, " +
+            return $"armed {m_Armed}, disabled {m_Disabled}, {m_Labels.Count} label(s), last drawn {LastDrawn}, hidden as too narrow {LastNarrow}, step {m_Step}, " +
                    $"rebuilds {Rebuilds}, mesh builds {MeshBuilds}";
         }
 
@@ -144,6 +150,7 @@ namespace SkiResortMod.Systems
             m_AreaPrefabIsRun = false;
             Rebuilds = MeshBuilds = Draws = 0;
             LastDrawn = 0;
+            LastNarrow = 0;
             m_Armed = mode == GameMode.Game;
             if (!m_Armed)
                 return;
@@ -153,7 +160,9 @@ namespace SkiResortMod.Systems
                          $"text material (option ShowRunNamesOnTheHill, now {(s == null ? "default on" : s.ShowRunNamesOnTheHill ? "on" : "off")}); " +
                          $"visible between camera zoom {RunLabelRules.ZoomHideBelowM:0} and {RunLabelRules.ZoomHideAboveM:0} m (full " +
                          $"{RunLabelRules.ZoomFullFromM:0}-{RunLabelRules.ZoomFullToM:0} m, {RunLabelRules.AlphaSteps} alpha steps); hidden while " +
-                         "a run is drawn or edited, with the tree tool and in photo mode; rebuilt only when the catalog moves");
+                         "a run is drawn or edited, with the tree tool and in photo mode; rebuilt only when the catalog moves; r48: halfway across " +
+                         $"the trail, text height + {RunLabelRules.GapFraction:0.00} of it each side inside the outline, hidden under " +
+                         $"{RunLabelRules.MinFitFraction:0.00} of its zoom size (back from {RunLabelRules.MinFitFraction + RunLabelRules.FitHysteresis:0.00})");
         }
 
         protected override void OnStopRunning()
@@ -293,6 +302,20 @@ namespace SkiResortMod.Systems
                     label.HasAxis = true;
                     label.Axis = local;
                 }
+                // r48: halfway across the trail, and the clear width there (FitLabel caps the text height to it)
+                if (RunLabelRules.AcrossAt(row.OutlineXZ, pos.xz, label.HasAxis, label.Axis, out float2 middle, out float across))
+                {
+                    if (math.distancesq(middle, pos.xz) > 0.01f)
+                    {
+                        pos = new float3(middle.x, 0f, middle.y);
+                        pos.y = TerrainUtils.SampleHeight(ref hd, pos) + Tuning.LiftM;
+                    }
+                    label.AcrossM = across;
+                }
+                else
+                {
+                    label.AcrossM = 0f;
+                }
                 label.Pos = pos;
                 label.ExtentM = extent;
                 if (label.Parts.Count == 0 || label.Text != text || label.Band != row.Band || label.GradePct != row.GradePct ||
@@ -410,9 +433,17 @@ namespace SkiResortMod.Systems
                     return null;
                 }
                 m_TextMaterialSource = config.m_TextMaterial;
+                // r48: the piste map outlines (overlay curves, config.m_CurveMaterial) drew over the names. The labels take the queue after
+                // the curves when it stays in their HDRP band (RunLabelRules.QueueAbove), as the plan labels do since r41.
+                int textQ = m_TextMaterialSource.renderQueue, curveQ = config.m_CurveMaterial != null ? config.m_CurveMaterial.renderQueue : -1;
+                m_LabelQueue = curveQ >= 0 ? RunLabelRules.QueueAbove(textQ, curveQ) : textQ;
+                Mod.Log.Info($"RunLabels: text queue {textQ}, outline queue {curveQ}, labels drawn at {m_LabelQueue}" +
+                             (m_LabelQueue > curveQ ? " (over the piste map outlines)" : " (NOT over the outlines: another HDRP band or no room in it)"));
             }
             var material = new Material(m_TextMaterialSource) { name = "SkiRunLabel text" };    // as GetOverlayTextMaterial :1147-1153
             m_Overlay.CopyFontAtlasParameters(tmpMaterial, material);                           // :667-672
+            if (m_LabelQueue > 0)
+                material.renderQueue = m_LabelQueue;
             m_Materials[atlas] = material;
             return material;
         }
@@ -448,7 +479,8 @@ namespace SkiResortMod.Systems
             float3 right = cam.transform.right;
             float2 cameraRight = math.normalizesafe(right.xz, new float2(1f, 0f));
             TerrainHeightData hd = m_Terrain.GetHeightData();
-            int drawn = 0;
+            float stroke = RunLabelRules.StrokeInsideM(zoom);
+            int drawn = 0, narrow = 0;
             for (int i = 0; i < m_Draw.Count; i++)
             {
                 Label label = m_Draw[i];
@@ -456,8 +488,16 @@ namespace SkiResortMod.Systems
                     continue;
                 if (!RunLabelRules.InRange(label.Pos.x - pivot.x, label.Pos.z - pivot.z, zoom))
                     continue;
-                float scale = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK;   // :126-129
-                scale = RunLabelRules.FitScale(scale, label.TextWidth, label.ExtentM);
+                float natural = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK;   // :126-129
+                // r48: fitted along and across the trail; a trail too narrow on screen for its name hides the name
+                bool fits = RunLabelRules.FitLabel(natural, label.TextWidth, label.TextHeight, label.ExtentM, label.AcrossM, stroke,
+                                                   label.NarrowHidden, out float scale);
+                label.NarrowHidden = !fits;
+                if (!fits)
+                {
+                    narrow++;
+                    continue;
+                }
                 float halfWidth = 0.5f * label.TextWidth * scale, halfHeight = 0.5f * label.TextHeight * scale;
                 float2 direction = cameraRight;
                 if (label.HasAxis)
@@ -481,6 +521,7 @@ namespace SkiResortMod.Systems
                 drawn++;
             }
             LastDrawn = drawn;
+            LastNarrow = narrow;
             Draws++;
         }
 
@@ -566,6 +607,7 @@ namespace SkiResortMod.Systems
             }
             m_Materials.Clear();
             m_TextMaterialSource = null;
+            m_LabelQueue = 0;
             m_BuiltRevision = int.MinValue;
             m_BuiltRebuilds = -1;
             m_Step = -1;

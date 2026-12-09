@@ -22,6 +22,7 @@ namespace SkiResortMod.Systems
     public static class PisteMapRules
     {
         public const float RefZoomM = 750f;      // width x1 up to this camera zoom (m)
+        public const float OutlineBaseWidthM = 3f;   // a run outline's full width at zoom <= RefZoomM (x WidthScale); r48: the run labels keep clear of its inner half
         public const float MaxWidthScale = 6f;   // capped at x6
         public const float MinPieceM = 0.05f;    // vanilla drops pieces under 0.01 m
         public const int KindNatural = 3;        // RunKind.Natural

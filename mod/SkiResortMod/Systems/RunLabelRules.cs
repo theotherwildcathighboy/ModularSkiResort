@@ -6,7 +6,15 @@
 //   BandRgb    the piste-map fill colors of SkiPisteMapSystem.s_Fill by catalog RunRow.Band (-2 cannot be rated .. 4 double black), and
 //              in European grading by the class of the band and the crux grade (DisplayUnits.EuClassOf).
 //   CleanText  removes TextMeshPro mark-up characters ('<', '>') and control characters, so a run named "<b>x" cannot become mark-up.
-// Pure file: `using System;` and Unity.Mathematics only (the ResortBatch host links it).
+//   AcrossAt   r48: the clear width across the run at its label (ChordAt, perpendicular to the text) and the spot halfway between the two
+//              sides, so the name sits in the middle of the trail. A label with no direction faces the camera: twice the distance to the
+//              nearer side, the least over AcrossDirections directions (it may turn any way on screen).
+//   FitLabel   r48: the label's scale. The zoom scale, capped to the run's extent along (FitScale) and to the width across: the text
+//              height plus a GapFraction gap on each side must fit between the inner edges of the piste map's outline (StrokeInsideM).
+//              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (the November and
+//              December release critics: names on narrow trails in wide views smeared into the outlines). A hidden label needs
+//              FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
+// Pure file: `using System;` and Unity.Mathematics only (the ResortBatch host links it, with PisteMapRules).
 
 using System;
 using System.Text;
@@ -37,6 +45,115 @@ namespace SkiResortMod.Systems
         public const float MaxSlope = 1.2f;         // rise / run of the text's plane: on a cliff it stays readable from above
         public const float CurvedMinDegrees = 30f;  // local direction this far off the overall axis: the run counts as curved at its label
         public const float CurvedWindowM = 40f;     // edges this near the label give the local direction
+
+        // r48: the label fits across its trail (FitLabel)
+        public const float GapFraction = 0.25f;     // clear ground between the text and each side of the trail, x the text height
+        public const float MinFitFraction = 0.5f;   // fitted under half its zoom size, a name no longer reads: hidden
+        public const float FitHysteresis = 0.1f;    // a hidden label shows again from MinFitFraction + this
+        public const int AcrossDirections = 8;      // a label with no direction: the narrowest of this many chords through it
+
+        /// <summary>The inner half of the piste map's outline at this zoom (m): the outline is drawn centered on the trail's edge.</summary>
+        public static float StrokeInsideM(float zoom) => 0.5f * PisteMapRules.OutlineBaseWidthM * PisteMapRules.WidthScale(zoom);
+
+        /// <summary>The distances from p to the outline along +dir (plus) and -dir (minus), the nearest crossing each way. False when either
+        /// way meets no edge (p outside the ring or a bad outline), dir zero, or a value is not finite.</summary>
+        public static bool ChordAt(float2[] outlineXZ, float2 p, float2 dir, out float plus, out float minus)
+        {
+            plus = float.PositiveInfinity;
+            minus = float.PositiveInfinity;
+            if (outlineXZ == null || outlineXZ.Length < 3 || !math.all(math.isfinite(p)) || !math.all(math.isfinite(dir)) || !(math.lengthsq(dir) > 0f))
+                return false;
+            float2 d = math.normalize(dir);
+            int n = outlineXZ.Length;
+            for (int i = 0; i < n; i++)
+            {
+                float2 a = outlineXZ[i], e = outlineXZ[(i + 1) % n] - a;
+                if (!math.all(math.isfinite(a)) || !math.all(math.isfinite(e)))
+                    return false;
+                float denom = d.x * e.y - d.y * e.x;
+                if (denom == 0f)
+                    continue;                       // parallel to the ray
+                float2 w = a - p;
+                float t = (w.x * e.y - w.y * e.x) / denom;
+                float u = (w.x * d.y - w.y * d.x) / denom;
+                if (u < 0f || u > 1f)
+                    continue;
+                if (t > 1e-4f && t < plus)
+                    plus = t;
+                else if (t < -1e-4f && -t < minus)
+                    minus = -t;
+            }
+            return !float.IsInfinity(plus) && !float.IsInfinity(minus);
+        }
+
+        /// <summary>Even-odd point in ring.</summary>
+        public static bool Inside(float2[] outlineXZ, float2 p)
+        {
+            if (outlineXZ == null || outlineXZ.Length < 3)
+                return false;
+            bool inside = false;
+            int n = outlineXZ.Length;
+            for (int i = 0, j = n - 1; i < n; j = i++)
+            {
+                float2 a = outlineXZ[i], b = outlineXZ[j];
+                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        /// <summary>The clear width across the run at its label and where the label sits. With a direction (axis): the chord through `at`
+        /// square to the axis, center = its middle. Without: the least of twice the distance to the nearer side over AcrossDirections
+        /// directions, center = `at`. False (width 0, center = at) when `at` is off the run or the outline is bad: the caller keeps the old
+        /// rule (no cap across).</summary>
+        public static bool AcrossAt(float2[] outlineXZ, float2 at, bool hasAxis, float2 axis, out float2 center, out float widthM)
+        {
+            center = at;
+            widthM = 0f;
+            if (!math.all(math.isfinite(at)) || !Inside(outlineXZ, at))
+                return false;
+            if (hasAxis)
+            {
+                float2 side = math.normalizesafe(new float2(-axis.y, axis.x));
+                if (!ChordAt(outlineXZ, at, side, out float plus, out float minus))
+                    return false;
+                center = at + side * (0.5f * (plus - minus));
+                widthM = plus + minus;
+                return true;
+            }
+            float best = float.PositiveInfinity;
+            for (int k = 0; k < AcrossDirections; k++)
+            {
+                double angle = Math.PI * k / AcrossDirections;
+                if (!ChordAt(outlineXZ, at, new float2((float)Math.Cos(angle), (float)Math.Sin(angle)), out float plus, out float minus))
+                    return false;
+                best = math.min(best, 2f * math.min(plus, minus));
+            }
+            widthM = best;
+            return true;
+        }
+
+        /// <summary>The label's scale from its zoom scale (AreaUtils.CalculateLabelScale x ScaleK): FitScale along the run, then the text
+        /// height plus GapFraction on each side within acrossM less strokeInsideM on each side (acrossM 0 = unknown: no cap across). False
+        /// = hide: the fit is under MinFitFraction of the zoom scale (MinFitFraction + FitHysteresis for a label hidden last frame), or the
+        /// zoom scale is not a positive number.</summary>
+        public static bool FitLabel(float naturalScale, float textWidthLocal, float textHeightLocal, float extentM, float acrossM, float strokeInsideM,
+                                    bool wasHidden, out float scale)
+        {
+            scale = naturalScale;
+            if (!(naturalScale > 0f) || float.IsInfinity(naturalScale))
+                return false;
+            scale = FitScale(naturalScale, textWidthLocal, extentM);
+            if (acrossM > 0f && textHeightLocal > 0f)
+            {
+                float usable = acrossM - 2f * (strokeInsideM > 0f ? strokeInsideM : 0f);
+                float cap = usable / (textHeightLocal * (1f + 2f * GapFraction));
+                if (cap < scale)
+                    scale = cap;
+            }
+            float min = (wasHidden ? MinFitFraction + FitHysteresis : MinFitFraction) * naturalScale;
+            return scale >= min;
+        }
 
         /// <summary>Sample i of count as a fraction of the half extent: -1 at one edge, +1 at the other, 0 for one sample.</summary>
         public static float ClearFraction(int i, int count)

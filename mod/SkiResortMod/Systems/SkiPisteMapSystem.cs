@@ -29,7 +29,7 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            public const float BaseWidthM = 3f;              // outline width at zoom ≤ RefZoomM (× PisteMapRules.WidthScale)
+            public const float BaseWidthM = PisteMapRules.OutlineBaseWidthM;   // outline width at zoom ≤ RefZoomM (× PisteMapRules.WidthScale)
             // T165 (post-release round 1): a cat track is a 10-20 m strip. Its ring in BaseWidthM x the zoom scale (up to 18 m per edge) read as
             // one fat band in the green of the green runs after a planner build (44 tracks). A track draws both edges thin in CatTrackLine, the
             // planner preview's cat-track color, and stops growing at CatTrackMaxScale: two thin lines, a track and not a run.
