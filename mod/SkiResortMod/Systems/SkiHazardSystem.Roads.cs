@@ -136,7 +136,7 @@ namespace SkiResortMod.Systems
                     {
                         ShedsOver(edges[i], b, sheds);
                         if (sheds.Count > 0)
-                            HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out inside, out underShed);
+                            HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, out inside, out underShed, HostElevation(edges[i]));
                     }
                     Entity edge = edges[i];
                     RoadEdgeFate fate = HazardWorldRules.EdgeFate(TunnelEdge(edge), inside, underShed);
@@ -246,6 +246,11 @@ namespace SkiResortMod.Systems
                          $"road crew clears it, the resort's crew after {HazardWorldRules.RoadFallbackHours:F0} h");
             return true;
         }
+
+        /// <summary>r42: the edge's own height over the terrain (Game.Net.Elevation, start and end), zero without the component: the shed band
+        /// test widens its height window by it (a road the net tool raised or cut still lies under a shed drawn along it).</summary>
+        private float2 HostElevation(Entity edge) =>
+            EntityManager.TryGetComponent(edge, out Game.Net.Elevation el) ? el.m_Elevation : float2.zero;
 
         /// <summary>The edge is a tunnel by vanilla's test (Elevation below ground at both ends and the composition's Tunnel flag).</summary>
         private bool TunnelEdge(Entity edge)

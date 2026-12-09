@@ -314,18 +314,22 @@ namespace SkiResortMod.Systems
             runout != null && runout.Length > 0 && HazardSlideRules.PolylineDist2(runout, p) <= halfWidthM * halfWidthM;
 
         /// <summary>Counts a road edge's samples in the corridor (plan) and, of those, the ones under a snow shed (r24: the shed net's band,
-        /// SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM in height).</summary>
-        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, out int inside, out int underShed)
+        /// SnowShedRules.UnderShed: within the shed's half width of its spine in plan and within BandDyM in height, plus the host's own elevation, r42).
+        /// <paramref name="hostElevation"/>: the host edge's Game.Net.Elevation (start, end; zero when it has none), interpolated along the samples.</summary>
+        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, out int inside, out int underShed,
+                                        float2 hostElevation = default)
         {
             inside = underShed = 0;
             if (samples == null)
                 return;
-            foreach (float3 p in samples)
+            for (int k = 0; k < samples.Length; k++)
             {
+                float3 p = samples[k];
                 if (!InCorridor(runout, halfWidthM, p.xz))
                     continue;
                 inside++;
-                if (SnowShedRules.UnderShed(p, sheds))
+                float t = samples.Length > 1 ? k / (float)(samples.Length - 1) : 0f;
+                if (SnowShedRules.UnderShed(p, sheds, math.lerp(math.abs(hostElevation.x), math.abs(hostElevation.y), t)))
                     underShed++;
             }
         }

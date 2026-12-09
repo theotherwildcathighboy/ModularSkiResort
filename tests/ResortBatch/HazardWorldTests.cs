@@ -217,6 +217,24 @@ namespace ResortBatch
             ShedBand[] beside = { Band(new float3(-20f, 0f, 110f), new float3(20f, 0f, 110f), 8f) };
             HazardWorldRules.CountSamples(road, runout, 30f, beside, out inside, out under);
             Check(inside == 1 && under == 0, "AV-D6", "a shed 10 m beside the road (half width 8 m) protects it");
+            // r42: a road the net tool raised 8 .. 17 m (Elevation) under a shed that stands on the terrain: the host's own height counts
+            var raised = new float3[HazardWorldRules.EdgeSamples];
+            for (int k = 0; k < raised.Length; k++)
+                raised[k] = new float3(-200f + 400f * k / (raised.Length - 1), 8f + 9f * k / (raised.Length - 1), 100f);   // terrain 0
+            ShedBand[] onTerrain = { Band(new float3(-20f, 0f, 100f), new float3(20f, 0f, 100f), 8f) };
+            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, out inside, out under);
+            Check(inside == 1 && under == 0, "AV-D6", "without the host elevation a shed on the terrain does not cover a road 12 m above it");
+            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, out inside, out under, new float2(8f, 17f));
+            Check(inside == 1 && under == 1 && HazardWorldRules.EdgeFate(false, inside, under) == RoadEdgeFate.Shed, "AV-D6",
+                  "a shed on the terrain covers a road raised by the net tool (its own Elevation widens the band)");
+            HazardWorldRules.CountSamples(raised, runout, 30f, onTerrain, out inside, out under, new float2(-4.9f, 4.8f));
+            Check(inside == 1 && under == 0, "AV-D6", "a smaller host elevation than the real height gap still does not cover the road");
+            ShedBand[] bridgeOver = { Band(new float3(-20f, 40f, 100f), new float3(20f, 40f, 100f), 8f) };
+            HazardWorldRules.CountSamples(raised, runout, 30f, bridgeOver, out inside, out under, new float2(8f, 17f));
+            Check(inside == 1 && under == 0, "AV-D6", "a shed far above a raised road still does not cover it");
+            string pathSrc = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs"));
+            Check(System.Text.RegularExpressions.Regex.Matches(pathSrc, @"Log\.Info\(\$""Hazard \[path\]").Count == 1 && pathSrc.Contains("pathEdges++ == 0"), "AV-D6",
+                  "source gate (r42): one Hazard [path] line per slide (count + first edge), not one per path edge");
             string roads = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs"));
             Check(!roads.Contains("SnowShedPrefabName") && !roads.Contains("ShedQuads") && roads.Contains("GetNetSearchTree") &&
                   roads.Contains("SnowShedSystem.IsShedPrefab"), "AV-D6",

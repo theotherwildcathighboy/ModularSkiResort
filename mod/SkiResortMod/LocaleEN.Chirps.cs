@@ -83,6 +83,9 @@ namespace SkiResortMod
                 { "SkiResort.Chirp[PatrolAllClear]:0", "All clear at {LINK_1}. The last patroller is off the mountain. Good night." },
                 { "SkiResort.Chirp[PatrolAllClear]:1", "The evening sweep at {LINK_1} is over, and the patrol is home. All clear." },
                 { "SkiResort.Chirp[PatrolAllClear]:2", "All clear: the patrol at {LINK_1} is home after the last sweep of the day." },
+                // r42: the patrol is home, but the sweep did not cover every open trail (no patroller for some by design): no "all clear".
+                { "SkiResort.Chirp[PatrolSweepPartial]:0", "The patrol at {LINK_1} is home after the evening sweep. Some open trails were not swept tonight." },
+                { "SkiResort.Chirp[PatrolSweepPartial]:1", "The evening sweep at {LINK_1} is over. Not every open trail had a patroller tonight." },
             };
         }
 

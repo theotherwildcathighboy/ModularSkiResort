@@ -408,7 +408,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>SkiPatrolSweepSystem.Summarize (r23/hub): the area's evening sweep ended with <paramref name="swept"/> of
         /// <paramref name="open"/> open trails swept. <paramref name="allHome"/>: every patroller came home before the hard end and at least
-        /// one trail was swept (the "All clear" chirp). No event without an open trail. Fields only.</summary>
+        /// one trail was swept (a chirp: "All clear" when every open trail was swept, else the partial sweep one, r42). No event without an open trail. Fields only.</summary>
         internal void NotePatrolSweep(Entity sign, int swept, int open, bool allHome)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || sign == Entity.Null || open <= 0)
@@ -423,7 +423,7 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L, allHome ? 1 : 0);
+                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L, SkiChirpRules.SweepFlag(allHome, swept, open));
             }
             catch (Exception e)
             {
