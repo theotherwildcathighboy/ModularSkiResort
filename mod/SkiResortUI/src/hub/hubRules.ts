@@ -248,12 +248,11 @@ export function liftNameList(names: readonly string[]): string {
 }
 
 
-/** The counts an area's selector item shows: runs, and lodges (the Not linked row adds the lodges on no live sign). */
+/** The counts an area's selector item shows: runs and lodges. r33: `lodges` already holds the Not linked row's free lodges (C#
+ *  SkiResortAggregate counts every lodge of the row in Lodges, the free ones again in FreeLodges), so they are not added twice. */
 export function resortListCounts(row: ResortRow | null | undefined): { runs: number; lodges: number } {
   if (!row) return { runs: 0, lodges: 0 };
-  const runs = Math.max(0, row.runs | 0);
-  const lodges = Math.max(0, row.lodges | 0) + (row.kind === 1 ? Math.max(0, row.freeLodges | 0) : 0);
-  return { runs, lodges };
+  return { runs: Math.max(0, row.runs | 0), lodges: Math.max(0, row.lodges | 0) };
 }
 
 export type ResortCountsVariant = "many" | "runOne" | "lodgeOne" | "one";
@@ -1510,6 +1509,10 @@ export function guestBarParts(value: number, max: number): [number, number] {
   const v = Math.min(m, Math.round(value));
   return [v, m - v];
 }
+
+/** r33: how far a lodge (and a merged building) may stand from the area's trails and lift stations to count (C# SkiDayRules.SlopesideMaxM =
+ *  MergeRules TooFar; test-hub-rules T-units checks the copy). The hub shows it in the player's length unit (numArg, Unit.Length). */
+export const SLOPESIDE_M = 800;
 
 /** 1.1 T351b: how far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;

@@ -12,7 +12,8 @@
 //   * Cut: the section between two nodes goes: its share of m_Paid (by area) is refunded, its glade trees go with it (W19), the pieces left
 //     keep theirs (a piece under TrailRules.MinLengthM goes with the section).
 //   * Features: the kind (groomed / natural; a cat track or a bowl keeps its kind) and the feature flags; a richer trail pays the fee
-//     delta and its binding gets the paid steps. The pinned band stays (no geometry changed).
+//     delta and its binding gets the paid steps. The pinned band stays (no geometry changed). r33: a request that leaves the fee's inputs
+//     (Closed, Signs, TrailRules.FeeNeutral) charges 0 and keeps m_Paid, even when m_Paid lags today's fee (TrailRules.FeaturesCharge).
 //   * Every edit is one undo step (TrailSystem.Undo) and bumps Version (catalog, consumers, the tool's cache).
 // Riders: the cut and the join release riders on the trail that loses ground first (ReleaseRidersOn, the S1a seam), as a delete does.
 // Never DestroyEntity (preflight TRAILDEL); never a terrain write (preflight TRAILTERRAIN).
@@ -69,7 +70,8 @@ namespace SkiResortMod.Systems
             m_Requests.Add(new Request { Op = Op.Features, Target = trail, Kind = kind, Mask = mask, Flags = bits, Source = source });
 
         /// <summary>r29 A2 (DECISIONS 821): the hub's Closed check. FlagClosed set or clear through the features edit (KeepKind, mask
-        /// FlagClosed alone: free, one undo step, Version bumps so the catalog's Open and the routing follow). Any trail kind.</summary>
+        /// FlagClosed alone: free, one undo step, Version bumps so the catalog's Open and the routing follow). Any trail kind. r33: free also
+        /// when m_Paid lags the fee (TrailRules.FeaturesCharge: charge 0, m_Paid as it was).</summary>
         public void RequestClosed(Entity trail, bool closed, string source) =>
             RequestFeatures(trail, KeepKind, TrailRules.FlagClosed, TrailRules.ClosedBits(closed), source);
 
@@ -370,7 +372,10 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_SHAPE", 0, $"[features] {Id(e)}: unknown kind {k2}", source);
                 return;
             }
-            int charge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), fee, out int newPaid);
+            // r33: a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee (TrailRules.FeaturesCharge)
+            bool neutral = TrailRules.FeeNeutral(t.m_Kind, t.m_Flags, k2, f2);
+            int charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, k2, f2, t.m_Paid, TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), featPaid,
+                                                   fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
                 Refuse("REFUSE_MONEY", charge, $"[features] {Id(e)}: costs {charge}, the city has {money}", source);
@@ -380,9 +385,8 @@ namespace SkiResortMod.Systems
             const int unparkRefund = 0;
             if (unpark)
                 Mod.Log.Info($"{Tag} [features] {Id(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
-            newPaid += featPaid;
             EntityManager.SetComponentData(e, t.WithKind(k2).WithFlags(mask | (unpark ? TrailRules.FlagPark : 0), bits & ~TrailRules.FlagPark).WithPaid(newPaid));
-            if (EntityManager.TryGetComponent(e, out SkiRunBinding b))
+            if (!neutral && EntityManager.TryGetComponent(e, out SkiRunBinding b))   // nothing paid: no paid step to note
             {
                 b.m_Flags = (byte)(b.m_Flags | TrailRules.PaidStepsOf(k2, f2));   // a step paid once stays paid (spare rule: only these bits)
                 EntityManager.SetComponentData(e, b);

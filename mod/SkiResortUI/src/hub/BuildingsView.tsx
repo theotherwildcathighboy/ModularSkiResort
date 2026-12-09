@@ -16,14 +16,15 @@ import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { BUILDING_KIND, BUILDING_STATE, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, resorts$, selectedResort$ } from "../bindings";
+import { BUILDING_KIND, NULL_ENTITY, buildings$, hubTriggers, lodgeParking$, lodgeSeats$, resorts$, selectedResort$ } from "../bindings";
 import type { BuildItemId, BuildingRow, LodgeParkingRow, LodgeSeatRow } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingWord, buildingsOf, byEntity } from "./buildingRules";
+import { BUILDING_WORDS, buildingFold, buildingFoldId, buildingStateTip, buildingWord, buildingsOf, byEntity } from "./buildingRules";
 import { BUILD_ITEM_ICON } from "./buildItems";
 import { GlyphCard } from "./buildTiles";
 import { GLYPH_FOLD_CLOSED, GLYPH_FOLD_OPEN } from "./fit";
+import { SLOPESIDE_M } from "./hubRules";
 import { foldLast$, folds$, isFoldOpen, toggleFold } from "./hubState";
 import { BUILDING_WORD, BUILD_LABEL, HUB_FMT, HUB_LOC, LODGE_BUILDING, LODGE_TIER } from "./hubText";
 import { SeatLine } from "./LodgeSeats";
@@ -52,15 +53,20 @@ function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
 }
 
 /** The row's tooltip: the full name when one may be cut (a player's or a merged building's), the building word under a player's name,
- *  and why a closed one is closed. r31 sweep: no "what a merged building is" line (the merge glyph and the fold's Lodge tier say it). */
+ *  and why a closed or not counted one is (buildingRules.buildingStateTip; r33: a Not counted row showed only its name). r31 sweep: no
+ *  "what a merged building is" line (the merge glyph and the fold's Lodge tier say it). */
 function rowTip(r: BuildingRow, t: Translate): JSX.Element {
   const merged = r.kind === BUILDING_KIND.Merged;
   const custom = !merged && r.name !== "";
+  const why = buildingStateTip(r);
+  const reason = why === "reason" ? MERGE_STATE[r.merge] : undefined;
   return (
     <TipLines lines={[
       (merged || custom) && r.name,
       custom && ownWord(r, t),
-      r.state === BUILDING_STATE.Closed && t(HUB_LOC.buildingsTipClosed),
+      why === "closed" && t(HUB_LOC.buildingsTipClosed),
+      why === "tooFar" && <LocText key="far" entry={HUB_FMT.buildingsTipTooFar} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />,
+      !!reason && t(reason),
     ]} />
   );
 }

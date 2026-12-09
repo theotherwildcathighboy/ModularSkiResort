@@ -20,6 +20,8 @@
 //           it a real close (capacity 0, as T354a). A tram is never top-blocked.
 //   LD-H-9  (1.1 T354e, critique H1) A storm hold is a timed wait like the Control: a one-lift resort in a 3-hour storm stops boarding, the
 //           loop runs until empty then holds, the line keeps its place (no reroute) and the ski day counts the lift; a real close is none.
+//   LD-H-12 (r33) A top whose only trail the player closed stops boarding: trail flags -> TakesSkiers -> TallyTopRun (CountAtTop's tally) ->
+//           TopBlocksBoarding; another open trail in the reach, a transfer or a tram keeps it boarding.
 // The ECS side (SkiCarrierSystem.PublishTopBlocked, SkiRiderSystem.IsLiftClosedForRiders) is test slot 8 (T354A-REPORT).
 
 using System;
@@ -44,6 +46,50 @@ namespace LiftBatch
             DebrisClose();
             TimedWait();
             StormWait();
+            ClosedTrailTop();
+        }
+
+        // LD-H-12 (r33): a lift top whose only trail the player closed stops boarding (the r29 promise). The chain as the game runs it: the
+        // trail's flags -> TakesSkiers (TrailRunSource's Open) -> HazardRules.TallyTopRun per run in the top's reach (SkiCarrierSystem.CountAtTop:
+        // the reach never filters by state, so the closed trail stays in it) -> TopBlocksBoarding. The r31 field test (a562bbd3) could not show
+        // it: after the close its graph line still read "lift tops: 5 with a run" (open runs only, BuildLifts), so every top still had an open
+        // run and no top lost its last one.
+        private static bool TopBlocked(int[] flags, HazardReason[] reasons, int transfers, bool shuttle, out bool waits)
+        {
+            int all = 0, open = 0, timed = 0;
+            for (int i = 0; i < flags.Length; i++)
+            {
+                bool runOpen = HazardRules.TakesSkiers(flags[i], true, reasons[i]);
+                HazardRules.TallyTopRun(runOpen, !runOpen && HazardRules.ClosedOnlyTimed(flags[i], true, reasons[i]), ref all, ref open, ref timed);
+            }
+            waits = HazardRules.TopWaitsForOpening(all, open, timed, transfers, shuttle);
+            return HazardRules.TopBlocksBoarding(all, open, transfers, shuttle);
+        }
+
+        private static void ClosedTrailTop()
+        {
+            const int open = 0x18C, closed = 0x18E;   // the field test's flags: Lower Chickadee before and after the Closed check
+            Check((closed & TrailRules.FlagClosed) != 0 && (open & TrailRules.FlagClosed) == 0, "LD-H-12", "the sample flags are not open / closed");
+            HazardReason none = HazardReason.None;
+            bool waits;
+            Check(TopBlocked(new[] { closed }, new[] { none }, 0, false, out waits) && !waits &&
+                  HazardRules.IsClosedForRiders(false, true, false, false, false), "LD-H-12", "a top whose only trail is closed still boards (or only waits)");
+            Check(!TopBlocked(new[] { open }, new[] { none }, 0, false, out _), "LD-H-12", "the reopened trail's top stays blocked");
+            Check(!TopBlocked(new[] { closed, open }, new[] { none, none }, 0, false, out _), "LD-H-12",
+                  "a top with one closed and one open trail blocks (the field layout: every top kept an open run)");
+            Check(TopBlocked(new[] { closed, open }, new[] { none, HazardReason.Danger }, 0, false, out waits) && !waits, "LD-H-12",
+                  "a top with a player-closed and a hazard-closed trail boards");
+            Check(!TopBlocked(new[] { closed }, new[] { none }, 1, false, out _), "LD-H-12", "a top transfer does not keep the closed top boarding");
+            Check(!TopBlocked(new[] { closed }, new[] { none }, 0, true, out _), "LD-H-12", "a tram is top-blocked by a closed trail");
+            Check(TopBlocked(new[] { open }, new[] { HazardReason.Control }, 0, false, out waits) && waits, "LD-H-12",
+                  "a top whose only trail waits for a timed Control does not block and wait");
+            Check(TopBlocked(new[] { closed }, new[] { HazardReason.Control }, 0, false, out waits) && !waits, "LD-H-12",
+                  "the player's Close under a timed Control waits (it must close)");
+            int a = 0, o = 0, t = 0;
+            HazardRules.TallyTopRun(false, false, ref a, ref o, ref t);
+            HazardRules.TallyTopRun(true, false, ref a, ref o, ref t);
+            HazardRules.TallyTopRun(false, true, ref a, ref o, ref t);
+            Check(a == 3 && o == 1 && t == 1, "LD-H-12", $"TallyTopRun counted {a} / {o} / {t} (want 3 runs, 1 open, 1 timed)");
         }
 
         private static void StormWait()

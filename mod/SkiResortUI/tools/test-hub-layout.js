@@ -1119,6 +1119,23 @@ R30.push(
   ["r30-15-attraction-1080", 1080, { scenario: ASH, view: 0, allFolds: 1 }],
 );
 
+// r33 testfixes: the area list in the Not linked view with one free lodge (1 lodge, not 2), its Buildings view, a trail's Snowmaking
+// tooltip (sentences end), the Buildings row tooltip of a Not counted merged building (City Park, too far) in metric and imperial, and the
+// lodge status line in imperial. `--list=r33` picks this list (main() dispatches it before the others).
+const R33 = [];
+for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "1080-fs125", 1.25], [2160, "2160", 1]]) {
+  R33.push(
+    [`r33-01-area-list-not-linked-free-lodge-${tag}`, h, { scenario: ASH + ", Not linked with a free lodge", view: 0, areas: 1, fs }],
+    [`r33-02-buildings-not-linked-free-lodge-${tag}`, h, { scenario: ASH + ", Not linked with a free lodge", view: 3, fs }],
+    [`r33-05-status-lodge-imperial-${tag}`, h, { scenario: ASH + ", Resort 2 picked, imperial", view: 0, fs }],
+  );
+}
+R33.push(
+  ["r33-03-snowmaking-tip-1080", 1080, { scenario: "r25 dock: trail", view: 0, hoverSel: '[class*="sr-checkBox_"]', hoverIdx: 1 }],
+  ["r33-04-buildings-not-counted-tip-1080", 1080, { scenario: ASH, view: 3, hover: "City Park" }],
+  ["r33-04b-buildings-not-counted-tip-imperial-1080", 1080, { scenario: ASH + ", imperial", view: 3, hover: "City Park" }],
+);
+
 // r31 batch13 (DECISIONS 821): the header with the History button (normal, lit on the History view, its tooltip), the six-tile row at 1080
 // and text scale 1.25 (the tightest fit), the Buildings view, the Lifts Type chip lit for the key-opened lift tool with a line drawn
 // (liftLine.type), and the build status line with Resort 2 (no lodge) and Not linked picked. `--list=r31` picks this list.
@@ -1420,6 +1437,8 @@ async function main() {
   try {
     browsers.push(await startBrowser());
     const b = browsers[0];
+    // r33: its own line, so the long list chain below stays as it was (a sibling round adds its list there)
+    if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),
         process.argv.includes("--list=r32") ? R32 : process.argv.includes("--list=r31") ? R31 : process.argv.includes("--list=r30") ? R30 : process.argv.includes("--list=r29") ? R29 : process.argv.includes("--list=r27tips") ? R27TIPS : process.argv.includes("--list=r28families") ? R28FAMILIES : process.argv.includes("--list=r26hubtext") ? R26HUBTEXT : process.argv.includes("--list=r25dock") ? R25DOCK : process.argv.includes("--list=r23hub") ? R23HUB : process.argv.includes("--list=r15hz") ? R15HZ : process.argv.includes("--list=t354c") ? T354C : process.argv.includes("--list=t355c") ? T355C : process.argv.includes("--list=t352f") ? T352F : process.argv.includes("--list=r15b7") ? R15B7 : process.argv.includes("--list=r14") ? R14 : process.argv.includes("--list=r17") ? R17 : process.argv.includes("--list=r12s7") ? R12S7 : process.argv.includes("--list=t355a") ? T355A : process.argv.includes("--list=t353c") ? T353C : process.argv.includes("--list=s3map") ? S3MAP : process.argv.includes("--list=export") ? EXPORT : process.argv.includes("--list=seats") ? SEATS : process.argv.includes("--list=pano") ? PANO : process.argv.includes("--list=hubfix") ? HUBFIX : process.argv.includes("--list=hublife") ? HUBLIFE : process.argv.includes("--list=hubui2") ? HUBUI2 : process.argv.includes("--list=hubui") ? HUBUI : process.argv.includes("--list=t337map") ? T337MAP : process.argv.includes("--list=t328map") ? T328MAP : process.argv.includes("--list=wave4map") ? WAVE4MAP : process.argv.includes("--list=t6map") ? T6MAP : process.argv.includes("--list=l3") ? L3 : process.argv.includes("--list=r3price") ? R3PRICE : process.argv.includes("--list=r3sliders-before") ? R3SLIDERS_BEFORE : process.argv.includes("--list=r3sliders") ? R3SLIDERS : process.argv.includes("--list=r3ui") ? R3UI : process.argv.includes("--list=r2fix") ? R2FIX : process.argv.includes("--list=r2tourism") ? R2TOURISM : process.argv.includes("--list=r2hub") ? R2HUB : process.argv.includes("--list=r2views") ? R2VIEWS : process.argv.includes("--list=r2sf") ? R2SF : process.argv.includes("--list=uiaudit") ? UIAUDIT : process.argv.includes("--list=plantext") ? PLANTEXT : process.argv.includes("--list=r2b") ? R2B : process.argv.includes("--list=r1f") ? R1F : process.argv.includes("--list=polish") ? POLISH : process.argv.includes("--list=icons2") ? ICONS2 : process.argv.includes("--list=tiers") ? TIERS : process.argv.includes("--list=icons") ? ICONS : process.argv.includes("--list=tips") ? TIPS616 : process.argv.includes("--list=t142") ? T142 : process.argv.includes("--list=intuitive") ? INTUITIVE : process.argv.includes("--list=merge2") ? MERGE2 : process.argv.includes("--list=merge") ? MERGE : process.argv.includes("--before") ? BEFORE : SHOTS);

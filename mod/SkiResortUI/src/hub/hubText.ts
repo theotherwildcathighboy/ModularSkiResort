@@ -386,12 +386,12 @@ export const HUB_LOC = {
   /* r3/sliders: the slider tooltips, one idea per line */
   runPropsSpacingTip: ["SkiResort.Hub.RUN_PROPS_TIP[Spacing]", "Spacing on the trail's edge"],
   runPropsSpacingTipCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[SpacingCatTrack]", "Spacing on the track's edge"],
-  runPropsGunsOff: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOff]", "Off: no made snow, no upkeep"],
-  runPropsGunsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsCatTrack]", "Its snow counts but is not drawn"],
-  runPropsGunsOffCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOffCatTrack]", "Off: no upkeep, and the snow melts"],
-  runPropsLightsEvening: ["SkiResort.Hub.RUN_PROPS_TIP[LightsEvening]", "Lit trails stay open in the evening"],
-  runPropsLightsOff: ["SkiResort.Hub.RUN_PROPS_TIP[LightsOff]", "Off: no lighting upkeep"],
-  runPropsLightsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[LightsCatTrack]", "Upkeep in the snow season only"],
+  runPropsGunsOff: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOff]", "Off: no made snow, no upkeep."],
+  runPropsGunsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsCatTrack]", "Its snow counts but is not drawn."],
+  runPropsGunsOffCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[GunsOffCatTrack]", "Off: no upkeep, and the snow melts."],
+  runPropsLightsEvening: ["SkiResort.Hub.RUN_PROPS_TIP[LightsEvening]", "Lit trails stay open in the evening."],
+  runPropsLightsOff: ["SkiResort.Hub.RUN_PROPS_TIP[LightsOff]", "Off: no lighting upkeep."],
+  runPropsLightsCatTrack: ["SkiResort.Hub.RUN_PROPS_TIP[LightsCatTrack]", "Upkeep in the snow season only."],
   runPropsFeeFirst: ["SkiResort.Hub.RUN_PROPS_TIP[FeeFirst]", "First time on: a one-time fee by trail area"],
   runPropsFeePaid: ["SkiResort.Hub.RUN_PROPS_TIP[FeePaid]", "Fee paid: on again costs nothing"],
   // 1.0.3 R3-B: the destination pass and pass sale tooltip lines
@@ -1489,6 +1489,10 @@ export const HUB_FMT = {
   /* 1.1 T354c (contract 88): mountain hazards in the hub */
   mountainPatrolSize: ["SkiResort.Hub.MOUNTAIN_FMT[PatrolSize]", "A patrol hut covers {AREA} of trails, an HQ twice as much."],
   mountainPatrolLever: ["SkiResort.Hub.MOUNTAIN_FMT[PatrolLever]", "To cover more trails, build a patrol hut or HQ within {DIST} of their tops."],
+  /* r33: the status line's lodge step (NEXT_LINE1 holds the others); {DIST} = hubRules.SLOPESIDE_M in the player's length unit */
+  nextLodge: ["SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within {DIST} of the trails."],
+  /* r33: a merged building out of its area's reach (buildingRules.buildingStateTip "tooFar"); {DIST} = hubRules.SLOPESIDE_M in the player's unit */
+  buildingsTipTooFar: ["SkiResort.Hub.BUILDINGS_TIP[TooFar]", "It counts only within {DIST} of the trails and lifts."],
   todayEventPowderRush: ["SkiResort.Hub.TODAY_EVENT[PowderRush]", "Powder rush: {N} skiers in line at {NAME}"],
   todayEventControl: ["SkiResort.Hub.TODAY_EVENT[Control]", "Avalanche control: {N} trails opened late"],
   todayEventHazardClosed: ["SkiResort.Hub.TODAY_EVENT[HazardClosed]", "{NAME} closed: avalanche danger"],
@@ -1630,12 +1634,11 @@ export const BUILD_SHORT_RUN: Readonly<Record<RunKind, LocEntry>> = {
 
 /*
  * Footer idle line by hubRules.nextVariant: one fact. The numbered tiles and the dot show what comes next (no "Next:" order). The sign
- * step's fact is BUILD_HINT_SIGN (no own key).
+ * step's fact is BUILD_HINT_SIGN (no own key). r33: the lodge step has a distance, so it is HUB_FMT.nextLodge (a LocText in BuildStrip).
  */
-export const NEXT_LINE1: Readonly<Record<NextVariant, LocEntry | null>> = {
+export const NEXT_LINE1: Readonly<Record<Exclude<NextVariant, "lodge">, LocEntry | null>> = {
   sign: HUB_LOC.buildHintSign,
   unlinked: ["SkiResort.Hub.NEXT[Unlinked]", "Trails and lifts join the nearest Welcome Sign in range."],
-  lodge: ["SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within 800 m of the trails."],
   lift: ["SkiResort.Hub.NEXT[Lift]", "To score trails in full, build a lift to their tops."],
   run: ["SkiResort.Hub.NEXT[Run]", "Natural trails have no upkeep. The others pay upkeep per hectare."],
   done: null,

@@ -38,6 +38,7 @@ import type { OrderedBuildItem, ToolTileId } from "./buildItems";
 import {
   BUILD_FAMILIES, closeCancel, dockFamily, dockTool, dotFamily, dotItem, effectiveFamily, familiesWithTiles, familyClick,
   familyOfItem, familyOfNext, footerOpen, liftItemOfType, liftTileType, liveOf, nextVariant, shedTileId, stripSlots, toolKeyHints, visibleIds,
+  SLOPESIDE_M,
 } from "./hubRules";
 import type { BuildFamily, DockTool, NextVariant } from "./hubRules";
 import { buildOpen$, buildShown$, dockMore$, footerShape$, liftTypeLast$, shedLast$ } from "./hubState";
@@ -349,6 +350,9 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     line = <LocText entry={HUB_FMT.mergeWarnNoGeometry} args={{ M: numArg(merge.reachM, Unit.Length) }} />; lineCls = styles.buildLineWarn;
   } else if (mergeOn) {
     line = <MergeLegend overlay={merge} t={t} />;
+  } else if (info.next === "lodge") {
+    // r33: the lodge reach in the player's length unit (m, or yd / mi under imperial), not a fixed "800 m"
+    line = <LocText entry={HUB_FMT.nextLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />;
   } else {
     const next1 = NEXT_LINE1[info.next];
     line = <>{next1 ? t(next1) : ""}</>;

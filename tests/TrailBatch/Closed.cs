@@ -126,6 +126,65 @@ namespace TrailBatch
             Check(TrailSignRules.ShowsClosed(ApplyClose(ClosedSample(TrailRules.FlagOpen), true).m_Flags, false, true) &&
                   !TrailSignRules.ShowsClosed(ClosedSample(TrailRules.FlagOpen).m_Flags, false, true), "TB-CL5",
                 "the ropes do not follow the Close in season (TrailSignRules.ShowsClosed)");
+
+            ClosedFreeTests();
+        }
+
+        /// <summary>What TrailSystem.SetFeatures charges and writes for a request on <paramref name="t"/> (kind kept, the given mask and bits),
+        /// with today's fee <paramref name="fee"/> and the park features' paid sum <paramref name="featPaid"/>: the same call, the same inputs.</summary>
+        private static int FeaturesMoney(SkiTrail t, int mask, int bits, int fee, int featPaid, out int newPaid, out SkiTrail written)
+        {
+            int m = TrailRules.FeatureRequestMask(mask);
+            int f2 = (t.m_Flags & ~m) | (bits & m);
+            int geo = Math.Max(0, t.m_Paid - Math.Max(0, featPaid));   // TerrainParkRules.GeometryPaid
+            Check(geo == TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), "TB-CL6", "the replay's geometry share is not TerrainParkRules.GeometryPaid");
+            int charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, t.m_Kind, f2, t.m_Paid, geo, featPaid, fee, out newPaid);
+            written = t.WithFlags(m, bits & ~TrailRules.FlagPark).WithPaid(newPaid);
+            return charge;
+        }
+
+        // r33 (in-game, main a562bbd3): closing Lower Chickadee logged "flags 0x18C -> 0x18E, fee now 19920, charged 60 (m_Paid 19860 -> 19920)":
+        // SetFeatures charged EditCharge(m_Paid, fee), the lag of a converted run's m_Paid behind today's fee. The Close is promised free.
+        // - TB-CL6 a trail whose m_Paid lags its fee: Close charges 0 and leaves m_Paid; Reopen too; the undo step books 0 both ways; the old
+        //          arithmetic (EditCharge) is what charged the 60
+        // - TB-CL7 the other fee-neutral request, Signs on / off (promised free in SkiResortHubUISystem.Trails.cs): 0, m_Paid kept; a park trail's
+        //          m_Paid (geometry + features) kept exactly
+        // - TB-CL8 a request that changes the fee still pays the full catch-up (snowmaking on: fee minus m_Paid), and FeeNeutral reads only
+        //          the fee's inputs (kind, snowmaking, lights; a natural trail's snow bits are not)
+        private static void ClosedFreeTests()
+        {
+            const int paid = 19860, fee = 19920, flags = 0x18C;   // the game's numbers: open, band pinned, lights, snowmaking
+            SkiTrail lag = ClosedSample(flags).WithPaid(paid);
+            Check(TrailRules.EditCharge(paid, fee, out int oldPaid) == 60 && oldPaid == fee, "TB-CL6", "the premise: EditCharge on the lag is not 60");
+
+            int c1 = FeaturesMoney(lag, TrailRules.FlagClosed, TrailRules.ClosedBits(true), fee, 0, out int p1, out SkiTrail closed);
+            Check(c1 == 0 && p1 == paid && closed.m_Paid == paid, "TB-CL6", $"Close on a lagging trail charged {c1}, m_Paid {paid} -> {p1} (want 0, {paid})");
+            Check(closed.m_Flags == 0x18E && TrailRules.PlayerClosed(closed.m_Flags), "TB-CL6", $"Close wrote flags 0x{closed.m_Flags:X} (want 0x18E)");
+            int c2 = FeaturesMoney(closed, TrailRules.FlagClosed, TrailRules.ClosedBits(false), fee, 0, out int p2, out SkiTrail reopened);
+            Check(c2 == 0 && p2 == paid && SameTrail(reopened, lag), "TB-CL6", $"Reopen charged {c2}, m_Paid {paid} -> {p2}, or did not restore the trail");
+            int charged = TrailRules.ChargedForCost(c1);
+            Check(charged == 0 && TrailRules.StepMoney(charged) == 0 && TrailRules.UndoMoney(charged) == 0, "TB-CL6",
+                "the Close's undo step books money (Charged " + charged + ")");
+
+            int c3 = FeaturesMoney(lag, TrailRules.FlagSignsOff, TrailRules.FlagSignsOff, fee, 0, out int p3, out _);
+            int c4 = FeaturesMoney(lag.WithFlags(TrailRules.FlagSignsOff, TrailRules.FlagSignsOff), TrailRules.FlagSignsOff, 0, fee, 0, out int p4, out _);
+            Check(c3 == 0 && c4 == 0 && p3 == paid && p4 == paid, "TB-CL7", $"Signs off / on on a lagging trail charged {c3} / {c4}, m_Paid {p3} / {p4}");
+            SkiTrail park = ClosedSample(TrailRules.FlagOpen | TrailRules.FlagPark).WithPaid(15000);
+            int c5 = FeaturesMoney(park, TrailRules.FlagClosed, TrailRules.ClosedBits(true), 30000, 4000, out int p5, out _);
+            Check(c5 == 0 && p5 == 15000, "TB-CL7", $"Close on a lagging park trail charged {c5}, m_Paid 15000 -> {p5}");
+
+            SkiTrail plain = ClosedSample(TrailRules.FlagOpen).WithPaid(paid);
+            int c6 = FeaturesMoney(plain, TrailRules.FlagSnowmaking, TrailRules.FlagSnowmaking, 25000, 0, out int p6, out _);
+            Check(c6 == 25000 - paid && p6 == 25000, "TB-CL8", $"Snowmaking on charged {c6}, m_Paid -> {p6} (want {25000 - paid}, 25000)");
+            int c7 = FeaturesMoney(park, TrailRules.FlagLights, TrailRules.FlagLights, 30000, 4000, out int p7, out _);
+            Check(c7 == 30000 - 11000 && p7 == 30000 + 4000, "TB-CL8", $"Lights on a park trail charged {c7}, m_Paid -> {p7} (want 19000, 34000)");
+            Check(TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailGroomed, TrailRules.FlagClosed | TrailRules.FlagSignsOff | TrailRules.FlagTwoWay |
+                                        TrailRules.GroomingPlanMask | TrailRules.FlagOpen) &&
+                  TrailRules.FeeNeutral(TrailRules.TrailNatural, 0, TrailRules.TrailNatural, TrailRules.FlagSnowmaking) &&
+                  !TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailGroomed, TrailRules.FlagSnowmaking) &&
+                  !TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailGroomed, TrailRules.FlagLights) &&
+                  !TrailRules.FeeNeutral(TrailRules.TrailGroomed, 0, TrailRules.TrailNatural, 0), "TB-CL8",
+                "FeeNeutral does not read exactly the kind, snowmaking and lights");
         }
     }
 }

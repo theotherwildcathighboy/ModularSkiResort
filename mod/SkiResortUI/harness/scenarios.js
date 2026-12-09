@@ -1213,5 +1213,14 @@
     // An unbound key has no hint (the trail tool with every key unbound: the mouse hints stay)
     S["r25 dock: trail, keys unbound"] = ashWith({ build: onTile("runGroomed"), drawRun: dr({}),
       keyHints: { trail: "", liftLine: "", build: "", catTrack: "", catDelete: "", skiWay: "", glade: "", gladeDensity: "", gladeTarget: "", planner: "", slope: "" } });
+    // r33 (in-game a562bbd3): the Not linked view with one lodge on no live sign, as C# sends it: the Not linked row counts it in lodges AND
+    // freeLodges (SkiResortAggregate), the Buildings view lists it once. The area list row must read 1 lodge, not 2. Starts with the main
+    // scenario's name, so the layout check runs it too.
+    S["Ash Flat (runs, lifts, problems), Not linked with a free lodge"] = ashWith({ selectedResort: NULL,
+      resorts: resorts.map((r) => (r.kind === 1 ? Object.assign({}, r, { lodges: 1, freeLodges: 1 }) : r)),
+      buildings: (() => { const at = buildings.findIndex((r) => r.sign === NULL); return buildings.slice(0, at).concat([bRow(NULL, E(462), 0, "lodge")], buildings.slice(at)); })() });
+    // r33: imperial lengths (displayUnits 1): the status line's lodge reach and the Buildings too-far tooltip read yards / miles, not "800 m"
+    S["Ash Flat (runs, lifts, problems), Resort 2 picked, imperial"] = ashWith({ selectedResort: SIGN2, displayUnits: 1 });
+    S["Ash Flat (runs, lifts, problems), imperial"] = ashWith({ displayUnits: 1 });
   }
 })();
