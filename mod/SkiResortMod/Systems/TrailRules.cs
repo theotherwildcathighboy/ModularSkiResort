@@ -158,22 +158,40 @@ namespace SkiResortMod.Systems
         /// lights Off, Groomed to natural. Both fees known (an unknown kind's -1 is never "not raised").</summary>
         public static bool FeeNotRaised(int oldFee, int newFee) => oldFee >= 0 && newFee >= 0 && newFee <= oldFee;
 
-        /// <summary>A features request that costs nothing and keeps m_Paid: fee-neutral (FeeNeutral) or fee-lowering (FeeNotRaised).</summary>
-        public static bool FeaturesFree(byte kind, int flags, byte newKind, int newFlags, int oldFee, int newFee) =>
-            FeeNeutral(kind, flags, newKind, newFlags) || FeeNotRaised(oldFee, newFee);
+        /// <summary>r37: the fee steps (SkiRunFees.StepsOf) a features request turns on: the new features' steps the old ones lack.</summary>
+        public static byte StepsTurnedOn(byte kind, int flags, byte newKind, int newFlags) =>
+            (byte)(SkiRunFees.StepsOf(FeaturesOf(newKind, newFlags)) & ~SkiRunFees.StepsOf(FeaturesOf(kind, flags)));
+
+        /// <summary>r37: a features request that turns on only steps the trail paid once already (<paramref name="paidSteps"/>: its
+        /// SkiRunBinding.m_Flags &amp; SkiRunFees.PaidSteps, the bits the hub reads as RunRow.paidSteps). The hub promises it: "Fee paid: on
+        /// again costs nothing." (RUN_PROPS_PAID, RUN_PROPS_TIP[FeePaid]). In game, guns On again on a lagging trail charged ¢60 of catch-up.
+        /// Both features known and the same base (piste or cat track): the steps and the area are then the fee's only inputs, so nothing else
+        /// in the request can raise it. The lag stays in m_Paid for a later edit that raises the fee.</summary>
+        public static bool OnAgainPaid(byte kind, int flags, byte newKind, int newFlags, byte paidSteps)
+        {
+            RunFeatures a = FeaturesOf(kind, flags), b = FeaturesOf(newKind, newFlags);
+            if (!a.Known || !b.Known || a.Base != b.Base)
+                return false;
+            int unpaid = StepsTurnedOn(kind, flags, newKind, newFlags) & ~(paidSteps & SkiRunFees.PaidSteps);
+            return unpaid == 0;
+        }
+
+        /// <summary>A features request that costs nothing and keeps m_Paid: fee-neutral (FeeNeutral), fee-lowering (FeeNotRaised), or one
+        /// that turns on only paid steps (OnAgainPaid).</summary>
+        public static bool FeaturesFree(byte kind, int flags, byte newKind, int newFlags, int oldFee, int newFee, byte paidSteps) =>
+            FeeNeutral(kind, flags, newKind, newFlags) || FeeNotRaised(oldFee, newFee) || OnAgainPaid(kind, flags, newKind, newFlags, paidSteps);
 
         /// <summary>What a features request (TrailSystem.SetFeatures) costs and the m_Paid it writes. A free request (FeaturesFree: fee-neutral,
-        /// or a new fee at most the old flags' fee <paramref name="oldFee"/>) costs 0 and keeps <paramref name="paid"/> exactly, even when it
+        /// a new fee at most the old flags' fee <paramref name="oldFee"/>, or only steps in <paramref name="paidSteps"/> turned on) costs 0 and keeps <paramref name="paid"/> exactly, even when it
         /// lags today's fee (a rates change, a converted run): EditCharge would settle that lag, and the Closed check, the Signs toggle (r33,
-        /// in-game: closing a trail charged ¢60) and turning a feature off (r34) are promised free. m_Paid is kept, never lowered: Off has never
+        /// in-game: closing a trail charged ¢60), turning a feature off (r34) and turning a paid step on again (r37) are promised free. m_Paid is kept, never lowered: Off has never
         /// refunded (EditCharge: m_Paid keeps the most the trail ever paid, the delete refunds it all), so a lower m_Paid would only cut the
-        /// later delete refund; and On again pays only what today's fee exceeds the kept m_Paid. Any other request (a feature On, natural to
-        /// Groomed): EditCharge on the geometry share (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the park features'
+        /// later delete refund. Any other request (an unpaid step On, natural to Groomed with the step unpaid): EditCharge on the geometry share (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the park features'
         /// own paid sum (<paramref name="featuresPaid"/>) goes back on top.</summary>
         public static int FeaturesCharge(byte kind, int flags, byte newKind, int newFlags, int paid, int geometryPaid, int featuresPaid, int oldFee,
-                                         int newFee, out int newPaid)
+                                         int newFee, byte paidSteps, out int newPaid)
         {
-            if (FeaturesFree(kind, flags, newKind, newFlags, oldFee, newFee))
+            if (FeaturesFree(kind, flags, newKind, newFlags, oldFee, newFee, paidSteps))
             {
                 newPaid = paid;
                 return 0;

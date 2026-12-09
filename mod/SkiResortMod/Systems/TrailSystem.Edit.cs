@@ -16,6 +16,8 @@
 //     (Closed, Signs, TrailRules.FeeNeutral) charges 0 and keeps m_Paid, even when m_Paid lags today's fee (TrailRules.FeaturesCharge).
 //     r34: so does a request whose new fee is at most the old flags' fee at today's rates (guns Off, lights Off, Groomed -> natural,
 //     TrailRules.FeeNotRaised). m_Paid is kept, never lowered (Off never refunds; the delete refunds m_Paid); On pays the catch-up as before.
+//     r37: so does a request that turns on only steps the trail paid once (SkiRunBinding paid steps, TrailRules.OnAgainPaid); an unpaid
+//     step On pays the catch-up as before.
 //   * Every edit is one undo step (TrailSystem.Undo) and bumps Version (catalog, consumers, the tool's cache).
 // Riders: the cut and the join release riders on the trail that loses ground first (ReleaseRidersOn, the S1a seam), as a delete does.
 // Never DestroyEntity (preflight TRAILDEL); never a terrain write (preflight TRAILTERRAIN).
@@ -376,11 +378,13 @@ namespace SkiResortMod.Systems
                 return;
             }
             // r33: a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee. r34: so is a request that does
-            // not raise the fee at today's rates (guns Off, lights Off, Groomed -> natural): TrailRules.FeaturesCharge
+            // not raise the fee at today's rates (guns Off, lights Off, Groomed -> natural). r37: and one that turns on only steps paid once
+            // already (the hub's "on again costs nothing", RunRow.paidSteps = these bits): TrailRules.FeaturesCharge
             int oldFee = TrailRules.Fee(t.m_Kind, t.m_Flags, area);
-            bool free = TrailRules.FeaturesFree(t.m_Kind, t.m_Flags, k2, f2, oldFee, fee);
+            byte paidSteps = EntityManager.TryGetComponent(e, out SkiRunBinding pb) ? (byte)(pb.m_Flags & SkiRunFees.PaidSteps) : (byte)0;
+            bool free = TrailRules.FeaturesFree(t.m_Kind, t.m_Flags, k2, f2, oldFee, fee, paidSteps);
             int charge = TrailRules.FeaturesCharge(t.m_Kind, t.m_Flags, k2, f2, t.m_Paid, TerrainParkRules.GeometryPaid(t.m_Paid, featPaid), featPaid,
-                                                   oldFee, fee, out int newPaid);
+                                                   oldFee, fee, paidSteps, out int newPaid);
             if (!TryPay(charge, out long money))
             {
                 Refuse("REFUSE_MONEY", charge, $"[features] {Id(e)}: costs {charge}, the city has {money}", source);
@@ -402,7 +406,7 @@ namespace SkiResortMod.Systems
             Version++;
             Notice(charge > 0 ? "FEATURES" : "FEATURES_FREE", charge);
             Mod.Log.Info($"{Tag} [features] {Id(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee {oldFee} -> {fee}" +
-                         $"{(free ? " (not raised: free)" : "")}, charged {charge} " +
+                         $"{(free ? " (not raised or paid before: free)" : "")}, charged {charge} " +
                          $"(m_Paid {t.m_Paid} -> {newPaid}){((f2 & TrailRules.FlagBandPinned) != 0 ? ", band pin kept" : "")} ({source})");
         }
 
