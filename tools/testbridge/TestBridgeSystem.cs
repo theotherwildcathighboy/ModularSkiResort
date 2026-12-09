@@ -194,6 +194,7 @@ namespace SkiTestBridge
                 case "spawnprobe": return SpawnProbeCommand(args);
                 case "trailprobe": return TrailProbeCommand(args);
                 case "livemap": return LiveMapCommand(args);   // wave 4: the live:// trail map texture spike (dev only)
+                case "denyNames": return DenyNamesCommand(args);   // r48: visible names against the local deny list before a photo (TestBridgeSystem.DenyNames.cs)
                 default: throw new ArgumentException($"unknown op '{op}'");
             }
         }

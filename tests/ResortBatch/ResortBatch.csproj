@@ -90,6 +90,9 @@
     <!-- The run-name labels' pure rules. -->
     <Compile Include="RunLabelTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunLabelRules.cs" Link="RunLabelRules.cs" />
+    <!-- r48: the test bridge's deny-name check before a photo (a tool rule, linked here so a machine checks it). -->
+    <Compile Include="DenyNameTests.cs" />
+    <Compile Include="..\..\tools\testbridge\DenyNameRules.cs" Link="DenyNameRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SnowReportRules.cs" Link="SnowReportRules.cs" />
     <Compile Include="SnowReportTests.cs" />

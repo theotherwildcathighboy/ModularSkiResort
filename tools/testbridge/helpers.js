@@ -3,6 +3,137 @@
 // Facts behind the coordinates: tools/testbridge/README.md.
 window.__st=(ops) => engine.call("skitest.cmd", JSON.stringify(ops)).then(() => new Promise(r => { const t0 = Date.now(); const poll = () => engine.call("skitest.cmd", JSON.stringify({ op: "seqStatus" })).then(s => { const j = JSON.parse(s); if (j.done || Date.now() - t0 > 13000) r(s); else setTimeout(poll, 100); }); poll(); }));
 window.__cmd=(o) => engine.call("skitest.cmd", JSON.stringify(o));
+
+// r48 trigger guard. A trigger call to the mod with a missing or wrong-typed argument kills the game (r45: focusLift with one of its two
+// Entity arguments, UI.log "V8 fatal error: Empty MaybeLocal"): the mod's TriggerBinding reads each argument in native code, where no
+// C# try / catch reaches. The guard wraps engine.trigger in this page: a call to a trigger in the table with the wrong count or a value
+// that does not fit its type throws here and never reaches the game. Vanilla triggers pass unchecked; an unlisted skiResort trigger passes
+// and counts in __trigGuard.unknown (no binding reads it, so it cannot crash). __trigGuard: armed, refused, unknown, last.
+// The table comes from the C# registrations: node tools/testbridge/trigger-table.mjs --write after a trigger change (--check in CI).
+// BEGIN TRIGGER TABLE (generated: node tools/testbridge/trigger-table.mjs --write; --check in CI and preflight TRIGGERS)
+window.__TRIG_TABLE = {
+  "skiResort.armMergeOverlay": ["bool"],
+  "skiResort.convertCard": ["bool"],
+  "skiResort.convertKeep": [],
+  "skiResort.convertRun": [],
+  "skiResort.convertUndo": [],
+  "skiResort.deleteCatTrack": ["Entity"],
+  "skiResort.deleteTrail": ["Entity"],
+  "skiResort.dumpHub": [],
+  "skiResort.editLift": ["Entity","Entity"],
+  "skiResort.editParkFeatures": ["Entity"],
+  "skiResort.editTrail": ["Entity"],
+  "skiResort.focusBuilding": ["Entity"],
+  "skiResort.focusLift": ["Entity","Entity"],
+  "skiResort.focusRun": ["Entity"],
+  "skiResort.followSkier": ["Entity"],
+  "skiResort.gladeSetLevel": ["int"],
+  "skiResort.gladeSetTreeLine": ["bool"],
+  "skiResort.gladeToggle": [],
+  "skiResort.hoverRun": ["Entity"],
+  "skiResort.launch": ["string"],
+  "skiResort.liftLineToggle": [],
+  "skiResort.mergeBuilding": ["Entity","int"],
+  "skiResort.parkAutoLine": ["Entity"],
+  "skiResort.parkClear": ["Entity"],
+  "skiResort.quickLiftsAct": ["string","int"],
+  "skiResort.quickRunsSet": ["string","int"],
+  "skiResort.quickRunsToggle": [],
+  "skiResort.rename": ["Entity","string"],
+  "skiResort.ridersOpen": ["Entity"],
+  "skiResort.selectResort": ["Entity"],
+  "skiResort.selectRider": ["Entity"],
+  "skiResort.setAreaPassEarly": ["Entity","int"],
+  "skiResort.setAreaPassMonths": ["Entity","int"],
+  "skiResort.setAreaPassRise": ["Entity","int"],
+  "skiResort.setAreaTicket": ["Entity","int"],
+  "skiResort.setAreaUseDefault": ["Entity","int"],
+  "skiResort.setCatTrackDeleteMode": ["bool"],
+  "skiResort.setCatTrackSkiWay": ["bool"],
+  "skiResort.setDrawRun": ["string","int"],
+  "skiResort.setHubOpen": ["bool"],
+  "skiResort.setLiftClosed": ["Entity","bool"],
+  "skiResort.setPassPrice": ["int"],
+  "skiResort.setPisteMap": ["bool"],
+  "skiResort.setRunGroomed": ["Entity","bool"],
+  "skiResort.setRunGunSpacing": ["Entity","int"],
+  "skiResort.setRunLightSpacing": ["Entity","int"],
+  "skiResort.setSlopeOverlay": ["bool"],
+  "skiResort.setTicketPrice": ["int"],
+  "skiResort.setTrailClosed": ["Entity","bool"],
+  "skiResort.setTrailGuns": ["Entity","bool"],
+  "skiResort.setTrailLights": ["Entity","bool"],
+  "skiResort.setTrailPark": ["Entity","bool"],
+  "skiResort.setTrailSigns": ["Entity","bool"],
+  "skiResort.syncCard": ["Entity","bool"],
+  "skiResort.syncInclude": ["Entity","bool"],
+  "skiResort.syncKeep": ["Entity"],
+  "skiResort.syncRun": ["Entity"],
+  "skiResort.toggleHub": [],
+  "skiResort.trailMapExport": ["int","bool"],
+  "skiResort.trailMapOpen": ["bool"],
+  "skiResort.trailMapPanoFailed": [],
+  "skiResort.trailMapReliefFailed": [],
+  "skiResort.trailMapView": ["int"],
+  "skiResort.uiError": ["string"],
+  "skiResort.uiHello": ["int","string"],
+  "skiResort.uiLayout": ["string"],
+  "skiResort.unmergeBuilding": ["Entity"],
+  "skiResortDev.planLifts": ["string"],
+  "skiResortDev.probePlaceStation": ["string"],
+  "skiResortDev.quickRuns": ["string"],
+  "skiResortDev.trail": ["string"],
+};
+// END TRIGGER TABLE
+// BEGIN TRIGGER GUARD
+window.__trigCheck=(name, args) => {
+  const types = (window.__TRIG_TABLE || {})[name];
+  if (!types) return null;
+  if (args.length !== types.length) return "trigger " + name + " takes " + types.length + " argument(s) (" + types.join(", ") + "), got " + args.length + ": refused, a short or long trigger call can kill the game (r45)";
+  for (let i = 0; i < types.length; i++) {
+    const t = types[i], v = args[i];
+    let ok;
+    switch (t) {
+      case "Entity": ok = v !== null && typeof v === "object" && Number.isInteger(v.index) && Number.isInteger(v.version); break;
+      case "int": case "uint": case "long": case "ulong": case "short": case "byte": ok = Number.isInteger(v); break;
+      case "float": case "double": ok = typeof v === "number" && isFinite(v); break;
+      case "bool": ok = typeof v === "boolean"; break;
+      case "string": ok = typeof v === "string"; break;
+      default: ok = v !== null && v !== undefined;
+    }
+    if (!ok) return "trigger " + name + " argument " + (i + 1) + " must be " + (t === "Entity" ? "an Entity {index, version}" : "a " + t) + ", got " + (v === null ? "null" : Array.isArray(v) ? "an array" : typeof v) + ": refused";
+  }
+  return null;
+};
+(() => {
+  window.__trigGuard = window.__trigGuard || { armed: false, refused: 0, unknown: 0, last: null };
+  if (typeof engine === "undefined" || !engine || typeof engine.trigger !== "function") return;
+  if (engine.trigger.__guard) { window.__trigGuard.armed = true; return; }
+  const raw = engine.trigger;
+  const guard = function (name, ...args) {
+    const err = window.__trigCheck(name, args);
+    if (err) { window.__trigGuard.refused++; window.__trigGuard.last = err; console.error("[trigger guard] " + err); throw new Error(err); }
+    if (typeof name === "string" && /^skiResort(Dev)?\./.test(name) && !((window.__TRIG_TABLE || {})[name])) { window.__trigGuard.unknown++; console.warn("[trigger guard] not in the table: " + name); }
+    return raw.apply(engine, [name, ...args]);
+  };
+  guard.__guard = true;
+  engine.__rawTrigger = raw;
+  try { engine.trigger = guard; } catch (e) { /* a read-only engine.trigger: __trig still checks */ }
+  window.__trigGuard.armed = engine.trigger === guard;
+})();
+window.__trig=(name, ...args) => { const err = window.__trigCheck(name, args); if (err) { window.__trigGuard.refused++; window.__trigGuard.last = err; throw new Error(err); } return (engine.__rawTrigger || engine.trigger).apply(engine, [name, ...args]); };
+// END TRIGGER GUARD
+
+// r48 deny-name check before a photo (README "Names in a photo"). __riderNames(): the rider names the hub's Lifts view shows.
+// __denyCheck(extra = []): sends them and every visible text leaf of the page to the bridge's denyNames op, which compares each word with
+// the local deny list (%LOCALAPPDATA%\SkiTestBridge\deny-names.txt, untracked) plus `extra`. The reply: pass, riders, flaggedRiders,
+// flaggedTexts, denyWords, why. No deny list and no extra: pass is false. Shoot only on pass: true.
+window.__riderNames=() => [...document.querySelectorAll('[class*="sr-riderSlot_"]')].map(s => { const n = s.querySelector('[class*="sr-rowName_"]'); return n ? (n.textContent || "").trim() : ""; }).filter(Boolean);
+window.__denyCheck=async (extra = []) => {
+  const texts = new Set();
+  document.querySelectorAll("*").forEach(e => { if (e.children.length === 0) { const t = (e.textContent || "").trim(); if (t && e.getBoundingClientRect().width > 0) texts.add(t.slice(0, 200)); } });
+  return JSON.parse(await __cmd({ op: "denyNames", names: __riderNames(), texts: [...texts].slice(0, 4000), extra }));
+};
 window.__find=(t) => { const out=[]; document.querySelectorAll('*').forEach(e => { if (e.children.length===0 && e.textContent.trim()===t) { const r=e.getBoundingClientRect(); out.push([Math.round(r.left+r.width/2),Math.round(r.top+r.height/2)]); } }); return out; };
 window.__all=(minx=0,miny=0)=>{const leaf=[]; document.querySelectorAll('*').forEach(e=>{ if(e.children.length===0){const t=e.textContent.trim(); if(t){const r=e.getBoundingClientRect(); if(r.width>0&&r.left>=minx&&r.top>=miny) leaf.push(t.slice(0,90)+'@'+Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2));}}}); return leaf.join(' | ');};
 window.__tips=()=>{const leaf=[]; document.querySelectorAll('*').forEach(e=>{ if(e.children.length===0){const t=e.textContent.trim(); if(t){const r=e.getBoundingClientRect(); if(r.width>0&&r.left<2800&&r.top<2050&&r.top>90) leaf.push(t.slice(0,200));}}}); return leaf.join(' | ');};

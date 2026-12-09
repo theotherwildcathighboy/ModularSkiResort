@@ -154,12 +154,53 @@ Every reply is a JSON string with `ok`, and `error` when `ok` is false (the mod'
 | `spawnprobe` | `action`: `start`, `read` (default), `stop` | read-only: records every building ZoneSpawnSystem asks for (sim frame, prefab, position, lot), read just before GenerateObjectsSystem consumes the definition. `read` adds the gates of `ZoneSpawnSystem.OnUpdate` (residential building demand per density, commercial / industrial / office / storage building demand, `debugFastSpawn`) and every system named `*Spawn*` / `*Demand*` with its Enabled state. Pair it with the `cityInfo.residentialLowFactors` binding (EmptyBuildings) for "zoned but nothing builds" |
 | `trailprobe` | optional `names` (custom names to look for), `limit` (default 40) | T1 trail-entity probe census, read-only and independent of the ski mod: `entities` (all chunks), `emptyEntities` (entities whose archetype has no component: what a load leaves of an entity whose every saved block was skipped), `smallArchetypes` (at most 3 types, with counts), `probeTypes` (counts per type named *Probe* or *SkiTrail*), `customNames` (NameSystem names on prefab-less entities, or with the given names). Header of `TestBridgeSystem.TrailProbe.cs` |
 | `livemap` | `action` on / refill / ptr / read / off, `size` (512), `phase` (0) | Wave 4 dev spike for the trail map texture (research TRAILMAP-TERRAIN-RESEARCH section 4): `on` makes the Texture2D `SkiResortTrailMap`, fills a test pattern (red square = top left) and answers `live://skiresorttrailmap/SkiResortTrailMap` (the path form: the name comes from the path) through `UserImagesManager.AllocateUserImageData`; `refill` repaints it (does the image change without a new URL?), `ptr` calls `UpdateNativePtr`, `read` returns the counters and the last requested name and size, `off` undoes all. Show it with `node tools/testbridge/cdp-eval.mjs --page gameui --await --file tools/testbridge/live-map-img.js`. Off by default, no change to the mod. Header of `TestBridgeSystem.LiveMap.cs` |
+| `denyNames` | `names` (rider names), `texts` (other visible text), optional `extra` (more deny names for this call) | r48: every word of `names` and `texts` against the local deny list `%LOCALAPPDATA%SkiTestBridgedeny-names.txt` plus `extra`, case-insensitive. Replies `pass`, `riders`, `flaggedRiders` / `flaggedTexts` (`name` or `text`, `word`), `denyWords` (a count, never the list), `listFound`, `why`. No deny word at all: `pass` false. Use it through `__denyCheck` (see "Names in a photo"). Read-only (`TestBridgeSystem.DenyNames.cs`) |
 | `seq` | `steps` | starts a sequence |
 | `seqStatus` | | `done`, `step`, `error`, `results` |
 | `abort` | | stops the sequence and releases all held input |
 
 Component names may be short when they match one type (`SkiRun`), else full (`Game.Objects.Transform`). An ambiguous name returns the
 candidates. `dump` leaves out `Deleted` entities unless `none` is given. Pass `none: []` to include them.
+
+### Trigger guard (r48)
+
+A mod trigger called with a missing or wrong-typed argument kills the game. r45: `engine.trigger("skiResort.focusLift", <one entity>)`
+ended the process with UI.log "V8 fatal error: Empty MaybeLocal" (exit 0x80000003). focusLift is `TriggerBinding<Entity, Entity>`.
+Colossal.UI.Binding's `TriggerBinding<T1, T2>.Callback` reads each argument with a native cohtml call (`JsonReader.Read*` ->
+`cohtmlNative.Read*(binder)`, decompiled with ilspycmd at 1.7.0f1). Its try / catch sees managed exceptions only, so the mod cannot
+catch this in C#.
+
+`helpers.js` therefore wraps `engine.trigger` in the page when it is injected. A call to a trigger in its table with the wrong
+argument count, or a value that does not fit the C# type (Entity = `{index, version}` integers, int, float, bool, string), throws in
+the page with a clear message and never reaches the game. Vanilla triggers pass unchecked. A `skiResort.*` name that is not in the
+table passes and counts in `__trigGuard.unknown` (no binding reads it). `__trigGuard` holds `armed`, `refused`, `unknown` and
+`last`. `__trig(name, ...args)` is the same check as a plain call. Inject `helpers.js` before the first trigger of a session.
+
+The table is generated from the C# registrations (`new TriggerBinding<...>(Group, "name", ...)` in mod/SkiResortMod):
+
+```powershell
+node tools/testbridge/trigger-table.mjs --write       # after a trigger is added, removed or retyped
+node tools/testbridge/trigger-table.mjs --check       # CI and preflight TRIGGERS: exit 1 when the table is stale
+node tools/testbridge/trigger-table.mjs --self-test   # the guard against fake triggers, and a planted stale table
+```
+
+The UI bundle's own trigger calls match the C# arity by check-bundle rule R1, so the guard does not refuse them.
+
+### Names in a photo (r48)
+
+The game gives citizens generated names, and one can match a real person's (r45: a hub frame listed a rider with a tester's surname).
+Before any photo that shows names (the hub's rider list, a citizen panel, a chirp), run the check and shoot only on `pass: true`:
+
+```js
+await __denyCheck()            // or __denyCheck(["Name"]) to add names for this call
+// { pass, riders: [...], flaggedRiders: [{ name, word }], flaggedTexts: [{ text, word }], denyWords, listFound, why }
+```
+
+`__riderNames()` returns the rider names the hub's Lifts view shows. `__denyCheck` sends them and every visible text leaf of the page
+to the `denyNames` op. The deny list is `%LOCALAPPDATA%SkiTestBridgedeny-names.txt` on the test machine: one name per line, every
+word of a line is denied, `#` starts a comment, words under two letters are ignored. It is local and untracked. Never put a real name
+into a tracked file, a test sheet or a commit. With no list and no `extra`, `pass` is false: the check cannot pass without names.
+On a flag, change the frame (another lift, a later moment) and check again.
 
 ### Save and load
 

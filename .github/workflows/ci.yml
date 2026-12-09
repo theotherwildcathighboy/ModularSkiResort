@@ -105,6 +105,8 @@ jobs:
         run: node tools/export-locale.js --check
       - name: Chirp text matches the chirp catalog (CHIRPS)
         run: node tools/check-chirps.js --self-test && node tools/check-chirps.js
+      - name: Test bridge trigger guard table matches the C# trigger registrations (TRIGGERS)
+        run: node tools/testbridge/trigger-table.mjs --self-test && node tools/testbridge/trigger-table.mjs --check
       - name: Docs-site symbol table matches the hub icon table
         run: node tools/export-hub-symbols.js --check
       - name: Demand-curve page matches the code constants

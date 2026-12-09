@@ -87,11 +87,11 @@ The 2026-11 and 2026-12 release critics saw names on narrow trails in wide views
 (`AreaUtils.CalculateLabelScale`, Game.Areas/AreaUtils.cs:127-132 at 1.7.0f1) grows with distance, so in a wide view a name grows wider
 than a narrow trail. Three changes:
 
-* A rebuild measures the clear width across the trail at the label (`RunLabelRules.AcrossAt`, a chord square to the text) and moves the
-  label to the middle of that chord. A label with no direction keeps its spot: twice the distance to the nearer side, least of 8 chords.
-* A draw fits the text height plus 0.25 of it on each side between the inner edges of the piste map outline (half of
-  `PisteMapRules.OutlineBaseWidthM` x the zoom width scale). Under 0.5 of the zoom scale the label hides (back from 0.6, so it does not
-  blink at the limit). `StateText` names the count hidden as too narrow.
+* A rebuild measures the clear width across the trail at the label (`RunLabelRules.AcrossAt`, a chord square to the text). It
+  moves the label to the middle of that chord. A label with no direction keeps its spot: twice the distance to the nearer side, least of 8 chords.
+* A draw fits the text height plus 0.25 of it on each side inside the outline. The outline's inner half is half of
+  `PisteMapRules.OutlineBaseWidthM` x the zoom width scale. Under 0.5 of the zoom scale the label hides. It shows again from 0.6, so it
+  does not blink at the limit. `StateText` names the count hidden as too narrow.
 * The label material takes the render queue after the overlay curves (`RunLabelRules.QueueAbove`, as `ResortPlanLabelSystem` since r41).
   One more INFO line per load names both queues.
 
