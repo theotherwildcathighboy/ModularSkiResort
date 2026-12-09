@@ -19,9 +19,18 @@
 //            patroller first) and reaches the top at SweepStartAt or later, then skis at SweepSpeedMps, never faster than the slowest skier
 //            (LiftBatch PS-SPEED): no skier is behind the sweep on its trail. It may board before the closing on a long lift (the last
 //            public chair), after it on a short one (the lift keeps loading patrollers only: day riders stop at MayBoard).
-//   cap      a patroller boards by BoardEnd (its own BoardAt + BoardWindowHours) or goes back to vanilla. A lap starts only when it ends by
-//            the closing + LapEndHours; at the closing + HardEndHours every patroller still out finishes as a plain rider. The day resets at
-//            ResetHour (04:00), not at midnight: the r18 midnight reset dropped a patroller in the middle of its descent.
+//   cap      a patroller boards by BoardEnd (the later of its BoardAt and the end of its own hidden walk to the line, + BoardWindowHours,
+//            never past LastBoard) or goes back to vanilla; one not at its lift by LastBoard (the closing + LapEndHours less its ride up) goes
+//            back too. r47 (r45 check, slots 13 / 15: "sweep from 22:00, over at 21:40", 0 swept on every night close): r20 ran the window
+//            from the call + CallLeadHours, but the trip to the target and the hidden walk from there to the line take game hours (a walk of
+//            300 m is one game hour), so every patroller still walked hidden at the window's end and was let go before the sweep start.
+//            A lap starts only when it ends by the closing + LapEndHours; at the closing + HardEndHours every patroller still out finishes
+//            as a plain rider. The day resets at ResetHour (04:00), not at midnight: the r18 midnight reset dropped a patroller in the middle
+//            of its descent.
+//   roster   (r47) the patrollers are the P lowest ranks of the staff on duty, then (when fewer than P are on duty) of the patrol staff
+//            called in from home (CalledIn: at home, idle). A night close (21:00) calls at about 19:10 (20:10 before r47's CallLeadHours
+//            1.5), still after every day shift's end (15:00 to 17:00); the Welcome Sign carries day shifts only, so r20 found 0-3 of 30-50
+//            staff on duty and swept nothing on those nights. A day close (16:30) now calls while most of the day shift is on duty (PS-DAY).
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
 //            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
 //            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
@@ -43,8 +52,12 @@ namespace SkiResortMod.Systems
     public static class PatrolSweepRules
     {
         /// <summary>The call goes out this long before the area's first patrol boarding (h): time for the trip from the carrier to the lift.
-        /// Also the latest call: this long before the closing.</summary>
-        public const double CallLeadHours = 0.5;
+        /// Also the latest call: this long before the closing. r47 (r45 check: a night call at 20:10 left a patroller about 2.5 game hours,
+        /// 760 m on foot at 300 m a game hour, to reach its line by LastBoard): 1.5 h, so the reach is 1,064 m on the r45 night close
+        /// (LiftBatch PS-NIGHT prints the reach for every lead). The reach grows 304 m an hour of lead with no knee; 3,000 m would need the
+        /// call 8.2 h before the closing, past MaxCallLeadHours. A day close calls more of the day shift while it is still on duty
+        /// (PS-DAY). The call moves nothing else: BoardAt, the sweep start and LastBoard come from the closing and the rides.</summary>
+        public const double CallLeadHours = 1.5;
 
         /// <summary>r22 (test slot 14: one 5.68 ms call slice in the first passes after a load): after a load no call slice runs for this
         /// many passes (the first frames sync the jobs and fill the caches); longer, up to LoadSettleMaxPasses, while the patrol warm-up
@@ -91,13 +104,36 @@ namespace SkiResortMod.Systems
             public bool HasHousehold;   // HouseholdMember (TripNeededSystem's query needs it)
             public bool BuysResource;   // ResourceBuyer (TripNeededSystem's query excludes it)
             public int TripsQueued;     // TripNeeded buffer length
+            public bool AtHome;         // (r47) CurrentBuilding == the household's rented home (PropertyRenter.m_Property)
+            public bool Idle;           // (r47) no TravelPurpose at all (CitizenBehaviorSystem's idle query: not sleeping, not out)
         }
 
         /// <summary>On duty at the carrier now and free: inside it with TravelPurpose Working, no trip queued, no activity, not sick, no
         /// leisure, no meeting, not moving away, in a household, not buying.</summary>
         public static bool OnDuty(in Staff s) =>
-            s.WorksHere && s.AtWorkplace && s.Working && !s.Engaged && !s.Sick && !s.HasLeisure && !s.InMeeting && !s.MovingAway &&
-            s.HasHousehold && !s.BuysResource && s.TripsQueued == 0;
+            s.WorksHere && s.AtWorkplace && s.Working && Free(s);
+
+        /// <summary>(r47) Off shift and free to be called in: the carrier's staff, at home with no TravelPurpose (awake, going nowhere), and
+        /// free as OnDuty reads it. Called only when fewer than the patrol jobs are on duty (the night close).</summary>
+        public static bool CalledIn(in Staff s) =>
+            s.WorksHere && s.AtHome && s.Idle && !s.Working && Free(s);
+
+        private static bool Free(in Staff s) =>
+            !s.Engaged && !s.Sick && !s.HasLeisure && !s.InMeeting && !s.MovingAway && s.HasHousehold && !s.BuysResource && s.TripsQueued == 0;
+
+        /// <summary>(r47) The roster: the indices (into the on-duty lists, then into the called-in lists, offset by the on-duty count) of the
+        /// <paramref name="jobs"/> patrollers: the lowest (rank, id) on duty first, then the lowest called in for the rest.
+        /// <paramref name="picked"/> is cleared first; <paramref name="scratch"/> is a work list.</summary>
+        public static int Roster(IReadOnlyList<uint> dutyRanks, IReadOnlyList<int> dutyIds, IReadOnlyList<uint> homeRanks,
+                                 IReadOnlyList<int> homeIds, int jobs, List<int> picked, List<int> scratch)
+        {
+            Pick(dutyRanks, dutyIds, jobs, picked);
+            int onDuty = Math.Min(dutyRanks?.Count ?? 0, dutyIds?.Count ?? 0);
+            Pick(homeRanks, homeIds, jobs - picked.Count, scratch);
+            foreach (int i in scratch)
+                picked.Add(onDuty + i);
+            return picked.Count;
+        }
 
         /// <summary>A citizen's stable rank from its saved Citizen.m_PseudoRandom (lower is called first).</summary>
         public static uint RankOf(ushort pseudoRandom) => math.hash(new uint2(pseudoRandom, RankSalt));
@@ -266,12 +302,19 @@ namespace SkiResortMod.Systems
         /// sweep start or later. Wrap-safe; it may lie before the closing (a long lift: the last public chair).</summary>
         public static uint BoardAt(uint sweepStart, uint ownShortestRideFrames) => sweepStart - ownShortestRideFrames;
 
-        /// <summary>A patroller boards by this frame or leaves the sweep: the later of its BoardAt and its earliest arrival (the call +
-        /// CallLeadHours), plus BoardWindowHours.</summary>
-        public static uint BoardEnd(uint boardAt, uint callFrame)
+        /// <summary>(r47) The last useful boarding: a patroller that boards later reaches its top (after <paramref name="ownShortestRideFrames"/>)
+        /// only after the lap cap (<paramref name="lapEnd"/>, the closing + LapEndHours). Wrap-safe. A Called patroller not taken into its
+        /// line by then leaves the sweep (its vanilla trip goes on).</summary>
+        public static uint LastBoard(uint lapEnd, uint ownShortestRideFrames) => lapEnd - ownShortestRideFrames;
+
+        /// <summary>A patroller in line boards by this frame or leaves the sweep: the later of its BoardAt and <paramref name="readyAt"/>
+        /// (the end of its own hidden walk to the line, known at the take), plus BoardWindowHours (a held lift), never past
+        /// <paramref name="lastBoard"/>. r47: r20 ran the window from the call + CallLeadHours, which a long walk outlasts (the r45 check:
+        /// window end 21:40 before the sweep start 22:00, 0 swept).</summary>
+        public static uint BoardEnd(uint boardAt, uint readyAt, uint lastBoard)
         {
-            uint arrive = callFrame + Frames(CallLeadHours);
-            return (SkiLiftDayRules.AtOrAfter(boardAt, arrive) ? boardAt : arrive) + Frames(BoardWindowHours);
+            uint end = (SkiLiftDayRules.AtOrAfter(boardAt, readyAt) ? boardAt : readyAt) + Frames(BoardWindowHours);
+            return SkiLiftDayRules.AtOrAfter(end, lastBoard) ? lastBoard : end;
         }
 
         /// <summary>The call hour of an area that closes at <paramref name="closeHour"/>: CallLeadHours before its first patrol boarding

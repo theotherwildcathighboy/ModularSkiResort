@@ -134,7 +134,8 @@ namespace SkiResortMod.Systems
                 m_Rating.value = LocalizedString.Id(Prefix + "RATING",
                     ("BAND", Band(p.Band, p.MaxGrade)), ("SD", DisplayText.Slope(p.MaxGrade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
-                m_Size.value = LocalizedString.Id(Prefix + "SIZE", ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.DropM)));
+                // r47: the drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m")
+                m_Size.value = LocalizedString.Id(Prefix + "SIZE", ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.SkiedDropM)));
                 AddMouseTooltip(m_Size);
                 m_Fee.value = live.Fee;
                 m_Fee.color = live.CanPay ? TooltipColor.Info : TooltipColor.Error;

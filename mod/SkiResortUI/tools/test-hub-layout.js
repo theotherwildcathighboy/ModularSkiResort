@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1214,13 +1214,22 @@ const HUBFIX = [];
   );
 }
 
+// r47 (r45 check: an unfolded lift row would not collapse): a pick, a second click on the same row (folds), a pick then a view switch and
+// back (folded), a pick of another row (it moves). "clickLifts" prints the open block after each step. `--list=r47`.
+const R47 = [
+  ["r47-01-lift-picked-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad"] }],
+  ["r47-02-lift-second-click-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad", "Meadow Quad"] }],
+  ["r47-03-lift-view-switch-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad", "tile:1", "tile:2"] }],
+  ["r47-04-lift-other-row-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad", "Lift 3"] }],
+];
+
 async function shots(b, base, dir, list) {
   fs.mkdirSync(dir, { recursive: true });
   for (const [file, h, p0] of list) {
     const w = Math.round(h * 16 / 9);
     const p = Object.assign({}, p0);
-    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
-    delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
+    const { drag, hover, hoverIn, hoverSel, hoverIdx, click, clickRange, clickRun, clickLast, clickLift, clickLifts, clickInLift, hoverPlot, whole, iconMode, scrollY, scrollIn, scrollInY, crop, chevron, bg } = p;
+    delete p.clickRun; delete p.clickLast; delete p.clickLift; delete p.clickLifts; delete p.clickInLift; delete p.drag; delete p.hoverIdx; delete p.hover; delete p.hoverIn; delete p.hoverSel; delete p.click; delete p.clickRange; delete p.hoverPlot; delete p.whole; delete p.iconMode; delete p.scrollY; delete p.scrollIn; delete p.scrollInY; delete p.crop; delete p.chevron; delete p.bg;
     await open(b, base, w, h);
     if (bg) await evalAsync(b, `(() => { document.body.classList.add(${JSON.stringify("h-bg-" + bg)}); return true; })()`, 10000);
     if (iconMode) await evalAsync(b, `(() => { window.skiResortIconMode = ${JSON.stringify(iconMode)}; return true; })()`, 10000);
@@ -1255,6 +1264,18 @@ async function shots(b, base, dir, list) {
         const el = Array.from(document.querySelectorAll('.h-panel button[class*="liftFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
         if (!el) return false; el.click(); await new Promise((r) => setTimeout(r, 400)); return true; })()`, 10000);
       if (!ok) console.log(`shot ${file}: lift row "${clickLift}" not found`);
+    }
+    if (clickLifts) {   // r47: steps in turn, a lift row by its name or "tile:N" (the Nth view tile); after each, the open lift block (or none)
+      for (const step of clickLifts) {
+        const open = await evalAsync(b, `(async () => { const want = ${JSON.stringify(step)};
+          const tile = want.startsWith("tile:") ? Number(want.slice(5)) : -1;
+          const el = tile >= 0 ? document.querySelectorAll('.h-panel [class*="sr-tileRow_"] button')[tile]
+            : Array.from(document.querySelectorAll('.h-panel button[class*="liftFly"]')).find((e) => (e.textContent || '').trim().startsWith(want));
+          if (!el) return null; el.click(); await new Promise((r) => setTimeout(r, 400));
+          const o = document.querySelector('.h-panel [class*="liftOpen"] button[class*="liftFly"]');
+          return o ? (o.textContent || '').trim().slice(0, 24) : "none"; })()`, 10000);
+        console.log(`shot ${file}: ${step} -> open lift block: ${open === null ? "STEP NOT FOUND" : open}`);
+      }
     }
     if (clickInLift) {   // then a button of the picked lift's block by its exact text (e.g. "Close lift": the mock answers like C#)
       const ok = await evalAsync(b, `(async () => { const want = ${JSON.stringify(clickInLift)};
@@ -1467,6 +1488,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r34")) { await shots(b, base, path.resolve(shotsArg), R34); return 0; }
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
+    if (shotsArg && process.argv.includes("--list=r47")) { await shots(b, base, path.resolve(shotsArg), R47); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {
       await shots(b, base, path.resolve(shotsArg),

@@ -1592,17 +1592,18 @@ function run(srcDir) {
       [...all, ...tuples].filter(([, v]) => bare(v)).map(([k, v]) => `${k} = ${v}`), []);
   }
 
-  // T44 one player noun for a ski run: "trail" (DECISIONS 770, T334). "run"/"runs" survives only as a verb (an allowed phrase), "rise over
+  // T44 one player noun for a ski run: "trail" (DECISIONS 770, T334). r47: "that runs" / "here runs" are verbs too (r46 snow shed texts). "run"/"runs" survives only as a verb (an allowed phrase), "rise over
   // run", a trail name (RUN_NAME), the older-save conversion card (CONVERT_*, it names the legacy painted object) and the pinned hover line.
   {
     const KEEP_KEY = /^SkiResort\.(Hub\.CONVERT_|RUN_NAME:|Trail\.HOVER_PINNED$)/;
-    const KEEP_PHRASE = /rise over run|\b(chairs|guns|they|time|game|lift|line|rope|part|which|would)( still)? runs?\b/gi;
+    const KEEP_PHRASE = /rise over run|\b(chairs|guns|they|time|game|lift|line|rope|part|which|would|that|here)( still)? runs?\b/gi;
     const nounRun = (k, v) => !KEEP_KEY.test(k) && /\b[Rr]uns?\b/.test(String(v).replace(KEEP_PHRASE, ""));
     eq("T44.0 the run-noun rule catches the noun and passes the verbs, names and the kept keys",
       [["a", "Runs open"], ["a", "No run is open"], ["a", "Natural runs · {HA}"], ["a", "the chairs run until the top"], ["a", "rise over run"], ["a", "Real lift lines: the rope runs off"],
+        ["a", "the path that runs through it"], ["a", "The road here runs {HEIGHT} above"],
         ["SkiResort.RUN_NAME:0", "Fox Run"], ["SkiResort.Hub.CONVERT_CARD[Tip]", "Painted runs"], ["SkiResort.Trail.HOVER_PINNED", "the old run"], ["a", "{RUNS} trails"], ["a", "Trails"]]
         .map(([k, v]) => nounRun(k, v)),
-      [true, true, true, false, false, false, false, false, false, false, false]);
+      [true, true, true, false, false, false, false, false, false, false, false, false, false]);
     const joinedCs = (f) => fs.readFileSync(path.join(csDir, f), "utf8").replace(/"\s*\+\s*\r?\n\s*"/g, "");
     const everything = new Map();
     for (const f of ["LocaleEN.cs", path.join("Settings", "LocaleEN.cs")]) {
@@ -3284,6 +3285,25 @@ function run(srcDir) {
       [runRows.every((r) => typeof r.closed === "boolean"), rsc["Ash Flat, no tool on, a closed trail"].runs.filter((r) => r.closed).map((r) => r.name).join(","),
         rsc["Trail map open, Ash Flat, a closed trail"].trailMap.trails.find((t) => t.entity.index === 202).openState],
       [true, "Trail 2", 0]);
+  }
+
+  // T-r47 (r45 check: an unfolded lift row would not collapse): a second click on the open lift row's header folds it (no camera fly), and a
+  // view switch folds a picked lift (the Lifts view clears focused$ when it unmounts, as the Overview closes its Sync card). The harness
+  // walk is `node tools/test-hub-layout.js --shots=<dir> --list=r47` (it prints the open block after each click).
+  {
+    eq("T-r47.1 pickFolds: the open row folds, another row or no open row picks",
+      [R.pickFolds("1:0/2:0", "1:0/2:0"), R.pickFolds("1:0/2:0", "3:0/4:0"), R.pickFolds("", "1:0/2:0"), R.pickFolds("", "")],
+      [true, false, false, false]);
+    const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
+    const between = (from, to) => { const i = lv.indexOf(from); const j = i < 0 ? -1 : lv.indexOf(to, i); return i < 0 || j < 0 ? "" : lv.slice(i, j); };
+    const pick = between("const onPick = useCallback(", "const onPen = useCallback(");
+    const unmount = between("useEffect(() => () => {", "}, []);");
+    const at = (s, x) => s.indexOf(x);
+    eq("T-r47.2 LiftsView: onPick folds through pickFolds (NO_FOCUS, return) before it picks and flies; the unmount clears a lift focus",
+      [at(pick, "pickFolds(") >= 0 && at(pick, "pickFolds(") < at(pick, "focused$.update(NO_FOCUS);") && at(pick, "focused$.update(NO_FOCUS);") < at(pick, "return;") &&
+        at(pick, "return;") < at(pick, "hubTriggers.focusLift("),
+        unmount.includes('if (focused$.value.kind === "lift") focused$.update(NO_FOCUS);'), unmount.includes("hubTriggers.ridersOpen(NULL_ENTITY);")],
+      [true, true, true]);
   }
 
   // T-slot3 (1.1 r9/slot3-map, test slot 3 D and G): ONE number for summit, base and vertical, the hub's totals in the frame, the picture that

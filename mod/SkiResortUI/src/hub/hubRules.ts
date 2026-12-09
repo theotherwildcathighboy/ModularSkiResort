@@ -1696,6 +1696,13 @@ export function liftLine2(row: LiftRow, partnerPlaced = false): LiftLine2 {
   return n <= 0 ? "detailNone" : n === 1 ? "detailOne" : "detail";
 }
 
+/** r47 (r45 check: an unfolded lift row would not collapse): a click on the header of the row that is already picked (open) folds it
+ *  instead of picking it again. `pickedKey` is the open row's id ("" = none), `rowKey` the clicked row's. True = fold (no camera fly);
+ *  false = pick it (open it, fly the camera). */
+export function pickFolds(pickedKey: string, rowKey: string): boolean {
+  return pickedKey !== "" && pickedKey === rowKey;
+}
+
 /** Lone stations of an area's lift rows: a row of state Unfinished or StationsOnly with
  *  exactly one of hasBase / hasTop. The C# LiftNoPair / HubProblems pairing reads the same rows. */
 export function loneStations(rows: readonly LiftRow[] | null | undefined): { base: boolean; top: boolean } {

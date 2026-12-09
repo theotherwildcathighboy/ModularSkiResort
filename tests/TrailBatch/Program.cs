@@ -337,6 +337,19 @@ namespace TrailBatch
                   noGuns.Groups[1].Value.Contains("{NAT}"), "TB-14f", "LocaleEN lacks SkiResort.Trail.SNOW with {GUNS} or SNOW_NO_GUNS without it");
             Check(tip.Contains("Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags)") && !tip.Contains("Prefix + \"SNOW\""), "TB-14f",
                   "TrailTooltipSystem does not pick the snow line by TrailRules.SnowLineKey(live.Kind, live.Flags)");
+            // TB-14g r47 (r45 check: an uphill stroke read "Length 475 m · drop -232 m"): the carriers ski a trail downhill whatever way it
+            // was drawn, so the tooltip shows the drop skied (SkiedDropM, the absolute value); no player line prints the signed DropM
+            TrailShape up = TrailRules.Line(new float2(0f, 0f), new float2(0f, 200f), 30f);
+            TrailProfile drawnUp = TrailRules.Profile(up, q => 800f + q.y);      // drawn from 800 m up to 1000 m
+            TrailProfile drawnDown = TrailRules.Profile(up, q => 1000f - q.y);   // the same line drawn down
+            Check(drawnUp.DropM < -199f && Near(drawnUp.SkiedDropM, 200f, 0.5f) && Near(drawnDown.SkiedDropM, drawnDown.DropM, 0.001f) &&
+                  new TrailProfile { DropM = float.NaN }.SkiedDropM == 0f, "TB-14g",
+                  $"an uphill stroke shows the drop skied: DropM {drawnUp.DropM}, shown {drawnUp.SkiedDropM}");
+            Check(tip.Contains("(\"D\", DisplayText.Height(p.SkiedDropM))") && !System.Text.RegularExpressions.Regex.IsMatch(tip, @"DisplayText\.\w+\([^)]*\.DropM\)"),
+                  "TB-14g", "the trail tooltip prints the signed DropM");
+            string carrier = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "Systems", "SkiCarrierSystem.cs"));
+            Check(carrier.Contains("bool reversed = HeightAt(pts[0]) < HeightAt(pts[pts.Length - 1]);   // ski downhill, whatever way it was drawn"),
+                  "TB-14g", "the carriers no longer ski a trail downhill whatever way it was drawn: the drop line must say so again");
         }
 
         // TB-15/16: PolylineSpine
