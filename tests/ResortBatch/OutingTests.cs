@@ -20,6 +20,9 @@
 // - OT-R78SRC the wiring of OT-14 (the release spot, the arrived read, the WARN's walk and party view)
 // - OT-92 (r92) the targets line: our written lodges read back, the band's top targets (sort, text, partial band, keys)
 // - OT-R92SRC the wiring of OT-92 (the snapshot job's reads, the fold, the band roll, the probe list)
+// - OT-94 (r94) the fresh-load pull to our merged hotel: vanilla's preset target of a party with no hotel is no attraction choice (the
+//         lodging state, the preset, the chosen share), the targets line's why per target, "(our merged)", the lodges' road edge
+// - OT-R94SRC the wiring of OT-94 (the snapshot job's reads, the scan's counts, the purpose numbers against the lock)
 
 using System;
 using System.IO;
@@ -62,6 +65,8 @@ namespace ResortBatch
             DoorR88();
             TargetsR92();
             SourcesR92();
+            HotelPullR94();
+            SourcesR94();
         }
 
         // OT-16 (r88): the r87 01-04 load saw 101 tourists at a lodge door against 484 on the same day without the load. The day line now
@@ -124,12 +129,14 @@ namespace ResortBatch
             Check(t.Tourists == 8 && t.Placed == 7 && t.NearN == 7 && t.TargetCount == 4, W, "tourists, placed and targets counted");
             string line = t.Line(k => k == hotel ? "Hotel" : k == grand ? "SkiLodgeGrand" : k == park ? "Park" : null);
             const string want = "band 05-08: our written lodges' attraction value read back after our write: 565506:1 written 64, read 64 (lowest 0, highest 64, " +
-                                "3 read(s) with a value, 0 without a provider), 91461:1 (merged) share 64, read 85 (lowest 85, highest 85, 1 read(s) with a value, " +
+                                "3 read(s) with a value, 0 without a provider), 91461:1 (our merged) share 64, read 85 (lowest 85, highest 85, 1 read(s) with a value, " +
                                 "0 without a provider), 700:2 written 64, read none (0 read(s) with a value, 1 without a provider); tourists on an outing heading out " +
-                                "in this band 8 (distinct in the band), with a known place 7, their mean straight distance to our nearest written lodge 580 m; " +
-                                "targets 4, the top 8 by tourists: 1. Hotel 10:1, value 120, tourists 3, their mean straight distance 150 m; 2. SkiLodgeGrand 565506:1 " +
-                                "(our lodge), value 64, tourists 3, their mean straight distance 50 m; 3. ? 4:1, value 200, tourists 1, their mean straight distance 10 m; " +
-                                "4. Park 5:1, value 200, tourists 1, their mean straight distance 3000 m";
+                                "in this band 8 (distinct in the band; sent by vanilla to their party's own target 0, of a party with no hotel 0), with a known place 7, " +
+                                "their mean straight distance to our nearest written lodge 580 m; " +
+                                "targets 4, the top 8 by tourists: 1. Hotel 10:1, value 120, tourists 3 (sent by vanilla to their party's own target 0, parties with a hotel 0, their hotel gone 0, no hotel 0, sightseeing 0, visiting attractions 0, other 3), their mean straight distance 150 m; " +
+                                "2. SkiLodgeGrand 565506:1 (our lodge), value 64, tourists 3 (sent by vanilla to their party's own target 0, parties with a hotel 0, their hotel gone 0, no hotel 0, sightseeing 0, visiting attractions 0, other 3), their mean straight distance 50 m; " +
+                                "3. ? 4:1, value 200, tourists 1 (sent by vanilla to their party's own target 0, parties with a hotel 0, their hotel gone 0, no hotel 0, sightseeing 0, visiting attractions 0, other 1), their mean straight distance 10 m; " +
+                                "4. Park 5:1, value 200, tourists 1 (sent by vanilla to their party's own target 0, parties with a hotel 0, their hotel gone 0, no hotel 0, sightseeing 0, visiting attractions 0, other 1), their mean straight distance 3000 m";
             Check(line == want, W, "the targets line's exact text: " + line);
             Check(!line.Contains("—"), W, "no em dash");
 
@@ -140,7 +147,8 @@ namespace ResortBatch
             t.Reset(1, true);
             string empty = t.Line(null);
             Check(empty == "(partial band) band 08-11: our written lodges' attraction value read back after our write: none read; tourists on an outing heading " +
-                           "out in this band 0 (distinct in the band), with a known place 0, their mean straight distance to our nearest written lodge -; targets 0, " +
+                           "out in this band 0 (distinct in the band; sent by vanilla to their party's own target 0, of a party with no hotel 0), with a known place 0, " +
+                           "their mean straight distance to our nearest written lodge -; targets 0, " +
                            "the top 8 by tourists: none", W, "an empty partial band still writes its line: " + empty);
         }
 
@@ -171,13 +179,115 @@ namespace ResortBatch
             Check(o.Contains("Mod.Log.Info($\"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}\");") &&
                   o.Contains("m_OutingTargets.Reset(band, SkiOutingTargets.StartsPartial(band, hour));") &&
                   o.Contains("if (band == m_OutingTargets.Band && m_OutingBandHeading.Add(row.Citizen))") &&
-                  o.Contains("m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read);"), W,
+                  o.Contains("m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read, p.RoadEdge);"), W,
                   "one line per band, distinct tourists per band, the probe rows folded");
             Check(Count(o, "AttractivenessProvider>(") == Count(o, "HasComponent<Game.Buildings.AttractivenessProvider>("), W,
                   "the outing scan reads no provider value on the main thread (only the structural test of r90)");
             Check(lk.Contains("type Game.Buildings.AttractivenessProvider struct") &&
                   System.Text.RegularExpressions.Regex.IsMatch(lk, @"type Game\.Buildings\.AttractivenessProvider struct \S+ burst:[rw]:[^ ]*SkiOutingSnapSystem"), W,
                   "the lock names the snapshot job as a Burst reader of AttractivenessProvider");
+        }
+
+        // OT-94 (r94): the r93 check: after ANY fresh load of a 01-04 save our merged hotel was the top outing target (147-444 tourists per
+        // band against 23-31 in the continuous run) with the same values. Vanilla: a hotel company that moves away is deleted without clearing
+        // its guests' m_Hotel (CompanyMoveAwaySystem.cs:185-217, 1.7.0f1): the census's "other lodging". After a save and load they have no
+        // hotel, and AddMeetingSystem.cs:94-99 then presets every new outing to the household's own Target (their old hotel building,
+        // TouristFindTargetSystem.cs:140). Those outings are no attraction choice: the share metric counts only the chosen ones.
+        private static void HotelPullR94()
+        {
+            const string W = "OT-94";
+            Check(O.LodgingOf(true, true, true) == O.LodgingHotel && O.LodgingOf(true, true, false) == O.LodgingGone &&
+                  O.LodgingOf(true, false, false) == O.LodgingNone && O.LodgingOf(false, true, true) == O.LodgingUnknown, W,
+                  "lodging: a hotel with a property, a hotel company gone (no property), no hotel, not a tourist party");
+            Check(O.LodgingUnknown == 0 && O.LodgingHotel == 1 && O.LodgingGone == 2 && O.LodgingNone == 3, W, "append-only lodging numbers");
+
+            // one party whose hotel company moved away, through a save and a load
+            byte inPlay = O.LodgingOf(true, true, false), afterLoad = O.LodgingOf(true, false, false);
+            Check(!O.PresetByVanilla(inPlay, true, true), W,
+                  "in play the party keeps its gone hotel: vanilla does not preset its outings (m_Hotel is not null), it chooses by attraction");
+            Check(O.PresetByVanilla(afterLoad, true, true), W,
+                  "after the load the same party has no hotel: its outing to its own Target (the old hotel) is vanilla's preset");
+            Check(!O.PresetByVanilla(afterLoad, true, false) && !O.PresetByVanilla(afterLoad, false, false) &&
+                  !O.PresetByVanilla(O.LodgingHotel, true, true) && !O.PresetByVanilla(O.LodgingUnknown, true, true), W,
+                  "no preset: another target, no household Target, a party in a hotel, not a tourist party");
+            Check(O.ChoseAttraction(true, false) && !O.ChoseAttraction(true, true) && !O.ChoseAttraction(false, false), W,
+                  "chosen: an attraction building the party was not preset to");
+
+            // the r93 shape in one band: continuous 6 of 10 chose our lodges; after a load 6 of 10 chose them and 8 more were preset to the hotel
+            var cont = new SkiOutingDay();
+            cont.Reset(1u, false);
+            cont.HeadingAttraction[0] = 10; cont.Heading[0] = 6; cont.HeadingChosen[0] = 10; cont.HeadingOursChosen[0] = 6;
+            var load = new SkiOutingDay();
+            load.Reset(1u, true);
+            load.HeadingAttraction[0] = 18; load.Heading[0] = 6; load.HeadingPreset[0] = 8; load.HeadingChosen[0] = 10; load.HeadingOursChosen[0] = 6;
+            string a = cont.Line(true, 0, 0), b = load.Line(true, 0, 0);
+            Check(a.Contains("our lodges' part of those 60 %") && b.Contains("our lodges' part of those 33 %"), W,
+                  "the old share falls after the load (the preset outings counted as a choice)");
+            Check(a.Contains("our lodges' part of the chosen ones 60 %") && b.Contains("our lodges' part of the chosen ones 60 %") &&
+                  b.Contains("sent by vanilla to their party's own target (a party with no hotel) 8 ("), W,
+                  "the chosen share is the same, the preset outings named apart");
+
+            // the targets line: the why per target, our merged building named, a lodge's road edge
+            long hotel = SkiOutingTargets.KeyOf(548297, 1), lodge = SkiOutingTargets.KeyOf(565505, 1), arena = SkiOutingTargets.KeyOf(110729, 1);
+            var t = new SkiOutingTargets();
+            t.Reset(0, false);
+            t.NoteRead(lodge, false, 64, 64, 1);
+            t.NoteRead(hotel, true, 64, 68, 1);
+            Check(t.IsMerged(hotel) && !t.IsMerged(lodge) && !t.IsMerged(arena), W, "the merged building is known from the probe rows");
+            Check(SkiOutingTargets.RoadEdgeText(1) == ", road edge yes" && SkiOutingTargets.RoadEdgeText(0) == ", road edge none" &&
+                  SkiOutingTargets.RoadEdgeText(-1) == "", W, "the road edge words");
+            t.NoteTourist(hotel, 68, 700f, 300f, false, O.PurposeSightseeing, O.LodgingNone, true, true);
+            t.NoteTourist(hotel, 68, 900f, 500f, false, O.PurposeVisitAttractions, O.LodgingNone, true, true);
+            t.NoteTourist(hotel, 68, 200f, 100f, false, O.PurposeVisitAttractions, O.LodgingHotel, false, true);
+            t.NoteTourist(lodge, 64, 100f, 100f, true, O.PurposeVisitAttractions, O.LodgingGone, false, false);
+            t.NoteTourist(arena, 88, 1000f, 400f, false, O.PurposeGoingHome, O.LodgingHotel, false, false);
+            Check(t.Tourists == 5 && t.Preset == 2 && t.NoHotel == 2, W, "band totals: 2 of 5 preset, 2 of a party with no hotel");
+            string line = t.Line(k => k == hotel ? "CCP6_CommercialHighSignature01" : k == lodge ? "SkiLodgeGrand" : k == arena ? "IceflakeArena01" : null);
+            const string want = "band 05-08: our written lodges' attraction value read back after our write: 565505:1 written 64, read 64 (lowest 64, highest 64, " +
+                                "1 read(s) with a value, 0 without a provider, road edge yes), 548297:1 (our merged) share 64, read 68 (lowest 68, highest 68, " +
+                                "1 read(s) with a value, 0 without a provider, road edge yes); tourists on an outing heading out in this band 5 (distinct in the band; " +
+                                "sent by vanilla to their party's own target 2, of a party with no hotel 2), with a known place 5, their mean straight distance to our " +
+                                "nearest written lodge 280 m; targets 3, the top 8 by tourists: 1. CCP6_CommercialHighSignature01 548297:1 (our merged), a hotel, " +
+                                "value 68, tourists 3 (sent by vanilla to their party's own target 2, parties with a hotel 1, their hotel gone 0, no hotel 2, " +
+                                "sightseeing 1, visiting attractions 2, other 0), their mean straight distance 600 m; 2. IceflakeArena01 110729:1, value 88, tourists 1 " +
+                                "(sent by vanilla to their party's own target 0, parties with a hotel 1, their hotel gone 0, no hotel 0, sightseeing 0, visiting " +
+                                "attractions 0, other 1), their mean straight distance 1000 m; 3. SkiLodgeGrand 565505:1 (our lodge), value 64, tourists 1 (sent by " +
+                                "vanilla to their party's own target 0, parties with a hotel 0, their hotel gone 1, no hotel 0, sightseeing 0, visiting attractions 1, " +
+                                "other 0), their mean straight distance 100 m";
+            Check(line == want, W, "the targets line's exact text: " + line);
+            Check(!line.Contains("—") && !line.Contains(" (merged)"), W, "no em dash, the merged building is 'our merged'");
+        }
+
+        // OT-R94SRC: the wiring of OT-94
+        private static void SourcesR94()
+        {
+            const string W = "OT-R94SRC";
+            string snapF = Path.Combine(SystemsDir, "SkiOutingSnapSystem.cs"), outsF = Path.Combine(SystemsDir, "SkiRiderSystem.Outings.cs");
+            foreach (string f in new[] { snapF, outsF, LockFile })
+                if (!Check(File.Exists(f), W, f + " missing (run from the repo root)"))
+                    return;
+            string snap = File.ReadAllText(snapF), o = File.ReadAllText(outsF), lk = File.ReadAllText(LockFile);
+            Check(snap.Contains("row.Purpose = (int)phases[m.m_Phase].m_TravelPurpose.m_Purpose;") &&
+                  snap.Contains("row.Lodging = SkiOutingRules.LodgingOf(tourist, hotelSet, hotelSet && PropertyRenters.HasComponent(th.m_Hotel));") &&
+                  snap.Contains("row.Preset = (byte)(SkiOutingRules.PresetByVanilla(row.Lodging, hasTarget, hasTarget && ht.m_Target == m.m_Target) ? 1 : 0);") &&
+                  snap.Contains("probe.RoadEdge = Buildings.TryGetComponent(probe.Lodge, out Building lb) ? (lb.m_RoadEdge != Entity.Null ? 1 : 0) : -1;"), W,
+                  "the snapshot job reads the why (purpose, lodging, preset) and the lodges' road edge, never the main thread");
+            int why = snap.IndexOf("Why(entities[i], m, household, ref row);", StringComparison.Ordinal);
+            int probe = snap.IndexOf("bool probe = heading && row.Tourist != 0;", StringComparison.Ordinal);
+            Check(probe > 0 && why > probe, W, "the why is read for heading tourist parties only (once per meeting)");
+            Check(o.Contains("if (preset && m_OutingPresetHeading.Add(row.Citizen))") &&
+                  o.Contains("if (SkiOutingRules.ChoseAttraction(attraction, preset) && m_OutingChosenHeading.Add(row.Citizen))") &&
+                  o.Contains("row.NearLodgeM, IsOutingLodge(row.Target), row.Purpose, row.Lodging, preset, row.TargetHotel != 0);") &&
+                  o.Contains("p.Merged != 0, p.Written, p.Read, p.RoadEdge);"), W, "the scan counts the preset and chosen outings and passes the why on");
+            Check(Count(o, "m_OutingPresetHeading.Clear();") == 2 && Count(o, "m_OutingChosenHeading.Clear();") == 2, W,
+                  "the r94 day sets clear at a load and at the day roll");
+            Check(lk.Contains("GoingHome=" + O.PurposeGoingHome + " ") && lk.Contains("Traveling=" + O.PurposeTraveling + " ") &&
+                  lk.Contains("Sightseeing=" + O.PurposeSightseeing + " ") && lk.Contains("VisitAttractions=" + O.PurposeVisitAttractions + " "), W,
+                  "the purpose numbers match the lock's Game.Citizens.Purpose line");
+            Check(System.Text.RegularExpressions.Regex.IsMatch(lk, @"type Game\.Prefabs\.HaveCoordinatedMeetingData struct \S+ burst:r:[^ ]*SkiOutingSnapSystem") &&
+                  System.Text.RegularExpressions.Regex.IsMatch(lk, @"type Game\.Common\.Target struct \S+ burst:r:[^ ]*SkiOutingSnapSystem") &&
+                  System.Text.RegularExpressions.Regex.IsMatch(lk, @"type Game\.Buildings\.Building struct \S+ burst:r:[^ ]*SkiOutingSnapSystem"), W,
+                  "the lock names the snapshot job as a Burst reader of the new reads");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -333,11 +443,16 @@ namespace ResortBatch
             d.Heading[0] = 4; d.Heading[1] = 20;   // r88
             d.NeverAtDoor[(int)DoorMiss.NoWalker] = 3; d.NeverAtDoor[(int)DoorMiss.InVehicle] = 2; d.NeverAtDoor[(int)DoorMiss.Far] = 1;
             d.HeadingAny[0] = 30; d.HeadingAny[1] = 50; d.HeadingAttraction[0] = 10; d.HeadingAttraction[1] = 38;   // r90
+            d.HeadingPreset[0] = 4; d.HeadingPreset[1] = 12; d.HeadingChosen[0] = 6; d.HeadingChosen[1] = 26;       // r94
+            d.HeadingOursChosen[0] = 4; d.HeadingOursChosen[1] = 20;
             string line = d.Line(true, 0, 1);
             const string want = "sightseeing tourists ski on: tourists on an outing heading to our lodges in lift hours 24 (05-08 4, 08-11 20, 11-14 0, 14-17 0, 17-21 0), " +
                                 "never at a lodge door 6 (inside a building or not walking 3, in a vehicle 2, hidden 0, walking to another target 0, in custody 0, " +
                                 "farther than the door 1, other 0); tourists on an outing on their way to any target in lift hours 80 (05-08 30, 08-11 50, 11-14 0, 14-17 0, " +
                                 "17-21 0), to a building with an attraction value 48 (05-08 10, 08-11 38, 11-14 0, 14-17 0, 17-21 0), our lodges' part of those 50 %; " +
+                                "of the ones on their way, sent by vanilla to their party's own target (a party with no hotel) 16 (05-08 4, 08-11 12, 11-14 0, " +
+                                "14-17 0, 17-21 0), on their way to a building with an attraction value they chose 32 (05-08 6, 08-11 26, 11-14 0, 14-17 0, 17-21 0), " +
+                                "our lodges' part of the chosen ones 75 %; " +
                                 "tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
                                 "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 4 (option off 0, " +
                                 "ticket price 1, group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
@@ -350,6 +465,8 @@ namespace ResortBatch
             Check(d.Line(false, 2, 0).StartsWith("(partial day) sightseeing tourists ski off:", StringComparison.Ordinal), "OT-8", "partial day and option off");
             d.Reset(740124u, false);
             Check(SkiOutingDay.Sum(d.HeadingAny) == 0 && SkiOutingDay.Sum(d.HeadingAttraction) == 0, "OT-90", "the reset clears the r90 counts");
+            Check(SkiOutingDay.Sum(d.HeadingPreset) == 0 && SkiOutingDay.Sum(d.HeadingChosen) == 0 && SkiOutingDay.Sum(d.HeadingOursChosen) == 0, "OT-94",
+                  "the reset clears the r94 counts");
             Check(SkiOutingDay.SharePct(24, 48) == 50 && SkiOutingDay.SharePct(1, 3) == 33 && SkiOutingDay.SharePct(2, 3) == 67 &&
                   SkiOutingDay.SharePct(5, 0) == -1 && SkiOutingDay.ShareText(0, 0) == "-" && SkiOutingDay.ShareText(350, 700) == "50 %", "OT-90",
                   "our part in whole percent, '-' for no tourist heading to an attraction");
