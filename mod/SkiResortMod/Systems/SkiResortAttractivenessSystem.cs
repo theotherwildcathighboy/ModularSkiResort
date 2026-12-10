@@ -771,6 +771,22 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
+        /// <summary>r92: every building WriteProviders writes now (our active lodges and the counted merged buildings), the value it writes (a
+        /// merged building: the share P) and whether it is merged. Clears the three lists. Main thread, plain copy (SkiOutingSnapSystem's read
+        /// back, the `Riders [outings] targets HH` line).</summary>
+        internal void CopyWrites(List<Entity> buildings, List<int> values, List<bool> merged)
+        {
+            buildings.Clear();
+            values.Clear();
+            merged.Clear();
+            foreach (KeyValuePair<Entity, int> pair in m_Cur.WriteValues)
+            {
+                buildings.Add(pair.Key);
+                values.Add(pair.Value);
+                merged.Add(m_MergedTier.ContainsKey(pair.Key));
+            }
+        }
+
         /// <summary>The LodgeInfo of every inactive lodge of <paramref name="sign"/> (closed off-season or switched off; merged buildings not
         /// included), for the pre-season pass sale only: the ski days never see them. Clears <paramref name="into"/>. Returns the count.</summary>
         internal int CopyInactiveLodgeInfo(Entity sign, List<LodgeInfo> into)

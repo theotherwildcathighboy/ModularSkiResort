@@ -18,6 +18,8 @@
 //         from the release spot (the r77 overdue outings: released at run ends and far bases, walking at vanilla's pace)
 // - OT-15 (r78) revenue parity: an outing party counted at the lift intake books the same arrival as one counted inside the lodge
 // - OT-R78SRC the wiring of OT-14 (the release spot, the arrived read, the WARN's walk and party view)
+// - OT-92 (r92) the targets line: our written lodges read back, the band's top targets (sort, text, partial band, keys)
+// - OT-R92SRC the wiring of OT-92 (the snapshot job's reads, the fold, the band roll, the probe list)
 
 using System;
 using System.IO;
@@ -58,6 +60,8 @@ namespace ResortBatch
             ParityR78();
             SourcesR78();
             DoorR88();
+            TargetsR92();
+            SourcesR92();
         }
 
         // OT-16 (r88): the r87 01-04 load saw 101 tourists at a lodge door against 484 on the same day without the load. The day line now
@@ -79,6 +83,101 @@ namespace ResortBatch
             d.Heading[0] = 3; d.NeverAtDoor[(int)DoorMiss.Hidden] = 2;
             d.Reset(2u, false);
             s_Check(SkiOutingDay.Sum(d.Heading) == 0 && SkiOutingDay.Sum(d.NeverAtDoor) == 0, W, "Reset clears heading and never at a door");
+        }
+
+        // OT-92 (r92): the r91 check saw the same outing volume after a fresh load of the 01-04 save (1356 against 1226 to any target) but our
+        // lodges' part fell from 63 % to 26 %. The targets line names, per hour band, our written lodges' values as read back after our write and
+        // the band's top targets (value, tourists, mean straight distance): the two inputs of vanilla's choice this mod can see.
+        private static void TargetsR92()
+        {
+            const string W = "OT-92";
+            long grand = SkiOutingTargets.KeyOf(565506, 1), merged = SkiOutingTargets.KeyOf(91461, 1), gone = SkiOutingTargets.KeyOf(700, 2);
+            long hotel = SkiOutingTargets.KeyOf(10, 1), park = SkiOutingTargets.KeyOf(5, 1), unnamed = SkiOutingTargets.KeyOf(4, 1);
+            Check(SkiOutingTargets.IndexOf(SkiOutingTargets.KeyOf(123456, 7)) == 123456 && SkiOutingTargets.VersionOf(SkiOutingTargets.KeyOf(123456, 7)) == 7 &&
+                  SkiOutingTargets.VersionOf(SkiOutingTargets.KeyOf(1, int.MaxValue)) == int.MaxValue && SkiOutingTargets.IdOf(grand) == "565506:1" &&
+                  SkiOutingTargets.KeyOf(1, 2) != SkiOutingTargets.KeyOf(2, 1), W, "an entity's index and version round-trip through the key");
+            Check(SkiOutingTargets.HourOf(0) == "05" && SkiOutingTargets.HourOf(2) == "11" && SkiOutingTargets.HourOf(4) == "17" && SkiOutingTargets.HourOf(-1) == "--",
+                  W, "the line's hour is the band's first hour");
+            Check(!SkiOutingTargets.StartsPartial(0, 5.01) && SkiOutingTargets.StartsPartial(0, 5.3) && !SkiOutingTargets.StartsPartial(4, 17.2) &&
+                  SkiOutingTargets.StartsPartial(4, 20.0) && !SkiOutingTargets.StartsPartial(-1, 3.0), W,
+                  "a band rolled at its first hour is whole, a band first seen later (a load mid-band) is partial");
+
+            var t = new SkiOutingTargets();
+            Check(t.Band == -1, W, "a fresh measure has no band (the first tick starts one)");
+            t.Reset(0, false);
+            t.NoteRead(grand, false, 64, 64);
+            t.NoteRead(grand, false, 64, 0);   // a read between vanilla's slice write and ours would show as the lowest
+            t.NoteRead(grand, false, 64, 64);
+            t.NoteRead(merged, true, 64, 85);
+            t.NoteRead(gone, false, 64, -1);
+            t.NoteTourist(hotel, 120, 100f, 1000f, false);
+            t.NoteTourist(hotel, 120, 200f, 2000f, false);
+            t.NoteTourist(hotel, 120, -1f, -1f, false);
+            t.NoteTourist(grand, 64, 50f, 50f, true);
+            t.NoteTourist(grand, 64, 50f, 50f, true);
+            t.NoteTourist(grand, 64, 50f, 50f, true);
+            t.NoteTourist(park, 200, 3000f, 900f, false);
+            t.NoteTourist(unnamed, 200, 10f, 10f, false);
+            var top = t.TopTargets(SkiOutingTargets.Top);
+            Check(top.Count == 4 && top[0].Key == hotel && top[1].Key == grand && top[2].Key == unnamed && top[3].Key == park, W,
+                  "sorted by tourists, then the higher value, then the lower key");
+            Check(t.Tourists == 8 && t.Placed == 7 && t.NearN == 7 && t.TargetCount == 4, W, "tourists, placed and targets counted");
+            string line = t.Line(k => k == hotel ? "Hotel" : k == grand ? "SkiLodgeGrand" : k == park ? "Park" : null);
+            const string want = "band 05-08: our written lodges' attraction value read back after our write: 565506:1 written 64, read 64 (lowest 0, highest 64, " +
+                                "3 read(s) with a value, 0 without a provider), 91461:1 (merged) share 64, read 85 (lowest 85, highest 85, 1 read(s) with a value, " +
+                                "0 without a provider), 700:2 written 64, read none (0 read(s) with a value, 1 without a provider); tourists on an outing heading out " +
+                                "in this band 8 (distinct in the band), with a known place 7, their mean straight distance to our nearest written lodge 580 m; " +
+                                "targets 4, the top 8 by tourists: 1. Hotel 10:1, value 120, tourists 3, their mean straight distance 150 m; 2. SkiLodgeGrand 565506:1 " +
+                                "(our lodge), value 64, tourists 3, their mean straight distance 50 m; 3. ? 4:1, value 200, tourists 1, their mean straight distance 10 m; " +
+                                "4. Park 5:1, value 200, tourists 1, their mean straight distance 3000 m";
+            Check(line == want, W, "the targets line's exact text: " + line);
+            Check(!line.Contains("—"), W, "no em dash");
+
+            for (int i = 0; i < 12; i++)
+                t.NoteTourist(SkiOutingTargets.KeyOf(1000 + i, 1), i, -1f, -1f, false);
+            Check(t.TopTargets(SkiOutingTargets.Top).Count == SkiOutingTargets.Top && t.TargetCount == 16, W, "the line names the top 8 of 16 targets");
+
+            t.Reset(1, true);
+            string empty = t.Line(null);
+            Check(empty == "(partial band) band 08-11: our written lodges' attraction value read back after our write: none read; tourists on an outing heading " +
+                           "out in this band 0 (distinct in the band), with a known place 0, their mean straight distance to our nearest written lodge -; targets 0, " +
+                           "the top 8 by tourists: none", W, "an empty partial band still writes its line: " + empty);
+        }
+
+        // OT-R92SRC: the wiring of OT-92
+        private static void SourcesR92()
+        {
+            const string W = "OT-R92SRC";
+            string snapF = Path.Combine(SystemsDir, "SkiOutingSnapSystem.cs"), outsF = Path.Combine(SystemsDir, "SkiRiderSystem.Outings.cs");
+            string attrF = Path.Combine(SystemsDir, "SkiResortAttractivenessSystem.cs");
+            foreach (string f in new[] { snapF, outsF, attrF, LockFile })
+                if (!Check(File.Exists(f), W, f + " missing (run from the repo root)"))
+                    return;
+            string snap = File.ReadAllText(snapF), o = File.ReadAllText(outsF), a = File.ReadAllText(attrF), lk = File.ReadAllText(LockFile);
+            Check(snap.Contains("Providers = GetComponentLookup<AttractivenessProvider>(isReadOnly: true)") &&
+                  snap.Contains("probe.Read = Providers.TryGetComponent(probe.Lodge, out AttractivenessProvider ap) ? ap.m_Attractiveness : -1;") &&
+                  snap.Contains("row.TargetValue = Providers.TryGetComponent(m.m_Target, out AttractivenessProvider tp) ? tp.m_Attractiveness : -1;"), W,
+                  "the snapshot job reads the values (our lodges and every heading target), never the main thread");
+            int fill = snap.IndexOf("FillProbe();", StringComparison.Ordinal), sched = snap.IndexOf("m_Handle = new SnapJob", StringComparison.Ordinal);
+            Check(fill > 0 && sched > fill && snap.Contains("m_Attract.CopyWrites(m_ProbeLodges, m_ProbeValues, m_ProbeMerged);") &&
+                  snap.Contains("(m_FrontProbe, m_BackProbe) = (m_BackProbe, m_FrontProbe);"), W,
+                  "the probe list is filled from what WriteProviders writes before the job, and swapped with the snapshot");
+            Check(a.Contains("internal void CopyWrites(List<Entity> buildings, List<int> values, List<bool> merged)") &&
+                  a.Contains("merged.Add(m_MergedTier.ContainsKey(pair.Key));"), W, "the probe list is the anchored write's own list (merged buildings marked)");
+            int tick = o.IndexOf("private void OutingTick(uint now)", StringComparison.Ordinal);
+            Check(tick > 0 && o.IndexOf("OutingTargetsTick();", tick, StringComparison.Ordinal) > tick &&
+                  o.IndexOf("OutingTargetsTick();", tick, StringComparison.Ordinal) < o.IndexOf("uint day = EntryDayNow();", tick, StringComparison.Ordinal), W,
+                  "the band roll runs before the day roll on every intercept tick");
+            Check(o.Contains("Mod.Log.Info($\"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}\");") &&
+                  o.Contains("m_OutingTargets.Reset(band, SkiOutingTargets.StartsPartial(band, hour));") &&
+                  o.Contains("if (band == m_OutingTargets.Band && m_OutingBandHeading.Add(row.Citizen))") &&
+                  o.Contains("m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read);"), W,
+                  "one line per band, distinct tourists per band, the probe rows folded");
+            Check(Count(o, "AttractivenessProvider>(") == Count(o, "HasComponent<Game.Buildings.AttractivenessProvider>("), W,
+                  "the outing scan reads no provider value on the main thread (only the structural test of r90)");
+            Check(lk.Contains("type Game.Buildings.AttractivenessProvider struct") &&
+                  System.Text.RegularExpressions.Regex.IsMatch(lk, @"type Game\.Buildings\.AttractivenessProvider struct \S+ burst:[rw]:[^ ]*SkiOutingSnapSystem"), W,
+                  "the lock names the snapshot job as a Burst reader of AttractivenessProvider");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
