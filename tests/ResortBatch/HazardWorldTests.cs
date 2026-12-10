@@ -308,9 +308,49 @@ namespace ResortBatch
             // the joint rule needs both: a bridge sample in the body and an end on the ground
             Check(HazardWorldRules.JoinsOnGround(1, 1) && !HazardWorldRules.JoinsOnGround(0, 1) && !HazardWorldRules.JoinsOnGround(2, 0), "AV-D6",
                   "r54: JoinsOnGround is not 'a body bridge sample and an end on the ground'");
+            // r58 (r56 check, the logged numbers; the 57046 case above was inferred): edge 56882:3 (57046 after a reload) "heights over the
+            // terrain 2.0 2.1 2.3 2.5 4.9* 8.2* 11.5* 14.5* 19.0* m" and its neighbor 56883:3 "19.0* 23.2* 20.7* 13.7* 8.0* 4.7* 4.4* 3.7* 1.8* m"
+            // ("*" = in the corridor, nothing else). Both are vanilla pillar decks (the shared node about 19 m up is over 2 x ElevationLimit 4,
+            // NetCompositionHelpers.GetElevationFlags: Elevated; the ground roads beside them read -0.3 .. 0.4 m, so the heightmap holds a
+            // ground road's fill and 2 - 5 m is air under a deck). 56882: its four low samples lie outside the corridor and decide nothing; the
+            // t 0.50 sample in the corridor is 4.9 m up, not more than 5 m: debris (the owner rule). 56883: three body samples 4.7 / 4.4 / 3.7 m
+            // up: debris; its 1.8 m end is a joint. With those samples above 5 m, both are spared.
+            float[] h56882 = { 2.0f, 2.1f, 2.3f, 2.5f, 4.9f, 8.2f, 11.5f, 14.5f, 19.0f };
+            float[] h56883 = { 19.0f, 23.2f, 20.7f, 13.7f, 8.0f, 4.7f, 4.4f, 3.7f, 1.8f };
+            var span = new float3[HazardWorldRules.EdgeSamples];
+            for (int k = 0; k < span.Length; k++)
+                span[k] = new float3(10f * k, 100f, 0f);   // x 0 .. 80
+            float[] Under(float[] h) { var g = new float[h.Length]; for (int k = 0; k < h.Length; k++) g[k] = 100f - h[k]; return g; }
+            float2[] from40 = { new float2(45f, 0f), new float2(300f, 0f) };   // half width 6: x 40 .. 80 in the corridor (t 0.50 .. 1)
+            float2[] whole = { new float2(-10f, 0f), new float2(100f, 0f) };
+            var low = new System.Collections.Generic.List<int>();
+            HazardWorldRules.CountSamples(span, from40, 6f, null, Under(h56882), out inside, out under, out bridged, out joints, low);
+            string why = HazardWorldRules.DebrisSamplesText(span, Under(h56882), low);
+            Check(inside == 5 && bridged == 4 && joints == 0 && low.Count == 1 && low[0] == 4 && why == "4.9 m at t 0.50" &&
+                  HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris &&
+                  HazardWorldRules.HeightsText(span, Under(h56882), from40, 6f) == "2.0 2.1 2.3 2.5 4.9* 8.2* 11.5* 14.5* 19.0*", "AV-D6",
+                  $"r58: edge 56882 as logged (4.9 m at t 0.50 in the corridor) is not debris decided by that one sample (inside {inside}, " +
+                  $"bridged {bridged}, joints {joints}, samples '{why}')");
+            HazardWorldRules.CountSamples(span, whole, 6f, null, Under(h56883), out inside, out under, out bridged, out joints, low);
+            why = HazardWorldRules.DebrisSamplesText(span, Under(h56883), low);
+            Check(inside == 8 && bridged == 5 && joints == 1 && low.Count == 3 && low[0] == 5 && low[2] == 7 && why.StartsWith("4.7 m at t 0.6", StringComparison.Ordinal) &&
+                  why.Contains(", 4.4 m at t 0.75, 3.7 m at t 0.8") && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Debris, "AV-D6",
+                  $"r58: edge 56883 as logged (every sample in the corridor; 4.7 / 4.4 / 3.7 m in its body) is not debris by those three (inside {inside}, " +
+                  $"bridged {bridged}, joints {joints}, samples '{why}')");
+            float[] h56882up = (float[])h56882.Clone();
+            h56882up[4] = 5.1f;
+            float[] h56883up = { 19.0f, 23.2f, 20.7f, 13.7f, 8.0f, 5.1f, 5.1f, 5.1f, 1.8f };
+            HazardWorldRules.CountSamples(span, from40, 6f, null, Under(h56882up), out inside, out under, out bridged, out joints, low);
+            bool up82 = HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge && low.Count == 0;
+            HazardWorldRules.CountSamples(span, whole, 6f, null, Under(h56883up), out inside, out under, out bridged, out joints, low);
+            Check(up82 && HazardWorldRules.EdgeFate(false, inside, under, bridged) == RoadEdgeFate.Bridge && joints == 1 && low.Count == 0 &&
+                  HazardWorldRules.DebrisSamplesText(span, null, low) == "none", "AV-D6",
+                  "r58: the two logged decks with their low corridor samples at 5.1 m are not spared (the joint rule and the 5 m rule together)");
             string pathSrc = File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Tracks.cs"));
-            Check(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("out inside, out underShed, out bridged, out joints);") &&
-                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("Hazard [raised] edge"), "AV-D6",
+            Check(File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("out inside, out underShed, out bridged, out joints, onGround);") &&
+                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("Hazard [raised] edge") &&
+                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("DebrisSamplesText(samples, ground, onGround)") &&
+                  File.ReadAllText(Path.Combine(SystemsDir, "SkiHazardSystem.Roads.cs")).Contains("heights over the terrain (* in the corridor)"), "AV-D6",
                   "source gate (r54): the road scan reads the joints and prints the [raised] heights");
             Check(System.Text.RegularExpressions.Regex.Matches(pathSrc, @"Log\.Info\(\$""Hazard \[path\]").Count == 1 && pathSrc.Contains("pathEdges++ == 0"), "AV-D6",
                   "source gate (r42): one Hazard [path] line per slide (count + first edge), not one per path edge");
