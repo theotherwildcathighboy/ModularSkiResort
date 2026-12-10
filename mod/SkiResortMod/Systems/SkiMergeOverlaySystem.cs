@@ -12,7 +12,7 @@
 // - the slopeside geometry moved,
 // - the building count changed (polled every CountPollFrames),
 // - an unmerge happened (MergeRules.OverlayRebuild),
-// - a building moved (609: a Transform changed-version query, chunk versions only, at most every MergeRules.MoveRebuildFrames).
+// - a building moved (609: a Transform changed-version check on the building query, set and reset per call, chunk versions only, at most every MergeRules.MoveRebuildFrames).
 // Drawing reads the cached corners only. One `Merge [cost] overlay` line per build.
 // It disarms on the hub button, Escape, a right click in the world, a merge or tier change, a load, and when the city has no Welcome Sign
 // (MergeRules.NextArmed). The right click is a click (MergeRules.RightClickDisarms): a right drag turns the camera and keeps the overlay.
@@ -61,7 +61,6 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OverlayRenderSystem m_Overlay;
         private EntityQuery m_BuildingQuery;
-        private EntityQuery m_MovedQuery;     // 609: m_BuildingQuery's components, Transform changed since this system's last update
         private readonly List<Candidate> m_Candidates = new List<Candidate>(64);
 
         private bool m_Game, m_Disabled, m_ErrorLogged;
@@ -94,14 +93,6 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Owner>() },
             });
-            // 609: the same components with a changed-version filter on Transform. IsEmpty compares chunk versions with this system's last
-            // update, no entity scan (the vanilla idiom: TerrainMaterialSystem.cs:1767-1768, 1.7.0f1)
-            m_MovedQuery = GetEntityQuery(new EntityQueryDesc
-            {
-                All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
-                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Owner>() },
-            });
-            m_MovedQuery.SetChangedVersionFilter(ComponentType.ReadOnly<Game.Objects.Transform>());
             Mod.Log.Info($"{nameof(SkiMergeOverlaySystem)} created");
         }
 
@@ -161,7 +152,7 @@ namespace SkiResortMod.Systems
                     m_Count = m_BuildingQuery.CalculateEntityCount();
                 }
                 // 609: a moved building gets its new outline (only while armed: arming builds the list anyway)
-                if (was && !m_MovePending && !m_MovedQuery.IsEmpty)
+                if (was && !m_MovePending && BuildingMoved())
                     m_MovePending = true;
                 m_FramesSinceBuild++;
                 if (!m_RebuildPending && MergeRules.MoveRebuildDue(m_MovePending, m_FramesSinceBuild))
@@ -184,6 +175,20 @@ namespace SkiResortMod.Systems
                     Mod.Log.Error($"!!! {nameof(SkiMergeOverlaySystem)} EXCEPTION - the merge overlay is off until the next game load. Please report this stack:\n{e}");
                 }
             }
+        }
+
+        /// <summary>609: true when a Transform changed on a building chunk since this system's last update (chunk versions only, no entity scan).
+        /// m_BuildingQuery is the only query with these components on purpose. GetEntityQuery returns the system's existing query for an
+        /// identical description (SystemState.GetEntityQueryInternal in Unity.Entities.dll loops the system's EntityQueries and returns the first
+        /// CompareQuery match), so a second query built from the same description is the SAME object. A filter set on it then filters the
+        /// counting and scanning calls too (r74: armed, "0 building(s) scanned"). So the filter is set, read and reset in one call,
+        /// the vanilla idiom (TerrainMaterialSystem.cs:1767-1769, 1.7.0f1).</summary>
+        private bool BuildingMoved()
+        {
+            m_BuildingQuery.SetChangedVersionFilter(ComponentType.ReadOnly<Game.Objects.Transform>());
+            bool moved = !m_BuildingQuery.IsEmpty;
+            m_BuildingQuery.ResetFilter();
+            return moved;
         }
 
         private static bool EscapePressed()

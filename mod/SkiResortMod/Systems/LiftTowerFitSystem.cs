@@ -299,9 +299,9 @@ namespace SkiResortMod.Systems
 
             // r61: and how far past the end node the end's rope lane is anchored (a station's HV sub-lane end, inside the station): the
             // planner hangs the end span from there, as the engine does (LiftTowerPlanner.EndAnchorRunA / B)
-            float ropeA = StationRope(path[0].Node, path[0].NextEdge, pts[0],
+            float ropeA = StationRope(EntityManager, path[0].Node, path[0].NextEdge, pts[0],
                 pts[0].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[0].Node, c), pts[1].xz, out bool laneA, out float runA);
-            float ropeB = StationRope(path[n - 1].Node, path[n - 2].NextEdge, pts[n - 1],
+            float ropeB = StationRope(EntityManager, path[n - 1].Node, path[n - 2].NextEdge, pts[n - 1],
                 pts[n - 1].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[n - 1].Node, c), pts[n - 2].xz, out bool laneB, out float runB);
 
             var inner = new float[n - 2];
@@ -755,20 +755,20 @@ namespace SkiResortMod.Systems
         /// 0x40: every carrier rope of the four lines). The tram's LV haul rope carries no cabin.
         /// <paramref name="run"/> (r61): how far past the node, along the line away from <paramref name="otherXz"/> (the next node), that
         /// lane end lies (LiftLineInput.AnchorRunM; 0 without a lane). A station's anchor lies inside the station (DQ top 3.875 m).</summary>
-        private float StationRope(Entity endNode, Entity edge, float3 nodePos, float fallback, float2 otherXz, out bool fromLane, out float run)
+        internal static float StationRope(EntityManager em, Entity endNode, Entity edge, float3 nodePos, float fallback, float2 otherXz, out bool fromLane, out float run)
         {
             fromLane = false;
             run = 0f;
             float3 at = default;
-            if (edge == Entity.Null || !EntityManager.TryGetBuffer(edge, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+            if (edge == Entity.Null || !em.TryGetBuffer(edge, true, out DynamicBuffer<Game.Net.SubLane> lanes))
                 return fallback;
             float best = float.PositiveInfinity;
             for (int i = 0; i < lanes.Length; i++)
             {
                 Entity lane = lanes[i].m_SubLane;
-                if (!EntityManager.HasComponent<Game.Net.UtilityLane>(lane) || !EntityManager.TryGetComponent<PrefabRef>(lane, out var lp) ||
-                    !CableLanePrefabs.IsHighVoltage(EntityManager, lp.m_Prefab) ||
-                    !EntityManager.TryGetComponent<Game.Net.Curve>(lane, out var lc))
+                if (!em.HasComponent<Game.Net.UtilityLane>(lane) || !em.TryGetComponent<PrefabRef>(lane, out var lp) ||
+                    !CableLanePrefabs.IsHighVoltage(em, lp.m_Prefab) ||
+                    !em.TryGetComponent<Game.Net.Curve>(lane, out var lc))
                     continue;
                 float3 p = math.distancesq(lc.m_Bezier.a.xz, nodePos.xz) <= math.distancesq(lc.m_Bezier.d.xz, nodePos.xz) ? lc.m_Bezier.a : lc.m_Bezier.d;
                 if (math.distance(p.xz, nodePos.xz) > 30f)
