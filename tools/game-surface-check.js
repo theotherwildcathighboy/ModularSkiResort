@@ -1103,6 +1103,12 @@ function main() {
     }
     fs.writeFileSync(lockPath, renderLock(version, m, path.basename(tree)));
     console.log(`game-surface-check: wrote ${path.relative(ROOT, lockPath)} (${m.layouts.size} types, ${m.burst.size} in Burst jobs, ${m.anchors.length} anchors, version ${version})`);
+    // GameLayoutTable.cs is generated from the repo lock (preflight LAYOUTGUARD). r81 wrote the lock and left the table stale, so a
+    // write of the repo lock regenerates the table in the same step. Commit both files.
+    if (path.resolve(lockPath) === path.join(ROOT, "tools", "game-surface.lock")) {
+      const out = require("child_process").execFileSync(process.execPath, [path.join(ROOT, "tools", "layout-guard-gen.js")], { encoding: "utf8" });
+      process.stdout.write(out);
+    }
     return 0;
   }
 
