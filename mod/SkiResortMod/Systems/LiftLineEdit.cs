@@ -253,8 +253,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>r61: how far past end A / B the end's rope lane is anchored (LiftTowerPlanner.EndAnchorRunA / B; 0 = at the node). A
         /// station end hangs its span from the station's HV sub-lane end inside the station (StationDef.RopeAnchorRunM). The tool sets
-        /// them after the pick (LiftLineInput.AnchorRunM on a built station's anchor, the catalog row for a ground end); PlanQueueLine
-        /// leaves them 0 (see there).</summary>
+        /// them after the pick (LiftLineInput.AnchorRunM on a built station's anchor, LiftLineInput.ComingStationAnchorRunM for a ground
+        /// end); PlanQueueLine sets both from the coming stations' rows (r72).</summary>
         public float AnchorRunA, AnchorRunB;
 
         /// <summary>Re-plan with the pins as seeds (the fewest-towers objective fills between them), then the breakover / hold-down pairs
@@ -545,7 +545,8 @@ namespace SkiResortMod.Systems
         /// stations stand where the queue places them (StationAlign.QueueLift under StationAlign.QueueHeightRule: the pose, the station
         /// height rule, the stub tips, the pad cut). The line runs stub tip to stub tip, its end nodes at the ground under the stubs, its
         /// ropes at the stations' own anchors, over the ground the pads leave (PadSampler), and plans as the tool plans it
-        /// (LiftLineEdit.Replan: pairs on, from the end with the lower rope). The planner's Towers pass and the realizer's lift rows call
+        /// (LiftLineEdit.Replan: pairs on, from the end with the lower rope), its end spans hung from the stations' rope anchors past the stub
+        /// tips (r72, ComingStationAnchorRunM). The planner's Towers pass and the realizer's lift rows call
         /// it, so their Sound is the queue's. Not modeled: crossings with other lifts and keepouts (the tool collects them from the
         /// city). <paramref name="ground"/> gives the terrain at a world point; the caller handles a miss. Null when the pose is invalid.</summary>
         public static LiftTowerPlan PlanQueueLine(LiftTowerPlanConstants c, StationDef baseStation, StationDef topStation, float2 bottomXz,
@@ -564,9 +565,10 @@ namespace SkiResortMod.Systems
             LiftLineEdit e = edit = new LiftLineEdit(c, bottom.Tip, top.Tip, ropeA, ropeB, true, true, planner);
             if (e.LengthM < 1f)
                 return null;
-            // r61: the queue still plans its end spans from the stub tips (AnchorRunA / B 0). The built line hangs them from the stations'
-            // rope anchors (StationDef.RopeAnchorRunM); planning with them here moves the runs-first goldens (Benched1, Steep1), a change
-            // that needs the real-set review (RunsFirstGolden.cs) first. The fit judges the built line with the anchors either way.
+            // r72: the end spans hang from the stations' rope anchors past the stub tips, as the built line's lanes do (r61) and as the
+            // lift tool plans a ground end (ComingStationAnchorRunM, the one source for a station not built yet).
+            e.AnchorRunA = ComingStationAnchorRunM(baseStation);
+            e.AnchorRunB = ComingStationAnchorRunM(topStation);
             LiftTerrainSampler fromA = (s, l) => ground(e.PointAt(s, l));
             LiftTerrainSampler fromB = (s, l) => ground(e.PointFromB(s, l));
             // A placed station's cut ends at its stub tip (field r2g round 2, r4 P3 built by hand: the ground 10 m past the base stub tip
@@ -575,6 +577,11 @@ namespace SkiResortMod.Systems
             fromB = PadSampler(fromB, e.LengthM, true, baseStation, bottom.StationY, topStation, top.StationY, PlacedPadReachM);
             return e.Replan(fromA, fromB);
         }
+
+        /// <summary>r72: how far past a line end the rope lane will hang when the end's station is not built yet: the coming station's
+        /// catalog anchor (StationDef.RopeAnchorRunM; 0 without a row). The lift tool's ground end (LiftLineToolSystem.EndRope) and the
+        /// queue line (PlanQueueLine) read it here; a built station's run comes from its sub-lane anchor (AnchorRunM).</summary>
+        public static float ComingStationAnchorRunM(StationDef station) => station != null ? station.RopeAnchorRunM : 0f;
 
         public static LiftLineBack RightClick(LiftLineStep step, bool dragging, int undoDepth)
         {

@@ -18,8 +18,8 @@ namespace AutoGenBatch
         private static readonly (string Id, ulong Hash)[] RfGolden =
         {
             ("Alpine1 full", 0x01b7743ce8a1361dUL),   // T251 (1.0.2): easier bands moved runs and connectors, not lifts
-            ("Benched1 full", 0xd7ef4e19f7244273UL),  // T251 (1.0.2)
-            ("Steep1 full", 0xc7c185ede32aab3dUL),
+            ("Benched1 full", 0x83e758d57492bd63UL),  // r72: queue lines hang their end spans from the station anchors (L4 not shifted, L6 top 10 m)
+            ("Steep1 full", 0x0a8f3114a8e2eebbUL),    // r72: queue lines hang their end spans from the station anchors (L5 not shifted)
         };
 
         private static void RunsFirstGoldenTests()

@@ -1426,7 +1426,7 @@ namespace SkiResortMod.Systems
                 }
                 padStation = st;
                 padY = LiftLineInput.GroundEndStationY(pos.y, frontY);
-                anchorRun = st != null ? st.RopeAnchorRunM : 0f;
+                anchorRun = LiftLineInput.ComingStationAnchorRunM(st);
                 float groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
                 if (anchorRun != 0f)
                     source += $", anchored {anchorRun:F1} m past the node";
