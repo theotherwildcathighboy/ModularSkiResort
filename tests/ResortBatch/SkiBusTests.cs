@@ -27,6 +27,24 @@ namespace ResortBatch
             Depot();
             Carless();
             Ledger();
+            CoachEnd();
+        }
+
+        // T153: the visual coach's far end (SkiBusRules.CoachEnd)
+        private static void CoachEnd()
+        {
+            const string w = "bus coach end";
+            const SkiBusRules.CoachEndKind Hill = SkiBusRules.CoachEndKind.HillLodge, Road = SkiBusRules.CoachEndKind.RoadNearHill,
+                Other = SkiBusRules.CoachEndKind.OtherLodge, None = SkiBusRules.CoachEndKind.None;
+            s_Check(SkiBusRules.CoachEnd(true, true, float.PositiveInfinity, true) == Hill, w, "the hill lodge has a road: it is the end (as before)");
+            s_Check(SkiBusRules.CoachEnd(true, false, 120f, true) == Road, w, "a roadless hill lodge with a road 120 m away: that road, not a far lodge");
+            s_Check(SkiBusRules.CoachEnd(true, false, SkiBusRules.CoachRoadRadiusM, false) == Road, w, "a road at exactly 400 m counts, also with no other lodge");
+            s_Check(SkiBusRules.CoachEnd(true, false, SkiBusRules.CoachRoadRadiusM + 0.5f, true) == Other, w, "a road past 400 m: the old rule, the nearest billed lodge with a road");
+            s_Check(SkiBusRules.CoachEnd(true, false, float.PositiveInfinity, false) == None && SkiBusRules.CoachEnd(true, false, float.NaN, false) == None, w,
+                    "no road in reach and no lodge with a road: no coach (+inf and NaN alike)");
+            s_Check(SkiBusRules.CoachEnd(false, false, 50f, true) == Other && SkiBusRules.CoachEnd(false, false, 50f, false) == None, w,
+                    "no hill lodge: a road distance means nothing");
+            s_Check(SkiBusRules.CoachEnd(true, false, -1f, true) == Other, w, "a negative distance is no road");
         }
 
         // SkiDayRules.PreferDepot: a guest without a car whose nearest lodge is beyond walking distance takes the depot in reach.

@@ -408,6 +408,7 @@ type Game.Prefabs.BuildingOptionData struct a312038522 m_OptionMask:uint
 type Game.Prefabs.BuildingPrefab class 0bf2c36db0
 type Game.Prefabs.BuildingTerraformData struct 8181fae786 m_FlatX0:float3 m_FlatZ0:float3 m_FlatX1:float3 m_FlatZ1:float3 m_Smooth:float4 m_HeightOffset:float m_DontRaise:bool m_DontLower:bool
 type Game.Prefabs.CarData struct 17e6a1fbf0 m_SizeClass:SizeClass m_EnergyType:EnergyTypes m_MaxSpeed:float m_Acceleration:float m_Braking:float m_PivotOffset:float m_Turning:float2
+type Game.Prefabs.CarLaneData struct d00d46be9b m_NotTrackLanePrefab:Entity m_NotBusLanePrefab:Entity m_RoadTypes:RoadTypes m_MaxSize:SizeClass m_RestrictedCarTypes:CarTypes
 type Game.Prefabs.CarPrefab class f44b2fae3c
 type Game.Prefabs.CharacterElement struct 7eef654918 m_Style:Entity m_ShapeWeights:BlendWeights m_TextureWeights:BlendWeights m_OverlayWeights:BlendWeights m_MaskWeights:BlendWeights m_RestPoseClipIndex:int m_CorrectiveClipIndex:int
 type Game.Prefabs.CharacterStyle class baa14cb9ff
@@ -796,6 +797,7 @@ type Game.Tools.ObjectDefinition struct 70d6fc7b07 m_Position:float3 m_LocalPosi
 type Game.Tools.ObjectToolBaseSystem class 19f399fa2d
 type Game.Tools.ObjectToolSystem class 223ebc9674
 type Game.Tools.PlacementOverrides struct b25476e645 m_OverrideParentMesh:bool m_ParentMesh:int m_OverrideGroupIndex:bool m_GroupIndex:int m_OverrideProbability:bool m_Probability:int m_ColorVariationNumber:byte
+type Game.Tools.RouteToolSystem class 3ecf8ae05b
 type Game.Tools.SelectionToolSystem class 5e5d8a8443
 type Game.Tools.Snap enum 538a239590 ExistingGeometry=1 CellLength=2 StraightDirection=4 NetSide=8 NetArea=16 OwnerSide=32 ObjectSide=64 NetMiddle=128 Shoreline=256 NearbyGeometry=512 GuideLines=1024 ZoneGrid=2048 NetNode=4096 ObjectSurface=8192 Upright=16384 LotGrid=32768 AutoParent=65536 PrefabType=131072 ContourLines=262144 Distance=524288 ShowDistricts=1048576 ShowOverlayDistricts=2097152 ShowZones=4194304 None=0 All=uint.MaxValue
 type Game.Tools.Temp struct 2a10e93f82 burst:r:SkiRunOutlineSystem m_Original:Entity m_CurvePosition:float m_Value:int m_Cost:int m_Flags:TempFlags
