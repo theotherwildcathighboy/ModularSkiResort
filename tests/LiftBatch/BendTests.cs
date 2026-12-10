@@ -38,6 +38,7 @@ namespace LiftBatch
             Bt11TrainLimit();
             Bt12LowSpan();
             Bt12bLowSpanRule();
+            Bt12cCheckAndFitOneRule();
         }
 
         private static LiftCensus.Row Only(Program.World w, string where)
@@ -193,6 +194,38 @@ namespace LiftBatch
         /// LiftTowerPlanner.KeepTolM of it, but the hub warned at 0.1 m under the floor. "Gully Express" (fixed grip, floor 3 m) measured 2.5 m live
         /// (log: LiftLowSpan detail=25) and the hub read "chairs pass 3 m above the ground": vanilla's Unit.Height writes whole meters
         /// (installed index.js: toFixed(0)) or whole feet (x 3.28084). Oracles: the field figures and the display arithmetic, by hand.</summary>
+        /// <summary>r58 (Lift 4, r56 field test): the problem check logged "worst 2.27 m above the ground on edge 569944:1 at (-1311,
+        /// -2697)" while the fit kept the same line with "min floor margin +0.1 m; every span clear". The rule is one: the same floor,
+        /// tolerance, carrier drop and station approach on both sides (pinned here and in the sources). The inputs differ (the real HV
+        /// lanes and the terrain under each carrier vs the fit's rope model over its ground profile); which one is unverified, so the
+        /// check now logs its worst sample's inputs and the fit logs its model of the line when the check flags it.</summary>
+        private static void Bt12cCheckAndFitOneRule()
+        {
+            const string W = "bend/BT-12c check and fit, one rule";
+            LiftTowerPlanConstants dq = LiftTowerPlanConstants.For("detachable");
+            // The fit's verdict at +0.1 m (carrier 3.1 m over the high side) keeps and never warns; the check's 2.27 m warns.
+            Check(!LiftTowerPlanner.LowSpan(dq.FloorM + 0.1f, dq.FloorM) && LiftTowerPlanner.LowSpan(2.27f, dq.FloorM), W,
+                  "the logged pair: +0.1 m margin is clear, 2.27 m warns, under one rule");
+            Check(dq.ApproachFloor(dq.StationClearM) == dq.FloorM && dq.ApproachFloor(0f) == 0f, W,
+                  "the fit's station approach ends at StationClearM, where the check's station skip ends");
+            Check(Math.Abs(LiftTowerPlanner.ChordOffsetM(new float2(0f, 0f), new float2(10f, 0f), new float2(5f, 2f)) - 2f) < 1e-5f &&
+                  Math.Abs(LiftTowerPlanner.ChordOffsetM(new float2(0f, 0f), new float2(10f, 0f), new float2(5f, -2.6f)) + 2.6f) < 1e-5f &&
+                  LiftTowerPlanner.ChordOffsetM(new float2(1f, 1f), new float2(1f, 1f), new float2(5f, 5f)) == 0f, W, "the chord offset: left +, right -, a point chord 0");
+            // The words of the worst sample (an illustrative rope y and ground: the field log did not carry them).
+            string text = LiftTowerPlanner.LowSpanDetailText(2.27f, 846.00f, 828.65f, 861.22f, dq.CarrierDropM, 846.00f - dq.CarrierDropM - 2.27f,
+                                                             90f, 34f, 2.6f);
+            Check(text == "2.27 m above the ground: rope y 846.00 (lane ends 828.65 / 861.22), carrier drop " + dq.CarrierDropM.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) +
+                          ", ground " + (846.00f - dq.CarrierDropM - 2.27f).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) +
+                          ", 90 m from the start node, 34 m from the end node, 2.6 m off the node chord", W, "detail text: " + text);
+            string clr = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftClearanceSystem.cs"));
+            string fit = System.IO.File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/LiftTowerFitSystem.cs"));
+            Check(clr.Contains("LiftTowerPlanner.LowSpan(clear, c.FloorM)") && clr.Contains("< c.StationClearM)") &&
+                  clr.Contains("rope.y - c.CarrierDropM") && clr.Contains("[{DetailText(we)}]"), W,
+                  "the check uses the planner's rule, approach and drop, and logs its worst sample's inputs");
+            Check(fit.Contains("LogCheckDisagreement(head, path, before, plan, fit.Mode);") && fit.Contains("before.AppendLog(sb, head + \" (as it stands)\");"),
+                  W, "the fit logs its model of the line when the check flags it");
+        }
+
         private static void Bt12bLowSpanRule()
         {
             const string W = "bend/BT-12b low-span rule";
