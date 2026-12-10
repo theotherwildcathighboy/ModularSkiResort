@@ -38,6 +38,24 @@ namespace SkiResortMod.Systems
         /// <summary>Within this distance (m) of its lodge a claimed walker is taken into custody (the arrival intercept).</summary>
         public const float InterceptRadiusM = 60f;
 
+        /// <summary>(r86, the r85 check: the first intercept pass of the process took 9.38 ms, 7.65 ms of it not the boot route) The
+        /// intercept pass's main-thread budget in one frame (ms). Past it the pass stops before its next take and goes on in the next frame
+        /// from the same walker, in the same order (InterceptGoesOn).</summary>
+        public const double InterceptBudgetMs = 3.0;
+
+        /// <summary>(r86) The intercept goes on to its next step in this frame: always when nothing moved yet this frame (the pass moves
+        /// on), else when <paramref name="spentMs"/> plus the step's estimate still fits InterceptBudgetMs. The estimate
+        /// <paramref name="unitMs"/> is the last measured cost of that kind of take (0 for a walker that is only judged). NaN: that kind
+        /// was never measured in this process, so it counts as the whole budget and runs only first in a frame (a first take pays the
+        /// process's first-use costs: new entity archetypes, the first boot route).</summary>
+        public static bool InterceptGoesOn(bool movedThisFrame, double spentMs, double unitMs)
+        {
+            if (!movedThisFrame)
+                return true;
+            double est = unitMs >= 0.0 && !double.IsInfinity(unitMs) ? unitMs : InterceptBudgetMs;
+            return spentMs + est <= InterceptBudgetMs;
+        }
+
         /// <summary>A base station farther than this (m) from the lodge is out of reach on foot.</summary>
         public const float LiftReachM = 1500f;
 

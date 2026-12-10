@@ -72,6 +72,9 @@ namespace SkiResortMod.Systems
             m_DirtyLines.Clear();
             m_CarrierCount.Clear();
             m_LodgeLift.Clear();
+            m_PassOpen = false;   // r86: a pass under way belongs to the city being left
+            m_PassClaims.Clear();
+            m_PassRows.Clear();
             ForgetEntry();   // r62
             m_RideSeen.Clear();
             m_LateRideRefused = 0;
@@ -339,10 +342,11 @@ namespace SkiResortMod.Systems
                 LinePass();
             else if (m_Riders.Count == 0)
                 m_LineBacklog = false;
-            if (m_Frame % InterceptEvery == 0 && (m_DevDayOff & DayOffIntercept) == 0)
+            bool passFrame = m_Frame % InterceptEvery == 0;
+            if ((passFrame || m_PassOpen) && (m_DevDayOff & DayOffIntercept) == 0)   // r86: a pass under way goes on in every frame
             {
                 m_Sections.Lap(SecDay);   // r84: the intercept is its own [cost] section (the r82 check: day 11.71 ms on the first intercept)
-                Intercept();
+                Intercept(passFrame);
                 m_Sections.Lap(SecIntercept);
             }
         }
@@ -1016,72 +1020,224 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the arrival intercept
 
-        private void Intercept()
+        // r86 (the r85 check: the first intercept pass of the process took 9.38 ms, of it 1.73 ms the boot route; later passes 0.1-2.1 ms,
+        // a reload's first pass no spike). The pass runs under a frame budget (SkiLiftDayRules.InterceptBudgetMs, InterceptGoesOn): before
+        // each take it checks the frame's time and the last measured cost of that kind of take, and past the budget it stops and goes on
+        // in the next frame from the same walker. The walkers are the pass's snapshot (the claimed citizens and the outing rows at its
+        // start), in the same order as one frame took them; each is judged by the same rules when its turn comes. A new pass starts only
+        // when the last one ended. The take itself writes less: Board moves a walker in two archetype changes, not nine.
+        private readonly List<Entity> m_PassClaims = new List<Entity>(256);
+        private readonly List<OutingMeetingRow> m_PassRows = new List<OutingMeetingRow>(64);
+        private int m_PassNextClaim, m_PassNextRow, m_PassTaken, m_PassOutingsBefore, m_PassFrames;
+        private bool m_PassOpen, m_PassClaimsLogged;
+
+        // the last measured take of each kind (NaN: none yet). Kept across loads: the system lives as long as the process, and so do the
+        // entity archetypes a first take makes (the r85 reloads showed no first-pass spike)
+        private double m_SoloTakeMs = double.NaN, m_GroupTakeMs = double.NaN;
+
+        /// <summary>The arrival intercept: at a pass frame (every InterceptEvery) a new pass starts when none is under way; in any frame the
+        /// pass under way goes on (r86).</summary>
+        private void Intercept(bool passFrame)
         {
             if (m_Time == null)
                 return;
             uint now = m_Simulation.frameIndex;
-            OutingTick(now);   // r69: the outing day measure rolls and the release watch runs at any hour (SkiRiderSystem.Outings.cs)
+            if (passFrame)
+                OutingTick(now);   // r69: the outing day measure rolls and the release watch runs at any hour (SkiRiderSystem.Outings.cs)
             if (m_SkiDays == null || m_BaseLoop.Count == 0)
+            {
+                m_PassOpen = false;
                 return;
+            }
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             bool hours = hour >= SkiDayRules.ClaimStartHour && hour < SkiDayRules.NightCloseHour;
             if (!hours)
+            {
+                m_PassOpen = false;   // the rest of a pass under way waits for no one after the hours
                 return;
+            }
+            if (!m_PassOpen && (!passFrame || !BeginInterceptPass(now)))
+                return;
+            RunInterceptPass(now);
+        }
+
+        /// <summary>(r86) The pass's start: the claimed citizens and the outing rows heading to our lodges as they are now (the snapshot the
+        /// pass works through), the per-pass memos cleared. False when nobody is claimed and no outing heads here.</summary>
+        private bool BeginInterceptPass(uint now)
+        {
             if (!m_Claimed.IsCreated)
                 m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
             bool claims = m_SkiDays.CopyClaimedCitizens(m_Claimed) > 0;
             bool outings = OutingScanDue();   // r69: any sightseeing outing on its way to one of our lodges (a cheap query check)
             if (!claims && !outings)
-                return;
+                return false;
             NoteDayWarmAtIntercept();   // r84: was the call tree compiled (SkiRiderSystem.DayWarm.cs)
-            EntityManager em = EntityManager;
             m_LodgeLift.Clear();
             m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)
             m_OutingPriceMemo.Clear();
             BeginEntryPass();   // r62
             m_GroupPass.Clear();
             m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;   // r69: read once per pass (ClassifyGroup's outing members)
-            int taken = 0;
+            m_PassClaims.Clear();
             if (claims)
-            {
                 using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
-                {
                     foreach (Entity citizen in citizens)
+                        m_PassClaims.Add(citizen);
+            m_PassRows.Clear();
+            if (outings)
+            {
+                NativeList<OutingMeetingRow> heading = OutingSnap.Heading;
+                for (int k = 0; k < heading.Length; k++)
+                    m_PassRows.Add(heading[k]);
+            }
+            m_PassNextClaim = m_PassNextRow = m_PassTaken = m_PassFrames = 0;
+            m_PassOutingsBefore = m_OutingIntercepted;
+            m_PassClaimsLogged = false;
+            m_PassOpen = true;
+            return true;
+        }
+
+        /// <summary>(r86) The last measured cost of a take of that kind (ms; NaN: never measured in this process).</summary>
+        private double TakeEstimate(bool group) => group ? m_GroupTakeMs : m_SoloTakeMs;
+
+        /// <summary>(r86) A take's cost, kept for the next estimate of its kind and summed into the frame's [cost] probe.</summary>
+        private void NoteTake(bool group, double ms)
+        {
+            if (group)
+            {
+                m_GroupTakeMs = ms;
+                SkiWaitProbe.InterceptGroups++;
+                SkiWaitProbe.InterceptGroupMs += ms;
+                SkiWaitProbe.InterceptGroupMaxMs = Math.Max(SkiWaitProbe.InterceptGroupMaxMs, ms);
+            }
+            else
+            {
+                m_SoloTakeMs = ms;
+                SkiWaitProbe.InterceptSolos++;
+                SkiWaitProbe.InterceptSoloMs += ms;
+                SkiWaitProbe.InterceptSoloMaxMs = Math.Max(SkiWaitProbe.InterceptSoloMaxMs, ms);
+            }
+        }
+
+        /// <summary>(r86) The pass under way in this frame: the claimed walkers from the cursor on, then the outing rows, until the end or
+        /// the frame's budget (SkiLiftDayRules.InterceptGoesOn; the frame's first step always runs).</summary>
+        private void RunInterceptPass(uint now)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool moved = false;
+            m_PassFrames++;
+            EntityManager em = EntityManager;
+            int taken = m_PassTaken;
+            try
+            {
+                while (m_PassNextClaim < m_PassClaims.Count)
+                {
+                    if (taken >= InterceptCap)
                     {
-                        if (taken >= InterceptCap)
-                            break;
-                        if (!em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct) || !em.TryGetComponent(citizen, out Leisure leisure))
-                            continue;
-                        Entity creature = ct.m_CurrentTransport;
-                        if (!Live(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) || !em.HasComponent<HumanCurrentLane>(creature) ||
-                            em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
-                            !em.TryGetComponent(creature, out Target target) || m_Riders.ContainsKey(creature))
-                            continue;
-                        if (m_GroupGuard && InWalkingGroup(em, creature))
+                        m_PassNextClaim = m_PassClaims.Count;   // the next pass (a burst of arrivals spreads over passes)
+                        break;
+                    }
+                    if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), 0.0))
+                    {
+                        CarryPass();
+                        return;
+                    }
+                    Entity citizen = m_PassClaims[m_PassNextClaim];
+                    SkiWaitProbe.InterceptCandidates++;
+                    if (!em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct) || !em.TryGetComponent(citizen, out Leisure leisure))
+                    {
+                        m_PassNextClaim++;
+                        moved = true;
+                        continue;
+                    }
+                    Entity creature = ct.m_CurrentTransport;
+                    if (!Live(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) || !em.HasComponent<HumanCurrentLane>(creature) ||
+                        em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
+                        !em.TryGetComponent(creature, out Target target) || m_Riders.ContainsKey(creature))
+                    {
+                        m_PassNextClaim++;
+                        moved = true;
+                        continue;
+                    }
+                    if (m_GroupGuard && InWalkingGroup(em, creature))
+                    {
+                        if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), TakeEstimate(true)))
                         {
-                            // T335: a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
-                            // lodge as vanilla does (custody never holds a group member, SkiRiderSystem.Group.cs)
-                            InterceptGroup(creature, target.m_Target, now, ref taken);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
-                            continue;
+                            CarryPass();
+                            return;
                         }
-                        Entity lodge = target.m_Target;
-                        if (lodge == Entity.Null || lodge != leisure.m_TargetAgent || !Live(lodge) || !em.HasComponent<Transform>(lodge))
-                            continue;
-                        float3 at = em.GetComponentData<Transform>(creature).m_Position;
-                        float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
-                        float toLodge = math.distance(at.xz, lodgePos.xz);
-                        if (toLodge > SkiLiftDayRules.InterceptRadiusM)
-                            continue;
-                        if (TakeSolo(creature, citizen, lodge, at, toLodge, DayDeadline(leisure.m_LastPossibleFrame), false, now) == OutingSkip.None)
-                            taken++;
+                        // T335: a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
+                        // lodge as vanilla does (custody never holds a group member, SkiRiderSystem.Group.cs)
+                        long g0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        int before = taken;
+                        m_PassNextClaim++;
+                        moved = true;
+                        InterceptGroup(creature, target.m_Target, now, ref taken);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
+                        if (taken > before)
+                            NoteTake(true, SkiWaitProbe.Ms(g0));
+                        continue;
+                    }
+                    Entity lodge = target.m_Target;
+                    if (lodge == Entity.Null || lodge != leisure.m_TargetAgent || !Live(lodge) || !em.HasComponent<Transform>(lodge))
+                    {
+                        m_PassNextClaim++;
+                        moved = true;
+                        continue;
+                    }
+                    float3 at = em.GetComponentData<Transform>(creature).m_Position;
+                    float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
+                    float toLodge = math.distance(at.xz, lodgePos.xz);
+                    if (toLodge > SkiLiftDayRules.InterceptRadiusM)
+                    {
+                        m_PassNextClaim++;
+                        moved = true;
+                        continue;
+                    }
+                    if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), TakeEstimate(false)))
+                    {
+                        CarryPass();
+                        return;
+                    }
+                    long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    m_PassNextClaim++;
+                    moved = true;
+                    if (TakeSolo(creature, citizen, lodge, at, toLodge, DayDeadline(leisure.m_LastPossibleFrame), false, now) == OutingSkip.None)
+                    {
+                        taken++;
+                        NoteTake(false, SkiWaitProbe.Ms(s0));
                     }
                 }
-                if (taken > 0 && m_Intercepted == taken)
-                    Mod.Log.Info($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass) at frame {now}");
+                if (!m_PassClaimsLogged)
+                {
+                    m_PassClaimsLogged = true;
+                    if (taken > 0 && m_Intercepted == taken)
+                        Mod.Log.Info($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass, over {m_PassFrames} frame(s)) at frame {now}");
+                }
+                if (m_PassNextRow < m_PassRows.Count && !OutingScan(now, ref taken, t0, ref moved))
+                {
+                    CarryPass();
+                    return;
+                }
+                EndPass(now);
             }
-            if (outings)
-                OutingScan(now, ref taken);   // r69: sightseeing tourists at their lodge door (SkiRiderSystem.Outings.cs)
+            finally
+            {
+                m_PassTaken = taken;
+            }
+        }
+
+        /// <summary>(r86) The frame's budget is spent: the pass goes on in the next frame.</summary>
+        private void CarryPass()
+        {
+            SkiWaitProbe.InterceptCarried = 1;
+        }
+
+        /// <summary>(r86) The pass ended: the first outing line (as OutingScan wrote it before r86, with the frames the pass took).</summary>
+        private void EndPass(uint now)
+        {
+            m_PassOpen = false;
+            if (m_PassOutingsBefore == 0 && m_OutingIntercepted > 0)
+                Mod.Log.Info($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass, over {m_PassFrames} frame(s)) at frame {now}");
         }
 
         /// <summary>The solo intercept of a walker <paramref name="toLodge"/> meters from its lodge (inside InterceptRadiusM): to the lodge's

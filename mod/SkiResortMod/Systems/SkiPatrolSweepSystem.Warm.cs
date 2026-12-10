@@ -42,6 +42,7 @@ namespace SkiResortMod.Systems
         protected override void OnGamePreload(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
+            SkipUnloadedSweep();   // r86: an unfinished sweep of the save being left writes one "skipped" line (never throws)
             if (mode != GameMode.Game)
                 return;
             try

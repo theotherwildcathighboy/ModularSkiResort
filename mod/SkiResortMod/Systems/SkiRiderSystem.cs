@@ -227,6 +227,7 @@ namespace SkiResortMod.Systems
         private int m_ChairRev = int.MinValue, m_TramRev = int.MinValue, m_Frame;
         private AdoptWait m_AdoptWait;   // T350: the adoption wait restarts on every load (m_Frame runs for the whole session)
         private ComponentTypeSet m_Grounded;
+        private ComponentTypeSet m_SeatSet;   // r86: Board's seat components and update tags, added in one change
         private readonly double[] m_Cost = new double[CostSamples];
         // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
         private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6, SecIntercept = 7;
@@ -270,6 +271,12 @@ namespace SkiResortMod.Systems
             {
                 ComponentType.ReadWrite<Moving>(), ComponentType.ReadWrite<TransformFrame>(),
                 ComponentType.ReadWrite<HumanNavigation>(), ComponentType.ReadWrite<HumanCurrentLane>(),
+            });
+            // r86: Board's seat set in one archetype change (Board)
+            m_SeatSet = new ComponentTypeSet(new[]
+            {
+                ComponentType.ReadWrite<CurrentVehicle>(), ComponentType.ReadWrite<Relative>(), ComponentType.ReadWrite<RidePassengerAnimation>(),
+                ComponentType.ReadWrite<Updated>(), ComponentType.ReadWrite<BatchesUpdated>(),
             });
             Mod.Log.Info($"{nameof(SkiRiderSystem)} created");
         }
@@ -1364,15 +1371,20 @@ namespace SkiResortMod.Systems
             res.m_Timer = 0;
             em.SetComponentData(c, res);
             LeaveWalkPlace(c);
-            Set(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
-            Set(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
-            Set(c, new RidePassengerAnimation { m_Activity = (byte)activity });
-            em.RemoveComponent<Moving>(c);
-            em.RemoveComponent<TransformFrame>(c);
-            em.RemoveComponent<HumanNavigation>(c);
-            em.RemoveComponent<HumanCurrentLane>(c);
-            em.AddComponent<Updated>(c);
-            em.AddComponent<BatchesUpdated>(c);
+            // r86 (the r85 check: the first intercept pass of the process 9.38 ms, of it 7.65 ms outside the boot route; a reload's first
+            // pass no spike): one archetype change per type set, not nine one-type changes (3 adds, 4 removes, 2 tags). Each change moves
+            // the walker to another archetype, and an archetype the process never made before is created then and matched against every
+            // entity query of the world (Unity.Entities), so the first boardings paid for up to nine new archetypes each. The end state is
+            // the same: the grounded locomotion set off (m_Grounded), the seat set on (m_SeatSet: the three seat components and the two
+            // update tags), then the seat values.
+            long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            em.RemoveComponent(c, m_Grounded);
+            em.AddComponent(c, m_SeatSet);
+            em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));
+            em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
+            em.SetComponentData(c, new RidePassengerAnimation { m_Activity = (byte)activity });
+            SkiWaitProbe.Boards++;
+            SkiWaitProbe.BoardMs += SkiWaitProbe.Ms(b0);
             if (r.Citizen != Entity.Null && em.Exists(r.Citizen) && !em.HasComponent<EngagedInActivity>(r.Citizen))
                 em.AddComponent<EngagedInActivity>(r.Citizen);
             r.Vehicle = vehicle;
