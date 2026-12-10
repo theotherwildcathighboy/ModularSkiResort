@@ -88,6 +88,17 @@
 //            and skipped when PredictedLate.
 //   r75      (r73 nights 1-2: "car kept" callers 1.4-1.6 km away walked and came late or were Lost) a car counts for the plan only
 //            when parked within CarNearHomeM of the home (CarCounts): TripNeededSystem.cs:1169-1188 starts the car trip at its parked lane.
+//   r79      (r77 night 4, the season end: the call planned 6 trails, the snow went bare, the hill closed at 13:47; the summary said "1 of 6
+//            swept (0 closed since the call)" and sent a Partial chirp; two "car kept" callers with the car 28 m and 77 m from home walked)
+//            closed    a trail counts as open only while the carrier lists it, its snow holds it open and its hill is open (TrailOpenNow);
+//                      at the summary an unswept trail that is not open counts as closed since the call (SummaryState). A hill that closed
+//                      since the call (LiftClosedRule's published state) ends the day's sweep: patrollers in line leave, those on their
+//                      way stand down, no further send, and no chirp (SweepFlagAfter).
+//            mode      a kept car adds the car's methods, but vanilla's pathfinder picks the cheapest path by the citizen's weights (time,
+//                      money from the household's consumption, comfort: CitizenUtils.cs:81-89) and a full lot offers no space
+//                      (PathUtils.cs:1204), so a car near home does not decide the mode. The caller's own path (its creature's PathElement
+//                      buffer at the departure) does: PathDrives. A caller planned with a car whose path holds no car or parking lane is
+//                      planned again on foot (CallerTripHours without the car) and replaced at once when that plan is late.
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -782,6 +793,34 @@ namespace SkiResortMod.Systems
         /// most CarNearHomeM from its home. A bad distance does not count.</summary>
         public static bool CarCounts(bool parked, float carFromHomeM) =>
             parked && carFromHomeM >= 0f && carFromHomeM <= CarNearHomeM;
+
+        // ================================================================ r79: closed since the call, the caller's real mode
+
+        /// <summary>(r79) A trail the sweep counts as open now: the carrier lists it at its top (<paramref name="listedAtTop"/>: the player's
+        /// Close and a hazard, HazardRules.TakesSkiers), its snow holds it open (<paramref name="snowOpen"/>: SkiTrail TrailRules.FlagOpen, the
+        /// bit the trail signs read, TrailSignRules.ShowsClosed; a run with no SkiTrail: true) and its hill is open (<paramref name="hillOpen"/>:
+        /// LiftClosedRule's published state, no counted run for one game hour).</summary>
+        public static bool TrailOpenNow(bool listedAtTop, bool snowOpen, bool hillOpen) => listedAtTop && snowOpen && hillOpen;
+
+        /// <summary>(r79) A trail's state at the summary: an unswept or claimed trail that is not open now (TrailOpenNow) closed since the
+        /// call. A swept or closed one stays.</summary>
+        public static PatrolTrailState SummaryState(PatrolTrailState state, bool openNow) =>
+            (state == PatrolTrailState.Unswept || state == PatrolTrailState.Claimed) && !openNow ? PatrolTrailState.Closed : state;
+
+        /// <summary>(r79) The ledger's sweep flag (0 = no chirp, SkiChirpRules.SweepFlag's numbers: 1 every open trail swept, 2 some not):
+        /// none when the hill closed since the call (r77 night 4: a Partial chirp on a day with no open run; an all-clear for a closed hill
+        /// reads wrong too), else the count's. Mirrors SkiChirpRules.SweepFlag, which this pure file cannot reference.</summary>
+        public static int SweepFlagAfter(int swept, int open, bool hillClosedSinceCall) =>
+            hillClosedSinceCall || swept <= 0 || open <= 0 ? 0 : swept >= open ? 1 : 2;
+
+        /// <summary>(r79) The caller's own path drives: one of its elements is a car lane or a parking lane (<paramref name="carOrParking"/>
+        /// elements of <paramref name="elements"/>). A walk or transit path holds pedestrian, connection and route elements only; a taxi
+        /// counts as driving (as fast as the car). Null while the path is not known yet (no element).</summary>
+        public static bool? PathDrives(int elements, int carOrParking) => elements <= 0 ? (bool?)null : carOrParking > 0;
+
+        /// <summary>(r79) A caller planned with a car (<paramref name="plannedWithCar"/>: CarCounts at the pick, not planned on foot) whose
+        /// own path does not drive (PathDrives false) is planned again on foot.</summary>
+        public static bool ReplanOnFoot(bool plannedWithCar, bool? pathDrives) => plannedWithCar && pathDrives == false;
 
         /// <summary>(r71) The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample
         /// (the allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>

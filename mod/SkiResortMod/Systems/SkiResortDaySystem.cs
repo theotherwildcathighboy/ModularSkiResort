@@ -410,7 +410,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="open"/> open trails swept (a chirp: "All clear" when every open trail was swept, else the partial sweep one when
         /// any was, r42; r57: the final count alone, also with a patroller still out at the hard end). No event without an open trail. Fields only.
         /// r70 (contract 97): <paramref name="calledIn"/> = the patrol staff called in from home for it (the event's Extra, the hub tooltip).</summary>
-        internal void NotePatrolSweep(Entity sign, int swept, int open, int calledIn = 0)
+        internal void NotePatrolSweep(Entity sign, int swept, int open, int calledIn = 0, int flag = -1)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || sign == Entity.Null || open <= 0)
                 return;
@@ -424,8 +424,9 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L, SkiChirpRules.SweepFlag(swept, open),
-                         Math.Max(0, calledIn));
+                // r79: the sweep's own flag (PatrolSweepRules.SweepFlagAfter: none when its hill closed since the call), else the count's
+                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L,
+                         flag >= 0 ? flag : SkiChirpRules.SweepFlag(swept, open), Math.Max(0, calledIn));
             }
             catch (Exception e)
             {
