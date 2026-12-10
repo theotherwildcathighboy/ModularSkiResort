@@ -868,3 +868,10 @@ What worked and what did not:
   Not always: on 2026-12-02 (1.7.0f1) the SDK switch froze the game for about 2 minutes, loaded the new mod set live and kept
   running. Treat that run as tainted (code mods load once per run) and restart; `start-game.ps1 -Playset` does this for you.
   Plan for a restart after each playset switch.
+
+## Crash dumps (ProcDump)
+
+ProcDump (Sysinternals) is at `..\tools\procdump\procdump64.exe` beside the repo (outside it, not tracked). For a bridge session,
+start it once the game is READY, in the background: `procdump64 -accepteula -mp -e <Cities2 PID> <dump dir>`. It writes a minidump
+with full memory only on an unhandled exception (`-e`). Point the dump dir at the session's field folder `logs\`. A dump is large
+(several GB): keep it out of git and delete it after the triage. Origin: r56 had a native 0xC0000005 crash with no stack and no dump.
