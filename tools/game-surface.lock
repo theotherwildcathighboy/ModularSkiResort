@@ -622,6 +622,7 @@ type Game.Rendering.RenderingUtils class 0710ee7669
 type Game.Rendering.RouteBufferSystem class 0610c4b152
 type Game.Rendering.RouteRenderSystem class 09cafeaf5a
 type Game.Rendering.Skeleton struct a66af6d7f6 burst:w:BullwheelBoneSystem,TrainBoneSystem m_BufferAllocation:NativeHeapBlock m_BoneOffset:int m_LayerOffset:int m_CurrentUpdated:bool m_HistoryUpdated:bool m_RequireHistory:bool
+type Game.Rendering.TerrainMaterialSystem class 2b9fe03650
 type Game.Rendering.UndergroundPass class 2eaa51639c
 type Game.Rendering.UndergroundViewSystem class ef72630ff5
 type Game.Rendering.Viewer class 61c2e21eb0
