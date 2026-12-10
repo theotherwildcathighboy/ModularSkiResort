@@ -256,6 +256,27 @@ namespace SkiResortMod.Systems
         /// <summary>A route is planned again after this many simulation frames (1.5 game hours), or when the lift list changes.</summary>
         public const uint RouteKeepFrames = 16384;
 
+        /// <summary>r78 (the r77 check: `Riders [cost]` spikes of 13.8 ms at the first intercept after a load and 19.4 ms at the season-end
+        /// lift closing, each with "no boot walk" route lines of the same frame): route builds per simulation frame. A lift-list change
+        /// (LiftsRevision) or the first intercept asks for every lodge / base pair at once; each build collects obstacles and roads, waits
+        /// for the water surface and runs the detour search. Past the budget the ask gets no route this frame (RouteAsk.Later): the rider
+        /// takes the hidden walk, as any pair without a route does, and a later ask builds it.</summary>
+        public const int RouteBuildsPerFrame = 1;
+
+        /// <summary>r78: what RouteOf does with an ask. Fresh: the kept route. Build: build it now. Stale: the kept route although its
+        /// RouteKeepFrames ran out (the budget is spent; only its age is stale, the lift list is the same). Later: no route this frame.
+        /// <paramref name="force"/>: the load's walker adoption (once per walker; a refusal would cut its walk short).</summary>
+        public enum RouteAsk : byte { Fresh = 0, Build = 1, Stale = 2, Later = 3 }
+
+        public static RouteAsk AskRoute(bool kept, bool sameLifts, bool young, int builtThisFrame, bool force)
+        {
+            if (kept && sameLifts && young)
+                return RouteAsk.Fresh;
+            if (force || builtThisFrame < RouteBuildsPerFrame)
+                return RouteAsk.Build;
+            return kept && sameLifts ? RouteAsk.Stale : RouteAsk.Later;
+        }
+
         /// <summary>Lanes across the route (m): family members walk side by side, solo walkers spread by their hash.</summary>
         public static readonly float[] LaneOffsetsM = { 0f, 0.7f, -0.7f, 1.4f, -1.4f };
 
