@@ -77,6 +77,15 @@
 //                      the staff on duty at any hour are at most that share of the carrier's staff; an evening shift moves them in time,
 //                      it does not add any (LiftBatch PS-SHIFT). The roster takes on-duty staff at each pick's send as well (the late
 //                      roster: an evening-shift worker at work then goes instead of a pick from home).
+//   r71      (r68 night A: nine callers 1.4-1.7 km from the target, "mode at home, walk", out about 5 h on a 2.60 h allowance, none at a
+//            lift; one was farther from the target after 1.3 h) a walk in game time is slow: the vanilla walk is 6 km/h (HumanPrefab.cs:14,
+//            :43), 1/60 s of movement a frame (HumanMoveSystem.cs:343 timeStep 4/15 s per 16-frame update, :767) and 10,923 frames a game
+//            hour (TimeSystem.cs:18), so 304 m a game hour; 1.5 km is 5 game hours in a straight line. A trip from home goes by car only when
+//            the caller keeps one (TripNeededSystem.cs:1128 pedestrian / taxi / transit, :1169 the car with a CarKeeper), and vanilla's
+//            reservation gives one only from a free household car (CitizenBehaviorSystem.cs:89-110, HouseholdBehaviorSystem.cs:490-506):
+//            "car asked" on every [patroller] line said nothing about a car. The allowance is the guests' measured trips (mostly car and
+//            bus) and stays the area's call; a caller is planned with CallerTripHours, ranked by CallerRank, called by its own NeedHourOf,
+//            and skipped when PredictedLate.
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -727,6 +736,62 @@ namespace SkiResortMod.Systems
                 return false;
             uint rest = Frames(allowanceHours * (leftM / (double)homeM));
             return SkiLiftDayRules.AtOrAfter(now + rest + moveFrames, lastBoard);
+        }
+
+        // ================================================================ the caller's own trip (r71)
+
+        /// <summary>(r71) A walk's route against the straight home-to-target distance: an assumption, not measured on a road graph. The
+        /// r68 / r66 arrivals on foot read 1.43 (306 m in 1.16 h) and 1.49 (810 m on foot and transit in 3.97 h) from the straight distance
+        /// less InterceptRadiusM at 304 m a game hour; city road nets run about 1.2-1.4.</summary>
+        public const double WalkDetour = 1.4;
+
+        /// <summary>(r71) A called-in trip without a car (h): on foot along WalkDetour x the straight distance (less the intercept radius:
+        /// the take is within it) at the vanilla walk, 304 m a game hour (WalkHours: HumanPrefab.cs:14 + :43, 6 km/h = 1.67 m/s;
+        /// HumanMoveSystem.cs:343 + :767, 4/15 s of movement per 16-frame update = 1/60 s a frame; TimeSystem.cs:18, 262,144 frames a day,
+        /// so 182 s of movement a game hour; 1.7.0f1). Transit is not modeled: r68 carless trips with transit legs took about as long as
+        /// the walk (810 m 3.97 h, 1,609 m 5.01 h). NaN for a bad distance.</summary>
+        public static double CarlessTripHours(float homeM)
+        {
+            if (!(homeM >= 0f) || float.IsInfinity(homeM))
+                return double.NaN;
+            float path = (float)(Math.Max(0f, homeM - SkiLiftDayRules.InterceptRadiusM) * WalkDetour);
+            return WalkHours(path);
+        }
+
+        /// <summary>(r71) The trip a called-in caller is planned with (h): with a car (its household has a free car for vanilla's reservation,
+        /// or it keeps one) the day's measured allowance (<paramref name="allowanceHours"/>, TripAllowance: the guests' trips, mostly by car
+        /// and bus); without, the longer of the allowance and the walk (CarlessTripHours). r68 night A: nine carless callers 1.4-1.7 km away
+        /// were sent with 2.60 h, walked about 5 h and never reached a lift. NaN distance: the allowance.</summary>
+        public static double CallerTripHours(bool hasCar, float homeM, double allowanceHours)
+        {
+            double walk = CarlessTripHours(homeM);
+            return hasCar || double.IsNaN(walk) ? allowanceHours : Math.Max(allowanceHours, walk);
+        }
+
+        /// <summary>(r71) The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample
+        /// (the allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>
+        public static bool PlannedOnFoot(bool hasCar, float homeM, double allowanceHours) =>
+            !hasCar && CarlessTripHours(homeM) > allowanceHours;
+
+        /// <summary>(r71) A caller predicted late: sent at <paramref name="earliestSendHour"/> (the roster, or now) with its own trip
+        /// (<paramref name="tripHours"/>, CallerTripHours), it would stand in line only after the plan's ready time (NeedHourOf: LastBoard
+        /// less ReadySlackHours, the move and the trip). Such a caller is not picked. False for a bad input.</summary>
+        public static bool PredictedLate(double earliestSendHour, double lastBoardHour, float walkM, double tripHours)
+        {
+            double need = NeedHourOf(lastBoardHour, walkM, tripHours);
+            return !double.IsNaN(need) && !double.IsNaN(earliestSendHour) && need < earliestSendHour - 1e-9;
+        }
+
+        /// <summary>(r71) A called-in candidate's rank (lower first): its planned trip in whole minutes (CallerTripHours), then its home's
+        /// straight distance (m). Callers with a car and callers near enough to walk within the allowance tie on the allowance and go nearest
+        /// first (r54's HomeRank); a long walk ranks after them. A bad trip or distance ranks last.</summary>
+        public static uint CallerRank(double tripHours, float homeM)
+        {
+            if (!(tripHours >= 0.0) || double.IsInfinity(tripHours) || !(homeM >= 0f) || float.IsInfinity(homeM))
+                return uint.MaxValue;
+            uint minutes = (uint)Math.Min(4095.0, Math.Round(tripHours * 60.0));
+            uint meters = (uint)Math.Min(1048575.0, Math.Round(homeM));
+            return (minutes << 20) | meters;
         }
 
         /// <summary>(r57) A replacement sent now with a trip of <paramref name="tripHours"/> and the move to the line still stands in line

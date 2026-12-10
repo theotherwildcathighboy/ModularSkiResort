@@ -4,10 +4,13 @@
 //   reproduces "5 of 6, Lift 4's 4th patroller found all 4 trails claimed"; r71 sweeps 6 of 6), night B's order, every arrival order of
 //   that night, a patroller that never comes, and seeded random hills against r67's rule.
 // - PS-DESCENT a patroller that finds every trail at its top claimed descends toward a lift whose top has a trail left for nobody.
+// - PS-CALLER the caller's own trip (CarlessTripHours, CallerTripHours, PlannedOnFoot, PredictedLate, CallerRank) and the walk model
+//   against the logged arrivals on foot; PS-R68A night A replayed at its 14:45 roster.
 
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
 using R = SkiResortMod.Systems.PatrolSweepRules;
 
@@ -30,6 +33,135 @@ namespace LiftBatch
             HandOutRandom();
             Descent();
             HandOutSource();
+            CallerUnit();
+            CallerCalibration();
+            NightA();
+            CallerSource();
+        }
+
+        // ---------------------------------------------------------------- PS-CALLER (r71 item 2)
+        private static void CallerUnit()
+        {
+            // the vanilla walk in game time: 6 km/h (HumanPrefab.cs:14, :43), 1/60 s a frame, 262,144 frames a day -> about 304 m a game hour
+            double perHour = 1.0 / R.WalkHours(1000f) * 1000.0;
+            Check(Math.Abs(perHour - 304.0) < 1.0, "PS-CALLER", $"the walk is 304 m a game hour (got {perHour:0.0})");
+            double w = R.CarlessTripHours(1450f);
+            double expect = (1450.0 - SkiLiftDayRules.InterceptRadiusM) * R.WalkDetour / perHour;
+            Check(Math.Abs(w - expect) < 0.01 && w > 6.0, "PS-CALLER", $"1,450 m on foot: {w:0.00} h (detour {R.WalkDetour}, less the intercept radius)");
+            Check(R.CarlessTripHours(30f) == 0.0 && double.IsNaN(R.CarlessTripHours(float.NaN)) && double.IsNaN(R.CarlessTripHours(-1f)),
+                  "PS-CALLER", "inside the intercept radius: 0 h; a bad distance: NaN");
+            Check(R.CallerTripHours(true, 1450f, 2.6) == 2.6 && Math.Abs(R.CallerTripHours(false, 1450f, 2.6) - w) < 1e-9 &&
+                  R.CallerTripHours(false, 300f, 2.6) == 2.6 && R.CallerTripHours(false, float.NaN, 2.6) == 2.6, "PS-CALLER",
+                  "with a car: the allowance; without: the longer of the allowance and the walk; a bad distance: the allowance");
+            Check(R.PlannedOnFoot(false, 1450f, 2.6) && !R.PlannedOnFoot(true, 1450f, 2.6) && !R.PlannedOnFoot(false, 300f, 2.6), "PS-CALLER",
+                  "planned on foot only without a car and with a walk past the allowance");
+            // Lift 4 on night A: LastBoard 22:40, a 1,173 m move to the line, the roster at 14:45
+            double lb = 22.0 + 40.0 / 60.0, roster = 14.75;
+            double need = R.NeedHourOf(lb, 1173f, w);
+            Check(R.PredictedLate(roster, lb, 1173f, w) && need < roster, "PS-CALLER",
+                  $"a 1,450 m walker for Lift 4: it would have to leave at {need:0.00} h, before the 14:45 roster: predicted late");
+            Check(!R.PredictedLate(roster, lb, 1173f, 2.6) && !R.PredictedLate(double.NaN, lb, 1173f, w) && !R.PredictedLate(roster, lb, float.NaN, w),
+                  "PS-CALLER", "a car caller at the allowance is not late; a bad input never reads late");
+            Check(!R.PredictedLate(R.NeedHourOf(lb, 1173f, w), lb, 1173f, w) && R.PredictedLate(R.NeedHourOf(lb, 1173f, w) + 0.01, lb, 1173f, w),
+                  "PS-CALLER", "sent exactly at its need hour it is in time; a little later it is not");
+            uint carNear = R.CallerRank(2.6, 300f), carFar = R.CallerRank(2.6, 1800f), footFar = R.CallerRank(w, 1450f), footNear = R.CallerRank(2.6, 250f);
+            Check(footNear < carNear && carNear < carFar && carFar < footFar && R.CallerRank(double.NaN, 10f) == uint.MaxValue &&
+                  R.CallerRank(2.6, float.NaN) == uint.MaxValue, "PS-CALLER",
+                  "rank: the allowance's callers (a car, or a walk within it) nearest first, a long walk after them, a bad value last");
+        }
+
+        /// <summary>The walk model against r66 / r68's arrivals on foot (the [patroller] lines: home to target, trip, modes).</summary>
+        private static void CallerCalibration()
+        {
+            // pure walks that arrived: r68 night 1 citizen 210555 306 m in 1.16 h; night B citizen 531337 134 m in 0.38 h
+            double a = R.CarlessTripHours(306f) / 1.16, b = R.CarlessTripHours(134f) / 0.38;
+            Check(a > 0.8 && a < 1.2 && b > 0.8 && b < 1.2, "PS-CALLER",
+                  $"the walk model against the walks that arrived: {a:0.00} and {b:0.00} of the trip taken");
+            // r68 night A's eight walkers: out 2.15-5.35 h and never at the target; the model's walk is longer than every one of their times out
+            var walkers = new (float m, double outH)[] { (1729f, 3.10), (1612f, 4.99), (1522f, 5.01), (1622f, 5.02), (1450f, 5.04), (1607f, 5.05),
+                                                         (1684f, 5.33), (1433f, 5.35) };
+            int consistent = 0;
+            foreach (var x in walkers)
+                if (R.CarlessTripHours(x.m) > x.outH)
+                    consistent++;
+            Check(consistent == walkers.Length, "PS-CALLER",
+                  $"r68 night A: the model's walk outlasts the time out of all {walkers.Length} walkers who never arrived ({consistent})");
+            Report.Add($"PS-CALLER walk model ({R.WalkDetour} x straight, 304 m a game hour): 306 m {R.CarlessTripHours(306f):0.00} h (took 1.16), 134 m " +
+                       $"{R.CarlessTripHours(134f):0.00} h (took 0.38), 810 m {R.CarlessTripHours(810f):0.00} h (walk + transit took 3.97), 1,609 m " +
+                       $"{R.CarlessTripHours(1609f):0.00} h (walk, transit, bike took 5.01); night A's 1,433-1,729 m walkers " +
+                       $"{R.CarlessTripHours(1433f):0.00}-{R.CarlessTripHours(1729f):0.00} h (out 3.10-5.35 h, none arrived)");
+        }
+
+        /// <summary>r68 night A replayed at the roster (14:45, allowance 2.60 h): the lifts and the callers the logs name.</summary>
+        private static void NightA()
+        {
+            double roster = 14.75, allow = 2.6;
+            // lift: LastBoard (h), move to the line (m)
+            var lifts = new Dictionary<string, (double lb, float move)>
+            {
+                ["Lift 4"] = (22.0 + 40.0 / 60.0, 1173f), ["First Time"] = (23.0 + 2.0 / 60.0, 49f), ["192706"] = (22.0 + 16.0 / 60.0, 152f),
+            };
+            // the callers: lift, home to target (m), a car (only 532657's trip showed one), when r57 sent it, what happened
+            var callers = new (string lift, float m, bool car, double sent, bool arrivedInTime)[]
+            {
+                ("192706", 1729f, false, 17.0 + 43.0 / 60.0, false), ("Lift 4", 1612f, false, 17.0 + 40.0 / 60.0, false),
+                ("Lift 4", 1522f, false, 17.0 + 40.0 / 60.0, false), ("Lift 4", 1622f, false, 17.0 + 39.0 / 60.0, false),
+                ("Lift 4", 1450f, false, 17.0 + 38.0 / 60.0, false), ("Lift 4", 1607f, false, 17.0 + 37.0 / 60.0, false),
+                ("First Time", 1684f, false, 17.0 + 42.0 / 60.0, false), ("First Time", 1433f, false, 17.0 + 41.0 / 60.0, false),
+                ("192706", 1468f, true, 17.0 + 43.0 / 60.0, true),
+            };
+            int oldSentLate = 0, newLate = 0, newEarlier = 0, newSame = 0, modelAgrees = 0;
+            var rows = new List<string>();
+            foreach (var c in callers)
+            {
+                (double lb, float move) = lifts[c.lift];
+                // r57: every caller at the allowance, at its lift's call
+                double oldDue = Math.Max(roster, R.NeedHourOf(lb, move, allow));
+                bool oldLate = R.PredictedLate(c.sent, lb, move, R.CallerTripHours(c.car, c.m, allow));
+                if (oldLate)
+                    oldSentLate++;
+                if (oldLate != c.arrivedInTime)
+                    modelAgrees++;
+                double trip = R.CallerTripHours(c.car, c.m, allow);
+                if (R.PredictedLate(roster, lb, move, trip))
+                {
+                    newLate++;
+                    rows.Add($"{c.lift} {c.m:0} m: late (walk {trip:0.0} h)");
+                    continue;
+                }
+                double due = Math.Max(roster, R.NeedHourOf(lb, move, trip));
+                if (due < oldDue - 1e-6)
+                    newEarlier++;
+                else
+                    newSame++;
+                rows.Add($"{c.lift} {c.m:0} m: called {due:0.00} h ({(c.car ? "car" : "on foot")} {trip:0.0} h)");
+            }
+            Check(modelAgrees == callers.Length, "PS-R68A",
+                  $"r57's sends on night A under the walk model: {oldSentLate} of {callers.Length} late, as the field had them (none of the walkers arrived, the car did)");
+            Check(newLate == 7 && newEarlier == 1 && newSame == 1, "PS-R68A",
+                  $"r71 at the 14:45 roster: 7 walkers predicted late (not picked, their slots filled at the call), First Time's 1,433 m walker called " +
+                  $"earlier, the car caller kept at the allowance ({string.Join("; ", rows)})");
+            Report.Add($"PS-R68A night A at the roster: {string.Join("; ", rows)}");
+        }
+
+        private static void CallerSource()
+        {
+            string s = File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiPatrolSweepSystem.cs"));
+            string staff = Body(s, "private void CallStaff(", "private static bool SendDue(");
+            Check(staff != null && staff.Contains("PatrolSweepRules.PredictedLate(earliest, lastBoardHour, walkM, t)") &&
+                  staff.Contains("PatrolSweepRules.CallerRank(PatrolSweepRules.CallerTripHours(car, toCarrier, area.TripHours), toCarrier)") &&
+                  staff.Contains("PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, trip)") && staff.Contains("Open = true"), "PS-SRC",
+                  "r71: the roster ranks by the caller's own trip, skips a caller predicted late, calls by its own need hour, leaves a slot open");
+            string replace = Body(s, "private bool PickReplacement(", "private void RequestReplacement(");
+            Check(replace != null && replace.Contains("PatrolSweepRules.CanStillReach(now, trip, move, s.LastBoard)") && replace.Contains("HasCarFor(c)"),
+                  "PS-SRC", "r71: a replacement (or an open slot) from home is checked with its own trip");
+            string finish = Body(s, "private void Finish(", "private bool SampleTrip(");
+            Check(finish != null && Regex.IsMatch(finish, @"if \(!p\.OnFoot\)\s*m_TripMemory\.NotePatrol\("), "PS-SRC",
+                  "r71: a trip planned on foot is no allowance sample");
+            string car = Body(s, "private bool HasCarFor(", "private bool KeepsCar(");
+            Check(car != null && car.Contains("car.m_Keeper == Entity.Null") && car.Contains("CitizenAge.Child") && car.Contains("PersonalCarFlags.HomeTarget") &&
+                  !Regex.IsMatch(car, @"(Set|Add|Remove)Component"), "PS-SRC",
+                  "r71: HasCarFor mirrors vanilla's reservation test (GetFreeCar, child, bicycle away) and writes nothing");
         }
 
         // ---------------------------------------------------------------- the hill model
