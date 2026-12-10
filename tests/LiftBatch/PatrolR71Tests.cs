@@ -37,6 +37,32 @@ namespace LiftBatch
             CallerCalibration();
             NightA();
             CallerSource();
+            LineOrder();
+        }
+
+        // ---------------------------------------------------------------- PS-ORDER (r71 item 3)
+        /// <summary>r68: `Patrol [replace]` lines printed before their night's `Patrol [call]` line (the call line waits for the day's last
+        /// send at 17:3x; a pick no longer free at its send is replaced at once). Every day line but [call] / [sweep] goes through AreaLog,
+        /// which holds it until the [call] line; FinishCall writes the held lines right after it, the summary and the reset never lose one.</summary>
+        private static void LineOrder()
+        {
+            string s = File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiPatrolSweepSystem.cs"));
+            int direct = Regex.Matches(s, @"Mod\.Log\.Info\(\$""Patrol \[(replace|late roster|patroller)\]").Count;
+            int held = Regex.Matches(s, @"AreaLog\([^\n]*\$""Patrol \[(replace|late roster|patroller)\]").Count;
+            Check(direct == 0 && held >= 6, "PS-ORDER", $"[replace] / [late roster] / [patroller] go through AreaLog ({held}), none straight to the log ({direct})");
+            string finish = Body(s, "private void FinishCall(", "private void AreaLog(");
+            Check(finish != null && finish.IndexOf("Patrol [call] area", StringComparison.Ordinal) > 0 &&
+                  finish.IndexOf("FlushHeld(area, null)", StringComparison.Ordinal) > finish.IndexOf("Patrol [call] area", StringComparison.Ordinal),
+                  "PS-ORDER", "the held lines follow the [call] line");
+            string log = Body(s, "private void AreaLog(", "private void FlushHeld(");
+            Check(log != null && log.Contains("area.CallLogged") && log.Contains("area.Held.Add(line)"), "PS-ORDER",
+                  "a line is held only until the day's [call] line is written");
+            string sum = Body(s, "private void Summarize(", "private static string ChirpText(");
+            string reset = Body(s, "private void ResetArea(", "private void EndSweep(");
+            string skip = Body(s, "private void SkipArea(", "private int PatrolJobsOf(");
+            Check(sum != null && sum.IndexOf("FlushHeld(", StringComparison.Ordinal) < sum.IndexOf("Patrol [sweep]", StringComparison.Ordinal) &&
+                  reset != null && reset.Contains("FlushHeld(") && skip != null && skip.Contains("FlushHeld("), "PS-ORDER",
+                  "the summary (before its [sweep] line), the reset and a skipped day write any held line");
         }
 
         // ---------------------------------------------------------------- PS-CALLER (r71 item 2)

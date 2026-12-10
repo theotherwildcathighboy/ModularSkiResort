@@ -60,7 +60,9 @@
 // Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
 // LOG DISCIPLINE: "Patrol" lines: armed per load, one [call] line per area and day (or the reason there is none), one [patroller] line per
 // patroller and day (r54: called at, home distance, car asked, left, modes, at the target, walk, readyAt, boardEnd, LastBoard, the end),
-// one [sweep] summary per area and day, an EXCEPTION line that stops the system for the load.
+// one [sweep] summary per area and day, an EXCEPTION line that stops the system for the load. r71: the day's [replace], [late roster] and
+// [patroller] lines written before its [call] line (which waits for the day's last send) are held and follow it (AreaLog); held lines are
+// never lost (the summary or the reset writes them with a note).
 
 using System;
 using System.Collections.Generic;
@@ -187,6 +189,7 @@ namespace SkiResortMod.Systems
             public readonly List<List<Entity>> RunsAt = new List<List<Entity>>(8);
             public readonly List<Send> Sends = new List<Send>(4);
             public readonly StringBuilder Log = new StringBuilder();
+            public readonly List<string> Held = new List<string>(4);   // r71: the day's Patrol lines written before its [call] line (AreaLog)
         }
 
         private sealed class TrailDay
@@ -467,6 +470,7 @@ namespace SkiResortMod.Systems
                     gone.Add(kv.Key);
             foreach (Entity e in gone)
                 m_Trails.Remove(e);
+            FlushHeld(area, " (held for the day's [call] line, which never came)");   // r71
             m_Areas[area.Sign] = new Area { Sign = area.Sign };
         }
 
@@ -884,7 +888,7 @@ namespace SkiResortMod.Systems
                 if (s.Replaces != Entity.Null)
                     area.ReplacedSent++;   // r64: the [sweep] line counts the replacements that went
                 if (s.Replaces != Entity.Null || s.Open)
-                    Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: " +
+                    AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: " +
                                  (s.Open ? $"open slot ({s.Why}) filled by " : $"citizen {Name(s.Replaces)} ({s.Why}) replaced by ") +
                                  $"citizen {Name(s.Citizen)} " + (s.CalledIn ? $"called in from home {s.HomeM:F0} m from the target" : $"on duty, the carrier {s.HomeM:F0} m from the target") +
                                  $", trip allowance {tripH:0.00} h{(s.CalledIn && s.OnFoot ? " (on foot)" : "")}, sent {ClockOf(now, now)}, " +
@@ -938,7 +942,7 @@ namespace SkiResortMod.Systems
             s.HomeM = em.TryGetComponent(area.Carrier, out Transform ct) && em.TryGetComponent(s.Target, out Transform tt)
                 ? math.distance(ct.m_Position.xz, tt.m_Position.xz) : float.NaN;
             area.Swaps++;
-            Mod.Log.Info($"Patrol [late roster] area {Name(area.Sign)} lift {Name(s.Base)}: citizen {Name(best)} on duty now goes instead of " +
+            AreaLog(area, $"Patrol [late roster] area {Name(area.Sign)} lift {Name(s.Base)}: citizen {Name(best)} on duty now goes instead of " +
                          $"citizen {Name(fromHome)} {(s.Standby ? "(standby) " : "")}from home (not sent now; it stays free for a replacement), the carrier {s.HomeM:F0} m from the target, " +
                          $"sent {ClockOf(now, now)}, in line by {ClockOf(now, s.LastBoard)} at the latest" +
                          (double.IsNaN(s.ShiftEndH) ? "" : $", its shift ends {HourText(s.ShiftEndH)}"));
@@ -958,7 +962,7 @@ namespace SkiResortMod.Systems
             {
                 // r64: a standby (or an on-duty pick) took the place since the replacement was asked
                 s.Done = true;
-                Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: {who} {notDone}: the lift " +
+                AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: {who} {notDone}: the lift " +
                              $"has its patrollers ({area.Replacements} of {area.Jobs} replacements asked today)");
                 return false;
             }
@@ -1024,7 +1028,7 @@ namespace SkiResortMod.Systems
             if (best == Entity.Null)
             {
                 s.Done = true;
-                Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: {who} {notDone}: no free " +
+                AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: {who} {notDone}: no free " +
                              $"staff member can still stand in line by {ClockOf(now, s.LastBoard)} (on duty {(dutyOk ? "could" : "could not")} with a " +
                              $"{PatrolSweepRules.TripAllowanceHours:0.0} h trip, from home {(homeOk ? "could" : "could not")} with {area.TripHours:0.00} h" +
                              (homeLate > 0 ? $", {homeLate} at home predicted late on foot" : "") + "; " +
@@ -1054,7 +1058,7 @@ namespace SkiResortMod.Systems
             p.Replaced = true;
             if (area.Replacements >= area.Jobs)
             {
-                Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} ({why}) not replaced: " +
+                AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} ({why}) not replaced: " +
                              $"{area.Replacements} of {area.Jobs} replacements asked today");
                 return;
             }
@@ -1092,6 +1096,29 @@ namespace SkiResortMod.Systems
                          $"; {area.OpenTrails} open trails at {area.Lifts} " +
                          $"lift tops; closing {ClockOf(now, area.Closing)}, laps end by {ClockOf(now, area.LapEnd)}, hard end " +
                          $"{ClockOf(now, area.HardEnd)};{when}{area.Log}; slowest slices (ms) {StepMaxText()} at frame {now}");
+            FlushHeld(area, null);   // r71: the day's [replace] / [late roster] / [patroller] lines written before this one
+        }
+
+        /// <summary>(r71) A Patrol line of the area's day: held until the day's [call] line is written (r68: [replace] lines of a pick
+        /// no longer free at its 17:3x send printed before their night's [call] line, which waits for the day's last send), then in
+        /// order. After the [call] line: written at once.</summary>
+        private void AreaLog(Area area, string line)
+        {
+            if (area == null || area.CallLogged || area.Skip != null)
+                Mod.Log.Info(line);
+            else
+                area.Held.Add(line);
+        }
+
+        /// <summary>(r71) Writes the held lines of the area's day (<paramref name="note"/>: appended to each when the [call] line never
+        /// came, so a held line is never lost).</summary>
+        private void FlushHeld(Area area, string note)
+        {
+            if (area == null || area.Held.Count == 0)
+                return;
+            foreach (string line in area.Held)
+                Mod.Log.Info(note == null ? line : line + note);
+            area.Held.Clear();
         }
 
         /// <summary>(r57) An on-duty citizen's own shift end (game hour from <paramref name="hour"/>, may pass 24): vanilla's end of its shift
@@ -1198,6 +1225,7 @@ namespace SkiResortMod.Systems
             area.Skip = why;
             area.Summarized = true;
             Mod.Log.Info($"Patrol [call] area {Name(area.Sign)}: no sweep today ({why})");
+            FlushHeld(area, null);   // r71
         }
 
         /// <summary>The SignJobs of the area's live, active patrol buildings (a destroyed or Inactive one carries no jobs, MountainJobsSystem).</summary>
@@ -1615,7 +1643,7 @@ namespace SkiResortMod.Systems
         {
             uint now = m_Simulation.frameIndex;
             string Clock(uint f) => f == 0 ? "-" : ClockOf(now, f);
-            Mod.Log.Info($"Patrol [patroller] area {Name(p.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} " +
+            AreaLog(m_Areas.TryGetValue(p.Sign, out Area area) ? area : null, $"Patrol [patroller] area {Name(p.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} " +
                          (p.CalledIn ? $"called in from home {(float.IsNaN(p.HomeM) ? "-" : p.HomeM.ToString("F0", CultureInfo.InvariantCulture))} m from the target"
                                      : $"on duty, the carrier {(float.IsNaN(p.HomeM) ? "-" : p.HomeM.ToString("F0", CultureInfo.InvariantCulture))} m from the target") +
                          $" {Name(p.Target)}{(p.CalledIn ? (p.CarAsked ? ", car asked" : ", no car asked") + CarText(p) : "")}; called {Clock(p.SentAt)}, left " +
@@ -1664,6 +1692,7 @@ namespace SkiResortMod.Systems
         private void Summarize(Area area, uint now, bool allHome)
         {
             area.Summarized = true;
+            FlushHeld(area, " (held for the day's [call] line, which never came)");   // r71: never lost, never after the [sweep] line
             int swept = 0, unswept = 0, closed = 0, patrollers = 0, doneSwept = 0, doneNone = 0, noneReleased = 0, noneOut = 0, lost = 0;
             int stoodDown = 0, standbyTook = 0, otherLift = 0;   // r64
             foreach (TrailDay t in m_Trails.Values)
