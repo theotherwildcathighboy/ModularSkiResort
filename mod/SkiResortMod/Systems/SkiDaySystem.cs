@@ -298,6 +298,28 @@ namespace SkiResortMod.Systems
                      m_LoadExpired, m_LoadLeft, m_LoadArrivedNoLeisure, m_LoadOrphaned;
         private int m_CostPasses, m_CostWait, m_CostMeasurements, m_CostArmDay = int.MinValue;
         private double m_CostSumMs, m_CostMaxMs, m_RebuildSumMs, m_RebuildMaxMs, m_CostWaitMs;
+        // r88 (the r87 check: max 9.363 ms at the first measurement of the game run, no step named): the step clock of the pass under way
+        // (after apply, month, census and scan, climate, snapshot, schedule) and the steps of the slowest measured pass (ms)
+        private readonly long[] m_StepAt = new long[6];
+        private readonly double[] m_CostMaxSteps = new double[6];
+
+        /// <summary>r88: this pass is the slowest measured so far: its steps from the step clock (<paramref name=t0/> the pass's start).</summary>
+        private void NoteSlowestSteps(long t0)
+        {
+            long prev = t0;
+            for (int i = 0; i < m_StepAt.Length; i++)
+            {
+                long at = m_StepAt[i] >= prev ? m_StepAt[i] : prev;   // a step the pass skipped (an early return) counts 0
+                m_CostMaxSteps[i] = (at - prev) * 1000.0 / Stopwatch.Frequency;
+                prev = at;
+            }
+        }
+
+        /// <summary>r88: the slowest measured pass's steps for the [cost] line.</summary>
+        private string SlowestStepsText() =>
+            Invariant($"slowest pass: apply {m_CostMaxSteps[0]:F3} ms, month and day {m_CostMaxSteps[1]:F3} ms, census and walker scan ") +
+            Invariant($"{m_CostMaxSteps[2]:F3} ms, climate and hour {m_CostMaxSteps[3]:F3} ms, snapshot and powder {m_CostMaxSteps[4]:F3} ms, ") +
+            Invariant($"schedule {m_CostMaxSteps[5]:F3} ms");
         private bool m_CostLogged, m_CostFirstSkipped;
         private int m_LeavingLast, m_WatchingLast, m_RingCopyNext, m_RingCopyTotal;
         private uint m_MonthStartFrame;
@@ -927,6 +949,8 @@ namespace SkiResortMod.Systems
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
+            if (mode == GameMode.Game)
+                StartWarm();   // r88: the pass's call tree compiled on a worker during the loading screen, once per process (SkiDaySystem.Warm.cs)
             try
             {
                 m_PassHandle.Complete();
@@ -985,6 +1009,7 @@ namespace SkiResortMod.Systems
             m_LoadExpired = m_LoadLeft = m_LoadArrivedNoLeisure = m_LoadOrphaned = 0;
             m_CostPasses = m_CostWait = 0;
             m_CostSumMs = m_CostMaxMs = m_RebuildSumMs = m_RebuildMaxMs = 0.0;
+            Array.Clear(m_CostMaxSteps, 0, m_CostMaxSteps.Length);   // r88
             m_CostLogged = m_CostFirstSkipped = false;
             m_CostMeasurements = 0;
             m_CostArmDay = int.MinValue;
@@ -1316,16 +1341,20 @@ namespace SkiResortMod.Systems
                 m_PassHandle.Complete();            // 1. scheduled one interval ago: already done
                 if (m_PassInFlight)
                     ApplyPass();                    // 2.
+                m_StepAt[0] = Stopwatch.GetTimestamp();   // r88: the step clock (the slowest pass's steps in the [cost] line)
                 HandLunch();                        // 2b. 1.0.5: the lunch share's inputs (the pass is complete)
                 AdvanceMonth();                     // 3.
                 LedgerCheckTick(); // 3b. once, 4,096 frames after a roll
                 CostDayEnd(); // 3c. a midday measurement cut by the day change, partial
+                m_StepAt[1] = Stopwatch.GetTimestamp();
                 if (m_CensusInFlight)
                     ApplyCensus();                  // 4.
                 if (m_NearInFlight)
                     ApplyNear(); // 4b. the walker scan
+                m_StepAt[2] = Stopwatch.GetTimestamp();
                 ClimateTick();                      // 5. (an hour change also sets m_CensusDue and m_NearDue, and m_HourStep)
                 NearHourTick(); // 5c. the hourly `[near]` lines on an hour step
+                m_StepAt[3] = Stopwatch.GetTimestamp();
                 if (!m_Attraction.HasSnapshot && m_Claims.Length == 0)
                 {
                     // 5b. After a load the attraction snapshot is empty until its first recompute (≤ 16 frames). This is not "no ski area",
@@ -1335,6 +1364,7 @@ namespace SkiResortMod.Systems
                 }
                 MaybeRebuildSnapshot();             // 6.
                 PowderYearTick(); // 6b. the year's powder hours, at load and each year roll
+                m_StepAt[4] = Stopwatch.GetTimestamp();
 
                 bool work = m_Areas.Length > 0;
                 if (!work)
@@ -1354,11 +1384,16 @@ namespace SkiResortMod.Systems
                 bool timed = work && CostTimedDue();
                 if (timed)
                     m_CensusDue = m_NearDue = true; // the timed pass carries every worker job (and the scan)
+                if (work)
+                    NoteWarmAtPass();               // r88: was the pass's call tree compiled (SkiDaySystem.Warm.cs)
                 double jobsMs = Schedule(work, timed);   // 8.
 
-                double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
-                RecordCost(ms, work, timed, jobsMs);     // 9.
+                long tEnd = Stopwatch.GetTimestamp();
+                double ms = (tEnd - t0) * 1000.0 / Stopwatch.Frequency;
+                m_StepAt[5] = tEnd;
+                RecordCost(ms, work, timed, jobsMs, t0);     // 9.
                 FlushLogs(all: false);
+                FlushWarmLine();   // r88: once per process, after the timer
             }
             catch (Exception e)
             {
@@ -4123,7 +4158,7 @@ namespace SkiResortMod.Systems
         /// <summary>`SkiDays [cost]`, once per load and once per midday re-arm (MaybeRearmCost). Only passes that scheduled ClaimJob count.
         /// The first is left out of mean and max (one-off Mono JIT of Schedule, the rebuild that found the area, 24 climate samples after a
         /// load). On the timed pass Schedule completed the jobs at once and returned <paramref name="jobsMs"/>.</summary>
-        private void RecordCost(double ms, bool work, bool timed, double jobsMs)
+        private void RecordCost(double ms, bool work, bool timed, double jobsMs, long t0)
         {
             if (work && !timed)
             {
@@ -4150,7 +4185,10 @@ namespace SkiResortMod.Systems
                     m_CostPasses++;
                     m_CostSumMs += ms;
                     if (ms > m_CostMaxMs)
+                    {
                         m_CostMaxMs = ms;
+                        NoteSlowestSteps(t0);   // r88
+                    }
                 }
                 else
                 {
@@ -4165,7 +4203,8 @@ namespace SkiResortMod.Systems
                 m_CostArmDay = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);   // today's midday is done
             Mod.Log.Info(Invariant($"SkiDays [cost] main thread per pass: mean {m_CostSumMs / Math.Max(1, m_CostPasses):F3} ms, max {m_CostMaxMs:F3} ms over ") +
                          Invariant($"{m_CostPasses} passes with work; snapshot rebuilds {m_Rebuilds} (mean {m_RebuildSumMs / Math.Max(1L, m_Rebuilds):F3} ms, ") +
-                         Invariant($"max {m_RebuildMaxMs:F3} ms); last pass: {m_PassStats[Stat.Chunks]} chunks, {m_PassStats[Stat.Walked]} citizens walked, ") +
+                         Invariant($"max {m_RebuildMaxMs:F3} ms); ") + SlowestStepsText() +
+                         Invariant($"; last pass: {m_PassStats[Stat.Chunks]} chunks, {m_PassStats[Stat.Walked]} citizens walked, ") +
                          Invariant($"{m_PassStats[Stat.FreshLocals] + m_PassStats[Stat.FreshTourists]} fresh decisions, {m_Claims.Length} ski days tracked; ") +
                          Invariant($"one synchronous pass (schedule to complete; also about the longest a game job that writes a type we read waits ") +
                          Invariant($"on a pass frame): {jobsMs:F3} ms; waited first for vanilla jobs {m_CostWaitMs:F3} ms (not ours); ") +
@@ -4190,6 +4229,7 @@ namespace SkiResortMod.Systems
             m_CostLogged = false;
             m_CostPasses = m_CostWait = 0;
             m_CostSumMs = m_CostMaxMs = 0.0;
+            Array.Clear(m_CostMaxSteps, 0, m_CostMaxSteps.Length);   // r88
             m_CostFirstSkipped = false;
             m_CostArmDay = day;
             m_CostByRearm = true; // a day change before its line writes it partial (CostDayEnd)

@@ -228,6 +228,7 @@ namespace SkiResortMod.Systems
         private AdoptWait m_AdoptWait;   // T350: the adoption wait restarts on every load (m_Frame runs for the whole session)
         private ComponentTypeSet m_Grounded;
         private ComponentTypeSet m_SeatSet;   // r86: Board's seat components and update tags, added in one change
+        private ComponentType[] m_GroundedTypes, m_SeatTypes;   // r88: the two sets' types (the take's archetypes made at load)
         private readonly double[] m_Cost = new double[CostSamples];
         // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
         private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6, SecIntercept = 7;
@@ -267,17 +268,20 @@ namespace SkiResortMod.Systems
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
             // AmusementRideDeletedBuildingCleanupSystem's grounded locomotion set (:243-249)
-            m_Grounded = new ComponentTypeSet(new[]
+            m_GroundedTypes = new[]
             {
                 ComponentType.ReadWrite<Moving>(), ComponentType.ReadWrite<TransformFrame>(),
                 ComponentType.ReadWrite<HumanNavigation>(), ComponentType.ReadWrite<HumanCurrentLane>(),
-            });
+            };
+            m_Grounded = new ComponentTypeSet(m_GroundedTypes);
             // r86: Board's seat set in one archetype change (Board)
-            m_SeatSet = new ComponentTypeSet(new[]
+            m_SeatTypes = new[]
             {
                 ComponentType.ReadWrite<CurrentVehicle>(), ComponentType.ReadWrite<Relative>(), ComponentType.ReadWrite<RidePassengerAnimation>(),
                 ComponentType.ReadWrite<Updated>(), ComponentType.ReadWrite<BatchesUpdated>(),
-            });
+            };
+            m_SeatSet = new ComponentTypeSet(m_SeatTypes);
+            CreateTakeWarmQuery();   // r88 (SkiRiderSystem.TakeWarm.cs)
             Mod.Log.Info($"{nameof(SkiRiderSystem)} created");
         }
 
@@ -315,6 +319,8 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_AdoptPending = m_InGame;
             m_WarmPending = m_InGame;
+            if (m_InGame)
+                WarmTakeArchetypes();   // r88: on the loading screen, the archetypes the first take of the process made (SkiRiderSystem.TakeWarm.cs)
             if (m_InGame)
                 Mod.Log.Info("Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
                              $"(hold window {SkiCustodyRules.HoldWindowFrames} frames, power debounce {SkiCustodyRules.PowerDebounceFrames} frames)");
@@ -414,6 +420,7 @@ namespace SkiResortMod.Systems
                 m_CostCount++;
             m_Sections.End(ms, m_Simulation.frameIndex);
             FlushDayWarmLine();  // r84: once per process (SkiRiderSystem.DayWarm.cs)
+            FlushTakeLines();    // r88: the first family's line (SkiRiderSystem.Party.cs)
             FlushLunchLines();   // r12: the lunch warm line and the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
         }
 

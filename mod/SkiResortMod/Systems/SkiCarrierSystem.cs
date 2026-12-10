@@ -814,7 +814,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>EntityManager.CreateArchetype(NativeArray&lt;ComponentType&gt;), found by reflection once: a C# call to CreateArchetype with one
         /// argument also weighs its ReadOnlySpan overload, a type the compile references lack (CS0518). Null when not found.</summary>
-        private static MethodInfo NativeArchetypeOverload()
+        internal static MethodInfo NativeArchetypeOverload()   // r88: SkiRiderSystem.TakeWarm.cs too
         {
             foreach (MethodInfo m in typeof(EntityManager).GetMethods(BindingFlags.Public | BindingFlags.Instance))
             {

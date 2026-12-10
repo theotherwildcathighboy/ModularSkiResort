@@ -234,6 +234,16 @@ namespace SkiResortMod.Systems
         private int m_NextParty = 1;
         private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on as before T335
         private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
+        private string m_FirstPartyLine;   // r88: the first family's line, written after the frame's timer (FlushTakeLines)
+
+        /// <summary>r88: the take's once-per-load line, after the frame's timer (the take's own cost no longer holds a log write).</summary>
+        private void FlushTakeLines()
+        {
+            if (m_FirstPartyLine == null)
+                return;
+            Mod.Log.Info(m_FirstPartyLine);
+            m_FirstPartyLine = null;
+        }
 
         private void ForgetParties()
         {
@@ -362,9 +372,9 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_PartiesTaken++;
-            if (m_PartiesTaken == 1)
-                Mod.Log.Info($"Riders [party]: first family taken into a lift line ({p.Members.Count} members, group of {leader.Index}:{leader.Version} " +
-                             $"dissolved) at frame {now}");
+            if (m_PartiesTaken == 1)   // r88: written after the frame's timer (FlushTakeLines; PIPELINE: no log line in a timed region)
+                m_FirstPartyLine = $"Riders [party]: first family taken into a lift line ({p.Members.Count} members, group of {leader.Index}:{leader.Version} " +
+                                   $"dissolved) at frame {now}";
             return true;
         }
 
