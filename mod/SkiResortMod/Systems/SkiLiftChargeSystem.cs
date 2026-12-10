@@ -115,6 +115,14 @@ namespace SkiResortMod.Systems
             return m_ClosedPairs.Count > 0 && m_ClosedPairs.Contains(PairKey(stationA, stationB));
         }
 
+        /// <summary>(r79) The ski area of <paramref name="sign"/> is closed: LiftClosedRule's published state of the last snapshot (no counted
+        /// run, held one game hour), the state its loop lifts hold for. False for Entity.Null, an area not observed yet and before any
+        /// snapshot. Read by SkiPatrolSweepSystem (a hill that closed since the patrol's call). Main thread.</summary>
+        internal bool IsAreaClosed(Entity sign)
+        {
+            return sign != Entity.Null && m_AreaClosed.TryGetValue(sign, out AreaClosedState st) && LiftClosedRule.ClosedFor(true, st);
+        }
+
         /// <summary>The station pair, ordered by (Index, Version): one key either way round (ChairPinSystem.HoldKey's order).</summary>
         private static (Entity, Entity) PairKey(Entity a, Entity b)
         {

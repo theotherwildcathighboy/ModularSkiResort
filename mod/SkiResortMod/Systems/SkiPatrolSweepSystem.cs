@@ -55,7 +55,13 @@
 //            816-882 m ones drove) a caller is planned with a car only when the car its trip would use (CarFor) is parked within
 //            PatrolSweepRules.CarNearHomeM of its home (HasCarFor): vanilla's trip starts at the parked car's lane. The [patroller]
 //            line names where that car stood at the send.
-//   day      the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
+//   r79      (r77 night 4: the hill closed at 13:47 after the 11:12 call, "1 of 6 open trails swept (0 closed since the call)", a
+//            Partial chirp, four patrollers held in closed lines; nights 2 and 4: callers with the car 28 m and 77 m from home walked)
+//            the call plans no trail its snow closed (SnowOpen); a hill closed since the call (SkiLiftChargeSystem.IsAreaClosed) stops
+//            the day's sweep (HillClosed: in-line patrollers released, the ones on their way stood down, no chirp); the summary counts
+//            every unswept trail not open now as closed since the call; each caller's own path is read at its departure (ReadPath) and
+//            a caller planned with its car whose path does not drive is planned again on foot ([mode] line).
+//   day     the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
 //            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00
 //            closing, Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent (slot 13 FAIL 1).
 //   hub      (r70, contract 97) the summary counts every pick sent from home (standbys and stood-down ones too: they all came in) and
@@ -137,6 +143,9 @@ namespace SkiResortMod.Systems
             public bool CarPlanned, CarKept;       // r71: a household car at the pick; vanilla's reservation gave it one (CarKeeper at the send)
             public float CarM = float.NaN;         // r75: at the send, its car (CarFor) from its home (m; NaN: no car)
             public bool CarParked;                 // r75: at the send, that car is parked (ParkedCar)
+            public bool? PathDrives;               // r79: its own path at the departure drives (PatrolSweepRules.PathDrives; null: not read yet)
+            public int PathElems, PathCarLanes;    // r79: that path's elements and its car / parking lane elements
+            public bool Replanned;                 // r79: planned with a car, its path did not drive: planned again on foot
         }
 
         private struct Send
@@ -188,6 +197,9 @@ namespace SkiResortMod.Systems
             public double TripCallHour = double.NaN;     // r57: the call the trips need (CallHourFor with the allowance)
             public double DayShiftEndHour = double.NaN;  // r57: the day shift's earliest end (RosterCallHour)
             public bool CallLogged;                // r57: the [call] line is written; a later send is a replacement
+            public bool ClosedAtCall;              // r79: the hill read closed at the call (a tram-only area): no "closed since the call"
+            public uint HillClosedAt;              // r79: the frame the hill was first read closed since the call (0: open)
+            public int SnowClosedAtCall;           // r79: trail listings at the lift tops left out at the call: their snow closed them
             public string Skip;
             // the sliced call (r20)
             public CallStep Step;
@@ -381,6 +393,10 @@ namespace SkiResortMod.Systems
                 }
                 else if (held && area.Skip == null && area.Step != CallStep.Done && (area.Called || phase == PatrolPhase.Call))
                     m_CallsHeld++;
+                // r79 (r77 night 4): the hill closed since the call (snow gone, the season's end): the day's sweep stops here
+                if (area.Called && !area.Summarized && area.Skip == null && area.HillClosedAt == 0 && !area.ClosedAtCall &&
+                    m_Charge.IsAreaClosed(sign))
+                    HillClosed(area, now);
                 if (phase == PatrolPhase.Sweep && area.Called && area.Step == CallStep.Done && !area.Summarized &&
                     PatrolSweepRules.SweepOver(now, area.HardEnd, OutOf(area.Sign)))
                     EndSweep(area, now, "the sweep's hard end");
@@ -504,6 +520,58 @@ namespace SkiResortMod.Systems
             Summarize(area, now, m_Scratch.Count == 0);
         }
 
+        /// <summary>(r79, r77 night 4: the hill closed at 13:47 after the 11:12 call, four patrollers stood in held lines until their board
+        /// window, a Partial chirp followed) The area's hill closed since the call (SkiLiftChargeSystem.IsAreaClosed: no counted run for one
+        /// game hour, the lifts hold). A call still in its plan stops (no sweep today). Otherwise every patroller in line leaves through the
+        /// line pass, every one on its way stands down (its vanilla trip goes on), no further send is made; one on a chair or a trail ends
+        /// by its own rules. The summary then counts the trails not swept as closed since the call and asks no chirp. One [closed] line.</summary>
+        private void HillClosed(Area area, uint now)
+        {
+            area.HillClosedAt = now == 0 ? 1u : now;
+            string at = ClockOf(now, now);
+            if (area.Step != CallStep.Send && area.Step != CallStep.Done)
+            {
+                SkipArea(area, $"its hill closed at {at} during the call (no counted run for one game hour)");
+                return;
+            }
+            int released = 0, riding = 0, stoodDown = 0, notSent = 0;
+            m_Scratch.Clear();
+            foreach (Patroller p in m_ByCitizen.Values)
+                if (p.Sign == area.Sign && (p.Stage == Stage.Called || p.Stage == Stage.Taken))
+                    m_Scratch.Add(p);
+            foreach (Patroller p in m_Scratch)
+            {
+                if (p.Stage == Stage.Called)
+                {
+                    Finish(p, Stage.StoodDown, $"stood down on its way: its hill closed at {at} (its trip goes on as vanilla's)");
+                    stoodDown++;
+                }
+                else if (m_Riders.PatrolInLine(p.Body) && m_Riders.ReleasePatroller(p.Body))
+                {
+                    Finish(p, Stage.Done, $"in line when its hill closed at {at}: it leaves through the line pass");
+                    released++;
+                }
+                else
+                    riding++;
+            }
+            for (int i = area.NextSend; i < area.Sends.Count; i++)
+            {
+                Send s = area.Sends[i];
+                if (s.Done)
+                    continue;
+                s.Done = true;
+                area.Sends[i] = s;
+                notSent++;
+            }
+            area.NextSend = area.Sends.Count;
+            AreaLog(area, $"Patrol [closed] area {Name(area.Sign)}: the hill closed at {at}, after the call at {ClockOf(now, area.CallFrame)} " +
+                          $"(no counted run for one game hour, the lifts hold): {released} patroller(s) in line released, {stoodDown} on their way " +
+                          $"stood down, {riding} riding or skiing left to finish, {notSent} send(s) not made; the trails not swept count as closed " +
+                          "since the call and no chirp follows");
+            if (area.Step == CallStep.Send)
+                FinishCall(area, now);
+        }
+
         // ================================================================ the call (sliced, r20)
 
         /// <summary>One slice of the area's call (CallStep): the plan, one lift top's open runs, the staff pick, one clock-out.</summary>
@@ -526,6 +594,7 @@ namespace SkiResortMod.Systems
             area.Step = CallStep.Runs;
             EntityManager em = EntityManager;
             Entity sign = area.Sign;
+            area.ClosedAtCall = m_Charge.IsAreaClosed(sign);   // r79: only a closing after the call stops the sweep (HillClosed)
             if (!SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing))
             {
                 SkipArea(area, "outside the claim hours");
@@ -566,6 +635,9 @@ namespace SkiResortMod.Systems
                 int i = area.Plan[area.NextLift++];
                 var runs = new List<Entity>();
                 m_Carriers.CopyOpenRunsAt(area.Tops[i], runs);
+                int listed = runs.Count;
+                runs.RemoveAll(r => !SnowOpen(r));   // r79: a trail its snow closed is no open trail (the signs show it closed)
+                area.SnowClosedAtCall += listed - runs.Count;
                 area.RunsAt.Add(runs);
                 foreach (Entity run in runs)
                     if (!m_Trails.ContainsKey(run))
@@ -581,7 +653,7 @@ namespace SkiResortMod.Systems
             area.OpenTrails = CountTrails(area.Sign);
             if (area.OpenTrails == 0)
             {
-                SkipArea(area, "no open trail at a lift top");
+                SkipArea(area, $"no open trail at a lift top ({area.SnowClosedAtCall} listing(s) closed by their snow)");
                 return;
             }
             area.Step = CallStep.Staff;
@@ -1103,8 +1175,8 @@ namespace SkiResortMod.Systems
                          $"{area.Staff} staff on duty, {area.AtHome} free at home, {area.Sent} called of {area.Sends.Count} picked" +
                          (area.Standbys > 0 ? $" ({area.Standbys} of them standby from home: the first arrivals take the lifts)" : "") +
                          (area.NoLongerFree > 0 ? $" ({area.NoLongerFree} no longer free at their lift's call)" : "") +
-                         $"; {area.OpenTrails} open trails at {area.Lifts} " +
-                         $"lift tops; closing {ClockOf(now, area.Closing)}, laps end by {ClockOf(now, area.LapEnd)}, hard end " +
+                         $"; {area.OpenTrails} open trails at {area.Lifts} lift tops" + (area.SnowClosedAtCall > 0 ? $" ({area.SnowClosedAtCall} listing(s) left out: closed by their snow)" : "") +
+                         $"; closing {ClockOf(now, area.Closing)}, laps end by {ClockOf(now, area.LapEnd)}, hard end " +
                          $"{ClockOf(now, area.HardEnd)};{when}{area.Log}; slowest slices (ms) {StepMaxText()} at frame {now}");
             FlushHeld(area, null);   // r71: the day's [replace] / [late roster] / [patroller] lines written before this one
         }
@@ -1621,6 +1693,8 @@ namespace SkiResortMod.Systems
             Entity body = em.TryGetComponent(p.Citizen, out CurrentTransport ct) ? ct.m_CurrentTransport : Entity.Null;
             if (body == Entity.Null || !em.Exists(body))
                 return false;
+            if (p.CalledIn && p.PathDrives == null)
+                ReadPath(p, body, now);   // r79: the mode vanilla chose, at the departure
             if (em.TryGetComponent(body, out CurrentVehicle cv) && cv.m_Vehicle != Entity.Null && em.Exists(cv.m_Vehicle))
             {
                 Entity v = em.TryGetComponent(cv.m_Vehicle, out Game.Vehicles.Controller ctl) && ctl.m_Controller != Entity.Null ? ctl.m_Controller : cv.m_Vehicle;
@@ -1639,6 +1713,67 @@ namespace SkiResortMod.Systems
                 p.Modes |= PatrolSweepRules.TripMode.Walk;
             return false;
         }
+
+        /// <summary>(r79, r77 nights 2 and 4: "car kept" callers with the car 28 m and 77 m from home went by walk and transit, one 5.79 h on a
+        /// 4.31 h allowance) The mode vanilla chose for a called-in trip, read once at the departure from the creature's own path (the
+        /// PathElement buffer TripNeededSystem.SpawnResident copies from the citizen, 1.7.0f1 TripNeededSystem.cs:737-800): it drives when an
+        /// element is a car lane or a parking lane (PatrolSweepRules.PathDrives). A kept car only adds the car's methods
+        /// (TripNeededSystem.cs:1169-1188); the pathfinder then takes the cheapest path by the citizen's own weights (CitizenUtils.cs:81-89:
+        /// money weighs 2,500 x members / the household's daily consumption) and parks only where a lot has room (PathUtils.cs:1204,
+        /// m_FreeSpace), so the car's place alone cannot predict the mode. Already on a vehicle: its kind says it. A caller planned with its
+        /// car whose path does not drive is planned again on foot (CallerTripHours without the car; no allowance sample) and, when that plan
+        /// stands in line only after its last useful boarding, replaced at once. One [mode] line for a re-plan. Reads only.</summary>
+        private void ReadPath(Patroller p, Entity body, uint now)
+        {
+            EntityManager em = EntityManager;
+            if (em.TryGetComponent(body, out CurrentVehicle cv) && cv.m_Vehicle != Entity.Null && em.Exists(cv.m_Vehicle))
+            {
+                Entity v = em.TryGetComponent(cv.m_Vehicle, out Game.Vehicles.Controller ctl) && ctl.m_Controller != Entity.Null ? ctl.m_Controller : cv.m_Vehicle;
+                p.PathElems = -1;   // read on its vehicle, not from a path
+                p.PathCarLanes = em.HasComponent<Game.Vehicles.PersonalCar>(v) || em.HasComponent<Game.Vehicles.Taxi>(v) ? 1 : 0;
+                p.PathDrives = p.PathCarLanes > 0;
+            }
+            else
+            {
+                if (!em.TryGetBuffer(body, true, out DynamicBuffer<Game.Pathfind.PathElement> path))
+                    return;
+                int car = 0;
+                for (int i = 0; i < path.Length; i++)
+                {
+                    Entity lane = path[i].m_Target;
+                    if (em.HasComponent<Game.Net.CarLane>(lane) || em.HasComponent<Game.Net.ParkingLane>(lane))
+                        car++;
+                }
+                p.PathDrives = PatrolSweepRules.PathDrives(path.Length, car);
+                if (p.PathDrives == null)
+                    return;   // no path yet (a path still pending): the next pass
+                p.PathElems = path.Length;
+                p.PathCarLanes = car;
+            }
+            if (!PatrolSweepRules.ReplanOnFoot(p.CarPlanned && !p.OnFoot, p.PathDrives))
+                return;
+            double planned = p.TripH;
+            double foot = PatrolSweepRules.CallerTripHours(false, p.HomeM, planned);
+            p.Replanned = true;
+            p.OnFoot = true;   // a walk or transit trip is no allowance sample (r71)
+            p.TripH = foot;
+            bool late = !PatrolSweepRules.CanStillReach(p.SentAt, foot, PatrolSweepRules.MoveFrames(p.WalkM), p.LastBoard);
+            AreaLog(m_Areas.TryGetValue(p.Sign, out Area area) ? area : null,
+                    $"Patrol [mode] area {Name(p.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} called in from home {p.HomeM:F0} m from the " +
+                    $"target, planned with its car ({(p.CarKept ? "kept" : "not kept")} at the send, {(float.IsNaN(p.CarM) ? "-" : p.CarM.ToString("F0", CultureInfo.InvariantCulture))} m from home) at {planned:0.00} h, left {ClockOf(now, p.LeftAt)} on a path with no car " +
+                    $"({PathText(p)}): planned again on foot, {foot:0.00} h from its call {ClockOf(now, p.SentAt)}, " +
+                    (late ? $"in line only after its last useful boarding {ClockOf(now, p.LastBoard)}: a replacement is asked"
+                          : $"still in line by its last useful boarding {ClockOf(now, p.LastBoard)}"));
+            if (late)
+                RequestReplacement(p, $"its path at {ClockOf(now, now)} has no car: {foot:0.00} h on foot, in line after {ClockOf(now, p.LastBoard)}");
+        }
+
+        /// <summary>(r79) The path part of the [patroller] and [mode] lines.</summary>
+        private static string PathText(Patroller p) =>
+            p.PathDrives == null ? "path not read" :
+            p.PathElems < 0 ? (p.PathDrives.Value ? "read on its car or taxi" : "read on a vehicle that is no car or taxi") :
+            p.PathDrives.Value ? $"{p.PathCarLanes} of {p.PathElems} path elements on car or parking lanes"
+                               : $"0 of {p.PathElems} path elements on car or parking lanes";
 
         /// <summary>(r57) A called-in patroller on its way is checked once, BehindCheckShare of its allowance after its call: where it is now
         /// (its creature, or the vehicle it rides), the straight distance to its target, and PatrolSweepRules.ClearlyBehind at the
@@ -1686,7 +1821,8 @@ namespace SkiResortMod.Systems
             (p.CarKept ? ", car kept" : p.CarPlanned ? ", car planned, none kept at the send" : ", no free household car near home") +
             (float.IsNaN(p.CarM) ? "" : string.Format(CultureInfo.InvariantCulture, " (the car {0} {1:F0} m from home, {2:F0} m allowed)",
                 p.CarParked ? "parked" : "not parked", p.CarM, PatrolSweepRules.CarNearHomeM)) +
-            (p.OnFoot ? ", planned on foot" : "");
+            (p.OnFoot ? (p.Replanned ? ", planned again on foot (its own path)" : ", planned on foot") : "") +
+            (p.PathDrives == null ? "" : ", " + PathText(p));   // r79
 
         /// <summary>(r57) The [patroller] line's trip part: the call to the target (h) against the allowance it was sent with, an on-duty
         /// pick's own shift end, the pick it replaced and whether it got a replacement.</summary>
@@ -1726,10 +1862,42 @@ namespace SkiResortMod.Systems
             int swept = 0, unswept = 0, closed = 0, patrollers = 0, doneSwept = 0, doneNone = 0, noneReleased = 0, noneOut = 0, lost = 0;
             int stoodDown = 0, standbyTook = 0, otherLift = 0;   // r64
             int calledIn = 0;   // r70: every pick sent from home, standbys and stood-down ones included (they all came in): the hub's sweep tooltip
-            foreach (TrailDay t in m_Trails.Values)
+            // r79 (r77 night 4): a trail not swept that is not open now closed since the call (its snow, the player or a hazard, its hill)
+            bool hillClosed = area.HillClosedAt != 0;
+            int byHill = 0, bySnow = 0, byList = 0, atTop = 0;
+            var listedAt = new Dictionary<Entity, List<Entity>>();
+            foreach (KeyValuePair<Entity, TrailDay> kv in m_Trails)
             {
+                TrailDay t = kv.Value;
                 if (t.Sign != area.Sign)
                     continue;
+                if (t.State == PatrolTrailState.Closed)
+                    atTop++;   // found closed at its top during the sweep (PickTrail)
+                else if (t.State != PatrolTrailState.Swept)
+                {
+                    Entity run = kv.Key;
+                    bool listed = true, snow = true;
+                    if (!hillClosed && run != Entity.Null)
+                    {
+                        if (!listedAt.TryGetValue(t.Top, out List<Entity> runs))
+                        {
+                            listedAt[t.Top] = runs = new List<Entity>();
+                            m_Carriers.CopyOpenRunsAt(t.Top, runs);
+                        }
+                        listed = runs.Contains(run);
+                        snow = SnowOpen(run);
+                    }
+                    t.State = PatrolSweepRules.SummaryState(t.State, PatrolSweepRules.TrailOpenNow(listed, snow, !hillClosed));
+                    if (t.State == PatrolTrailState.Closed)
+                    {
+                        if (hillClosed)
+                            byHill++;
+                        else if (!snow)
+                            bySnow++;
+                        else
+                            byList++;
+                    }
+                }
                 if (t.State == PatrolTrailState.Swept)
                     swept++;
                 else if (t.State == PatrolTrailState.Closed)
@@ -1771,25 +1939,33 @@ namespace SkiResortMod.Systems
                     lost++;
             }
             Mod.Log.Info($"Patrol [sweep] area {Name(area.Sign)}: {swept} of {swept + unswept} open trails swept ({closed} closed since the call, " +
-                         $"not swept) by {patrollers} patrollers, {calledIn} called in from home ({doneSwept} swept a trail, {doneNone} done with none swept{(doneNone > 0 ? $" ({noneReleased} released, {noneOut} still out at the end{(doneNone - noneReleased - noneOut > 0 ? $", {doneNone - noneReleased - noneOut} other" : "")})" : "")}, {lost} never reached the lift){(area.Standbys > 0 || stoodDown > 0 || area.Swaps > 0 ? $"; standby: {standbyTook} of {area.Standbys} took a lift, {otherLift} patroller(s) took another lift at their target, {stoodDown} stood down (not needed), {area.Swaps} pick(s) from home swapped for on-duty staff at their send" : "")}; sweep from " +
+                         $"not swept: {atTop} found closed at a top, {bySnow} by their snow, {byList} by the player, a hazard or a lift gone, {byHill} with the hill closed{(hillClosed ? $" at {ClockOf(now, area.HillClosedAt)}" : "")}) by {patrollers} patrollers, {calledIn} called in from home ({doneSwept} swept a trail, {doneNone} done with none swept{(doneNone > 0 ? $" ({noneReleased} released, {noneOut} still out at the end{(doneNone - noneReleased - noneOut > 0 ? $", {doneNone - noneReleased - noneOut} other" : "")})" : "")}, {lost} never reached the lift){(area.Standbys > 0 || stoodDown > 0 || area.Swaps > 0 ? $"; standby: {standbyTook} of {area.Standbys} took a lift, {otherLift} patroller(s) took another lift at their target, {stoodDown} stood down (not needed), {area.Swaps} pick(s) from home swapped for on-duty staff at their send" : "")}; sweep from " +
                          $"{ClockOf(now, area.SweepStart)}, over at {ClockOf(now, now)}" +
                          (area.SweepStart != 0 && !SkiLiftDayRules.AtOrAfter(now, area.SweepStart) ? " (before the sweep start: nobody rode up)" : "") +
                          $"; {(allHome ? "every patroller home" : "some still out at the end (plain riders from then)")}, " +
-                         $"{PatrolSweepRules.ReplacementText(area.ReplacedSent, area.Replacements)}, trip allowance {area.TripHours:0.00} h; chirp: {ChirpText(swept, swept + unswept)}" +
+                         $"{PatrolSweepRules.ReplacementText(area.ReplacedSent, area.Replacements)}, trip allowance {area.TripHours:0.00} h; chirp: {ChirpText(swept, swept + unswept, hillClosed)}" +
                          $"; pass cost max {m_CostMaxMs:0.###} ms, " +
                          $"{m_OverBudget} of {m_Passes} passes over {PassBudgetMs:0.#} ms, call slice max {m_CallMaxMs:0.###} ms at frame {now}");
             // r57 (r56 night A: 5 of 6 swept, one patroller still out at the hard end, no chirp): the chirp follows the final count
-            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept, calledIn);
+            // r79: no chirp when the hill closed since the call (PatrolSweepRules.SweepFlagAfter)
+            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept, calledIn,
+                                                        PatrolSweepRules.SweepFlagAfter(swept, swept + unswept, hillClosed));
         }
 
         /// <summary>(r57) The chirp the final count asks for (SkiChirpRules.SweepFlag): the [sweep] line names it, so the chirp lines that
-        /// follow can be read against it.</summary>
-        private static string ChirpText(int swept, int open)
+        /// follow can be read against it. r79: none when the hill closed since the call (PatrolSweepRules.SweepFlagAfter).</summary>
+        private static string ChirpText(int swept, int open, bool hillClosed)
         {
-            int flag = SkiChirpRules.SweepFlag(swept, open);
+            int flag = PatrolSweepRules.SweepFlagAfter(swept, open, hillClosed);
             return flag == SkiChirpRules.SweepAll ? $"PatrolAllClear ({swept} of {open} swept)" :
-                   flag == SkiChirpRules.SweepPartial ? $"PatrolSweepPartial ({swept} of {open} swept)" : $"none ({swept} of {open} swept)";
+                   flag == SkiChirpRules.SweepPartial ? $"PatrolSweepPartial ({swept} of {open} swept)" :
+                   hillClosed ? $"none, the hill closed since the call ({swept} of {open} swept)" : $"none ({swept} of {open} swept)";
         }
+
+        /// <summary>(r79) The run's snow holds it open: a trail's SkiTrail TrailRules.FlagOpen (TrailSnowSystem writes it every pass; the
+        /// trail signs read the same bit, TrailSignRules.ShowsClosed). A run that is no trail (an area run of 1.0.x): true.</summary>
+        private bool SnowOpen(Entity run) =>
+            !EntityManager.TryGetComponent(run, out SkiTrail trail) || (trail.m_Flags & TrailRules.FlagOpen) != 0;
 
         // ================================================================ the carrier's questions (main thread)
 

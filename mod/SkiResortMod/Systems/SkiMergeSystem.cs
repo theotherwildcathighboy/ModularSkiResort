@@ -172,6 +172,12 @@ namespace SkiResortMod.Systems
             if (f.Spawnable && spawnable.m_ZonePrefab != Entity.Null && em.TryGetComponent(spawnable.m_ZonePrefab, out ZoneData zone))
                 f.IndustrialZone = zone.m_AreaType == Game.Zones.AreaType.Industrial && !zone.IsOffice();
             f.Company = em.HasComponent<Game.Buildings.ExtractorFacility>(building);
+            // r79: the placeholder lot of an extractor area (PlaceholderBuildingData) and an industry building. The prefab property setup
+            // (1.7.0f1 Game.Prefabs, the building-properties component, lines 72-90) adds IndustrialProperty for a manufactured resource,
+            // ExtractorProperty too for an extracted one, StorageProperty for a stored one; an office gets OfficeProperty with it.
+            f.Placeholder = em.HasComponent<PlaceholderBuildingData>(prefab);
+            f.IndustrialProperty = em.HasComponent<Game.Buildings.ExtractorProperty>(building) || em.HasComponent<Game.Buildings.StorageProperty>(building) ||
+                                   (em.HasComponent<Game.Buildings.IndustrialProperty>(building) && !em.HasComponent<Game.Buildings.OfficeProperty>(building));
             f.Park = em.HasComponent<Game.Buildings.Park>(building);
             f.Service = em.HasComponent<ServiceObjectData>(prefab) || em.HasComponent<CityServiceUpkeep>(building);
             return f;

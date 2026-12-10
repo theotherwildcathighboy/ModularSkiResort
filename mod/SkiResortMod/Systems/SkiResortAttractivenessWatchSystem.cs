@@ -149,6 +149,20 @@ namespace SkiResortMod.Systems
             {
                 if (m_Disabled || !m_Armed)
                     return;
+                // r79: the merge overlay armed with no slopeside geometry: while paused, publish it now (the next tick does it while running)
+                if (m_Attractiveness.TakeOverlayAsk())
+                {
+                    bool paused = m_Simulation.selectedSpeed == 0f;
+                    GameManager g = GameManager.instance;
+                    bool loading = g == null || g.isGameLoading;
+                    if (paused && !loading && m_Attractiveness.IsActive)
+                    {
+                        m_Attractiveness.RequestRecompute(SkiResortAttractivenessSystem.ReasonOverlay);
+                        m_Attractiveness.RecomputeWhilePaused();
+                    }
+                    Mod.Log.Info($"Merge [overlay] slopeside geometry asked: {(paused && !loading && m_Attractiveness.IsActive ? "recomputed while paused" : $"left to the next tick (paused {paused}, loading {loading}, active {m_Attractiveness.IsActive})")}; " +
+                                 $"published now: {(m_Attractiveness.TryGetSlopesideBounds(out _, out _) ? "yes" : "no")} (revision {m_Attractiveness.SlopesideRevision})");
+                }
                 // Cheapest first: field reads, then IsEmptyIgnoreFilter (syncs nothing). A pending soft recompute does not stop a placement.
                 if (!m_Attractiveness.IsActive || m_Attractiveness.RecomputePending)
                     return;

@@ -13,7 +13,9 @@
 // - the building count changed (polled every CountPollFrames),
 // - an unmerge happened (MergeRules.OverlayRebuild),
 // - a building moved (609: a Transform changed-version check on the building query, set and reset per call, chunk versions only, at most every MergeRules.MoveRebuildFrames).
-// Drawing reads the cached corners only. One `Merge [cost] overlay` line per build.
+// Drawing reads the cached corners only. One `Merge [cost] overlay` line per build. r79 (r77 check: armed while paused right after a load,
+// "0 building(s) scanned" until the sim ran): a build with no published slopeside geometry asks SkiResortAttractivenessSystem for it
+// (AskSlopesideForOverlay); its watcher recomputes while paused at ModificationEnd, and the new revision rebuilds the list ("areas changed").
 // It disarms on the hub button, Escape, a right click in the world, a merge or tier change, a load, and when the city has no Welcome Sign
 // (MergeRules.NextArmed). The right click is a click (MergeRules.RightClickDisarms): a right drag turns the camera and keeps the overlay.
 // Phase: Rendering, anchored UpdateBefore<SkiMergeOverlaySystem, OverlayRenderSystem> (Mod.cs). The order is load-bearing like the snow line's:
@@ -256,7 +258,10 @@ namespace SkiResortMod.Systems
             m_BuiltCount = m_Count;
             m_Candidates.Clear();
             int allowed = 0, tooSmall = 0, near = 0, scanned = 0;
-            if (m_Attractiveness.TryGetSlopesideBounds(out float2 min, out float2 max))
+            bool geometry = m_Attractiveness.TryGetSlopesideBounds(out float2 min, out float2 max);
+            if (!geometry)
+                m_Attractiveness.AskSlopesideForOverlay();   // r79: published at once while paused (the watcher), else on the next tick
+            if (geometry)
             {
                 using (var entities = m_BuildingQuery.ToEntityArray(Allocator.Temp))
                 using (var transforms = m_BuildingQuery.ToComponentDataArray<Game.Objects.Transform>(Allocator.Temp))
@@ -290,7 +295,8 @@ namespace SkiResortMod.Systems
             double ms = sw.Elapsed.TotalMilliseconds;
             var ci = CultureInfo.InvariantCulture;
             string line = $"Merge [cost] overlay ({reason}): {ms.ToString("F2", ci)} ms; {scanned} building(s) scanned, {near} near a ski area, " +
-                          $"{allowed} green (a tier fits), {tooSmall} gray (lot too small)";
+                          $"{allowed} green (a tier fits), {tooSmall} gray (lot too small)" +
+                          (geometry ? "" : $"; no slopeside geometry published yet (revision {m_Attractiveness.SlopesideRevision}, no ski area recompute since the load, or no lift station or run): asked for it, the list follows when it comes");
             if (ms > SlowBuildWarnMs)
                 Mod.Log.Warn(line + $" - over {SlowBuildWarnMs.ToString("F0", ci)} ms");
             else

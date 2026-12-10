@@ -81,6 +81,23 @@ namespace SkiResortMod.Systems
 
         internal const string ReasonMerged = "merged building changed";
 
+        /// <summary>(r79) The merge overlay armed while no slopeside geometry is published (r77 check: armed while paused right after a load,
+        /// "0 building(s) scanned" until the sim ran: the recompute that publishes it runs on the first GameSimulation tick). The watcher
+        /// (ModificationEnd, runs paused) takes the ask and runs one recompute while paused (TakeOverlayAsk).</summary>
+        internal const string ReasonOverlay = "merge overlay armed with no slopeside geometry yet";
+        private bool m_OverlayAsk;
+
+        /// <summary>(r79) SkiMergeOverlaySystem: publish the slopeside geometry now if the game is paused (see ReasonOverlay).</summary>
+        internal void AskSlopesideForOverlay() => m_OverlayAsk = true;
+
+        /// <summary>(r79) The watcher: true once per ask (the flag is cleared).</summary>
+        internal bool TakeOverlayAsk()
+        {
+            bool ask = m_OverlayAsk;
+            m_OverlayAsk = false;
+            return ask;
+        }
+
         private void ResetMerged()
         {
             m_MergedTier.Clear();
