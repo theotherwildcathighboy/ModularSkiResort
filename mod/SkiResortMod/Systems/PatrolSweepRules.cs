@@ -44,6 +44,20 @@
 //            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
 //            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
 //            sweep's laps: a lap on a long lift costs hours, so the share is the patrol's head count on most hills).
+//   allow    (r57, r56 check: the call at 17:36 every night; night B 0 of 6 (six called-in trips by walk / transit still not at the target
+//            after 4.5-5.3 h), night C two at the target at 21:30 / 21:38 after 3.8-4.0 h trips, ready 1-10 min after LastBoard 22:40) a
+//            called-in trip took 2.45-4.18 h when it arrived, never the 1.5 h TripAllowanceHours, and its time does not follow the home's
+//            distance (810-1,363 m homes, r = 0.02; the two late ones on night C lived nearest). The allowance of a called-in trip is the
+//            city's own: TripMemory keeps the ski-day guests' door-to-arrival time (SkiDays [trips] cells, the last GuestDaysKept finished days
+//            and today; a cell's mean capped at TripCapHours) and the patrol's own called-in trips (a trip still not at its target counts
+//            TripMargin x its hours so far); TripAllowance = max(TripMargin x the guests' mean, the patrol's slowest), within
+//            [TripFloorHours, TripCapHours]; TripCapHours before anything is measured. One area call at that allowance for every called-in
+//            pick (NeedHourOf with the allowance: the worst case, not a per-home time). The roster comes no later than just before the
+//            day shift's earliest end when the area closes after it (RosterCallHour: a night close's roster finds today's whole day shift
+//            on duty, the transit-free path); an on-duty pick leaves for its line at its lift's own call or just before its own shift ends
+//            (DutyDueHour, the vanilla shift end), so it never goes home first; called-in picks are the fallback for the rest. A called-in pick whose trip was dropped, who is still at home StuckHomeHours after the
+//            call, or who is clearly behind at its check (ClearlyBehind) is replaced once by the next free staff member who can still reach
+//            the line (CanStillReach), at most the area's patrol jobs a day.
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -88,9 +102,39 @@ namespace SkiResortMod.Systems
         /// boards.</summary>
         public const double ReadySlackHours = 1.0;
 
-        /// <summary>(r54) The time allowed for the vanilla trip from home or the carrier to the walk target (h): CallLeadHours, the r47 lead
-        /// that covered the trip from the carrier.</summary>
+        /// <summary>(r54) The time allowed for the vanilla trip from the carrier to the walk target (h): CallLeadHours, the r47 lead that
+        /// covered the trip from the carrier. r57: an on-duty pick's allowance only; a called-in pick's is TripAllowance (the city's own).</summary>
         public const double TripAllowanceHours = CallLeadHours;
+
+        /// <summary>(r57) The shortest allowance of a called-in trip (h): r54's TripAllowanceHours, so the call never comes later than r54's.</summary>
+        public const double TripFloorHours = TripAllowanceHours;
+
+        /// <summary>(r57) The longest allowance of a called-in trip (h), and the allowance before any trip of this city is measured (an early
+        /// call costs hidden standing time in line, a late one the sweep). Why 6 h: with it a night close calls in the afternoon (Lift 4 on
+        /// Corwen, LastBoard 22:40 and a 1,173 m move: 14:30), while vanilla's day shift (ends 15:00-17:00) is still on duty, and inside
+        /// MaxWalkCallLeadHours. A trip longer than this is not planned for: the on-duty picks and the replacement carry it.</summary>
+        public const double TripCapHours = 6.0;
+
+        /// <summary>(r57) The guests' door-to-arrival time is a mean (half the trips take longer); the allowance is this many times the mean,
+        /// and a patrol trip that never reached its target counts this many times its hours so far (it would have taken longer).</summary>
+        public const double TripMargin = 1.25;
+
+        /// <summary>(r57) The guests' mean counts only over at least this many arrived trips (fewer: the patrol's own trips or the cap).</summary>
+        public const int MinTripsMeasured = 20;
+
+        /// <summary>(r57) Finished guest days pooled with today, and the patrol's own called-in trips kept (memory only).</summary>
+        public const int GuestDaysKept = 3, PatrolTripsKept = 12;
+
+        /// <summary>(r57) An on-duty pick leaves for its line this long before its own shift ends (h): vanilla's shift-end job (WorkerSystem,
+        /// every 16 frames) removes TravelPurpose Working at the rounded end hour, and the pick would go home.</summary>
+        public const double ShiftEndMarginHours = 0.25;
+
+        /// <summary>(r57) A called-in pick still at home this long after its call (h) never got its trip going: replaced. r56: every called-in
+        /// pick left within a game minute of its call.</summary>
+        public const double StuckHomeHours = 0.5;
+
+        /// <summary>(r57) A called-in pick on its way is checked once, this share of its allowance after its call (ClearlyBehind).</summary>
+        public const double BehindCheckShare = 0.5;
         /// <summary>A patroller not on a chair by its BoardAt (or its arrival) + this (h) leaves the sweep (the lift held or closed).</summary>
         public const double BoardWindowHours = 1.0;
         /// <summary>A lap (the ride up again and the descent) starts only when it ends by the closing + this (h): 21:00 -> 00:00.</summary>
@@ -373,12 +417,229 @@ namespace SkiResortMod.Systems
         /// <summary>(r54) The latest call hour that still puts a patroller of this lift in line ReadySlackHours before its LastBoard
         /// (<paramref name="lastBoardHour"/>, may run past 24): the trip to the target (TripAllowanceHours) and the hidden move of
         /// <paramref name="walkM"/> from the target to the loading point at the patrol pace (MoveHours) come first. NaN for a bad walk.</summary>
-        public static double NeedHourOf(double lastBoardHour, float walkM)
+        public static double NeedHourOf(double lastBoardHour, float walkM) => NeedHourOf(lastBoardHour, walkM, TripAllowanceHours);
+
+        /// <summary>(r57) NeedHourOf with the trip's own allowance <paramref name="tripHours"/> (TripAllowance for a called-in pick,
+        /// TripAllowanceHours for an on-duty one). NaN for a bad walk or allowance.</summary>
+        public static double NeedHourOf(double lastBoardHour, float walkM, double tripHours)
         {
-            if (!(walkM >= 0f) || float.IsInfinity(walkM) || double.IsNaN(lastBoardHour))
+            if (!(walkM >= 0f) || float.IsInfinity(walkM) || double.IsNaN(lastBoardHour) || !(tripHours >= 0.0) || double.IsInfinity(tripHours))
                 return double.NaN;
-            return lastBoardHour - ReadySlackHours - MoveHours(walkM) - TripAllowanceHours;
+            return lastBoardHour - ReadySlackHours - MoveHours(walkM) - tripHours;
         }
+
+        // ================================================================ the trip allowance (r57)
+
+        /// <summary>(r57) One day of the guests' trip cells (SkiDayTripDay: arrivals and the four phase sums per cell, moved off to the
+        /// arrival): the trips and the sum of their hours with each cell's mean capped at TripCapHours (r56: cells of 6.6-12.5 h walks
+        /// on foot would set the cap alone). Lists of unequal length use the shortest; a cell with no trips or a bad sum adds nothing.</summary>
+        public static void GuestDaySum(IReadOnlyList<int> n, IReadOnlyList<double> walkTo, IReadOnlyList<double> wait, IReadOnlyList<double> ride,
+                                       IReadOnlyList<double> walkFrom, out int trips, out double cappedHours)
+        {
+            trips = 0;
+            cappedHours = 0.0;
+            int cells = Math.Min(Math.Min(n?.Count ?? 0, walkTo?.Count ?? 0), Math.Min(Math.Min(wait?.Count ?? 0, ride?.Count ?? 0), walkFrom?.Count ?? 0));
+            for (int c = 0; c < cells; c++)
+            {
+                if (n[c] <= 0)
+                    continue;
+                double sum = walkTo[c] + wait[c] + ride[c] + walkFrom[c];
+                if (!(sum >= 0.0) || double.IsInfinity(sum))
+                    continue;
+                trips += n[c];
+                cappedHours += n[c] * Math.Min(sum / n[c], TripCapHours);
+            }
+        }
+
+        /// <summary>(r57) The allowance of a called-in trip (h): the larger of TripMargin x the guests' mean door-to-arrival time
+        /// (<paramref name="guestMeanHours"/>, NaN = too few trips) and the patrol's slowest own trip (<paramref name="patrolSlowHours"/>, NaN =
+        /// none), within [TripFloorHours, TripCapHours]; TripCapHours when neither is known.</summary>
+        public static double TripAllowance(double guestMeanHours, double patrolSlowHours)
+        {
+            bool g = guestMeanHours >= 0.0 && !double.IsInfinity(guestMeanHours), p = patrolSlowHours >= 0.0 && !double.IsInfinity(patrolSlowHours);
+            if (!g && !p)
+                return TripCapHours;
+            double a = Math.Max(g ? TripMargin * guestMeanHours : 0.0, p ? patrolSlowHours : 0.0);
+            return Math.Max(TripFloorHours, Math.Min(TripCapHours, a));
+        }
+
+        /// <summary>(r57) A patrol trip for TripMemory (h): an arrived trip as it took, one still not at its target TripMargin x its hours so
+        /// far (a lower bound: it would have taken longer). NaN for a bad time.</summary>
+        public static double PatrolTripSample(double hours, bool arrived) =>
+            hours >= 0.0 && !double.IsInfinity(hours) ? (arrived ? hours : hours * TripMargin) : double.NaN;
+
+        /// <summary>(r57) The city's trip times (memory only, the system forgets them at a load: another city): the guests' trip days (the
+        /// last GuestDaysKept finished days and today's latest totals) and the patrol's last PatrolTripsKept called-in trips.</summary>
+        public sealed class TripMemory
+        {
+            private int m_TodayKey = int.MinValue, m_TodayTrips;
+            private double m_TodayHours;
+            private readonly int[] m_DayTrips = new int[GuestDaysKept];
+            private readonly double[] m_DayHours = new double[GuestDaysKept];
+            private int m_Days, m_NextDay;
+            private readonly double[] m_Patrol = new double[PatrolTripsKept];
+            private int m_PatrolN, m_NextPatrol;
+
+            /// <summary>Today's guest totals so far (cumulative; the latest call replaces the earlier). A new <paramref name="dayKey"/> files
+            /// the day before as finished.</summary>
+            public void NoteGuests(int dayKey, int trips, double cappedHours)
+            {
+                if (dayKey != m_TodayKey)
+                {
+                    if (m_TodayKey != int.MinValue && m_TodayTrips > 0)
+                    {
+                        m_DayTrips[m_NextDay] = m_TodayTrips;
+                        m_DayHours[m_NextDay] = m_TodayHours;
+                        m_NextDay = (m_NextDay + 1) % GuestDaysKept;
+                        m_Days = Math.Min(GuestDaysKept, m_Days + 1);
+                    }
+                    m_TodayKey = dayKey;
+                }
+                m_TodayTrips = Math.Max(0, trips);
+                m_TodayHours = cappedHours >= 0.0 && !double.IsInfinity(cappedHours) ? cappedHours : 0.0;
+            }
+
+            /// <summary>One called-in patrol trip (PatrolTripSample). A bad sample is ignored.</summary>
+            public void NotePatrol(double sampleHours)
+            {
+                if (!(sampleHours >= 0.0) || double.IsInfinity(sampleHours))
+                    return;
+                m_Patrol[m_NextPatrol] = sampleHours;
+                m_NextPatrol = (m_NextPatrol + 1) % PatrolTripsKept;
+                m_PatrolN = Math.Min(PatrolTripsKept, m_PatrolN + 1);
+            }
+
+            /// <summary>The guests' arrived trips pooled (finished days kept and today).</summary>
+            public int GuestTrips
+            {
+                get
+                {
+                    int n = m_TodayTrips;
+                    for (int i = 0; i < m_Days; i++)
+                        n += m_DayTrips[i];
+                    return n;
+                }
+            }
+
+            /// <summary>The guests' mean door-to-arrival time (h), NaN under MinTripsMeasured trips.</summary>
+            public double GuestMeanHours
+            {
+                get
+                {
+                    int n = GuestTrips;
+                    if (n < MinTripsMeasured)
+                        return double.NaN;
+                    double h = m_TodayHours;
+                    for (int i = 0; i < m_Days; i++)
+                        h += m_DayHours[i];
+                    return h / n;
+                }
+            }
+
+            /// <summary>The patrol's own trips kept.</summary>
+            public int PatrolTrips => m_PatrolN;
+
+            /// <summary>The slowest patrol trip kept (h), NaN with none.</summary>
+            public double PatrolSlowestHours
+            {
+                get
+                {
+                    double s = double.NaN;
+                    for (int i = 0; i < m_PatrolN; i++)
+                        if (double.IsNaN(s) || m_Patrol[i] > s)
+                            s = m_Patrol[i];
+                    return s;
+                }
+            }
+
+            /// <summary>TripAllowance from the memory.</summary>
+            public double AllowanceHours => TripAllowance(GuestMeanHours, PatrolSlowestHours);
+
+            /// <summary>The allowance and where it came from, for the [call] line.</summary>
+            public string Text()
+            {
+                double g = GuestMeanHours, p = PatrolSlowestHours, a = AllowanceHours;
+                string gs = double.IsNaN(g) ? $"guests {GuestTrips} trips (under {MinTripsMeasured})" : $"guests {g.ToString("0.00", Inv)} h x {TripMargin.ToString("0.##", Inv)} over {GuestTrips} trips";
+                string ps = double.IsNaN(p) ? "patrol none" : $"patrol slowest {p.ToString("0.00", Inv)} h of {PatrolTrips}";
+                string why = double.IsNaN(g) && double.IsNaN(p) ? "nothing measured: the cap" : a <= TripFloorHours ? "the floor" : a >= TripCapHours ? "the cap" : "measured";
+                return $"trip allowance {a.ToString("0.00", Inv)} h ({why}; {gs}; {ps}; floor {TripFloorHours.ToString("0.##", Inv)}, cap {TripCapHours.ToString("0.##", Inv)})";
+            }
+
+            private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+        }
+
+        /// <summary>(r57) Hours from <paramref name="nowHour"/> to the end of a shift that ends at <paramref name="endOfDay"/> (a fraction of
+        /// the day, vanilla WorkerSystem.GetTimeToWork's y), 0..24. NaN for a bad input.</summary>
+        public static double HoursToShiftEnd(double endOfDay, double nowHour)
+        {
+            if (!(endOfDay >= 0.0 && endOfDay <= 1.0) || !(nowHour >= 0.0) || double.IsInfinity(nowHour))
+                return double.NaN;
+            double d = endOfDay - nowHour / 24.0;
+            d -= Math.Floor(d);
+            return d * 24.0;
+        }
+
+        /// <summary>(r57) The earliest end of vanilla's day shift (game hour): WorkerSystem.GetTimeToWork's end, m_WorkDayEnd plus the
+        /// citizen's offset (GetWorkOffset: -10922..10922 of 262,144 frames, about +-1 h), rounded to the hour (Mathf.RoundToInt: to even),
+        /// at the lowest offset (1.7.0f1 WorkerSystem.cs:365-424; m_WorkDayEnd 0.6833 gives 15:00). NaN for a bad value.</summary>
+        public static double EarliestDayShiftEndHour(float workDayEnd)
+        {
+            if (!(workDayEnd > 0f && workDayEnd < 1f))
+                return double.NaN;
+            float lo = workDayEnd + -10922f / 262144f;
+            double h = Math.Round(24f * lo, MidpointRounding.ToEven);
+            return ((h % 24.0) + 24.0) % 24.0;
+        }
+
+        /// <summary>(r57) The roster's hour: the call for the trips (<paramref name="tripCallHour"/>, CallHourFor), but no later than
+        /// ShiftEndMarginHours before the day shift's earliest end (<paramref name="dayShiftEndHour"/>) when the area closes after it, so a
+        /// night close's roster finds today's whole day shift on duty (r56: the 17:36 call found 0-1 of 30; the same carrier's day-close
+        /// call at 14:11 in the hub-shots log found 8 of 52). Never earlier than MaxWalkCallLeadHours before the closing. NaN shift end: the
+        /// trip call.</summary>
+        public static double RosterCallHour(double closeHour, double tripCallHour, double dayShiftEndHour)
+        {
+            if (double.IsNaN(dayShiftEndHour) || double.IsInfinity(dayShiftEndHour) || !(closeHour > dayShiftEndHour))
+                return tripCallHour;
+            double day = dayShiftEndHour - ShiftEndMarginHours;
+            if (day >= tripCallHour)
+                return tripCallHour;
+            return Math.Max(closeHour - MaxWalkCallLeadHours, day);
+        }
+
+        /// <summary>(r57) An on-duty pick's send hour: its lift's own call for an on-duty trip (<paramref name="dutyDueHour"/>), but
+        /// ShiftEndMarginHours before its own shift ends when that comes first (<paramref name="shiftEndHour"/>; NaN: unknown, it goes at
+        /// the area's call), never before the area's call (<paramref name="callHour"/>). It stays: it never goes home first.</summary>
+        public static double DutyDueHour(double callHour, double dutyDueHour, double shiftEndHour)
+        {
+            if (double.IsNaN(shiftEndHour) || double.IsInfinity(shiftEndHour))
+                return callHour;
+            double due = double.IsNaN(dutyDueHour) ? callHour : Math.Min(dutyDueHour, shiftEndHour - ShiftEndMarginHours);
+            return Math.Max(callHour, due);
+        }
+
+        /// <summary>(r57) A called-in pick still at home, never seen away, StuckHomeHours or more after its call (<paramref name="sentAt"/>,
+        /// wrap-safe frames).</summary>
+        public static bool StuckAtHome(bool atHome, bool everLeft, uint sentAt, uint now) =>
+            atHome && !everLeft && SkiLiftDayRules.AtOrAfter(now, sentAt + Frames(StuckHomeHours));
+
+        /// <summary>(r57) The frame of a called-in pick's one check on its way: BehindCheckShare of its allowance after its call.</summary>
+        public static uint BehindCheckAt(uint sentAt, double allowanceHours) => sentAt + Frames(BehindCheckShare * allowanceHours);
+
+        /// <summary>(r57) Clearly behind: at the allowance's mean pace (<paramref name="homeM"/> in <paramref name="allowanceHours"/>, waits
+        /// included) the rest of the way (<paramref name="leftM"/>, the straight distance now) and the move to the line
+        /// (<paramref name="moveFrames"/>) end at or after <paramref name="lastBoard"/>. False for a bad distance.</summary>
+        public static bool ClearlyBehind(uint now, uint lastBoard, uint moveFrames, double allowanceHours, float leftM, float homeM)
+        {
+            if (!(homeM > 0f) || float.IsInfinity(homeM) || !(leftM >= 0f) || float.IsInfinity(leftM) || !(allowanceHours > 0.0))
+                return false;
+            uint rest = Frames(allowanceHours * (leftM / (double)homeM));
+            return SkiLiftDayRules.AtOrAfter(now + rest + moveFrames, lastBoard);
+        }
+
+        /// <summary>(r57) A replacement sent now with a trip of <paramref name="tripHours"/> and the move to the line still stands in line
+        /// before <paramref name="lastBoard"/> (TakePatroller refuses one at or after it).</summary>
+        public static bool CanStillReach(uint now, double tripHours, uint moveFrames, uint lastBoard) =>
+            !SkiLiftDayRules.AtOrAfter(now + Frames(tripHours) + moveFrames, lastBoard);
 
         /// <summary>(r54) The call hour with the walks: the r47 call (CallHourOf), or the earliest NeedHourOf of the planned lifts
         /// (<paramref name="earliestNeedHour"/>; NaN = none) when that is earlier, never earlier than MaxWalkCallLeadHours before the

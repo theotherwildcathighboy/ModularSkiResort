@@ -382,7 +382,7 @@ namespace ResortBatch
               W, "road debris chirps (one street or more, cut off or not)");
             C(R.EventOf(SkiDayEventKind.RoadClear, 1, 0) == SkiChirpEvent.None, W, "a cleared road makes no chirp");
             C(R.EventOf(SkiDayEventKind.PatrolSweep, 4, 1) == SkiChirpEvent.AllClear && R.EventOf(SkiDayEventKind.PatrolSweep, 4, 0) == SkiChirpEvent.None,
-              W, "the sweep chirps the all-clear only with the all-home flag");
+              W, "the sweep chirps only with a flag (r57: the flag is the final count, SweepFlag)");
             C(R.EventOf(SkiDayEventKind.NoPower, 0, 0) == SkiChirpEvent.NoPower && R.EventOf(SkiDayEventKind.AvalancheControl, 3, 0) == SkiChirpEvent.None,
               W, "the older kinds map as before");
             C(R.SlideDetailOf(SkiDayEventKind.Avalanche, 0) == R.SlideHurt && R.SlideDetailOf(SkiDayEventKind.RoadDebris, 1) == R.SlideCutOff &&
@@ -392,9 +392,12 @@ namespace ResortBatch
               R.KindOf(SkiChirpEvent.Slide, false, R.SlideCutOff, false, false) == SkiChirpKind.AvalancheCutOff &&
               R.KindOf(SkiChirpEvent.Slide, false, R.SlideRoad, false, false) == SkiChirpKind.AvalancheRoad &&
               R.KindOf(SkiChirpEvent.AllClear, false, 0, false, false) == SkiChirpKind.PatrolAllClear, W, "the kinds by detail");
-            // r42: "All clear" only when every open trail was swept (4 of 6 swept: the partial sweep chirp, which states the fact)
-            C(R.SweepFlag(true, 6, 6) == R.SweepAll && R.SweepFlag(true, 4, 6) == R.SweepPartial && R.SweepFlag(false, 6, 6) == 0 && R.SweepFlag(true, 0, 6) == 0,
-              W, "the sweep flag: all swept, partly swept, a patroller still out, nothing swept");
+            // r42: "All clear" only when every open trail was swept (4 of 6 swept: the partial sweep chirp, which states the fact). r57 (r56
+            // night A: 5 of 6 swept, one patroller still out at the hard end, no chirp at all): the final count alone decides
+            C(R.SweepFlag(6, 6) == R.SweepAll && R.SweepFlag(4, 6) == R.SweepPartial && R.SweepFlag(5, 6) == R.SweepPartial && R.SweepFlag(0, 6) == 0 &&
+              R.SweepFlag(0, 0) == 0, W, "the sweep flag from the final count: all swept, partly swept (r56 nights A and C), nothing swept");
+            C(R.KindOf(R.EventOf(SkiDayEventKind.PatrolSweep, 5, R.SweepFlag(5, 6)), false, R.SweepFlag(5, 6) == R.SweepPartial ? R.AllClearPartial : 0, false, false) ==
+              SkiChirpKind.PatrolSweepPartial, W, "r57: night A (5 of 6, one still out at the hard end) sends the partial sweep chirp");
             C(R.EventOf(SkiDayEventKind.PatrolSweep, 4, R.SweepPartial) == SkiChirpEvent.AllClear &&
               R.KindOf(SkiChirpEvent.AllClear, false, R.AllClearPartial, false, false) == SkiChirpKind.PatrolSweepPartial &&
               R.KindOf(SkiChirpEvent.AllClear, false, 0, false, false) == SkiChirpKind.PatrolAllClear,
