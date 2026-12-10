@@ -331,6 +331,24 @@ namespace SkiResortMod.Systems
             return this;
         }
 
+        /// <summary>r61: the line rope's anchor, prefab-local z: the z of the RopeAnchorLocalY point (the start of the station's HV rope
+        /// sub-lanes, where LaneSystem.FindAnchor joins the line's rope lane). Values: FG base -7.025 / top -5.025, DQ and gondola base
+        /// -11.125 / top -12.125, tram -12 (the track ropes at the docks). NaN = unknown. LiftBatch EI-48 compares it with the mirror.</summary>
+        public float RopeAnchorLocalZ { get; private set; } = float.NaN;
+
+        /// <summary>Sets RopeAnchorLocalZ (the catalog's own rows only). Returns this.</summary>
+        internal StationDef WithRopeAnchorZ(float z)
+        {
+            RopeAnchorLocalZ = z;
+            return this;
+        }
+
+        /// <summary>r61: how far past the stub tip node, along the line axis into the station, the line's rope lane is anchored
+        /// (RopeAnchorLocalZ - StubTipLocalZ; 0 when unknown): FG base 4.975 / top 6.975, DQ and gondola base 4.875 / top 3.875, tram 0.
+        /// The engine hangs the end span from there (LiftTowerPlanner.EndAnchorRunA / B), so it is that much longer than the node chord
+        /// and sags more.</summary>
+        public float RopeAnchorRunM => math.isfinite(RopeAnchorLocalZ) ? RopeAnchorLocalZ - StubTipLocalZ : 0f;
+
         /// <summary>True when the row has an LV stub (the base stations).</summary>
         public bool HasLvStub => !float.IsNaN(LvStubLocalA.x) && !float.IsNaN(LvStubLocalB.x);
 
@@ -968,20 +986,20 @@ namespace SkiResortMod.Systems
                     // Per-row stub tip. The DQ / gondola / tram rows are Expected (the prefabs are game-side and mirrored. CT-12 costs
                     // 125,000 / 65,000 / 190,000 / 110,000 / 300,000 / 190,000 equal the mirror).
                     // The last number: StationDef.PadBackLocalZ (the pad's back edge; NaN = keeps the slope).
-                    Station(lifts, Names.StationFixedGripBase, StationRole.Base, FixedGrip.Id, new float3(0f, 3.55f, 0.2f), StubTipLocalZ, 60000, "baseStation", true, 5.84f, 12f, -24f).WithLvStub(new float3(6f, 0f, -7.5f), new float3(6f, 0f, -10.5f)),
-                    Station(lifts, Names.StationFixedGripTop, StationRole.Top, FixedGrip.Id, new float3(0f, 3.75f, 0f), StubTipLocalZ, 30000, "topStation", true, 5.24f, 12f, nan),
-                    Station(lifts, Names.StationDetachableBase, StationRole.Base, "detachable", new float3(0f, 3.70f, 9.60f), -16f, 125000, "baseStationDetachable", true, 3.70f, 16f, -28f).WithLvStub(new float3(-6f, 0f, -11.5f), new float3(-6f, 0f, -14.5f)),
-                    Station(lifts, Names.StationDetachableTop, StationRole.Top, "detachable", new float3(0f, 3.70f, 5.60f), -16f, 65000, "topStationDetachable", true, 3.70f, 16f, -16f),
-                    Station(lifts, Names.StationGondolaBase, StationRole.Base, "gondola", new float3(0f, 4.85f, 9.40f), -16f, 190000, "baseStationGondola", true, 4.85f, 16f, -28f).WithLvStub(new float3(-6f, 0f, -11.5f), new float3(-6f, 0f, -14.5f)),
-                    Station(lifts, Names.StationGondolaTop, StationRole.Top, "gondola", new float3(0f, 4.85f, 5.40f), -16f, 110000, "topStationGondola", true, 4.85f, 16f, -16f),
+                    Station(lifts, Names.StationFixedGripBase, StationRole.Base, FixedGrip.Id, new float3(0f, 3.55f, 0.2f), StubTipLocalZ, 60000, "baseStation", true, 5.84f, 12f, -24f).WithLvStub(new float3(6f, 0f, -7.5f), new float3(6f, 0f, -10.5f)).WithRopeAnchorZ(-7.025f),
+                    Station(lifts, Names.StationFixedGripTop, StationRole.Top, FixedGrip.Id, new float3(0f, 3.75f, 0f), StubTipLocalZ, 30000, "topStation", true, 5.24f, 12f, nan).WithRopeAnchorZ(-5.025f),
+                    Station(lifts, Names.StationDetachableBase, StationRole.Base, "detachable", new float3(0f, 3.70f, 9.60f), -16f, 125000, "baseStationDetachable", true, 3.70f, 16f, -28f).WithLvStub(new float3(-6f, 0f, -11.5f), new float3(-6f, 0f, -14.5f)).WithRopeAnchorZ(-11.125f),
+                    Station(lifts, Names.StationDetachableTop, StationRole.Top, "detachable", new float3(0f, 3.70f, 5.60f), -16f, 65000, "topStationDetachable", true, 3.70f, 16f, -16f).WithRopeAnchorZ(-12.125f),
+                    Station(lifts, Names.StationGondolaBase, StationRole.Base, "gondola", new float3(0f, 4.85f, 9.40f), -16f, 190000, "baseStationGondola", true, 4.85f, 16f, -28f).WithLvStub(new float3(-6f, 0f, -11.5f), new float3(-6f, 0f, -14.5f)).WithRopeAnchorZ(-11.125f),
+                    Station(lifts, Names.StationGondolaTop, StationRole.Top, "gondola", new float3(0f, 4.85f, 5.40f), -16f, 110000, "topStationGondola", true, 4.85f, 16f, -16f).WithRopeAnchorZ(-12.125f),
                     // The tram's two docks at the track rope (SkiTram{Base,Top}StationA.manifest.json prefab_contract.docks[0..1].rope,
                     // levels identical on base and top). The base hosts the cabins. The lot of the base is 6 x 3 (the new cell on the
                     // clock-tower side), so its building sits 4 m off the origin. In the game frame the line axis is at prefab x +4.00. The
                     // docks A / B are (9.50 / -1.50) = hosted cabin entries 0 / 1 (A = the +X bay, B = the -X bay). The top is unchanged.
                     Station(lifts, Names.StationTramBase, StationRole.Base, "tram", new float3(nan, nan, nan), -12f, 300000, "baseStationTram", true,
-                            new float3(9.50f, 16.00f, -5.50f), new float3(-1.50f, 16.00f, -5.50f), true, 4.00f, 16.00f, 12f, -12f).WithLvStub(new float3(-12f, 0f, -9f), new float3(-12f, 0f, -12f)),
+                            new float3(9.50f, 16.00f, -5.50f), new float3(-1.50f, 16.00f, -5.50f), true, 4.00f, 16.00f, 12f, -12f).WithLvStub(new float3(-12f, 0f, -9f), new float3(-12f, 0f, -12f)).WithRopeAnchorZ(-12f),
                     Station(lifts, Names.StationTramTop, StationRole.Top, "tram", new float3(nan, nan, nan), -12f, 190000, "topStationTram", true,
-                            new float3(-5.50f, 16.00f, -5.50f), new float3(5.50f, 16.00f, -5.50f), false, 0f, 16.00f, 12f, nan),
+                            new float3(-5.50f, 16.00f, -5.50f), new float3(5.50f, 16.00f, -5.50f), false, 0f, 16.00f, 12f, nan).WithRopeAnchorZ(-12f),
                 };
 
                 // Lodge ladder. Jobs and Upkeep are the running numbers: ResortParkRulesSystem writes them over the prefab's at every load,

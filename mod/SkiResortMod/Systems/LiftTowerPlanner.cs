@@ -942,11 +942,7 @@ namespace SkiResortMod.Systems
         public float RopeAt(int span, float alongM)
         {
             LiftPlanNode a = Nodes[span], b = Nodes[span + 1];
-            float d = b.AnchorAlongM - a.AnchorAlongM;
-            if (d <= 0f)
-                return a.AnchorRopeM;
-            float t = math.saturate((alongM - a.AnchorAlongM) / d);
-            return a.AnchorRopeM + (b.AnchorRopeM - a.AnchorRopeM) * t - 4f * Constants.SagRatio * d * t * (1f - t);
+            return LiftTowerEdit.SpanRopeY(a.AnchorAlongM, a.AnchorRopeM, b.AnchorAlongM, b.AnchorRopeM, Constants.SagRatio, alongM);
         }
 
         /// <summary>Floor margin (rope - drop - high side - floor) at profile sample <paramref name="q"/> on span <paramref name="span"/>.</summary>
@@ -1139,6 +1135,8 @@ namespace SkiResortMod.Systems
                   .Append(", high side ").Append(Sg(n.HighSideM - n.GroundM)).Append(", low side ").Append(Sg(n.LowSideM - n.GroundM))
                   .Append(", ").Append(n.IsStation ? "station" : "member " + c.NameOf(n.Member, n.Head) + " (top " + F(c.TopOf(n.Member, n.Head), "F2") + ")")
                   .Append(", rope y ").Append(F(n.RopeM, "F2")).Append(" (").Append(Sg(n.RopeM - n.GroundM)).Append(" above ground)")
+                  .Append(n.Member < 0 && math.abs(n.AnchorAlongM - n.AlongM) > 0.05f
+                      ? ", rope anchor " + F(math.abs(n.AnchorAlongM - n.AlongM), "F1") + " m past the node" : string.Empty)   // r61
                   .Append(" [").Append(FlagText(n.Flags)).Append("]").Append(n.HasAngles ? ", " + AngleText(i) : string.Empty)
                   .Append(n.HasPitch && !n.IsStation ? ", " + PitchText(i) : string.Empty).Append('\n');
                 if (i < Spans.Length)
@@ -1457,6 +1455,20 @@ namespace SkiResortMod.Systems
             c.y -= drop;
         }
 
+        /// <summary>r61: the rope lane of a span as the engine hangs it (HangingCurve, LaneSystem.CreateEdgeLane), along the line: from its
+        /// anchor (<paramref name="sa"/> meters along, rope <paramref name="ra"/>) to (<paramref name="sb"/>, <paramref name="rb"/>), the
+        /// y at <paramref name="s"/> meters along (clamped to the anchors). The planner's span judges, LiftTowerPlan.RopeAt and the fit's
+        /// disagreement line read the rope here; the problem check (LiftClearanceSystem) reads the engine's lane itself. LiftBatch LF-1
+        /// pins the two against each other on the r59 field span.</summary>
+        public static float SpanRopeY(float sa, float ra, float sb, float rb, float hanging, float s)
+        {
+            float d = sb - sa;
+            if (!(d > 0f))
+                return ra;
+            float t = math.saturate((s - sa) / d);
+            return ra + (rb - ra) * t - 4f * hanging * d * t * (1f - t);
+        }
+
         /// <summary>The y of HangingCurve(a, d, hanging) at xz fraction <paramref name="t"/> (its control points are evenly spaced in
         /// xz, so the bezier parameter is the xz fraction): lerp(a.y, d.y, t) - 3·t·(1-t)·drop.</summary>
         public static float HangingY(float3 a, float3 d, float hanging, float t)
@@ -1634,6 +1646,17 @@ namespace SkiResortMod.Systems
         /// xz distance from the end node and the rope y there. So the junction tower is judged too (NaN = unknown: that end is not judged).
         /// The tool sets them before each Plan. The fit never does (its path ends are stations or open line ends).</summary>
         public float EndOuterDistA = float.NaN, EndOuterRopeA = float.NaN, EndOuterDistB = float.NaN, EndOuterRopeB = float.NaN;
+
+        /// <summary>r61 (field r59, "Highland Express"): how far past line end A / B, along the line and away from the span, the end's
+        /// rope lane is anchored (meters; 0 = at the end node). The engine joins the line's rope lane to a station's HV sub-lane end
+        /// (LaneSystem.FindAnchor, Game.Net/LaneSystem.cs:4185-4193 in 1.7.0f1) and hangs it from there with its own xz length:
+        /// b / c = lerp(a, d), y -= length x m_Hanging x 4/3. A station anchor lies inside the station, past its stub tip node (DQ top
+        /// 3.875 m, DQ base 4.875 m, FG top 6.975 m: StationDef.RopeAnchorRunM). The span to that end therefore hangs from there
+        /// (LiftTowerPlanConstants.SpanRopeY): longer, with more sag. Hung from the node, the field span read +3.3 m in the planner and
+        /// 2.27 m in the problem check (LiftClearanceSystem measures the real lane). The span length rules (MinSpanM, MaxSpanM, the edge
+        /// slope) stay node to node, the engine's edge. The caller sets them: LiftTowerFitSystem from the real lane end, the lift tool from
+        /// the station's anchor or its catalog row.</summary>
+        public float EndAnchorRunA, EndAnchorRunB;
 
         /// <summary>World keys of the two ends (the lift tool: their xz), used only to order two ends whose ropes are exactly equal
         /// (PlansFromB). NaN = none: such a line is planned from A.</summary>
@@ -1917,6 +1940,7 @@ namespace SkiResortMod.Systems
             (EndNodeYA, EndNodeYB) = (EndNodeYB, EndNodeYA);
             (EndOuterDistA, EndOuterDistB) = (EndOuterDistB, EndOuterDistA);
             (EndOuterRopeA, EndOuterRopeB) = (EndOuterRopeB, EndOuterRopeA);
+            (EndAnchorRunA, EndAnchorRunB) = (EndAnchorRunB, EndAnchorRunA);
         }
 
         /// <summary>A plan made from B, as seen from A. Nodes, spans and the profile are reversed, along = length - along (the "at" offsets
@@ -2372,13 +2396,17 @@ namespace SkiResortMod.Systems
 
         /// <summary>r58: the low-span check's worst sample, in words, for the "Towers [clearance]" line and the fit's disagreement line.
         /// The r56 field test logged only "worst 2.27 m above the ground ... at (-1311, -2697)" against the fit's "min floor margin
-        /// +0.1 m". These numbers let the next log show which input differs: the rope ends, the ground, or where the sample lies.</summary>
+        /// +0.1 m". These numbers let the next log show which input differs: the rope ends, the ground, or where the sample lies.
+        /// r61: <paramref name="laneXzM"/> / <paramref name="chordXzM"/> (NaN = not given) add the lane's xz length anchor to anchor
+        /// against the node chord's: a lane anchored inside a station runs past its end node.</summary>
         public static string LowSpanDetailText(float clearM, float ropeY, float laneStartY, float laneEndY, float dropM, float groundY,
-                                               float fromStartM, float fromEndM, float offChordM)
+                                               float fromStartM, float fromEndM, float offChordM, float laneXzM = float.NaN, float chordXzM = float.NaN)
         {
             return Inv(clearM, "F2") + " m above the ground: rope y " + Inv(ropeY, "F2") + " (lane ends " + Inv(laneStartY, "F2") + " / " +
                    Inv(laneEndY, "F2") + "), carrier drop " + Inv(dropM, "F2") + ", ground " + Inv(groundY, "F2") + ", " + Inv(fromStartM, "F0") +
-                   " m from the start node, " + Inv(fromEndM, "F0") + " m from the end node, " + Inv(offChordM, "F1") + " m off the node chord";
+                   " m from the start node, " + Inv(fromEndM, "F0") + " m from the end node, " + Inv(offChordM, "F1") + " m off the node chord" +
+                   (math.isfinite(laneXzM) && math.isfinite(chordXzM)
+                       ? ", lane " + Inv(laneXzM, "F1") + " m xz anchor to anchor over a " + Inv(chordXzM, "F1") + " m node chord" : string.Empty);
         }
 
         private static string Inv(float v, string format) => v.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
@@ -2619,16 +2647,16 @@ namespace SkiResortMod.Systems
             worstK = -1;
             floorType = true;
             float worst = float.NegativeInfinity;
-            float d = m_S[j] - m_S[i];
-            if (d <= 0f)
+            float sa = SpanS(i), d = SpanS(j) - sa;
+            if (d <= 0f || m_S[j] <= m_S[i])
                 return 0f;
             float sag4 = 4f * m_C.SagRatio * d;
-            float floorSag4 = FloorSag(d, sag4);
+            float floorSag4 = FloorSag(m_S[j] - m_S[i], sag4);
             float cap = m_C.MaxRopeAboveGroundM;
             float drop = m_C.CarrierDropM;
             for (int q = i + 1; q < j; q++)
             {
-                float t = (m_S[q] - m_S[i]) / d;
+                float t = (m_S[q] - sa) / d;
                 float chord = ri + (rj - ri) * t;
                 float r = chord - sag4 * t * (1f - t);
                 float fv = drop + m_Floor[q] + m_High[q] - (chord - floorSag4 * t * (1f - t));
@@ -2679,16 +2707,16 @@ namespace SkiResortMod.Systems
         {
             lo = float.NegativeInfinity;
             hi = float.PositiveInfinity;
-            float d = m_S[j] - m_S[i];
-            if (d <= 0f)
+            float sa = SpanS(i), d = SpanS(j) - sa;
+            if (d <= 0f || m_S[j] <= m_S[i])
                 return true;
             float sag4 = 4f * m_C.SagRatio * d;
-            float floorSag4 = FloorSag(d, sag4);
+            float floorSag4 = FloorSag(m_S[j] - m_S[i], sag4);
             float cap = m_C.MaxRopeAboveGroundM;
             float drop = m_C.CarrierDropM;
             for (int q = i + 1; q < j; q++)
             {
-                float t = (m_S[q] - m_S[i]) / d;
+                float t = (m_S[q] - sa) / d;
                 float bow = t * (1f - t);
                 // rope(t) = ri + (rj - ri) t - sag·bow  =>  rj = ri + (target - ri + sag·bow) / t
                 lo = math.max(lo, ri + (drop + m_Floor[q] + m_High[q] + floorSag4 * bow - ri) / t);
@@ -2764,14 +2792,14 @@ namespace SkiResortMod.Systems
         /// <summary>The floor shortfall (meters, 0 when within Tol) of the span (i, ri) -> (j, rj) with the sag phase (a+b) uses.</summary>
         private float FloorShortfall(int i, float ri, int j, float rj)
         {
-            float d = m_S[j] - m_S[i];
-            if (d <= 0f)
+            float sa = SpanS(i), d = SpanS(j) - sa;
+            if (d <= 0f || m_S[j] <= m_S[i])
                 return 0f;
-            float floorSag4 = FloorSag(d, 4f * m_C.SagRatio * d);
+            float floorSag4 = FloorSag(m_S[j] - m_S[i], 4f * m_C.SagRatio * d);
             float drop = m_C.CarrierDropM, worst = 0f;
             for (int q = i + 1; q < j; q++)
             {
-                float t = (m_S[q] - m_S[i]) / d;
+                float t = (m_S[q] - sa) / d;
                 worst = math.max(worst, drop + m_Floor[q] + m_High[q] - (ri + (rj - ri) * t - floorSag4 * t * (1f - t)));
             }
             return worst > Tol ? worst : 0f;
@@ -2804,16 +2832,16 @@ namespace SkiResortMod.Systems
         {
             lo = float.NegativeInfinity;
             hi = float.PositiveInfinity;
-            float d = m_S[j] - m_S[i];
-            if (d <= 0f)
+            float sa = SpanS(i), d = SpanS(j) - sa;
+            if (d <= 0f || m_S[j] <= m_S[i])
                 return;
             float sag4 = 4f * m_C.SagRatio * d;
-            float floorSag4 = FloorSag(d, sag4);
+            float floorSag4 = FloorSag(m_S[j] - m_S[i], sag4);
             float cap = m_C.MaxRopeAboveGroundM;
             float drop = m_C.CarrierDropM;
             for (int q = i + 1; q < j; q++)
             {
-                float t = (m_S[q] - m_S[i]) / d;
+                float t = (m_S[q] - sa) / d;
                 float bow = t * (1f - t);
                 lo = math.max(lo, ri + (drop + m_Floor[q] + m_High[q] + floorSag4 * bow - ri) / t);
                 if (cap > 0f)
@@ -3716,7 +3744,7 @@ namespace SkiResortMod.Systems
         /// rope point at the ends: their rope is given).</summary>
         private void AnchorOf(int n, out float s, out float r)
         {
-            s = NodeS(n);
+            s = m_M[n] < 0 ? SpanS(m_K[n]) : NodeS(n);   // a line end hangs its span from its rope anchor (EndAnchorRunA / B)
             r = NodeR(n);
             if (m_M[n] < 0 || !PitchAt(n, out float pitch))
                 return;
@@ -3849,6 +3877,11 @@ namespace SkiResortMod.Systems
         private bool OuterB => !StationB && math.isfinite(EndOuterDistB) && math.isfinite(EndOuterRopeB) && EndOuterDistB > 1e-3f;
 
         private float NodeS(int n) => m_S[m_K[n]];
+
+        /// <summary>Where a span hangs from at sample <paramref name="k"/> (meters along): a line end's rope anchor (EndAnchorRunA / B
+        /// past the end), else the sample itself. Every span judge (SpanViolation, SpanInterval, SpanBounds, FloorShortfall,
+        /// LeanedSpanViolation, Build) measures t and the sag from here.</summary>
+        private float SpanS(int k) => k <= 0 ? -EndAnchorRunA : k >= m_N ? m_Length + EndAnchorRunB : m_S[k];
         private float NodeR(int n) => Rope(m_K[n], m_M[n]);
 
         /// <summary>Working node n stands as a tower: every inner node, a line end only where it joins a built line (not a station).</summary>
@@ -4580,7 +4613,8 @@ namespace SkiResortMod.Systems
             int last = nodes.Length - 1;
             for (int i = 0; i <= last; i++)
             {
-                nodes[i].AnchorAlongM = nodes[i].AlongM;
+                // a line end hangs its span from its rope anchor (EndAnchorRunA / B): the station's HV sub-lane end past its stub tip
+                nodes[i].AnchorAlongM = nodes[i].Member >= 0 || last < 1 ? nodes[i].AlongM : i == 0 ? -EndAnchorRunA : i == last ? m_Length + EndAnchorRunB : nodes[i].AlongM;
                 nodes[i].AnchorRopeM = nodes[i].RopeM;
                 nodes[i].HasPitch = false;
                 nodes[i].PitchDeg = nodes[i].LeanDeg = 0f;
@@ -4883,7 +4917,6 @@ namespace SkiResortMod.Systems
                 float ri = nodes[s].AnchorRopeM, rj = nodes[s + 1].AnchorRopeM;
                 float sa = nodes[s].AnchorAlongM, ds = nodes[s + 1].AnchorAlongM - sa;
                 float d = m_S[j] - m_S[i];
-                float sag4 = 4f * m_C.SagRatio * ds;
                 var span = new LiftPlanSpan { LengthM = d, MinFloorMarginM = float.PositiveInfinity, MaxRopeAboveM = float.NegativeInfinity };
                 // a lean can carry an anchor past its own node (a 25 deg FG20 moves it about 8 m downhill), so the leaned rope may hang
                 // over samples beyond the node range. The max rope height stays on the node range (the plumb chord)
@@ -4897,8 +4930,7 @@ namespace SkiResortMod.Systems
                         continue;
                     if (m_S[q] < sa - 1e-3f || m_S[q] > sa + ds + 1e-3f)
                         continue;   // under a leaned head (between its foot and its anchor): the tower overhangs there, not the rope
-                    float t = ds > 0f ? math.saturate((m_S[q] - sa) / ds) : 0f;
-                    float r = ri + (rj - ri) * t - sag4 * t * (1f - t);
+                    float r = LiftTowerEdit.SpanRopeY(sa, ri, sa + ds, rj, m_C.SagRatio, m_S[q]);
                     float margin = r - m_C.CarrierDropM - m_Floor[q] - m_High[q];
                     if (margin < span.MinFloorMarginM)
                     {
