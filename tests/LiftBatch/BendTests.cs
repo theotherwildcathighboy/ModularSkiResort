@@ -222,8 +222,8 @@ namespace LiftBatch
             Check(clr.Contains("LiftTowerPlanner.LowSpan(clear, c.FloorM)") && clr.Contains("< c.StationClearM)") &&
                   clr.Contains("rope.y - c.CarrierDropM") && clr.Contains("[{DetailText(we)}]"), W,
                   "the check uses the planner's rule, approach and drop, and logs its worst sample's inputs");
-            Check(fit.Contains("LogCheckDisagreement(head, path, before, plan, fit.Mode);") && fit.Contains("before.AppendLog(sb, head + \" (as it stands)\");"),
-                  W, "the fit logs its model of the line when the check flags it");
+            Check(fit.Contains("LogCheckDisagreement(head, path, cum, sampler, c, before, plan, fit.Mode);") && fit.Contains("ModelAtCheck(path, i, e, low, cum, sampler, c, before)") && fit.Contains("before.AppendLog(sb, head + \" (as it stands)\");"),
+                  W, "the fit logs its model of the line when the check flags it (r61: and its model at the check's worst sample, lane lateral and anchors)");
         }
 
         private static void Bt12bLowSpanRule()

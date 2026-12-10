@@ -175,9 +175,14 @@ namespace LiftBatch
         /// <summary>The lowest HV rope anchor of a station prefab (the lane's start, and also its end when the lane joins two nodes, as
         /// LiftLineToolSystem.AddAnchors / LaneSystem.FindAnchors), the SkiLiftMarker stub's outer point and the lot depth.</summary>
         private static bool StationMirror(string prefab, string w, out float anchorY, out float3 stubTip, out float3 stubInner,
+                                          out int lotDepth) => StationMirror(prefab, w, out anchorY, out _, out stubTip, out stubInner, out lotDepth);
+
+        /// <summary>StationMirror, and the z of the lowest HV anchor (<paramref name="anchorZ"/>, r61: StationDef.RopeAnchorLocalZ).</summary>
+        private static bool StationMirror(string prefab, string w, out float anchorY, out float anchorZ, out float3 stubTip, out float3 stubInner,
                                           out int lotDepth)
         {
             anchorY = float.PositiveInfinity;
+            anchorZ = float.NaN;
             stubTip = new float3(float.NaN);
             stubInner = new float3(float.NaN);
             lotDepth = 0;
@@ -199,10 +204,17 @@ namespace LiftBatch
                 if (!hv)
                     continue;
                 JsonElement curve = lane.GetProperty("m_BezierCurve");
-                anchorY = math.min(anchorY, P(curve, "a").y);
+                if (P(curve, "a").y < anchorY)
+                {
+                    anchorY = P(curve, "a").y;
+                    anchorZ = P(curve, "a").z;
+                }
                 JsonElement ni = lane.GetProperty("m_NodeIndex");
-                if (ni.GetProperty("x").GetInt32() != ni.GetProperty("y").GetInt32())
-                    anchorY = math.min(anchorY, P(curve, "d").y);
+                if (ni.GetProperty("x").GetInt32() != ni.GetProperty("y").GetInt32() && P(curve, "d").y < anchorY)
+                {
+                    anchorY = P(curve, "d").y;
+                    anchorZ = P(curve, "d").z;
+                }
             }
             foreach (JsonElement net in Rows(root.Value, "m_SubNets"))
                 if (CidName(net.GetProperty("m_NetPrefab").GetString()) == "SkiLiftMarker")
@@ -412,13 +424,16 @@ namespace LiftBatch
                     StationDef st = SkiCatalog.StationOf(def.Index, role);
                     if (!Check(st != null, w, def.Id + " " + role + ": no catalog station"))
                         continue;
-                    if (!StationMirror(st.Prefab, w, out float anchorY, out float3 tip, out float3 inner, out int lotDepth))
+                    if (!StationMirror(st.Prefab, w, out float anchorY, out float anchorZ, out float3 tip, out float3 inner, out int lotDepth))
                         continue;
                     rows++;
                     string who = st.Prefab + " (" + def.Id + " " + role + ")";
                     Check(math.isfinite(anchorY), w, who + ": no HV rope sub-lane in the mirror");
                     Check(math.abs(st.RopeAnchorLocalY - anchorY) <= 0.005f, w, who + ": RopeAnchorLocalY " + F(st.RopeAnchorLocalY) +
                           " but the mirror's lowest HV rope anchor is y " + F(anchorY));
+                    // r61: the anchor's z (the end span hangs from there, StationDef.RopeAnchorRunM past the stub tip, LaneFitTests LF-1)
+                    Check(math.abs(st.RopeAnchorLocalZ - anchorZ) <= 0.005f, w, who + ": RopeAnchorLocalZ " + F(st.RopeAnchorLocalZ) +
+                          " but the mirror's lowest HV rope anchor is at z " + F(anchorZ));
                     Check(math.abs(st.FrontLocalZ - lotDepth * 4f) <= 0.005f, w, who + ": FrontLocalZ " + F(st.FrontLocalZ) +
                           " but the mirror's m_LotDepth " + lotDepth + " puts the lot front at z " + F(lotDepth * 4f));
                     Check(math.abs(tip.y) <= 0.005f && math.abs(tip.z - st.StubTipLocalZ) <= 0.005f && math.abs(tip.x - st.StubTipLocalX) <= 0.005f,

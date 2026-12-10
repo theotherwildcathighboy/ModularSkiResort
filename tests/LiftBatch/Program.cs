@@ -71,6 +71,15 @@ namespace LiftBatch
                 return s_Failures;
             }
 
+            if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "lanefit")
+            {
+                LaneFitTests.Run(Check);
+                foreach (string line in LaneFitTests.Report)
+                    Console.WriteLine("LANE  " + line);
+                Console.WriteLine("SUMMARY  LiftBatch (LF only) checks=" + s_Checks + " failures=" + s_Failures);
+                return s_Failures;
+            }
+
             if (Environment.GetEnvironmentVariable("LIFTBATCH_ONLY") == "pitch")
             {
                 PitchCapTests.Run(Check);
@@ -180,6 +189,9 @@ namespace LiftBatch
             WheelTests.Run(Check);
             CarrierPoseTests.Run(Check);
             BendTests.Run(Check);
+            LaneFitTests.Run(Check);   // r61: the planner, the fit and the check on one rope model (LF-*)
+            foreach (string line in LaneFitTests.Report)
+                Console.WriteLine("LANE  " + line);
             StationPoseTests.Run(Check);
             SheetTests.Run(Check);
             PowerJoinTests.Run(Check);

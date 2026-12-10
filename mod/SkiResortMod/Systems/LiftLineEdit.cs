@@ -251,6 +251,12 @@ namespace SkiResortMod.Systems
         /// pick.</summary>
         public float OuterDistA = float.NaN, OuterRopeA = float.NaN, OuterDistB = float.NaN, OuterRopeB = float.NaN;
 
+        /// <summary>r61: how far past end A / B the end's rope lane is anchored (LiftTowerPlanner.EndAnchorRunA / B; 0 = at the node). A
+        /// station end hangs its span from the station's HV sub-lane end inside the station (StationDef.RopeAnchorRunM). The tool sets
+        /// them after the pick (LiftLineInput.AnchorRunM on a built station's anchor, the catalog row for a ground end); PlanQueueLine
+        /// leaves them 0 (see there).</summary>
+        public float AnchorRunA, AnchorRunB;
+
         /// <summary>Re-plan with the pins as seeds (the fewest-towers objective fills between them), then the breakover / hold-down pairs
         /// (LiftTowerPlanner.Pairs: tool plans only, partners are Free nodes, pins never move). <paramref name="terrain"/> is sampled from
         /// A (PointAt). <paramref name="terrainFromB"/> (optional) is the same ground from B (PointFromB). The planner reads it when it
@@ -265,6 +271,8 @@ namespace SkiResortMod.Systems
             m_Planner.EndOuterRopeA = OuterRopeA;
             m_Planner.EndOuterDistB = OuterDistB;
             m_Planner.EndOuterRopeB = OuterRopeB;
+            m_Planner.EndAnchorRunA = AnchorRunA;
+            m_Planner.EndAnchorRunB = AnchorRunB;
             var seeds = new List<LiftPlanNode>(m_Pins.Count);
             for (int i = 0; i < m_Pins.Count; i++)
                 seeds.Add(new LiftPlanNode { AlongM = m_Pins[i], Member = -1, Flags = LiftPlanNodeFlags.Seed });   // the planner sets its height
@@ -556,6 +564,9 @@ namespace SkiResortMod.Systems
             LiftLineEdit e = edit = new LiftLineEdit(c, bottom.Tip, top.Tip, ropeA, ropeB, true, true, planner);
             if (e.LengthM < 1f)
                 return null;
+            // r61: the queue still plans its end spans from the stub tips (AnchorRunA / B 0). The built line hangs them from the stations'
+            // rope anchors (StationDef.RopeAnchorRunM); planning with them here moves the runs-first goldens (Benched1, Steep1), a change
+            // that needs the real-set review (RunsFirstGolden.cs) first. The fit judges the built line with the anchors either way.
             LiftTerrainSampler fromA = (s, l) => ground(e.PointAt(s, l));
             LiftTerrainSampler fromB = (s, l) => ground(e.PointFromB(s, l));
             // A placed station's cut ends at its stub tip (field r2g round 2, r4 P3 built by hand: the ground 10 m past the base stub tip
@@ -714,13 +725,31 @@ namespace SkiResortMod.Systems
         /// within reach). With none, the result is <paramref name="fallback"/> (stub node + the shortest member's rope).
         /// <paramref name="fromLane"/> = an anchor was used.</summary>
         public static float StationRope(IList<float3> subObjectAnchors, IList<float3> ownerAnchors, float3 node, float fallback,
-                                        out bool fromLane)
+                                        out bool fromLane) => StationRope(subObjectAnchors, ownerAnchors, node, fallback, out fromLane, out _);
+
+        /// <summary>StationRope, and the anchor point it read (<paramref name="anchor"/>, world; NaN without one): the tool reads how far
+        /// past the node the span hangs from it (AnchorRunM).</summary>
+        public static float StationRope(IList<float3> subObjectAnchors, IList<float3> ownerAnchors, float3 node, float fallback,
+                                        out bool fromLane, out float3 anchor)
         {
-            float best = Lowest(subObjectAnchors, node);
+            float best = Lowest(subObjectAnchors, node, out anchor);
             if (float.IsPositiveInfinity(best))
-                best = Lowest(ownerAnchors, node);
+                best = Lowest(ownerAnchors, node, out anchor);
             fromLane = !float.IsPositiveInfinity(best);
             return fromLane ? best : fallback;
+        }
+
+        /// <summary>r61: how far past a line end the rope lane is anchored, meters along the line away from the span (negative = inside
+        /// the span): the anchor's xz offset from the end node <paramref name="node"/> along the outward direction (from the other end
+        /// <paramref name="other"/> through the node). 0 for a degenerate line or a non-finite anchor. LiftTowerPlanner.EndAnchorRunA / B
+        /// take it; LiftTowerFitSystem reads the anchor from the built lane's end, the lift tool from the station's sub-lanes.</summary>
+        public static float AnchorRunM(float2 anchor, float2 node, float2 other)
+        {
+            float2 outward = node - other;
+            float len = math.length(outward);
+            if (!(len > 1e-3f) || !math.all(math.isfinite(anchor)))
+                return 0f;
+            return math.dot(anchor - node, outward / len);
         }
 
         /// <summary>The rope a GROUND end plans with (FIX-LIST 48). The open end is where a station goes (line-first, its stub course
@@ -793,14 +822,18 @@ namespace SkiResortMod.Systems
             };
         }
 
-        private static float Lowest(IList<float3> anchors, float3 node)
+        private static float Lowest(IList<float3> anchors, float3 node, out float3 at)
         {
             float best = float.PositiveInfinity;
+            at = new float3(float.NaN);
             if (anchors == null)
                 return best;
             for (int i = 0; i < anchors.Count; i++)
-                if (math.distance(anchors[i].xz, node.xz) <= AnchorSearchM)
-                    best = math.min(best, anchors[i].y);
+                if (math.distance(anchors[i].xz, node.xz) <= AnchorSearchM && anchors[i].y < best)
+                {
+                    best = anchors[i].y;
+                    at = anchors[i];
+                }
             return best;
         }
 

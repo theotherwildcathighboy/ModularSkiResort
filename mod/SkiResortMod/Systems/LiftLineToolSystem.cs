@@ -1196,9 +1196,12 @@ namespace SkiResortMod.Systems
             // where a station goes (line-first). It plans as a station end with that station's own, lower anchor
             // (LiftLineInput.GroundEndRope, FIX-LIST 48: tram 2 of the Eishain pass planned +0.4 with node + 26.25 and read -6.58 once its
             // stations stood).
-            float ropeA = EndRope(m_Base, a, b, out string srcA, out m_PadStationA, out m_PadYA),
-                  ropeB = EndRope(end, b, a, out string srcB, out m_PadStationB, out m_PadYB);
+            // r61: a station end's span hangs from the station's rope anchor past the stub node (runA / runB, LiftLineEdit.AnchorRunA / B).
+            float ropeA = EndRope(m_Base, a, b, out string srcA, out m_PadStationA, out m_PadYA, out float runA),
+                  ropeB = EndRope(end, b, a, out string srcB, out m_PadStationB, out m_PadYB, out float runB);
             m_Edit = new LiftLineEdit(m_C, a, b, ropeA, ropeB, m_Base.Kind != LiftLineEndKind.LooseEnd, end.Kind != LiftLineEndKind.LooseEnd);
+            m_Edit.AnchorRunA = runA;
+            m_Edit.AnchorRunB = runB;
             // A loose end is a tower of the built line: its rope deflection is judged with the built neighbor's rope point beyond it.
             string outerA = OuterPoint(m_Base, a, out m_Edit.OuterDistA, out m_Edit.OuterRopeA);
             string outerB = OuterPoint(end, b, out m_Edit.OuterDistB, out m_Edit.OuterRopeB);
@@ -1395,14 +1398,18 @@ namespace SkiResortMod.Systems
 
         private float3 NodePos(Entity node) => EntityManager.GetComponentData<Game.Net.Node>(node).m_Position;
 
-        private float EndRope(LineEnd e, float3 pos, float3 other, out string source) => EndRope(e, pos, other, out source, out _, out _);
+        private float EndRope(LineEnd e, float3 pos, float3 other, out string source) => EndRope(e, pos, other, out source, out _, out _, out _);
 
         /// <summary>The end's rope. A GROUND end also gives the station that will stand there and its plane (<paramref name="padStation"/>,
-        /// <paramref name="padY"/>: the ground-end pad model, LiftLineInput.PadSampler); any other end gives null / NaN.</summary>
-        private float EndRope(LineEnd e, float3 pos, float3 other, out string source, out StationDef padStation, out float padY)
+        /// <paramref name="padY"/>: the ground-end pad model, LiftLineInput.PadSampler); any other end gives null / NaN.
+        /// <paramref name="anchorRun"/> (r61): how far past the node the end's rope lane is anchored (a built station's sub-lane anchor,
+        /// LiftLineInput.AnchorRunM; a ground end's coming station, StationDef.RopeAnchorRunM; 0 for a loose end, a tower).</summary>
+        private float EndRope(LineEnd e, float3 pos, float3 other, out string source, out StationDef padStation, out float padY,
+                              out float anchorRun)
         {
             padStation = null;
             padY = float.NaN;
+            anchorRun = 0f;
             if (e.Kind == LiftLineEndKind.Ground)
             {
                 // The station that will finish this end: the lower end takes the base station. Its lot front lies FrontDistM beyond the
@@ -1419,7 +1426,11 @@ namespace SkiResortMod.Systems
                 }
                 padStation = st;
                 padY = LiftLineInput.GroundEndStationY(pos.y, frontY);
-                return LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
+                anchorRun = st != null ? st.RopeAnchorRunM : 0f;
+                float groundRope = LiftLineInput.GroundEndRope(m_C, st, pos.y, frontY, out source);
+                if (anchorRun != 0f)
+                    source += $", anchored {anchorRun:F1} m past the node";
+                return groundRope;
             }
             // The rope above the node the end carries (a twin head sits lower than the member's RopeAboveBase(0)).
             float above = LiftTowerDiagSystem.RopeAboveNode(EntityManager, e.Node, m_C);
@@ -1436,8 +1447,10 @@ namespace SkiResortMod.Systems
             var own = new List<float3>();
             if (EntityManager.TryGetComponent<Owner>(e.Node, out var owner))
                 AddAnchors(owner.m_Owner, own);
-            float rope = LiftLineInput.StationRope(sub, own, pos, fallback, out bool fromLane);
-            source = fromLane ? $"station rope lane anchor, node + {rope - pos.y:F2}"
+            float rope = LiftLineInput.StationRope(sub, own, pos, fallback, out bool fromLane, out float3 anchor);
+            if (fromLane)
+                anchorRun = LiftLineInput.AnchorRunM(anchor.xz, pos.xz, other.xz);
+            source = fromLane ? $"station rope lane anchor, node + {rope - pos.y:F2}, {anchorRun:F1} m past the node"
                               : $"no rope lane anchor within {LiftLineInput.AnchorSearchM:F0} m: node + {above:F2}";
             return rope;
         }

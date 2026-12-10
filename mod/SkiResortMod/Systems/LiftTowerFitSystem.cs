@@ -297,10 +297,12 @@ namespace SkiResortMod.Systems
             LiftTerrainSampler sampler = LiftTowerEdit.UncutSampler(raw, pts, cum, netGeo.m_Hanging, CutOffsets(path, netGeo),
                 c.HalfWidthM + LiftTowerEdit.CutFarMarginM, along => cutAt.Add((int)math.round(along)));
 
+            // r61: and how far past the end node the end's rope lane is anchored (a station's HV sub-lane end, inside the station): the
+            // planner hangs the end span from there, as the engine does (LiftTowerPlanner.EndAnchorRunA / B)
             float ropeA = StationRope(path[0].Node, path[0].NextEdge, pts[0],
-                pts[0].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[0].Node, c), out bool laneA);
+                pts[0].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[0].Node, c), pts[1].xz, out bool laneA, out float runA);
             float ropeB = StationRope(path[n - 1].Node, path[n - 2].NextEdge, pts[n - 1],
-                pts[n - 1].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[n - 1].Node, c), out bool laneB);
+                pts[n - 1].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[n - 1].Node, c), pts[n - 2].xz, out bool laneB, out float runB);
 
             var inner = new float[n - 2];
             var oldMembers = new int[n - 2];
@@ -399,6 +401,8 @@ namespace SkiResortMod.Systems
             m_Planner.PreviousKinds = oldKinds;
             m_Planner.PreviousHeads = oldHeads;
             m_Planner.FootAlong = built ? inner : null;   // their feet hold any pedestal float already (FIX-LIST 57)
+            m_Planner.EndAnchorRunA = runA;
+            m_Planner.EndAnchorRunB = runB;
             LiftTowerPlan before;
             LiftTowerFit fit;
             try
@@ -416,6 +420,7 @@ namespace SkiResortMod.Systems
                 m_Planner.PreviousKinds = null;
                 m_Planner.PreviousHeads = null;
                 m_Planner.FootAlong = null;
+                m_Planner.EndAnchorRunA = m_Planner.EndAnchorRunB = 0f;
             }
             LiftTowerPlan plan = fit.Plan;
             m_Fitted++;
@@ -435,7 +440,7 @@ namespace SkiResortMod.Systems
                              "not written");
                 return;
             }
-            LogCheckDisagreement(head, path, before, plan, fit.Mode);   // r58
+            LogCheckDisagreement(head, path, cum, sampler, c, before, plan, fit.Mode);   // r58, r61: the model at the check's worst sample
             if (LiftTowerPlanner.ToWrite(before, fit, built, out string worse) == null)
             {
                 before.KindCounts(out _, out _, out _, out _, out int overB);
@@ -503,8 +508,9 @@ namespace SkiResortMod.Systems
             sb.Append("Towers [fit]: ").Append(head).Append(" — ").Append(fit.Mode).Append(": ").Append(n - 2).Append(" line tower(s), ")
               .Append(F(length, "F0")).Append(" m xz, ").Append(straight ? "straight" : "bent (" + F(offLine, "F1") + " m off the end-to-end line; heights only)")
               .Append("; engine max span ").Append(F(engineMax, "F0")).Append(" m; station ropes y ").Append(F(ropeA, "F2"))
-              .Append(laneA ? " (rope lane)" : " (node + " + F(ropeA - pts[0].y, "F2") + ")").Append(" / ").Append(F(ropeB, "F2"))
-              .Append(laneB ? " (rope lane)" : " (node + " + F(ropeB - pts[n - 1].y, "F2") + ")").Append("; rules floor ").Append(F(c.FloorM, "F1"))
+              .Append(laneA ? " (rope lane, anchored " + F(runA, "F1") + " m past the node)" : " (node + " + F(ropeA - pts[0].y, "F2") + ")")
+              .Append(" / ").Append(F(ropeB, "F2"))
+              .Append(laneB ? " (rope lane, anchored " + F(runB, "F1") + " m past the node)" : " (node + " + F(ropeB - pts[n - 1].y, "F2") + ")").Append("; rules floor ").Append(F(c.FloorM, "F1"))
               .Append(" + drop ").Append(F(c.CarrierDropM, "F1")).Append(" over the high side (±").Append(F(c.HalfWidthM, "F1"))
               .Append(" m), max rope ").Append(c.MaxRopeAboveGroundM > 0f ? F(c.MaxRopeAboveGroundM, "F0") : "none")
               .Append(toolLine != null ? $"; TOOL LINE (lift-line tool, {toolPins} pinned): heights only with the tool's members, never moved{splitNote}" : string.Empty)
@@ -572,8 +578,14 @@ namespace SkiResortMod.Systems
         /// terrain under each carrier, while the fit measures its model of the rope (the anchors' rope heights, the engine's sag) over its
         /// sampled ground profile. Which input differs is unverified. When the check flags an edge of this line, this line logs both sides:
         /// the check's worst sample (rope y, lane ends, ground, where it lies) and the fit's model of the line as it stands, span by span.
-        /// Log only: nothing is written.</summary>
-        private void LogCheckDisagreement(string head, List<LiftTowerDiagSystem.Hop> path, LiftTowerPlan before, LiftTowerPlan plan, LiftFitMode mode)
+        /// Log only: nothing is written.
+        /// r61 (field r59, "Highland Express"): the r58 line showed the check's rope 0.96 m under the fit's model at the same point, the
+        /// ground the same: the lane hung from the top station's anchor 3.875 m past the stub node. The fit now hangs a station end's span
+        /// from there too (EndAnchorRunA / B), and each flagged edge adds the fit's model at the check's worst sample: the rope, the
+        /// anchors it hangs from, the ground under the lane the check judged (its lateral offset) and the fit's high side (center, ±sides,
+        /// the side it took). A later log then shows which input still differs, if any.</summary>
+        private void LogCheckDisagreement(string head, List<LiftTowerDiagSystem.Hop> path, float[] cum, LiftTerrainSampler sampler,
+                                          LiftTowerPlanConstants c, LiftTowerPlan before, LiftTowerPlan plan, LiftFitMode mode)
         {
             if (m_Clearance == null || m_Clearance.LowEdges.Count == 0)
                 return;
@@ -581,10 +593,12 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < path.Count; i++)
             {
                 Entity e = path[i].NextEdge;
-                if (e == Entity.Null || !m_Clearance.LowEdges.ContainsKey(e))
+                if (e == Entity.Null || !m_Clearance.LowEdges.TryGetValue(e, out LiftClearanceSystem.Low low))
                     continue;
                 flagged.Append(flagged.Length > 0 ? "; " : string.Empty).Append("edge ").Append(e.Index).Append(':').Append(e.Version)
                        .Append(" (span ").Append(i + 1).Append(" -> ").Append(i + 2).Append("): ").Append(m_Clearance.DetailText(e));
+                if (i + 1 < cum.Length && i < before.Spans.Length)
+                    flagged.Append(ModelAtCheck(path, i, e, low, cum, sampler, c, before));
             }
             if (flagged.Length == 0)
                 return;
@@ -595,6 +609,32 @@ namespace SkiResortMod.Systems
               .Append(" m. The line as it stands in the fit's model:\n");
             before.AppendLog(sb, head + " (as it stands)");
             Mod.Log.Warn(sb.ToString());
+        }
+
+        /// <summary>r61: the fit's model at the check's worst sample of span <paramref name="i"/> (edge <paramref name="e"/>), in words.
+        /// The check measures from the EDGE's start node with the chord's left positive (LiftTowerPlanner.ChordOffsetM); the fit's
+        /// sampler runs along the path with its right positive. An edge drawn against the path flips both.</summary>
+        private string ModelAtCheck(List<LiftTowerDiagSystem.Hop> path, int i, Entity e, LiftClearanceSystem.Low low, float[] cum,
+                                    LiftTerrainSampler sampler, LiftTowerPlanConstants c, LiftTowerPlan before)
+        {
+            float spanLen = cum[i + 1] - cum[i];
+            bool forward = !EntityManager.TryGetComponent<Game.Net.Edge>(e, out var ed) || ed.m_Start == path[i].Node;
+            float fromStart = math.sqrt(math.max(0f, low.FromStartM * low.FromStartM - low.OffChordM * low.OffChordM));
+            float inSpan = math.clamp(forward ? fromStart : spanLen - fromStart, 0f, spanLen);
+            float lateral = forward ? -low.OffChordM : low.OffChordM;
+            float along = cum[i] + inSpan;
+            float rope = before.RopeAt(i, along);
+            float hw = c.HalfWidthM;
+            float gLane = sampler(along, lateral), gC = sampler(along, 0f), gL = sampler(along, -hw), gR = sampler(along, hw);
+            float high = math.max(gC, math.max(gL, gR));
+            string side = high == gC ? "center" : high == gL ? "left" : "right";
+            LiftPlanNode a = before.Nodes[i], b = before.Nodes[i + 1];
+            return " [the fit's model there, " + F(inSpan, "F1") + " m into the span: rope y " + F(rope, "F2") + " hung from anchors " +
+                   Sg(a.AnchorAlongM - a.AlongM) + " / " + Sg(b.AnchorAlongM - b.AlongM) + " m off its nodes (" +
+                   F(b.AnchorAlongM - a.AnchorAlongM, "F1") + " m xz); ground under the check's lane (lateral " + Sg(lateral) + " m right) " +
+                   F(gLane, "F2") + ", the fit's high side " + F(high, "F2") + " (" + side + "; center " + F(gC, "F2") + ", left " + F(gL, "F2") +
+                   " / right " + F(gR, "F2") + " at ±" + F(hw, "F1") + " m); carrier " + Sg(rope - c.CarrierDropM - high) +
+                   " m over the high side, " + Sg(rope - c.CarrierDropM - gLane) + " m over the lane's ground]";
         }
 
         private void LogKinds(string head, List<LiftTowerDiagSystem.Hop> path, LiftTowerPlan plan, LiftTowerPlanConstants c,
@@ -712,10 +752,14 @@ namespace SkiResortMod.Systems
         /// <summary>The rope height at a station end: the lowest end point (at the station) of the HV rope lanes of the end edge. This is
         /// the lane LaneSystem anchored to the station (FindAnchor, LaneSystem.cs:4116-4121). The result is <paramref name="fallback"/>
         /// (node y + the shortest tower's rope) when the edge has none. The HV test is CableLanePrefabs' (UtilityTypes.HighVoltageLine =
-        /// 0x40: every carrier rope of the four lines). The tram's LV haul rope carries no cabin.</summary>
-        private float StationRope(Entity endNode, Entity edge, float3 nodePos, float fallback, out bool fromLane)
+        /// 0x40: every carrier rope of the four lines). The tram's LV haul rope carries no cabin.
+        /// <paramref name="run"/> (r61): how far past the node, along the line away from <paramref name="otherXz"/> (the next node), that
+        /// lane end lies (LiftLineInput.AnchorRunM; 0 without a lane). A station's anchor lies inside the station (DQ top 3.875 m).</summary>
+        private float StationRope(Entity endNode, Entity edge, float3 nodePos, float fallback, float2 otherXz, out bool fromLane, out float run)
         {
             fromLane = false;
+            run = 0f;
+            float3 at = default;
             if (edge == Entity.Null || !EntityManager.TryGetBuffer(edge, true, out DynamicBuffer<Game.Net.SubLane> lanes))
                 return fallback;
             float best = float.PositiveInfinity;
@@ -729,11 +773,16 @@ namespace SkiResortMod.Systems
                 float3 p = math.distancesq(lc.m_Bezier.a.xz, nodePos.xz) <= math.distancesq(lc.m_Bezier.d.xz, nodePos.xz) ? lc.m_Bezier.a : lc.m_Bezier.d;
                 if (math.distance(p.xz, nodePos.xz) > 30f)
                     continue;   // not this end
-                best = math.min(best, p.y);
+                if (p.y < best)
+                {
+                    best = p.y;
+                    at = p;
+                }
             }
             if (float.IsPositiveInfinity(best))
                 return fallback;
             fromLane = true;
+            run = LiftLineInput.AnchorRunM(at.xz, nodePos.xz, otherXz);
             return best;
         }
 

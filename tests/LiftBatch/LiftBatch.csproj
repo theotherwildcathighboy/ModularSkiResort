@@ -137,6 +137,8 @@
     <Compile Include="CarrierPoseTests.cs" />
     <!-- plan bends at towers (census row, hub number, tool joint): the LiftBend warning -->
     <Compile Include="BendTests.cs" />
+    <!-- r61: the planner, the fit and the problem check on one rope model: the station rope anchor, the lanes inside the sides (LF). -->
+    <Compile Include="LaneFitTests.cs" />
     <!-- The station pose of a planned lift (Resort Planner R1-c): StationAlign.PoseLift, SP-1..SP-6. -->
     <Compile Include="StationPoseTests.cs" />
     <!-- The Resort Planner plan sheet (R1-c): ResortPlanSheet, PS-1..PS-6. -->

@@ -60,6 +60,9 @@ namespace SkiResortMod.Systems
             // r58: the worst sample's inputs (LiftTowerPlanner.LowSpanDetailText): rope y, the lane's end heights, the ground, and where
             // the sample lies (xz meters from the edge's start / end node, offset from the node chord).
             public float RopeY, LaneStartY, LaneEndY, GroundY, FromStartM, FromEndM, OffChordM;
+            // r61: the lane's xz length anchor to anchor, and the node chord's. A station end anchors the lane inside the station, past
+            // its stub node (DQ top 3.875 m), so the lane runs longer than the chord and sags more (LiftTowerPlanner.EndAnchorRunA / B).
+            public float LaneXzM, ChordXzM;
         }
 
         private TerrainSystem m_TerrainSystem;
@@ -240,7 +243,9 @@ namespace SkiResortMod.Systems
                         worst = new Low { ClearM = clear, At = carrier, RopeY = rope.y, LaneStartY = curve.m_Bezier.a.y, LaneEndY = curve.m_Bezier.d.y,
                                           GroundY = ground, FromStartM = math.distance(rope.xz, ce.StartPos.xz),
                                           FromEndM = math.distance(rope.xz, ce.EndPos.xz),
-                                          OffChordM = LiftTowerPlanner.ChordOffsetM(ce.StartPos.xz, ce.EndPos.xz, rope.xz) };
+                                          OffChordM = LiftTowerPlanner.ChordOffsetM(ce.StartPos.xz, ce.EndPos.xz, rope.xz),
+                                          LaneXzM = math.distance(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz),
+                                          ChordXzM = math.distance(ce.StartPos.xz, ce.EndPos.xz) };
                     if (LiftTowerPlanner.LowSpan(clear, c.FloorM))
                         low = true;
                 }
@@ -281,7 +286,8 @@ namespace SkiResortMod.Systems
             if (!m_Low.TryGetValue(edge, out Low w))
                 return "none";
             float drop = w.RopeY - w.At.y;
-            return LiftTowerPlanner.LowSpanDetailText(w.ClearM, w.RopeY, w.LaneStartY, w.LaneEndY, drop, w.GroundY, w.FromStartM, w.FromEndM, w.OffChordM);
+            return LiftTowerPlanner.LowSpanDetailText(w.ClearM, w.RopeY, w.LaneStartY, w.LaneEndY, drop, w.GroundY, w.FromStartM, w.FromEndM, w.OffChordM,
+                                                      w.LaneXzM, w.ChordXzM);
         }
 
         private static bool SameLow(Dictionary<Entity, Low> a, Dictionary<Entity, Low> b)
