@@ -464,7 +464,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 96, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 97, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -1141,7 +1141,7 @@
           Object.assign({}, liftRiders.lifts[1], { service: 2, closedWhy: 4, closed: false, chair: 0, skiing: 0 }), liftRiders.lifts[2]] }) });
     // r23/hub (contract 92): a daytime slide over the area's road. The Guests state line reads "Cut off" with the street (or without one),
     // the Today card has the road debris (two streets), the injury line and its fact tip; the next scenario has the cleared road (one
-    // street and one gone street) and the evening sweep (4 of 5 trails swept).
+    // street and one gone street) and the evening sweep (4 of 5 trails swept; r70: its tooltip names 2 patrollers called in from home).
     const ROAD = E(960);
     const cutOffDay = hazardDay([
       { kind: 18, minute: 662, count: 2, total: 0, subject: ROAD, name: cn("Maple Road") },
@@ -1152,7 +1152,7 @@
     S["Ash Flat (runs, lifts, problems), cut off"] = ashWith(cutOffDay, cutOffLive);
     S["Ash Flat (runs, lifts, problems), cut off no road"] = ashWith(cutOffDay, Object.assign({}, cutOffLive, { cutOffRoad: "" }));
     S["Ash Flat (runs, lifts, problems), road cleared"] = ashWith(hazardDay([
-      { kind: 20, minute: 1150, count: 4, total: 5, subject: SIGN, name: cn("Ash Flat") },
+      { kind: 20, minute: 1150, count: 4, total: 5, extra: 2, subject: SIGN, name: cn("Ash Flat") },
       { kind: 19, minute: 1012, count: 1, total: 0, subject: ROAD, name: cn("Maple Road") },
       { kind: 18, minute: 662, count: 1, total: 0, subject: NULL, name: cn("Ash Flat") },
     ], 2), { hazardsOn: true, dangerLevel: 2, patrolCoveragePct: 58 });

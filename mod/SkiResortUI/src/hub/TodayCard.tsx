@@ -247,9 +247,13 @@ export function TodayCard(): JSX.Element {
       {events.rows.map((e, i) => {
         const local = e.kind === SKI_DAY_EVENT.LocalUp;
         // r23/hub: the facts behind the injury, road and sweep lines (what happens next, never a promise)
+        // r70 (contract 97): the sweep's tooltip leads with the patrol staff called in from home for it (extra; 0 shows nothing)
         const fact = e.kind === SKI_DAY_EVENT.Avalanche && e.count > 0 ? t(HUB_LOC.todayTipAvalancheHurt)
           : e.kind === SKI_DAY_EVENT.RoadDebris ? t(HUB_LOC.todayTipRoadDebris)
-          : e.kind === SKI_DAY_EVENT.PatrolSweep ? t(HUB_LOC.todayTipPatrolSweep) : undefined;
+          : e.kind === SKI_DAY_EVENT.PatrolSweep ? <TipLines lines={[
+            (e.extra ?? 0) > 0 && <LocText key="ci" entry={HUB_FMT.todaySweepCalledIn} args={{ N: numArg(e.extra, Unit.Integer) }} />,
+            t(HUB_LOC.todayTipPatrolSweep),
+          ]} /> : undefined;
         return (
           <Tip key={i} tip={local ? <TipLines lines={[<LocalizedEntityName key="n" value={e.name} />, t(HUB_LOC.todayTipLocalUp)]} /> : fact}>
             <div className={styles.todayEvent}>

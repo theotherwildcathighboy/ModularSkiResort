@@ -408,8 +408,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>SkiPatrolSweepSystem.Summarize (r23/hub): the area's evening sweep ended with <paramref name="swept"/> of
         /// <paramref name="open"/> open trails swept (a chirp: "All clear" when every open trail was swept, else the partial sweep one when
-        /// any was, r42; r57: the final count alone, also with a patroller still out at the hard end). No event without an open trail. Fields only.</summary>
-        internal void NotePatrolSweep(Entity sign, int swept, int open)
+        /// any was, r42; r57: the final count alone, also with a patroller still out at the hard end). No event without an open trail. Fields only.
+        /// r70 (contract 97): <paramref name="calledIn"/> = the patrol staff called in from home for it (the event's Extra, the hub tooltip).</summary>
+        internal void NotePatrolSweep(Entity sign, int swept, int open, int calledIn = 0)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || sign == Entity.Null || open <= 0)
                 return;
@@ -423,7 +424,8 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L, SkiChirpRules.SweepFlag(swept, open));
+                AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L, SkiChirpRules.SweepFlag(swept, open),
+                         Math.Max(0, calledIn));
             }
             catch (Exception e)
             {
@@ -865,9 +867,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>One ledger event. <paramref name="slide"/> / <paramref name="flag"/> go to the chirp offer only (r23/hub, SkiChirpRules.EventOf).</summary>
         private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject, int count = 0, int total = 0,
-                              long slide = 0L, int flag = 0)
+                              long slide = 0L, int flag = 0, int extra = 0)
         {
-            area.AddEvent(kind, minute, subject, count, total);
+            area.AddEvent(kind, minute, subject, count, total, extra);
             Revision++;
             if (!m_FirstEvent)
             {

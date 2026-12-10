@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 96;
+export const HUB_CONTRACT = 97;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -1627,6 +1627,8 @@ export interface SkiDayEvent {
   count: number;
   /** Contract 92 (r23/hub): the event's second number M (PatrolSweep: the open trails at the call). 0 for the other kinds. */
   total: number;
+  /** Contract 97 (r70): the event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for the other kinds. */
+  extra: number;
   /** The lift, trail, citizen or street (RoadDebris / RoadClear: null when the street is gone); null for an area-wide event (Powder). */
   subject: Entity;
   /** The vanilla name of the subject (the area's sign when the subject is null or gone). The UI may prefer its own row names. */

@@ -2294,6 +2294,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_EVENT[RoadClear]", "Avalanche debris cleared from {NAME}" },
                 { "SkiResort.Hub.TODAY_EVENT[RoadClearMore]", "Avalanche debris cleared from {N} roads" },
                 { "SkiResort.Hub.TODAY_EVENT[Sweep]", "Evening sweep: {N} of {TOTAL} trails swept" },
+                { "SkiResort.Hub.TODAY_FMT[SweepCalledIn]", "Patrollers called in from home tonight: {N}" },
                 { "SkiResort.Hub.RECEIPT_FMT[Diminishing]", "Diminishing returns: {SUM} counts as {TERRAIN}" },
                 { "SkiResort.Hub.RECEIPT_FMT[DiminishingTip]", "Terrain value = {K} × the square root of {SUM}: four times the points give twice the value." },
                 { "SkiResort.Hub.TILE_TIP_FULL", "At full efficiency: {N}" },
