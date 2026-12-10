@@ -8,6 +8,7 @@
 // - OT-7 hour bands
 // - OT-8 the day line (format, partial, reset)
 // - OT-9 a day in steps: taken, saved and reloaded mid-day, released, the meeting attends and ends
+// - OT-10 the ticket price at the lodge door (T258's gate rule reused: SkiDayRules.PartyWalksAway)
 // - OT-SRC the option, its text, the lock line, the system's use of the rules (off = no outing taken)
 
 using System;
@@ -39,6 +40,7 @@ namespace ResortBatch
             Bands();
             DayLine();
             DayInSteps();
+            Price();
             Sources();
         }
 
@@ -119,7 +121,39 @@ namespace ResortBatch
             Check(O.SoloSkip(true, true, true, true, false) == OutingSkip.Other, "OT-5", "no seat: other");
             Check(O.SoloSkip(true, true, true, true, true) == OutingSkip.None, "OT-5", "taken");
             Check((int)OutingSkip.None == 0 && (int)OutingSkip.Off == 1 && (int)OutingSkip.Group == 2 && (int)OutingSkip.NoLift == 3 &&
-                  (int)OutingSkip.Late == 4 && (int)OutingSkip.Other == 5 && (int)OutingSkip.Count == 6, "OT-5", "the reasons' values (append only)");
+                  (int)OutingSkip.Late == 4 && (int)OutingSkip.Other == 5 && (int)OutingSkip.Price == 6 && (int)OutingSkip.Count == 7, "OT-5",
+                  "the reasons' values (append only)");
+        }
+
+        // OT-10
+        private static void Price()
+        {
+            const int day = 740300;
+            Check(O.FirstSkip(false, true) == OutingSkip.Off && O.FirstSkip(true, true) == OutingSkip.Price && O.FirstSkip(true, false) == OutingSkip.None,
+                  "OT-10", "the option off first, then the price, then the lift rules");
+            int defaultPrice = SkiMoneyRules.TicketPriceDefault;
+            bool atDefault = false, gateClosed = false, dest = false, same = true;
+            int turned200 = 0, n = 4000;
+            for (int h = 1; h <= n; h++)
+            {
+                atDefault |= O.TurnedAwayByPrice(true, false, defaultPrice, 0, h, 1, day);
+                gateClosed |= O.TurnedAwayByPrice(false, false, 200, 0, h, 1, day);
+                dest |= O.TurnedAwayByPrice(true, true, 200, 0, h, 1, day);
+                bool t = O.TurnedAwayByPrice(true, false, 200, 0, h, 1, day);
+                same &= t == SkiDayRules.PartyWalksAway(true, false, 200, 0, h, 1, day) && t == O.TurnedAwayByPrice(true, false, 200, 0, h, 1, day);
+                if (t)
+                    turned200++;
+            }
+            Check(!atDefault, "OT-10", $"at the default ticket ({defaultPrice}) no party walks away (factor 1, no roll)");
+            Check(!gateClosed, "OT-10", "a gate that charges nothing turns nobody away (the job books it Free first)");
+            Check(!dest, "OT-10", "a party on a destination pass never walks away");
+            Check(same, "OT-10", "the gate's own rule (PartyWalksAway, outing): one answer per household and day, the same at the door and the gate");
+            double share = turned200 / (double)n, want = 1.0 - SkiDayRules.PartyPriceFactor(200, 0);
+            Check(Math.Abs(share - want) < 0.03, "OT-10", $"at 200 about {want:0.00} walk away ({share:0.000})");
+            bool tolerant = false;
+            for (int h = 1; h <= n; h++)
+                tolerant |= O.TurnedAwayByPrice(true, false, 200, 100, h, 1, day);
+            Check(!tolerant, "OT-10", "the area's price tolerance raises the threshold (tolerance 100: nobody walks away at 200)");
         }
 
         // OT-6
@@ -155,12 +189,12 @@ namespace ResortBatch
             d.Seen[1] = 10; d.Seen[2] = 5;
             d.Taken[1] = 6; d.Taken[2] = 3;
             d.Released[3] = 7; d.Released[4] = 2;
-            d.Skips[(int)OutingSkip.Group] = 2; d.Skips[(int)OutingSkip.Late] = 1;
+            d.Skips[(int)OutingSkip.Group] = 2; d.Skips[(int)OutingSkip.Late] = 1; d.Skips[(int)OutingSkip.Price] = 1;
             d.TakenParties = 2; d.ReleasedAtLodge = 8; d.ReleasedElsewhere = 1; d.Finished = 8; d.Overdue = 0; d.Adopted = 1;
             string line = d.Line(true, 0, 1);
             const string want = "sightseeing tourists ski on: tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
-                                "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 3 (option off 0, " +
-                                "group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
+                                "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 4 (option off 0, " +
+                                "ticket price 1, group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
                                 "17-21 2: 8 at their lodge, 1 elsewhere); after a release 8 outings finished, 0 overdue (on the way 2 game hours after the " +
                                 "release), 1 still watched; 1 adopted at a load; 0 outing skiers in custody now";
             Check(line == want, "OT-8", "the day line's exact text: " + line);
@@ -222,9 +256,21 @@ namespace ResortBatch
             Check(lk.Contains("MeetingStatus enum") && lk.Contains("Waiting=0 Traveling=1 Attending=2 Done=3") && O.StatusWaiting == 0 &&
                   O.StatusTraveling == 1 && O.StatusAttending == 2 && O.StatusDone == 3, "OT-SRC", "the status numbers match the lock line");
             Check(d.Contains("m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;") && Count(o, "SkiResortSettings.SightseeingSkiOn") == 2 &&
-                  o.Contains("why = OutingSkip.Off;"), "OT-SRC",
+                  o.Contains("SkiOutingRules.FirstSkip(m_OutingPassOn,"), "OT-SRC",
                   "the pass reads the option once; off, the scan only counts (the day line and the dev read also show the option)");
-            Check(p.Contains("bool outingHere = !claimedHere && m_OutingPassOn"), "OT-SRC", "a family takes outing members only with the option on");
+            Check(p.Contains("bool outingHere = !claimedHere && m_OutingPassOn") && p.Contains("!OutingTurnedAway(citizen, lodge)"), "OT-SRC",
+                  "a family takes outing members only with the option on and the price paid");
+            string tk = Path.Combine(SystemsDir, "SkiLiftTicketSystem.cs");
+            if (Check(File.Exists(tk), "OT-SRC", tk + " missing"))
+            {
+                string t = File.ReadAllText(tk);
+                Check(t.Contains("SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, household.Index, household.Version, JobDayKeyNow())") &&
+                      t.Contains("int seasonKey = JobSeasonKeyNow();") && t.Contains("LessonDay = JobDayKeyNow(),") &&
+                      t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance"), "OT-SRC",
+                      "the door check reuses the gate's rule and the job's season and day keys");
+                Check(o.Contains("m_Tickets.OutingWalksAway(sign,") && o.Contains("SkiOutingRules.FirstSkip(m_OutingPassOn, m_OutingPassOn && OutingTurnedAway(citizen, lodge))"),
+                      "OT-SRC", "the scan asks the ticket system at the door");
+            }
             Check(c.Contains("SkiOutingRules.EndsLeisure(endVisit, r.Outing)") && lu.Contains("SkiOutingRules.MayLunch(r.Day, r.Outing)"), "OT-SRC",
                   "the release and the lunch use the rules");
             Check(Count(g, "m_Riders.OutingSkierDeadline(") == 2, "OT-SRC", "both carrier deadline reads take the outing stay");

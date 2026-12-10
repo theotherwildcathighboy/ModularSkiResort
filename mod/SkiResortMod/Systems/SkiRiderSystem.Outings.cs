@@ -4,7 +4,9 @@
 //              (Waiting / Traveling) to one of our lodges (a lodge prefab, not a depot) with a tourist household; each attendee whose
 //              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken like
 //              a day skier (TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline).
-//              With it off nobody is taken (exactly the ski day before r69) and the line still shows how many came by.
+//              With it off nobody is taken (exactly the ski day before r69) and the line still shows how many came by. A party the
+//              ticket price turns away (T258: SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs) rides no lift; it visits
+//              the lodge as vanilla and the gate turns it away again there (the same roll).
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
 //              a Leisure (SkiOutingRules.EndsLeisure). Its creature keeps its Target (the lodge) and walks in; the meeting then attends
 //              and ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended,
@@ -40,6 +42,8 @@ namespace SkiResortMod.Systems
         private bool m_OutingPassOn;                // SightseeingSkiOn, read once per intercept pass
         private readonly HashSet<Entity> m_GroupOuting = new HashSet<Entity>();             // ClassifyGroup: members taken as outing tourists
         private readonly Dictionary<Entity, bool> m_OutingLodgeMemo = new Dictionary<Entity, bool>();   // per scan: target -> our lodge
+        private readonly Dictionary<Entity, bool> m_OutingPriceMemo = new Dictionary<Entity, bool>();   // per scan: household -> turned away
+        private SkiLiftTicketSystem m_Tickets;
         private readonly HashSet<Entity> m_OutingSeen = new HashSet<Entity>();               // today's citizens seen at a lodge door
         private readonly HashSet<Entity> m_OutingTaken = new HashSet<Entity>();              // today's citizens taken in
         private readonly Dictionary<Entity, OutingSkip> m_OutingSkip = new Dictionary<Entity, OutingSkip>();   // today's never taken: last reason
@@ -61,6 +65,7 @@ namespace SkiResortMod.Systems
         {
             m_GroupOuting.Clear();
             m_OutingLodgeMemo.Clear();
+            m_OutingPriceMemo.Clear();
             m_OutingSeen.Clear();
             m_OutingTaken.Clear();
             m_OutingSkip.Clear();
@@ -129,21 +134,23 @@ namespace SkiResortMod.Systems
                             continue;
                         if (m_OutingSeen.Add(citizen) && band >= 0)
                             m_OutingDay.Seen[band]++;
-                        OutingSkip why;
-                        if (!m_OutingPassOn)
-                            why = OutingSkip.Off;
-                        else if (taken >= InterceptCap)
-                            continue;   // the next pass (a burst of arrivals spreads over passes)
-                        else if (m_GroupGuard && InWalkingGroup(em, creature))
+                        // off: the scan only counts. The price (T258): the party visits the lodge as vanilla, the gate turns it away there
+                        OutingSkip why = SkiOutingRules.FirstSkip(m_OutingPassOn, m_OutingPassOn && OutingTurnedAway(citizen, lodge));
+                        if (why == OutingSkip.None)
                         {
-                            InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
-                            why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
-                        }
-                        else
-                        {
-                            why = TakeSolo(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, now);
-                            if (why == OutingSkip.None)
-                                taken++;
+                            if (taken >= InterceptCap)
+                                continue;   // the next pass (a burst of arrivals spreads over passes)
+                            if (m_GroupGuard && InWalkingGroup(em, creature))
+                            {
+                                InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
+                                why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
+                            }
+                            else
+                            {
+                                why = TakeSolo(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, now);
+                                if (why == OutingSkip.None)
+                                    taken++;
+                            }
                         }
                         if (why == OutingSkip.None)
                             m_OutingSkip.Remove(citizen);
@@ -154,6 +161,23 @@ namespace SkiResortMod.Systems
             }
             if (takenBefore == 0 && m_OutingIntercepted > 0)
                 Mod.Log.Info($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass) at frame {now}");
+        }
+
+        /// <summary>T258 at the lodge door (SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs): the household walks away at
+        /// the area's ticket price. Memoized per pass by household (one roll per party and day).</summary>
+        private bool OutingTurnedAway(Entity citizen, Entity lodge)
+        {
+            EntityManager em = EntityManager;
+            if (citizen == Entity.Null || !em.Exists(citizen) || !em.TryGetComponent(citizen, out HouseholdMember hm) || hm.m_Household == Entity.Null)
+                return false;
+            if (m_OutingPriceMemo.TryGetValue(hm.m_Household, out bool turned))
+                return turned;
+            if (m_Tickets == null)
+                m_Tickets = World.GetExistingSystemManaged<SkiLiftTicketSystem>();
+            Entity sign = m_SkiDays != null ? m_SkiDays.SignOfLodge(lodge) : Entity.Null;
+            turned = m_Tickets != null && sign != Entity.Null && m_Tickets.OutingWalksAway(sign, hm.m_Household);
+            m_OutingPriceMemo[hm.m_Household] = turned;
+            return turned;
         }
 
         /// <summary>The citizen's household is a tourist household.</summary>

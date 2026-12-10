@@ -18,7 +18,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Why an outing tourist at its lodge door was not taken into custody (the day measure's reasons). Append only.</summary>
-    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Count = 6 }
+    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Count = 7 }   // Price: r69 follow-up
 
     public static class SkiOutingRules
     {
@@ -76,6 +76,18 @@ namespace SkiResortMod.Systems
         /// <summary>Only claimed day skiers take the lunch break (T351a): an outing skier is a shorter visit and its stop at the lodge is the
         /// meeting itself.</summary>
         public static bool MayLunch(bool day, bool outing) => day && !outing;
+
+        /// <summary>The ticket price turns the party away (1.0.3 T258), decided at the lodge door before it is taken to ski: the gate's own
+        /// rule (SkiDayRules.PartyWalksAway for a game-sent party, outing = true) with the gate's inputs (SkiLiftTicketSystem.OutingWalksAway).
+        /// A gate that charges nothing (tickets off, no efficiency, run state unknown, nothing open) turns nobody away: TicketJob books
+        /// such an arrival Free before it reaches the price. The same household, area and day give the same answer as the gate later.</summary>
+        public static bool TurnedAwayByPrice(bool gateOpen, bool onDestPass, int ticketPrice, int tolerance, int householdIndex, int householdVersion,
+                                             int dayKey) =>
+            gateOpen && SkiDayRules.PartyWalksAway(true, onDestPass, ticketPrice, tolerance, householdIndex, householdVersion, dayKey);
+
+        /// <summary>The outing intercept's first reasons, before any lift is looked at: the option off, then the price.</summary>
+        public static OutingSkip FirstSkip(bool optionOn, bool priceTurned) =>
+            !optionOn ? OutingSkip.Off : priceTurned ? OutingSkip.Price : OutingSkip.None;
 
         /// <summary>The solo intercept's reason (None = taken): the option, a lift in reach, enough day left (SkiLiftDayRules.Intercept),
         /// a boarding in time (MayBoard), and the seat.</summary>
@@ -180,13 +192,13 @@ namespace SkiResortMod.Systems
             int seen = Sum(Seen), taken = Sum(Taken), released = Sum(Released), notTaken = Sum(Skips);
             var ic = CultureInfo.InvariantCulture;
             return string.Format(ic,
-                "{0}sightseeing tourists ski {1}: tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, group could not ride {9}, no open lift in reach {10}, too late in the day {11}, " +
-                "other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere); after a release {17} outings finished, {18} overdue " +
+                "{0}sightseeing tourists ski {1}: tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
+                "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere); after a release {17} outings finished, {18} overdue " +
                 "(on the way {19} game hours after the release), {20} still watched; {21} adopted at a load; {22} outing skiers in custody now",
                 Partial ? "(partial day) " : "", on ? "on" : "off", seen, BandText(Seen), taken, TakenParties, BandText(Taken), notTaken,
                 Skips[(int)OutingSkip.Off], Skips[(int)OutingSkip.Group], Skips[(int)OutingSkip.NoLift], Skips[(int)OutingSkip.Late],
                 Skips[(int)OutingSkip.Other], released, BandText(Released), ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue,
-                SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody);
+                SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody, Skips[(int)OutingSkip.Price]);
         }
     }
 }

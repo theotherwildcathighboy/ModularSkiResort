@@ -94,7 +94,8 @@ namespace SkiResortMod.Systems
                 // a claimed ski day (its Leisure at this lodge), else (r69, the option on) a sightseeing tourist whose outing heads here
                 bool claimedHere = citizen != Entity.Null && m_Claimed.IsCreated && m_Claimed.Contains(citizen) &&
                                    em.TryGetComponent(citizen, out Leisure leisure) && leisure.m_TargetAgent == lodge;
-                bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge);
+                bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge) &&
+                                  !OutingTurnedAway(citizen, lodge);   // T258: a party the price turns away rides no lift
                 if (!claimedHere && !outingHere)
                 {
                     unclaimed = true;

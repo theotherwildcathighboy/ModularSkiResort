@@ -1032,7 +1032,8 @@ namespace SkiResortMod.Systems
                 return;
             EntityManager em = EntityManager;
             m_LodgeLift.Clear();
-            m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge)
+            m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)
+            m_OutingPriceMemo.Clear();
             BeginEntryPass();   // r62
             m_GroupPass.Clear();
             m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;   // r69: read once per pass (ClassifyGroup's outing members)
