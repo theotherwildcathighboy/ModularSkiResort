@@ -97,6 +97,9 @@
     <!-- The run graph (1.1 S1b): chains, merges, bowls, run-outs, the closure, picks by ability and reach, traffic (RG-1..RG-10). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunGraphRules.cs" Link="SkiRunGraphRules.cs" />
     <Compile Include="RunGraphTests.cs" />
+    <!-- r62: the lift spread (explore, lines, the favorite, the base area, the entry spread, the feed log): LS-1..LS-8, LS-P, LS-SRC. -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftSpreadRules.cs" Link="SkiLiftSpreadRules.cs" />
+    <Compile Include="LiftSpreadTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RideRevisionRules.cs" Link="RideRevisionRules.cs" />
     <Compile Include="RideRevisionTests.cs" />
     <!-- Ability, lessons, run choice and boarders (1.1 S2): SA-1..SA-12, incl. the multi-season simulation. -->

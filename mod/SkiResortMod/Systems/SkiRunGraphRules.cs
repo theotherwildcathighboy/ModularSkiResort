@@ -23,6 +23,8 @@
 //     A top leads to a run, only to another lift, or nowhere (LiftTopEnd, the hub's LIFT_TOP_END). PickTop weighs a top's runs and
 //     transfers (a transfer's band = the easiest route home from the target's top); Reachable follows lift tops, transfers, Run exits and
 //     the lifts at run ends. No paths: skiing never requires player-built paths.
+//   * Base areas (r62): RunGraph.NearBases lists every lift base within BottomReachM of a run's end (the LiftBase exit's lift first);
+//     SkiLiftSpreadRules lets a skier lead out to any of them. Reachable follows them only when asked (nearBases, the feed log).
 //   * Traffic (T3's hook): a segment's load = the skiers on it on average over the window / its comfortable carrying capacity (skiers per
 //     hectare by band x the kind factor, SkiResortScore.SkiersPerHa / SkiersFactorOf). TrailSnowSystem.SetTraffic takes it per 10 m segment.
 // Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts).
@@ -123,6 +125,10 @@ namespace SkiResortMod.Systems
         public bool[] ReachesLift;
         /// <summary>r14: the run indices in end-height order (lowest end first): the closure order WithOpen walks.</summary>
         public int[] Order;
+        /// <summary>r62: per run, every lift whose base station lies within BottomReachM of the end, nearest first (then by index). The
+        /// first is the LiftBase exit; the others are the lifts of a shared base area that a skier may also lead out to
+        /// (SkiLiftSpreadRules). Geometry only (WithOpen shares it); empty for a run with no base in reach.</summary>
+        public List<int>[] NearBases;
         /// <summary>Counts over the runs (one end each): to a lift base, onto another run, by a run-out, nowhere.</summary>
         public int Ends, ToLift, ToRun, RunOut, Nowhere;
 
@@ -200,12 +206,14 @@ namespace SkiResortMod.Systems
         {
             int n = runs?.Count ?? 0;
             Prepare(runs ?? new List<GraphRun>());
-            var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n] };
+            var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n], NearBases = new List<int>[n] };
             int nl = lifts?.Count ?? 0;
             for (int r = 0; r < n; r++)
             {
                 var exits = new List<RunExit>();
                 g.Exits[r] = exits;
+                var near = new List<int>();
+                g.NearBases[r] = near;
                 GraphRun a = runs[r];
                 if (a?.Shape == null || a.Shape.Count < 2 || a.Arc == null)
                     continue;
@@ -216,6 +224,8 @@ namespace SkiResortMod.Systems
                 for (int l = 0; l < nl; l++)
                 {
                     float d = math.distance(lifts[l].Base, end);
+                    if (d <= BottomReachM)
+                        near.Add(l);
                     if (d <= bestD)
                     {
                         bestD = d;
@@ -225,6 +235,19 @@ namespace SkiResortMod.Systems
                     {
                         runOutD = d;
                         runOut = l;
+                    }
+                }
+                if (near.Count > 1)
+                {
+                    near.Sort((x, y) =>
+                    {
+                        float dx = math.distance(lifts[x].Base, end), dy = math.distance(lifts[y].Base, end);
+                        return dx != dy ? dx.CompareTo(dy) : x.CompareTo(y);
+                    });
+                    if (near[0] != best)
+                    {
+                        near.Remove(best);   // an exact tie: the LiftBase exit's lift stays first
+                        near.Insert(0, best);
                     }
                 }
                 if (best >= 0)
@@ -267,7 +290,7 @@ namespace SkiResortMod.Systems
         public static RunGraph WithOpen(RunGraph geometry, IReadOnlyList<GraphRun> runs)
         {
             int n = geometry?.Exits?.Length ?? 0;
-            var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n], Order = geometry?.Order };
+            var g = new RunGraph { Exits = new List<RunExit>[n], ReachesLift = new bool[n], Order = geometry?.Order, NearBases = geometry?.NearBases };
             for (int r = 0; r < n; r++)
             {
                 List<RunExit> all = geometry.Exits[r];
@@ -507,8 +530,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and
         /// its top transfers (the target lift is fed), a reachable run's Run exits, and the lift at a reachable run's end (base or run-out)
-        /// is fed. <paramref name="fedLifts"/>: the lifts reached.</summary>
-        public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts)
+        /// is fed. <paramref name="fedLifts"/>: the lifts reached. r62: <paramref name="nearBases"/> also feeds every lift of a reachable
+        /// run's NearBases (the base area a skier may lead out to; SkiLiftSpreadRules.Feed). Default off: the S1b / T317 closure.</summary>
+        public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts, bool nearBases = false)
         {
             int nr = g?.Exits?.Length ?? 0, nl = lg?.Links?.Length ?? 0;
             var reach = new bool[nr];
@@ -555,6 +579,13 @@ namespace SkiResortMod.Systems
                         stack.Push(e.Target);
                     }
                 }
+                if (nearBases && g.NearBases != null && ~x < g.NearBases.Length && g.NearBases[~x] != null)
+                    foreach (int l in g.NearBases[~x])
+                        if (l >= 0 && l < nl && !fedLifts[l])
+                        {
+                            fedLifts[l] = true;
+                            stack.Push(l);
+                        }
             }
             return reach;
         }

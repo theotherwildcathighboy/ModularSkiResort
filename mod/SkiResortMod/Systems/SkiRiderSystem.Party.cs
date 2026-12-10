@@ -116,20 +116,40 @@ namespace SkiResortMod.Systems
             }
             if (!pet && !unclaimed && !reach && !other)
             {
-                if (!m_LodgeLift.TryGetValue(lodge, out lift))
-                    m_LodgeLift[lodge] = lift = NearestOpenLift(lodge, Entity.Null);
+                if (!m_LodgeLift.TryGetValue(lodge, out Entity nearest))
+                    m_LodgeLift[lodge] = nearest = NearestOpenLift(lodge, Entity.Null);
+                lift = nearest;
                 if (!SkiLiftDayRules.Intercept(farthest, lift != Entity.Null, true, now, deadline))
                     other = true;
                 else
                 {
-                    float3 load = LoadPointOf(lift);
-                    foreach (Entity m in m_GroupMembers)
-                        walk = math.max(walk, SkiLiftDayRules.WalkFrames(math.distance(em.GetComponentData<Transform>(m).m_Position.xz, load.xz)));
+                    // r62: the party walks to one entry lift together (one draw on the leader's hash); a farther one that fails MayBoard
+                    // falls back to the nearest
+                    Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
+                    lift = EntryLift(lodge, nearest, CitizenHash(leaderCitizen), now);
+                    walk = GroupWalk(lift);
+                    if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
+                    {
+                        lift = nearest;
+                        walk = GroupWalk(lift);
+                    }
                     if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                         other = true;
                 }
             }
             return SkiPartyRules.FirstReason(pet, unclaimed, reach, other);
+        }
+
+        /// <summary>The longest walk of the group's members (m_GroupMembers) to this lift's load point, frames.</summary>
+        private uint GroupWalk(Entity lift)
+        {
+            EntityManager em = EntityManager;
+            float3 load = LoadPointOf(lift);
+            uint walk = 0u;
+            foreach (Entity m in m_GroupMembers)
+                if (Live(m) && em.HasComponent<Transform>(m))
+                    walk = math.max(walk, SkiLiftDayRules.WalkFrames(math.distance(em.GetComponentData<Transform>(m).m_Position.xz, load.xz)));
+            return walk;
         }
 
         /// <summary>The intercept met <paramref name="creature"/> walking in a group toward <paramref name="lodge"/>: the group is looked at
@@ -306,6 +326,7 @@ namespace SkiResortMod.Systems
                 PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // r18: side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
+                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);   // r62
                 m_PartyMembersTaken++;
                 taken++;
             }

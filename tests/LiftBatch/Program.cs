@@ -165,6 +165,9 @@ namespace LiftBatch
             foreach (string line in SkiCarrierTests.Report)
                 Console.WriteLine("SKI   " + line);
             RunGraphTests.Run(Check);
+            LiftSpreadTests.Run(Check);   // r62: LS-1 to LS-8, LS-P, LS-SRC (the lift spread)
+            foreach (string line in LiftSpreadTests.Report)
+                Console.WriteLine("SPREAD " + line);
             RideRevisionTests.Run(Check);   // r14 hazperf: RR-1 to RR-5
             foreach (string line in RideRevisionTests.Report)
                 Console.WriteLine("RIDE  " + line);

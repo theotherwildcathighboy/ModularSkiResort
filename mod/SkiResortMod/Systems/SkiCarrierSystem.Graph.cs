@@ -11,6 +11,8 @@
 //            another run (PhaseChain: PickRoute by "leads back to a lift" and ability, the same carrier, only m_Host moves); else a run-out
 //            home (PhaseHomeOut: released at that base); else home at the end (a dead end: released at the nearest walk lane by L1's
 //            release ladder, m_DeadEnd). A skier with no time left takes no chain away from a base at the end: it goes home there.
+//            r62: before the lap, TrySpread (SkiCarrierSystem.Spread.cs) weighs the lap against the other bases of the base area
+//            (RunGraph.NearBases) and the runs whose end reaches another lift; the lap stays the default.
 //   traffic  SampleTraffic every TrafficSampleFrames: skier-frames per trail segment (TrailSnowRules' segments); PushTraffic every
 //            TrafficPushFrames: the mean skiers over the segment's capacity (SkiRunGraphRules.Load), smoothed by half, to
 //            TrailSnowSystem.SetTraffic, for every trail a skier can reach, once skiers ski this load. A trail no skier can reach keeps T3's
@@ -126,6 +128,7 @@ namespace SkiResortMod.Systems
             m_TrafficClock = false;
             m_DeadEnd = m_RunOutHome = m_Chained = m_RunOutLap = m_Rehosted = m_GraphBuilds = m_TrafficPushes = 0;
             ForgetTransfers();
+            ForgetSpread();   // r62
         }
 
         // ================================================================ the graph
@@ -649,6 +652,11 @@ namespace SkiResortMod.Systems
             BottomChoice choice = (m_DevEndless || patrolLap) && accepts
                 ? BottomChoice.AnotherLap
                 : SkiCarrierRules.AtBottom(now, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp.Length, c.Line) : 0u, accepts);
+            // r62: the lift spread (SkiCarrierSystem.Spread.cs). With a lap possible, the run's own base competes with the other bases of
+            // its base area and the runs toward other lifts; a bottom lift that refuses this skier leaves the other bases. False: as before.
+            if (gi >= 0 && !patrolLap && (choice == BottomChoice.AnotherLap || (bottom != Entity.Null && !accepts && !runOut)) &&
+                TrySpread(ref c, sp, gi, end, bottom, choice == BottomChoice.AnotherLap, hasDeadline, deadline, now))
+                return;
             if (choice == BottomChoice.AnotherLap)
             {
                 LeadOut(ref c, end, bottom, runOut, PhaseLeadOut);
