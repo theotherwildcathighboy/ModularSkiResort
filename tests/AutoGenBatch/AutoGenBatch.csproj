@@ -63,6 +63,7 @@
     <Compile Include="RealizerHost.Seen.cs" />
     <Compile Include="GamePlans.cs" />
     <Compile Include="ScanHost.cs" />
+    <Compile Include="AnchorHost.cs" />
     <!-- The tool's scan job (planner + realizer in one call), its dump, and the planner's inputs from the game (port round R2-a) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\QuickRunsScanJob.cs" Link="QuickRunsScanJob.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\QuickRunsScanDump.cs" Link="QuickRunsScanDump.cs" />

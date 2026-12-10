@@ -39,6 +39,7 @@ namespace LiftBatch
             Lf2CrossSlope();
             Lf3AnchorRun();
             Lf4Cost();
+            Lf5QueueLine();
         }
 
         private static string F(float v, string f = "F2") => v.ToString(f, CultureInfo.InvariantCulture);
@@ -232,6 +233,88 @@ namespace LiftBatch
                 }
             s_Report.Add("LF-4 cost, 1,152 m DQ line, mean of 20 plans: anchors at the nodes " + F((float)ms[0], "F2") + " ms, anchors past them " +
                          F((float)ms[1], "F2") + " ms");
+        }
+
+        /// <summary>The lowest carrier over the ground on the built lanes of a whole plan (CheckLane on each span, both rope lanes): a
+        /// tower's anchor as planned, a station end's from its catalog row (the coming station's RopeAnchorRunM), whatever the planner
+        /// assumed. <paramref name="span"/> = the worst span.</summary>
+        private static float CheckPlan(LiftTowerPlan plan, LiftTowerPlanConstants c, LiftTerrainSampler ground, float lengthM, float runA, float runB,
+                                       float gauge, out int span)
+        {
+            float worst = float.MaxValue;
+            span = -1;
+            int last = plan.Nodes.Length - 1;
+            for (int s = 0; s < last; s++)
+            {
+                LiftPlanNode a = plan.Nodes[s], b = plan.Nodes[s + 1];
+                float sa = s == 0 ? -runA : a.AnchorAlongM, sb = s + 1 == last ? lengthM + runB : b.AnchorAlongM;
+                foreach (float lat in new[] { -gauge, gauge })
+                {
+                    float g = CheckLane(c, ground, sa, a.AnchorRopeM, sb, b.AnchorRopeM, lat, 0f, true, lengthM, true, out _, out _, out _);
+                    if (g < worst)
+                    {
+                        worst = g;
+                        span = s;
+                    }
+                }
+            }
+            return worst;
+        }
+
+        // LF-5 terrain: a straight fixed-grip line up a 20 % slope that eases to 12 % for its last 100 m below the top station (the top end
+        // span hangs over the convex break), a 2 % cross slope.
+        private const float Lf5LengthM = 520f, Lf5G1 = 0.20f, Lf5G2 = 0.12f, Lf5BreakM = 100f;
+
+        private static float Lf5Ground(float3 p)
+        {
+            float z = p.z;
+            float y = 1000f + Lf5G1 * math.min(z, Lf5LengthM - Lf5BreakM) + Lf5G2 * math.max(0f, z - (Lf5LengthM - Lf5BreakM));
+            return y + 0.02f * p.x;
+        }
+
+        /// <summary>LF-5 (r72): a line the ski-area planner queues (LiftLineInput.PlanQueueLine, both stations not built yet). The queue
+        /// plans its end spans from the coming stations' rope anchors (the catalog rows, as the lift tool plans a ground end), so the
+        /// planned line is clear and the check on its built lanes agrees. The same line with the anchors at the stub tips (run 0, the
+        /// queue before r72) was called clear by the planner while the check finds its top end span low: the Highland Lift 4 bug.</summary>
+        private static void Lf5QueueLine()
+        {
+            const string W = "lanefit/LF-5 queue line";
+            LiftTypeDef def = SkiCatalog.LiftById("fixedGrip");
+            LiftTowerPlanConstants c = LiftTowerPlanConstants.For(def);
+            StationDef sb = SkiCatalog.StationOf(def.Index, StationRole.Base), st = SkiCatalog.StationOf(def.Index, StationRole.Top);
+            LiftTowerPlan plan = LiftLineInput.PlanQueueLine(c, sb, st, new float2(0f, 0f), new float2(0f, Lf5LengthM), Lf5Ground, new LiftTowerPlanner(),
+                out StationAlign.QueueStation qb, out StationAlign.QueueStation qt, out LiftLineEdit e);
+            if (!Check(plan != null && e != null, W, "the queue plans the line"))
+                return;
+            float runA = sb.RopeAnchorRunM, runB = st.RopeAnchorRunM;
+            Check(runA > 0f && runB > 0f && e.AnchorRunA == runA && e.AnchorRunB == runB, W, "the queue line hangs both end spans from the coming stations' anchors (" +
+                  F(e.AnchorRunA, "F3") + " / " + F(e.AnchorRunB, "F3") + ", catalog " + F(runA, "F3") + " / " + F(runB, "F3") + ")");
+            Check(math.abs(plan.Nodes[0].AnchorAlongM + runA) < 1e-3f && math.abs(plan.Nodes[plan.Nodes.Length - 1].AnchorAlongM - (e.LengthM + runB)) < 1e-3f, W,
+                  "the plan's end nodes hang from the anchors (" + F(plan.Nodes[0].AnchorAlongM, "F3") + " / " + F(plan.Nodes[plan.Nodes.Length - 1].AnchorAlongM - e.LengthM, "F3") + ")");
+            // the queue's ground (PlanQueueLine's samplers: the line's points, the pads the placed stations leave)
+            LiftTerrainSampler fromA = LiftLineInput.PadSampler((s, l) => Lf5Ground(e.PointAt(s, l)), e.LengthM, false, sb, qb.StationY, st, qt.StationY,
+                LiftLineInput.PlacedPadReachM);
+            LiftTerrainSampler fromB = LiftLineInput.PadSampler((s, l) => Lf5Ground(e.PointFromB(s, l)), e.LengthM, true, sb, qb.StationY, st, qt.StationY,
+                LiftLineInput.PlacedPadReachM);
+            float gauge = def.GaugeHalfM;
+            float check = CheckPlan(plan, c, fromA, e.LengthM, runA, runB, gauge, out int cs);
+            float planWorst = float.MaxValue;
+            for (int s = 0; s < plan.Spans.Length; s++)
+                planWorst = math.min(planWorst, plan.Spans[s].MinChairAboveGroundM);
+            s_Report.Add("LF-5 queue line (anchors " + F(runA, "F3") + " / " + F(runB, "F3") + "): " + plan.LineTowers + " tower(s) {" + plan.MemberCounts() + "}, " +
+                         (plan.Clear ? "clear" : "NOT CLEAR") + ", planner lowest carrier " + F(planWorst) + ", check " + F(check) + " (span " + (cs + 1) + " of " + plan.Spans.Length + ")");
+            Check(plan.Clear && !LiftTowerPlanner.LowSpan(check, c.FloorM), W, "the queue line is clear and the check on its built lanes agrees (check " + F(check) + ")");
+            Check(planWorst <= check + 0.1f, W, "the planner is never more than 0.1 m above the check (planner " + F(planWorst) + ", check " + F(check) + ")");
+            // run 0: the same line with the end spans hung from the stub tips, as the queue planned it before r72
+            e.AnchorRunA = e.AnchorRunB = 0f;
+            LiftTowerPlan old = e.Replan(fromA, fromB);
+            float oldCheck = CheckPlan(old, c, fromA, e.LengthM, runA, runB, gauge, out int os);
+            int ends = old.Spans.Length - 1;
+            s_Report.Add("LF-5 run 0 (before r72): " + old.LineTowers + " tower(s) {" + old.MemberCounts() + "}, " + (old.Clear ? "clear" : "NOT CLEAR") +
+                         ", top end span planner " + F(old.Spans[ends].MinChairAboveGroundM) + " (margin " + F(old.Spans[ends].MinFloorMarginM) + "), check " + F(oldCheck) +
+                         " (span " + (os + 1) + " of " + old.Spans.Length + ", " + (LiftTowerPlanner.LowSpan(oldCheck, c.FloorM) ? "low" : "not low") + ")");
+            Check(old.Clear && LiftTowerPlanner.LowSpan(oldCheck, c.FloorM) && (os == 0 || os == ends), W,
+                  "at run 0 the planner called the line clear and the check finds an end span low (the bug r72 fixes; check " + F(oldCheck) + " on span " + (os + 1) + ")");
         }
 
         /// <summary>LF-2: the cross-slope reading of the field pair (a ~1 m cross slope under the side lane). The planner judges the high

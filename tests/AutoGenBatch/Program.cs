@@ -7,7 +7,7 @@
 // - the fixtures (Heightmap, V2Fixtures) and the plan gate metrics on hand-made plans (V2MetricsTests);
 // - the scan job (WorkerTests), the runs-first golden (RunsFirstGolden), the frozen scorecard probes (RunsFirstScoreTests) and the
 //   realizer suite (RealizerTests).
-// The rf* modes (RunsFirst.Host.cs, ScanHost.cs, RealizerHost.cs) plan, replay and render. They print numbers and run no checks.
+// The rf* modes (RunsFirst.Host.cs, ScanHost.cs, RealizerHost.cs, AnchorHost.cs) plan, replay and render. They print numbers and run no checks.
 // Run from the repo root: dotnet run --project tests/AutoGenBatch/AutoGenBatch.csproj -c Release
 // Prints `FAIL  where: msg` lines and one SUMMARY line. Environment.ExitCode = failures (the LiftBatch convention).
 
@@ -36,6 +36,8 @@ namespace AutoGenBatch
             if (args.Length > 0 && (args[0] == "rf" || args[0] == "rf-holdout" || args[0] == "rf-golden" || args[0] == "rf-cancel"))
                 return RunsFirst.Run(args);   // the runs-first planner on the field test regions: renders, no checks
             if (args.Length > 0 && (args[0] == "rf-replay" || args[0] == "rf-scan" || args[0] == "rf-liftcheck")) return ScanHost.Run(args);   // the tool's scan job: replay a game dump, density presets (ScanHost.cs)
+            if (args.Length > 0 && (args[0] == "rf-anchor" || args[0] == "rf-anchor-sweep"))
+                return AnchorHost.Run(args);   // r72: each planned lift's queue tower plan and end spans, planner against check (AnchorHost.cs)
             if (args.Length > 0 && args[0] == "rf-realize")
                 return RealizerHost.Run(args);   // the runs-first realizer on the real sets (RealizerHost.cs)
             ToRepoRoot();
