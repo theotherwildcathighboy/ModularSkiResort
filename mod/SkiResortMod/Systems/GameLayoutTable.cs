@@ -181,7 +181,7 @@ namespace SkiResortMod.Systems
             0x80u,   // Game.Areas.Geometry: SkiDaySystem
             0x20080u,   // Game.Areas.Node: SkiDaySystem, SkiRunOutlineSystem
             0x20u,   // Game.Buildings.AmusementRideBuilding: SkiCustodyHeal
-            0x8000u,   // Game.Buildings.AttractivenessProvider: SkiResortAttractivenessSystem
+            0x9000u,   // Game.Buildings.AttractivenessProvider: SkiOutingSnapSystem, SkiResortAttractivenessSystem
             0x400a8cu,   // Game.Buildings.Building: PanoramaSystem, SkiCarrierSystem, SkiDaySystem, SkiGuestCounterSystem, SkiLodgeParkingSystem, TrailSignSystem
             0x800u,   // Game.Buildings.CarParkingFacility: SkiLodgeParkingSystem
             0x480u,   // Game.Buildings.Efficiency: SkiDaySystem, SkiLiftTicketSystem
@@ -200,8 +200,8 @@ namespace SkiResortMod.Systems
             0x80u,   // Game.Citizens.CommuterHousehold: SkiDaySystem
             0x1280u,   // Game.Citizens.CoordinatedMeeting: SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
             0x1200u,   // Game.Citizens.CoordinatedMeetingAttendee: SkiGuestCounterSystem, SkiOutingSnapSystem
-            0x2e0u,   // Game.Citizens.CurrentBuilding: SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem
-            0xa0u,   // Game.Citizens.CurrentTransport: SkiCustodyHeal, SkiDaySystem
+            0x12e0u,   // Game.Citizens.CurrentBuilding: SkiCustodyHeal, SkiDayLunchShareSystem, SkiDaySystem, SkiGuestCounterSystem, SkiOutingSnapSystem
+            0x10a0u,   // Game.Citizens.CurrentTransport: SkiCustodyHeal, SkiDaySystem, SkiOutingSnapSystem
             0x20u,   // Game.Citizens.EngagedInActivity: SkiCustodyHeal
             0x20u,   // Game.Citizens.ExpectedRidePassenger: SkiCustodyHeal
             0x80u,   // Game.Citizens.HealthProblem: SkiDaySystem
@@ -229,7 +229,7 @@ namespace SkiResortMod.Systems
             0x20u,   // Game.Common.Updated: SkiCustodyHeal
             0x84u,   // Game.Companies.LodgingProvider: PanoramaSystem, SkiDaySystem
             0x80u,   // Game.Companies.ResourceBuyer: SkiDaySystem
-            0xa8u,   // Game.Creatures.CurrentVehicle: SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem
+            0x10a8u,   // Game.Creatures.CurrentVehicle: SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiOutingSnapSystem
             0x80u,   // Game.Creatures.Divert: SkiDaySystem
             0x20u,   // Game.Creatures.HumanCurrentLane: SkiCustodyHeal
             0xa0u,   // Game.Creatures.Resident: SkiCustodyHeal, SkiDaySystem
@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
             0x80u,   // Game.Objects.OutsideConnection: SkiDaySystem
             0x20u,   // Game.Objects.Relative: SkiCustodyHeal
             0x800u,   // Game.Objects.SubObject: SkiLodgeParkingSystem
-            0x404daeu,   // Game.Objects.Transform: ChairPinSystem, PanoramaSystem, SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiReachCensusSystem, TrailSignSystem
+            0x405daeu,   // Game.Objects.Transform: ChairPinSystem, PanoramaSystem, SkiCarrierSystem, SkiCustodyHeal, SkiDaySystem, SkiGroomerSystem, SkiLiftTicketSystem, SkiLodgeParkingSystem, SkiOutingSnapSystem, SkiReachCensusSystem, TrailSignSystem
             0xcu,   // Game.Objects.Tree: PanoramaSystem, SkiCarrierSystem
             0xa0u,   // Game.Objects.Unspawned: SkiCustodyHeal, SkiDaySystem
             0x20u,   // Game.Pathfind.PathElement: SkiCustodyHeal

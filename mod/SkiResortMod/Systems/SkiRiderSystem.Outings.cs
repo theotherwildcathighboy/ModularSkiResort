@@ -15,6 +15,10 @@
 //              (SkiOutingRules.OverdueFrames): the r77 check's 41 overdue outings were these two cases under a flat 2 game hours.
 //   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
+//   targets    r92: `Riders [outings] targets HH ...` once per hour band at the band's end (SkiOutingTargets.Line): our written lodges' values
+//              read back (the snapshot's probe rows, folded at every intercept tick) and the band's top targets of the outing tourists
+//              heading out (value, tourists, mean straight distance), all from the snapshot job's rows: no main-thread component read but
+//              the PrefabRef of the 8 named targets once per band.
 // Main thread only. The meetings come from SkiOutingSnapSystem's snapshot (a Burst job on its Dependency): nothing here reads
 // CoordinatedMeeting, its attendees or AttendingMeeting through the EntityManager (that would complete MeetingSystem's jobs), except the
 // load's adoption before the first snapshot (MeetingOfNow) and the snapshot system switched off by the layout guard.
@@ -60,6 +64,10 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_OutingScratch = new List<Entity>();
         private readonly HashSet<Entity> m_OutingInCustody = new HashSet<Entity>();          // watch pass: outing citizens still in custody
         private SkiOutingDay m_OutingDay = new SkiOutingDay();
+        private SkiOutingTargets m_OutingTargets = new SkiOutingTargets();                   // r92: this band's targets (the targets line)
+        private readonly HashSet<Entity> m_OutingBandHeading = new HashSet<Entity>();        // r92: this band's tourists counted there
+        private long m_OutingProbeSerial = -1;                                               // r92: the last snapshot whose probe rows were folded
+        private System.Func<long, string> m_OutingTargetName;
         private int m_OutingIntercepted, m_OutingReleased;   // this load (the Riders [day] split)
         private int m_OutingOverdueLogged;
 
@@ -89,6 +97,9 @@ namespace SkiResortMod.Systems
             m_OutingWatch.Clear();
             m_OutingInCustody.Clear();
             m_OutingDay = new SkiOutingDay();
+            m_OutingTargets = new SkiOutingTargets();   // r92: a load starts no band (a band started mid-band is partial)
+            m_OutingBandHeading.Clear();
+            m_OutingProbeSerial = -1;
             m_OutingIntercepted = m_OutingReleased = m_OutingOverdueLogged = 0;
         }
 
@@ -151,6 +162,10 @@ namespace SkiResortMod.Systems
                         m_OutingDay.HeadingAny[band]++;
                     if (IsAttractionTarget(row.Target) && m_OutingAttractionHeading.Add(row.Citizen))
                         m_OutingDay.HeadingAttraction[band]++;
+                    // r92: the band's targets (distinct tourists per band; a pass that runs over the band's end counts in the next band only)
+                    if (band == m_OutingTargets.Band && m_OutingBandHeading.Add(row.Citizen))
+                        m_OutingTargets.NoteTourist(SkiOutingTargets.KeyOf(row.Target.Index, row.Target.Version), row.TargetValue, row.TargetDistM,
+                                                    row.NearLodgeM, IsOutingLodge(row.Target));
                 }
                 if (row.Tourist == 0 || !SkiOutingRules.HeadsTo(row.Status, IsOutingLodge(row.Target)))
                     continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
@@ -301,6 +316,7 @@ namespace SkiResortMod.Systems
             {
                 Citizen = citizen, Meeting = meeting, Target = m.m_Target, Household = household, Status = (int)m.m_Status, Phase = m.m_Phase,
                 Tourist = (byte)(household != Entity.Null && em.HasComponent<TouristHousehold>(household) ? 1 : 0),
+                TargetValue = -1, TargetDistM = -1f, NearLodgeM = -1f,   // r92: the snapshot job's fields, unknown here
             };
             return true;
         }
@@ -419,11 +435,52 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        // ================================================================ r92: the targets line
+
+        /// <summary>r92, every intercept tick: folds the snapshot's newest probe rows (our written lodges read back) into the band, and at a band
+        /// change writes the finished band's `Riders [outings] targets HH` line and starts the next band. A band started late (a load
+        /// mid-band) is partial. Main thread: a handful of probe rows, one line per band.</summary>
+        private void OutingTargetsTick()
+        {
+            double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            int band = SkiOutingRules.HourBand(hour);
+            if (band != m_OutingTargets.Band)
+            {
+                if (m_OutingTargets.Band >= 0)
+                {
+                    if (m_OutingTargetName == null)
+                        m_OutingTargetName = OutingTargetName;
+                    Mod.Log.Info($"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}");
+                }
+                m_OutingTargets.Reset(band, SkiOutingTargets.StartsPartial(band, hour));
+                m_OutingBandHeading.Clear();
+            }
+            if (band < 0 || !OutingSnap.Ready || OutingSnap.Serial == m_OutingProbeSerial)
+                return;
+            m_OutingProbeSerial = OutingSnap.Serial;
+            NativeList<OutingProbeRow> probe = OutingSnap.Probe;
+            for (int i = 0; i < probe.Length; i++)
+            {
+                OutingProbeRow p = probe[i];
+                m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read);
+            }
+        }
+
+        /// <summary>r92: a target's prefab name for the targets line ("?" when it is gone). Main thread, once per named target and band.</summary>
+        private string OutingTargetName(long key)
+        {
+            var e = new Entity { Index = SkiOutingTargets.IndexOf(key), Version = SkiOutingTargets.VersionOf(key) };
+            if (m_Prefabs == null || !EntityManager.Exists(e) || !EntityManager.TryGetComponent(e, out PrefabRef pr) || pr.m_Prefab == Entity.Null)
+                return "?";
+            return m_Prefabs.GetPrefabName(pr.m_Prefab);
+        }
+
         // ================================================================ the day roll and the watch
 
         /// <summary>Every intercept tick, at any hour: the day roll (one `Riders [outings]` line per game day, also with zeros) and the watch.</summary>
         private void OutingTick(uint now)
         {
+            OutingTargetsTick();   // r92: the band roll first (21:00 ends the last band before the midnight day roll)
             uint day = EntryDayNow();
             if (m_OutingDay.Day == uint.MaxValue)
             {

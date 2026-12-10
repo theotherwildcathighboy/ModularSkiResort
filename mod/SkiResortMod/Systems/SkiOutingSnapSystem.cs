@@ -8,10 +8,15 @@
 // Not ready (Ready false) until the first harvest after a load: SkiRiderSystem then takes no outing and reads a meeting through the
 // EntityManager (the load's adoption only). The layout guard switches this system off when a game patch resizes a struct it reads
 // (GameLayoutGuardSystem): no snapshot, no outing taken; custody itself is not touched.
+// r92: each heading tourist row also carries its target's AttractivenessProvider value and its straight distance to the target and to our
+// nearest written lodge, and each snapshot reads back the value on every lodge SkiResortAttractivenessSystem writes (the probe rows), all
+// in the same job: the `Riders [outings] targets HH` line (SkiRiderSystem.Outings.cs, SkiOutingTargets) costs the main thread no sync.
 // Phase: Modification4B, before SkiRiderSystem (Mod.cs). Memory only: nothing saved.
 
 using Colossal.Serialization.Entities;
 using Game;
+using System.Collections.Generic;
+using Game.Buildings;
 using Game.Citizens;
 using Game.Common;
 using Game.Tools;
@@ -19,6 +24,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
+using Unity.Mathematics;
 using Purpose = Colossal.Serialization.Entities.Purpose;
 
 namespace SkiResortMod.Systems
@@ -29,6 +35,19 @@ namespace SkiResortMod.Systems
         public Entity Citizen, Meeting, Target, Household;   // Household: the first attendee's (the party's), Null when unknown
         public int Status, Phase;                           // Status: MeetingStatus as a number (SkiOutingRules.Status*)
         public byte Tourist;                                // 1 = the party is a tourist household (the guest counter's partition)
+        // r92, heading tourist rows only (else -1): the target's AttractivenessProvider value, the attendee's straight xz distance (m) to the
+        // target and to our nearest written lodge (its creature, the vehicle it rides, else its current building)
+        public int TargetValue;
+        public float TargetDistM, NearLodgeM;
+    }
+
+    /// <summary>r92: one lodge SkiResortAttractivenessSystem writes, read back in the snapshot job (Read -1: no provider).</summary>
+    public struct OutingProbeRow
+    {
+        public Entity Lodge;
+        public int Written;     // the value our write puts there (a merged building: the share P)
+        public byte Merged;
+        public int Read;
     }
 
     public sealed partial class SkiOutingSnapSystem : GameSystemBase
@@ -38,6 +57,11 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Meetings;
         private NativeParallelHashMap<Entity, OutingMeetingRow> m_FrontByCitizen, m_BackByCitizen;
         private NativeList<OutingMeetingRow> m_FrontHeading, m_BackHeading;
+        private NativeList<OutingProbeRow> m_FrontProbe, m_BackProbe;   // r92
+        private SkiResortAttractivenessSystem m_Attract;
+        private readonly List<Entity> m_ProbeLodges = new List<Entity>(8);
+        private readonly List<int> m_ProbeValues = new List<int>(8);
+        private readonly List<bool> m_ProbeMerged = new List<bool>(8);
         private JobHandle m_Handle;
         private bool m_InFlight, m_InGame;
         private int m_Frame;
@@ -45,6 +69,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>A snapshot was harvested since the load.</summary>
         internal bool Ready { get; private set; }
+
+        /// <summary>r92: ++ at every harvest (the probe rows are new).</summary>
+        internal long Serial => m_Snaps;
 
         protected override void OnCreate()
         {
@@ -59,6 +86,8 @@ namespace SkiResortMod.Systems
             m_BackByCitizen = new NativeParallelHashMap<Entity, OutingMeetingRow>(64, Allocator.Persistent);
             m_FrontHeading = new NativeList<OutingMeetingRow>(16, Allocator.Persistent);
             m_BackHeading = new NativeList<OutingMeetingRow>(16, Allocator.Persistent);
+            m_FrontProbe = new NativeList<OutingProbeRow>(8, Allocator.Persistent);
+            m_BackProbe = new NativeList<OutingProbeRow>(8, Allocator.Persistent);
             Mod.Log.Info($"{nameof(SkiOutingSnapSystem)} created");
         }
 
@@ -69,6 +98,8 @@ namespace SkiResortMod.Systems
             m_BackByCitizen.Dispose();
             m_FrontHeading.Dispose();
             m_BackHeading.Dispose();
+            m_FrontProbe.Dispose();
+            m_BackProbe.Dispose();
             base.OnDestroy();
         }
 
@@ -95,6 +126,8 @@ namespace SkiResortMod.Systems
             m_BackByCitizen.Clear();
             m_FrontHeading.Clear();
             m_BackHeading.Clear();
+            m_FrontProbe.Clear();
+            m_BackProbe.Clear();
             m_Frame = 0;
             m_Snaps = 0;   // r75: the "first meeting snapshot of this load" line prints once per load (before, once per game run)
         }
@@ -112,6 +145,7 @@ namespace SkiResortMod.Systems
                 m_InFlight = false;
                 (m_FrontByCitizen, m_BackByCitizen) = (m_BackByCitizen, m_FrontByCitizen);
                 (m_FrontHeading, m_BackHeading) = (m_BackHeading, m_FrontHeading);
+                (m_FrontProbe, m_BackProbe) = (m_BackProbe, m_FrontProbe);
                 Ready = true;
                 if (++m_Snaps == 1)
                     Mod.Log.Info($"Riders [outings]: first meeting snapshot of this load ({m_FrontByCitizen.Count()} attendees, {m_FrontHeading.Length} on " +
@@ -119,6 +153,7 @@ namespace SkiResortMod.Systems
             }
             if (m_Frame % SnapEvery != 0)
                 return;
+            FillProbe();
             NativeList<ArchetypeChunk> chunks = m_Meetings.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle chunksHandle);
             m_Handle = new SnapJob
             {
@@ -128,8 +163,14 @@ namespace SkiResortMod.Systems
                 AttendeeType = GetBufferTypeHandle<CoordinatedMeetingAttendee>(isReadOnly: true),
                 HouseholdMembers = GetComponentLookup<HouseholdMember>(isReadOnly: true),
                 TouristHouseholds = GetComponentLookup<TouristHousehold>(isReadOnly: true),
+                Providers = GetComponentLookup<AttractivenessProvider>(isReadOnly: true),
+                Transforms = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true),
+                CurrentTransports = GetComponentLookup<CurrentTransport>(isReadOnly: true),
+                CurrentBuildings = GetComponentLookup<CurrentBuilding>(isReadOnly: true),
+                CurrentVehicles = GetComponentLookup<Game.Creatures.CurrentVehicle>(isReadOnly: true),
                 ByCitizen = m_BackByCitizen,
                 Heading = m_BackHeading,
+                Probe = m_BackProbe,
             }.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle));
             chunks.Dispose(m_Handle);
             Dependency = m_Handle;
@@ -147,6 +188,24 @@ namespace SkiResortMod.Systems
         /// valid until this system's next harvest (the next frame at the earliest).</summary>
         internal NativeList<OutingMeetingRow> Heading => m_FrontHeading;
 
+        /// <summary>r92: the front snapshot's read back of every lodge SkiResortAttractivenessSystem writes. Read only, main thread; valid
+        /// until this system's next harvest.</summary>
+        internal NativeList<OutingProbeRow> Probe => m_FrontProbe;
+
+        /// <summary>r92: the back probe rows from the lodges SkiResortAttractivenessSystem writes now (no job holds the back lists here: a
+        /// snapshot is scheduled only when none is in flight). A copy of a handful of entries every SnapEvery frames.</summary>
+        private void FillProbe()
+        {
+            m_BackProbe.Clear();
+            if (m_Attract == null)
+                m_Attract = World.GetExistingSystemManaged<SkiResortAttractivenessSystem>();
+            if (m_Attract == null)
+                return;
+            m_Attract.CopyWrites(m_ProbeLodges, m_ProbeValues, m_ProbeMerged);
+            for (int i = 0; i < m_ProbeLodges.Count; i++)
+                m_BackProbe.Add(new OutingProbeRow { Lodge = m_ProbeLodges[i], Written = m_ProbeValues[i], Merged = (byte)(m_ProbeMerged[i] ? 1 : 0), Read = -1 });
+        }
+
         /// <summary>Every meeting into ByCitizen; the attendees of meetings on their way also into Heading. Clears both first. Writes only
         /// its own containers (the plain map grows as needed in a single-threaded job).</summary>
         [BurstCompile]
@@ -158,13 +217,55 @@ namespace SkiResortMod.Systems
             [ReadOnly] public BufferTypeHandle<CoordinatedMeetingAttendee> AttendeeType;
             [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
+            [ReadOnly] public ComponentLookup<AttractivenessProvider> Providers;
+            [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
+            [ReadOnly] public ComponentLookup<CurrentTransport> CurrentTransports;
+            [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
+            [ReadOnly] public ComponentLookup<Game.Creatures.CurrentVehicle> CurrentVehicles;
             public NativeParallelHashMap<Entity, OutingMeetingRow> ByCitizen;
             public NativeList<OutingMeetingRow> Heading;
+            public NativeList<OutingProbeRow> Probe;   // r92: Lodge / Written / Merged in, Read out
+
+            /// <summary>r92: where the citizen is: its creature (or the vehicle the creature rides), else its current building.</summary>
+            private bool PlaceOf(Entity citizen, out float3 at)
+            {
+                at = default;
+                if (CurrentTransports.TryGetComponent(citizen, out CurrentTransport ct) && ct.m_CurrentTransport != Entity.Null)
+                {
+                    if (CurrentVehicles.TryGetComponent(ct.m_CurrentTransport, out Game.Creatures.CurrentVehicle cv) &&
+                        Transforms.TryGetComponent(cv.m_Vehicle, out Game.Objects.Transform vt))
+                    {
+                        at = vt.m_Position;
+                        return true;
+                    }
+                    if (Transforms.TryGetComponent(ct.m_CurrentTransport, out Game.Objects.Transform t))
+                    {
+                        at = t.m_Position;
+                        return true;
+                    }
+                }
+                if (CurrentBuildings.TryGetComponent(citizen, out CurrentBuilding cb) && Transforms.TryGetComponent(cb.m_CurrentBuilding, out Game.Objects.Transform bt))
+                {
+                    at = bt.m_Position;
+                    return true;
+                }
+                return false;
+            }
 
             public void Execute()
             {
                 ByCitizen.Clear();
                 Heading.Clear();
+                // r92: read back our written lodges, and their places for the nearest-lodge distance
+                var lodgeXz = new NativeList<float2>(Probe.Length, Allocator.Temp);
+                for (int p = 0; p < Probe.Length; p++)
+                {
+                    OutingProbeRow probe = Probe[p];
+                    probe.Read = Providers.TryGetComponent(probe.Lodge, out AttractivenessProvider ap) ? ap.m_Attractiveness : -1;
+                    Probe[p] = probe;
+                    if (Transforms.TryGetComponent(probe.Lodge, out Game.Objects.Transform lt))
+                        lodgeXz.Add(lt.m_Position.xz);
+                }
                 for (int c = 0; c < Chunks.Length; c++)
                 {
                     ArchetypeChunk chunk = Chunks[c];
@@ -186,18 +287,48 @@ namespace SkiResortMod.Systems
                             Status = (int)m.m_Status,
                             Phase = m.m_Phase,
                             Tourist = (byte)(household != Entity.Null && TouristHouseholds.HasComponent(household) ? 1 : 0),
+                            TargetValue = -1,
+                            TargetDistM = -1f,
+                            NearLodgeM = -1f,
                         };
                         bool heading = m.m_Target != Entity.Null &&
                                        (row.Status == SkiOutingRules.StatusWaiting || row.Status == SkiOutingRules.StatusTraveling);
+                        // r92: a heading tourist party: its target's value and place (once per meeting)
+                        bool probe = heading && row.Tourist != 0;
+                        bool targetPlaced = false;
+                        float2 targetXz = default;
+                        if (probe)
+                        {
+                            row.TargetValue = Providers.TryGetComponent(m.m_Target, out AttractivenessProvider tp) ? tp.m_Attractiveness : -1;
+                            if (Transforms.TryGetComponent(m.m_Target, out Game.Objects.Transform tt))
+                            {
+                                targetXz = tt.m_Position.xz;
+                                targetPlaced = true;
+                            }
+                        }
                         for (int k = 0; k < party.Length; k++)
                         {
                             row.Citizen = party[k].m_Attendee;
+                            row.TargetDistM = -1f;
+                            row.NearLodgeM = -1f;
+                            if (probe && PlaceOf(row.Citizen, out float3 at))
+                            {
+                                if (targetPlaced)
+                                    row.TargetDistM = math.distance(at.xz, targetXz);
+                                for (int l = 0; l < lodgeXz.Length; l++)
+                                {
+                                    float d = math.distance(at.xz, lodgeXz[l]);
+                                    if (row.NearLodgeM < 0f || d < row.NearLodgeM)
+                                        row.NearLodgeM = d;
+                                }
+                            }
                             ByCitizen.TryAdd(row.Citizen, row);
                             if (heading)
                                 Heading.Add(row);
                         }
                     }
                 }
+                lodgeXz.Dispose();
             }
         }
     }

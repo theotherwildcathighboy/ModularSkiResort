@@ -11,6 +11,7 @@
 // `Riders [outings]` line. Tests: tests/ResortBatch OutingTests (OT-1..OT-15, OT-SRC, OT-R75SRC, OT-R78SRC).
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Unity.Mathematics;
@@ -352,6 +353,213 @@ namespace SkiResortMod.Systems
                 NeverAtDoor[(int)DoorMiss.NoWalker], NeverAtDoor[(int)DoorMiss.InVehicle], NeverAtDoor[(int)DoorMiss.Hidden],
                 NeverAtDoor[(int)DoorMiss.OtherTarget], NeverAtDoor[(int)DoorMiss.Ours], NeverAtDoor[(int)DoorMiss.Far], NeverAtDoor[(int)DoorMiss.None],
                 Sum(HeadingAny), BandText(HeadingAny), Sum(HeadingAttraction), BandText(HeadingAttraction), ShareText(Sum(Heading), Sum(HeadingAttraction)));
+        }
+    }
+
+    /// <summary>r92 (the r91 check: after a fresh load of the 01-04 save, the outing tourists on their way to any target were as many as on the
+    /// continuous day, 1356 against 1226, but our lodges' part fell from 63 % to 26 %). One hour band of the outing tourists' targets for the
+    /// `Riders [outings] targets HH` line. Vanilla ranks every building with an AttractivenessProvider by the path cost plus
+    /// -100 x value x random (CitizenPathfindSetup.cs:912, SetupAttractionJob over the query of :1466, 1.7.0f1), so the line names the two
+    /// inputs this mod can see: our lodges' values as read back after our write (SkiResortAttractivenessSystem.WriteProviders), and the
+    /// band's top targets with their value, their tourists and the tourists' mean straight distance to them. Keys are an entity's (index,
+    /// version) packed into a long (KeyOf), so this file stays free of Unity.Entities. Memory only, managed (not Burst).</summary>
+    public sealed class SkiOutingTargets
+    {
+        /// <summary>The targets the line names (by tourists, most first).</summary>
+        public const int Top = 8;
+
+        /// <summary>One target of the band.</summary>
+        public sealed class Target
+        {
+            public long Key;
+            public int Value = -1;        // its AttractivenessProvider value at its last counted tourist (-1: none)
+            public int Tourists;          // distinct tourists of the band heading there
+            public double DistSum;        // their straight distances (m), only the ones with a known place
+            public int DistN;
+            public bool Ours;             // one of our lodges (SkiRiderSystem.IsOutingLodge)
+        }
+
+        /// <summary>One of our written lodges, read back over the band.</summary>
+        public sealed class LodgeRead
+        {
+            public long Key;
+            public bool Merged;           // a merged building: Written is the share P, the read is round(sqrt(V^2 + P^2))
+            public int Written;           // what our write puts there at the last read
+            public int Last = -1, Min = int.MaxValue, Max = int.MinValue;
+            public int Reads;             // reads with a value
+            public int Missing;           // reads without a provider
+        }
+
+        private readonly Dictionary<long, Target> m_Targets = new Dictionary<long, Target>();
+        private readonly List<LodgeRead> m_Lodges = new List<LodgeRead>(8);
+        private readonly List<Target> m_Sorted = new List<Target>(64);
+
+        public int Band { get; private set; } = -1;
+        public bool Partial;              // the band started before this load (its first part is not counted)
+        public int Tourists;              // distinct tourists counted in the band
+        public int Placed;                // of them, with a known place
+        public double NearSum;            // their straight distance to our nearest written lodge (m)
+        public int NearN;
+
+        public int TargetCount => m_Targets.Count;
+
+        /// <summary>Starts band <paramref name="band"/> (-1: outside the lift hours) with no counts.</summary>
+        public void Reset(int band, bool partial)
+        {
+            Band = band;
+            Partial = partial;
+            Tourists = Placed = NearN = 0;
+            NearSum = 0.0;
+            m_Targets.Clear();
+            m_Lodges.Clear();
+        }
+
+        /// <summary>One distinct tourist of the band heading to <paramref name="target"/>. <paramref name="value"/>: the target's
+        /// AttractivenessProvider value (-1 none); <paramref name="distM"/> / <paramref name="nearLodgeM"/>: its straight distance to the target
+        /// and to our nearest written lodge (negative: unknown).</summary>
+        public void NoteTourist(long target, int value, float distM, float nearLodgeM, bool ours)
+        {
+            Tourists++;
+            if (distM >= 0f)
+                Placed++;
+            if (nearLodgeM >= 0f)
+            {
+                NearSum += nearLodgeM;
+                NearN++;
+            }
+            if (!m_Targets.TryGetValue(target, out Target t))
+            {
+                t = new Target { Key = target };
+                m_Targets[target] = t;
+            }
+            t.Tourists++;
+            t.Value = value;
+            t.Ours = ours;
+            if (distM >= 0f)
+            {
+                t.DistSum += distM;
+                t.DistN++;
+            }
+        }
+
+        /// <summary>One read back of one of our written lodges (<paramref name="read"/> -1: it has no provider now).</summary>
+        public void NoteRead(long lodge, bool merged, int written, int read)
+        {
+            LodgeRead r = null;
+            for (int i = 0; i < m_Lodges.Count; i++)
+            {
+                if (m_Lodges[i].Key == lodge)
+                {
+                    r = m_Lodges[i];
+                    break;
+                }
+            }
+            if (r == null)
+            {
+                r = new LodgeRead { Key = lodge };
+                m_Lodges.Add(r);
+            }
+            r.Merged = merged;
+            r.Written = written;
+            if (read < 0)
+            {
+                r.Missing++;
+                return;
+            }
+            r.Last = read;
+            r.Min = Math.Min(r.Min, read);
+            r.Max = Math.Max(r.Max, read);
+            r.Reads++;
+        }
+
+        /// <summary>The line's order: most tourists first, then the higher value, then the lower key (a stable answer for equal rows).</summary>
+        public static int CompareTargets(Target a, Target b)
+        {
+            int c = b.Tourists.CompareTo(a.Tourists);
+            if (c != 0)
+                return c;
+            c = b.Value.CompareTo(a.Value);
+            return c != 0 ? c : a.Key.CompareTo(b.Key);
+        }
+
+        /// <summary>The top <paramref name="n"/> targets in the line's order (a list reused by the next call).</summary>
+        public List<Target> TopTargets(int n)
+        {
+            m_Sorted.Clear();
+            foreach (Target t in m_Targets.Values)
+                m_Sorted.Add(t);
+            m_Sorted.Sort(CompareTargets);
+            if (m_Sorted.Count > n)
+                m_Sorted.RemoveRange(n, m_Sorted.Count - n);
+            return m_Sorted;
+        }
+
+        public static long KeyOf(int index, int version) => ((long)index << 32) | (uint)version;
+
+        public static int IndexOf(long key) => (int)(key >> 32);
+
+        public static int VersionOf(long key) => (int)(uint)key;
+
+        /// <summary>"index:version", as the other lines name an entity.</summary>
+        public static string IdOf(long key) =>
+            IndexOf(key).ToString(CultureInfo.InvariantCulture) + ":" + VersionOf(key).ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>The band's first hour ("05", "08", "11", "14", "17"; "--" outside the lift hours).</summary>
+        public static string HourOf(int band)
+        {
+            string name = SkiOutingRules.BandName(band);
+            return name.Length >= 2 && name != "--" ? name.Substring(0, 2) : "--";
+        }
+
+        /// <summary>The band's first hour (5, 8, 11, 14, 17; -1 outside the lift hours).</summary>
+        public static double BandStartHour(int band) => band == 0 ? 5.0 : band == 1 ? 8.0 : band == 2 ? 11.0 : band == 3 ? 14.0 : band == 4 ? 17.0 : -1.0;
+
+        /// <summary>A band started at <paramref name="hour"/> more than a quarter hour after its first hour (a load mid-band) is partial: its
+        /// first part is not counted. A band roll lands one intercept tick after the hour.</summary>
+        public static bool StartsPartial(int band, double hour) => band >= 0 && hour - BandStartHour(band) > 0.25;
+
+        /// <summary>A mean of <paramref name="n"/> distances in whole meters, "-" for none.</summary>
+        public static string MeanMeters(double sum, int n) =>
+            n <= 0 ? "-" : Math.Round(sum / n, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) + " m";
+
+        /// <summary>The line's body after the `Riders [outings] targets HH: ` prefix. <paramref name="nameOf"/>: a target's prefab name
+        /// ("?" when unknown).</summary>
+        public string Line(Func<long, string> nameOf)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder(512);
+            sb.Append(Partial ? "(partial band) " : "").Append("band ").Append(SkiOutingRules.BandName(Band))
+              .Append(": our written lodges' attraction value read back after our write: ");
+            if (m_Lodges.Count == 0)
+                sb.Append("none read");
+            for (int i = 0; i < m_Lodges.Count; i++)
+            {
+                LodgeRead r = m_Lodges[i];
+                sb.Append(i > 0 ? ", " : "").Append(IdOf(r.Key)).Append(r.Merged ? " (merged) share " : " written ")
+                  .Append(r.Written.ToString(ic)).Append(", read ");
+                if (r.Reads > 0)
+                    sb.Append(r.Last.ToString(ic)).Append(" (lowest ").Append(r.Min.ToString(ic)).Append(", highest ").Append(r.Max.ToString(ic));
+                else
+                    sb.Append("none (");
+                sb.Append(r.Reads > 0 ? ", " : "").Append(r.Reads.ToString(ic)).Append(" read(s) with a value, ")
+                  .Append(r.Missing.ToString(ic)).Append(" without a provider)");
+            }
+            sb.Append("; tourists on an outing heading out in this band ").Append(Tourists.ToString(ic))
+              .Append(" (distinct in the band), with a known place ").Append(Placed.ToString(ic))
+              .Append(", their mean straight distance to our nearest written lodge ").Append(MeanMeters(NearSum, NearN))
+              .Append("; targets ").Append(m_Targets.Count.ToString(ic)).Append(", the top ").Append(Top.ToString(ic)).Append(" by tourists: ");
+            List<Target> top = TopTargets(Top);
+            if (top.Count == 0)
+                sb.Append("none");
+            for (int i = 0; i < top.Count; i++)
+            {
+                Target t = top[i];
+                string name = nameOf != null ? nameOf(t.Key) : null;
+                sb.Append(i > 0 ? "; " : "").Append(i + 1).Append(". ").Append(string.IsNullOrEmpty(name) ? "?" : name).Append(' ').Append(IdOf(t.Key))
+                  .Append(t.Ours ? " (our lodge)" : "").Append(", value ").Append(t.Value < 0 ? "none" : t.Value.ToString(ic))
+                  .Append(", tourists ").Append(t.Tourists.ToString(ic)).Append(", their mean straight distance ").Append(MeanMeters(t.DistSum, t.DistN));
+            }
+            return sb.ToString();
         }
     }
 }
