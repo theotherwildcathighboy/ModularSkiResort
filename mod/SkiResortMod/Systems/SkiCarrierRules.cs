@@ -699,6 +699,42 @@ namespace SkiResortMod.Systems
             }
             return pick;
         }
+
+        // ================================================================ the load's adoption (r84, the r82 noon load: adopt 28.58 ms)
+
+        /// <summary>The adoption of a load runs in steps of at most this much main-thread time (ms) per frame; one carrier at least.</summary>
+        public const double AdoptStepMs = 2.5;
+
+        /// <summary>Frames the adoption may wait for a frame without spine or graph work (the r81 hold pattern, SkiCustodyRules.MaxAdoptHolds).</summary>
+        public const int MaxAdoptHolds = 4;
+
+        /// <summary>The adoption waits one frame when this frame built a run's spines or the run graph (that work had the frame), until
+        /// MaxAdoptHolds such frames in one load (a catalog that rebuilds frame after frame never starves it).</summary>
+        public static bool AdoptHolds(bool spineWorkThisFrame, int holdsSoFar) => spineWorkThisFrame && holdsSoFar < MaxAdoptHolds;
+
+        /// <summary>One more carrier in this frame's adoption step: always the first, then while the step's time is under AdoptStepMs.</summary>
+        public static bool AdoptStepGoesOn(double stepMs, int doneThisStep) => doneThisStep == 0 || stepMs < AdoptStepMs;
+
+        /// <summary>The component set of a list without <paramref name="remove"/> and with each of <paramref name="add"/> once, compared by
+        /// <paramref name="key"/> (the type index: an access mode never makes two types). Order kept; an added type goes to the end.</summary>
+        public static List<T> SwapTypes<T, TKey>(IList<T> types, Func<T, TKey> key, T remove, T[] add)
+        {
+            var cmp = EqualityComparer<TKey>.Default;
+            TKey gone = key(remove);
+            var outList = new List<T>(types.Count + add.Length);
+            foreach (T t in types)
+                if (!cmp.Equals(key(t), gone))
+                    outList.Add(t);
+            foreach (T a in add)
+            {
+                bool has = false;
+                foreach (T t in outList)
+                    has |= cmp.Equals(key(t), key(a));
+                if (!has)
+                    outList.Add(a);
+            }
+            return outList;
+        }
     }
 
     /// <summary>A packed spine over managed arrays (the host twin of SkiCarrierSystem's Burst spine; same Locate, same interpolation):

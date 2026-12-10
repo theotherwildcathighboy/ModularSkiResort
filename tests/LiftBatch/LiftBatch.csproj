@@ -92,6 +92,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolRule.cs" Link="SchoolRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolRule.cs" Link="PatrolRule.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiCarrierRules.cs" Link="SkiCarrierRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SpineNearest.cs" Link="SpineNearest.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="SkiCarrierTests.cs" />
     <!-- The run graph (1.1 S1b): chains, merges, bowls, run-outs, the closure, picks by ability and reach, traffic (RG-1..RG-10). -->
@@ -116,6 +117,7 @@
     <Compile Include="R78Tests.cs" />
     <Compile Include="R81Tests.cs" />
     <Compile Include="R81PatrolTests.cs" />
+    <Compile Include="R84Tests.cs" />
     <!-- r75: patrol callers whose car stands away from home (PS75-CAR, PS75-PLAN, PS75-SRC). -->
     <Compile Include="PatrolR75Tests.cs" />
     <Compile Include="PatrolR79Tests.cs" />

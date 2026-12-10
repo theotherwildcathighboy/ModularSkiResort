@@ -158,6 +158,9 @@ namespace LiftBatch
             R78Tests.Run(Check);   // r78: the base-lane ring search, the load skip by kind, the route build budget
             R81Tests.Run(Check);   // r81: the route build's leg memo and its steps (BW81-*)
             R81PatrolTests.Run(Check);   // r81: the mode on the way, every replacement ask answered, the load frames (PM81, PR81, LF81)
+            R84Tests.Run(Check);   // r84: the pruned nearest arc, the adoption in steps, the warm walks (SN84, AD84, SRC84)
+            foreach (string line in R84Tests.Report)
+                Console.WriteLine("SKI   " + line);
             foreach (string line in R81Tests.Report)
                 Console.WriteLine("WALK  " + line);
             BootWalkTests.Run(Check);   // 1.1 r18: BW-1 to BW-9 (the visible boot walk); r20: BW-10 to BW-12 (Corwen, home gate, footprints)

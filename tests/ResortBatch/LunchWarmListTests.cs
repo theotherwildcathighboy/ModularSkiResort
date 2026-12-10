@@ -49,7 +49,7 @@ namespace ResortBatch
             check(cold.Count == 0, "LW-2", "the lunch pass, the ends, the decision and the host check are warmed; cold: " + string.Join(", ", cold));
 
             string rider = File.ReadAllText(RiderFile);
-            check(Regex.IsMatch(rider, @"mode\s*==\s*GameMode\.Game\)\s*StartLunchWarm\(\)"), "LW-3",
+            check(Regex.IsMatch(rider, @"mode\s*==\s*GameMode\.Game\)\s*\{?\s*StartLunchWarm\(\)"), "LW-3",
                   "OnGamePreload starts the lunch warm-up in Game mode only");
             string lunch = File.ReadAllText(LunchFile);
             check(lunch.Contains("NoteLunchWarmAtFirstPass();"), "LW-3", "the lunch pass notes whether the warm-up was ready");

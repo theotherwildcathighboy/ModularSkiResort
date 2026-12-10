@@ -197,6 +197,8 @@ namespace SkiResortMod.Systems
             }
             double geoMs = -1.0;
             string geoWhy = null;
+            if (m_GeoOwed || m_OpenOwed)
+                m_SpineWork = true;   // r84: the adoption waits a frame (SkiCarrierRules.AdoptHolds)
             if (m_GeoOwed)
             {
                 geoWhy = m_GeoWhy + (m_GeoWhyMore > 0 ? $" (+{m_GeoWhyMore} more)" : "");
