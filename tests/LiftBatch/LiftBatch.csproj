@@ -114,6 +114,8 @@
     <!-- r75: the group cut (the r73 crash): GC-1, GC-2, GC-SRC (SkiPartyRules, linked above). -->
     <Compile Include="GroupCutR75Tests.cs" />
     <Compile Include="R78Tests.cs" />
+    <Compile Include="R81Tests.cs" />
+    <Compile Include="R81PatrolTests.cs" />
     <!-- r75: patrol callers whose car stands away from home (PS75-CAR, PS75-PLAN, PS75-SRC). -->
     <Compile Include="PatrolR75Tests.cs" />
     <Compile Include="PatrolR79Tests.cs" />

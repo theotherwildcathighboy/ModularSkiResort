@@ -34,6 +34,10 @@ namespace SkiResortMod.Systems
         /// search), their count, and the asks a frame's build budget sent to a later frame (BootWalkRules.RouteBuildsPerFrame).</summary>
         public static double RouteMs;
         public static int Routes, RoutesDeferred;
+        /// <summary>r81: the route time split: build steps run (BootWalkRules.RouteStepMs each at most), the collection (door, obstacles,
+        /// roads), the waits inside it (the static tree, the component writers, the water surface), the plan steps.</summary>
+        public static double RouteCollectMs, RouteWaitMs, RoutePlanMs;
+        public static int RouteSteps;
         /// <summary>r78: the boot walk start hook (SkiCarrierSystem.StartBootWalk, called from the rider system's line pass): its whole time
         /// (route, carrier and gear creation: structural changes), its asks, the walks started, and its wait on the carrier system's job.</summary>
         public static double WalkStartMs, CarrierJobWaitMs;
@@ -42,14 +46,16 @@ namespace SkiResortMod.Systems
         public static void Reset()
         {
             TreeWaitMs = LaneSearchMs = ReleaseMs = StructMs = FirstWriteMs = ComposeMs = DecideMs = FinishMs = RouteMs = WalkStartMs = CarrierJobWaitMs = 0.0;
-            TreeWaits = LaneSearches = Releases = Decides = Finishes = Routes = RoutesDeferred = WalkStartAsks = WalkStarts = 0;
+            RouteCollectMs = RouteWaitMs = RoutePlanMs = 0.0;
+            TreeWaits = LaneSearches = Releases = Decides = Finishes = Routes = RoutesDeferred = WalkStartAsks = WalkStarts = RouteSteps = 0;
         }
 
         public static string Text() =>
             FormattableString.Invariant($"decides {Decides} ({DecideMs:F2} ms), finishes {Finishes} ({FinishMs:F2} ms), ") +
             FormattableString.Invariant($"releases {Releases} ({ReleaseMs:F2} ms: compose {ComposeMs:F2}, writes {StructMs:F2}, first write {FirstWriteMs:F2}), ") +
             FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), tree waits {TreeWaits} ({TreeWaitMs:F2} ms), ") +
-            FormattableString.Invariant($"boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame), ") +
+            FormattableString.Invariant($"boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame) in {RouteSteps} build step(s) ") +
+            FormattableString.Invariant($"(collect {RouteCollectMs:F2} ms with waits {RouteWaitMs:F2} ms, plan {RoutePlanMs:F2} ms), ") +
             FormattableString.Invariant($"boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms)");
 
         public static double Ms(long fromTicks) => (Stopwatch.GetTimestamp() - fromTicks) * 1000.0 / Stopwatch.Frequency;

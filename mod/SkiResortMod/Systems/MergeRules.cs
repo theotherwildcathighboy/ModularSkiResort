@@ -26,6 +26,22 @@ namespace SkiResortMod.Systems
 {
     public static class MergeRules
     {
+        /// <summary>(r81) Gray lots the overlay's [cost] line names (the r80 check: "1 gray (lot too small)", the lot not found).</summary>
+        public const int GrayNamesLogged = 3;
+
+        /// <summary>(r81) The [cost] line's gray part: the first GrayNamesLogged names in scan order, then how many more ("" for none).</summary>
+        public static string GrayNamesText(IReadOnlyList<string> names, int grayTotal)
+        {
+            if (names == null || names.Count == 0 || grayTotal <= 0)
+                return "";
+            int n = Math.Min(Math.Min(names.Count, GrayNamesLogged), grayTotal);
+            var parts = new string[n];
+            for (int i = 0; i < n; i++)
+                parts[i] = names[i];
+            string more = grayTotal > n ? $" and {grayTotal - n} more" : "";
+            return $"; gray: {string.Join(", ", parts)}{more}";
+        }
+
         /// <summary>What a building can be merged as. None = refused (see Refusal).</summary>
         public enum Kind : byte { None = 0, Park = 1, Signature = 2, Decor = 3 }
 

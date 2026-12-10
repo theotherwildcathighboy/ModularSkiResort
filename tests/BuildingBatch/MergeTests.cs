@@ -8,6 +8,7 @@
 // - MT1-MT8: states
 // - MD1-MD3: the duplicate guard
 // - ME1-ME5: the merged building's own efficiency (LackResources ignored)
+// - MG81-1..3: r81, the overlay's [cost] line names the first gray lots (MergeRules.GrayNamesText)
 
 using System;
 using System.Collections.Generic;
@@ -19,6 +20,7 @@ namespace BuildingBatch
     {
         public static void Run(Func<bool, string, string, bool> check)
         {
+            GrayNames(check);
             IReadOnlyList<LodgeDef> lodges = SkiCatalog.Lodges;
             check(lodges.Count == 5, "MI0", "the catalog has 5 lodge tiers (" + lodges.Count + ")");
 
@@ -254,6 +256,16 @@ namespace BuildingBatch
         {
             MergeRules.Kind k = MergeRules.Classify(f, out MergeRules.Refusal r);
             check(k == kind && r == refusal, id, what + " (" + k + ", " + r + ")");
+        }
+
+        // MG81: the r80 check saw "1 gray (lot too small)" and nobody could find the lot
+        private static void GrayNames(Func<bool, string, string, bool> check)
+        {
+            var one = new List<string> { "Hotel01 12345:1 (4x4 cells)" };
+            check(MergeRules.GrayNamesText(one, 1) == "; gray: Hotel01 12345:1 (4x4 cells)", "MG81-1", "one gray lot is named: " + MergeRules.GrayNamesText(one, 1));
+            var five = new List<string> { "a", "b", "c" };
+            check(MergeRules.GrayNamesText(five, 5) == "; gray: a, b, c and 2 more", "MG81-2", "the first " + MergeRules.GrayNamesLogged + " names, then the count left");
+            check(MergeRules.GrayNamesText(new List<string>(), 0) == "" && MergeRules.GrayNamesText(null, 3) == "", "MG81-3", "no gray lot: nothing added");
         }
     }
 }

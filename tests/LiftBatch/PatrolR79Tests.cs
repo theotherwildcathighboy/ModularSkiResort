@@ -145,8 +145,8 @@ namespace LiftBatch
                   read.Contains("PatrolSweepRules.ReplanOnFoot(p.CarPlanned && !p.OnFoot, p.PathDrives)") && read.Contains("p.OnFoot = true") &&
                   read.Contains("RequestReplacement(p, ") && read.Contains("Patrol [mode] area"), "PS79-SRC",
                   "the departure reads the caller's own path, plans a walking caller again on foot (no allowance sample) and replaces a late one");
-            Check(Regex.Matches(s, @"RequestReplacement\(p, ").Count == 3, "PS79-SRC",
-                  "three replacement asks: dropped / stuck, clearly behind, its path has no car");
+            Check(Regex.Matches(s, @"RequestReplacement\(p, ").Count == 4, "PS79-SRC",
+                  "four replacement asks: dropped / stuck, clearly behind, its path has no car, r81: not in its car on its way");
             string charge = File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiLiftChargeSystem.cs"));
             Check(charge.Contains("internal bool IsAreaClosed(Entity sign)") && charge.Contains("LiftClosedRule.ClosedFor(true, st)"), "PS79-SRC",
                   "the hill's closed state is LiftClosedRule's published one (the state its lifts hold for)");
