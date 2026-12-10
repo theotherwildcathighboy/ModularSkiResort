@@ -1126,8 +1126,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Adoption at load (L1's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline is
-        /// the Leisure's; a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's
-        /// first scan after the load takes these riders as its baseline, so nobody pays twice).</summary>
+        /// the Leisure's; else (r69) one whose outing meeting still heads to its lodge is an outing skier again (AdoptsOuting, a fresh
+        /// stay); a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's first scan
+        /// after the load takes these riders as its baseline, so nobody pays twice).</summary>
         private void AdoptDay(Rider r)
         {
             EntityManager em = EntityManager;

@@ -38,8 +38,10 @@ namespace SkiResortMod.Systems
             m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing };
 
         /// <summary>A skier the carrier system adopted from a save (critic item 3): m_OnCarrier is memory only, so its day is read back as
-        /// AdoptDay reads a line rider's (its Leisure aims at the lodge its creature targets). No day: nothing noted (it is no day rider).
-        /// The lift it came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
+        /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's deadline),
+        /// else (r69) a sightseeing tourist when its outing meeting still heads to that lodge (Outing, a fresh stay from now, never past the
+        /// closing: OutingDeadline; counted as adopted in the day's outing line). Neither: nothing noted (it is no day rider). The lift it
+        /// came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
         internal void NoteAdoptedSkier(Entity creature)
         {
             EntityManager em = EntityManager;
