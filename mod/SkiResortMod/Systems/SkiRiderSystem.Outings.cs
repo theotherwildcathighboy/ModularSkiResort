@@ -47,6 +47,8 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, bool> m_OutingPriceMemo = new Dictionary<Entity, bool>();   // per scan: household -> turned away
         private SkiLiftTicketSystem m_Tickets;
         private readonly HashSet<Entity> m_OutingSeen = new HashSet<Entity>();               // today's citizens seen at a lodge door
+        private readonly Dictionary<Entity, DoorMiss> m_OutingHeading = new Dictionary<Entity, DoorMiss>();   // r88: today's tourists heading to
+                                                                                                             // our lodges, their last door miss
         private readonly HashSet<Entity> m_OutingTaken = new HashSet<Entity>();              // today's citizens taken in
         private readonly HashSet<Entity> m_OutingAdoptedToday = new HashSet<Entity>();      // r75: today's outing riders adopted from a save
         private readonly HashSet<Entity> m_OutingAgain = new HashSet<Entity>();             // r75: today's taken citizens back at a door, refused
@@ -73,6 +75,7 @@ namespace SkiResortMod.Systems
             m_OutingLodgeMemo.Clear();
             m_OutingPriceMemo.Clear();
             m_OutingSeen.Clear();
+            m_OutingHeading.Clear();
             m_OutingTaken.Clear();
             m_OutingAdoptedToday.Clear();
             m_OutingAgain.Clear();
@@ -128,7 +131,15 @@ namespace SkiResortMod.Systems
                 if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
                     continue;   // r86: a carried pass may meet a lodge gone since its start
                 float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
-                if (!AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge))
+                bool atDoor = AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge, out DoorMiss miss);
+                if (band >= 0)
+                {
+                    // r88: every tourist heading here in lift hours, with its last door miss (the day line's split of who never reached a door)
+                    if (!m_OutingHeading.ContainsKey(citizen))
+                        m_OutingDay.Heading[band]++;
+                    m_OutingHeading[citizen] = miss;
+                }
+                if (!atDoor)
                     continue;
                 if (m_OutingSeen.Add(citizen) && band >= 0)
                     m_OutingDay.Seen[band]++;
@@ -197,22 +208,31 @@ namespace SkiResortMod.Systems
 
         /// <summary>The intercept's walker test for an outing attendee: its creature walks (on a lane, no vehicle, not hidden, not ours)
         /// toward <paramref name="lodge"/> (its Target) within InterceptRadiusM.</summary>
-        private bool AtLodgeDoor(Entity citizen, Entity lodge, float3 lodgePos, out Entity creature, out float3 at, out float toLodge)
+        private bool AtLodgeDoor(Entity citizen, Entity lodge, float3 lodgePos, out Entity creature, out float3 at, out float toLodge,
+                                 out DoorMiss miss)
         {
             EntityManager em = EntityManager;
             creature = Entity.Null;
             at = default;
             toLodge = float.MaxValue;
+            miss = DoorMiss.NoWalker;
             if (citizen == Entity.Null || !em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct))
                 return false;
             creature = ct.m_CurrentTransport;
-            if (!Live(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) || !em.HasComponent<HumanCurrentLane>(creature) ||
-                em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
-                !em.TryGetComponent(creature, out Target target) || target.m_Target != lodge || m_Riders.ContainsKey(creature))
-                return false;
-            at = em.GetComponentData<Transform>(creature).m_Position;
-            toLodge = math.distance(at.xz, lodgePos.xz);
-            return toLodge <= SkiLiftDayRules.InterceptRadiusM;
+            bool walker = Live(creature) && em.HasComponent<Game.Creatures.Resident>(creature) && em.HasComponent<HumanCurrentLane>(creature) &&
+                          !em.HasComponent<Temp>(creature);
+            bool inVehicle = walker && em.HasComponent<CurrentVehicle>(creature);
+            bool hidden = walker && em.HasComponent<Unspawned>(creature);
+            bool targetHere = walker && em.TryGetComponent(creature, out Target target) && target.m_Target == lodge;
+            bool ours = walker && m_Riders.ContainsKey(creature);
+            if (walker && !inVehicle && !hidden && targetHere && !ours)
+            {
+                at = em.GetComponentData<Transform>(creature).m_Position;
+                toLodge = math.distance(at.xz, lodgePos.xz);
+            }
+            // r88: the same test as before, its outcome named (SkiOutingRules.DoorMissOf, OT-16)
+            miss = SkiOutingRules.DoorMissOf(walker, inVehicle, hidden, targetHere, ours, toLodge, SkiLiftDayRules.InterceptRadiusM);
+            return miss == DoorMiss.None;
         }
 
         /// <summary>The citizen's meeting heads to <paramref name="lodge"/> (Waiting / Traveling, its target, a tourist party), whatever the
@@ -388,12 +408,16 @@ namespace SkiResortMod.Systems
                 OutingWatchPass(now);
                 foreach (KeyValuePair<Entity, OutingSkip> kv in m_OutingSkip)
                     m_OutingDay.Skips[(int)kv.Value]++;
+                foreach (KeyValuePair<Entity, DoorMiss> kv in m_OutingHeading)
+                    if (!m_OutingSeen.Contains(kv.Key))
+                        m_OutingDay.NeverAtDoor[(int)kv.Value]++;   // r88: heading here, never at a door today (its last miss)
                 int inCustody = CountOuting() + OutingSkiing();
                 Mod.Log.Info($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
                 if (inCustody > 0)
                     LogOutingsAtMidnight(now, inCustody);   // r75: the r73 reload left 1 at midnight; the next check names each one
                 m_OutingDay.Reset(day, false);
                 m_OutingSeen.Clear();
+                m_OutingHeading.Clear();
                 m_OutingTaken.Clear();
                 m_OutingAdoptedToday.Clear();
                 m_OutingAgain.Clear();

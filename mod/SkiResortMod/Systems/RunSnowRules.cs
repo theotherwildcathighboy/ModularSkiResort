@@ -116,6 +116,31 @@ namespace SkiResortMod.Systems
         // Never off for the whole load: a spell of failures (slot 4: a paused or speed 1 game with the old poll) must not freeze the runs.
         public const uint MeasureBackoffFrames = 8192;
 
+        // r88 (the r87 and r80 checks, 2028-01-04 04:00 loads out of the gun season): the first evaluated pass of every load placed no run
+        // polygon yet ("Snow [idle]: no run polygons placed"), so its refresh left an empty table, and an empty table was "every entry
+        // Measured" (vacuously true). SnowSettled went true at that pass and the attraction chapter's first write of the load went out at
+        // once on the on-the-spot estimate (A 85, each lodge 35 instead of the 64 held from the save; the estimate keeps a gun run closed
+        // out of the gun season); the measured table (A 157) came about 1 s later. Now an empty table settles only on the clock and only
+        // after a second refresh (or when the city has nothing of ours and the injection idles for good), and a table with runs settles
+        // when every run is measured or after SettledRefreshesWithRuns refreshes with runs (the measure-only readback is asked at the first
+        // of them and its snapshot is read at the next).
+        public const int SettledRefreshesWithRuns = 3;
+        public const uint SettledEmptyFrames = 256;
+
+        /// <summary>(r88) The run snow is settled for the attraction chapter's first write of a load: false before the first evaluated
+        /// pass; with <paramref name="runs"/> &gt; 0 when <paramref name="measured"/> covers every run or after SettledRefreshesWithRuns
+        /// refreshes with runs; with an empty table when SettledEmptyFrames sim frames have passed since the first pass and either a
+        /// second refresh ran or <paramref name="noRunsIdle"/> (nothing of ours in the city: the injection stopped evaluating).</summary>
+        internal static bool SnowSettled(bool firstPassSeen, int runs, int measured, int refreshes, int refreshesWithRuns,
+                                         uint framesSinceFirstPass, bool noRunsIdle)
+        {
+            if (!firstPassSeen)
+                return false;
+            if (runs > 0)
+                return measured >= runs || refreshesWithRuns >= SettledRefreshesWithRuns;
+            return framesSinceFirstPass >= SettledEmptyFrames && (refreshes >= 2 || noRunsIdle);
+        }
+
         /// <summary>The measure-only readback's retry state (r10, runtime only, per load): failures in a row, the back-off, the frame of the
         /// last failure.</summary>
         internal struct MeasureRetry

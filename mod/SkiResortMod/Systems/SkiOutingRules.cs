@@ -24,6 +24,20 @@ namespace SkiResortMod.Systems
     /// vanilla's rule while its creature still stands outside (a hangaround spot, ResidentAISystem.ReachTarget).</summary>
     public enum OutingPlace : byte { OnWay = 0, InLodge = 1, MovedOn = 2, Gone = 3, Limbo = 4, AtLodge = 5 }
 
+    /// <summary>r88 (the r87 01-04 load: 101 tourists at a lodge door against 484 on the same day without the load): why a tourist whose
+    /// outing heads to one of our lodges was not at its door at a scan (SkiOutingRules.DoorMissOf). Append only.</summary>
+    public enum DoorMiss : byte
+    {
+        None = 0,         // at the door (or never scanned)
+        NoWalker = 1,     // no walking creature: inside a building, no live resident creature, no lane, a preview
+        InVehicle = 2,    // in a vehicle (a car, a bus, a taxi)
+        Hidden = 3,       // its creature is hidden (Unspawned: walking where nothing is drawn)
+        OtherTarget = 4,  // its creature walks to another target
+        Ours = 5,         // its creature is in our custody already
+        Far = 6,          // walking to the lodge, farther than InterceptRadiusM
+        Count = 7,
+    }
+
     public static class SkiOutingRules
     {
         /// <summary>Game.Citizens.MeetingStatus as numbers (tools/game-surface.lock: Waiting=0 Traveling=1 Attending=2 Done=3; OT-SRC pins
@@ -200,6 +214,23 @@ namespace SkiResortMod.Systems
         /// <summary>r78: OverdueFrames in game hours (the WARN and the day line).</summary>
         public static double OverdueHoursFor(float releaseDistM) => OverdueFrames(releaseDistM) / SkiDayRules.FramesPerHour;
 
+        /// <summary>r88: the door test's outcome for a tourist heading to <paramref name=lodge/>'s door, in the test's order (the first
+        /// failing condition names it); None at the door (within <paramref name="radiusM"/>, the intercept radius).</summary>
+        public static DoorMiss DoorMissOf(bool walker, bool inVehicle, bool hidden, bool targetHere, bool ours, float distM, float radiusM)
+        {
+            if (!walker)
+                return DoorMiss.NoWalker;
+            if (inVehicle)
+                return DoorMiss.InVehicle;
+            if (hidden)
+                return DoorMiss.Hidden;
+            if (!targetHere)
+                return DoorMiss.OtherTarget;
+            if (ours)
+                return DoorMiss.Ours;
+            return distM <= radiusM ? DoorMiss.None : DoorMiss.Far;
+        }
+
         /// <summary>The band of an hour of the day (0..Bands-1), -1 outside 05:00-21:00 or for a bad clock.</summary>
         public static int HourBand(double hour)
         {
@@ -235,6 +266,8 @@ namespace SkiResortMod.Systems
         public uint Day = uint.MaxValue;
         public bool Partial;   // started after a load or mid-day: not a whole day
         public readonly int[] Seen = new int[SkiOutingRules.Bands];
+        public readonly int[] Heading = new int[SkiOutingRules.Bands];          // r88: distinct tourists whose outing headed to one of our lodges
+        public readonly int[] NeverAtDoor = new int[(int)DoorMiss.Count];       // r88: of Heading, never at a door that day, by the last miss
         public readonly int[] Taken = new int[SkiOutingRules.Bands];
         public readonly int[] Released = new int[SkiOutingRules.Bands];
         public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
@@ -249,6 +282,8 @@ namespace SkiResortMod.Systems
             Day = day;
             Partial = partial;
             Array.Clear(Seen, 0, Seen.Length);
+            Array.Clear(Heading, 0, Heading.Length);
+            Array.Clear(NeverAtDoor, 0, NeverAtDoor.Length);
             Array.Clear(Taken, 0, Taken.Length);
             Array.Clear(Released, 0, Released.Length);
             Array.Clear(Skips, 0, Skips.Length);
@@ -285,7 +320,9 @@ namespace SkiResortMod.Systems
             int seen = Sum(Seen), taken = Sum(Taken), released = Sum(Released), notTaken = Sum(Skips);
             var ic = CultureInfo.InvariantCulture;
             return string.Format(ic,
-                "{0}sightseeing tourists ski {1}: tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
+                "{0}sightseeing tourists ski {1}: tourists on an outing heading to our lodges in lift hours {29} ({30}), never at a lodge door {31} " +
+                "(inside a building or not walking {32}, in a vehicle {33}, hidden {34}, walking to another target {35}, in custody {36}, farther than the door {37}, other {38}); " +
+                "tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
                 "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere), back at a lodge door and not taken again {24}; " +
                 "after a release {17} outings finished ({25} inside their lodge, {28} arrived at their lodge and waiting outside it, {26} on a new trip, {27} gone from the city), {18} overdue " +
                 "(on the way {19} game hours plus the walk from the release spot after the release), {20} still watched; {21} adopted at a load; {22} outing skiers in custody now",
@@ -293,7 +330,9 @@ namespace SkiResortMod.Systems
                 Skips[(int)OutingSkip.Off], Skips[(int)OutingSkip.Group], Skips[(int)OutingSkip.NoLift], Skips[(int)OutingSkip.Late],
                 Skips[(int)OutingSkip.Other], released, BandText(Released), ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue,
                 SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody, Skips[(int)OutingSkip.Price], Again, FinishedInLodge,
-                FinishedMovedOn, FinishedGone, FinishedAtLodge);
+                FinishedMovedOn, FinishedGone, FinishedAtLodge, Sum(Heading), BandText(Heading), Sum(NeverAtDoor),
+                NeverAtDoor[(int)DoorMiss.NoWalker], NeverAtDoor[(int)DoorMiss.InVehicle], NeverAtDoor[(int)DoorMiss.Hidden],
+                NeverAtDoor[(int)DoorMiss.OtherTarget], NeverAtDoor[(int)DoorMiss.Ours], NeverAtDoor[(int)DoorMiss.Far], NeverAtDoor[(int)DoorMiss.None]);
         }
     }
 }

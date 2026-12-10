@@ -891,12 +891,10 @@ namespace SkiResortMod.Systems
         private uint m_LastUsableSnapFrame;
         private bool m_SourceDisabledLogged;     // once per load
         // SnowSettled: the clock starts at the first evaluated pass of the load (also one
-        // that idles before RefreshRunSnow, second pass). Each refresh sets m_TableAllMeasured.
+        // that idles before RefreshRunSnow, second pass). Each refresh sets the table's counts (r88: RunSnowRules.SnowSettled).
         private bool m_FirstPassSet;
         private uint m_FirstPassFrame;
-        private uint m_LastEvalFrame;
-        private bool m_TableAllMeasured;
-        private const uint SnowSettledFrames = 256;
+        private int m_SettleRuns, m_SettleMeasured, m_SettleRefreshes, m_SettleRefreshesWithRuns;   // r88: the last refresh's table, refreshes this load
         // Settings seen at the last evaluated pass.
         private float m_LastMarginC;
         private bool m_LastGating;
@@ -1300,13 +1298,14 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>True once any of these holds:
-        /// - Every scheduled run has a Measured entry this load.
+        /// <summary>True once any of these holds (r88: RunSnowRules.SnowSettled):
         /// - The injection is not active this load.
-        /// - 256 sim frames have passed since the first evaluated pass of the load (a pass that idled before RefreshRunSnow counts as the first).
-        /// Evaluated at the last pass. False before the first pass of the load. An empty table is vacuously "every entry Measured": true
-        /// from the first refresh. The attraction chapter holds the first provider write of a load until it is true and turns its
-        /// false -> true edge into a soft recompute.</summary>
+        /// - The last refresh's table has runs and every one is Measured, or SettledRefreshesWithRuns refreshes this load had runs.
+        /// - The table is empty, SettledEmptyFrames sim frames have passed since the first evaluated pass of the load (a pass that idled
+        ///   before RefreshRunSnow counts as the first) and a second refresh ran (or the city has nothing of ours: the no-run idle).
+        /// False before the first pass of the load. Before r88 an empty table was vacuously "every entry Measured": the first pass of a load
+        /// places no run polygon yet, so the first write went out on the estimate. The attraction chapter holds the first provider write
+        /// of a load until it is true and turns its false -> true edge into a soft recompute.</summary>
         internal bool SnowSettled
         {
             get
@@ -1315,7 +1314,11 @@ namespace SkiResortMod.Systems
                     return true;
                 if (!m_FirstPassSet)
                     return false;
-                return m_TableAllMeasured || m_LastEvalFrame - m_FirstPassFrame >= SnowSettledFrames;
+                // r88: the frames since the first pass on the current sim frame (a city with nothing of ours stops evaluating passes:
+                // the no-run idle in OnUpdate)
+                bool noRunsIdle = m_NoRunsSettled && !ResortPresence.Present;
+                return RunSnowRules.SnowSettled(true, m_SettleRuns, m_SettleMeasured, m_SettleRefreshes, m_SettleRefreshesWithRuns,
+                                                m_SimulationSystem.frameIndex - m_FirstPassFrame, noRunsIdle);
             }
         }
 
@@ -1597,8 +1600,7 @@ namespace SkiResortMod.Systems
             m_SourceDisabledLogged = false;
             m_FirstPassSet = false;
             m_FirstPassFrame = 0;
-            m_LastEvalFrame = 0;
-            m_TableAllMeasured = false;
+            m_SettleRuns = m_SettleMeasured = m_SettleRefreshes = m_SettleRefreshesWithRuns = 0;
             m_StepClampedPasses = 0;
             m_StepMax = 0f;
             m_Summary = default;
@@ -1771,7 +1773,6 @@ namespace SkiResortMod.Systems
                 m_FirstPassSet = true;
                 m_FirstPassFrame = frame;
             }
-            m_LastEvalFrame = frame;
             // Every evaluated pass counts toward the Snow [day] line, idle exits included.
             AdvanceSnowDay();
             m_DayPasses++;
@@ -2654,7 +2655,12 @@ namespace SkiResortMod.Systems
             m_NaturalDressValid = naturalFootprintW >= RunSnowRules.MinFootprintTexels;
             m_NaturalDressDepthM = m_NaturalDressValid ? (float)(naturalDepthW / naturalFootprintW) : 0f;
             TryGetDressDepth(out m_Summary.DressDepthM, out m_Summary.DressSource);
-            m_TableAllMeasured = measured == runs;   // an empty table: vacuously true
+            // r88: the table's counts for SnowSettled (an empty table is no longer "every entry Measured": RunSnowRules.SnowSettled)
+            m_SettleRuns = runs;
+            m_SettleMeasured = measured;
+            m_SettleRefreshes++;
+            if (runs > 0)
+                m_SettleRefreshesWithRuns++;
             m_UncalmRuns = uncalm;                   // read by the next pass's skip test
 
             if (firstMeasured)
@@ -3132,7 +3138,7 @@ namespace SkiResortMod.Systems
                 ClearGuns();                 // a disabled injection runs no guns, so no plume reads running
                 m_RunSnowGeneration++;
                 m_NaturalDressValid = false;
-                m_TableAllMeasured = false;
+                m_SettleMeasured = 0;   // r88: every run is an estimate now
                 m_UncalmRuns = 0;            // no measured run, no share guard
                 m_Summary = default;
                 m_Summary.Source = RunSnowSource.Estimated;   // every run is now an on-the-spot estimate
