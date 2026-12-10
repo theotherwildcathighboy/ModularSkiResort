@@ -31,6 +31,7 @@ namespace SkiResortMod.Systems
         {
             // the intercept (claimed ski days, families, sightseeing outings)
             "DayUpdate", "Intercept", "TakeSolo", "InterceptGroup", "OutingScan", "OutingTick", "PlanBootWalk", "DayDeadline", "OutingDeadline",
+            "BeginInterceptPass", "RunInterceptPass", "EndPass", "CarryPass", "NoteTake", "TakeEstimate",   // r86: the pass under a frame budget
             // the line pass
             "LinePass", "LinePassBudgeted", "CountCarrierRiders", "ApplyCloseRequests",
             // proximity: boarding, the base and top unloads, the hand to a ski carrier

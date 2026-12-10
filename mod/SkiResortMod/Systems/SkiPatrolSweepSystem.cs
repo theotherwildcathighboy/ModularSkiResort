@@ -155,6 +155,8 @@ namespace SkiResortMod.Systems
             public Entity ParkTarget;              // that parking space (the last parking or garage lane of the car path ahead)
             public float CarNowM = float.NaN, CarNearestM = float.NaN;   // its car (or itself after the drive) to the target (m, straight)
             public uint CarNearestAt;
+            public double WalkRatio = double.NaN;  // r86: its trip against the walk forecast, a WalkMemory sample (NaN: none)
+            public bool WalkLost;                  // r86: that sample is a lower bound (lost on its way)
         }
 
         private struct Send
@@ -200,6 +202,8 @@ namespace SkiResortMod.Systems
             public float NeedWalkM;                // r54: its walk from the target to the loading point (m)
             public double TripHours = PatrolSweepRules.TripCapHours;   // r57: the called-in trip allowance of the day (TripMemory at the plan)
             public string TripText = "";           // r57: the allowance and its source, for the [call] line
+            public double WalkFactor = PatrolSweepRules.WalkFactorDefault;   // r86: the walk forecast's scale for the call (WalkMemory at the plan)
+            public string WalkText = "";           // r86: that factor and its source, for the [call] line
             public int Replacements;               // r57: replacements asked today (at most Jobs)
             public int ReplacedSent;               // r64: replacements that went (the [sweep] count; r63 printed the asked ones)
             public int Standbys, Swaps;            // r64: standby picks planned; picks from home swapped for on-duty staff at their send
@@ -242,6 +246,7 @@ namespace SkiResortMod.Systems
         private CitizenBehaviorSystem m_Behavior;   // r54: vanilla's car reservation queue (GetCarReserveQueue, as SkiDaySystem uses it)
         private EntityQuery m_EconomyQuery;         // r57: EconomyParameterData for an on-duty pick's own shift end (WorkerSystem.GetTimeToWork)
         private PatrolSweepRules.TripMemory m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: this city's trip times (memory only)
+        private PatrolSweepRules.WalkMemory m_WalkMemory = new PatrolSweepRules.WalkMemory();   // r86: this city's on-foot trips (memory only)
 
         private bool m_Armed, m_Disabled;
         private uint m_LastPass;
@@ -290,6 +295,46 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        /// <summary>(r86, the r85 check: every reload printed a [sweep] summary and a chirp for the chain it unloaded, its unswept trails
+        /// "closed by the player, a hazard or a lift gone", "over at 12:04" on the NEXT save's clock) A load starts here, before the
+        /// deserialize (GameManager.LoadSimulationData, 1.7.0f1 GameManager.cs:1073-1080). Until OnGameLoadingComplete the system's passes
+        /// ran on with the old day's state: the new save's clock put the area in its Before phase (EndSweep "the day's reset") and the old
+        /// city's trails were gone (TrailClearSystem destroys them before the deserialize), so the summary read them as closed since the
+        /// call. Now an area whose sweep had not ended writes one "[sweep] skipped" line instead (PatrolSweepRules.UnloadSkipText; no
+        /// summary, no chirp, no [patroller] lines), and no pass runs until the next load completes. Called first in OnGamePreload
+        /// (SkiPatrolSweepSystem.Warm.cs), at every load whatever its mode.</summary>
+        private void SkipUnloadedSweep()
+        {
+            if (m_Armed && !m_Disabled)
+            {
+                try
+                {
+                    foreach (Area area in m_Areas.Values)
+                    {
+                        if (!area.Called || area.Summarized || area.Skip != null)
+                            continue;
+                        int swept = 0, trails = 0;
+                        foreach (TrailDay t in m_Trails.Values)
+                        {
+                            if (t.Sign != area.Sign)
+                                continue;
+                            trails++;
+                            if (t.State == PatrolTrailState.Swept)
+                                swept++;
+                        }
+                        FlushHeld(area, " (held for the day's [call] line; the save was unloaded)");
+                        Mod.Log.Info($"Patrol [sweep] area {Name(area.Sign)}: {PatrolSweepRules.UnloadSkipText(swept, trails, OutOf(area.Sign))}");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Mod.Log.Error($"!!! {nameof(SkiPatrolSweepSystem)} EXCEPTION at the unload (no summary written):\n{e}");
+                }
+            }
+            m_Armed = false;   // no pass between the unload and the next OnGameLoadingComplete (the next save's clock, the old day's state)
+            Forget();
+        }
+
         protected override void OnGameLoadingComplete(Colossal.Serialization.Entities.Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
@@ -302,6 +347,7 @@ namespace SkiResortMod.Systems
             m_PassesSinceLoad = m_CallsHeld = 0;
             m_Calls = m_Sent = m_TakenTotal = m_SweptTotal = m_Lost = m_Passes = m_OverBudget = 0;
             m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: another city's trips say nothing about this one
+            m_WalkMemory = new PatrolSweepRules.WalkMemory();   // r86: nor do its walks
             if (m_Armed)
                 Mod.Log.Info("Patrol [armed]: the sweep calls the on-duty patrol staff " +
                              $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's first patrol boarding (at most " +
@@ -317,7 +363,9 @@ namespace SkiResortMod.Systems
                              $"trip in line by the plan's ready time is a trip sample; staff called in from home: nearest home first, vanilla's car " +
                              $"reservation before the trip; r71: a caller without a household car is planned on foot ({PatrolSweepRules.WalkDetour:0.0} x the " +
                              $"straight distance at the vanilla walk) and called that much earlier, one predicted late is not picked (its slot is " +
-                             $"filled at its call), a trail only one top's patrollers can reach goes first; patrollers board ahead of the line; one [patroller] line each; the day state is memory " +
+                             $"filled at its call), a trail only one top's patrollers can reach goes first; patrollers board ahead of the line; one [patroller] line each; r86: a walk is called for " +
+                             $"this city's slowest measured on-foot trip against its forecast (x {PatrolSweepRules.WalkFactorDefault:0.00} before {PatrolSweepRules.WalkMinSamples} are measured, " +
+                             $"{PatrolSweepRules.WalkFactorMin:0.0}-{PatrolSweepRules.WalkFactorCap:0.0}, memory only); the day state is memory " +
                              $"only and resets at {PatrolSweepRules.ResetHour:00}:00");
         }
 
@@ -431,6 +479,8 @@ namespace SkiResortMod.Systems
             // came from home)
             area.TripHours = m_TripMemory.AllowanceHours;
             area.TripText = m_TripMemory.Text();
+            area.WalkFactor = m_WalkMemory.Factor;   // r86: the call plans each walk with this city's slowest measured ratio
+            area.WalkText = m_WalkMemory.Text();
             Entity carrier = m_Attraction.CarrierOf(sign);
             area.NeedLift = Entity.Null;
             area.NeedWalkM = 0f;
@@ -805,7 +855,7 @@ namespace SkiResortMod.Systems
                 {
                     bool foot = PatrolSweepRules.PlannedOnFoot(car, homeM, area.TripHours);
                     double callerDue = PatrolSweepRules.CallerCallHour(area.CallHour, area.CloseHour, area.LongestRideHours, lastBoardHour, walkM,
-                        homeM, area.TripHours);
+                        homeM, area.TripHours, area.WalkFactor);   // r86: the walk scaled for the call (WalkMemory)
                     if (car)
                         carDue = double.IsNaN(carDue) ? callerDue : Math.Min(carDue, callerDue);
                     area.Sends.Add(new Send
@@ -1089,6 +1139,8 @@ namespace SkiResortMod.Systems
         {
             public Entity Best, Home;
             public int Kind, HomeLate;   // Kind 1: on duty, 2: at home
+            public int DutyFree, AtHome; // r86: the carrier's staff on duty and at home, not in the day's sends (counted when searched)
+            public bool Searched;        // r86: the staff were read (on duty or from home could still make it)
             public double Trip;
             public bool Car, DutyOk, HomeOk;
         }
@@ -1116,11 +1168,16 @@ namespace SkiResortMod.Systems
                 var workers = new List<Entity>(employees.Length);
                 for (int i = 0; i < employees.Length; i++)
                     workers.Add(employees[i].m_Worker);
+                r.Searched = true;
                 foreach (Entity c in workers)
                 {
                     if (taken.Contains(c))
                         continue;
                     int kind = Availability(c, area.Carrier, out ushort seed, out Entity home);
+                    if (kind == 1)
+                        r.DutyFree++;   // r86: the [replace] line names them (the r85 check asked whether on-duty staff could have gone)
+                    else if (kind == 2)
+                        r.AtHome++;
                     if (kind == 1 && r.DutyOk)
                     {
                         uint rank = PatrolSweepRules.RankOf(seed);
@@ -1163,7 +1220,8 @@ namespace SkiResortMod.Systems
         private string NoStandInText(Area area, in Send s, uint now, in StandIn r) =>
             $"no free staff member can still stand in line by {ClockOf(now, s.LastBoard)} (on duty {(r.DutyOk ? "could" : "could not")} with a " +
             $"{PatrolSweepRules.TripAllowanceHours:0.0} h trip, from home {(r.HomeOk ? "could" : "could not")} with {area.TripHours:0.00} h" +
-            (r.HomeLate > 0 ? $", {r.HomeLate} at home predicted late on foot" : "");
+            (r.HomeLate > 0 ? $", {r.HomeLate} at home predicted late on foot" : "") +
+            (r.Searched ? $", {r.DutyFree} on duty and {r.AtHome} at home not in the day's sends" : "");
 
         /// <summary>(r57, r83) <paramref name="s"/> goes to the stand-in FindStandIn found, at once (its car reservation first when it is
         /// called in from home).</summary>
@@ -1198,7 +1256,7 @@ namespace SkiResortMod.Systems
             bool keeps = KeepsCar(s.Citizen);
             Entity car = CarFor(s.Citizen);
             bool parked = car != Entity.Null && em.HasComponent<Game.Vehicles.ParkedCar>(car);
-            double foot = PatrolSweepRules.CallerCallTripHours(s.HomeM, area.TripHours);
+            double foot = PatrolSweepRules.CallerCallTripHours(s.HomeM, area.TripHours, area.WalkFactor);   // r86: the scaled walk
             bool footOk = PatrolSweepRules.CanStillReach(now, foot, PatrolSweepRules.MoveFrames(s.WalkM), s.LastBoard);
             PatrolSweepRules.SendCar plan = PatrolSweepRules.SendCarOf(s.Car, keeps, parked, footOk, s.Replaces != Entity.Null);
             if (plan == PatrolSweepRules.SendCar.Drive)
@@ -1280,7 +1338,7 @@ namespace SkiResortMod.Systems
             area.CallLogged = true;
             m_Calls++;
             m_Sent += area.Sent;
-            string when = $" called at {ClockOf(now, area.CallFrame)}: {area.TripText}; " +
+            string when = $" called at {ClockOf(now, area.CallFrame)}: {area.TripText}; {area.WalkText}; " +
                 (double.IsNaN(area.NeedHour) ? "no lift needs an earlier call for a called-in patroller" :
                     $"a called-in patroller of lift {Name(area.NeedLift)} (move to the line {area.NeedWalkM:F0} m, {PatrolSweepRules.MoveHours(area.NeedWalkM):0.0} h) " +
                     $"needs a call by {HourText(area.NeedHour)}") +
@@ -1802,6 +1860,15 @@ namespace SkiResortMod.Systems
                 }
                 else if (stage == Stage.Lost && p.LeftAt != 0)
                     m_TripMemory.NotePatrolLost();   // r60: counted for the log, never measured
+                // r86: a trip planned on foot is a walk sample (WalkMemory): an arrival as it took, a lost one as out at least this long
+                if (p.OnFoot && (p.TakenAt != 0 || (stage == Stage.Lost && p.LeftAt != 0)))
+                {
+                    uint end = p.TakenAt != 0 ? p.TakenAt : m_Simulation.frameIndex;
+                    double outH = unchecked(end - p.SentAt) / SkiDayRules.FramesPerHour;
+                    p.WalkLost = p.TakenAt == 0;
+                    if (m_WalkMemory.Note(outH, p.HomeM, p.WalkLost))
+                        p.WalkRatio = PatrolSweepRules.WalkRatio(outH, p.HomeM);
+                }
             }
             if (p.Body != Entity.Null)
                 m_ByCreature.Remove(p.Body);
@@ -1906,7 +1973,7 @@ namespace SkiResortMod.Systems
             if (!PatrolSweepRules.ReplanOnFoot(p.CarPlanned && !p.OnFoot, p.PathDrives))
                 return;
             double planned = p.TripH;
-            double foot = PatrolSweepRules.CallerTripHours(false, p.HomeM, planned);
+            double foot = PatrolSweepRules.CallerCallTripHours(p.HomeM, planned, WalkFactorOf(p));   // r86: the scaled walk (WalkMemory)
             p.Replanned = true;
             p.OnFoot = true;   // a walk or transit trip is no allowance sample (r71)
             p.TripH = foot;
@@ -1960,7 +2027,7 @@ namespace SkiResortMod.Systems
             if (!PatrolSweepRules.ReplanOnTheWay(p.CarPlanned && !p.OnFoot, p.Replanned, mode))
                 return;
             double planned = p.TripH;
-            double foot = PatrolSweepRules.CallerTripHours(false, p.HomeM, planned);
+            double foot = PatrolSweepRules.CallerCallTripHours(p.HomeM, planned, WalkFactorOf(p));   // r86: the scaled walk (WalkMemory)
             p.Replanned = true;
             p.OnFoot = true;   // a walk or transit trip is no allowance sample (r71)
             p.TripH = foot;
@@ -1976,6 +2043,10 @@ namespace SkiResortMod.Systems
                     ": a replacement is asked (its [replace] line)");
             RequestReplacement(p, $"not in its car on its way at {ClockOf(now, now)}: {foot:0.00} h on foot" + (late ? $", in line after {ClockOf(now, p.LastBoard)}" : ""));
         }
+
+        /// <summary>(r86) The walk factor of the patroller's area at its plan (WalkMemory), the default when the area is gone.</summary>
+        private double WalkFactorOf(Patroller p) =>
+            m_Areas.TryGetValue(p.Sign, out Area a) ? a.WalkFactor : PatrolSweepRules.WalkFactorDefault;
 
         /// <summary>(r79) The path part of the [patroller] and [mode] lines.</summary>
         private static string PathText(Patroller p) =>
@@ -2192,6 +2263,9 @@ namespace SkiResortMod.Systems
             if (p.CalledIn && p.TakenAt != 0)
                 sb.Append(sb.Length > 0 ? ", " : "").Append(PatrolSweepRules.InTime(p.ReadyAt, p.LastBoard)
                     ? (p.OnFoot ? "in time (planned on foot: no trip sample)" : "in time (a trip sample)") : "late (no trip sample)");
+            if (!double.IsNaN(p.WalkRatio))   // r86
+                sb.Append(sb.Length > 0 ? ", " : "").Append("a walk sample: ").Append(p.WalkRatio.ToString("0.00", CultureInfo.InvariantCulture))
+                  .Append(p.WalkLost ? " x its walk forecast or more (lost)" : " x its walk forecast");
             return sb.Length > 0 ? sb.Append("; ").ToString() : "";
         }
 
@@ -2601,6 +2675,8 @@ namespace SkiResortMod.Systems
               .Append(",\"guestMeanHours\":").Append(double.IsNaN(m_TripMemory.GuestMeanHours) ? "null" : m_TripMemory.GuestMeanHours.ToString("0.###", CultureInfo.InvariantCulture))
               .Append(",\"patrolTrips\":").Append(m_TripMemory.PatrolTrips).Append(",\"patrolLost\":").Append(m_TripMemory.PatrolLost).Append(",\"patrolLate\":").Append(m_TripMemory.PatrolLate)
               .Append(",\"patrolSlowestHours\":").Append(double.IsNaN(m_TripMemory.PatrolSlowestHours) ? "null" : m_TripMemory.PatrolSlowestHours.ToString("0.###", CultureInfo.InvariantCulture))
+              .Append(",\"walkFactor\":").Append(m_WalkMemory.Factor.ToString("0.###", CultureInfo.InvariantCulture))   // r86
+              .Append(",\"walkSamples\":").Append(m_WalkMemory.Samples).Append(",\"walkLostSamples\":").Append(m_WalkMemory.LostSamples)
               .Append("},\"workersKept\":").Append(kept).Append(",\"homesKept\":").Append(homes).Append(",\"called\":").Append(m_ByCitizen.Count)
               .Append(",\"calls\":").Append(m_Calls).Append(",\"sent\":").Append(m_Sent).Append(",\"taken\":").Append(m_TakenTotal)
               .Append(",\"swept\":").Append(m_SweptTotal).Append(",\"lost\":").Append(m_Lost)

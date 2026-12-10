@@ -914,13 +914,140 @@ namespace SkiResortMod.Systems
         /// line early (hidden, as an on-duty pick does from its shift end). NaN distance: the allowance.</summary>
         public static double CallerCallTripHours(float homeM, double allowanceHours) => CallerTripHours(false, homeM, allowanceHours);
 
+        /// <summary>(r86) CallerCallTripHours with the walk forecast scaled by <paramref name="walkFactor"/> (WalkMemory.Factor): the longer of
+        /// the allowance and WalkFactor x the walk. A bad factor counts as 1. NaN distance: the allowance.</summary>
+        public static double CallerCallTripHours(float homeM, double allowanceHours, double walkFactor)
+        {
+            double walk = CarlessTripHours(homeM) * SafeWalkFactor(walkFactor);
+            return double.IsNaN(walk) ? allowanceHours : Math.Max(allowanceHours, walk);
+        }
+
+        // ================================================================ the walk forecast (r86)
+        // r86 (the r85 check, night 01-03): two callers from home 1,344-1,345 m away were sent on foot with the walk forecast 5.91-5.92 h
+        // (CarlessTripHours) and were still out, farther from their target than their home, at their last useful boarding 6.29-6.31 h
+        // later. The same night two walkers with transit legs took 0.54-0.61 x their forecast and one walker 1.25 x. The forecast is one
+        // assumption (WalkDetour at the vanilla walk); vanilla's pedestrian path and its transit legs make the real trip shorter or much
+        // longer. The CALL now plans each walk with this city's slowest measured ratio (WalkMemory: called-in trips without a car, an
+        // arrival as it took, a lost trip as a lower bound), TripMargin before WalkMinSamples are kept. The pick and its rank keep the plain
+        // forecast (PredictedLate, CallerRank): the scale only calls earlier, it never rules a caller out.
+
+        /// <summary>(r86) The walk factor before WalkMinSamples trips are measured: TripMargin, the margin the allowance carries over the
+        /// guests' mean trip.</summary>
+        public const double WalkFactorDefault = TripMargin;
+
+        /// <summary>(r86) The walk factor's bounds. Below 1 the call would be later than the plain walk (transit may be faster, but a caller
+        /// gets no transit promise). 1.6: above the slowest trips seen against their forecast (r85 an arrival at 1.25, r80 one lost at 1.42 or
+        /// more, r82 one lost at 1.16 or more). The call stays bounded by MaxWalkCallLeadHours before the closing and by
+        /// the area's roster.</summary>
+        public const double WalkFactorMin = 1.0, WalkFactorCap = 1.6;
+
+        /// <summary>(r86) On-foot trips kept (the last ones), and the fewest that set the factor (fewer: WalkFactorDefault).</summary>
+        public const int WalkTripsKept = 12, WalkMinSamples = 3;
+
+        /// <summary>(r86) A trip whose walk forecast is shorter than this is no sample: near the target the take radius and the move
+        /// dominate the ratio.</summary>
+        public const double WalkMinForecastHours = 1.0;
+
+        private static double SafeWalkFactor(double f) => f > 0.0 && !double.IsInfinity(f) ? f : 1.0;
+
+        /// <summary>(r86) A trip's ratio to its walk forecast: <paramref name="outHours"/> (call to the target) / CarlessTripHours. NaN when the
+        /// forecast is under WalkMinForecastHours or an input is bad.</summary>
+        public static double WalkRatio(double outHours, float homeM)
+        {
+            double f = CarlessTripHours(homeM);
+            if (!(f >= WalkMinForecastHours) || !(outHours > 0.0) || double.IsInfinity(outHours))
+                return double.NaN;
+            return outHours / f;
+        }
+
+        /// <summary>(r86) The walk factor from <paramref name="samples"/> kept trips and their slowest ratio: WalkFactorDefault under
+        /// WalkMinSamples (or a bad ratio), else that ratio within WalkFactorMin..WalkFactorCap.</summary>
+        public static double WalkFactorOf(int samples, double slowestRatio)
+        {
+            if (samples < WalkMinSamples || double.IsNaN(slowestRatio) || double.IsInfinity(slowestRatio))
+                return WalkFactorDefault;
+            return Math.Min(WalkFactorCap, Math.Max(WalkFactorMin, slowestRatio));
+        }
+
+        /// <summary>(r86) The city's on-foot trips (memory only, the system forgets them at a load: another city): the last WalkTripsKept
+        /// called-in trips planned on foot, each as its ratio to the walk forecast (WalkRatio). A trip lost on its way counts as a lower
+        /// bound (it was out that long and never arrived).</summary>
+        public sealed class WalkMemory
+        {
+            private readonly double[] m_Ratio = new double[WalkTripsKept];
+            private readonly bool[] m_Lost = new bool[WalkTripsKept];
+            private int m_N, m_Next;
+
+            /// <summary>One trip: <paramref name="outHours"/> from its call to its target (an arrival), or to its loss (<paramref name="lost"/>).
+            /// False when it is no sample (WalkRatio NaN).</summary>
+            public bool Note(double outHours, float homeM, bool lost)
+            {
+                double r = WalkRatio(outHours, homeM);
+                if (double.IsNaN(r))
+                    return false;
+                m_Ratio[m_Next] = r;
+                m_Lost[m_Next] = lost;
+                m_Next = (m_Next + 1) % WalkTripsKept;
+                m_N = Math.Min(WalkTripsKept, m_N + 1);
+                return true;
+            }
+
+            public int Samples => m_N;
+
+            public int LostSamples
+            {
+                get
+                {
+                    int n = 0;
+                    for (int i = 0; i < m_N; i++)
+                        if (m_Lost[i])
+                            n++;
+                    return n;
+                }
+            }
+
+            /// <summary>The slowest ratio kept (NaN with none).</summary>
+            public double SlowestRatio
+            {
+                get
+                {
+                    double s = double.NaN;
+                    for (int i = 0; i < m_N; i++)
+                        if (double.IsNaN(s) || m_Ratio[i] > s)
+                            s = m_Ratio[i];
+                    return s;
+                }
+            }
+
+            /// <summary>WalkFactorOf from the memory.</summary>
+            public double Factor => WalkFactorOf(m_N, SlowestRatio);
+
+            /// <summary>The factor and where it came from, for the [call] line.</summary>
+            public string Text()
+            {
+                double s = SlowestRatio, f = Factor;
+                string why = m_N < WalkMinSamples ? $"the default: {m_N} on-foot trip(s) measured, under {WalkMinSamples}"
+                    : f >= WalkFactorCap ? "the cap" : f <= WalkFactorMin ? "the floor" : "measured";
+                string kept = m_N == 0 ? "none kept"
+                    : $"slowest {s.ToString("0.00", Inv)} x the forecast of {m_N} kept, {LostSamples} of them lost on the way (counted as at least that slow)";
+                return $"walk forecast x {f.ToString("0.00", Inv)} for the call ({why}, {kept}, {WalkFactorMin.ToString("0.0#", Inv)}-{WalkFactorCap.ToString("0.0#", Inv)})";
+            }
+
+            private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+        }
+
         /// <summary>(r83) The hour a caller from home is called: the latest call that still puts it in line ReadySlackHours before
         /// <paramref name="lastBoardHour"/> after its walk (CallerCallTripHours) and the move of <paramref name="walkM"/> (CallHourFor, the
         /// r47 call when that is earlier), never before <paramref name="rosterHour"/> (the area's call). r82 night 2: 879635:1 (1,313 m, its
         /// car 58 m from home) 14:45 instead of 17:39; 710501:1 (1,240 m) 15:04 instead of 17:38.</summary>
         public static double CallerCallHour(double rosterHour, double closeHour, double longestRideHours, double lastBoardHour, float walkM,
                                             float homeM, double allowanceHours) =>
-            Math.Max(rosterHour, CallHourFor(closeHour, longestRideHours, NeedHourOf(lastBoardHour, walkM, CallerCallTripHours(homeM, allowanceHours))));
+            CallerCallHour(rosterHour, closeHour, longestRideHours, lastBoardHour, walkM, homeM, allowanceHours, 1.0);
+
+        /// <summary>(r86) CallerCallHour with the walk forecast scaled by <paramref name="walkFactor"/> (WalkMemory.Factor).</summary>
+        public static double CallerCallHour(double rosterHour, double closeHour, double longestRideHours, double lastBoardHour, float walkM,
+                                            float homeM, double allowanceHours, double walkFactor) =>
+            Math.Max(rosterHour, CallHourFor(closeHour, longestRideHours, NeedHourOf(lastBoardHour, walkM, CallerCallTripHours(homeM, allowanceHours, walkFactor))));
 
         /// <summary>(r83) What the send does with a caller planned with its car, read after vanilla's reservation ran (AskCar, one pass
         /// earlier). Drive: it keeps a car and that car stands parked (TripNeededSystem.cs:1169-1188 1.7.0f1: only a kept ParkedCar adds the
@@ -1151,6 +1278,13 @@ namespace SkiResortMod.Systems
         /// <summary>The sweep is over: nobody is out any more, or the hard end passed.</summary>
         public static bool SweepOver(uint now, uint hardEnd, int patrollersOut) =>
             patrollersOut <= 0 || SkiLiftDayRules.AtOrAfter(now, hardEnd);
+
+        /// <summary>(r86, the r85 check: a reload printed a [sweep] summary and a chirp for the chain it unloaded) The one line an area
+        /// whose sweep had not ended writes at the unload (SkiPatrolSweepSystem.OnGamePreload), after "Patrol [sweep] area X: ". Names the
+        /// trails swept so far of the day's trails and the patrollers still out. No summary and no chirp follow it.</summary>
+        public static string UnloadSkipText(int swept, int trails, int stillOut) =>
+            $"skipped: the save was unloaded before the sweep ended ({swept} of {trails} trails swept so far, {stillOut} patroller(s) still out, " +
+            "no summary, no chirp)";
 
         /// <summary>Hours to simulation frames (a game hour is 262,144 / 24 frames), rounded down.</summary>
         public static uint Frames(double hours) => hours > 0.0 ? (uint)math.floor(hours * (262144.0 / 24.0)) : 0u;

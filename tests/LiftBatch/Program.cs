@@ -190,6 +190,9 @@ namespace LiftBatch
             PatrolR75Tests.Run(Check);   // r75: a caller's car counts only when parked near its home
             PatrolR79Tests.Run(Check);   // r79: closed since the call (snow, hill), no chirp after a hill closing, the caller's own path
             PatrolR83Tests.Run(Check);   // r83: the call for the walk, the car at the send, the driver check, night 2, the route step stop
+            R86Tests.Run(Check);   // r86: the intercept under a frame budget, the walk forecast, night 01-03, the unload skip
+            foreach (string line in R86Tests.Report)
+                Console.WriteLine("R86   " + line);
             foreach (string line in PatrolR83Tests.Report)
                 Console.WriteLine("PATROL " + line);
             foreach (string line in PatrolR71Tests.Report)

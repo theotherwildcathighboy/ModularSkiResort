@@ -278,7 +278,7 @@ namespace LiftBatch
                   rday.Contains("NoteDayWarmAtIntercept();") && rs.Contains("FlushDayWarmLine();"), "r84/SRC84",
                   "each walk notes whether it was ready at its first use and logs after the frame's timer");
             Check(rs.Contains("\"retire\", \"intercept\")") && rs.Contains("SecIntercept = 7") &&
-                  Regex.IsMatch(rday, @"m_Sections\.Lap\(SecDay\);[^\n]*\n\s*Intercept\(\);\s*m_Sections\.Lap\(SecIntercept\);"), "r84/SRC84",
+                  Regex.IsMatch(rday, @"m_Sections\.Lap\(SecDay\);[^\n]*\n\s*Intercept\((passFrame)?\);\s*m_Sections\.Lap\(SecIntercept\);"), "r84/SRC84",
                   "the Riders [cost] line names the intercept apart from the day (the r82 check's 11.71 ms day)");
         }
     }

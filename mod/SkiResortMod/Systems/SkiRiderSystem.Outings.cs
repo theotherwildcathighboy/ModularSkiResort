@@ -106,19 +106,27 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The intercept pass's outing part: every attendee of a meeting on its way to one of our lodges (the snapshot's Heading
-        /// rows), walking at its door.</summary>
-        private void OutingScan(uint now, ref int taken)
+        /// rows), walking at its door. r86: the rows are the pass's snapshot (SkiRiderSystem.Day.cs BeginInterceptPass), worked from the
+        /// pass's cursor under the frame's budget (SkiLiftDayRules.InterceptGoesOn, <paramref name="t0"/> the frame's start of the pass,
+        /// <paramref name="moved"/> a step already ran in this frame). False when the budget stopped it (the rest goes on in the next
+        /// frame from the same row); true at the end of the rows.</summary>
+        private bool OutingScan(uint now, ref int taken, long t0, ref bool moved)
         {
             EntityManager em = EntityManager;
             int band = SkiOutingRules.HourBand(SkiDayRules.HourOf(m_Time.normalizedTime));
-            int takenBefore = m_OutingIntercepted;
-            NativeList<OutingMeetingRow> heading = OutingSnap.Heading;
-            for (int k = 0; k < heading.Length; k++)
+            for (; m_PassNextRow < m_PassRows.Count; m_PassNextRow++)
             {
-                OutingMeetingRow row = heading[k];
+                if (!SkiLiftDayRules.InterceptGoesOn(moved, SkiWaitProbe.Ms(t0), 0.0))
+                    return false;
+                OutingMeetingRow row = m_PassRows[m_PassNextRow];
+                SkiWaitProbe.InterceptCandidates++;
+                bool first = !moved;   // r86: the frame's first step runs whatever it costs
+                moved = true;
                 if (row.Tourist == 0 || !SkiOutingRules.HeadsTo(row.Status, IsOutingLodge(row.Target)))
                     continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
                 Entity lodge = row.Target, citizen = row.Citizen;
+                if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
+                    continue;   // r86: a carried pass may meet a lodge gone since its start
                 float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
                 if (!AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge))
                     continue;
@@ -138,16 +146,28 @@ namespace SkiResortMod.Systems
                 {
                     if (taken >= InterceptCap)
                         continue;   // the next pass (a burst of arrivals spreads over passes)
-                    if (m_GroupGuard && InWalkingGroup(em, creature))
+                    bool group = m_GroupGuard && InWalkingGroup(em, creature);
+                    // r86: a take only when it still fits the frame's budget; else this row again in the next frame (Seen and Again are
+                    // sets: a row read twice counts once)
+                    if (!SkiLiftDayRules.InterceptGoesOn(!first, SkiWaitProbe.Ms(t0), TakeEstimate(group)))
+                        return false;
+                    long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    if (group)
                     {
+                        int before = taken;
                         InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
                         why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
+                        if (taken > before)
+                            NoteTake(true, SkiWaitProbe.Ms(u0));
                     }
                     else
                     {
                         why = TakeSolo(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, now);
                         if (why == OutingSkip.None)
+                        {
                             taken++;
+                            NoteTake(false, SkiWaitProbe.Ms(u0));
+                        }
                     }
                 }
                 if (why == OutingSkip.None)
@@ -155,8 +175,7 @@ namespace SkiResortMod.Systems
                 else if (!m_OutingTaken.Contains(citizen))
                     m_OutingSkip[citizen] = why;
             }
-            if (takenBefore == 0 && m_OutingIntercepted > 0)
-                Mod.Log.Info($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass) at frame {now}");
+            return true;
         }
 
         /// <summary>T258 at the lodge door (SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs): the party walks away at

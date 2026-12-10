@@ -42,11 +42,18 @@ namespace SkiResortMod.Systems
         /// (route, carrier and gear creation: structural changes), its asks, the walks started, and its wait on the carrier system's job.</summary>
         public static double WalkStartMs, CarrierJobWaitMs;
         public static int WalkStartAsks, WalkStarts;
+        /// <summary>r86: the intercept pass (SkiRiderSystem.Intercept) in this frame: the candidates judged, the solo takes (TakeSolo) and
+        /// the family takes (InterceptGroup) with their time and the slowest one, Board's writes inside them, and a pass carried to the
+        /// next frame (SkiLiftDayRules.InterceptGoesOn: 1 when the frame's budget stopped it).</summary>
+        public static double InterceptSoloMs, InterceptSoloMaxMs, InterceptGroupMs, InterceptGroupMaxMs, BoardMs;
+        public static int InterceptCandidates, InterceptSolos, InterceptGroups, Boards, InterceptCarried;
 
         public static void Reset()
         {
             TreeWaitMs = LaneSearchMs = ReleaseMs = StructMs = FirstWriteMs = ComposeMs = DecideMs = FinishMs = RouteMs = WalkStartMs = CarrierJobWaitMs = 0.0;
             RouteCollectMs = RouteWaitMs = RoutePlanMs = 0.0;
+            InterceptSoloMs = InterceptSoloMaxMs = InterceptGroupMs = InterceptGroupMaxMs = BoardMs = 0.0;
+            InterceptCandidates = InterceptSolos = InterceptGroups = Boards = InterceptCarried = 0;
             TreeWaits = LaneSearches = Releases = Decides = Finishes = Routes = RoutesDeferred = WalkStartAsks = WalkStarts = RouteSteps = 0;
         }
 
@@ -56,7 +63,10 @@ namespace SkiResortMod.Systems
             FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), tree waits {TreeWaits} ({TreeWaitMs:F2} ms), ") +
             FormattableString.Invariant($"boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame) in {RouteSteps} build step(s) ") +
             FormattableString.Invariant($"(collect {RouteCollectMs:F2} ms with waits {RouteWaitMs:F2} ms, plan {RoutePlanMs:F2} ms), ") +
-            FormattableString.Invariant($"boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms)");
+            FormattableString.Invariant($"boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms), ") +
+            FormattableString.Invariant($"intercept {InterceptCandidates} candidate(s): {InterceptSolos} solo take(s) ({InterceptSoloMs:F2} ms, slowest {InterceptSoloMaxMs:F2}), ") +
+            FormattableString.Invariant($"{InterceptGroups} family take(s) ({InterceptGroupMs:F2} ms, slowest {InterceptGroupMaxMs:F2}), boardings {Boards} ({BoardMs:F2} ms), ") +
+            FormattableString.Invariant($"{(InterceptCarried > 0 ? "the rest carried to the next frame" : "none carried")}");
 
         public static double Ms(long fromTicks) => (Stopwatch.GetTimestamp() - fromTicks) * 1000.0 / Stopwatch.Frequency;
     }
