@@ -44,6 +44,38 @@ namespace ResortBatch
             ContinuityCases(check);
             MeasureRetryCases(check);
             AsyncReadbackGate(check);
+            SnowSettledCases(check);   // r88
+        }
+
+        // r88 (the r87 / r80 01-04 loads): an empty run table is no longer "every entry Measured". The first evaluated pass of a load
+        // places no run polygon yet; the attraction chapter's first write then went out on the estimate (A 85 instead of 157).
+        private static void SnowSettledCases(Func<bool, string, string, bool> check)
+        {
+            const string W = "snow r88 settled";
+            check(!RunSnowRules.SnowSettled(false, 11, 11, 5, 5, 10000u, true), W, "false before the first pass of the load");
+            // the r87 load: first pass empty (0 runs), the second with 11 runs estimated, the third measured
+            check(!RunSnowRules.SnowSettled(true, 0, 0, 1, 0, 0u, false), W, "the first pass's empty table does not settle (was vacuously true)");
+            check(!RunSnowRules.SnowSettled(true, 0, 0, 1, 0, 5000u, false), W, "an empty table after one refresh waits for a second one");
+            check(!RunSnowRules.SnowSettled(true, 11, 0, 2, 1, 190u, false), W, "11 runs, 0 measured, first refresh with runs: held");
+            check(!RunSnowRules.SnowSettled(true, 11, 8, 3, 2, 5000u, false), W, "8 of 11 measured, 2 refreshes with runs: held (no frame clock with runs)");
+            check(RunSnowRules.SnowSettled(true, 11, 11, 3, 2, 400u, false), W, "every run measured: settled");
+            check(RunSnowRules.SnowSettled(true, 11, 0, 4, 3, 600u, false), W, "a table never measured settles after 3 refreshes with runs");
+            check(RunSnowRules.SettledRefreshesWithRuns == 3 && RunSnowRules.SettledEmptyFrames == 256u, W, "constants 3 refreshes, 256 frames");
+            // a city with no run at all
+            check(!RunSnowRules.SnowSettled(true, 0, 0, 2, 0, 255u, false), W, "empty, two refreshes, 255 frames: held");
+            check(RunSnowRules.SnowSettled(true, 0, 0, 2, 0, 256u, false), W, "empty, two refreshes, 256 frames: settled");
+            check(RunSnowRules.SnowSettled(true, 0, 0, 1, 0, 256u, true), W, "nothing of ours (the no-run idle stops the passes): the clock alone");
+            check(!RunSnowRules.SnowSettled(true, 0, 0, 1, 0, 255u, true), W, "the no-run idle still waits the clock");
+            // the source: the getter goes through the rule, the vacuous line is gone
+            string inj = Path.Combine("mod", "SkiResortMod", "Systems", "SkiSnowInjectionSystem.cs");
+            if (!File.Exists(inj))
+            {
+                check(false, W, "SkiSnowInjectionSystem.cs not found from the repo root");
+                return;
+            }
+            string text = File.ReadAllText(inj);
+            check(text.Contains("RunSnowRules.SnowSettled("), W, "SnowSettled reads RunSnowRules.SnowSettled");
+            check(!text.Contains("measured == runs"), W, "no 'measured == runs' (an empty table counted as measured)");
         }
 
         // r10 (slot 4 NOT RUN 1): the measure-only readback backs off and retries. It is never off for the whole load.

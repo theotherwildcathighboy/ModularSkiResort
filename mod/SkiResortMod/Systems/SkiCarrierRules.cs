@@ -715,6 +715,78 @@ namespace SkiResortMod.Systems
         /// <summary>One more carrier in this frame's adoption step: always the first, then while the step's time is under AdoptStepMs.</summary>
         public static bool AdoptStepGoesOn(double stepMs, int doneThisStep) => doneThisStep == 0 || stepMs < AdoptStepMs;
 
+        /// <summary>r88 (the r87 check: the first family take of the process 6.52 ms, boardings 3 in 1.52 ms; no family take of a later
+        /// load spiked): the component sets a walker of <paramref name="walker"/>'s set passes through when the intercept takes it, in the
+        /// order the take writes them. A follower leaves its group first (DissolveGroup removes <paramref name="groupMember"/>; a leader
+        /// keeps its own set), then Board removes <paramref name="grounded"/> (one change) and adds <paramref name="seat"/> (one change),
+        /// then Hide adds <paramref name="hidden"/>; <paramref name="cleared"/> are the update tags the frame's cleanup takes off again.
+        /// Each set a world never had is a new archetype, made on the take's frame and matched against every entity query of the world;
+        /// the set made once at load costs the take nothing. Distinct sets (by <paramref name="key"/>), the walker's own set left out.</summary>
+        public static List<List<T>> TakeArchetypeChain<T, TKey>(IList<T> walker, Func<T, TKey> key, T groupMember, T[] grounded, T[] seat,
+                                                              T hidden, T[] cleared)
+        {
+            var cmp = EqualityComparer<TKey>.Default;
+            var outSets = new List<List<T>>();
+            var seen = new List<HashSet<TKey>>();
+            void Note(List<T> set)
+            {
+                var keys = new HashSet<TKey>(cmp);
+                foreach (T t in set)
+                    keys.Add(key(t));
+                foreach (HashSet<TKey> s in seen)
+                    if (s.SetEquals(keys))
+                        return;
+                seen.Add(keys);
+                outSets.Add(set);
+            }
+            List<T> Without(IList<T> set, IList<T> drop)
+            {
+                var o = new List<T>(set.Count);
+                foreach (T t in set)
+                {
+                    bool gone = false;
+                    foreach (T d in drop)
+                        gone |= cmp.Equals(key(t), key(d));
+                    if (!gone)
+                        o.Add(t);
+                }
+                return o;
+            }
+            List<T> With(IList<T> set, IList<T> add)
+            {
+                var o = new List<T>(set);
+                foreach (T a in add)
+                {
+                    bool has = false;
+                    foreach (T t in o)
+                        has |= cmp.Equals(key(t), key(a));
+                    if (!has)
+                        o.Add(a);
+                }
+                return o;
+            }
+            var own = new List<T>(walker);
+            Note(own);   // the walker's own set: left out of the answer below
+            var starts = new List<List<T>> { own };
+            List<T> follower = Without(own, new[] { groupMember });
+            if (follower.Count != own.Count)
+                starts.Add(follower);
+            foreach (List<T> start in starts)
+            {
+                if (start != own)
+                    Note(start);
+                List<T> off = Without(start, grounded);
+                Note(off);
+                List<T> seated = With(off, seat);
+                Note(seated);
+                List<T> hid = With(seated, new[] { hidden });
+                Note(hid);
+                Note(Without(hid, cleared));
+            }
+            outSets.RemoveAt(0);
+            return outSets;
+        }
+
         /// <summary>The component set of a list without <paramref name="remove"/> and with each of <paramref name="add"/> once, compared by
         /// <paramref name="key"/> (the type index: an access mode never makes two types). Order kept; an added type goes to the end.</summary>
         public static List<T> SwapTypes<T, TKey>(IList<T> types, Func<T, TKey> key, T remove, T[] add)

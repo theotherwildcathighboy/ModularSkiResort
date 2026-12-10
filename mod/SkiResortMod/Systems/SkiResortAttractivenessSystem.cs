@@ -2565,8 +2565,15 @@ namespace SkiResortMod.Systems
             // Name both release conditions, not only the ratings.
             string ratings = slot.Result.RunsPending == 0 ? "runs rated" : "rating service failed";
             Mod.Log.Info($"Attractiveness [first-write] area {IdOf(slot.Sign)}: released after {state.HoldTicks} tick(s) of 16 frames " +
-                         $"({ratings}, snow settled) — A {slot.Result.Attraction}, each of {slot.Result.ActiveLodges} active lodge(s) " +
+                         $"({ratings}, snow settled: {SettledText()}) — A {slot.Result.Attraction}, each of {slot.Result.ActiveLodges} active lodge(s) " +
                          $"{slot.Result.PerLodge} (held until now: {(held.Length > 0 ? held.ToString() : "nothing")})");
+        }
+
+        /// <summary>(r88) The run snow table at the first write: its runs measured (the rest estimated on the spot).</summary>
+        private string SettledText()
+        {
+            SkiSnowInjectionSystem.SnowSummary snow = m_Injection.GetSnowSummary();
+            return FormattableString.Invariant($"{snow.Measured} of {snow.Runs} run(s) measured, {snow.Estimated} estimated");
         }
 
         /// <summary>Area line: written when A, a count, a flag or WriteHeld changed since the area's last

@@ -57,6 +57,28 @@ namespace ResortBatch
             OverdueR78();
             ParityR78();
             SourcesR78();
+            DoorR88();
+        }
+
+        // OT-16 (r88): the r87 01-04 load saw 101 tourists at a lodge door against 484 on the same day without the load. The day line now
+        // names who headed to our lodges and why those never at a door missed it (DoorMissOf: the door test's own order).
+        private static void DoorR88()
+        {
+            const string W = "OT-16";
+            s_Check(O.DoorMissOf(false, true, true, false, true, 500f, 60f) == DoorMiss.NoWalker, W, "no walker first (inside a building)");
+            s_Check(O.DoorMissOf(true, true, true, false, false, 500f, 60f) == DoorMiss.InVehicle, W, "then a vehicle");
+            s_Check(O.DoorMissOf(true, false, true, false, false, 500f, 60f) == DoorMiss.Hidden, W, "then hidden");
+            s_Check(O.DoorMissOf(true, false, false, false, true, 5f, 60f) == DoorMiss.OtherTarget, W, "then another target");
+            s_Check(O.DoorMissOf(true, false, false, true, true, 5f, 60f) == DoorMiss.Ours, W, "then in custody");
+            s_Check(O.DoorMissOf(true, false, false, true, false, 60.5f, 60f) == DoorMiss.Far, W, "then farther than the radius");
+            s_Check(O.DoorMissOf(true, false, false, true, false, 60f, 60f) == DoorMiss.None, W, "at the radius: at the door");
+            s_Check(O.DoorMissOf(true, false, false, true, false, float.MaxValue, 60f) == DoorMiss.Far, W, "no distance: far");
+            s_Check((int)DoorMiss.None == 0 && (int)DoorMiss.Far == 6 && (int)DoorMiss.Count == 7, W, "append-only numbers");
+            var d = new SkiOutingDay();
+            d.Reset(1u, false);
+            d.Heading[0] = 3; d.NeverAtDoor[(int)DoorMiss.Hidden] = 2;
+            d.Reset(2u, false);
+            s_Check(SkiOutingDay.Sum(d.Heading) == 0 && SkiOutingDay.Sum(d.NeverAtDoor) == 0, W, "Reset clears heading and never at a door");
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -209,8 +231,12 @@ namespace ResortBatch
             d.TakenParties = 2; d.ReleasedAtLodge = 8; d.ReleasedElsewhere = 1; d.Finished = 8; d.Overdue = 0; d.Adopted = 1;
             d.Again = 7; d.FinishedInLodge = 3; d.FinishedMovedOn = 2; d.FinishedGone = 1;   // r75
             d.FinishedAtLodge = 2;   // r78 (3 + 2 + 2 + 1 = the 8 finished)
+            d.Heading[0] = 4; d.Heading[1] = 20;   // r88
+            d.NeverAtDoor[(int)DoorMiss.NoWalker] = 3; d.NeverAtDoor[(int)DoorMiss.InVehicle] = 2; d.NeverAtDoor[(int)DoorMiss.Far] = 1;
             string line = d.Line(true, 0, 1);
-            const string want = "sightseeing tourists ski on: tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
+            const string want = "sightseeing tourists ski on: tourists on an outing heading to our lodges in lift hours 24 (05-08 4, 08-11 20, 11-14 0, 14-17 0, 17-21 0), " +
+                                "never at a lodge door 6 (inside a building or not walking 3, in a vehicle 2, hidden 0, walking to another target 0, in custody 0, " +
+                                "farther than the door 1, other 0); tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
                                 "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 4 (option off 0, " +
                                 "ticket price 1, group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
                                 "17-21 2: 8 at their lodge, 1 elsewhere), back at a lodge door and not taken again 7; after a release 8 outings finished " +

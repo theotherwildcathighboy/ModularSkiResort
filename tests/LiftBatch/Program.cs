@@ -193,6 +193,9 @@ namespace LiftBatch
             R86Tests.Run(Check);   // r86: the intercept under a frame budget, the walk forecast, night 01-03, the unload skip
             foreach (string line in R86Tests.Report)
                 Console.WriteLine("R86   " + line);
+            R88Tests.Run(Check);   // r88: the take's archetypes made at load, the ski-day pass warm (TK88, SD88)
+            foreach (string line in R88Tests.Report)
+                Console.WriteLine("R88   " + line);
             foreach (string line in PatrolR83Tests.Report)
                 Console.WriteLine("PATROL " + line);
             foreach (string line in PatrolR71Tests.Report)
