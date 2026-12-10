@@ -1147,7 +1147,7 @@ namespace SkiResortMod.Systems
             r.Day = true;
             r.Outing = true;
             r.Deadline = OutingDeadline(r.Citizen, r.Lodge);
-            NoteOutingAdopted();
+            NoteOutingAdopted(r.Citizen);   // r75: and taken today (never taken again at the door that day)
         }
 
         /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and (r69) outing.</summary>

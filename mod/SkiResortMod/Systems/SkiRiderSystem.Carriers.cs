@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
             if (!leisureAtLodge && !outing)
                 return;
             if (outing)
-                NoteOutingAdopted();
+                NoteOutingAdopted(citizen);   // r75: and taken today
             m_OnCarrier[creature] = new CarrierDay
             {
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Day = true, Outing = outing,

@@ -179,7 +179,7 @@ namespace LiftBatch
                   staff.Contains("PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, trip)") && staff.Contains("Open = true"), "PS-SRC",
                   "r71: the roster ranks by the caller's own trip, skips a caller predicted late, calls by its own need hour, leaves a slot open");
             string replace = Body(s, "private bool PickReplacement(", "private void RequestReplacement(");
-            Check(replace != null && replace.Contains("PatrolSweepRules.CanStillReach(now, trip, move, s.LastBoard)") && replace.Contains("HasCarFor(c)"),
+            Check(replace != null && replace.Contains("PatrolSweepRules.CanStillReach(now, trip, move, s.LastBoard)") && replace.Contains("HasCarFor(c, home)"),
                   "PS-SRC", "r71: a replacement (or an open slot) from home is checked with its own trip");
             string finish = Body(s, "private void Finish(", "private bool SampleTrip(");
             Check(finish != null && Regex.IsMatch(finish, @"if \(!p\.OnFoot\)\s*m_TripMemory\.NotePatrol\("), "PS-SRC",

@@ -154,6 +154,7 @@ namespace LiftBatch
             LiftRiderTests.Run(Check);
             LiftDayTests.Run(Check);
             PartyTests.Run(Check);
+            GroupCutR75Tests.Run(Check);   // r75: the group cut in ModificationEnd (the r73 crash)
             BootWalkTests.Run(Check);   // 1.1 r18: BW-1 to BW-9 (the visible boot walk); r20: BW-10 to BW-12 (Corwen, home gate, footprints)
             foreach (string line in BootWalkTests.Report)
                 Console.WriteLine("WALK  " + line);
@@ -178,6 +179,7 @@ namespace LiftBatch
             foreach (string line in PatrolSweepTests.Report)
                 Console.WriteLine("PATROL " + line);
             PatrolR71Tests.Run(Check);   // r71: the trail handout, the caller's own trip, the call line first
+            PatrolR75Tests.Run(Check);   // r75: a caller's car counts only when parked near its home
             foreach (string line in PatrolR71Tests.Report)
                 Console.WriteLine("PATROL " + line);
             ResidentFactsTests.Run(Check);

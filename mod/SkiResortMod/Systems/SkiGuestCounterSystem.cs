@@ -109,8 +109,15 @@ namespace SkiResortMod.Systems
         // [5] tourist leisure arrivals not counted (day rule)
         // [6] outing attendees not counted (day rule)
         // [7] leisure citizens on site at our lodges that are no ski day of ours (vanilla visitors, not guests; 1.0.5).
-        // [0], [1], [6] reset every tick. [2]-[5], [7] reset each leisure tick.
+        // [8] r75: tourist parties counted at the lift intake (Traveling, a member in our custody at the lodge), [9] their people
+        // [10] r75: tourist parties counted on arrival inside the lodge (Attending), [11] their people
+        // [12] r75: tourist parties with a member adopted from a save, joined to the day sets with no arrival (counted before the save)
+        // [0], [1], [6], [8]-[12] reset every tick. [2]-[5], [7] reset each leisure tick.
+        private const int StatSlots = 13;
         private NativeArray<int> m_Stats;
+        // r75: the meeting scan's custody view, refreshed every tick (was: each leisure tick), and the outing riders adopted from a save today
+        private NativeParallelHashSet<Entity> m_OutingAdopted;
+        private int m_DayIntakeParties, m_DayIntakePeople, m_DayLodgeParties, m_DayLodgePeople, m_DayAdoptedParties;
         // 1.0.5: the citizens of our tracked ski days (SkiDaySystem.CopyClaimedCitizens), refreshed before each leisure scan. Game 1.7.0f1
         // made leisure types preferences, so vanilla seekers of any type now visit our lodges and depots; 1.0.4 counted the ski days.
         private NativeParallelHashSet<Entity> m_Claimed;
@@ -435,7 +442,8 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_CitizensToday = new NativeParallelHashSet<int4>(256, Allocator.Persistent);
             m_HouseholdsToday = new NativeParallelHashMap<int4, byte>(128, Allocator.Persistent);
-            m_Stats = new NativeArray<int>(8, Allocator.Persistent);
+            m_Stats = new NativeArray<int>(StatSlots, Allocator.Persistent);
+            m_OutingAdopted = new NativeParallelHashSet<Entity>(64, Allocator.Persistent);
             m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
             m_Custody = new NativeParallelHashMap<Entity, Entity>(256, Allocator.Persistent);
 
@@ -479,6 +487,7 @@ namespace SkiResortMod.Systems
             if (m_Stats.IsCreated) m_Stats.Dispose();
             if (m_Claimed.IsCreated) m_Claimed.Dispose();
             if (m_Custody.IsCreated) m_Custody.Dispose();
+            if (m_OutingAdopted.IsCreated) m_OutingAdopted.Dispose();
             base.OnDestroy();
         }
 
@@ -540,6 +549,8 @@ namespace SkiResortMod.Systems
             m_ArrivalsTotal = 0;
             m_DayKey = int.MinValue;   // the first tick starts the day (not counted as a roll)
             m_DayRolls = m_DaySkippedLeisure = m_DaySkippedOuting = m_LastTouristsOnSite = 0;
+            m_DayIntakeParties = m_DayIntakePeople = m_DayLodgeParties = m_DayLodgePeople = m_DayAdoptedParties = 0;   // r75
+            m_OutingAdopted.Clear();
             m_LastHouseholdsToday = m_LastCitizensToday = 0;
             m_TouristLeisureTotal = 0;
             m_CostTicks = 0;
@@ -787,10 +798,17 @@ namespace SkiResortMod.Systems
             if (day == m_DayKey)
                 return;
             if (m_DayKey != int.MinValue)
+            {
                 m_DayRolls++;
+                // r75: one line per game day (zeros included) with the arrival paths of tourist parties
+                Mod.Log.Info($"Guests [outings] day {m_DayKey}: tourist parties at our lodges counted at the lift intake {m_DayIntakeParties} " +
+                             $"({m_DayIntakePeople} people), counted on arrival inside the lodge {m_DayLodgeParties} ({m_DayLodgePeople} people), " +
+                             $"adopted from a save and not counted again {m_DayAdoptedParties}; outing members not counted again today {m_DaySkippedOuting}");
+            }
             m_DayKey = day;
             m_CitizensToday.Clear();
             m_HouseholdsToday.Clear();
+            m_DayIntakeParties = m_DayIntakePeople = m_DayLodgeParties = m_DayLodgePeople = m_DayAdoptedParties = 0;   // r75
             m_DaySkippedLeisure = m_DaySkippedOuting = 0;
             m_LastHouseholdsToday = m_LastCitizensToday = 0;
         }
@@ -956,6 +974,11 @@ namespace SkiResortMod.Systems
                 m_LastMeetings = m_Stats[0];
                 m_LastAttendingOurs = m_Stats[1];
                 m_DaySkippedOuting += m_Stats[6];
+                m_DayIntakeParties += m_Stats[8];   // r75: the arrival paths of tourist parties
+                m_DayIntakePeople += m_Stats[9];
+                m_DayLodgeParties += m_Stats[10];
+                m_DayLodgePeople += m_Stats[11];
+                m_DayAdoptedParties += m_Stats[12];
                 CopyCounts(m_PartiesPicked, m_PickedLast);
             }
             if (m_LeisureInFlight)
@@ -1239,6 +1262,21 @@ namespace SkiResortMod.Systems
             m_Stats[0] = 0;
             m_Stats[1] = 0;
             m_Stats[6] = 0;
+            for (int s = 8; s < StatSlots; s++)
+                m_Stats[s] = 0;
+            // r75: the custody view every tick (the meeting scan counts an outing party at the lift intake); was each leisure tick
+            if (m_RiderSys == null)
+                m_RiderSys = World.GetExistingSystemManaged<SkiRiderSystem>();
+            if (m_RiderSys != null)
+            {
+                m_RiderSys.CopyDayCustody(m_Custody);
+                m_RiderSys.CopyOutingAdopted(m_OutingAdopted);
+            }
+            else
+            {
+                m_Custody.Clear();
+                m_OutingAdopted.Clear();
+            }
             if (leisureTick)
             {
                 m_OnSiteNow.Clear();
@@ -1251,12 +1289,6 @@ namespace SkiResortMod.Systems
                 m_Stats[5] = 0;
                 m_Stats[7] = 0;
                 m_SkiDays.CopyClaimedCitizens(m_Claimed);
-                if (m_RiderSys == null)
-                    m_RiderSys = World.GetExistingSystemManaged<SkiRiderSystem>();
-                if (m_RiderSys != null)
-                    m_RiderSys.CopyDayCustody(m_Custody);
-                else
-                    m_Custody.Clear();
             }
 
             m_EntityType.Update(ref CheckedStateRef);
@@ -1268,6 +1300,8 @@ namespace SkiResortMod.Systems
             NativeList<ArchetypeChunk> meetingChunks = m_MeetingQuery.ToArchetypeChunkListAsync(Allocator.TempJob, out JobHandle meetingChunksHandle);
             var meetingJob = new MeetingScanJob
             {
+                Custody = m_Custody,
+                OutingAdopted = m_OutingAdopted,
                 Chunks = meetingChunks,
                 EntityType = m_EntityType,
                 MeetingType = m_MeetingType,
@@ -1421,10 +1455,15 @@ namespace SkiResortMod.Systems
         /// is Attending, and was not Attending in the previous scan, gives one arrival (exactly once). Traveling only feeds the dev counter "parties that picked this
         /// ski area" (a preset target turns Traveling before anyone has a path, AddMeetingSystem.cs:85-91). The
         /// arrival counts only the attendees not yet counted at this ski area today (SkiMoneyRules.OutingPeople). Every attendee joins the
-        /// citizen day set, and the household gets GuestDayOuting, even when nobody is new.</summary>
+        /// citizen day set, and the household gets GuestDayOuting, even when nobody is new.
+        /// r75 (SkiOutingRules.PartyArrival): a Traveling party with a member in our custody at its target lodge (the lift intake of
+        /// sightseeing tourists ski) arrives like an Attending one, exactly once by the same sets; a party with a member adopted from a save
+        /// today only joins the day sets (it was counted at its intake before the save).</summary>
         [BurstCompile]
         private struct MeetingScanJob : IJob
         {
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // r75: day riders in custody, citizen -> lodge (incl. outing riders)
+            [ReadOnly] public NativeParallelHashSet<Entity> OutingAdopted;     // r75: outing riders adopted from a save today
             [ReadOnly] public NativeList<ArchetypeChunk> Chunks;
             [ReadOnly] public EntityTypeHandle EntityType;
             [ReadOnly] public ComponentTypeHandle<CoordinatedMeeting> MeetingType;
@@ -1438,7 +1477,8 @@ namespace SkiResortMod.Systems
             public NativeParallelHashMap<Entity, int> PartiesPicked;    // dev: Traveling parties per sign
             public NativeParallelHashSet<int4> CitizensToday;           // day sets (engine notes "Day sets")
             public NativeParallelHashMap<int4, byte> HouseholdsToday;
-            public NativeArray<int> Stats;                              // [0] meetings scanned, [1] attending at ours, [6] not counted (day rule)
+            public NativeArray<int> Stats;                              // [0] meetings scanned, [1] attending at ours, [6] not counted (day rule),
+                                                                        // [8]-[12] r75 (the slots' comment at the field)
             public bool Baseline;
 
             public void Execute()
@@ -1464,18 +1504,43 @@ namespace SkiResortMod.Systems
                             continue;
                         if (!TouristHouseholds.HasComponent(hm.m_Household))
                             continue;                                                       // the tourist/resident partition
-                        if (m.m_Status == MeetingStatus.Traveling)
+                        // r75: a member in our custody at this lodge (the lift intake) or adopted from a save today
+                        bool inCustody = false, adopted = false;
+                        for (int k = 0; k < party.Length; k++)
                         {
+                            Entity a = party[k].m_Attendee;
+                            if (Custody.TryGetValue(a, out Entity lodge) && lodge == m.m_Target)
+                                inCustody = true;
+                            if (OutingAdopted.Contains(a))
+                                adopted = true;
+                        }
+                        bool traveling = m.m_Status == MeetingStatus.Traveling;
+                        int how = SkiOutingRules.PartyArrival(traveling ? SkiOutingRules.StatusTraveling : SkiOutingRules.StatusAttending, inCustody, adopted);
+                        if (traveling)
                             Bump(PartiesPicked, sign);
+                        int4 hk = PairKey(hm.m_Household, sign);
+                        HouseholdsToday.TryGetValue(hk, out byte hday);
+                        if (how == SkiOutingRules.PartyMarkOnly)
+                        {
+                            // counted at its intake before the save: the members join the day set, no second ticket
+                            if (!traveling)
+                                Stats[1]++;
+                            if (!AttendingBefore.Contains(entities[i]))
+                                Stats[12]++;
+                            AttendingNow.Add(entities[i]);
+                            for (int k = 0; k < party.Length; k++)
+                                CitizensToday.Add(PairKey(party[k].m_Attendee, sign));
+                            HouseholdsToday[hk] = (byte)(hday | SkiMoneyRules.GuestDayOuting);
                             continue;
                         }
-                        Stats[1]++;
+                        if (how != SkiOutingRules.PartyCount)
+                            continue;
+                        if (!traveling)
+                            Stats[1]++;
                         AttendingNow.Add(entities[i]);
                         if (Baseline || AttendingBefore.Contains(entities[i]))
                             continue;                                                       // exactly once
                         // Only the members not yet counted here today.
-                        int4 hk = PairKey(hm.m_Household, sign);
-                        HouseholdsToday.TryGetValue(hk, out byte hday);
                         int already = 0;
                         for (int k = 0; k < party.Length; k++)
                         {
@@ -1487,6 +1552,11 @@ namespace SkiResortMod.Systems
                             CitizensToday.Add(PairKey(party[k].m_Attendee, sign));
                         HouseholdsToday[hk] = (byte)(hday | SkiMoneyRules.GuestDayOuting);
                         Stats[6] += party.Length - people;
+                        if (people > 0)
+                        {
+                            Stats[traveling ? 8 : 10]++;          // r75: parties counted at the lift intake / on arrival inside the lodge
+                            Stats[traveling ? 9 : 11] += people;
+                        }
                         if (people <= 0)
                             continue;
                         Arrivals.Add(new GuestArrival

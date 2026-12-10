@@ -18,7 +18,10 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Why an outing tourist at its lodge door was not taken into custody (the day measure's reasons). Append only.</summary>
-    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Count = 7 }   // Price: r69 follow-up
+    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Again = 7, Count = 8 }   // Price: r69 follow-up; Again: r75
+
+    /// <summary>r75: where a released outing's citizen is (SkiOutingRules.PlaceOf).</summary>
+    public enum OutingPlace : byte { OnWay = 0, InLodge = 1, MovedOn = 2, Gone = 3, Limbo = 4 }
 
     public static class SkiOutingRules
     {
@@ -89,6 +92,35 @@ namespace SkiResortMod.Systems
         public static OutingSkip FirstSkip(bool optionOn, bool priceTurned) =>
             !optionOn ? OutingSkip.Off : priceTurned ? OutingSkip.Price : OutingSkip.None;
 
+        /// <summary>r75 (the re-take loop of the r73 check: a tourist released at its lodge was taken again at the same door, about 1.8
+        /// releases per taken tourist): the lodge door's first reasons. A citizen taken once today, or adopted from a save today (an outing
+        /// rider in custody at the load), is never taken again that day (Again); otherwise FirstSkip. The day roll clears the set.</summary>
+        public static OutingSkip DoorSkip(bool optionOn, bool takenToday, bool priceTurned) =>
+            !optionOn ? OutingSkip.Off : takenToday ? OutingSkip.Again : FirstSkip(true, priceTurned);
+
+        /// <summary>r75 (revenue, the r73 check: ski income ON was less than half of OFF, outing arrivals 616 -> 146): what the guest
+        /// counter's meeting scan does with a tourist party's meeting at one of our lodges. PartyNone: nothing. PartyCount: one arrival,
+        /// for the members not counted there today (the ticket and the guest count: SkiMoneyRules.OutingPeople). PartyMarkOnly: the
+        /// members join the day set with no arrival.
+        ///   Attending (everyone inside the lodge): Count, as before r75.
+        ///   Traveling with a member in our custody at the meeting's target lodge: Count. The party arrived at the lodge door and rides our
+        ///   lifts; the vanilla Attending can come hours later or never (the release, the walk in, a member still skiing), so the intake
+        ///   is the arrival. DESIGN CHOICE, made overnight, owner to review: the intake counts the whole party, like a family arriving at
+        ///   the lodge; the members not taken (a member who walks on) are in it too, as they are when the party attends.
+        ///   A member adopted from a save today (in custody at the load): MarkOnly. The party was counted at its intake before the save,
+        ///   and the day sets are memory only, so a count now would charge a second ticket.
+        /// Waiting, Done or no custody member: None (Traveling only feeds the "parties that picked" dev counter).</summary>
+        public const int PartyNone = 0, PartyCount = 1, PartyMarkOnly = 2;
+
+        public static int PartyArrival(int status, bool memberInCustodyAtTarget, bool memberAdoptedAtLoad)
+        {
+            if (status != StatusAttending && status != StatusTraveling)
+                return PartyNone;
+            if (memberAdoptedAtLoad)
+                return PartyMarkOnly;
+            return status == StatusAttending || memberInCustodyAtTarget ? PartyCount : PartyNone;
+        }
+
         /// <summary>The solo intercept's reason (None = taken): the option, a lift in reach, enough day left (SkiLiftDayRules.Intercept),
         /// a boarding in time (MayBoard), and the seat.</summary>
         public static OutingSkip SoloSkip(bool optionOn, bool liftInReach, bool interceptOk, bool mayBoard, bool seated)
@@ -106,6 +138,27 @@ namespace SkiResortMod.Systems
         /// the meeting moved to another phase or target, or it attends (everyone inside) or is done.</summary>
         public static bool Finished(bool meetingLive, bool stillAttendee, int status, int phase, int phaseAtRelease, bool sameTarget) =>
             !meetingLive || !stillAttendee || phase != phaseAtRelease || !sameTarget || status == StatusAttending || status == StatusDone;
+
+        /// <summary>r75: where a released outing's citizen is, for the watch (SkiRiderSystem.OutingWatchPass). The meeting turns Attending
+        /// only when EVERY attendee is inside (MeetingSystem.cs:136-160), so a released tourist that walked in still shows a Traveling
+        /// meeting while a family member skis or never comes; and a tourist inside can start its next vanilla trip (a car or a taxi to
+        /// its hotel) before the meeting moves: the r73 WARN lines "creature targets X, in a vehicle". Gone: the citizen no longer
+        /// exists (a tourist household that left the city; the r73 "no creature" lines, still listed in the meeting).</summary>
+        public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge)
+        {
+            if (!citizenLive)
+                return OutingPlace.Gone;
+            if (inBuilding)
+                return buildingIsLodge ? OutingPlace.InLodge : OutingPlace.MovedOn;
+            if (hasCreature)
+                return creatureTargetsLodge ? OutingPlace.OnWay : OutingPlace.MovedOn;
+            return OutingPlace.Limbo;
+        }
+
+        /// <summary>r75: the lodge part of a released outing is over for its citizen (inside its lodge, on a new trip, gone): the watch
+        /// counts it finished, never overdue. On its way to the lodge or nowhere (Limbo): watched on, overdue after OverdueHours.</summary>
+        public static bool PlaceEnds(OutingPlace place) =>
+            place == OutingPlace.InLodge || place == OutingPlace.MovedOn || place == OutingPlace.Gone;
 
         /// <summary>The watch's overdue test (wrap-safe): OverdueHours since the release.</summary>
         public static bool Overdue(uint now, uint releasedAt) =>
@@ -150,6 +203,8 @@ namespace SkiResortMod.Systems
         public readonly int[] Released = new int[SkiOutingRules.Bands];
         public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
         public int TakenParties, ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue, Adopted;
+        public int Again;                                       // r75: taken citizens back at a lodge door, not taken again (distinct)
+        public int FinishedInLodge, FinishedMovedOn, FinishedGone;   // r75: of Finished, by the citizen's place (SkiOutingRules.PlaceOf)
 
         /// <summary>Starts day <paramref name="day"/> (all counts 0).</summary>
         public void Reset(uint day, bool partial)
@@ -161,6 +216,7 @@ namespace SkiResortMod.Systems
             Array.Clear(Released, 0, Released.Length);
             Array.Clear(Skips, 0, Skips.Length);
             TakenParties = ReleasedAtLodge = ReleasedElsewhere = Finished = Overdue = Adopted = 0;
+            Again = FinishedInLodge = FinishedMovedOn = FinishedGone = 0;
         }
 
         public static int Sum(int[] a)
@@ -193,12 +249,14 @@ namespace SkiResortMod.Systems
             var ic = CultureInfo.InvariantCulture;
             return string.Format(ic,
                 "{0}sightseeing tourists ski {1}: tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
-                "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere); after a release {17} outings finished, {18} overdue " +
+                "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere), back at a lodge door and not taken again {24}; " +
+                "after a release {17} outings finished ({25} inside their lodge, {26} on a new trip, {27} gone from the city), {18} overdue " +
                 "(on the way {19} game hours after the release), {20} still watched; {21} adopted at a load; {22} outing skiers in custody now",
                 Partial ? "(partial day) " : "", on ? "on" : "off", seen, BandText(Seen), taken, TakenParties, BandText(Taken), notTaken,
                 Skips[(int)OutingSkip.Off], Skips[(int)OutingSkip.Group], Skips[(int)OutingSkip.NoLift], Skips[(int)OutingSkip.Late],
                 Skips[(int)OutingSkip.Other], released, BandText(Released), ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue,
-                SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody, Skips[(int)OutingSkip.Price]);
+                SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody, Skips[(int)OutingSkip.Price], Again, FinishedInLodge,
+                FinishedMovedOn, FinishedGone);
         }
     }
 }
