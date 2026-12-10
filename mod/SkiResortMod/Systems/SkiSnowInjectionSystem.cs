@@ -1303,6 +1303,8 @@ namespace SkiResortMod.Systems
         /// - The last refresh's table has runs and every one is Measured, or SettledRefreshesWithRuns refreshes this load had runs.
         /// - The table is empty, SettledEmptyFrames sim frames have passed since the first evaluated pass of the load (a pass that idled
         ///   before RefreshRunSnow counts as the first) and a second refresh ran (or the city has nothing of ours: the no-run idle).
+        /// r90: and then the trails and bowls (RunSnowRules.TrailsSettled): a 1.1 city's runs are trails, so the table above is empty for
+        /// the whole load, and its clock alone released the r89 first write while every trail still read its load-time estimate.
         /// False before the first pass of the load. Before r88 an empty table was vacuously "every entry Measured": the first pass of a load
         /// places no run polygon yet, so the first write went out on the estimate. The attraction chapter holds the first provider write
         /// of a load until it is true and turns its false -> true edge into a soft recompute.</summary>
@@ -1317,9 +1319,37 @@ namespace SkiResortMod.Systems
                 // r88: the frames since the first pass on the current sim frame (a city with nothing of ours stops evaluating passes:
                 // the no-run idle in OnUpdate)
                 bool noRunsIdle = m_NoRunsSettled && !ResortPresence.Present;
-                return RunSnowRules.SnowSettled(true, m_SettleRuns, m_SettleMeasured, m_SettleRefreshes, m_SettleRefreshesWithRuns,
-                                                m_SimulationSystem.frameIndex - m_FirstPassFrame, noRunsIdle);
+                if (!RunSnowRules.SnowSettled(true, m_SettleRuns, m_SettleMeasured, m_SettleRefreshes, m_SettleRefreshesWithRuns,
+                                              m_SimulationSystem.frameIndex - m_FirstPassFrame, noRunsIdle))
+                    return false;
+                // r90: a 1.1 city's runs are trails and bowls, outside this table (RunSnowRules.TrailsSettled)
+                if (m_TrailSnow == null || m_TrailSnow.SettleGaveUp)
+                    return true;
+                m_TrailSnow.SettleCounts(out int registered, out int modeled, out int measured, out int snapPasses, out int passes);
+                int bowls = BowlsToMeasure();
+                return RunSnowRules.TrailsSettled(registered, modeled, measured, snapPasses, passes, bowls, bowls > 0 && TryGetSnapshotFrame(out _));
             }
+        }
+
+        /// <summary>(r90) The attraction chapter's first-write line: what SnowSettled read, with its numbers (the run table, the trails, the
+        /// bowls), and whether the trails were released by a bound instead of a grid read of every trail.</summary>
+        internal string SettleText()
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            string table = string.Format(ic, "{0} of {1} run(s) in the run table measured, {2} estimated", m_Summary.Measured, m_Summary.Runs,
+                                         m_Summary.Estimated);
+            if (m_TrailSnow == null || m_TrailSnow.SettleGaveUp)
+                return table + "; trails not waited for (no trail snow this load)";
+            m_TrailSnow.SettleCounts(out int registered, out int modeled, out int measured, out int snapPasses, out int passes);
+            int bowls = BowlsToMeasure();
+            bool snap = TryGetSnapshotFrame(out _);
+            string how = registered == 0 ? ""
+                : measured >= modeled && modeled >= registered ? ", every trail read from the grid"
+                : passes >= RunSnowRules.TrailSettleMaxPasses ? string.Format(ic, ", released by the bound of {0} trail passes", RunSnowRules.TrailSettleMaxPasses)
+                : string.Format(ic, ", released after {0} trail passes with a snapshot (the rest off the snow map)", snapPasses);
+            return table + string.Format(ic, "; trails {0} of {1} read from the grid ({2} registered, {3} trail pass(es), {4} with a snapshot{5}); " +
+                                         "bowls {6}{7}", measured, modeled, registered, passes, snapPasses, how, bowls,
+                                         bowls > 0 ? (snap ? " (snapshot usable)" : " (no usable snapshot)") : "");
         }
 
         private bool m_ForceNextTopupLog;

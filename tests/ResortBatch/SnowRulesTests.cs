@@ -45,6 +45,62 @@ namespace ResortBatch
             MeasureRetryCases(check);
             AsyncReadbackGate(check);
             SnowSettledCases(check);   // r88
+            TrailsSettledCases(check);   // r90
+        }
+
+        // r90 (the r89 check, Part A: bridgeR85d3 loaded at 2028-01-04 04:04, out of the gun season). The log's line order, replayed:
+        //   752 Snow [guns] season OUT ... first this load          the injection's first evaluated pass (the settle clock starts)
+        //   753 Snow [idle]: no run polygons placed                  its run table is empty (refresh 1): the city's runs are trails
+        //       (TrailSnowSystem's first pass at the load: 11 models, natural snow not read yet, no snapshot)
+        //   802 Snow [measure] measure-only ... for 11 run(s)        the second pass asks the readback (refresh 2, the table still empty)
+        //   805 Snow [measure] first async readback done             a usable snapshot
+        //   812 Attractiveness [first-write] ... released after 16 tick(s) ... 0 of 0 run(s) measured ... A 85
+        //       (r88: 256 frames and two refreshes of an empty table settle; the trails still read bare: 3 of 11 open)
+        //   846 ... A 157 (11 of 11) one trail pass later
+        // Now the release waits for that trail pass.
+        private static void TrailsSettledCases(Func<bool, string, string, bool> check)
+        {
+            const string W = "snow r90 trails settled";
+            check(RunSnowRules.TrailSettleSnapPasses == 2 && RunSnowRules.TrailSettleMaxPasses == 8, W, "constants: 2 passes with a snapshot, 8 in all");
+            // the replay: (table rule, trail rule) per step of the log
+            bool tablePass1 = RunSnowRules.SnowSettled(true, 0, 0, 1, 0, 0u, false);
+            bool trailsAtLoad = RunSnowRules.TrailsSettled(11, 0, 0, 0, 0, 0, false);
+            check(!tablePass1 && !trailsAtLoad, W, "line 753: empty table after one refresh, no trail model yet: held");
+            bool trailsPass1 = RunSnowRules.TrailsSettled(11, 11, 0, 0, 1, 0, false);
+            check(!trailsPass1, W, "the trail pass at the load: 11 models, none read from the grid, no snapshot: held");
+            bool tableAt812 = RunSnowRules.SnowSettled(true, 0, 0, 2, 0, 256u, false);
+            bool trailsAt812 = RunSnowRules.TrailsSettled(11, 11, 0, 0, 1, 0, false);
+            check(tableAt812, W, "line 812: the run table alone settles (r88: 256 frames, two refreshes of the empty table) - the r89 release");
+            check(!(tableAt812 && trailsAt812), W, "line 812: with the trails it stays held (11 trails, 0 read from the grid)");
+            bool trailsPass2 = RunSnowRules.TrailsSettled(11, 11, 11, 1, 2, 0, false);
+            check(tableAt812 && trailsPass2, W, "the next trail pass reads the snapshot (11 of 11 from the grid): released on the measured trails (A 157)");
+            // nothing placed yet is never 'no trail': the registry counts them
+            check(!RunSnowRules.TrailsSettled(11, 0, 0, 5, 7, 0, true), W, "11 registered, 0 models: held even with a snapshot");
+            check(RunSnowRules.TrailsSettled(0, 0, 0, 0, 0, 0, false), W, "no trail and no bowl: nothing to wait for");
+            // bounds
+            check(!RunSnowRules.TrailsSettled(11, 11, 9, 1, 2, 0, true), W, "2 trails never read, one pass with a snapshot: held");
+            check(RunSnowRules.TrailsSettled(11, 11, 9, 2, 3, 0, true), W, "2 trails off the snow map: released after 2 passes with a snapshot");
+            check(!RunSnowRules.TrailsSettled(11, 11, 0, 0, 7, 0, false), W, "no snapshot after 7 trail passes: held");
+            check(RunSnowRules.TrailsSettled(11, 11, 0, 0, 8, 0, false), W, "no snapshot after 8 trail passes: the bound writes on the estimate");
+            check(RunSnowRules.TrailsSettled(11, 0, 0, 0, 8, 0, false), W, "the bound also covers a trail system that never builds a model");
+            // bowls read the grid on demand: a usable snapshot settles them
+            check(!RunSnowRules.TrailsSettled(0, 0, 0, 0, 1, 2, false), W, "2 bowls, no snapshot: held");
+            check(RunSnowRules.TrailsSettled(0, 0, 0, 0, 1, 2, true), W, "2 bowls, a usable snapshot: settled");
+            check(!RunSnowRules.TrailsSettled(11, 11, 11, 1, 2, 2, false), W, "trails read, bowls without a snapshot: held");
+            // the source: the getter and the first-write line go through the rule and name the trails
+            string inj = Path.Combine("mod", "SkiResortMod", "Systems", "SkiSnowInjectionSystem.cs");
+            string ts = Path.Combine("mod", "SkiResortMod", "Systems", "TrailSnowSystem.cs");
+            string at = Path.Combine("mod", "SkiResortMod", "Systems", "SkiResortAttractivenessSystem.cs");
+            if (!File.Exists(inj) || !File.Exists(ts) || !File.Exists(at))
+            {
+                check(false, W, "source files not found from the repo root");
+                return;
+            }
+            string injText = File.ReadAllText(inj), tsText = File.ReadAllText(ts), atText = File.ReadAllText(at);
+            check(injText.Contains("RunSnowRules.TrailsSettled("), W, "SnowSettled reads RunSnowRules.TrailsSettled");
+            check(tsText.Contains("m_Trails.Trails()") && tsText.Contains("internal void SettleCounts("), W,
+                  "TrailSnowSystem.SettleCounts counts the registry (TrailSystem.Trails), not only its models");
+            check(atText.Contains("m_Injection.SettleText()"), W, "the first-write line names the trails (SettleText)");
         }
 
         // r88 (the r87 / r80 01-04 loads): an empty run table is no longer "every entry Measured". The first evaluated pass of a load
