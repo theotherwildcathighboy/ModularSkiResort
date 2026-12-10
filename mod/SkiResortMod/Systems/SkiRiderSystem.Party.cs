@@ -58,8 +58,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Classifies the group in m_GroupMembers (GroupMembersOf first) for the intercept at <paramref name="lodge"/>: the first
-        /// reason of SkiPartyRules.FirstReason, None when every member could be taken. On None, <paramref name="deadline"/> is the earliest
-        /// member DayDeadline, <paramref name="walk"/> the longest member walk to the lift's load point and <paramref name="lift"/> the lift.</summary>
+        /// reason of SkiPartyRules.FirstReason, None when every member could be taken. A member counts as claimed when its ski-day Leisure
+        /// aims at the lodge, or (r69) when it is a sightseeing tourist the outing scan would take (option on, outing on its way to the lodge
+        /// in the snapshot, price paid); those members go into m_GroupOuting. On None, <paramref name="deadline"/> is the earliest member
+        /// deadline (DayDeadline, or an outing's stay: OutingDeadline), <paramref name="walk"/> the longest member walk to the lift's load
+        /// point and <paramref name="lift"/> the lift.</summary>
         private PartySkip ClassifyGroup(Entity leader, Entity lodge, uint now, out uint deadline, out uint walk, out Entity lift)
         {
             deadline = 0u;
@@ -69,6 +72,7 @@ namespace SkiResortMod.Systems
             bool pet = false, unclaimed = false, reach = false, other = m_GroupMembers.Count < 2;
             float farthest = 0f;
             bool anyDeadline = false;
+            m_GroupOuting.Clear();   // r69: the members taken as sightseeing tourists (TakeParty reads it)
             float3 lodgePos = Live(lodge) && em.HasComponent<Transform>(lodge) ? em.GetComponentData<Transform>(lodge).m_Position : default;
             if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
                 other = true;
@@ -90,8 +94,12 @@ namespace SkiResortMod.Systems
                 if (em.HasComponent<TripSource>(m))
                     other = true;
                 Entity citizen = em.GetComponentData<Game.Creatures.Resident>(m).m_Citizen;
-                if (citizen == Entity.Null || !m_Claimed.IsCreated || !m_Claimed.Contains(citizen) || !em.TryGetComponent(citizen, out Leisure leisure) ||
-                    leisure.m_TargetAgent != lodge)
+                // a claimed ski day (its Leisure at this lodge), else (r69, the option on) a sightseeing tourist whose outing heads here
+                bool claimedHere = citizen != Entity.Null && m_Claimed.IsCreated && m_Claimed.Contains(citizen) &&
+                                   em.TryGetComponent(citizen, out Leisure leisure) && leisure.m_TargetAgent == lodge;
+                bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge) &&
+                                  !OutingTurnedAway(citizen, lodge);   // T258: a party the price turns away rides no lift
+                if (!claimedHere && !outingHere)
                 {
                     unclaimed = true;
                     continue;
@@ -109,7 +117,14 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 farthest = math.max(farthest, d);
-                uint dl = DayDeadline(leisure.m_LastPossibleFrame);
+                uint dl;
+                if (claimedHere)
+                    dl = DayDeadline(em.GetComponentData<Leisure>(citizen).m_LastPossibleFrame);
+                else
+                {
+                    dl = OutingDeadline(citizen, lodge);
+                    m_GroupOuting.Add(m);
+                }
                 if (!anyDeadline || SkiLiftDayRules.AtOrAfter(deadline, dl))
                     deadline = dl;
                 anyDeadline = true;
@@ -154,7 +169,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>The intercept met <paramref name="creature"/> walking in a group toward <paramref name="lodge"/>: the group is looked at
         /// once per pass (by its leader), classified and counted. A group with no reason to walk on (PartySkip.None) is taken as a party
-        /// (TakeParty) while the pass has room for all its members; any other walks on as vanilla does.</summary>
+        /// (TakeParty) while the pass has room for all its members; any other walks on as vanilla does. Two callers: the claimed ski days'
+        /// intercept and (r69) the outing scan (SkiRiderSystem.Outings.cs), which counts a group that walks on as "group could not ride".
+        /// A member may be a claimed ski day or, with the option on, a sightseeing tourist whose outing heads to this lodge and whose party
+        /// the ticket price does not turn away (ClassifyGroup); each member keeps its own kind (Rider.Outing), the party the earliest
+        /// deadline.</summary>
         private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken)
         {
             EntityManager em = EntityManager;
@@ -309,6 +328,7 @@ namespace SkiResortMod.Systems
                 return false;
             }
             Party p = NewParty(HouseholdOf(leader), lodge, deadline, leader.Index);
+            bool outingParty = false;
             foreach (Entity m in m_GroupMembers)
             {
                 if (!CanSeat(m))
@@ -320,12 +340,16 @@ namespace SkiResortMod.Systems
                 {
                     Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
                     ReadyAt = now + walk,
+                    Outing = m_GroupOuting.Contains(m),   // r69
                 };
                 Board(r, a.Entity, float3.zero, ActivityType.Standing);
                 Hide(r);
                 PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // r18: side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
+                if (r.Outing)
+                    NoteOutingTaken(r.Citizen, !outingParty);   // r69: one party counted once
+                outingParty |= r.Outing;
                 NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);   // r62
                 m_PartyMembersTaken++;
                 taken++;

@@ -81,6 +81,7 @@ namespace SkiResortMod.Systems
             m_Downloaded = 0;
             m_Intercepted =m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
+            ForgetOutings();   // r69
             m_LineBacklog = false;
             m_BacklogPasses = 0;
             m_ReleaseBudget = m_VisBudget = int.MaxValue;
@@ -580,7 +581,10 @@ namespace SkiResortMod.Systems
             {
                 m_LastDayLog = now;
                 PruneOnCarrier();
-                Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody, {m_OnCarrier.Count} skiing; this load {m_Intercepted} taken in, " +
+                int outingNow = CountOuting();
+                Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody ({CountDay() - outingNow} on a ski day, {outingNow} on a sightseeing outing), " +
+                             $"{m_OnCarrier.Count} skiing ({OutingSkiing()} on an outing); this load {m_Intercepted} taken in " +
+                             $"({m_Intercepted - m_OutingIntercepted} on a ski day, {m_OutingIntercepted} on a sightseeing outing; {m_OutingReleased} outing skiers released), " +
                              $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
                              $"({m_SkiHome} at a run's end, {m_VisitsEnded} visits ended at the deadline), {m_Rerouted} rerouted, " +
                              $"{m_LateRideRefused} sent home from a line whose ride would end past closing + grace, {m_OffAtBase} off at the base (coming down); latest deadline " +
@@ -1010,7 +1014,11 @@ namespace SkiResortMod.Systems
 
         private void Intercept()
         {
-            if (m_SkiDays == null || m_BaseLoop.Count == 0 || m_Time == null)
+            if (m_Time == null)
+                return;
+            uint now = m_Simulation.frameIndex;
+            OutingTick(now);   // r69: the outing day measure rolls and the release watch runs at any hour (SkiRiderSystem.Outings.cs)
+            if (m_SkiDays == null || m_BaseLoop.Count == 0)
                 return;
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
             bool hours = hour >= SkiDayRules.ClaimStartHour && hour < SkiDayRules.NightCloseHour;
@@ -1018,95 +1026,137 @@ namespace SkiResortMod.Systems
                 return;
             if (!m_Claimed.IsCreated)
                 m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
-            if (m_SkiDays.CopyClaimedCitizens(m_Claimed) == 0)
+            bool claims = m_SkiDays.CopyClaimedCitizens(m_Claimed) > 0;
+            bool outings = OutingScanDue();   // r69: any sightseeing outing on its way to one of our lodges (a cheap query check)
+            if (!claims && !outings)
                 return;
             EntityManager em = EntityManager;
-            uint now = m_Simulation.frameIndex;
             m_LodgeLift.Clear();
+            m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)
+            m_OutingPriceMemo.Clear();
             BeginEntryPass();   // r62
             m_GroupPass.Clear();
+            m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;   // r69: read once per pass (ClassifyGroup's outing members)
             int taken = 0;
-            using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
+            if (claims)
             {
-                foreach (Entity citizen in citizens)
+                using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
                 {
-                    if (taken >= InterceptCap)
-                        break;
-                    if (!em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct) || !em.TryGetComponent(citizen, out Leisure leisure))
-                        continue;
-                    Entity creature = ct.m_CurrentTransport;
-                    if (!Live(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) || !em.HasComponent<HumanCurrentLane>(creature) ||
-                        em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
-                        !em.TryGetComponent(creature, out Target target) || m_Riders.ContainsKey(creature))
-                        continue;
-                    if (m_GroupGuard && InWalkingGroup(em, creature))
+                    foreach (Entity citizen in citizens)
                     {
-                        // T335: a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
-                        // lodge as vanilla does (custody never holds a group member, SkiRiderSystem.Group.cs)
-                        InterceptGroup(creature, target.m_Target, now, ref taken);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
-                        continue;
+                        if (taken >= InterceptCap)
+                            break;
+                        if (!em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct) || !em.TryGetComponent(citizen, out Leisure leisure))
+                            continue;
+                        Entity creature = ct.m_CurrentTransport;
+                        if (!Live(creature) || !em.HasComponent<Game.Creatures.Resident>(creature) || !em.HasComponent<HumanCurrentLane>(creature) ||
+                            em.HasComponent<CurrentVehicle>(creature) || em.HasComponent<Unspawned>(creature) || em.HasComponent<Temp>(creature) ||
+                            !em.TryGetComponent(creature, out Target target) || m_Riders.ContainsKey(creature))
+                            continue;
+                        if (m_GroupGuard && InWalkingGroup(em, creature))
+                        {
+                            // T335: a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
+                            // lodge as vanilla does (custody never holds a group member, SkiRiderSystem.Group.cs)
+                            InterceptGroup(creature, target.m_Target, now, ref taken);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
+                            continue;
+                        }
+                        Entity lodge = target.m_Target;
+                        if (lodge == Entity.Null || lodge != leisure.m_TargetAgent || !Live(lodge) || !em.HasComponent<Transform>(lodge))
+                            continue;
+                        float3 at = em.GetComponentData<Transform>(creature).m_Position;
+                        float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
+                        float toLodge = math.distance(at.xz, lodgePos.xz);
+                        if (toLodge > SkiLiftDayRules.InterceptRadiusM)
+                            continue;
+                        if (TakeSolo(creature, citizen, lodge, at, toLodge, DayDeadline(leisure.m_LastPossibleFrame), false, now) == OutingSkip.None)
+                            taken++;
                     }
-                    Entity lodge = target.m_Target;
-                    if (lodge == Entity.Null || lodge != leisure.m_TargetAgent || !Live(lodge) || !em.HasComponent<Transform>(lodge))
-                        continue;
-                    float3 at = em.GetComponentData<Transform>(creature).m_Position;
-                    float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
-                    float toLodge = math.distance(at.xz, lodgePos.xz);
-                    if (toLodge > SkiLiftDayRules.InterceptRadiusM)
-                        continue;
-                    if (!m_LodgeLift.TryGetValue(lodge, out Entity nearest))
-                        m_LodgeLift[lodge] = nearest = NearestOpenLift(lodge, Entity.Null);
-                    uint deadline = DayDeadline(leisure.m_LastPossibleFrame);
-                    if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
-                        continue;
-                    // r62: the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
-                    Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
-                    // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride
-                    // ending within deadline + grace; vanilla keeps the visit). r62: a farther entry lift that fails it falls back to the nearest.
-                    uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
-                    if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
-                    {
-                        lift = nearest;
-                        walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
-                    }
-                    if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
-                        continue;
-                    Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
-                    if (a == null || !CanSeat(creature))
-                        continue;
-                    var r = new Rider
-                    {
-                        Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true,
-                        Deadline = deadline,
-                        ReadyAt = now + walk,
-                    };
-                    if (!m_GroupGuard && InWalkingGroup(em, creature))
-                        LogGroupIntercept(creature, a.Entity);
-                    Board(r, a.Entity, float3.zero, ActivityType.Standing);
-                    Hide(r);
-                    PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // r18: the visible part of the walk (SkiRiderSystem.BootWalk.cs)
-                    m_DirtyLines.Add(lift);
-                    m_Intercepted++;
-                    NoteEntry(lift, nearest);   // r62
-                    CensusSolo(creature);
-                    taken++;
                 }
+                if (taken > 0 && m_Intercepted == taken)
+                    Mod.Log.Info($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass) at frame {now}");
             }
-            if (taken > 0 && m_Intercepted == taken)
-                Mod.Log.Info($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass) at frame {now}");
+            if (outings)
+                OutingScan(now, ref taken);   // r69: sightseeing tourists at their lodge door (SkiRiderSystem.Outings.cs)
+        }
+
+        /// <summary>The solo intercept of a walker <paramref name="toLodge"/> meters from its lodge (inside InterceptRadiusM): to the lodge's
+        /// entry lift's line as a day rider with <paramref name="deadline"/>, hidden while it walks there. A claimed ski day and (r69) a
+        /// sightseeing tourist (<paramref name="outing"/>) take the same way. OutingSkip.None = taken; else the reason it walks on.</summary>
+        private OutingSkip TakeSolo(Entity creature, Entity citizen, Entity lodge, float3 at, float toLodge, uint deadline, bool outing, uint now)
+        {
+            EntityManager em = EntityManager;
+            if (!m_LodgeLift.TryGetValue(lodge, out Entity nearest))
+                m_LodgeLift[lodge] = nearest = NearestOpenLift(lodge, Entity.Null);
+            if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
+                return SkiOutingRules.SoloSkip(true, nearest != Entity.Null, false, true, false);
+            // r62: the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
+            Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
+            // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride
+            // ending within deadline + grace; vanilla keeps the visit). r62: a farther entry lift that fails it falls back to the nearest.
+            uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
+            if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
+            {
+                lift = nearest;
+                walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
+            }
+            if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
+                return SkiOutingRules.SoloSkip(true, true, true, false, false);
+            Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
+            if (a == null || !CanSeat(creature))
+                return SkiOutingRules.SoloSkip(true, true, true, true, false);
+            var r = new Rider
+            {
+                Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true,
+                Deadline = deadline,
+                ReadyAt = now + walk,
+                Outing = outing,
+            };
+            if (!m_GroupGuard && InWalkingGroup(em, creature))
+                LogGroupIntercept(creature, a.Entity);
+            Board(r, a.Entity, float3.zero, ActivityType.Standing);
+            Hide(r);
+            PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // r18: the visible part of the walk (SkiRiderSystem.BootWalk.cs)
+            m_DirtyLines.Add(lift);
+            m_Intercepted++;
+            if (outing)
+                NoteOutingTaken(citizen, false);   // r69
+            NoteEntry(lift, nearest);   // r62
+            CensusSolo(creature);
+            return OutingSkip.None;
         }
 
         /// <summary>Adoption at load (L1's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline is
-        /// the Leisure's; a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's
-        /// first scan after the load takes these riders as its baseline, so nobody pays twice).</summary>
+        /// the Leisure's; else (r69) one whose outing meeting still heads to its lodge is an outing skier again (AdoptsOuting, a fresh
+        /// stay); a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's first scan
+        /// after the load takes these riders as its baseline, so nobody pays twice).</summary>
         private void AdoptDay(Rider r)
         {
             EntityManager em = EntityManager;
-            if (r.Citizen == Entity.Null || !em.Exists(r.Citizen) || !em.TryGetComponent(r.Citizen, out Leisure l) || r.Lodge == Entity.Null ||
-                l.m_TargetAgent != r.Lodge)
+            if (r.Citizen == Entity.Null || !em.Exists(r.Citizen) || r.Lodge == Entity.Null)
+                return;
+            if (em.TryGetComponent(r.Citizen, out Leisure l) && l.m_TargetAgent == r.Lodge)
+            {
+                r.Day = true;
+                r.Deadline = DayDeadline(l.m_LastPossibleFrame);
+                return;
+            }
+            // r69: a sightseeing tourist whose outing still heads to its lodge (nothing saved: the meeting tells), a fresh stay from now
+            // that never passes the area's closing (SkiOutingRules.Deadline)
+            if (!AdoptsOuting(r.Citizen, r.Lodge))
                 return;
             r.Day = true;
-            r.Deadline = DayDeadline(l.m_LastPossibleFrame);
+            r.Outing = true;
+            r.Deadline = OutingDeadline(r.Citizen, r.Lodge);
+            NoteOutingAdopted();
+        }
+
+        /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and (r69) outing.</summary>
+        private static void TakeDayNote(Rider r, CarrierDay d)
+        {
+            r.Day = true;
+            r.Lodge = d.Lodge;
+            r.Deadline = d.Deadline;
+            r.Outing = d.Outing;
         }
 
         /// <summary>SkiLiftDayRules.DayDeadline at the current frame: the Leisure deadline, never past today's 21:00 closing.</summary>
@@ -1217,7 +1267,7 @@ namespace SkiResortMod.Systems
             $"\"closeApplied\":{m_CloseApplied},\"openApplied\":{m_OpenApplied}," +
             $"\"dayRiders\":{CountDay()},\"skiLaps\":{m_SkiLaps},\"skiing\":{m_OnCarrier.Count},\"skiHome\":{m_SkiHome},\"groupSkipped\":{m_GroupSkipped}," +
             $"\"groupReleased\":{m_GroupReleased},\"disembarkHealed\":{m_DisembarkHealed},\"custodyBreaches\":{m_AssertBreaches}," +
-            BootWalkJson() + CensusJson() + PartyJson() + LunchJson();
+            BootWalkJson() + CensusJson() + PartyJson() + LunchJson() + OutingJson();
 
         private int CountDay()
         {

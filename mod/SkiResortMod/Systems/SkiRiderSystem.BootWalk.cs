@@ -172,9 +172,7 @@ namespace SkiResortMod.Systems
             if (a == null)
                 return false;
             Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
-            r.Day = true;
-            r.Lodge = d.Lodge;
-            r.Deadline = d.Deadline;
+            TakeDayNote(r, d);
             m_OnCarrier.Remove(creature);
             r.Leaving = true;
             r.ReadyAt = now + hidden;
@@ -257,7 +255,7 @@ namespace SkiResortMod.Systems
                 return false;
             var day = new CarrierDay
             {
-                Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Walk = true, NoLunchAsk = r.WalkNoLunchAsk,
+                Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing, Walk = true, NoLunchAsk = r.WalkNoLunchAsk,
             };
             Entity body = r.Body;
             if (!start(body, r.WalkLodge, r.Host, false, r.WalkLane, r.ReadyAt, r.WalkLatest))
@@ -291,7 +289,7 @@ namespace SkiResortMod.Systems
                 return false;
             var day = new CarrierDay
             {
-                Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Walk = true, Home = true,
+                Base = r.Host, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing, Walk = true, Home = true,
             };
             Entity body = r.Body, host = r.Host;
             float lane = BootWalkRules.LaneOf(PartyIndexOf(body), math.hash(new int2(body.Index, body.Version)));
@@ -350,11 +348,7 @@ namespace SkiResortMod.Systems
             m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, Live(baseStation) ? baseStation : lodge, CustodyState.SkiCarrier);
             if (noted && d.Day)
-            {
-                r.Day = true;
-                r.Lodge = d.Lodge;
-                r.Deadline = d.Deadline;
-            }
+                TakeDayNote(r, d);
             else
             {
                 r.Lodge = lodge;

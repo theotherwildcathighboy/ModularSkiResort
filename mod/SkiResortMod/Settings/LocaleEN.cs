@@ -214,6 +214,15 @@ namespace SkiResortMod.Settings
                     "Residents decide on a ski day mostly in the early morning, as at a real ski area. Fewer decide after late morning. " +
                     "The number of skiers a day stays about the same."
                 },
+                {
+                    m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SightseeingSki)),
+                    "Sightseeing tourists ski"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SightseeingSki)),
+                    "Tourists on a sightseeing trip to a lodge go skiing when they arrive during lift hours. They ride the lifts for a few hours, " +
+                    "then return to the lodge and continue their trip. Off: they only visit the lodge."
+                },
 
                 // --- Balance and Snow, continued ---
 

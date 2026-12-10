@@ -662,6 +662,40 @@ namespace SkiResortMod.Systems
             return slot;
         }
 
+        /// <summary>The season key the ticket job rolls the destination pass with (TicketJob.SeasonKey).</summary>
+        private int JobSeasonKeyNow() =>
+            SkiMoneyRules.SeasonKeyOfDate(m_TimeSystem.year, m_TimeSystem.normalizedDate, SkiClimateCalendar.SeasonFirstMonth(m_ClimateSystem, m_PrefabSystem));
+
+        /// <summary>The day key the ticket job rolls with (TicketJob.LessonDay: the lessons and T258's party price roll).</summary>
+        private int JobDayKeyNow() => SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
+
+        /// <summary>The area's ticket gate now: the hub's rule (SkiResortStatsSystem, the `live.TicketGate` line) at the area's own ticket
+        /// (T284). known = a score present AND not in the first-write hold; the efficiency is the result's while a score is present (held
+        /// or not), 1 without one. The gate watch and r69's OutingWalksAway.</summary>
+        private SkiMoneyRules.TicketGate AreaGateNow(Entity sign, int ticket, out float efficiency, out bool known, out int runs)
+        {
+            bool has = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView view);
+            known = has && !view.WriteHeld;
+            efficiency = has ? (float)view.Result.Efficiency : 1f;
+            runs = known ? view.Result.RunsCounted : 0;
+            return SkiMoneyRules.TicketGateOf(ticket, efficiency, known, runs);
+        }
+
+        /// <summary>r69 (L4): T258's gate decision for a sightseeing party BEFORE it is taken to ski at a lodge of <paramref name="sign"/>'s
+        /// area: true = it walks away at the price (it rides no lift; vanilla's visit goes on, and the gate turns it away again when it walks
+        /// in). The ticket job's inputs and rule (TicketJob: the gate open, the destination pass roll, PartyWalksAway on the area's ticket and
+        /// price tolerance, the job's season and day keys), through SkiOutingRules.TurnedAwayByPrice. Main thread.</summary>
+        internal bool OutingWalksAway(Entity sign, Entity household)
+        {
+            if (sign == Entity.Null || household == Entity.Null || m_TimeSystem == null || m_Attractiveness == null)
+                return false;
+            AreaPrice ap = AreaPriceOf(sign);
+            bool open = AreaGateNow(sign, ap.R.Ticket, out _, out _, out _) == SkiMoneyRules.TicketGate.Open;
+            bool onDest = ap.DestFee > 0 && SkiPassRules.OnDestPass(household.Index, household.Version, JobSeasonKeyNow(), DestShareAt(sign, ap));
+            int tolerance = m_SkiDay != null ? m_SkiDay.PriceToleranceOf(sign) : 0;
+            return SkiOutingRules.TurnedAwayByPrice(open, onDest, ap.R.Ticket, tolerance, household.Index, household.Version, JobDayKeyNow());
+        }
+
         private void ScheduleJob()
         {
             int requests = m_Requests.Length, slots = m_Slots.Length;
@@ -675,7 +709,7 @@ namespace SkiResortMod.Systems
             m_PassWrites.Clear();   // the previous job's rows were applied (or dropped) in ApplyResults
             // The fee queue and its dependency, as ResidentAISystem.cs:265 / :277 / :285 (ServiceFeeSystem.cs:443-452).
             NativeQueue<ServiceFeeSystem.FeeEvent> feeQueue = m_ServiceFeeSystem.GetFeeQueue(out JobHandle feeDeps);
-            int seasonKey = SkiMoneyRules.SeasonKeyOfDate(m_TimeSystem.year, m_TimeSystem.normalizedDate, SkiClimateCalendar.SeasonFirstMonth(m_ClimateSystem, m_PrefabSystem));
+            int seasonKey = JobSeasonKeyNow();
             m_JobSeasonKey = seasonKey;   // S2: the season the job's lessons count in (ApplyAbility)
             var job = new TicketJob
             {
@@ -690,7 +724,7 @@ namespace SkiResortMod.Systems
                 SeasonKey = seasonKey,
                 PassShare = PassShare,
                 LessonShare = LessonShare,
-                LessonDay = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear),
+                LessonDay = JobDayKeyNow(),
                 FeeQueue = feeQueue,
                 City = m_CitySystem.City,
                 Results = m_Results.AsArray(),
@@ -1057,14 +1091,9 @@ namespace SkiResortMod.Systems
                 m_WatchSeen.Add(sign);
                 // known = a score present AND not in the first-write hold. The efficiency is the result's while a score is present (held or not),
                 // 1 without one.
-                bool has = m_Attractiveness.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView view);
-                bool known = has && !view.WriteHeld;
-                float efficiency = has ? (float)view.Result.Efficiency : 1f;
-                int runs = known ? view.Result.RunsCounted : 0;
+                SkiMoneyRules.TicketGate gate = AreaGateNow(sign, AreaPriceOf(sign).R.Ticket, out float efficiency, out bool known, out int runs);
                 // The lift-charge operating count is printed in the line's body only (no longer a gate input).
                 int operating = m_LiftCharge.TryGetResort(sign, out SkiLiftChargeSystem.ResortLiftCharge rc) ? rc.Operating : 0;
-                // = the hub's rule (SkiResortStatsSystem, the `live.TicketGate` line), at the area's own ticket (T284)
-                SkiMoneyRules.TicketGate gate = SkiMoneyRules.TicketGateOf(AreaPriceOf(sign).R.Ticket, efficiency, known, runs);
                 if (m_WatchGate.TryGetValue(sign, out SkiMoneyRules.TicketGate old) && old == gate)
                     continue;   // a new sign falls through: its first line
                 m_WatchGate[sign] = gate;

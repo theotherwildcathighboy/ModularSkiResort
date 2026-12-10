@@ -375,6 +375,26 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>r69: whether the area of <paramref name="lodge"/> had its night run open at its last pass (its lifts close at 21:00, else
+        /// 16:30): SkiRiderSystem's outing stay never passes it. False for a lodge in no armed area. Main thread; completes the pass first
+        /// (as CopyClaimedCitizens).</summary>
+        internal bool TryLodgeNightRun(Entity lodge, out bool nightRunOpen)
+        {
+            nightRunOpen = false;
+            Entity sign = SignOfLodge(lodge);
+            return sign != Entity.Null && TryNightRunOpen(sign, out nightRunOpen);
+        }
+
+        /// <summary>r69: the sign of the area <paramref name="lodge"/> belongs to (Null for none or an unarmed system). Main thread; completes
+        /// the pass first (as CopyClaimedCitizens).</summary>
+        internal Entity SignOfLodge(Entity lodge)
+        {
+            if (!IsArmed || lodge == Entity.Null || !m_Areas.IsCreated || !m_Lodges.IsCreated || !m_LodgeIndex.IsCreated || !m_AreaOfSign.IsCreated)
+                return Entity.Null;
+            m_PassHandle.Complete();
+            return SignOfTarget(lodge);
+        }
+
         /// <summary>The last pass's view of the sign. Main thread, no job sync. Returns false for an unarmed or unknown sign.</summary>
         internal bool TryGetArea(Entity sign, out SkiDayAreaView view)
         {

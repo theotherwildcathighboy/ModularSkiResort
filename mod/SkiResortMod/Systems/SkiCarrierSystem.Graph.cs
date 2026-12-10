@@ -483,6 +483,11 @@ namespace SkiResortMod.Systems
             Entity citizen = CitizenOf(creature);
             bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
             uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
+            if (m_Riders.OutingSkierDeadline(creature, out uint outingDeadline))
+            {
+                hasDeadline = true;   // r69: a sightseeing tourist skis to its stay (its day note), not to its Leisure
+                deadline = outingDeadline;
+            }
             uint now = m_Simulation.frameIndex;
             for (int a = 0; a < m_GraphLiftTop.Count; a++)
             {
@@ -647,6 +652,11 @@ namespace SkiResortMod.Systems
             Entity citizen = CitizenOf(c.Body);
             bool hasDeadline = citizen != Entity.Null && EntityManager.HasComponent<Leisure>(citizen);
             uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
+            if (m_Riders.OutingSkierDeadline(c.Body, out uint outingDeadline))
+            {
+                hasDeadline = true;   // r69: a sightseeing tourist skis to its stay (its day note), not to its Leisure
+                deadline = outingDeadline;
+            }
             uint now = m_Simulation.frameIndex;
             bool patrolLap = PatrolAtEnd(c.Body, c.Run, bottom, accepts);   // 1.1 T319: the trail is swept; a lap only to an unswept trail
             BottomChoice choice = (m_DevEndless || patrolLap) && accepts

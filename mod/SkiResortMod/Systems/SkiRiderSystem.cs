@@ -140,6 +140,10 @@ namespace SkiResortMod.Systems
             // On the line anchor it is in line once ReadyAt has passed (before: walking or skiing down, hidden); Leaving = on its way back
             // to the lodge, hidden, released there at ReadyAt. Deadline = its Leisure's last frame (the area's closing).
             public bool Day, Leaving;
+            // (r69) Outing: a day rider that is a tourist on a vanilla sightseeing outing to its lodge (SkiRiderSystem.Outings.cs,
+            // SkiOutingRules), not a claimed ski day: its deadline is its stay (never past the closing), its release never ends a Leisure
+            // (the meeting finishes when it walks into the lodge), no lunch. Memory only: AdoptDay reads it back from the meeting.
+            public bool Outing;
             public bool Patrol;       // (r20) a sweep patroller in custody: it boards ahead of the line (BoardFrom). Memory only
             public uint ReadyAt, Deadline;
             public uint BoardedAt;    // (T-L2) the frame it boarded its current lift carrier, 0 = unknown (adopted, or not on a carrier)
@@ -1389,8 +1393,11 @@ namespace SkiResortMod.Systems
             }
             float3 fwd = math.forward(world.m_Rotation);
             world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
+            if (r.Day && r.Outing)
+                NoteOutingRelease(r, spotHost);   // r69: counted and watched until its meeting finishes (SkiRiderSystem.Outings.cs)
             long x0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            if (ReleaseWrites(em, c, world, r.Lodge, endVisit, m_ResetPathOnRelease))
+            // r69: an outing's release never ends a Leisure (SkiOutingRules.EndsLeisure): the meeting ends when it walks into its lodge
+            if (ReleaseWrites(em, c, world, r.Lodge, SkiOutingRules.EndsLeisure(endVisit, r.Outing), m_ResetPathOnRelease))
                 m_VisitsEnded++;
             if (m_ResetPathOnRelease)
                 m_PathResets++;

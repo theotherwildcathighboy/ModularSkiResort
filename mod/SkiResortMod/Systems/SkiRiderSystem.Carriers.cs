@@ -10,6 +10,7 @@
 // load a skier on a run is adopted by AdoptDay (its Leisure aims at its lodge) when it comes back into a line.
 
 using System.Collections.Generic;
+using Colossal.Entities;
 using Game.Common;
 using Game.Creatures;
 using Game.Prefabs;
@@ -26,6 +27,7 @@ namespace SkiResortMod.Systems
             public Entity Base, Lodge, Citizen;
             public uint Deadline;
             public bool Day;
+            public bool Outing;   // (r69) a day rider on a sightseeing outing (Rider.Outing)
             public bool Walk, Home, NoLunchAsk;   // (r18) on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
         }
 
@@ -33,11 +35,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>A rider just handed to a ski carrier at the top of the lift at <paramref name="baseStation"/>.</summary>
         private void NoteOnCarrier(Rider r, Entity baseStation) =>
-            m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day };
+            m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing };
 
         /// <summary>A skier the carrier system adopted from a save (critic item 3): m_OnCarrier is memory only, so its day is read back as
-        /// AdoptDay reads a line rider's (its Leisure aims at the lodge its creature targets). No day: nothing noted (it is no day rider).
-        /// The lift it came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
+        /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's deadline),
+        /// else (r69) a sightseeing tourist when its outing meeting still heads to that lodge (Outing, a fresh stay from now, never past the
+        /// closing: OutingDeadline; counted as adopted in the day's outing line). Neither: nothing noted (it is no day rider). The lift it
+        /// came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
         internal void NoteAdoptedSkier(Entity creature)
         {
             EntityManager em = EntityManager;
@@ -46,14 +50,18 @@ namespace SkiResortMod.Systems
                 return;
             Entity citizen = em.GetComponentData<Game.Creatures.Resident>(creature).m_Citizen;
             Entity lodge = em.GetComponentData<Target>(creature).m_Target;
-            if (citizen == Entity.Null || lodge == Entity.Null || !em.Exists(citizen) || !em.HasComponent<Game.Citizens.Leisure>(citizen))
+            if (citizen == Entity.Null || lodge == Entity.Null || !em.Exists(citizen))
                 return;
-            Game.Citizens.Leisure l = em.GetComponentData<Game.Citizens.Leisure>(citizen);
-            if (l.m_TargetAgent != lodge)
+            bool leisureAtLodge = em.TryGetComponent(citizen, out Game.Citizens.Leisure l) && l.m_TargetAgent == lodge;
+            bool outing = !leisureAtLodge && AdoptsOuting(citizen, lodge);   // r69: a sightseeing tourist on a run at the load
+            if (!leisureAtLodge && !outing)
                 return;
+            if (outing)
+                NoteOutingAdopted();
             m_OnCarrier[creature] = new CarrierDay
             {
-                Base = Entity.Null, Lodge = lodge, Citizen = citizen, Deadline = DayDeadline(l.m_LastPossibleFrame), Day = true,
+                Base = Entity.Null, Lodge = lodge, Citizen = citizen, Day = true, Outing = outing,
+                Deadline = outing ? OutingDeadline(citizen, lodge) : DayDeadline(l.m_LastPossibleFrame),
             };
             m_AdoptedSkiers.Add(creature);   // T335 step 5: it joins its household's party when it comes back into a line
             NoteLoadSkier(creature);         // T350: and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
@@ -111,11 +119,7 @@ namespace SkiResortMod.Systems
             Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
             // The day comes back (DECISIONS 722): from the note made at the top, else as at a load (the Leisure aims at the lodge).
             if (m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day)
-            {
-                r.Day = true;
-                r.Lodge = d.Lodge;
-                r.Deadline = d.Deadline;
-            }
+                TakeDayNote(r, d);
             else
                 AdoptDay(r);
             m_OnCarrier.Remove(creature);
@@ -142,11 +146,7 @@ namespace SkiResortMod.Systems
             m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, host, CustodyState.SkiCarrier);
             if (day)
-            {
-                r.Day = true;
-                r.Lodge = d.Lodge;
-                r.Deadline = d.Deadline;
-            }
+                TakeDayNote(r, d);
             bool endVisit = day && SkiLiftDayRules.AtOrAfter(m_Simulation.frameIndex, d.Deadline);
             ReleaseRider(r, null, endVisit: endVisit);
             if (day)
