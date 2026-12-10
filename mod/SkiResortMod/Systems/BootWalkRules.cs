@@ -22,9 +22,17 @@
 // and lane are StartGapS apart (StartDelayFrames: a later walker waits at the door, StartS below 0) and the lane grows over
 // LaneTaperInM, so a party fans out side by side at once. The carries turn the top sheet outward (the base is fixed black). HomeExit names
 // a day rider's exit path (the home walk's counters).
-// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15).
+// r81 (the r80 check: one route build cost 3.5-5 ms, a Blocked pair 8.4-10.0 ms, the first of the process 12.14 ms, on the main thread):
+// PlanRoute takes a LegMemo. Every leg verdict of one build is kept by its exact end points, so a leg the search meets again (start ->
+// corner i for every j of the corner pairs, corner j -> end for every i, the same legs in the crossing search's corner sub-routes) is
+// computed once, and the pair loops test the kept end legs before the middle leg. The memo also holds a step budget: past it a leg is not
+// computed, the plan of that step is thrown away (LegMemo.OutOfBudget), and the next step plans again from the start with every verdict
+// kept, so a long search spreads over frames and ends with the same route as one uninterrupted plan (BW81 tests). Each step computes at
+// least one leg, so the search always ends.
+// Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15), R81Tests (BW81-*).
 
 using System;
+using System.Collections.Generic;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
@@ -97,6 +105,119 @@ namespace SkiResortMod.Systems
         {
             A = a;
             B = b;
+        }
+    }
+
+    /// <summary>r81: the leg verdicts of one route build (BootWalkRules.PlanRoute with a memo), kept by the leg's exact end points and
+    /// whether the road rule applies, and the step budget that spreads a long search over frames. The obstacles, roads and the leg test
+    /// must stay the same for the life of the memo (one lodge / base pair, one collection): Clear before the next build. Main thread and
+    /// host only.</summary>
+    public sealed class LegMemo
+    {
+        private readonly Dictionary<LegKey, bool> m_Known = new Dictionary<LegKey, bool>(1024);
+        private int m_StepLeft;
+        private long m_StepEnd;
+        private int m_StepComputed;
+
+        /// <summary>False: count only, keep nothing (the host's measure of the search without the memo).</summary>
+        public bool Keep = true;
+
+        /// <summary>Legs computed (each a full leg test) and legs answered from the memo, over the whole build.</summary>
+        public int Computed, Hits;
+
+        /// <summary>Plan steps run (BeginStep) over the whole build.</summary>
+        public int Steps;
+
+        /// <summary>This step met its budget: at least one leg went untested, so the step's plan must be thrown away.</summary>
+        public bool OutOfBudget;
+
+        /// <summary>Legs kept now.</summary>
+        public int Count => m_Known.Count;
+
+        public void Clear()
+        {
+            m_Known.Clear();
+            Computed = Hits = Steps = 0;
+            OutOfBudget = false;
+            m_StepLeft = -1;
+            m_StepEnd = 0;
+            m_StepComputed = 0;
+        }
+
+        /// <summary>Starts a plan step: at most <paramref name="legs"/> leg tests (below 0: no count limit) and none after the
+        /// Stopwatch tick <paramref name="endTicks"/> (0: no time limit). The first leg test of a step always runs (the search ends).</summary>
+        public void BeginStep(int legs, long endTicks)
+        {
+            Steps++;
+            OutOfBudget = false;
+            m_StepLeft = legs;
+            m_StepEnd = endTicks;
+            m_StepComputed = 0;
+        }
+
+        /// <summary>The leg's kept verdict; false when it was never tested.</summary>
+        internal bool TryGet(in LegKey key, out bool clear)
+        {
+            if (Keep && m_Known.TryGetValue(key, out clear))
+            {
+                Hits++;
+                return true;
+            }
+            clear = false;
+            return false;
+        }
+
+        /// <summary>May the step test one more leg: false past the leg count or the time (sets OutOfBudget), never for the step's first.</summary>
+        internal bool MayCompute()
+        {
+            if (m_StepComputed > 0 && (m_StepLeft == 0 || (m_StepEnd != 0 && System.Diagnostics.Stopwatch.GetTimestamp() >= m_StepEnd)))
+            {
+                OutOfBudget = true;
+                return false;
+            }
+            return true;
+        }
+
+        internal void Put(in LegKey key, bool clear)
+        {
+            Computed++;
+            m_StepComputed++;
+            if (m_StepLeft > 0)
+                m_StepLeft--;
+            if (Keep)
+                m_Known[key] = clear;
+        }
+    }
+
+    /// <summary>r81: a leg by the bits of its end points (an exact match, never a near one) and whether the road rule applies.</summary>
+    internal readonly struct LegKey : IEquatable<LegKey>
+    {
+        private readonly int m_Ax, m_Ay, m_Bx, m_By;
+        private readonly bool m_Roads;
+
+        public LegKey(float2 a, float2 b, bool roads)
+        {
+            m_Ax = math.asint(a.x);
+            m_Ay = math.asint(a.y);
+            m_Bx = math.asint(b.x);
+            m_By = math.asint(b.y);
+            m_Roads = roads;
+        }
+
+        public bool Equals(LegKey o) => m_Ax == o.m_Ax && m_Ay == o.m_Ay && m_Bx == o.m_Bx && m_By == o.m_By && m_Roads == o.m_Roads;
+
+        public override bool Equals(object obj) => obj is LegKey o && Equals(o);
+
+        public override int GetHashCode()
+        {
+            unchecked
+            {
+                int h = m_Ax;
+                h = h * 397 ^ m_Ay;
+                h = h * 397 ^ m_Bx;
+                h = h * 397 ^ m_By;
+                return h * 2 + (m_Roads ? 1 : 0);
+            }
         }
     }
 
@@ -262,6 +383,11 @@ namespace SkiResortMod.Systems
         /// for the water surface and runs the detour search. Past the budget the ask gets no route this frame (RouteAsk.Later): the rider
         /// takes the hidden walk, as any pair without a route does, and a later ask builds it.</summary>
         public const int RouteBuildsPerFrame = 1;
+
+        /// <summary>r81 (the r80 check: one build 3.5-5 ms, a Blocked pair 8.4-10.0 ms, on one frame): route work per simulation frame (ms):
+        /// the collection and the plan steps of the build under way, all asks and the carrier system's own step together. A build that
+        /// needs more goes on in the next frames (its leg verdicts kept: LegMemo); a step always does one unit (one stage or one leg).</summary>
+        public const double RouteStepMs = 1.5;
 
         /// <summary>r78: what RouteOf does with an ask. Fresh: the kept route. Build: build it now. Stale: the kept route although its
         /// RouteKeepFrames ran out (the budget is spent; only its age is stale, the lift list is the same). Later: no route this frame.
@@ -574,13 +700,20 @@ namespace SkiResortMod.Systems
         /// the shorter route wins. <paramref name="pts"/> needs at least 6 slots when roads or crosswalks are given.</summary>
         public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
             WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
-            out int count, out float length)
+            out int count, out float length) =>
+            PlanRoute(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, pts, out count, out length, null);
+
+        /// <summary>r81: PlanRoute with the build's LegMemo (null: none). With a memo whose step ran out (memo.OutOfBudget after the
+        /// call) the result is not a plan: the caller plans again in a later step with the same memo and the same inputs.</summary>
+        public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
+            out int count, out float length, LegMemo memo)
         {
-            WalkRoute k = PlanCore(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length);
+            WalkRoute k = PlanCore(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length, memo);
             if (k == WalkRoute.Straight || k == WalkRoute.TooLong || (nRoads <= 0 && nCrossings <= 0))
                 return k;
             float2[] cross = s_CrossPts;
-            if (!CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out int cn, out float cl))
+            if (!CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out int cn, out float cl, memo))
                 return k;
             if (k == WalkRoute.Detour && length <= cl)
                 return k;
@@ -713,7 +846,13 @@ namespace SkiResortMod.Systems
         /// most CrosswalkPreferM longer than the best mid-block crossing. False when none.</summary>
         public static bool CrossingPlan(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
             WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
-            out int count, out float length)
+            out int count, out float length) =>
+            CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, pts, out count, out length, null);
+
+        /// <summary>r81: CrossingPlan with the build's LegMemo (null: none).</summary>
+        public static bool CrossingPlan(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
+            out int count, out float length, LegMemo memo)
         {
             count = 0;
             length = 0f;
@@ -723,7 +862,7 @@ namespace SkiResortMod.Systems
             var ctx = new CrossCtx
             {
                 Start = start, End = end, Boxes = boxes, NBoxes = nBoxes, Circles = circles, NCircles = nCircles, Roads = roads, NRoads = nRoads,
-                Blocked = legBlocked, Corners = s_Corners, NCorners = nCorners, Cap = cap,
+                Blocked = legBlocked, Corners = s_Corners, NCorners = nCorners, Cap = cap, Memo = memo,
             };
             float bestMid = float.MaxValue, bestX = float.MaxValue;
             float2[] mid = s_CrossMid, xw = s_CrossX;
@@ -784,6 +923,7 @@ namespace SkiResortMod.Systems
             public int NCorners;
             public float Cap;
             public bool Corner;
+            public LegMemo Memo;   // r81
         }
 
         /// <summary>One crossing c1 -> c2 between ctx.Start and ctx.End: the best sub-route on each side (straight, or with ctx.Corner one
@@ -795,8 +935,8 @@ namespace SkiResortMod.Systems
             if (lower >= bestLen || lower > ctx.Cap)
                 return;
             bool crossOk = crosswalk
-                ? LegClear(c1, c2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Blocked)
-                : LegClear(c1, c2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked);
+                ? Leg(ctx.Memo, c1, c2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, null, 0, ctx.Blocked)
+                : Leg(ctx.Memo, c1, c2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked);
             if (!crossOk)
                 return;
             if (!SubRoute(ref ctx, ctx.Start, c1, c2, true, out bool w1, out float2 p1, out float l1))
@@ -832,7 +972,7 @@ namespace SkiResortMod.Systems
             len = float.MaxValue;
             float2 a0 = outbound ? far : curb, a1 = outbound ? curb : far;
             float turn = outbound ? TurnDeg(far, curb, other) : TurnDeg(other, curb, far);
-            if (turn <= CrossTurnDeg && LegClear(a0, a1, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked))
+            if (turn <= CrossTurnDeg && Leg(ctx.Memo, a0, a1, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked))
             {
                 len = math.distance(far, curb);
                 return true;
@@ -849,9 +989,13 @@ namespace SkiResortMod.Systems
                 float tw = outbound ? TurnDeg(far, c, curb) : TurnDeg(curb, c, far);
                 if (tc > CrossTurnDeg || tw > MaxTurnDeg)
                     continue;
-                float2 b0 = outbound ? far : curb, b2 = outbound ? curb : far;
-                if (!LegClear(b0, c, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked) ||
-                    !LegClear(c, b2, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked))
+                // r81: the leg at the far end (start -> c or c -> end, the same for every crossing) first: the memo answers it
+                bool farClear = outbound
+                    ? Leg(ctx.Memo, far, c, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked)
+                    : Leg(ctx.Memo, c, far, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked);
+                if (!farClear || (outbound
+                        ? !Leg(ctx.Memo, c, curb, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked)
+                        : !Leg(ctx.Memo, curb, c, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked)))
                     continue;
                 len = l;
                 w = c;
@@ -870,14 +1014,14 @@ namespace SkiResortMod.Systems
         /// the caller's to drop (it is never avoidable). The route goes to <paramref name="pts"/> (at least 4 slots), its point count to
         /// <paramref name="count"/>, its length to <paramref name="length"/>.</summary>
         private static WalkRoute PlanCore(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
-            WalkRoad[] roads, int nRoads, Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length)
+            WalkRoad[] roads, int nRoads, Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length, LegMemo memo)
         {
             count = 0;
             length = 0f;
             float straight = math.distance(start, end);
             if (straight > MaxVisibleWalkM)
                 return WalkRoute.TooLong;
-            if (LegClear(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+            if (Leg(memo, start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
             {
                 pts[0] = start;
                 pts[1] = end;
@@ -900,7 +1044,7 @@ namespace SkiResortMod.Systems
                 float len = math.distance(start, w) + math.distance(w, end);
                 if (len >= best || len > cap || TurnDeg(start, w, end) > MaxTurnDeg)
                     continue;
-                if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) || !LegClear(w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+                if (!Leg(memo, start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) || !Leg(memo, w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                     continue;
                 best = len;
                 b1 = w;
@@ -918,9 +1062,10 @@ namespace SkiResortMod.Systems
                     float len = l1 + math.distance(w1, w2) + math.distance(w2, end);
                     if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
                         continue;
-                    if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                        !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                        !LegClear(w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+                    // r81: the two end legs (kept by the memo across the pairs) before the middle one
+                    if (!Leg(memo, start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                        !Leg(memo, w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                        !Leg(memo, w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                         continue;
                     best = len;
                     b1 = w1;
@@ -937,8 +1082,8 @@ namespace SkiResortMod.Systems
                         float len = math.distance(start, w) + math.distance(w, end);
                         if (len >= best || len > cap || TurnDeg(start, w, end) > MaxTurnDeg)
                             continue;
-                        if (!LegClear(start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                            !LegClear(w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+                        if (!Leg(memo, start, w, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                            !Leg(memo, w, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                             continue;
                         best = len;
                         b1 = w;
@@ -955,9 +1100,9 @@ namespace SkiResortMod.Systems
                             float len = math.distance(start, w1) + math.distance(w1, w2) + math.distance(w2, end);
                             if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
                                 continue;
-                            if (!LegClear(start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                                !LegClear(w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
-                                !LegClear(w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
+                            if (!Leg(memo, start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                                !Leg(memo, w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
+                                !Leg(memo, w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
                                 continue;
                             best = len;
                             b1 = w1;
@@ -974,6 +1119,24 @@ namespace SkiResortMod.Systems
             count = bestN + 2;
             length = best;
             return WalkRoute.Detour;
+        }
+
+        /// <summary>r81: LegClear through the build's memo: a kept verdict when the leg was tested before in this build, else the test
+        /// (kept); past the step budget false without a test (the caller throws the step's plan away: memo.OutOfBudget). Roads null or 0:
+        /// the leg without the road rule. Null memo: LegClear.</summary>
+        private static bool Leg(LegMemo memo, float2 a, float2 b, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
+            WalkRoad[] roads, int nRoads, Func<float2, float2, bool> legBlocked)
+        {
+            if (memo == null)
+                return LegClear(a, b, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked);
+            var key = new LegKey(a, b, roads != null && nRoads > 0);
+            if (memo.TryGet(key, out bool clear))
+                return clear;
+            if (!memo.MayCompute())
+                return false;
+            clear = LegClear(a, b, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked);
+            memo.Put(key, clear);
+            return clear;
         }
 
         /// <summary>A leg crosses no box, no circle, and passes the extra test (null = none).</summary>

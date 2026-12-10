@@ -1042,10 +1042,14 @@ namespace SkiResortMod.Systems
             string notDone = s.Open ? "not filled" : "not replaced";
             if (!LiftNeeds(area, s.Base))
             {
-                // r64: a standby (or an on-duty pick) took the place since the replacement was asked
+                // r64: a standby (or an on-duty pick) took the place since the replacement was asked; r81: the cover named
                 s.Done = true;
-                AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: {who} {notDone}: the lift " +
-                             $"has its patrollers ({area.Replacements} of {area.Jobs} replacements asked today)");
+                int planned = 0;
+                foreach (LiftPlan l in area.LiftPlans)
+                    if (l.Base == s.Base)
+                        planned = l.Planned;
+                AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: {who} {notDone}: not needed, the lift " +
+                             $"covered by {planned - ShortAtBase(area, s.Base)} of {planned} planned ({area.Replacements} of {area.Jobs} replacements asked today)");
                 return false;
             }
             uint move = PatrolSweepRules.MoveFrames(s.WalkM);
@@ -1132,18 +1136,27 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>(r57) A called-in pick needs a replacement (its trip dropped, still at home, clearly behind): the next free staff member,
-        /// once per pick, at most the area's patrol jobs a day. The send goes through CallSend (one structural write per pass).</summary>
+        /// once per pick, at most the area's patrol jobs a day. The send goes through CallSend (one structural write per pass). r81: every
+        /// ask writes one [replace] line (689747:5 on the r80 night 2, a standby, got none): a skipped ask here (PatrolSweepRules.ReplaceSkipOf,
+        /// the lift's cover named), a queued one at its send (PickReplacement).</summary>
         private void RequestReplacement(Patroller p, string why)
         {
-            if (p.Replaced || p.Replaces != Entity.Null || p.Standby || !m_Areas.TryGetValue(p.Sign, out Area area) || area.Summarized || area.Skip != null)
-                return;   // r64: a standby is the over-call itself: no replacement for it
-            p.Replaced = true;
-            if (area.Replacements >= area.Jobs)
+            bool hasArea = m_Areas.TryGetValue(p.Sign, out Area area);
+            int asked = hasArea ? area.Replacements : 0, jobs = hasArea ? area.Jobs : 0;
+            PatrolSweepRules.ReplaceSkip skip = PatrolSweepRules.ReplaceSkipOf(hasArea, hasArea && (area.Summarized || area.Skip != null), p.Replaced,
+                                                                               p.Replaces != Entity.Null, p.Standby, asked, jobs);
+            if (skip != PatrolSweepRules.ReplaceSkip.None)
             {
-                AreaLog(area, $"Patrol [replace] area {Name(area.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} ({why}) not replaced: " +
-                             $"{area.Replacements} of {area.Jobs} replacements asked today");
+                if (skip == PatrolSweepRules.ReplaceSkip.AlreadyAsked)
+                    return;   // the first ask's line stands
+                p.Replaced = true;   // one line per patroller
+                int planned = 0;
+                int covered = hasArea ? CoveredByOthers(area, p, out planned) : 0;
+                AreaLog(hasArea ? area : null, $"Patrol [replace] area {Name(p.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} ({why}) " +
+                                               PatrolSweepRules.ReplaceSkipText(skip, covered, planned, asked, jobs));
                 return;
             }
+            p.Replaced = true;
             area.Replacements++;
             area.Sends.Add(new Send
             {
@@ -1557,6 +1570,37 @@ namespace SkiResortMod.Systems
             return lift.Planned - covered;
         }
 
+        /// <summary>(r81) Patrollers other than <paramref name="p"/> that cover its lift now (ShortAt's count: in line, swept, on duty on their
+        /// way, or a send not done), and the lift's planned count (<paramref name="planned"/>, 0 for a lift with no plan).</summary>
+        private int CoveredByOthers(Area area, Patroller p, out int planned)
+        {
+            planned = 0;
+            foreach (LiftPlan l in area.LiftPlans)
+                if (l.Base == p.Base)
+                {
+                    planned = l.Planned;
+                    break;
+                }
+            int covered = 0;
+            foreach (Patroller q in m_ByCitizen.Values)
+                if (q != p && q.Sign == area.Sign && q.Base == p.Base &&
+                    (q.Stage == Stage.Taken || (q.Stage == Stage.Done && q.Swept > 0) || (q.Stage == Stage.Called && !q.CalledIn && !q.Standby)))
+                    covered++;
+            foreach (Send o in area.Sends)
+                if (!o.Done && !o.CalledIn && !o.Standby && o.Citizen != Entity.Null && o.Citizen != p.Citizen && o.Base == p.Base)
+                    covered++;
+            return covered;
+        }
+
+        /// <summary>(r81) ShortAt of the planned lift at <paramref name="baseStation"/> (0 for a lift with no plan).</summary>
+        private int ShortAtBase(Area area, Entity baseStation)
+        {
+            foreach (LiftPlan l in area.LiftPlans)
+                if (l.Base == baseStation)
+                    return ShortAt(area, l);
+            return 0;
+        }
+
         /// <summary>(r64) The planned lift at <paramref name="baseStation"/> still needs a patroller (true for a lift with no plan).</summary>
         private bool LiftNeeds(Area area, Entity baseStation)
         {
@@ -1695,6 +1739,8 @@ namespace SkiResortMod.Systems
                 return false;
             if (p.CalledIn && p.PathDrives == null)
                 ReadPath(p, body, now);   // r79: the mode vanilla chose, at the departure
+            else if (p.CalledIn && p.PathDrives == true && p.CarPlanned && !p.OnFoot && !p.Replanned && !p.Replaced)
+                RecheckMode(p, body, now);   // r81: the mode on the way, each pass until it is seen in its car
             if (em.TryGetComponent(body, out CurrentVehicle cv) && cv.m_Vehicle != Entity.Null && em.Exists(cv.m_Vehicle))
             {
                 Entity v = em.TryGetComponent(cv.m_Vehicle, out Game.Vehicles.Controller ctl) && ctl.m_Controller != Entity.Null ? ctl.m_Controller : cv.m_Vehicle;
@@ -1766,6 +1812,62 @@ namespace SkiResortMod.Systems
                           : $"still in line by its last useful boarding {ClockOf(now, p.LastBoard)}"));
             if (late)
                 RequestReplacement(p, $"its path at {ClockOf(now, now)} has no car: {foot:0.00} h on foot, in line after {ClockOf(now, p.LastBoard)}");
+        }
+
+        /// <summary>(r81, 678511:5 on the r80 night 2: its car 0 m from home, its departure path 137 of 212 elements on car or parking lanes,
+        /// the trip went walk and transit, lost at 4.62 of 2.21 h) A departure path that drives is no promise: vanilla 1.7.0f1 plans the
+        /// resident again from where it stands when the path turns obsolete (its car's parking space reached with the car no longer parked,
+        /// ResidentAISystem.cs:3061-3081; a lane of its path gone, HumanNavigationSystem.cs:621-660; a stop's wait run out,
+        /// ResidentAISystem.cs:1630-1646), and FindNewPath adds the car's methods only while the car stands parked
+        /// (ResidentAISystem.cs:3303-3313); the new path may walk or ride transit. Each pass (PassFrames), for a car-planned caller not yet
+        /// seen in a car or taxi: on a vehicle that is no car or taxi, or walking on a path whose elements ahead (PathOwner.m_ElementIndex
+        /// on) hold no car or parking lane, it is planned again on foot and a replacement is asked at once (PatrolSweepRules.ModeOnTheWay,
+        /// ReplanOnTheWay). One [mode] line. Reads only (one PathElement scan of the elements ahead).</summary>
+        private void RecheckMode(Patroller p, Entity body, uint now)
+        {
+            const PatrolSweepRules.TripMode inCar = PatrolSweepRules.TripMode.Car | PatrolSweepRules.TripMode.Taxi;
+            EntityManager em = EntityManager;
+            bool onVehicle = false, carOrTaxi = false, pending = false;
+            int ahead = 0, carAhead = 0;
+            if (em.TryGetComponent(body, out CurrentVehicle cv) && cv.m_Vehicle != Entity.Null && em.Exists(cv.m_Vehicle))
+            {
+                Entity v = em.TryGetComponent(cv.m_Vehicle, out Game.Vehicles.Controller ctl) && ctl.m_Controller != Entity.Null ? ctl.m_Controller : cv.m_Vehicle;
+                onVehicle = true;
+                carOrTaxi = em.HasComponent<Game.Vehicles.PersonalCar>(v) || em.HasComponent<Game.Vehicles.Taxi>(v);
+            }
+            else if (em.TryGetComponent(body, out Game.Pathfind.PathOwner owner) &&
+                     em.TryGetBuffer(body, true, out DynamicBuffer<Game.Pathfind.PathElement> path))
+            {
+                pending = (owner.m_State & (Game.Pathfind.PathFlags.Pending | Game.Pathfind.PathFlags.Obsolete)) != 0;
+                for (int i = math.max(0, owner.m_ElementIndex); i < path.Length; i++)
+                {
+                    ahead++;
+                    Entity lane = path[i].m_Target;
+                    if (em.HasComponent<Game.Net.CarLane>(lane) || em.HasComponent<Game.Net.ParkingLane>(lane))
+                        carAhead++;
+                }
+            }
+            else
+                pending = true;
+            PatrolSweepRules.ModeNow mode = PatrolSweepRules.ModeOnTheWay((p.Modes & inCar) != 0, onVehicle, carOrTaxi, pending, ahead, carAhead);
+            if (!PatrolSweepRules.ReplanOnTheWay(p.CarPlanned && !p.OnFoot, p.Replanned, mode))
+                return;
+            double planned = p.TripH;
+            double foot = PatrolSweepRules.CallerTripHours(false, p.HomeM, planned);
+            p.Replanned = true;
+            p.OnFoot = true;   // a walk or transit trip is no allowance sample (r71)
+            p.TripH = foot;
+            bool late = !PatrolSweepRules.CanStillReach(p.SentAt, foot, PatrolSweepRules.MoveFrames(p.WalkM), p.LastBoard);
+            string seen = mode == PatrolSweepRules.ModeNow.Transit ? "rides a vehicle that is no car or taxi"
+                : $"walks on a path with 0 of {ahead} elements ahead on car or parking lanes";
+            AreaLog(m_Areas.TryGetValue(p.Sign, out Area area) ? area : null,
+                    $"Patrol [mode] area {Name(p.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} called in from home {p.HomeM:F0} m from the " +
+                    $"target, planned with its car ({(p.CarKept ? "kept" : "not kept")} at the send, {(float.IsNaN(p.CarM) ? "-" : p.CarM.ToString("F0", CultureInfo.InvariantCulture))} m from home) at {planned:0.00} h, " +
+                    $"left {ClockOf(now, p.LeftAt)} on a path that drove ({PathText(p)}); on its way at {ClockOf(now, now)} it {seen}, never in its car: " +
+                    $"planned again on foot, {foot:0.00} h from its call {ClockOf(now, p.SentAt)}, " +
+                    (late ? $"in line only after its last useful boarding {ClockOf(now, p.LastBoard)}" : $"still in line by its last useful boarding {ClockOf(now, p.LastBoard)}") +
+                    ": a replacement is asked (its [replace] line)");
+            RequestReplacement(p, $"not in its car on its way at {ClockOf(now, now)}: {foot:0.00} h on foot" + (late ? $", in line after {ClockOf(now, p.LastBoard)}" : ""));
         }
 
         /// <summary>(r79) The path part of the [patroller] and [mode] lines.</summary>

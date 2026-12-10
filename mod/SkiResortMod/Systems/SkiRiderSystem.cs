@@ -346,7 +346,14 @@ namespace SkiResortMod.Systems
             m_VanishedLogged = 0;
             m_CostCount = m_CostNext = 0;
             m_Sections.Reset();
+            m_LoadLoopsFrame = 0;   // r81
+            m_LoadLoopsMs = 0.0;
+            m_AdoptHolds = 0;
         }
+
+        private int m_AdoptHolds;          // r81: frames the adoption waited for a loop build (SkiCustodyRules.MaxAdoptHolds)
+        private uint m_LoadLoopsFrame;   // r81: the frame and ms of the load's loop build (the [load] line)
+        private double m_LoadLoopsMs;
 
         protected override void OnUpdate()
         {
@@ -357,34 +364,32 @@ namespace SkiResortMod.Systems
             try
             {
                 m_Frame++;
-                RefreshLoops();
+                long l0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool loopsBuilt = RefreshLoops();
+                bool adoptedNow = false, hold = false;
                 if (m_AdoptPending)
-                    Adopt();
-                if (m_WarmPending && m_Bases.Count > 0)
-                    WarmReleasePath();   // once per load, at the first frame that knows a base station (SkiRiderSystem.Warm.cs)
-                m_Sections.Lap(SecLoops);
-                GroupGuard();   // before anything else: no walking group stays in custody (SkiRiderSystem.Group.cs)
-                m_Sections.Lap(SecGuard);
-                if (!m_DeletedCarts.IsEmptyIgnoreFilter)
-                    OnCarriersDeleted();
-                if (m_LunchSeats.Count > 0)
-                    LunchHostCheck();   // T351a: a lodge removed this frame ends its lunches before the heal sees the seat (SkiRiderSystem.Lunch.cs)
-                m_Sections.Lap(SecDeleted);
-                if (m_Riders.Count > 0 || m_Anchors.Count > 0)
                 {
-                    if (m_Frame % ProximityEvery == 0)
-                        Proximity();
-                    m_Sections.Lap(SecProximity);
-                    if (m_Frame % SweepEvery == 0)
-                        Sweep();
-                    m_Sections.Lap(SecSweep);
+                    // r81 (the r80 check: the load frame's "loops" 8.99 ms on the first load of the process, 8.68 ms at the noon reload with
+                    // 176 riders adopted): the loop build, the adoption and the warm each get a frame of their own
+                    // (SkiCustodyRules.AdoptWaitsAFrame / WarmNow). The frame that built the loops runs nothing else while the adoption is
+                    // pending: before r81 the adoption ran ahead of the day pass on the same frame, so no custody pass ever saw the new
+                    // loops with the save's riders not adopted yet; skipping that one frame keeps it so.
+                    if (loopsBuilt && m_LoadLoopsFrame == 0)
+                    {
+                        m_LoadLoopsFrame = m_Simulation.frameIndex;
+                        m_LoadLoopsMs = SkiWaitProbe.Ms(l0);
+                    }
+                    hold = SkiCustodyRules.AdoptWaitsAFrame(loopsBuilt, m_Loops.Count, m_AdoptHolds);
+                    if (hold)
+                        m_AdoptHolds++;
+                    else
+                        adoptedNow = Adopt();
                 }
-                DayUpdate();
-                m_Sections.Lap(SecDay);
-                RetireAnchors();
-                FlushSpotLog();
-                TickTrace();
-                m_Sections.Lap(SecRetire);
+                if (!hold && SkiCustodyRules.WarmNow(m_WarmPending, m_AdoptPending, adoptedNow, loopsBuilt, m_Bases.Count))
+                    WarmReleasePath();   // once per load, on a frame after the adoption (SkiRiderSystem.Warm.cs)
+                m_Sections.Lap(SecLoops);
+                if (!hold)
+                    UpdateAfterLoops();
             }
             catch (Exception e)
             {
@@ -399,6 +404,33 @@ namespace SkiResortMod.Systems
                 m_CostCount++;
             m_Sections.End(ms, m_Simulation.frameIndex);
             FlushLunchLines();   // r12: the lunch warm line and the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
+        }
+
+        /// <summary>OnUpdate after the loops section (r81: split out so the loop-build frame of a load can skip it).</summary>
+        private void UpdateAfterLoops()
+        {
+            GroupGuard();   // before anything else: no walking group stays in custody (SkiRiderSystem.Group.cs)
+            m_Sections.Lap(SecGuard);
+            if (!m_DeletedCarts.IsEmptyIgnoreFilter)
+                OnCarriersDeleted();
+            if (m_LunchSeats.Count > 0)
+                LunchHostCheck();   // T351a: a lodge removed this frame ends its lunches before the heal sees the seat (SkiRiderSystem.Lunch.cs)
+            m_Sections.Lap(SecDeleted);
+            if (m_Riders.Count > 0 || m_Anchors.Count > 0)
+            {
+                if (m_Frame % ProximityEvery == 0)
+                    Proximity();
+                m_Sections.Lap(SecProximity);
+                if (m_Frame % SweepEvery == 0)
+                    Sweep();
+                m_Sections.Lap(SecSweep);
+            }
+            DayUpdate();
+            m_Sections.Lap(SecDay);
+            RetireAnchors();
+            FlushSpotLog();
+            TickTrace();
+            m_Sections.Lap(SecRetire);
         }
 
         /// <summary>Critic 2026-12-04 item 4: custody switched off for the load must not leave riders seated (EngagedInActivity: no work, no
@@ -667,11 +699,12 @@ namespace SkiResortMod.Systems
 
         // ================================================================ loops and tags
 
-        private void RefreshLoops()
+        /// <summary>The ride loops copied from the movers when their rider revision moved. r81: true when they were copied this frame.</summary>
+        private bool RefreshLoops()
         {
             int chairRev = m_ChairPin.RiderRebuilds, tramRev = m_Tram.RiderRebuilds;
             if (chairRev == m_ChairRev && tramRev == m_TramRev)
-                return;
+                return false;
             m_ChairRev = chairRev;
             m_TramRev = tramRev;
             m_Loops.Clear();
@@ -707,6 +740,7 @@ namespace SkiResortMod.Systems
                     r.Host = m_Loops[vl].Base;
             if (tagged > 0)
                 Mod.Log.Info($"Riders [tag]: {tagged} carriers tagged (AmusementRideCart + SkiCustodyVehicle) on {m_Loops.Count} lifts");
+            return true;
         }
 
         /// <summary>AmusementRideCart + SkiCustodyVehicle(kind) on a live, non-Temp carrier. True when anything was added.</summary>
@@ -755,10 +789,13 @@ namespace SkiResortMod.Systems
         /// <summary>Rebuilds the rider table from the saved ride components: every resident on a live, non-placeholder vehicle that carries
         /// SkiCustodyVehicle of a kind this build drives (1-5, and 7 the lunch seat: SkiCustodyRules.AdoptsKind). Waits for the first loop
         /// rebuild so chair riders find their lift.</summary>
-        private void Adopt()
+        /// <summary>The save's riders into the table (once per load, when the loops are known or AdoptWait ran out). r81: true when it ran
+        /// this frame; the [load] line names the frames and ms of the loop build and of the adoption.</summary>
+        private bool Adopt()
         {
             if (!m_AdoptWait.Tick(m_Loops.Count))
-                return;   // the loop cache is not built yet (AdoptWait.MaxFrames at most; T350: counted per load, not per session)
+                return false;   // the loop cache is not built yet (AdoptWait.MaxFrames at most; T350: counted per load, not per session)
+            long a0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_AdoptPending = false;
             EntityManager em = EntityManager;
             int adopted = 0, onSkiCarriers = 0, otherKinds = 0;
@@ -821,9 +858,13 @@ namespace SkiResortMod.Systems
             RebuildParties();   // T335 step 5: families by household and lodge (no saved data, SkiRiderSystem.PartyLine.cs)
             foreach (Anchor a in m_LineAnchors.Values)
                 m_DirtyLines.Add(a.Host);
+            double adoptMs = SkiWaitProbe.Ms(a0);
             Mod.Log.Info($"Riders [load]: adopted {adopted} riders from the save ({m_Anchors.Count} anchors, {m_Loops.Count} lifts known; " +
                          $"{onSkiCarriers} skiers on runs or boot walks, on ski carriers: the ski carrier system adopts them (its Skiers [load] line); " +
-                         $"{otherKinds} on vehicles of a kind this build does not know, left alone)");
+                         $"{otherKinds} on vehicles of a kind this build does not know, left alone); " +
+                         FormattableString.Invariant($"r81 load frames: the loops built at frame {m_LoadLoopsFrame} in {m_LoadLoopsMs:F2} ms, ") +
+                         FormattableString.Invariant($"adopted at frame {m_Simulation.frameIndex} in {adoptMs:F2} ms, the release warm on a later frame"));
+            return true;
         }
 
         private void AdoptAnchor(Entity v, SkiCustodyVehicle mark)

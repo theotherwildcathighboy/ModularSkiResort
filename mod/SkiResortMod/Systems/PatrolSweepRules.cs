@@ -822,6 +822,75 @@ namespace SkiResortMod.Systems
         /// own path does not drive (PathDrives false) is planned again on foot.</summary>
         public static bool ReplanOnFoot(bool plannedWithCar, bool? pathDrives) => plannedWithCar && pathDrives == false;
 
+        // ================================================================ r81: the mode on the way, every replacement ask answered
+
+        /// <summary>(r81) A car-planned caller's mode on its way after a departure path that drove. InCar: in a car or a taxi now or seen in
+        /// one before (the plan holds, its last walk included). Transit: on a vehicle that is no car or taxi (a bus, a train, a bicycle).
+        /// PathNoCar: walking on a path whose elements ahead hold no car or parking lane (vanilla planned it again without the car).
+        /// OnTheWay: walking to its car. Unknown: no path to read (pending, obsolete, ended).</summary>
+        public enum ModeNow : byte { Unknown = 0, InCar = 1, Transit = 2, PathNoCar = 3, OnTheWay = 4 }
+
+        /// <summary>(r81, 678511:5 on the r80 night 2: its departure path held 137 of 212 elements on car or parking lanes, the trip went
+        /// walk and transit, lost at 4.62 of 2.21 h) The mode now. Vanilla 1.7.0f1: a resident re-plans from where it stands
+        /// (ResidentAISystem.FindNewPath, origin CurrentLocation) when its path turns obsolete (the car's parking space reached with the car
+        /// no longer parked, ResidentAISystem.cs:3061-3081; a lane of the path gone, HumanNavigationSystem.cs:621-660; a transport wait run
+        /// out, ResidentAISystem.cs:1630-1646), and adds the car's methods only while the car stands parked (ResidentAISystem.cs:3303-3313);
+        /// the citizen's weights then may pick a walk or transit path.</summary>
+        public static ModeNow ModeOnTheWay(bool seenInCar, bool onVehicle, bool carOrTaxi, bool pathPending, int elementsAhead, int carLanesAhead)
+        {
+            if (seenInCar || (onVehicle && carOrTaxi))
+                return ModeNow.InCar;
+            if (onVehicle)
+                return ModeNow.Transit;
+            if (pathPending || elementsAhead <= 0)
+                return ModeNow.Unknown;
+            return carLanesAhead > 0 ? ModeNow.OnTheWay : ModeNow.PathNoCar;
+        }
+
+        /// <summary>(r81) A caller planned with its car whose mode on the way is no longer its car's (Transit, PathNoCar) is planned again
+        /// on foot and a replacement is asked at once (the replacement's own [replace] line says when it is not needed).</summary>
+        public static bool ReplanOnTheWay(bool plannedWithCar, bool alreadyReplanned, ModeNow mode) =>
+            plannedWithCar && !alreadyReplanned && (mode == ModeNow.Transit || mode == ModeNow.PathNoCar);
+
+        /// <summary>(r81, 689747:5 on the r80 night 2: "[mode] ... a replacement is asked" and no [replace] line: a standby, refused without
+        /// a line) Why a replacement ask is not queued. None: queued (its send writes the [replace] line; PickReplacement names the cover
+        /// when the lift no longer needs it). AlreadyAsked: the first ask's line stands. Every other value writes one [replace] line at the ask.</summary>
+        public enum ReplaceSkip : byte { None = 0, NoArea = 1, DayOver = 2, AlreadyAsked = 3, IsReplacement = 4, Standby = 5, Cap = 6 }
+
+        /// <summary>(r81) The ask's answer, in the r57 / r64 order: no area, its day summarized or skipped, one asked already, the caller
+        /// replaces another, a standby (the over-call itself), the day's cap (<paramref name="asked"/> of <paramref name="jobs"/>).</summary>
+        public static ReplaceSkip ReplaceSkipOf(bool hasArea, bool dayOver, bool replaced, bool replaces, bool standby, int asked, int jobs)
+        {
+            if (!hasArea)
+                return ReplaceSkip.NoArea;
+            if (dayOver)
+                return ReplaceSkip.DayOver;
+            if (replaced)
+                return ReplaceSkip.AlreadyAsked;
+            if (replaces)
+                return ReplaceSkip.IsReplacement;
+            if (standby)
+                return ReplaceSkip.Standby;
+            if (asked >= jobs)
+                return ReplaceSkip.Cap;
+            return ReplaceSkip.None;
+        }
+
+        /// <summary>(r81) The [replace] line's answer for a skipped ask (empty for None and AlreadyAsked): <paramref name="coveredByOthers"/>
+        /// patrollers other than the caller cover its lift (in line, swept, or on duty on their way) of <paramref name="planned"/>.</summary>
+        public static string ReplaceSkipText(ReplaceSkip skip, int coveredByOthers, int planned, int asked, int jobs)
+        {
+            switch (skip)
+            {
+                case ReplaceSkip.NoArea: return "not replaced: its ski area has no patrol day now";
+                case ReplaceSkip.DayOver: return "not replaced: the area's sweep day is over or skipped";
+                case ReplaceSkip.IsReplacement: return $"not replaced: it is itself a replacement, the lift covered by {coveredByOthers} of {planned} planned";
+                case ReplaceSkip.Standby: return $"not needed: a standby is the over-call itself, the lift covered by {coveredByOthers} of {planned} planned";
+                case ReplaceSkip.Cap: return $"not replaced: {asked} of {jobs} replacements asked today";
+                default: return "";
+            }
+        }
+
         /// <summary>(r71) The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample
         /// (the allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>
         public static bool PlannedOnFoot(bool hasCar, float homeM, double allowanceHours) =>

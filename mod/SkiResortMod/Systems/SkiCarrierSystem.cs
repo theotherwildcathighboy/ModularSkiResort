@@ -422,8 +422,8 @@ namespace SkiResortMod.Systems
         private readonly double[] m_Cost = new double[CostSamples];
         private int m_CostCount, m_CostNext;
         // r8 perf: the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
-        private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6;
-        private readonly SkiFrameCost m_Sections = new SkiFrameCost("Skiers", "prefab", "retire", "spines", "adopt", "events", "schedule", "log");
+        private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6, SecRoutes = 7;
+        private readonly SkiFrameCost m_Sections = new SkiFrameCost("Skiers", "prefab", "retire", "spines", "adopt", "events", "schedule", "log", "routes");
         private string m_StanceLine = "-";
 
         // dev (bridge op "skier")
@@ -501,6 +501,8 @@ namespace SkiResortMod.Systems
                 m_Job.Complete();
                 ForgetAll();
                 SkiStance.ResetForLoad(EntityManager);   // stance spike (dev): relabels back, config off
+                if (mode == GameMode.Game)
+                    StartRouteWarm();   // r81: the boot walk route path compiled on a worker during the loading screen (SkiCarrierSystem.RouteWarm.cs)
             }
             catch (Exception)
             {
@@ -594,6 +596,8 @@ namespace SkiResortMod.Systems
                 UpdateGraph();
                 MaybeLogLiftFeed();   // r62: "Skiers [lifts]" when the graph or the lodges seen changed
                 m_Sections.Lap(SecSpines);
+                AdvanceRoute();   // r81: a boot walk route build under way takes its next step (SkiCarrierSystem.BootWalk.cs)
+                m_Sections.Lap(SecRoutes);
                 if (m_AdoptPending)
                     Adopt();
                 m_Sections.Lap(SecAdopt);
@@ -636,6 +640,7 @@ namespace SkiResortMod.Systems
             if (m_CostCount < CostSamples)
                 m_CostCount++;
             m_Sections.End(ms, m_Simulation.frameIndex);
+            FlushRouteWarmLine();   // r81: once per process, after the timer
         }
 
         private void Schedule(float dt)

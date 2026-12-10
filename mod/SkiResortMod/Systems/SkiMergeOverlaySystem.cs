@@ -60,6 +60,8 @@ namespace SkiResortMod.Systems
         }
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
+        private PrefabSystem m_Prefabs;   // r81: the gray lots' names in the [cost] line
+        private readonly List<string> m_GrayNames = new List<string>(MergeRules.GrayNamesLogged);
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OverlayRenderSystem m_Overlay;
         private EntityQuery m_BuildingQuery;
@@ -88,6 +90,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
+            m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Attractiveness = World.GetOrCreateSystemManaged<SkiResortAttractivenessSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_BuildingQuery = GetEntityQuery(new EntityQueryDesc
@@ -257,6 +260,7 @@ namespace SkiResortMod.Systems
             m_BuiltGeometry = m_Attractiveness.SlopesideRevision;
             m_BuiltCount = m_Count;
             m_Candidates.Clear();
+            m_GrayNames.Clear();
             int allowed = 0, tooSmall = 0, near = 0, scanned = 0;
             bool geometry = m_Attractiveness.TryGetSlopesideBounds(out float2 min, out float2 max);
             if (!geometry)
@@ -286,7 +290,11 @@ namespace SkiResortMod.Systems
                         if (tint == MergeRules.OverlayTint.Allowed)
                             allowed++;
                         else
+                        {
                             tooSmall++;
+                            if (m_GrayNames.Count < MergeRules.GrayNamesLogged)   // r81: prefab, entity, lot (cells wide x deep)
+                                m_GrayNames.Add($"{m_Prefabs.GetPrefabName(pr.m_Prefab) ?? "?"} {b.Index}:{b.Version} ({data.m_LotSize.x}x{data.m_LotSize.y} cells)");
+                        }
                     }
                 }
             }
@@ -295,7 +303,7 @@ namespace SkiResortMod.Systems
             double ms = sw.Elapsed.TotalMilliseconds;
             var ci = CultureInfo.InvariantCulture;
             string line = $"Merge [cost] overlay ({reason}): {ms.ToString("F2", ci)} ms; {scanned} building(s) scanned, {near} near a ski area, " +
-                          $"{allowed} green (a tier fits), {tooSmall} gray (lot too small)" +
+                          $"{allowed} green (a tier fits), {tooSmall} gray (lot too small)" + MergeRules.GrayNamesText(m_GrayNames, tooSmall) +
                           (geometry ? "" : $"; no slopeside geometry published yet (revision {m_Attractiveness.SlopesideRevision}, no ski area recompute since the load, or no lift station or run): asked for it, the list follows when it comes");
             if (ms > SlowBuildWarnMs)
                 Mod.Log.Warn(line + $" - over {SlowBuildWarnMs.ToString("F0", ci)} ms");

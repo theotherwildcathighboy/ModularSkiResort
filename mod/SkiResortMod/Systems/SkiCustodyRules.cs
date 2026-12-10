@@ -82,6 +82,20 @@ namespace SkiResortMod.Systems
 
     public static class SkiCustodyRules
     {
+        /// <summary>r81 (the r80 check: the load frame's "loops" section 8.99 ms on the first load of the process, 8.68 ms at the noon
+        /// reload with 176 riders adopted, each the loop build, the adoption and the release warm on one frame): with the adoption pending,
+        /// a frame that built the loops does nothing else; the adoption runs on the next frame. Without loops (AdoptWait's cap) nothing waits, and
+        /// after MaxAdoptHolds such frames in one load (the movers rebuilding frame after frame) the adoption waits no more.</summary>
+        public static bool AdoptWaitsAFrame(bool loopsBuiltThisFrame, int loopsKnown, int holdsSoFar) =>
+            loopsBuiltThisFrame && loopsKnown > 0 && holdsSoFar < MaxAdoptHolds;
+
+        public const int MaxAdoptHolds = 4;
+
+        /// <summary>r81: the release warm (SkiRiderSystem.Warm.cs) runs on a frame of its own after the adoption: pending, the adoption done
+        /// on an earlier frame, no loop build this frame, a base station known.</summary>
+        public static bool WarmNow(bool warmPending, bool adoptPending, bool adoptedThisFrame, bool loopsBuiltThisFrame, int basesKnown) =>
+            warmPending && !adoptPending && !adoptedThisFrame && !loopsBuiltThisFrame && basesKnown > 0;
+
         public const int StateCount = 5;
         public const int EventCount = 12;
 
