@@ -1483,6 +1483,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_TOP_NOWHERE", "No open trail starts at its top and no other lift starts near it. Skiers who ride it come back down out of sight." },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Held]", "{N} of them lost their chair when a lift section was rebuilt or removed. They board first and leave after 1 hour without a chair." },
                 { "SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now" },
+                { "SkiResort.Hub.LIFT_NO_RIDERS_WAY", "No riders: no trail or lift leads to its base" },
+                { "SkiResort.Hub.LIFT_NO_RIDERS_UNFED", "No riders: only reached from lifts without riders" },
                 { "SkiResort.Hub.LIFT_RIDERS_MORE", "{N} more riders" },
                 { "SkiResort.Hub.LIFT_WAIT", "Wait" },
                 { "SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity." },

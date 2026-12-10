@@ -147,8 +147,13 @@ namespace SkiResortMod.Systems
         /// share a bit (a resort with many lifts): the second then reads as ridden, which only drops its explore bonus.</summary>
         public static ulong LiftBit(int index, int version) => 1UL << (int)(math.hash(new int2(index, version)) & 63u);
 
-        /// <summary>The game day of a sim frame (the memory's day stamp).</summary>
+        /// <summary>The game day of a sim frame (the day stamp before the calendar is known). The frame count starts at the load, not at
+        /// midnight, so a day by it rolls mid-morning: callers use DayStamp once the TimeSystem is there.</summary>
         public static uint DayOf(uint frame) => frame / DayFrames;
+
+        /// <summary>The game calendar day as the day stamp (r65: SkiDayRules.DayKey, the one day key of the mod, so the spread day rolls at
+        /// midnight like the other day lines).</summary>
+        public static uint DayStamp(int year, float normalizedDate, int daysPerYear) => (uint)SkiDayRules.DayKey(year, normalizedDate, daysPerYear);
 
         // ================================================================ the graph
 

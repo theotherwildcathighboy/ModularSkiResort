@@ -231,6 +231,7 @@ const ENUM_PAIRS = [
   ["RIDER_STATE", "Systems/SkiCustodyRules.cs", "CustodyState"],
   ["RUN_END", "Systems/SkiRunGraphRules.cs", "RunEnd"],
   ["LIFT_TOP_END", "Systems/SkiRunGraphRules.cs", "LiftTopEnd"],
+  ["LIFT_FEED", "Systems/SkiLiftSpreadRules.cs", "LiftFeed"],  // contract 96 (r65)
   ["SKI_DAY_EVENT", "Systems/SkiResortDayRules.cs", "SkiDayEventKind"],  // contract 76 (1.1 T342)
   ["LIFT_CLOSED_WHY", "Systems/HubRules.cs", "LiftClosedWhy"],  // contract 88 (T354c)
   ["RUN_HAZARD", "Systems/HazardRules.cs", "HazardReason"],  // contract 88 (T354c)

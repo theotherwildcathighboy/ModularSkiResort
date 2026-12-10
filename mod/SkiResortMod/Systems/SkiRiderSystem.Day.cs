@@ -827,8 +827,24 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>r62: skiers a lodge sent into this base's line today (the intercept and the family intercept), 0 for none.</summary>
-        internal int EntriesToday(Entity baseStation) =>
-            m_EntryDay == SkiLiftSpreadRules.DayOf(m_Simulation.frameIndex) && m_EntryToday.TryGetValue(baseStation, out int n) ? n : 0;
+        internal int EntriesToday(Entity baseStation) => EntriesOn(baseStation, EntryDayNow());
+
+        /// <summary>r65: skiers a lodge sent into this base's line on a game day (a SkiLiftSpreadRules.DayStamp): today or the day before,
+        /// so the day-ended line still reads the day that ended after the next day's first entry rolled the count.</summary>
+        internal int EntriesOn(Entity baseStation, uint day)
+        {
+            if (m_EntryDay == day)
+                return m_EntryToday.TryGetValue(baseStation, out int n) ? n : 0;
+            return m_EntryPrevDay == day && m_EntryPrev.TryGetValue(baseStation, out int p) ? p : 0;
+        }
+
+        private readonly Dictionary<Entity, int> m_EntryPrev = new Dictionary<Entity, int>();   // the day before m_EntryDay
+        private uint m_EntryPrevDay = uint.MaxValue;
+
+        /// <summary>The game calendar day stamp (the frame day until the TimeSystem is there).</summary>
+        private uint EntryDayNow() =>
+            m_Time != null ? SkiLiftSpreadRules.DayStamp(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear)
+                           : SkiLiftSpreadRules.DayOf(m_Simulation.frameIndex);
 
         /// <summary>r62: this load's skiers sent to a lodge's lift other than its nearest.</summary>
         internal int EntrySpreadCount => m_EntrySpread;
@@ -842,6 +858,8 @@ namespace SkiResortMod.Systems
             m_LodgeSpots.Clear();
             m_EntryToday.Clear();
             m_EntryDay = uint.MaxValue;
+            m_EntryPrev.Clear();
+            m_EntryPrevDay = uint.MaxValue;
             m_EntrySpread = 0;
             LodgeFeedRevision++;
         }
@@ -939,9 +957,13 @@ namespace SkiResortMod.Systems
         /// <summary>r62: an arrival taken into a base's line (the day's entries per lift; a spread when it is not the lodge's nearest).</summary>
         private void NoteEntry(Entity baseStation, Entity nearest)
         {
-            uint day = SkiLiftSpreadRules.DayOf(m_Simulation.frameIndex);
+            uint day = EntryDayNow();
             if (day != m_EntryDay)
             {
+                m_EntryPrev.Clear();
+                foreach (KeyValuePair<Entity, int> kv in m_EntryToday)
+                    m_EntryPrev[kv.Key] = kv.Value;
+                m_EntryPrevDay = m_EntryDay;
                 m_EntryDay = day;
                 m_EntryToday.Clear();
             }

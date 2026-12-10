@@ -7,7 +7,7 @@
  */
 import type { Entity } from "cs2/utils";
 import {
-  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
+  BUILD_ITEM_IDS, LIFT_TYPE_IDS, OPEN_STATE, GLADE_LEVEL_MAX, GLADE_LEVEL_MIN, LIFT_CLOSED_WHY, LIFT_FEED, LIFT_STATE,QUICK_REJECT_BUCKETS, VARIETY_BAND, RUN_PROP_SPACING_OFF, LIFT_STATUS, NEXT_STEP, PROBLEM, RESORT_STATUS, RUN_KIND, SEASON_HINT, SKI_DAY_LIMIT, SKI_DAY_STATE,
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
@@ -1679,12 +1679,12 @@ export function guestBarScale(thisMonth: number, lastMonth: number): number {
 
 
 export type LiftLine2 = "detail" | "detailOne" | "detailNone" | "sectionMissing" | "unfinished"
-  | "stationsPair" | "stationsBaseOnly" | "stationsTopOnly";
+  | "stationsPair" | "stationsBaseOnly" | "stationsTopOnly" | "noRidersWay" | "noRidersUnfed";
 
-/** Line 2 of a lift row. `partnerPlaced`: a lone station of the
+/** Line 2 of a lift row. `feed` = LiftRiderCount.feed (LIFT_FEED) of its base station, 0 without one. `partnerPlaced`: a lone station of the
  *  other kind is placed in the same area (loneStations). The census never puts both stations on one
  *  StationsOnly row, so the code finds "both stations placed" across rows, as in C# HubProblems.Build. */
-export function liftLine2(row: LiftRow, partnerPlaced = false): LiftLine2 {
+export function liftLine2(row: LiftRow, partnerPlaced = false, feed = 0): LiftLine2 {
   if (row.status === LIFT_STATUS.SectionMissing) return "sectionMissing";
   if (row.status === LIFT_STATUS.Unfinished) {
     if (row.state !== LIFT_STATE.StationsOnly) return "unfinished";
@@ -1693,6 +1693,9 @@ export function liftLine2(row: LiftRow, partnerPlaced = false): LiftLine2 {
     return row.hasBase ? "stationsBaseOnly" : row.hasTop ? "stationsTopOnly" : "unfinished";
   }
   const n = row.runsServed | 0;
+  // r65 (LiftRiderCount.feed): a lift that gets no riders says why in place of the detail (the capacity and the runs are in its tooltip)
+  if (feed === LIFT_FEED.NoWayIn) return "noRidersWay";
+  if (feed === LIFT_FEED.OnlyFromUnfed) return "noRidersUnfed";
   return n <= 0 ? "detailNone" : n === 1 ? "detailOne" : "detail";
 }
 

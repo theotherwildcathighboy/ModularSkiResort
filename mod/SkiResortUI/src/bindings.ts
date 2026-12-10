@@ -22,7 +22,7 @@ export const GROUP = "skiResort";
  * only when C#'s `contract` equals this. On a mismatch, the panel shows the Build strip and the tree controls (CORE only) and
  * says why.
  */
-export const HUB_CONTRACT = 95;
+export const HUB_CONTRACT = 96;
 
 /** The `contract` value while the C# binding is absent (the fallback). Real contracts start at 1. */
 export const CONTRACT_ABSENT = 0;
@@ -120,6 +120,11 @@ export const RUN_END = { Unknown: 0, Lift: 1, Nowhere: 2 } as const;
 /** LiftRiderCount.topEnd. C# SkiRunGraphRules LiftTopEnd (contract 71, 1.1 T317): where the skiers go at the lift's top. Run = an open run
  *  starts there; Lift = no run, but another lift starts near it (they glide to its line); Nowhere = neither. */
 export const LIFT_TOP_END = { Unknown: 0, Run: 1, Lift: 2, Nowhere: 3 } as const;
+
+/** LiftRiderCount.feed. C# SkiLiftSpreadRules LiftFeed (contract 96, r65): why the lift gets riders. Lodge = a lodge feeds it, Skiing = skiers reach it on
+ *  the runs; NoWayIn = no trail ends at its base and no lift top reaches it; OnlyFromUnfed = only lifts without riders lead to it. Unknown = no
+ *  graph, or no skier has reached a lodge yet this load. */
+export const LIFT_FEED = { Unknown: 0, Lodge: 1, Skiing: 2, NoWayIn: 3, OnlyFromUnfed: 4 } as const;
 
 export const RUN_GUN_WHY = { None: 0, Making: 1, DepthReached: 2, TooWarm: 3, OutOfSeason: 4, Waiting: 5, Held: 6 } as const;
 
@@ -1585,6 +1590,8 @@ export interface LiftRiderCount {
   shared: number;
   /** LIFT_TOP_END: where the skiers go at its top (a run, another lift's line, or nowhere). 0 unknown. */
   topEnd: number;  // contract 71 (1.1 T317)
+  /** LIFT_FEED (contract 96, r65): why the lift gets riders or not. 0 unknown. */
+  feed: number;
   /** LIFT_CLOSED_WHY (contract 88, T354c): why a Closing / Closed lift takes no riders. 0 none. */
   closedWhy: number;
 }

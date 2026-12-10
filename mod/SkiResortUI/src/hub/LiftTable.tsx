@@ -18,7 +18,7 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit, useLocalization } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { LIFT_STATE, LIFT_STATUS, entityId } from "../bindings";
+import { LIFT_FEED, LIFT_STATE, LIFT_STATUS, entityId } from "../bindings";
 import type { LiftRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
 import { liftCostReason, liftLine2, liftMark, liftRowShown } from "./hubRules";
@@ -40,8 +40,8 @@ export function liftId(row: LiftRow): string {
 }
 
 /** Line 2 as ONE text node (one <LocText> per variant: gate R13) */
-function Line2Text({ row, partner, t }: { row: LiftRow; partner: boolean; t: Translate }): JSX.Element {
-  const v = liftLine2(row, partner);
+function Line2Text({ row, partner, feed, t }: { row: LiftRow; partner: boolean; feed: number; t: Translate }): JSX.Element {
+  const v = liftLine2(row, partner, feed);
   if (v === "detail" || v === "detailOne" || v === "detailNone") {
     const CAP = row.capacityPerHour >= 0 ? numArg(row.capacityPerHour, Unit.Integer) : "–";
     if (v === "detailOne") return <LocText entry={HUB_FMT.liftDetailOne} args={{ CAP }} />;
@@ -49,6 +49,8 @@ function Line2Text({ row, partner, t }: { row: LiftRow; partner: boolean; t: Tra
     return <LocText entry={HUB_FMT.liftDetail} args={{ CAP, N: numArg(row.runsServed, Unit.Integer) }} />;
   }
   switch (v) {
+    case "noRidersWay": return <>{t(HUB_LOC.liftNoRidersWay)}</>;
+    case "noRidersUnfed": return <>{t(HUB_LOC.liftNoRidersUnfed)}</>;
     case "sectionMissing": return <>{t(HUB_LOC.liftLine2SectionMissing)}</>;
     case "stationsPair": return <>{t(HUB_LOC.liftLine2StationsPair)}</>;
     case "stationsBaseOnly": return <>{t(HUB_LOC.liftLine2StationsBaseOnly)}</>;
@@ -74,7 +76,7 @@ export function liftTypeWord(row: LiftRow, t: Translate): string | null {
   return e ? t(e) : null;
 }
 
-function liftTip(row: LiftRow, partner: boolean, t: Translate): JSX.Element {
+function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate): JSX.Element {
   const straight = row.alignKnown &&
     Math.abs(row.alignOffsetM) <= ALIGN_TOLERANCE_M && Math.abs(row.alignYawDeg) <= ALIGN_TOLERANCE_DEG;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
@@ -87,6 +89,9 @@ function liftTip(row: LiftRow, partner: boolean, t: Translate): JSX.Element {
       lines={[
         // The name, the status word and line 2 are on the row itself (DECISIONS 613). The type word shows there only when the area mixes types.
         liftTypeWord(row, t),
+        // r65: the row's second line says why in full words; the tooltip repeats it where the line is cut short
+        feed === LIFT_FEED.NoWayIn && t(HUB_LOC.liftNoRidersWay),
+        feed === LIFT_FEED.OnlyFromUnfed && t(HUB_LOC.liftNoRidersUnfed),
         { label: t(HUB_LOC.liftLength), value: row.lengthM >= 0 ? <Num value={row.lengthM} unit={Unit.Length} /> : "–" },
         { label: t(HUB_LOC.liftRise), value: <Num value={row.riseM} unit={Unit.Height} signed /> },
         {
@@ -133,6 +138,8 @@ export interface LiftLineProps {
   words: readonly string[];
   /** r15: LiftRiderCount.closedWhy of the row's base station (LIFT_CLOSED_WHY, 0 = takes riders): a Running row reads closed */
   why: number;
+  /** r65: LiftRiderCount.feed of the row's base station (LIFT_FEED, 0 = unknown): a lift that gets no riders says why on line 2 */
+  feed: number;
   /** The lift-type words, translated (the type cell's StableWidth blinds), while the shown area's rows span two or more
    *  types. A null value means no type cell (a one-type area keeps the plain row) */
   typeWords: readonly string[] | null;
@@ -144,7 +151,7 @@ export interface LiftLineProps {
   onRenameClose: () => void;
 }
 
-function LiftLine2Impl({ row, partner, t, words, why, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
+function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   const loc = useLocalization();
   const lastRide = clockText(row.lastRideMin, !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1);   // TimeFormat.TwelveHours (the enum is not a cs2/l10n runtime export)
   // r15 (slot 9 note): a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
@@ -182,7 +189,7 @@ function LiftLine2Impl({ row, partner, t, words, why, typeWords, focused, renami
         {renaming ? (
           <div className={styles.liftFly}>{inner}</div>
         ) : (
-          <Tip tip={liftTip(row, partner, t)}>
+          <Tip tip={liftTip(row, partner, feed, t)}>
             <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.liftFly }} onSelect={() => onPick(row)}>
               {inner}
             </Button>
@@ -201,7 +208,7 @@ function LiftLine2Impl({ row, partner, t, words, why, typeWords, focused, renami
         </Tip>
       </div>
       <div className={styles.liftLine2}>
-        <div className={styles.liftLine2Main}><Line2Text row={row} partner={partner} t={t} /></div>
+        <div className={styles.liftLine2Main}><Line2Text row={row} partner={partner} feed={feed} t={t} /></div>
         {lastRide && <div className={styles.liftLastRide}><LocText entry={HUB_FMT.liftLastRide} args={{ TIME: lastRide }} /></div>}
       </div>
     </div>
@@ -210,7 +217,7 @@ function LiftLine2Impl({ row, partner, t, words, why, typeWords, focused, renami
 
 /** Re-render a row only when something it shows changed */
 export const LiftLine2 = memo(LiftLine2Impl, (a, b) =>
-  a.t === b.t && a.partner === b.partner && a.words === b.words && a.why === b.why && a.typeWords === b.typeWords &&
+  a.t === b.t && a.partner === b.partner && a.words === b.words && a.why === b.why && a.feed === b.feed && a.typeWords === b.typeWords &&
   a.focused === b.focused && a.renaming === b.renaming &&
   a.row.type === b.row.type && a.row.seats === b.row.seats && a.row.speedMps === b.row.speedMps &&
   a.onPick === b.onPick && a.onPen === b.onPen && a.onRename === b.onRename && a.onRenameClose === b.onRenameClose &&
