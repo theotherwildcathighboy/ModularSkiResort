@@ -563,8 +563,8 @@ namespace LiftBatch
                   R.TripAllowance(10.0, double.NaN) == R.TripCapHours && R.TripAllowance(double.NaN, 9.0) == R.TripCapHours &&
                   R.TripFloorHours == 1.5 && R.TripCapHours >= R.TripFloorHours, "PS-ALLOW",
                   "the allowance: the cap with nothing measured, the floor, the guests' mean x the margin, the patrol's slowest, the cap");
-            Check(Math.Abs(R.PatrolTripSample(4.0, true) - 4.0) < 1e-9 && Math.Abs(R.PatrolTripSample(4.0, false) - 4.0 * R.TripMargin) < 1e-9 &&
-                  double.IsNaN(R.PatrolTripSample(-1.0, true)), "PS-ALLOW", "a trip that never reached its target counts the margin x its hours so far");
+            Check(Math.Abs(R.PatrolTripSample(4.0, true) - 4.0) < 1e-9 && double.IsNaN(R.PatrolTripSample(4.0, false)) &&
+                  double.IsNaN(R.PatrolTripSample(-1.0, true)), "PS-ALLOW", "r60: a trip that never reached its target is no sample (a failure, not a travel time)");
             // the day sums: a 12.45 h walk on foot (r56 day C, 5 trips) counts as the cap; the rest as logged
             DaySum(TripsFeb, out int nF, out double hF);
             DaySum(TripsMar, out int nM, out double hM);
@@ -588,6 +588,33 @@ namespace LiftBatch
             Check(few && Math.Abs(feb - hF / nF) < 1e-9 && Math.Abs(febMar - (hF + hM) / (nF + nM)) < 1e-9 && rolled &&
                   mem.PatrolTrips == R.PatrolTripsKept && mem.PatrolSlowestHours == 2.0, "PS-ALLOW",
                   $"the memory pools {R.GuestDaysKept} finished days and today, keeps the last {R.PatrolTripsKept} patrol trips (Feb {feb:0.00} h, Feb+Mar {febMar:0.00} h)");
+            // r60 (r59 night B): guests 2.67 h over 338 trips, the patrol's arrived 3.18 h, and one called-in pick Lost after 5.06 h. On main the
+            // lost trip counted 1.25 x its hours (6.32 h), the slowest, and pinned the allowance at the 6 h cap; now it is not a travel time
+            var nb = new R.TripMemory();
+            nb.NoteGuests(1, 338, 338 * 2.67);
+            nb.NotePatrol(R.PatrolTripSample(3.18, true));
+            nb.NotePatrol(R.PatrolTripSample(5.06, false));   // a lost trip: no sample
+            nb.NotePatrolLost();
+            double nbAllow = nb.AllowanceHours;
+            Check(nbAllow < R.TripCapHours - 1.0 && Math.Abs(nbAllow - 1.25 * 2.67) < 1e-9 && nb.PatrolTrips == 1 && nb.PatrolLost == 1 &&
+                  nb.PatrolSlowestHours == 3.18 && nb.Text().Contains("1 lost"), "PS-ALLOW",
+                  $"r59 night B: a lost 5.06 h trip no longer feeds the slowest (allowance {nbAllow:0.00} h, not the 6.00 h cap)");
+            // lost trips alone never reach the cap or any allowance: nothing measured is still the cap, but only by being unmeasured
+            var lostOnly = new R.TripMemory();
+            lostOnly.NoteGuests(1, 338, 338 * 2.67);
+            for (int i = 0; i < 12; i++)
+                lostOnly.NotePatrol(R.PatrolTripSample(7.0 + i, false));
+            Check(Math.Abs(lostOnly.AllowanceHours - 1.25 * 2.67) < 1e-9 && lostOnly.PatrolTrips == 0, "PS-ALLOW",
+                  "twelve lost trips leave the allowance at the guests' measure");
+            // r60 task 3: with that allowance, a from-home replacement (own trip allowance + the move) still stands in line at Lift 4 (LastBoard
+            // 22:40, 1,173 m) when the drop is seen up to this hour; at the capped 6.00 h only until the earlier hour
+            double moveH = R.MoveHours(LiftMoveM[0]);
+            double latestNew = LiftLb[0] - moveH - nbAllow, latestOld = LiftLb[0] - moveH - R.TripCapHours;
+            uint frLb = R.Frames(LiftLb[0]);
+            Check(R.CanStillReach(R.Frames(latestNew - 0.05), nbAllow, R.MoveFrames(LiftMoveM[0]), frLb) &&
+                  !R.CanStillReach(R.Frames(latestNew + 0.05), nbAllow, R.MoveFrames(LiftMoveM[0]), frLb) && latestNew > latestOld + 2.0, "PS-REPLACE",
+                  $"night B numbers: a from-home rescue of Lift 4 is possible until {latestNew:0.00} h at the measured {nbAllow:0.00} h allowance (until {latestOld:0.00} h at the 6.00 h cap)");
+            Report.Add($"PS-ALLOW r59 night B recomputed: allowance {nbAllow:0.00} h (main: 6.00 h); from-home rescue at Lift 4 possible until {latestNew:0.00} h (main {latestOld:0.00} h)");
             Report.Add($"PS-ALLOW guest door-to-arrival means (capped cells): Feb {hF / nF:0.00} h over {nF}, Mar {hM / nM:0.00} h over {nM}, Apr {hA / nA:0.00} h over {nA}; " +
                        $"allowance = clamp(max({R.TripMargin} x mean, patrol slowest), {R.TripFloorHours}, {R.TripCapHours}) h, {R.TripCapHours} h before anything is measured");
         }
@@ -639,11 +666,12 @@ namespace LiftBatch
                   $"r57 boards {newBoards[0]} of 6 on night A and {newBoards[2]} of 6 on night C from their logged trips (r54: 5 and 4)");
             // night B: all six trips never reached their target (4.5-5.3 h after the send, logged): no allowance can be proven from them. r57
             // gives each of them more room, and its roster comes while the whole day shift is on duty (an on-duty pick's trip is the carrier's
-            // walk: 0.53 h on night C), so night B boards one patroller per day-shift worker at work, up to 6
+            // walk: 0.53 h on night C), so night B boards one patroller per day-shift worker at work, up to 6. r60: the lost trips are no sample, so the
+            // allowance is the guests' (4.68 h) and the gain over the proven-exceeded hours is smaller than with the old 6 h cap (0.25 h, not 1.0 h)
             double minGain = double.MaxValue;
             for (int i = 0; i < roomB.Length; i++)
                 minGain = Math.Min(minGain, roomB[i] - boundB[i]);
-            Check(minGain >= 1.0 && rosterB <= R.EarliestDayShiftEndHour(0.6833f) - R.ShiftEndMarginHours + 1e-9 && OnDutyShare(rosterB, 0.0) == 1.0,
+            Check(minGain >= 0.25 && rosterB <= R.EarliestDayShiftEndHour(0.6833f) - R.ShiftEndMarginHours + 1e-9 && OnDutyShare(rosterB, 0.0) == 1.0,
                   "PS-R56", $"night B: every called-in trip gets at least {minGain:0.00} h more room than it was proven to exceed, and the roster " +
                   $"({rosterB:0.00} h) finds the whole day shift on duty (vanilla shift model)");
             // the expected day shift at work: the same carrier's day-close call at 14:11 (hub-shots log 2026-12-08, r20 lead 0.5 h; the vanilla
@@ -677,6 +705,7 @@ namespace LiftBatch
         {
             double gully = SkiLiftDayRules.RideFrames(1284f, 2.5f) / FramesPerHour;
             double dayEnd = R.EarliestDayShiftEndHour(0.6833f);
+            int cityLost = 0;
             int Night(R.TripMemory mem, double[] trips, out double allow, out double due)
             {
                 allow = mem.AllowanceHours;
@@ -690,6 +719,8 @@ namespace LiftBatch
                     if (ok)
                         boards++;
                     mem.NotePatrol(R.PatrolTripSample(ok ? t : LiftLb[0] - due, ok));
+                    if (!ok)
+                        cityLost++;
                 }
                 return boards;
             }
@@ -716,8 +747,10 @@ namespace LiftBatch
             int w1 = Night(walk, walkTrips, out double walkAllow1, out double walkDue1);
             walk.NoteGuests(2, wn, wh);
             int w2 = Night(walk, walkTrips, out double walkAllow2, out double walkDue2);
-            Check(w2 >= 5 && walkAllow2 > walkAllow1 && walkDue2 < walkDue1, "PS-CITY",
-                  $"no transit: night 1 boards {w1} of 6 (allowance {walkAllow1:0.00} h from the guests), night 2 {w2} of 6 (allowance {walkAllow2:0.00} h, its own trips)");
+            // r60: every called-in trip of this city is lost, and a lost trip is no sample: night 2 learns nothing from it (before: a lower bound
+            // x the margin raised the allowance toward the cap). Known limit of the r60 rule: a city whose staff never arrive stays at the guests' measure
+            Check(w1 == 0 && w2 == 0 && walkAllow2 == walkAllow1 && walkDue2 == walkDue1 && cityLost == 6 * 2, "PS-CITY",
+                  $"no transit: night 1 boards {w1} of 6 (allowance {walkAllow1:0.00} h from the guests), night 2 {w2} of 6 (allowance {walkAllow2:0.00} h: lost trips are not measured, {cityLost} lost)");
             Report.Add($"PS-CITY fast transit: guests {fh / fn:0.00} h, allowance {fastAllow:0.00} h, due {fastDue:0.00} h, {f1} of 6 | no transit: staff walks " +
                        $"{walkTrips[0]:0.0}-{walkTrips[5]:0.0} h, guests {wh / wn:0.00} h; night 1 allowance {walkAllow1:0.00} h due {walkDue1:0.00} h: {w1} of 6; " +
                        $"night 2 allowance {walkAllow2:0.00} h due {walkDue2:0.00} h: {w2} of 6 (and the day shift on duty at the {R.RosterCallHour(21.0, 17.68, dayEnd):0.00} h roster)");
