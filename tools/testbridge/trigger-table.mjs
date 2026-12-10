@@ -145,6 +145,17 @@ function selfTest() {
   const before = calls.length;
   check(throws(() => e.trigger('menu.saveGame', 'x')) === null && calls.length === before + 1, 'a vanilla trigger is not checked');
   check(throws(() => e.trigger('skiResort.notAThing', 1)) === null && w.__trigGuard.unknown >= 1, 'an unlisted skiResort trigger passes with a count (it cannot crash: no binding reads it)');
+  // r58: a value binding's subscribe / unsubscribe (the game's bindValue / bindMap, with or without a key) is not a mod trigger: it
+  // passes, warns not and counts in bindings. Field Player.log 2026-12-09 had one "not in the table" line per subscribe.
+  const unknown0 = w.__trigGuard.unknown, sent0 = calls.length;
+  check(throws(() => e.trigger('skiResort.liftRiders.subscribe')) === null && throws(() => e.trigger('skiResort.liftRiders.unsubscribe')) === null
+    && throws(() => e.trigger('skiResort.lodgeSeats.unsubscribe', 'k', false)) === null && calls.length === sent0 + 3, 'binding subscribe / unsubscribe calls go through');
+  check(w.__trigGuard.unknown === unknown0 && w.__trigGuard.bindings === 3, 'binding subscribe / unsubscribe calls count as bindings, not as unknown triggers');
+  check(throws(() => e.trigger('skiResort.liftRiders.notASubscribe')) === null && w.__trigGuard.unknown === unknown0 + 1, 'another dotted skiResort name still counts as unknown');
+  check(throws(() => e.trigger('skiResort.subscribe')) === null && w.__trigGuard.unknown === unknown0 + 2, 'a bare "skiResort.subscribe" is no binding call: unknown');
+  // A listed trigger keeps its check even when its name ends like a binding call.
+  const { ctx: ctx2 } = sandbox(text, { ...want, 'skiResort.planted.subscribe': ['Entity'] });
+  check(throws(() => ctx2.engine.trigger('skiResort.planted.subscribe')) !== null, 'a listed trigger named like a subscribe call is still checked');
   check(throws(() => w.__trig('skiResort.focusLift', E)) !== null, '__trig refuses too');
   check(w.__trigGuard.refused >= 8 && /focusLift|toggleHub/.test(w.__trigGuard.last), 'the guard counts refusals and keeps the last');
   // Injecting helpers.js again must not wrap twice.
