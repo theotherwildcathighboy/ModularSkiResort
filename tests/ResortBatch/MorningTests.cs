@@ -11,6 +11,8 @@
 //   TR-1  TripPhasesOf: on foot, with a first wait, without one, a wait only after the first ride, wrapping frames; the phases add up.
 //   TR-2  SkiDayTripDay: the hour bins, the shares by 11:00, the cell sums and means, the exact line formats, the reset.
 //   TR-3  the parking fees: SkiParkingRules.AddFee and ParkingFees.AddLodge.
+//   TR-4  r58, the r56 field day lines: a give-up wait is no walk (foot 12.45 h, bike 7.27 h, car 2.06 h wait), a lift seat at the
+//         arrival is no ride (car class by foot 6.56 / 4.52 / 0 / 0), the game's wait limit is the logged 4.9 h, a park-and-ride is Car.
 //   TR-SRC  the job measures every on-time arrival, the claim starts with FirstStopM NaN and Fare -1, the system folds every row.
 // Not covered headless: ClaimJob / ResolveJob themselves (ECS), the guest counter's meeting scan, the log in game (bridge steps in the round report).
 
@@ -40,6 +42,7 @@ namespace ResortBatch
             Off();
             Sources();
             Phases();
+            FieldDayTrips();
             Day();
             Fees();
             TripSources();
@@ -253,24 +256,91 @@ namespace ResortBatch
         {
             const double F = Rules.FramesPerHour;
             uint move = 1000u, wait = move + (uint)(0.5 * F), ride = wait + (uint)(0.25 * F), last = ride + (uint)(1.0 * F), arr = last + (uint)(0.2 * F);
-            SkiDayTiming.TripPhases p = SkiDayTiming.TripPhasesOf(true, move, wait, ride, last, arr);
+            SkiDayTiming.TripPhases p = SkiDayTiming.TripPhasesOf(true, move, wait, ride, last, arr, 0.25, 0.0);
             Check(p.Waited && Near(p.WalkTo, 0.5, 1e-3) && Near(p.Wait, 0.25, 1e-3) && Near(p.Ride, 1.0, 1e-3) && Near(p.WalkFrom, 0.2, 1e-3), "TR-1",
                   $"a bus trip: {p.WalkTo} / {p.Wait} / {p.Ride} / {p.WalkFrom}");
             Check(Near(p.WalkTo + p.Wait + p.Ride + p.WalkFrom, SkiDayTiming.HoursAfter(arr, move), 1e-12), "TR-1", "the phases add up to move-off -> arrival");
-            p = SkiDayTiming.TripPhasesOf(true, move, 0u, wait, last, arr);
+            p = SkiDayTiming.TripPhasesOf(true, move, 0u, wait, last, arr, 0.0, 0.0);
             Check(!p.Waited && Near(p.WalkTo, 0.5, 1e-3) && p.Wait == 0.0, "TR-1", "a car trip (no wait seen): the walk ends at the first ride");
-            p = SkiDayTiming.TripPhasesOf(true, move, last, ride, arr, arr + 100u);
+            p = SkiDayTiming.TripPhasesOf(true, move, last, ride, arr, arr + 100u, 0.0, 0.0);
             Check(!p.Waited && p.Wait == 0.0 && Near(p.WalkTo, 0.75, 1e-3), "TR-1", "a wait only after the first ride (a transfer) is no first-stop wait");
-            p = SkiDayTiming.TripPhasesOf(false, move, wait, ride, last, arr);
+            p = SkiDayTiming.TripPhasesOf(false, move, wait, ride, last, arr, 0.0, 0.0);
             Check(!p.Waited && Near(p.WalkTo, SkiDayTiming.HoursAfter(arr, move), 1e-12) && p.Ride == 0.0 && p.WalkFrom == 0.0, "TR-1",
                   "on foot: the whole trip is the walk");
             uint m2 = uint.MaxValue - 500u;
-            p = SkiDayTiming.TripPhasesOf(true, m2, m2 + 2000u, m2 + 3000u, m2 + 9000u, m2 + 9500u);   // wraps past 0
+            p = SkiDayTiming.TripPhasesOf(true, m2, m2 + 2000u, m2 + 3000u, m2 + 9000u, m2 + 9500u, 1000 / F, 0.0);   // wraps past 0
             Check(p.Waited && Near(p.WalkTo, 2000 / F, 1e-12) && Near(p.Wait + p.Ride + p.WalkFrom, 7500 / F, 1e-12), "TR-1", "wrapping frames");
-            p = SkiDayTiming.TripPhasesOf(true, ride + 5u, wait, ride, last, arr);
+            p = SkiDayTiming.TripPhasesOf(true, ride + 5u, wait, ride, last, arr, 0.25, 0.0);
             Check(p.WalkTo == 0.0 && p.Waited, "TR-1", "a stop seen before the move-off reads a 0 walk, never negative");
             Check(SkiDayTiming.TripCellOf(1, 2) == 7 && SkiDayTiming.TripCellOf(0, 0) == 0 && SkiDayTiming.TripCellOf(2, 4) == 14 &&
                   SkiDayTiming.TripCellOf(9, -3) == 10, "TR-1", "TripCellOf: class x 5 + mode, clamped");
+        }
+
+        // TR-4 (r58): the r56 field days (2026-12-09, SkiResortMod.Mod-after-dayB / dayC / partB-final), one trip per logged cell mean.
+        private static void FieldDayTrips()
+        {
+            const double F = Rules.FramesPerHour;
+            uint H(double h) => (uint)Math.Round(h * F);
+            const double eps = 2e-3;   // the frames round to 1 / F h
+            // The game's wait limit (5000 queue ticks of 1.5 per 16-frame update) is the logged stop wait of the give-up cells.
+            Check(Near(SkiDayTiming.StopWaitLimitHours, 4.883, 1e-3), "TR-4", "the game's wait limit is " + SkiDayTiming.StopWaitLimitHours);
+            foreach (double logged in new[] { 4.87, 4.88, 4.89, 4.95 })
+                Check(Math.Abs(logged - SkiDayTiming.StopWaitLimitHours) < 0.07, "TR-4", $"the logged stop wait {logged} h is one wait limit");
+
+            // "no car by foot 5: 12.45 / 0.00 / 0.00 / 0.00 h, waits 4.87 h, walk 409 m (5), waited 0": no ride, one give-up wait.
+            uint move = 5000u, waitAt = move + H(0.30), arr = move + H(12.45);
+            SkiDayTiming.TripPhases p = SkiDayTiming.TripPhasesOf(false, move, waitAt, 0u, 0u, arr, 0.0, 0.0);
+            Check(Near(p.WalkTo, 12.45, eps) && p.Wait == 0.0 && !p.Waited, "TR-4", "r53 booking reproduced (no waits handed over): the 12.45 h is all walk");
+            p = SkiDayTiming.TripPhasesOf(false, move, waitAt, 0u, 0u, arr, 4.87, 0.0);
+            Check(Near(p.WalkTo, 7.58, eps) && Near(p.Wait, 4.87, 1e-9) && p.Ride == 0.0 && p.WalkFrom == 0.0 && p.Waited, "TR-4",
+                  $"foot with a give-up: {p.WalkTo:F2} / {p.Wait:F2} / 0 / 0 h, waited");
+            Check(Near(p.WalkTo + p.Wait + p.Ride + p.WalkFrom, SkiDayTiming.HoursAfter(arr, move), 1e-12), "TR-4", "foot: the phases add up");
+            p = SkiDayTiming.TripPhasesOf(false, move, waitAt, 0u, 0u, arr, 20.0, 0.0);
+            Check(Near(p.Wait, 12.45, eps) && p.WalkTo == 0.0, "TR-4", "a wait over the whole trip is clamped to it");
+
+            // "car class by foot 6 (held a car 6): 6.56 / 4.52 / 0.00 / 0.00 h, waits 4.95 h, waited 3": a seat in our lift chair at the
+            // arrival pass (the custody "at") booked as the first and last ride: an Other leg, main mode Foot.
+            uint stop = move + H(6.56), seat = stop + H(4.52);
+            p = SkiDayTiming.TripPhasesOf(true, move, stop, seat, seat, seat, 4.95, 0.0);
+            Check(Near(p.WalkTo, 6.56, eps) && Near(p.Wait, 4.52, eps) && p.Ride == 0.0 && p.WalkFrom == 0.0, "TR-4",
+                  $"r53 booking reproduced with the lift seat as a ride: {p.WalkTo:F2} / {p.Wait:F2} / 0 / 0");
+            Check(Rules.MainMode(Rules.LegOther) == Rules.ArrivalMode.Foot && Rules.MainMode(0) == Rules.ArrivalMode.Foot, "TR-4",
+                  "the cell stays foot with the seat skipped (Other alone and no leg are both Foot)");
+            p = SkiDayTiming.TripPhasesOf(false, move, stop, 0u, 0u, seat, 4.95, 0.0);
+            Check(Near(p.WalkTo, 6.13, eps) && Near(p.Wait, 4.95, 1e-9) && p.Ride == 0.0 && p.Waited, "TR-4",
+                  $"the seat skipped (r58): {p.WalkTo:F2} / {p.Wait:F2} / 0 / 0, the give-up wait is a wait");
+
+            // "no car by bike 2: 0.00 / 0.00 / 4.21 / 7.27 h, waits 4.88 h, walk 12 m (2), waited 0".
+            uint bike = move + H(0.005), off = bike + H(4.21), arrB = off + H(7.27);
+            p = SkiDayTiming.TripPhasesOf(true, move, 0u, bike, off, arrB, 0.0, 0.0);
+            Check(Near(p.Ride, 4.21, eps) && Near(p.WalkFrom, 7.27, eps) && p.Wait == 0.0, "TR-4", "r53 booking reproduced: a 7.27 h walk after the bike");
+            p = SkiDayTiming.TripPhasesOf(true, move, 0u, bike, off, arrB, 0.0, 4.88);
+            Check(Near(p.WalkFrom, 2.39, eps) && Near(p.Wait, 4.88, 1e-9) && Near(p.Ride, 4.21, eps) && !p.Waited, "TR-4",
+                  $"a give-up after the last ride is a wait: {p.WalkTo:F2} / {p.Wait:F2} / {p.Ride:F2} / {p.WalkFrom:F2}");
+            Check(Near(p.WalkTo + p.Wait + p.Ride + p.WalkFrom, SkiDayTiming.HoursAfter(arrB, move), 1e-12), "TR-4", "bike: the phases add up");
+
+            // "car class by car 33 (held a car 33): 1.37 / 2.06 / 2.00 / 0.06 h, waits 1.79 h, waited 11": waited at a stop until the wait
+            // limit, gave up, walked back to the car and drove (one such trip: 0.5 h walk, 4.88 h wait, 1.5 h back, 2.0 h drive, 0.06 h walk).
+            uint atStop = move + H(0.5), car = atStop + H(4.88 + 1.5), parked = car + H(2.0), arrC = parked + H(0.06);
+            p = SkiDayTiming.TripPhasesOf(true, move, atStop, car, parked, arrC, 6.38, 0.0);
+            Check(Near(p.WalkTo, 0.5, eps) && Near(p.Wait, 6.38, eps), "TR-4", "r53 reading reproduced: the walk back to the car is booked as the wait");
+            p = SkiDayTiming.TripPhasesOf(true, move, atStop, car, parked, arrC, SkiDayTiming.StopWaitLimitHours, 0.0);
+            Check(Near(p.WalkTo, 2.0, 3e-3) && Near(p.Wait, SkiDayTiming.StopWaitLimitHours, 1e-9) && Near(p.Ride, 2.0, eps) && Near(p.WalkFrom, 0.06, eps) &&
+                  p.Waited, "TR-4", $"r58: {p.WalkTo:F2} / {p.Wait:F2} / {p.Ride:F2} / {p.WalkFrom:F2}, the walk back is walking");
+            Check(Near(p.WalkTo + p.Wait + p.Ride + p.WalkFrom, SkiDayTiming.HoursAfter(arrC, move), 1e-12), "TR-4", "car: the phases add up");
+            // A normal boarding keeps its r53 phases: the passes waited equal the frames from the first wait to the ride.
+            uint board = atStop + H(0.4);
+            p = SkiDayTiming.TripPhasesOf(true, move, atStop, board, board + H(1.0), board + H(1.1), SkiDayTiming.HoursAfter(board, atStop), 0.0);
+            Check(Near(p.WalkTo, 0.5, eps) && Near(p.Wait, 0.4, eps) && Near(p.WalkFrom, 0.1, eps), "TR-4", "a bus boarded after a 0.4 h wait reads as before");
+            // "fare 1.0 (1)" in that car cell: one trip with a car leg and a transit leg (a park-and-ride). Car wins, as in the arrival
+            // modes and the parking gate's drive share (MainMode, unchanged).
+            Check(Rules.MainMode((byte)(Rules.LegCar | Rules.LegTransit)) == Rules.ArrivalMode.Car, "TR-4", "a park-and-ride is a car trip");
+
+            var d = new SkiDayTripDay();
+            d.Reset(7);
+            d.AddCell(SkiDayTiming.TripCellOf(2, 0), 5, 5, 0, 0, 5, 5, 37.9, 24.35, 0.0, 0.0, 24.35, 2045.0, 0.0);
+            Check(d.CellText(10) == "no car by foot 5: 7.58 / 4.87 / 0.00 / 0.00 h, waits 4.87 h, walk 409 m (5), waited 5, gave up 5, fare n/a",
+                  "TR-4", "the r58 cell text: " + d.CellText(10));
         }
 
         // TR-2
@@ -295,24 +365,24 @@ namespace ResortBatch
             Check(hour == "SkiDays [hour] 2028-02 07:00-08:00, morning tilt on: sent 3 (tourists 0), fresh decisions 25 (10 with a car), arrived 1, " +
                           "outing arrivals 0 people in 0 parties (0 at a lodge); day so far: sent 5, arrived 1, outing people 0", "TR-2", "hour line: " + hour);
             // Two passes of cell car class by transit (cls 1, mode 2 = cell 7), one by car (cell 6).
-            d.AddCell(7, 2, 2, 1, 2, 2, 1.0, 1.5, 2.0, 0.6, 2.0, 900.0, 2.0);
-            d.AddCell(7, 2, 1, 1, 2, 1, 0.2, 0.5, 0.6, 0.4, 0.4, 300.0, 2.0);
-            d.AddCell(6, 1, 1, 1, 0, 0, 0.1, 0.0, 1.2, 0.3, 0.0, 80.0, 0.0);
-            d.AddCell(99, 5, 5, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1);   // out of range: ignored
-            Check(d.N[7] == 4 && d.Held[7] == 2 && d.StopN[7] == 3 && Near(d.StopM[7], 1200.0, 1e-12), "TR-2", "cell sums");
+            d.AddCell(7, 2, 2, 1, 2, 2, 0, 1.0, 1.5, 2.0, 0.6, 2.0, 900.0, 2.0);
+            d.AddCell(7, 2, 1, 1, 2, 1, 1, 0.2, 0.5, 0.6, 0.4, 0.4, 300.0, 2.0);
+            d.AddCell(6, 1, 1, 1, 0, 0, 0, 0.1, 0.0, 1.2, 0.3, 0.0, 80.0, 0.0);
+            d.AddCell(99, 5, 5, 5, 5, 5, 5, 1, 1, 1, 1, 1, 1, 1);   // out of range: ignored
+            Check(d.N[7] == 4 && d.GaveUp[7] == 1 && d.Held[7] == 2 && d.StopN[7] == 3 && Near(d.StopM[7], 1200.0, 1e-12), "TR-2", "cell sums");
             string cell = d.CellText(7);
-            Check(cell == "car class by transit 4 (held a car 2): 0.30 / 0.50 / 0.65 / 0.25 h, waits 0.60 h, walk 400 m (3), waited 3, fare 1.0 (4)",
+            Check(cell == "car class by transit 4 (held a car 2): 0.30 / 0.50 / 0.65 / 0.25 h, waits 0.60 h, walk 400 m (3), waited 3, gave up 1, fare 1.0 (4)",
                   "TR-2", "cell text: " + cell);
-            Check(d.CellText(6) == "car class by car 1 (held a car 1): 0.10 / 0.00 / 1.20 / 0.30 h, waits 0.00 h, walk 80 m (1), waited 0, fare n/a",
+            Check(d.CellText(6) == "car class by car 1 (held a car 1): 0.10 / 0.00 / 1.20 / 0.30 h, waits 0.00 h, walk 80 m (1), waited 0, gave up 0, fare n/a",
                   "TR-2", "car cell text: " + d.CellText(6));
             var fees = ParkingFees.None;
             fees.AddLodge(500, 20, 0, 10, 4800);
             string line = d.DayLine("2028-02", fees);
             Check(line.StartsWith("SkiDays [trips] 2028-02 (from 05:03, since the load), all ski areas, morning tilt on: sent 10 (6 by 11:00 = 60 %), " +
                                   "arrived 12 (5 by 11:00 = 42 %), fresh decisions 105 (65 by 11:00 = 62 %), outing arrivals 10 people in 3 parties " +
-                                  "(4 at a lodge, 6 people by 11:00 = 60 %); trips (arrivals, held a car, mean h walk to the first stop or vehicle / wait " +
-                                  "there / ride / walk from the last stop, all stop waits h, mean walk m to the first stop or vehicle, waited at a stop, " +
-                                  "mean fare): car class by car 1", StringComparison.Ordinal), "TR-2", "day line head: " + line);
+                                  "(4 at a lodge, 6 people by 11:00 = 60 %); trips (arrivals, held a car, mean h walk before the first ride / stop waits " +
+                                  "before the first and after the last ride / first to last ride / walk after the last ride, all stop waits h, mean walk m " +
+                                  "to the first stop or vehicle, waited at a stop, gave up at a stop, mean fare): car class by car 1", StringComparison.Ordinal), "TR-2", "day line head: " + line);
             Check(line.Contains("; car class by transit 4 (held a car 2)") &&
                   line.Contains("; parking at the target lodges: 500 spaces at 1 lodge(s), 20 free, fee 0-10, mean 9.6; by hour 00-23: sent 0,0,0,0,0,2,0,3,0,0,1,4,") &&
                   line.EndsWith(", outing people 0,0,0,0,0,0,0,0,0,6,0,0,0,4,0,0,0,0,0,0,0,0,0,0", StringComparison.Ordinal), "TR-2", "day line body: " + line);
@@ -355,10 +425,21 @@ namespace ResortBatch
             string j = File.ReadAllText(jobs), s = File.ReadAllText(sys), g = File.ReadAllText(counter), pk = File.ReadAllText(park);
             Check(Count(j, "TripMeasure(c, mb, hb, cls);") == 1 && j.Contains("FirstStopM = float.NaN,") && j.Contains("Fare = -1,"), "TR-SRC",
                   "Arrival measures every on-time arrival once; a claim starts with no first stop and no fare");
-            Check(j.Contains("public const int Count = 779;") && j.Contains("public const int TripWaited = 764;") && j.Contains("public const int Count = 172;") &&
+            Check(j.Contains("public const int Count = 794;") && j.Contains("public const int TripGaveUp = 779;") && j.Contains("public const int TripWaited = 764;") && j.Contains("public const int Count = 172;") &&
                   j.Contains("public const int TripFare = 157;"), "TR-SRC", "the RM / RH blocks end where Count says");
             Check(j.Contains("c.Fare = FareOf(v, lead);") && j.Contains("FirstStop(ref c, walker);") && j.Contains("FirstStop(ref c, lead);"), "TR-SRC",
                   "the sample reads the fare, the first stop and the first vehicle");
+            // TR-4 wiring (r58): the waits before any ride and since the last ride reach TripPhasesOf, a ride pass ends the waits since
+            // the last ride, the game's give-up mark is kept and counted, and a seat in lift custody is never read as a ride.
+            Check(j.Contains("c.WaitPassesBeforeRide++;") && j.Contains("c.WaitPassesSinceRide++;") && j.Contains("c.WaitPassesSinceRide = 0;") &&
+                  j.Contains("SkiDayTiming.HoursFor((uint)c.WaitPassesBeforeRide * PassInterval),") &&
+                  j.Contains("SkiDayTiming.HoursFor((uint)c.WaitPassesSinceRide * PassInterval));"), "TR-SRC", "the stop waits reach the phases");
+            Check(j.Contains("(SkiDayTiming.ResidentIgnoreTransport | SkiDayTiming.ResidentIgnoreTaxi)) != 0u)") &&
+                  j.Contains("c.Flags2 |= ClaimFlag2.GaveUpWait;") && j.Contains("MeasureWrite.Bump(Measure, mb + RM.TripGaveUp + cell);") &&
+                  s.Contains("rm[mb + RM.TripGaveUp + cell]"), "TR-SRC", "the give-ups are marked, counted and folded");
+            int seat = j.IndexOf("if (!Custody.ContainsKey(c.Citizen) &&", StringComparison.Ordinal);
+            int read = j.IndexOf("CurrentVehicles.TryGetComponent(walker, out Game.Creatures.CurrentVehicle cv)", StringComparison.Ordinal);
+            Check(seat > 0 && read > seat && read - seat < 120, "TR-SRC", "the sample skips the vehicle read for a guest in lift custody");
             Check(s.Contains("TripDayPass(sent, sentTourists, arrivedPass);") && s.Contains("for (int r = 0; r < rows; r++)") &&
                   s.Contains("WriteTripLines(\" (until the load)\");"), "TR-SRC", "the system folds every measure row each pass and writes the partial day at a load");
             Check(g.Contains("OutingPeopleTotal += a.People;") && g.Contains("if (!a.OnLeisure)"), "TR-SRC", "the guest counter totals the outing (meeting) arrivals");

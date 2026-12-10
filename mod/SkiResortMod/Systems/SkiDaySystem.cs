@@ -1680,7 +1680,8 @@ namespace SkiResortMod.Systems
                     if (n == 0)
                         continue;
                     m_TripDay.AddCell(cell, n, rm[mb + RM.TripStopN + cell], rm[mb + RM.TripHeld + cell], rm[mb + RM.TripFareN + cell],
-                                      rm[mb + RM.TripWaited + cell], rh[hb + RH.TripWalkTo + cell], rh[hb + RH.TripWait + cell],
+                                      rm[mb + RM.TripWaited + cell], rm[mb + RM.TripGaveUp + cell], rh[hb + RH.TripWalkTo + cell],
+                                      rh[hb + RH.TripWait + cell],
                                       rh[hb + RH.TripRide + cell], rh[hb + RH.TripWalkFrom + cell], rh[hb + RH.TripWaitAll + cell],
                                       rh[hb + RH.TripStopM + cell], rh[hb + RH.TripFare + cell]);
                 }

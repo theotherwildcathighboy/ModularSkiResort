@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         /// - 3 expired and watched for a late arrival (at most SkiDayTiming.LateWatchFrames)
         /// - 4 followed after leaving the lodge for home, the map exit or with no trip purpose (at most SkiDayTiming.FollowWatchFrames)
         /// States 2, 3 and 4 are measure only and entered only with Measurement diagnostics on (ResolveJob.Watch): never in OnTheWay, OnSite, ActiveNow or the hub view. A late arrival feeds only the
-        /// all-outcomes speed, never confidence. Sequential layout, field order as written (128 bytes, 32,768 at the cap: 4.0 MiB).
+        /// all-outcomes speed, never confidence. Sequential layout, field order as written (148 bytes by the field sizes since r58, 32,768 at the cap: 4.6 MiB).
         /// Measure fields are valid when Flags / FollowFlags say so (frames 0 otherwise). ClaimJob starts RemoveWhy, MoveReason, ExitAt at 255.</summary>
         internal struct SkiDayClaim
         {
@@ -66,7 +66,10 @@ namespace SkiResortMod.Systems
             // r53 L3 (the trip measure, SkiDayTripDay). Memory only. The claim sets FirstStopM NaN and Fare -1 (not seen).
             public uint WaitFirstFrame;   // first pass the walker waited at a stop on the way (state 0) before any ride, 0 = never
             public ushort OutWaitPasses;  // passes the walker waited at a stop on the way (state 0, every leg), saturating
-            public float FirstStopM;      // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
+            // r58 (memory only): of OutWaitPasses, the passes before any ride, and the passes since the last ride (0 at each ride pass).
+            // SkiDayTiming.TripPhasesOf books them as waits, not walks.
+            public ushort WaitPassesBeforeRide, WaitPassesSinceRide;
+            public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
             public int Fare;              // the first transit line's TransportLine.m_TicketPrice (FareOf), -1 = not read
         }
 
@@ -93,6 +96,7 @@ namespace SkiResortMod.Systems
             // Not markers: HasMarker reads only 1, 2, 4, 8.
             // 16 and 32 (SkiDayTiming.Flag2NeedOpen / Flag2NeedOpenBefore) are the household need bits ShiftNeed writes
             public const byte DeadlinePulled = SkiDayTiming.Flag2DeadlinePulled;        // 64: the deadline was pulled in (PullDeadline)
+            public const byte GaveUpWait = SkiDayTiming.Flag2GaveUpWait;                // 128: r58, the walker gave up waiting at a stop (the game's mark)
         }
 
         /// <summary>One ended ski day. ResolveJob writes it into the 40-slot ring m_Ring when its claim leaves the list. The timing depends
@@ -202,8 +206,9 @@ namespace SkiResortMod.Systems
             public const int TripStopN = 719;        // 15: of them, with a first-stop distance
             public const int TripHeld = 734;         // 15: of them, Car class with a car held (parked at the claim, or reserved later)
             public const int TripFareN = 749;        // 15: of them, a transit fare read
-            public const int TripWaited = 764;       // 15: of them, seen waiting at a stop before the first ride
-            public const int Count = 779;
+            public const int TripWaited = 764;       // 15: of them, seen waiting at a stop before the first ride (no ride: any stop wait)
+            public const int TripGaveUp = 779;       // 15: r58, of them, the walker gave up waiting at a stop (ClaimFlag2.GaveUpWait)
+            public const int Count = 794;
         }
 
         /// <summary>ResolveJob hour sums (m_ResolveHours, same rows as RM): phase × 3 + cls (counts in RM.PhaseN), then the mean-stay
@@ -217,10 +222,10 @@ namespace SkiResortMod.Systems
             public const int FollowWaitH = 65;       // 1: hours queued at a stop while followed (count RM.FollowWaitN)
             public const int FollowWaitNearH = 66;   // 1: of those hours, the ones within NearLodgeM of the lodge (count RM.FollowWaitNearN)
             // r53 L3, the trip measure (15 cells each, counts in RM.Trip*): SkiDayTiming.TripPhasesOf, the waits of every leg, meters, fares
-            public const int TripWalkTo = 67;        // 15: moved off to the first stop or vehicle (count RM.TripN)
-            public const int TripWait = 82;          // 15: first stop to the first ride (count RM.TripN)
+            public const int TripWalkTo = 67;        // 15: r58, walking before the first ride, all walking with no ride (count RM.TripN)
+            public const int TripWait = 82;          // 15: r58, stop waits before the first ride and after the last ride (count RM.TripN)
             public const int TripRide = 97;          // 15: first ride to the last ride, transfers included (count RM.TripN)
-            public const int TripWalkFrom = 112;     // 15: last ride to the lodge (count RM.TripN)
+            public const int TripWalkFrom = 112;     // 15: last ride to the lodge, less the stop waits in it (count RM.TripN)
             public const int TripWaitAll = 127;      // 15: passes seen waiting at a stop on the way x the pass interval (count RM.TripN)
             public const int TripStopM = 142;        // 15: meters to the first stop or vehicle (count RM.TripStopN)
             public const int TripFare = 157;         // 15: the fares read (count RM.TripFareN)
@@ -934,24 +939,41 @@ namespace SkiResortMod.Systems
                     c.Flags2 |= ClaimFlag2.WalkerPathFailed;
                 // r53 L3: the waits at a stop on the way (Resident WaitingTransport, set at 1.7.0f1 ResidentAISystem.cs:1616-1618, as FollowWalker reads
                 // it), the first one before any ride, and the walk to it.
-                if (c.State == 0 && Residents.TryGetComponent(walker, out Game.Creatures.Resident walkerRes) &&
-                    ((uint)walkerRes.m_Flags & SkiDayTiming.ResidentWaitingTransport) != 0u)
+                // r58: the waits before any ride and since the last ride (SkiDayTiming.TripPhasesOf), and the game's give-up mark.
+                uint walkerFlags = Residents.TryGetComponent(walker, out Game.Creatures.Resident walkerRes) ? (uint)walkerRes.m_Flags : 0u;
+                if (c.State == 0 && (walkerFlags & SkiDayTiming.ResidentWaitingTransport) != 0u)
                 {
                     if (c.OutWaitPasses < ushort.MaxValue)
                         c.OutWaitPasses++;
+                    if ((c.Flags & ClaimFlag.Rode) == 0)
+                    {
+                        if (c.WaitPassesBeforeRide < ushort.MaxValue)
+                            c.WaitPassesBeforeRide++;
+                    }
+                    else if (c.WaitPassesSinceRide < ushort.MaxValue)
+                    {
+                        c.WaitPassesSinceRide++;
+                    }
                     if (c.WaitFirstFrame == 0u && (c.Flags & ClaimFlag.Rode) == 0)
                     {
                         c.WaitFirstFrame = Now == 0u ? 1u : Now;
                         FirstStop(ref c, walker);
                     }
                 }
+                if (c.State == 0 && (walkerFlags & (SkiDayTiming.ResidentIgnoreTransport | SkiDayTiming.ResidentIgnoreTaxi)) != 0u)
+                    c.Flags2 |= ClaimFlag2.GaveUpWait;
 
                 Entity seen = walker;
                 bool riding = false;
-                if (CurrentVehicles.TryGetComponent(walker, out Game.Creatures.CurrentVehicle cv) && cv.m_Vehicle != Entity.Null &&
+                // r58: a seat in our own lift chair or ski carrier (lift custody, Custody) is no trip leg. Such a seat makes the claim
+                // arrive (the "at" test above), so the trip measure booked it as a ride at the arrival pass. The r56 field days logged
+                // "car class by foot 6 (held a car 6): 6.56 / 4.52 / 0.00 / 0.00 h": an Other leg, first ride = last ride = arrival.
+                if (!Custody.ContainsKey(c.Citizen) &&
+                    CurrentVehicles.TryGetComponent(walker, out Game.Creatures.CurrentVehicle cv) && cv.m_Vehicle != Entity.Null &&
                     (cv.m_Flags & Game.Creatures.CreatureVehicleFlags.Ready) != 0)
                 {
                     riding = true;
+                    c.WaitPassesSinceRide = 0;
                     Entity v = cv.m_Vehicle;
                     Entity lead = Controllers.TryGetComponent(v, out Game.Vehicles.Controller co) && co.m_Controller != Entity.Null ? co.m_Controller : v;
                     seen = lead;
@@ -1179,7 +1201,9 @@ namespace SkiResortMod.Systems
             {
                 int cell = SkiDayTiming.TripCellOf(cls, (int)SkiDayRules.MainMode(c.Legs));
                 SkiDayTiming.TripPhases p = SkiDayTiming.TripPhasesOf((c.Flags & ClaimFlag.Rode) != 0, c.MoveFrame, c.WaitFirstFrame,
-                                                                      c.RideFirstFrame, c.RideLastFrame, Now);
+                                                                      c.RideFirstFrame, c.RideLastFrame, Now,
+                                                                      SkiDayTiming.HoursFor((uint)c.WaitPassesBeforeRide * PassInterval),
+                                                                      SkiDayTiming.HoursFor((uint)c.WaitPassesSinceRide * PassInterval));
                 MeasureWrite.Bump(Measure, mb + RM.TripN + cell);
                 MeasureWrite.Add(Hours, hb + RH.TripWalkTo + cell, p.WalkTo);
                 MeasureWrite.Add(Hours, hb + RH.TripWait + cell, p.Wait);
@@ -1188,6 +1212,8 @@ namespace SkiResortMod.Systems
                 MeasureWrite.Add(Hours, hb + RH.TripWaitAll + cell, SkiDayTiming.HoursFor((uint)c.OutWaitPasses * PassInterval));
                 if (p.Waited)
                     MeasureWrite.Bump(Measure, mb + RM.TripWaited + cell);
+                if ((c.Flags2 & ClaimFlag2.GaveUpWait) != 0)
+                    MeasureWrite.Bump(Measure, mb + RM.TripGaveUp + cell);
                 if (!math.isnan(c.FirstStopM))
                     MeasureWrite.AddHours(Hours, Measure, mb + RM.TripStopN + cell, hb + RH.TripStopM + cell, c.FirstStopM);
                 if (c.Class == (byte)SkiDayRules.TravelClass.Car && (c.CarEnqueued == 0 || (c.Flags & ClaimFlag.HeldEver) != 0))

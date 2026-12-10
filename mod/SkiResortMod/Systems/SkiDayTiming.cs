@@ -247,6 +247,9 @@ namespace SkiResortMod.Systems
         public const byte Flag2NeedOpen = 16, Flag2NeedOpenBefore = 32;
         /// <summary>The claim's deadline was pulled in (PullDeadline). ShiftNeed keeps it.</summary>
         public const byte Flag2DeadlinePulled = 64;
+        /// <summary>r58: the walker carried the game's give-up mark on the way (ResidentIgnoreTransport or ResidentIgnoreTaxi): it waited at a
+        /// stop until the game's wait limit and was routed again without that line or taxi. ShiftNeed keeps it.</summary>
+        public const byte Flag2GaveUpWait = 128;
 
         /// <summary>"Placed by the game" = Citizen.m_PenaltyCounter at or above this. The placement writes 255
         /// (TripNeededSystem.cs:1597; CitizenTravelPurposeSystem.cs:481, 1.6.2 :490) and nothing else raises it.
@@ -579,33 +582,50 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>r53 L3: one arrived trip in four phases (game hours), from moving off to the arrival. Waited: a wait at a stop was seen
-        /// before the first ride.</summary>
+        /// before the first ride (on a trip with no ride: any wait at a stop).</summary>
         public struct TripPhases
         {
             public double WalkTo, Wait, Ride, WalkFrom;
             public bool Waited;
         }
 
-        /// <summary>r53 L3: the phases of one arrived trip. With no ride (on foot): WalkTo = move-off to arrival, the rest 0. With a ride: the
-        /// first stop is the first wait when it came at or before the first ride, else the first ride (a car, or a vehicle boarded with no
-        /// wait seen). WalkTo = move-off to the first stop, Wait = first stop to the first ride, Ride = first ride to the last ride
-        /// (transfers included), WalkFrom = last ride to the arrival. Each step is 0 when the later frame is not after the earlier one
-        /// (frames wrap like the frame counter). In frame order the four add up to move-off to arrival exactly (TR-1).</summary>
+        /// <summary>r53 L3, r58: the phases of one arrived trip. They add up to move-off -> arrival exactly (TR-1, TR-4).
+        /// - WalkTo: walking before the first ride (with no ride: all walking).
+        /// - Wait: the stop waits before the first ride, plus the stop waits after the last ride.
+        /// - Ride: first ride to last ride. Transfers and their waits are included.
+        /// - WalkFrom: last ride to the arrival, less the stop waits in it.
+        /// The stop waits are pass counts x the pass interval: <paramref name="waitBeforeRideH"/> before any ride,
+        /// <paramref name="waitAfterRideH"/> since the last ride. Each wait is clamped to its time span.
+        /// r58: a wait that ended with no boarding (the game's give-up at its wait limit, StopWaitLimitHours) is no longer booked as
+        /// walking. The r56 field days logged "no car by foot 5: 12.45 / 0.00 / 0.00 / 0.00 h, waits 4.87 h".
+        /// With a ride, the first stop is the first wait if it came at or before the first ride. Else the first stop is the first ride
+        /// (a car, or a vehicle boarded with no wait seen). After a give-up, the walk from the stop to the first ride (back to the car,
+        /// or on to another line) counts as walking. Each step is 0 when the later frame is not after the earlier one. Frames wrap like
+        /// the frame counter.</summary>
         public static TripPhases TripPhasesOf(bool rode, uint moveFrame, uint waitFirstFrame, uint rideFirstFrame, uint rideLastFrame,
-                                              uint arrivalFrame)
+                                              uint arrivalFrame, double waitBeforeRideH, double waitAfterRideH)
         {
             var p = new TripPhases();
+            double before = waitBeforeRideH > 0.0 ? waitBeforeRideH : 0.0;   // NaN reads 0
+            double after = waitAfterRideH > 0.0 ? waitAfterRideH : 0.0;
             if (!rode)
             {
-                p.WalkTo = HoursAfter(arrivalFrame, moveFrame);
+                double all = HoursAfter(arrivalFrame, moveFrame);
+                p.Wait = math.min(before, all);
+                p.WalkTo = all - p.Wait;
+                p.Waited = before > 0.0;
                 return p;
             }
             p.Waited = waitFirstFrame != 0u && (int)(rideFirstFrame - waitFirstFrame) >= 0;
             uint stop = p.Waited ? waitFirstFrame : rideFirstFrame;
-            p.WalkTo = HoursAfter(stop, moveFrame);
-            p.Wait = HoursAfter(rideFirstFrame, stop);
+            double gap = HoursAfter(rideFirstFrame, stop);
+            double waitTo = p.Waited ? math.min(before, gap) : 0.0;
+            p.WalkTo = HoursAfter(stop, moveFrame) + (gap - waitTo);
             p.Ride = HoursAfter(rideLastFrame, rideFirstFrame);
-            p.WalkFrom = HoursAfter(arrivalFrame, rideLastFrame);
+            double tail = HoursAfter(arrivalFrame, rideLastFrame);
+            double waitFrom = math.min(after, tail);
+            p.WalkFrom = tail - waitFrom;
+            p.Wait = waitTo + waitFrom;
             return p;
         }
 
@@ -722,6 +742,15 @@ namespace SkiResortMod.Systems
         // WaitingTransport is set while the walker queues at a line stop or a boarding vehicle (ResidentAISystem.cs:1517-1535).
         // Hangaround: on a hang-around lane. InVehicle: aboard. DummyTraffic: pass-through traffic.
         public const uint ResidentWaitingTransport = 4u, ResidentHangaround = 16u, ResidentInVehicle = 32u, ResidentDummyTraffic = 8192u;
+        // r58: the give-up marks (ResidentFlags.cs:17-18). 1.7.0f1 ResidentAISystem sets one when the walker's queue timer reaches 5000
+        // (QueueReached :1633-1644, TransportStopReached :3104-3128): IgnoreTaxi at a taxi stand, else IgnoreTransport, and the path is
+        // planned again. The trip's end clears both (:2425).
+        public const uint ResidentIgnoreTaxi = 256u, ResidentIgnoreTransport = 512u;
+
+        /// <summary>r58: the game's wait limit at a stop in game hours. The queue timer grows by 1 or 2 (mean 1.5) per resident update
+        /// (ResidentAISystem.TickQueue :1612), with one update every 16 frames (:4837), and the walker gives up at 5000:
+        /// 5000 / 1.5 x 16 frames = 4.88 h. The r56 field days logged mean stop waits of 4.87, 4.88, 4.89 and 4.95 h.</summary>
+        public const double StopWaitLimitHours = 5000.0 / 1.5 * 16.0 / SkiDayRules.FramesPerHour;
 
         /// <summary>How a follow ended. Literal values: the measure rows index by them.</summary>
         public enum FollowResult : byte { Home = 0, MapExit = 1, OtherBuilding = 2, BackInLodge = 3, Deleted = 4, StillOut = 5 }

@@ -3,7 +3,7 @@
 // - By hour (0-23, the clock of the pass that counted it): claims sent (and tourists), fresh decisions (and with a car), on-time
 //   arrivals, outing arrivals (vanilla tourist sightseeing meetings at our sign or lodges: people, parties, people at a lodge).
 // - By trip cell (travel class x main mode, SkiDayTiming.TripCellOf): arrivals, held cars, the four phases (SkiDayTiming.TripPhasesOf),
-//   all waits at a stop, the walk to the first stop or vehicle, the first transit fare.
+//   all waits at a stop, the walk to the first stop or vehicle, the give-ups at a stop (r58), the first transit fare.
 // - The parking at the target lodges (ParkingFees, from the lodge parking census) against the fares.
 // Writer: SkiDaySystem (TripDayPass), main thread only. In memory only (no saved type): a load starts a partial day.
 // Pure file: System, System.Globalization, System.Text only. Tests: tests/ResortBatch SkiDayTripTests.
@@ -56,7 +56,8 @@ namespace SkiResortMod.Systems
         public readonly int[] Sent = new int[Hours], SentTourists = new int[Hours], Fresh = new int[Hours], FreshWithCar = new int[Hours],
                               Arrived = new int[Hours], OutingPeople = new int[Hours], OutingParties = new int[Hours], OutingAtLodge = new int[Hours];
 
-        public readonly int[] N = new int[Cells], StopN = new int[Cells], Held = new int[Cells], FareN = new int[Cells], Waited = new int[Cells];
+        public readonly int[] N = new int[Cells], StopN = new int[Cells], Held = new int[Cells], FareN = new int[Cells], Waited = new int[Cells],
+                              GaveUp = new int[Cells];
         public readonly double[] WalkTo = new double[Cells], Wait = new double[Cells], Ride = new double[Cells], WalkFrom = new double[Cells],
                                  WaitAll = new double[Cells], StopM = new double[Cells], Fare = new double[Cells];
 
@@ -69,7 +70,7 @@ namespace SkiResortMod.Systems
             DayKey = dayKey;
             FirstMinute = -1;
             TiltOnPasses = TiltOffPasses = 0;
-            foreach (int[] a in new[] { Sent, SentTourists, Fresh, FreshWithCar, Arrived, OutingPeople, OutingParties, OutingAtLodge, N, StopN, Held, FareN, Waited })
+            foreach (int[] a in new[] { Sent, SentTourists, Fresh, FreshWithCar, Arrived, OutingPeople, OutingParties, OutingAtLodge, N, StopN, Held, FareN, Waited, GaveUp })
                 Array.Clear(a, 0, a.Length);
             foreach (double[] a in new[] { WalkTo, Wait, Ride, WalkFrom, WaitAll, StopM, Fare })
                 Array.Clear(a, 0, a.Length);
@@ -104,9 +105,10 @@ namespace SkiResortMod.Systems
             OutingAtLodge[h] += Math.Max(0, atLodge);
         }
 
-        /// <summary>One trip cell's sums from a pass (the job's RM.Trip* counts and RH.Trip* sums of one row).</summary>
-        public void AddCell(int cell, int n, int stopN, int held, int fareN, int waited, double walkTo, double wait, double ride, double walkFrom,
-                            double waitAll, double stopM, double fare)
+        /// <summary>One trip cell's sums from a pass (the job's RM.Trip* counts and RH.Trip* sums of one row). gaveUp: r58, the arrivals
+        /// whose walker gave up waiting at a stop on the way (the game's wait limit).</summary>
+        public void AddCell(int cell, int n, int stopN, int held, int fareN, int waited, int gaveUp, double walkTo, double wait, double ride,
+                            double walkFrom, double waitAll, double stopM, double fare)
         {
             if ((uint)cell >= Cells)
                 return;
@@ -115,6 +117,7 @@ namespace SkiResortMod.Systems
             Held[cell] += held;
             FareN[cell] += fareN;
             Waited[cell] += waited;
+            GaveUp[cell] += gaveUp;
             WalkTo[cell] += walkTo;
             Wait[cell] += wait;
             Ride[cell] += ride;
@@ -184,8 +187,9 @@ namespace SkiResortMod.Systems
             sb.Append(", outing arrivals ").Append(Total(OutingPeople)).Append(" people in ").Append(Total(OutingParties)).Append(" parties (")
               .Append(Total(OutingAtLodge)).Append(" at a lodge, ").Append(SumBefore(OutingPeople, MorningEndHour)).Append(" people by 11:00 = ")
               .Append(Pct(SumBefore(OutingPeople, MorningEndHour), Total(OutingPeople))).Append(')');
-            sb.Append("; trips (arrivals, held a car, mean h walk to the first stop or vehicle / wait there / ride / walk from the last stop, ")
-              .Append("all stop waits h, mean walk m to the first stop or vehicle, waited at a stop, mean fare):");
+            sb.Append("; trips (arrivals, held a car, mean h walk before the first ride / stop waits before the first and after the last ride / ")
+              .Append("first to last ride / walk after the last ride, all stop waits h, mean walk m to the first stop or vehicle, waited at a stop, ")
+              .Append("gave up at a stop, mean fare):");
             int cells = 0;
             for (int cell = 0; cell < Cells; cell++)
             {
@@ -203,7 +207,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One cell: "car class by transit 92 (held a car 69): 0.60 / 0.90 / 1.30 / 0.50 h, waits 1.10 h, walk 410 m (90), waited 80,
-        /// fare 1.0 (92)".</summary>
+        /// gave up 3, fare 1.0 (92)".</summary>
         public string CellText(int cell)
         {
             if ((uint)cell >= Cells || N[cell] <= 0)
@@ -216,7 +220,7 @@ namespace SkiResortMod.Systems
                 sb.Append(" (held a car ").Append(Held[cell]).Append(')');
             sb.Append(Inv($": {WalkTo[cell] / n:F2} / {Wait[cell] / n:F2} / {Ride[cell] / n:F2} / {WalkFrom[cell] / n:F2} h, waits {WaitAll[cell] / n:F2} h, "));
             sb.Append(StopN[cell] > 0 ? Inv($"walk {StopM[cell] / StopN[cell]:F0} m ({StopN[cell]})") : "walk n/a");
-            sb.Append(", waited ").Append(Waited[cell]);
+            sb.Append(", waited ").Append(Waited[cell]).Append(", gave up ").Append(GaveUp[cell]);
             sb.Append(FareN[cell] > 0 ? Inv($", fare {Fare[cell] / FareN[cell]:F1} ({FareN[cell]})") : ", fare n/a");
             return sb.ToString();
         }
