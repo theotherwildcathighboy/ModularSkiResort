@@ -23,6 +23,7 @@ const REVIEWED = {
     'SkiAreaRingOverlaySystem.cs': [1, 'parking ring while placing: the object tool places our own lodge prefabs; a merged building has no parking row'],
     'SkiGuestCounterSystem.cs': [1, 'guests: a merged building is not a guest destination in v1'],
     'SkiLiftTicketSystem.cs': [1, 'lodge spend: not a guest destination in v1'],
+    'SkiRiderSystem.Outings.cs': [1, 'outings (IsOutingLodge): prefab-only on purpose, a merged building is not a guest destination in v1 (as SkiGuestCounterSystem / SkiLiftTicketSystem)'],
     'SkiLodgeSpotDiag.cs': [1, "diagnostics of our lodges' spots"],
     'SkiResortAttractivenessSystem.cs': [5, 'the catalog walk; merged buildings join through MergedDefOf'],
     'SkiResortAttractivenessSystem.Merged.cs': [1, 'skips our own prefabs'],
