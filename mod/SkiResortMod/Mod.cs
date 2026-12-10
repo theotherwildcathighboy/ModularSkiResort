@@ -552,6 +552,10 @@ namespace SkiResortMod
             // Modification4B, registered AFTER the SkiRiderSystem line and BEFORE it, so the seat lands in the phase of the arrival intercept and
             // the rider table it writes is read by SkiRiderSystem in the same frame. Main thread, one pass per 64 simulation frames.
             updateSystem.UpdateBefore<SkiPatrolSweepSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);
+            // r69 (L4, sightseeing tourists ski): the outing meetings read in a Burst job on the system's Dependency (never on the main
+            // thread), harvested once complete and handed to SkiRiderSystem's outing scan. Modification4B, BEFORE SkiRiderSystem so a frame's
+            // harvest is there for that frame's intercept. Not load-bearing for correctness: a later snapshot only means an older view.
+            updateSystem.UpdateBefore<SkiOutingSnapSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);
             // Ski carriers (1.1 S1a): skiers ski down the runs. Load-bearing: Modification4B, registered AFTER the SkiRiderSystem line (so
             // it sorts after SkiRiderSystem, whose top unload calls this system's TopHandoff) and BEFORE SkiCustodyHeal: a ski carrier
             // deleted this frame still carries Deleted here, and its skier must be moved onto a new carrier or released in this frame

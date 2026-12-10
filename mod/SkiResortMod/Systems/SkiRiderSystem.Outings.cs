@@ -13,8 +13,9 @@
 //              and counts the overdue ones.
 //   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
-// Main thread only. Reads CoordinatedMeeting / CoordinatedMeetingAttendee / AttendingMeeting through the EntityManager (they complete
-// MeetingSystem's writers; the scan runs only while such a meeting exists).
+// Main thread only. The meetings come from SkiOutingSnapSystem's snapshot (a Burst job on its Dependency): nothing here reads
+// CoordinatedMeeting, its attendees or AttendingMeeting through the EntityManager (that would complete MeetingSystem's jobs), except the
+// load's adoption before the first snapshot (MeetingOfNow) and the snapshot system switched off by the layout guard.
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -37,8 +38,7 @@ namespace SkiResortMod.Systems
     {
         private const int OutingOverdueLogs = 5;   // overdue outings logged per game day (each one is a finding)
 
-        private EntityQuery m_OutingMeetings;
-        private bool m_OutingQueryMade;
+        private SkiOutingSnapSystem m_OutingSnap;
         private bool m_OutingPassOn;                // SightseeingSkiOn, read once per intercept pass
         private readonly HashSet<Entity> m_GroupOuting = new HashSet<Entity>();             // ClassifyGroup: members taken as outing tourists
         private readonly Dictionary<Entity, bool> m_OutingLodgeMemo = new Dictionary<Entity, bool>();   // per scan: target -> our lodge
@@ -77,21 +77,10 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the scan
 
-        /// <summary>Whether a meeting may be on its way anywhere (the query is not empty): the scan's cheap gate.</summary>
-        private bool OutingScanDue()
-        {
-            if (!m_OutingQueryMade)
-            {
-                m_OutingMeetings = GetEntityQuery(new EntityQueryDesc
-                {
-                    All = new[] { ComponentType.ReadOnly<CoordinatedMeeting>(), ComponentType.ReadOnly<CoordinatedMeetingAttendee>() },
-                    // vanilla MeetingSystem's own query (MeetingSystem.cs:319, 1.7.0f1): calendar events run elsewhere
-                    None = new[] { ComponentType.ReadOnly<Game.Events.CalendarEvent>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
-                });
-                m_OutingQueryMade = true;
-            }
-            return !m_OutingMeetings.IsEmptyIgnoreFilter;
-        }
+        private SkiOutingSnapSystem OutingSnap => m_OutingSnap ?? (m_OutingSnap = World.GetOrCreateSystemManaged<SkiOutingSnapSystem>());
+
+        /// <summary>The scan's gate: a snapshot is there and some meeting in it is on its way (no outing is taken without a snapshot).</summary>
+        private bool OutingScanDue() => OutingSnap.Ready && OutingSnap.Heading.Length > 0;
 
         /// <summary>Whether <paramref name="target"/> is one of our lodges (a live building of a lodge prefab, never a bus depot). Memoized
         /// per scan.</summary>
@@ -108,84 +97,67 @@ namespace SkiResortMod.Systems
             return yes;
         }
 
-        /// <summary>The intercept pass's outing part: every meeting on its way to one of our lodges, every attendee walking at its door.</summary>
+        /// <summary>The intercept pass's outing part: every attendee of a meeting on its way to one of our lodges (the snapshot's Heading
+        /// rows), walking at its door.</summary>
         private void OutingScan(uint now, ref int taken)
         {
             EntityManager em = EntityManager;
             int band = SkiOutingRules.HourBand(SkiDayRules.HourOf(m_Time.normalizedTime));
             int takenBefore = m_OutingIntercepted;
-            using (NativeArray<Entity> meetings = m_OutingMeetings.ToEntityArray(Allocator.Temp))
-            using (NativeArray<CoordinatedMeeting> data = m_OutingMeetings.ToComponentDataArray<CoordinatedMeeting>(Allocator.Temp))
+            NativeList<OutingMeetingRow> heading = OutingSnap.Heading;
+            for (int k = 0; k < heading.Length; k++)
             {
-                for (int i = 0; i < meetings.Length; i++)
+                OutingMeetingRow row = heading[k];
+                if (row.Tourist == 0 || !SkiOutingRules.HeadsTo(row.Status, IsOutingLodge(row.Target)))
+                    continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
+                Entity lodge = row.Target, citizen = row.Citizen;
+                float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
+                if (!AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge))
+                    continue;
+                if (m_OutingSeen.Add(citizen) && band >= 0)
+                    m_OutingDay.Seen[band]++;
+                // off: the scan only counts. The price (T258): the party visits the lodge as vanilla, the gate turns it away there
+                OutingSkip why = SkiOutingRules.FirstSkip(m_OutingPassOn, m_OutingPassOn && OutingTurnedAway(citizen, lodge));
+                if (why == OutingSkip.None)
                 {
-                    CoordinatedMeeting m = data[i];
-                    if (!SkiOutingRules.HeadsTo((int)m.m_Status, IsOutingLodge(m.m_Target)))
-                        continue;
-                    Entity lodge = m.m_Target;
-                    DynamicBuffer<CoordinatedMeetingAttendee> party = em.GetBuffer<CoordinatedMeetingAttendee>(meetings[i], true);
-                    if (party.Length == 0 || !TouristAttendee(party[0].m_Attendee))
-                        continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
-                    float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
-                    for (int k = 0; k < party.Length; k++)
+                    if (taken >= InterceptCap)
+                        continue;   // the next pass (a burst of arrivals spreads over passes)
+                    if (m_GroupGuard && InWalkingGroup(em, creature))
                     {
-                        Entity citizen = party[k].m_Attendee;
-                        if (!AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge))
-                            continue;
-                        if (m_OutingSeen.Add(citizen) && band >= 0)
-                            m_OutingDay.Seen[band]++;
-                        // off: the scan only counts. The price (T258): the party visits the lodge as vanilla, the gate turns it away there
-                        OutingSkip why = SkiOutingRules.FirstSkip(m_OutingPassOn, m_OutingPassOn && OutingTurnedAway(citizen, lodge));
+                        InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
+                        why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
+                    }
+                    else
+                    {
+                        why = TakeSolo(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, now);
                         if (why == OutingSkip.None)
-                        {
-                            if (taken >= InterceptCap)
-                                continue;   // the next pass (a burst of arrivals spreads over passes)
-                            if (m_GroupGuard && InWalkingGroup(em, creature))
-                            {
-                                InterceptGroup(creature, lodge, now, ref taken);   // a family: taken whole or it walks on (ClassifyGroup)
-                                why = m_Riders.ContainsKey(creature) ? OutingSkip.None : OutingSkip.Group;
-                            }
-                            else
-                            {
-                                why = TakeSolo(creature, citizen, lodge, at, toLodge, OutingDeadline(citizen, lodge), true, now);
-                                if (why == OutingSkip.None)
-                                    taken++;
-                            }
-                        }
-                        if (why == OutingSkip.None)
-                            m_OutingSkip.Remove(citizen);
-                        else if (!m_OutingTaken.Contains(citizen))
-                            m_OutingSkip[citizen] = why;
+                            taken++;
                     }
                 }
+                if (why == OutingSkip.None)
+                    m_OutingSkip.Remove(citizen);
+                else if (!m_OutingTaken.Contains(citizen))
+                    m_OutingSkip[citizen] = why;
             }
             if (takenBefore == 0 && m_OutingIntercepted > 0)
                 Mod.Log.Info($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass) at frame {now}");
         }
 
-        /// <summary>T258 at the lodge door (SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs): the household walks away at
-        /// the area's ticket price. Memoized per pass by household (one roll per party and day).</summary>
+        /// <summary>T258 at the lodge door (SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs): the party walks away at
+        /// the area's ticket price. The household is the snapshot's (the meeting's first attendee's, as the guest counter's arrival).
+        /// Memoized per pass by household (one roll per party and day).</summary>
         private bool OutingTurnedAway(Entity citizen, Entity lodge)
         {
-            EntityManager em = EntityManager;
-            if (citizen == Entity.Null || !em.Exists(citizen) || !em.TryGetComponent(citizen, out HouseholdMember hm) || hm.m_Household == Entity.Null)
+            if (!MeetingOf(citizen, out OutingMeetingRow row) || row.Household == Entity.Null)
                 return false;
-            if (m_OutingPriceMemo.TryGetValue(hm.m_Household, out bool turned))
+            if (m_OutingPriceMemo.TryGetValue(row.Household, out bool turned))
                 return turned;
             if (m_Tickets == null)
                 m_Tickets = World.GetExistingSystemManaged<SkiLiftTicketSystem>();
             Entity sign = m_SkiDays != null ? m_SkiDays.SignOfLodge(lodge) : Entity.Null;
-            turned = m_Tickets != null && sign != Entity.Null && m_Tickets.OutingWalksAway(sign, hm.m_Household);
-            m_OutingPriceMemo[hm.m_Household] = turned;
+            turned = m_Tickets != null && sign != Entity.Null && m_Tickets.OutingWalksAway(sign, row.Household);
+            m_OutingPriceMemo[row.Household] = turned;
             return turned;
-        }
-
-        /// <summary>The citizen's household is a tourist household.</summary>
-        private bool TouristAttendee(Entity citizen)
-        {
-            EntityManager em = EntityManager;
-            return citizen != Entity.Null && em.Exists(citizen) && em.TryGetComponent(citizen, out HouseholdMember hm) &&
-                   hm.m_Household != Entity.Null && em.HasComponent<TouristHousehold>(hm.m_Household);
         }
 
         /// <summary>The intercept's walker test for an outing attendee: its creature walks (on a lane, no vehicle, not hidden, not ours)
@@ -208,30 +180,54 @@ namespace SkiResortMod.Systems
             return toLodge <= SkiLiftDayRules.InterceptRadiusM;
         }
 
-        /// <summary>The citizen's meeting heads to <paramref name="lodge"/> (Waiting / Traveling, its target), whatever the option.</summary>
+        /// <summary>The citizen's meeting heads to <paramref name="lodge"/> (Waiting / Traveling, its target, a tourist party), whatever the
+        /// option. Only from a snapshot: no outing is taken without one.</summary>
         private bool OutingHeadsTo(Entity citizen, Entity lodge)
         {
-            return MeetingOf(citizen, out _, out CoordinatedMeeting m) && m.m_Target == lodge &&
-                   SkiOutingRules.HeadsTo((int)m.m_Status, IsOutingLodge(lodge));
+            return OutingSnap.TryRow(citizen, out OutingMeetingRow row) && row.Tourist != 0 && row.Target == lodge &&
+                   SkiOutingRules.HeadsTo(row.Status, IsOutingLodge(lodge));
         }
 
-        /// <summary>The live meeting the citizen attends (AttendingMeeting, MeetingInitializeSystem).</summary>
-        private bool MeetingOf(Entity citizen, out Entity meeting, out CoordinatedMeeting data)
+        /// <summary>The citizen's meeting: the snapshot's row, else (before the first snapshot of a load, or the snapshot system switched
+        /// off) read now (MeetingOfNow).</summary>
+        private bool MeetingOf(Entity citizen, out OutingMeetingRow row)
+        {
+            if (OutingSnap.Ready)
+                return OutingSnap.TryRow(citizen, out row);
+            return MeetingOfNow(citizen, out row);
+        }
+
+        /// <summary>The meeting read through the EntityManager (it completes MeetingSystem's jobs): only while there is no snapshot, which
+        /// is the load's adoption (Adopt runs at the first frames of a load) and a layout-guarded game. Main thread.</summary>
+        private bool MeetingOfNow(Entity citizen, out OutingMeetingRow row)
         {
             EntityManager em = EntityManager;
-            meeting = Entity.Null;
-            data = default;
+            row = default;
             if (citizen == Entity.Null || !em.Exists(citizen) || !em.TryGetComponent(citizen, out AttendingMeeting am))
                 return false;
-            meeting = am.m_Meeting;
-            return meeting != Entity.Null && em.Exists(meeting) && !em.HasComponent<Deleted>(meeting) && em.TryGetComponent(meeting, out data);
+            Entity meeting = am.m_Meeting;
+            if (meeting == Entity.Null || !em.Exists(meeting) || em.HasComponent<Deleted>(meeting) || !em.TryGetComponent(meeting, out CoordinatedMeeting m))
+                return false;
+            Entity household = Entity.Null;
+            if (em.HasBuffer<CoordinatedMeetingAttendee>(meeting))
+            {
+                DynamicBuffer<CoordinatedMeetingAttendee> party = em.GetBuffer<CoordinatedMeetingAttendee>(meeting, true);
+                if (party.Length > 0 && em.TryGetComponent(party[0].m_Attendee, out HouseholdMember hm))
+                    household = hm.m_Household;
+            }
+            row = new OutingMeetingRow
+            {
+                Citizen = citizen, Meeting = meeting, Target = m.m_Target, Household = household, Status = (int)m.m_Status, Phase = m.m_Phase,
+                Tourist = (byte)(household != Entity.Null && em.HasComponent<TouristHousehold>(household) ? 1 : 0),
+            };
+            return true;
         }
 
         /// <summary>At a load: a rider whose Leisure is not at its lodge is an outing skier when its meeting still heads to that lodge.</summary>
         private bool AdoptsOuting(Entity citizen, Entity lodge)
         {
-            bool has = MeetingOf(citizen, out _, out CoordinatedMeeting m);
-            return SkiOutingRules.AdoptsAsOuting(false, has, has ? (int)m.m_Status : -1, has && m.m_Target == lodge && IsOutingLodge(lodge));
+            bool has = MeetingOf(citizen, out OutingMeetingRow row);
+            return SkiOutingRules.AdoptsAsOuting(false, has, has ? row.Status : -1, has && row.Target == lodge && IsOutingLodge(lodge));
         }
 
         /// <summary>An outing skier's deadline from now: its stay (one draw per citizen and day), never past its area's closing (16:30, 21:00
@@ -277,8 +273,8 @@ namespace SkiResortMod.Systems
                 m_OutingDay.ReleasedAtLodge++;
             else
                 m_OutingDay.ReleasedElsewhere++;
-            if (MeetingOf(r.Citizen, out Entity meeting, out CoordinatedMeeting m))
-                m_OutingWatch[r.Citizen] = new OutingWatch { Meeting = meeting, Lodge = r.Lodge, Phase = m.m_Phase, ReleasedAt = m_Simulation.frameIndex };
+            if (MeetingOf(r.Citizen, out OutingMeetingRow m))
+                m_OutingWatch[r.Citizen] = new OutingWatch { Meeting = m.Meeting, Lodge = r.Lodge, Phase = m.Phase, ReleasedAt = m_Simulation.frameIndex };
             else
                 m_OutingDay.Finished++;   // its meeting already ended (the vanilla outing is over)
         }
@@ -367,11 +363,9 @@ namespace SkiResortMod.Systems
             foreach (Entity citizen in m_OutingScratch)
             {
                 OutingWatch w = m_OutingWatch[citizen];
-                CoordinatedMeeting m = default;
-                bool live = w.Meeting != Entity.Null && em.Exists(w.Meeting) && !em.HasComponent<Deleted>(w.Meeting) &&
-                            em.TryGetComponent(w.Meeting, out m);
-                bool attendee = live && em.Exists(citizen) && em.TryGetComponent(citizen, out AttendingMeeting am) && am.m_Meeting == w.Meeting;
-                if (SkiOutingRules.Finished(live, attendee, (int)m.m_Status, m.m_Phase, w.Phase, m.m_Target == w.Lodge))
+                // the citizen's row names the meeting it attends now: gone or another one = this outing is over for it
+                bool live = MeetingOf(citizen, out OutingMeetingRow m) && m.Meeting == w.Meeting && !em.HasComponent<Deleted>(w.Meeting);
+                if (SkiOutingRules.Finished(live, live, m.Status, m.Phase, w.Phase, m.Target == w.Lodge))
                 {
                     m_OutingDay.Finished++;
                     m_OutingWatch.Remove(citizen);
@@ -383,7 +377,7 @@ namespace SkiResortMod.Systems
                 m_OutingWatch.Remove(citizen);
                 if (m_OutingOverdueLogged++ < OutingOverdueLogs)
                     Mod.Log.Info($"Riders [outings]: WARN an outing released at frame {w.ReleasedAt} is still on its way to its lodge {w.Lodge.Index}:{w.Lodge.Version} " +
-                                 $"(citizen {citizen.Index}:{citizen.Version}, meeting {m.m_Status}, phase {m.m_Phase}, target {m.m_Target.Index}:{m.m_Target.Version}, " +
+                                 $"(citizen {citizen.Index}:{citizen.Version}, meeting status {m.Status}, phase {m.Phase}, target {m.Target.Index}:{m.Target.Version}, " +
                                  $"{CreatureText(citizen)}) at frame {now}");
             }
         }
@@ -391,12 +385,8 @@ namespace SkiResortMod.Systems
         /// <summary>Another attendee of the meeting is in custody (the meeting waits for it: not overdue).</summary>
         private bool PartyInCustody(Entity meeting)
         {
-            EntityManager em = EntityManager;
-            if (!em.Exists(meeting) || !em.HasBuffer<CoordinatedMeetingAttendee>(meeting))
-                return false;
-            DynamicBuffer<CoordinatedMeetingAttendee> party = em.GetBuffer<CoordinatedMeetingAttendee>(meeting, true);
-            for (int k = 0; k < party.Length; k++)
-                if (m_OutingInCustody.Contains(party[k].m_Attendee))
+            foreach (Entity c in m_OutingInCustody)
+                if (MeetingOf(c, out OutingMeetingRow row) && row.Meeting == meeting)
                     return true;
             return false;
         }

@@ -279,6 +279,27 @@ namespace ResortBatch
             Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!hours)", StringComparison.Ordinal),
                   "OT-SRC", "the day roll runs before the hours gate (the line is logged at midnight; silence is impossible)");
             Check(o.Contains("Mod.Log.Info($\"Riders [outings] {m_OutingDay.Day}:"), "OT-SRC", "the day line");
+            // the follow-up's risk 1: no main-thread wait on MeetingSystem's jobs (the snapshot is read in a job on the Dependency)
+            string snap = Path.Combine(SystemsDir, "SkiOutingSnapSystem.cs");
+            if (Check(File.Exists(snap), "OT-SRC", snap + " missing"))
+            {
+                string sn = File.ReadAllText(snap);
+                Check(sn.Contains(".Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle));") && sn.Contains("Dependency = m_Handle;") &&
+                      sn.Contains("if (!m_Handle.IsCompleted)") && sn.Contains("[BurstCompile]"), "OT-SRC",
+                      "the snapshot job runs on the system's Dependency and is harvested only once complete (no wait)");
+                int now0 = o.IndexOf("private bool MeetingOfNow(", StringComparison.Ordinal), now1 = o.IndexOf("private bool AdoptsOuting(", StringComparison.Ordinal);
+                bool inside = now0 > 0 && now1 > now0;
+                foreach (string read in new[] { "out CoordinatedMeeting ", "GetBuffer<CoordinatedMeetingAttendee>", "out AttendingMeeting " })
+                {
+                    int at = o.IndexOf(read, StringComparison.Ordinal);
+                    inside &= Count(o, read) == 1 && at > now0 && at < now1;
+                }
+                Check(inside && Count(o, "MeetingOfNow(") == 2 && o.Contains("return OutingSnap.TryRow(citizen, out row);") && !o.Contains("ToComponentDataArray"),
+                      "OT-SRC", "the rider side reads a meeting through the EntityManager only in MeetingOfNow (no snapshot yet)");
+                Check(o.Contains("private bool OutingScanDue() => OutingSnap.Ready && OutingSnap.Heading.Length > 0;") &&
+                      o.Contains("return OutingSnap.TryRow(citizen, out OutingMeetingRow row) && row.Tourist != 0"), "OT-SRC",
+                      "no outing is taken without a snapshot (scan and families)");
+            }
             string[] notes = Directory.GetFiles(SystemsDir, "SkiRiderSystem*.cs");
             int copies = 0;
             foreach (string f in notes)
