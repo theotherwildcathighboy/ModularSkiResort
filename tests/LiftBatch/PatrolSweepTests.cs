@@ -1034,6 +1034,15 @@ namespace LiftBatch
                   sendSrc != null && sendSrc.IndexOf("OnDutyInstead(area, ref s, now, hour)", StringComparison.Ordinal) > 0 &&
                   sendSrc.IndexOf("OnDutyInstead(", StringComparison.Ordinal) < sendSrc.IndexOf("AskCar(s.Citizen)", StringComparison.Ordinal), "PS-SRC",
                   "r64: the replacements that went, the in-time sample, the lift choice at the target, the late roster before the car ask");
+            // r67: a StoodDown patroller is final (night C: logged again as "Lost: creature gone", counted as lost); the late roster's wording
+            // does not promise the swapped pick stays home (it is still free for a replacement); a patroller's line names its trail handouts
+            string watch = Body(s, "private void Watch(", "private bool TryTake(");
+            Check(watch != null && Regex.IsMatch(watch, @"if \(p\.Stage == Stage\.Done \|\| p\.Stage == Stage\.Lost \|\| p\.Stage == Stage\.StoodDown\)"), "PS-STOOD",
+                  "r67: Watch skips a StoodDown patroller (no second [patroller] line, no Lost count)");
+            Check(!s.Contains("from home (stays home)") && s.Contains("from home (not sent now; it stays free for a replacement)"), "PS-LATEWORD",
+                  "r67: the late roster says the swapped pick is not sent now, not that it stays home");
+            Check(s.Contains("; trails: {p.Trace}") && s.Contains("plain descent (") && s.Contains("left custody ({why}) with trail"), "PS-TRACE",
+                  "r67: the [patroller] line names the trail given, a plain descent and a claim freed at release");
         }
 
         // ---------------------------------------------------------------- PS-SETTLE (r22)
