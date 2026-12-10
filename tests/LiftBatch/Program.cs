@@ -179,6 +179,7 @@ namespace LiftBatch
             foreach (string line in PatrolSweepTests.Report)
                 Console.WriteLine("PATROL " + line);
             PatrolR71Tests.Run(Check);   // r71: the trail handout, the caller's own trip, the call line first
+            PatrolR75Tests.Run(Check);   // r75: a caller's car counts only when parked near its home
             foreach (string line in PatrolR71Tests.Report)
                 Console.WriteLine("PATROL " + line);
             ResidentFactsTests.Run(Check);

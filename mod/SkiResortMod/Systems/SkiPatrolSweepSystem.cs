@@ -51,6 +51,10 @@
 //            (CallerRank), called that much earlier (from the roster at the earliest), and not picked when even a send at the roster
 //            would stand in line after the plan's ready time (PredictedLate); such a slot stays open until its lift's call, when
 //            PickReplacement fills it (on-duty staff, or a caller who can still make it). A trip planned on foot is no allowance sample.
+//   r75      (r73 nights 1-2: five "car kept" callers 1,411-1,648 m away walked, one Lost, two late on a 1.69 h allowance; the
+//            816-882 m ones drove) a caller is planned with a car only when the car its trip would use (CarFor) is parked within
+//            PatrolSweepRules.CarNearHomeM of its home (HasCarFor): vanilla's trip starts at the parked car's lane. The [patroller]
+//            line names where that car stood at the send.
 //   day      the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
 //            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00
 //            closing, Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent (slot 13 FAIL 1).
@@ -131,6 +135,8 @@ namespace SkiResortMod.Systems
             public int Handouts;                   // r71: tops where it asked for a trail (0: still coming, the others' handout counts it)
             public bool OnFoot;                    // r71: planned on foot (no car, a walk longer than the allowance): not an allowance sample
             public bool CarPlanned, CarKept;       // r71: a household car at the pick; vanilla's reservation gave it one (CarKeeper at the send)
+            public float CarM = float.NaN;         // r75: at the send, its car (CarFor) from its home (m; NaN: no car)
+            public bool CarParked;                 // r75: at the send, that car is parked (ParkedCar)
         }
 
         private struct Send
@@ -613,7 +619,7 @@ namespace SkiResortMod.Systems
                         // (CallerRank: with a car or a walk within the allowance, nearest first; a long walk after them)
                         home.Add(c);
                         homeAt.Add(homeBuilding);
-                        bool car = HasCarFor(c);
+                        bool car = HasCarFor(c, homeBuilding);   // r75: a parked car near home
                         homeCar.Add(car);
                         float toCarrier = em.TryGetComponent(homeBuilding, out Transform ht) ? math.distance(ht.m_Position.xz, carrierAt.xz) : float.NaN;
                         homeRanks.Add(PatrolSweepRules.CallerRank(PatrolSweepRules.CallerTripHours(car, toCarrier, area.TripHours), toCarrier));
@@ -883,6 +889,8 @@ namespace SkiResortMod.Systems
                     TripH = tripH, ShiftEndH = s.ShiftEndH, Replaces = s.Replaces,
                     Standby = s.Standby, InsteadOf = s.InsteadOf,
                     OnFoot = s.CalledIn && s.OnFoot, CarPlanned = s.CalledIn && s.Car, CarKept = s.CalledIn && KeepsCar(s.Citizen),
+                    CarM = s.CalledIn ? CarFromHomeM(CarFor(s.Citizen), HomeOf(s.Citizen)) : float.NaN,
+                    CarParked = s.CalledIn && EntityManager.HasComponent<Game.Vehicles.ParkedCar>(CarFor(s.Citizen)),
                 };
                 area.Sent++;
                 if (area.CallLogged)
@@ -1006,7 +1014,7 @@ namespace SkiResortMod.Systems
                     else if (kind == 2 && homeOk && bestKind != 1)
                     {
                         // r71: with its own trip (CallerTripHours: the allowance with a car, else the walk); one predicted late is skipped
-                        bool car = HasCarFor(c);
+                        bool car = HasCarFor(c, home);   // r75: a parked car near home
                         float m = em.TryGetComponent(home, out Transform ht) ? math.distance(ht.m_Position.xz, targetAt.xz) : float.NaN;
                         double trip = PatrolSweepRules.CallerTripHours(car, m, area.TripHours);
                         if (!PatrolSweepRules.CanStillReach(now, trip, move, s.LastBoard))
@@ -1148,29 +1156,46 @@ namespace SkiResortMod.Systems
             q.Enqueue(citizen);
         }
 
-        /// <summary>(r71) A called-in caller would travel by car: it keeps a car already (CarKeeper enabled: TripNeededSystem then adds the
-        /// car's path methods, TripNeededSystem.cs:1169-1188 1.7.0f1), or vanilla's reservation (AskCar) would give it one: not a child, its
-        /// bicycle not away, and a household car without a keeper (CitizenBehaviorSystem.cs:89-110, HouseholdBehaviorSystem.GetFreeCar
-        /// :490-506). Not read: the district's CarReserveProbability modifier (100 % unless a policy lowers it). Without a car the trip's
-        /// methods are pedestrian, taxi and transit only (TripNeededSystem.cs:1128). Reads only.</summary>
-        private bool HasCarFor(Entity citizen)
+        /// <summary>(r71, r75) A called-in caller would travel by car: the car its trip would use (CarFor) is parked
+        /// (TripNeededSystem.cs:1169-1188 1.7.0f1: only a ParkedCar adds the car's path methods, from its parked lane) and stands near its
+        /// home (PatrolSweepRules.CarCounts, CarNearHomeM: r73's "car kept" callers whose trips were walks). Not read: the district's
+        /// CarReserveProbability modifier (100 % unless a policy lowers it). Without a car the trip's methods are pedestrian, taxi and
+        /// transit only (TripNeededSystem.cs:1128). Reads only.</summary>
+        private bool HasCarFor(Entity citizen, Entity home)
+        {
+            Entity car = CarFor(citizen);
+            return car != Entity.Null && PatrolSweepRules.CarCounts(EntityManager.HasComponent<Game.Vehicles.ParkedCar>(car), CarFromHomeM(car, home));
+        }
+
+        /// <summary>(r71, r75) The car a called-in caller's trip would use: the car it keeps (CarKeeper enabled), or the one vanilla's
+        /// reservation (AskCar) would give it: not a child, its bicycle not away, the household's first car without a keeper
+        /// (CitizenBehaviorSystem.cs:89-110, HouseholdBehaviorSystem.GetFreeCar :490-506 1.7.0f1). Entity.Null: none. Reads only.</summary>
+        private Entity CarFor(Entity citizen)
         {
             EntityManager em = EntityManager;
             if (KeepsCar(citizen))
-                return true;
+                return em.GetComponentData<CarKeeper>(citizen).m_Car;
             if (!em.TryGetComponent(citizen, out Citizen z) || z.GetAge() == CitizenAge.Child ||
                 !em.TryGetComponent(citizen, out HouseholdMember hm) || hm.m_Household == Entity.Null)
-                return false;
+                return Entity.Null;
             if (em.HasComponent<BicycleOwner>(citizen) && em.IsComponentEnabled<BicycleOwner>(citizen) &&
                 em.TryGetComponent(em.GetComponentData<BicycleOwner>(citizen).m_Bicycle, out Game.Vehicles.PersonalCar bike) &&
                 (bike.m_State & Game.Vehicles.PersonalCarFlags.HomeTarget) == 0)
-                return false;   // its bicycle is away: vanilla's reservation skips it
+                return Entity.Null;   // its bicycle is away: vanilla's reservation skips it
             if (!em.TryGetBuffer(hm.m_Household, true, out DynamicBuffer<Game.Vehicles.OwnedVehicle> owned))
-                return false;
+                return Entity.Null;
             for (int i = 0; i < owned.Length; i++)
                 if (em.TryGetComponent(owned[i].m_Vehicle, out Game.Vehicles.PersonalCar car) && car.m_Keeper == Entity.Null)
-                    return true;
-            return false;
+                    return owned[i].m_Vehicle;
+            return Entity.Null;
+        }
+
+        /// <summary>(r75) The straight distance (m) from a car to a home building (NaN: either is missing or has no Transform).</summary>
+        private float CarFromHomeM(Entity car, Entity home)
+        {
+            EntityManager em = EntityManager;
+            return car != Entity.Null && home != Entity.Null && em.TryGetComponent(car, out Transform ct) && em.TryGetComponent(home, out Transform ht)
+                ? math.distance(ct.m_Position.xz, ht.m_Position.xz) : float.NaN;
         }
 
         /// <summary>(r71) The citizen keeps a car now (CarKeeper enabled with a car): vanilla's reservation took, or it held one already.</summary>
@@ -1655,9 +1680,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>(r71) The [patroller] line's car part of a called-in pick: whether its household had a car for vanilla's reservation
-        /// at the pick, whether it kept one at the send (CarKeeper), and a pick planned on foot.</summary>
+        /// at the pick, whether it kept one at the send (CarKeeper), and a pick planned on foot. r75: where that car stood at the send
+        /// (parked or not, m from home; PatrolSweepRules.CarNearHomeM is the plan's limit).</summary>
         private static string CarText(Patroller p) =>
-            (p.CarKept ? ", car kept" : p.CarPlanned ? ", car planned, none kept at the send" : ", no free household car") +
+            (p.CarKept ? ", car kept" : p.CarPlanned ? ", car planned, none kept at the send" : ", no free household car near home") +
+            (float.IsNaN(p.CarM) ? "" : string.Format(CultureInfo.InvariantCulture, " (the car {0} {1:F0} m from home, {2:F0} m allowed)",
+                p.CarParked ? "parked" : "not parked", p.CarM, PatrolSweepRules.CarNearHomeM)) +
             (p.OnFoot ? ", planned on foot" : "");
 
         /// <summary>(r57) The [patroller] line's trip part: the call to the target (h) against the allowance it was sent with, an on-duty

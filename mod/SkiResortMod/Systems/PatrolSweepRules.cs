@@ -86,6 +86,8 @@
 //            "car asked" on every [patroller] line said nothing about a car. The allowance is the guests' measured trips (mostly car and
 //            bus) and stays the area's call; a caller is planned with CallerTripHours, ranked by CallerRank, called by its own NeedHourOf,
 //            and skipped when PredictedLate.
+//   r75      (r73 nights 1-2: "car kept" callers 1.4-1.6 km away walked and came late or were Lost) a car counts for the plan only
+//            when parked within CarNearHomeM of the home (CarCounts): TripNeededSystem.cs:1169-1188 starts the car trip at its parked lane.
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -767,6 +769,19 @@ namespace SkiResortMod.Systems
             double walk = CarlessTripHours(homeM);
             return hasCar || double.IsNaN(walk) ? allowanceHours : Math.Max(allowanceHours, walk);
         }
+
+        /// <summary>(r75) The farthest a caller's car may stand from its home (m, straight) to plan the caller with a car. A trip from home
+        /// with a kept car starts at that car's parked lane (TripNeededSystem.cs:1169-1188 1.7.0f1: m_ParkingTarget is the ParkedCar's
+        /// lane, and only a ParkedCar adds the car's methods), so a car parked away from home is a walk to the car first. r73 night 1 and
+        /// night 2: the "car kept" callers 816-882 m away drove (0.89-2.09 h), the five 1,411-1,648 m away walked (one Lost after 3.48 h,
+        /// two reached their car only after a long walk: 4.13 h and 1.89 h on a 1.69 h allowance). The log did not show where those cars
+        /// stood (unverified: the [patroller] line now names it). 150 m: a car on the home's lot or its street.</summary>
+        public const float CarNearHomeM = 150f;
+
+        /// <summary>(r75) The caller's car counts for its plan: parked (a ParkedCar: a moving or missing car adds no car methods) and at
+        /// most CarNearHomeM from its home. A bad distance does not count.</summary>
+        public static bool CarCounts(bool parked, float carFromHomeM) =>
+            parked && carFromHomeM >= 0f && carFromHomeM <= CarNearHomeM;
 
         /// <summary>(r71) The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample
         /// (the allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>
