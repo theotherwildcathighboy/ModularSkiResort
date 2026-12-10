@@ -514,11 +514,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
             if (m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day)
-            {
-                r.Day = true;
-                r.Lodge = d.Lodge;
-                r.Deadline = d.Deadline;
-            }
+                TakeDayNote(r, d);
             else
                 AdoptDay(r);
             m_OnCarrier.Remove(creature);

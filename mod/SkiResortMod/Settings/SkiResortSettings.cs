@@ -89,6 +89,7 @@ namespace SkiResortMod.Settings
         public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
         public const bool DefaultPowderRush = true;         // 1.1 T354d: the powder-day rush is on by default (T354-DESIGN owner call 6)
         public const bool DefaultMorningTilt = true;        // r53 L1: the morning tilt is on by default (travel-scope R-a)
+        public const bool DefaultSightseeingSki = true;     // r69 L4: sightseeing tourists ski, on by default (travel-scope R-b)
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
         public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
@@ -326,6 +327,15 @@ namespace SkiResortMod.Settings
 
         /// <summary>Null-tolerant read. Main thread only.</summary>
         public static bool MorningTiltOn => Mod.Settings?.MorningTilt ?? DefaultMorningTilt;
+
+        /// <summary>r69 L4: sightseeing tourists ski (SkiOutingRules, SkiRiderSystem.Outings.cs). Off = no outing tourist is taken into
+        /// custody (the ski day exactly as before r69); outing skiers already in custody ride on to their deadline. Read every intercept
+        /// pass through SightseeingSkiOn.</summary>
+        [SettingsUISection(SectionMain, GroupSkiDays)]
+        public bool SightseeingSki { get; set; }
+
+        /// <summary>Null-tolerant read. Main thread only.</summary>
+        public static bool SightseeingSkiOn => Mod.Settings?.SightseeingSki ?? DefaultSightseeingSki;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int SkiDayLocalsPctOf(SkiResortSettings s)
@@ -738,6 +748,7 @@ namespace SkiResortMod.Settings
             LunchBreak = DefaultLunchBreak;
             PowderRush = DefaultPowderRush;
             MorningTilt = DefaultMorningTilt;
+            SightseeingSki = DefaultSightseeingSki;
             MountainHazards = DefaultMountainHazards;
             HazardFrequencyPct = DefaultHazardFrequencyPct;
             Avalanches = DefaultAvalanches;

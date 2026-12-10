@@ -121,6 +121,9 @@
     <Compile Include="RushTests.cs" />
     <Compile Include="MorningTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTripDay.cs" Link="SkiDayTripDay.cs" />
+    <!-- r69 L4: sightseeing tourists ski (pure: System + Unity.Mathematics; SkiDayRules' clock) -->
+    <Compile Include="OutingTests.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutingRules.cs" Link="SkiOutingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolCoverageRules.cs" Link="PatrolCoverageRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />

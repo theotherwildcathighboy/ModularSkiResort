@@ -373,7 +373,7 @@ namespace SkiResortMod.Systems
         /// seated on the lodge's lunch seat (the caller is done with it). Never throws (an exception turns the lunch break off).</summary>
         private bool TryLunch(Rider r, Entity station, bool top, Entity baseStation)
         {
-            if (!r.Day || r.Leaving || r.HomeWait || r.Citizen == Entity.Null || !LunchOn)
+            if (!SkiOutingRules.MayLunch(r.Day, r.Outing) || r.Leaving || r.HomeWait || r.Citizen == Entity.Null || !LunchOn)   // r69: no outing lunch
                 return false;
             try
             {
@@ -779,8 +779,9 @@ namespace SkiResortMod.Systems
         private void LunchPassCore(uint now)
         {
             // critique L2: the day roll of "lunches today"; r52: the lunch window's skiers (one CountDay a day)
-            if (LunchClock(out int day, out int minute) && m_LunchWindow.Tick(day, minute, m_Intercepted))
-                m_LunchWindow.Open(CountDay(), m_Intercepted);
+            // r69: the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch): as before r69 with it off
+            if (LunchClock(out int day, out int minute) && m_LunchWindow.Tick(day, minute, ClaimedIntercepted))
+                m_LunchWindow.Open(CountDay() - CountOuting(), ClaimedIntercepted);
             bool option = LunchOption();
             bool on = SkiLunchRules.MayDecide(option, m_LunchFailed);
             if (!SkiLunchRules.KeepMemo(option, m_LunchFailed))

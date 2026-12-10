@@ -1,0 +1,192 @@
+// r69 (travel-scope R-b, lever L4): sightseeing tourists ski. Most resort guests never ski: vanilla's LeisureSystem sends tourists on a
+// sightseeing outing (a CoordinatedMeeting, LeisureSystem.cs:1093-1104, decompile 1.7.0f1). They walk to the meeting's target (our lodge),
+// attend there and leave (MeetingSystem.cs:149-178). The ski custody took only claimed ski days (a Leisure aimed at the lodge), so the
+// outings never skied. Now an outing tourist whose meeting is on its way (Waiting / Traveling) to one of our lodges is taken into custody
+// at the lodge door in lift hours like a day skier (SkiRiderSystem.Day.cs Intercept, Party.cs ClassifyGroup), skis, and is released at
+// its lodge by its stay or the area's closing. It then walks into the lodge, the meeting turns Attending there and finishes the vanilla
+// way. Nothing is saved: at a load an outing rider is adopted again from its meeting (AdoptsAsOuting) with a fresh stay, never past the
+// closing. Options > Ski days > "Sightseeing tourists ski" (default on; off = no outing is taken, the riders in custody ride on to their
+// deadline).
+// The rules here are pure (System + Unity.Mathematics, plus SkiDayRules' clock); SkiOutingDay is the managed per-day measure of the
+// `Riders [outings]` line. Tests: tests/ResortBatch OutingTests (OT-1..OT-9, OT-SRC).
+
+using System;
+using System.Globalization;
+using System.Text;
+using Unity.Mathematics;
+
+namespace SkiResortMod.Systems
+{
+    /// <summary>Why an outing tourist at its lodge door was not taken into custody (the day measure's reasons). Append only.</summary>
+    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Count = 6 }
+
+    public static class SkiOutingRules
+    {
+        /// <summary>Game.Citizens.MeetingStatus as numbers (tools/game-surface.lock: Waiting=0 Traveling=1 Attending=2 Done=3; OT-SRC pins
+        /// the lock line), so this file stays free of Game.*.</summary>
+        public const int StatusWaiting = 0, StatusTraveling = 1, StatusAttending = 2, StatusDone = 3;
+
+        /// <summary>An outing skier's stay, game hours from the moment it is taken in (a half day to most of a day: design values, not tuned
+        /// to any city). One draw per citizen and game day (StayFrames), never past the area's closing (Deadline).</summary>
+        public const double StayMinHours = 3.0, StayMaxHours = 6.0;
+
+        /// <summary>A released outing still on its way to its lodge this long after the release (and no member of its party in custody) is
+        /// overdue: the watch counts it and logs it. Its lodge is a short walk from the release spot, so two game hours is a broken outing.</summary>
+        public const double OverdueHours = 2.0;
+
+        /// <summary>The hour bands of the day measure: 05-08, 08-11, 11-14, 14-17, 17-21 (the intercept runs from 05:00 to 21:00).</summary>
+        public const int Bands = 5;
+
+        /// <summary>A meeting heads to its target: on the way (Waiting with the target preset, AddMeetingSystem.cs:94-99, or Traveling) and
+        /// the target is one of our lodges. Attending (all inside) and Done are no outing on the way.</summary>
+        public static bool HeadsTo(int status, bool targetIsLodge) =>
+            targetIsLodge && (status == StatusWaiting || status == StatusTraveling);
+
+        /// <summary>At a load (SkiRiderSystem.AdoptDay, NoteAdoptedSkier): a rider in custody is an outing skier again when it is no claimed
+        /// ski day (its Leisure does not aim at its lodge: that path wins) and its meeting still heads to the lodge its creature targets.
+        /// Independent of the option: a rider already in custody always goes home to its lodge.</summary>
+        public static bool AdoptsAsOuting(bool leisureAtLodge, bool hasMeeting, int status, bool targetIsLodge) =>
+            !leisureAtLodge && hasMeeting && HeadsTo(status, targetIsLodge);
+
+        /// <summary>The stay in simulation frames: StayMinHours + (StayMaxHours - StayMinHours) x u, u from the citizen's hash and the day
+        /// stamp (a tourist stays a different time each day; a reload the same day draws the same stay).</summary>
+        public static uint StayFrames(uint citizenHash, uint dayStamp)
+        {
+            uint h = math.hash(new uint2(citizenHash, dayStamp ^ 0x6f75u));
+            double u = h / 4294967296.0;
+            double hours = StayMinHours + (StayMaxHours - StayMinHours) * u;
+            return (uint)math.floor(hours * SkiDayRules.FramesPerHour);
+        }
+
+        /// <summary>An outing skier's deadline: now + its stay, never past today's closing (<paramref name="closingFrame"/>, the area's: 16:30,
+        /// 21:00 with an open night run). Outside the lift day (<paramref name="inHours"/> false) it is now: the intercept refuses it
+        /// (SkiLiftDayRules.Intercept wants MinDayLeftFrames) and an adopted rider leaves at the next line pass. Wrap-safe.</summary>
+        public static uint Deadline(uint now, uint stayFrames, bool inHours, uint closingFrame)
+        {
+            if (!inHours)
+                return now;
+            uint stay = now + stayFrames;
+            return (int)(stay - closingFrame) >= 0 ? closingFrame : stay;
+        }
+
+        /// <summary>The release ends the citizen's Leisure (ReleaseWrites' visit end) only for a claimed ski day past its deadline. An
+        /// outing's release never does: the outing ends the vanilla way, when the tourist walks into its lodge and the meeting attends.</summary>
+        public static bool EndsLeisure(bool endVisit, bool outing) => endVisit && !outing;
+
+        /// <summary>Only claimed day skiers take the lunch break (T351a): an outing skier is a shorter visit and its stop at the lodge is the
+        /// meeting itself.</summary>
+        public static bool MayLunch(bool day, bool outing) => day && !outing;
+
+        /// <summary>The solo intercept's reason (None = taken): the option, a lift in reach, enough day left (SkiLiftDayRules.Intercept),
+        /// a boarding in time (MayBoard), and the seat.</summary>
+        public static OutingSkip SoloSkip(bool optionOn, bool liftInReach, bool interceptOk, bool mayBoard, bool seated)
+        {
+            if (!optionOn)
+                return OutingSkip.Off;
+            if (!liftInReach)
+                return OutingSkip.NoLift;
+            if (!interceptOk || !mayBoard)
+                return OutingSkip.Late;
+            return seated ? OutingSkip.None : OutingSkip.Other;
+        }
+
+        /// <summary>The release watch: a released outing has finished its walk in (or ended) when its meeting is gone, the citizen left it,
+        /// the meeting moved to another phase or target, or it attends (everyone inside) or is done.</summary>
+        public static bool Finished(bool meetingLive, bool stillAttendee, int status, int phase, int phaseAtRelease, bool sameTarget) =>
+            !meetingLive || !stillAttendee || phase != phaseAtRelease || !sameTarget || status == StatusAttending || status == StatusDone;
+
+        /// <summary>The watch's overdue test (wrap-safe): OverdueHours since the release.</summary>
+        public static bool Overdue(uint now, uint releasedAt) =>
+            (int)(now - releasedAt) >= (int)math.floor(OverdueHours * SkiDayRules.FramesPerHour);
+
+        /// <summary>The band of an hour of the day (0..Bands-1), -1 outside 05:00-21:00 or for a bad clock.</summary>
+        public static int HourBand(double hour)
+        {
+            if (!(hour >= 5.0) || !(hour < 21.0))
+                return -1;
+            if (hour < 8.0) return 0;
+            if (hour < 11.0) return 1;
+            if (hour < 14.0) return 2;
+            if (hour < 17.0) return 3;
+            return 4;
+        }
+
+        /// <summary>The band's clock label ("05-08").</summary>
+        public static string BandName(int band)
+        {
+            switch (band)
+            {
+                case 0: return "05-08";
+                case 1: return "08-11";
+                case 2: return "11-14";
+                case 3: return "14-17";
+                case 4: return "17-21";
+                default: return "--";
+            }
+        }
+    }
+
+    /// <summary>r69: one game day of the outing measure for the `Riders [outings]` line (SkiRiderSystem.Outings.cs). Seen and taken count
+    /// distinct citizens (the system keeps the sets); released counts every custody exit of an outing skier. Memory only: a load starts a
+    /// partial day. Managed (not Burst).</summary>
+    public sealed class SkiOutingDay
+    {
+        public uint Day = uint.MaxValue;
+        public bool Partial;   // started after a load or mid-day: not a whole day
+        public readonly int[] Seen = new int[SkiOutingRules.Bands];
+        public readonly int[] Taken = new int[SkiOutingRules.Bands];
+        public readonly int[] Released = new int[SkiOutingRules.Bands];
+        public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
+        public int TakenParties, ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue, Adopted;
+
+        /// <summary>Starts day <paramref name="day"/> (all counts 0).</summary>
+        public void Reset(uint day, bool partial)
+        {
+            Day = day;
+            Partial = partial;
+            Array.Clear(Seen, 0, Seen.Length);
+            Array.Clear(Taken, 0, Taken.Length);
+            Array.Clear(Released, 0, Released.Length);
+            Array.Clear(Skips, 0, Skips.Length);
+            TakenParties = ReleasedAtLodge = ReleasedElsewhere = Finished = Overdue = Adopted = 0;
+        }
+
+        public static int Sum(int[] a)
+        {
+            int n = 0;
+            for (int i = 0; i < a.Length; i++)
+                n += a[i];
+            return n;
+        }
+
+        /// <summary>A band breakdown: "05-08 a, 08-11 b, 11-14 c, 14-17 d, 17-21 e".</summary>
+        public static string BandText(int[] a)
+        {
+            var sb = new StringBuilder();
+            for (int b = 0; b < SkiOutingRules.Bands; b++)
+            {
+                if (b > 0)
+                    sb.Append(", ");
+                sb.Append(SkiOutingRules.BandName(b)).Append(' ').Append(a[b].ToString(CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>The day line's body after the `Riders [outings] DAY` prefix. <paramref name="inCustody"/>: outing skiers in custody now
+        /// (at a midnight roll: 0 expected, the closing sends everyone home); <paramref name="watched"/>: released outings not yet seen
+        /// finished.</summary>
+        public string Line(bool on, int inCustody, int watched)
+        {
+            int seen = Sum(Seen), taken = Sum(Taken), released = Sum(Released), notTaken = Sum(Skips);
+            var ic = CultureInfo.InvariantCulture;
+            return string.Format(ic,
+                "{0}sightseeing tourists ski {1}: tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, group could not ride {9}, no open lift in reach {10}, too late in the day {11}, " +
+                "other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere); after a release {17} outings finished, {18} overdue " +
+                "(on the way {19} game hours after the release), {20} still watched; {21} adopted at a load; {22} outing skiers in custody now",
+                Partial ? "(partial day) " : "", on ? "on" : "off", seen, BandText(Seen), taken, TakenParties, BandText(Taken), notTaken,
+                Skips[(int)OutingSkip.Off], Skips[(int)OutingSkip.Group], Skips[(int)OutingSkip.NoLift], Skips[(int)OutingSkip.Late],
+                Skips[(int)OutingSkip.Other], released, BandText(Released), ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue,
+                SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody);
+        }
+    }
+}

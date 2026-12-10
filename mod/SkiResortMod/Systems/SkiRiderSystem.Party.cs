@@ -69,6 +69,7 @@ namespace SkiResortMod.Systems
             bool pet = false, unclaimed = false, reach = false, other = m_GroupMembers.Count < 2;
             float farthest = 0f;
             bool anyDeadline = false;
+            m_GroupOuting.Clear();   // r69: the members taken as sightseeing tourists (TakeParty reads it)
             float3 lodgePos = Live(lodge) && em.HasComponent<Transform>(lodge) ? em.GetComponentData<Transform>(lodge).m_Position : default;
             if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
                 other = true;
@@ -90,8 +91,11 @@ namespace SkiResortMod.Systems
                 if (em.HasComponent<TripSource>(m))
                     other = true;
                 Entity citizen = em.GetComponentData<Game.Creatures.Resident>(m).m_Citizen;
-                if (citizen == Entity.Null || !m_Claimed.IsCreated || !m_Claimed.Contains(citizen) || !em.TryGetComponent(citizen, out Leisure leisure) ||
-                    leisure.m_TargetAgent != lodge)
+                // a claimed ski day (its Leisure at this lodge), else (r69, the option on) a sightseeing tourist whose outing heads here
+                bool claimedHere = citizen != Entity.Null && m_Claimed.IsCreated && m_Claimed.Contains(citizen) &&
+                                   em.TryGetComponent(citizen, out Leisure leisure) && leisure.m_TargetAgent == lodge;
+                bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge);
+                if (!claimedHere && !outingHere)
                 {
                     unclaimed = true;
                     continue;
@@ -109,7 +113,14 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 farthest = math.max(farthest, d);
-                uint dl = DayDeadline(leisure.m_LastPossibleFrame);
+                uint dl;
+                if (claimedHere)
+                    dl = DayDeadline(em.GetComponentData<Leisure>(citizen).m_LastPossibleFrame);
+                else
+                {
+                    dl = OutingDeadline(citizen, lodge);
+                    m_GroupOuting.Add(m);
+                }
                 if (!anyDeadline || SkiLiftDayRules.AtOrAfter(deadline, dl))
                     deadline = dl;
                 anyDeadline = true;
@@ -309,6 +320,7 @@ namespace SkiResortMod.Systems
                 return false;
             }
             Party p = NewParty(HouseholdOf(leader), lodge, deadline, leader.Index);
+            bool outingParty = false;
             foreach (Entity m in m_GroupMembers)
             {
                 if (!CanSeat(m))
@@ -320,12 +332,16 @@ namespace SkiResortMod.Systems
                 {
                     Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
                     ReadyAt = now + walk,
+                    Outing = m_GroupOuting.Contains(m),   // r69
                 };
                 Board(r, a.Entity, float3.zero, ActivityType.Standing);
                 Hide(r);
                 PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // r18: side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
+                if (r.Outing)
+                    NoteOutingTaken(r.Citizen, !outingParty);   // r69: one party counted once
+                outingParty |= r.Outing;
                 NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);   // r62
                 m_PartyMembersTaken++;
                 taken++;

@@ -215,6 +215,7 @@ type Game.Events.AddHealthProblem struct c2b6925233 m_Event:Entity m_Target:Enti
 type Game.Events.AddHealthProblemSystem class 422258c613
 type Game.Events.AddMeetingSystem class f3807ae463
 type Game.Events.AttendingEvent struct b2262b6b52 burst:r:SkiDaySystem m_Event:Entity
+type Game.Events.CalendarEvent struct f9acc89f34
 type Game.Events.InitializeSystem class 9bec31d21b
 type Game.Events.OnFire struct 112a599431 m_Event:Entity m_RescueRequest:Entity m_Intensity:float m_RequestFrame:uint
 type Game.GameMode enum 1d3b6a13b0 None=0 Other=1 Game=2 Editor=4 MainMenu=8 GameOrEditor=6 All=15

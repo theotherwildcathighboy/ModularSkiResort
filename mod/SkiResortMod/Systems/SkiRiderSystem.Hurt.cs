@@ -32,11 +32,7 @@ namespace SkiResortMod.Systems
             m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, Live(baseStation) ? baseStation : spotHost, CustodyState.SkiCarrier);
             if (day)
-            {
-                r.Day = true;
-                r.Lodge = d.Lodge;
-                r.Deadline = d.Deadline;
-            }
+                TakeDayNote(r, d);
             Entity citizen = r.Citizen;
             ReleaseRider(r, "caught by an avalanche", spotHost: spotHost, endVisit: day);
             if (day)
