@@ -14,7 +14,9 @@
 //   take     a patroller's creature walking within InterceptRadiusM of that target goes into its lift's line (TakePatroller), hidden until
 //            its BoardAt (PatrolSweepRules: the sweep start less its shortest ride), then it boards ahead of the public line. One take
 //            per pass.
-//   sweep    at a top the carrier asks PickTrail (the hardest unswept open trail there); near the trail's end NoteTrailEnd marks it swept
+//   sweep    at a top the carrier asks PickTrail (r71: an unswept open trail no other top with patrollers still coming offers, then the
+//            shared one the fewest of them can reach, then the hardest: PatrolSweepRules.HandOutTrail; none left: PlainDescent toward a
+//            lift whose top has a trail left for nobody); near the trail's end NoteTrailEnd marks it swept
 //            and answers the lap question (the lap must end by the closing + LapEndHours). The trail reads as swept for the rest of the day.
 //   watch    a patroller not taken by its LastBoard (the lap cap less its ride up) is let go (its vanilla trip goes on); one taken gets
 //            its BoardEnd at the take (from the later of its BoardAt and the end of its hidden walk, r47) and, still in line then, leaves
@@ -116,6 +118,7 @@ namespace SkiResortMod.Systems
             public Entity InsteadOf;               // an on-duty pick sent instead of this pick from home (Entity.Null: none)
             public Entity PlannedBase;             // the lift it was sent for, when it took another at its target (Entity.Null: its own)
             public string Trace = "";              // r67: the trail handouts and ends it saw (the [patroller] line names them)
+            public int Handouts;                   // r71: tops where it asked for a trail (0: still coming, the others' handout counts it)
         }
 
         private struct Send
@@ -214,6 +217,9 @@ namespace SkiResortMod.Systems
         private readonly List<PatrolTrailState> m_StateScratch = new List<PatrolTrailState>(16);
         private readonly List<int> m_IdScratch = new List<int>(16);
         private readonly List<float> m_LenScratch = new List<float>(16);
+        private readonly List<int> m_OthersScratch = new List<int>(16), m_TopKeys = new List<int>(8), m_TopComing = new List<int>(8);   // r71
+        private readonly List<IReadOnlyList<int>> m_TopTrails = new List<IReadOnlyList<int>>(8);                                     // r71
+        private readonly List<int> m_SpareScratch = new List<int>(8);                                                                // r71
 
         protected override void OnCreate()
         {
@@ -1613,12 +1619,15 @@ namespace SkiResortMod.Systems
                 m_StateScratch.Add(t.State);
                 m_IdScratch.Add(runs[i].Index);
             }
+            p.Handouts++;   // r71: at a top now, no longer "still coming" for the others' handouts
             if (p.Swept >= PatrolSweepRules.MaxTrailsPerPatroller)
             {
                 Trace(p, $"top {Name(top)}: share used up");
                 return -1;
             }
-            int pick = PatrolSweepRules.NextTrail(bands, lengths, m_IdScratch, m_StateScratch);
+            // r71 (r68 night C): first a trail no other top with patrollers still coming can reach, then the shared one the fewest of them can
+            FillOthersComing(p, top, m_OthersScratch);
+            int pick = PatrolSweepRules.HandOutTrail(bands, lengths, m_IdScratch, m_StateScratch, m_OthersScratch);
             if (pick < 0)
             {
                 int free = 0, claimed = 0, swept = 0;
@@ -1638,7 +1647,75 @@ namespace SkiResortMod.Systems
             chosen.State = PatrolTrailState.Claimed;
             chosen.By = p.Citizen;
             p.Trail = runs[pick];
-            Trace(p, $"top {Name(top)}: given trail {Name(runs[pick])} ({runs.Count} open)");
+            int others = pick < m_OthersScratch.Count ? m_OthersScratch[pick] : 0;
+            Trace(p, $"top {Name(top)}: given trail {Name(runs[pick])} ({runs.Count} open; " +
+                     (others == 0 ? "no other top with patrollers coming offers it)" : $"shared: {others} still coming to other tops that offer it)"));
+            return pick;
+        }
+
+        /// <summary>(r71) The patrollers of <paramref name="area"/> still coming to <paramref name="top"/> (its lift's top), the asker left
+        /// out: in line or riding up with no trail handed out yet, or called, not a standby (a standby takes a lift only when one needs it)
+        /// and not past its last useful boarding.</summary>
+        private int ComingTo(Area area, Entity top, Patroller asker)
+        {
+            uint now = m_Simulation.frameIndex;
+            int n = 0;
+            foreach (Patroller q in m_ByCitizen.Values)
+            {
+                if (q == asker || q.Sign != area.Sign || q.Handouts > 0 || !m_TopOfBase.TryGetValue(q.Base, out Entity t) || t != top)
+                    continue;
+                if (q.Stage == Stage.Taken || (q.Stage == Stage.Called && !q.Standby && !SkiLiftDayRules.AtOrAfter(now, q.BoardEnd)))
+                    n++;
+            }
+            return n;
+        }
+
+        /// <summary>(r71) PatrolSweepRules.OthersComing for the runs in m_IdScratch at <paramref name="top"/>: the area's planned tops and
+        /// their open trails at the call, each with its patrollers still coming.</summary>
+        private void FillOthersComing(Patroller asker, Entity top, List<int> result)
+        {
+            m_TopKeys.Clear();
+            m_TopComing.Clear();
+            m_TopTrails.Clear();
+            if (m_Areas.TryGetValue(asker.Sign, out Area area))
+                for (int k = 0; k < area.Plan.Count && k < area.RunsAt.Count; k++)
+                {
+                    Entity t = area.Tops[area.Plan[k]];
+                    var ids = new List<int>(area.RunsAt[k].Count);
+                    foreach (Entity run in area.RunsAt[k])
+                        ids.Add(run.Index);
+                    m_TopKeys.Add(t.Index);
+                    m_TopTrails.Add(ids);
+                    m_TopComing.Add(t == top ? 0 : ComingTo(area, t, asker));
+                }
+            PatrolSweepRules.OthersComing(m_IdScratch, top.Index, m_TopKeys, m_TopTrails, m_TopComing, result);
+        }
+
+        /// <summary>(r71) A plain descent (every open trail at the top swept or claimed): the run to ski, an index into
+        /// <paramref name="bottoms"/> (the lift base each open run at the top leads to, Entity.Null: none), toward the lift whose top has a
+        /// trail left for nobody (PatrolSweepRules.DescentToward); at that run's end AnotherLap sends it up there. 0 when none has one.</summary>
+        internal int PlainDescent(Entity creature, List<Entity> bottoms)
+        {
+            if (!m_ByCreature.TryGetValue(creature, out Patroller p) || p.Stage != Stage.Taken || !m_Areas.TryGetValue(p.Sign, out Area area) ||
+                p.Swept >= PatrolSweepRules.MaxTrailsPerPatroller)
+                return 0;
+            m_SpareScratch.Clear();
+            for (int i = 0; i < bottoms.Count; i++)
+            {
+                int spare = 0;
+                if (bottoms[i] != Entity.Null && m_TopOfBase.TryGetValue(bottoms[i], out Entity top) && m_Riders.LapAtBottom(creature, bottoms[i]))
+                {
+                    m_Carriers.CopyOpenRunsAt(top, m_Runs);
+                    foreach (Entity r in m_Runs)
+                        if (!m_Trails.TryGetValue(r, out TrailDay td) || td.State == PatrolTrailState.Unswept || td.State == PatrolTrailState.Closed)
+                            spare++;
+                    spare -= ComingTo(area, top, p);
+                }
+                m_SpareScratch.Add(spare);
+            }
+            int pick = PatrolSweepRules.DescentToward(m_SpareScratch);
+            if (pick < m_SpareScratch.Count && m_SpareScratch[pick] > 0)
+                Trace(p, $"toward lift {Name(bottoms[pick])} ({m_SpareScratch[pick]} trail(s) at its top left for nobody)");
             return pick;
         }
 

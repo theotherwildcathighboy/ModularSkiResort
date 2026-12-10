@@ -110,6 +110,7 @@
     <!-- The ski patrol sweep at closing (1.1 T319): PS-1..PS-8, PS-SPEED, PS-SRC (pure: System + Unity.Mathematics). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolSweepRules.cs" Link="PatrolSweepRules.cs" />
     <Compile Include="PatrolSweepTests.cs" />
+    <Compile Include="PatrolR71Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.Residents.cs" Link="SkiResortDayRules.Residents.cs" />

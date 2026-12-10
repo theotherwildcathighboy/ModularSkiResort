@@ -41,7 +41,11 @@
 //            and get vanilla's own car reservation before their trip (the commute handshake WorkerSystem does: without it a citizen at
 //            home holds no car and travels on foot, by taxi or by transit only, TripNeededSystem.cs:1123-1183 1.7.0f1).
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
-//            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
+//            given. r71 (r68 night C: First Time's only patroller took the trail Lift 4's top shares, the one only First Time's top offers
+//            stayed unclaimed, Lift 4's 4th patroller found all its trails claimed): HandOutTrail takes first a trail no other top with
+//            patrollers still coming offers, then the shared one the fewest of them can reach (OthersComing), then the hardest; a patroller
+//            that finds every trail at its top swept or claimed descends toward a lift whose top has a trail left for nobody
+//            (DescentToward), and AnotherLap takes it up there. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
 //            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
 //            sweep's laps: a lap on a long lift costs hours, so the share is the patrol's head count on most hills).
 //   allow    (r57, r56 check: the call at 17:36 every night; night B 0 of 6 (six called-in trips by walk / transit still not at the target
@@ -781,17 +785,76 @@ namespace SkiResortMod.Systems
         /// band = unrated reads as blue, 2), then the longest, then the lowest id. -1 when none. Lists of unequal length use the
         /// shortest.</summary>
         public static int NextTrail(IReadOnlyList<sbyte> bands, IReadOnlyList<float> lengths, IReadOnlyList<int> ids,
-                                    IReadOnlyList<PatrolTrailState> states)
+                                    IReadOnlyList<PatrolTrailState> states) => HandOutTrail(bands, lengths, ids, states, null);
+
+        /// <summary>(r71) The trail a patroller takes at a top: among the entries with state Unswept, the one the fewest patrollers still
+        /// coming to OTHER tops can reach (<paramref name="othersComing"/>, OthersComing: 0 = no other top with a patroller on its way offers
+        /// it, so only this top's patrollers can sweep it), then NextTrail's order (the hardest band, the longest, the lowest id). r68 night C:
+        /// the hardest-first handout gave First Time's only patroller the trail Lift 4's top also offers (68470), the one only First Time's
+        /// top offers (65112) was never claimed, and Lift 4's 4th patroller found all 4 of its trails claimed. Null or a short
+        /// <paramref name="othersComing"/> reads 0 (NextTrail). -1 when none.</summary>
+        public static int HandOutTrail(IReadOnlyList<sbyte> bands, IReadOnlyList<float> lengths, IReadOnlyList<int> ids,
+                                       IReadOnlyList<PatrolTrailState> states, IReadOnlyList<int> othersComing)
         {
             int n = Math.Min(Math.Min(bands?.Count ?? 0, lengths?.Count ?? 0), Math.Min(ids?.Count ?? 0, states?.Count ?? 0));
-            int best = -1;
+            int best = -1, bestOthers = 0;
             for (int i = 0; i < n; i++)
             {
                 if (states[i] != PatrolTrailState.Unswept)
                     continue;
-                if (best < 0 || Before(BandOf(bands[i]), lengths[i], ids[i], BandOf(bands[best]), lengths[best], ids[best]))
+                int others = othersComing != null && i < othersComing.Count ? Math.Max(0, othersComing[i]) : 0;
+                if (best < 0 || others < bestOthers ||
+                    (others == bestOthers && Before(BandOf(bands[i]), lengths[i], ids[i], BandOf(bands[best]), lengths[best], ids[best])))
+                {
                     best = i;
+                    bestOthers = others;
+                }
             }
+            return best;
+        }
+
+        /// <summary>(r71) For each trail id at a top (<paramref name="trailIds"/>): the patrollers still coming to the other tops that offer
+        /// it (HandOutTrail's key). <paramref name="topKeys"/>, <paramref name="trailsAtTop"/> and <paramref name="comingAtTop"/> describe
+        /// the area's planned tops (a key per top, its trail ids, its patrollers still on their way: called and not lost, in line or riding
+        /// up, no trail handed out yet); a top whose key is <paramref name="ownTop"/> is this top and never counts. Lists of unequal length
+        /// use the shortest. <paramref name="result"/> is cleared first and gets one entry per trail id.</summary>
+        public static void OthersComing(IReadOnlyList<int> trailIds, int ownTop, IReadOnlyList<int> topKeys,
+                                        IReadOnlyList<IReadOnlyList<int>> trailsAtTop, IReadOnlyList<int> comingAtTop, List<int> result)
+        {
+            result.Clear();
+            int n = trailIds?.Count ?? 0;
+            int tops = Math.Min(topKeys?.Count ?? 0, Math.Min(trailsAtTop?.Count ?? 0, comingAtTop?.Count ?? 0));
+            for (int i = 0; i < n; i++)
+            {
+                int c = 0;
+                for (int k = 0; k < tops; k++)
+                {
+                    if (topKeys[k] == ownTop || comingAtTop[k] <= 0 || trailsAtTop[k] == null)
+                        continue;
+                    for (int j = 0; j < trailsAtTop[k].Count; j++)
+                        if (trailsAtTop[k][j] == trailIds[i])
+                        {
+                            c += comingAtTop[k];
+                            break;
+                        }
+                }
+                result.Add(c);
+            }
+        }
+
+        /// <summary>(r71) The plain descent's run when every open trail at a top is swept or claimed (index into the top's open runs):
+        /// the run whose end leads to the lift whose top has the most trails left for nobody (<paramref name="spareAtBottomTop"/>: its
+        /// open trails neither swept nor claimed, less the patrollers still coming to that top), so AnotherLap can send the patroller up
+        /// there for one; ties: the lower index. 0 (the first open run, the r20 plain descent) when no run's lift has a spare trail.</summary>
+        public static int DescentToward(IReadOnlyList<int> spareAtBottomTop)
+        {
+            int best = 0, bestSpare = 0;
+            for (int i = 0; i < (spareAtBottomTop?.Count ?? 0); i++)
+                if (spareAtBottomTop[i] > bestSpare)
+                {
+                    best = i;
+                    bestSpare = spareAtBottomTop[i];
+                }
             return best;
         }
 
