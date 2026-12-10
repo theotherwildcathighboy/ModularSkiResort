@@ -60,10 +60,12 @@ type Game.Buildings.Extension struct dcab697e0c m_Flags:ExtensionFlags
 type Game.Buildings.ExtensionFlags enum 7197959467 None=0 Disabled=1
 type Game.Buildings.ExtractorFacility struct 6e49de2a8b m_Flags:ExtractorFlags m_Timer:byte m_MainBuildingFlags:BuildingFlags
 type Game.Buildings.ExtractorFlags enum 5dd2d93e08 Rotating=1 Working=2
+type Game.Buildings.ExtractorProperty struct 8308c987c6
 type Game.Buildings.GarbageProducer struct 693fc538a3 m_CollectionRequest:Entity m_Garbage:int m_Flags:GarbageProducerFlags m_DispatchIndex:byte
 type Game.Buildings.GarbageProducerFlags enum 258f68b2f4 None=0 GarbagePilingUpWarning=1
 type Game.Buildings.Hospital struct 28cd4b36b9 burst:r:PanoramaSystem m_TargetRequest:Entity m_Flags:HospitalFlags m_TreatmentBonus:byte m_MinHealth:byte m_MaxHealth:byte
 type Game.Buildings.HospitalFlags enum 6da1112aff burst:r:PanoramaSystem HasAvailableAmbulances=1 HasAvailableMedicalHelicopters=2 CanCureDisease=4 HasRoomForPatients=16 CanProcessCorpses=32 CanCureInjury=64
+type Game.Buildings.IndustrialProperty struct 5b72f65ddd m_Resources:Resource
 type Game.Buildings.InitializeSystem class ffb44dbd08
 type Game.Buildings.InstalledUpgrade struct 5d1a6d280e burst:r:SkiDayLunchShareSystem m_Upgrade:Entity m_OptionMask:uint
 type Game.Buildings.LeisureProvider struct 57433bc5a2 burst:r:SkiDaySystem,SkiLodgeParkingSystem
@@ -71,6 +73,7 @@ type Game.Buildings.LocationVisitor struct 8380083817 burst:w:SkiDayLunchShareSy
 type Game.Buildings.Lot struct 158f58fe20 m_FrontHeights:float3 m_RightHeights:float3 m_BackHeights:float3 m_LeftHeights:float3
 type Game.Buildings.LotHeightSystem class a6e50b59ff
 type Game.Buildings.MailProducer struct 08e38ddd48 m_MailRequest:Entity m_SendingMail:ushort m_ReceivingMail:ushort m_DispatchIndex:byte m_LastUpdateTotalMail:ushort
+type Game.Buildings.OfficeProperty struct e5cebba7ef
 type Game.Buildings.Park struct 5aeb9bf4b2 m_Maintenance:short
 type Game.Buildings.ParkNotificationFlags enum a8096c9f61 None=0 LowMaintenance=1
 type Game.Buildings.ParkNotifications struct 9a4078526d m_Flags:ParkNotificationFlags
@@ -87,6 +90,7 @@ type Game.Buildings.ServiceUpgradeSystem class 6009375884
 type Game.Buildings.ServiceUsage struct 38050bbf49 m_Usage:float
 type Game.Buildings.SpawnLocationElement struct 0b9d4a9042 m_SpawnLocation:Entity m_Type:SpawnLocationType
 type Game.Buildings.SpawnLocationType enum cb2beab215 None=0 SpawnLocation=1 HangaroundLocation=2 ParkingLane=3
+type Game.Buildings.StorageProperty struct 2e8c83d9aa
 type Game.Buildings.Transformer struct 9e04ab252d
 type Game.Buildings.ValidationHelpers class 0412a1cdc1
 type Game.Buildings.VisitorNotificationFlags enum 491ea38cdb None=0 Crowded=1 NoVisitors=2
@@ -408,6 +412,7 @@ type Game.Prefabs.BuildingInitializeSystem class 319994944a
 type Game.Prefabs.BuildingOptionData struct a312038522 m_OptionMask:uint
 type Game.Prefabs.BuildingPrefab class 0bf2c36db0
 type Game.Prefabs.BuildingTerraformData struct 8181fae786 m_FlatX0:float3 m_FlatZ0:float3 m_FlatX1:float3 m_FlatZ1:float3 m_Smooth:float4 m_HeightOffset:float m_DontRaise:bool m_DontLower:bool
+type Game.Prefabs.BuildingType enum e0756fd14f None=-1 Hospital=0 PowerPlant=1 Transformer=2 FreshWaterBuilding=3 SewageBuilding=4 StormWaterBuilding=5 TransportDepot=6 TransportStation=7 GarbageFacility=8 FireStation=9 PoliceStation=10 RoadMaintenanceDepot=11 PostFacility=12 TelecomFacility=13 School=14 EmergencyShelter=15 DisasterFacility=16 FirewatchTower=17 Park=18 DeathcareFacility=19 Prison=20 AdminBuilding=21 WelfareOffice=22 ResearchFacility=23 ParkMaintenanceDepot=24 CarParkingFacility=25 Battery=26 ResidentialBuilding=27 CommercialBuilding=28 IndustrialBuilding=29 OfficeBuilding=30 SignatureResidential=31 ExtractorBuilding=32 SignatureCommercial=33 SignatureIndustrial=34 SignatureOffice=35 LandValueSources=36 BicycleParkingFacility=37 CommercialLeisure=38
 type Game.Prefabs.CarData struct 17e6a1fbf0 m_SizeClass:SizeClass m_EnergyType:EnergyTypes m_MaxSpeed:float m_Acceleration:float m_Braking:float m_PivotOffset:float m_Turning:float2
 type Game.Prefabs.CarLaneData struct d00d46be9b m_NotTrackLanePrefab:Entity m_NotBusLanePrefab:Entity m_RoadTypes:RoadTypes m_MaxSize:SizeClass m_RestrictedCarTypes:CarTypes
 type Game.Prefabs.CarPrefab class f44b2fae3c
@@ -496,6 +501,7 @@ type Game.Prefabs.PedestrianLane class d27502243a
 type Game.Prefabs.PedestrianPathfind class 80bd999622
 type Game.Prefabs.PlaceableNetData struct cc4055a279 m_ElevationRange:Bounds1 m_UndergroundPrefab:Entity m_PlacementFlags:PlacementFlags m_DefaultOffSnap:Snap m_SetUpgradeFlags:CompositionFlags m_UnsetUpgradeFlags:CompositionFlags m_DefaultConstructionCost:uint m_DefaultUpkeepCost:float m_SnapDistance:float m_MinWaterElevation:float m_XPReward:int
 type Game.Prefabs.PlaceableObjectData struct 353e71f99c m_PlacementOffset:float3 m_ConstructionCost:uint m_XPReward:int m_DefaultProbability:byte m_RotationSymmetry:RotationSymmetry m_SubReplacementType:SubReplacementType m_DefaultOffSnap:Snap m_Flags:Game.Objects.PlacementFlags
+type Game.Prefabs.PlaceholderBuildingData struct e06fe80643 m_ZonePrefab:Entity m_Type:BuildingType
 type Game.Prefabs.PlaceholderObjectData struct b09a48713c m_RequirementMask:ObjectRequirementFlags m_RandomizeGroupIndex:bool
 type Game.Prefabs.PlaceholderObjectElement struct 6e29bfe4f0 m_Object:Entity
 type Game.Prefabs.PolicyData struct 5c816eb40c m_Visibility:int

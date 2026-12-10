@@ -1,6 +1,6 @@
 // Merge an existing building into a ski area (MergeRules, LodgeIdentity). Test groups:
 // - MI1-MI4: the identity regression. Every catalog lodge resolves to its own row, tagged or not, exactly as SkiCatalog.LodgeByPrefab.
-// - MK1-MK12: the kind classification
+// - MK1-MK20: the kind classification (MK13-MK20 r79: placeholder lots and industry buildings refused)
 // - MS1-MS6: size gates and tier lowering
 // - MF1-MF8: cost parity
 // - MJ1-MJ5: carried jobs
@@ -66,6 +66,31 @@ namespace BuildingBatch
             Kind(check, "MK11", "not a building refused", f, MergeRules.Kind.None, MergeRules.Refusal.NotBuilding);
             f = basic; f.Park = true; f.LotCells = 2;
             Kind(check, "MK12", "a 2x1 pocket park is too small", f, MergeRules.Kind.None, MergeRules.Refusal.TooSmall);
+            // r79 (r77 check: "Agriculture Area Placeholder - Grain" / "- Cotton" of an agricultural hub drew green, the card offered a merge)
+            f = basic; f.Placeholder = true;
+            Kind(check, "MK13", "an extractor area's placeholder lot refused", f, MergeRules.Kind.None, MergeRules.Refusal.Industrial);
+            f = basic; f.Placeholder = true; f.IndustrialProperty = true; f.LotCells = 2;
+            Kind(check, "MK14", "a small placeholder lot is refused, not drawn gray", f, MergeRules.Kind.None, MergeRules.Refusal.Industrial);
+            f = basic; f.IndustrialProperty = true;
+            Kind(check, "MK15", "an industry / extractor / storage building refused", f, MergeRules.Kind.None, MergeRules.Refusal.Industrial);
+            f = basic; f.Signature = true; f.IndustrialProperty = true;
+            Kind(check, "MK16", "a signature with an industry property refused", f, MergeRules.Kind.None, MergeRules.Refusal.Industrial);
+            f = basic; f.Placeholder = true; f.Park = true;
+            Kind(check, "MK17", "a placeholder is refused before the park test", f, MergeRules.Kind.None, MergeRules.Refusal.Industrial);
+            f = basic; f.Placeholder = true; f.Ours = true;
+            Kind(check, "MK18", "our own prefab keeps its own refusal first", f, MergeRules.Kind.None, MergeRules.Refusal.Ours);
+            // MK19: the live facts read the placeholder and the industry properties (source pin)
+            string rf = System.IO.File.ReadAllText("mod/SkiResortMod/Systems/SkiMergeSystem.cs");   // Program.ToRepoRoot
+            int rfa = rf.IndexOf("internal static MergeRules.Facts ReadFacts(", StringComparison.Ordinal);
+            int rfb = rfa < 0 ? -1 : rf.IndexOf("internal static int OwnConstructionCost(", rfa, StringComparison.Ordinal);
+            string body = rfa < 0 || rfb < 0 ? "" : rf.Substring(rfa, rfb - rfa);
+            check(body.Contains("f.Placeholder = em.HasComponent<PlaceholderBuildingData>(prefab)") &&
+                  body.Contains("Game.Buildings.ExtractorProperty") && body.Contains("Game.Buildings.StorageProperty") &&
+                  body.Contains("Game.Buildings.IndustrialProperty") && body.Contains("!em.HasComponent<Game.Buildings.OfficeProperty>(building)"),
+                  "MK19", "ReadFacts reads the placeholder lot and the industry properties (an office excepted)");
+            var lot = new MergeRules.Facts { HasBuilding = true, Placeholder = true, IndustrialProperty = true, LotCells = 100 };
+            MergeRules.Kind lotKind = MergeRules.Classify(lot, out MergeRules.Refusal lotWhy);
+            check(MergeRules.TintOf(lotKind, lotWhy, MergeRules.AllowedMask(lot.LotCells, lodges.Count), false) == MergeRules.OverlayTint.None, "MK20", "the overlay draws no placeholder lot (the r77 green candidates)");
 
             // MS: size gates (aFrame 9, hut 4, mid 16, summit 16, grand 48).
             check(MergeRules.SmallestLot == 4, "MS1", "the smallest lot is the hut's 4 cells");

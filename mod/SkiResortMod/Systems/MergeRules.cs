@@ -5,7 +5,10 @@
 // - Kinds: Parks & Recreation buildings with a Park component (parks, landmarks), residential / commercial / mixed / office signatures,
 //   and plain decor buildings (no service, no company). Refused: growables (they level up, empty out, get condemned:
 //   ZoneCheckSystem.cs:297-313, BuildingUpkeepSystem.cs:721-730), industrial signatures, other city services, sub-buildings and upgrades
-//   (Owner), company and extractor buildings, our own prefabs, and transient states.
+//   (Owner), company and extractor buildings, our own prefabs, and transient states. r79 (r77 check: the overlay showed two "Agriculture
+//   Area Placeholder" lots of an agricultural hub green, the card offered a merge): a placeholder lot (PlaceholderBuildingData, vanilla
+//   BuildingType.ExtractorBuilding: ObjectColorSystem.cs:1590) and a building with an industrial, extractor or storage property
+//   (the prefab property setup, 1.7.0f1 Game.Prefabs building-properties component lines 72-90; an office excepted) are refused as Industrial, signature or not.
 // - Size: a tier needs a lot of at least MinCells (first values, not tuned).
 // - Cost parity: once max(0, tier build cost - own construction cost), and monthly max(0, tier upkeep - own city-billed upkeep). A
 //   signature's upkeep is paid by its renters (BuildingUpkeepSystem.cs:175-226), so its city-billed upkeep is 0. No refund.
@@ -64,6 +67,8 @@ namespace SkiResortMod.Systems
             public bool Spawnable;        // SpawnableBuildingData on the prefab (a growable unless Signature)
             public bool IndustrialZone;   // the spawnable's zone is industrial (ZoneData.m_AreaType Industrial)
             public bool Company;          // CompanyObject / ExtractorFacility / a company spawn
+            public bool Placeholder;      // r79: PlaceholderBuildingData on the prefab (an extractor area's placeholder lot)
+            public bool IndustrialProperty; // r79: IndustrialProperty (not an office), ExtractorProperty or StorageProperty on the building
             public bool Park;             // Game.Buildings.Park on the building (Parks & Recreation)
             public bool Service;          // CityServiceBuilding / ServiceObject without Park
             public int LotCells;          // BuildingData.m_LotSize x * y
@@ -90,7 +95,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The kind, or None with the refusal. Order: not a building, ours, sub-building, transient, signature (industrial
+        /// <summary>The kind, or None with the refusal. Order: not a building, ours, sub-building, transient, r79 a placeholder lot or an
+        /// industrial / extractor / storage property (Industrial), signature (industrial
         /// refused), growable, company, park, other service, then plain decor. Last, the size against the smallest tier.</summary>
         public static Kind Classify(in Facts f, out Refusal refusal)
         {
@@ -104,6 +110,8 @@ namespace SkiResortMod.Systems
                 refusal = Refusal.SubBuilding;
             else if (f.Transient)
                 refusal = Refusal.Transient;
+            else if (f.Placeholder || f.IndustrialProperty)
+                refusal = Refusal.Industrial;   // r79: an industry lot or building is never a lodge, signature or not
             if (refusal != Refusal.None)
                 return Kind.None;
             if (f.Signature)
