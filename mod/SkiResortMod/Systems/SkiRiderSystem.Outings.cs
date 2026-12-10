@@ -46,6 +46,8 @@ namespace SkiResortMod.Systems
         private SkiLiftTicketSystem m_Tickets;
         private readonly HashSet<Entity> m_OutingSeen = new HashSet<Entity>();               // today's citizens seen at a lodge door
         private readonly HashSet<Entity> m_OutingTaken = new HashSet<Entity>();              // today's citizens taken in
+        private readonly HashSet<Entity> m_OutingAdoptedToday = new HashSet<Entity>();      // r75: today's outing riders adopted from a save
+        private readonly HashSet<Entity> m_OutingAgain = new HashSet<Entity>();             // r75: today's taken citizens back at a door, refused
         private readonly Dictionary<Entity, OutingSkip> m_OutingSkip = new Dictionary<Entity, OutingSkip>();   // today's never taken: last reason
         private readonly Dictionary<Entity, OutingWatch> m_OutingWatch = new Dictionary<Entity, OutingWatch>(); // citizen -> its release
         private readonly List<Entity> m_OutingScratch = new List<Entity>();
@@ -68,6 +70,8 @@ namespace SkiResortMod.Systems
             m_OutingPriceMemo.Clear();
             m_OutingSeen.Clear();
             m_OutingTaken.Clear();
+            m_OutingAdoptedToday.Clear();
+            m_OutingAgain.Clear();
             m_OutingSkip.Clear();
             m_OutingWatch.Clear();
             m_OutingInCustody.Clear();
@@ -116,8 +120,16 @@ namespace SkiResortMod.Systems
                     continue;
                 if (m_OutingSeen.Add(citizen) && band >= 0)
                     m_OutingDay.Seen[band]++;
-                // off: the scan only counts. The price (T258): the party visits the lodge as vanilla, the gate turns it away there
-                OutingSkip why = SkiOutingRules.FirstSkip(m_OutingPassOn, m_OutingPassOn && OutingTurnedAway(citizen, lodge));
+                // off: the scan only counts. r75: a citizen taken once today (or adopted from a save today) walks in: never a second ride
+                // (the re-take loop). The price (T258): the party visits the lodge as vanilla, the gate turns it away there
+                bool takenToday = m_OutingTaken.Contains(citizen);
+                OutingSkip why = SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge));
+                if (why == OutingSkip.Again)
+                {
+                    if (m_OutingAgain.Add(citizen))
+                        m_OutingDay.Again++;
+                    continue;   // taken today: counted in taken, never in "not taken"
+                }
                 if (why == OutingSkip.None)
                 {
                     if (taken >= InterceptCap)
@@ -261,7 +273,25 @@ namespace SkiResortMod.Systems
             m_OutingSkip.Remove(citizen);
         }
 
-        private void NoteOutingAdopted() => m_OutingDay.Adopted++;
+        /// <summary>An outing rider adopted from a save (AdoptDay, NoteAdoptedSkier). r75: it counts as taken today (the door never takes it
+        /// again that day), and the guest counter only joins its party to the day sets (its arrival was counted at the intake before the
+        /// save: CopyOutingAdopted, SkiOutingRules.PartyArrival).</summary>
+        private void NoteOutingAdopted(Entity citizen)
+        {
+            m_OutingDay.Adopted++;
+            if (citizen == Entity.Null)
+                return;
+            m_OutingTaken.Add(citizen);
+            m_OutingAdoptedToday.Add(citizen);
+        }
+
+        /// <summary>r75: today's outing riders adopted from a save (SkiGuestCounterSystem's meeting scan: no second arrival). Main thread.</summary>
+        internal void CopyOutingAdopted(NativeParallelHashSet<Entity> into)
+        {
+            into.Clear();
+            foreach (Entity c in m_OutingAdoptedToday)
+                into.Add(c);
+        }
 
         /// <summary>ReleaseRider of an outing skier: counted by band and place, then watched until its meeting moves on.</summary>
         private void NoteOutingRelease(Rider r, Entity spotHost)
@@ -333,9 +363,13 @@ namespace SkiResortMod.Systems
                     m_OutingDay.Skips[(int)kv.Value]++;
                 int inCustody = CountOuting() + OutingSkiing();
                 Mod.Log.Info($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
+                if (inCustody > 0)
+                    LogOutingsAtMidnight(now, inCustody);   // r75: the r73 reload left 1 at midnight; the next check names each one
                 m_OutingDay.Reset(day, false);
                 m_OutingSeen.Clear();
                 m_OutingTaken.Clear();
+                m_OutingAdoptedToday.Clear();
+                m_OutingAgain.Clear();
                 m_OutingSkip.Clear();
                 m_OutingOverdueLogged = 0;
                 return;
@@ -371,15 +405,73 @@ namespace SkiResortMod.Systems
                     m_OutingWatch.Remove(citizen);
                     continue;
                 }
-                if (m_OutingInCustody.Contains(citizen) || !SkiOutingRules.Overdue(now, w.ReleasedAt) || PartyInCustody(w.Meeting))
+                if (m_OutingInCustody.Contains(citizen))
+                    continue;
+                // r75: the citizen's own place. Inside its lodge, on a new vanilla trip or gone from the city: its lodge part is over
+                // (the meeting waits for the others or for MeetingSystem); never overdue (the r73 false alarms)
+                OutingPlace place = OutingPlaceOf(citizen, w.Lodge);
+                if (SkiOutingRules.PlaceEnds(place))
+                {
+                    m_OutingDay.Finished++;
+                    if (place == OutingPlace.InLodge) m_OutingDay.FinishedInLodge++;
+                    else if (place == OutingPlace.MovedOn) m_OutingDay.FinishedMovedOn++;
+                    else m_OutingDay.FinishedGone++;
+                    m_OutingWatch.Remove(citizen);
+                    continue;
+                }
+                if (!SkiOutingRules.Overdue(now, w.ReleasedAt) || PartyInCustody(w.Meeting))
                     continue;
                 m_OutingDay.Overdue++;
                 m_OutingWatch.Remove(citizen);
                 if (m_OutingOverdueLogged++ < OutingOverdueLogs)
-                    Mod.Log.Info($"Riders [outings]: WARN an outing released at frame {w.ReleasedAt} is still on its way to its lodge {w.Lodge.Index}:{w.Lodge.Version} " +
-                                 $"(citizen {citizen.Index}:{citizen.Version}, meeting status {m.Status}, phase {m.Phase}, target {m.Target.Index}:{m.Target.Version}, " +
-                                 $"{CreatureText(citizen)}) at frame {now}");
+                    Mod.Log.Info($"Riders [outings]: WARN an outing released at frame {w.ReleasedAt} " +
+                                 $"{(place == OutingPlace.Limbo ? "has no creature and is in no building" : "is still on its way to its lodge")} " +
+                                 $"{w.Lodge.Index}:{w.Lodge.Version} (citizen {citizen.Index}:{citizen.Version}, meeting status {m.Status}, phase {m.Phase}, " +
+                                 $"target {m.Target.Index}:{m.Target.Version}, {CreatureText(citizen)}) at frame {now}");
             }
+        }
+
+        /// <summary>r75: at the day roll, the outing skiers still in custody (0 expected: the closing sends everyone home), up to 5 with
+        /// their state, deadline and vehicle, so a leftover has a name in the log.</summary>
+        private void LogOutingsAtMidnight(uint now, int inCustody)
+        {
+            int n = 0;
+            foreach (Rider r in m_Riders.Values)
+            {
+                if (!r.Day || !r.Outing || n >= 5)
+                    continue;
+                n++;
+                Mod.Log.Info($"Riders [outings]: WARN at the day roll outing rider {r.Body.Index}:{r.Body.Version} (citizen {r.Citizen.Index}:{r.Citizen.Version}) " +
+                             $"is still in custody: state {r.State}, vehicle {r.Vehicle.Index}:{r.Vehicle.Version}, lodge {r.Lodge.Index}:{r.Lodge.Version}, " +
+                             $"deadline {(int)(r.Deadline - now)} frames from now; {inCustody} outing skier(s) in custody at frame {now}");
+            }
+            foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
+            {
+                CarrierDay d = kv.Value;
+                if (!d.Day || !d.Outing || n >= 5)
+                    continue;
+                n++;
+                Mod.Log.Info($"Riders [outings]: WARN at the day roll outing skier {kv.Key.Index}:{kv.Key.Version} (citizen {d.Citizen.Index}:{d.Citizen.Version}) " +
+                             $"is still on a ski carrier: on a vehicle {StillOnCarrier(kv.Key)}, in the rider table {m_Riders.ContainsKey(kv.Key)}, lodge " +
+                             $"{d.Lodge.Index}:{d.Lodge.Version}, deadline {(int)(d.Deadline - now)} frames from now; {inCustody} outing skier(s) in custody at frame {now}");
+            }
+        }
+
+        /// <summary>r75: where a released outing's citizen is now (SkiOutingRules.PlaceOf): its creature first (a citizen on its way can
+        /// still carry the building it left), else its building. Main thread.</summary>
+        private OutingPlace OutingPlaceOf(Entity citizen, Entity lodge)
+        {
+            EntityManager em = EntityManager;
+            bool live = citizen != Entity.Null && em.Exists(citizen) && !em.HasComponent<Deleted>(citizen);
+            if (!live)
+                return SkiOutingRules.PlaceOf(false, false, false, false, false);
+            if (em.TryGetComponent(citizen, out CurrentTransport ct) && Live(ct.m_CurrentTransport))
+            {
+                bool toLodge = em.TryGetComponent(ct.m_CurrentTransport, out Target t) && t.m_Target == lodge;
+                return SkiOutingRules.PlaceOf(true, false, false, true, toLodge);
+            }
+            bool inside = em.TryGetComponent(citizen, out CurrentBuilding cb) && cb.m_CurrentBuilding != Entity.Null;
+            return SkiOutingRules.PlaceOf(true, inside, inside && cb.m_CurrentBuilding == lodge, false, false);
         }
 
         /// <summary>Another attendee of the meeting is in custody (the meeting waits for it: not overdue).</summary>

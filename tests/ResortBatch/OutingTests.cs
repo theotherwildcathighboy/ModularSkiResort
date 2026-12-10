@@ -10,6 +10,10 @@
 // - OT-9 a day in steps: taken, saved and reloaded mid-day, released, the meeting attends and ends
 // - OT-10 the ticket price at the lodge door (T258's gate rule reused: SkiDayRules.PartyWalksAway)
 // - OT-SRC the option, its text, the lock line, the system's use of the rules (off = no outing taken)
+// - OT-11 (r75) the re-take loop: a citizen taken (or adopted) today is never taken again that day
+// - OT-12 (r75) revenue: a party counts at the lift intake (SkiOutingRules.PartyArrival), exactly once, adopted parties not again
+// - OT-13 (r75) the release watch: inside the lodge, on a new trip or gone is finished, never overdue (SkiOutingRules.PlaceOf)
+// - OT-R75SRC the wiring of OT-11..OT-13 and the once-per-load snapshot line
 
 using System;
 using System.IO;
@@ -42,6 +46,10 @@ namespace ResortBatch
             DayInSteps();
             Price();
             Sources();
+            RetakeR75();
+            RevenueR75();
+            WatchR75();
+            SourcesR75();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -121,7 +129,8 @@ namespace ResortBatch
             Check(O.SoloSkip(true, true, true, true, false) == OutingSkip.Other, "OT-5", "no seat: other");
             Check(O.SoloSkip(true, true, true, true, true) == OutingSkip.None, "OT-5", "taken");
             Check((int)OutingSkip.None == 0 && (int)OutingSkip.Off == 1 && (int)OutingSkip.Group == 2 && (int)OutingSkip.NoLift == 3 &&
-                  (int)OutingSkip.Late == 4 && (int)OutingSkip.Other == 5 && (int)OutingSkip.Price == 6 && (int)OutingSkip.Count == 7, "OT-5",
+                  (int)OutingSkip.Late == 4 && (int)OutingSkip.Other == 5 && (int)OutingSkip.Price == 6 && (int)OutingSkip.Again == 7 &&
+                  (int)OutingSkip.Count == 8, "OT-5",
                   "the reasons' values (append only)");
         }
 
@@ -191,11 +200,13 @@ namespace ResortBatch
             d.Released[3] = 7; d.Released[4] = 2;
             d.Skips[(int)OutingSkip.Group] = 2; d.Skips[(int)OutingSkip.Late] = 1; d.Skips[(int)OutingSkip.Price] = 1;
             d.TakenParties = 2; d.ReleasedAtLodge = 8; d.ReleasedElsewhere = 1; d.Finished = 8; d.Overdue = 0; d.Adopted = 1;
+            d.Again = 7; d.FinishedInLodge = 3; d.FinishedMovedOn = 2; d.FinishedGone = 1;   // r75
             string line = d.Line(true, 0, 1);
             const string want = "sightseeing tourists ski on: tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
                                 "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 4 (option off 0, " +
                                 "ticket price 1, group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
-                                "17-21 2: 8 at their lodge, 1 elsewhere); after a release 8 outings finished, 0 overdue (on the way 2 game hours after the " +
+                                "17-21 2: 8 at their lodge, 1 elsewhere), back at a lodge door and not taken again 7; after a release 8 outings finished " +
+                                "(3 inside their lodge, 2 on a new trip, 1 gone from the city), 0 overdue (on the way 2 game hours after the " +
                                 "release), 1 still watched; 1 adopted at a load; 0 outing skiers in custody now";
             Check(line == want, "OT-8", "the day line's exact text: " + line);
             Check(!line.Contains("—"), "OT-8", "no em dash");
@@ -203,7 +214,8 @@ namespace ResortBatch
             Check(d.Line(false, 2, 0).StartsWith("(partial day) sightseeing tourists ski off:", StringComparison.Ordinal), "OT-8", "partial day and option off");
             d.Reset(740124u, false);
             Check(d.Day == 740124u && !d.Partial && SkiOutingDay.Sum(d.Seen) == 0 && SkiOutingDay.Sum(d.Taken) == 0 && SkiOutingDay.Sum(d.Released) == 0 &&
-                  SkiOutingDay.Sum(d.Skips) == 0 && d.TakenParties + d.ReleasedAtLodge + d.ReleasedElsewhere + d.Finished + d.Overdue + d.Adopted == 0,
+                  SkiOutingDay.Sum(d.Skips) == 0 && d.TakenParties + d.ReleasedAtLodge + d.ReleasedElsewhere + d.Finished + d.Overdue + d.Adopted == 0 &&
+                  d.Again + d.FinishedInLodge + d.FinishedMovedOn + d.FinishedGone == 0,
                   "OT-8", "Reset starts the next day at zero");
             Check(new SkiOutingDay().Day == uint.MaxValue, "OT-8", "a fresh measure has no day yet (the first tick of a load sets it)");
         }
@@ -256,7 +268,7 @@ namespace ResortBatch
             Check(lk.Contains("MeetingStatus enum") && lk.Contains("Waiting=0 Traveling=1 Attending=2 Done=3") && O.StatusWaiting == 0 &&
                   O.StatusTraveling == 1 && O.StatusAttending == 2 && O.StatusDone == 3, "OT-SRC", "the status numbers match the lock line");
             Check(d.Contains("m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;") && Count(o, "SkiResortSettings.SightseeingSkiOn") == 2 &&
-                  o.Contains("SkiOutingRules.FirstSkip(m_OutingPassOn,"), "OT-SRC",
+                  o.Contains("SkiOutingRules.DoorSkip(m_OutingPassOn,"), "OT-SRC",
                   "the pass reads the option once; off, the scan only counts (the day line and the dev read also show the option)");
             Check(p.Contains("bool outingHere = !claimedHere && m_OutingPassOn") && p.Contains("!OutingTurnedAway(citizen, lodge)"), "OT-SRC",
                   "a family takes outing members only with the option on and the price paid");
@@ -268,7 +280,7 @@ namespace ResortBatch
                       t.Contains("int seasonKey = JobSeasonKeyNow();") && t.Contains("LessonDay = JobDayKeyNow(),") &&
                       t.Contains("SkiDayRules.PartyWalksAway(q.Outing != 0, onDest, price, ds.PriceTolerance"), "OT-SRC",
                       "the door check reuses the gate's rule and the job's season and day keys");
-                Check(o.Contains("m_Tickets.OutingWalksAway(sign,") && o.Contains("SkiOutingRules.FirstSkip(m_OutingPassOn, m_OutingPassOn && OutingTurnedAway(citizen, lodge))"),
+                Check(o.Contains("m_Tickets.OutingWalksAway(sign,") && o.Contains("SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge))"),
                       "OT-SRC", "the scan asks the ticket system at the door");
             }
             Check(c.Contains("SkiOutingRules.EndsLeisure(endVisit, r.Outing)") && lu.Contains("SkiOutingRules.MayLunch(r.Day, r.Outing)"), "OT-SRC",
@@ -305,6 +317,130 @@ namespace ResortBatch
             foreach (string f in notes)
                 copies += Count(File.ReadAllText(f), "r.Deadline = d.Deadline;");
             Check(copies == 1, "OT-SRC", $"day notes come back through TakeDayNote only ({copies} copies of the deadline)");
+        }
+
+        // OT-11 (r75): the re-take loop. r73: 1548 intakes for 513 distinct tourists, 1469 releases (a tourist released at its lodge was
+        // taken again at the same door).
+        private static void RetakeR75()
+        {
+            Check(O.DoorSkip(false, true, true) == OutingSkip.Off && O.DoorSkip(false, false, false) == OutingSkip.Off, "OT-11", "option off: Off first");
+            Check(O.DoorSkip(true, true, false) == OutingSkip.Again && O.DoorSkip(true, true, true) == OutingSkip.Again, "OT-11",
+                  "taken today: Again, before the price (a taken party paid already; no second roll)");
+            Check(O.DoorSkip(true, false, true) == OutingSkip.Price && O.DoorSkip(true, false, false) == OutingSkip.None, "OT-11",
+                  "not taken today: the price, then the lift rules (FirstSkip)");
+            // the r73 day replayed: 513 tourists, each at its lodge door 3 times (arrival, then back after each release)
+            var taken = new System.Collections.Generic.HashSet<int>();
+            int intakes = 0;
+            for (int visit = 0; visit < 3; visit++)
+                for (int c = 0; c < 513; c++)
+                    if (O.DoorSkip(true, taken.Contains(c), false) == OutingSkip.None && taken.Add(c))
+                        intakes++;
+            Check(intakes == 513, "OT-11", $"the r73 day: one intake per tourist ({intakes} of 513; r73 had 1548)");
+            // a reload at noon: the adopted riders count as taken today (NoteOutingAdopted), so their walk back in is no second intake
+            var afterLoad = new System.Collections.Generic.HashSet<int> { 7, 8 };   // adopted
+            Check(O.DoorSkip(true, afterLoad.Contains(7), false) == OutingSkip.Again && O.DoorSkip(true, afterLoad.Contains(9), false) == OutingSkip.None,
+                  "OT-11", "after a load: an adopted rider is not taken again; a new tourist is");
+            // the next day: the roll clears the set, the tourist may ski again
+            taken.Clear();
+            Check(O.DoorSkip(true, taken.Contains(3), false) == OutingSkip.None, "OT-11", "the next day: taken again (the day roll clears the set)");
+        }
+
+        // OT-12 (r75): revenue. r73: ON counted 146 outing arrivals against OFF's 616 (the meeting turned Attending hours after the intake or
+        // never), ski income 81.8k against 187.3k.
+        private static void RevenueR75()
+        {
+            int tr = O.StatusTraveling, at = O.StatusAttending;
+            Check(O.PartyArrival(at, false, false) == O.PartyCount, "OT-12", "Attending counts, as before r75");
+            Check(O.PartyArrival(tr, true, false) == O.PartyCount, "OT-12", "Traveling with a member in our custody at the lodge: the intake is the arrival");
+            Check(O.PartyArrival(tr, false, false) == O.PartyNone && O.PartyArrival(O.StatusWaiting, true, false) == O.PartyNone &&
+                  O.PartyArrival(O.StatusDone, true, false) == O.PartyNone, "OT-12", "Traveling with nobody in custody, Waiting, Done: no arrival");
+            Check(O.PartyArrival(tr, true, true) == O.PartyMarkOnly && O.PartyArrival(at, false, true) == O.PartyMarkOnly &&
+                  O.PartyArrival(O.StatusDone, false, true) == O.PartyNone, "OT-12",
+                  "a member adopted from a save: the day sets only (counted at its intake before the save)");
+            // exactly once over a party's life: in custody 5 scans, released and walking 2, then Attending 3 (the job's sets replayed)
+            int[] statuses = { tr, tr, tr, tr, tr, tr, tr, at, at, at };
+            bool[] custody = { true, true, true, true, true, false, false, false, false, false };
+            int arrivals = 0, people = 0;
+            bool before = false, counted = false;
+            for (int s = 0; s < statuses.Length; s++)
+            {
+                int how = O.PartyArrival(statuses[s], custody[s], false);
+                bool now = how == O.PartyCount;
+                if (now && !before)
+                {
+                    int p = SkiMoneyRules.OutingPeople(3, counted ? 3 : 0, 0, out bool _);
+                    counted = true;
+                    if (p > 0)
+                    {
+                        arrivals++;
+                        people += p;
+                    }
+                }
+                before = now;
+            }
+            Check(arrivals == 1 && people == 3, "OT-12", $"one arrival of 3 people over the party's life ({arrivals} arrivals, {people} people): the day set stops the second");
+            // ON vs OFF with the r73 day's parties: OFF counts every party that attends (616). ON takes 513 at the door; 103 walk in as vanilla.
+            // Before r75, ON counted only the parties that reached Attending (146 of the taken + the 103). Now every taken party counts.
+            int off = 616, takenParties = 513, walkIn = off - takenParties, attendedAfterCustody = 146 - walkIn;
+            int onBefore = 0, onNow = 0;
+            for (int p = 0; p < takenParties; p++)
+            {
+                bool attends = p < attendedAfterCustody;
+                if (attends) onBefore++;
+                if (O.PartyArrival(tr, true, false) == O.PartyCount) onNow++;   // counted at the intake
+            }
+            onBefore += walkIn;
+            onNow += walkIn;
+            Check(onNow >= off && onBefore < off, "OT-12", $"the bar: ON counts at least OFF ({onNow} >= {off}; before r75 {onBefore})");
+        }
+
+        // OT-13 (r75): the release watch. r73: 139 overdue, every WARN either "creature targets X, in a vehicle" (a vanilla trip after the
+        // lodge) or "no creature" (the citizen gone from the city, still listed in the meeting).
+        private static void WatchR75()
+        {
+            Check(O.PlaceOf(false, false, false, false, false) == OutingPlace.Gone, "OT-13", "the citizen no longer exists: gone");
+            Check(O.PlaceOf(true, true, true, false, false) == OutingPlace.InLodge, "OT-13", "inside its lodge (the meeting waits for others)");
+            Check(O.PlaceOf(true, true, false, false, false) == OutingPlace.MovedOn, "OT-13", "inside another building: moved on");
+            Check(O.PlaceOf(true, false, false, true, false) == OutingPlace.MovedOn, "OT-13", "a creature that targets another building (the r73 'in a vehicle' WARN)");
+            Check(O.PlaceOf(true, false, false, true, true) == OutingPlace.OnWay, "OT-13", "a creature that still targets the lodge: on its way");
+            Check(O.PlaceOf(true, false, false, false, false) == OutingPlace.Limbo, "OT-13", "no creature, no building: limbo");
+            Check(O.PlaceEnds(OutingPlace.InLodge) && O.PlaceEnds(OutingPlace.MovedOn) && O.PlaceEnds(OutingPlace.Gone) &&
+                  !O.PlaceEnds(OutingPlace.OnWay) && !O.PlaceEnds(OutingPlace.Limbo), "OT-13",
+                  "inside, on a new trip or gone: finished, never overdue; on its way or limbo: watched, overdue after OverdueHours");
+            Check((int)OutingPlace.OnWay == 0 && (int)OutingPlace.InLodge == 1 && (int)OutingPlace.MovedOn == 2 && (int)OutingPlace.Gone == 3 &&
+                  (int)OutingPlace.Limbo == 4, "OT-13", "the places' values");
+        }
+
+        // OT-R75SRC: the wiring of OT-11..OT-13 and the snapshot line
+        private static void SourcesR75()
+        {
+            string dir = SystemsDir;
+            string outs = Path.Combine(dir, "SkiRiderSystem.Outings.cs"), day = Path.Combine(dir, "SkiRiderSystem.Day.cs"), car = Path.Combine(dir, "SkiRiderSystem.Carriers.cs");
+            string party = Path.Combine(dir, "SkiRiderSystem.Party.cs"), guests = Path.Combine(dir, "SkiGuestCounterSystem.cs"), snap = Path.Combine(dir, "SkiOutingSnapSystem.cs");
+            foreach (string f in new[] { outs, day, car, party, guests, snap })
+                if (!Check(File.Exists(f), "OT-R75SRC", f + " missing (run from the repo root)"))
+                    return;
+            string o = File.ReadAllText(outs), d = File.ReadAllText(day), c = File.ReadAllText(car), p = File.ReadAllText(party);
+            string g = File.ReadAllText(guests), s = File.ReadAllText(snap);
+            Check(o.Contains("bool takenToday = m_OutingTaken.Contains(citizen);") && o.Contains("if (why == OutingSkip.Again)") &&
+                  o.Contains("m_OutingDay.Again++;"), "OT-R75SRC", "the scan refuses a citizen taken today and counts it once");
+            int ad0 = o.IndexOf("private void NoteOutingAdopted(Entity citizen)", StringComparison.Ordinal);
+            Check(ad0 > 0 && o.IndexOf("m_OutingTaken.Add(citizen);", ad0, StringComparison.Ordinal) > ad0 &&
+                  d.Contains("NoteOutingAdopted(r.Citizen);") && c.Contains("NoteOutingAdopted(citizen);") && Count(o + d + c, "NoteOutingAdopted(") == 3,
+                  "OT-R75SRC", "both adoptions (line riders, ski carriers) mark the citizen taken today");
+            Check(p.Contains("!m_OutingTaken.Contains(citizen) &&"), "OT-R75SRC", "a family member taken today is no outing member (the family walks on)");
+            int sch = g.IndexOf("private bool Schedule(bool leisureTick)", StringComparison.Ordinal);
+            int cp = g.IndexOf("m_RiderSys.CopyDayCustody(m_Custody);", sch, StringComparison.Ordinal);
+            int lt = g.IndexOf("if (leisureTick)", sch, StringComparison.Ordinal);
+            Check(sch > 0 && cp > sch && cp < lt && g.Contains("m_RiderSys.CopyOutingAdopted(m_OutingAdopted);") && g.Contains("Custody = m_Custody,") &&
+                  g.Contains("OutingAdopted = m_OutingAdopted,"), "OT-R75SRC", "the meeting scan gets the custody view every tick and the adopted set");
+            Check(g.Contains("int how = SkiOutingRules.PartyArrival(") && g.Contains("Guests [outings] day {m_DayKey}:"), "OT-R75SRC",
+                  "the meeting scan uses the rule; one day line with the arrival paths");
+            int fg = s.IndexOf("private void Forget()", StringComparison.Ordinal);
+            Check(fg > 0 && s.IndexOf("m_Snaps = 0;", fg, StringComparison.Ordinal) > fg && s.Contains("if (++m_Snaps == 1)"), "OT-R75SRC",
+                  "the first meeting snapshot line prints once per load (the counter resets in Forget)");
+            Check(o.Contains("SkiOutingRules.PlaceEnds(place)") && o.Contains("return SkiOutingRules.PlaceOf(") && o.Contains("LogOutingsAtMidnight(now, inCustody);"),
+                  "OT-R75SRC", "the watch uses the place rule; a rider left at the day roll is named");
         }
     }
 }

@@ -96,6 +96,7 @@ namespace SkiResortMod.Systems
             m_FrontHeading.Clear();
             m_BackHeading.Clear();
             m_Frame = 0;
+            m_Snaps = 0;   // r75: the "first meeting snapshot of this load" line prints once per load (before, once per game run)
         }
 
         protected override void OnUpdate()
