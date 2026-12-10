@@ -1,6 +1,7 @@
 // SkiMergeSystem - merge an existing building into a ski area as a lodge (MergeRules header, research merge-asset-into-resort-2026-11-02.md).
 // The actions (merge, tier change, unmerge) come from the hub's merge card on the main thread. A merge charges the one-time fee at once
-// (MergeRules.MergeFee, never refunded). It tags the building (SkiMergedLodge, a new serial). It adds an AttractivenessProvider only when the
+// (MergeRules.MergeFee, never refunded). A first merge out of reach of every trail and lift station is refused "too far" whatever the trigger
+// (617, MergeRules.FirstMergeTooFar over NearAnySlopeside, the card's gate). It tags the building (SkiMergedLodge, a new serial). It adds an AttractivenessProvider only when the
 // prefab has none (FlagAddedProvider: unmerge removes only that one). The building keeps its prefab, renters, jobs and own provider.
 // The monthly fee (MergeRules.MonthlyFee) accrues per elapsed frame while the building is counted and switched on (MergeRules.Billed).
 // It follows the SkiRunUpkeepSystem pattern: PlayerMoney.Subtract on the City entity, fractional carry, and the meter stops while paused.
@@ -231,6 +232,15 @@ namespace SkiResortMod.Systems
             if (kind == MergeRules.Kind.None)
             {
                 detail = $" ({refusal})";
+                return Outcome.Refused;
+            }
+            // 617: a trigger that skips the card (bridge, dev) meets the card's far gate too (MergeRules.FirstMergeTooFar over NearAnySlopeside)
+            bool geometry = m_Attractiveness.TryGetSlopesideBounds(out _, out _);
+            bool near = geometry && EntityManager.TryGetComponent(building, out Game.Objects.Transform transform) &&
+                        m_Attractiveness.NearAnySlopeside(transform.m_Position.xz);
+            if (MergeRules.FirstMergeTooFar(EntityManager.HasComponent<SkiMergedLodge>(building), geometry, near))
+            {
+                detail = $" (too far: more than {SkiDayRules.SlopesideMaxM:F0} m from every trail and lift station)";
                 return Outcome.Refused;
             }
             if (tier < 0 || tier >= SkiCatalog.Lodges.Count || !MergeRules.TierAllowed(tier, facts.LotCells))

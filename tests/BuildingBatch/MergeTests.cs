@@ -183,6 +183,11 @@ namespace BuildingBatch
             check(!MergeRules.MoveRebuildDue(false, 1000), "MO18", "609: no move, no rebuild however long ago the last build was");
             check(!MergeRules.MoveRebuildDue(true, MergeRules.MoveRebuildFrames - 1) && MergeRules.MoveRebuildDue(true, MergeRules.MoveRebuildFrames),
                   "MO19", "609: a move rebuilds once MoveRebuildFrames have passed since the last build (a drag rebuilds twice a second at most)");
+            check(MergeRules.FirstMergeTooFar(false, true, false), "MO20", "617: a first merge out of reach of existing trails and lift stations is refused (too far)");
+            check(!MergeRules.FirstMergeTooFar(false, true, true) && !MergeRules.FirstMergeTooFar(true, true, false) && !MergeRules.FirstMergeTooFar(true, true, true),
+                  "MO21", "617: a near building merges, and a merged building changes its tier wherever it stands (the card's open gate)");
+            check(!MergeRules.FirstMergeTooFar(false, false, false) && !MergeRules.FirstMergeTooFar(true, false, false),
+                  "MO22", "617: no slopeside geometry at all (before the first recompute) is not a far refusal");
             // MO16-MO17 (r31): a right click in the world disarms like Escape; a right drag (camera turn) and a press on a panel do not.
             check(MergeRules.RightClickDisarms(true, 0f) && MergeRules.RightClickDisarms(true, MergeRules.RightClickPixels) &&
                   !MergeRules.NextArmed(true, -1, MergeRules.RightClickDisarms(true, 3f), false, false, true), "MO16",
