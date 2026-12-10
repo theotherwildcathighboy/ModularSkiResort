@@ -29,6 +29,10 @@
 // computed, the plan of that step is thrown away (LegMemo.OutOfBudget), and the next step plans again from the start with every verdict
 // kept, so a long search spreads over frames and ends with the same route as one uninterrupted plan (BW81 tests). Each step computes at
 // least one leg, so the search always ends.
+// r83 (the r82 check: route steps of 1.65-1.70 ms against RouteStepMs 1.5): a step stops before its budget, not after. A leg starts only
+// when the build's longest leg so far still fits before the step's end (UnitFits, LegMemo.LongestLegTicks), and once a step ran out the
+// search stops enumerating (no lookups, no geometry: the plan is thrown away anyway). Each step plans again over the kept verdicts before
+// it meets a new leg (the replay, LegMemo.ReplayTicks); the carrier system counts it when it decides whether a step still fits.
 // Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15), R81Tests (BW81-*).
 
 using System;
@@ -118,6 +122,7 @@ namespace SkiResortMod.Systems
         private int m_StepLeft;
         private long m_StepEnd;
         private int m_StepComputed;
+        private long m_LegStart, m_StepStart;
 
         /// <summary>False: count only, keep nothing (the host's measure of the search without the memo).</summary>
         public bool Keep = true;
@@ -134,11 +139,32 @@ namespace SkiResortMod.Systems
         /// <summary>Legs kept now.</summary>
         public int Count => m_Known.Count;
 
+        /// <summary>r83: the longest leg test of this build (Stopwatch ticks, Clock). A leg starts only when this much still fits before
+        /// the step's end (BootWalkRules.UnitFits), so a step stops before its budget, not after (r82: steps of 1.65-1.70 ms of 1.5).</summary>
+        public long LongestLegTicks;
+
+        /// <summary>r83: the last timed step's replay, from BeginStep to its first new leg (Stopwatch ticks): every step plans again from
+        /// the start over the kept verdicts before it meets a new leg (BW83-3: about 0.5 ms on the host for a Corwen-like pair). A step's
+        /// first new leg always runs, so a step that starts with less time left than this and a leg runs past its end (StepRoute's check).</summary>
+        public long ReplayTicks;
+
+        /// <summary>r83: legs that ended after their step's end although they were not the step's first (a leg longer than any before in
+        /// the build). The host's measure; 0 when every leg of a build costs at most its longest so far.</summary>
+        public int LateLegs;
+
+        /// <summary>r83: the clock (Stopwatch ticks). Null: Stopwatch.GetTimestamp. The test host sets a fake clock.</summary>
+        public Func<long> Clock;
+
+        private long Now() => Clock != null ? Clock() : System.Diagnostics.Stopwatch.GetTimestamp();
+
         public void Clear()
         {
             m_Known.Clear();
             Computed = Hits = Steps = 0;
             OutOfBudget = false;
+            LongestLegTicks = 0;
+            ReplayTicks = 0;
+            LateLegs = 0;
             m_StepLeft = -1;
             m_StepEnd = 0;
             m_StepComputed = 0;
@@ -153,6 +179,7 @@ namespace SkiResortMod.Systems
             m_StepLeft = legs;
             m_StepEnd = endTicks;
             m_StepComputed = 0;
+            m_StepStart = endTicks != 0 ? Now() : 0L;
         }
 
         /// <summary>The leg's kept verdict; false when it was never tested.</summary>
@@ -167,19 +194,31 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>May the step test one more leg: false past the leg count or the time (sets OutOfBudget), never for the step's first.</summary>
+        /// <summary>May the step test one more leg: false past the leg count, or (r83) when the build's longest leg no longer fits before
+        /// the step's end (sets OutOfBudget), never for the step's first.</summary>
         internal bool MayCompute()
         {
-            if (m_StepComputed > 0 && (m_StepLeft == 0 || (m_StepEnd != 0 && System.Diagnostics.Stopwatch.GetTimestamp() >= m_StepEnd)))
+            long now = m_StepEnd != 0 ? Now() : 0L;
+            if (m_StepComputed > 0 && (m_StepLeft == 0 || (m_StepEnd != 0 && !BootWalkRules.UnitFits(now, LongestLegTicks, m_StepEnd))))
             {
                 OutOfBudget = true;
                 return false;
             }
+            if (m_StepComputed == 0 && m_StepEnd != 0)
+                ReplayTicks = now - m_StepStart;
+            m_LegStart = now;
             return true;
         }
 
         internal void Put(in LegKey key, bool clear)
         {
+            if (m_StepEnd != 0)
+            {
+                long now = Now();
+                LongestLegTicks = Math.Max(LongestLegTicks, now - m_LegStart);
+                if (m_StepComputed > 0 && now > m_StepEnd)
+                    LateLegs++;
+            }
             Computed++;
             m_StepComputed++;
             if (m_StepLeft > 0)
@@ -388,6 +427,11 @@ namespace SkiResortMod.Systems
         /// the collection and the plan steps of the build under way, all asks and the carrier system's own step together. A build that
         /// needs more goes on in the next frames (its leg verdicts kept: LegMemo); a step always does one unit (one stage or one leg).</summary>
         public const double RouteStepMs = 1.5;
+
+        /// <summary>r83 (the r82 check: route steps of 1.65-1.70 ms against RouteStepMs 1.5, the stop came after a unit, not before): a
+        /// unit of route work whose last measured cost is <paramref name="unitTicks"/> may start at <paramref name="now"/> only when it
+        /// ends before <paramref name="end"/> (all Stopwatch ticks; end 0: no limit). A step's first unit always runs (the build moves on).</summary>
+        public static bool UnitFits(long now, long unitTicks, long end) => end == 0L || now + Math.Max(0L, unitTicks) < end;
 
         /// <summary>r78: what RouteOf does with an ask. Fresh: the kept route. Build: build it now. Stale: the kept route although its
         /// RouteKeepFrames ran out (the budget is spent; only its age is stale, the lift list is the same). Later: no route this frame.
@@ -710,8 +754,8 @@ namespace SkiResortMod.Systems
             out int count, out float length, LegMemo memo)
         {
             WalkRoute k = PlanCore(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length, memo);
-            if (k == WalkRoute.Straight || k == WalkRoute.TooLong || (nRoads <= 0 && nCrossings <= 0))
-                return k;
+            if (k == WalkRoute.Straight || k == WalkRoute.TooLong || (nRoads <= 0 && nCrossings <= 0) || Spent(memo))
+                return k;   // r83: Spent: not a plan, the caller throws it away
             float2[] cross = s_CrossPts;
             if (!CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out int cn, out float cl, memo))
                 return k;
@@ -870,7 +914,7 @@ namespace SkiResortMod.Systems
             for (int pass = 0; pass < 2; pass++)   // pass 0: straight sub-legs only; pass 1 (none found): one corner on either side
             {
                 ctx.Corner = pass == 1;
-                for (int i = 0; i < nRoads; i++)
+                for (int i = 0; i < nRoads && !Spent(memo); i++)
                 {
                     WalkRoad r = roads[i];
                     float2 d = r.B - r.A;
@@ -889,13 +933,13 @@ namespace SkiResortMod.Systems
                         TryCrossing(ref ctx, c1, c2, false, mid, ref nMid, ref bestMid);
                     }
                 }
-                for (int i = 0; i < nCrossings; i++)
+                for (int i = 0; i < nCrossings && !Spent(memo); i++)
                 {
                     WalkCrossing x = crossings[i];
                     bool aFirst = math.distance(start, x.A) + math.distance(x.B, end) <= math.distance(start, x.B) + math.distance(x.A, end);
                     TryCrossing(ref ctx, aFirst ? x.A : x.B, aFirst ? x.B : x.A, true, xw, ref nX, ref bestX);
                 }
-                if (nMid > 0 || nX > 0)
+                if (nMid > 0 || nX > 0 || Spent(memo))
                     break;
             }
             if (nMid == 0 && nX == 0)
@@ -1038,7 +1082,7 @@ namespace SkiResortMod.Systems
             // r20: around a building's corner first (the natural way round), then the offset grid
             float2[] corners = s_Corners;
             int nCorners = CornerWaypoints(start, end, cap, boxes, nBoxes, corners);
-            for (int i = 0; i < nCorners; i++)
+            for (int i = 0; i < nCorners && !Spent(memo); i++)
             {
                 float2 w = corners[i];
                 float len = math.distance(start, w) + math.distance(w, end);
@@ -1050,7 +1094,7 @@ namespace SkiResortMod.Systems
                 b1 = w;
                 bestN = 1;
             }
-            for (int i = 0; i < nCorners; i++)
+            for (int i = 0; i < nCorners && !Spent(memo); i++)
             {
                 float2 w1 = corners[i];
                 float l1 = math.distance(start, w1);
@@ -1073,6 +1117,8 @@ namespace SkiResortMod.Systems
                     bestN = 2;
                 }
             }
+            if (Spent(memo))
+                return WalkRoute.Blocked;   // r83: not a plan (memo.OutOfBudget): the caller throws it away
             // one waypoint
             foreach (float share in DetourShares)
                 foreach (float off in DetourOffsetsM)
@@ -1089,8 +1135,10 @@ namespace SkiResortMod.Systems
                         b1 = w;
                         bestN = 1;
                     }
+            if (Spent(memo))
+                return WalkRoute.Blocked;   // r83
             // two waypoints on one side: a bypass (any two offsets at a pair of shares), around one long lot or two in a row
-            for (int pair = 0; pair < PairShares.Length; pair += 2)
+            for (int pair = 0; pair < PairShares.Length && !Spent(memo); pair += 2)
                 foreach (float off1 in DetourOffsetsM)
                     foreach (float off2 in DetourOffsetsM)
                         for (int sgn = -1; sgn <= 1; sgn += 2)
@@ -1121,6 +1169,9 @@ namespace SkiResortMod.Systems
             return WalkRoute.Detour;
         }
 
+        /// <summary>r83: the step of <paramref name="memo"/> ran out (its plan is thrown away): the search stops enumerating.</summary>
+        private static bool Spent(LegMemo memo) => memo != null && memo.OutOfBudget;
+
         /// <summary>r81: LegClear through the build's memo: a kept verdict when the leg was tested before in this build, else the test
         /// (kept); past the step budget false without a test (the caller throws the step's plan away: memo.OutOfBudget). Roads null or 0:
         /// the leg without the road rule. Null memo: LegClear.</summary>
@@ -1129,6 +1180,8 @@ namespace SkiResortMod.Systems
         {
             if (memo == null)
                 return LegClear(a, b, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked);
+            if (memo.OutOfBudget)
+                return false;   // r83: the step's plan is thrown away: no lookups, no tests after the budget
             var key = new LegKey(a, b, roads != null && nRoads > 0);
             if (memo.TryGet(key, out bool clear))
                 return clear;

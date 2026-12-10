@@ -119,6 +119,8 @@
     <!-- r75: patrol callers whose car stands away from home (PS75-CAR, PS75-PLAN, PS75-SRC). -->
     <Compile Include="PatrolR75Tests.cs" />
     <Compile Include="PatrolR79Tests.cs" />
+    <!-- r83: the call for the walk, the car at the send, the driver check, night 2 replayed, the route step stop (PS83-*, BW83-*). -->
+    <Compile Include="PatrolR83Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.Residents.cs" Link="SkiResortDayRules.Residents.cs" />

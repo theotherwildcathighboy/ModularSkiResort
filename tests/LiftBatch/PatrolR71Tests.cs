@@ -176,8 +176,8 @@ namespace LiftBatch
             string staff = Body(s, "private void CallStaff(", "private static bool SendDue(");
             Check(staff != null && staff.Contains("PatrolSweepRules.PredictedLate(earliest, lastBoardHour, walkM, t)") &&
                   staff.Contains("PatrolSweepRules.CallerRank(PatrolSweepRules.CallerTripHours(car, toCarrier, area.TripHours), toCarrier)") &&
-                  staff.Contains("PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, trip)") && staff.Contains("Open = true"), "PS-SRC",
-                  "r71: the roster ranks by the caller's own trip, skips a caller predicted late, calls by its own need hour, leaves a slot open");
+                  staff.Contains("PatrolSweepRules.CallerCallHour(area.CallHour, area.CloseHour, area.LongestRideHours, lastBoardHour, walkM,") && staff.Contains("Open = true"), "PS-SRC",
+                  "r71: the roster ranks by the caller's own trip, skips a caller predicted late, calls by its own need hour (r83: for its walk), leaves a slot open");
             string replace = Body(s, "private bool PickReplacement(", "private void RequestReplacement(");
             Check(replace != null && replace.Contains("PatrolSweepRules.CanStillReach(now, trip, move, s.LastBoard)") && replace.Contains("HasCarFor(c, home)"),
                   "PS-SRC", "r71: a replacement (or an open slot) from home is checked with its own trip");

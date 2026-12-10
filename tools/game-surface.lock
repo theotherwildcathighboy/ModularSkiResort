@@ -746,6 +746,7 @@ type Game.Simulation.SimulationSystem class cfc92968a1
 type Game.Simulation.SimulationUtils class 55f62ace1c
 type Game.Simulation.SnowSystem class 035219d164
 type Game.Simulation.StreetLightSystem class 757f8622d1
+type Game.Simulation.StuckMovingObjectSystem class e8131f58f5
 type Game.Simulation.StudentSystem class 798be2dd78
 type Game.Simulation.SurfaceWater struct 28c7707206 burst:r:PanoramaSystem,TrailMapReliefSystem m_Depth:float m_Polluted:float m_Velocity:float2
 type Game.Simulation.TaxSystem class faa109d498
