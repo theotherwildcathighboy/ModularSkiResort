@@ -1207,6 +1207,27 @@ namespace SkiResortMod.Systems
             return $"group {g} ({m_Pool.Count} species)";
         }
 
+        /// <summary>T151: the close keeps the batch (the planner's close for its own lift build). An undo in flight ends: the slices it applied
+        /// leave the batch, the slice emitted but not applied stays (the close destroys its definitions). The rest waits for the reopen.</summary>
+        private void KeepTreeBatchOverClose()
+        {
+            int gone = QuickRunsRules.CompactBatch(m_TreeBatch, m_Removing || m_TreeUndoStage != 0 ? m_RemoveCursor : 0, null);
+            if (gone > 0)
+                Mod.Log.Info($"QuickRuns [trees]: the close ended an undo — {gone} removed tree(s) leave the batch, {m_TreeBatch.Count} stay undoable");
+            m_TreeBatchFresh = false;
+            m_TreeUndoStage = 0;
+            m_Removing = false;
+            m_RemoveCursor = 0;
+        }
+
+        /// <summary>T151: the reopen after the lift build. Trees that no longer exist (the lift corridor fells trees, the player may have
+        /// bulldozed some) leave the batch, so the hub's Undo trees state and the undo count only live trees. Returns the count removed.</summary>
+        private int PruneKeptTreeBatch()
+        {
+            EntityManager em = EntityManager;
+            return QuickRunsRules.CompactBatch(m_TreeBatch, 0, e => em.Exists(e) && !em.HasComponent<Deleted>(e));
+        }
+
         private void ClearTreeBatch(string why)
         {
             m_TreeBatch.Clear();

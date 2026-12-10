@@ -476,6 +476,20 @@ namespace AutoGenBatch
             float2[] bent = QuickRunsPlanRules.AroundRegion(new[] { new float2(0, 0), new float2(0, 500), new float2(400, 900), new float2(400, 1400) }, new float2(0, -1), 9e6f);
             Check(bent != null && bent.Length >= 8 && CatTrack_Inside(bent, new float2(200, 700)) && CatTrack_Inside(bent, new float2(400, 1300)),
                   W, "a bent lift keeps its bends (Douglas-Peucker at 12 m) and the corridor follows them");
+
+            // T151: the Undo trees batch over a tool close
+            {
+                Check(QuickRunsRules.KeepTreeBatchOnClose(true) && !QuickRunsRules.KeepTreeBatchOnClose(false), W,
+                      "T151: only a close that keeps the region (the planner's lift build) keeps the tree batch");
+                var batch = new List<int> { 1, 2, 3, 4, 5, 6 };
+                int gone = QuickRunsRules.CompactBatch(batch, 2, e => e != 5);
+                Check(gone == 3 && batch.SequenceEqual(new[] { 3, 4, 6 }), W, $"T151: the applied undo prefix and a felled tree leave, the order stays ({string.Join(",", batch)})");
+                var all = new List<int> { 7, 8 };
+                Check(QuickRunsRules.CompactBatch(all, 0, e => true) == 0 && all.Count == 2, W, "T151: a batch with every tree alive stays whole");
+                var over = new List<int> { 1, 2 };
+                Check(QuickRunsRules.CompactBatch(over, 9, null) == 2 && over.Count == 0 && QuickRunsRules.CompactBatch<int>(null, 1, null) == 0 &&
+                      QuickRunsRules.CompactBatch(new List<int> { 1 }, -3, e => false) == 1, W, "T151: a prefix past the end, a null batch and a negative prefix are safe");
+            }
         }
 
         private static bool CatTrack_Inside(float2[] poly, float2 p) => GradeRaster.Inside(poly, p);
