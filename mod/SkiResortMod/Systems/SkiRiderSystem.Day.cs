@@ -340,7 +340,11 @@ namespace SkiResortMod.Systems
             else if (m_Riders.Count == 0)
                 m_LineBacklog = false;
             if (m_Frame % InterceptEvery == 0 && (m_DevDayOff & DayOffIntercept) == 0)
+            {
+                m_Sections.Lap(SecDay);   // r84: the intercept is its own [cost] section (the r82 check: day 11.71 ms on the first intercept)
                 Intercept();
+                m_Sections.Lap(SecIntercept);
+            }
         }
 
         // Dev bisect (wave-1 silent exit, WAVE1-MERGE 5.8): parts of the day switched off by the bridge (rider dayparts mask).
@@ -1030,6 +1034,7 @@ namespace SkiResortMod.Systems
             bool outings = OutingScanDue();   // r69: any sightseeing outing on its way to one of our lodges (a cheap query check)
             if (!claims && !outings)
                 return;
+            NoteDayWarmAtIntercept();   // r84: was the call tree compiled (SkiRiderSystem.DayWarm.cs)
             EntityManager em = EntityManager;
             m_LodgeLift.Clear();
             m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)

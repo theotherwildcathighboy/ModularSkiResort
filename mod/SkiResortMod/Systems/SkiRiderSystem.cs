@@ -229,8 +229,8 @@ namespace SkiResortMod.Systems
         private ComponentTypeSet m_Grounded;
         private readonly double[] m_Cost = new double[CostSamples];
         // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
-        private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6;
-        private readonly SkiFrameCost m_Sections = new SkiFrameCost("Riders", "loops", "guard", "deleted", "proximity", "sweep", "day", "retire");
+        private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6, SecIntercept = 7;
+        private readonly SkiFrameCost m_Sections = new SkiFrameCost("Riders", "loops", "guard", "deleted", "proximity", "sweep", "day", "retire", "intercept");   // r84: intercept split out of day
         private int m_CostCount, m_CostNext;
 
         // Counters this load (bridge read, report).
@@ -280,7 +280,10 @@ namespace SkiResortMod.Systems
             ForgetAll();
             m_InGame = false;
             if (mode == GameMode.Game)
+            {
                 StartLunchWarm();   // r12: the lunch path's call tree compiled on a worker during the loading screen, once per process
+                StartDayWarm();     // r84: the intercept, line and proximity paths, the same way (SkiRiderSystem.DayWarm.cs)
+            }
             if (SkiSkierCarrier.Find(m_Prefabs) != Entity.Null)
                 return;
             try
@@ -403,6 +406,7 @@ namespace SkiResortMod.Systems
             if (m_CostCount < CostSamples)
                 m_CostCount++;
             m_Sections.End(ms, m_Simulation.frameIndex);
+            FlushDayWarmLine();  // r84: once per process (SkiRiderSystem.DayWarm.cs)
             FlushLunchLines();   // r12: the lunch warm line and the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
         }
 
