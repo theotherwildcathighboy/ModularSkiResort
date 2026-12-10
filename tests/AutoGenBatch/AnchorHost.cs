@@ -184,14 +184,6 @@ namespace AutoGenBatch
                        $", check {(chk == float.MaxValue ? "n/a (inside the station run-outs)" : Sg(chk) + (LiftTowerPlanner.LowSpan(chk, k.FloorM) ? " LOW" : ""))}";
             }
             string ends = ls == 0 ? End("only", 0) : End("first", 0) + "; " + End("last", ls);
-            if (Environment.GetEnvironmentVariable("RF_NOTES") == "1")
-            {
-                var dd = new List<string>();
-                for (int i = 0; i < n; i++)
-                    if (plan.Nodes[i].HasAngles)
-                        dd.Add(S(plan.Nodes[i].AlongM, "F0") + ":" + S(plan.Nodes[i].DeflectionDeg, "F1") + "/" + S(plan.Nodes[i].CapDeg, "F0") + (plan.IsOverCap(i) ? "!" : ""));
-                ends += " || defl " + string.Join(" ", dd) + " || notes " + string.Join(" | ", plan.AngleNotes);
-            }
             return $"{head}, {S(e.LengthM, "F0")} m: {fit} ({plan.Verdict}, queue {q}), {plan.LineTowers} tower(s) [{string.Join(" ", towers)}]; " +
                    $"min margin {Sg(plan.MinFloorMarginM)}; {ends}; floor {S(k.FloorM, "F1")}, runs {S(runA, "F3")} / {S(runB, "F3")}, plan anchors {S(plan.Nodes[0].AnchorAlongM)} / {S(plan.Nodes[n - 1].AnchorAlongM - e.LengthM)}";
         }

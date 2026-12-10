@@ -1999,57 +1999,6 @@ namespace SkiResortMod.Systems
         private LiftTowerPlan PlanCore(LiftTerrainSampler terrain, float lengthM, float ropeA, float ropeB, LiftTowerPlanConstants c,
                                        IList<LiftPlanNode> seeds)
         {
-            LiftTowerPlan plan = PlanPass(terrain, lengthM, ropeA, ropeB, c, seeds, 0);
-            // One retry with one more tower (r72): the fewest towers can leave a tower the angle pass cannot bring within its cap, where
-            // one more tower splits the bend (the anchored end spans took DQ and gondola lines from 6 and 7 towers to 5, with one tower
-            // over its cap). The retry runs once, only for a clear plan with towers past their caps. It is kept only when it does better.
-            if (Pairs && !LegacySpacing && (c.HasTrains || math.isfinite(c.PitchCapDeg)) && plan.Clear && plan.OverCapTowers > 0)
-            {
-                // the search ranks a tower within PairMaxM of a tower over its cap like one before a breakover: the extra tower goes
-                // where it splits the bend
-                m_MoreNear.Clear();
-                for (int i = 0; i < plan.Nodes.Length; i++)
-                    if (plan.IsOverCap(i))
-                        m_MoreNear.Add(plan.Nodes[i].AlongM);
-                LiftTowerPlan more = PlanPass(terrain, lengthM, ropeA, ropeB, c, seeds, 1);
-                m_MoreNear.Clear();
-                if (AnglesBetter(more, plan))
-                    plan = more;
-            }
-            return plan;
-        }
-
-        /// <summary>The one-more-tower retry is kept: every span clear, and fewer towers past a limit (over cap, too steep, past their
-        /// clearance), or as many with a smaller worst bend past its cap.</summary>
-        private static bool AnglesBetter(LiftTowerPlan p, LiftTowerPlan q)
-        {
-            if (!p.Clear)
-                return false;
-            int fp = p.OverCapTowers + p.TooSteepTowers + p.ClearanceTowers, fq = q.OverCapTowers + q.TooSteepTowers + q.ClearanceTowers;
-            if (fp != fq)
-                return fp < fq;
-            return p.MaxOverCapExcessDeg < q.MaxOverCapExcessDeg - LiftTowerPlan.AngleTolDeg;
-        }
-
-        /// <summary>Phases (a+b) to (e) and the output. <paramref name="moreTowers"/> above 0 makes the first segment's search take that
-        /// many towers more than its best (MinTowers).</summary>
-        private LiftTowerPlan PlanPass(LiftTerrainSampler terrain, float lengthM, float ropeA, float ropeB, LiftTowerPlanConstants c,
-                                       IList<LiftPlanNode> seeds, int moreTowers)
-        {
-            m_MoreTowers = moreTowers;
-            try
-            {
-                return PlanPassCore(terrain, lengthM, ropeA, ropeB, c, seeds);
-            }
-            finally
-            {
-                m_MoreTowers = 0;
-            }
-        }
-
-        private LiftTowerPlan PlanPassCore(LiftTerrainSampler terrain, float lengthM, float ropeA, float ropeB, LiftTowerPlanConstants c,
-                                           IList<LiftPlanNode> seeds)
-        {
             m_C = c;
             m_Length = math.max(lengthM, 0.1f);
             m_RopeA = ropeA;
@@ -2835,14 +2784,6 @@ namespace SkiResortMod.Systems
         /// accepts a span or a node short of the floor and adds the shortfall to MinCost.Viol, which ranks first. The max rope height, the
         /// edge slope rule, MaxSpanM and the gaps stay hard.</summary>
         private bool m_Soft;
-        /// <summary>Towers the next segment search takes beyond its best (the PlanCore retry). The first MinTowers that uses them clears
-        /// it.</summary>
-        private int m_MoreTowers;
-        /// <summary>SearchMin's end must have exactly this many towers (-1: any). It is set only with a cap of the same count.</summary>
-        private int m_ExactTowers = -1;
-        /// <summary>The retry's over-cap tower spots (working frame): the exact search ranks a tower within PairMaxM of one like a
-        /// breakover tower (MinCost.Breaks).</summary>
-        private readonly List<float> m_MoreNear = new List<float>();
 
         private interface ISearchMode { bool Soft { get; } }
         private struct StrictSearch : ISearchMode { public bool Soft => false; }
@@ -2979,11 +2920,6 @@ namespace SkiResortMod.Systems
                     m_Reached[q] = false;
             int minGap = MinGap();
             MarkCrests(i, j);
-            if (m_ExactTowers >= 0)
-                for (int k = i + 1; k < j; k++)
-                    for (int q = 0; q < m_MoreNear.Count; q++)
-                        if (math.abs(m_S[k] - m_MoreNear[q]) <= LiftTowerPlanConstants.PairMaxM + 1e-3f)
-                            m_UphillOfCrest[k] = true;
             bool endReached = false;
             end = default;
             for (int t = 0; t < layers; t++)
@@ -3018,8 +2954,7 @@ namespace SkiResortMod.Systems
                     // To the segment's end node.
                     float dEnd = m_S[j] - m_S[k];
                     float endViol = 0f;
-                    if (k > i && stop == j && (atNode || j - k >= minGap) && dEnd <= maxSpan &&
-                        (m_ExactTowers < 0 || from.Towers == m_ExactTowers) && SlopeOk(k, mk, j, m_M[b]) &&
+                    if (k > i && stop == j && (atNode || j - k >= minGap) && dEnd <= maxSpan && SlopeOk(k, mk, j, m_M[b]) &&
                         (soft ? SoftArrive(k, rk, j, rj, out endViol)
                                 : SpanInterval(k, rk, j, out float lo, out float hi) && rj >= lo - Tol && rj <= hi + Tol))
                     {
@@ -3165,17 +3100,6 @@ namespace SkiResortMod.Systems
             }
             else if (!SearchMin(a, b, 0f, -1, out end))
                 return oneSpan ? 0 : -1;
-            if (m_MoreTowers > 0 && !m_Soft)
-            {
-                // The retry with more towers (PlanCore): the best arrangement with exactly that many more, where one exists.
-                int want = end.Towers + m_MoreTowers;
-                m_ExactTowers = want;
-                bool found = SearchMin(a, b, worth, want, out MinCost more);
-                m_ExactTowers = -1;
-                if (found)
-                    end = more;
-                m_MoreTowers = 0;
-            }
 
             int L = m_C.Ladder.Length, perLayer = (m_N + 1) * L;
             // Walk back. Every insert lands between a and the end node. Flags against the segment's straight chord: Shoulder (the ground
