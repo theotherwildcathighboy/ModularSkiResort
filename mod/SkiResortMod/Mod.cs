@@ -556,6 +556,13 @@ namespace SkiResortMod
             // thread), harvested once complete and handed to SkiRiderSystem's outing scan. Modification4B, BEFORE SkiRiderSystem so a frame's
             // harvest is there for that frame's intercept. Not load-bearing for correctness: a later snapshot only means an older view.
             updateSystem.UpdateBefore<SkiOutingSnapSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);
+            // r75 (the r73 crash): a walking group that vanilla GroupSystem formed around a creature in a vehicle without a Passenger buffer
+            // (our custody) loses that follower before any boarding. ModificationEnd is load-bearing: after Modification5, where GroupSystem
+            // runs and ModificationBarrier5 plays (SystemOrder.cs:84/:92/:207, 1.7.0f1), and before the frame's GameSimulation steps
+            // (LateUpdate, after MainLoop: GameManager.cs:2493/:2509), where
+            // ResidentAISystem's BoardingJob adds the follower to the leader's vehicle without a HasBuffer check (:3984). In Modification4B
+            // (GroupGuard) it came one frame late. A plain UpdateAt sorts after every vanilla Modification system.
+            updateSystem.UpdateAt<SkiGroupCutSystem>(SystemUpdatePhase.ModificationEnd);
             // Ski carriers (1.1 S1a): skiers ski down the runs. Load-bearing: Modification4B, registered AFTER the SkiRiderSystem line (so
             // it sorts after SkiRiderSystem, whose top unload calls this system's TopHandoff) and BEFORE SkiCustodyHeal: a ski carrier
             // deleted this frame still carries Deleted here, and its skier must be moved onto a new carrier or released in this frame

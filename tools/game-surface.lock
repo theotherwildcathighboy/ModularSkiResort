@@ -901,6 +901,7 @@ type Game.Vehicles.InitializeSystem class bbe278b1a2
 type Game.Vehicles.OwnedVehicle struct a187e43e04 burst:r:SkiDaySystem,SkiLiftTicketSystem m_Vehicle:Entity
 type Game.Vehicles.ParkedCar struct 1479aacbd6 burst:r:SkiDaySystem,SkiLodgeParkingSystem m_Lane:Entity m_CurvePosition:float
 type Game.Vehicles.ParkedVehiclesSystem class 33ac58dc60
+type Game.Vehicles.Passenger struct 897a4b29b8 m_Passenger:Entity
 type Game.Vehicles.PassengerTransport struct 2fe662e257
 type Game.Vehicles.PersonalCar struct 48c03308f8 burst:r:SkiDaySystem m_Keeper:Entity m_State:PersonalCarFlags
 type Game.Vehicles.PersonalCarFlags enum e9ebc4e385 burst:r:SkiDaySystem Transporting=1 Boarding=2 Disembarking=4 DummyTraffic=8 HomeTarget=16

@@ -133,6 +133,9 @@ function checkSeat(file, text) {
 // buffer (`GetBuffer<GroupCreature>(..).Clear()`) and never removes it (risk 2: a saved follower whose leader has no buffer is an
 // unchecked index at load). Every DissolveGroup call sits in a method that also calls CanSeat( and Board( (the members are seated in the
 // same frame: risk 1, a follower left walking beside a seated leader boards our vehicle).
+// r75 (the r73 crash): a second writer, SkiRiderSystem.CutFromGroups, cuts a follower out of a group that vanilla formed around a seated
+// creature (SkiGroupCutSystem, ModificationEnd). It only removes: no AddComponent / AddBuffer / new GroupMember or GroupCreature value,
+// and never removes the GroupCreature buffer (risk 2).
 const groupWrite = new RegExp([
   /RemoveComponent<\s*(Game\.Creatures\.)?Group(Member|Creature)\s*>/.source,
   /AddComponent(Data)?<\s*(Game\.Creatures\.)?Group(Member|Creature)\s*>/.source,
@@ -144,6 +147,12 @@ const bufferClear = /GetBuffer<\s*(Game\.Creatures\.)?GroupCreature\s*>\s*\([^)]
 const bufferRemove = /RemoveComponent<\s*(Game\.Creatures\.)?GroupCreature\s*>/;
 const dissolveDef = /\bDissolveGroup\s*\([^)]*\b(Entity|List<)/;
 const dissolveCall = /(^|[^\w.])DissolveGroup\s*\(/;
+const cutDef = /\bCutFromGroups\s*\([^)]*\bList</;
+const groupAdd = new RegExp([
+  /AddComponent(Data)?<\s*(Game\.Creatures\.)?Group(Member|Creature)\s*>/.source,
+  /AddBuffer<\s*(Game\.Creatures\.)?GroupCreature\s*>/.source,
+  /\bnew\s+(Game\.Creatures\.)?Group(Member|Creature)\s*\(/.source,
+].join("|"));
 
 /** The signature line of the method around line index i. */
 function enclosingSignature(lines, i) {
@@ -160,8 +169,14 @@ function checkGroupCut(file, text) {
       return;
     const code = line.replace(/\/\/.*$/, "");
     const isDef = signature.test(line) && dissolveDef.test(code);
-    if (groupWrite.test(code) && !/\bDissolveGroup\s*\(/.test(enclosingSignature(lines, i)))
-      out.push(`GROUPCUT ${file}:${i + 1}: vanilla group state written outside DissolveGroup: ${line.trim()}`);
+    const sig = enclosingSignature(lines, i);
+    const inCut = signature.test(sig) && cutDef.test(sig);
+    if (groupWrite.test(code) && !/\bDissolveGroup\s*\(/.test(sig) && !inCut)
+      out.push(`GROUPCUT ${file}:${i + 1}: vanilla group state written outside DissolveGroup / CutFromGroups: ${line.trim()}`);
+    if (inCut && groupAdd.test(code))
+      out.push(`GROUPCUT ${file}:${i + 1}: CutFromGroups adds group state (it only removes): ${line.trim()}`);
+    if (inCut && bufferRemove.test(code))
+      out.push(`GROUPCUT ${file}:${i + 1}: CutFromGroups removes the GroupCreature buffer (remove the entry, never the buffer: risk 2): ${line.trim()}`);
     if (isDef) {
       const body = enclosingMethod(lines, i);
       if (!bufferClear.test(body))
@@ -355,6 +370,11 @@ if (process.argv.includes("--self-test")) {
     ["private bool TakeParty(Entity leader)\n{\n    if (DissolveGroup(leader, m_GroupMembers) != DissolveRefusal.None) return false;\n    foreach (Entity m in m_GroupMembers) { if (CanSeat(m)) Board(r, carrier, float3.zero, ActivityType.Standing); }\n}", 0],
     ["private static bool InGroup(EntityManager em, Entity c)\n{\n    return em.HasBuffer<GroupCreature>(c) && em.GetBuffer<GroupCreature>(c, true).Length > 0;\n}", 0],
     ["private void Reset(Entity leader)\n{\n    em.GetBuffer<GroupCreature>(leader).Clear();\n}", 1],
+    // r75: CutFromGroups only removes (GroupMember off, the leader's entry out), never adds and never removes the buffer
+    ["internal int CutFromGroups(List<GroupCut> cuts)\n{\n    em.RemoveComponent<GroupMember>(f);\n    DynamicBuffer<GroupCreature> g = em.GetBuffer<GroupCreature>(c.Leader);\n}", 0],
+    ["internal int CutFromGroups(List<GroupCut> cuts)\n{\n    em.AddComponentData(c.Follower, new GroupMember(c.Leader));\n}", 1],
+    ["internal int CutFromGroups(List<GroupCut> cuts)\n{\n    em.RemoveComponent<GroupCreature>(c.Leader);\n}", 1],
+    ["private int CutOne(Entity follower)\n{\n    em.RemoveComponent<GroupMember>(follower);\n}", 1],
     ["private void Rejoin(Entity c, Entity leader)\n{\n    em.AddComponentData(c, new GroupMember(leader));\n}", 1],
     ["// em.RemoveComponent<GroupMember>(c) belongs in DissolveGroup only", 0],
   ];
@@ -448,4 +468,4 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(`check-custody: PASS (${files.length} mod + ${bridgeFiles.length} bridge files; creature deletes only in ${[...owners].join(" / ")}; ` +
-            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup; LocationVisitor written only in ${lunchOwner}; no custody call in the hazard files; an injury only after a custody release)`);
+            `every release resets the walker; every placement leaves its old lane; every seat clears Disembarking and skips walking groups; every curve walk is bound-pruned; vanilla groups are cut only in DissolveGroup / CutFromGroups (removes only); LocationVisitor written only in ${lunchOwner}; no custody call in the hazard files; an injury only after a custody release)`);

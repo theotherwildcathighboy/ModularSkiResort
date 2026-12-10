@@ -144,6 +144,23 @@ namespace SkiResortMod.Systems
             anyPet ? PartySkip.Pet : anyUnclaimed ? PartySkip.Unclaimed : anyNotInReach ? PartySkip.NotInReach :
             anyOther ? PartySkip.Other : PartySkip.None;
 
+        // ------------------------------------------------------------ r75: the group cut (the r73 crash, SkiGroupCutSystem.cs)
+
+        /// <summary>A creature sits in a vehicle a group member cannot board: vanilla boards the vehicle's controller when it has one
+        /// (ResidentAISystem.cs:1392-1399, 1.7.0f1) and adds to its Passenger buffer with no HasBuffer check (:3984). Our custody vehicles
+        /// (anchors, chairs, cabins, carriages, ski carriers) have no such buffer; every vanilla vehicle a group boards has one.</summary>
+        public static bool Unboardable(bool inVehicle, bool vehicleHasPassengers, bool hasController, bool controllerHasPassengers) =>
+            inVehicle && (!vehicleHasPassengers || (hasController && !controllerHasPassengers));
+
+        /// <summary>A follower is cut from its walking group when it, or its leader, sits in an unboardable vehicle: a walking follower of
+        /// a seated leader would board it (the crash), a seated follower of a walking leader would be walked out under custody (the
+        /// wave-1 stale lane entries). Any other group is vanilla's and is left alone.</summary>
+        public static bool CutsFollower(bool followerUnboardable, bool leaderUnboardable) => followerUnboardable || leaderUnboardable;
+
+        /// <summary>A cut follower's path is reset like vanilla's RemoveGroupMember (GroupSystem.cs:495-509) only when it walks: a seated
+        /// follower keeps its path (custody owns it until the release resets the walker).</summary>
+        public static bool CutResetsPath(bool followerInVehicle) => !followerInVehicle;
+
         // ------------------------------------------------------------ the dissolve (risks 1 and 2)
 
         /// <summary>The writes that dissolve a group, all or nothing: every member (index 0 = the leader) is checked first; any refusal leaves

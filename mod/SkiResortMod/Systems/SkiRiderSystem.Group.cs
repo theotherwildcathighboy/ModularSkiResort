@@ -19,6 +19,9 @@
 // leader buffer cleared, never removed) and seating every member as a solo rider in the same frame. Custody still never holds a group
 // member: the family is a memory-only party of ours (SkiRiderSystem.Party.cs). Gate GROUPCUT (tools/check-custody.js): no other code
 // writes GroupMember / GroupCreature, and DissolveGroup is called only from a method that calls CanSeat and Board.
+// r75 (the r73 crash): vanilla GroupSystem forms new groups in Modification5, AFTER GroupGuard, and a follower of a seated rider boarded
+// our vehicle before the guard's next frame. SkiGroupCutSystem (ModificationEnd) now cuts such a follower out in the same frame, through
+// CutFromGroups (the second GROUPCUT writer: removes only). GroupGuard stays as the backstop (a save of an older build).
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -246,6 +249,49 @@ namespace SkiResortMod.Systems
         }
 
         private int m_Dissolved;
+        private readonly List<GroupCut> m_CutLive = new List<GroupCut>();
+
+        /// <summary>r75 (gate GROUPCUT: the second writer of vanilla group state; the r73 crash, SkiGroupCutSystem.cs): each follower in
+        /// <paramref name="cuts"/> leaves its group the way GroupSystem.RemoveGroupMember takes a member out (GroupSystem.cs:495-509,
+        /// 1.7.0f1): GroupMember off, and a walking follower's path reset (element 0, Obsolete, elements cleared: it paths on its own). A
+        /// seated follower keeps its path (custody owns it until the release resets the walker). The leader's GroupCreature buffer loses the
+        /// follower's entry; the buffer itself stays, empty or not (risk 2 of T335). Only removes: it never adds a group. A follower that is
+        /// gone or follows another leader by now is skipped. Called from SkiGroupCutSystem in ModificationEnd. Returns the followers cut.</summary>
+        internal int CutFromGroups(List<GroupCut> cuts)
+        {
+            EntityManager em = EntityManager;
+            m_CutLive.Clear();
+            foreach (GroupCut c in cuts)
+                if (Live(c.Follower) && em.TryGetComponent(c.Follower, out GroupMember gm) && gm.m_Leader == c.Leader)
+                    m_CutLive.Add(c);
+            if (m_CutLive.Count == 0)
+                return 0;
+            using (NativeArray<Entity> followers = new NativeArray<Entity>(m_CutLive.Count, Allocator.Temp))
+            {
+                NativeArray<Entity> f = followers;
+                for (int i = 0; i < m_CutLive.Count; i++)
+                    f[i] = m_CutLive[i].Follower;
+                em.RemoveComponent<GroupMember>(f);   // one structural change for the frame's cuts
+            }
+            foreach (GroupCut c in m_CutLive)
+            {
+                if (SkiPartyRules.CutResetsPath(c.Seated) && em.TryGetComponent(c.Follower, out PathOwner owner))
+                {
+                    owner.m_ElementIndex = 0;
+                    owner.m_State |= PathFlags.Obsolete;
+                    em.SetComponentData(c.Follower, owner);
+                    if (em.HasBuffer<PathElement>(c.Follower))
+                        em.GetBuffer<PathElement>(c.Follower).Clear();
+                }
+                if (!Live(c.Leader) || !em.HasBuffer<GroupCreature>(c.Leader))
+                    continue;
+                DynamicBuffer<GroupCreature> group = em.GetBuffer<GroupCreature>(c.Leader);   // fresh after the structural change
+                for (int k = group.Length - 1; k >= 0; k--)
+                    if (group[k].m_Creature == c.Follower)
+                        group.RemoveAt(k);
+            }
+            return m_CutLive.Count;
+        }
 
         /// <summary>Guard off (dev): an intercept that takes a walking group member is logged at once, before vanilla's next boarding
         /// pass (it runs before this system in the frame, so a follower already at its lane end boards our vehicle on the next frame).</summary>
