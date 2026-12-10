@@ -58,6 +58,21 @@
 //            (DutyDueHour, the vanilla shift end), so it never goes home first; called-in picks are the fallback for the rest. A called-in pick whose trip was dropped, who is still at home StuckHomeHours after the
 //            call, or who is clearly behind at its check (ClearlyBehind) is replaced once by the next free staff member who can still reach
 //            the line (CanStillReach), at most the area's patrol jobs a day.
+//   r64      (r63 check: the allowance climbed 3.81 -> 4.70 -> 5.79 h because a trip that reached its target too late to help still counted
+//            as "arrived"; 1-3 of 30 staff on duty at the roster, so 4-6 of 6 picks came from home and about half of those trips made it)
+//            in time   a called-in trip feeds the allowance only when its patroller stood in line by the plan's own ready time (InTime:
+//                      LastBoard - ReadySlackHours, NeedHourOf's target). Such a trip never took longer than the allowance it was sent with
+//                      (sent at its due hour), so the patrol's own trips can no longer ratchet the allowance up; a late one is counted
+//                      for the log only (TripMemory.PatrolLate).
+//            standby   one more called-in pick per called-in pick (StandbyCount, the next nearest homes), sent with it to the same target.
+//                      The first arrivals take the lifts: at its target a called-in patroller takes its own lift when that lift still
+//                      needs one, else the lift at the same target that needs one with the earliest LastBoard it can still reach
+//                      (ChooseLift); when no lift at its target needs one it stands down (its vanilla trip goes on).
+//            no shifts vanilla's work-day draw (WorkerSystem.IsTodayOffDay, 1.7.0f1 WorkerSystem.cs:371-380; CitizenBehaviorSystem.cs:874)
+//                      sends a worker to work on about (min(40, 100 / sqrt(0.0004 x population)) + 1) % of days, whatever its shift, so
+//                      the staff on duty at any hour are at most that share of the carrier's staff; an evening shift moves them in time,
+//                      it does not add any (LiftBatch PS-SHIFT). The roster takes on-duty staff at each pick's send as well (the late
+//                      roster: an evening-shift worker at work then goes instead of a pick from home).
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -469,6 +484,63 @@ namespace SkiResortMod.Systems
         public static double PatrolTripSample(double hours, bool arrived) =>
             arrived && hours >= 0.0 && !double.IsInfinity(hours) ? hours : double.NaN;
 
+        /// <summary>(r64) The patroller stood in line in time: by the plan's own ready time, <paramref name="lastBoard"/> less ReadySlackHours
+        /// (what NeedHourOf plans for). Only such an arrival is a trip sample (PatrolTripSample's <c>arrived</c>): r63 counted a 4.70 h trip
+        /// in line at 22:37 (LastBoard 22:40, swept 0) and a 5.79 h trip refused as late, and the allowance climbed 3.81 -> 4.70 -> 5.79 h.
+        /// A pick sent at its due hour (LastBoard - slack - move - allowance) is in time only after a trip no longer than that allowance.
+        /// Wrap-safe; <paramref name="readyAt"/> is the end of its hidden move (never before its BoardAt, which lies at least 1 h before that
+        /// time: LastBoard - BoardAt = LapEndHours less min(ride, LastRideGraceFrames)).</summary>
+        public static bool InTime(uint readyAt, uint lastBoard) =>
+            !SkiLiftDayRules.AtOrAfter(readyAt, lastBoard - Frames(ReadySlackHours) + 1u);
+
+        /// <summary>(r64) Standby picks called in per pick called in from home: the first arrivals take the lifts (ChooseLift). Why 1: r59
+        /// and r63 logged 20 called-in trips on their counted nights, 11 of them in line in time (0.55); with one standby each, 2-6 picks
+        /// from home are all covered with a chance of about 74-76 % instead of 3-30 % (LiftBatch PS-STANDBY). The cost: twice as many
+        /// called-in trips to the lodge on a night close (the ones not needed stand down and go on as vanilla leisure trips).</summary>
+        public const int StandbyPerCalledIn = 1;
+
+        /// <summary>(r64) Standby picks for <paramref name="calledIn"/> picks from home, at most the staff still free at home after the
+        /// roster (<paramref name="freeAtHomeLeft"/>).</summary>
+        public static int StandbyCount(int calledIn, int freeAtHomeLeft) =>
+            Math.Max(0, Math.Min(calledIn * StandbyPerCalledIn, freeAtHomeLeft));
+
+        /// <summary>(r64) ChooseLift's answer when no lift at the target needs a patroller: the arrival stands down.</summary>
+        public const int StandDown = -1;
+
+        /// <summary>(r64) The lift a called-in patroller takes at its target (an index into the lists: the area's planned lifts at that
+        /// target). <paramref name="shortBy"/>: patrollers each lift still needs (planned less those in line, swept, or on duty on their
+        /// way); <paramref name="moveFrames"/>: the patroller's hidden move to each loading point; <paramref name="own"/>: the lift it was
+        /// sent for (-1: none). Its own lift when that needs one and it can still stand in line before LastBoard; else the lift that needs
+        /// one with the earliest LastBoard it can still reach (ties: the lower index); StandDown when no lift needs one; its own lift when
+        /// one needs it but none is reachable (the take refuses it as late). Lists of unequal length use the shortest.</summary>
+        public static int ChooseLift(IReadOnlyList<int> shortBy, IReadOnlyList<uint> lastBoard, IReadOnlyList<uint> moveFrames, int own, uint now)
+        {
+            int n = Math.Min(shortBy?.Count ?? 0, Math.Min(lastBoard?.Count ?? 0, moveFrames?.Count ?? 0));
+            bool Reach(int i) => !SkiLiftDayRules.AtOrAfter(now + moveFrames[i], lastBoard[i]);
+            if (own >= 0 && own < n && shortBy[own] > 0 && Reach(own))
+                return own;
+            bool any = false;
+            int best = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (shortBy[i] <= 0)
+                    continue;
+                any = true;
+                if (!Reach(i))
+                    continue;
+                if (best < 0 || (lastBoard[i] != lastBoard[best] && SkiLiftDayRules.AtOrAfter(lastBoard[best], lastBoard[i])))
+                    best = i;
+            }
+            if (!any)
+                return StandDown;
+            return best >= 0 ? best : own;
+        }
+
+        /// <summary>(r64) The [sweep] line's replacement count: the replacements that went (<paramref name="sent"/>) and the ones asked
+        /// (<paramref name="asked"/>, the day's bound counts these). r63 night B printed "4 replacement(s)" for 2 that went.</summary>
+        public static string ReplacementText(int sent, int asked) =>
+            asked > sent ? $"{sent} replacement(s) ({asked} asked)" : $"{sent} replacement(s)";
+
         /// <summary>(r57) The city's trip times (memory only, the system forgets them at a load: another city): the guests' trip days (the
         /// last GuestDaysKept finished days and today's latest totals) and the patrol's last PatrolTripsKept called-in trips.</summary>
         public sealed class TripMemory
@@ -479,7 +551,7 @@ namespace SkiResortMod.Systems
             private readonly double[] m_DayHours = new double[GuestDaysKept];
             private int m_Days, m_NextDay;
             private readonly double[] m_Patrol = new double[PatrolTripsKept];
-            private int m_PatrolN, m_NextPatrol, m_PatrolLost;
+            private int m_PatrolN, m_NextPatrol, m_PatrolLost, m_PatrolLate;
 
             /// <summary>Today's guest totals so far (cumulative; the latest call replaces the earlier). A new <paramref name="dayKey"/> files
             /// the day before as finished.</summary>
@@ -516,6 +588,13 @@ namespace SkiResortMod.Systems
 
             /// <summary>Called-in trips lost since the load (log only).</summary>
             public int PatrolLost => m_PatrolLost;
+
+            /// <summary>(r64) A called-in trip that reached its target but stood in line after the plan's ready time (InTime). Counted for
+            /// the log only: it never enters the allowance (r63: two such trips raised it 3.81 -> 4.70 -> 5.79 h).</summary>
+            public void NotePatrolLate() => m_PatrolLate++;
+
+            /// <summary>(r64) Called-in trips late since the load (log only).</summary>
+            public int PatrolLate => m_PatrolLate;
 
             /// <summary>The guests' arrived trips pooled (finished days kept and today).</summary>
             public int GuestTrips
@@ -568,9 +647,9 @@ namespace SkiResortMod.Systems
             {
                 double g = GuestMeanHours, p = PatrolSlowestHours, a = AllowanceHours;
                 string gs = double.IsNaN(g) ? $"guests {GuestTrips} trips (under {MinTripsMeasured})" : $"guests {g.ToString("0.00", Inv)} h x {TripMargin.ToString("0.##", Inv)} over {GuestTrips} trips";
-                string ps = double.IsNaN(p) ? "patrol none" : $"patrol slowest arrived {p.ToString("0.00", Inv)} h of {PatrolTrips}";
-                if (m_PatrolLost > 0)
-                    ps += $", {m_PatrolLost} lost (not counted)";
+                string ps = double.IsNaN(p) ? "patrol none in time" : $"patrol slowest in time {p.ToString("0.00", Inv)} h of {PatrolTrips}";
+                if (m_PatrolLate > 0 || m_PatrolLost > 0)
+                    ps += $", {m_PatrolLate} late, {m_PatrolLost} lost (not counted)";
                 string why = double.IsNaN(g) && double.IsNaN(p) ? "nothing measured: the cap" : a <= TripFloorHours ? "the floor" : a >= TripCapHours ? "the cap" : "measured";
                 return $"trip allowance {a.ToString("0.00", Inv)} h ({why}; {gs}; {ps}; floor {TripFloorHours.ToString("0.##", Inv)}, cap {TripCapHours.ToString("0.##", Inv)})";
             }

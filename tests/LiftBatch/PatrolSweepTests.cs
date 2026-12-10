@@ -33,6 +33,12 @@
 //   numbers (homes, sends, arrivals, moves, LastBoards, the guest trip cells of each day) under r54 (reproduces 5 / 0 / 4) and r57; PS-CITY a
 //   fast-transit and a no-transit city; PS-DUTY the roster before the day shift ends and an on-duty pick's own send; PS-REPLACE the
 //   replacement rules; PS-SRC the final-count chirp and the [replace] path.
+// - r64 (r63 check, Corwen nights A-C: allowance 3.81 -> 4.70 -> 5.79 h, 1-3 of 30 staff on duty at the roster, night B 4 of 6): PS-R63 the
+//   allowance ratchet replayed from the logged trips (main's rule reproduces it, r64's in-time rule has none), PS-INTIME no patrol trip
+//   ever raises the allowance it was sent with (seeded heavy-tailed trips over many nights), PS-STANDBY the over-call and the first
+//   arrivals' lift choice (r63 nights A / B replayed at the target) with the coverage odds from the r59 + r63 called-in trips, PS-SHIFT
+//   vanilla's work-day draw and shift model: the staff on duty at any hour are at most the day's attendance, whatever the shift mix (why
+//   r64 changes no shift), PS-COUNT the [sweep] replacement count.
 
 using System;
 using System.Collections.Generic;
@@ -76,6 +82,11 @@ namespace LiftBatch
             Replay56();
             Cities();
             DutyAndReplace();
+            Ratchet63();
+            InTimeBound();
+            Standby();
+            ShiftMix();
+            Count();
         }
 
         // ---------------------------------------------------------------- PS-NIGHT (r47)
@@ -549,8 +560,8 @@ namespace LiftBatch
                 }
                 if (p.MoveEnd + shift < LiftLb[k])
                     boards++;
-                if (r57 && !p.OnDuty)
-                    mem.NotePatrol(R.PatrolTripSample(p.MoveEnd - R.MoveHours(LiftMoveM[k]) - p.Sent, true));
+                if (r57 && !p.OnDuty)   // r64: a sample only when in line by the plan's ready time
+                    mem.NotePatrol(R.PatrolTripSample(p.MoveEnd - R.MoveHours(LiftMoveM[k]) - p.Sent, p.MoveEnd + shift <= LiftLb[k] - R.ReadySlackHours));
             }
             return boards;
         }
@@ -790,6 +801,239 @@ namespace LiftBatch
                   "a replacement goes only when its own trip and the move end before LastBoard (TakePatroller refuses at it)");
             Report.Add($"PS-DUTY roster {R.RosterCallHour(21.0, 17.68, dayEnd):0.00} h for a 21:00 close (day shift ends from {dayEnd:0} h); PS-REPLACE stuck at home " +
                        $"{R.StuckHomeHours} h, one check at {R.BehindCheckShare:P0} of the allowance, at most the area's patrol jobs a day");
+        }
+
+        // ---------------------------------------------------------------- r64: PS-R63, PS-INTIME, PS-STANDBY, PS-SHIFT, PS-COUNT
+        // Field facts: docs/research/field/2026-12-09/r63-check/logs (SkiResortMod.Mod-nightC.log holds the load night and nights A-C) and
+        // r59-check/logs, the "Patrol [call]" and "Patrol [patroller]" lines. Lifts as in PS-R56: 410211 LastBoard 22:40 / 1,173 m move,
+        // 116115 23:02 / 49 m, 137663 22:16 / 152 m; 410211 and 116115 share the target (the Welcome Sign), 137663 walks from a lodge.
+
+        /// <summary>One logged called-in trip: the call to the target (h), the end of its move to the line (readyAt, h), its lift's LastBoard
+        /// (h); NaN trip = never at its target.</summary>
+        private static (double trip, double ready, double lb) Tr(double trip, double ready, double lb) => (trip, ready, lb);
+
+        /// <summary>Feeds a night's called-in trips to the memory under main's rule (an arrival is a sample) or r64's (in line by the plan's
+        /// ready time); returns the samples it counted.</summary>
+        private static int Feed(R.TripMemory mem, bool r64, params (double trip, double ready, double lb)[] trips)
+        {
+            int n = 0;
+            foreach ((double trip, double ready, double lb) in trips)
+            {
+                bool arrived = !double.IsNaN(trip);
+                bool ok = arrived && (!r64 || R.InTime(R.Frames(ready), R.Frames(lb)));
+                if (!double.IsNaN(R.PatrolTripSample(arrived ? trip : 0.0, ok)))
+                    n++;
+                mem.NotePatrol(R.PatrolTripSample(arrived ? trip : 0.0, ok));
+                if (arrived && !ok)
+                    mem.NotePatrolLate();
+                else if (!arrived)
+                    mem.NotePatrolLost();
+            }
+            return n;
+        }
+
+        private static void Ratchet63()
+        {
+            double lb4 = H(22, 40), lb1 = H(23, 2), lb3 = H(22, 16);
+            var load = new[] { Tr(1.30, H(22, 56), lb4), Tr(double.NaN, 0, lb3), Tr(double.NaN, 0, lb4), Tr(double.NaN, 0, lb4), Tr(double.NaN, 0, lb4), Tr(double.NaN, 0, lb1) };
+            // night A: 130359 16:42 -> 18:04, 458099 0.01 h, 529322 17:37 -> 20:08 (lift 116115), 76609 4.70 h in line 22:37 (swept 0)
+            var nightA = new[] { Tr(H(18, 4) - H(16, 42), H(20, 40), lb4), Tr(0.01, H(20, 16), lb3), Tr(H(20, 8) - H(17, 37), H(21, 2), lb1), Tr(4.70, H(22, 37), lb4) };
+            // night B: 150894 1.13 h, 529322 5.79 h at its target 21:37 (move ends 22:49, refused late), 467328 and 129080 never at the target
+            var nightB = new[] { Tr(1.13, H(20, 40), lb4), Tr(5.79, H(22, 49), lb4), Tr(double.NaN, 0, lb3), Tr(double.NaN, 0, lb1) };
+            double[] logged = { 3.81, 4.70, 5.79 };
+            var allow = new double[2][];
+            for (int rule = 0; rule < 2; rule++)
+            {
+                bool r64 = rule == 1;
+                var mem = new R.TripMemory();
+                allow[rule] = new double[3];
+                // the guests as the [call] lines pooled them: A 3.048 h over 68 (x 1.25 = 3.81), B 3.43 over 251, C 3.82 over 461
+                mem.NoteGuests(1, 68, 68 * 3.048);
+                Feed(mem, r64, load);
+                allow[rule][0] = mem.AllowanceHours;
+                Feed(mem, r64, nightA);
+                mem.NoteGuests(2, 251 - 68, 251 * 3.43 - 68 * 3.048);
+                allow[rule][1] = mem.AllowanceHours;
+                Feed(mem, r64, nightB);
+                mem.NoteGuests(3, 461 - 251, 461 * 3.82 - 251 * 3.43);
+                allow[rule][2] = mem.AllowanceHours;
+            }
+            bool reproduced = true;
+            for (int i = 0; i < 3; i++)
+                reproduced &= Math.Abs(allow[0][i] - logged[i]) < 0.006;
+            Check(reproduced, "PS-R63", $"main's rule (an arrival is a sample) reproduces the logged ratchet {allow[0][0]:0.00} -> {allow[0][1]:0.00} -> {allow[0][2]:0.00} h (logged 3.81 -> 4.70 -> 5.79)");
+            double gB = R.TripMargin * 3.43, gC = R.TripMargin * 3.82;
+            Check(Math.Abs(allow[1][0] - 3.81) < 0.006 && Math.Abs(allow[1][1] - gB) < 1e-9 && Math.Abs(allow[1][2] - gC) < 1e-9 &&
+                  allow[1][1] < allow[0][1] - 0.4 && allow[1][2] < allow[0][2] - 1.0, "PS-R63",
+                  $"r64 (a sample only when in line by LastBoard - {R.ReadySlackHours} h): {allow[1][0]:0.00} -> {allow[1][1]:0.00} -> {allow[1][2]:0.00} h, the guests' measure each night (no ratchet)");
+            // the two trips main counted: 76609 (in line 22:37 for LastBoard 22:40, swept 0) and 529322 (refused late) are not in time
+            Check(!R.InTime(R.Frames(H(22, 37)), R.Frames(lb4)) && !R.InTime(R.Frames(H(22, 49)), R.Frames(lb4)) &&
+                  R.InTime(R.Frames(H(21, 40)), R.Frames(lb4)) && !R.InTime(R.Frames(H(21, 41)), R.Frames(lb4)) && R.InTime(R.Frames(H(20, 40)), R.Frames(lb4)), "PS-R63",
+                  "in time: in line by LastBoard - ReadySlackHours (21:40 for Lift 4); 22:37 and the refused 22:49 are late");
+            var txt = new R.TripMemory();
+            txt.NoteGuests(1, 68, 68 * 3.048);
+            Feed(txt, true, nightB);
+            Check(txt.Text().Contains("patrol slowest in time 1.13 h of 1, 1 late, 2 lost (not counted)"), "PS-R63", "the [call] text names the in-time, late and lost trips: " + txt.Text());
+            // a from-home rescue for Lift 4 (1,173 m move): the latest send at each night-B allowance
+            double move = R.MoveHours(LiftMoveM[0]);
+            Report.Add($"PS-R63 allowance by night A / B / C: main {allow[0][0]:0.00} / {allow[0][1]:0.00} / {allow[0][2]:0.00} h (logged), r64 {allow[1][0]:0.00} / " +
+                       $"{allow[1][1]:0.00} / {allow[1][2]:0.00} h; night B's latest from-home rescue for Lift 4: main {lb4 - move - allow[0][1]:0.00} h, r64 {lb4 - move - allow[1][1]:0.00} h " +
+                       "(r63 asked at 18:11 and 19:38: still too late; the standby and the late roster carry those nights)");
+        }
+
+        private static void InTimeBound()
+        {
+            // Seeded: a city whose called-in trips are heavy-tailed (0.5-12 h), 60 nights, 6 trips a night, each sent at its due hour for the
+            // night's allowance. r64: a counted trip never exceeds the allowance it was sent with, so the allowance stays at the guests'
+            // measure; main's rule climbs to the cap.
+            var rng = new Random(64);
+            double guests = 2.9, start = R.TripMargin * guests;
+            var memOld = new R.TripMemory();
+            var memNew = new R.TripMemory();
+            memOld.NoteGuests(1, 200, 200 * guests);
+            memNew.NoteGuests(1, 200, 200 * guests);
+            bool bound = true;
+            double maxNew = 0.0, maxOld = 0.0;
+            for (int night = 0; night < 60; night++)
+            {
+                foreach (R.TripMemory mem in new[] { memOld, memNew })
+                {
+                    bool r64 = mem == memNew;
+                    double a = mem.AllowanceHours;
+                    for (int i = 0; i < 6; i++)
+                    {
+                        int k = i % 3;
+                        double lb = LiftLb[k], mv = R.MoveHours(LiftMoveM[k]);
+                        double due = R.NeedHourOf(lb, LiftMoveM[k], a);
+                        double u = rng.NextDouble();
+                        double trip = 0.5 + 11.5 * u * u * u;
+                        double ready = Math.Max(lb - 2.0, due + trip + mv);
+                        bool arrived = due + trip < lb;   // later: Lost at LastBoard, never at its target (no sample since r60)
+                        bool ok = arrived && (!r64 || R.InTime(R.Frames(ready), R.Frames(lb)));
+                        if (r64 && ok && trip > a + 1.0 / 60.0)
+                            bound = false;
+                        mem.NotePatrol(R.PatrolTripSample(trip, ok));
+                    }
+                    double next = mem.AllowanceHours;
+                    if (r64)
+                        maxNew = Math.Max(maxNew, next);
+                    else
+                        maxOld = Math.Max(maxOld, next);
+                }
+            }
+            Check(bound && Math.Abs(maxNew - start) < 1e-9 && maxOld >= R.TripCapHours - 0.25, "PS-INTIME",
+                  $"60 seeded nights of 0.5-12 h trips: a counted trip never exceeds its own allowance; r64 stays at {maxNew:0.00} h (the guests' " +
+                  $"{start:0.00} h), main's rule reaches {maxOld:0.00} h (cap {R.TripCapHours} h)");
+            Report.Add($"PS-INTIME 60 seeded nights, 6 trips each of 0.5-12 h: allowance max r64 {maxNew:0.00} h (guests x {R.TripMargin} = {start:0.00} h), main's rule {maxOld:0.00} h");
+        }
+
+        private static void Standby()
+        {
+            Check(R.StandbyCount(5, 13) == 5 && R.StandbyCount(5, 2) == 2 && R.StandbyCount(0, 9) == 0 && R.StandbyCount(4, -1) == 0 &&
+                  R.StandbyPerCalledIn == 1, "PS-STANDBY", "one standby per pick from home, at most the staff still free at home");
+            uint F(double h) => R.Frames(h);
+            uint Mv(float m) => R.MoveFrames(m);
+            // lift order at the Welcome Sign: [0] 410211 (LastBoard 22:40, 1,173 m), [1] 116115 (23:02, 49 m)
+            var lb = new List<uint> { F(H(22, 40)), F(H(23, 2)) };
+            var mv = new List<uint> { Mv(1173f), Mv(49f) };
+            Check(R.ChooseLift(new List<int> { 1, 1 }, lb, mv, 0, F(H(19, 0))) == 0, "PS-STANDBY", "its own lift when that needs one and is reachable");
+            Check(R.ChooseLift(new List<int> { 0, 1 }, lb, mv, 0, F(H(19, 0))) == 1, "PS-STANDBY", "another lift at the target when its own has its patrollers");
+            Check(R.ChooseLift(new List<int> { 0, 0 }, lb, mv, 0, F(H(19, 0))) == R.StandDown &&
+                  R.ChooseLift(new List<int> { 0, -1 }, lb, mv, 1, F(H(19, 0))) == R.StandDown, "PS-STANDBY", "stands down when no lift at its target needs one");
+            Check(R.ChooseLift(new List<int> { 1, 1 }, new List<uint> { F(H(23, 2)), F(H(22, 40)) }, new List<uint> { 0u, 0u }, -1, F(H(19, 0))) == 1 &&
+                  R.ChooseLift(new List<int> { 1, 1 }, new List<uint> { F(H(22, 40)), F(H(22, 40)) }, new List<uint> { 0u, 0u }, -1, F(H(19, 0))) == 0,
+                  "PS-STANDBY", "a standby takes the lift with the earliest LastBoard (ties: the lower index)");
+            Check(R.ChooseLift(new List<int> { 1, 1 }, lb, mv, 0, F(H(23, 30))) == 0, "PS-STANDBY",
+                  "its own lift when one needs it but none is reachable (the take refuses it as late)");
+            // r63 night B, 21:37: 529322 at the sign for 410211 (468496, 464315 on duty and 150894 in line: short 1, its own), move ends 22:49
+            // after LastBoard 22:40; 116115's pick 129080 still on its way (a called-in pick on its way covers nothing): r64 takes 116115
+            int b = R.ChooseLift(new List<int> { 1, 1 }, lb, mv, 0, F(H(21, 37)));
+            Check(b == 1 && !SkiLiftDayRules.AtOrAfter(F(H(21, 37)) + Mv(49f), lb[1]), "PS-STANDBY",
+                  "r63 night B: 529322 (late for Lift 4 at 21:37) takes 116115 at the same target; 5 patrollers board instead of the logged 4");
+            // r63 night A, 21:25: 76609 at the sign, 410211 covered by 4 (2 on duty + 130359 + the replacement 472947), 116115 by 529322 in line
+            Check(R.ChooseLift(new List<int> { 0, 0 }, lb, mv, 0, F(H(21, 25))) == R.StandDown, "PS-STANDBY",
+                  "r63 night A: 76609 (in line 22:37, swept 0) stands down at its target instead");
+            // the odds from the logged called-in trips of the counted nights (load nights left out): in line by LastBoard - 1 h or not
+            // r59 A: 128195 lost, 475169 21:02 / 23:02, 76609 22:20 / 22:40; B: 130359 lost, 130462 21:02 / 23:02, 468838 lost, 475169 20:40 / 22:40,
+            // 472947 20:40 / 22:40; C: 472947 20:37 / 22:16. r63 A: 130359, 458099, 529322 in time, 76609 late; B: 150894 in time, 529322 late,
+            // 467328 and 129080 lost; C: 130359 and 129080 in time, 393048 late.
+            bool[] logged = { false, true, false, false, true, false, true, true, true, true, true, true, false, true, false, false, false, true, true, false };
+            int inTime = 0;
+            foreach (bool t in logged)
+                if (t)
+                    inTime++;
+            double q = inTime / (double)logged.Length;
+            var rep = new System.Text.StringBuilder();
+            bool better = true;
+            for (int k = 2; k <= 6; k++)
+            {
+                double alone = Math.Pow(q, k), with = 0.0;
+                for (int j = k; j <= 2 * k; j++)
+                    with += Binomial(2 * k, j, q);
+                better &= with >= 2.0 * alone && with >= 0.7;
+                rep.Append($" {k} from home: {alone:P0} -> {with:P0};");
+            }
+            Check(logged.Length == 20 && inTime == 11 && better, "PS-STANDBY",
+                  $"{inTime} of {logged.Length} logged called-in trips were in time (q {q:0.00}); every pick from home covered:{rep}");
+            Report.Add($"PS-STANDBY q = {inTime}/{logged.Length} = {q:0.00} (r59 + r63 counted nights); P(every pick from home covered) without -> with one standby each:{rep} " +
+                       "r63 replays: night B 4 -> 5 boarded (529322 takes 116115), night A 76609 stands down");
+        }
+
+        /// <summary>(r64) Vanilla's share of workers who go to work today: WorkerSystem.IsTodayOffDay (1.7.0f1 WorkerSystem.cs:371-380) works
+        /// a day when Random(seed + day).NextInt(100) &lt;= min(40, RoundToInt(100 / max(1, sqrt(m_TrafficReduction x population)))),
+        /// m_TrafficReduction 0.0004 (EconomyPrefab.cs:98); CitizenBehaviorSystem.cs:874 and the go-to-work job (WorkerSystem.cs:109) read it.</summary>
+        private static double WorkTodayShare(double population)
+        {
+            int num = Math.Min(40, (int)Math.Round(100.0 / Math.Max(1.0, Math.Sqrt(0.0004 * population)), MidpointRounding.ToEven));
+            return (num + 1) / 100.0;
+        }
+
+        private static void ShiftMix()
+        {
+            // the hire draw (FindJobSystem.cs:342-350): evening with m_EveningShiftProbability, night with m_NightShiftProbability, else
+            // day; our lodges carry 0.3 / 0, the Welcome Sign 0 / 0 (gamedata-mirror). The work-day draw is the citizen's, not the shift's.
+            Check(Math.Abs(WorkTodayShare(10000) - 0.41) < 1e-9 && Math.Abs(WorkTodayShare(100000) - 0.17) < 1e-9 && Math.Abs(WorkTodayShare(250000) - 0.11) < 1e-9,
+                  "PS-SHIFT", "vanilla's work-day share: 41 % up to about 16,000 people, 17 % at 100,000, 11 % at 250,000");
+            const int staff = 30;
+            double roster = R.EarliestDayShiftEndHour(0.6833f) - R.ShiftEndMarginHours;   // 14:45
+            bool capped = true, sumIsAttendance = true;
+            var rep = new System.Text.StringBuilder();
+            foreach (double pop in new[] { 10000.0, 50000.0, 100000.0, 300000.0, 1000000.0 })
+            {
+                double p = WorkTodayShare(pop);
+                rep.Append($" pop {pop / 1000:0}k ({p:P0} at work):");
+                foreach (double eve in new[] { 0.0, 0.3, 1.0 })
+                {
+                    double OnDuty(double h) => staff * p * ((1.0 - eve) * OnDutyShare(h, 0.0) + eve * OnDutyShare(h, 0.33));
+                    for (double h = 0.0; h < 24.0; h += 0.25)
+                        capped &= OnDuty(h) <= staff * p + 1e-9;
+                    double dayAtRoster = staff * p * (1.0 - eve) * OnDutyShare(roster, 0.0);
+                    double eveLater = staff * p * eve * OnDutyShare(19.0, 0.33);
+                    sumIsAttendance &= Math.Abs(dayAtRoster + eveLater - staff * p) < 1e-9;
+                    rep.Append($" evening {eve:0.#}: {dayAtRoster:0.0} at 14:45 + {eveLater:0.0} at 19:00, {OnDuty(22.0):0.0} at 22:00;");
+                }
+            }
+            Check(capped && sumIsAttendance, "PS-SHIFT",
+                  "for every shift mix the staff on duty at any hour are at most the day's attendance (30 x share), and the day shift at the " +
+                  "14:45 roster plus the evening shift at 19:00 add up to exactly that: an evening share moves the on-duty staff in time, it adds none");
+            double needShare = 6.0 / staff;
+            Report.Add($"PS-SHIFT expected on duty of {staff} staff:{rep} 6 patrollers from on-duty staff alone need a share of {needShare:P0} " +
+                       $"(cities under about 70,000 people on an average day)");
+        }
+
+        private static void Count()
+        {
+            Check(R.ReplacementText(2, 4) == "2 replacement(s) (4 asked)" && R.ReplacementText(1, 2) == "1 replacement(s) (2 asked)" &&
+                  R.ReplacementText(3, 3) == "3 replacement(s)" && R.ReplacementText(0, 0) == "0 replacement(s)", "PS-COUNT",
+                  "the [sweep] line counts the replacements that went and names the asked ones (r63 night B: 2 of 4)");
+            string s = File.ReadAllText(CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiPatrolSweepSystem.cs"));
+            string sendSrc = Body(s, "private void CallSend(", "private void SendTo(");
+            Check(s.Contains("PatrolSweepRules.ReplacementText(area.ReplacedSent, area.Replacements)") && s.Contains("area.ReplacedSent++;") &&
+                  s.Contains("bool inTime = PatrolSweepRules.InTime(p.ReadyAt, p.LastBoard);") &&
+                  s.Contains("if ((p.CalledIn || p.Standby) && !TakeNeededLift(p, ct2.m_Position, now))") &&
+                  sendSrc != null && sendSrc.IndexOf("OnDutyInstead(area, ref s, now, hour)", StringComparison.Ordinal) > 0 &&
+                  sendSrc.IndexOf("OnDutyInstead(", StringComparison.Ordinal) < sendSrc.IndexOf("AskCar(s.Citizen)", StringComparison.Ordinal), "PS-SRC",
+                  "r64: the replacements that went, the in-time sample, the lift choice at the target, the late roster before the car ask");
         }
 
         // ---------------------------------------------------------------- PS-SETTLE (r22)
