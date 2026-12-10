@@ -4,7 +4,9 @@
 //              hidden) within SkiLiftDayRules.InterceptRadiusM of its lodge (the creature's Target, = its Leisure target) is seated on the
 //              line anchor of the nearest base station in reach whose lift takes riders, hidden (Unspawned, the vanilla passenger
 //              precedent), ReadyAt = now + the walk to the load point. Custody starts at the lodge's door: the ticket counts there
-//              (SkiGuestCounterSystem reads CopyDayCustody as "on site").
+//              (SkiGuestCounterSystem reads CopyDayCustody as "on site"). r62: the lodge feeds its nearest open lift AND every open lift
+//              whose base lies at most SkiLiftSpreadRules.EntryExtraM (150 m) farther, one seeded draw per arrival (a family: per party) by
+//              the extra walk and the line (EntryLift); a farther lift that fails MayBoard falls back to the nearest.
 //   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
 //              spike: WaitingAccess has no clip). Budgeted (critic 2026-12-04 item 7): at most LinePassReleases releases and
@@ -70,6 +72,7 @@ namespace SkiResortMod.Systems
             m_DirtyLines.Clear();
             m_CarrierCount.Clear();
             m_LodgeLift.Clear();
+            ForgetEntry();   // r62
             m_RideSeen.Clear();
             m_LateRideRefused = 0;
             m_TopBlocked.Clear();   // 1.1 T354b: entity indices are reused across loads (the graph publishes again after the load)
@@ -787,6 +790,175 @@ namespace SkiResortMod.Systems
             return open != Entity.Null ? open : NearestLift(near, except, true);
         }
 
+        // ================================================================ r62: the entry spread (SkiLiftSpreadRules)
+
+        /// <summary>The open lifts a lodge feeds this intercept pass: its nearest open lift first, then every open lift whose base lies at
+        /// most SkiLiftSpreadRules.EntryExtraM farther (and within LiftReachM), with that extra walk (m).</summary>
+        private sealed class EntrySet
+        {
+            public readonly List<Entity> Bases = new List<Entity>();
+            public readonly List<float> Extra = new List<float>();
+        }
+
+        private const uint SaltEntry = 0x45u;
+        private readonly Dictionary<Entity, EntrySet> m_EntrySets = new Dictionary<Entity, EntrySet>();   // per pass: lodge -> its entry lifts
+        private readonly List<EntrySet> m_EntryPool = new List<EntrySet>();
+        private int m_EntryPoolUsed;
+        private readonly Dictionary<Entity, int> m_EntryLine = new Dictionary<Entity, int>();   // per pass: base -> line count (+ this pass's picks)
+        private readonly List<float> m_EntryWeights = new List<float>();
+        private readonly HashSet<Entity> m_LodgeFedBases = new HashSet<Entity>();               // this load: the bases a lodge fed
+        private readonly Dictionary<Entity, float2> m_LodgeSpots = new Dictionary<Entity, float2>();   // this load: the lodges seen, plan
+        private readonly Dictionary<Entity, int> m_EntryToday = new Dictionary<Entity, int>();   // base -> skiers taken into its line today
+        private uint m_EntryDay = uint.MaxValue;
+        private int m_EntrySpread;   // this load: skiers sent to a lodge's lift other than its nearest
+
+        /// <summary>r62: bumped when a lodge or a lodge-fed base is seen for the first time this load (SkiCarrierSystem's "Skiers [lifts]").</summary>
+        internal int LodgeFeedRevision { get; private set; }
+
+        /// <summary>r62: a lodge fed this base this load (one of its entry lifts).</summary>
+        internal bool LodgeFeeds(Entity baseStation) => m_LodgeFedBases.Contains(baseStation);
+
+        /// <summary>r62: the plan spots of the lodges seen this load.</summary>
+        internal void CopyLodgeSpots(List<float2> into)
+        {
+            into.Clear();
+            foreach (float2 p in m_LodgeSpots.Values)
+                into.Add(p);
+        }
+
+        /// <summary>r62: skiers a lodge sent into this base's line today (the intercept and the family intercept), 0 for none.</summary>
+        internal int EntriesToday(Entity baseStation) =>
+            m_EntryDay == SkiLiftSpreadRules.DayOf(m_Simulation.frameIndex) && m_EntryToday.TryGetValue(baseStation, out int n) ? n : 0;
+
+        /// <summary>r62: this load's skiers sent to a lodge's lift other than its nearest.</summary>
+        internal int EntrySpreadCount => m_EntrySpread;
+
+        private void ForgetEntry()
+        {
+            m_EntrySets.Clear();
+            m_EntryPoolUsed = 0;
+            m_EntryLine.Clear();
+            m_LodgeFedBases.Clear();
+            m_LodgeSpots.Clear();
+            m_EntryToday.Clear();
+            m_EntryDay = uint.MaxValue;
+            m_EntrySpread = 0;
+            LodgeFeedRevision++;
+        }
+
+        /// <summary>Starts an intercept pass's entry memo (the sets and the line counts are per pass).</summary>
+        private void BeginEntryPass()
+        {
+            m_EntrySets.Clear();
+            m_EntryPoolUsed = 0;
+            m_EntryLine.Clear();
+        }
+
+        /// <summary>The lodge's entry set this pass (built once per lodge and pass). A nearest lift that only waits for an opening (closed for
+        /// riders) is the only entry: no spread on a control morning.</summary>
+        private EntrySet EntrySetOf(Entity lodge, Entity nearest)
+        {
+            if (m_EntrySets.TryGetValue(lodge, out EntrySet set))
+                return set;
+            if (m_EntryPoolUsed == m_EntryPool.Count)
+                m_EntryPool.Add(new EntrySet());
+            set = m_EntryPool[m_EntryPoolUsed++];
+            set.Bases.Clear();
+            set.Extra.Clear();
+            m_EntrySets[lodge] = set;
+            set.Bases.Add(nearest);
+            set.Extra.Add(0f);
+            EntityManager em = EntityManager;
+            float2 p = em.GetComponentData<Transform>(lodge).m_Position.xz;
+            if (!m_LodgeSpots.ContainsKey(lodge))
+            {
+                m_LodgeSpots[lodge] = p;
+                LodgeFeedRevision++;
+            }
+            if (m_LodgeFedBases.Add(nearest))
+                LodgeFeedRevision++;
+            if (ClosedForRiders(nearest))
+                return set;
+            float dn = math.distance(em.GetComponentData<Transform>(nearest).m_Position.xz, p);
+            m_OpenLiftScratch.Clear();
+            foreach (KeyValuePair<Entity, int> kv in m_BaseLoop)
+                m_OpenLiftScratch.Add(kv.Key);
+            foreach (Entity b in m_OpenLiftScratch)
+            {
+                if (b == nearest || !Live(b) || !AcceptsRiders(b) || ClosedForRiders(b))
+                    continue;
+                float d = math.distance(em.GetComponentData<Transform>(b).m_Position.xz, p);
+                if (d > SkiLiftDayRules.LiftReachM || d - dn > SkiLiftSpreadRules.EntryExtraM)
+                    continue;
+                set.Bases.Add(b);
+                set.Extra.Add(math.max(0f, d - dn));
+                if (m_LodgeFedBases.Add(b))
+                    LodgeFeedRevision++;
+            }
+            return set;
+        }
+
+        /// <summary>The line wait (s) at a base for the entry pick: its line now (LineCountAt, once per pass) plus this pass's picks.</summary>
+        private float EntryWaitS(Entity baseStation)
+        {
+            if (!m_EntryLine.TryGetValue(baseStation, out int n))
+                m_EntryLine[baseStation] = n = LineCountAt(baseStation);
+            int seats = 4;
+            float speed = 5f, spacing = 12f;
+            if (m_BaseLoop.TryGetValue(baseStation, out int l))
+            {
+                int ti = m_Loops[l].TypeIndex;
+                if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
+                {
+                    seats = SkiCatalog.Lifts[ti].SeatsPerCarrier;
+                    speed = SkiCatalog.Lifts[ti].SpeedMps;
+                    spacing = SkiCatalog.Lifts[ti].DesignSpacingM;
+                }
+            }
+            return SkiCarrierRules.LineWaitS(n, seats, speed, spacing);
+        }
+
+        /// <summary>r62: the lift this arrival walks to: one seeded draw over the lodge's entry set by SkiLiftSpreadRules.EntryWeight (the
+        /// extra walk and the line). <paramref name="nearest"/> when the set holds only it. Counts the pick in the pass's line memo.</summary>
+        private Entity EntryLift(Entity lodge, Entity nearest, uint skierHash, uint now)
+        {
+            if (nearest == Entity.Null || !Live(lodge) || !EntityManager.HasComponent<Transform>(lodge))
+                return nearest;
+            EntrySet set = EntrySetOf(lodge, nearest);
+            if (set.Bases.Count < 2)
+                return nearest;
+            m_EntryWeights.Clear();
+            for (int i = 0; i < set.Bases.Count; i++)
+                m_EntryWeights.Add(SkiLiftSpreadRules.EntryWeight(set.Extra[i], EntryWaitS(set.Bases[i])));
+            int k = SkiLiftSpreadRules.Pick(m_EntryWeights, m_EntryWeights.Count, SkiAbilityRules.PickSeed(skierHash, now, SaltEntry));
+            Entity pick = k >= 0 ? set.Bases[k] : nearest;
+            m_EntryLine[pick] = (m_EntryLine.TryGetValue(pick, out int n) ? n : 0) + 1;
+            return pick;
+        }
+
+        /// <summary>r62: an arrival taken into a base's line (the day's entries per lift; a spread when it is not the lodge's nearest).</summary>
+        private void NoteEntry(Entity baseStation, Entity nearest)
+        {
+            uint day = SkiLiftSpreadRules.DayOf(m_Simulation.frameIndex);
+            if (day != m_EntryDay)
+            {
+                m_EntryDay = day;
+                m_EntryToday.Clear();
+            }
+            m_EntryToday[baseStation] = (m_EntryToday.TryGetValue(baseStation, out int n) ? n : 0) + 1;
+            if (baseStation != nearest)
+                m_EntrySpread++;
+        }
+
+        /// <summary>The skier hash of a citizen (SkiCarrierRules.SkierHash over saved vanilla fields; the entity as a fallback).</summary>
+        private uint CitizenHash(Entity citizen)
+        {
+            EntityManager em = EntityManager;
+            if (citizen != Entity.Null && em.Exists(citizen) && em.TryGetComponent(citizen, out Citizen c))
+                return SkiCarrierRules.SkierHash(c.m_PseudoRandom, c.m_BirthDay);
+            return math.hash(new int2(citizen.Index, citizen.Version));
+        }
+
         private Entity NearestLift(Entity near, Entity except, bool waiting)
         {
             EntityManager em = EntityManager;
@@ -829,6 +1001,7 @@ namespace SkiResortMod.Systems
             EntityManager em = EntityManager;
             uint now = m_Simulation.frameIndex;
             m_LodgeLift.Clear();
+            BeginEntryPass();   // r62
             m_GroupPass.Clear();
             int taken = 0;
             using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
@@ -859,14 +1032,21 @@ namespace SkiResortMod.Systems
                     float toLodge = math.distance(at.xz, lodgePos.xz);
                     if (toLodge > SkiLiftDayRules.InterceptRadiusM)
                         continue;
-                    if (!m_LodgeLift.TryGetValue(lodge, out Entity lift))
-                        m_LodgeLift[lodge] = lift = NearestOpenLift(lodge, Entity.Null);
+                    if (!m_LodgeLift.TryGetValue(lodge, out Entity nearest))
+                        m_LodgeLift[lodge] = nearest = NearestOpenLift(lodge, Entity.Null);
                     uint deadline = DayDeadline(leisure.m_LastPossibleFrame);
-                    if (!SkiLiftDayRules.Intercept(toLodge, lift != Entity.Null, true, now, deadline))
+                    if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
                         continue;
+                    // r62: the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
+                    Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
                     // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride
-                    // ending within deadline + grace; vanilla keeps the visit)
+                    // ending within deadline + grace; vanilla keeps the visit). r62: a farther entry lift that fails it falls back to the nearest.
                     uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
+                    if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
+                    {
+                        lift = nearest;
+                        walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
+                    }
                     if (!SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
                         continue;
                     Anchor a = AnchorAt(lift, SkiCustodyRules.KindLineAnchor);
@@ -876,7 +1056,7 @@ namespace SkiResortMod.Systems
                     {
                         Body = creature, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true,
                         Deadline = deadline,
-                        ReadyAt = now + SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz)),
+                        ReadyAt = now + walk,
                     };
                     if (!m_GroupGuard && InWalkingGroup(em, creature))
                         LogGroupIntercept(creature, a.Entity);
@@ -885,6 +1065,7 @@ namespace SkiResortMod.Systems
                     PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // r18: the visible part of the walk (SkiRiderSystem.BootWalk.cs)
                     m_DirtyLines.Add(lift);
                     m_Intercepted++;
+                    NoteEntry(lift, nearest);   // r62
                     CensusSolo(creature);
                     taken++;
                 }

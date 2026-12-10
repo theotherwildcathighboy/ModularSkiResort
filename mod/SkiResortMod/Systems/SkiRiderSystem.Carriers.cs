@@ -159,6 +159,17 @@ namespace SkiResortMod.Systems
             return !EntityManager.HasComponent<CurrentVehicle>(creature);
         }
 
+        /// <summary>r62: the plan spot of a day skier's lodge while it skis (its walk home sets how far it may wander late in the day). False
+        /// for a skier with no day note or whose lodge is gone. Read-only. Main thread.</summary>
+        internal bool DayLodgeSpot(Entity creature, out float2 spot)
+        {
+            spot = default;
+            if (!m_OnCarrier.TryGetValue(creature, out CarrierDay d) || !d.Day || !Live(d.Lodge) || !EntityManager.HasComponent<Game.Objects.Transform>(d.Lodge))
+                return false;
+            spot = EntityManager.GetComponentData<Game.Objects.Transform>(d.Lodge).m_Position.xz;
+            return true;
+        }
+
         /// <summary>T317: a top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
         /// not closed for riders (Close lift, its area closed). Read-only. Main thread.</summary>
         internal bool TakesTransfer(Entity baseStation) =>

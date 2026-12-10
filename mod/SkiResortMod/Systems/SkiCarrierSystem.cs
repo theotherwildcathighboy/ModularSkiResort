@@ -592,6 +592,7 @@ namespace SkiResortMod.Systems
                 m_Sections.Lap(SecRetire);
                 SyncSpines();
                 UpdateGraph();
+                MaybeLogLiftFeed();   // r62: "Skiers [lifts]" when the graph or the lodges seen changed
                 m_Sections.Lap(SecSpines);
                 if (m_AdoptPending)
                     Adopt();
@@ -609,6 +610,7 @@ namespace SkiResortMod.Systems
                 m_Catches.Clear();   // r21: a catch with no skier on the runs has nobody to catch
                 ApplyPractice();   // T332: once per finished skier per day, after HandleEvents released them
                 PushTraffic();
+                MaybeLogSpread();   // r62: "Skiers [spread]" once a game hour while skiers ride
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
                     Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +
                                  $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
@@ -1147,6 +1149,7 @@ namespace SkiResortMod.Systems
                 List<Candidate> list = CandidatesAt(topStation);
                 if (TryPatrolHandoff(creature, topStation, list, out bool patrolTaken))
                     return patrolTaken;   // 1.1 T319: a patroller sweeps the trail the sweep gives it (SkiCarrierSystem.Patrol.cs)
+                NoteRide(creature, topStation);   // r62: the lifts ridden today (SkiCarrierSystem.Spread.cs)
                 EntityManager em = EntityManager;
                 // S2: the skill is read here, once per carrier, and frozen on it (SkiCarrierSystem.Ability.cs)
                 int skill = SkillOf(creature, out uint hash);
@@ -1186,6 +1189,7 @@ namespace SkiResortMod.Systems
                 // S2: inside the first class by weight (ceiling x crowd x novelty), seeded per lap: no saved RNG.
                 RouteWeights(list, skill, creature);
                 TransferWeights(skill);
+                TopLiftFactors(creature, list);   // r62: x the lift each route leads to (line, explore, stay; SkiLiftSpreadRules.LiftFactor)
                 uint seed = SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltTop);
                 TopPick pick;
                 if (party != 0 && TryPartyPick(party, topStation, list, out pick))
@@ -1238,6 +1242,7 @@ namespace SkiResortMod.Systems
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 });
                 NoteRun(creature, sp);
+                NoteTopPick(topStation, sp);   // r62
                 m_Started++;
                 NoteDaySkier(creature, topStation, ownTier, baseLine, hasLevel);
                 return true;
