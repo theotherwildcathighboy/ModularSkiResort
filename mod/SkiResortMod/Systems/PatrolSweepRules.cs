@@ -41,7 +41,11 @@
 //            and get vanilla's own car reservation before their trip (the commute handshake WorkerSystem does: without it a citizen at
 //            home holds no car and travels on foot, by taxi or by transit only, TripNeededSystem.cs:1123-1183 1.7.0f1).
 //   share    at a top, NextTrail gives the hardest unswept open trail (band, then length, then id); a claimed, swept or closed trail is never
-//            given. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
+//            given. r71 (r68 night C: First Time's only patroller took the trail Lift 4's top shares, the one only First Time's top offers
+//            stayed unclaimed, Lift 4's 4th patroller found all its trails claimed): HandOutTrail takes first a trail no other top with
+//            patrollers still coming offers, then the shared one the fewest of them can reach (OthersComing), then the hardest; a patroller
+//            that finds every trail at its top swept or claimed descends toward a lift whose top has a trail left for nobody
+//            (DescentToward), and AnotherLap takes it up there. At the trail's end AnotherLap sends the patroller up again while the lift at the bottom has an unswept open trail at its
 //            top, within MaxTrailsPerPatroller and the lap cap. Trails nobody reached stay unswept (the share when trails outnumber the
 //            sweep's laps: a lap on a long lift costs hours, so the share is the patrol's head count on most hills).
 //   allow    (r57, r56 check: the call at 17:36 every night; night B 0 of 6 (six called-in trips by walk / transit still not at the target
@@ -73,6 +77,15 @@
 //                      the staff on duty at any hour are at most that share of the carrier's staff; an evening shift moves them in time,
 //                      it does not add any (LiftBatch PS-SHIFT). The roster takes on-duty staff at each pick's send as well (the late
 //                      roster: an evening-shift worker at work then goes instead of a pick from home).
+//   r71      (r68 night A: nine callers 1.4-1.7 km from the target, "mode at home, walk", out about 5 h on a 2.60 h allowance, none at a
+//            lift; one was farther from the target after 1.3 h) a walk in game time is slow: the vanilla walk is 6 km/h (HumanPrefab.cs:14,
+//            :43), 1/60 s of movement a frame (HumanMoveSystem.cs:343 timeStep 4/15 s per 16-frame update, :767) and 10,923 frames a game
+//            hour (TimeSystem.cs:18), so 304 m a game hour; 1.5 km is 5 game hours in a straight line. A trip from home goes by car only when
+//            the caller keeps one (TripNeededSystem.cs:1128 pedestrian / taxi / transit, :1169 the car with a CarKeeper), and vanilla's
+//            reservation gives one only from a free household car (CitizenBehaviorSystem.cs:89-110, HouseholdBehaviorSystem.cs:490-506):
+//            "car asked" on every [patroller] line said nothing about a car. The allowance is the guests' measured trips (mostly car and
+//            bus) and stays the area's call; a caller is planned with CallerTripHours, ranked by CallerRank, called by its own NeedHourOf,
+//            and skipped when PredictedLate.
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -725,6 +738,62 @@ namespace SkiResortMod.Systems
             return SkiLiftDayRules.AtOrAfter(now + rest + moveFrames, lastBoard);
         }
 
+        // ================================================================ the caller's own trip (r71)
+
+        /// <summary>(r71) A walk's route against the straight home-to-target distance: an assumption, not measured on a road graph. The
+        /// r68 / r66 arrivals on foot read 1.43 (306 m in 1.16 h) and 1.49 (810 m on foot and transit in 3.97 h) from the straight distance
+        /// less InterceptRadiusM at 304 m a game hour; city road nets run about 1.2-1.4.</summary>
+        public const double WalkDetour = 1.4;
+
+        /// <summary>(r71) A called-in trip without a car (h): on foot along WalkDetour x the straight distance (less the intercept radius:
+        /// the take is within it) at the vanilla walk, 304 m a game hour (WalkHours: HumanPrefab.cs:14 + :43, 6 km/h = 1.67 m/s;
+        /// HumanMoveSystem.cs:343 + :767, 4/15 s of movement per 16-frame update = 1/60 s a frame; TimeSystem.cs:18, 262,144 frames a day,
+        /// so 182 s of movement a game hour; 1.7.0f1). Transit is not modeled: r68 carless trips with transit legs took about as long as
+        /// the walk (810 m 3.97 h, 1,609 m 5.01 h). NaN for a bad distance.</summary>
+        public static double CarlessTripHours(float homeM)
+        {
+            if (!(homeM >= 0f) || float.IsInfinity(homeM))
+                return double.NaN;
+            float path = (float)(Math.Max(0f, homeM - SkiLiftDayRules.InterceptRadiusM) * WalkDetour);
+            return WalkHours(path);
+        }
+
+        /// <summary>(r71) The trip a called-in caller is planned with (h): with a car (its household has a free car for vanilla's reservation,
+        /// or it keeps one) the day's measured allowance (<paramref name="allowanceHours"/>, TripAllowance: the guests' trips, mostly by car
+        /// and bus); without, the longer of the allowance and the walk (CarlessTripHours). r68 night A: nine carless callers 1.4-1.7 km away
+        /// were sent with 2.60 h, walked about 5 h and never reached a lift. NaN distance: the allowance.</summary>
+        public static double CallerTripHours(bool hasCar, float homeM, double allowanceHours)
+        {
+            double walk = CarlessTripHours(homeM);
+            return hasCar || double.IsNaN(walk) ? allowanceHours : Math.Max(allowanceHours, walk);
+        }
+
+        /// <summary>(r71) The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample
+        /// (the allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>
+        public static bool PlannedOnFoot(bool hasCar, float homeM, double allowanceHours) =>
+            !hasCar && CarlessTripHours(homeM) > allowanceHours;
+
+        /// <summary>(r71) A caller predicted late: sent at <paramref name="earliestSendHour"/> (the roster, or now) with its own trip
+        /// (<paramref name="tripHours"/>, CallerTripHours), it would stand in line only after the plan's ready time (NeedHourOf: LastBoard
+        /// less ReadySlackHours, the move and the trip). Such a caller is not picked. False for a bad input.</summary>
+        public static bool PredictedLate(double earliestSendHour, double lastBoardHour, float walkM, double tripHours)
+        {
+            double need = NeedHourOf(lastBoardHour, walkM, tripHours);
+            return !double.IsNaN(need) && !double.IsNaN(earliestSendHour) && need < earliestSendHour - 1e-9;
+        }
+
+        /// <summary>(r71) A called-in candidate's rank (lower first): its planned trip in whole minutes (CallerTripHours), then its home's
+        /// straight distance (m). Callers with a car and callers near enough to walk within the allowance tie on the allowance and go nearest
+        /// first (r54's HomeRank); a long walk ranks after them. A bad trip or distance ranks last.</summary>
+        public static uint CallerRank(double tripHours, float homeM)
+        {
+            if (!(tripHours >= 0.0) || double.IsInfinity(tripHours) || !(homeM >= 0f) || float.IsInfinity(homeM))
+                return uint.MaxValue;
+            uint minutes = (uint)Math.Min(4095.0, Math.Round(tripHours * 60.0));
+            uint meters = (uint)Math.Min(1048575.0, Math.Round(homeM));
+            return (minutes << 20) | meters;
+        }
+
         /// <summary>(r57) A replacement sent now with a trip of <paramref name="tripHours"/> and the move to the line still stands in line
         /// before <paramref name="lastBoard"/> (TakePatroller refuses one at or after it).</summary>
         public static bool CanStillReach(uint now, double tripHours, uint moveFrames, uint lastBoard) =>
@@ -781,17 +850,76 @@ namespace SkiResortMod.Systems
         /// band = unrated reads as blue, 2), then the longest, then the lowest id. -1 when none. Lists of unequal length use the
         /// shortest.</summary>
         public static int NextTrail(IReadOnlyList<sbyte> bands, IReadOnlyList<float> lengths, IReadOnlyList<int> ids,
-                                    IReadOnlyList<PatrolTrailState> states)
+                                    IReadOnlyList<PatrolTrailState> states) => HandOutTrail(bands, lengths, ids, states, null);
+
+        /// <summary>(r71) The trail a patroller takes at a top: among the entries with state Unswept, the one the fewest patrollers still
+        /// coming to OTHER tops can reach (<paramref name="othersComing"/>, OthersComing: 0 = no other top with a patroller on its way offers
+        /// it, so only this top's patrollers can sweep it), then NextTrail's order (the hardest band, the longest, the lowest id). r68 night C:
+        /// the hardest-first handout gave First Time's only patroller the trail Lift 4's top also offers (68470), the one only First Time's
+        /// top offers (65112) was never claimed, and Lift 4's 4th patroller found all 4 of its trails claimed. Null or a short
+        /// <paramref name="othersComing"/> reads 0 (NextTrail). -1 when none.</summary>
+        public static int HandOutTrail(IReadOnlyList<sbyte> bands, IReadOnlyList<float> lengths, IReadOnlyList<int> ids,
+                                       IReadOnlyList<PatrolTrailState> states, IReadOnlyList<int> othersComing)
         {
             int n = Math.Min(Math.Min(bands?.Count ?? 0, lengths?.Count ?? 0), Math.Min(ids?.Count ?? 0, states?.Count ?? 0));
-            int best = -1;
+            int best = -1, bestOthers = 0;
             for (int i = 0; i < n; i++)
             {
                 if (states[i] != PatrolTrailState.Unswept)
                     continue;
-                if (best < 0 || Before(BandOf(bands[i]), lengths[i], ids[i], BandOf(bands[best]), lengths[best], ids[best]))
+                int others = othersComing != null && i < othersComing.Count ? Math.Max(0, othersComing[i]) : 0;
+                if (best < 0 || others < bestOthers ||
+                    (others == bestOthers && Before(BandOf(bands[i]), lengths[i], ids[i], BandOf(bands[best]), lengths[best], ids[best])))
+                {
                     best = i;
+                    bestOthers = others;
+                }
             }
+            return best;
+        }
+
+        /// <summary>(r71) For each trail id at a top (<paramref name="trailIds"/>): the patrollers still coming to the other tops that offer
+        /// it (HandOutTrail's key). <paramref name="topKeys"/>, <paramref name="trailsAtTop"/> and <paramref name="comingAtTop"/> describe
+        /// the area's planned tops (a key per top, its trail ids, its patrollers still on their way: called and not lost, in line or riding
+        /// up, no trail handed out yet); a top whose key is <paramref name="ownTop"/> is this top and never counts. Lists of unequal length
+        /// use the shortest. <paramref name="result"/> is cleared first and gets one entry per trail id.</summary>
+        public static void OthersComing(IReadOnlyList<int> trailIds, int ownTop, IReadOnlyList<int> topKeys,
+                                        IReadOnlyList<IReadOnlyList<int>> trailsAtTop, IReadOnlyList<int> comingAtTop, List<int> result)
+        {
+            result.Clear();
+            int n = trailIds?.Count ?? 0;
+            int tops = Math.Min(topKeys?.Count ?? 0, Math.Min(trailsAtTop?.Count ?? 0, comingAtTop?.Count ?? 0));
+            for (int i = 0; i < n; i++)
+            {
+                int c = 0;
+                for (int k = 0; k < tops; k++)
+                {
+                    if (topKeys[k] == ownTop || comingAtTop[k] <= 0 || trailsAtTop[k] == null)
+                        continue;
+                    for (int j = 0; j < trailsAtTop[k].Count; j++)
+                        if (trailsAtTop[k][j] == trailIds[i])
+                        {
+                            c += comingAtTop[k];
+                            break;
+                        }
+                }
+                result.Add(c);
+            }
+        }
+
+        /// <summary>(r71) The plain descent's run when every open trail at a top is swept or claimed (index into the top's open runs):
+        /// the run whose end leads to the lift whose top has the most trails left for nobody (<paramref name="spareAtBottomTop"/>: its
+        /// open trails neither swept nor claimed, less the patrollers still coming to that top), so AnotherLap can send the patroller up
+        /// there for one; ties: the lower index. 0 (the first open run, the r20 plain descent) when no run's lift has a spare trail.</summary>
+        public static int DescentToward(IReadOnlyList<int> spareAtBottomTop)
+        {
+            int best = 0, bestSpare = 0;
+            for (int i = 0; i < (spareAtBottomTop?.Count ?? 0); i++)
+                if (spareAtBottomTop[i] > bestSpare)
+                {
+                    best = i;
+                    bestSpare = spareAtBottomTop[i];
+                }
             return best;
         }
 

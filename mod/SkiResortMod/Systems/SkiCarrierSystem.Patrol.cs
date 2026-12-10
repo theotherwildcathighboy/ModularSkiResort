@@ -3,8 +3,9 @@
 //   top     a patroller (SkiPatrolSweepSystem.IsOnPatrol) takes the trail the sweep gives it at this top (PickTrail over CandidatesAt: open
 //           runs only, so never a closed or hazard trail). It skis an expert's line on skis at PatrolSweepRules.SweepSpeedMps, never faster
 //           than the slowest skier, so it stays behind every skier on that trail. With every open trail at the top already swept or taken
-//           it skis down the first open one unclaimed (a plain descent, nothing marked); with no open run it returns false (L1 releases it
-//           at the top, as a skier). Not counted in the day ledger (it is staff, not a guest).
+//           it skis down a plain descent, nothing marked: r71, the open run whose end leads to a lift whose top still has a trail left for
+//           nobody (SkiPatrolSweepSystem.PlainDescent; the lap at the bottom takes it up there), else the first open one; with no open run
+//           it returns false (L1 releases it at the top, as a skier). Not counted in the day ledger (it is staff, not a guest).
 //   bottom  near the trail's end (DecideOwn) the sweep marks the trail swept (NoteTrailEnd) and asks for another lap: only when the lift at
 //           the bottom takes riders, its top still has an unswept open trail and the lap (the ride up and the descent) ends by the lap cap
 //           (PatrolSweepRules.AnotherLap, r20). Else the skier rules send it home: it has no Leisure, so no chain from a base and the
@@ -27,6 +28,7 @@ namespace SkiResortMod.Systems
         private readonly List<sbyte> m_PatrolBands = new List<sbyte>();
         private readonly List<float> m_PatrolLengths = new List<float>();
         private readonly List<int> m_PatrolCand = new List<int>();
+        private readonly List<Entity> m_PatrolBottoms = new List<Entity>();   // r71: the lift base each open run leads to
         private int m_PatrolStarts, m_PatrolDescents;
 
         /// <summary>The distinct open runs a skier can start from this top station (CandidatesAt: open, reachable within GlideMaxM), with
@@ -88,7 +90,16 @@ namespace SkiResortMod.Systems
             int pick = patrol.PickTrail(creature, topStation, m_PatrolRuns, m_PatrolBands, m_PatrolLengths);
             bool sweep = pick >= 0;
             if (!sweep)
-                pick = 0;   // everything here is swept or taken: a plain descent on the first open run
+            {
+                // everything here is swept or taken: a plain descent; r71: on the run toward a lift whose top still has a trail left for
+                // nobody (the lap at its end goes up there), else the first open run
+                m_PatrolBottoms.Clear();
+                for (int j = 0; j < m_PatrolRuns.Count; j++)
+                    m_PatrolBottoms.Add(PatrolBottomOf(list[m_PatrolCand[j]].Spine));
+                pick = patrol.PlainDescent(creature, m_PatrolBottoms);
+                if (pick < 0 || pick >= m_PatrolRuns.Count)
+                    pick = 0;
+            }
             taken = StartPatrol(creature, list[m_PatrolCand[pick]]);
             if (!taken)
                 patrol.DropClaim(creature);   // the carrier did not take it: the trail goes back to the pool
@@ -97,6 +108,26 @@ namespace SkiResortMod.Systems
             else
                 m_PatrolDescents++;
             return true;
+        }
+
+        /// <summary>(r71) The lift base a spine's end leads to, as DecideOwn reads it at the bottom (the graph's lift base, else its lift
+        /// run-out; before the first graph the nearest base). Entity.Null: none.</summary>
+        private Entity PatrolBottomOf(Spine sp)
+        {
+            RunGraph g = m_Graph;
+            int gi = g != null ? sp.Graph : -1;
+            if (gi < 0)
+            {
+                if (sp.U.Pos == null)
+                    return Entity.Null;
+                sp.U.Sample(sp.Length, out float2 end, out _, out _);
+                return NearestBase(end);
+            }
+            RunExit lift = g.First(gi, RunExitKind.LiftBase);
+            if (lift.Kind == RunExitKind.None)
+                lift = g.First(gi, RunExitKind.LiftRunOut);
+            return lift.Kind != RunExitKind.None && lift.Target < m_GraphLiftBase.Count && Live(m_GraphLiftBase[lift.Target])
+                ? m_GraphLiftBase[lift.Target] : Entity.Null;
         }
 
         /// <summary>A patroller's carrier on this candidate: the expert's line on skis, at the sweep pace (the run-start block of OnTopHandoff

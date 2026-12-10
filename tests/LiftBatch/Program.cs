@@ -177,6 +177,9 @@ namespace LiftBatch
             PatrolSweepTests.Run(Check);   // 1.1 T319: the ski patrol sweep (PS-*)
             foreach (string line in PatrolSweepTests.Report)
                 Console.WriteLine("PATROL " + line);
+            PatrolR71Tests.Run(Check);   // r71: the trail handout, the caller's own trip, the call line first
+            foreach (string line in PatrolR71Tests.Report)
+                Console.WriteLine("PATROL " + line);
             ResidentFactsTests.Run(Check);
             ServedLinkTests.Run(Check);
             LiftPlannerTests.Run(Check);
