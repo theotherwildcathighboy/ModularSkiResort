@@ -463,10 +463,11 @@ namespace SkiResortMod.Systems
             return Math.Max(TripFloorHours, Math.Min(TripCapHours, a));
         }
 
-        /// <summary>(r57) A patrol trip for TripMemory (h): an arrived trip as it took, one still not at its target TripMargin x its hours so
-        /// far (a lower bound: it would have taken longer). NaN for a bad time.</summary>
+        /// <summary>(r57, r60) A patrol trip for TripMemory (h): an arrived trip as it took. A trip that never reached its target is NaN
+        /// (ignored): it is a failure, not a travel time, and r59 night B showed that one such sample (5.06 h x the margin = 6.32 h)
+        /// pinned the allowance at the cap and moved the call to 14:00. NaN for a bad time.</summary>
         public static double PatrolTripSample(double hours, bool arrived) =>
-            hours >= 0.0 && !double.IsInfinity(hours) ? (arrived ? hours : hours * TripMargin) : double.NaN;
+            arrived && hours >= 0.0 && !double.IsInfinity(hours) ? hours : double.NaN;
 
         /// <summary>(r57) The city's trip times (memory only, the system forgets them at a load: another city): the guests' trip days (the
         /// last GuestDaysKept finished days and today's latest totals) and the patrol's last PatrolTripsKept called-in trips.</summary>
@@ -478,7 +479,7 @@ namespace SkiResortMod.Systems
             private readonly double[] m_DayHours = new double[GuestDaysKept];
             private int m_Days, m_NextDay;
             private readonly double[] m_Patrol = new double[PatrolTripsKept];
-            private int m_PatrolN, m_NextPatrol;
+            private int m_PatrolN, m_NextPatrol, m_PatrolLost;
 
             /// <summary>Today's guest totals so far (cumulative; the latest call replaces the earlier). A new <paramref name="dayKey"/> files
             /// the day before as finished.</summary>
@@ -508,6 +509,13 @@ namespace SkiResortMod.Systems
                 m_NextPatrol = (m_NextPatrol + 1) % PatrolTripsKept;
                 m_PatrolN = Math.Min(PatrolTripsKept, m_PatrolN + 1);
             }
+
+            /// <summary>(r60) A called-in trip that left home and never reached its target. Counted for the log only: it never enters the
+            /// allowance.</summary>
+            public void NotePatrolLost() => m_PatrolLost++;
+
+            /// <summary>Called-in trips lost since the load (log only).</summary>
+            public int PatrolLost => m_PatrolLost;
 
             /// <summary>The guests' arrived trips pooled (finished days kept and today).</summary>
             public int GuestTrips
@@ -560,7 +568,9 @@ namespace SkiResortMod.Systems
             {
                 double g = GuestMeanHours, p = PatrolSlowestHours, a = AllowanceHours;
                 string gs = double.IsNaN(g) ? $"guests {GuestTrips} trips (under {MinTripsMeasured})" : $"guests {g.ToString("0.00", Inv)} h x {TripMargin.ToString("0.##", Inv)} over {GuestTrips} trips";
-                string ps = double.IsNaN(p) ? "patrol none" : $"patrol slowest {p.ToString("0.00", Inv)} h of {PatrolTrips}";
+                string ps = double.IsNaN(p) ? "patrol none" : $"patrol slowest arrived {p.ToString("0.00", Inv)} h of {PatrolTrips}";
+                if (m_PatrolLost > 0)
+                    ps += $", {m_PatrolLost} lost (not counted)";
                 string why = double.IsNaN(g) && double.IsNaN(p) ? "nothing measured: the cap" : a <= TripFloorHours ? "the floor" : a >= TripCapHours ? "the cap" : "measured";
                 return $"trip allowance {a.ToString("0.00", Inv)} h ({why}; {gs}; {ps}; floor {TripFloorHours.ToString("0.##", Inv)}, cap {TripCapHours.ToString("0.##", Inv)})";
             }

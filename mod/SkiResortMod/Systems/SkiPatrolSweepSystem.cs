@@ -1152,12 +1152,13 @@ namespace SkiResortMod.Systems
             p.Why = why;
             if (stage == Stage.Lost)
                 m_Lost++;
-            // r57: a called-in trip for this city's allowance: an arrival as it took, one away and never at its target as a lower bound
+            // r57, r60: a called-in trip for this city's allowance: an arrival as it took; a lost one is never measured (r59 night B: one lost trip x the margin pinned the allowance at the cap)
             if (p.CalledIn && p.SentAt != 0)
             {
-                uint end = p.TakenAt != 0 ? p.TakenAt : m_Simulation.frameIndex;
-                if (p.TakenAt != 0 || (stage == Stage.Lost && p.LeftAt != 0))
-                    m_TripMemory.NotePatrol(PatrolSweepRules.PatrolTripSample((int)(end - p.SentAt) / SkiDayRules.FramesPerHour, p.TakenAt != 0));
+                if (p.TakenAt != 0)
+                    m_TripMemory.NotePatrol(PatrolSweepRules.PatrolTripSample((int)(p.TakenAt - p.SentAt) / SkiDayRules.FramesPerHour, true));
+                else if (stage == Stage.Lost && p.LeftAt != 0)
+                    m_TripMemory.NotePatrolLost();   // r60: counted for the log, never measured
             }
             if (p.Body != Entity.Null)
                 m_ByCreature.Remove(p.Body);
@@ -1281,7 +1282,7 @@ namespace SkiResortMod.Systems
         private void Summarize(Area area, uint now, bool allHome)
         {
             area.Summarized = true;
-            int swept = 0, unswept = 0, closed = 0, patrollers = 0, done = 0, lost = 0;
+            int swept = 0, unswept = 0, closed = 0, patrollers = 0, doneSwept = 0, doneNone = 0, noneReleased = 0, noneOut = 0, lost = 0;
             foreach (TrailDay t in m_Trails.Values)
             {
                 if (t.Sign != area.Sign)
@@ -1299,12 +1300,24 @@ namespace SkiResortMod.Systems
                     continue;
                 patrollers++;
                 if (p.Stage == Stage.Done)
-                    done++;
+                {
+                    // r60: a patroller done with nothing swept is not a success (r59 night C: "7 done" with two at 0)
+                    if (p.Swept > 0)
+                        doneSwept++;
+                    else
+                    {
+                        doneNone++;
+                        if (p.Why != null && p.Why.StartsWith("still out", StringComparison.Ordinal))
+                            noneOut++;
+                        else if (p.Why != null && p.Why.StartsWith("released", StringComparison.Ordinal))
+                            noneReleased++;
+                    }
+                }
                 else if (p.Stage == Stage.Lost)
                     lost++;
             }
             Mod.Log.Info($"Patrol [sweep] area {Name(area.Sign)}: {swept} of {swept + unswept} open trails swept ({closed} closed since the call, " +
-                         $"not swept) by {patrollers} patrollers ({done} done, {lost} never reached the lift); sweep from " +
+                         $"not swept) by {patrollers} patrollers ({doneSwept} swept a trail, {doneNone} done with none swept{(doneNone > 0 ? $" ({noneReleased} released, {noneOut} still out at the end{(doneNone - noneReleased - noneOut > 0 ? $", {doneNone - noneReleased - noneOut} other" : "")})" : "")}, {lost} never reached the lift); sweep from " +
                          $"{ClockOf(now, area.SweepStart)}, over at {ClockOf(now, now)}" +
                          (area.SweepStart != 0 && !SkiLiftDayRules.AtOrAfter(now, area.SweepStart) ? " (before the sweep start: nobody rode up)" : "") +
                          $"; {(allHome ? "every patroller home" : "some still out at the end (plain riders from then)")}, {area.Replacements} " +
@@ -1513,7 +1526,7 @@ namespace SkiResortMod.Systems
             sb.Append("],\"tripMemory\":{\"allowanceHours\":").Append(m_TripMemory.AllowanceHours.ToString("0.###", CultureInfo.InvariantCulture))
               .Append(",\"guestTrips\":").Append(m_TripMemory.GuestTrips)
               .Append(",\"guestMeanHours\":").Append(double.IsNaN(m_TripMemory.GuestMeanHours) ? "null" : m_TripMemory.GuestMeanHours.ToString("0.###", CultureInfo.InvariantCulture))
-              .Append(",\"patrolTrips\":").Append(m_TripMemory.PatrolTrips)
+              .Append(",\"patrolTrips\":").Append(m_TripMemory.PatrolTrips).Append(",\"patrolLost\":").Append(m_TripMemory.PatrolLost)
               .Append(",\"patrolSlowestHours\":").Append(double.IsNaN(m_TripMemory.PatrolSlowestHours) ? "null" : m_TripMemory.PatrolSlowestHours.ToString("0.###", CultureInfo.InvariantCulture))
               .Append("},\"workersKept\":").Append(kept).Append(",\"homesKept\":").Append(homes).Append(",\"called\":").Append(m_ByCitizen.Count)
               .Append(",\"calls\":").Append(m_Calls).Append(",\"sent\":").Append(m_Sent).Append(",\"taken\":").Append(m_TakenTotal)
