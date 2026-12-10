@@ -136,8 +136,11 @@ namespace SkiResortMod.Systems
         /// candidate's Detail: AllClearPartial for the second.</summary>
         public const int SweepAll = 1, SweepPartial = 2, AllClearPartial = 1;
 
-        /// <summary>r42: the sweep flag from the facts: 0 when a patroller is not home or nothing was swept, else SweepAll when every open trail was swept.</summary>
-        public static int SweepFlag(bool allHome, int swept, int open) => !allHome || swept <= 0 ? 0 : swept >= open ? SweepAll : SweepPartial;
+        /// <summary>r42: the sweep flag from the facts: 0 when nothing was swept, SweepAll when every open trail was swept, else SweepPartial.
+        /// r57 (r56 night A: 5 of 6 swept, one patroller still out at the sweep's hard end, no chirp): the final count alone decides; the
+        /// sweep's summary comes once per area and day, so the chirp does too. A patroller still out at the hard end is a plain rider from
+        /// then: the sweep is over.</summary>
+        public static int SweepFlag(int swept, int open) => swept <= 0 || open <= 0 ? 0 : swept >= open ? SweepAll : SweepPartial;
 
         public static readonly SkiChirpKind[] Kinds =
         {

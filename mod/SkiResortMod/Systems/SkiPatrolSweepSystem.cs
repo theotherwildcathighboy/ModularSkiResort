@@ -28,6 +28,15 @@
 //            reservation queued for them before their trips (AskCar: CitizenBehaviorSystem.GetCarReserveQueue, the WorkerSystem /
 //            SkiDaySystem handshake; vanilla's job writes the CarKeeper). The watch samples each called trip (SampleTrip: home, walk, car,
 //            taxi, transit) and drops a trip vanilla removed at home; a take that would stand in line only after LastBoard is refused.
+//   allow    (r57, r56 check: called-in trips took 2.45-4.18 h or never arrived in 5 h, not the 1.5 h allowance) a called-in pick's trip
+//            allowance is this city's own (PatrolSweepRules.TripMemory: the ski-day guests' door-to-arrival time from SkiDaySystem's trip
+//            day, sampled every pass, and the patrol's own called-in trips; memory only, forgotten at a load). One area call for the worst
+//            case (every called-in pick at that allowance, no per-home time: r56 trip times do not follow the home's distance). An on-duty
+//            pick leaves for its line at its lift's on-duty call or ShiftEndMarginHours before its own shift ends (WorkerSystem.GetTimeToWork,
+//            the vanilla end), whichever comes first: it never goes home first. A called-in pick dropped at home, still at home
+//            StuckHomeHours after its call, or clearly behind at its one check, and a pick no longer free at its send, is replaced once by
+//            the next free staff member who can still reach the line (on duty first, then nearest home), at most the area's patrol jobs a
+//            day (`Patrol [replace]` line). The chirp follows the final count (SkiChirpRules.SweepFlag), once per sweep.
 //   day      the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
 //            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00
 //            closing, Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent (slot 13 FAIL 1).
@@ -91,6 +100,11 @@ namespace SkiResortMod.Systems
             public bool CarAsked;                  // vanilla's car reservation was queued before the trip (called in only)
             public int PassesSinceSend;
             public int DropSeen;                   // passes in a row the trip read as dropped (Lost at 2)
+            // r57: the trip allowance, the one check on the way, the replacement
+            public double TripH = double.NaN;      // the allowance this pick was sent with (h)
+            public double ShiftEndH = double.NaN;  // an on-duty pick's own shift end (h) at the roster
+            public bool Checked, Replaced;         // the check on the way ran; a replacement was asked for it
+            public Entity Replaces;                // the pick this one replaces (Entity.Null: none)
         }
 
         private struct Send
@@ -100,6 +114,9 @@ namespace SkiResortMod.Systems
             public bool CalledIn, CarAsked, Done;
             public float HomeM, WalkM;
             public double DueHour;   // r54: the lift's own call hour (CallHourFor with its walk); the send waits for it
+            public double ShiftEndH; // r57: an on-duty pick's own shift end (h, NaN: unknown or called in)
+            public Entity Replaces;  // r57: a replacement (Citizen picked at its send) for this pick; Entity.Null: a roster pick
+            public string Why;       // r57: why the replacement
         }
 
         private sealed class Area
@@ -115,6 +132,12 @@ namespace SkiResortMod.Systems
             public double LongestRideHours;        // r54: the planned longest ride (h), for each lift's own call
             public Entity NeedLift;                // r54: the lift that set it
             public float NeedWalkM;                // r54: its walk from the target to the loading point (m)
+            public double TripHours = PatrolSweepRules.TripCapHours;   // r57: the called-in trip allowance of the day (TripMemory at the plan)
+            public string TripText = "";           // r57: the allowance and its source, for the [call] line
+            public int Replacements;               // r57: replacements asked today (at most Jobs)
+            public double TripCallHour = double.NaN;     // r57: the call the trips need (CallHourFor with the allowance)
+            public double DayShiftEndHour = double.NaN;  // r57: the day shift's earliest end (RosterCallHour)
+            public bool CallLogged;                // r57: the [call] line is written; a later send is a replacement
             public string Skip;
             // the sliced call (r20)
             public CallStep Step;
@@ -143,6 +166,8 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem m_Riders;
         private SkiCarrierSystem m_Carriers;
         private CitizenBehaviorSystem m_Behavior;   // r54: vanilla's car reservation queue (GetCarReserveQueue, as SkiDaySystem uses it)
+        private EntityQuery m_EconomyQuery;         // r57: EconomyParameterData for an on-duty pick's own shift end (WorkerSystem.GetTimeToWork)
+        private PatrolSweepRules.TripMemory m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: this city's trip times (memory only)
 
         private bool m_Armed, m_Disabled;
         private uint m_LastPass;
@@ -177,6 +202,7 @@ namespace SkiResortMod.Systems
             m_Riders = World.GetOrCreateSystemManaged<SkiRiderSystem>();
             m_Carriers = World.GetOrCreateSystemManaged<SkiCarrierSystem>();
             m_Behavior = World.GetOrCreateSystemManaged<CitizenBehaviorSystem>();
+            m_EconomyQuery = GetEntityQuery(ComponentType.ReadOnly<EconomyParameterData>());
         }
 
         protected override void OnDestroy()
@@ -197,14 +223,20 @@ namespace SkiResortMod.Systems
             Array.Clear(m_StepMaxMs, 0, m_StepMaxMs.Length);
             m_PassesSinceLoad = m_CallsHeld = 0;
             m_Calls = m_Sent = m_TakenTotal = m_SweptTotal = m_Lost = m_Passes = m_OverBudget = 0;
+            m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: another city's trips say nothing about this one
             if (m_Armed)
                 Mod.Log.Info("Patrol [armed]: the sweep calls the on-duty patrol staff " +
                              $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's first patrol boarding (at most " +
-                             $"{PatrolSweepRules.MaxCallLeadHours:0.##} h before its closing), earlier when a line lies far from its walk target " +
-                             $"(in line {PatrolSweepRules.ReadySlackHours:0.##} h before the last useful boarding after a {PatrolSweepRules.TripAllowanceHours:0.##} h " +
-                             $"trip and the move at {PatrolSweepRules.PatrolMoveMps * 3.6f:0} km/h, at most {PatrolSweepRules.MaxWalkCallLeadHours:0.##} h before the closing); staff called in from home: " +
-                             $"nearest home first, vanilla's car reservation before the trip; patrollers board ahead of the line; one [patroller] line " +
-                             $"each; the day state is memory only and resets at {PatrolSweepRules.ResetHour:00}:00");
+                             $"{PatrolSweepRules.MaxCallLeadHours:0.##} h before its closing), earlier when a called-in patroller needs it " +
+                             $"(in line {PatrolSweepRules.ReadySlackHours:0.##} h before the last useful boarding after the trip and the move at " +
+                             $"{PatrolSweepRules.PatrolMoveMps * 3.6f:0} km/h, at most {PatrolSweepRules.MaxWalkCallLeadHours:0.##} h before the closing); r57: a called-in " +
+                             $"trip gets this city's own allowance ({PatrolSweepRules.TripMargin:0.##} x the ski-day guests' mean door-to-arrival time or the patrol's slowest " +
+                             $"own trip, {PatrolSweepRules.TripFloorHours:0.##}-{PatrolSweepRules.TripCapHours:0.##} h, {PatrolSweepRules.TripCapHours:0.##} h before any is measured; memory " +
+                             $"only), an area that closes after the day shift ends calls its roster {PatrolSweepRules.ShiftEndMarginHours:0.##} h before " +
+                             $"the day shift's earliest end, an on-duty pick leaves for its line before its shift ends instead of going home, a dropped, stuck or late " +
+                             $"pick is replaced once by the next free staff member; staff called in from home: nearest home first, vanilla's car " +
+                             $"reservation before the trip; patrollers board ahead of the line; one [patroller] line each; the day state is memory " +
+                             $"only and resets at {PatrolSweepRules.ResetHour:00}:00");
         }
 
         private void Forget()
@@ -249,6 +281,10 @@ namespace SkiResortMod.Systems
         private void Pass(uint now)
         {
             double hour = SkiDayRules.HourOf(m_Time.normalizedTime);
+            // r57: this city's ski-day trips so far today (a new day files the day before)
+            m_SkiDays.TryTripSample(out int tripDay, out int trips, out double tripHours);
+            if (tripDay != SkiDayTripDay.NoDay)
+                m_TripMemory.NoteGuests(tripDay, trips, tripHours);
             m_SkiDays.CopyAreaSigns(m_Signs);
             // one call slice per pass over all areas; r22: none in the first passes after a load (PatrolSweepRules.CallHeld)
             bool held = PatrolSweepRules.CallHeld(m_PassesSinceLoad++, s_PatrolWarmDone);
@@ -305,6 +341,10 @@ namespace SkiResortMod.Systems
             m_Riders.CopyLiftPairs(m_Bases, m_Tops);
             uint longest = 0;
             double need = double.NaN;
+            // r57: one allowance for every called-in pick of the day, this city's own (the worst case: the call is planned as if every pick
+            // came from home)
+            area.TripHours = m_TripMemory.AllowanceHours;
+            area.TripText = m_TripMemory.Text();
             Entity carrier = m_Attraction.CarrierOf(sign);
             area.NeedLift = Entity.Null;
             area.NeedWalkM = 0f;
@@ -322,7 +362,7 @@ namespace SkiResortMod.Systems
                 if (float.IsNaN(walk))
                     continue;
                 double lastBoard = close + PatrolSweepRules.LapEndHours - m_Riders.ShortestRideFramesAt(m_Bases[i]) / SkiDayRules.FramesPerHour;
-                double n = PatrolSweepRules.NeedHourOf(lastBoard, walk);
+                double n = PatrolSweepRules.NeedHourOf(lastBoard, walk, area.TripHours);
                 if (!double.IsNaN(n) && (double.IsNaN(need) || n < need))
                 {
                     need = n;
@@ -334,7 +374,11 @@ namespace SkiResortMod.Systems
             area.NeedHour = need;
             area.BaseCallHour = PatrolSweepRules.CallHourOf(close, longest / SkiDayRules.FramesPerHour);
             area.LongestRideHours = longest / SkiDayRules.FramesPerHour;
-            area.CallHour = PatrolSweepRules.CallHourFor(close, longest / SkiDayRules.FramesPerHour, need);
+            area.TripCallHour = PatrolSweepRules.CallHourFor(close, longest / SkiDayRules.FramesPerHour, need);
+            // r57: a night close's roster while today's whole day shift is on duty (the on-duty picks stay for the sweep)
+            area.DayShiftEndHour = m_EconomyQuery.CalculateEntityCount() == 1
+                ? PatrolSweepRules.EarliestDayShiftEndHour(m_EconomyQuery.GetSingleton<EconomyParameterData>().m_WorkDayEnd) : double.NaN;
+            area.CallHour = PatrolSweepRules.RosterCallHour(close, area.TripCallHour, area.DayShiftEndHour);
             return area.CallHour;
         }
 
@@ -566,28 +610,39 @@ namespace SkiResortMod.Systems
                 uint lastBoard = PatrolSweepRules.LastBoard(area.LapEnd, ride);
                 if (area.SweepStart == 0 || SkiLiftDayRules.AtOrAfter(sweepStart, area.SweepStart))
                     area.SweepStart = sweepStart;
-                // r54: this lift's own call: the r47 call, or earlier for its walk to the line (never before the area's call)
+                // r54: this lift's own call: the r47 call, or earlier for its walk to the line (never before the area's call). r57: a
+                // called-in pick's trip at the day's allowance (this city's own); an on-duty pick's at r54's allowance from the carrier, but
+                // it leaves before its own shift ends (DutyDueHour: it never goes home first)
                 double lastBoardHour = area.CloseHour + PatrolSweepRules.LapEndHours - ride / SkiDayRules.FramesPerHour;
                 double due = Math.Max(area.CallHour, PatrolSweepRules.CallHourFor(area.CloseHour, area.LongestRideHours,
-                    PatrolSweepRules.NeedHourOf(lastBoardHour, walkM)));
+                    PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, area.TripHours)));
+                double dutyNeed = PatrolSweepRules.CallHourFor(area.CloseHour, area.LongestRideHours,
+                    PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, PatrolSweepRules.TripAllowanceHours));
                 int planned = 0, calledIn = 0;
+                var dutyAt = new StringBuilder();
                 for (int j = 0; j < perLift[k] && next < picked.Count; j++)
                 {
                     int idx = picked[next++];
                     bool fromHome = idx >= area.OnDuty;
                     Entity from = fromHome ? homeOf[idx] : area.Carrier;
                     float homeM = from != Entity.Null && em.TryGetComponent(from, out Transform ft) ? math.distance(ft.m_Position.xz, targetAt.xz) : float.NaN;
+                    double shiftEnd = fromHome ? double.NaN : ShiftEndHourOf(staff[idx], hour);
+                    double pickDue = fromHome ? due : PatrolSweepRules.DutyDueHour(area.CallHour, dutyNeed, shiftEnd);
                     area.Sends.Add(new Send
                     {
                         Citizen = staff[idx], Base = b, Target = target, BoardAt = boardAt, LastBoard = lastBoard, CalledIn = fromHome,
-                        HomeM = homeM, WalkM = walkM, DueHour = due,
+                        HomeM = homeM, WalkM = walkM, DueHour = pickDue, ShiftEndH = shiftEnd,
                     });
                     planned++;
                     if (fromHome)
                         calledIn++;
+                    else
+                        dutyAt.Append(dutyAt.Length == 0 ? "" : ", ").Append(HourText(pickDue))
+                              .Append(double.IsNaN(shiftEnd) ? " (shift end unknown)" : $" (shift ends {HourText(shiftEnd)})");
                 }
-                area.Log.Append($" lift {b.Index} ({trailsAt[k]} open trails): {planned} to {Name(target)} ({calledIn} called in from home), " +
-                                $"move to the line {walkM:F0} m ({PatrolSweepRules.MoveHours(walkM):0.0} h at the patrol pace), its call {HourText(due)}, " +
+                area.Log.Append($" lift {b.Index} ({trailsAt[k]} open trails): {planned} to {Name(target)} ({calledIn} called in from home, " +
+                                $"{planned - calledIn} on duty{(dutyAt.Length > 0 ? " leaving at " + dutyAt : "")}), " +
+                                $"move to the line {walkM:F0} m ({PatrolSweepRules.MoveHours(walkM):0.0} h at the patrol pace), its call from home {HourText(due)}, " +
                                 $"boarding from {ClockOf(now, boardAt)} ahead of the line, by {ClockOf(now, lastBoard)} at the latest, sweep from " +
                                 $"{ClockOf(now, sweepStart)};");
             }
@@ -620,11 +675,29 @@ namespace SkiResortMod.Systems
             if (at >= 0)
             {
                 Send s = area.Sends[at];
+                if (s.Citizen == Entity.Null && !PickReplacement(area, ref s, now))
+                {
+                    area.Sends[at] = s;   // r57: no free staff member can still reach the line (PickReplacement logged it; s.Done)
+                    while (area.NextSend < area.Sends.Count && area.Sends[area.NextSend].Done)
+                        area.NextSend++;
+                    FinishCall(area, now);
+                    return;
+                }
                 int now2 = Availability(s.Citizen, area.Carrier, out _, out _);
                 if (now2 == 0)
                 {
-                    s.Done = true;
                     area.NoLongerFree++;
+                    // r57: neither on duty nor free at home at its lift's call: the next free staff member, once (within the day's bound)
+                    if (s.Replaces == Entity.Null && area.Replacements < area.Jobs)
+                    {
+                        area.Replacements++;
+                        s.Replaces = s.Citizen;
+                        s.Citizen = Entity.Null;
+                        s.CarAsked = false;
+                        s.Why = "no longer free at its lift's call";
+                    }
+                    else
+                        s.Done = true;
                 }
                 else if (now2 == 2 && !s.CarAsked)
                 {
@@ -654,9 +727,112 @@ namespace SkiResortMod.Systems
                     Citizen = s.Citizen, Sign = area.Sign, Carrier = area.Carrier, Base = s.Base, Target = s.Target, BoardAt = s.BoardAt,
                     LastBoard = s.LastBoard, BoardEnd = s.LastBoard, Stage = Stage.Called, HadHome = HasHome(s.Citizen), CalledIn = s.CalledIn,
                     Home = HomeOf(s.Citizen), SentAt = now == 0 ? 1u : now, HomeM = s.HomeM, WalkM = s.WalkM, CarAsked = s.CarAsked,
+                    TripH = s.CalledIn ? area.TripHours : PatrolSweepRules.TripAllowanceHours, ShiftEndH = s.ShiftEndH, Replaces = s.Replaces,
                 };
                 area.Sent++;
+                if (area.CallLogged)
+                    m_Sent++;   // r57: a replacement after the [call] line
+                if (s.Replaces != Entity.Null)
+                    Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: citizen {Name(s.Replaces)} ({s.Why}) replaced by " +
+                                 $"citizen {Name(s.Citizen)} " + (s.CalledIn ? $"called in from home {s.HomeM:F0} m from the target" : $"on duty, the carrier {s.HomeM:F0} m from the target") +
+                                 $", trip allowance {(s.CalledIn ? area.TripHours : PatrolSweepRules.TripAllowanceHours):0.00} h, sent {ClockOf(now, now)}, " +
+                                 $"in line by {ClockOf(now, s.LastBoard)} at the latest ({area.Replacements} of {area.Jobs} replacements today)");
             }
+        }
+
+        /// <summary>(r57) The replacement for <paramref name="s"/>.Replaces: the next free staff member of the carrier who can still stand in
+        /// line before the lift's LastBoard (PatrolSweepRules.CanStillReach with its own trip: an on-duty one at TripAllowanceHours from the
+        /// carrier, one at home at the day's allowance), on duty first (lowest rank), then the nearest home. None picked or sent already
+        /// today. False (and <paramref name="s"/> Done, one `Patrol [replace]` line) when nobody can make it.</summary>
+        private bool PickReplacement(Area area, ref Send s, uint now)
+        {
+            EntityManager em = EntityManager;
+            uint move = PatrolSweepRules.MoveFrames(s.WalkM);
+            bool dutyOk = PatrolSweepRules.CanStillReach(now, PatrolSweepRules.TripAllowanceHours, move, s.LastBoard);
+            bool homeOk = PatrolSweepRules.CanStillReach(now, area.TripHours, move, s.LastBoard);
+            var taken = new HashSet<Entity>();
+            foreach (Send o in area.Sends)
+                if (o.Citizen != Entity.Null)
+                    taken.Add(o.Citizen);
+            Entity best = Entity.Null, bestHome = Entity.Null;
+            int bestKind = 0;
+            uint bestRank = uint.MaxValue;
+            if ((dutyOk || homeOk) && em.Exists(area.Carrier) && em.HasBuffer<Employee>(area.Carrier))
+            {
+                float3 carrierAt = em.TryGetComponent(area.Carrier, out Transform carrierT) ? carrierT.m_Position : float3.zero;
+                DynamicBuffer<Employee> employees = em.GetBuffer<Employee>(area.Carrier, true);
+                var workers = new List<Entity>(employees.Length);
+                for (int i = 0; i < employees.Length; i++)
+                    workers.Add(employees[i].m_Worker);
+                foreach (Entity c in workers)
+                {
+                    if (taken.Contains(c))
+                        continue;
+                    int kind = Availability(c, area.Carrier, out ushort seed, out Entity home);
+                    if (kind == 1 && dutyOk)
+                    {
+                        uint rank = PatrolSweepRules.RankOf(seed);
+                        if (bestKind != 1 || rank < bestRank || (rank == bestRank && c.Index < best.Index))
+                        {
+                            best = c;
+                            bestKind = 1;
+                            bestRank = rank;
+                            bestHome = Entity.Null;
+                        }
+                    }
+                    else if (kind == 2 && homeOk && bestKind != 1)
+                    {
+                        uint rank = PatrolSweepRules.HomeRank(em.TryGetComponent(home, out Transform ht) ? math.distance(ht.m_Position.xz, carrierAt.xz) : float.NaN);
+                        if (bestKind != 2 || rank < bestRank || (rank == bestRank && c.Index < best.Index))
+                        {
+                            best = c;
+                            bestKind = 2;
+                            bestRank = rank;
+                            bestHome = home;
+                        }
+                    }
+                }
+            }
+            if (best == Entity.Null)
+            {
+                s.Done = true;
+                Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(s.Base)}: citizen {Name(s.Replaces)} ({s.Why}) not replaced: no free " +
+                             $"staff member can still stand in line by {ClockOf(now, s.LastBoard)} (on duty {(dutyOk ? "could" : "could not")} with a " +
+                             $"{PatrolSweepRules.TripAllowanceHours:0.0} h trip, from home {(homeOk ? "could" : "could not")} with {area.TripHours:0.00} h; " +
+                             $"{area.Replacements} of {area.Jobs} replacements today)");
+                return false;
+            }
+            Entity from = bestKind == 2 ? bestHome : area.Carrier;
+            s.Citizen = best;
+            s.CalledIn = bestKind == 2;
+            s.CarAsked = false;
+            s.DueHour = -1.0;
+            s.ShiftEndH = double.NaN;
+            s.HomeM = from != Entity.Null && em.TryGetComponent(from, out Transform ft) && em.TryGetComponent(s.Target, out Transform tt)
+                ? math.distance(ft.m_Position.xz, tt.m_Position.xz) : float.NaN;
+            return true;
+        }
+
+        /// <summary>(r57) A called-in pick needs a replacement (its trip dropped, still at home, clearly behind): the next free staff member,
+        /// once per pick, at most the area's patrol jobs a day. The send goes through CallSend (one structural write per pass).</summary>
+        private void RequestReplacement(Patroller p, string why)
+        {
+            if (p.Replaced || p.Replaces != Entity.Null || !m_Areas.TryGetValue(p.Sign, out Area area) || area.Summarized || area.Skip != null)
+                return;
+            p.Replaced = true;
+            if (area.Replacements >= area.Jobs)
+            {
+                Mod.Log.Info($"Patrol [replace] area {Name(area.Sign)} lift {Name(p.Base)}: citizen {Name(p.Citizen)} ({why}) not replaced: " +
+                             $"{area.Replacements} of {area.Jobs} replacements today");
+                return;
+            }
+            area.Replacements++;
+            area.Sends.Add(new Send
+            {
+                Citizen = Entity.Null, Replaces = p.Citizen, Base = p.Base, Target = p.Target, BoardAt = p.BoardAt, LastBoard = p.LastBoard,
+                WalkM = p.WalkM, HomeM = float.NaN, DueHour = -1.0, ShiftEndH = double.NaN, Why = why,
+            });
+            area.Step = CallStep.Send;
         }
 
         private void FinishCall(Area area, uint now)
@@ -664,18 +840,39 @@ namespace SkiResortMod.Systems
             if (area.NextSend < area.Sends.Count)
                 return;
             area.Step = CallStep.Done;
+            if (area.CallLogged)
+                return;   // r57: a replacement's send; its own [replace] line
+            area.CallLogged = true;
             m_Calls++;
             m_Sent += area.Sent;
-            string when = double.IsNaN(area.NeedHour) ? "" :
-                $" called at {ClockOf(now, area.CallFrame)}: the move to the line of lift {Name(area.NeedLift)} ({area.NeedWalkM:F0} m, {PatrolSweepRules.MoveHours(area.NeedWalkM):0.0} h) needs a call by " +
-                $"{HourText(area.NeedHour)} (the r47 lead alone: {HourText(area.BaseCallHour)}: " +
-                (area.NeedHour < area.BaseCallHour ? "the move sets the call" : "the r47 lead sets the call") + ");";
+            string when = $" called at {ClockOf(now, area.CallFrame)}: {area.TripText}; " +
+                (double.IsNaN(area.NeedHour) ? "no lift needs an earlier call for a called-in patroller" :
+                    $"a called-in patroller of lift {Name(area.NeedLift)} (move to the line {area.NeedWalkM:F0} m, {PatrolSweepRules.MoveHours(area.NeedWalkM):0.0} h) " +
+                    $"needs a call by {HourText(area.NeedHour)}") +
+                $" (the r47 lead alone: {HourText(area.BaseCallHour)}); the trips call at {HourText(area.TripCallHour)}" +
+                (area.CallHour < area.TripCallHour - 1e-6
+                    ? $", the roster at {HourText(area.CallHour)}: before the day shift's earliest end {HourText(area.DayShiftEndHour)} (its on-duty staff stay for the sweep);"
+                    : $", the roster then (the day shift's earliest end {HourText(area.DayShiftEndHour)});");
             Mod.Log.Info($"Patrol [call] area {Name(area.Sign)}: {area.Jobs} patrol jobs on {Name(area.Carrier)}, {area.OnDuty} of " +
                          $"{area.Staff} staff on duty, {area.AtHome} free at home, {area.Sent} called of {area.Sends.Count} picked" +
                          (area.NoLongerFree > 0 ? $" ({area.NoLongerFree} no longer free at their lift's call)" : "") +
                          $"; {area.OpenTrails} open trails at {area.Lifts} " +
                          $"lift tops; closing {ClockOf(now, area.Closing)}, laps end by {ClockOf(now, area.LapEnd)}, hard end " +
                          $"{ClockOf(now, area.HardEnd)};{when}{area.Log}; slowest slices (ms) {StepMaxText()} at frame {now}");
+        }
+
+        /// <summary>(r57) An on-duty citizen's own shift end (game hour from <paramref name="hour"/>, may pass 24): vanilla's end of its shift
+        /// (WorkerSystem.GetTimeToWork without the commute, 1.7.0f1 WorkerSystem.cs:400-424: m_WorkDayEnd plus the citizen's offset, rounded
+        /// to the hour; the evening and night shifts later). NaN when the citizen, its Worker or the economy parameters are missing.</summary>
+        private double ShiftEndHourOf(Entity citizen, double hour)
+        {
+            EntityManager em = EntityManager;
+            if (m_EconomyQuery.CalculateEntityCount() != 1 || !em.TryGetComponent(citizen, out Citizen z) || !em.TryGetComponent(citizen, out Worker w))
+                return double.NaN;
+            EconomyParameterData economy = m_EconomyQuery.GetSingleton<EconomyParameterData>();
+            float2 t = WorkerSystem.GetTimeToWork(z, w, ref economy, false);
+            double d = PatrolSweepRules.HoursToShiftEnd(t.y, hour);
+            return double.IsNaN(d) ? double.NaN : hour + d;
         }
 
         /// <summary>(r54) Vanilla's car reservation for a called-in pick, before its trip (the send follows one pass, 64 frames, later; CitizenBehaviorSystem's reserve job drains the queue every 16 frames). The WorkerSystem / SkiDaySystem handshake:
@@ -875,7 +1072,11 @@ namespace SkiResortMod.Systems
                 if (p.Stage == Stage.Called)
                 {
                     if (SampleTrip(p, now))
-                        continue;   // r54: the trip was dropped at home (Lost)
+                    {
+                        RequestReplacement(p, p.Why);   // r54: the trip was dropped at home; r57: or still at home (Lost): the next free one
+                        continue;
+                    }
+                    CheckOnTheWay(p, now);   // r57: one check on the way; clearly behind: a replacement, this one goes on
                     if (!took && TryTake(p, now))
                     {
                         took = true;
@@ -951,6 +1152,13 @@ namespace SkiResortMod.Systems
             p.Why = why;
             if (stage == Stage.Lost)
                 m_Lost++;
+            // r57: a called-in trip for this city's allowance: an arrival as it took, one away and never at its target as a lower bound
+            if (p.CalledIn && p.SentAt != 0)
+            {
+                uint end = p.TakenAt != 0 ? p.TakenAt : m_Simulation.frameIndex;
+                if (p.TakenAt != 0 || (stage == Stage.Lost && p.LeftAt != 0))
+                    m_TripMemory.NotePatrol(PatrolSweepRules.PatrolTripSample((int)(end - p.SentAt) / SkiDayRules.FramesPerHour, p.TakenAt != 0));
+            }
             if (p.Body != Entity.Null)
                 m_ByCreature.Remove(p.Body);
             LogPatroller(p);
@@ -976,6 +1184,11 @@ namespace SkiResortMod.Systems
                 if (p.DropSeen >= 2)   // two passes in a row: never a read between vanilla's trip write and its barrier
                 {
                     Finish(p, Stage.Lost, "its trip was dropped at home (vanilla removes a trip it finds no path for within its cost)");
+                    return true;
+                }
+                if (p.CalledIn && PatrolSweepRules.StuckAtHome(atHome, p.LeftAt != 0, p.SentAt, now))   // r57
+                {
+                    Finish(p, Stage.Lost, $"still at home {PatrolSweepRules.StuckHomeHours:0.#} h after its call (its trip goes on as vanilla's)");
                     return true;
                 }
                 return false;
@@ -1004,6 +1217,29 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>(r57) A called-in patroller on its way is checked once, BehindCheckShare of its allowance after its call: where it is now
+        /// (its creature, or the vehicle it rides), the straight distance to its target, and PatrolSweepRules.ClearlyBehind at the
+        /// allowance's mean pace. Clearly behind: a replacement is asked (RequestReplacement); this one goes on and may still make it.</summary>
+        private void CheckOnTheWay(Patroller p, uint now)
+        {
+            if (!p.CalledIn || p.Checked || p.Replaced || p.LeftAt == 0 || double.IsNaN(p.TripH) ||
+                !SkiLiftDayRules.AtOrAfter(now, PatrolSweepRules.BehindCheckAt(p.SentAt, p.TripH)))
+                return;
+            p.Checked = true;
+            EntityManager em = EntityManager;
+            Entity body = em.TryGetComponent(p.Citizen, out CurrentTransport ct) ? ct.m_CurrentTransport : Entity.Null;
+            if (body == Entity.Null || !em.Exists(body) || !em.TryGetComponent(p.Target, out Transform tt))
+                return;
+            Entity at = em.TryGetComponent(body, out CurrentVehicle cv) && cv.m_Vehicle != Entity.Null && em.Exists(cv.m_Vehicle) ? cv.m_Vehicle : body;
+            if (at != body && em.TryGetComponent(at, out Game.Vehicles.Controller ctl) && ctl.m_Controller != Entity.Null && em.Exists(ctl.m_Controller))
+                at = ctl.m_Controller;
+            if (!em.TryGetComponent(at, out Transform bt))
+                return;
+            float leftM = math.distance(bt.m_Position.xz, tt.m_Position.xz);
+            if (PatrolSweepRules.ClearlyBehind(now, p.LastBoard, PatrolSweepRules.MoveFrames(p.WalkM), p.TripH, leftM, p.HomeM))
+                RequestReplacement(p, $"clearly behind at {ClockOf(now, now)}: {leftM:F0} of {p.HomeM:F0} m still to go, {p.TripH:0.00} h allowed");
+        }
+
         /// <summary>(r54) LOG: one "Patrol [patroller]" line per patroller when it finishes (Done or Lost): who (on duty or called in), the
         /// distance from home (or the carrier) to its target, the car reservation, the clock of the call, the departure and the take, the
         /// modes seen, the walk to the line, readyAt, boardEnd, LastBoard, trails swept and why it ended.</summary>
@@ -1017,7 +1253,27 @@ namespace SkiResortMod.Systems
                          $" {Name(p.Target)}{(p.CalledIn ? (p.CarAsked ? ", car asked" : ", no car asked") : "")}; called {Clock(p.SentAt)}, left " +
                          $"{Clock(p.LeftAt)}, mode {PatrolSweepRules.ModeText(p.Modes)}, at the target {Clock(p.TakenAt)}; move to the line " +
                          $"{p.WalkM:F0} m ({(float.IsNaN(p.WalkM) ? 0.0 : PatrolSweepRules.MoveHours(p.WalkM)):0.0} h); readyAt {Clock(p.ReadyAt)}, boardAt {Clock(p.BoardAt)}, boardEnd {Clock(p.BoardEnd)}, last boarding " +
-                         $"{Clock(p.LastBoard)}; {p.Stage}, swept {p.Swept}: {p.Why}");
+                         $"{Clock(p.LastBoard)}; {TripText(p, now)}{p.Stage}, swept {p.Swept}: {p.Why}");
+        }
+
+        /// <summary>(r57) The [patroller] line's trip part: the call to the target (h) against the allowance it was sent with, an on-duty
+        /// pick's own shift end, the pick it replaced and whether it got a replacement.</summary>
+        private static string TripText(Patroller p, uint now)
+        {
+            var sb = new StringBuilder(96);
+            if (p.SentAt != 0)
+            {
+                double h = (int)((p.TakenAt != 0 ? p.TakenAt : now) - p.SentAt) / SkiDayRules.FramesPerHour;
+                sb.Append(p.TakenAt != 0 ? "trip " : "out ").Append(h.ToString("0.00", CultureInfo.InvariantCulture)).Append(" h of ")
+                  .Append(double.IsNaN(p.TripH) ? "-" : p.TripH.ToString("0.00", CultureInfo.InvariantCulture)).Append(" h allowed");
+            }
+            if (!double.IsNaN(p.ShiftEndH))
+                sb.Append(sb.Length > 0 ? ", " : "").Append("shift ends ").Append(HourText(p.ShiftEndH));
+            if (p.Replaces != Entity.Null)
+                sb.Append(sb.Length > 0 ? ", " : "").Append("replaces ").Append(p.Replaces.Index).Append(':').Append(p.Replaces.Version);
+            if (p.Replaced)
+                sb.Append(sb.Length > 0 ? ", " : "").Append("replacement asked");
+            return sb.Length > 0 ? sb.Append("; ").ToString() : "";
         }
 
         /// <summary>The [sweep] line and, r23/hub, the ledger's PatrolSweep event ("N of M trails swept"; the "All clear" chirp when
@@ -1051,9 +1307,21 @@ namespace SkiResortMod.Systems
                          $"not swept) by {patrollers} patrollers ({done} done, {lost} never reached the lift); sweep from " +
                          $"{ClockOf(now, area.SweepStart)}, over at {ClockOf(now, now)}" +
                          (area.SweepStart != 0 && !SkiLiftDayRules.AtOrAfter(now, area.SweepStart) ? " (before the sweep start: nobody rode up)" : "") +
+                         $"; {(allHome ? "every patroller home" : "some still out at the end (plain riders from then)")}, {area.Replacements} " +
+                         $"replacement(s), trip allowance {area.TripHours:0.00} h; chirp: {ChirpText(swept, swept + unswept)}" +
                          $"; pass cost max {m_CostMaxMs:0.###} ms, " +
                          $"{m_OverBudget} of {m_Passes} passes over {PassBudgetMs:0.#} ms, call slice max {m_CallMaxMs:0.###} ms at frame {now}");
-            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept, allHome && patrollers > 0 && swept > 0);
+            // r57 (r56 night A: 5 of 6 swept, one patroller still out at the hard end, no chirp): the chirp follows the final count
+            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept);
+        }
+
+        /// <summary>(r57) The chirp the final count asks for (SkiChirpRules.SweepFlag): the [sweep] line names it, so the chirp lines that
+        /// follow can be read against it.</summary>
+        private static string ChirpText(int swept, int open)
+        {
+            int flag = SkiChirpRules.SweepFlag(swept, open);
+            return flag == SkiChirpRules.SweepAll ? $"PatrolAllClear ({swept} of {open} swept)" :
+                   flag == SkiChirpRules.SweepPartial ? $"PatrolSweepPartial ({swept} of {open} swept)" : $"none ({swept} of {open} swept)";
         }
 
         // ================================================================ the carrier's questions (main thread)
@@ -1196,6 +1464,8 @@ namespace SkiResortMod.Systems
                   .Append(",\"lifts\":").Append(a.Lifts).Append(",\"openTrailsAtCall\":").Append(a.OpenTrails)
                   .Append(",\"closing\":").Append(a.Closing).Append(",\"sweepStart\":").Append(a.SweepStart)
                   .Append(",\"lapEnd\":").Append(a.LapEnd).Append(",\"hardEnd\":").Append(a.HardEnd)
+                  .Append(",\"tripHours\":").Append(a.TripHours.ToString("0.###", CultureInfo.InvariantCulture))
+                  .Append(",\"replacements\":").Append(a.Replacements)
                   .Append(",\"summarized\":").Append(a.Summarized ? "true" : "false").Append('}');
             }
             sb.Append("],\"patrollers\":[");
@@ -1240,7 +1510,12 @@ namespace SkiResortMod.Systems
                   .Append("\",\"state\":\"").Append(t.State).Append("\",\"by\":\"").Append(Name(t.By)).Append("\",\"sweptAt\":").Append(t.SweptAt)
                   .Append('}');
             }
-            sb.Append("],\"workersKept\":").Append(kept).Append(",\"homesKept\":").Append(homes).Append(",\"called\":").Append(m_ByCitizen.Count)
+            sb.Append("],\"tripMemory\":{\"allowanceHours\":").Append(m_TripMemory.AllowanceHours.ToString("0.###", CultureInfo.InvariantCulture))
+              .Append(",\"guestTrips\":").Append(m_TripMemory.GuestTrips)
+              .Append(",\"guestMeanHours\":").Append(double.IsNaN(m_TripMemory.GuestMeanHours) ? "null" : m_TripMemory.GuestMeanHours.ToString("0.###", CultureInfo.InvariantCulture))
+              .Append(",\"patrolTrips\":").Append(m_TripMemory.PatrolTrips)
+              .Append(",\"patrolSlowestHours\":").Append(double.IsNaN(m_TripMemory.PatrolSlowestHours) ? "null" : m_TripMemory.PatrolSlowestHours.ToString("0.###", CultureInfo.InvariantCulture))
+              .Append("},\"workersKept\":").Append(kept).Append(",\"homesKept\":").Append(homes).Append(",\"called\":").Append(m_ByCitizen.Count)
               .Append(",\"calls\":").Append(m_Calls).Append(",\"sent\":").Append(m_Sent).Append(",\"taken\":").Append(m_TakenTotal)
               .Append(",\"swept\":").Append(m_SweptTotal).Append(",\"lost\":").Append(m_Lost)
               .Append(",\"costMaxMs\":").Append(m_CostMaxMs.ToString("0.####", CultureInfo.InvariantCulture))

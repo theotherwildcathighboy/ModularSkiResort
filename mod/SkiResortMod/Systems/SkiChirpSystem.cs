@@ -184,7 +184,10 @@ namespace SkiResortMod.Systems
                     c.Detail = flag == SkiChirpRules.SweepPartial ? SkiChirpRules.AllClearPartial : 0;
                 SkiChirpOffer r = m_Book.Offer(c);
                 m_OffersLoad++;
-                Line($"Chirp [offer] {e} at ski area {Ent(sign)}, subject {Ent(SkiResortDaySystem.EntityOf(subject))}" +
+                // r57 (r56 night C: "[offer] AllClear ... detail 1" read as a mismatch with "[sent] PatrolSweepPartial"): an AllClear offer
+                // names the kind its detail sends
+                Line($"Chirp [offer] {e}" + (e == SkiChirpEvent.AllClear ? $" ({SkiChirpRules.KindOf(e, false, c.Detail, false, false)})" : "") +
+                     $" at ski area {Ent(sign)}, subject {Ent(SkiResortDaySystem.EntityOf(subject))}" +
                      (c.Detail != 0 ? $", detail {c.Detail}" : "") + $": {r} (queue {m_Book.Queue.Count}, sent today {m_Book.SentToday} of {SkiChirpRules.DayCap})");
             }
             catch (Exception ex)
