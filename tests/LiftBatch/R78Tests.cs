@@ -162,7 +162,7 @@ namespace LiftBatch
                 if (!Check(File.Exists(f), W, f + " missing (run from the repo root)"))
                     return;
             string c = File.ReadAllText(core), w = File.ReadAllText(warm), b = File.ReadAllText(walk), k = File.ReadAllText(cost);
-            Check(c.Contains("SkiCustodyRules.SearchRings((range, into) => AddLanesAround(at, true, into, range), wide, out int _);") &&
+            Check(c.Contains("SkiCustodyRules.SearchRings((range, into) => AddLanesAround(at, true, into, range, LaneSearchKind.BaseRing), wide, out int _);") &&
                   !c.Contains("SkiCustodyRules.WidenToWalkLanes(at, all, wide);"), W, "BaseLanes searches ring by ring (no 1600 m search up front)");
             int ps = c.IndexOf("private SkiCustodyRules.ReleaseSpot PickSpot(", StringComparison.Ordinal);
             int pe = c.IndexOf("private void RollSpotCaches()", StringComparison.Ordinal);

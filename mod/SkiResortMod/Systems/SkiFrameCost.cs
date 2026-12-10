@@ -8,6 +8,10 @@ using System.Text;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>(r90) Which walk-lane search ran (SkiRiderSystem.AddLanesAround): a host's station lanes, the 100 m lanes around a release
+    /// with none, one ring of the base ladder, the 2 m check of a kept pick.</summary>
+    internal enum LaneSearchKind : byte { Station = 0, Near = 1, BaseRing = 2, Check = 3, Count = 4 }
+
     /// <summary>Wait points inside the sections, summed over one frame of the system that resets them (both custody systems run on the main
     /// thread one after the other, each resets at its own start). Times are main-thread ms.</summary>
     internal static class SkiWaitProbe
@@ -18,6 +22,8 @@ namespace SkiResortMod.Systems
         /// <summary>Walk-lane searches (AddLanesAround: the tree waits, the iteration and the lane filter) and their count.</summary>
         public static double LaneSearchMs;
         public static int LaneSearches;
+        /// <summary>r90: the searches by LaneSearchKind (the r89 spike's 2 searches could not be told apart).</summary>
+        public static readonly int[] LaneSearchByKind = new int[(int)LaneSearchKind.Count];
         /// <summary>ReleaseRider in full (spot pick included) and the count.</summary>
         public static double ReleaseMs;
         public static int Releases;
@@ -55,12 +61,15 @@ namespace SkiResortMod.Systems
             InterceptSoloMs = InterceptSoloMaxMs = InterceptGroupMs = InterceptGroupMaxMs = BoardMs = 0.0;
             InterceptCandidates = InterceptSolos = InterceptGroups = Boards = InterceptCarried = 0;
             TreeWaits = LaneSearches = Releases = Decides = Finishes = Routes = RoutesDeferred = WalkStartAsks = WalkStarts = RouteSteps = 0;
+            Array.Clear(LaneSearchByKind, 0, LaneSearchByKind.Length);
         }
 
         public static string Text() =>
             FormattableString.Invariant($"decides {Decides} ({DecideMs:F2} ms), finishes {Finishes} ({FinishMs:F2} ms), ") +
             FormattableString.Invariant($"releases {Releases} ({ReleaseMs:F2} ms: compose {ComposeMs:F2}, writes {StructMs:F2}, first write {FirstWriteMs:F2}), ") +
-            FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), tree waits {TreeWaits} ({TreeWaitMs:F2} ms), ") +
+            FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), of them station {LaneSearchByKind[(int)LaneSearchKind.Station]}, ") +
+            FormattableString.Invariant($"near {LaneSearchByKind[(int)LaneSearchKind.Near]}, base ring {LaneSearchByKind[(int)LaneSearchKind.BaseRing]}, ") +
+            FormattableString.Invariant($"check {LaneSearchByKind[(int)LaneSearchKind.Check]}, tree waits {TreeWaits} ({TreeWaitMs:F2} ms), ") +
             FormattableString.Invariant($"boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame) in {RouteSteps} build step(s) ") +
             FormattableString.Invariant($"(collect {RouteCollectMs:F2} ms with waits {RouteWaitMs:F2} ms, plan {RoutePlanMs:F2} ms), ") +
             FormattableString.Invariant($"boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms), ") +
