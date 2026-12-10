@@ -278,8 +278,8 @@ reports the real number. UNVERIFIED: the chunk and slice sizes (4 runs, 2000 tre
 - T151 (r70), Undo trees over the lift build: the close that keeps the region keeps the tree batch too (`QuickRunsRules.KeepTreeBatchOnClose`,
   `KeepTreeBatchOverClose`). Before, every close ran `ClearTreeBatch`, so Undo trees was gray after Build lifts. An undo in flight ends at
   that close: its applied slices leave the batch (`QuickRunsRules.CompactBatch`). The reopen (`RestoreKeptRegion`) drops the trees that no
-  longer exist (`PruneKeptTreeBatch`: the lift corridor fells trees, LiftLineToolSystem.Trees.cs), so the hub count and the undo hold live
-  trees only. `EmitThinDefinition` skips a dead or Deleted entity anyway. `DropKeptRegion` (another tool) drops the batch with the corners.
+  longer exist (`PruneKeptTreeBatch`). The lift corridor fells trees (LiftLineToolSystem.Trees.cs). So the hub count and the undo hold
+  live trees only. `EmitThinDefinition` skips a dead or Deleted entity anyway. `DropKeptRegion` (another tool) drops the batch with the corners.
   Log: `[region] ... corner(s) and N undoable tree(s) kept`, and the `[tool] running` line ends with "N tree(s) still undoable (M gone since
   the close)". AutoGenBatch proves the pure rules (quick, T151).
 - T167, the order: Region, Scan, Build runs, Trees, Lifts (`hubRules.PLANNER_STEPS`). Trees come before the lifts because a lift line fells
