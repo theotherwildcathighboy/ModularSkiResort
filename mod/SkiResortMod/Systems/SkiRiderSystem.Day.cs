@@ -1074,6 +1074,7 @@ namespace SkiResortMod.Systems
             NoteDayWarmAtIntercept();   // r84: was the call tree compiled (SkiRiderSystem.DayWarm.cs)
             m_LodgeLift.Clear();
             m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)
+            m_OutingAttractionMemo.Clear();   // r90: per pass (IsAttractionTarget)
             m_OutingPriceMemo.Clear();
             BeginEntryPass();   // r62
             m_GroupPass.Clear();
