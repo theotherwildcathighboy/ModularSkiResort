@@ -1,5 +1,6 @@
 // The Ski Bus Depots' coach: one SkiCoachBus (Bus01 with a decal) per working depot, in the fixed CoachColor oxblood, driving real lanes between the depot and the
-// area's nearest hill lodge with a road, back and forth. A visual: DummyTraffic carries nobody, belongs to no line, bills nothing.
+// far end, back and forth. T153: the far end is the hill lodge when it has a road, else the road nearest it within SkiBusRules.CoachRoadRadiusM (a
+// road edge as the target: the pathfinder takes its car lanes at their middle), else the nearest billed lodge with a road (SkiBusRules.CoachEnd). A visual: DummyTraffic carries nobody, belongs to no line, bills nothing.
 // Guests, tickets and the coach bill never read it (SkiDaySystem, SkiBusChargeSystem). No citizen routes through it (DECISIONS 392 stands).
 // Phase: GameSimulation, UpdateBefore<SkiCoachSystem, TransportCarAISystem> (Mod.cs). Anchor AND interval (16) are load-bearing: the same
 // interval inherits the AI's offset 1 (UpdateSystem.cs:431-436, 1.6.2f1), so the turnaround lands between navigation and the AI tick of the
@@ -11,6 +12,9 @@
 
 using System.Collections.Generic;
 using System.Diagnostics;
+using Colossal.Collections;
+using Colossal.Entities;
+using Colossal.Mathematics;
 using Colossal.Serialization.Entities;
 using Game;
 using Game.Buildings;
@@ -51,8 +55,22 @@ namespace SkiResortMod.Systems
         /// <summary>Ticks in the one `Coach [cost]` line of a load.</summary>
         private const int CostTicks = 256;
 
+        /// <summary>T153: elapsed frames before a depot's road end is searched again (a new road may be nearer). A dead end edge, a new hill
+        /// lodge or a new fallback lodge searches at once.</summary>
+        private const uint RoadEndRefreshFrames = 16384;
+
         /// <summary>The depot palette's oxblood.</summary>
         private static readonly UnityEngine.Color32 CoachColor = new UnityEngine.Color32(112, 38, 36, 255);
+
+        /// <summary>T153: one depot's far end, the inputs it was chosen from and when. Kind says which entity is the end.</summary>
+        private struct CoachEnd
+        {
+            public bool Valid, HillRoad;
+            public Entity Hill, Fallback, Edge;
+            public float DistanceM;
+            public uint Frame;
+            public SkiBusRules.CoachEndKind Kind;
+        }
 
         private struct Slot
         {
@@ -70,7 +88,11 @@ namespace SkiResortMod.Systems
         private EntityArchetype m_ProbeArchetype;
         private readonly List<SkiDaySystem.DepotView> m_Depots = new List<SkiDaySystem.DepotView>(2);
         private readonly Dictionary<Entity, Slot> m_Slots = new Dictionary<Entity, Slot>(2);
-        private readonly Dictionary<Entity, Entity> m_LodgeOf = new Dictionary<Entity, Entity>(2);
+        private readonly Dictionary<Entity, Entity> m_LodgeOf = new Dictionary<Entity, Entity>(2);   // depot -> far end (a lodge, or T153 a road edge)
+        private readonly Dictionary<Entity, CoachEnd> m_EndOf = new Dictionary<Entity, CoachEnd>(2);
+        private readonly List<float2> m_RoadXz = new List<float2>(32);
+        private readonly List<Entity> m_RoadEdges = new List<Entity>(32);
+        private Game.Net.SearchSystem m_NetSearch;
         private EntityQuery m_CarPrefabQuery, m_BuildingPrefabQuery;
         private Entity m_BusPrefab, m_DepotPrefab;
         private bool m_Armed, m_Disabled, m_OffsetLogged, m_JobInFlight;
@@ -100,6 +122,7 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_SkiDays = World.GetOrCreateSystemManaged<SkiDaySystem>();
             m_PathfindSetup = World.GetOrCreateSystemManaged<PathfindSetupSystem>();
+            m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
             m_Barrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             m_VehicleQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -180,6 +203,7 @@ namespace SkiResortMod.Systems
             m_Spawns = 0;
             m_Slots.Clear();
             m_LodgeOf.Clear();
+            m_EndOf.Clear();
             m_CostTicks = 0;
             m_CostSumMs = 0;
             m_CostMaxMs = 0;
@@ -225,8 +249,11 @@ namespace SkiResortMod.Systems
             {
                 SkiDaySystem.DepotView depot = m_Depots[i];
                 // The views date from the last ski-day pass: a building removed since then is gone already.
-                if (SkiBusRules.IsBilled(depot.Verdict) && depot.CoachLodge != Entity.Null && Alive(depot.Depot) && Alive(depot.CoachLodge))
-                    m_LodgeOf[depot.Depot] = depot.CoachLodge;
+                if (!SkiBusRules.IsBilled(depot.Verdict) || !Alive(depot.Depot))
+                    continue;
+                Entity end = EndOf(depot, frame);
+                if (end != Entity.Null)
+                    m_LodgeOf[depot.Depot] = end;
             }
             if (m_LodgeOf.Count == 0 && m_Slots.Count == 0 && m_VehicleQuery.IsEmptyIgnoreFilter)
                 return false;
@@ -409,8 +436,9 @@ namespace SkiResortMod.Systems
 
         private void StartProbe(Entity depot, Entity lodge, uint frame, ref Slot slot)
         {
-            // A coach that was removed at its target starts again from there, so a missed turnaround reads as a stop.
-            bool fromLodge = slot.LastTarget == lodge;
+            // A coach that was removed at its target starts again from there, so a missed turnaround reads as a stop. A road end (T153, an edge
+            // has no Transform for the spawn) starts at the depot.
+            bool fromLodge = slot.LastTarget == lodge && EntityManager.HasComponent<Transform>(lodge);
             slot.From = fromLodge ? lodge : depot;
             slot.To = fromLodge ? depot : lodge;
             slot.ProbeFrame = frame;
@@ -486,7 +514,139 @@ namespace SkiResortMod.Systems
             commands.SetComponent(bus, new PathOwner(0, PathFlags.Updated));
             m_Spawns++;
             Mod.Log.Info($"Coach [spawn] depot {Fmt(depot)}: {Fmt(from)} -> {Fmt(to)}, {info.m_Distance:F0} m, {info.m_Duration:F0} s by the pathfinder; " +
-                         $"spawn {m_Spawns}, {m_Turns} turnaround(s) since the load");
+                         $"end {EndText(depot)}; spawn {m_Spawns}, {m_Turns} turnaround(s) since the load");
+        }
+
+        // ---------------------------------------------------------------- T153: the far end
+
+        /// <summary>The depot's far end (SkiBusRules.CoachEnd): the hill lodge with a road, else the road nearest it within CoachRoadRadiusM,
+        /// else the nearest billed lodge with a road (the view's CoachLodge), else Null. Cached per depot: searched again when the hill lodge,
+        /// its road or the fallback changes, when the road end is gone, and every RoadEndRefreshFrames. A change logs one Coach [end] line.</summary>
+        private Entity EndOf(in SkiDaySystem.DepotView depot, uint frame)
+        {
+            Entity hill = depot.HillLodge != Entity.Null && Alive(depot.HillLodge) ? depot.HillLodge : Entity.Null;
+            Entity fallback = depot.CoachLodge != Entity.Null && Alive(depot.CoachLodge) ? depot.CoachLodge : Entity.Null;
+            bool hillRoad = hill != Entity.Null && EntityManager.TryGetComponent(hill, out Building building) && building.m_RoadEdge != Entity.Null;
+            m_EndOf.TryGetValue(depot.Depot, out CoachEnd known);
+            bool fresh = known.Valid && known.Hill == hill && known.Fallback == fallback && known.HillRoad == hillRoad &&
+                         frame - known.Frame < RoadEndRefreshFrames && (known.Kind != SkiBusRules.CoachEndKind.RoadNearHill || Alive(known.Edge));
+            if (!fresh)
+            {
+                float distance = float.PositiveInfinity;
+                Entity edge = hill != Entity.Null && !hillRoad ? NearestRoadEdge(hill, depot.Depot, out distance) : Entity.Null;
+                var next = new CoachEnd
+                {
+                    Valid = true, HillRoad = hillRoad, Hill = hill, Fallback = fallback, DistanceM = distance, Frame = frame,
+                    Kind = SkiBusRules.CoachEnd(hill != Entity.Null, hillRoad, distance, fallback != Entity.Null),
+                };
+                next.Edge = next.Kind == SkiBusRules.CoachEndKind.RoadNearHill ? edge : Entity.Null;
+                bool changed = !known.Valid || known.Kind != next.Kind || known.Edge != next.Edge || known.Hill != hill || known.Fallback != fallback;
+                m_EndOf[depot.Depot] = known = next;
+                if (changed)
+                    Mod.Log.Info($"Coach [end] depot {Fmt(depot.Depot)}: {EndText(depot.Depot)}");
+            }
+            switch (known.Kind)
+            {
+                case SkiBusRules.CoachEndKind.HillLodge: return hill;
+                case SkiBusRules.CoachEndKind.RoadNearHill: return known.Edge;
+                case SkiBusRules.CoachEndKind.OtherLodge: return fallback;
+                default: return Entity.Null;
+            }
+        }
+
+        /// <summary>The Coach [end] / [spawn] wording of a depot's far end.</summary>
+        private string EndText(Entity depot)
+        {
+            if (!m_EndOf.TryGetValue(depot, out CoachEnd end) || !end.Valid)
+                return "unknown";
+            string far = float.IsInfinity(end.DistanceM) ? "none" : $"{end.DistanceM:F0} m";
+            switch (end.Kind)
+            {
+                case SkiBusRules.CoachEndKind.HillLodge: return $"lodge {Fmt(end.Hill)} (the hill lodge, it has a road)";
+                case SkiBusRules.CoachEndKind.RoadNearHill: return $"road {Fmt(end.Edge)} near lodge {Fmt(end.Hill)}, {end.DistanceM:F0} m from it (the hill lodge has no road)";
+                case SkiBusRules.CoachEndKind.OtherLodge:
+                    return end.Hill == Entity.Null ? $"lodge {Fmt(end.Fallback)} (no hill lodge known)"
+                        : $"lodge {Fmt(end.Fallback)} (the hill lodge {Fmt(end.Hill)} has no road and the nearest drivable road is {far} from it, " +
+                          $"over {SkiBusRules.CoachRoadRadiusM:F0} m: the nearest billed lodge with a road)";
+                default: return $"none (no road within {SkiBusRules.CoachRoadRadiusM:F0} m of the hill lodge, no billed lodge with a road)";
+            }
+        }
+
+        /// <summary>The public road edge whose middle is nearest the hill lodge within CoachRoadRadiusM: a road (not a building's own net, not
+        /// a tunnel) with a car lane the coach can take (car road type, its size class, not forbidden, not a highway). The depot's own road
+        /// edge is left out, so a hill lodge next to the depot never makes a coach that turns at its own door. The middle is where the
+        /// pathfinder puts an edge target (PathfindTargetSeeker.AddSubLaneTargets, curve position 0.5). Main thread; the net search tree's
+        /// writers are completed first (the SkiHazardSystem.Roads idiom). Null when none: <paramref name="distanceM"/> is then +inf.</summary>
+        private Entity NearestRoadEdge(Entity hill, Entity depot, out float distanceM)
+        {
+            distanceM = float.PositiveInfinity;
+            if (!EntityManager.TryGetComponent(hill, out Transform at))
+                return Entity.Null;
+            Entity own = EntityManager.TryGetComponent(depot, out Building depotBuilding) ? depotBuilding.m_RoadEdge : Entity.Null;
+            Game.Vehicles.SizeClass size = EntityManager.TryGetComponent(m_BusPrefab, out CarData car) ? car.m_SizeClass : Game.Vehicles.SizeClass.Large;
+            float r = SkiBusRules.CoachRoadRadiusM;
+            var area = new Bounds2(at.m_Position.xz - r, at.m_Position.xz + r);
+            m_RoadXz.Clear();
+            m_RoadEdges.Clear();
+            NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
+            deps.Complete();
+            var found = new NativeList<Entity>(64, Allocator.Temp);
+            try
+            {
+                var it = new RoadIterator { m_Bounds = area, m_Results = found };
+                tree.Iterate(ref it);
+                for (int k = 0; k < found.Length; k++)
+                {
+                    Entity e = found[k];
+                    if (e == own || !Drivable(e, size) || !EntityManager.TryGetComponent(e, out Curve curve))
+                        continue;
+                    m_RoadXz.Add(MathUtils.Position(curve.m_Bezier, 0.5f).xz);
+                    m_RoadEdges.Add(e);
+                }
+            }
+            finally
+            {
+                found.Dispose();
+            }
+            int best = SkiBusRules.NearestIndex(at.m_Position.xz, m_RoadXz, out distanceM);
+            return best >= 0 ? m_RoadEdges[best] : Entity.Null;
+        }
+
+        /// <summary>A public road edge with a car lane the coach can use (CarLaneData.m_MaxSize against the bus's size class, the RouteToolSystem
+        /// check for a bus line, RouteToolSystem.cs:408).</summary>
+        private bool Drivable(Entity e, Game.Vehicles.SizeClass size)
+        {
+            if (!EntityManager.HasComponent<Game.Net.Edge>(e) || !EntityManager.HasComponent<Road>(e) || EntityManager.HasComponent<Owner>(e) ||
+                EntityManager.HasComponent<Temp>(e) || EntityManager.HasComponent<Deleted>(e))
+                return false;
+            if (EntityManager.TryGetComponent(e, out Game.Net.Elevation elevation) && math.cmax(elevation.m_Elevation) < 0f)
+                return false;   // a tunnel: the coach would turn around out of sight
+            if (!EntityManager.TryGetBuffer(e, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+                return false;
+            for (int i = 0; i < lanes.Length; i++)
+            {
+                Entity lane = lanes[i].m_SubLane;
+                if (EntityManager.TryGetComponent(lane, out Game.Net.CarLane carLane) &&
+                    (carLane.m_Flags & (Game.Net.CarLaneFlags.Forbidden | Game.Net.CarLaneFlags.Highway)) == 0 &&
+                    EntityManager.TryGetComponent(lane, out PrefabRef lanePrefab) && EntityManager.TryGetComponent(lanePrefab.m_Prefab, out CarLaneData data) &&
+                    (data.m_RoadTypes & RoadTypes.Car) != 0 && (int)data.m_MaxSize >= (int)size)
+                    return true;
+            }
+            return false;
+        }
+
+        private struct RoadIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
+        {
+            public Bounds2 m_Bounds;
+            public NativeList<Entity> m_Results;
+
+            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
+
+            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
+            {
+                if (Intersect(bounds))
+                    m_Results.Add(entity);
+            }
         }
 
         /// <summary>By name over the car prefabs: a lookup by PrefabID can miss a prefab that exists (SkiNightLightSystem.ResolvePrefab has the same scan).</summary>

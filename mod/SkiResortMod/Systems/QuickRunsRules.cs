@@ -593,5 +593,25 @@ namespace SkiResortMod.Systems
             }
             return added;
         }
+
+        // ---------------------------------------------------------------- the Undo trees batch over a tool close (T151)
+
+        /// <summary>T151: a close keeps the Undo trees batch only when it keeps the region, which is the planner's close for its own lift
+        /// build (the queue opens it again with that region). Every other close ends the undo with the tool session (DECISIONS 404).</summary>
+        public static bool KeepTreeBatchOnClose(bool regionKept) => regionKept;
+
+        /// <summary>T151: makes a kept batch honest again. The first <paramref name="appliedPrefix"/> entries leave (an undo that applied
+        /// those slices before the close), and so does each entry <paramref name="alive"/> rejects (felled by the lift corridor, bulldozed,
+        /// removed). The order of the rest stays. Returns the number removed.</summary>
+        public static int CompactBatch<T>(List<T> batch, int appliedPrefix, Func<T, bool> alive)
+        {
+            if (batch == null)
+                return 0;
+            int before = batch.Count;
+            batch.RemoveRange(0, math.clamp(appliedPrefix, 0, batch.Count));
+            if (alive != null)
+                batch.RemoveAll(e => !alive(e));
+            return before - batch.Count;
+        }
     }
 }

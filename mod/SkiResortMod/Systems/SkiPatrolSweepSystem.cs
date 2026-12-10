@@ -54,6 +54,8 @@
 //   day      the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
 //            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00
 //            closing, Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent (slot 13 FAIL 1).
+//   hub      (r70, contract 97) the summary counts every pick sent from home (standbys and stood-down ones too: they all came in) and
+//            hands it to the ledger's PatrolSweep event (Extra). The Today card's sweep tooltip leads with it; 0 shows nothing. Memory only.
 // Phase: Modification4B, BEFORE SkiRiderSystem (Mod.cs): the line seat (Board) is the custody core's structural write and lands in the
 // phase of the arrival intercept. Main thread, EntityManager, one pass per PassFrames simulation frames, at most ONE structural write
 // per pass (a clock-out or a take). The pass cost is measured; passes over PassBudgetMs are counted ([sweep] line, `patrol read`).
@@ -1695,6 +1697,7 @@ namespace SkiResortMod.Systems
             FlushHeld(area, " (held for the day's [call] line, which never came)");   // r71: never lost, never after the [sweep] line
             int swept = 0, unswept = 0, closed = 0, patrollers = 0, doneSwept = 0, doneNone = 0, noneReleased = 0, noneOut = 0, lost = 0;
             int stoodDown = 0, standbyTook = 0, otherLift = 0;   // r64
+            int calledIn = 0;   // r70: every pick sent from home, standbys and stood-down ones included (they all came in): the hub's sweep tooltip
             foreach (TrailDay t in m_Trails.Values)
             {
                 if (t.Sign != area.Sign)
@@ -1710,6 +1713,8 @@ namespace SkiResortMod.Systems
             {
                 if (p.Sign != area.Sign)
                     continue;
+                if (p.CalledIn)
+                    calledIn++;
                 if (p.Stage == Stage.StoodDown)
                 {
                     stoodDown++;   // r64: called in but not needed; not a patroller of the sweep
@@ -1738,7 +1743,7 @@ namespace SkiResortMod.Systems
                     lost++;
             }
             Mod.Log.Info($"Patrol [sweep] area {Name(area.Sign)}: {swept} of {swept + unswept} open trails swept ({closed} closed since the call, " +
-                         $"not swept) by {patrollers} patrollers ({doneSwept} swept a trail, {doneNone} done with none swept{(doneNone > 0 ? $" ({noneReleased} released, {noneOut} still out at the end{(doneNone - noneReleased - noneOut > 0 ? $", {doneNone - noneReleased - noneOut} other" : "")})" : "")}, {lost} never reached the lift){(area.Standbys > 0 || stoodDown > 0 || area.Swaps > 0 ? $"; standby: {standbyTook} of {area.Standbys} took a lift, {otherLift} patroller(s) took another lift at their target, {stoodDown} stood down (not needed), {area.Swaps} pick(s) from home swapped for on-duty staff at their send" : "")}; sweep from " +
+                         $"not swept) by {patrollers} patrollers, {calledIn} called in from home ({doneSwept} swept a trail, {doneNone} done with none swept{(doneNone > 0 ? $" ({noneReleased} released, {noneOut} still out at the end{(doneNone - noneReleased - noneOut > 0 ? $", {doneNone - noneReleased - noneOut} other" : "")})" : "")}, {lost} never reached the lift){(area.Standbys > 0 || stoodDown > 0 || area.Swaps > 0 ? $"; standby: {standbyTook} of {area.Standbys} took a lift, {otherLift} patroller(s) took another lift at their target, {stoodDown} stood down (not needed), {area.Swaps} pick(s) from home swapped for on-duty staff at their send" : "")}; sweep from " +
                          $"{ClockOf(now, area.SweepStart)}, over at {ClockOf(now, now)}" +
                          (area.SweepStart != 0 && !SkiLiftDayRules.AtOrAfter(now, area.SweepStart) ? " (before the sweep start: nobody rode up)" : "") +
                          $"; {(allHome ? "every patroller home" : "some still out at the end (plain riders from then)")}, " +
@@ -1746,7 +1751,7 @@ namespace SkiResortMod.Systems
                          $"; pass cost max {m_CostMaxMs:0.###} ms, " +
                          $"{m_OverBudget} of {m_Passes} passes over {PassBudgetMs:0.#} ms, call slice max {m_CallMaxMs:0.###} ms at frame {now}");
             // r57 (r56 night A: 5 of 6 swept, one patroller still out at the hard end, no chirp): the chirp follows the final count
-            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept);
+            SkiResortDaySystem.Current?.NotePatrolSweep(area.Sign, swept, swept + unswept, calledIn);
         }
 
         /// <summary>(r57) The chirp the final count asks for (SkiChirpRules.SweepFlag): the [sweep] line names it, so the chirp lines that

@@ -214,6 +214,7 @@ namespace SkiResortMod.Systems
         // T168: the lift build queue takes the tool (the station placer), which closes this tool. A run of the queue started from here keeps
         // the region's corners for that close, and the next open (the queue's return, or the player's) gets them back: the player goes on with
         // Trees or Build lifts on the same region. The Undo of the run build still ends with the close (DECISIONS 418: per tool session).
+        // The Undo trees batch stays with the kept region (T151): the reopen drops the trees the lift corridor felled.
         private bool m_KeepRegionOnClose;
         private float2[] m_KeptCorners;
 
@@ -227,7 +228,11 @@ namespace SkiResortMod.Systems
         internal void DropKeptRegion(string why)
         {
             if (m_KeptCorners != null)
-                Mod.Log.Info($"QuickRuns [region]: the kept region of {m_KeptCorners.Length} corner(s) is dropped ({why})");
+            {
+                Mod.Log.Info($"QuickRuns [region]: the kept region of {m_KeptCorners.Length} corner(s) and {m_TreeBatch.Count} undoable tree(s) " +
+                             $"are dropped ({why}): the undo ends with the tool session");
+                ClearTreeBatch(null);   // T151: the batch was kept only for the reopen with this region
+            }
             m_KeptCorners = null;
         }
 
@@ -242,8 +247,10 @@ namespace SkiResortMod.Systems
                 m_Edit.Add(p);
             m_RegionClosed = true;
             UpdateReadout();
+            int felled = PruneKeptTreeBatch();   // T151: the lift corridor may have felled some planted trees
             Bump();
-            return $"; the region of {corners.Length} corner(s) kept over the lift build is back ({ReadoutText()})";
+            return $"; the region of {corners.Length} corner(s) kept over the lift build is back ({ReadoutText()}), {m_TreeBatch.Count} tree(s) " +
+                   $"still undoable ({felled} gone since the close)";
         }
 
         protected override void OnStopRunning()
@@ -251,7 +258,7 @@ namespace SkiResortMod.Systems
             try
             {
                 Mod.Log.Info($"QuickRuns [tool]: closed in phase {m_Phase} with {m_Edit.Count} corner(s), {m_Batch.Count} run(s) and " +
-                             $"{m_TreeBatch.Count} tree(s) undoable — the undo lists end with the session");
+                             $"{m_TreeBatch.Count} tree(s) undoable — the undo lists end with the session (the tree list stays when the region is kept, T151)");
                 if (m_TrailBuild && (m_Phase == ToolPhase.Emitted || m_Phase == ToolPhase.Retry))
                     Mod.Log.Info($"QuickRuns [build]: closed mid-build — {m_BuildDone} of {m_BuildTotal} trail(s) built before stay as ordinary " +
                                  $"trails (the {(m_Phase == ToolPhase.Emitted ? m_EmitIdx.Count : 0)} of the chunk in flight are built by TrailSystem this frame and stay too); the rest is not built");
@@ -274,13 +281,18 @@ namespace SkiResortMod.Systems
                 }
                 // Tree Temps: the incoming default tool's first frame clears them (the glade tool's OnStopRunning note,
                 // DefaultToolSystem.cs:973-980). Never hand-delete thinning Temps.
-                ClearBatch(null);
-                ClearTreeBatch(null);
                 bool keep = m_KeepRegionOnClose && m_Edit.Count >= 3 && LiftBuild() != null && LiftBuild().QueueRunning;
                 m_KeepRegionOnClose = false;
+                ClearBatch(null);
+                // T151: the planner's close for its own lift build keeps the Undo trees batch with the region (the reopen goes on with both)
+                if (QuickRunsRules.KeepTreeBatchOnClose(keep))
+                    KeepTreeBatchOverClose();
+                else
+                    ClearTreeBatch(null);
                 m_KeptCorners = keep ? CornerArray() : null;
                 if (keep)
-                    Mod.Log.Info($"QuickRuns [region]: {m_KeptCorners.Length} corner(s) kept over the lift build (the planner opens again with them)");
+                    Mod.Log.Info($"QuickRuns [region]: {m_KeptCorners.Length} corner(s) and {m_TreeBatch.Count} undoable tree(s) kept over the lift " +
+                                 "build (the planner opens again with them)");
                 ResetAll("stopped");
                 if (!m_DefinitionQuery.IsEmptyIgnoreFilter)
                     EntityManager.DestroyEntity(m_DefinitionQuery);

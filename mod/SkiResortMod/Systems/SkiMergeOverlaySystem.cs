@@ -11,7 +11,8 @@
 // - the mode arms,
 // - the slopeside geometry moved,
 // - the building count changed (polled every CountPollFrames),
-// - an unmerge happened (MergeRules.OverlayRebuild).
+// - an unmerge happened (MergeRules.OverlayRebuild),
+// - a building moved (609: a Transform changed-version query, chunk versions only, at most every MergeRules.MoveRebuildFrames).
 // Drawing reads the cached corners only. One `Merge [cost] overlay` line per build.
 // It disarms on the hub button, Escape, a right click in the world, a merge or tier change, a load, and when the city has no Welcome Sign
 // (MergeRules.NextArmed). The right click is a click (MergeRules.RightClickDisarms): a right drag turns the camera and keeps the overlay.
@@ -60,6 +61,7 @@ namespace SkiResortMod.Systems
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OverlayRenderSystem m_Overlay;
         private EntityQuery m_BuildingQuery;
+        private EntityQuery m_MovedQuery;     // 609: m_BuildingQuery's components, Transform changed since this system's last update
         private readonly List<Candidate> m_Candidates = new List<Candidate>(64);
 
         private bool m_Game, m_Disabled, m_ErrorLogged;
@@ -68,6 +70,9 @@ namespace SkiResortMod.Systems
         private bool m_MergedPending, m_RebuildPending, m_LoadPending;
         private int m_BuiltGeometry = int.MinValue, m_BuiltCount = -1, m_Count = -1;
         private int m_PollTicks;
+        private bool m_MovePending;           // 609: a Transform write was seen since the last build
+        private int m_FramesSinceBuild;
+        private string m_RebuildWhy;
         private bool m_RightDown;             // a right press over the world while armed, not released yet
         private UnityEngine.Vector2 m_RightDownAt;
 
@@ -89,6 +94,14 @@ namespace SkiResortMod.Systems
                 All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Owner>() },
             });
+            // 609: the same components with a changed-version filter on Transform. IsEmpty compares chunk versions with this system's last
+            // update, no entity scan (the vanilla idiom: TerrainMaterialSystem.cs:1767-1768, 1.7.0f1)
+            m_MovedQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
+                None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Owner>() },
+            });
+            m_MovedQuery.SetChangedVersionFilter(ComponentType.ReadOnly<Game.Objects.Transform>());
             Mod.Log.Info($"{nameof(SkiMergeOverlaySystem)} created");
         }
 
@@ -99,7 +112,8 @@ namespace SkiResortMod.Systems
             m_Disabled = m_ErrorLogged = false;
             m_LoadPending = true;   // MergeRules.NextArmed: a load always disarms
             m_Request = -1;
-            m_MergedPending = m_RebuildPending = false;
+            m_MergedPending = m_RebuildPending = m_MovePending = false;
+            m_RebuildWhy = null;
             ClearList();
         }
 
@@ -112,7 +126,11 @@ namespace SkiResortMod.Systems
         internal void OnMerged() => m_MergedPending = true;
 
         /// <summary>SkiMergeSystem after an unmerge: the building may be a candidate again.</summary>
-        internal void RequestRebuild() => m_RebuildPending = true;
+        internal void RequestRebuild()
+        {
+            m_RebuildPending = true;
+            m_RebuildWhy = "unmerged";
+        }
 
         protected override void OnUpdate()
         {
@@ -142,8 +160,17 @@ namespace SkiResortMod.Systems
                     m_PollTicks = CountPollFrames;
                     m_Count = m_BuildingQuery.CalculateEntityCount();
                 }
+                // 609: a moved building gets its new outline (only while armed: arming builds the list anyway)
+                if (was && !m_MovePending && !m_MovedQuery.IsEmpty)
+                    m_MovePending = true;
+                m_FramesSinceBuild++;
+                if (!m_RebuildPending && MergeRules.MoveRebuildDue(m_MovePending, m_FramesSinceBuild))
+                {
+                    m_RebuildPending = true;
+                    m_RebuildWhy = "moved";
+                }
                 if (MergeRules.OverlayRebuild(m_Armed, !was, m_Attractiveness.SlopesideRevision, m_BuiltGeometry, m_Count, m_BuiltCount, m_RebuildPending))
-                    Build(!was ? "armed" : m_RebuildPending ? "unmerged" : m_Attractiveness.SlopesideRevision != m_BuiltGeometry ? "areas changed" : "buildings changed");
+                    Build(!was ? "armed" : m_RebuildPending ? m_RebuildWhy ?? "requested" : m_Attractiveness.SlopesideRevision != m_BuiltGeometry ? "areas changed" : "buildings changed");
                 Draw();
             }
             catch (Exception e)
@@ -217,7 +244,9 @@ namespace SkiResortMod.Systems
         private void Build(string reason)
         {
             var sw = Stopwatch.StartNew();
-            m_RebuildPending = false;
+            m_RebuildPending = m_MovePending = false;
+            m_RebuildWhy = null;
+            m_FramesSinceBuild = 0;
             m_BuiltGeometry = m_Attractiveness.SlopesideRevision;
             m_BuiltCount = m_Count;
             m_Candidates.Clear();

@@ -109,9 +109,16 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
   - when the slopeside revision moves
   - when the building count changes (polled every 60 frames)
   - after an unmerge (`MergeRules.OverlayRebuild`)
+  - after a move (609, r70): `m_MovedQuery` has the list query's components and a changed-version filter on Transform. While armed, each
+    frame asks `IsEmpty`. It compares chunk versions with this system's last update and scans no entity. This is the vanilla idiom
+    (TerrainMaterialSystem.cs:1767-1768, 1.7.0f1). A hit makes the move pending. `MergeRules.MoveRebuildDue` rebuilds once
+    `MoveRebuildFrames` (30) have passed since the last build. So a drag rebuilds twice a second at most. Log reason "moved".
+    Known cost: a filtered IsEmpty completes the jobs that write Transform (SyncFilterTypes), as vanilla's filtered query does.
+    A system could take Transform read-write on building chunks with no real move. That shows as a "moved" build every 30 frames
+    while the overlay is armed and nothing moves (unverified: none seen).
 
   A frame only draws the cached corners. The system writes one `Merge [cost] overlay (reason)` line per build (ms, scanned, near, green,
-  gray). The line is a WARN over 20 ms. A building moved without a count change keeps its old outline until the next build.
+  gray). The line is a WARN over 20 ms.
 - Disarms (`MergeRules.NextArmed`) happen on these events:
   - the chip again
   - Escape, read from the keyboard (the default tool's cancel action is the right mouse button, DefaultToolSystem.cs:741). A gamepad's B
@@ -121,12 +128,15 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
   - a city with no Welcome Sign
 
   Each logs `Merge [overlay] armed` / `disarmed (reason)`.
-- A click is vanilla selection. The merge card follows the selection as before. Tests: BuildingBatch MO1-MO15.
+- A click is vanilla selection. The merge card follows the selection as before. Tests: BuildingBatch MO1-MO19 (MO18-MO19: the move rebuild, 609).
 
 ## Hub (contract 35)
 The hub has these items: `mergeCard` (always observed, like `busCard`), the triggers `mergeBuilding (entity, tier)` /
 `unmergeBuilding (entity)`, and `mergedLodges` for the Overview's "Merged buildings" fold. The card shows for a merged building, or one
 that could be merged, while the city has a sign. A lot too small is included, to say why. Contract 37: `near` (NearAnySlopeside on the building's
-position) gives an unmerged building's status line. The line reads "Near the runs and lifts" or "Too far from the runs and lifts to count". Merging a
-far building is still allowed. It counts once a run or station comes within reach. A visible note says what merging does. The title's
+position) gives an unmerged building's status line. The line reads "Near the runs and lifts" or "Too far from the runs and lifts to count". Contract
+39 (`hubRules.mergeGate`) turned the card's Merge off for a far building. 617 (r70): `MergeCore` refuses it too. So a trigger that skips the
+card (bridge, dev) cannot bill a merge that never counts. The rule is `MergeRules.FirstMergeTooFar` over `NearAnySlopeside` (the overlay's and
+the card's test, reused). It applies only when some area has geometry, and only to a first merge. A tier change stays open, like the card.
+Log: `Merge [refused] ... Refused (too far: more than N m from every trail and lift station)`. BuildingBatch MO20-MO22. A visible note says what merging does. The title's
 tooltip gives the fee rule.

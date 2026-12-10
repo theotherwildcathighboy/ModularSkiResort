@@ -1530,6 +1530,8 @@ export const HUB_FMT = {
   todayEventRoadClear: ["SkiResort.Hub.TODAY_EVENT[RoadClear]", "Avalanche debris cleared from {NAME}"],
   todayEventRoadClearMore: ["SkiResort.Hub.TODAY_EVENT[RoadClearMore]", "Avalanche debris cleared from {N} roads"],
   todayEventSweep: ["SkiResort.Hub.TODAY_EVENT[Sweep]", "Evening sweep: {N} of {TOTAL} trails swept"],
+  /* r70 (contract 97): the sweep line's tooltip, the patrol staff called in from home for it (SkiDayEvent.extra; 0 shows nothing) */
+  todaySweepCalledIn: ["SkiResort.Hub.TODAY_FMT[SweepCalledIn]", "Patrollers called in from home tonight: {N}"],
 } as const;
 
 /* STATUS_WORD by hubRules.statusWord. */

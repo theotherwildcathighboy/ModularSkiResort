@@ -344,6 +344,8 @@ namespace SkiResortMod.Systems
                 writer.Write(ev.Count);
                 writer.PropertyName("total");   // contract 92 (r23/hub): the second number M (PatrolSweep: open trails), 0 for the other kinds
                 writer.Write(ev.Total);
+                writer.PropertyName("extra");   // contract 97 (r70): the third number (PatrolSweep: patrol staff called in from home), 0 for the other kinds
+                writer.Write(ev.Extra);
                 writer.PropertyName("subject");
                 UnityWriters.Write(writer, subject);
                 writer.PropertyName("name");

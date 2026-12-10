@@ -2,14 +2,45 @@
 
 Citations: `tools/decompile/1.6.2f1/`. Research and rejected options: docs/research/ski-bus-visual-2026-10-31.md.
 
-Each working depot (`SkiBusRules.IsBilled`, plus a `DepotView.CoachLodge`) gets one `Bus01` with `PublicTransportFlags.DummyTraffic`. The bus
+Each working depot (`SkiBusRules.IsBilled`, plus a far end, below) gets one `Bus01` with `PublicTransportFlags.DummyTraffic`. The bus
 has real lanes, lights and road wear. It has no passengers, line, depot trip or city bill. The bus is a visual only. Guests, tickets and the
 bill never read it.
 
 ## The end of the line
 
-`DepotView.CoachLodge` is the nearest passing hill lodge with `Building.m_RoadEdge`. `HillLodge`, which the bill measures to, may be a
-Mountain Hut or Swanky Summit Lodge with no road. If no such lodge exists, the depot has no coach. The depot still works.
+T153 (r70): `SkiBusRules.CoachEnd` picks the far end. It starts from the depot's `DepotView.HillLodge`, the lodge that the guests and
+the bill use.
+
+1. The hill lodge has `Building.m_RoadEdge`: the hill lodge is the end.
+2. Else the end is the public road edge whose middle is nearest the hill lodge, within `CoachRoadRadiusM` (400 m straight xz). The log
+   calls it "road near <lodge>".
+3. Else (no road within 400 m) the rule before T153 applies: `DepotView.CoachLodge`, the nearest passing hill lodge with a road, even km away.
+4. Else the depot has no coach. The depot still works.
+
+The road search (`SkiCoachSystem.NearestRoadEdge`):
+
+- It reads the net search tree (`Game.Net.SearchSystem`) after its writers complete. This is the SkiHazardSystem.Roads idiom.
+- It keeps an edge with `Road` and no `Owner` (not a building's own net). The edge is not Temp, not Deleted and not a tunnel
+  (`Game.Net.Elevation` below 0 at both ends).
+- The edge needs a car lane that the coach can take. `CarLaneData.m_RoadTypes` has Car. `m_MaxSize` is at least the bus's
+  `CarData.m_SizeClass` (the bus line check, RouteToolSystem.cs:408, 1.7.0f1). The lane is not `Forbidden` and not `Highway`.
+- The depot's own road edge is left out. So a hill lodge beside the depot never makes a coach that turns at its own door.
+- The edge entity is the target. The pathfinder takes every sublane of the edge at curve position 0.5 (PathfindTargetSeeker.cs:954-974
+  `AddSubLaneTargets`). `FindTargets` gets there through the edge's `SubLane` buffer (:438-449, 1.7.0f1). So the coach stops at the
+  middle of the edge, and the distance is measured to that middle.
+- The turnaround there is the same as at a lodge: the job turns the target on `EndOfPath`.
+
+Cache and log:
+
+- The choice is cached per depot (`m_EndOf`). A new search runs when the hill lodge, its road or the fallback lodge changes. It also runs when
+  the road edge is gone, and every `RoadEndRefreshFrames` (16384), for a nearer new road.
+- A changed end writes one `Coach [end]` line. Each `Coach [spawn]` line names the end too. The forms:
+  "lodge L (the hill lodge, it has a road)". "road E near lodge L, N m from it". "lodge L2 (the hill lodge L has no road ...)".
+  "none (...)".
+- A coach can restart after a missed turnaround. It starts from its last target only when that target is a lodge. An edge has no
+  Transform for the spawn, so a road end restarts at the depot.
+- The coach stays visual. Guests and the bill never read the end.
+- ResortBatch "bus coach end" proves `CoachEnd`. The edge search is main-thread code. A bridge pass must check it in game (unverified).
 
 ## The turnaround (anchor and interval are load-bearing)
 

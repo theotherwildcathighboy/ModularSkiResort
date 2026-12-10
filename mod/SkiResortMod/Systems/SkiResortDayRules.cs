@@ -63,6 +63,9 @@ namespace SkiResortMod.Systems
         public int Count;
         /// <summary>r23/hub (contract 92): the event's second number M (PatrolSweep: the open trails). 0 for the other kinds.</summary>
         public int Total;
+        /// <summary>r70 (contract 97): the event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for
+        /// the other kinds. Memory only, like the whole ledger.</summary>
+        public int Extra;
     }
 
     /// <summary>One lift's day (per base station).</summary>
@@ -219,9 +222,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Newest first; the ring keeps EventsMax and counts the rest.</summary>
-        public void AddEvent(SkiDayEventKind kind, int minute, long subject, int count = 0, int total = 0)
+        public void AddEvent(SkiDayEventKind kind, int minute, long subject, int count = 0, int total = 0, int extra = 0)
         {
-            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject, Count = count, Total = total });
+            Events.Insert(0, new SkiDayEvent { Kind = kind, Minute = minute, Subject = subject, Count = count, Total = total, Extra = extra });
             if (Events.Count > SkiResortDayRules.EventsMax)
             {
                 Events.RemoveAt(Events.Count - 1);
