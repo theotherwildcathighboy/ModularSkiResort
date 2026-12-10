@@ -115,6 +115,7 @@ namespace SkiResortMod.Systems
             public bool Standby;                   // called in on top of the roster (PatrolSweepRules.StandbyCount)
             public Entity InsteadOf;               // an on-duty pick sent instead of this pick from home (Entity.Null: none)
             public Entity PlannedBase;             // the lift it was sent for, when it took another at its target (Entity.Null: its own)
+            public string Trace = "";              // r67: the trail handouts and ends it saw (the [patroller] line names them)
         }
 
         private struct Send
@@ -857,7 +858,7 @@ namespace SkiResortMod.Systems
                 ? math.distance(ct.m_Position.xz, tt.m_Position.xz) : float.NaN;
             area.Swaps++;
             Mod.Log.Info($"Patrol [late roster] area {Name(area.Sign)} lift {Name(s.Base)}: citizen {Name(best)} on duty now goes instead of " +
-                         $"citizen {Name(fromHome)} {(s.Standby ? "(standby) " : "")}from home (stays home), the carrier {s.HomeM:F0} m from the target, " +
+                         $"citizen {Name(fromHome)} {(s.Standby ? "(standby) " : "")}from home (not sent now; it stays free for a replacement), the carrier {s.HomeM:F0} m from the target, " +
                          $"sent {ClockOf(now, now)}, in line by {ClockOf(now, s.LastBoard)} at the latest" +
                          (double.IsNaN(s.ShiftEndH) ? "" : $", its shift ends {HourText(s.ShiftEndH)}"));
             return true;
@@ -1199,7 +1200,7 @@ namespace SkiResortMod.Systems
             bool took = false;   // one take (a structural seat) per pass
             foreach (Patroller p in m_Scratch)
             {
-                if (p.Stage == Stage.Done || p.Stage == Stage.Lost)
+                if (p.Stage == Stage.Done || p.Stage == Stage.Lost || p.Stage == Stage.StoodDown)   // r67: StoodDown is final too (no body: it was logged twice, "creature gone")
                     continue;
                 if (p.Stage == Stage.Called)
                 {
@@ -1366,6 +1367,7 @@ namespace SkiResortMod.Systems
         {
             if (p.Trail != Entity.Null && m_Trails.TryGetValue(p.Trail, out TrailDay t) && t.State == PatrolTrailState.Claimed)
             {
+                Trace(p, $"left custody ({why}) with trail {Name(p.Trail)} claimed, not swept: back to the pool");   // r67
                 t.State = PatrolTrailState.Unswept;   // it never reached the trail's end: back to the pool
                 t.By = Entity.Null;
             }
@@ -1483,7 +1485,7 @@ namespace SkiResortMod.Systems
                          $" {Name(p.Target)}{(p.CalledIn ? (p.CarAsked ? ", car asked" : ", no car asked") : "")}; called {Clock(p.SentAt)}, left " +
                          $"{Clock(p.LeftAt)}, mode {PatrolSweepRules.ModeText(p.Modes)}, at the target {Clock(p.TakenAt)}; move to the line " +
                          $"{p.WalkM:F0} m ({(float.IsNaN(p.WalkM) ? 0.0 : PatrolSweepRules.MoveHours(p.WalkM)):0.0} h); readyAt {Clock(p.ReadyAt)}, boardAt {Clock(p.BoardAt)}, boardEnd {Clock(p.BoardEnd)}, last boarding " +
-                         $"{Clock(p.LastBoard)}; {TripText(p, now)}{p.Stage}, swept {p.Swept}: {p.Why}");
+                         $"{Clock(p.LastBoard)}; {TripText(p, now)}{p.Stage}, swept {p.Swept}: {p.Why}{(p.Trace.Length > 0 ? $"; trails: {p.Trace}" : "")}");
         }
 
         /// <summary>(r57) The [patroller] line's trip part: the call to the target (h) against the allowance it was sent with, an on-duty
@@ -1612,14 +1614,31 @@ namespace SkiResortMod.Systems
                 m_IdScratch.Add(runs[i].Index);
             }
             if (p.Swept >= PatrolSweepRules.MaxTrailsPerPatroller)
+            {
+                Trace(p, $"top {Name(top)}: share used up");
                 return -1;
+            }
             int pick = PatrolSweepRules.NextTrail(bands, lengths, m_IdScratch, m_StateScratch);
             if (pick < 0)
+            {
+                int free = 0, claimed = 0, swept = 0;
+                for (int i = 0; i < m_StateScratch.Count; i++)
+                {
+                    if (m_StateScratch[i] == PatrolTrailState.Claimed)
+                        claimed++;
+                    else if (m_StateScratch[i] == PatrolTrailState.Swept)
+                        swept++;
+                    else
+                        free++;
+                }
+                Trace(p, $"top {Name(top)}: no trail given, plain descent ({runs.Count} open: {swept} swept, {claimed} claimed, {free} other)");
                 return -1;
+            }
             TrailDay chosen = m_Trails[runs[pick]];
             chosen.State = PatrolTrailState.Claimed;
             chosen.By = p.Citizen;
             p.Trail = runs[pick];
+            Trace(p, $"top {Name(top)}: given trail {Name(runs[pick])} ({runs.Count} open)");
             return pick;
         }
 
@@ -1633,7 +1652,15 @@ namespace SkiResortMod.Systems
                 t.State = PatrolTrailState.Unswept;
                 t.By = Entity.Null;
             }
+            Trace(p, $"the carrier did not take trail {Name(p.Trail)}");
             p.Trail = Entity.Null;
+        }
+
+        /// <summary>(r67) One handout or end note on the patroller, kept short for its [patroller] line.</summary>
+        private static void Trace(Patroller p, string note)
+        {
+            if (p.Trace.Length < 400)
+                p.Trace += (p.Trace.Length > 0 ? " | " : "") + note;
         }
 
         /// <summary>Near a run's end: a patroller's claimed trail is swept now. True = another lap at <paramref name="bottom"/>
@@ -1644,8 +1671,11 @@ namespace SkiResortMod.Systems
             if (!m_ByCreature.TryGetValue(creature, out Patroller p) || p.Stage != Stage.Taken)
                 return false;
             uint now = m_Simulation.frameIndex;
+            if (p.Trail != Entity.Null && run != p.Trail)
+                Trace(p, $"trail end on run {Name(run)}, not its claimed trail {Name(p.Trail)}");
             if (run != Entity.Null && run == p.Trail && m_Trails.TryGetValue(run, out TrailDay t) && t.State == PatrolTrailState.Claimed)
             {
+                Trace(p, $"swept {Name(run)} at {ClockOf(now, now)}");
                 t.State = PatrolTrailState.Swept;
                 t.SweptAt = now;
                 t.By = p.Citizen;
