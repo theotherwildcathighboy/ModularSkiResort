@@ -27,6 +27,9 @@
 // candidates come from a Burst job over the static search tree (RouteCandidatesJob: buildings and tall node-owned objects only, the
 // trees and props never reach managed code), in the tree's order as before. The plan keeps its leg verdicts (BootWalkRules.LegMemo), so a
 // plan cut by the step's time goes on in the next step. The cost line splits the route time: collect, waits, plan, steps.
+// r83: a later unit of a step (the roads after the obstacles, the plan after the roads) starts only when its last measured cost still
+// fits before the step's end (BootWalkRules.UnitFits, StageTicks), the plan's cost being its setup (the water wait), its replay over the
+// kept verdicts and the build's longest leg. Only the frame's first unit runs whatever it costs (the build always moves on).
 // Main thread, except the MoveJob branch and RouteCandidatesJob (run on the main thread).
 
 using System;
@@ -112,6 +115,8 @@ namespace SkiResortMod.Systems
         private int m_PendingBoxes, m_PendingCircles, m_PendingRoads, m_PendingCrossings, m_PendingRev, m_PendingSteps;
         private uint m_PendingFrom;
         private double m_RouteFrameMs;
+        // r83: the last measured cost of each stage's unit (Stopwatch ticks): a later unit of a step starts only when it fits (UnitFits)
+        private long m_CollectTicks, m_RoadsTicks, m_PlanSetupTicks;
         private int m_WalkRouteSteps, m_WalkRouteStepsMax;
         private long m_WalkRouteLegs, m_WalkRouteLegHits;
         private ComponentLookup<Deleted> m_RouteDeleted;
@@ -283,7 +288,8 @@ namespace SkiResortMod.Systems
         /// to its end, the load's walker adoption). Stages: Collect (the door, the corral point, the obstacles: BeginBuild and
         /// CollectRouteObstacles), Roads (CollectRouteRoads), Plan (PlanStep: the planner with the build's LegMemo; a plan that ran out of
         /// the step's time is thrown away and planned again in the next step with every leg verdict kept: BootWalkRules.LegMemo). A step
-        /// always does one unit of work. True when the build ended (FinishRoute put the route in m_BootRoutes); false while under way, when
+        /// always does one unit of work. r83: a later unit starts only when its last measured cost still fits before the step's end
+        /// (BootWalkRules.UnitFits), and a leg only when the build's longest leg still fits (LegMemo). True when the build ended (FinishRoute put the route in m_BootRoutes); false while under way, when
         /// the frame's budget is spent, or when the lodge or the base is gone (the build is dropped).</summary>
         private bool StepRoute(bool all)
         {
@@ -299,6 +305,9 @@ namespace SkiResortMod.Systems
                 return false;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             long end = all ? 0L : t0 + (long)((BootWalkRules.RouteStepMs - m_RouteFrameMs) * System.Diagnostics.Stopwatch.Frequency / 1000.0);
+            // r83: only the frame's first unit runs whatever it costs (the build moves on); a later one only when it fits
+            if (!all && m_RouteFrameMs > 0.0 && !BootWalkRules.UnitFits(t0, StageTicks(), end))
+                return false;
             m_PendingSteps++;
             m_WalkRouteSteps++;
             SkiWaitProbe.RouteSteps++;
@@ -319,6 +328,7 @@ namespace SkiResortMod.Systems
                         CollectRouteObstacles(m_PendingRoute.Door, m_PendingRoute.Approach, out m_PendingBoxes, out m_PendingCircles);
                         m_PendingStage = RouteStage.Roads;
                         SkiWaitProbe.RouteCollectMs += SkiWaitProbe.Ms(s0);
+                        m_CollectTicks = System.Diagnostics.Stopwatch.GetTimestamp() - s0;
                     }
                     else if (m_PendingStage == RouteStage.Roads)
                     {
@@ -327,6 +337,7 @@ namespace SkiResortMod.Systems
                         m_PendingRoute.Crosswalks = m_PendingCrossings;
                         m_PendingStage = RouteStage.Plan;
                         SkiWaitProbe.RouteCollectMs += SkiWaitProbe.Ms(s0);
+                        m_RoadsTicks = System.Diagnostics.Stopwatch.GetTimestamp() - s0;
                     }
                     else
                     {
@@ -334,7 +345,8 @@ namespace SkiResortMod.Systems
                         SkiWaitProbe.RoutePlanMs += SkiWaitProbe.Ms(s0);
                         break;
                     }
-                    if (!all && System.Diagnostics.Stopwatch.GetTimestamp() >= end)
+                    // r83: the next unit only when its last measured cost still fits (StageTicks)
+                    if (!all && !BootWalkRules.UnitFits(System.Diagnostics.Stopwatch.GetTimestamp(), StageTicks(), end))
                         break;
                 }
             }
@@ -349,6 +361,12 @@ namespace SkiResortMod.Systems
                 FinishRoute();
             return done;
         }
+
+        /// <summary>r83: the last measured cost of the pending stage's next unit (Stopwatch ticks): the obstacles, the roads, or a plan step
+        /// (its setup with the water wait, the replay over the kept verdicts to its first new leg, and the build's longest leg).</summary>
+        private long StageTicks() =>
+            m_PendingStage == RouteStage.Roads ? m_RoadsTicks :
+            m_PendingStage == RouteStage.Plan ? m_PlanSetupTicks + m_RouteMemo.ReplayTicks + m_RouteMemo.LongestLegTicks : m_CollectTicks;
 
         /// <summary>r81: the build ended: its route goes into the pair's kept route (copied: a stale route served meanwhile stays whole until
         /// now), with the lift list and the frame of the build's start; the counters and the refusal line as before.</summary>
@@ -512,6 +530,7 @@ namespace SkiResortMod.Systems
                 return WalkBlock.None;
             }
             Func<float2, float2, bool> blocked = (a, b) => LegTerrain(a, b) != WalkBlock.None;
+            m_PlanSetupTicks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;   // r83: the water wait and the setup, before the first leg
             m_RouteMemo.BeginStep(-1, end);
             WalkRoute kind = BootWalkRules.PlanRoute(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, m_RouteRoads, nRoads, m_RouteCrossings,
                 nCrossings, blocked, r.Pts, out int count, out float length, m_RouteMemo);

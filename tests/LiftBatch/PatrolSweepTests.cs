@@ -1838,8 +1838,8 @@ namespace LiftBatch
                   "r57: the roster before the day shift's end, the allowance from the city's own trips (guests and patrol)");
             Check(sendSrc != null && sendSrc.Contains("if (s.Citizen == Entity.Null && !PickReplacement(area, ref s, now))") &&
                   sendSrc.IndexOf("PickReplacement(", StringComparison.Ordinal) < sendSrc.IndexOf("Availability(s.Citizen", StringComparison.Ordinal) &&
-                  Regex.Matches(s, @"RequestReplacement\(p, ").Count == 4, "PS-SRC",
-                  "r57: a replacement is picked in the send and read again like any pick; asked for a dropped / stuck or a clearly late pick (r79: or a path with no car, r81: or not in its car on its way)");
+                  Regex.Matches(s, @"RequestReplacement\(p, ").Count == 5, "PS-SRC",
+                  "r57: a replacement is picked in the send and read again like any pick; asked for a dropped / stuck or a clearly late pick (r79: or a path with no car, r81: or not in its car on its way, r83: or a driver late)");
             Check(Regex.Matches(s, @"NotePatrolSweep\(").Count == 1 && s.Contains("NotePatrolSweep(area.Sign, swept, swept + unswept, calledIn,"), "PS-SRC",
                   "r57: the sweep notes its chirp once, from the final count");
             string daySys = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiResortDaySystem.cs");

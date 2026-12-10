@@ -189,6 +189,9 @@ namespace LiftBatch
             PatrolR71Tests.Run(Check);   // r71: the trail handout, the caller's own trip, the call line first
             PatrolR75Tests.Run(Check);   // r75: a caller's car counts only when parked near its home
             PatrolR79Tests.Run(Check);   // r79: closed since the call (snow, hill), no chirp after a hill closing, the caller's own path
+            PatrolR83Tests.Run(Check);   // r83: the call for the walk, the car at the send, the driver check, night 2, the route step stop
+            foreach (string line in PatrolR83Tests.Report)
+                Console.WriteLine("PATROL " + line);
             foreach (string line in PatrolR71Tests.Report)
                 Console.WriteLine("PATROL " + line);
             ResidentFactsTests.Run(Check);

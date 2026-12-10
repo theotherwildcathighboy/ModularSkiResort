@@ -38,7 +38,7 @@ namespace LiftBatch
             s_Check = null;
         }
 
-        private sealed class Town
+        internal sealed class Town
         {
             public float2 Start, End;
             public WalkBox[] Boxes = new WalkBox[64];
@@ -84,7 +84,7 @@ namespace LiftBatch
             t.NR += BootWalkRules.RoadPieces(line, 2, half, curb, 0f, 0f, t.Roads, t.NR);
         }
 
-        private static Town RandomTown(ref Unity.Mathematics.Random rnd)
+        internal static Town RandomTown(ref Unity.Mathematics.Random rnd)
         {
             var t = new Town();
             float len = rnd.NextFloat(40f, 320f);
@@ -121,7 +121,7 @@ namespace LiftBatch
             return t;
         }
 
-        private static WalkRoute Plan(Town t, LegMemo memo, float2[] pts, out int n, out float l) =>
+        internal static WalkRoute Plan(Town t, LegMemo memo, float2[] pts, out int n, out float l) =>
             BootWalkRules.PlanRoute(t.Start, t.End, t.Boxes, t.NB, t.Circles, t.NC, t.Roads, t.NR, t.Crossings, t.NX, t.Blocked, pts, out n, out l, memo);
 
         /// <summary>The budgeted build as the game runs it: plan steps of <paramref name="legs"/> leg tests until one ends in budget.</summary>
@@ -143,7 +143,7 @@ namespace LiftBatch
             return WalkRoute.NoDoor;
         }
 
-        private static bool Same(WalkRoute ka, int na, float la, float2[] pa, WalkRoute kb, int nb, float lb, float2[] pb)
+        internal static bool Same(WalkRoute ka, int na, float la, float2[] pa, WalkRoute kb, int nb, float lb, float2[] pb)
         {
             if (ka != kb || na != nb || math.asint(la) != math.asint(lb))
                 return false;
@@ -199,7 +199,7 @@ namespace LiftBatch
 
         /// <summary>The r80 C1 pair: lodge 374165:7 (SkiLodgeGrand) to base 853252:7 (SkiTramBaseStationBuilding), Blocked: the straight
         /// line is 254.1 m and the tram base station stands across it; no detour within 343.0 m. Rebuilt here in plan, not copied.</summary>
-        private static Town CorwenBlocked(bool blocked)
+        internal static Town CorwenBlocked(bool blocked)
         {
             var t = new Town { Start = new float2(0f, 0f), End = new float2(0f, 254.1f) };
             // blocked: the station across the line near the corral point (wide enough that no detour fits the cap); else a lot mid-way

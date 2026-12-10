@@ -99,6 +99,14 @@
 //                      (PathUtils.cs:1204), so a car near home does not decide the mode. The caller's own path (its creature's PathElement
 //                      buffer at the departure) does: PathDrives. A caller planned with a car whose path holds no car or parking lane is
 //                      planned again on foot (CallerTripHours without the car) and replaced at once when that plan is late.
+//   r83      (r82 night 2: 3 of 6 swept; Lift 4's callers "with a household car" were called at 17:36-17:39 at the 2.10 h allowance, two
+//            had no kept car at the send and walked 5.43 / 5.77 h, a driver was out 5.04 h with no line)
+//            call      a caller from home is called for its slowest plausible mode, on foot (CallerCallHour), whatever its car
+//                      promises; the pick and its rank keep its plausible trip. A car seen at the roster is no promise.
+//            send      a caller planned with its car that keeps no parked car after vanilla's reservation is planned on foot at its send,
+//                      and a free staff member who can still make it goes instead when that walk is late (SendCarOf).
+//            driver    a caller seen in a car or taxi is checked once at DriverLateShare x its allowance (DriverLate): one [mode] line
+//                      with what its car did (parking target changes, blocked passes, distance), and a replacement.
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -890,6 +898,66 @@ namespace SkiResortMod.Systems
                 default: return "";
             }
         }
+
+        // ================================================================ r83: the call for the slowest plausible mode, the car at the send, the driver
+        //
+        // r82 night 2 (01-03, 3 of 6 swept): the roster at 14:45 planned five of Lift 4's six callers from home "with a household car" at the
+        // measured allowance (2.10 h) and called them at 17:36-17:39. At the send two had no car any more (710501:1 none, 879635:1 not kept)
+        // and walked 5.43 / 5.77 h, past the last useful boarding 22:40; three more were no longer free at 17:36; nobody at home could still
+        // make it on foot. A car seen at the roster is no promise: a household member takes it, vanilla's reservation may not keep it, a
+        // kept car's path may walk (r79, r81). A real patrol dispatcher calls the crew early enough that a member without a ride still
+        // makes it, and checks the ride when the call goes out.
+
+        /// <summary>(r83) The trip a caller from home is CALLED for: its slowest plausible mode, on foot (CarlessTripHours, never shorter
+        /// than the allowance <paramref name="allowanceHours"/>), whatever its car promises. The pick and its rank keep its plausible trip
+        /// (CallerTripHours: the allowance with a car); only the hour it is called moves earlier. A caller who drives after all stands in
+        /// line early (hidden, as an on-duty pick does from its shift end). NaN distance: the allowance.</summary>
+        public static double CallerCallTripHours(float homeM, double allowanceHours) => CallerTripHours(false, homeM, allowanceHours);
+
+        /// <summary>(r83) The hour a caller from home is called: the latest call that still puts it in line ReadySlackHours before
+        /// <paramref name="lastBoardHour"/> after its walk (CallerCallTripHours) and the move of <paramref name="walkM"/> (CallHourFor, the
+        /// r47 call when that is earlier), never before <paramref name="rosterHour"/> (the area's call). r82 night 2: 879635:1 (1,313 m, its
+        /// car 58 m from home) 14:45 instead of 17:39; 710501:1 (1,240 m) 15:04 instead of 17:38.</summary>
+        public static double CallerCallHour(double rosterHour, double closeHour, double longestRideHours, double lastBoardHour, float walkM,
+                                            float homeM, double allowanceHours) =>
+            Math.Max(rosterHour, CallHourFor(closeHour, longestRideHours, NeedHourOf(lastBoardHour, walkM, CallerCallTripHours(homeM, allowanceHours))));
+
+        /// <summary>(r83) What the send does with a caller planned with its car, read after vanilla's reservation ran (AskCar, one pass
+        /// earlier). Drive: it keeps a car and that car stands parked (TripNeededSystem.cs:1169-1188 1.7.0f1: only a kept ParkedCar adds the
+        /// car's methods). Else its trip has no car (pedestrian, taxi and transit, :1128): OnFoot when its walk (CallerCallTripHours) still
+        /// stands in line by its last useful boarding, StandIn when it does not (a free staff member who can still make it goes instead;
+        /// none: it goes on foot anyway). A caller not planned with a car, or one that is itself a replacement: Drive (nothing to decide).</summary>
+        public enum SendCar : byte { Drive = 0, OnFoot = 1, StandIn = 2 }
+
+        public static SendCar SendCarOf(bool plannedWithCar, bool keepsCar, bool carParked, bool footInTime, bool isReplacement)
+        {
+            if (!plannedWithCar || (keepsCar && carParked))
+                return SendCar.Drive;
+            return footInTime || isReplacement ? SendCar.OnFoot : SendCar.StandIn;
+        }
+
+        /// <summary>(r83) A caller seen in its car (or a taxi) is checked once on its way at this share of its allowance after its call
+        /// (DriverLate): TripMargin, the margin the allowance itself carries over the guests' mean trip. r82 night 2: 724763:1 drove 79 of 97
+        /// path elements on car or parking lanes and was out 5.04 h of 2.10 h with no line at all (RecheckMode stops once a caller is seen
+        /// in its car; ClearlyBehind measures the straight distance, which a car near its target never fails).</summary>
+        public const double DriverLateShare = TripMargin;
+
+        /// <summary>(r83) A driver late against its plan: seen in a car or taxi (<paramref name="seenInCar"/>), not at its target yet, and
+        /// out DriverLateShare x its allowance (<paramref name="tripHours"/>) since its call (<paramref name="sentAt"/>, wrap-safe). Vanilla
+        /// 1.7.0f1 can keep a driver out for hours: a parking space taken before it arrives marks the path obsolete and the car plans again
+        /// from where it is (PersonalCarAISystem.cs:397-453, :384-388), a full lot near the target sends it to a far one and the walk from
+        /// there goes at 304 m a game hour (FindNewPath :738-870, a pedestrian destination :763-769: the pathfinder picks the parking), a gridlock marks it Stuck
+        /// (StuckMovingObjectSystem.cs:158) and the passenger gets out where the car stands (:290-307). False for a bad allowance.</summary>
+        public static bool DriverLate(bool seenInCar, uint sentAt, double tripHours, uint now) =>
+            seenInCar && tripHours > 0.0 && !double.IsInfinity(tripHours) && SkiLiftDayRules.AtOrAfter(now, sentAt + Frames(DriverLateShare * tripHours));
+
+        /// <summary>(r83) What the driver is doing, for the [mode] and [patroller] lines (the watch reads it each pass): in its car
+        /// (moving, or held by a blocker), out of it after the drive (the walk from its parking), or never seen in a car.</summary>
+        public enum DriveNow : byte { NotSeen = 0, InCar = 1, InCarBlocked = 2, WalkFromCar = 3 }
+
+        /// <summary>(r83) DriveNow from the reads: seen in a car before, in a car or taxi now, that car held by a blocker now.</summary>
+        public static DriveNow DriveNowOf(bool seenInCar, bool inCarNow, bool blockedNow) =>
+            inCarNow ? (blockedNow ? DriveNow.InCarBlocked : DriveNow.InCar) : seenInCar ? DriveNow.WalkFromCar : DriveNow.NotSeen;
 
         /// <summary>(r71) The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample
         /// (the allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>
