@@ -93,6 +93,8 @@ namespace SkiResortMod.Systems
         private int m_WalkStarted, m_WalkHome, m_WalkCap, m_WalkPassCap, m_WalkFar, m_WalkNoRoute, m_WalkLate, m_WalkLine, m_WalkReleased, m_WalkHomeDone,
             m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours, m_WalkCrossings, m_WalkStaggered;
         private double m_WalkRouteMs;
+        private uint m_RouteBuildFrame;   // r78: the route build budget's frame and its builds (BootWalkRules.RouteBuildsPerFrame)
+        private int m_RouteBuildsThisFrame, m_WalkRoutesDeferred;
 
         /// <summary>The hooks for L1 (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
         private void ArmBootWalk(bool armed)
@@ -117,6 +119,8 @@ namespace SkiResortMod.Systems
             m_WalkCrossings = m_WalkStaggered = 0;
             m_WalkAdopted = m_WalkRoutes = m_WalkRoutesBlocked = m_WalkDetours = 0;
             m_WalkRouteMs = 0;
+            m_RouteBuildFrame = 0;
+            m_RouteBuildsThisFrame = m_WalkRoutesDeferred = 0;
         }
 
         // ================================================================ the route
@@ -142,20 +146,46 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private BootRoute RouteOf(Entity lodge, Entity baseStation)
+        /// <summary>The kept route of the pair, built when missing, stale or of an older lift list. r78: at most
+        /// BootWalkRules.RouteBuildsPerFrame builds per simulation frame (BootWalkRules.AskRoute); past it a stale route of the same lift
+        /// list is used once more and a missing one is null this frame (the caller's hidden walk). <paramref name="force"/>: the load's
+        /// walker adoption builds regardless.</summary>
+        private BootRoute RouteOf(Entity lodge, Entity baseStation, bool force = false)
         {
             if (!Live(lodge) || !Live(baseStation))
                 return null;
             uint now = m_Simulation.frameIndex;
             int rev = m_Riders.LiftsRevision;
             var key = (lodge, baseStation);
-            if (m_BootRoutes.TryGetValue(key, out BootRoute r) && r.LiftsRev == rev && unchecked(now - r.BuiltAt) < BootWalkRules.RouteKeepFrames)
-                return r;
+            bool kept = m_BootRoutes.TryGetValue(key, out BootRoute r);
+            if (now != m_RouteBuildFrame)
+            {
+                m_RouteBuildFrame = now;
+                m_RouteBuildsThisFrame = 0;
+            }
+            switch (BootWalkRules.AskRoute(kept, kept && r.LiftsRev == rev, kept && unchecked(now - r.BuiltAt) < BootWalkRules.RouteKeepFrames,
+                                           m_RouteBuildsThisFrame, force))
+            {
+                case BootWalkRules.RouteAsk.Fresh:
+                    return r;
+                case BootWalkRules.RouteAsk.Stale:
+                    SkiWaitProbe.RoutesDeferred++;
+                    m_WalkRoutesDeferred++;
+                    return r;
+                case BootWalkRules.RouteAsk.Later:
+                    SkiWaitProbe.RoutesDeferred++;
+                    m_WalkRoutesDeferred++;
+                    return null;
+            }
+            m_RouteBuildsThisFrame++;
             r = r ?? new BootRoute();
             m_BootRoutes[key] = r;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             BuildRoute(r, lodge, baseStation);
-            m_WalkRouteMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_WalkRouteMs += ms;
+            SkiWaitProbe.RouteMs += ms;
+            SkiWaitProbe.Routes++;
             r.BuiltAt = now;
             r.LiftsRev = rev;
             m_WalkRoutes++;
@@ -579,9 +609,12 @@ namespace SkiResortMod.Systems
         /// changed) past a cap, far from the camera, with no route or no carrier prefab: the caller keeps the hidden walk.</summary>
         private bool StartBootWalk(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest)
         {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();   // r78: the rider system's cost line names this hook's share
+            SkiWaitProbe.WalkStartAsks++;
             try
             {
                 m_Job.Complete();
+                SkiWaitProbe.CarrierJobWaitMs += SkiWaitProbe.Ms(t0);
                 EntityManager em = EntityManager;
                 if (!Enabled || !m_Armed || m_Disabled || !m_WalkOn || !SkiSkierCarrier.Ready(em, m_CarrierPrefab) || !Live(creature) ||
                     !Live(lodge) || !Live(baseStation))
@@ -662,6 +695,7 @@ namespace SkiResortMod.Systems
                 if (delay > 0u) m_WalkStaggered++;
                 m_WalkStartsThisFrame++;
                 if (home) m_WalkHome++; else m_WalkStarted++;
+                SkiWaitProbe.WalkStarts++;
                 return true;
             }
             catch (Exception e)
@@ -669,6 +703,10 @@ namespace SkiResortMod.Systems
                 m_WalkOn = false;
                 Mod.Log.Error($"Skiers [walk]: start EXCEPTION — boot walks off until the next load (the hidden walk runs):\n{e}");
                 return false;
+            }
+            finally
+            {
+                SkiWaitProbe.WalkStartMs += SkiWaitProbe.Ms(t0);
             }
         }
 
@@ -773,7 +811,7 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_Riders.NoteAdoptedWalker(body, host);
-            BootRoute route = Live(lodge) ? RouteOf(lodge, host) : null;
+            BootRoute route = Live(lodge) ? RouteOf(lodge, host, true) : null;   // r78: once per walker at the load, never deferred
             if (route == null || !route.Ok || !m_Riders.CorralOf(host, out Transform corral, out float depth))
             {
                 if (!m_Riders.WalkIntoLine(body, carrier, host))
@@ -889,11 +927,12 @@ namespace SkiResortMod.Systems
             $",\"walkStarted\":{m_WalkStarted},\"walkHomeStarted\":{m_WalkHome},\"walkCap\":{m_WalkCap},\"walkPassCap\":{m_WalkPassCap},\"walkFar\":{m_WalkFar}," +
             $"\"walkNoRoute\":{m_WalkNoRoute},\"walkLate\":{m_WalkLate},\"walkLine\":{m_WalkLine},\"walkReleased\":{m_WalkReleased},\"walkHomeDone\":{m_WalkHomeDone}," +
             $"\"walkAdopted\":{m_WalkAdopted},\"walkRoutes\":{m_WalkRoutes},\"walkRoutesBlocked\":{m_WalkRoutesBlocked},\"walkDetours\":{m_WalkDetours}," +
-            $"\"walkCrossings\":{m_WalkCrossings},\"walkStaggered\":{m_WalkStaggered}";
+            $"\"walkCrossings\":{m_WalkCrossings},\"walkStaggered\":{m_WalkStaggered},\"walkRoutesDeferred\":{m_WalkRoutesDeferred}";
 
         private string BootWalkSummary() =>
             $"boot walks {m_WalkStarted} to a line ({m_WalkLine} arrived, {m_WalkReleased} released), {m_WalkHome} home ({m_WalkHomeDone} done), " +
             $"refused {m_WalkCap} cap / {m_WalkPassCap} per frame / {m_WalkFar} far / {m_WalkNoRoute} no route / {m_WalkLate} late; routes {m_WalkRoutes} " +
-            $"({m_WalkDetours} detours, {m_WalkCrossings} road crossings, {m_WalkRoutesBlocked} blocked); {m_WalkStaggered} starts waited for the door";
+            $"({m_WalkDetours} detours, {m_WalkCrossings} road crossings, {m_WalkRoutesBlocked} blocked, {m_WalkRoutesDeferred} asks past the " +
+            $"{BootWalkRules.RouteBuildsPerFrame} build(s) per frame budget); {m_WalkStaggered} starts waited for the door";
     }
 }

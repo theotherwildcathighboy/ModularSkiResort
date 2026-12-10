@@ -14,6 +14,10 @@
 // - OT-12 (r75) revenue: a party counts at the lift intake (SkiOutingRules.PartyArrival), exactly once, adopted parties not again
 // - OT-13 (r75) the release watch: inside the lodge, on a new trip or gone is finished, never overdue (SkiOutingRules.PlaceOf)
 // - OT-R75SRC the wiring of OT-11..OT-13 and the once-per-load snapshot line
+// - OT-14 (r78) the overdue rule: arrived at the lodge and standing outside (AtLodge) is finished; the allowance grows with the walk
+//         from the release spot (the r77 overdue outings: released at run ends and far bases, walking at vanilla's pace)
+// - OT-15 (r78) revenue parity: an outing party counted at the lift intake books the same arrival as one counted inside the lodge
+// - OT-R78SRC the wiring of OT-14 (the release spot, the arrived read, the WARN's walk and party view)
 
 using System;
 using System.IO;
@@ -50,6 +54,9 @@ namespace ResortBatch
             RevenueR75();
             WatchR75();
             SourcesR75();
+            OverdueR78();
+            ParityR78();
+            SourcesR78();
         }
 
         private static bool Check(bool cond, string where, string msg) => s_Check(cond, Tag + where, msg);
@@ -201,13 +208,14 @@ namespace ResortBatch
             d.Skips[(int)OutingSkip.Group] = 2; d.Skips[(int)OutingSkip.Late] = 1; d.Skips[(int)OutingSkip.Price] = 1;
             d.TakenParties = 2; d.ReleasedAtLodge = 8; d.ReleasedElsewhere = 1; d.Finished = 8; d.Overdue = 0; d.Adopted = 1;
             d.Again = 7; d.FinishedInLodge = 3; d.FinishedMovedOn = 2; d.FinishedGone = 1;   // r75
+            d.FinishedAtLodge = 2;   // r78 (3 + 2 + 2 + 1 = the 8 finished)
             string line = d.Line(true, 0, 1);
             const string want = "sightseeing tourists ski on: tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
                                 "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 4 (option off 0, " +
                                 "ticket price 1, group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
                                 "17-21 2: 8 at their lodge, 1 elsewhere), back at a lodge door and not taken again 7; after a release 8 outings finished " +
-                                "(3 inside their lodge, 2 on a new trip, 1 gone from the city), 0 overdue (on the way 2 game hours after the " +
-                                "release), 1 still watched; 1 adopted at a load; 0 outing skiers in custody now";
+                                "(3 inside their lodge, 2 arrived at their lodge and waiting outside it, 2 on a new trip, 1 gone from the city), 0 overdue " +
+                                "(on the way 2 game hours plus the walk from the release spot after the release), 1 still watched; 1 adopted at a load; 0 outing skiers in custody now";
             Check(line == want, "OT-8", "the day line's exact text: " + line);
             Check(!line.Contains("—"), "OT-8", "no em dash");
             d.Partial = true;
@@ -215,7 +223,7 @@ namespace ResortBatch
             d.Reset(740124u, false);
             Check(d.Day == 740124u && !d.Partial && SkiOutingDay.Sum(d.Seen) == 0 && SkiOutingDay.Sum(d.Taken) == 0 && SkiOutingDay.Sum(d.Released) == 0 &&
                   SkiOutingDay.Sum(d.Skips) == 0 && d.TakenParties + d.ReleasedAtLodge + d.ReleasedElsewhere + d.Finished + d.Overdue + d.Adopted == 0 &&
-                  d.Again + d.FinishedInLodge + d.FinishedMovedOn + d.FinishedGone == 0,
+                  d.Again + d.FinishedInLodge + d.FinishedMovedOn + d.FinishedGone + d.FinishedAtLodge == 0,
                   "OT-8", "Reset starts the next day at zero");
             Check(new SkiOutingDay().Day == uint.MaxValue, "OT-8", "a fresh measure has no day yet (the first tick of a load sets it)");
         }
@@ -441,6 +449,110 @@ namespace ResortBatch
                   "the first meeting snapshot line prints once per load (the counter resets in Forget)");
             Check(o.Contains("SkiOutingRules.PlaceEnds(place)") && o.Contains("return SkiOutingRules.PlaceOf(") && o.Contains("LogOutingsAtMidnight(now, inCustody);"),
                   "OT-R75SRC", "the watch uses the place rule; a rider left at the day roll is named");
+        }
+
+        // OT-14 (r78): the r77 check had 41 overdue outings on the ON day (23 after the reload, 26 and 29 on days 2 and 3), every WARN "still
+        // on its way" with a creature that targets the lodge. Two causes the old rule could not tell apart: (a) a creature that arrived on
+        // a lodge's hangaround spot keeps standing outside with Arrived set and the citizen's CurrentBuilding at the lodge
+        // (ResidentAISystem.ReachTarget, 1.7.0f1 :2372-2433); (b) an outing released at a run's end or a far base walks for hours at
+        // vanilla's pace (about 300 m per game hour), so 2 game hours flagged a normal walk.
+        private static void OverdueR78()
+        {
+            Check((int)OutingPlace.AtLodge == 5 && (int)OutingPlace.Limbo == 4, "OT-14", "AtLodge appended after Limbo (the r75 values stay)");
+            Check(O.PlaceOf(true, false, false, true, true, true) == OutingPlace.AtLodge, "OT-14", "(a) arrived and standing outside its lodge: AtLodge");
+            Check(O.PlaceEnds(OutingPlace.AtLodge), "OT-14", "AtLodge ends the watch (finished, never overdue)");
+            Check(O.PlaceOf(true, false, false, true, true, false) == OutingPlace.OnWay && O.PlaceOf(true, false, false, true, true) == OutingPlace.OnWay,
+                  "OT-14", "not arrived yet: still on its way (the five-argument form is the r75 rule)");
+            Check(O.PlaceOf(false, false, false, true, true, true) == OutingPlace.Gone && O.PlaceOf(true, false, false, false, false, true) == OutingPlace.Limbo,
+                  "OT-14", "gone wins; no creature: the arrived read does not apply");
+            Check(O.PlaceOf(true, true, true, false, false, false) == OutingPlace.InLodge, "OT-14", "inside the lodge (no creature) stays InLodge");
+            // (b) the allowance: 2 game hours plus WalkDetour x the straight distance at vanilla's pace
+            long two = (long)Math.Floor(O.OverdueHours * SkiDayRules.FramesPerHour);
+            Check(O.OverdueFrames(0f) == two && O.OverdueFrames(-1f) == two && O.OverdueFrames(float.NaN) == two && O.OverdueFrames(float.PositiveInfinity) == two,
+                  "OT-14", "no distance, unknown or bad: the r75 allowance");
+            uint at = 5_000_000u;
+            Check(O.Overdue(at + (uint)two, at) == O.Overdue(at + (uint)two, at, 0f) && !O.Overdue(at + (uint)two - 1u, at, 0f), "OT-14", "the old form is distance 0");
+            double perHourM = O.WalkMps / O.FramesPerSecond * SkiDayRules.FramesPerHour;
+            Check(Math.Abs(perHourM - 304.0) < 1.0, "OT-14", $"vanilla's pace: {perHourM:F0} m per game hour");
+            // the r77 release spots: at the lodge (~30 m), Lift 4's base 1259 m from the nearest lodge, a run's end 800 m out
+            foreach (float d in new[] { 30f, 400f, 800f, 1259f, 2000f })
+            {
+                long walk = (long)Math.Ceiling(d * O.WalkDetour / O.WalkMps * O.FramesPerSecond);
+                Check(O.OverdueFrames(d) == two + walk, "OT-14", $"{d:F0} m: 2 h + {walk / SkiDayRules.FramesPerHour:F2} h of walk");
+                // a walker on a path 1.3x the straight line at vanilla's pace plus a half-hour wait at a crossing: never overdue
+                uint arrives = at + (uint)Math.Ceiling(d * 1.3f / O.WalkMps * O.FramesPerSecond + 0.5 * SkiDayRules.FramesPerHour);
+                Check(!O.Overdue(arrives, at, d), "OT-14", $"{d:F0} m: a normal walk ({(arrives - at) / SkiDayRules.FramesPerHour:F2} h) is not overdue");
+            }
+            Check(O.Overdue(at + (uint)(O.OverdueFrames(1259f)), at, 1259f) && !O.Overdue(at + (uint)(O.OverdueFrames(1259f) - 1), at, 1259f), "OT-14",
+                  "the edge at 1259 m");
+            Check(O.OverdueHoursFor(1259f) > 5.5 && O.OverdueHoursFor(1259f) < 9.0, "OT-14", $"1259 m: {O.OverdueHoursFor(1259f):F1} game hours allowed (r77: 2)");
+            // the r77 ON day replayed with the new rules: 534 released, 460 at their lodge, 74 elsewhere. The released-at-lodge outings that
+            // stood on a hangaround spot finish as AtLodge; the far ones walk 1.3x the straight line and arrive within their allowance.
+            int overdue = 0;
+            for (int i = 0; i < 534; i++)
+            {
+                bool far = i >= 460;
+                float dist = far ? 300f + (i - 460) * 13f : 30f;   // up to ~1.26 km out
+                uint arrives = at + (uint)Math.Ceiling(dist * 1.3f / O.WalkMps * O.FramesPerSecond);
+                uint check = at + (uint)(2.2 * SkiDayRules.FramesPerHour) + (uint)(far ? 3 * SkiDayRules.FramesPerHour : 0);
+                bool arrived = check >= arrives;
+                OutingPlace place = O.PlaceOf(true, false, false, true, true, arrived);   // standing outside after arriving (the meeting waits)
+                if (!O.PlaceEnds(place) && O.Overdue(check, at, dist))
+                    overdue++;
+            }
+            Check(overdue == 0, "OT-14", $"the r77 day with the r78 rules: {overdue} overdue of 534 releases (r77: 41)");
+            // the pace is the lift day's (ResortBatch does not compile SkiLiftDayRules: the text is pinned)
+            string ld = Path.Combine(SystemsDir, "SkiLiftDayRules.cs");
+            if (Check(File.Exists(ld), "OT-14", ld + " missing"))
+            {
+                string t = File.ReadAllText(ld);
+                Check(t.Contains("public const float WalkMps = 1.67f;") && O.WalkMps == 1.67f && O.FramesPerSecond == 60f, "OT-14",
+                      "WalkMps equals SkiLiftDayRules.WalkMps (1.67 m per 60 frames)");
+            }
+        }
+
+        // OT-15 (r78): the r77 check's ON income was 2.4 % under OFF (173,779 vs 178,082). An outing party counted at the lift intake (ON)
+        // must buy as one counted inside the lodge (OFF): one GuestArrival for both paths, built from the meeting, never from the path.
+        private static void ParityR78()
+        {
+            string guests = Path.Combine(SystemsDir, "SkiGuestCounterSystem.cs"), tk = Path.Combine(SystemsDir, "SkiLiftTicketSystem.cs");
+            if (!Check(File.Exists(guests) && File.Exists(tk), "OT-15", "sources missing (run from the repo root)"))
+                return;
+            string g = File.ReadAllText(guests), t = File.ReadAllText(tk);
+            int j0 = g.IndexOf("private struct MeetingScanJob : IJob", StringComparison.Ordinal);
+            int j1 = j0 > 0 ? g.IndexOf("private struct ", j0 + 10, StringComparison.Ordinal) : -1;
+            string job = j0 > 0 ? g.Substring(j0, (j1 > j0 ? j1 : g.Length) - j0) : "";
+            int a0 = job.IndexOf("Arrivals.Add(new GuestArrival", StringComparison.Ordinal);
+            int a1 = a0 >= 0 ? job.IndexOf("});", a0, StringComparison.Ordinal) : -1;
+            string add = a0 >= 0 && a1 > a0 ? job.Substring(a0, a1 - a0) : "";
+            Check(Count(job, "Arrivals.Add(new GuestArrival") == 1 && add.Length > 0, "OT-15", "one arrival record for the intake and the lodge paths");
+            Check(add.Contains("Building = m.m_Target,") && add.Contains("People = people,") && add.Contains("Tourist = true,") &&
+                  add.Contains("OnLeisure = false,") && add.Contains("Citizen = Entity.Null,") && !add.Contains("traveling"), "OT-15",
+                  "its fields come from the meeting and the party, never from the path (Traveling at the intake or Attending inside)");
+            Check(t.Contains("Outing = (byte)(a.Tourist && !a.OnLeisure ? 1 : 0),") && !t.Contains("a.Traveling"), "OT-15",
+                  "the ticket request reads no path: tickets, passes, lessons and the lodge spend take the same rolls on both paths");
+            // the people counted: the same rule on both paths (SkiMoneyRules.OutingPeople over the day set), so the money rolls see the
+            // same party: an intake and a lodge arrival of 3 people count 3, and a second sighting the same day counts 0
+            Check(SkiMoneyRules.OutingPeople(3, 0, 0, out bool _) == 3 && SkiMoneyRules.OutingPeople(3, 3, SkiMoneyRules.GuestDayOuting, out bool _) == 0,
+                  "OT-15", "the party's people: 3 at its first count, 0 at a second");
+        }
+
+        // OT-R78SRC
+        private static void SourcesR78()
+        {
+            string outs = Path.Combine(SystemsDir, "SkiRiderSystem.Outings.cs"), core = Path.Combine(SystemsDir, "SkiRiderSystem.cs");
+            if (!Check(File.Exists(outs) && File.Exists(core), "OT-R78SRC", "sources missing (run from the repo root)"))
+                return;
+            string o = File.ReadAllText(outs), c = File.ReadAllText(core);
+            Check(c.Contains("NoteOutingRelease(r, spotHost, world.m_Position);") && o.Contains("DistM = LodgeDistance(r.Lodge, at), From = at,"), "OT-R78SRC",
+                  "the release spot and its distance to the lodge go into the watch");
+            Check(o.Contains("SkiOutingRules.Overdue(now, w.ReleasedAt, w.DistM)") && !o.Contains("SkiOutingRules.Overdue(now, w.ReleasedAt)"), "OT-R78SRC",
+                  "the watch judges the walk");
+            Check(o.Contains("(res.m_Flags & ResidentFlags.Arrived) != 0 && em.TryGetComponent(citizen, out CurrentBuilding at) && at.m_CurrentBuilding == lodge") &&
+                  o.Contains("return SkiOutingRules.PlaceOf(true, false, false, true, toLodge, arrived);") && o.Contains("m_OutingDay.FinishedAtLodge++;"),
+                  "OT-R78SRC", "the arrived read (Arrived + CurrentBuilding at the lodge) and its count");
+            Check(o.Contains("{WalkText(citizen, w)}; {PartyText(citizen, w)}") && o.Contains("allowed {SkiOutingRules.OverdueHoursFor(w.DistM):F1} game hours"),
+                  "OT-R78SRC", "the WARN names the distance, the allowance, the creature's flags and path, and the party");
         }
     }
 }

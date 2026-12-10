@@ -761,7 +761,7 @@ namespace SkiResortMod.Systems
                 return;   // the loop cache is not built yet (AdoptWait.MaxFrames at most; T350: counted per load, not per session)
             m_AdoptPending = false;
             EntityManager em = EntityManager;
-            int adopted = 0, skipped = 0;
+            int adopted = 0, onSkiCarriers = 0, otherKinds = 0;
             var slots = new Dictionary<Entity, int>();
             using (NativeArray<Entity> all = m_Seated.ToEntityArray(Allocator.Temp))
             {
@@ -773,8 +773,13 @@ namespace SkiResortMod.Systems
                     SkiCustodyVehicle mark = em.GetComponentData<SkiCustodyVehicle>(v);
                     if (!SkiCustodyRules.AdoptsKind(mark.m_Kind))
                     {
-                        skipped++;
-                        continue;   // a ski carrier (S1a) or a kind of a later build: not ours to drive
+                        // r78: a skier on a run or a boot walker sits on a ski carrier (kind 6): SkiCarrierSystem adopts it (its own
+                        // `Skiers [load]` line, NoteAdoptedSkier gives its day back). Any other kind is a later build's: left alone.
+                        if (SkiCustodyRules.LoadSkipOf(mark.m_Kind) == SkiCustodyRules.LoadSkip.SkiCarrier)
+                            onSkiCarriers++;
+                        else
+                            otherKinds++;
+                        continue;
                     }
                     CustodyState state = SkiCustodyRules.StateOfKind(mark.m_Kind);
                     Entity host = mark.m_Host;
@@ -817,7 +822,8 @@ namespace SkiResortMod.Systems
             foreach (Anchor a in m_LineAnchors.Values)
                 m_DirtyLines.Add(a.Host);
             Mod.Log.Info($"Riders [load]: adopted {adopted} riders from the save ({m_Anchors.Count} anchors, {m_Loops.Count} lifts known; " +
-                         $"{skipped} on vehicles of other rounds' kinds left alone)");
+                         $"{onSkiCarriers} skiers on runs or boot walks, on ski carriers: the ski carrier system adopts them (its Skiers [load] line); " +
+                         $"{otherKinds} on vehicles of a kind this build does not know, left alone)");
         }
 
         private void AdoptAnchor(Entity v, SkiCustodyVehicle mark)
@@ -1394,7 +1400,7 @@ namespace SkiResortMod.Systems
             float3 fwd = math.forward(world.m_Rotation);
             world.m_Rotation = quaternion.LookRotationSafe(math.normalizesafe(new float3(fwd.x, 0f, fwd.z), new float3(0f, 0f, 1f)), math.up());
             if (r.Day && r.Outing)
-                NoteOutingRelease(r, spotHost);   // r69: counted and watched until its meeting finishes (SkiRiderSystem.Outings.cs)
+                NoteOutingRelease(r, spotHost, world.m_Position);   // r69: counted and watched until its meeting finishes (SkiRiderSystem.Outings.cs)
             long x0 = System.Diagnostics.Stopwatch.GetTimestamp();
             // r69: an outing's release never ends a Leisure (SkiOutingRules.EndsLeisure): the meeting ends when it walks into its lodge
             if (ReleaseWrites(em, c, world, r.Lodge, SkiOutingRules.EndsLeisure(endVisit, r.Outing), m_ResetPathOnRelease))
@@ -1459,30 +1465,22 @@ namespace SkiResortMod.Systems
         /// lanes of <paramref name="baseStation"/>.</summary>
         private SkiCustodyRules.ReleaseSpot PickSpot(Entity host, Entity baseStation, float3 composed, out float3 point)
         {
-            uint now = m_Simulation.frameIndex;
-            if (m_StationLanesFrame != now)
-            {
-                FlushSpotLog();
-                m_StationLanes.Clear();
-                if (now - m_BaseLanesFrame > BaseLanesKeepFrames)
-                {
-                    m_BaseLanes.Clear();   // points, not lane entities: a wide ring is kept for a while (it is a wide tree search)
-                    m_BaseLanesFrame = now;
-                }
-                m_StationLanesFrame = now;
-            }
+            RollSpotCaches();
             List<SkiCustodyRules.WalkLane> station = StationLanes(host);
             if (baseStation == Entity.Null)
                 baseStation = NearestBase(composed);   // a rider with no host (S1a ski carriers, an adopted stray): the nearest base
             // Also when the host is the base (Delete all, a power cut, the hold window release at the base): its 100 m lanes come first as
             // station lanes, and with none the widened ladder still finds the walk network (W14 round 3: 158 of 837 Delete all releases
             // fell back to the drawn pose at a base whose only lane within 100 m was a highway shoulder).
-            List<SkiCustodyRules.WalkLane> baseLanes = BaseLanes(baseStation);
+            // r78: the base lanes only when the pick needs them (PickReleaseSpot reads them only with no station lane and no near lane):
+            // the same spot, and no base ring search on a release that never uses it (the r77 warm spent 20.9 ms on one).
             if (station != null && station.Count > 0)
-                return SkiCustodyRules.PickReleaseSpot(composed, station, baseLanes, out point);
+                return SkiCustodyRules.PickReleaseSpot(composed, station, null, out point);
             m_NearLanes.Clear();
             AddLanesAround(composed, false, m_NearLanes);
-            SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, baseLanes, out point);
+            SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, null, out point);
+            if (spot == SkiCustodyRules.ReleaseSpot.Composed)
+                spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, BaseLanes(baseStation), out point);
             // r8 perf: the wide base ring is kept up to BaseLanesKeepFrames (a game day), so its pick is checked against the live walk
             // network: a walk lane (AddWalkLane: not Deleted, no deleted owner, a release lane) must still lie at the point. Gone (a road
             // bulldozed, Delete all): that base's ring is searched again now and picked again.
@@ -1493,6 +1491,22 @@ namespace SkiResortMod.Systems
                 spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, BaseLanes(baseStation), out point);
             }
             return spot;
+        }
+
+        /// <summary>The spot caches of a new frame: the station lanes per frame, the base rings per BaseLanesKeepFrames.</summary>
+        private void RollSpotCaches()
+        {
+            uint now = m_Simulation.frameIndex;
+            if (m_StationLanesFrame == now)
+                return;
+            FlushSpotLog();
+            m_StationLanes.Clear();
+            if (now - m_BaseLanesFrame > BaseLanesKeepFrames)
+            {
+                m_BaseLanes.Clear();   // points, not lane entities: a wide ring is kept for a while (it is a wide tree search)
+                m_BaseLanesFrame = now;
+            }
+            m_StationLanesFrame = now;
         }
 
         /// <summary>True when a releasable walk lane passes within BaseCheckM (xz) of <paramref name="point"/> (a small tree search).</summary>
@@ -1546,12 +1560,12 @@ namespace SkiResortMod.Systems
                     known = m_StationPos.TryGetValue(station, out at);
                 if (known)
                 {
-                    // One search out to the last ring (AddWalkLane keeps only IsReleaseLane lanes), then the pure ladder picks the first
-                    // ring that holds any (SkiCustodyRules.WidenToWalkLanes, LiftBatch CR-10).
-                    var all = new List<SkiCustodyRules.WalkLane>();
+                    // r78 (the r77 check: a 20.9 ms warm spot step, one 1600 m search over a dense city): one search per ring, nearest
+                    // first, stopping at the first ring that holds a release lane (AddWalkLane keeps only IsReleaseLane lanes). The same
+                    // lanes as one 1600 m search cut by WidenToWalkLanes (LiftBatch CR-13), at the cost of the ring found: a 200 m ring
+                    // is 1/64 of the 1600 m box.
                     m_BaseSearches++;
-                    AddLanesAround(at, true, all, SkiCustodyRules.BaseLaneRangesM[SkiCustodyRules.BaseLaneRangesM.Length - 1]);
-                    SkiCustodyRules.WidenToWalkLanes(at, all, wide);
+                    SkiCustodyRules.SearchRings((range, into) => AddLanesAround(at, true, into, range), wide, out int _);
                 }
                 m_BaseLanes[station] = wide;
             }

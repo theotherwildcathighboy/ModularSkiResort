@@ -155,6 +155,7 @@ namespace LiftBatch
             LiftDayTests.Run(Check);
             PartyTests.Run(Check);
             GroupCutR75Tests.Run(Check);   // r75: the group cut in ModificationEnd (the r73 crash)
+            R78Tests.Run(Check);   // r78: the base-lane ring search, the load skip by kind, the route build budget
             BootWalkTests.Run(Check);   // 1.1 r18: BW-1 to BW-9 (the visible boot walk); r20: BW-10 to BW-12 (Corwen, home gate, footprints)
             foreach (string line in BootWalkTests.Report)
                 Console.WriteLine("WALK  " + line);

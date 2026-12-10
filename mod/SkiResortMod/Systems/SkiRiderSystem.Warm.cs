@@ -40,11 +40,11 @@ namespace SkiResortMod.Systems
         private static readonly (Type type, string[] names)[] ReleaseMethods =
         {
             (typeof(SkiRiderSystem), new[] { "ReleaseRider", "ReleaseFromCarrier", "ReleaseWrites", "Compose", "TraceReleased", "TakeIntoLine",
-                                             "FlushSpotLog", "PickSpot", "StationLanes", "BaseLanes", "AddStationLanes", "AddLanesAround",
+                                             "FlushSpotLog", "RollSpotCaches", "PickSpot", "StationLanes", "BaseLanes", "AddStationLanes", "AddLanesAround",
                                              "AddWalkLane", "WalkLaneAt", "NearestBase", "OnCarrier", "Adopted", "Forget", "Unload", "LoadOf",
                                              "Live", "RiderLive" }),
             (typeof(SkiCarrierSystem), new[] { "Finish", "Remove", "RetireCarriers" }),
-            (typeof(SkiCustodyRules), new[] { "PickReleaseSpot", "WidenToWalkLanes", "NearestOnCubic", "LowerBoundXZ", "IsReleaseLane" }),
+            (typeof(SkiCustodyRules), new[] { "PickReleaseSpot", "SearchRings", "WidenToWalkLanes", "NearestOnCubic", "LowerBoundXZ", "IsReleaseLane" }),
             (typeof(SkiCustodyRelease), new[] { "ResetWalker", "ResetPath" }),
             (typeof(SkiLiftDayRules), new[] { "AtOrAfter" }),
         };
@@ -92,13 +92,25 @@ namespace SkiResortMod.Systems
                 }
 
                 long s0 = Stopwatch.GetTimestamp();
-                Entity baseStation = Entity.Null;
+                // r78 (the r77 check: loads 3 and 4 warmed at a base with no lane within 100 m, spot 20.9 ms of a 1600 m base ring search,
+                // where loads 1 and 2 took 1.3 ms at a base with lanes; m_Bases is in load order): a base with station lanes first. The
+                // warm compiles and runs the path; a base ring of a lane-less base is searched by its first release that needs it.
+                Entity baseStation = Entity.Null, fallback = Entity.Null;
+                RollSpotCaches();
                 foreach (Entity b in m_Bases)
                     if (Live(b) && m_StationPos.ContainsKey(b))
                     {
-                        baseStation = b;
-                        break;
+                        if (fallback == Entity.Null)
+                            fallback = b;
+                        List<SkiCustodyRules.WalkLane> own = StationLanes(b);
+                        if (own != null && own.Count > 0)
+                        {
+                            baseStation = b;
+                            break;
+                        }
                     }
+                if (baseStation == Entity.Null)
+                    baseStation = fallback;
                 if (baseStation != Entity.Null)
                 {
                     SkiCustodyRules.ReleaseSpot spot = PickSpot(baseStation, baseStation, m_StationPos[baseStation], out float3 point);

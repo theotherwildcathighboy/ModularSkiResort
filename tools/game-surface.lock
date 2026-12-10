@@ -198,6 +198,7 @@ type Game.Creatures.ReferencesSystem class d4786427cc
 type Game.Creatures.Resident struct d878f29278 burst:r:SkiCustodyHeal,SkiDaySystem m_Citizen:Entity m_Flags:ResidentFlags m_Timer:int
 type Game.Creatures.ResidentFlags enum e1225d3cf7 burst:r:SkiCustodyHeal None=0 Disembarking=1 ActivityDone=2 WaitingTransport=4 Arrived=8 Hangaround=16 InVehicle=32 PreferredLeader=64 NoLateDeparture=128 IgnoreTaxi=256 IgnoreTransport=512 IgnoreBenches=1024 IgnoreAreas=2048 CannotIgnore=4096 DummyTraffic=8192
 type Game.Creatures.RidePassengerAnimation struct 4adf1684b5 burst:r:SkiCustodyHeal m_Activity:byte
+type Game.Creatures.TripResetSystem class b329f34837
 type Game.Debug.DebugSystem class 9709a5df3b
 type Game.Debug.DebugSystemSearch class fe866a1c7e
 type Game.Economy.EconomyUtils class c6567a2c55

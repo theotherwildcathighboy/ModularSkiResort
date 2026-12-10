@@ -198,6 +198,14 @@ namespace SkiResortMod.Systems
         /// (T351a) the lunch seat. A ski carrier (6) is SkiCarrierSystem's; 0 and the reserved kinds are left alone (the heal's).</summary>
         public static bool AdoptsKind(byte kind) => (kind >= KindChair && kind <= KindHoldingAnchor) || kind == KindDeckSeat;
 
+        /// <summary>r78: why the load's adoption (SkiRiderSystem.Adopt) leaves a seated rider alone. None: it adopts it (AdoptsKind).
+        /// SkiCarrier: a skier on a run or a boot walker on a ski carrier, adopted by SkiCarrierSystem (the r77 check's "100 on vehicles
+        /// of other rounds' kinds" were these: the same load's `Skiers [load]` adopted 101). Unknown: a kind this build does not know.</summary>
+        public enum LoadSkip : byte { None = 0, SkiCarrier = 1, Unknown = 2 }
+
+        public static LoadSkip LoadSkipOf(byte kind) =>
+            AdoptsKind(kind) ? LoadSkip.None : kind == KindSkiCarrier ? LoadSkip.SkiCarrier : LoadSkip.Unknown;
+
         /// <summary>The matrix as the L1 report states it: every cell with its outcome and its proof. Rows SkiCarrier and DeckSeat belong to
         /// S1a / T351a. CR-2 checks that every cell agrees with Decide (host stands, no Delete all; LiftRemoved row = Delete all).</summary>
         public static CustodyCell[] Matrix()
@@ -355,10 +363,31 @@ namespace SkiResortMod.Systems
         public static bool IsReleaseLane(bool unsafeLane, bool crosswalk, bool onWater, bool onHighway) =>
             !(unsafeLane || crosswalk || onWater || onHighway);
 
+        /// <summary>r78: the base-lane ladder as the game runs it: <paramref name="addWithin"/>(range, list) adds the release lanes within
+        /// range (xz) of the base (SkiRiderSystem.AddLanesAround), called once per ring of BaseLaneRangesM, nearest first, until a ring
+        /// holds any. <paramref name="into"/> ends with that ring's lanes. Returns its index, or -1 (empty) with none within the last
+        /// ring. The same lanes and ring as one search out to the last ring cut by WidenToWalkLanes (LiftBatch CR-13).
+        /// <paramref name="searches"/>: the tree searches it ran.</summary>
+        public static int SearchRings(System.Action<float, List<WalkLane>> addWithin, List<WalkLane> into, out int searches)
+        {
+            searches = 0;
+            for (int r = 0; r < BaseLaneRangesM.Length; r++)
+            {
+                into.Clear();
+                addWithin(BaseLaneRangesM[r], into);
+                searches++;
+                if (into.Count > 0)
+                    return r;
+            }
+            into.Clear();
+            return -1;
+        }
+
         /// <summary>The base-lane ladder: the lanes of <paramref name="releasable"/> within the first ring of BaseLaneRangesM (xz, nearest
         /// point of each lane to <paramref name="at"/>) that holds any, added to <paramref name="into"/>. Returns that ring's index, or -1
         /// with no releasable lane within the last ring (the release then falls back to the drawn pose). The caller passes only lanes that
-        /// pass IsReleaseLane, so the ladder ends at the walk network, never at a highway shoulder.</summary>
+        /// pass IsReleaseLane, so the ladder ends at the walk network, never at a highway shoulder. r78: the game runs SearchRings; this
+        /// form over lanes already found is its reference in the tests.</summary>
         public static int WidenToWalkLanes(float3 at, IReadOnlyList<WalkLane> releasable, List<WalkLane> into)
         {
             if (releasable == null || releasable.Count == 0)

@@ -10,7 +10,9 @@
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
 //              a Leisure (SkiOutingRules.EndsLeisure). Its creature keeps its Target (the lodge) and walks in; the meeting then attends
 //              and ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended,
-//              and counts the overdue ones.
+//              and counts the overdue ones. r78: an arrival by vanilla's rule while the creature stands outside (a hangaround spot)
+//              ends the watch (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot
+//              (SkiOutingRules.OverdueFrames): the r77 check's 41 overdue outings were these two cases under a flat 2 game hours.
 //   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
 // Main thread only. The meetings come from SkiOutingSnapSystem's snapshot (a Burst job on its Dependency): nothing here reads
@@ -61,6 +63,8 @@ namespace SkiResortMod.Systems
             public Entity Meeting, Lodge;
             public int Phase;
             public uint ReleasedAt;
+            public float DistM;   // r78: the release spot's straight distance (xz, m) to the lodge (-1 unknown): the overdue walk allowance
+            public float3 From;   // r78: the release spot (the WARN's distance now)
         }
 
         private void ForgetOutings()
@@ -293,8 +297,9 @@ namespace SkiResortMod.Systems
                 into.Add(c);
         }
 
-        /// <summary>ReleaseRider of an outing skier: counted by band and place, then watched until its meeting moves on.</summary>
-        private void NoteOutingRelease(Rider r, Entity spotHost)
+        /// <summary>ReleaseRider of an outing skier: counted by band and place, then watched until its meeting moves on. <paramref name="at"/>:
+        /// the release spot (r78: its distance to the lodge sets the overdue walk allowance, SkiOutingRules.OverdueFrames).</summary>
+        private void NoteOutingRelease(Rider r, Entity spotHost, float3 at)
         {
             m_OutingReleased++;
             int band = m_Time != null ? SkiOutingRules.HourBand(SkiDayRules.HourOf(m_Time.normalizedTime)) : -1;
@@ -304,7 +309,10 @@ namespace SkiResortMod.Systems
             else
                 m_OutingDay.ReleasedElsewhere++;
             if (MeetingOf(r.Citizen, out OutingMeetingRow m))
-                m_OutingWatch[r.Citizen] = new OutingWatch { Meeting = m.Meeting, Lodge = r.Lodge, Phase = m.Phase, ReleasedAt = m_Simulation.frameIndex };
+                m_OutingWatch[r.Citizen] = new OutingWatch
+                {
+                    Meeting = m.Meeting, Lodge = r.Lodge, Phase = m.Phase, ReleasedAt = m_Simulation.frameIndex, DistM = LodgeDistance(r.Lodge, at), From = at,
+                };
             else
                 m_OutingDay.Finished++;   // its meeting already ended (the vanilla outing is over)
         }
@@ -414,12 +422,14 @@ namespace SkiResortMod.Systems
                 {
                     m_OutingDay.Finished++;
                     if (place == OutingPlace.InLodge) m_OutingDay.FinishedInLodge++;
+                    else if (place == OutingPlace.AtLodge) m_OutingDay.FinishedAtLodge++;
                     else if (place == OutingPlace.MovedOn) m_OutingDay.FinishedMovedOn++;
                     else m_OutingDay.FinishedGone++;
                     m_OutingWatch.Remove(citizen);
                     continue;
                 }
-                if (!SkiOutingRules.Overdue(now, w.ReleasedAt) || PartyInCustody(w.Meeting))
+                // r78: the allowance grows with the walk from the release spot (a run's end or a far base is hours away at vanilla's pace)
+                if (!SkiOutingRules.Overdue(now, w.ReleasedAt, w.DistM) || PartyInCustody(w.Meeting))
                     continue;
                 m_OutingDay.Overdue++;
                 m_OutingWatch.Remove(citizen);
@@ -427,7 +437,9 @@ namespace SkiResortMod.Systems
                     Mod.Log.Info($"Riders [outings]: WARN an outing released at frame {w.ReleasedAt} " +
                                  $"{(place == OutingPlace.Limbo ? "has no creature and is in no building" : "is still on its way to its lodge")} " +
                                  $"{w.Lodge.Index}:{w.Lodge.Version} (citizen {citizen.Index}:{citizen.Version}, meeting status {m.Status}, phase {m.Phase}, " +
-                                 $"target {m.Target.Index}:{m.Target.Version}, {CreatureText(citizen)}) at frame {now}");
+                                 $"target {m.Target.Index}:{m.Target.Version}, {CreatureText(citizen)}; " +
+                                 System.FormattableString.Invariant($"released {w.DistM:F0} m from the lodge, allowed {SkiOutingRules.OverdueHoursFor(w.DistM):F1} game hours, ") +
+                                 $"{WalkText(citizen, w)}; {PartyText(citizen, w)}) at frame {now}");
             }
         }
 
@@ -468,7 +480,10 @@ namespace SkiResortMod.Systems
             if (em.TryGetComponent(citizen, out CurrentTransport ct) && Live(ct.m_CurrentTransport))
             {
                 bool toLodge = em.TryGetComponent(ct.m_CurrentTransport, out Target t) && t.m_Target == lodge;
-                return SkiOutingRules.PlaceOf(true, false, false, true, toLodge);
+                // r78: arrived by vanilla's rule (ReachTarget set Arrived, TripResetSystem added CurrentBuilding) and standing outside
+                bool arrived = toLodge && em.TryGetComponent(ct.m_CurrentTransport, out Game.Creatures.Resident res) &&
+                    (res.m_Flags & ResidentFlags.Arrived) != 0 && em.TryGetComponent(citizen, out CurrentBuilding at) && at.m_CurrentBuilding == lodge;
+                return SkiOutingRules.PlaceOf(true, false, false, true, toLodge, arrived);
             }
             bool inside = em.TryGetComponent(citizen, out CurrentBuilding cb) && cb.m_CurrentBuilding != Entity.Null;
             return SkiOutingRules.PlaceOf(true, inside, inside && cb.m_CurrentBuilding == lodge, false, false);
@@ -481,6 +496,66 @@ namespace SkiResortMod.Systems
                 if (MeetingOf(c, out OutingMeetingRow row) && row.Meeting == meeting)
                     return true;
             return false;
+        }
+
+        /// <summary>r78: the straight distance (xz, m) from <paramref name="at"/> to the lodge; -1 when the lodge has no position.</summary>
+        private float LodgeDistance(Entity lodge, float3 at)
+        {
+            if (!Live(lodge) || !EntityManager.TryGetComponent(lodge, out Transform t))
+                return -1f;
+            return math.distance(t.m_Position.xz, at.xz);
+        }
+
+        /// <summary>r78: the overdue WARN's view of the walk: the creature's resident flags (arrived, hanging around, waiting for transport,
+        /// in a vehicle), its path state (pending, failed, stuck, obsolete), the citizen's building and the distance to the lodge now.</summary>
+        private string WalkText(Entity citizen, OutingWatch w)
+        {
+            EntityManager em = EntityManager;
+            string building = em.Exists(citizen) && em.TryGetComponent(citizen, out CurrentBuilding cb) && cb.m_CurrentBuilding != Entity.Null
+                ? $"citizen's building {cb.m_CurrentBuilding.Index}:{cb.m_CurrentBuilding.Version}{(cb.m_CurrentBuilding == w.Lodge ? " (the lodge)" : "")}"
+                : "citizen in no building";
+            if (!em.Exists(citizen) || !em.TryGetComponent(citizen, out CurrentTransport ct) || !Live(ct.m_CurrentTransport))
+                return building;
+            Entity c = ct.m_CurrentTransport;
+            string flags = "no resident flags";
+            if (em.TryGetComponent(c, out Game.Creatures.Resident res))
+                flags = $"arrived {(res.m_Flags & ResidentFlags.Arrived) != 0}, hanging around {(res.m_Flags & ResidentFlags.Hangaround) != 0}, " +
+                        $"waiting for transport {(res.m_Flags & ResidentFlags.WaitingTransport) != 0}, in a vehicle {(res.m_Flags & ResidentFlags.InVehicle) != 0}";
+            string path = em.TryGetComponent(c, out Game.Pathfind.PathOwner po)
+                ? $"path pending {(po.m_State & Game.Pathfind.PathFlags.Pending) != 0}, failed {(po.m_State & Game.Pathfind.PathFlags.Failed) != 0}, " +
+                  $"stuck {(po.m_State & Game.Pathfind.PathFlags.Stuck) != 0}, obsolete {(po.m_State & Game.Pathfind.PathFlags.Obsolete) != 0}"
+                : "no path owner";
+            string now = "distance now unknown";
+            if (em.TryGetComponent(c, out Transform ctf))
+            {
+                float d = LodgeDistance(w.Lodge, ctf.m_Position);
+                now = System.FormattableString.Invariant($"{d:F0} m from the lodge now, {math.distance(ctf.m_Position.xz, w.From.xz):F0} m from the release spot");
+            }
+            return $"{flags}, {path}, {building}, {now}";
+        }
+
+        /// <summary>r78: the overdue WARN's view of the party: the citizen's household members in the same meeting, how many of them vanilla
+        /// counts at the lodge (CurrentBuilding, MeetingSystem.cs:139-160: the meeting attends when every one is), and how many are ours.</summary>
+        private string PartyText(Entity citizen, OutingWatch w)
+        {
+            EntityManager em = EntityManager;
+            if (!em.TryGetComponent(citizen, out HouseholdMember hm) || !em.TryGetBuffer(hm.m_Household, true, out DynamicBuffer<HouseholdCitizen> members))
+                return "party unknown";
+            int inMeeting = 0, atLodge = 0, custody = 0, watched = 0;
+            for (int i = 0; i < members.Length; i++)
+            {
+                Entity m = members[i].m_Citizen;
+                if (!MeetingOf(m, out OutingMeetingRow row) || row.Meeting != w.Meeting)
+                    continue;
+                inMeeting++;
+                if (em.TryGetComponent(m, out CurrentBuilding cb) && cb.m_CurrentBuilding == w.Lodge)
+                    atLodge++;
+                if (m_OutingInCustody.Contains(m))
+                    custody++;
+                if (m_OutingWatch.ContainsKey(m))
+                    watched++;
+            }
+            return $"party: {inMeeting} household member(s) in the meeting, {atLodge} at the lodge by vanilla's rule, {custody} in custody, {watched} others released and watched";
         }
 
         /// <summary>The overdue WARN's view of the citizen's creature: where it is and what it aims at.</summary>

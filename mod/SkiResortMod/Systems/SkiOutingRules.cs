@@ -8,7 +8,7 @@
 // closing. Options > Ski days > "Sightseeing tourists ski" (default on; off = no outing is taken, the riders in custody ride on to their
 // deadline).
 // The rules here are pure (System + Unity.Mathematics, plus SkiDayRules' clock); SkiOutingDay is the managed per-day measure of the
-// `Riders [outings]` line. Tests: tests/ResortBatch OutingTests (OT-1..OT-9, OT-SRC).
+// `Riders [outings]` line. Tests: tests/ResortBatch OutingTests (OT-1..OT-15, OT-SRC, OT-R75SRC, OT-R78SRC).
 
 using System;
 using System.Globalization;
@@ -20,8 +20,9 @@ namespace SkiResortMod.Systems
     /// <summary>Why an outing tourist at its lodge door was not taken into custody (the day measure's reasons). Append only.</summary>
     public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Again = 7, Count = 8 }   // Price: r69 follow-up; Again: r75
 
-    /// <summary>r75: where a released outing's citizen is (SkiOutingRules.PlaceOf).</summary>
-    public enum OutingPlace : byte { OnWay = 0, InLodge = 1, MovedOn = 2, Gone = 3, Limbo = 4 }
+    /// <summary>r75: where a released outing's citizen is (SkiOutingRules.PlaceOf). Append only. AtLodge (r78): arrived at its lodge by
+    /// vanilla's rule while its creature still stands outside (a hangaround spot, ResidentAISystem.ReachTarget).</summary>
+    public enum OutingPlace : byte { OnWay = 0, InLodge = 1, MovedOn = 2, Gone = 3, Limbo = 4, AtLodge = 5 }
 
     public static class SkiOutingRules
     {
@@ -33,9 +34,18 @@ namespace SkiResortMod.Systems
         /// to any city). One draw per citizen and game day (StayFrames), never past the area's closing (Deadline).</summary>
         public const double StayMinHours = 3.0, StayMaxHours = 6.0;
 
-        /// <summary>A released outing still on its way to its lodge this long after the release (and no member of its party in custody) is
-        /// overdue: the watch counts it and logs it. Its lodge is a short walk from the release spot, so two game hours is a broken outing.</summary>
+        /// <summary>A released outing still on its way to its lodge this long after the release, plus its walk (OverdueFrames), with no member
+        /// of its party in custody, is overdue: the watch counts it and logs it.</summary>
         public const double OverdueHours = 2.0;
+
+        /// <summary>r78: the walk path over the straight line from the release spot to the lodge (a design value for a walk network, not
+        /// tuned to a city). The r77 check: an outing released at a run's end or a far base walks at vanilla's pace (SkiLiftDayRules.WalkMps,
+        /// about 300 m per game hour): 1.2 km of straight line is about 6 game hours with this factor, far past the old 2 hours.</summary>
+        public const float WalkDetour = 1.5f;
+
+        /// <summary>r78: vanilla's walking pace (m per 60 simulation frames), the same value as SkiLiftDayRules.WalkMps (OT-14 pins the two
+        /// equal: this file stays free of the custody rules so ResortBatch compiles it alone).</summary>
+        public const float WalkMps = 1.67f, FramesPerSecond = 60f;
 
         /// <summary>The hour bands of the day measure: 05-08, 08-11, 11-14, 14-17, 17-21 (the intercept runs from 05:00 to 21:00).</summary>
         public const int Bands = 5;
@@ -144,10 +154,21 @@ namespace SkiResortMod.Systems
         /// meeting while a family member skis or never comes; and a tourist inside can start its next vanilla trip (a car or a taxi to
         /// its hotel) before the meeting moves: the r73 WARN lines "creature targets X, in a vehicle". Gone: the citizen no longer
         /// exists (a tourist household that left the city; the r73 "no creature" lines, still listed in the meeting).</summary>
-        public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge)
+        public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge) =>
+            PlaceOf(citizenLive, inBuilding, buildingIsLodge, hasCreature, creatureTargetsLodge, false);
+
+        /// <summary>r78: PlaceOf with <paramref name="arrivedAtLodge"/>: the creature carries ResidentFlags.Arrived and the citizen's
+        /// CurrentBuilding is the lodge. Vanilla's ReachTarget (ResidentAISystem.cs:2427-2433, 1.7.0f1) sets both at the first arrival
+        /// (TripResetSystem.cs:179-184 adds CurrentBuilding), and on a hangaround lane (a lodge's hangaround spawn) it keeps the creature
+        /// standing outside (:2372-2418): it leaves only on a 1-in-2500 roll per update. The r77 watch read such a creature as on its way
+        /// (it still targets the lodge); for MeetingSystem (:139-160) the citizen is at the lodge. AtLodge: finished.</summary>
+        public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge,
+                                          bool arrivedAtLodge)
         {
             if (!citizenLive)
                 return OutingPlace.Gone;
+            if (hasCreature && arrivedAtLodge)
+                return OutingPlace.AtLodge;
             if (inBuilding)
                 return buildingIsLodge ? OutingPlace.InLodge : OutingPlace.MovedOn;
             if (hasCreature)
@@ -156,13 +177,28 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>r75: the lodge part of a released outing is over for its citizen (inside its lodge, on a new trip, gone): the watch
-        /// counts it finished, never overdue. On its way to the lodge or nowhere (Limbo): watched on, overdue after OverdueHours.</summary>
+        /// counts it finished, never overdue. On its way to the lodge or nowhere (Limbo): watched on, overdue after OverdueFrames.
+        /// r78: arrived at the lodge and standing outside (AtLodge) ends it too.</summary>
         public static bool PlaceEnds(OutingPlace place) =>
-            place == OutingPlace.InLodge || place == OutingPlace.MovedOn || place == OutingPlace.Gone;
+            place == OutingPlace.InLodge || place == OutingPlace.MovedOn || place == OutingPlace.Gone || place == OutingPlace.AtLodge;
 
         /// <summary>The watch's overdue test (wrap-safe): OverdueHours since the release.</summary>
-        public static bool Overdue(uint now, uint releasedAt) =>
-            (int)(now - releasedAt) >= (int)math.floor(OverdueHours * SkiDayRules.FramesPerHour);
+        public static bool Overdue(uint now, uint releasedAt) => Overdue(now, releasedAt, 0f);
+
+        /// <summary>r78: the watch's overdue test (wrap-safe): OverdueFrames(<paramref name="releaseDistM"/>) since the release.</summary>
+        public static bool Overdue(uint now, uint releasedAt, float releaseDistM) =>
+            (long)(int)(now - releasedAt) >= OverdueFrames(releaseDistM);
+
+        /// <summary>r78: OverdueHours plus the plausible walk from the release spot: WalkDetour x the straight distance (xz, m) to the lodge at
+        /// vanilla's walking pace (WalkMps, as SkiLiftDayRules.WalkFrames). A negative or unknown distance counts as 0 (the old rule).</summary>
+        public static long OverdueFrames(float releaseDistM)
+        {
+            float d = float.IsNaN(releaseDistM) || float.IsInfinity(releaseDistM) || releaseDistM < 0f ? 0f : releaseDistM;
+            return (long)math.floor(OverdueHours * SkiDayRules.FramesPerHour) + (long)math.ceil(d * WalkDetour / WalkMps * FramesPerSecond);
+        }
+
+        /// <summary>r78: OverdueFrames in game hours (the WARN and the day line).</summary>
+        public static double OverdueHoursFor(float releaseDistM) => OverdueFrames(releaseDistM) / SkiDayRules.FramesPerHour;
 
         /// <summary>The band of an hour of the day (0..Bands-1), -1 outside 05:00-21:00 or for a bad clock.</summary>
         public static int HourBand(double hour)
@@ -205,6 +241,7 @@ namespace SkiResortMod.Systems
         public int TakenParties, ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue, Adopted;
         public int Again;                                       // r75: taken citizens back at a lodge door, not taken again (distinct)
         public int FinishedInLodge, FinishedMovedOn, FinishedGone;   // r75: of Finished, by the citizen's place (SkiOutingRules.PlaceOf)
+        public int FinishedAtLodge;                                  // r78: of Finished, arrived and standing outside its lodge (AtLodge)
 
         /// <summary>Starts day <paramref name="day"/> (all counts 0).</summary>
         public void Reset(uint day, bool partial)
@@ -216,7 +253,7 @@ namespace SkiResortMod.Systems
             Array.Clear(Released, 0, Released.Length);
             Array.Clear(Skips, 0, Skips.Length);
             TakenParties = ReleasedAtLodge = ReleasedElsewhere = Finished = Overdue = Adopted = 0;
-            Again = FinishedInLodge = FinishedMovedOn = FinishedGone = 0;
+            Again = FinishedInLodge = FinishedMovedOn = FinishedGone = FinishedAtLodge = 0;
         }
 
         public static int Sum(int[] a)
@@ -250,13 +287,13 @@ namespace SkiResortMod.Systems
             return string.Format(ic,
                 "{0}sightseeing tourists ski {1}: tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
                 "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere), back at a lodge door and not taken again {24}; " +
-                "after a release {17} outings finished ({25} inside their lodge, {26} on a new trip, {27} gone from the city), {18} overdue " +
-                "(on the way {19} game hours after the release), {20} still watched; {21} adopted at a load; {22} outing skiers in custody now",
+                "after a release {17} outings finished ({25} inside their lodge, {28} arrived at their lodge and waiting outside it, {26} on a new trip, {27} gone from the city), {18} overdue " +
+                "(on the way {19} game hours plus the walk from the release spot after the release), {20} still watched; {21} adopted at a load; {22} outing skiers in custody now",
                 Partial ? "(partial day) " : "", on ? "on" : "off", seen, BandText(Seen), taken, TakenParties, BandText(Taken), notTaken,
                 Skips[(int)OutingSkip.Off], Skips[(int)OutingSkip.Group], Skips[(int)OutingSkip.NoLift], Skips[(int)OutingSkip.Late],
                 Skips[(int)OutingSkip.Other], released, BandText(Released), ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue,
                 SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody, Skips[(int)OutingSkip.Price], Again, FinishedInLodge,
-                FinishedMovedOn, FinishedGone);
+                FinishedMovedOn, FinishedGone, FinishedAtLodge);
         }
     }
 }
