@@ -342,6 +342,17 @@ namespace SkiResortMod.Systems
             return justArmed || requested || geometryRevision != builtGeometryRevision || buildingCount != builtBuildingCount;
         }
 
+        /// <summary>609: the fewest frames between two rebuilds that a move asks for. A drag (Move It, the vanilla relocate) writes the
+        /// Transform frame after frame, and an unknown system may write it with no real move: the outline then follows twice a second at most.</summary>
+        public const int MoveRebuildFrames = 30;
+
+        /// <summary>609: a top-level building's Transform changed since a build (the overlay's changed-version query): the list is rebuilt
+        /// once <see cref="MoveRebuildFrames"/> have passed since the last build. The move stays pending until then.</summary>
+        public static bool MoveRebuildDue(bool movePending, int framesSinceBuild)
+        {
+            return movePending && framesSinceBuild >= MoveRebuildFrames;
+        }
+
         /// <summary>One vanilla efficiency factor of a merged building as the area's lodge mean reads it. LackResources
         /// (<paramref name="lackResources"/>) reads as 1, in and out of season: ProcessingCompanySystem.cs:198 (1.6.4f1) sets it to 0 on
         /// any company tick that produced nothing (a rounded-down small output or a missing input), so it flips 0 / 1 between ticks, and

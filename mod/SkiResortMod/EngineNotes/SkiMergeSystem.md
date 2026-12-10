@@ -109,9 +109,15 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
   - when the slopeside revision moves
   - when the building count changes (polled every 60 frames)
   - after an unmerge (`MergeRules.OverlayRebuild`)
+  - after a move (609, r70): `m_MovedQuery` has the list query's components and a changed-version filter on Transform. While armed, each
+    frame asks `IsEmpty` (chunk versions since this system's last update, no entity scan; the vanilla idiom TerrainMaterialSystem.cs:1767-1768,
+    1.7.0f1). A hit makes the move pending. `MergeRules.MoveRebuildDue` rebuilds once `MoveRebuildFrames` (30) have passed since the last
+    build, so a drag rebuilds twice a second at most. Log reason "moved". Known cost: a filtered IsEmpty completes the jobs that write
+    Transform (SyncFilterTypes), as vanilla's filtered query does. A system that takes Transform read-write on building chunks with no real
+    move would show as a "moved" build every 30 frames with the overlay armed and nothing moving (unverified: none seen).
 
   A frame only draws the cached corners. The system writes one `Merge [cost] overlay (reason)` line per build (ms, scanned, near, green,
-  gray). The line is a WARN over 20 ms. A building moved without a count change keeps its old outline until the next build.
+  gray). The line is a WARN over 20 ms.
 - Disarms (`MergeRules.NextArmed`) happen on these events:
   - the chip again
   - Escape, read from the keyboard (the default tool's cancel action is the right mouse button, DefaultToolSystem.cs:741). A gamepad's B
@@ -121,7 +127,7 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
   - a city with no Welcome Sign
 
   Each logs `Merge [overlay] armed` / `disarmed (reason)`.
-- A click is vanilla selection. The merge card follows the selection as before. Tests: BuildingBatch MO1-MO15.
+- A click is vanilla selection. The merge card follows the selection as before. Tests: BuildingBatch MO1-MO19 (MO18-MO19: the move rebuild, 609).
 
 ## Hub (contract 35)
 The hub has these items: `mergeCard` (always observed, like `busCard`), the triggers `mergeBuilding (entity, tier)` /

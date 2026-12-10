@@ -180,6 +180,9 @@ namespace BuildingBatch
             check(MergeRules.OverlayRebuild(true, false, 6, 5, 10, 10, false) && MergeRules.OverlayRebuild(true, false, 5, 5, 11, 10, false) &&
                   MergeRules.OverlayRebuild(true, false, 5, 5, 10, 10, true), "MO14", "the areas, the building count or an unmerge rebuild it");
             check(!MergeRules.OverlayRebuild(false, true, 6, 5, 11, 10, true), "MO15", "never while disarmed");
+            check(!MergeRules.MoveRebuildDue(false, 1000), "MO18", "609: no move, no rebuild however long ago the last build was");
+            check(!MergeRules.MoveRebuildDue(true, MergeRules.MoveRebuildFrames - 1) && MergeRules.MoveRebuildDue(true, MergeRules.MoveRebuildFrames),
+                  "MO19", "609: a move rebuilds once MoveRebuildFrames have passed since the last build (a drag rebuilds twice a second at most)");
             // MO16-MO17 (r31): a right click in the world disarms like Escape; a right drag (camera turn) and a press on a panel do not.
             check(MergeRules.RightClickDisarms(true, 0f) && MergeRules.RightClickDisarms(true, MergeRules.RightClickPixels) &&
                   !MergeRules.NextArmed(true, -1, MergeRules.RightClickDisarms(true, 3f), false, false, true), "MO16",
