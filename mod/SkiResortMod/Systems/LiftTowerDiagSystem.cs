@@ -450,8 +450,15 @@ namespace SkiResortMod.Systems
                     float3 at = PolylineAt(pts, cum, along, lateral, out _);
                     return TerrainUtils.SampleHeight(ref terrain, at);
                 };
-                float ropeA = pts[0].y + RopeAboveNode(EntityManager, path[0].Node, constants);
-                float ropeB = pts[pts.Length - 1].y + RopeAboveNode(EntityManager, path[path.Count - 1].Node, constants);
+                // r76: the ends come from the same source as Towers [fit] (LiftTowerFitSystem.StationRope: the station's rope lane anchor,
+                // else node y + RopeAboveNode), so [plan] and [fit] measure the same end. The anchor run moves the end span's hang point.
+                int last = path.Count - 1;
+                float ropeA = LiftTowerFitSystem.StationRope(EntityManager, path[0].Node, path[0].NextEdge, pts[0],
+                    pts[0].y + RopeAboveNode(EntityManager, path[0].Node, constants), pts[1].xz, out bool laneA, out float runA);
+                float ropeB = LiftTowerFitSystem.StationRope(EntityManager, path[last].Node, path[last - 1].NextEdge, pts[last],
+                    pts[last].y + RopeAboveNode(EntityManager, path[last].Node, constants), pts[last - 1].xz, out bool laneB, out float runB);
+                m_Planner.EndAnchorRunA = runA;
+                m_Planner.EndAnchorRunB = runB;
                 LiftTowerPlan plan = m_Planner.Plan(sampler, length, ropeA, ropeB, constants);
                 m_Plans++;
 
@@ -459,7 +466,8 @@ namespace SkiResortMod.Systems
                 {
                     var sb = new StringBuilder(2048);
                     plan.AppendLog(sb, pathHead + " (" + why + "; ends = the path's first / last node, rope at node y + " +
-                                       F(ropeA - pts[0].y, "F2") + " / " + F(ropeB - pts[pts.Length - 1].y, "F2") + ") vs actual " + path.Count + " node(s), " +
+                                       F(ropeA - pts[0].y, "F2") + " (" + (laneA ? "station rope lane, run " + F(runA, "F2") + " m" : "node fallback") + ") / " +
+                                       F(ropeB - pts[pts.Length - 1].y, "F2") + " (" + (laneB ? "station rope lane, run " + F(runB, "F2") + " m" : "node fallback") + ")) vs actual " + path.Count + " node(s), " +
                                        math.max(0, path.Count - 2) + " line tower(s)");
                     float maxAbove = float.NegativeInfinity;
                     int violated = 0;

@@ -996,6 +996,16 @@ if ($LASTEXITCODE -ne 0) {
     $rows.Add("OK    JOBREAD $(($jrOut | Select-Object -Last 1))")
 }
 
+# ---- 12c. SHAREDQUERY: no persistent filter on a query whose component set another query of the class shares (r74 609: "0 building(s) scanned") ----
+$sqOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-shared-query.js"))
+$sqCode = $LASTEXITCODE
+$sqSelf = @(Invoke-Node (Join-Path $PSScriptRoot "check-shared-query.js") --self-test)
+if ($sqCode -ne 0 -or $LASTEXITCODE -ne 0) {
+    foreach ($l in ($sqOut + $sqSelf)) { if ("$l" -like "FAIL*") { $rows.Add("FAIL  SHAREDQUERY $($l -replace '^FAIL\s+', '')"); $failures++ } }
+} else {
+    $rows.Add("OK    SHAREDQUERY $(($sqOut | Select-Object -Last 1)) | $(($sqSelf | Select-Object -Last 1))")
+}
+
 # ---- 12c. XFREE: every native buffer of the picture export is freed and counted (r9 export hitch: the canvas leaked 42 MB per export) ---
 $xfOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-export-frees.js"))
 if ($LASTEXITCODE -ne 0) {

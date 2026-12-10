@@ -109,9 +109,11 @@ frames. Vanilla was back to 185 within 256 frames after the writes stopped.
   - when the slopeside revision moves
   - when the building count changes (polled every 60 frames)
   - after an unmerge (`MergeRules.OverlayRebuild`)
-  - after a move (609, r70): `m_MovedQuery` has the list query's components and a changed-version filter on Transform. While armed, each
-    frame asks `IsEmpty`. It compares chunk versions with this system's last update and scans no entity. This is the vanilla idiom
-    (TerrainMaterialSystem.cs:1767-1768, 1.7.0f1). A hit makes the move pending. `MergeRules.MoveRebuildDue` rebuilds once
+  - after a move (609, r70): `BuildingMoved()` sets a changed-version filter on Transform on the list query, reads `IsEmpty` and
+    resets the filter, all in one call. The system has no second query with these components. GetEntityQuery returns the existing query
+    for an identical description. A second query would be the same object, and its filter would hide every building (r76). While armed, each
+    frame asks it. It compares chunk versions with this system's last update and scans no entity. This is the vanilla idiom
+    (TerrainMaterialSystem.cs:1767-1769, 1.7.0f1). A hit makes the move pending. `MergeRules.MoveRebuildDue` rebuilds once
     `MoveRebuildFrames` (30) have passed since the last build. So a drag rebuilds twice a second at most. Log reason "moved".
     Known cost: a filtered IsEmpty completes the jobs that write Transform (SyncFilterTypes), as vanilla's filtered query does.
     A system could take Transform read-write on building chunks with no real move. That shows as a "moved" build every 30 frames

@@ -86,6 +86,8 @@ jobs:
         run: node tools/check-lift-align.js --self-test
       - name: No main-thread access to job-written components
         run: node tools/check-main-thread-jobs.js
+      - name: No persistent query filter on a component set another query of the class shares (SHAREDQUERY; self-test plants one)
+        run: node tools/check-shared-query.js --self-test && node tools/check-shared-query.js
       - name: Every native buffer of the picture export is freed (XFREE)
         run: node tools/check-export-frees.js --self-test && node tools/check-export-frees.js
       - name: Game surface matches its lock (code half; no decompile in CI)
