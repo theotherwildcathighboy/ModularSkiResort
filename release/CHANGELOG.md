@@ -58,6 +58,8 @@ Notes...
 - Each groomed or natural trail has a number in its ski area. It stays with the trail through edits and saves. The hub's trail rows and the trail map show it before the name, and Options, Trail numbers turns that off.
 - Drawing or widening a trail clears the trees inside it, the same way the Resort Planner does. Glades keep their trees, and cleared trees stay cleared on Undo.
 - Trail edges are smooth and gently curved, with round trail ends.
+- Trail names and outlines on the terrain grow and shrink with the zoom, like the game's own district names and borders.
+- Trail names stay inside narrow, curving trails.
 
 **Trail map:**
 - A trail map shows the ski area from above: trails in their rating colors at their width, natural trails dashed, bowls, lifts, names and the shape of the terrain.
@@ -120,6 +122,8 @@ Notes...
 - Lifts limit how many skiers a resort serves a day. When the lifts are the limit, the hub says so.
 - A lift line keeps the trees that stand well below its chairs.
 - Each lift row shows its last ride: day skiers board until then, never after closing time.
+- A lift that gets no skiers says why on its row, for example "No riders: no trail or lift leads to its base".
+- A lift the planner built no longer warns that its chairs pass too low.
 - Tower and trailhead numbers stay visible as far as the tower or sign they are on.
 - Tram stations light their decks with the same floodlights as the other lift stations.
 - Tram stations from older saves switch to the new floodlights when the save loads.
@@ -146,6 +150,8 @@ Notes...
 - Skiers walk back to their lodge however their day ends: at a lift base, at a lift top, or as a family.
 - Walks keep off the roads.
 - Families ride a lift together and ski as a group.
+- Skiers explore connected lifts, avoid long lines and still lap a favorite, instead of crowding the lift next to their lodge.
+- Local skiers come mostly in the morning, so more of them are on the hill by 11:00. Options, Early skiers turns that off.
 - Around midday, skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once, and a family eats together.
 - Lunches start between 11:15 and 13:45. A skier who finds no seat by then skips lunch. The lodge rows in the hub show who eats there and how many lunches the day had.
 - On a powder day, more skiers come between 5 and 9 in the morning, and the lines at the lifts grow. The Today list notes it when 20 or more wait at a lift.
@@ -153,6 +159,7 @@ Notes...
 **Ski patrol:**
 - After closing, patrollers ride up after the last skier and ski the open trails, hardest first, one trail per patroller on duty.
 - Patrol staff keep their jobs, homes and pay.
+- When too few patrollers are on duty at a night close, the patrol calls staff in from home, with a standby for each, and staff who come in later go first.
 - A patrol hut covers 12 ha of trails within 1 km of their tops, a patrol HQ 24 ha. The hub's Mountain page shows the share of trails under patrol cover.
 
 **Avalanches:**
@@ -178,14 +185,14 @@ Notes...
 
 **Chirper:**
 - Mountain Report and Ski Patrol post in Chirper about opening days, powder days, record days, new lifts and lifts without power. Locals post when they ski their first black trail. At most three posts come each day.
-- Each avalanche gets one post with its most serious news, at most 2 a day. Ski Patrol posts an all clear once every patroller is home.
+- Each avalanche gets one post with its most serious news, at most 2 a day. After the evening sweep, Ski Patrol posts an all clear when it covered every open trail, and says how many it covered when it did not.
 
 **Options:**
 - The options "Runs need snow top to bottom" and "Moving parts for older lift stations" are gone. Both rules are always on.
 - The cold weather option is now a threshold slider, -10 to -40 °C. Your old setting carries over.
 - New option "Snow on trails" shows or hides the snow on trails.
 - New option "Guns and lights along trails" sets how many snow guns and light masts stand along trails.
-- New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Trail signs, Trail numbers, and Chirps from ski areas. Hazard frequency sets how often hazards come. The others turn their feature on or off.
+- New options: Mountain hazards, Hazard frequency (25 to 200 %), Avalanches and Storm holds, Lunch break, Powder-day rush, Early skiers, Trail signs, Trail numbers, and Chirps from ski areas. Hazard frequency sets how often hazards come. The others turn their feature on or off.
 - New option "Avalanches can injure people", on by default. Off, it also turns off the slides during lift hours.
 
 **Money:**
