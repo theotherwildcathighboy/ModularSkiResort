@@ -45,6 +45,34 @@ namespace SkiResortMod.Systems
         /// the lock line), so this file stays free of Game.*.</summary>
         public const int StatusWaiting = 0, StatusTraveling = 1, StatusAttending = 2, StatusDone = 3;
 
+        /// <summary>r94: Game.Citizens.Purpose as numbers (tools/game-surface.lock: GoingHome=3 Traveling=30 Sightseeing=32 VisitAttractions=33;
+        /// OT-R94SRC pins them) for a meeting phase's travel purpose (HaveCoordinatedMeetingData.m_TravelPurpose). The vanilla prefabs: Sightseeing
+        /// is one phase Sightseeing, VisitAttractions one phase VisitAttractions, Traveling GoingHome / Traveling / GoingHome. Unknown: no
+        /// prefab data read.</summary>
+        public const int PurposeGoingHome = 3, PurposeTraveling = 30, PurposeSightseeing = 32, PurposeVisitAttractions = 33, PurposeUnknown = 255;
+
+        /// <summary>r94: a tourist party's lodging (the census words of SkiDaySystem): Hotel = TouristHousehold.m_Hotel names a lodging company
+        /// with a property; Gone = m_Hotel names an entity with no property (a hotel company deleted by vanilla's CompanyMoveAwaySystem, which
+        /// never clears its guests' m_Hotel: CompanyMoveAwaySystem.cs:185-217, 1.7.0f1, unlike RemovedSystem.cs:52-66); None = m_Hotel is
+        /// null. Unknown: not a tourist party.</summary>
+        public const byte LodgingUnknown = 0, LodgingHotel = 1, LodgingGone = 2, LodgingNone = 3;
+
+        public static byte LodgingOf(bool tourist, bool hotelSet, bool hotelHasProperty) =>
+            !tourist ? LodgingUnknown : !hotelSet ? LodgingNone : hotelHasProperty ? LodgingHotel : LodgingGone;
+
+        /// <summary>r94 (the r93 check: after a fresh load of a 01-04 save our merged hotel drew 147-444 outing tourists per band against
+        /// 23-31 in the continuous run): vanilla preset this outing's target from the party's own household Target, not from an attraction
+        /// choice. AddMeetingSystem.cs:94-99 (1.7.0f1) gives a new meeting of a tourist party with no hotel (m_Hotel null) the household's
+        /// Target (set once by TouristFindTargetSystem.cs:140: the hotel or attraction it first headed to, never cleared while it is a
+        /// building: TouristHouseholdBehaviorSystem.cs:59-64). Read at the snapshot: no hotel, a household Target, and the meeting's target is
+        /// that Target.</summary>
+        public static bool PresetByVanilla(byte lodging, bool householdHasTarget, bool sameTarget) =>
+            lodging == LodgingNone && householdHasTarget && sameTarget;
+
+        /// <summary>r94: the outing's target is vanilla's attraction choice (CitizenPathfindSetup.cs:890-915 ranks every building with an
+        /// AttractivenessProvider): an attraction building the party was not preset to.</summary>
+        public static bool ChoseAttraction(bool attractionTarget, bool preset) => attractionTarget && !preset;
+
         /// <summary>An outing skier's stay, game hours from the moment it is taken in (a half day to most of a day: design values, not tuned
         /// to any city). One draw per citizen and game day (StayFrames), never past the area's closing (Deadline).</summary>
         public const double StayMinHours = 3.0, StayMaxHours = 6.0;
@@ -274,6 +302,12 @@ namespace SkiResortMod.Systems
         // CitizenPathfindSetup.cs:912, 1.7.0f1). Our lodges' part of the second tells a vanilla volume change from a target choice change.
         public readonly int[] HeadingAny = new int[SkiOutingRules.Bands];
         public readonly int[] HeadingAttraction = new int[SkiOutingRules.Bands];
+        // r94 (the metric fix): of the tourists on their way anywhere, the ones whose target vanilla preset from their party's own household
+        // Target (SkiOutingRules.PresetByVanilla: no attraction choice was made); of the ones to an attraction building, the ones that chose
+        // it (not preset), and of those, the ones heading to our lodges. "Our lodges' part of the chosen ones" is the attraction-choice share.
+        public readonly int[] HeadingPreset = new int[SkiOutingRules.Bands];
+        public readonly int[] HeadingChosen = new int[SkiOutingRules.Bands];
+        public readonly int[] HeadingOursChosen = new int[SkiOutingRules.Bands];
         public readonly int[] Taken = new int[SkiOutingRules.Bands];
         public readonly int[] Released = new int[SkiOutingRules.Bands];
         public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
@@ -292,6 +326,9 @@ namespace SkiResortMod.Systems
             Array.Clear(NeverAtDoor, 0, NeverAtDoor.Length);
             Array.Clear(HeadingAny, 0, HeadingAny.Length);
             Array.Clear(HeadingAttraction, 0, HeadingAttraction.Length);
+            Array.Clear(HeadingPreset, 0, HeadingPreset.Length);
+            Array.Clear(HeadingChosen, 0, HeadingChosen.Length);
+            Array.Clear(HeadingOursChosen, 0, HeadingOursChosen.Length);
             Array.Clear(Taken, 0, Taken.Length);
             Array.Clear(Released, 0, Released.Length);
             Array.Clear(Skips, 0, Skips.Length);
@@ -341,6 +378,8 @@ namespace SkiResortMod.Systems
                 "{0}sightseeing tourists ski {1}: tourists on an outing heading to our lodges in lift hours {29} ({30}), never at a lodge door {31} " +
                 "(inside a building or not walking {32}, in a vehicle {33}, hidden {34}, walking to another target {35}, in custody {36}, farther than the door {37}, other {38}); " +
                 "tourists on an outing on their way to any target in lift hours {39} ({40}), to a building with an attraction value {41} ({42}), our lodges' part of those {43}; " +
+                "of the ones on their way, sent by vanilla to their party's own target (a party with no hotel) {44} ({45}), on their way to a building " +
+                "with an attraction value they chose {46} ({47}), our lodges' part of the chosen ones {48}; " +
                 "tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
                 "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere), back at a lodge door and not taken again {24}; " +
                 "after a release {17} outings finished ({25} inside their lodge, {28} arrived at their lodge and waiting outside it, {26} on a new trip, {27} gone from the city), {18} overdue " +
@@ -352,7 +391,9 @@ namespace SkiResortMod.Systems
                 FinishedMovedOn, FinishedGone, FinishedAtLodge, Sum(Heading), BandText(Heading), Sum(NeverAtDoor),
                 NeverAtDoor[(int)DoorMiss.NoWalker], NeverAtDoor[(int)DoorMiss.InVehicle], NeverAtDoor[(int)DoorMiss.Hidden],
                 NeverAtDoor[(int)DoorMiss.OtherTarget], NeverAtDoor[(int)DoorMiss.Ours], NeverAtDoor[(int)DoorMiss.Far], NeverAtDoor[(int)DoorMiss.None],
-                Sum(HeadingAny), BandText(HeadingAny), Sum(HeadingAttraction), BandText(HeadingAttraction), ShareText(Sum(Heading), Sum(HeadingAttraction)));
+                Sum(HeadingAny), BandText(HeadingAny), Sum(HeadingAttraction), BandText(HeadingAttraction), ShareText(Sum(Heading), Sum(HeadingAttraction)),
+                Sum(HeadingPreset), BandText(HeadingPreset), Sum(HeadingChosen), BandText(HeadingChosen),
+                ShareText(Sum(HeadingOursChosen), Sum(HeadingChosen)));
         }
     }
 
@@ -377,6 +418,10 @@ namespace SkiResortMod.Systems
             public double DistSum;        // their straight distances (m), only the ones with a known place
             public int DistN;
             public bool Ours;             // one of our lodges (SkiRiderSystem.IsOutingLodge)
+            // r94: of its tourists, the ones vanilla preset there (SkiOutingRules.PresetByVanilla); their parties' lodging (SkiOutingRules.Lodging*);
+            // their meeting phase's purpose; whether the target is a hotel (a lodging company rents it) at its last counted tourist
+            public int Preset, WithHotel, HotelGone, NoHotel, Sightseeing, Attractions, OtherPurpose;
+            public bool Hotel;
         }
 
         /// <summary>One of our written lodges, read back over the band.</summary>
@@ -388,6 +433,7 @@ namespace SkiResortMod.Systems
             public int Last = -1, Min = int.MaxValue, Max = int.MinValue;
             public int Reads;             // reads with a value
             public int Missing;           // reads without a provider
+            public int RoadEdge = -1;     // r94: at the last read, 1 = Building.m_RoadEdge set, 0 = none, -1 = not read (not a building)
         }
 
         private readonly Dictionary<long, Target> m_Targets = new Dictionary<long, Target>();
@@ -400,6 +446,8 @@ namespace SkiResortMod.Systems
         public int Placed;                // of them, with a known place
         public double NearSum;            // their straight distance to our nearest written lodge (m)
         public int NearN;
+        public int Preset;                // r94: of them, sent by vanilla to their party's own target (SkiOutingRules.PresetByVanilla)
+        public int NoHotel;               // r94: of them, of a party with no hotel (SkiOutingRules.LodgingNone)
 
         public int TargetCount => m_Targets.Count;
 
@@ -408,7 +456,7 @@ namespace SkiResortMod.Systems
         {
             Band = band;
             Partial = partial;
-            Tourists = Placed = NearN = 0;
+            Tourists = Placed = NearN = Preset = NoHotel = 0;
             NearSum = 0.0;
             m_Targets.Clear();
             m_Lodges.Clear();
@@ -417,9 +465,19 @@ namespace SkiResortMod.Systems
         /// <summary>One distinct tourist of the band heading to <paramref name="target"/>. <paramref name="value"/>: the target's
         /// AttractivenessProvider value (-1 none); <paramref name="distM"/> / <paramref name="nearLodgeM"/>: its straight distance to the target
         /// and to our nearest written lodge (negative: unknown).</summary>
-        public void NoteTourist(long target, int value, float distM, float nearLodgeM, bool ours)
+        public void NoteTourist(long target, int value, float distM, float nearLodgeM, bool ours) =>
+            NoteTourist(target, value, distM, nearLodgeM, ours, SkiOutingRules.PurposeUnknown, SkiOutingRules.LodgingUnknown, false, false);
+
+        /// <summary>r94: NoteTourist with the why of the target: the meeting phase's <paramref name="purpose"/> (SkiOutingRules.Purpose*), the
+        /// party's <paramref name="lodging"/> (SkiOutingRules.Lodging*), <paramref name="preset"/> (SkiOutingRules.PresetByVanilla) and whether
+        /// the target is a hotel (<paramref name="hotel"/>: a lodging company rents it).</summary>
+        public void NoteTourist(long target, int value, float distM, float nearLodgeM, bool ours, int purpose, byte lodging, bool preset, bool hotel)
         {
             Tourists++;
+            if (preset)
+                Preset++;
+            if (lodging == SkiOutingRules.LodgingNone)
+                NoHotel++;
             if (distM >= 0f)
                 Placed++;
             if (nearLodgeM >= 0f)
@@ -435,6 +493,21 @@ namespace SkiResortMod.Systems
             t.Tourists++;
             t.Value = value;
             t.Ours = ours;
+            t.Hotel = hotel;
+            if (preset)
+                t.Preset++;
+            if (lodging == SkiOutingRules.LodgingHotel)
+                t.WithHotel++;
+            else if (lodging == SkiOutingRules.LodgingGone)
+                t.HotelGone++;
+            else if (lodging == SkiOutingRules.LodgingNone)
+                t.NoHotel++;
+            if (purpose == SkiOutingRules.PurposeSightseeing)
+                t.Sightseeing++;
+            else if (purpose == SkiOutingRules.PurposeVisitAttractions)
+                t.Attractions++;
+            else
+                t.OtherPurpose++;
             if (distM >= 0f)
             {
                 t.DistSum += distM;
@@ -443,7 +516,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One read back of one of our written lodges (<paramref name="read"/> -1: it has no provider now).</summary>
-        public void NoteRead(long lodge, bool merged, int written, int read)
+        public void NoteRead(long lodge, bool merged, int written, int read) => NoteRead(lodge, merged, written, read, -1);
+
+        /// <summary>r94: NoteRead with the lodge's <paramref name="roadEdge"/> at the read (1 = Building.m_RoadEdge set, 0 = none, -1 = not a
+        /// building): a building with no road edge has no lane for vanilla's pathfinder to reach (suspect b of the r93 check).</summary>
+        public void NoteRead(long lodge, bool merged, int written, int read, int roadEdge)
         {
             LodgeRead r = null;
             for (int i = 0; i < m_Lodges.Count; i++)
@@ -461,6 +538,7 @@ namespace SkiResortMod.Systems
             }
             r.Merged = merged;
             r.Written = written;
+            r.RoadEdge = roadEdge;
             if (read < 0)
             {
                 r.Missing++;
@@ -524,6 +602,18 @@ namespace SkiResortMod.Systems
 
         /// <summary>The line's body after the `Riders [outings] targets HH: ` prefix. <paramref name="nameOf"/>: a target's prefab name
         /// ("?" when unknown).</summary>
+        /// <summary>r94: <paramref name="key"/> is a merged building our write reaches (a probe row flagged merged in this band).</summary>
+        public bool IsMerged(long key)
+        {
+            for (int i = 0; i < m_Lodges.Count; i++)
+                if (m_Lodges[i].Key == key)
+                    return m_Lodges[i].Merged;
+            return false;
+        }
+
+        /// <summary>r94: ", road edge yes" / ", road edge none" at the last read, "" when it was not read.</summary>
+        public static string RoadEdgeText(int roadEdge) => roadEdge > 0 ? ", road edge yes" : roadEdge == 0 ? ", road edge none" : "";
+
         public string Line(Func<long, string> nameOf)
         {
             var ic = CultureInfo.InvariantCulture;
@@ -535,17 +625,18 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Lodges.Count; i++)
             {
                 LodgeRead r = m_Lodges[i];
-                sb.Append(i > 0 ? ", " : "").Append(IdOf(r.Key)).Append(r.Merged ? " (merged) share " : " written ")
+                sb.Append(i > 0 ? ", " : "").Append(IdOf(r.Key)).Append(r.Merged ? " (our merged) share " : " written ")
                   .Append(r.Written.ToString(ic)).Append(", read ");
                 if (r.Reads > 0)
                     sb.Append(r.Last.ToString(ic)).Append(" (lowest ").Append(r.Min.ToString(ic)).Append(", highest ").Append(r.Max.ToString(ic));
                 else
                     sb.Append("none (");
                 sb.Append(r.Reads > 0 ? ", " : "").Append(r.Reads.ToString(ic)).Append(" read(s) with a value, ")
-                  .Append(r.Missing.ToString(ic)).Append(" without a provider)");
+                  .Append(r.Missing.ToString(ic)).Append(" without a provider").Append(RoadEdgeText(r.RoadEdge)).Append(')');
             }
             sb.Append("; tourists on an outing heading out in this band ").Append(Tourists.ToString(ic))
-              .Append(" (distinct in the band), with a known place ").Append(Placed.ToString(ic))
+              .Append(" (distinct in the band; sent by vanilla to their party's own target ").Append(Preset.ToString(ic))
+              .Append(", of a party with no hotel ").Append(NoHotel.ToString(ic)).Append("), with a known place ").Append(Placed.ToString(ic))
               .Append(", their mean straight distance to our nearest written lodge ").Append(MeanMeters(NearSum, NearN))
               .Append("; targets ").Append(m_Targets.Count.ToString(ic)).Append(", the top ").Append(Top.ToString(ic)).Append(" by tourists: ");
             List<Target> top = TopTargets(Top);
@@ -556,8 +647,13 @@ namespace SkiResortMod.Systems
                 Target t = top[i];
                 string name = nameOf != null ? nameOf(t.Key) : null;
                 sb.Append(i > 0 ? "; " : "").Append(i + 1).Append(". ").Append(string.IsNullOrEmpty(name) ? "?" : name).Append(' ').Append(IdOf(t.Key))
-                  .Append(t.Ours ? " (our lodge)" : "").Append(", value ").Append(t.Value < 0 ? "none" : t.Value.ToString(ic))
-                  .Append(", tourists ").Append(t.Tourists.ToString(ic)).Append(", their mean straight distance ").Append(MeanMeters(t.DistSum, t.DistN));
+                  .Append(t.Ours ? " (our lodge)" : IsMerged(t.Key) ? " (our merged)" : "").Append(t.Hotel ? ", a hotel" : "")
+                  .Append(", value ").Append(t.Value < 0 ? "none" : t.Value.ToString(ic))
+                  .Append(", tourists ").Append(t.Tourists.ToString(ic)).Append(" (sent by vanilla to their party's own target ").Append(t.Preset.ToString(ic))
+                  .Append(", parties with a hotel ").Append(t.WithHotel.ToString(ic)).Append(", their hotel gone ").Append(t.HotelGone.ToString(ic))
+                  .Append(", no hotel ").Append(t.NoHotel.ToString(ic)).Append(", sightseeing ").Append(t.Sightseeing.ToString(ic))
+                  .Append(", visiting attractions ").Append(t.Attractions.ToString(ic)).Append(", other ").Append(t.OtherPurpose.ToString(ic))
+                  .Append("), their mean straight distance ").Append(MeanMeters(t.DistSum, t.DistN));
             }
             return sb.ToString();
         }

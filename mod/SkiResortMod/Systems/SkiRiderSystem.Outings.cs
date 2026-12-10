@@ -18,7 +18,9 @@
 //   targets    r92: `Riders [outings] targets HH ...` once per hour band at the band's end (SkiOutingTargets.Line): our written lodges' values
 //              read back (the snapshot's probe rows, folded at every intercept tick) and the band's top targets of the outing tourists
 //              heading out (value, tourists, mean straight distance), all from the snapshot job's rows: no main-thread component read but
-//              the PrefabRef of the 8 named targets once per band.
+//              the PrefabRef of the 8 named targets once per band. r94: each target's tourists split by why they head there (vanilla's preset
+//              from the party's own target, the party's lodging, the meeting's purpose), our merged building named "(our merged)", each
+//              lodge's road edge; the day line's attraction-choice share counts only the outings that chose their target.
 // Main thread only. The meetings come from SkiOutingSnapSystem's snapshot (a Burst job on its Dependency): nothing here reads
 // CoordinatedMeeting, its attendees or AttendingMeeting through the EntityManager (that would complete MeetingSystem's jobs), except the
 // load's adoption before the first snapshot (MeetingOfNow) and the snapshot system switched off by the layout guard.
@@ -57,6 +59,8 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_OutingAnyHeading = new HashSet<Entity>();         // r90: today's tourists on an outing on their way anywhere
         private readonly HashSet<Entity> m_OutingAttractionHeading = new HashSet<Entity>();  // r90: ... to a building with an attraction value
         private readonly Dictionary<Entity, bool> m_OutingAttractionMemo = new Dictionary<Entity, bool>();   // r90: per pass: target -> attraction
+        private readonly HashSet<Entity> m_OutingPresetHeading = new HashSet<Entity>();      // r94: today's tourists sent to their party's own target
+        private readonly HashSet<Entity> m_OutingChosenHeading = new HashSet<Entity>();      // r94: ... to an attraction building they chose
         private readonly HashSet<Entity> m_OutingAdoptedToday = new HashSet<Entity>();      // r75: today's outing riders adopted from a save
         private readonly HashSet<Entity> m_OutingAgain = new HashSet<Entity>();             // r75: today's taken citizens back at a door, refused
         private readonly Dictionary<Entity, OutingSkip> m_OutingSkip = new Dictionary<Entity, OutingSkip>();   // today's never taken: last reason
@@ -90,6 +94,8 @@ namespace SkiResortMod.Systems
             m_OutingAnyHeading.Clear();
             m_OutingAttractionHeading.Clear();
             m_OutingAttractionMemo.Clear();
+            m_OutingPresetHeading.Clear();
+            m_OutingChosenHeading.Clear();
             m_OutingTaken.Clear();
             m_OutingAdoptedToday.Clear();
             m_OutingAgain.Clear();
@@ -160,12 +166,23 @@ namespace SkiResortMod.Systems
                 {
                     if (m_OutingAnyHeading.Add(row.Citizen))
                         m_OutingDay.HeadingAny[band]++;
-                    if (IsAttractionTarget(row.Target) && m_OutingAttractionHeading.Add(row.Citizen))
+                    bool attraction = IsAttractionTarget(row.Target);
+                    if (attraction && m_OutingAttractionHeading.Add(row.Citizen))
                         m_OutingDay.HeadingAttraction[band]++;
+                    // r94: the metric fix: a target vanilla preset from the party's own household Target is no attraction choice
+                    bool preset = row.Preset != 0;
+                    if (preset && m_OutingPresetHeading.Add(row.Citizen))
+                        m_OutingDay.HeadingPreset[band]++;
+                    if (SkiOutingRules.ChoseAttraction(attraction, preset) && m_OutingChosenHeading.Add(row.Citizen))
+                    {
+                        m_OutingDay.HeadingChosen[band]++;
+                        if (IsOutingLodge(row.Target))
+                            m_OutingDay.HeadingOursChosen[band]++;
+                    }
                     // r92: the band's targets (distinct tourists per band; a pass that runs over the band's end counts in the next band only)
                     if (band == m_OutingTargets.Band && m_OutingBandHeading.Add(row.Citizen))
                         m_OutingTargets.NoteTourist(SkiOutingTargets.KeyOf(row.Target.Index, row.Target.Version), row.TargetValue, row.TargetDistM,
-                                                    row.NearLodgeM, IsOutingLodge(row.Target));
+                                                    row.NearLodgeM, IsOutingLodge(row.Target), row.Purpose, row.Lodging, preset, row.TargetHotel != 0);
                 }
                 if (row.Tourist == 0 || !SkiOutingRules.HeadsTo(row.Status, IsOutingLodge(row.Target)))
                     continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
@@ -317,6 +334,7 @@ namespace SkiResortMod.Systems
                 Citizen = citizen, Meeting = meeting, Target = m.m_Target, Household = household, Status = (int)m.m_Status, Phase = m.m_Phase,
                 Tourist = (byte)(household != Entity.Null && em.HasComponent<TouristHousehold>(household) ? 1 : 0),
                 TargetValue = -1, TargetDistM = -1f, NearLodgeM = -1f,   // r92: the snapshot job's fields, unknown here
+                Purpose = SkiOutingRules.PurposeUnknown,                 // r94: likewise
             };
             return true;
         }
@@ -462,7 +480,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < probe.Length; i++)
             {
                 OutingProbeRow p = probe[i];
-                m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read);
+                m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read, p.RoadEdge);
             }
         }
 
@@ -504,6 +522,8 @@ namespace SkiResortMod.Systems
                 m_OutingHeading.Clear();
                 m_OutingAnyHeading.Clear();
                 m_OutingAttractionHeading.Clear();
+                m_OutingPresetHeading.Clear();   // r94
+                m_OutingChosenHeading.Clear();
                 m_OutingTaken.Clear();
                 m_OutingAdoptedToday.Clear();
                 m_OutingAgain.Clear();

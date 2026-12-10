@@ -11,6 +11,10 @@
 // r92: each heading tourist row also carries its target's AttractivenessProvider value and its straight distance to the target and to our
 // nearest written lodge, and each snapshot reads back the value on every lodge SkiResortAttractivenessSystem writes (the probe rows), all
 // in the same job: the `Riders [outings] targets HH` line (SkiRiderSystem.Outings.cs, SkiOutingTargets) costs the main thread no sync.
+// r94: each heading tourist row also names why it heads there: its meeting phase's travel purpose (the prefab's HaveCoordinatedMeetingData),
+// its party's lodging (TouristHousehold.m_Hotel: a hotel, a hotel company gone, none) and whether vanilla preset the target from the party's
+// own household Target (AddMeetingSystem.cs:94-99, 1.7.0f1: a party with no hotel), and whether the target is a hotel; each probe row reads
+// the lodge's road edge. The r93 check's fresh-load pull to our merged hotel is decided by these (SkiOutingRules.PresetByVanilla).
 // Phase: Modification4B, before SkiRiderSystem (Mod.cs). Memory only: nothing saved.
 
 using Colossal.Serialization.Entities;
@@ -19,6 +23,8 @@ using System.Collections.Generic;
 using Game.Buildings;
 using Game.Citizens;
 using Game.Common;
+using Game.Companies;
+using Game.Prefabs;
 using Game.Tools;
 using Unity.Burst;
 using Unity.Collections;
@@ -39,6 +45,11 @@ namespace SkiResortMod.Systems
         // target and to our nearest written lodge (its creature, the vehicle it rides, else its current building)
         public int TargetValue;
         public float TargetDistM, NearLodgeM;
+        // r94, heading tourist rows only: the meeting phase's travel purpose (SkiOutingRules.Purpose*, PurposeUnknown else), the party's
+        // lodging (SkiOutingRules.Lodging*), 1 = vanilla preset the target from the party's household Target (SkiOutingRules.PresetByVanilla),
+        // 1 = a lodging company rents the target
+        public int Purpose;
+        public byte Lodging, Preset, TargetHotel;
     }
 
     /// <summary>r92: one lodge SkiResortAttractivenessSystem writes, read back in the snapshot job (Read -1: no provider).</summary>
@@ -48,6 +59,7 @@ namespace SkiResortMod.Systems
         public int Written;     // the value our write puts there (a merged building: the share P)
         public byte Merged;
         public int Read;
+        public int RoadEdge;    // r94: 1 = Building.m_RoadEdge set, 0 = none, -1 = not a building (out)
     }
 
     public sealed partial class SkiOutingSnapSystem : GameSystemBase
@@ -164,6 +176,13 @@ namespace SkiResortMod.Systems
                 HouseholdMembers = GetComponentLookup<HouseholdMember>(isReadOnly: true),
                 TouristHouseholds = GetComponentLookup<TouristHousehold>(isReadOnly: true),
                 Providers = GetComponentLookup<AttractivenessProvider>(isReadOnly: true),
+                Prefabs = GetComponentLookup<PrefabRef>(isReadOnly: true),
+                MeetingDatas = GetBufferLookup<HaveCoordinatedMeetingData>(isReadOnly: true),
+                PropertyRenters = GetComponentLookup<PropertyRenter>(isReadOnly: true),
+                HouseholdTargets = GetComponentLookup<Game.Common.Target>(isReadOnly: true),
+                Renters = GetBufferLookup<Renter>(isReadOnly: true),
+                LodgingProviders = GetComponentLookup<LodgingProvider>(isReadOnly: true),
+                Buildings = GetComponentLookup<Building>(isReadOnly: true),
                 Transforms = GetComponentLookup<Game.Objects.Transform>(isReadOnly: true),
                 CurrentTransports = GetComponentLookup<CurrentTransport>(isReadOnly: true),
                 CurrentBuildings = GetComponentLookup<CurrentBuilding>(isReadOnly: true),
@@ -203,7 +222,7 @@ namespace SkiResortMod.Systems
                 return;
             m_Attract.CopyWrites(m_ProbeLodges, m_ProbeValues, m_ProbeMerged);
             for (int i = 0; i < m_ProbeLodges.Count; i++)
-                m_BackProbe.Add(new OutingProbeRow { Lodge = m_ProbeLodges[i], Written = m_ProbeValues[i], Merged = (byte)(m_ProbeMerged[i] ? 1 : 0), Read = -1 });
+                m_BackProbe.Add(new OutingProbeRow { Lodge = m_ProbeLodges[i], Written = m_ProbeValues[i], Merged = (byte)(m_ProbeMerged[i] ? 1 : 0), Read = -1, RoadEdge = -1 });
         }
 
         /// <summary>Every meeting into ByCitizen; the attendees of meetings on their way also into Heading. Clears both first. Writes only
@@ -218,6 +237,13 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public ComponentLookup<AttractivenessProvider> Providers;
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;                               // r94: the meeting's prefab
+            [ReadOnly] public BufferLookup<HaveCoordinatedMeetingData> MeetingDatas;            // r94: its phases' travel purposes
+            [ReadOnly] public ComponentLookup<PropertyRenter> PropertyRenters;                  // r94: m_Hotel's property (a hotel still there)
+            [ReadOnly] public ComponentLookup<Game.Common.Target> HouseholdTargets;             // r94: the household's own Target (the preset)
+            [ReadOnly] public BufferLookup<Renter> Renters;                                     // r94: the target's renters ...
+            [ReadOnly] public ComponentLookup<LodgingProvider> LodgingProviders;                // ... one a lodging company: a hotel
+            [ReadOnly] public ComponentLookup<Building> Buildings;                              // r94: a probe lodge's road edge
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
             [ReadOnly] public ComponentLookup<CurrentTransport> CurrentTransports;
             [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
@@ -252,6 +278,31 @@ namespace SkiResortMod.Systems
                 return false;
             }
 
+            /// <summary>r94: why a heading tourist party heads to its target (once per meeting): the phase's purpose, the party's lodging, the
+            /// vanilla preset, the target a hotel.</summary>
+            private void Why(Entity meeting, CoordinatedMeeting m, Entity household, ref OutingMeetingRow row)
+            {
+                if (Prefabs.TryGetComponent(meeting, out PrefabRef mp) && MeetingDatas.TryGetBuffer(mp.m_Prefab, out DynamicBuffer<HaveCoordinatedMeetingData> phases) &&
+                    m.m_Phase >= 0 && m.m_Phase < phases.Length)
+                    row.Purpose = (int)phases[m.m_Phase].m_TravelPurpose.m_Purpose;
+                bool tourist = TouristHouseholds.TryGetComponent(household, out TouristHousehold th);
+                bool hotelSet = tourist && th.m_Hotel != Entity.Null;
+                row.Lodging = SkiOutingRules.LodgingOf(tourist, hotelSet, hotelSet && PropertyRenters.HasComponent(th.m_Hotel));
+                bool hasTarget = HouseholdTargets.TryGetComponent(household, out Game.Common.Target ht) && ht.m_Target != Entity.Null;
+                row.Preset = (byte)(SkiOutingRules.PresetByVanilla(row.Lodging, hasTarget, hasTarget && ht.m_Target == m.m_Target) ? 1 : 0);
+                if (Renters.TryGetBuffer(m.m_Target, out DynamicBuffer<Renter> renters))
+                {
+                    for (int r = 0; r < renters.Length; r++)
+                    {
+                        if (LodgingProviders.HasComponent(renters[r].m_Renter))
+                        {
+                            row.TargetHotel = 1;
+                            break;
+                        }
+                    }
+                }
+            }
+
             public void Execute()
             {
                 ByCitizen.Clear();
@@ -262,6 +313,7 @@ namespace SkiResortMod.Systems
                 {
                     OutingProbeRow probe = Probe[p];
                     probe.Read = Providers.TryGetComponent(probe.Lodge, out AttractivenessProvider ap) ? ap.m_Attractiveness : -1;
+                    probe.RoadEdge = Buildings.TryGetComponent(probe.Lodge, out Building lb) ? (lb.m_RoadEdge != Entity.Null ? 1 : 0) : -1;
                     Probe[p] = probe;
                     if (Transforms.TryGetComponent(probe.Lodge, out Game.Objects.Transform lt))
                         lodgeXz.Add(lt.m_Position.xz);
@@ -290,6 +342,7 @@ namespace SkiResortMod.Systems
                             TargetValue = -1,
                             TargetDistM = -1f,
                             NearLodgeM = -1f,
+                            Purpose = SkiOutingRules.PurposeUnknown,
                         };
                         bool heading = m.m_Target != Entity.Null &&
                                        (row.Status == SkiOutingRules.StatusWaiting || row.Status == SkiOutingRules.StatusTraveling);
@@ -305,6 +358,7 @@ namespace SkiResortMod.Systems
                                 targetXz = tt.m_Position.xz;
                                 targetPlaced = true;
                             }
+                            Why(entities[i], m, household, ref row);
                         }
                         for (int k = 0; k < party.Length; k++)
                         {

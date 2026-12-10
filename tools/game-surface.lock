@@ -41,8 +41,8 @@ type Game.AutoSaveSystem class bcc115c693
 type Game.Buildings.Abandoned struct 9d2d4b103e m_AbandonmentTime:uint
 type Game.Buildings.AmusementRideBuilding struct a826f35f20 burst:r:SkiCustodyHeal m_Flags:AmusementRideFlags m_StateStartFrame:uint m_MaxPassengers:int
 type Game.Buildings.AttractivenessProvider struct 568ad4de58 burst:w:SkiOutingSnapSystem,SkiResortAttractivenessSystem m_Attractiveness:int
-type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
-type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
+type Game.Buildings.Building struct b3fbf6e6b8 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,TrailSignSystem m_RoadEdge:Entity m_CurvePosition:float m_OptionMask:uint m_Flags:BuildingFlags
+type Game.Buildings.BuildingFlags enum d7d6876bd2 burst:r:PanoramaSystem,SkiCarrierSystem,SkiDaySystem,SkiGuestCounterSystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,TrailSignSystem None=0 HighRentWarning=1 StreetLightsOff=2 LowEfficiency=4 Illuminated=8 Historical=16
 type Game.Buildings.BuildingOption enum 408911754c burst:r:SkiDaySystem,SkiLodgeParkingSystem PaidParking=0 Inactive=1 Empty=2 IgnoreOverlayDistrictRequirement=3
 type Game.Buildings.BuildingUtils class c2c2bd0fcb
 type Game.Buildings.CarParkingFacility struct f7f55cbab0 burst:r:SkiLodgeParkingSystem
@@ -80,9 +80,9 @@ type Game.Buildings.ParkNotifications struct 9a4078526d m_Flags:ParkNotification
 type Game.Buildings.ParkVisitorCounter struct 0966a71c11 burst:w:SkiDayLunchShareSystem m_CurrentMonthVisitors:int m_LastMonthVisitors:int m_CurrentYearVisitors:int m_LastYearVisitors:int m_CurrentMonth:int m_FirstVisitFrame:uint
 type Game.Buildings.ParkingFacility struct b29c555896 m_ComfortFactor:float m_Flags:ParkingFacilityFlags
 type Game.Buildings.ParkingFacilityFlags enum 42975d0052 ParkingSpacesActive=1
-type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiCustodyHeal,SkiDaySystem,SkiLiftTicketSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
+type Game.Buildings.PropertyRenter struct 7eb30d3d9f burst:r:SkiCustodyHeal,SkiDaySystem,SkiLiftTicketSystem,SkiOutingSnapSystem,SkiReachCensusSystem m_Property:Entity m_Rent:int
 type Game.Buildings.ReferencesSystem class d32cba697c
-type Game.Buildings.Renter struct 424c7d01f1 burst:r:PanoramaSystem m_Renter:Entity
+type Game.Buildings.Renter struct 424c7d01f1 burst:r:PanoramaSystem,SkiOutingSnapSystem m_Renter:Entity
 type Game.Buildings.RoadConnectionSystem class 6ad6e92c66
 type Game.Buildings.RoadConnectionUpdated struct 5a005486bb m_Building:Entity m_Old:Entity m_New:Entity
 type Game.Buildings.ServiceUpgrade struct ddd75136a1
@@ -130,7 +130,7 @@ type Game.Citizens.Leisure struct a7dd72f533 burst:w:SkiDaySystem,SkiGuestCounte
 type Game.Citizens.LeisureUtils class 9726c33a8a
 type Game.Citizens.LodgingSeeker struct 8af43ddd66 burst:r:SkiDaySystem
 type Game.Citizens.MeetingStatus enum db1cca17ff burst:r:SkiDaySystem,SkiGuestCounterSystem Waiting=0 Traveling=1 Attending=2 Done=3
-type Game.Citizens.Purpose enum 7aee32b20e burst:r:SkiDaySystem None=0 Shopping=1 Leisure=2 GoingHome=3 GoingToWork=4 Working=5 Sleeping=6 Exporting=7 MovingAway=8 Studying=9 GoingToSchool=10 StorageTransfer=11 Hospital=12 Delivery=13 UpkeepDelivery=14 Safety=15 EmergencyShelter=16 Crime=17 GoingToJail=18 GoingToPrison=19 InJail=20 InPrison=21 Collect=22 Escape=23 InHospital=24 Deathcare=25 InDeathcare=26 ReturnUnsortedMail=27 ReturnLocalMail=28 ReturnOutgoingMail=29 Traveling=30 Relaxing=31 Sightseeing=32 VisitAttractions=33 ReturnGarbage=34 SendMail=35 Disappear=36 WaitingHome=37 PathFailed=38 InEmergencyShelter=39 CompanyShopping=40 Count=41
+type Game.Citizens.Purpose enum 7aee32b20e burst:r:SkiDaySystem,SkiOutingSnapSystem None=0 Shopping=1 Leisure=2 GoingHome=3 GoingToWork=4 Working=5 Sleeping=6 Exporting=7 MovingAway=8 Studying=9 GoingToSchool=10 StorageTransfer=11 Hospital=12 Delivery=13 UpkeepDelivery=14 Safety=15 EmergencyShelter=16 Crime=17 GoingToJail=18 GoingToPrison=19 InJail=20 InPrison=21 Collect=22 Escape=23 InHospital=24 Deathcare=25 InDeathcare=26 ReturnUnsortedMail=27 ReturnLocalMail=28 ReturnOutgoingMail=29 Traveling=30 Relaxing=31 Sightseeing=32 VisitAttractions=33 ReturnGarbage=34 SendMail=35 Disappear=36 WaitingHome=37 PathFailed=38 InEmergencyShelter=39 CompanyShopping=40 Count=41
 type Game.Citizens.Student struct 989ccd2456 burst:r:SkiDaySystem m_School:Entity m_LastCommuteTime:float m_Level:byte
 type Game.Citizens.TouristHousehold struct 7060dcd170 burst:r:SkiDaySystem,SkiGuestCounterSystem,SkiOutingSnapSystem,SkiReachCensusSystem m_Hotel:Entity m_LeavingTime:uint
 type Game.Citizens.TravelPurpose struct 700f718d1f burst:r:SkiDaySystem m_Purpose:Purpose m_Data:int m_Resource:Resource
@@ -174,14 +174,14 @@ type Game.Common.RaycastInput struct 24b58aea57 m_Line:Line3.Segment m_Offset:fl
 type Game.Common.RaycastResult struct c41f959b76 m_Hit:RaycastHit m_Owner:Entity
 type Game.Common.RaycastSystem class fb8d44e409
 type Game.Common.SystemOrder class 895cffffae
-type Game.Common.Target struct 1bfe845106 m_Target:Entity
+type Game.Common.Target struct 1bfe845106 burst:r:SkiOutingSnapSystem m_Target:Entity
 type Game.Common.Terrain struct 036ee8222a
 type Game.Common.TimeData struct ad81ec6c19 burst:r:SkiDaySystem m_FirstFrame:uint m_StartingYear:int m_StartingMonth:byte m_StartingHour:byte m_StartingMinutes:byte
 type Game.Common.TypeMask enum 92c883f671 Terrain=1 StaticObjects=2 MovingObjects=4 Net=8 Zones=16 Areas=32 RouteWaypoints=64 RouteSegments=128 Labels=256 Water=512 Icons=1024 WaterSources=2048 Lanes=4096 None=0 All=uint.MaxValue
 type Game.Common.Updated struct 2970f58ee5 burst:w:SkiCustodyHeal
 type Game.Companies.Employee struct d448cb00d4 m_Worker:Entity m_Level:byte
 type Game.Companies.FreeWorkplaces struct 04898d3e31 m_Uneducated:byte m_PoorlyEducated:byte m_Educated:byte m_WellEducated:byte m_HighlyEducated:byte
-type Game.Companies.LodgingProvider struct b898a7cfee burst:r:PanoramaSystem,SkiDaySystem m_FreeRooms:int m_Price:int
+type Game.Companies.LodgingProvider struct b898a7cfee burst:r:PanoramaSystem,SkiDaySystem,SkiOutingSnapSystem m_FreeRooms:int m_Price:int
 type Game.Companies.ResourceBuyer struct d3b5029b53 burst:r:SkiDaySystem m_Payer:Entity m_Flags:SetupTargetFlags m_ResourceNeeded:Resource m_AmountNeeded:int m_Location:float3
 type Game.Companies.WorkProvider struct 42aa45d1c9 m_MaxWorkers:int m_UneducatedCooldown:short m_EducatedCooldown:short m_UneducatedNotificationEntity:Entity m_EducatedNotificationEntity:Entity m_EfficiencyCooldown:short
 type Game.Companies.Workplaces struct 693ce09685 m_Uneducated:int m_PoorlyEducated:int m_Educated:int m_WellEducated:int m_HighlyEducated:int
@@ -449,6 +449,7 @@ type Game.Prefabs.GarbageParameterData struct 7e7f6bfdc4 m_GarbageServicePrefab:
 type Game.Prefabs.Gate class 37f2202d29
 type Game.Prefabs.GenderMask enum dcffebdccc Female=1 Male=2 Other=4 Any=7
 type Game.Prefabs.GrowthScaleData struct 753f41fa51 m_ChildSize:float3 m_TeenSize:float3 m_AdultSize:float3 m_ElderlySize:float3 m_DeadSize:float3
+type Game.Prefabs.HaveCoordinatedMeetingData struct a56475be29 burst:r:SkiOutingSnapSystem m_TravelPurpose:TravelPurpose m_Delay:uint2 m_Notification:Entity
 type Game.Prefabs.HumanData struct 41f8abf7a8 m_WalkSpeed:float m_RunSpeed:float m_Acceleration:float
 type Game.Prefabs.HumanPrefab class 117ecbc0bb
 type Game.Prefabs.InfoviewInitializeSystem class 7800cd77ce
@@ -511,7 +512,7 @@ type Game.Prefabs.PowerLinePrefab class dc12fe4361
 type Game.Prefabs.PrefabBase class 5e8b147f2a
 type Game.Prefabs.PrefabData struct d85a0fd8be burst:r:SkiCustodyHeal m_Index:int
 type Game.Prefabs.PrefabID struct d53d67aee4 m_Type:string m_Name:string m_Hash:Hash128
-type Game.Prefabs.PrefabRef struct 5edb71bdbf burst:r:PanoramaSystem,SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiLodgeParkingSystem,SkiRunOutlineSystem,TrailSignSystem m_Prefab:Entity
+type Game.Prefabs.PrefabRef struct 5edb71bdbf burst:r:PanoramaSystem,SkiCarrierSystem,SkiCoachSystem,SkiCustodyHeal,SkiDayLunchShareSystem,SkiDaySystem,SkiLodgeParkingSystem,SkiOutingSnapSystem,SkiRunOutlineSystem,TrailSignSystem m_Prefab:Entity
 type Game.Prefabs.PrefabSystem class abddc83176
 type Game.Prefabs.ProceduralAnimationProperties class a92e33d640
 type Game.Prefabs.ProceduralBone struct fd9b1bd3de m_Position:float3 m_ObjectPosition:float3 m_Rotation:quaternion m_ObjectRotation:quaternion m_Scale:float3 m_BindPose:float4x4 m_Type:BoneType m_ParentIndex:int m_BindIndex:int m_HierarchyDepth:int m_ConnectionID:int m_SourceIndex:int m_Speed:float m_Acceleration:float
@@ -706,6 +707,7 @@ type Game.Simulation.CityStatisticsSystem class 77b2611f93
 type Game.Simulation.CitySystem class 65640b16fd
 type Game.Simulation.ClimateSystem class 7c43e13d9d
 type Game.Simulation.CollapsedBuildingSystem class 324df92b89
+type Game.Simulation.CompanyMoveAwaySystem class 33626c5571
 type Game.Simulation.CountHouseholdDataSystem class 9aafa12cac
 type Game.Simulation.DispatchElectricitySystem class 8f5bd731ad
 type Game.Simulation.ElectricityBuildingGraphSystem class 17f76155b9
@@ -739,6 +741,7 @@ type Game.Simulation.PersonalCarAISystem class 4e3b508bc7
 type Game.Simulation.PlanetarySystem class eb538bd49d
 type Game.Simulation.ProcessingCompanySystem class 52c121238d
 type Game.Simulation.RandomTrafficDispatchSystem class 1f0175fd09
+type Game.Simulation.RemovedSystem class b483e9eb4c
 type Game.Simulation.ResidentAISystem class 08383f8bfd
 type Game.Simulation.ResourceBuyerSystem class 86d4e1739c
 type Game.Simulation.ServiceFeeSystem class c49c98cc2e
@@ -756,6 +759,8 @@ type Game.Simulation.TerrainSystem class 054fb31662
 type Game.Simulation.TerrainUtils class 24018acaba
 type Game.Simulation.TimeSystem class 7532023526
 type Game.Simulation.TourismSystem class e99a955257
+type Game.Simulation.TouristFindTargetSystem class c6e5e5fff4
+type Game.Simulation.TouristHouseholdBehaviorSystem class e52a9d9678
 type Game.Simulation.TouristLeaveSystem class c64bf37678
 type Game.Simulation.TouristSpawnSystem class 0c1830a00d
 type Game.Simulation.TrafficSpawnerAISystem class e3b9ccf2bc
