@@ -141,6 +141,34 @@ namespace SkiResortMod.Systems
             return framesSinceFirstPass >= SettledEmptyFrames && (refreshes >= 2 || noRunsIdle);
         }
 
+        // r90 (the r89 check: bridgeR85d3 loaded at 2028-01-04 04:04, out of the gun season, still first-wrote A 85): SnowSettled reads only
+        // the injection's own run table, and a 1.1 city's runs are spine trails with their own snow model (TrailSnowSystem). That table
+        // stays empty for the whole load ("Snow [idle]: no run polygons placed"; the 11 runs of "Snow [measure] ... for 11 run(s)" are
+        // trails), so the empty-table clock released the first write after 16 ticks of 16 frames ("0 of 0 run(s) measured") while every
+        // trail still read its load-time estimate: a trail's natural snow is re-read from the grid at load (SkiTrailSnow keeps only the made
+        // pack), so until the first read lands a natural-snow trail reads bare (3 of 11 open, A 85; 11 of 11 and A 157 one pass later).
+        // Now the trails and bowls settle too. Trails: none registered, or every registered trail has a model and either each model's
+        // natural snow was read from the grid (TrailSnowRules.NaturalFresh) or TrailSettleSnapPasses trail passes ran with a usable
+        // snapshot (a trail wholly off the playable area is never read). The registry count comes from TrailSystem, so "no model built yet"
+        // never counts as "no trail". Bowls: none, or a usable snapshot exists (a bowl reads the grid on demand). Bound: TrailSettleMaxPasses
+        // trail passes since the load (the first runs at the load, then one per 512 sim frames: about 3,600 frames; a city whose snapshot
+        // never comes writes on the estimate, as before r88).
+        public const int TrailSettleSnapPasses = 2;
+        public const int TrailSettleMaxPasses = 8;
+
+        /// <summary>(r90) The trails and bowls are settled for the attraction chapter's first write of a load (see the r90 note above).
+        /// <paramref name="registered"/>: the live non-bowl trails of the registry; <paramref name="modeled"/> / <paramref name="measured"/>:
+        /// the trail snow models and those whose natural snow is read from the grid; <paramref name="snapPasses"/> / <paramref name="passes"/>:
+        /// trail passes since the load with a usable snapshot / in all.</summary>
+        internal static bool TrailsSettled(int registered, int modeled, int measured, int snapPasses, int passes, int bowls, bool snapshotUsable)
+        {
+            if (passes >= TrailSettleMaxPasses)
+                return true;
+            bool trails = registered <= 0 || (modeled >= registered && (measured >= modeled || snapPasses >= TrailSettleSnapPasses));
+            bool bowlsOk = bowls <= 0 || snapshotUsable;
+            return trails && bowlsOk;
+        }
+
         /// <summary>The measure-only readback's retry state (r10, runtime only, per load): failures in a row, the back-off, the frame of the
         /// last failure.</summary>
         internal struct MeasureRetry

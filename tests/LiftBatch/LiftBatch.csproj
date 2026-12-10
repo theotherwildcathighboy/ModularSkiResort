@@ -125,6 +125,7 @@
     <Compile Include="PatrolR83Tests.cs" />
     <Compile Include="R86Tests.cs" />
     <Compile Include="R88Tests.cs" />
+    <Compile Include="R90Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.cs" Link="SkiResortDayRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortDayRules.Residents.cs" Link="SkiResortDayRules.Residents.cs" />

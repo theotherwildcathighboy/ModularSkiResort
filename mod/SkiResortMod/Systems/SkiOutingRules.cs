@@ -268,6 +268,11 @@ namespace SkiResortMod.Systems
         public readonly int[] Seen = new int[SkiOutingRules.Bands];
         public readonly int[] Heading = new int[SkiOutingRules.Bands];          // r88: distinct tourists whose outing headed to one of our lodges
         public readonly int[] NeverAtDoor = new int[(int)DoorMiss.Count];       // r88: of Heading, never at a door that day, by the last miss
+        // r90 (the r89 check: a fresh load of the 01-04 save sent 350 outing tourists to our lodges, the continuous day 759): every tourist
+        // on an outing on its way to any target, and to a building with an attraction value (vanilla's attraction choice,
+        // CitizenPathfindSetup.cs:912, 1.7.0f1). Our lodges' part of the second tells a vanilla volume change from a target choice change.
+        public readonly int[] HeadingAny = new int[SkiOutingRules.Bands];
+        public readonly int[] HeadingAttraction = new int[SkiOutingRules.Bands];
         public readonly int[] Taken = new int[SkiOutingRules.Bands];
         public readonly int[] Released = new int[SkiOutingRules.Bands];
         public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
@@ -284,6 +289,8 @@ namespace SkiResortMod.Systems
             Array.Clear(Seen, 0, Seen.Length);
             Array.Clear(Heading, 0, Heading.Length);
             Array.Clear(NeverAtDoor, 0, NeverAtDoor.Length);
+            Array.Clear(HeadingAny, 0, HeadingAny.Length);
+            Array.Clear(HeadingAttraction, 0, HeadingAttraction.Length);
             Array.Clear(Taken, 0, Taken.Length);
             Array.Clear(Released, 0, Released.Length);
             Array.Clear(Skips, 0, Skips.Length);
@@ -312,6 +319,16 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
+        /// <summary>(r90) Our part of a whole in whole percent, rounded; -1 for an empty whole.</summary>
+        public static int SharePct(int part, int whole) => whole <= 0 ? -1 : (int)Math.Round(100.0 * part / whole, MidpointRounding.AwayFromZero);
+
+        /// <summary>(r90) "P %" or "-" for an empty whole.</summary>
+        public static string ShareText(int part, int whole)
+        {
+            int pct = SharePct(part, whole);
+            return pct < 0 ? "-" : pct.ToString(CultureInfo.InvariantCulture) + " %";
+        }
+
         /// <summary>The day line's body after the `Riders [outings] DAY` prefix. <paramref name="inCustody"/>: outing skiers in custody now
         /// (at a midnight roll: 0 expected, the closing sends everyone home); <paramref name="watched"/>: released outings not yet seen
         /// finished.</summary>
@@ -322,6 +339,7 @@ namespace SkiResortMod.Systems
             return string.Format(ic,
                 "{0}sightseeing tourists ski {1}: tourists on an outing heading to our lodges in lift hours {29} ({30}), never at a lodge door {31} " +
                 "(inside a building or not walking {32}, in a vehicle {33}, hidden {34}, walking to another target {35}, in custody {36}, farther than the door {37}, other {38}); " +
+                "tourists on an outing on their way to any target in lift hours {39} ({40}), to a building with an attraction value {41} ({42}), our lodges' part of those {43}; " +
                 "tourists on an outing at a lodge door in lift hours {2} ({3}), taken into custody {4} ({5} families; {6}), not taken {7} (option off {8}, ticket price {23}, group could not ride {9}, no open lift in reach {10}, " +
                 "too late in the day {11}, other {12}); released {13} ({14}: {15} at their lodge, {16} elsewhere), back at a lodge door and not taken again {24}; " +
                 "after a release {17} outings finished ({25} inside their lodge, {28} arrived at their lodge and waiting outside it, {26} on a new trip, {27} gone from the city), {18} overdue " +
@@ -332,7 +350,8 @@ namespace SkiResortMod.Systems
                 SkiOutingRules.OverdueHours.ToString("0.#", ic), watched, Adopted, inCustody, Skips[(int)OutingSkip.Price], Again, FinishedInLodge,
                 FinishedMovedOn, FinishedGone, FinishedAtLodge, Sum(Heading), BandText(Heading), Sum(NeverAtDoor),
                 NeverAtDoor[(int)DoorMiss.NoWalker], NeverAtDoor[(int)DoorMiss.InVehicle], NeverAtDoor[(int)DoorMiss.Hidden],
-                NeverAtDoor[(int)DoorMiss.OtherTarget], NeverAtDoor[(int)DoorMiss.Ours], NeverAtDoor[(int)DoorMiss.Far], NeverAtDoor[(int)DoorMiss.None]);
+                NeverAtDoor[(int)DoorMiss.OtherTarget], NeverAtDoor[(int)DoorMiss.Ours], NeverAtDoor[(int)DoorMiss.Far], NeverAtDoor[(int)DoorMiss.None],
+                Sum(HeadingAny), BandText(HeadingAny), Sum(HeadingAttraction), BandText(HeadingAttraction), ShareText(Sum(Heading), Sum(HeadingAttraction)));
         }
     }
 }

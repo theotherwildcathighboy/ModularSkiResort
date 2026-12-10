@@ -50,6 +50,9 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, DoorMiss> m_OutingHeading = new Dictionary<Entity, DoorMiss>();   // r88: today's tourists heading to
                                                                                                              // our lodges, their last door miss
         private readonly HashSet<Entity> m_OutingTaken = new HashSet<Entity>();              // today's citizens taken in
+        private readonly HashSet<Entity> m_OutingAnyHeading = new HashSet<Entity>();         // r90: today's tourists on an outing on their way anywhere
+        private readonly HashSet<Entity> m_OutingAttractionHeading = new HashSet<Entity>();  // r90: ... to a building with an attraction value
+        private readonly Dictionary<Entity, bool> m_OutingAttractionMemo = new Dictionary<Entity, bool>();   // r90: per pass: target -> attraction
         private readonly HashSet<Entity> m_OutingAdoptedToday = new HashSet<Entity>();      // r75: today's outing riders adopted from a save
         private readonly HashSet<Entity> m_OutingAgain = new HashSet<Entity>();             // r75: today's taken citizens back at a door, refused
         private readonly Dictionary<Entity, OutingSkip> m_OutingSkip = new Dictionary<Entity, OutingSkip>();   // today's never taken: last reason
@@ -76,6 +79,9 @@ namespace SkiResortMod.Systems
             m_OutingPriceMemo.Clear();
             m_OutingSeen.Clear();
             m_OutingHeading.Clear();
+            m_OutingAnyHeading.Clear();
+            m_OutingAttractionHeading.Clear();
+            m_OutingAttractionMemo.Clear();
             m_OutingTaken.Clear();
             m_OutingAdoptedToday.Clear();
             m_OutingAgain.Clear();
@@ -108,6 +114,19 @@ namespace SkiResortMod.Systems
             return yes;
         }
 
+        /// <summary>(r90) Whether a meeting's target is a building vanilla's attraction choice ranks (it has an AttractivenessProvider:
+        /// CitizenPathfindSetup.SetupAttractionJob, 1.7.0f1 CitizenPathfindSetup.cs:912). A structural test (no job sync). Memoized per pass.</summary>
+        private bool IsAttractionTarget(Entity target)
+        {
+            if (target == Entity.Null)
+                return false;
+            if (m_OutingAttractionMemo.TryGetValue(target, out bool yes))
+                return yes;
+            yes = EntityManager.Exists(target) && EntityManager.HasComponent<Game.Buildings.AttractivenessProvider>(target);
+            m_OutingAttractionMemo[target] = yes;
+            return yes;
+        }
+
         /// <summary>The intercept pass's outing part: every attendee of a meeting on its way to one of our lodges (the snapshot's Heading
         /// rows), walking at its door. r86: the rows are the pass's snapshot (SkiRiderSystem.Day.cs BeginInterceptPass), worked from the
         /// pass's cursor under the frame's budget (SkiLiftDayRules.InterceptGoesOn, <paramref name="t0"/> the frame's start of the pass,
@@ -125,6 +144,14 @@ namespace SkiResortMod.Systems
                 SkiWaitProbe.InterceptCandidates++;
                 bool first = !moved;   // r86: the frame's first step runs whatever it costs
                 moved = true;
+                // r90: every tourist on an outing on its way, by target (the day line's 'any target' and 'attraction value' counts)
+                if (row.Tourist != 0 && band >= 0 && SkiOutingRules.HeadsTo(row.Status, row.Target != Entity.Null))
+                {
+                    if (m_OutingAnyHeading.Add(row.Citizen))
+                        m_OutingDay.HeadingAny[band]++;
+                    if (IsAttractionTarget(row.Target) && m_OutingAttractionHeading.Add(row.Citizen))
+                        m_OutingDay.HeadingAttraction[band]++;
+                }
                 if (row.Tourist == 0 || !SkiOutingRules.HeadsTo(row.Status, IsOutingLodge(row.Target)))
                     continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
                 Entity lodge = row.Target, citizen = row.Citizen;
@@ -418,6 +445,8 @@ namespace SkiResortMod.Systems
                 m_OutingDay.Reset(day, false);
                 m_OutingSeen.Clear();
                 m_OutingHeading.Clear();
+                m_OutingAnyHeading.Clear();
+                m_OutingAttractionHeading.Clear();
                 m_OutingTaken.Clear();
                 m_OutingAdoptedToday.Clear();
                 m_OutingAgain.Clear();

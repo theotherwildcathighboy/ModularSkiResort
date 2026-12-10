@@ -370,6 +370,25 @@ namespace SkiResortMod.Systems
         /// before the release falls back to the drawn pose.</summary>
         public static readonly float[] BaseLaneRangesM = { 200f, 400f, 800f, 1600f };
 
+        /// <summary>r90: how long a host's found station lanes are kept (sim frames, about one game hour, 262,144 frames a day / 24). A walk
+        /// lane built nearer meanwhile is found at the next search: the kept pick stays valid (PickSpot checks it), only perhaps not the
+        /// nearest.</summary>
+        public const uint StationLanesKeepFrames = 262144u / 24u;
+
+        /// <summary>r90 (the r89 check: two 100 m station lane searches, 4.26 ms, in one frame; before r90 every frame with a release
+        /// searched each host again): whether a host's station lane list made at <paramref name="madeAt"/> is still used at
+        /// <paramref name="now"/>. Always in its own frame; never once the host's live / gone state changed (Delete all, a bulldozer: its
+        /// remembered position is searched instead); an empty list only in its own frame (a station whose path is built a moment later
+        /// must find it); a found list up to StationLanesKeepFrames (uint arithmetic, wrap-safe).</summary>
+        public static bool KeepStationLanes(int count, uint madeAt, uint now, bool madeLive, bool liveNow)
+        {
+            if (madeAt == now)
+                return true;
+            if (madeLive != liveNow || count <= 0)
+                return false;
+            return now - madeAt <= StationLanesKeepFrames;
+        }
+
         /// <summary>A pedestrian lane a released rider may be put on: not Unsafe (a jaywalk lane), not a Crosswalk, not OnWater, and not
         /// on a highway (an edge whose RoadData has UseHighwayRules). A highway carries "Highway Pedestrian Lane" shoulder walkways that are
         /// not part of the walk network: W14 round 3 released hold-window riders onto one 80 m from a Corwen base, and every one got a

@@ -233,10 +233,13 @@ namespace ResortBatch
             d.FinishedAtLodge = 2;   // r78 (3 + 2 + 2 + 1 = the 8 finished)
             d.Heading[0] = 4; d.Heading[1] = 20;   // r88
             d.NeverAtDoor[(int)DoorMiss.NoWalker] = 3; d.NeverAtDoor[(int)DoorMiss.InVehicle] = 2; d.NeverAtDoor[(int)DoorMiss.Far] = 1;
+            d.HeadingAny[0] = 30; d.HeadingAny[1] = 50; d.HeadingAttraction[0] = 10; d.HeadingAttraction[1] = 38;   // r90
             string line = d.Line(true, 0, 1);
             const string want = "sightseeing tourists ski on: tourists on an outing heading to our lodges in lift hours 24 (05-08 4, 08-11 20, 11-14 0, 14-17 0, 17-21 0), " +
                                 "never at a lodge door 6 (inside a building or not walking 3, in a vehicle 2, hidden 0, walking to another target 0, in custody 0, " +
-                                "farther than the door 1, other 0); tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
+                                "farther than the door 1, other 0); tourists on an outing on their way to any target in lift hours 80 (05-08 30, 08-11 50, 11-14 0, 14-17 0, " +
+                                "17-21 0), to a building with an attraction value 48 (05-08 10, 08-11 38, 11-14 0, 14-17 0, 17-21 0), our lodges' part of those 50 %; " +
+                                "tourists on an outing at a lodge door in lift hours 15 (05-08 0, 08-11 10, 11-14 5, 14-17 0, " +
                                 "17-21 0), taken into custody 9 (2 families; 05-08 0, 08-11 6, 11-14 3, 14-17 0, 17-21 0), not taken 4 (option off 0, " +
                                 "ticket price 1, group could not ride 2, no open lift in reach 0, too late in the day 1, other 0); released 9 (05-08 0, 08-11 0, 11-14 0, 14-17 7, " +
                                 "17-21 2: 8 at their lodge, 1 elsewhere), back at a lodge door and not taken again 7; after a release 8 outings finished " +
@@ -247,6 +250,10 @@ namespace ResortBatch
             d.Partial = true;
             Check(d.Line(false, 2, 0).StartsWith("(partial day) sightseeing tourists ski off:", StringComparison.Ordinal), "OT-8", "partial day and option off");
             d.Reset(740124u, false);
+            Check(SkiOutingDay.Sum(d.HeadingAny) == 0 && SkiOutingDay.Sum(d.HeadingAttraction) == 0, "OT-90", "the reset clears the r90 counts");
+            Check(SkiOutingDay.SharePct(24, 48) == 50 && SkiOutingDay.SharePct(1, 3) == 33 && SkiOutingDay.SharePct(2, 3) == 67 &&
+                  SkiOutingDay.SharePct(5, 0) == -1 && SkiOutingDay.ShareText(0, 0) == "-" && SkiOutingDay.ShareText(350, 700) == "50 %", "OT-90",
+                  "our part in whole percent, '-' for no tourist heading to an attraction");
             Check(d.Day == 740124u && !d.Partial && SkiOutingDay.Sum(d.Seen) == 0 && SkiOutingDay.Sum(d.Taken) == 0 && SkiOutingDay.Sum(d.Released) == 0 &&
                   SkiOutingDay.Sum(d.Skips) == 0 && d.TakenParties + d.ReleasedAtLodge + d.ReleasedElsewhere + d.Finished + d.Overdue + d.Adopted == 0 &&
                   d.Again + d.FinishedInLodge + d.FinishedMovedOn + d.FinishedGone + d.FinishedAtLodge == 0,

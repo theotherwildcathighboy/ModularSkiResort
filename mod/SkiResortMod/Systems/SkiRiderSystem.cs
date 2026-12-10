@@ -184,8 +184,18 @@ namespace SkiResortMod.Systems
         private TramShuttleSystem m_Tram;
         private Game.Objects.SearchSystem m_Search;
         private Game.Net.SearchSystem m_NetSearch;
-        // W14 release spot: the station walk lanes per host, cached for one frame (a power cut releases a whole loop at once)
+        // W14 release spot: the station walk lanes per host. r90: kept per host by SkiCustodyRules.KeepStationLanes (a found list for up to
+        // StationLanesKeepFrames, an empty one for its frame only), each pick from a kept list checked against the live walk network.
         private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_StationLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
+        private readonly Dictionary<Entity, StationLanesMade> m_StationLanesMade = new Dictionary<Entity, StationLanesMade>();
+        private int m_StationSearches, m_StationDropped;   // r90: station lane searches and kept lists dropped by the check, this load
+
+        private struct StationLanesMade
+        {
+            public uint Frame;     // the search
+            public uint Checked;   // the last frame a pick from the kept list passed WalkLaneAt (one check per host and frame)
+            public bool Live;
+        }
         private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
         private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_BaseLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
         private uint m_BaseLanesFrame;
@@ -355,6 +365,8 @@ namespace SkiResortMod.Systems
             ForgetDay();
             ForgetLunch();   // T351a (SkiRiderSystem.Lunch.cs)
             m_StationLanes.Clear();
+            m_StationLanesMade.Clear();
+            m_StationSearches = m_StationDropped = 0;
             m_BaseLanes.Clear();
             m_StationPos.Clear();
             m_Bases.Clear();
@@ -631,7 +643,7 @@ namespace SkiResortMod.Systems
                 $"\"seated\":{m_Seated_},\"handoffs\":{m_Handoffs},\"reboarded\":{m_Reboarded},\"releasedEvent\":{m_ReleasedEvent},\"releasedTop\":{m_ReleasedTop},\"offAtBase\":{m_OffAtBase},\"downloaded\":{m_Downloaded}," +
                 $"\"releasedPower\":{m_ReleasedPower},\"releasedHold\":{m_ReleasedHold},\"releasedHost\":{m_ReleasedHost},\"vanished\":{m_Vanished},\"lost\":{m_Lost}," +
                 $"\"events\":{m_Events},\"adopted\":{m_Adopted},\"tagged\":{m_Tagged},\"anchorsMade\":{m_AnchorsMade},\"anchorsDeleted\":{m_AnchorsDeleted}," +
-                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
+                $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"stationSearches\":{m_StationSearches},\"stationDropped\":{m_StationDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
                 DevDayJson() +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
                 FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},") + m_Sections.Json() + "}";
@@ -1539,9 +1551,23 @@ namespace SkiResortMod.Systems
             // r78: the base lanes only when the pick needs them (PickReleaseSpot reads them only with no station lane and no near lane):
             // the same spot, and no base ring search on a release that never uses it (the r77 warm spent 20.9 ms on one).
             if (station != null && station.Count > 0)
-                return SkiCustodyRules.PickReleaseSpot(composed, station, null, out point);
+            {
+                SkiCustodyRules.ReleaseSpot kept = SkiCustodyRules.PickReleaseSpot(composed, station, null, out point);
+                // r90: a list kept from an earlier frame is checked at its first pick of a frame (as the base ring below): its lane must
+                // still lie there. One check per host and frame: a power cut releases a whole loop at once. The release puts the rider at
+                // the point and vanilla finds its lane there (a path upgraded in place keeps the point valid).
+                if (kept != SkiCustodyRules.ReleaseSpot.StationLane || !StationLanesNeedCheck(host) || WalkLaneAt(point))
+                {
+                    NoteStationLanesChecked(host);
+                    return kept;
+                }
+                DropStationLanes(host);
+                station = StationLanes(host);   // searched again now
+                if (station != null && station.Count > 0)
+                    return SkiCustodyRules.PickReleaseSpot(composed, station, null, out point);
+            }
             m_NearLanes.Clear();
-            AddLanesAround(composed, false, m_NearLanes);
+            AddLanesAround(composed, false, m_NearLanes, SkiCustodyRules.NearLaneRangeM, LaneSearchKind.Near);
             SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, null, out point);
             if (spot == SkiCustodyRules.ReleaseSpot.Composed)
                 spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, BaseLanes(baseStation), out point);
@@ -1564,7 +1590,7 @@ namespace SkiResortMod.Systems
             if (m_StationLanesFrame == now)
                 return;
             FlushSpotLog();
-            m_StationLanes.Clear();
+            // r90: the station lanes are no longer dropped every frame: StationLanes keeps them per host (SkiCustodyRules.KeepStationLanes)
             if (now - m_BaseLanesFrame > BaseLanesKeepFrames)
             {
                 m_BaseLanes.Clear();   // points, not lane entities: a wide ring is kept for a while (it is a wide tree search)
@@ -1577,26 +1603,58 @@ namespace SkiResortMod.Systems
         private bool WalkLaneAt(float3 point)
         {
             m_CheckLanes.Clear();
-            AddLanesAround(point, false, m_CheckLanes, BaseCheckM);
+            AddLanesAround(point, false, m_CheckLanes, BaseCheckM, LaneSearchKind.Check);
             return m_CheckLanes.Count > 0;
         }
 
-        /// <summary>The walk lanes of one station, cached for the frame: its own and those within NearLaneRangeM of it, from its remembered
-        /// position when Delete all or a bulldozer removed it. Null for no station.</summary>
+        /// <summary>The walk lanes of one station: its own and those within NearLaneRangeM of it, from its remembered position when Delete
+        /// all or a bulldozer removed it. Null for no station. r90 (the r89 check: a 5.67 ms Riders spike, 4.26 ms of it two 100 m lane
+        /// searches, searched again in every frame with a release): kept per host while SkiCustodyRules.KeepStationLanes holds (a found list up
+        /// to StationLanesKeepFrames, an empty list for its frame only, never across the host's live / gone change); PickSpot checks each
+        /// pick from a kept list against the live walk network.</summary>
         private List<SkiCustodyRules.WalkLane> StationLanes(Entity station)
         {
             if (station == Entity.Null)
                 return null;
-            if (!m_StationLanes.TryGetValue(station, out List<SkiCustodyRules.WalkLane> lanes))
-            {
-                lanes = new List<SkiCustodyRules.WalkLane>();
-                if (Live(station))
-                    AddStationLanes(station, lanes);
-                else if (m_StationPos.TryGetValue(station, out float3 stood))
-                    AddLanesAround(stood, true, lanes);   // Delete all, bulldozed: the walk network next to where it stood
-                m_StationLanes[station] = lanes;
-            }
+            uint now = m_Simulation.frameIndex;
+            bool live = Live(station);
+            if (m_StationLanes.TryGetValue(station, out List<SkiCustodyRules.WalkLane> lanes) &&
+                m_StationLanesMade.TryGetValue(station, out StationLanesMade made) &&
+                SkiCustodyRules.KeepStationLanes(lanes.Count, made.Frame, now, made.Live, live))
+                return lanes;
+            lanes = new List<SkiCustodyRules.WalkLane>();
+            m_StationSearches++;
+            if (live)
+                AddStationLanes(station, lanes);
+            else if (m_StationPos.TryGetValue(station, out float3 stood))
+                AddLanesAround(stood, true, lanes, SkiCustodyRules.NearLaneRangeM, LaneSearchKind.Station);   // Delete all, bulldozed: the walk network next to where it stood
+            m_StationLanes[station] = lanes;
+            m_StationLanesMade[station] = new StationLanesMade { Frame = now, Checked = now, Live = live };
             return lanes;
+        }
+
+        /// <summary>(r90) The host's station lanes come from an earlier frame and no pick from them passed the check in this frame yet.</summary>
+        private bool StationLanesNeedCheck(Entity station)
+        {
+            uint now = m_Simulation.frameIndex;
+            return station != Entity.Null && m_StationLanesMade.TryGetValue(station, out StationLanesMade made) && made.Frame != now && made.Checked != now;
+        }
+
+        /// <summary>(r90) A pick from the host's station lanes is good for the rest of this frame.</summary>
+        private void NoteStationLanesChecked(Entity station)
+        {
+            if (station == Entity.Null || !m_StationLanesMade.TryGetValue(station, out StationLanesMade made))
+                return;
+            made.Checked = m_Simulation.frameIndex;
+            m_StationLanesMade[station] = made;
+        }
+
+        /// <summary>(r90) Drops a host's kept station lanes (its pick no longer lies on a walk lane: a road bulldozed, Delete all).</summary>
+        private void DropStationLanes(Entity station)
+        {
+            m_StationLanes.Remove(station);
+            m_StationLanesMade.Remove(station);
+            m_StationDropped++;
         }
 
         /// <summary>The base station's walk lanes for the no-lane fallback: its station lanes (cached for the frame), else the walk lanes
@@ -1629,7 +1687,7 @@ namespace SkiResortMod.Systems
                     // lanes as one 1600 m search cut by WidenToWalkLanes (LiftBatch CR-13), at the cost of the ring found: a 200 m ring
                     // is 1/64 of the 1600 m box.
                     m_BaseSearches++;
-                    SkiCustodyRules.SearchRings((range, into) => AddLanesAround(at, true, into, range), wide, out int _);
+                    SkiCustodyRules.SearchRings((range, into) => AddLanesAround(at, true, into, range, LaneSearchKind.BaseRing), wide, out int _);
                 }
                 m_BaseLanes[station] = wide;
             }
@@ -1693,14 +1751,15 @@ namespace SkiResortMod.Systems
                         AddWalkLane(netLanes[i].m_SubLane, true, into);
                 }
             if (em.TryGetComponent(station, out Transform t))
-                AddLanesAround(t.m_Position, true, into);
+                AddLanesAround(t.m_Position, true, into, SkiCustodyRules.NearLaneRangeM, LaneSearchKind.Station);
         }
 
         /// <summary>The walk lanes within NearLaneRangeM (xz) of <paramref name=center/>, found the way HumanNavigationSystem.TryFindCurrentLane
         /// finds them (FindLaneIterator): the sub-lanes of the nets in the net search tree and of the static objects in the static search
         /// tree. The lane search tree holds only lanes with LaneGeometry (no pedestrian lanes): it found none in game.</summary>
-        private void AddLanesAround(float3 center, bool station, List<SkiCustodyRules.WalkLane> into, float range = SkiCustodyRules.NearLaneRangeM)
+        private void AddLanesAround(float3 center, bool station, List<SkiCustodyRules.WalkLane> into, float range, LaneSearchKind kind)
         {
+            SkiWaitProbe.LaneSearchByKind[(int)kind]++;   // r90: the cost line names which search ran
             long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
             EntityManager em = EntityManager;
             var it = new LaneBox { Bounds = new Bounds2(center.xz - range, center.xz + range), Results = new NativeList<Entity>(64, Allocator.Temp) };

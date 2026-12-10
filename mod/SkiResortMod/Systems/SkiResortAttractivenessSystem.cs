@@ -2569,12 +2569,9 @@ namespace SkiResortMod.Systems
                          $"{slot.Result.PerLodge} (held until now: {(held.Length > 0 ? held.ToString() : "nothing")})");
         }
 
-        /// <summary>(r88) The run snow table at the first write: its runs measured (the rest estimated on the spot).</summary>
-        private string SettledText()
-        {
-            SkiSnowInjectionSystem.SnowSummary snow = m_Injection.GetSnowSummary();
-            return FormattableString.Invariant($"{snow.Measured} of {snow.Runs} run(s) measured, {snow.Estimated} estimated");
-        }
+        /// <summary>(r88) The run snow at the first write: the run table's runs measured (the rest estimated on the spot); r90: and the
+        /// trails and bowls, with their numbers (SkiSnowInjectionSystem.SettleText).</summary>
+        private string SettledText() => m_Injection.SettleText();
 
         /// <summary>Area line: written when A, a count, a flag or WriteHeld changed since the area's last
         /// line. It goes through the area's LogWindow (the first after a quiet window plain, the rest folded). A held

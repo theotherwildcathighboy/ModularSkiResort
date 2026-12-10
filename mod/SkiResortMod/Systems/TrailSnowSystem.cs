@@ -59,6 +59,9 @@ namespace SkiResortMod.Systems
         private double m_PassMsSum;
         private double m_PassMsMax;
         private int m_Resampled;
+        private int m_SnapPasses;      // r90: passes since the load that saw a usable snapshot (RunSnowRules.TrailsSettled)
+        private int m_Measured;        // r90: models whose natural snow is read from the grid, at the last pass
+        private int m_RegisteredVersion = -1, m_Registered;   // r90: the registry's live non-bowl trails, per TrailSystem.Version
 
         /// <summary>++ when any trail's look changed (depth step, ice, bare, a trail added or removed): the ribbon rebuilds what changed.</summary>
         internal int LookVersion => m_LookVersion;
@@ -95,6 +98,8 @@ namespace SkiResortMod.Systems
             m_Passes = 0;
             m_PassMsSum = m_PassMsMax = 0.0;
             m_Resampled = 0;
+            m_SnapPasses = m_Measured = 0;
+            m_RegisteredVersion = -1;
             m_LookVersion++;
         }
 
@@ -175,6 +180,14 @@ namespace SkiResortMod.Systems
             }
             if (generation)
                 m_Injection.NoteTrailSnowChanged();
+            // r90: the settle counts for the attraction chapter's first write (RunSnowRules.TrailsSettled)
+            if (snapKnown)
+                m_SnapPasses++;
+            int measured = 0;
+            foreach (TrailSnowModel m in m_Models.Values)
+                if (TrailSnowRules.NaturalFresh(m, frame))
+                    measured++;
+            m_Measured = measured;
         }
 
         /// <summary>Adds models for new trails, drops removed ones, resamples a trail whose segment count changed.</summary>
@@ -354,6 +367,31 @@ namespace SkiResortMod.Systems
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads (main thread)
+
+        /// <summary>(r90) The counts RunSnowRules.TrailsSettled reads: the registry's live non-bowl trails (TrailSystem, so a trail with no
+        /// model yet still counts), the models, the models whose natural snow is read from the grid (at the last pass), the passes since the
+        /// load with a usable snapshot and in all. Main thread.</summary>
+        internal void SettleCounts(out int registered, out int modeled, out int measured, out int snapPasses, out int passes)
+        {
+            if (m_RegisteredVersion != m_Trails.Version)
+            {
+                m_RegisteredVersion = m_Trails.Version;
+                int n = 0;
+                foreach (TrailSystem.Entry t in m_Trails.Trails())
+                    if (t.Trail.m_Kind != TrailRules.TrailBowl)
+                        n++;
+                m_Registered = n;
+            }
+            registered = m_Registered;
+            modeled = m_Models.Count;
+            measured = m_Measured;
+            snapPasses = m_SnapPasses;
+            passes = m_Passes;
+        }
+
+        /// <summary>(r90) True when this system cannot settle this load (not a game, or disabled by an exception): the first write then does
+        /// not wait for it.</summary>
+        internal bool SettleGaveUp => !m_Game || m_Disabled;
 
         /// <summary>The live model of a trail, or null.</summary>
         internal TrailSnowModel ModelOf(Entity trail) => m_Models.TryGetValue(trail, out TrailSnowModel m) ? m : null;
