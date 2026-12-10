@@ -493,6 +493,9 @@ export const HUB_LOC = {
   liftRidersSkiingTip: ["SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a trail or gliding to a lift nearby. Then they queue or go home."],
   liftTopNowhere: ["SkiResort.Hub.LIFT_TOP_NOWHERE", "No open trail starts at its top and no other lift starts near it. Skiers who ride it come back down out of sight."],
   liftRidersNone: ["SkiResort.Hub.LIFT_RIDERS_NONE", "No riders now"],
+  // r65 (contract 96, LiftRiderCount.feed): the lift row says why a lift gets no riders
+  liftNoRidersWay: ["SkiResort.Hub.LIFT_NO_RIDERS_WAY", "No riders: no trail or lift leads to its base"],
+  liftNoRidersUnfed: ["SkiResort.Hub.LIFT_NO_RIDERS_UNFED", "No riders: only reached from lifts without riders"],
   liftWait: ["SkiResort.Hub.LIFT_WAIT", "Wait"],
   liftWaitTip: ["SkiResort.Hub.LIFT_WAIT_TIP", "Time until the last skier in line boards, at 1× game speed: skiers in line divided by the capacity."],
   liftWaitLongTip: ["SkiResort.Hub.LIFT_WAIT_TIP[Long]", "Longer than the ride: this lift limits the skiers here. To shorten it, build a second or faster lift."],

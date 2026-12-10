@@ -2730,7 +2730,7 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
   justify-content: flex-start;
   padding-top: 2rem;
-  padding-bottom: 2rem;
+  padding-bottom: 8rem;   // r65: the button sat 4 under the slider thumb and the same 4 above the next label, 15 under the track: more room below, so it reads as centered between the two
 }
 
 // T284: the pass plan's 12-month strip (MoneyView MonthStrip): two rows of six chips in season order. Off = dim, on sale = green, a
@@ -4396,7 +4396,7 @@ $tabH: calc(24rem * var(--fontScale));
 .foldRow {
   width: 100%;
   box-sizing: border-box;
-  padding-left: 0rem;
+  padding-left: 4rem;   // r65: the chevron sits inside the row's padding like vanilla's foldout button (4rem), not on the panel edge
   text-align: left;
   color: var(--normalTextColor);
   background-color: rgba(0, 0, 0, 0);
@@ -4421,7 +4421,7 @@ $tabH: calc(24rem * var(--fontScale));
 // A clickable row without a chevron (the Guests view's car space rows): the fold's button look, the plain rows' text indent. Two
 // classes, so it wins over .foldRow's 0rem whatever the rule order.
 .foldRow.lodgeRow {
-  padding-left: 10rem;
+  padding-left: 12rem;   // r65: the text column of a fold row (4rem padding + the 8rem chevron)
 }
 
 // r30 buildings (contract 95): a Buildings row = [chevron | card | name | state word]. The card is the build tile's picture at the row's text
@@ -4459,8 +4459,8 @@ $tabH: calc(24rem * var(--fontScale));
   flex-shrink: 0;
   width: 8rem;
   height: 0.7em;
-  margin-left: 1rem;
-  margin-right: 1rem;
+  margin-left: 0rem;
+  margin-right: 0rem;
   opacity: 0.7;
 }
 

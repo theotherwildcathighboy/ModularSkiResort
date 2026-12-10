@@ -17,6 +17,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Game.Simulation;
 using Unity.Entities;
 using Unity.Mathematics;
 using Transform = Game.Objects.Transform;
@@ -81,6 +82,18 @@ namespace SkiResortMod.Systems
             m_FeedLine = null;
             m_FeedLodgeRev = int.MinValue;
             m_FeedGraph = null;
+            m_FeedByBase.Clear();
+        }
+
+        private readonly Dictionary<Entity, LiftFeed> m_FeedByBase = new Dictionary<Entity, LiftFeed>();
+
+        /// <summary>r65: why the lift at this base station gets riders or not, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED). Unknown
+        /// with no graph, the skiers off, or before the first skier reached a lodge this load (the feed would be a guess then).</summary>
+        public byte FeedOf(Entity baseStation)
+        {
+            if (!m_Armed || m_Disabled || m_LodgeSpots.Count == 0 || baseStation == Entity.Null)
+                return (byte)LiftFeed.Unknown;
+            return m_FeedByBase.TryGetValue(baseStation, out LiftFeed f) ? (byte)f : (byte)LiftFeed.Unknown;
         }
 
         // ================================================================ the memory
@@ -94,14 +107,26 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
+        /// <summary>The game calendar day (r65), so the day rolls at midnight like Riders [day] and the SkiDays lines; the frame day until
+        /// the TimeSystem is there.</summary>
+        private uint SpreadDayNow(uint now)
+        {
+            if (m_SpreadTime == null)
+                m_SpreadTime = World.GetExistingSystemManaged<TimeSystem>();
+            return m_SpreadTime != null ? SkiLiftSpreadRules.DayStamp(m_SpreadTime.year, m_SpreadTime.normalizedDate, m_SpreadTime.daysPerYear)
+                                        : SkiLiftSpreadRules.DayOf(now);
+        }
+
+        private TimeSystem m_SpreadTime;
+
         /// <summary>A new game day: the day's spread line, then the counts and the memory start again.</summary>
         private void RollSpreadDay(uint now)
         {
-            uint day = SkiLiftSpreadRules.DayOf(now);
+            uint day = SpreadDayNow(now);
             if (day == m_SpreadDay)
                 return;
             if (m_SpreadDay != uint.MaxValue && m_DayRides > 0)
-                Mod.Log.Info($"Skiers [spread] day ended: {SpreadText()}");
+                Mod.Log.Info($"Skiers [spread] day ended: {SpreadText(m_SpreadDay)}");
             m_SpreadDay = day;
             m_SkierDay.Clear();
             m_LiftDay.Clear();
@@ -356,6 +381,9 @@ namespace SkiResortMod.Systems
                 lodgeFed[l] = m_Riders.LodgeFeeds(m_GraphLiftBase[l]);
             LiftFeed[] feed = SkiLiftSpreadRules.Feed(m_Graph, m_LiftGraph, lodgeFed);
             m_Riders.CopyLodgeSpots(m_LodgeSpots);
+            m_FeedByBase.Clear();
+            for (int l = 0; l < n && l < feed.Length; l++)
+                m_FeedByBase[m_GraphLiftBase[l]] = feed[l];
             var lodge = new List<string>();
             var skiing = new List<string>();
             var unfed = new List<string>();
@@ -402,13 +430,13 @@ namespace SkiResortMod.Systems
             if (hour == m_SpreadHour || m_DayRides == 0)
                 return;
             m_SpreadHour = hour;
-            Mod.Log.Info($"Skiers [spread]: {SpreadText()}");
+            Mod.Log.Info($"Skiers [spread]: {SpreadText(m_SpreadDay)}");
         }
 
         /// <summary>The spread today: rides, skiers, rides per skier, moves between lifts; per lift (rides / skiers / moved in / entered from a
         /// lodge); lifts with no ride; the run-end choices, the top picks toward another lift, the lodge entries off the nearest lift and the
         /// decision cost.</summary>
-        private string SpreadText()
+        private string SpreadText(uint day)
         {
             var sb = new StringBuilder();
             double per = m_DaySkiers > 0 ? (double)m_DayRides / m_DaySkiers : 0.0;
@@ -424,7 +452,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 sb.Append(' ').Append(LiftNameOf(b)).Append(' ').Append(n.Rides).Append(" / ").Append(n.Skiers).Append(" / ").Append(n.MovesIn)
-                  .Append(" / ").Append(m_Riders.EntriesToday(b)).Append(';');
+                  .Append(" / ").Append(m_Riders.EntriesOn(b, day)).Append(';');
             }
             double meanUs = m_SpreadCalls > 0 ? m_SpreadTicks * 1e6 / System.Diagnostics.Stopwatch.Frequency / m_SpreadCalls : 0.0;
             sb.Append(" no ride today: ").Append(none.Count > 0 ? string.Join(", ", none) : "none")

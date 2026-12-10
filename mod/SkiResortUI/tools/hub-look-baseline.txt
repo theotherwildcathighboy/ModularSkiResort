@@ -93,10 +93,10 @@ a03-attraction-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a03-attraction-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -138,10 +138,10 @@ a03-attraction-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a03-attraction-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a03-attraction-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a03-attraction-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a03-attraction-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a03-attraction-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -183,10 +183,10 @@ a04-attraction-fold0-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a04-attraction-fold0-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | infoLine.foldRow.foldRowLast "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-1080 | control | infoLine.foldRow.foldRowLast "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -228,10 +228,10 @@ a04-attraction-fold0-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a04-attraction-fold0-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | infoLine.foldRow.foldRowLast "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-2160 | control | infoLine.foldRow.foldRowLast "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a04-attraction-fold0-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a04-attraction-fold0-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a04-attraction-fold0-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -273,9 +273,9 @@ a05-attraction-fold1-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a05-attraction-fold1-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-1080 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a05-attraction-fold1-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -318,9 +318,9 @@ a05-attraction-fold1-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a05-attraction-fold1-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a05-attraction-fold1-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a05-attraction-fold1-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a05-attraction-fold1-2160 | control | pagerButton.pagerButtonText "Mountain" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a05-attraction-fold1-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a05-attraction-fold1-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -363,10 +363,10 @@ a06-attraction-fold2-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a06-attraction-fold2-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-1080 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -408,10 +408,10 @@ a06-attraction-fold2-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a06-attraction-fold2-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a06-attraction-fold2-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | infoLine.foldRow.infoHeader.foldRowOpen.foldRowLast "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a06-attraction-fold2-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a06-attraction-fold2-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a06-attraction-fold2-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -655,16 +655,16 @@ a08b-buildings-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a08b-buildings-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow "Eagle's NestFullOpenFullClos" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow "Eagle's NestFullOpenFullClos" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-1080 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -706,16 +706,16 @@ a08b-buildings-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a08b-buildings-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow "Eagle's NestFullOpenFullClos" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow "Eagle's NestFullOpenFullClos" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 1OpenOpenFullClos" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol hut 2ClosedOpenFullCl" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Patrol HQDeactivatedOpenFull" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08b-buildings-2160 | control | infoLine.foldRow.lodgeRow "Bus depotOpenOpenFullClosedD" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08b-buildings-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08b-buildings-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -757,12 +757,12 @@ a08c-buildings-folds-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a08c-buildings-folds-1080 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "Eagle's NestFullOpenFullClos" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "Eagle's NestFullOpenFullClos" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen "City ParkNot countedOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Landhaus DresdenOpenOpenFull" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-1080 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=1 10 1 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-1080 | control | pagerButton.pagerButtonText "Next page" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -806,12 +806,12 @@ a08c-buildings-folds-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; f
 a08c-buildings-folds-2160 | control | tile.tileOn.h-selected "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "Eagle's NestFullOpenFullClos" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 10; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "ChaletOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "Eagle's NestFullOpenFullClos" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "HutOpenOpenFullClosedDeactiv" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen "City ParkNot countedOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.foldRowOpen.foldRowLast "Landhaus DresdenOpenOpenFull" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a08c-buildings-folds-2160 | control | infoLine.foldRow.lodgeRow "SchoolOpenOpenFullClosedDeac" | h=28.2; pad=0.5 10 0.5 12; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a08c-buildings-folds-2160 | control | pagerButton.pagerButtonText "Next page" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a08c-buildings-folds-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a08c-buildings-folds-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -855,11 +855,11 @@ a09-guests-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; ra
 a09-guests-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile.tileOn.h-selected "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-1080 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -902,11 +902,11 @@ a09-guests-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; ra
 a09-guests-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile.tileOn.h-selected "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "At the lodges" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "Ski-day trips" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "Skiers today1,342" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "Residents on skis3,870" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a09-guests-2160 | control | infoLine.foldRow.infoHeader "Lift tickets" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a09-guests-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a09-guests-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -949,9 +949,9 @@ a10-finances-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; 
 a10-finances-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-1080 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-1080 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -993,9 +993,9 @@ a10-finances-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; 
 a10-finances-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | tile.tileOn.tileWide.h-selected "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a10-finances-2160 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Income+¢207,393¢-000,000+¢00" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Running costs¢-34,155¢-000,0" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a10-finances-2160 | control | infoLine.foldRow.infoHeader "Other figures" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a10-finances-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a10-finances-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1133,10 +1133,10 @@ a12-tab-lifts-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14;
 a12-tab-lifts-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1177,10 +1177,10 @@ a12-tab-lifts-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14;
 a12-tab-lifts-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a12-tab-lifts-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | famButton.famButtonOn.h-selected "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a12-tab-lifts-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a12-tab-lifts-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1221,10 +1221,10 @@ a13-tab-runs-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; 
 a13-tab-runs-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1266,10 +1266,10 @@ a13-tab-runs-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; 
 a13-tab-runs-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a13-tab-runs-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a13-tab-runs-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a13-tab-runs-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -1311,10 +1311,10 @@ a14-tab-buildings-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font
 a14-tab-buildings-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1358,10 +1358,10 @@ a14-tab-buildings-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font
 a14-tab-buildings-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a14-tab-buildings-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a14-tab-buildings-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a14-tab-buildings-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1410,8 +1410,8 @@ a15-problems-1080 | control | tile "7 / 12Lifts" | h=41.6; pad=0 2 0 2; font=14;
 a15-problems-1080 | control | tile "8 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-1080 | control | pagerButton.pagerButtonText "Tourism" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1459,8 +1459,8 @@ a15-problems-2160 | control | tile "7 / 12Lifts" | h=41.6; pad=0 2 0 2; font=14;
 a15-problems-2160 | control | tile "8 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a15-problems-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a15-problems-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a15-problems-2160 | control | pagerButton.pagerButtonText "Tourism" | h=20; pad=0 8 0 8; font=14; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(0, 0, 0); border=-
 a15-problems-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a15-problems-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1503,10 +1503,10 @@ a16-areas-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; rad
 a16-areas-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | overlayItem.overlayItemOn.h-selected "Ash Flat5 trails · 3 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | overlayItem "Resort 20 trails · 0 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-1080 | control | overlayItem "Not linked to a ski area1 tr" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -1553,10 +1553,10 @@ a16-areas-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14; rad
 a16-areas-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a16-areas-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a16-areas-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | overlayItem.overlayItemOn.h-selected "Ash Flat5 trails · 3 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgb(30, 131, 170); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | overlayItem "Resort 20 trails · 0 lodges" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a16-areas-2160 | control | overlayItem "Not linked to a ski area1 tr" | h=28.2; pad=0 10 0 10; font=14; radius=0; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
@@ -1603,10 +1603,10 @@ a17-merge-card-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a17-merge-card-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-1080 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -1651,10 +1651,10 @@ a17-merge-card-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a17-merge-card-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a17-merge-card-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a17-merge-card-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a17-merge-card-2160 | control | famButton.famButtonOn.h-selected "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
@@ -2039,10 +2039,10 @@ a20-tip-status-1080 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a20-tip-status-1080 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-1080 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-1080 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-1080 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=1 10 1 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-1080 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-1080 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
@@ -2084,10 +2084,10 @@ a20-tip-status-2160 | control | tile "2 / 3Lifts" | h=41.6; pad=0 2 0 2; font=14
 a20-tip-status-2160 | control | tile "7 / 10Buildings" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | tile "3,860Guests" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | tile.tileWide "+¢173,238Finances" | h=41.6; pad=0 2 0 2; font=14; radius=4; bg=rgba(112, 143, 155, 0.2); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
-a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 0; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-2160 | control | infoLine.foldRow.foldRowOpen "Trails, lifts and school+28." | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(255, 255, 255, 0.04); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-2160 | control | infoLine.foldRow "Welcome Sign81%" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "Resort tourism bonus+2.9% (o" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
+a20-tip-status-2160 | control | infoLine.foldRow.infoHeader "MountainVertical drop:610 m" | h=28.2; pad=0.5 10 0.5 4; font=14; radius=3; bg=rgba(0, 0, 0, 0); img=-; color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | famButton "Lifts" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-
 a20-tip-status-2160 | control | famButton.famButtonOn.h-selected "Trails" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(0, 0, 0, 0); img=linear-gradient(rgb(74, 192, 240), rgb(57, 105, 206)); color=rgb(240, 251, 255); border=-
 a20-tip-status-2160 | control | famButton "Lodges" | h=24; pad=0 5 0 5; font=12; radius=3; bg=rgba(112, 143, 155, 0.2); img=-; color=rgba(240, 251, 255, 0.7); border=-

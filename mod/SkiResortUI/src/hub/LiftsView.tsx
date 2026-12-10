@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
-import { NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
+import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
 import type { LiftRow } from "../bindings";
 import { useT } from "../l10n";
 import { liftTypesOf, loneStations, partnerPlaced, pickFolds } from "./hubRules";
@@ -53,6 +53,12 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const whyOf = useMemo(() => {
     const m = new Map<string, number>();
     if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && c.closedWhy > 0) m.set(entityId(c.entity), c.closedWhy);
+    return m;
+  }, [riders]);
+  // r65 (contract 96): why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
+  const feedOf = useMemo(() => {
+    const m = new Map<string, number>();
+    if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed)) m.set(entityId(c.entity), c.feed);
     return m;
   }, [riders]);
   // StableWidth samples for the type words: every known type, so a row's cell never changes width
@@ -139,6 +145,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
                 t={t}
                 words={words}
                 why={l.hasBase ? whyOf.get(entityId(l.entity)) ?? 0 : 0}
+                feed={l.hasBase ? feedOf.get(entityId(l.entity)) ?? 0 : 0}
                 typeWords={typeWords}
                 focused={id === focusedId}
                 renaming={seen === 0 && id === renaming}

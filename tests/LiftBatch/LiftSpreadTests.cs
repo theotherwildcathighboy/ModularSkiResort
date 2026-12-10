@@ -135,6 +135,9 @@ namespace LiftBatch
             s_Check(SkiLiftSpreadRules.Pick(w, 2, 12345u) == SkiLiftSpreadRules.Pick(w, 2, 12345u), W, "Pick is deterministic");
             s_Check(SkiLiftSpreadRules.Pick(new List<float> { 0f, 0f }, 2, 1u) == -1, W, "no weight: -1");
             s_Check(SkiLiftSpreadRules.DayOf(SkiLiftSpreadRules.DayFrames * 3 + 5) == 3, W, "the day stamp");
+            // r65: the spread day is the calendar day (SkiDayRules.DayKey), so it rolls at midnight, not mid-morning of the next frame day
+            s_Check(SkiLiftSpreadRules.DayStamp(2, 0.0f, 12) == 24u && SkiLiftSpreadRules.DayStamp(2, 0.08f, 12) == 24u, W, "one day stamp from midnight to the next midnight");
+            s_Check(SkiLiftSpreadRules.DayStamp(2, 1f / 12f + 0.001f, 12) == 25u && SkiLiftSpreadRules.DayStamp(3, 0f, 12) == 36u, W, "the next date and the next year roll it");
             // MoveInTime: the lap plus the longer walk home plus the margin must fit before the deadline
             const uint lapF = 20000u, now = 1000000u;
             uint walk300 = SkiLiftDayRules.WalkFrames(300f);

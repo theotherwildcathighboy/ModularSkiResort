@@ -427,9 +427,9 @@
   const cn = (name) => ({ __Type: "names.CustomName", name });
   const liftRiders = { ready: true, sign: SIGN, open: NULL, more: 334,
     lifts: [
-      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, waitS: 450, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0 },
-      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, waitS: 0, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0 },
-      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0 },
+      { entity: E(301), chair: 38, line: 300, held: 3, way: 12, skiing: 152, waitS: 450, wait: 3, closed: false, service: 0, shared: 2, topEnd: 1, closedWhy: 0, feed: 0 },
+      { entity: E(302), chair: 6, line: 0, held: 0, way: 0, skiing: 9, waitS: 0, wait: 0, closed: true, service: 1, shared: 1, topEnd: 2, closedWhy: 0, feed: 0 },
+      { entity: E(303), chair: 0, line: 0, held: 0, way: 0, skiing: 0, waitS: 0, wait: 0, closed: false, service: 0, shared: 1, topEnd: 3, closedWhy: 0, feed: 0 },
     ],
     riders: [
       { entity: E(901), name: cn("Maximiliana Oberhollenzer-Featherstonehaugh"), state: 1, level: 1, flags: 0 },
@@ -464,7 +464,7 @@
   const skiDay = { ready: true, areas: [dayAsh, dayEmpty(SIGN2)] };
   const residentSkiers = { known: true, seasonKnown: true, rows: 5120, onSkis: 3870, skiedThisSeason: 2140, lessonThisSeason: 310, movedUp: 655, grewUp: 412,
     advancedPlus: 905, localAdvanced: 88 };
-  const base = { hubOpen: false, contract: 95, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
+  const base = { hubOpen: false, contract: 96, skiDay, residentSkiers, gradeScheme: 0, displayUnits: 0, buildStamp: "", showHubButton: true, build: buildItems(), glade,
     resorts: [], resortLive: [], selectedResort: NULL, runs: [], runLive: [], lifts: [], problems: [], city, pisteMap: true, follow: 0, history: [],
     liftLine: { available: true, active: false, state: "PickBase", type: "" }, quickRuns, catTrackDeleteMode: false, catTrackSkiWay: false, lodgeParking, lodgeSeats, buildings,
     runReplaced: { seq: 0, from: { index: 0, version: 0 }, to: { index: 0, version: 0 } },
@@ -1121,6 +1121,8 @@
     const liftWhy = (a, b, c) => Object.assign({}, pick, { liftRiders: Object.assign({}, liftRiders, { lifts: [
       Object.assign({}, liftRiders.lifts[0], a), Object.assign({}, liftRiders.lifts[1], b), Object.assign({}, liftRiders.lifts[2], c)] }) });
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed no trail"] = liftWhy({ service: 2, closedWhy: 2, chair: 0, skiing: 0 }, { service: 1, closedWhy: 4 }, { service: 2, closedWhy: 3 });
+    // r65 (contract 96): the lift rows say why a lift gets no riders (feed 3 = no way in, 4 = only from lifts without riders)
+    S["Ash Flat, no tool on (runs, lifts, problems), lift no riders"] = liftWhy({ feed: 4 }, { feed: 3 }, {});
     S["Ash Flat, no tool on (runs, lifts, problems), lift closing control"] = liftWhy({ service: 1, closedWhy: 5 }, { service: 2, closedWhy: 4 }, {});
     // T354e storm hold: the lift reads Closed: storm, and the ledger has the stop and the end of the storm.
     S["Ash Flat, no tool on (runs, lifts, problems), lift closed storm"] = Object.assign(liftWhy({ service: 2, closedWhy: 6, chair: 0, skiing: 0 }, {}, {}),

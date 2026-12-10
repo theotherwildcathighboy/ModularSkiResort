@@ -35,6 +35,7 @@ namespace SkiResortMod.Systems
             public LiftServiceState Service;
             public LiftClosedWhy ClosedWhy;   // contract 88 (T354c): why a closed / closing lift takes no riders
             public byte TopEnd;   // contract 71 (1.1 T317): LiftTopEnd of the lift at this base (SkiCarrierSystem.TopEndOf)
+            public byte Feed;   // contract 96 (r65): LiftFeed of the lift at this base (SkiCarrierSystem.FeedOf)
         }
 
         private struct RiderRowData
@@ -83,6 +84,14 @@ namespace SkiResortMod.Systems
             if (m_CarrierSystem == null)
                 m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
             return m_CarrierSystem != null ? m_CarrierSystem.TopEndOf(baseStation) : (byte)LiftTopEnd.Unknown;
+        }
+
+        /// <summary>LiftRiderCount.feed (contract 96, r65): SkiCarrierSystem.FeedOf, Unknown without the skiers.</summary>
+        private byte FeedOf(Entity baseStation)
+        {
+            if (m_CarrierSystem == null)
+                m_CarrierSystem = World.GetExistingSystemManaged<SkiCarrierSystem>();
+            return m_CarrierSystem != null ? m_CarrierSystem.FeedOf(baseStation) : (byte)LiftFeed.Unknown;
         }
 
         /// <summary>RunLive.runEnd (contract 69, 1.1 S1b): SkiCarrierSystem.EndOf, Unknown without the skiers.</summary>
@@ -310,6 +319,7 @@ namespace SkiResortMod.Systems
                     Service = riders.ServiceOf(l.Entity),
                     ClosedWhy = riders.ClosedWhyOf(l.Entity),
                     TopEnd = TopEndOf(l.Entity),
+                    Feed = FeedOf(l.Entity),
                 };
                 c.Line = standing + c.Held;
                 c.WaitS = LiftRiderRules.WaitSeconds(c.Line, l.CapacityPerHour);
@@ -328,6 +338,7 @@ namespace SkiResortMod.Systems
                 m_RidersSigNow.Add((int)c.Service);
                 m_RidersSigNow.Add((int)c.ClosedWhy);
                 m_RidersSigNow.Add(c.TopEnd);
+                m_RidersSigNow.Add(c.Feed);
                 if (l.Entity == m_RidersOpen)
                     openSeen = true;
             }
@@ -435,6 +446,8 @@ namespace SkiResortMod.Systems
                 writer.Write(c.Shared);
                 writer.PropertyName("topEnd");   // contract 71 (1.1 T317): LIFT_TOP_END, where the lift's top leads for the skiers
                 writer.Write((int)c.TopEnd);
+                writer.PropertyName("feed");   // contract 96 (r65): LIFT_FEED, why the lift gets riders or not
+                writer.Write((int)c.Feed);
                 writer.TypeEnd();
             }
             writer.ArrayEnd();

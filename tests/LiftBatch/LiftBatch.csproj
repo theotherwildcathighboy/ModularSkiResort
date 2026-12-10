@@ -99,6 +99,8 @@
     <Compile Include="RunGraphTests.cs" />
     <!-- r62: the lift spread (explore, lines, the favorite, the base area, the entry spread, the feed log): LS-1..LS-8, LS-P, LS-SRC. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiLiftSpreadRules.cs" Link="SkiLiftSpreadRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayRules.cs" Link="SkiDayRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiParkingRules.cs" Link="SkiParkingRules.cs" />
     <Compile Include="LiftSpreadTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RideRevisionRules.cs" Link="RideRevisionRules.cs" />
     <Compile Include="RideRevisionTests.cs" />
