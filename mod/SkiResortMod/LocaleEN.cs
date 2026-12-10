@@ -2285,7 +2285,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY[SomeRoad]", "a road" },
                 { "SkiResort.Hub.TODAY_TIP[AvalancheHurt]", "The patrol brings injured skiers to its building or the base station. There they wait for an ambulance." },
                 { "SkiResort.Hub.TODAY_TIP[RoadDebris]", "Avalanche debris. Cars drive at half speed there. A road crew clears it, or the resort's crew after 24 hours." },
-                { "SkiResort.Hub.TODAY_TIP[PatrolSweep]", "After the last skier, the patrol skis the open trails. Staff on duty go first; staff at home are called in when too few are on duty." },
+                { "SkiResort.Hub.TODAY_TIP[PatrolSweep]", "After the last skier, the patrol skis the open trails. Staff on duty go first, then staff called in from home." },
                 { "SkiResort.Hub.TODAY_EVENT[SweepOne]", "Evening sweep: the open trail swept" },
                 { "SkiResort.Hub.TODAY_EVENT[SweepNone]", "Evening sweep: the open trail not swept" },
                 { "SkiResort.Hub.SKI_DAYS[CutOff]", "Cut off: avalanche debris on {ROAD}" },

@@ -1840,7 +1840,7 @@ namespace LiftBatch
                   sendSrc.IndexOf("PickReplacement(", StringComparison.Ordinal) < sendSrc.IndexOf("Availability(s.Citizen", StringComparison.Ordinal) &&
                   Regex.Matches(s, @"RequestReplacement\(p, ").Count == 2, "PS-SRC",
                   "r57: a replacement is picked in the send and read again like any pick; asked for a dropped / stuck or a clearly late pick");
-            Check(Regex.Matches(s, @"NotePatrolSweep\(").Count == 1 && s.Contains("NotePatrolSweep(area.Sign, swept, swept + unswept)"), "PS-SRC",
+            Check(Regex.Matches(s, @"NotePatrolSweep\(").Count == 1 && s.Contains("NotePatrolSweep(area.Sign, swept, swept + unswept, calledIn)"), "PS-SRC",
                   "r57: the sweep notes its chirp once, from the final count");
             string daySys = CatalogTests.RepoFile("mod/SkiResortMod/Systems/SkiResortDaySystem.cs");
             Check(daySys != null && File.ReadAllText(daySys).Contains("SkiChirpRules.SweepFlag(swept, open)"), "PS-SRC",
