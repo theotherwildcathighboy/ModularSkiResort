@@ -349,9 +349,16 @@ namespace SkiResortMod.Systems
         /// ends lies on the ground in the corridor (the r46 abutment rule), never for its joint alone. An edge with no bridge sample between
         /// its ends keeps every sample (a ground road whose node alone lies in the corridor still gets debris).</summary>
         public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
-                                        out int inside, out int underShed, out int bridged, out int joints)
+                                        out int inside, out int underShed, out int bridged, out int joints) =>
+            CountSamples(samples, runout, halfWidthM, sheds, groundY, out inside, out underShed, out bridged, out joints, null);
+
+        /// <summary>CountSamples, with <paramref name="onGround"/> (r58, may be null): the indices of the samples that decide debris (in the
+        /// corridor, neither a bridge sample nor under a shed, joints left out), for the [raised] line.</summary>
+        public static void CountSamples(float3[] samples, float2[] runout, float halfWidthM, IReadOnlyList<ShedBand> sheds, float[] groundY,
+                                        out int inside, out int underShed, out int bridged, out int joints, List<int> onGround)
         {
             inside = underShed = bridged = joints = 0;
+            onGround?.Clear();
             if (samples == null)
                 return;
             int last = samples.Length - 1, bodyBridged = 0, endsOnGround = 0;
@@ -370,14 +377,40 @@ namespace SkiResortMod.Systems
                 }
                 else if (SnowShedRules.UnderShed(p, sheds))
                     underShed++;
-                else if (end)
-                    endsOnGround++;
+                else
+                {
+                    if (end)
+                        endsOnGround++;
+                    onGround?.Add(k);
+                }
             }
             if (JoinsOnGround(bodyBridged, endsOnGround))
             {
                 joints = endsOnGround;
                 inside -= endsOnGround;
+                onGround?.RemoveAll(k => k == 0 || k == last);
             }
+        }
+
+        /// <summary>(r58) Why a raised edge got debris, for its [raised] line: the samples that decided it (CountSamples' onGround), each with
+        /// its height over the terrain and its place on the edge, "4.9 m at t 0.50" ("-" without terrain). The r56 check read "on the ground"
+        /// for a 4.9 m deck sample and took the corridor mark for the clearance.</summary>
+        public static string DebrisSamplesText(float3[] samples, float[] groundY, IReadOnlyList<int> onGround)
+        {
+            if (samples == null || onGround == null || onGround.Count == 0)
+                return "none";
+            var sb = new System.Text.StringBuilder(onGround.Count * 16);
+            int last = math.max(1, samples.Length - 1);
+            for (int i = 0; i < onGround.Count; i++)
+            {
+                int k = onGround[i];
+                if (i > 0)
+                    sb.Append(", ");
+                float g = groundY != null && k < groundY.Length ? groundY[k] : float.NaN;
+                sb.Append(math.isfinite(g) ? (samples[k].y - g).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m" : "-");
+                sb.Append(" at t ").Append((k / (float)last).ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
         }
 
         /// <summary>(r54) The edge's end samples on the ground in the corridor are joints, left out of its fate: it has a bridge sample between

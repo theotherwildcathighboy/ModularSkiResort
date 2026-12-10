@@ -41,6 +41,7 @@ namespace SkiResortMod.Systems
         private LiftLineToolSystem m_LineTool;
         private PrefabSystem m_PrefabSystem;
         private LiftCensusSystem m_Census;
+        private LiftClearanceSystem m_Clearance;   // r58: the problem check's low edges, for the disagreement line
         private readonly LiftTowerPlanner m_Planner = new LiftTowerPlanner();
 
         private bool m_Armed, m_Disabled, m_ErrorLogged, m_OffLogged;
@@ -65,6 +66,7 @@ namespace SkiResortMod.Systems
             m_LineTool = World.GetOrCreateSystemManaged<LiftLineToolSystem>();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Census = World.GetOrCreateSystemManaged<LiftCensusSystem>();
+            m_Clearance = World.GetOrCreateSystemManaged<LiftClearanceSystem>();
             Mod.Log.Info($"{nameof(LiftTowerFitSystem)} created");
         }
 
@@ -433,6 +435,7 @@ namespace SkiResortMod.Systems
                              "not written");
                 return;
             }
+            LogCheckDisagreement(head, path, before, plan, fit.Mode);   // r58
             if (LiftTowerPlanner.ToWrite(before, fit, built, out string worse) == null)
             {
                 before.KindCounts(out _, out _, out _, out _, out int overB);
@@ -563,6 +566,37 @@ namespace SkiResortMod.Systems
         /// LiftTowerPlanner.AssignHeads): one "Towers [angles]" line when any kind or head is new or changed. The heads are written with
         /// the node heights (E of the twin). The tram's saddles get their deflections and the bare-rope breakover check (14.4.4), logged
         /// only.</summary>
+        /// <summary>r58 (Lift 4, r56 field test): the problem check (LiftClearanceSystem) measured "worst 2.27 m above the ground" on a
+        /// line this fit kept with "min floor margin +0.1 m; every span clear". Both use the same rule (LiftTowerPlanner.LowSpan, the
+        /// floor less LowSpanTolM = KeepTolM, the station approach of StationClearM), but the check measures the real HV lanes and the
+        /// terrain under each carrier, while the fit measures its model of the rope (the anchors' rope heights, the engine's sag) over its
+        /// sampled ground profile. Which input differs is unverified. When the check flags an edge of this line, this line logs both sides:
+        /// the check's worst sample (rope y, lane ends, ground, where it lies) and the fit's model of the line as it stands, span by span.
+        /// Log only: nothing is written.</summary>
+        private void LogCheckDisagreement(string head, List<LiftTowerDiagSystem.Hop> path, LiftTowerPlan before, LiftTowerPlan plan, LiftFitMode mode)
+        {
+            if (m_Clearance == null || m_Clearance.LowEdges.Count == 0)
+                return;
+            var flagged = new StringBuilder();
+            for (int i = 0; i < path.Count; i++)
+            {
+                Entity e = path[i].NextEdge;
+                if (e == Entity.Null || !m_Clearance.LowEdges.ContainsKey(e))
+                    continue;
+                flagged.Append(flagged.Length > 0 ? "; " : string.Empty).Append("edge ").Append(e.Index).Append(':').Append(e.Version)
+                       .Append(" (span ").Append(i + 1).Append(" -> ").Append(i + 2).Append("): ").Append(m_Clearance.DetailText(e));
+            }
+            if (flagged.Length == 0)
+                return;
+            var sb = new StringBuilder(2048);
+            sb.Append("Towers [fit]: ").Append(head).Append(" — the problem check flags this line's real rope (").Append(flagged)
+              .Append("); the fit (").Append(mode).Append(") judges the line as it stands at min floor margin ").Append(Sg(before.MinFloorMarginM))
+              .Append(" m (").Append(before.Clear ? "every span clear" : "not clear").Append("), its result at ").Append(Sg(plan.MinFloorMarginM))
+              .Append(" m. The line as it stands in the fit's model:\n");
+            before.AppendLog(sb, head + " (as it stands)");
+            Mod.Log.Warn(sb.ToString());
+        }
+
         private void LogKinds(string head, List<LiftTowerDiagSystem.Hop> path, LiftTowerPlan plan, LiftTowerPlanConstants c,
                               LiftTowerHead[] oldHeads)
         {

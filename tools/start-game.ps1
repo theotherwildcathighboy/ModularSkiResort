@@ -6,6 +6,8 @@
 #   -NoStart only archive (for example right after the game exits)
 #   -Keep    archive folders kept (oldest are deleted first), default 40
 #   -Editor  start in the Editor (adds --startEditor; Editor imports and the bridge `package` op need it)
+#   -LiveReload  leave Gameface live reload as FallbackSettings.coc has it. Without it the script turns live reload OFF before the
+#            start (testbridge\live-reload.ps1 -Off; bridge runs keep it off)
 #   -Playset <name>  make sure the game runs with this playset (for example "MSR Base Test"). The game boots into the LAST ACTIVE
 #            playset, so without this a test can silently run on the wrong mod set (2026-12-02). After the start it waits for the
 #            bridge READY, then runs playset.ps1 -Action Ensure (the game's own Paradox SDK, T221; nothing edits playset_config.json).
@@ -23,6 +25,7 @@ param(
     [switch]$Editor,
     [string]$Playset,
     [switch]$AfterSwitch,   # internal: the restart after a playset switch (no second switch)
+    [switch]$LiveReload,    # keep FallbackSettings.coc as it is (default: live reload OFF before the start, r58)
     [int]$Keep = 40
 )
 $ErrorActionPreference = 'Stop'
@@ -66,6 +69,15 @@ if ($logs.Count -gt 0) {
 }
 
 if ($NoStart) { exit 0 }
+
+# Live reload OFF for every start through this script (testbridge README "Turning live reload off"). r58: a bridge run of 2026-12-09
+# started with it ON: the game keeps the section across launches, but a session that snapshots and restores the .coc files puts the
+# pre-session file back, and that file had no section. So the launch step sets it, not the machine state. The game is closed here
+# (checked above), so live-reload.ps1 may edit; it writes nothing when the file already says OFF. -LiveReload keeps the file as it is.
+if (-not $LiveReload) {
+    $lr = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'testbridge\live-reload.ps1') -Off 2>&1
+    Write-Output "start-game: $(($lr | ForEach-Object { "$_" }) -join ' ')"
+}
 
 $env:SteamAppId = '949230'; $env:SteamGameId = '949230'; $env:SteamOverlayGameId = '949230'
 $g = 'C:\Program Files (x86)\Steam\steamapps\common\Cities Skylines II'
@@ -127,5 +139,6 @@ Write-Output "start-game: Steam cloud upload $(if ($uploaded) { 'complete' } els
 
 $again = @('-Label', "$Label after playset switch", '-Playset', $Playset, '-AfterSwitch', '-Keep', $Keep)
 if ($Editor) { $again += '-Editor' }
+if ($LiveReload) { $again += '-LiveReload' }
 & $ps @psArgs $PSCommandPath @again
 exit $LASTEXITCODE

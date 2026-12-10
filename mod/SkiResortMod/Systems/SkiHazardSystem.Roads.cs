@@ -126,6 +126,7 @@ namespace SkiResortMod.Systems
             var samples = new float3[HazardWorldRules.EdgeSamples];
             var ground = new float[HazardWorldRules.EdgeSamples];
             var sheds = new List<ShedBand>();
+            var onGround = new List<int>(HazardWorldRules.EdgeSamples);   // r58: the samples that decide debris, for the [raised] line
             var bridges = new BridgeTally();   // r46: the edges the slide ran under (roads, tracks, paths): one line per slide
             bool changed = false;
             var hit = new List<Entity>(4);   // r23/hub: the edges this slide put debris on, in scan order
@@ -143,23 +144,26 @@ namespace SkiResortMod.Systems
                         samples[k] = MathUtils.Position(b, k / (float)(samples.Length - 1));
                     HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, null, null, out int inside, out _, out _);
                     int underShed = 0, bridged = 0, joints = 0;
+                    onGround.Clear();
                     if (inside > 0)
                     {
                         ShedsOver(edges[i], b, sheds);
                         GroundUnder(samples, ground);   // r46: a bridge sample lies more than BridgeClearanceM over the terrain
-                        HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged, out joints);
+                        HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged, out joints, onGround);
                     }
                     Entity edge = edges[i];
                     RoadEdgeFate fate = HazardWorldRules.EdgeFate(TunnelEdge(edge), inside, underShed, bridged);
                     if (fate == RoadEdgeFate.Miss)
                         continue;
                     // r54: a raised edge (any sample more than BridgeClearanceM up) that got debris, or a bridge spared with a joint on the
-                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the corridor)
+                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the corridor). r58: the debris text names the
+                    // samples that decided it (in the corridor, BridgeClearanceM or less up); "*" marks the corridor only, not the clearance.
                     if ((fate == RoadEdgeFate.Debris && HazardWorldRules.AnyRaised(samples, ground)) || (fate == RoadEdgeFate.Bridge && joints > 0))
                         Mod.Log.Info($"Hazard [raised] edge {edge.Index}:{edge.Version} under the avalanche on \"{NameOf(trail)}\": " +
-                                     (fate == RoadEdgeFate.Debris ? "debris (a sample between its ends on the ground in the corridor)" :
+                                     (fate == RoadEdgeFate.Debris ? $"debris ({onGround.Count} sample(s) in the corridor {HazardWorldRules.BridgeClearanceM:F0} m or less over the terrain: " +
+                                                                    $"{HazardWorldRules.DebrisSamplesText(samples, ground, onGround)})" :
                                                                     $"spared as a bridge ({joints} end(s) on the ground at a joint, left to the neighbor edge)") +
-                                     $"; heights over the terrain {HazardWorldRules.HeightsText(samples, ground, m.Runout, m.HalfWidthM)} m");
+                                     $"; heights over the terrain (* in the corridor) {HazardWorldRules.HeightsText(samples, ground, m.Runout, m.HalfWidthM)} m");
                     if (fate == RoadEdgeFate.Bridge)
                     {
                         m_RoadsBridge++;

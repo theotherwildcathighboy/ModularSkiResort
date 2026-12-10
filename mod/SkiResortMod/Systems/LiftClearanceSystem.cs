@@ -57,6 +57,9 @@ namespace SkiResortMod.Systems
         {
             public float ClearM;
             public float3 At;
+            // r58: the worst sample's inputs (LiftTowerPlanner.LowSpanDetailText): rope y, the lane's end heights, the ground, and where
+            // the sample lies (xz meters from the edge's start / end node, offset from the node chord).
+            public float RopeY, LaneStartY, LaneEndY, GroundY, FromStartM, FromEndM, OffChordM;
         }
 
         private TerrainSystem m_TerrainSystem;
@@ -231,9 +234,13 @@ namespace SkiResortMod.Systems
                         continue;
                     m_PassSamples++;
                     float3 carrier = new float3(rope.x, rope.y - c.CarrierDropM, rope.z);
-                    float clear = carrier.y - TerrainUtils.SampleHeight(ref hd, carrier);
+                    float ground = TerrainUtils.SampleHeight(ref hd, carrier);
+                    float clear = carrier.y - ground;
                     if (clear < worst.ClearM)
-                        worst = new Low { ClearM = clear, At = carrier };
+                        worst = new Low { ClearM = clear, At = carrier, RopeY = rope.y, LaneStartY = curve.m_Bezier.a.y, LaneEndY = curve.m_Bezier.d.y,
+                                          GroundY = ground, FromStartM = math.distance(rope.xz, ce.StartPos.xz),
+                                          FromEndM = math.distance(rope.xz, ce.EndPos.xz),
+                                          OffChordM = LiftTowerPlanner.ChordOffsetM(ce.StartPos.xz, ce.EndPos.xz, rope.xz) };
                     if (LiftTowerPlanner.LowSpan(clear, c.FloorM))
                         low = true;
                 }
@@ -261,11 +268,20 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Towers [clearance]: pass {m_Passes} ({m_PassWhy}) {m_Low.Count} span(s) whose carriers pass under the floor " +
                              $"(3 m, tram 5 m, less {TolM:F1})" +
                              (m_Low.Count > 0 ? $", worst {w.ClearM:F2} m above the ground on edge {we.Index}:{we.Version} at " +
-                                                $"({w.At.x:F0}, {w.At.z:F0})" : string.Empty) +
+                                                $"({w.At.x:F0}, {w.At.z:F0}) [{DetailText(we)}]" : string.Empty) +
                              $"; {m_PassLanes} rope lane(s), {m_PassSamples} samples, {ms:F2} ms over {m_PassFrames} frame(s), at most {maxMs:F2} " +
                              "ms in one (hub: LiftLowSpan)");
                 m_Census?.RequestBuild("low spans");
             }
+        }
+
+        /// <summary>r58: the worst sample of a low edge in words ("none" when the edge is not low). The fit's disagreement line reads it too.</summary>
+        internal string DetailText(Entity edge)
+        {
+            if (!m_Low.TryGetValue(edge, out Low w))
+                return "none";
+            float drop = w.RopeY - w.At.y;
+            return LiftTowerPlanner.LowSpanDetailText(w.ClearM, w.RopeY, w.LaneStartY, w.LaneEndY, drop, w.GroundY, w.FromStartM, w.FromEndM, w.OffChordM);
         }
 
         private static bool SameLow(Dictionary<Entity, Low> a, Dictionary<Entity, Low> b)

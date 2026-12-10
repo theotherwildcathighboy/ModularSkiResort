@@ -8,7 +8,8 @@ window.__cmd=(o) => engine.call("skitest.cmd", JSON.stringify(o));
 // Entity arguments, UI.log "V8 fatal error: Empty MaybeLocal"): the mod's TriggerBinding reads each argument in native code, where no
 // C# try / catch reaches. The guard wraps engine.trigger in this page: a call to a trigger in the table with the wrong count or a value
 // that does not fit its type throws here and never reaches the game. Vanilla triggers pass unchecked; an unlisted skiResort trigger passes
-// and counts in __trigGuard.unknown (no binding reads it, so it cannot crash). __trigGuard: armed, refused, unknown, last.
+// and counts in __trigGuard.unknown (no binding reads it, so it cannot crash). A value binding's
+// subscribe / unsubscribe passes without a warning and counts in __trigGuard.bindings. __trigGuard: armed, refused, unknown, bindings, last.
 // The table comes from the C# registrations: node tools/testbridge/trigger-table.mjs --write after a trigger change (--check in CI).
 // BEGIN TRIGGER TABLE (generated: node tools/testbridge/trigger-table.mjs --write; --check in CI and preflight TRIGGERS)
 window.__TRIG_TABLE = {
@@ -106,14 +107,19 @@ window.__trigCheck=(name, args) => {
   return null;
 };
 (() => {
-  window.__trigGuard = window.__trigGuard || { armed: false, refused: 0, unknown: 0, last: null };
+  window.__trigGuard = window.__trigGuard || { armed: false, refused: 0, unknown: 0, bindings: 0, last: null };
   if (typeof engine === "undefined" || !engine || typeof engine.trigger !== "function") return;
   if (engine.trigger.__guard) { window.__trigGuard.armed = true; return; }
   const raw = engine.trigger;
   const guard = function (name, ...args) {
     const err = window.__trigCheck(name, args);
     if (err) { window.__trigGuard.refused++; window.__trigGuard.last = err; console.error("[trigger guard] " + err); throw new Error(err); }
-    if (typeof name === "string" && /^skiResort(Dev)?\./.test(name) && !((window.__TRIG_TABLE || {})[name])) { window.__trigGuard.unknown++; console.warn("[trigger guard] not in the table: " + name); }
+    if (typeof name === "string" && /^skiResort(Dev)?\./.test(name) && !((window.__TRIG_TABLE || {})[name])) {
+      // r58: "<group>.<binding>.subscribe" / ".unsubscribe" are the game's own value-binding calls (index.js bindValue / bindMap), not
+      // mod triggers: they pass without a warning and count in __trigGuard.bindings. A listed name is still checked above.
+      if (/^skiResort(Dev)?\.[^.]+\.(subscribe|unsubscribe)$/.test(name)) window.__trigGuard.bindings = (window.__trigGuard.bindings || 0) + 1;
+      else { window.__trigGuard.unknown++; console.warn("[trigger guard] not in the table: " + name); }
+    }
     return raw.apply(engine, [name, ...args]);
   };
   guard.__guard = true;

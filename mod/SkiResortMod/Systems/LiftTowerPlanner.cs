@@ -2359,6 +2359,30 @@ namespace SkiResortMod.Systems
         /// <paramref name="floorM"/> less LowSpanTolM. Warn only: the line is never changed.</summary>
         public static bool LowSpan(float clearM, float floorM) => clearM < floorM - LowSpanTolM;
 
+        /// <summary>r58: the signed xz offset of <paramref name="p"/> from the chord <paramref name="a"/> -> <paramref name="b"/> (left of
+        /// the direction is positive). 0 for a chord shorter than 1 mm.</summary>
+        public static float ChordOffsetM(float2 a, float2 b, float2 p)
+        {
+            float2 d = b - a;
+            float len = math.length(d);
+            if (len < 1e-3f)
+                return 0f;
+            return (d.x * (p.y - a.y) - d.y * (p.x - a.x)) / len;
+        }
+
+        /// <summary>r58: the low-span check's worst sample, in words, for the "Towers [clearance]" line and the fit's disagreement line.
+        /// The r56 field test logged only "worst 2.27 m above the ground ... at (-1311, -2697)" against the fit's "min floor margin
+        /// +0.1 m". These numbers let the next log show which input differs: the rope ends, the ground, or where the sample lies.</summary>
+        public static string LowSpanDetailText(float clearM, float ropeY, float laneStartY, float laneEndY, float dropM, float groundY,
+                                               float fromStartM, float fromEndM, float offChordM)
+        {
+            return Inv(clearM, "F2") + " m above the ground: rope y " + Inv(ropeY, "F2") + " (lane ends " + Inv(laneStartY, "F2") + " / " +
+                   Inv(laneEndY, "F2") + "), carrier drop " + Inv(dropM, "F2") + ", ground " + Inv(groundY, "F2") + ", " + Inv(fromStartM, "F0") +
+                   " m from the start node, " + Inv(fromEndM, "F0") + " m from the end node, " + Inv(offChordM, "F1") + " m off the node chord";
+        }
+
+        private static string Inv(float v, string format) => v.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+
         private static bool KeepClear(LiftTowerPlan p)
         {
             for (int i = 0; i < p.Spans.Length; i++)
