@@ -987,12 +987,12 @@ namespace LiftBatch
             s_Report.Add("LP-19 GD 619 m pins | (e) right click the free tower at " + drop.ToString("F0") + " m: the others pinned, the planner fills what exceeds the max span | " + e.Describe());
 
             // (f) refusals: within MinSpanM of a station or of a pin. Dragging a free tower pins it.
-            e.ClearPins();
+            e = EditOn(p, c, 965.94f, 1113.06f);   // back to the planner's own line
             e.Replan(t);
             Check(e.AddPin(c.MinSpanM * 0.5f) == LiftLineEditResult.TooCloseToStation, W, "pin next to the base station accepted");
             Check(e.AddPin(e.LengthM - c.MinSpanM * 0.5f) == LiftLineEditResult.TooCloseToStation, W, "pin next to the top station accepted");
             Check(e.AddPin(300f) == LiftLineEditResult.Done && e.AddPin(305f) == LiftLineEditResult.TooCloseToPin, W, "pin 5 m from a pin accepted");
-            e.ClearPins();
+            e = EditOn(p, c, 965.94f, 1113.06f);   // back to the planner's own line
             e.Replan(t);
             float freeAt = e.Plan.Nodes[1].AlongM;
             Check(e.MoveTower(freeAt, freeAt + 1f) == LiftLineEditResult.Done && e.IsPinned(freeAt), W, "click-drag in place did not pin the free tower");
