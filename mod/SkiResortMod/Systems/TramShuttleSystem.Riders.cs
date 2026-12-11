@@ -1,4 +1,4 @@
-// The custody core's read view of the tram shuttles (1.1 L1, SkiRiderSystem). Riders stand in the tram cabin (the passenger box,
+// The custody core's read view of the tram shuttles (SkiRiderSystem). Riders stand in the tram cabin (the passenger box,
 // custody kind 3); the rope trolley (SkiTramCarriage) carries nobody. Read-only.
 
 using System.Collections.Generic;
@@ -9,8 +9,8 @@ namespace SkiResortMod.Systems
     public sealed partial class TramShuttleSystem
     {
         /// <summary>The rider revision: moves when a rebuild handed out another ride view (CopyRideLoops) than the last one, and at every
-        /// load. r14: it was the rebuild count, so every watchdog pass moved SkiRiderSystem.LiftsRevision. A change means the cabin lists
-        /// changed.</summary>
+        /// load. A watchdog pass that rebuilds the same view does not move it (SkiRiderSystem.LiftsRevision follows it). A change means the
+        /// cabin lists changed.</summary>
         internal int RiderRebuilds => m_RiderRevision;
 
         private int m_RiderRevision;
@@ -18,7 +18,7 @@ namespace SkiResortMod.Systems
         private int m_DiagRideSkips;   // rebuilds this load that handed out the same ride view (no revision move)
         private readonly List<RideLoop> m_RideScratch = new List<RideLoop>();
 
-        /// <summary>r14: at the end of Rebuild: the revision moves only when the ride view changed.</summary>
+        /// <summary>At the end of Rebuild: the revision moves only when the ride view changed.</summary>
         private void NoteRideView()
         {
             m_RideScratch.Clear();
@@ -30,7 +30,7 @@ namespace SkiResortMod.Systems
             m_RideScratch.Clear();
         }
 
-        /// <summary>r14: a load cleared the shuttles: the revision moves once, and the first rebuild moves it again.</summary>
+        /// <summary>A load cleared the shuttles: the revision moves once, and the first rebuild moves it again.</summary>
         private void ResetRideView()
         {
             m_RiderRevision = unchecked(m_RiderRevision + 1);

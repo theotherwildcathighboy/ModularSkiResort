@@ -4,8 +4,7 @@
 // SettleFrames updates (a drag prints one block). It logs one "Towers [summary]" line per lift line (towers spawned, nodes without one,
 // the highest node Elevation, the largest leg gap, the lowest chord clearance) and "Towers [plan]" (a re-plan by the pure LiftTowerPlanner
 // on the real terrain, cached for LiftTowerPlanOverlaySystem). Both print only with the diagnostics option on (or in a hub DUMP). With the
-// option off nothing is planned on an edit: the overlay asks for its plan on demand (RequestPlan). Opt pass 2026-11-14 lifts-01, lifts-08 b
-// (the per-node dump and its engine placeholder-scoring replica were cut to the summary line).
+// option off nothing is planned on an edit: the overlay asks for its plan on demand (RequestPlan).
 // Mod.cs: UpdateAfter<LiftTowerDiagSystem, LiftCensusSystem>(Modification4B), the same anchor family as TramShuttleSystem.
 // Engine notes: EngineNotes/LiftTowerDiagSystem.md
 
@@ -103,7 +102,7 @@ namespace SkiResortMod.Systems
             try
             {
                 // The blocks are a developer dump. Without the diagnostics option nothing is planned here: the overlay, the only other reader,
-                // asks for its plan on demand (RequestPlan, PlanSelected), so a line edit costs no planner run (opt pass lifts-01).
+                // asks for its plan on demand (RequestPlan, PlanSelected), so a line edit costs no planner run.
                 if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                 {
                     m_Pending.Clear();
@@ -450,7 +449,7 @@ namespace SkiResortMod.Systems
                     float3 at = PolylineAt(pts, cum, along, lateral, out _);
                     return TerrainUtils.SampleHeight(ref terrain, at);
                 };
-                // r76: the ends come from the same source as Towers [fit] (LiftTowerFitSystem.StationRope: the station's rope lane anchor,
+                // The ends come from the same source as Towers [fit] (LiftTowerFitSystem.StationRope: the station's rope lane anchor,
                 // else node y + RopeAboveNode), so [plan] and [fit] measure the same end. The anchor run moves the end span's hang point.
                 int last = path.Count - 1;
                 float ropeA = LiftTowerFitSystem.StationRope(EntityManager, path[0].Node, path[0].NextEdge, pts[0],
@@ -482,7 +481,7 @@ namespace SkiResortMod.Systems
                       .Append("; members {").Append(plan.MemberCounts()).Append("}; min floor margin ").Append(Sg(plan.MinFloorMarginM))
                       .Append(" m; max rope above ground ").Append(F(maxAbove, "F1")).Append(" m; ")
                       .Append(violated == 0 ? "every span clear" : violated + " span(s) VIOLATED (no clear arrangement on this ground)")
-                      .Append(plan.OverCapNote);   // FIX-LIST 55: the angles too
+                      .Append(plan.OverCapNote);   // The angles too
                     Mod.Log.Info(sb.ToString());
                 }
 

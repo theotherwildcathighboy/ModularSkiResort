@@ -1,4 +1,4 @@
-// The carrier grip round in ChairPinSystem: each rostered carrier (the BODY) is paired with its GRIP, a second vanilla sub-object of the
+// The carrier grip in ChairPinSystem: each rostered carrier (the BODY) is paired with its GRIP, a second vanilla sub-object of the
 // same edge. CarrierPose poses both (the grip pitched with the rope, the body plumb and swinging in the wind).
 // Pairing: the grips are rows of the line prefab's NetSubObjects (prefab surgery after the art import) with the carrier row's EvenSpacing
 // and spacing. So vanilla's EvenSpacing loop gives both the same slot m on their edge: Aligned.m_SubObjectIndex = m x rowCount + row
@@ -10,10 +10,10 @@
 // grip on a body it leaves at vanilla's placement (CP-16). Contract breaks (two grips on a key, a grip two bodies pair with) keep the first
 // and log once.
 // Enrollment: a rostered grip gets InterpolatedTransform + one Updated exactly like its chair. An entity CREATED with InterpolatedTransform
-// never enters the static search tree (the spike's step-0 finding). Vanilla creates the grip without it.
+// never enters the static search tree. Vanilla creates the grip without it.
 // Wind: WindSystem's map is sampled on the main thread per loop (the loop box center) every WindPollFrames render frames and at rebuilds
 // (the map changes every 512 sim frames, WindSystem.cs:45). CarrierWind blends it per loop. The job gets the blended value per loop.
-// Held loops are sampled and posed with the live clock too: their carriers keep swinging (DECISIONS 619, CarrierWind.SetHeld).
+// Held loops are sampled and posed with the live clock too: their carriers keep swinging.
 // Engine notes: EngineNotes/ChairPinSystem.Mover.md ("Grips and swing")
 
 using System;
@@ -227,7 +227,7 @@ namespace SkiResortMod.Systems
                 m_DiagGripEnrolled++;
                 m_RebuildFresh.Add(grip);
             }
-            // The bounds tag comes with the rebuild's one batched call (BuildLoopCache, movers-03)
+            // The bounds tag comes with the rebuild's one batched call (BuildLoopCache)
         }
 
         /// <summary>The loop's wind state, kept per base station across rebuilds.</summary>
@@ -242,7 +242,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A loop whose wind this poll can sample: split, with a known box. A held loop too: its carriers keep swinging with the
-        /// live wind (DECISIONS 619).</summary>
+        /// live wind.</summary>
         private static bool WindSamplable(LiftLoopCache.Loop loop)
         {
             return loop.m_GripCount > 0 && loop.m_Wind != null && loop.m_BoxKnown;
@@ -299,7 +299,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The per-loop swing inputs of one pass. <paramref name="swayShift"/> = CarrierPose.SwayShift of the loop's sway clock
-        /// (added to every carrier's phase). <paramref name="swayScale"/> = its amplitude envelope (DECISIONS 619).</summary>
+        /// (added to every carrier's phase). <paramref name="swayScale"/> = its amplitude envelope.</summary>
         private static void SwingInputs(LiftLoopCache.Loop loop, double timeS, out CarrierPivots pivots, out float omega, out float rampM,
                                         out float2 wind, out SwingLimits limits, out float2 gustClock, out float swayShift, out float swayScale)
         {

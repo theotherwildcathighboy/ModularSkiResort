@@ -128,7 +128,7 @@ The tram's carrier splits like a chair's. The CARRIAGE (trolley + hanger head) i
 catalog entry is `SkiTramCarriage`, kind Grip. It is pending until the art import. `run.Def.Pivots` comes from the split build
 (SkiCatalog). The pin is 0.2565 above the track-rope contact and 10.2565 above the cabin's lowest vertex.
 
-- **Hosting**: the carriage is a second ObjectSubObjects entry of the base station, one per cabin entry (T138 option A, prefab surgery
+- **Hosting**: the carriage is a second ObjectSubObjects entry of the base station, one per cabin entry (prefab surgery
   after the import). So `HarvestCarriages` finds it in `HarvestCabins`' own query (Owner = the station). If there are no carriage
   entries yet (or the prefab is missing), every cabin keeps today's rigid pose. A split tram with a riding cabin but no carriage logs
   one INFO per load.
@@ -154,8 +154,8 @@ catalog entry is `SkiTramCarriage`, kind Grip. It is pending until the art impor
   The long hanger damps it (LiftBatch CP-5, CP-6, CP-18). The swing is zero on the dock runs (the station track: s < BaseRunM or s > L -
   TopRunM, "guided"). It ramps in after them over R = max(10 m, 2 s x speed) (tram: 20 m). The sway argument is the path distance s. It
   is continuous through a reversal and a hold. The gust scales the lean 0.6 to 1.0, as on the chairs (CarrierPose.Gust at the track-rope
-  point, clock = the mover clock). A held tram stands latched in its stations (guided: no swing), so the stopped-lift sway of the chairs
-  (DECISIONS 619) does not apply to it. The swing is subtle by design (2026-11-06, LiftBatch CP-19). At |w| 0.31 the cabin rocks about
+  point, clock = the mover clock). A held tram stands latched in its stations (guided: no swing). The stopped-lift sway of the chairs
+  does not apply to it. The swing is subtle by design (LiftBatch CP-19). At |w| 0.31 the cabin rocks about
   0.8 to 1.0 deg peak to peak in roll and 1.6 to 2.0 deg fore-aft. The period is 5.4 s (omega 1.17).
   Wind: there is one `CarrierWind` per base station. `PollTramWind` samples it at the path's middle. It uses the same synchronous
   `GetMap` / `GetWind` read as ChairPinSystem (CellMapSystem.cs:154-158, WindSystem.cs:68-80). It samples in these cases:
@@ -286,12 +286,11 @@ Never:
 `ChairPinSystem.Debug.cs` builds this system's foldout and appends AppendDump to its dump. `SkiResortStatsSystem` reads TryGetShuttle,
 CabinsHostedBy and DescribeShuttle. `SkiResortHubUISystem` offers the tram items only while this system is registered.
 
-## Hosted carriers by name (T185, post-release round 1)
+## Hosted carriers by name
 
 A game that loads our prefabs twice (a local ImportedData copy beside the published package) has two `SkiTramCabin` prefab entities. The
 catalog's name scan keeps one. The base station's CID sub-object can resolve to the other one. Then `HostedLocal` and the per-station
 count find 0 cabins and the tram never moves (2026-11-14 log on 1.0.0: `CHECK: base 'SkiTramBaseStationBuilding' hosts 0 cabin(s), want
 2 (R29)`, while the dev logs of 2026-11-10 showed 2). `AddHostedAliases` (run with `RefreshCarriers`, once per catalog generation)
 adds every Shuttle station sub-object whose prefab NAME is a carrier's to `m_Carriers`, logged once as `TramShuttle [alias]`. With one
-copy (a player's game) nothing is added. The season was never the gate: `LiftClosedRule.ClosedForLift` exempts Shuttle types (DECISIONS
-374), and the log showed `Held → Running`.
+copy (a player's game) nothing is added. The season was never the gate: `LiftClosedRule.ClosedForLift` exempts Shuttle types, and the log showed `Held → Running`.

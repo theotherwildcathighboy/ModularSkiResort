@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
                     return;
                 bool active = m_Tool.IsActive;
                 // The carrier window (LiftLineToolSystem.SetStationPlacing): a station on the object tool, or the vanilla Rebuild of a
-                // destroyed building (r15, slot 9 FAIL 5). Rebuild is the upgrade tool with no prefab (DestroyedBuildingSection.cs:85-94,
+                // destroyed building. Rebuild is the upgrade tool with no prefab (DestroyedBuildingSection.cs:85-94,
                 // 1.7.0f1). Its Temp copy of a destroyed station also copies the line's end spans, their chairs and the next tower, and
                 // ValidationHelpers checks them against the permanent chairs parked in the station (OverlapExisting, Error on 16 chairs).
                 // The window is set here in UIUpdate; the tool emits its Temps no sooner than the frame after the toggle (ToolSystem

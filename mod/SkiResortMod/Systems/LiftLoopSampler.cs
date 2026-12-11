@@ -4,9 +4,9 @@
 // bit-for-bit equality with LiftLoopCache.Sample (JIT, not Burst). Burst may contract float ops differently: sub-micrometer, far inside
 // MoveChair's 1 mm idempotence test.
 // Body = LiftLoopCache.SampleSegments and ChairPinSystem.MoveChair's pose, line for line, no new math.
-// The carrier grip round adds, per flat segment, Guided (an arc or a synthesized station run: no swing there) and the free run around it
-// (RunBefore / RunAfter, MarkRuns). It also adds a Sample overload that returns the segment and the distance into it as well (the swing
-// ramp, CarrierPose.DistanceToGuided). The original Sample is that overload with the extras discarded (same arithmetic, MoverBench B-1).
+// Per flat segment the store also carries Guided (an arc or a synthesized station run: no swing there) and the free run around it
+// (RunBefore / RunAfter, MarkRuns). A Sample overload returns the segment and the distance into it as well (the swing ramp,
+// CarrierPose.DistanceToGuided). The plain Sample is that overload with the extras discarded (same arithmetic, MoverBench B-1).
 // Dependencies: Unity.Mathematics, Colossal.Mathematics, Game.Net.NetUtils.GetNodeRotation (pure math, NetUtils.cs:316-324),
 // Game.Objects.Transform and Unity.Entities.Entity (Flatten's owner test only). No Collections type.
 

@@ -1,28 +1,11 @@
-// Lift spread (r62): skiers explore the mountain, avoid long lines and still lap the lift they just rode. Pure rules, host-tested (tests/LiftBatch
+// Lift spread: skiers explore the mountain, avoid long lines and still lap the lift they just rode. Pure rules, host-tested (tests/LiftBatch
 // LiftSpreadTests, LS-*). SkiCarrierSystem.Spread.cs applies them at a lift top and at a run's end; SkiRiderSystem.Day.cs at the lodge.
-//   The field case (r59 field check, r61 diagnosis): every lodge fed its NEAREST lift only; at a run's end a skier lapped the run's NEAREST base
-//   while its time allowed; a chain onto another run came only when that lap was refused. So the lodge's lift kept its skiers all day
-//   (65-90 riders) while lifts reachable only by skiing, or sharing the base area, stayed empty.
-//   The lift factor  every choice that leads to a lift (a top run by the lift at its end, a top transfer by its target, a choice at a run's
-//                    end by the lift it leads to) is weighted by that lift: LineFactor (a wait as long as the ride halves it; never under
-//                    LineFloor) x ExploreBonus for a lift the skier has not ridden today x StayBonus for the lift it just rode (it laps a
-//                    lift a few times before it moves on) x ClosedShare for a lift that takes no riders now. A soft weight: PickTop's and
-//                    PickRoute's classes stay (a route home first, the ability's fit), so a beginner is never sent down a run it does not fit.
-//   The run's end    with time for a lap, the options are: lap the run's own base (the S1a / S1b default), lead out to another base within
-//                    BottomReachM of the end (a shared base area: RunGraph.NearBases), or ski a Run exit whose run ends at another lift
-//                    (one hop; its band must fit the skier, SkiCarrierRules.BandFits) at ChainShare. Each move must fit the skier's time
-//                    (MoveInTime: the lap through that lift, plus the longer walk home from it for a day skier, plus HomeMarginFrames), so
-//                    late in the day skiers drift back toward their lodge. One seeded weighted draw (SkiAbilityRules.PickSeed):
-//                    deterministic per skier and frame window, no saved state.
-//   The lodge        a lodge feeds every open lift whose base lies within EntryExtraM of its nearest one (the same 150 m a run's end
-//                    reaches; at the hidden walk's 1.67 m/s that is 90 s of movement, about HomeMarginFrames = 30 game minutes, less than
-//                    one lap), weighted by EntryWeight (the extra walk plus the line wait against EntryKneeS). Never a far lift: the hidden
-//                    walk runs at about 300 m per game hour.
-//   Feed             why a lift gets riders or not, for the "Skiers [lifts]" line: a lodge feeds it, skiers reach it (from a lodge's lift
-//                    through top runs, top transfers, run ends and their base areas), or not: no run ends at its base and no top transfer
-//                    reaches it (NoWayIn), or only runs and transfers from unfed lifts do (OnlyFromUnfed). An empty unfed lift is honest.
+// Every choice that leads to a lift is weighted by that lift (LineFactor, ExploreBonus, StayBonus, ClosedShare); a soft weight, so the
+// ability's class rules stay. At a run's end the options are: lap the own base, lead out to another base, or chain onto another run.
+// One seeded weighted draw (SkiAbilityRules.PickSeed): deterministic per skier and frame window, no saved state.
 // Nothing is saved: the ridden-today memory is per load (SkiCarrierSystem.Spread.cs); a load starts every skier fresh.
 // Pure file: System.Collections.Generic, Unity.Mathematics, SkiCarrierRules, SkiRunGraphRules and SkiLiftDayRules (scalar members Burst-safe).
+// Engine notes: EngineNotes/SkiLiftSpreadRules.md
 
 using System.Collections.Generic;
 using Unity.Mathematics;
@@ -151,7 +134,7 @@ namespace SkiResortMod.Systems
         /// midnight, so a day by it rolls mid-morning: callers use DayStamp once the TimeSystem is there.</summary>
         public static uint DayOf(uint frame) => frame / DayFrames;
 
-        /// <summary>The game calendar day as the day stamp (r65: SkiDayRules.DayKey, the one day key of the mod, so the spread day rolls at
+        /// <summary>The game calendar day as the day stamp (SkiDayRules.DayKey, the one day key of the mod, so the spread day rolls at
         /// midnight like the other day lines).</summary>
         public static uint DayStamp(int year, float normalizedDate, int daysPerYear) => (uint)SkiDayRules.DayKey(year, normalizedDate, daysPerYear);
 

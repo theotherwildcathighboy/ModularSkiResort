@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The power read for a station with its consumer's cooldown counter (ElectricityConsumer.m_CooldownCounter). Fixes the
-        /// fail-open start (DECISIONS 601 i). The game raises its no-power warning only on the SECOND short dispatch
+        /// fail-open start. The game raises its no-power warning only on the SECOND short dispatch
         /// (DispatchElectricitySystem.kAlertCooldown = 2, :208, and HandleCooldown :128-143). A dispatch runs every 128 sim frames (offset
         /// 126, :222-230). AdjustElectricityConsumptionSystem sets the wanted power at offset 0 (:385-392). So a fresh unpowered station
         /// showed no warning for up to ~380 frames and the warning-first rule read it Powered. Its chairs ran, then stopped.
@@ -484,7 +484,7 @@ namespace SkiResortMod.Systems
             internal readonly List<float> EntryCap = new List<float>(256);   // per node: the best cap a skier gets on with (cat tracks)
             internal readonly List<float> NodeCap = new List<float>(256);    // per node: the cap it is reached with, -inf unreached
             internal readonly List<int> Flood = new List<int>(64);
-            // The pruned pass (T339): one uniform grid per run, built on first use per Build, and the candidate scratch lists
+            // The pruned pass: one uniform grid per run, built on first use per Build, and the candidate scratch lists
             private readonly List<RunGrid> m_Grids = new List<RunGrid>(32);
             private readonly List<int> m_Cand = new List<int>(64);
             private readonly List<int> m_Cand2 = new List<int>(64);
@@ -805,7 +805,7 @@ namespace SkiResortMod.Systems
                 m_PairBAn.Add(m_Back.Count);
             }
 
-            // ---- the pruned pass (T339). Every test of the brute-force pass runs unchanged on a candidate set: the grid cells that a test's
+            // ---- the pruned pass. Every test of the brute-force pass runs unchanged on a candidate set: the grid cells that a test's
             // reach (plus Slack) overlaps. That set holds every node or edge the test can accept, and it is visited in ascending index order.
             // So every first-on-a-tie choice and the order of the contacts equal the brute-force pass bit for bit (MigrationBatch MB-LK
             // checks it on converted Corwen and torture). Converted Corwen: 11 trails, 2520 nodes, rings of up to 564 nodes.

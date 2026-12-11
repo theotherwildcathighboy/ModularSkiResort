@@ -1,6 +1,6 @@
-// The custody core's read view of the chair loops (1.1 L1, SkiRiderSystem). Read-only: the loops' stations, their carriers and the hold
+// The custody core's read view of the chair loops (SkiRiderSystem). Read-only: the loops' stations, their carriers and the hold
 // gate of the last poll. SkiRiderSystem copies the carrier lists only when RiderRebuilds changes (a rebuild can respawn the whole fleet
-// with the same count: a reconnect, ChairPinSystem.cs:140), and reads the gate every hold poll. r14: RiderRebuilds moves only when the
+// with the same count: a reconnect, FullPassRetryFrames), and reads the gate every hold poll. RiderRebuilds moves only when the
 // ride view changed (RideRevisionRules: the carriers' entity versions are in the signature, so a same-count respawn still moves it).
 
 using System.Collections.Generic;
@@ -13,18 +13,18 @@ namespace SkiResortMod.Systems
     public sealed partial class ChairPinSystem
     {
         /// <summary>The rider revision: moves when a loop-cache rebuild handed out another ride view (CopyRideLoops) than the last one, and at
-        /// every load. r14: it was the rebuild count, so every watchdog pass (WatchdogIntervalFrames) moved SkiRiderSystem.LiftsRevision and
-        /// each of its readers redid its work. A change means the carrier lists changed.</summary>
+        /// every load. A watchdog pass (WatchdogIntervalFrames) that rebuilds the same view does not move it, so SkiRiderSystem.LiftsRevision
+        /// and its readers stay put. A change means the carrier lists changed.</summary>
         internal int RiderRebuilds => m_RiderRevision;
 
         private int m_RiderRevision;
         private ulong m_RideSignature = RideRevisionRules.Unbuilt;
         private int m_DiagRideSkips;   // rebuilds this load that handed out the same ride view (no revision move)
-        private int m_DiagRideReorders;   // r15: of those, rebuilds whose lists came in another order (the slot 9 FAIL 1 cause)
-        private ulong m_RideOrder;        // r15, diagnostics: the list-order hash of the last rebuild
+        private int m_DiagRideReorders;   // of those, rebuilds whose lists came in another order
+        private ulong m_RideOrder;        // diagnostics: the list-order hash of the last rebuild
         private readonly List<RideLoop> m_RideScratch = new List<RideLoop>();
 
-        /// <summary>r14: after BuildLoopCache: the revision moves only when the ride view changed. r15: the signature is order-free; a
+        /// <summary>After BuildLoopCache: the revision moves only when the ride view changed. The signature is order-free; a
         /// rebuild that only reordered the carriers or loops counts in reorderedRideView (dev dump).</summary>
         private void NoteRideView()
         {
@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
             m_RideScratch.Clear();
         }
 
-        /// <summary>r14: a load cleared the loops: the revision moves once, and the first rebuild moves it again.</summary>
+        /// <summary>A load cleared the loops: the revision moves once, and the first rebuild moves it again.</summary>
         private void ResetRideView()
         {
             m_RiderRevision = unchecked(m_RiderRevision + 1);
@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
 
         private const int LoadSamples = 256;
 
-        /// <summary>(L2) The load point: of LoadSamples points along the loop, the one nearest the base station (xz) where the carriers
+        /// <summary>The load point: of LoadSamples points along the loop, the one nearest the base station (xz) where the carriers
         /// travel toward the top (the up side), with the travel direction there. False without both stations or a loop length.</summary>
         private bool TryLoadPoint(LiftLoopCache.Loop loop, out float3 point, out float3 dir)
         {

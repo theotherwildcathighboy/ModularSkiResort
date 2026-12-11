@@ -1,6 +1,6 @@
 # LiftAlignMath: plan bends, rope slopes at a node, sheave-train pitch
 
-Pure math of the lift alignment fix (2026-11-02): why the haul rope crossed the tower heads and the carriers at an angle, and what
+Pure math of the lift alignment fix: why the haul rope crossed the tower heads and the carriers at an angle, and what
 the code does about it. It uses no Game or Entities type, so `tests/LiftBatch` links it (`AlignTests.cs` AL-1..AL-11, `BreakoverTests.cs`
 AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompile baseline 1.6.0f1.
 
@@ -21,7 +21,7 @@ AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompil
   two line directions in plan). The node may face either way along the line. So the sign of the pitch about local x follows
   `dot(forward, next - prev)`. Unity's `RotateX(+a)` turns +z toward -y (nose down). Nose up along +z is `RotateX(-a)`.
 
-## Rope angles, train kinds and caps (breakover / hold-down phase B1, 2026-11-03)
+## Rope angles, train kinds and caps (breakover / hold-down)
 - `RopeAngles(prev, node, next, h, out in, out out)`: in = atan(ArriveSlope(prev, node)), out = atan(LeaveSlope(node, next)), radians.
   It is the ONE place that computes a rope angle at a node. `TrainPitch` is their bisector (AL-12 checks 1,000 random triples). The
   planner's phase (d), the plan output, the tool log and the fit log all call it (through `DeflectionDeg` / `LoadCaseDeflections`).
@@ -51,7 +51,7 @@ AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompil
   past `MaxHalfBreakDeg` (20 deg per half, 40 between the halves). It is 0 within both, or with no rope. `TrainWarnDeg` 0.5 is the
   LiftTrainLimit threshold of the hub, so a tower sitting right at a limit never raises it. Tests: LiftBatch AL-11.
 
-## Rope pitch and mast lean (DECISIONS 600)
+## Rope pitch and mast lean
 - `ChordPitchDeg(sP, rP, s, r, sN, rN)`: the mean of the two chord angles through a tower (+ rises toward +along). `PitchCapDeg` /
   `PitchSoftDeg(typeId)`: hard 38 / 40 / 40 / 55, soft 36 / 38 / 39 / 45 (FG / DQ / GD / tram), +inf for other ids.
 - **The lean rule** (`Rule`, one switch): HeadFirst = clamp(|pitch| - `LeanFreeDeg`, 0, `MaxLeanDegOf`). Proportional = |pitch| x
@@ -68,14 +68,14 @@ AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompil
 ## Plan bends
 - `PlanBendDeg(prev, node, next)`: the turn angle in plan, 0 = straight. The train of the tower sits on the bisector, so the rope meets
   it at half the bend on each side. At 5 deg the outer sheaves are off by FG 0.034 / DQ 0.090 / GD 0.122 m. `BendWarnDeg` = 5: the lift
-  tool and the hub warn above it (owner verdict 2026-11-02: warn, never refuse. Real lines turn in angle stations).
+  tool and the hub warn above it (warn, never refuse. Real lines turn in angle stations).
 
 ## Carrier drop (in LiftMoverMath)
 `LiftMoverMath.CarrierDrop(gripTop, gripTopAboveRopeM)` = grip top minus the rope point of the jaw. The rope runs through the jaw, not
 over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier uses it (ChairPinSystem pin and mover through the
 `CarrierDrops` view of the catalog, the tram). Gates: LiftBatch AL-1, `tools/check-lift-align.js` PINDROP (preflight ALIGN, CI).
 
-## 600 a: FG lean rule, tram saddle cap, tram pedestals
+## FG lean rule, tram saddle cap, tram pedestals
 - `FgLeanFreeDeg` 12, `FgMaxLeanDeg` 25: the FG leans from 12 deg of pitch. The call said about 10. 10 leaves 1-2 deg leans that break
   LP-10 / LP-30 by a 2 cm floor shortfall that LeanPass cannot raise. The result at the 38 cap is the same: mean 13 relative to the
   mast. The bound is max(free, cap - max lean): FG 13, DQ / GD 20, tram 30 (PC-2).
@@ -87,10 +87,10 @@ over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier us
   table of the art within 3 mm (PC-8). The uphill legs buried in a steep slope are the pre-existing slope condition (the lean only
   reduces it). They do not count toward floor.
 
-## 600 c: carrier clearance (the rope half's world pitch)
+## Carrier clearance (the rope half's world pitch)
 - The carrier hangs plumb in the WORLD. Past a world pitch of the rope half it rides (`WorldHalfDeg` = max(|in|, |out|) of `RopeAngles`),
   the body swings into its own sheave train or the deck end of the head, whatever the lean. Sources: art test_grip_clearance
-  `--world-scan`, research art/tower-lean-2026-11/build.md "Pre-import checks" 1. `WorldHalfTable()` is THE table (family, kind, passes-to deg): FG
+  `--world-scan`, the pre-import checks of the tower art. `WorldHalfTable()` is THE table (family, kind, passes-to deg): FG
   support 41.5, FG Break 41.5, GD support 55, GD Hold 45, DQ Hold 57.5. No row (DQ members, every Combo, FG Hold, the tram) means no
   limit. It mirrors the `ART_WORLD_HALF_MAX` of the art. LiftBatch PC-9 parses that file and fails on a difference, a missing file or a
   missing table (the art is merged and imported, 600 d). `LIFTBATCH_GRIP_PY=<path>` compares another copy. `WorldHalfMaxDeg(typeId,
@@ -101,7 +101,7 @@ over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier us
 - Why it binds: at the FG cap (pitch 38, lean 25), a 16 deg half-break puts a half at 54 world. The table allows about a 3.5 deg
   half-break there. A uniform 38 deg FG slope gives halves of 40.7 / 35.0 (in / out), which is inside.
 
-## 600 e: the padded face uphill
+## The padded face uphill
 - `SectionUphill(nodes, firstRopeY, lastRopeY, into)`: per node of one section (ends included, in order), the unit xz that the +z of the
   tower must point: toward the next node on the side of the higher end. The higher end points away from its neighbor. All zero when the
   ends differ by less than `PadFlatRiseM` (1 m) or are not finite (keep vanilla). Draw-order invariant (PF-1).

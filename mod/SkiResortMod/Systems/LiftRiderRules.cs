@@ -1,11 +1,10 @@
-// Pure rules of the hub's lift riders (1.1 L3, docs/research/1.1/PLAN-1.1.md "L3 Lift UI"): the wait for the last skier in a lift's line
+// Pure rules of the hub's lift riders: the wait for the last skier in a lift's line
 // and its grade (the line-length capacity signal), the rider list cap and order, and the "Follow a skier" pick. SkiResortHubUISystem.Riders.cs
 // applies them; tests/LiftBatch LiftRiderTests (LR-1..LR-4) checks them. No Unity, no Game types: linked into the net8 test host.
 //
 // The wait is in the same unit as the hub's ride time (LiftRow.rideTimeS, real seconds at 1x game speed) and capacity (skiers per real hour at
 // 1x): wait = skiers in line x 3600 / capacity. So the grade compares two numbers of one clock and holds at every sim speed: a wait longer
-// than the ride means the lift, not the hill, limits the skiers it serves (SPIKE-RESULTS Problem 5, PLAN-1.1 section 1.4 "Line length as a
-// lift-capacity signal").
+// than the ride means the lift, not the hill, limits the skiers it serves.
 
 namespace SkiResortMod.Systems
 {

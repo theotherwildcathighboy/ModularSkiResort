@@ -14,7 +14,7 @@ cost that grows with the city. Engine citations are `File.cs:line` against the G
   1. The job of the last frame is complete (OnUpdate's first line, `MoverCompleteJob`). Its result counts become the "last pass moved / in
      place / missing" numbers. A missing chair dirties the cache.
   2. Per loop, these rules apply:
-     - A held split loop with "Animated lift carriers" on keeps swinging (DECISIONS 619). It goes into the job like a running loop.
+     - A held split loop with "Animated lift carriers" on keeps swinging. It goes into the job like a running loop.
        Its `JobLoop.Speed` is 0 and its `Phase` is `LiftLoopHold.FrozenPhase`. So s stands, bit for bit the managed frozen s.
        The sway clock, the wind and the gusts are live.
      - Its stride comes from `StrideFor` with `HeldSwayPaceMps` in place of the rope speed. That is 0.5 m/s, the top speed of a
@@ -113,7 +113,7 @@ in this section refer to the 1.6.2f1 decompile.
 - **Pose** (`CarrierPose.Pose`, pure, LiftBatch CP-1..CP-20):
   - Yaw = `NetUtils.GetNodeRotation(tangent, current)` (NetUtils.cs:316-324: y zeroed, the yaw of the rigid pose). Pitch = the slope of the
     rope tangent in the yaw frame.
-  - The swing convention (2026-11-03): the clevis of a chair cannot roll. The single lateral pin of the tram cannot roll either. So the
+  - The swing convention: the clevis of a chair cannot roll. The single lateral pin of the tram cannot roll either. So the
     lateral swing belongs to the whole assembly. ONE world rotation Q_roll turns the assembly. Q_roll is the roll about the rope TANGENT through the
     rope point.
   - Grip rotation = Q_roll x yaw x RotateX(-pitch) = yaw x pitch x RotateZ(lateral). So the jaw stays along the rope under any roll
@@ -127,7 +127,7 @@ in this section refer to the 1.6.2f1 decompile.
   - The first roll convention (yaw x roll x pitch about the horizontal travel axis) tilted the jaw off the rope by roll x sin(pitch).
     The tilt was 3.8 deg at the FG clamp on 30 deg.
   - Toggle off: no pitch, no swing.
-- **Swing** (`CarrierPose.Swing`, the visible-sway round 2026-11-06, after an in-game check found the lean steady and no sway):
+- **Swing** (`CarrierPose.Swing`, added after an in-game check found the lean steady and no sway):
   - For each axis, the swing is ramp.x x clamp(LeanPerWind2 x G x |w| x w_component x gust, +-room) + ramp.y x A x G x (sin, cos)(`SwayArg`).
     G is the roll gain RollGain for roll and ForeAftShare for fore-aft. A = min(SwayPerWind x |w|, MaxSway) x (1 - SwayGustShare +
     SwayGustShare x gust). room = the clamp - A x G.
@@ -136,7 +136,7 @@ in this section refer to the 1.6.2f1 decompile.
     every clamp.
   - `SwayArg` = omega / v x s + SeedPhase(entity index) + `SwayShift`. omega = sqrt(g / (0.7 x BodyPin.y)), a pendulum of 70 % of the
     pin height of the body. Values: FG 2.48 s, DQ 2.82 s, GD 3.32 s, tram 5.38 s.
-  - **The stopped lift** (DECISIONS 619). Until then, a held loop froze in the middle of its sway. Now the argument is omega x (s / v +
+  - **The stopped lift**. Until then, a held loop froze in the middle of its sway. Now the argument is omega x (s / v +
     the sway clock) + the phase.
     - The sway clock (`CarrierWind.SwayTimeS`) is the mover time that the loop stood held. It runs only while the loop is held.
     - While the loop runs, s / v runs. While the loop is held, the sway clock runs. Both run at 1 s per s. So the argument advances
@@ -159,13 +159,13 @@ in this section refer to the 1.6.2f1 decompile.
   - Each carrier needs two sin calls. The clock phases phi = 2 pi t / T wrap in double once per loop and pass (`SwingInputs`,
     `JobLoop.GustClock`).
   - The gust's time t is the mover clock, also on a held loop. The code poses a held loop every pass now. So the 611 `CarrierWind.Resume`
-    is gone (DECISIONS 619). It shifted the gust clock and the wind blend at a release to keep the frozen pose continuous.
+    is gone. It shifted the gust clock and the wind blend at a release to keep the frozen pose continuous.
   - Numbers at |w| 0.31 cross (sample of step 0, CP-19, 180 s):
     - FG / DQ / GD roll: 4.4 to 5.9 deg peak to peak per period (median 5.1 / 5.1 / 5.2).
     - Mean roll: 2.8 to 2.9 deg downwind.
     - The roll is upwind of plumb under 0.5 % of the time.
     - Tram roll 0.8 to 1.0 deg, tram fore-aft 1.6 to 2.0 deg.
-- **CP-9, smoothness** (redefined 2026-11-06): the first version capped every swing step at 0.5 deg per 30 fps frame at 3x. That held the
+- **CP-9, smoothness**: the first version capped every swing step at 0.5 deg per 30 fps frame at 3x. That held the
   sway to 1 deg. (A visible pendulum moves 0.7 to 1 deg per 0.1 s of clock at 3x with no step.) Now, through guided -> span -> guided with a
   mid-span wind reversal, gusts and a saturating wind, these limits hold:
   - Every 3x frame step <= the analytic rate bound x 0.1 s + 0.01 deg. The bound is `RateBound` in CarrierPoseTests: the sum of the lean,
@@ -216,10 +216,10 @@ in this section refer to the 1.6.2f1 decompile.
 
   They are for the field test to flip if the cost is over budget.
 - **Cost**: the `[cost] chair mover` line counts the grips apart (paired, written per pass, Updated tags, animated on / off, the
-  fallbacks). MoverBench B-5 setup: 2,000 carriers, one thread, JIT, 2026-11-03, the roll about the rope tangent. Result: rigid p50 0.261 ms, split
+  fallbacks). MoverBench B-5 setup: 2,000 carriers, one thread, JIT, the roll about the rope tangent. Result: rigid p50 0.261 ms, split
   p50 0.481 ms (0.240 us per carrier). That is +0.44 ms on the x2 mid-range estimate, 0.06 ms under the 0.5 ms budget. The job spreads it
   over the workers (B-3b: ~5x). Budget (PIPELINE.md): 0.5 ms worker, 0.1 ms main thread.
-  - The gust (2026-11-06) adds two sin calls per carrier and one GustClock per loop and pass on the main thread. The test compared base
+  - The gust adds two sin calls per carrier and one GustClock per loop and pass on the main thread. The test compared base
     vs head, alternated, 3 rounds each on a loaded machine. Split p50 was 0.249 / 0.340 / 0.335 vs 0.370 / 0.354 / 0.358 us per carrier. The steady rounds
     show about +0.02 us, +0.04 ms per 2,000 carriers on one JIT thread.
   - The B-5 budget line is load-noisy. It failed on the base commit too (0.70 / 0.71 ms in 2 of 3 rounds). It read 0.46 to 0.58 ms when

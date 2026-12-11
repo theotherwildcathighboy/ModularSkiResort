@@ -1,37 +1,15 @@
-// Mast lean (DECISIONS 600, spike tilted-towers-spike-2026-11-04 option A, section 1.2).
-// A line tower leans its whole mast downhill about its foot when its rope pitch is past what its head (or, on the tram, its saddle)
-// follows. The lean is at most LiftAlignMath.MaxLeanDegOf (DQ / GD 20 deg, FG 25, tram 25).
-// The lean is LiftAlignMath.LeanDeg (THE lean rule, one switch) of the tower's rope pitch. The rope pitch is LiftAlignMath.ChordPitchDeg
-// over its two neighbors' plumb rope points. This is the planner's own measure, so plan and game agree and the lean never feeds
-// back into itself.
-//   Where the pose comes from: SubObjectSystem (Modification2B) and AlignSystem (Modification4) re-derive a node tower's Transform as
-//     yaw-only on every Updated (Game.Objects/SubObjectSystem.cs:1032-1034, :1757-1758, and Game.Objects/AlignSystem.cs:153-160, which writes it
-//     when it differs). Nothing else writes it (spike section 1.1). This system runs right after AlignSystem, before LaneSystem
-//     (Game.Common/SystemOrder.cs:153, :155). A re-aligned tower is therefore leaned again in the same frame (no plumb frame).
-//     LaneSystem then hangs the ropes from the leaned anchors (U1 probe, DECISIONS 570 c: a rotation written after AlignSystem holds, ropes re-anchor).
-//   The pivot is the tower's Transform position (the prefab origin, the foot): only the rotation changes. This system carries the tower's
-//     own sub-objects (the GD beacon row, number tiles) like AlignSystem.MoveObject does (:167-180).
-//   A tower leaned or restored without a vanilla update gets Updated (search tree, culling, raycast follow the Transform: Objects
-//     SearchSystem Modification5, PreCullingSystem.cs:718-723). Its node's lift edges get Updated too, so LaneSystem rebuilds their ropes on
-//     the moved anchors this frame. UNVERIFIED in game:
-//     1. That an Updated added here (after AlignSystem, before LaneSystem) is enough for LaneSystem to re-anchor the edge's rope lanes.
-//     2. That the Standing leg box follows the rotation (nothing on a line collides).
-// Padded face uphill (DECISIONS 600 e): every tower mesh carries its crash pad and TrainFront half on local +z. Its ladder and the Hold /
-//   Combo deck end are on -z. But vanilla yaws a node tower along the draw direction (Game.Net/NodeAlignSystem.cs:85-111, :209-212). This
-//   system turns each line tower, and each ground-end tower, by 0 or 180 deg about vertical, so +z points toward its section's higher rope
-//   end. LiftAlignMath.SectionUphill / PadUphillYaw: one call per section, so all its towers face the same way. A section whose ends differ
-//   by less than PadFlatRiseM keeps vanilla's yaw. Then the system leans the tower. The ropes do not move: every tower's anchor set is symmetric under the
-//   turn and LaneSystem matches anchors by position (EngineNotes). An edit re-checks the whole section the edge lies on.
-// Triggers:
-//   - both end nodes of every Updated lift edge
-//   - the same nodes once more on the next frame (a station neighbor's rope point is read from its rope lane, which LaneSystem rebuilds
-//     after this system)
-//   - every lift node once after a load (the Transform is saved, so a rule change takes effect there)
+// Mast lean: a line tower leans its whole mast downhill about its foot when its rope pitch is past what its head (or, on the tram, its
+// saddle) follows. The lean is LiftAlignMath.LeanDeg of the rope pitch (LiftAlignMath.ChordPitchDeg over the two neighbors' plumb rope
+// points, the planner's own measure, so plan and game agree), at most LiftAlignMath.MaxLeanDegOf.
+// Padded face uphill: the system also turns each line tower, and each ground-end tower, by 0 or 180 deg about vertical so its padded
+// face (+z) points toward the section's higher rope end (LiftAlignMath.SectionUphill / PadUphillYaw). The ropes do not move.
+// Order (load-bearing): after AlignSystem, before LaneSystem, so a re-aligned tower is leaned again in the same frame and the ropes hang
+// from the leaned anchors. Mod.cs: UpdateAfter<TowerLeanSystem, Game.Objects.AlignSystem>(Modification4).
+// Triggers: both end nodes of every Updated lift edge, the same nodes once more on the next frame, every lift node once after a load.
 // Event-driven: 0 work when no lift edge is updated.
 // Never: Temp or Deleted towers (a preview stays plumb), stations, junctions, Editor. A ground end (one lift edge, no Owner) is turned,
 // never leaned.
 // Log discipline: one line per frame that leaned or restored a tower (with the steepest lean), a one-shot "!!!" catch.
-// Mod.cs: UpdateAfter<TowerLeanSystem, Game.Objects.AlignSystem>(Modification4).
 // Engine notes: EngineNotes/TowerLeanSystem.md
 
 using System;
@@ -185,7 +163,7 @@ namespace SkiResortMod.Systems
                 bool line = LiftEdgesOf(node, lines, out string typeId);
                 if (!line && !GroundEndOf(node, lines))
                     continue;   // a station, junction or shared end: never ours (vanilla re-aligns a node's tower plumb on its update)
-                // The padded face (+z) uphill (600 e): the section's direction, else (flat) vanilla's node yaw.
+                // The padded face (+z) uphill: the section's direction, else (flat) vanilla's node yaw.
                 float2 vanilla = math.mul(nodeData.m_Rotation, new float3(0f, 0f, 1f)).xz;
                 if (!m_Uphill.TryGetValue(node, out float2 uphill) || math.lengthsq(uphill) < 1e-8f)
                     uphill = vanilla;
@@ -231,7 +209,7 @@ namespace SkiResortMod.Systems
                          $"load totals leaned {m_Leaned}, plumb {m_Restored}, turned {m_Turned}; {ms:F2} ms");
         }
 
-        /// <summary>The padded face's direction for every node of every section a node to check lies on (600 e), into m_Uphill, and every
+        /// <summary>The padded face's direction for every node of every section a node to check lies on, into m_Uphill, and every
         /// node of those sections into m_Nodes.
         /// The section's higher end decides for all its towers, so an edit anywhere on it re-checks
         /// them all (a few buffer reads per tower. The rotation test skips an unchanged pose).</summary>

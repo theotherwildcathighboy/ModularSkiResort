@@ -1,4 +1,4 @@
-// The lift-line tool's tree corridor (DECISIONS 601 e, owner hand-test note 8). With every emission of the line's courses (the Edit ghost
+// The lift-line tool's tree corridor. With every emission of the line's courses (the Edit ghost
 // and the Build) the tool also emits the vanilla bulldoze definition for each tree in the corridor (LiftTreeCorridor, the pure rule). The
 // emit call is SkiGladeToolSystem.EmitThinDefinition, the glade tool's fell (BulldozeToolSystem.AddEntity's shape for an unowned static
 // object). The ghost shows the cut (GenerateObjectsSystem hides the original under its Delete Temp). Build applies it together with the

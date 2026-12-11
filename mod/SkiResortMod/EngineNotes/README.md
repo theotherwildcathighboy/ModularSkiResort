@@ -81,6 +81,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiGroomerSystem.md`](SkiGroomerSystem.md) -> SkiGroomerSystem: the groomer prop's entity shape, why it is respawned and not saved, the trip, the ground and the lifecycle
 - [`SkiGuestCounterSystem.md`](SkiGuestCounterSystem.md) -> SkiGuestCounterSystem: how ski-area guests are detected, counted once and booked into the ledger
 - [`SkiLiftChargeSystem.md`](SkiLiftChargeSystem.md) -> SkiLiftChargeSystem: how the monthly lift running charge is billed, resolved to a ski area and logged
+- [`SkiLiftSpreadRules.md`](SkiLiftSpreadRules.md) -> SkiLiftSpreadRules: how skiers pick a lift (the lift factor, the run-end options, the lodge feed)
 - [`SkiLiftTicketSystem.md`](SkiLiftTicketSystem.md) -> SkiLiftTicketSystem: how lift tickets, passes, lessons and lodge spend are charged and booked
 - [`SkiLiftTicketSystem.Presale.md`](SkiLiftTicketSystem.Presale.md) -> SkiLiftTicketSystem.Presale: how the pre-season pass sale pools households and why a sale tick drains no arrivals
 - [`SkiLiftTooltipSystem.md`](SkiLiftTooltipSystem.md) -> SkiLiftTooltipSystem: where the lift station alignment readout and bulldozer warning tooltips go, and why

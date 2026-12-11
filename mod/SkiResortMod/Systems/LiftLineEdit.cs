@@ -91,10 +91,9 @@ namespace SkiResortMod.Systems
         /// <summary>No pin nearer this end of the line than this. A loose or ground end is a tower: the margin is MinSpanM, the
         /// tower-to-tower minimum (FG / DQ / GD 10 m, tram 40 m). A station end takes the game's limit, not the planner's floor: the
         /// game joins the span of a tower nearer than StubSnapM to the stub node and refuses the line (FG / DQ 11 m, GD 12.1 m, tram
-        /// 15.5 m, task R2-l). A pin keeps StubSnapM + PinSnapMarginM (FG / DQ 11.5 m, GD 12.6 m, tram 16 m), at least one step. The
+        /// 15.5 m). A pin keeps StubSnapM + PinSnapMarginM (FG / DQ 11.5 m, GD 12.6 m, tram 16 m), at least one step. The
         /// planner places its own towers no nearer than StationFloorM (20 m). A player's pin may stand nearer, where the game accepts it.
-        /// Field test 2 refused a tram pin 19 m from the top station five times under the old MinSpanM (40 m) at both kinds of end. That
-        /// pin (snapped to 16 m from the top) stays legal.</summary>
+        /// A tram pin snapped to 16 m from the top station stays legal.</summary>
         public float PinEndMarginM(bool stationEnd) =>
             stationEnd ? math.max(C.StubSnapM + LiftTowerPlanConstants.PinSnapMarginM, C.StepM) : math.max(C.MinSpanM, C.StepM);
 
@@ -133,7 +132,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The line crosses the straight piece c..d, another lift's edge in plan view. A lift of the same type joins this one at
-        /// the crossing. Another type is crossed over or under with the box clearance (FIX-LIST 60 a). A piece met within
+        /// the crossing. Another type is crossed over or under with the box clearance. A piece met within
         /// <paramref name="endMarginM"/> of the line's ends does not count: a section drawn onward from a lift meets it there.</summary>
         public bool Crosses(float2 c, float2 d, float endMarginM) => CrossAt(c, d, endMarginM, out _, out _);
 
@@ -162,11 +161,11 @@ namespace SkiResortMod.Systems
             return math.degrees(math.acos(math.saturate(math.abs(math.dot(m_Dir, (d - c) / len)))));
         }
 
-        /// <summary>Crossings with built lifts of another type (FIX-LIST 60 a). The tool fills them before each Replan. Null means
+        /// <summary>Crossings with built lifts of another type. The tool fills them before each Replan. Null means
         /// none.</summary>
         public IList<LiftPlanCrossing> Crossings;
 
-        /// <summary>Road, track and path stretches under the line (x..y meters along from A, merged, FIX-LIST 62). The tool fills them
+        /// <summary>Road, track and path stretches under the line (x..y meters along from A, merged). The tool fills them
         /// before each Replan. The planner keeps new towers out of them where the line has a clear plan without
         /// (LiftTowerPlanner.Keepouts). Null means none.</summary>
         public IList<float2> Keepouts;
@@ -247,14 +246,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>A loose end joining a built line: the built neighbor's rope point beyond end A / B (xz distance from the end node, rope
         /// y there. NaN means unknown, and that end is not judged). The planner therefore judges the junction tower's rope deflection and
-        /// may give it a partner inside this section (breakover-holddown-plan-2026-11-03, section 2.3 step 1). The tool sets them after the
+        /// may give it a partner inside this section. The tool sets them after the
         /// pick.</summary>
         public float OuterDistA = float.NaN, OuterRopeA = float.NaN, OuterDistB = float.NaN, OuterRopeB = float.NaN;
 
-        /// <summary>r61: how far past end A / B the end's rope lane is anchored (LiftTowerPlanner.EndAnchorRunA / B; 0 = at the node). A
+        /// <summary>How far past end A / B the end's rope lane is anchored (LiftTowerPlanner.EndAnchorRunA / B; 0 = at the node). A
         /// station end hangs its span from the station's HV sub-lane end inside the station (StationDef.RopeAnchorRunM). The tool sets
         /// them after the pick (LiftLineInput.AnchorRunM on a built station's anchor, LiftLineInput.ComingStationAnchorRunM for a ground
-        /// end); PlanQueueLine sets both from the coming stations' rows (r72).</summary>
+        /// end); PlanQueueLine sets both from the coming stations' rows.</summary>
         public float AnchorRunA, AnchorRunB;
 
         /// <summary>Re-plan with the pins as seeds (the fewest-towers objective fills between them), then the breakover / hold-down pairs
@@ -284,8 +283,8 @@ namespace SkiResortMod.Systems
             m_Planner.CheckEdgeSlope = true;
             m_Planner.EndNodeYA = A.y;
             m_Planner.EndNodeYB = B.y;
-            m_Planner.Crossings = Crossings;   // different lift types cross with box clearance (FIX-LIST 60 a)
-            m_Planner.Keepouts = Keepouts;     // no new tower on a road, track or path where the line can do without (FIX-LIST 62)
+            m_Planner.Crossings = Crossings;   // different lift types cross with box clearance
+            m_Planner.Keepouts = Keepouts;     // no new tower on a road, track or path where the line can do without
             Plan = m_Planner.Plan(terrain, LengthM, RopeA, RopeB, C, seeds, terrainFromB);
             Revision++;
             return Plan;
@@ -532,12 +531,12 @@ namespace SkiResortMod.Systems
     /// we close the tool instead.</summary>
     public static class LiftLineInput
     {
-        /// <summary>The line the build queue's lift tool plans between a planned lift's two stations (field r2g round 2, task 2b-l). The
+        /// <summary>The line the build queue's lift tool plans between a planned lift's two stations. The
         /// stations stand where the queue places them (StationAlign.QueueLift under StationAlign.QueueHeightRule: the pose, the station
         /// height rule, the stub tips, the pad cut). The line runs stub tip to stub tip, its end nodes at the ground under the stubs, its
         /// ropes at the stations' own anchors, over the ground the pads leave (PadSampler), and plans as the tool plans it
         /// (LiftLineEdit.Replan: pairs on, from the end with the lower rope), its end spans hung from the stations' rope anchors past the stub
-        /// tips (r72, ComingStationAnchorRunM). The planner's Towers pass and the realizer's lift rows call
+        /// tips (ComingStationAnchorRunM). The planner's Towers pass and the realizer's lift rows call
         /// it, so their Sound is the queue's. Not modeled: crossings with other lifts and keepouts (the tool collects them from the
         /// city). <paramref name="ground"/> gives the terrain at a world point; the caller handles a miss. Null when the pose is invalid.</summary>
         public static LiftTowerPlan PlanQueueLine(LiftTowerPlanConstants c, StationDef baseStation, StationDef topStation, float2 bottomXz,
@@ -556,20 +555,20 @@ namespace SkiResortMod.Systems
             LiftLineEdit e = edit = new LiftLineEdit(c, bottom.Tip, top.Tip, ropeA, ropeB, true, true, planner);
             if (e.LengthM < 1f)
                 return null;
-            // r72: the end spans hang from the stations' rope anchors past the stub tips, as the built line's lanes do (r61) and as the
+            // The end spans hang from the stations' rope anchors past the stub tips, as the built line's lanes do and as the
             // lift tool plans a ground end (ComingStationAnchorRunM, the one source for a station not built yet).
             e.AnchorRunA = ComingStationAnchorRunM(baseStation);
             e.AnchorRunB = ComingStationAnchorRunM(topStation);
             LiftTerrainSampler fromA = (s, l) => ground(e.PointAt(s, l));
             LiftTerrainSampler fromB = (s, l) => ground(e.PointFromB(s, l));
-            // A placed station's cut ends at its stub tip (field r2g round 2, r4 P3 built by hand: the ground 10 m past the base stub tip
-            // read 821.3 m in game = the bare terrain, not the 811 m plane a 12 m runway would leave): PlacedPadReachM, then the apron.
+            // A placed station's cut ends at its stub tip (the ground 10 m past a base stub tip reads as the bare terrain,
+            // not the plane a 12 m runway would leave): PlacedPadReachM, then the apron.
             fromA = PadSampler(fromA, e.LengthM, false, baseStation, bottom.StationY, topStation, top.StationY, PlacedPadReachM);
             fromB = PadSampler(fromB, e.LengthM, true, baseStation, bottom.StationY, topStation, top.StationY, PlacedPadReachM);
             return e.Replan(fromA, fromB);
         }
 
-        /// <summary>r72: how far past a line end the rope lane will hang when the end's station is not built yet: the coming station's
+        /// <summary>How far past a line end the rope lane will hang when the end's station is not built yet: the coming station's
         /// catalog anchor (StationDef.RopeAnchorRunM; 0 without a row). The lift tool's ground end (LiftLineToolSystem.EndRope) and the
         /// queue line (PlanQueueLine) read it here; a built station's run comes from its sub-lane anchor (AnchorRunM).</summary>
         public static float ComingStationAnchorRunM(StationDef station) => station != null ? station.RopeAnchorRunM : 0f;
@@ -591,7 +590,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T233: a right click (not Esc, not a gamepad back) over a line tower, with no drag in progress, removes that tower
+        /// <summary>A right click (not Esc, not a gamepad back) over a line tower, with no drag in progress, removes that tower
         /// instead of stepping back. The planner then re-plans the span without it (LiftLineEdit.RemoveTower).</summary>
         public static bool CancelRemovesTower(LiftLineStep step, bool dragging, int hoverTower, bool backKey) =>
             step == LiftLineStep.Edit && !dragging && hoverTower > 0 && !backKey;
@@ -618,22 +617,22 @@ namespace SkiResortMod.Systems
         /// <summary>The plan bend, in degrees, that the drawn line makes where it joins a built line at a loose end.
         /// <paramref name="builtFar"/> = the built edge's other node, <paramref name="joint"/> = the loose end, <paramref name="otherEnd"/>
         /// = the drawn line's other end (the tool's line is straight, so its first tower lies on that heading). The value is 0 when the
-        /// bend is at or under LiftAlignMath.BendWarnDeg: the tool warns over it and never refuses (DECISIONS 600).</summary>
+        /// bend is at or under LiftAlignMath.BendWarnDeg: the tool warns over it and never refuses.</summary>
         public static float JoinBendWarnDeg(float3 builtFar, float3 joint, float3 otherEnd)
         {
             float bend = LiftAlignMath.PlanBendDeg(builtFar, joint, otherEnd);
             return bend > LiftAlignMath.BendWarnDeg ? bend : 0f;
         }
 
-        /// <summary>A line drawn ALONG a built lift (FIX-LIST 60 b, field 2026-11-05). A gondola drawn on top of an FG line read as a
-        /// crossing, and the build replaced the FG's edges with its own. Another lift's edge counts as along this line where it runs within
+        /// <summary>A line drawn ALONG a built lift. A gondola drawn on top of an FG line would read as a
+        /// crossing, and the build would replace the FG's edges with its own. Another lift's edge counts as along this line where it runs within
         /// AlongMaxOffsetM of it (plan view) at AlongMaxAngleDeg or less, over more than AlongMinOverlapM of this line. The tool refuses
         /// Build then. Two lines side by side that far apart would hang their carriers into each other anyway (DQ rope gauge 2.6 m + a 1.1
         /// m carrier half width per side).</summary>
         public const float AlongMaxOffsetM = 8f, AlongMaxAngleDeg = 10f, AlongMinOverlapM = 15f;
 
         /// <summary>Meters of the drawn line <paramref name="a"/> -> <paramref name="b"/> (xz) that the segment <paramref name="c"/> ->
-        /// <paramref name="d"/> runs along (FIX-LIST 60 b): the part of c-d within AlongMaxOffsetM of the line a-b, projected onto a-b and
+        /// <paramref name="d"/> runs along: the part of c-d within AlongMaxOffsetM of the line a-b, projected onto a-b and
         /// clipped to [endMarginM, length - endMarginM]. A lift met at an end is the section's own joint: a line drawn onward from a loose
         /// end runs past its built neighbor, never along it. The value is 0 when the two are more than AlongMaxAngleDeg apart, or either is
         /// shorter than 1 cm.</summary>
@@ -674,7 +673,7 @@ namespace SkiResortMod.Systems
             return s0 <= s1;
         }
 
-        /// <summary>The crossing notice key (FIX-LIST 60 a), or null. A crossing with another lift type that the plan cannot build gives
+        /// <summary>The crossing notice key, or null. A crossing with another lift type that the plan cannot build gives
         /// CROSS_SHALLOW / CROSS_STATION / CROSS_TOWER / CROSS_OWN_TOWER / CROSS_CLEARANCE. This is the first refused crossing: Build is
         /// refused, <paramref name="refused"/> is true, and <paramref name="needM"/> = the separation it needs, for CROSS_CLEARANCE.
         /// Otherwise the key is CROSSES_UNDER / CROSSES_OVER when the line passes another type (under first: the rarer side). Otherwise it
@@ -737,7 +736,7 @@ namespace SkiResortMod.Systems
             return fromLane ? best : fallback;
         }
 
-        /// <summary>r61: how far past a line end the rope lane is anchored, meters along the line away from the span (negative = inside
+        /// <summary>How far past a line end the rope lane is anchored, meters along the line away from the span (negative = inside
         /// the span): the anchor's xz offset from the end node <paramref name="node"/> along the outward direction (from the other end
         /// <paramref name="other"/> through the node). 0 for a degenerate line or a non-finite anchor. LiftTowerPlanner.EndAnchorRunA / B
         /// take it; LiftTowerFitSystem reads the anchor from the built lane's end, the lift tool from the station's sub-lanes.</summary>
@@ -750,7 +749,7 @@ namespace SkiResortMod.Systems
             return math.dot(anchor - node, outward / len);
         }
 
-        /// <summary>The rope a GROUND end plans with (FIX-LIST 48). The open end is where a station goes (line-first, its stub course
+        /// <summary>The rope a GROUND end plans with. The open end is where a station goes (line-first, its stub course
         /// reuses this node), so it plans with that station's own anchor (LiftTowerPlanConstants.StationEndRope). <paramref name="source"/>
         /// says which height won.</summary>
         public static float GroundEndRope(LiftTowerPlanConstants c, StationDef station, float nodeY, float frontGroundY, out string source)
@@ -776,13 +775,12 @@ namespace SkiResortMod.Systems
         public static float PadReachM(StationDef station) =>
             station == null || !math.isfinite(station.PadBackLocalZ) ? float.NaN : math.max(0f, station.StubTipLocalZ - station.PadBackLocalZ);
 
-        /// <summary>How far past the stub tip a station the build queue PLACED holds its plane: 0 (task 2b-l2). The bare terrain came back
-        /// 10 m past a DQ base's stub tip in game (r2g round 2, r4 P3: Towers [plan] "lowest carrier above ground min +1.8 at 10 m" over
-        /// rope 819.21 -> 841.51 puts the ground at 821.3; the bare dump reads 821.31 there; a 12 m runway would leave 811). Whether a
+        /// <summary>How far past the stub tip a station the build queue PLACED holds its plane: 0. The bare terrain is read
+        /// 10 m past a DQ base's stub tip at one site (e.g. a 12 m runway would leave the plane 10 m lower). Whether a
         /// ground end's coming station (PadReachM, the lift tool) cuts further is not measured.</summary>
         public const float PlacedPadReachM = 0f;
 
-        /// <summary>The ground a GROUND end's coming station leaves under the line (banks-pass 2026-11-09). A pad-cutting station cuts
+        /// <summary>The ground a GROUND end's coming station leaves under the line. A pad-cutting station cuts
         /// the ground above its plane <paramref name="stationY"/> and never fills: out to PadReachM from the stub tip the ground is
         /// min(raw, plane); over the next PadApronM it blends back to raw. A station that keeps the slope leaves raw. A built station's
         /// cut is in the terrain the samplers read already; a ground end's is not, so without this the end planned with ground the station
@@ -856,11 +854,9 @@ namespace SkiResortMod.Systems
         ///   * a span below the floor
         ///   * an edge too steep for the engine
         ///   * a span above the max rope height
-        ///   * a tower whose rope bends past its sheave train's cap (PLAN_TRAIN, FIX-LIST 55) or past the tram saddle's cap (PLAN_SADDLE,
-        ///     DECISIONS 600 a)
-        ///   * a tower whose rope runs through it steeper than the type's pitch cap (PLAN_PITCH, DECISIONS 600)
-        ///   * a tower whose rope half is past its carrier clearance (PLAN_CLEARANCE, DECISIONS 600 c). It read PLAN_TRAIN, a bend text,
-        ///     until the lean docs round.
+        ///   * a tower whose rope bends past its sheave train's cap (PLAN_TRAIN) or past the tram saddle's cap (PLAN_SADDLE)
+        ///   * a tower whose rope runs through it steeper than the type's pitch cap (PLAN_PITCH)
+        ///   * a tower whose rope half is past its carrier clearance (PLAN_CLEARANCE)
         /// <paramref name="lengthM"/> = the line's length (sum of the spans).</summary>
         public static string PlanKey(LiftTowerPlan plan, out float lengthM)
         {
@@ -882,12 +878,12 @@ namespace SkiResortMod.Systems
         ///   * TOWER_LOW when a span beside it is below the floor (the span minimum is not used: at a station end the chairs are at loading
         ///     height by design)
         ///   * TOWER_TRAIN when its rope bends past its sheave train's cap (<paramref name="bendDeg"/> = the bend,
-        ///     <paramref name="capDeg"/> = the cap, both 0 otherwise, FIX-LIST 55)
-        ///   * TOWER_SADDLE for the same on a tram saddle (its cap 2 x SaddleHalfCapDeg, DECISIONS 600 a)
+        ///     <paramref name="capDeg"/> = the cap, both 0 otherwise)
+        ///   * TOWER_SADDLE for the same on a tram saddle (its cap 2 x SaddleHalfCapDeg)
         ///   * TOWER_PITCH when the rope runs through it steeper than the type's pitch cap (then <paramref name="bendDeg"/> = the pitch,
-        ///     <paramref name="capDeg"/> = LiftTowerPlanConstants.PitchCapDeg, DECISIONS 600)
+        ///     <paramref name="capDeg"/> = LiftTowerPlanConstants.PitchCapDeg)
         ///   * TOWER_CLEARANCE when its steeper rope half is past the carrier-clearance limit of its head (then <paramref name="bendDeg"/>
-        ///     = LiftPlanNode.HalfDeg, <paramref name="capDeg"/> = LiftTowerPlanConstants.WorldHalfMaxDeg(head), DECISIONS 600 c)</summary>
+        ///     = LiftPlanNode.HalfDeg, <paramref name="capDeg"/> = LiftTowerPlanConstants.WorldHalfMaxDeg(head))</summary>
         public static string TowerKey(LiftTowerPlan plan, int node, bool pinned, out float heightM, out float clearM, out float bendDeg,
                                       out float capDeg)
         {
@@ -920,7 +916,7 @@ namespace SkiResortMod.Systems
         /// <summary>Carriers leaving a station end more than this below the ground ahead of it: the SUNK notices.</summary>
         public const float SunkWarnM = 0.25f;
 
-        /// <summary>The sunk-end notice key, or null (FIX-LIST 55). A station end is sunk when its carriers leave more than SunkWarnM below
+        /// <summary>The sunk-end notice key, or null. A station end is sunk when its carriers leave more than SunkWarnM below
         /// the ground (LiftTowerPlan.EndCarrierA / B). A station end is a station's stub node, or a ground end, which plans with the
         /// station that will stand there: GroundEndRope. The key is SUNK when a built station is sunk. The key is SUNK_END when only a
         /// ground end is (no station stands there yet: past a crest vanilla stands it on the lower lot front, so its rope starts low). A

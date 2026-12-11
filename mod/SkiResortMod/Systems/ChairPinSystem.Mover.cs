@@ -3,7 +3,7 @@
 // Threading: each job index writes a different chair's Transform. The job handle goes into Dependency. The bounds-tag structural change
 // runs BEFORE the job is scheduled. The native arrays are written on the main thread only after MoverCompleteJob.
 // Timing: Modification4B. Vanilla 4B systems and ModificationBarrier4B run after it (SystemOrder.cs:83,:91).
-// A held loop that swings (DECISIONS 619) runs in the job too: Speed 0 at its frozen phase, the live sway clock. Other held loops,
+// A held loop that swings runs in the job too: Speed 0 at its frozen phase, the live sway clock. Other held loops,
 // Temp-chair previews and the static flow stay managed. Far loops (>= 500 m from the camera) are paced (LiftMoverMath).
 // Engine notes: EngineNotes/ChairPinSystem.Mover.md
 
@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
             public int SegFirst, SegCount;
             public double Length, Phase, Speed;
             public byte Active;   // 1 = write this loop's chairs this pass
-            // The carrier grip round (ChairPinSystem.Grips.cs): the type's pivots, the pass's blended wind, the pendulum frequency, the
+            // The carrier grip (ChairPinSystem.Grips.cs): the type's pivots, the pass's blended wind, the pendulum frequency, the
             // ramp length and the flags. Split = the loop has paired grips. PitchSwing = the Options toggle "Animated lift carriers" (pitch
             // + swing). It is not named Animated: that is a Game.Rendering component, and the surface gate reads names. GripWrite = 0 when
             // a fallback hook skips the grips this pass (the bodies still move).
@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
             public float2 Wind;
             public float2 GustClock;    // CarrierPose.GustClock of the mover clock (live, also on a held loop)
             public float Omega, RampM, SpeedF;
-            // The stopped lift (DECISIONS 619): CarrierPose.SwayShift of the loop's sway clock (added to each carrier's phase) and the
+            // The stopped lift: CarrierPose.SwayShift of the loop's sway clock (added to each carrier's phase) and the
             // sway amplitude envelope (1 running, settles to HeldSwayShare held). A held loop runs with Speed = 0 and Phase = its frozen
             // phase, so s stands still while the sway clock runs.
             public float SwayShift, SwayScale;
@@ -222,7 +222,7 @@ namespace SkiResortMod.Systems
         private NativeList<JobLoop> m_JobLoops;
         private NativeList<JobChair> m_JobChairs;
         private NativeList<byte> m_JobResults;
-        private NativeList<byte> m_JobGripResults;   // per chair index, its grip's result (the carrier grip round)
+        private NativeList<byte> m_JobGripResults;   // per chair index, its grip's result (the carrier grip)
         private NativeArray<int> m_JobCounts;
         private ComponentLookup<Transform> m_TransformLookup;
         private ComponentLookup<Deleted> m_DeletedLookup;
@@ -250,7 +250,7 @@ namespace SkiResortMod.Systems
         private long m_WrittenTotal;                // chairs scheduled / written, summed over sampled passes
         private long m_SampledPasses;               // moving passes with riders since the load
         private int m_PassNear, m_PassFar, m_PassWritten, m_PassTags, m_PassRiding;
-        private int m_PassHeldSway, m_PassHeldSwayFar;   // held loops swinging this pass (DECISIONS 619)
+        private int m_PassHeldSway, m_PassHeldSwayFar;   // held loops swinging this pass
         private long m_HeldSwayWrittenTotal;              // their chairs written, summed over the sampled passes
         private string m_DiagMoverPath = "-";
 
@@ -375,7 +375,7 @@ namespace SkiResortMod.Systems
                     LiftLoopSampler.GrowBox(flat, ref min, ref max);
                     m_JobSegments.Add(flat);
                 }
-                // The free runs around each segment (the swing ramp and the carrier grip round).
+                // The free runs around each segment (the swing ramp and the carrier grip).
                 var store = new NativeSegmentList { List = m_JobSegments };
                 LiftLoopSampler.MarkRuns(ref store, first, loop.m_Segments.Count);
                 loop.m_BoxKnown = loop.m_Segments.Count > 0 && math.all(math.isfinite(min)) && math.all(math.isfinite(max)) &&
@@ -421,8 +421,8 @@ namespace SkiResortMod.Systems
 
             int moved = 0, inPlace = 0, missing = 0, riding = 0, heldWrites = 0;
             int near = 0, far = 0, written = 0, tags = 0;
-            int heldSway = 0, heldSwayFar = 0, heldSwayWritten = 0;   // held loops that keep swinging (DECISIONS 619)
-            // The carrier grip round: the toggle (one read per pass) and the wind poll (every WindPollFrames, and at a rebuild).
+            int heldSway = 0, heldSwayFar = 0, heldSwayWritten = 0;   // held loops that keep swinging
+            // The carrier grip: the toggle (one read per pass) and the wind poll (every WindPollFrames, and at a rebuild).
             bool animated = AnimatedOn;
             PollWind(timeS, rebuilt);
             int gripsRiding = 0, gripsWritten = 0, gripTags = 0;
@@ -449,7 +449,7 @@ namespace SkiResortMod.Systems
                     jl.Active = 0;
 
                     // 2a. A HELD loop stands at its frozen place (LiftLoopHold.FrozenPhase = PhaseOf's product at FrozenTimeS, bit for bit).
-                    // A split loop with "Animated lift carriers" on keeps swinging (DECISIONS 619): the job writes it like a running loop,
+                    // A split loop with "Animated lift carriers" on keeps swinging: the job writes it like a running loop,
                     // with Speed 0 (s stands) and the live sway clock, wind and gusts. Paced like a far running loop by the sway's own speed
                     // (HeldSwayPaceMps). No bounds tags while it swings: the sway moves a carrier well under the 2 m a running loop travels
                     // between its tags. Any other held loop is written only at a rebuild or the hold's entry (managed). The entry tag is below.
@@ -572,7 +572,7 @@ namespace SkiResortMod.Systems
                     if (rebuilt)
                     {
                         // A rebuild writes every running loop (the new offsets). It tagged the riders of every re-slotted loop Updated itself; a carried
-                        // loop kept its bounds clock, and its next Decide tags it on the usual travel (movers-03).
+                        // loop kept its bounds clock, and its next Decide tags it on the usual travel.
                         write = true;
                         tag = false;
                         loop.m_Pace.Stride = stride;

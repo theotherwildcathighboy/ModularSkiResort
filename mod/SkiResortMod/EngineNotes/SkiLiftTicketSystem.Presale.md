@@ -33,7 +33,7 @@ A buyer pays `SalePassPrice(SeasonPassPrice, ticket now)` if its money covers it
 like tickets (a FeeEvent per pass). Every pool household gets a standing: Bought, or Declined (rolled out and could not pay both store
 Declined).
 
-### Per-area sale (1.0.4, T284)
+### Per-area sale (1.0.4)
 
 Each area sells at its own plan: `AreaPrice.SalePrice`, phase and window position (`SkiPassPlanRules`). An area with no sale this hour
 (SalePrice 0) is skipped. `m_SaleApplied[sign]` holds the window position of the last applied run per area, and a NoTarget area

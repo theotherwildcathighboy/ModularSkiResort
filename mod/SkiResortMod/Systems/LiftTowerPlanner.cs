@@ -1,7 +1,7 @@
 // Pure tower planner for a lift line. It uses no ECS and no Game types: LiftBatch tests it headless (LiftPlannerTests). It runs once per
 // edit (or once per printed diag block). For this reason it is plain C#, not Burst. Arrays are reused per planner instance. It is
 // deterministic: no randomness, no hash order, and the sample index breaks ties. Plan works from the end with the lower rope (PlansFromB)
-// and mirrors the result back. A line therefore gives the same plan whichever end the caller passes as A (planner-direction-2026-11-04).
+// and mirrors the result back. A line therefore gives the same plan whichever end the caller passes as A.
 // Input: a terrain sampler (along-line meters from station A, lateral meters), the line length, the two stations' rope heights,
 // LiftTowerPlanConstants for the lift type, and optional seed nodes. The planner keeps the seed nodes as anchors, so re-planning a plan is
 // a fixed point.
@@ -35,10 +35,9 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>A line tower's head (breakover-holddown-plan-2026-11-03, section 3): the support member itself (Line) or one of its twins.
+    /// <summary>A line tower's head: the support member itself (Line) or one of its twins.
     /// A twin is another member of the same placeholder with its own unique top. Hold is the hold-down train over the rope. Combo is
-    /// push-pull. Break is the FG 8-wheel breakover train (art v2, docs research art/breakover-twins-2026-11/v2/build.md section
-    /// 6).</summary>
+    /// push-pull. Break is the FG 8-wheel breakover train.</summary>
     public enum LiftTowerHead : byte
     {
         Line = 0,
@@ -104,13 +103,13 @@ namespace SkiResortMod.Systems
         /// seeds (pins, a line's own nodes in PlanFixed) wherever they are.</summary>
         public readonly float StationClearM;
 
-        /// <summary>The floor next to a station stub (task R2-l, DECISIONS 637): no planner tower nearer a station end than this, also where
+        /// <summary>The floor next to a station stub: no planner tower nearer a station end than this, also where
         /// the station clearance yields (the NoClearance retry). Why: the game joins a course to an existing node within the course's half
         /// width plus the node's half width (CourseSplitSystem.CheckNodeGeometry, CourseSplitSystem.cs:587-627, test :600). The stub tip
         /// node is a SkiLiftMarker node (SkiLiftMarkerPiece m_Width 16). So the span that ends at a tower nearer than StubSnapM to the stub
         /// ends on the stub node instead. It runs past that tower, and the tower then overlaps it: OverlapExisting (Game.Objects
-        /// ValidationHelpers.cs NetIterator.CheckOverlap3D, :1035-1182). Field cases refused at 6 to 10 m, built at 12 m and more
-        /// (research/field r1c note 1, r1e note 5).</summary>
+        /// ValidationHelpers.cs NetIterator.CheckOverlap3D, :1035-1182). Towers nearer than 10 m are refused,
+        /// from 12 m they build.</summary>
         public const float StationTowerFloorM = 20f;
 
         /// <summary>Half the width of the stub tip's marker node (SkiLiftMarkerPiece m_Width 16 m, gamedata-mirror).</summary>
@@ -121,7 +120,7 @@ namespace SkiResortMod.Systems
         public float StubSnapM => HalfWidthM + StubMarkerHalfWidthM;
 
         /// <summary>A player's hand pin keeps this much more than StubSnapM from a station stub (LiftLineEdit.PinEndMarginM). 0.5 m,
-        /// not 1 m: the tram pin of field test 2 (1,737 m on a 1,756 m line) snaps to 16 m from the top, 0.5 m over the 15.5 m snap.</summary>
+        /// not 1 m: a tram pin at 1,737 m on a 1,756 m line snaps to 16 m from the top, 0.5 m over the 15.5 m snap.</summary>
         public const float PinSnapMarginM = 0.5f;
 
         /// <summary>The floor in use at a station end: StationTowerFloorM, but never more than StationClearM. So FG keeps its 12.2 m
@@ -135,7 +134,7 @@ namespace SkiResortMod.Systems
         /// the value in LiftTowerPlanner.CheckEdgeSlope.</summary>
         public readonly float MaxEdgeSlope;
 
-        /// <summary>Wheels per sheave train of the type's line towers, per kind (breakover-holddown-plan-2026-11-03, section 2.2). The
+        /// <summary>Wheels per sheave train of the type's line towers, per kind. The
         /// generator's trains are lift_tower.py _fg_spec sheaves 4, DQ 8, SKIN_GD 10. The hold-down trains are FG 4 / DQ 8 / GD 8 as the
         /// ETGD head. The push-pull trains per side are FG 2S2C, DQ / GD 4S4C. A value of 0 means no sheave train (the tram's saddles): no
         /// cap, no pairs, no kinds.</summary>
@@ -149,19 +148,19 @@ namespace SkiResortMod.Systems
         /// Member is a ladder index.</summary>
         public readonly LiftTowerTwin[] Twins;
 
-        /// <summary>The hard / soft rope pitch caps at a tower, degrees (LiftAlignMath.PitchCapDeg / PitchSoftDeg by TypeId, DECISIONS
-        /// 600). The angle pass repairs a tower whose pitch (LiftAlignMath.ChordPitchDeg) is past the hard cap in the same way as one past
+        /// <summary>The hard / soft rope pitch caps at a tower, degrees (LiftAlignMath.PitchCapDeg / PitchSoftDeg by TypeId). The
+        /// angle pass repairs a tower whose pitch (LiftAlignMath.ChordPitchDeg) is past the hard cap in the same way as one past
         /// its bend cap. +infinity means no pitch rule (tests: the plans as before the cap).</summary>
         public readonly float PitchCapDeg, PitchSoftDeg;
 
-        /// <summary>The tram saddle cap, degrees per half (LiftAlignMath.TramBendHalfCapDeg for the tram, DECISIONS 600 a call b). The
+        /// <summary>The tram saddle cap, degrees per half (LiftAlignMath.TramBendHalfCapDeg for the tram). The
         /// value is +infinity for the train lifts, whose trains have their wheel caps. The planner judges a tram tower's whole bend at
         /// twice this value (LineCapDeg). The angle pass repairs it like a chair's. A bend still past the cap is OVER CAP (PLAN_SADDLE /
         /// TOWER_SADDLE).</summary>
         public readonly float SaddleHalfCapDeg;
 
-        /// <summary>The carrier-clearance rule is on (DECISIONS 600 c, default). The angle pass repairs a tower whose steeper rope half
-        /// passes WorldHalfMaxDeg(head) in the world. Otherwise the tower is PAST CLEARANCE. Off means the plans as before 600 c
+        /// <summary>The carrier-clearance rule is on. The angle pass repairs a tower whose steeper rope half
+        /// passes WorldHalfMaxDeg(head) in the world. Otherwise the tower is PAST CLEARANCE. Off means the plans without it
         /// (tests).</summary>
         public readonly bool WorldHalfOn;
 
@@ -276,7 +275,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The cap of the train a tower with <paramref name="head"/> carries for <paramref name="kind"/>. A twin head has its own
         /// train (Hold, Combo, Break wheels). Otherwise the train is the line member's (LineCapDeg: a kind whose twin is missing is judged
-        /// as B1 did).</summary>
+        /// by the line member's train).</summary>
         public float CapDeg(LiftTrainKind kind, LiftTowerHead head)
         {
             switch (head)
@@ -356,9 +355,8 @@ namespace SkiResortMod.Systems
         public float RopeAboveBase(int m) => Ladder[m].TopM - RopeBelowTopM;
 
         /// <summary>The line net's composition m_HeightRange (NetCompositionData of an edge's Composition.m_Edge), in meters above the edge
-        /// curve. The game validates a crossing with this box (FIX-LIST 60 a). It was read in game on 12d5ff6 (field a601-import-test run3)
-        /// as 6..20 (DQ 5.8..20, tram 13.75..40). Two lifts therefore needed 14 m between their node curves. Since the 2026-11-05 collision
-        /// box round, the box follows the hardware. It runs from about 1 m under the carrier bottom (node + AxleM + RopeSeatM - HangM) to
+        /// curve. The game validates a crossing with this box. The box follows
+        /// the hardware: it runs from about 1 m under the carrier bottom (node + AxleM + RopeSeatM - HangM) to
         /// about 1 m over the rope (node + AxleM + RopeSeatM). The min is set so that the terrain cut ceiling (min + the pieces' 0 offset)
         /// is unchanged. The lift tool reads a crossed edge's own composition and logs a MISMATCH against these values.</summary>
         public static void NetHeightRange(string typeId, out float minM, out float maxM)
@@ -389,7 +387,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The rope at an end a station will finish (FIX-LIST 48). The station's own anchor sits lower than a tower's rope. On
+        /// <summary>The rope at an end a station will finish. The station's own anchor sits lower than a tower's rope. On
         /// level ground the rope is node + <see cref="StationDef.RopeAnchorLocalY"/> (the stub tip is at the prefab's y 0, FG 5.84 / 5.24,
         /// DQ 3.70, gondola 4.85, tram 16.00 against the shortest tower's 7.27 / 8.26 / 10.28 / 26.25). Vanilla stands the building on the
         /// terrain at its lot front (StationDef.FrontLocalZ: RoadSide, ObjectToolSystem.CalculateHeight :1621-1625). On ground falling away
@@ -432,14 +430,14 @@ namespace SkiResortMod.Systems
         /// one tower more. A value of 8 m buys that tower (DQ18 + DQ20 = 18 m of rise). It keeps a 2-tower DQ line with one DQ14 (4 m) at
         /// 2. It does not stand an FG8 15 m from a station to save an FG12 (LP-3). A strict station-first order did all three. A
         /// value of 0 means fewest towers first, and the rise only breaks ties. The tram uses 0 (its towers are the rare 11.4 m wide ones,
-        /// and a span of up to 3 km is the point of the type, DECISIONS 381). The fit uses 0 too (LiftTowerPlanner.StationRule off: its
+        /// and a span of up to 3 km is the point of the type). The fit uses 0 too (LiftTowerPlanner.StationRule off: its
         /// free plan only counts towers).</summary>
         public float TowerWorthM => TypeId == "tram" ? 0f : 8f;
 
         /// <summary>The floor (lowest carrier point above the high side) at <paramref name="distM"/> meters from a station end. Carriers
         /// leave and enter a station at loading height (DQ: bullwheel rope 3.70 m above the platform, hang 3.30 m = 0.40 m). The floor
         /// therefore ramps from 0 at the station to FloorM at StationClearM (the station approach). Without the ramp the floor applied from
-        /// the first sample on. It forced a tall tower right at every station (LP-26, field test 2026-10-26). <paramref name="atStationM"/>
+        /// the first sample on. It forced a tall tower right at every station (LP-26). <paramref name="atStationM"/>
         /// is the carrier's height above the high side at the station end itself. A station sunk into the slope (the tram top and the fixed-grip top keep the terrain, a
         /// pad-cutting station past a crest still has the bank beyond its lot,
         /// carriers leaving below the ground) ramps from that negative height instead of 0. The planner then does not try to dig the rope
@@ -474,7 +472,7 @@ namespace SkiResortMod.Systems
 
         // Ladder tops: the tower manifests' top_anchor_y = ObjectGeometryData m_Size.y, confirmed in game.
         // Rope offset = shortest top - catalog AxleM + RopeSeatM (lane y on the shortest tower). The rope rests on the crowns where
-        // RopeSeatM > 0, T27.
+        // RopeSeatM > 0.
         // Drop = catalog HangM. Half width = piece m_Width / 2.
         // Sag = the rope lane's m_Hanging, read from the catalog (Envelope.LaneHanging, and CatalogTests mirror it against the lane
         // prefabs).
@@ -519,13 +517,12 @@ namespace SkiResortMod.Systems
             new LiftTowerMember("SkiTramTower60", 60f),
         };
 
-        // Twin members (B2 art v2, the 16 manifests docs research art/breakover-twins-2026-11/v2/manifests/*.twin.json: top_anchor_y,
-        // twin_of_prefab, placeholder, and lanes = the member's).
+        // Twin members (the twin manifests: top_anchor_y, twin_of_prefab, placeholder, and lanes = the member's).
         // E = top - ladder[0] top. FG 0.2 / 0.35 / 0.5 (FG8), 4.2 / 4.35 / 4.5 (FG12), 8.5 (FG16 Break), 12.5 (FG20 Break).
         // DQ 0.5178 / 0.2589 (DQ10), 2.5178 / 2.2589 (DQ12). GD 0.568 / 0.284 (GD12), 4.568 / 4.284 (GD16).
-        // art-601 (taller twins, assets/import/towers/Q manifests): FG16 Hold / Combo 8.2 / 8.35, DQ16 / DQ20 Hold 6.5178 / 10.5178, GD20
+        // Taller twins (assets/import/towers/Q manifests): FG16 Hold / Combo 8.2 / 8.35, DQ16 / DQ20 Hold 6.5178 / 10.5178, GD20
         // Hold 8.568.
-        // Every E is under the line's m_ElevationRange.max (FG 16, DQ 11 since art-601 for DQ20 Hold, GD 28). Every top is >= 0.1 m from
+        // Every E is under the line's m_ElevationRange.max (FG 16, DQ 11 for DQ20 Hold, GD 28). Every top is >= 0.1 m from
         // every other member of its placeholder (check-lift-align LADDER).
 
         public static readonly LiftTowerTwin[] FixedGripTwins =
@@ -596,7 +593,7 @@ namespace SkiResortMod.Systems
                         supportWheels: 4, holdWheels: 4, comboWheels: 2, breakWheels: 8, twins: Available(FixedGripTwins));
                 case "detachable":
                     return new LiftTowerPlanConstants(def.Id, DetachableLadder, DetachableLadder[0].TopM - (def.AxleM + def.RopeSeatM), def.HangM, 3f, 30f,
-                        110f, 245f, 10f, 3f, def.Envelope.LaneHanging, 11f, stationClearM: run, maxEdgeSlope: 0.9f,   // 11: DQ20 Hold E 10.52 (art-601)
+                        110f, 245f, 10f, 3f, def.Envelope.LaneHanging, 11f, stationClearM: run, maxEdgeSlope: 0.9f,   // 11: DQ20 Hold E 10.52
                         supportWheels: 8, holdWheels: 8, comboWheels: 4, twins: Available(DetachableTwins));
                 case "gondola":
                     return new LiftTowerPlanConstants(def.Id, GondolaLadder, GondolaLadder[0].TopM - (def.AxleM + def.RopeSeatM), def.HangM, 3f, 30f,
@@ -632,14 +629,14 @@ namespace SkiResortMod.Systems
         public LiftTrainKind Kind;      // ClassifyTrain(tight, heavy). None without trains (tram) or angles
         public float CapDeg;            // the cap of the train the tower carries (LiftTowerPlanConstants.CapDeg(Kind, Head)). +inf without trains
         public LiftTowerHead Head;      // the placed head: Line or a twin of Member (LiftTowerPlanner.AssignHeads). Line on stations and the tram
-        public float HalfDeg;           // the steeper rope half's world pitch, degrees (LiftAlignMath.WorldHalfDeg on the drawn rope, DECISIONS 600 c)
-        // Pitch and lean (DECISIONS 600), set by Build on every tower node with both neighbors' rope points (HasPitch):
+        public float HalfDeg;           // the steeper rope half's world pitch, degrees (LiftAlignMath.WorldHalfDeg on the drawn rope)
+        // Pitch and lean, set by Build on every tower node with both neighbors' rope points (HasPitch):
         public bool HasPitch;
         public float PitchDeg;          // LiftAlignMath.ChordPitchDeg on the plumb rope points, up toward B = +
         public float LeanDeg;           // LiftAlignMath.LeanDeg (>= 0, the top leans downhill, toward the lower neighbor)
         public float AnchorAlongM;      // the leaned tower's rope anchor (LiftAlignMath.LeanedAnchor, equal to AlongM / RopeM unleaned and at stations):
         public float AnchorRopeM;       //   the spans hang from here (Build, RopeAt)
-        // Tram pedestals (DECISIONS 600 a, call c): a leaned tram tower floats its origin this far over the ground (LiftAlignMath.TramFloatM,
+        // Tram pedestals: a leaned tram tower floats its origin this far over the ground (LiftAlignMath.TramFloatM,
         // set by Build). The node goes to ground + E + FloatM (the engine stands the member's pivot that far up), RopeM includes it.
         public float FloatM;
     }
@@ -658,7 +655,7 @@ namespace SkiResortMod.Systems
         public bool SlopeViolated;      // EdgeSlope over the line prefab's MaxEdgeSlope (only when the planner checks it)
     }
 
-    /// <summary>The side a crossing passes the other lift on (FIX-LIST 60 a). None = not planned (refused before planning).</summary>
+    /// <summary>The side a crossing passes the other lift on. None = not planned (refused before planning).</summary>
     public enum LiftCrossSide : byte
     {
         None,
@@ -666,7 +663,7 @@ namespace SkiResortMod.Systems
         Under,
     }
 
-    /// <summary>Why a crossing cannot be built (FIX-LIST 60 a). None = the plan keeps the clearance.</summary>
+    /// <summary>Why a crossing cannot be built. None = the plan keeps the clearance.</summary>
     public enum LiftCrossRefusal : byte
     {
         None,
@@ -678,8 +675,8 @@ namespace SkiResortMod.Systems
         SameType,    // the crossed lift is of this line's own type: the game splits the drawn course beside the crossing (same layer, CourseSplitSystem), so the crossing is refused
     }
 
-    /// <summary>A crossing of the drawn line with a built lift of ANOTHER type (FIX-LIST 60 a). Since 12d5ff6 the two nets no longer join
-    /// (one layer bit per type). The game therefore validates the two edges against each other. Each edge is a box from its edge geometry
+    /// <summary>A crossing of the drawn line with a built lift of ANOTHER type. The two nets do not join
+    /// (one layer bit per type), so the game validates the two edges against each other. Each edge is a box from its edge geometry
     /// (the hanging curve, NetUtils.StraightCurve with the net's m_Hanging) up by the composition m_HeightRange. The box covers the whole
     /// xz overlap of the two strips (ValidationHelpers.cs:3316-3370, QuadIntersect :3429). Overlapping boxes refuse the build ("Clearance
     /// too low", :182-408). Inputs come from LiftLineToolSystem (the crossed edge as built), outputs from the planner's Build. Meters along
@@ -763,7 +760,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Node <paramref name="i"/> is judged and its deflection is past its cap (by more than AngleTolDeg): a train lift's
-        /// sheave train, or the tram's saddle (2 x SaddleHalfCapDeg, DECISIONS 600 a).</summary>
+        /// sheave train, or the tram's saddle (2 x SaddleHalfCapDeg).</summary>
         public bool IsOverCap(int i) =>
             Nodes[i].HasAngles && math.abs(Nodes[i].DeflectionDeg) > Nodes[i].CapDeg + AngleTolDeg;
 
@@ -777,7 +774,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The plan's verdict for the logs (FIX-LIST 55). It is "clear" only when Sound (every span clear and no tower over its
+        /// <summary>The plan's verdict for the logs. It is "clear" only when Sound (every span clear and no tower over its
         /// cap). It is "spans clear, N tower(s) OVER CAP" when only the angles fail. Otherwise it is "VIOLATED". Clear alone says nothing
         /// about the angles, so no log line prints it as the plan's verdict.</summary>
         public string Verdict
@@ -816,7 +813,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Tower node <paramref name="i"/> is judged. Its steeper rope half's world pitch (HalfDeg) is past the carrier-clearance
-        /// limit of its placed head (LiftTowerPlanConstants.WorldHalfMaxDeg, by more than AngleTolDeg, DECISIONS 600 c). The carrier,
+        /// limit of its placed head (LiftTowerPlanConstants.WorldHalfMaxDeg, by more than AngleTolDeg). The carrier,
         /// hanging plumb, would swing into its own train or the head's deck end. This is the lift tool's red tower,
         /// TOWER_CLEARANCE.</summary>
         public bool IsOverClearance(int i) =>
@@ -836,7 +833,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Tower node <paramref name="i"/> has its pitch judged and the rope runs through it steeper than the type's hard pitch
-        /// cap (LiftTowerPlanConstants.PitchCapDeg, by more than AngleTolDeg, DECISIONS 600). This is the lift tool's "too steep"
+        /// cap (LiftTowerPlanConstants.PitchCapDeg, by more than AngleTolDeg). This is the lift tool's "too steep"
         /// tower.</summary>
         public bool IsTooSteep(int i) =>
             Nodes[i].HasPitch && Nodes[i].Member >= 0 && math.abs(Nodes[i].PitchDeg) > Constants.PitchCapDeg + AngleTolDeg;
@@ -1017,9 +1014,9 @@ namespace SkiResortMod.Systems
         public int OverLimitTowers => Constants != null && Constants.HasTrains ? OverCapTowers : 0;
 
         /// <summary>A line tower inside a station's clearance (NearStation) on a type with sheave trains: the plan stands only because the
-        /// station clearance yielded or a pair tower sits there (task 2c-l). The queue plans the same line on the built ground and did NOT
-        /// take that way in field r2b-g2 (r4 P1, r2 P3, r2 P4, r2 P6: host first tower at 20 m, game at 30 m, bent past its cap, "station
-        /// clearance" refusals in its repair). The clear DQ lines of that pass had none. So a plan that leans on it is no prediction.</summary>
+        /// station clearance yielded or a pair tower sits there. The queue plans the same line on the built ground and did NOT
+        /// take that way in game (host first tower at 20 m, game at 30 m, bent past its cap, "station clearance" refusals in its repair).
+        /// So a plan that leans on it is no prediction.</summary>
         public bool LeansOnStationClearance
         {
             get
@@ -1033,7 +1030,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The plan's own verdict on a line it has not built (the Towers pass and the realizer, task 2c-l): QueueBuild, but Wait
+        /// <summary>The plan's own verdict on a line it has not built (the Towers pass and the realizer): QueueBuild, but Wait
         /// when the plan leans on the station clearance (LeansOnStationClearance). The queue itself keeps QueueBuild.</summary>
         public LiftQueueBuild PlanBuild => LeansOnStationClearance ? LiftQueueBuild.Wait : QueueBuild;
 
@@ -1041,9 +1038,8 @@ namespace SkiResortMod.Systems
         public LiftQueueBuild QueueBuild =>
             QueueRule(Clear, Constants != null && Constants.HasTrains, OverCapTowers, TooSteepTowers, ClearanceTowers, MaxOverCapExcessDeg);
 
-        /// <summary>The flag cap (task 2b-l): the most the one tower of a flagged build may bend past its sheave-train limit, degrees.
-        /// Field r2g round 2 built a DQ tower at 34 against 32 (a small, plausible overrun) and a gondola tower at 47.5 against 40 (a
-        /// visible kink the player has to fit by hand).</summary>
+        /// <summary>The flag cap: the most the one tower of a flagged build may bend past its sheave-train limit, degrees. A DQ tower at 34
+        /// against 32 is a small, plausible overrun. A gondola tower at 47.5 against 40 is a visible kink the player has to fit by hand.</summary>
         public const float FlagMaxExcessDeg = 5.0f;
 
         /// <summary>The largest bend past its cap among the towers over their cap (IsOverCap): |deflection| - cap, degrees. 0 when no tower
@@ -1060,7 +1056,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The lift queue's rule for a scripted line (task R2-l, DECISIONS 637; the flag cap, task 2b-l). Build: the plan is
+        /// <summary>The lift queue's rule for a scripted line. Build: the plan is
         /// Sound. BuildFlagged: every span clear, exactly one tower over its sheave-train limit and by at most FlagMaxExcessDeg
         /// (<paramref name="overExcessDeg"/>: MaxOverCapExcessDeg), none too steep, none past its carrier clearance. The queue builds it
         /// the way Enter builds it and flags its row. Wait: anything else (one tower further over, two or more such towers, a tram saddle
@@ -1093,7 +1089,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Null when <paramref name="plan"/> is no worse than <paramref name="built"/> on any axis (floor margin, violated spans,
-        /// towers over their cap, the worst excess over a cap). Otherwise the result names the axes it is worse on (FIX-LIST 52).</summary>
+        /// towers over their cap, the worst excess over a cap). Otherwise the result names the axes it is worse on.</summary>
         public static string WorseThan(LiftTowerPlan plan, LiftTowerPlan built)
         {
             var why = new List<string>(4);
@@ -1136,7 +1132,7 @@ namespace SkiResortMod.Systems
                   .Append(", ").Append(n.IsStation ? "station" : "member " + c.NameOf(n.Member, n.Head) + " (top " + F(c.TopOf(n.Member, n.Head), "F2") + ")")
                   .Append(", rope y ").Append(F(n.RopeM, "F2")).Append(" (").Append(Sg(n.RopeM - n.GroundM)).Append(" above ground)")
                   .Append(n.Member < 0 && math.abs(n.AnchorAlongM - n.AlongM) > 0.05f
-                      ? ", rope anchor " + F(math.abs(n.AnchorAlongM - n.AlongM), "F1") + " m past the node" : string.Empty)   // r61
+                      ? ", rope anchor " + F(math.abs(n.AnchorAlongM - n.AlongM), "F1") + " m past the node" : string.Empty)
                   .Append(" [").Append(FlagText(n.Flags)).Append("]").Append(n.HasAngles ? ", " + AngleText(i) : string.Empty)
                   .Append(n.HasPitch && !n.IsStation ? ", " + PitchText(i) : string.Empty).Append('\n');
                 if (i < Spans.Length)
@@ -1268,12 +1264,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>HeightWrite over a BUILT line (LiftTowerFitSystem.Built: every inner node carries a fit's exact Elevation). It writes
         /// only when the node is below its target by more than HeightBelowTolM. A built tower is never lowered for ground that sank under
-        /// it with its member, head and position unchanged (FIX-LIST 57). The line's own cut lowers the ground under its towers after the
+        /// it with its member, head and position unchanged. The line's own cut lowers the ground under its towers after the
         /// fit that placed them (TerrainSystem.AddSegment, TerrainSystem.cs:1397-1516: a cut, never a fill). The fit right after a build
-        /// reads the ground before that cut reaches the CPU heights. The load re-fit reads it after. Field result: every tram tower stood
-        /// 0.3-1.0 m over its ground at load, and one T60 stood 1.05 m over and was re-written. The cut only lowers, so "above" over a
+        /// reads the ground before that cut reaches the CPU heights. The load re-fit reads it after, so a built tram tower stands
+        /// 0.3-1.0 m over its ground at load. The cut only lowers, so "above" over a
         /// built line is our own carve. A player's terraform is not re-fitted in session either (the fit key is edges, node positions and
-        /// stations). A load now does what the session does. With BuiltFootSampler the target of an unchanged built tower is never below
+        /// stations). A load does what the session does. With BuiltFootSampler the target of an unchanged built tower is never below
         /// its node. This rule states it at the write.</summary>
         public static bool HeightWrite(float oldY, float targetY, bool built) =>
             built ? oldY < targetY - HeightBelowTolM : HeightWrite(oldY, targetY);
@@ -1285,9 +1281,9 @@ namespace SkiResortMod.Systems
         /// each fixed node position exactly, or uses a grid sample within 1e-3 m).</summary>
         public const float FootAtTolM = 0.01f;
 
-        /// <summary><paramref name="ground"/> with each built tower's own center sample at its FOOT (FIX-LIST 57): max(ground, foot), foot
+        /// <summary><paramref name="ground"/> with each built tower's own center sample at its FOOT: max(ground, foot), foot
         /// = node y - E (the ground the fit stood it on, plus a tram tower's pedestal float). Our own cut sinks the ground under a built
-        /// tower after the fit (field: every tram tower 0.3-1.05 m, the high side beside a T60 5 m). When the planner judges on the sunk
+        /// tower after the fit (a tram tower stands 0.3-1.05 m over it). When the planner judges on the sunk
         /// ground, it hangs the rope that much low at the tower (rope = center + the member's rope height). A load re-fit therefore
         /// re-grounded a tower or re-membered a line near its floor. Only the center at the node changes. The sides, the span samples and a
         /// tram tower's float profile stay the ground as it is (lower = more clearance, and the float sees its own foot and comes out 0).
@@ -1455,11 +1451,11 @@ namespace SkiResortMod.Systems
             c.y -= drop;
         }
 
-        /// <summary>r61: the rope lane of a span as the engine hangs it (HangingCurve, LaneSystem.CreateEdgeLane), along the line: from its
+        /// <summary>The rope lane of a span as the engine hangs it (HangingCurve, LaneSystem.CreateEdgeLane), along the line: from its
         /// anchor (<paramref name="sa"/> meters along, rope <paramref name="ra"/>) to (<paramref name="sb"/>, <paramref name="rb"/>), the
         /// y at <paramref name="s"/> meters along (clamped to the anchors). The planner's span judges, LiftTowerPlan.RopeAt and the fit's
         /// disagreement line read the rope here; the problem check (LiftClearanceSystem) reads the engine's lane itself. LiftBatch LF-1
-        /// pins the two against each other on the r59 field span.</summary>
+        /// pins the two against each other on a station-anchored span.</summary>
         public static float SpanRopeY(float sa, float ra, float sb, float rb, float hanging, float s)
         {
             float d = sb - sa;
@@ -1492,8 +1488,8 @@ namespace SkiResortMod.Systems
         /// :899). Too small = the reference is cut too and the raw sample stands (no harm). Too large = the plane spans more of a cross
         /// slope's curvature.</summary>
         public const float CutFarMarginM = 8f;
-        /// <summary>NetTerrainPiece m_MinHeightOffset of all four line pieces (gamedata-mirror Ski*Piece: (0, 0, 0). It was -2 under the
-        /// old 6..20 box and was raised with the 2026-11-05 collision box round, so the cut stays at edge y + 4). The fit reads the edge's
+        /// <summary>NetTerrainPiece m_MinHeightOffset of all four line pieces (gamedata-mirror Ski*Piece: (0, 0, 0), so the cut stays
+        /// at edge y + 4). The fit reads the edge's
         /// TerrainComposition when it has one.</summary>
         public const float PieceMinHeightOffsetM = 0f;
 
@@ -1599,7 +1595,7 @@ namespace SkiResortMod.Systems
         public bool StationA = true, StationB = true;
 
         /// <summary>A built line's tower positions (meters along) whose ground the caller samples at the tower's FOOT
-        /// (LiftTowerEdit.BuiltFootSampler, FIX-LIST 57). That foot already holds a tram tower's pedestal float, so SetFloats adds none
+        /// (LiftTowerEdit.BuiltFootSampler). That foot already holds a tram tower's pedestal float, so SetFloats adds none
         /// there (the float would count twice and raise a built tower on every re-fit). Null = none. LiftTowerFitSystem sets it per
         /// line.</summary>
         public IList<float> FootAlong;
@@ -1616,7 +1612,7 @@ namespace SkiResortMod.Systems
         public bool StationFloor = true;
         public float EndNodeYA = float.NaN, EndNodeYB = float.NaN;
 
-        /// <summary>Phase (d) breakover / hold-down pairs (breakover-holddown-plan-2026-11-03, section 2.3): a tower whose rope deflection
+        /// <summary>Phase (d) breakover / hold-down pairs: a tower whose rope deflection
         /// is past its train's cap is shifted (within AngleShiftM, any member) or replaced by a pair PairMinM..PairMaxM apart. This is for
         /// the lift-line tool's plans only (LiftLineEdit.Replan). It is off by default. Fit forces it off for its free plan, so the fit
         /// never adds a tower (it keeps the engine's node count) and Fit.Needed is unchanged. It has no effect on a type without trains
@@ -1641,13 +1637,13 @@ namespace SkiResortMod.Systems
         /// The tool sets them before each Plan. The fit never does (its path ends are stations or open line ends).</summary>
         public float EndOuterDistA = float.NaN, EndOuterRopeA = float.NaN, EndOuterDistB = float.NaN, EndOuterRopeB = float.NaN;
 
-        /// <summary>r61 (field r59, "Highland Express"): how far past line end A / B, along the line and away from the span, the end's
+        /// <summary>How far past line end A / B, along the line and away from the span, the end's
         /// rope lane is anchored (meters; 0 = at the end node). The engine joins the line's rope lane to a station's HV sub-lane end
         /// (LaneSystem.FindAnchor, Game.Net/LaneSystem.cs:4185-4193 in 1.7.0f1) and hangs it from there with its own xz length:
         /// b / c = lerp(a, d), y -= length x m_Hanging x 4/3. A station anchor lies inside the station, past its stub tip node (DQ top
         /// 3.875 m, DQ base 4.875 m, FG top 6.975 m: StationDef.RopeAnchorRunM). The span to that end therefore hangs from there
-        /// (LiftTowerPlanConstants.SpanRopeY): longer, with more sag. Hung from the node, the field span read +3.3 m in the planner and
-        /// 2.27 m in the problem check (LiftClearanceSystem measures the real lane). The span length rules (MinSpanM, MaxSpanM, the edge
+        /// (LiftTowerPlanConstants.SpanRopeY): longer, with more sag. Hung from the node, the planner would read the span higher than the
+        /// problem check (LiftClearanceSystem measures the real lane). The span length rules (MinSpanM, MaxSpanM, the edge
         /// slope) stay node to node, the engine's edge. The caller sets them: LiftTowerFitSystem from the real lane end, the lift tool from
         /// the station's anchor or its catalog row.</summary>
         public float EndAnchorRunA, EndAnchorRunB;
@@ -1660,7 +1656,7 @@ namespace SkiResortMod.Systems
         /// then z) decides, when both ends have one. The planner's search runs from the end it works from. Every tie and grid remainder
         /// resolves toward that end (its sample grid starts there, the search keeps the first of equal arrangements, the station rule's
         /// extra tower goes to the first station segment). Therefore it always works from the same end of a line and mirrors the plan back:
-        /// the same line gives the same plan, mirrored, whichever end is A (planner-direction-2026-11-04). Exact comparisons: the same two
+        /// the same line gives the same plan, mirrored, whichever end is A. Exact comparisons: the same two
         /// floats swap with the ends, so the answer flips exactly.</summary>
         public static bool PlansFromB(float ropeA, float ropeB, float2 keyA, float2 keyB)
         {
@@ -1675,8 +1671,8 @@ namespace SkiResortMod.Systems
         /// caller's positions (NoteAt / NoteNode).</summary>
         private bool m_FromB;
 
-        /// <summary>Test hook (LiftBatch DirectionTests): Plan works from A as given, the behavior before 2026-11-04, so the direction
-        /// sweep shows that it binds (the plans differ by direction without the rule).</summary>
+        /// <summary>Test hook (LiftBatch DirectionTests): Plan works from A as given, so the direction
+        /// sweep shows that the rule binds (the plans differ by direction without it).</summary>
         internal bool AsGiven { get; set; }
 
         // The working node list: sample index, member (-1 station), flags. Kept sorted by sample.
@@ -1684,7 +1680,7 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_M = new List<int>();
         private readonly List<LiftPlanNodeFlags> m_F = new List<LiftPlanNodeFlags>();
 
-        // Crossings with built lifts of another type (FIX-LIST 60 a). LiftPlanCrossing has the engine's box rule.
+        // Crossings with built lifts of another type. LiftPlanCrossing has the engine's box rule.
 
         /// <summary>Lift-line tool: the crossings of this line with built lifts of ANOTHER type (meters along from the caller's A).
         /// Plan keeps each one's box clearance as a span constraint (SpanInterval / SpanViolation, so every phase keeps it) and keeps
@@ -1721,7 +1717,7 @@ namespace SkiResortMod.Systems
         public static float CrossBandM(float angleDeg, float newWidthM, float crossedWidthM) =>
             (0.5f * crossedWidthM + 0.5f * newWidthM + CrossBandClearM) / math.sin(math.radians(math.clamp(angleDeg, 1f, 90f)));
 
-        /// <summary>The refusals known before planning (FIX-LIST 60 a). (d) too shallow. (b) inside a station's run-out (the drawn line's
+        /// <summary>The refusals known before planning. (d) too shallow. (b) inside a station's run-out (the drawn line's
         /// station ends: <paramref name="c"/>.StationClearM, and the crossed line's stations: CrossedClearM). (c) at or beside a crossed
         /// tower (nearer than the drawn strip's reach along the crossed line + the crossed head's half width + CrossTowerClearM). None =
         /// the planner plans it (a refusal (a) can still follow from the plan).</summary>
@@ -2038,8 +2034,8 @@ namespace SkiResortMod.Systems
                 {
                     // the station clearance yields only where the ground leaves no clear plan without a tower inside it. The 1,408 m
                     // gondola's top station is such a case: it sits on a crest, and the ground 8 m in front of it is at station level
-                    // (LP-22). Such a tower is flagged NearStation. It still stands StationFloorM (20 m) or more from a station stub (task
-                    // R2-l): NearStation keeps the floor in the retry.
+                    // (LP-22). Such a tower is flagged NearStation. It still stands StationFloorM (20 m) or more from a station stub:
+                    // NearStation keeps the floor in the retry.
                     m_IgnoreForbidden = true;
                     m_NoClearance = true;
                     added = MinTowers(i, i + 1);
@@ -2365,11 +2361,11 @@ namespace SkiResortMod.Systems
         /// base, and the fit called it Short.</summary>
         public const float KeepTolM = 0.5f;
 
-        /// <summary>r55: the hub's low-span warning (LiftClearanceSystem, LiftLowSpan, DECISIONS 588) fires only where the carriers pass more
+        /// <summary>The hub's low-span warning (LiftClearanceSystem, LiftLowSpan) fires only where the carriers pass more
         /// than this under the floor. It is KeepTolM: the live rope over the live terrain is one more sampling of the same line, and a span
-        /// the fit keeps (within KeepTolM) is one the planner accepted. Field r49 (Corwen): the planner plans spans to exactly the floor
-        /// (margin +0.0), the warning fired at 0.1 m under it, and "Gully Express" (2.5 m live, 3 m floor) showed "chairs pass 3 m above the
-        /// ground" (vanilla's Unit.Height rounds 2.5 to 3) on every frame. With this tolerance a shown height in whole meters or feet always
+        /// the fit keeps (within KeepTolM) is one the planner accepted. The planner plans spans to exactly the floor
+        /// (margin +0.0), so a warning at 0.1 m under it would fire on a span shown as "chairs pass 3 m above the ground" over a 3 m floor
+        /// (vanilla's Unit.Height rounds 2.5 to 3). With this tolerance a shown height in whole meters or feet always
         /// reads under the shown floor (LiftBatch BT-12b).</summary>
         public const float LowSpanTolM = KeepTolM;
 
@@ -2377,7 +2373,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="floorM"/> less LowSpanTolM. Warn only: the line is never changed.</summary>
         public static bool LowSpan(float clearM, float floorM) => clearM < floorM - LowSpanTolM;
 
-        /// <summary>r58: the signed xz offset of <paramref name="p"/> from the chord <paramref name="a"/> -> <paramref name="b"/> (left of
+        /// <summary>The signed xz offset of <paramref name="p"/> from the chord <paramref name="a"/> -> <paramref name="b"/> (left of
         /// the direction is positive). 0 for a chord shorter than 1 mm.</summary>
         public static float ChordOffsetM(float2 a, float2 b, float2 p)
         {
@@ -2388,10 +2384,9 @@ namespace SkiResortMod.Systems
             return (d.x * (p.y - a.y) - d.y * (p.x - a.x)) / len;
         }
 
-        /// <summary>r58: the low-span check's worst sample, in words, for the "Towers [clearance]" line and the fit's disagreement line.
-        /// The r56 field test logged only "worst 2.27 m above the ground ... at (-1311, -2697)" against the fit's "min floor margin
-        /// +0.1 m". These numbers let the next log show which input differs: the rope ends, the ground, or where the sample lies.
-        /// r61: <paramref name="laneXzM"/> / <paramref name="chordXzM"/> (NaN = not given) add the lane's xz length anchor to anchor
+        /// <summary>The low-span check's worst sample, in words, for the "Towers [clearance]" line and the fit's disagreement line.
+        /// The numbers show which input differs between the check and the fit: the rope ends, the ground, or where the sample lies.
+        /// <paramref name="laneXzM"/> / <paramref name="chordXzM"/> (NaN = not given) add the lane's xz length anchor to anchor
         /// against the node chord's: a lane anchored inside a station runs past its end node.</summary>
         public static string LowSpanDetailText(float clearM, float ropeY, float laneStartY, float laneEndY, float dropM, float groundY,
                                                float fromStartM, float fromEndM, float offChordM, float laneXzM = float.NaN, float chordXzM = float.NaN)
@@ -2413,7 +2408,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The plan the fit writes over a line (FIX-LIST 52). It is the fit's plan, except over a BUILT line (its nodes carry the
+        /// <summary>The plan the fit writes over a line. It is the fit's plan, except over a BUILT line (its nodes carry the
         /// exact elevations of a fit, so <paramref name="asBuilt"/> is the line as it stands, its own members and heads). Over a BUILT
         /// line, when the fit's plan is not sound (a span violated or a tower over its cap) and worse than the line on any axis
         /// (LiftTowerPlan.WorseThan), the result is null and nothing is written. <paramref name="worse"/> says why. A sound plan is always
@@ -2436,8 +2431,8 @@ namespace SkiResortMod.Systems
             return m_Centre[k] + m_C.RopeAboveBase(member);
         }
 
-        // Crossings (FIX-LIST 60 a). The game's box of an edge stands on its curve. The curve is the node-to-node chord lowered by the
-        // net's sag 4 d h t (1 - t) (NetUtils.StraightCurve, and the line nets' m_Hanging equals their rope lanes', DECISIONS 587, so h =
+        // Crossings. The game's box of an edge stands on its curve. The curve is the node-to-node chord lowered by the
+        // net's sag 4 d h t (1 - t) (NetUtils.StraightCurve, and the line nets' m_Hanging equals their rope lanes', so h =
         // SagRatio). The chord ends are: a tower node = ground + E(member) = its rope - RopeAboveBase(0), and an end node = EndNodeYA /
         // EndNodeYB.
         // Over the strips' overlap (CrossReach) the curve rises and falls by its slope. So OVER asks the drawn footprint's LOWEST point (y
@@ -3138,8 +3133,8 @@ namespace SkiResortMod.Systems
         /// <summary>The segment from working node a had no clear arrangement, and the legacy phases left it violated (its
         /// <paramref name="legacy"/> nodes after a). This method runs the soft search instead (m_Soft: the least floor shortfall, then the fewest
         /// towers, the edge slope rule kept), so the violation stays where no tower can remove it. The legacy greedy split had put 13
-        /// towers 10 m apart across a 450 m FG line for ground inside its end zone that no tower may stand in
-        /// (planner-fallback-2026-11-04). Where the soft search finds nothing either (the slope rule or the max height), the legacy nodes
+        /// towers 10 m apart across a 450 m FG line for ground inside its end zone that no tower may stand in.
+        /// Where the soft search finds nothing either (the slope rule or the max height), the legacy nodes
         /// are put back.</summary>
         private int SoftInsteadOfLegacy(int a, int legacy)
         {
@@ -3166,7 +3161,7 @@ namespace SkiResortMod.Systems
         /// <summary>The segment from working node a has no clear arrangement by the exact search. (a) The anchors (exact, the floor without
         /// the sag) with the infill (b) are kept when that is clear (a tower on a narrow knoll the search refuses, LP-27). Otherwise the
         /// soft search replaces it (SoftInsteadOfLegacy). If (a) found no anchors, the soft search runs FIRST, and the greedy split runs
-        /// only where the soft search finds nothing (FIX-LIST 49). The split was computed and thrown away on every such segment (a split
+        /// only where the soft search finds nothing. The split was computed and thrown away on every such segment (a split
         /// plus its infill is never clear where the anchors search found none: 0 of 66 in LiftBatch and AutoGenBatch). That was about a
         /// fifth of a violated 2 km DQ plan. Returns the nodes added.</summary>
         private int FallbackSegment(int a)
@@ -3415,7 +3410,7 @@ namespace SkiResortMod.Systems
         /// <summary>The station-side exchange rate in use (LiftTowerPlanConstants.TowerWorthM, and 0 while StationRule is off).</summary>
         private float TowerWorth => StationRule ? m_C.TowerWorthM : 0f;
 
-        /// <summary>The towers the station rule may still add over the fewest, per line (DECISIONS 429: at most one). Plan resets
+        /// <summary>The towers the station rule may still add over the fewest, per line (at most one). Plan resets
         /// it.</summary>
         private int m_ExtraTowers;
 
@@ -3423,7 +3418,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Sample k is inside a station's clearance (StationClearM from either end, in meters: the grid's last step is short, so a
         /// sample count alone let a tower stand 8 m from a 10 m-MinSpan station). Also true inside a crossed lift's corridor (InCrossBand).
-        /// The NoClearance retry never lifts this part. It never lifts the floor at a station end either (StationFloorM, task R2-l: the
+        /// The NoClearance retry never lifts this part. It never lifts the floor at a station end either (StationFloorM: the
         /// game joins a nearer tower's span to the stub node and refuses the tower). The angle pass counts those refusals as
         /// "station".</summary>
         private bool NearStation(int k) =>
@@ -3704,7 +3699,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        // Lean (DECISIONS 600): a tower whose rope pitch is past LiftAlignMath.LeanFreeDeg leans downhill about its foot. Its rope anchor
+        // Lean: a tower whose rope pitch is past LiftAlignMath.LeanFreeDeg leans downhill about its foot. Its rope anchor
         // therefore moves downhill and a little lower (LiftAlignMath.LeanedAnchor). Pitch and lean are judged on the plumb rope points (the
         // search, the angle pass and the game's TowerLeanSystem all use them, so the lean never feeds back into itself). The spans hang
         // from the leaned anchors (Build). LeanPass raises a tower where only the lean leaves a span short.
@@ -3836,7 +3831,7 @@ namespace SkiResortMod.Systems
             return total;
         }
 
-        // (d) rope angles: breakover / hold-down pairs (breakover-holddown-plan-2026-11-03, section 2.3). A local post-pass like
+        // (d) rope angles: breakover / hold-down pairs. A local post-pass like
         // BreakoverPass: the deflection at a tower needs both neighbors, so an exact search would carry the previous node in its state.
 
         private readonly List<string> m_AngleNotes = new List<string>();
@@ -3925,7 +3920,7 @@ namespace SkiResortMod.Systems
             LiftAlignMath.RopeAngles(p, q, n, m_C.SagRatio, out float inA, out float outA);
             d = math.degrees(inA - outA);
             float pitchOver = math.abs(LiftAlignMath.ChordPitchDeg(sP, rP, s, r, sN, rN)) - m_C.PitchCapDeg;
-            // the carrier clearance (DECISIONS 600 c): the steeper rope half's world pitch against its kind's limit
+            // the carrier clearance: the steeper rope half's world pitch against its kind's limit
             float half = math.degrees(math.max(math.abs(inA), math.abs(outA)));
             float ad = math.abs(d);
             if (ad <= m_MinCap && half <= m_C.MinWorldHalfMaxDeg)
@@ -4195,7 +4190,7 @@ namespace SkiResortMod.Systems
             }
 
             // (b) pair / partner / re-member (only when no single fix exists: a single adds no tower and ranks first). The tram comes here
-            // for its pitch cap or its saddle cap (DECISIONS 600 / 600 a): a breakover pair on a crest or shoulder is the one place it
+            // for its pitch cap or its saddle cap: a breakover pair on a crest or shoulder is the one place it
             // takes a short span. Its long spans elsewhere are untouched.
             if (best.Kind == 0)
             {
@@ -4419,7 +4414,7 @@ namespace SkiResortMod.Systems
 
             if (best.Kind == 0 && rej.Removed > 0 && !m_IgnoreForbidden && Keepouts != null && Keepouts.Count > 0)
             {
-                // a road stretch yields where the angle has no other fix (FIX-LIST 62, KO-3). The removed spots yield with it, as in the
+                // a road stretch yields where the angle has no other fix. The removed spots yield with it, as in the
                 // MinTowers retry. Nothing above changed the nodes, so the search runs again from the same state.
                 m_IgnoreForbidden = true;
                 try { Repair(n, d0, over0, done); }
@@ -4585,7 +4580,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Build's pitch and lean on the output nodes (DECISIONS 600). Every node's anchor starts at its rope point. A tower node
+        /// <summary>Build's pitch and lean on the output nodes. Every node's anchor starts at its rope point. A tower node
         /// with both neighbors' rope points (an end: its outer point) gets its pitch (ChordPitchDeg), its lean (LiftAlignMath.LeanDeg) and
         /// the leaned anchor (foot = the ground under it, plus a tram tower's FloatM).</summary>
         private void SetLeans(LiftPlanNode[] nodes)
@@ -4631,7 +4626,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Tram pedestals (DECISIONS 600 a, call c, critique SHOULD-2). Every leaned tram tower floats by LiftAlignMath.TramFloatM
+        /// <summary>Tram pedestals. Every leaned tram tower floats by LiftAlignMath.TramFloatM
         /// on the line's center profile around its foot (downhill = toward the lower neighbor, where the mast leans). The float is at least
         /// the downhill steel's dig-in and at most the piers' cover. Its rope rises with it (RopeM). The search, the angle pass and the
         /// bend (SetAngles) stay on the unfloated ropes (a float is a meter or so on spans of hundreds of meters). The train lifts never
@@ -4708,7 +4703,7 @@ namespace SkiResortMod.Systems
             return m_C.WantHead(nodes[i].Kind, nodes[i].DeflectionDeg, ph);
         }
 
-        /// <summary>The heads (breakover-holddown-plan-2026-11-03 section 3, B2): every judged line tower gets the head its kind wants
+        /// <summary>The heads: every judged line tower gets the head its kind wants
         /// (KindAndWant) when its member has that twin. For a member without that twin, the nearest member (fewest ladder steps, then the
         /// shorter) with that twin is used if it meets three conditions. Its node, both spans and (CheckEdgeSlope) both edges stay clear at
         /// the twin's E. Its own kind still wants that head. Its neighbor before it keeps its head. Otherwise the Line head stays and an
