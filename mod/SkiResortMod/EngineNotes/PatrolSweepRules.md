@@ -105,7 +105,27 @@
 - Shifts do not add staff on duty. Vanilla's work-day draw (`WorkerSystem.IsTodayOffDay`, `WorkerSystem.cs:371-380`,
   `CitizenBehaviorSystem.cs:874`) sends a worker to work on about min(40, 100 / sqrt(0.0004 x population)) + 1 percent of the days. The
   shift does not matter. An evening shift moves staff in time only (`PS-SHIFT`). The roster also takes on-duty staff at each send, so an
-  evening-shift worker at work then goes instead of a pick from home.
+  evening-shift worker at work then goes instead of a pick from home. The open slots below change this rule while a slot waits.
+
+## Open slots
+
+- A slot is open when the shift roster predicts every caller at home late for it (`PredictedLate`).
+- The first try of an open slot comes at the shift roster. It never comes after the call of the slot (`OpenSlotTryHour`). This try
+  takes on-duty staff only (`OpenSlotFirstTryOnDuty`). The day shift is still at work then.
+- The first try runs only when the shift roster comes after the roster itself (the walker roster). When both are the same hour, the
+  roster took every staff member on duty, so a try then cannot find anyone. The slot then goes straight to its own call.
+- A slot filled before its own call can lose its staff member before the send. The slot then keeps its own call and the full search.
+  It is not a replacement at that hour.
+- When nobody free on duty can take the slot, the slot keeps its own call. At that call the full search runs. It takes on-duty staff
+  first, then a caller from home who can still make it.
+- The late roster (`LateRosterOf`): a staff member comes to work after the roster. At the next send of a pick from home, it fills a
+  waiting open slot when it can still reach that line. The slot with the earliest `LastBoard` comes first (`OpenSlotFor`). The pick from
+  home still goes.
+- While an open slot waits, the late roster makes no swap. When no open slot waits, the staff member on duty goes instead of the pick from
+  home.
+- The field case: one staff member came to work at 13:41, and its shift ended at 16:00. The swap put it on a lift that a caller from home
+  could reach. Three open slots of a far lift (a move of 1173 m) got their only try at their call, 17:26. The day shift was at home then.
+  Every home was too far for a walk. `LiftBatch` PS107-OPEN replays this night.
 
 ## The call after a load
 

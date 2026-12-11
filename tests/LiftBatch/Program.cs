@@ -199,6 +199,9 @@ namespace LiftBatch
             R106Tests.Run(Check);   // the patrol call after a load, the lunch deck after a prop swap (PS106-*, LU106-*)
             foreach (string line in R106Tests.Report)
                 Console.WriteLine("R106  " + line);
+            R107Tests.Run(Check);   // the open slots: the first try on duty, the late roster fills a waiting slot (PS107-*)
+            foreach (string line in R107Tests.Report)
+                Console.WriteLine("R107  " + line);
             R88Tests.Run(Check);   // r88: the take's archetypes made at load, the ski-day pass warm (TK88, SD88)
             R90Tests.Run(Check);   // r90: the station lanes kept per host, the lane searches by kind (SL90)
             foreach (string line in R88Tests.Report)

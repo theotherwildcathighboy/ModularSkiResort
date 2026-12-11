@@ -365,7 +365,11 @@ namespace LiftBatch
                   "the call, the send and both replans use the scaled walk; an on-foot trip is a sample; the [call] line names it; a load forgets it");
             check(!Regex.IsMatch(p, @"PredictedLate\([^;]*WalkFactor") && !Regex.IsMatch(p, @"CallerRank\([^;]*WalkFactor"), W,
                   "the pick and its rank keep the plain forecast (the scale never rules a caller out)");
-            check(p.Contains("{r.DutyFree} on duty and {r.AtHome} at home not in the day's sends"), W, "the [replace] line names the staff on duty and at home");
+            // the [replace] text lives in the pure rule (PS107-RULES pins its wording); the system hands it the search's counts
+            string rules = File.ReadAllText(Path.Combine(Dir, "PatrolSweepRules.cs"));
+            check(rules.Contains("{dutyFree} on duty and {atHome} at home not in the day's sends") &&
+                  p.Contains("PatrolSweepRules.NoStandInText(ClockOf(now, s.LastBoard), r.DutyOk, r.HomeOk, area.TripHours, r.HomeLate, r.Searched, r.DutyFree, r.AtHome)"),
+                  W, "the [replace] line names the staff on duty and at home");
         }
     }
 }

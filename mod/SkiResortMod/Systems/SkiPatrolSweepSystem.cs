@@ -5,10 +5,11 @@
 // phase of the arrival intercept. Main thread, EntityManager, one pass per PassFrames simulation frames, at most ONE structural write
 // per pass (a clock-out or a take). The pass cost is measured; passes over PassBudgetMs are counted ([sweep] line, `patrol read`).
 // Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
-// LOG DISCIPLINE: "Patrol" lines: armed per load, one [call] line per area and day (or the reason there is none), one [patroller] line per
-// patroller and day, one [sweep] summary per area and day, an EXCEPTION line that stops the system for the load. The day's [replace],
-// [late roster] and [patroller] lines written before its [call] line (which waits for the day's last send) are held and follow it
-// (AreaLog); held lines are never lost (the summary or the reset writes them with a note).
+// LOG DISCIPLINE: "Patrol" lines: armed per load, one [plan] line per area and day at the roster (it is not held), one [call] line per
+// area and day (or the reason there is none), one [patroller] line per patroller and day, one [sweep] summary per area and day, an
+// EXCEPTION line that stops the system for the load. The day's [replace], [late roster] and [patroller] lines written before its [call]
+// line (which waits for the day's last send) are held and follow it (AreaLog); held lines are never lost (the summary or the reset writes
+// them with a note).
 
 using System;
 using System.Collections.Generic;
@@ -108,7 +109,9 @@ namespace SkiResortMod.Systems
             public Entity InsteadOf; // the pick from home this on-duty pick goes instead of
             public double TripH;     // a called-in pick's own trip (PatrolSweepRules.CallerTripHours; 0: the day's allowance)
             public bool OnFoot, Car; // planned on foot (PlannedOnFoot); a household car for vanilla's reservation at the pick
-            public bool Open;        // a slot nobody at home could make at the roster; filled at its call (PickReplacement)
+            public bool Open;        // a slot nobody at home could make at the roster; on-duty staff first (DutyTry), then its call (PickReplacement)
+            public bool DutyTry;     // an open slot's next try takes on-duty staff only (PatrolSweepRules.OpenSlotFirstTryOnDuty)
+            public double OpenCall;  // an open slot's own call (the full search); DueHour is its first try while DutyTry
             public bool CarGone;     // planned with its car, none kept and parked at its send: planned on foot then (CarAtSend)
         }
 
@@ -762,8 +765,8 @@ namespace SkiResortMod.Systems
             // take the lifts (TryTake, PatrolSweepRules.ChooseLift). Each pick from home and each standby is drawn per lift from the
             // candidates at home in CallerRank order, the first not predicted late for that lift with its own trip (CallerTripHours: the
             // allowance with a car, else the walk), sent at the roster at the earliest; a caller on foot is called that much earlier. A
-            // slot nobody at home can make stays open until its lift's call (PickReplacement: on-duty staff then, or a caller who can make
-            // it).
+            // slot nobody at home can make stays open: on-duty staff only at the shift roster (OpenSlotFirstTryOnDuty), then the full search at
+            // its lift's call (PickReplacement: on-duty staff, or a caller who can make it).
             int calledInPicks = 0;
             foreach (int idx in picked)
                 if (idx >= area.OnDuty)
@@ -837,7 +840,8 @@ namespace SkiResortMod.Systems
                 double dutyNeed = PatrolSweepRules.CallHourFor(area.CloseHour, area.LongestRideHours,
                     PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, PatrolSweepRules.TripAllowanceHours));
                 int planned = 0, calledIn = 0, standbyHere = 0, withCar = 0, onFoot = 0, open = 0;
-                double footMin = double.NaN, footMax = double.NaN, footDue = double.NaN, carDue = double.NaN;
+                double footMin = double.NaN, footMax = double.NaN, footDue = double.NaN, carDue = double.NaN, openTry = double.NaN;
+                bool openDuty = false;
                 var dutyAt = new StringBuilder();
                 // a pick from home (or its standby) for this lift, with its own trip and call. called for its slowest plausible mode, on
                 // foot (PatrolSweepRules.CallerCallHour), whatever its car promises: a car at the roster is no promise
@@ -875,12 +879,18 @@ namespace SkiResortMod.Systems
                         int h = DrawCaller(targetAt, lastBoardHour, walkM, out float homeM, out double trip, out bool car);
                         if (h < 0)
                         {
-                            // nobody at home is predicted in time: the slot stays open until its lift's call (PickReplacement)
+                            // nobody at home is predicted in time: the slot stays open. Its first try at the shift roster takes on-duty
+                            // staff only (OpenSlotFirstTryOnDuty: only when that comes after this roster); its lift's call then runs the
+                            // full search (PickReplacement)
+                            double tryAt = PatrolSweepRules.OpenSlotTryHour(earliest, due);
+                            bool dutyTry = PatrolSweepRules.OpenSlotFirstTryOnDuty(tryAt, due, hour);
+                            openTry = double.IsNaN(openTry) ? tryAt : Math.Min(openTry, tryAt);
+                            openDuty |= dutyTry;
                             area.Sends.Add(new Send
                             {
                                 Citizen = Entity.Null, Base = b, Target = target, BoardAt = boardAt, LastBoard = lastBoard, WalkM = walkM,
-                                HomeM = float.NaN, DueHour = due, ShiftEndH = double.NaN, Open = true,
-                                Why = "nobody at home predicted in line in time at the roster",
+                                HomeM = float.NaN, DueHour = dutyTry ? tryAt : due, OpenCall = due, DutyTry = dutyTry,
+                                ShiftEndH = double.NaN, Open = true, Why = "nobody at home predicted in line in time at the roster",
                             });
                             open++;
                             continue;
@@ -920,7 +930,8 @@ namespace SkiResortMod.Systems
                                 (calledIn + standbyHere > 0 ? $"; from home {withCar} with a household car" +
                                     (withCar > 0 ? $" (called from {HourText(carDue)} for the walk without it)" : "") + $", {onFoot} on foot" +
                                     (onFoot > 0 ? $" ({footMin:0.0}-{footMax:0.0} h, called from {HourText(footDue)})" : "") : "") +
-                                (open > 0 ? $"; {open} left open: nobody at home predicted in line in time, filled at its call" : "") + "), " +
+                                (open > 0 ? $"; {open} left open: nobody at home predicted in line in time, " +
+                                    (openDuty ? $"first tried with on-duty staff at {HourText(openTry)}, else filled at its call" : "filled at its call") : "") + "), " +
                                 $"move to the line {walkM:F0} m ({PatrolSweepRules.MoveHours(walkM):0.0} h at the patrol pace), its call from home at the allowance {HourText(due)}, " +
                                 $"boarding from {ClockOf(now, boardAt)} ahead of the line, by {ClockOf(now, lastBoard)} at the latest, sweep from " +
                                 $"{ClockOf(now, sweepStart)};");
@@ -928,6 +939,33 @@ namespace SkiResortMod.Systems
             area.Step = CallStep.Send;
             if (area.Sends.Count == 0)
                 CallSend(area, now, hour);   // nothing to clock out: the [call] line now
+            else
+                Mod.Log.Info(PlanLine(area, hour));   // the [call] line waits for the last send: this line says what comes and when
+        }
+
+        /// <summary>The `Patrol [plan]` line at the roster (PatrolSweepRules.PlanLineText): the sends of the roster by kind and the hours
+        /// of the first and the last send.</summary>
+        private string PlanLine(Area area, double hour)
+        {
+            int onDuty = 0, fromHome = 0, standby = 0, open = 0;
+            double first = double.NaN, last = double.NaN;
+            foreach (Send s in area.Sends)
+            {
+                if (s.Open)
+                    open++;
+                else if (s.Standby)
+                    standby++;
+                else if (s.CalledIn)
+                    fromHome++;
+                else
+                    onDuty++;
+                double due = Math.Max(hour, s.DueHour);
+                double end = s.Open && !double.IsNaN(s.OpenCall) ? Math.Max(due, s.OpenCall) : due;   // an open slot's own call comes last
+                first = double.IsNaN(first) ? due : Math.Min(first, due);
+                last = double.IsNaN(last) ? end : Math.Max(last, end);
+            }
+            return PatrolSweepRules.PlanLineText(Name(area.Sign), HourText(hour), area.Sends.Count, onDuty, fromHome, standby, open,
+                                                 HourText(first), HourText(last));
         }
 
         /// <summary>A send is due: the next one's lift call hour has come (the sends are in the roster's order; SendDue looks at
@@ -955,6 +993,12 @@ namespace SkiResortMod.Systems
             if (at >= 0)
             {
                 Send s = area.Sends[at];
+                if (s.Citizen == Entity.Null && s.DutyTry && LiftNeeds(area, s.Base) && !OpenSlotDutyTry(area, ref s, now, hour))
+                {
+                    area.Sends[at] = s;   // nobody free on duty: the slot waits for its own call (s.DueHour) and the full search then
+                    FinishCall(area, now);
+                    return;
+                }
                 if (s.Citizen == Entity.Null && !PickReplacement(area, ref s, now))
                 {
                     area.Sends[at] = s;   // no free staff member can still reach the line (PickReplacement logged it; s.Done)
@@ -971,7 +1015,21 @@ namespace SkiResortMod.Systems
                     if (OnDutyInstead(area, ref s, now, hour))
                         now2 = 1;
                 }
-                if (now2 == 0)
+                if (now2 == 0 && s.Open && !double.IsNaN(s.OpenCall) && hour < s.OpenCall - 1e-9)
+                {
+                    // an open slot filled before its own call whose staff member is no longer free: the slot keeps its own call
+                    // and the full search then (not a replacement now)
+                    area.NoLongerFree++;
+                    s.Why += $"; citizen {Name(s.Citizen)} no longer free at {ClockOf(now, now)}";
+                    s.Citizen = Entity.Null;
+                    s.CalledIn = s.CarAsked = s.Car = s.OnFoot = s.CarGone = false;
+                    s.DutyTry = false;
+                    s.DueHour = s.OpenCall;
+                    s.TripH = 0.0;
+                    s.ShiftEndH = double.NaN;
+                    s.HomeM = float.NaN;
+                }
+                else if (now2 == 0)
                 {
                     area.NoLongerFree++;
                     // neither on duty nor free at home at its lift's call: the next free staff member, once (within the day's bound)
@@ -1041,17 +1099,36 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The late roster: a free staff member on duty at the carrier now (not picked or sent today, the lowest rank) who can
-        /// still stand in line with an on-duty trip (TripAllowanceHours from the carrier and the move) goes instead of the pick from home
-        /// in
-        /// <paramref name="s"/>; that one stays home. The roster (13:00) finds the day shift; an evening-shift worker
-        /// comes in about 15:00-17:00, when most picks from home with a short walk are due (a long walk goes from 13:00). False (nothing
-        /// changed) when nobody is on duty and free. One [late roster] line.</summary>
+        /// <summary>The late roster: a free staff member on duty at the carrier now (not picked or sent today, the lowest rank), at the
+        /// send of the pick from home in <paramref name="s"/> (PatrolSweepRules.LateRosterOf). An open slot of the area waits: the staff
+        /// member fills it when it can still stand in line there with an on-duty trip (OpenSlotFor), and the pick from home still goes
+        /// (false). No open slot waits: it goes instead of the pick from home when it can still stand in line there (true); that one is
+        /// not sent now. The roster (13:00) finds the day shift; an evening-shift worker comes in about 15:00-17:00, when most picks
+        /// from home with a short walk are due (a long walk goes from 13:00). False (nothing changed) when nobody is on duty and free.
+        /// One [late roster] line.</summary>
         private bool OnDutyInstead(Area area, ref Send s, uint now, double hour)
         {
             EntityManager em = EntityManager;
-            if (!em.Exists(area.Carrier) || !em.HasBuffer<Employee>(area.Carrier) ||
-                !PatrolSweepRules.CanStillReach(now, PatrolSweepRules.TripAllowanceHours, PatrolSweepRules.MoveFrames(s.WalkM), s.LastBoard))
+            if (!em.Exists(area.Carrier) || !em.HasBuffer<Employee>(area.Carrier))
+                return false;
+            // the open slots that still wait for a staff member (none sent to them yet, the lift still short)
+            var openAt = new List<int>(4);
+            var openLastBoard = new List<uint>(4);
+            var openMove = new List<uint>(4);
+            for (int i = 0; i < area.Sends.Count; i++)
+            {
+                Send o = area.Sends[i];
+                if (o.Open && !o.Done && o.Citizen == Entity.Null && LiftNeeds(area, o.Base))
+                {
+                    openAt.Add(i);
+                    openLastBoard.Add(o.LastBoard);
+                    openMove.Add(PatrolSweepRules.MoveFrames(o.WalkM));
+                }
+            }
+            int slot = PatrolSweepRules.OpenSlotFor(openLastBoard, openMove, now);
+            PatrolSweepRules.LateRoster plan = PatrolSweepRules.LateRosterOf(openAt.Count > 0, slot >= 0,
+                PatrolSweepRules.CanStillReach(now, PatrolSweepRules.TripAllowanceHours, PatrolSweepRules.MoveFrames(s.WalkM), s.LastBoard));
+            if (plan == PatrolSweepRules.LateRoster.None)
                 return false;
             var taken = new HashSet<Entity>();
             foreach (Send o in area.Sends)
@@ -1080,6 +1157,11 @@ namespace SkiResortMod.Systems
             }
             if (best == Entity.Null)
                 return false;
+            if (plan == PatrolSweepRules.LateRoster.FillOpen)
+            {
+                FillOpenSlot(area, openAt[slot], best, s, now, hour);
+                return false;   // s is unchanged: the pick from home goes
+            }
             Entity fromHome = s.Citizen;
             s.InsteadOf = fromHome;
             s.Citizen = best;
@@ -1094,6 +1176,41 @@ namespace SkiResortMod.Systems
                          $"sent {ClockOf(now, now)}, in line by {ClockOf(now, s.LastBoard)} at the latest" +
                          (double.IsNaN(s.ShiftEndH) ? "" : $", its shift ends {HourText(s.ShiftEndH)}"));
             return true;
+        }
+
+        /// <summary>The late roster fills the open slot at <paramref name="at"/> with <paramref name="onDuty"/>, a staff member on duty
+        /// since the roster. Its send follows at once (CallSend), as for any stand-in. <paramref name="fromHome"/> is the pick from home
+        /// whose send found it; that pick still goes. One [late roster] line.</summary>
+        private void FillOpenSlot(Area area, int at, Entity onDuty, in Send fromHome, uint now, double hour)
+        {
+            Send o = area.Sends[at];
+            ApplyStandIn(area, ref o, new StandIn { Best = onDuty, Kind = 1 });   // on duty: from the carrier, sent at once
+            o.DutyTry = false;
+            o.ShiftEndH = ShiftEndHourOf(onDuty, hour);
+            o.Why += $"; on duty since the roster, found at the send of citizen {Name(fromHome.Citizen)} from home {ClockOf(now, now)}";
+            area.Sends[at] = o;
+            AreaLog(area, $"Patrol [late roster] area {Name(area.Sign)} lift {Name(o.Base)}: citizen {Name(onDuty)} on duty now fills an open slot " +
+                         $"of the lift (no swap: citizen {Name(fromHome.Citizen)} {(fromHome.Standby ? "(standby) " : "")}from home still goes to lift " +
+                         $"{Name(fromHome.Base)}), the carrier {o.HomeM:F0} m from the target, sent next, in line by {ClockOf(now, o.LastBoard)} at the latest" +
+                         (double.IsNaN(o.ShiftEndH) ? "" : $", its shift ends {HourText(o.ShiftEndH)}"));
+        }
+
+        /// <summary>The first try of an open slot (Send.DutyTry), at the shift roster: a free staff member on duty now who can still
+        /// stand in line (FindStandIn, on-duty staff only). True: <paramref name="s"/> goes to that staff member now. False: nobody free
+        /// on duty; the slot keeps its own call and the full search then (PickReplacement).</summary>
+        private bool OpenSlotDutyTry(Area area, ref Send s, uint now, double hour)
+        {
+            s.DutyTry = false;
+            if (FindStandIn(area, s, now, out StandIn r) && r.Kind == 1)
+            {
+                ApplyStandIn(area, ref s, r);
+                s.ShiftEndH = ShiftEndHourOf(r.Best, hour);
+                s.Why += $"; its first try, on-duty staff only, at {HourText(hour)}";
+                return true;
+            }
+            s.DueHour = s.OpenCall;
+            s.Why += $"; nobody free on duty at its first try {HourText(hour)}";
+            return false;
         }
 
         /// <summary>The replacement for <paramref name="s"/>.Replaces: the next free staff member of the carrier who can still stand in
@@ -1212,10 +1329,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The [replace] / [mode] text when FindStandIn found nobody (without the closing replacements count).</summary>
         private string NoStandInText(Area area, in Send s, uint now, in StandIn r) =>
-            $"no free staff member can still stand in line by {ClockOf(now, s.LastBoard)} (on duty {(r.DutyOk ? "could" : "could not")} with a " +
-            $"{PatrolSweepRules.TripAllowanceHours:0.0} h trip, from home {(r.HomeOk ? "could" : "could not")} with {area.TripHours:0.00} h" +
-            (r.HomeLate > 0 ? $", {r.HomeLate} at home predicted late on foot" : "") +
-            (r.Searched ? $", {r.DutyFree} on duty and {r.AtHome} at home not in the day's sends" : "");
+            PatrolSweepRules.NoStandInText(ClockOf(now, s.LastBoard), r.DutyOk, r.HomeOk, area.TripHours, r.HomeLate, r.Searched, r.DutyFree, r.AtHome);
 
         /// <summary><paramref name="s"/> goes to the stand-in FindStandIn found, at once (its car reservation first when it is called in
         /// from home).</summary>
