@@ -156,7 +156,7 @@ namespace SkiResortMod.Systems
         public const float MaxLeanDeg = 20f, TramMaxLeanDeg = 25f;
 
         /// <summary>The FG's own lean rule. The FG has no head, so its mast sets the crossarm
-        /// to the rope grade. The FG mast leans from FgLeanFreeDeg 12 deg of pitch, up to FgMaxLeanDeg 25. The call said about 10. At 10
+        /// to the rope grade. The FG mast leans from FgLeanFreeDeg 12 deg of pitch, up to FgMaxLeanDeg 25. A lower free angle (about 10) is worse: at 10
         /// the 1-2 deg leans of 11-12 deg pitches left a 2 cm floor shortfall on two FG20s that LeanPass cannot raise (LP-10). They also
         /// left a needless 4 m raise beside a station (LP-30). At the 38 cap the trains' mean sits 13 off the mast either way. The halves
         /// (mean + the Break twin's 16 deg half-break) sit at most 28, under the FG art's 30 (PC-6).</summary>
@@ -456,7 +456,8 @@ namespace SkiResortMod.Systems
         // ── Carrier clearance: the rope half's world pitch (art test_grip_clearance.py ART_WORLD_HALF_MAX) ─────────────────────────
         // The carrier hangs plumb in the WORLD. Past a world pitch of the rope half it rides (the drawn rope's arriving or leaving angle at
         // the tower), the body swings into its own sheave train or the head's deck end, whatever the mast's lean. The lean only makes such
-        // pitches reachable. The art measured the limit per family and kind (passes to / fails from: FG support and Break 41.5 / 44, GD members 55 / 57.5, GD Hold 45 / 47.5, DQ Hold 57.5 / 60). DQ
+        // pitches reachable. The art measured the limit per family and kind (passes to / fails from: FG support and Break 41.5 / 44,
+        // GD members 55 / 57.5, GD Hold 45 / 47.5, DQ Hold 57.5 / 60). DQ
         // members, every Combo and the FG Hold clear the whole range. The planner repairs a tower past it like a bend (the angle pass:
         // shift / member, breakover pair, longer span). Where a tower is still past it, the outcome is: PAST CLEARANCE, the red tower,
         // TOWER_CLEARANCE (warn only). TrainPitchSystem never poses a half past it (PoseTrain).
@@ -686,7 +687,7 @@ namespace SkiResortMod.Systems
         /// <summary>The head pitch of a headed tower (DQ / GD). The whole head
         /// (gantry, deck, trains) turns about the trains' pivot line to the bisector of its ropes. This is the mean of the front and back
         /// lane-end pitches (inputs as HalfPitches, relative to the mast, a side without a rope takes the other's pitch), clamped to
-        /// ±<paramref name="headMax"/> (the mast leans for the rest).
+        /// ±<paramref name="headMax"/> (callers pass HeadRelMaxDeg in radians: the mast leans for the rest).
         /// The value is 0 when neither side has a rope.</summary>
         public static float HeadPitch(float front, int nFront, float back, int nBack, float headMax)
         {

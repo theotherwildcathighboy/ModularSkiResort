@@ -117,8 +117,10 @@ namespace SkiResortMod.Systems
         public static uint RideFrames(float liftLengthM, float speedMps) =>
             speedMps > 0f ? (uint)math.ceil(math.max(0f, liftLengthM) / speedMps * FramesPerSecond) : 0u;
 
-        /// <summary>Whether a day rider boarding now gets off within its deadline + LastRideGraceFrames (a long lift, e.g. 1,284 m of fixed grip one way at a 2.8-hour ride, would
-        /// otherwise carry riders well past the 21:00 closing). The deadline is never past the day's closing (DayDeadline), so no carrier holds a day rider past closing + grace.</summary>
+        /// <summary>Whether a day rider boarding now gets off within its deadline + LastRideGraceFrames (a long lift, e.g. 1,284 m of
+        /// fixed grip one way at a 2.8-hour ride, would
+        /// otherwise carry riders well past the 21:00 closing). The deadline is never past the day's closing (DayDeadline), so no
+        /// carrier holds a day rider past closing + grace.</summary>
         public static bool RideEndsInTime(uint now, uint deadline, uint rideFrames) =>
             (int)(now + rideFrames - (deadline + LastRideGraceFrames)) <= 0;
 
@@ -157,7 +159,7 @@ namespace SkiResortMod.Systems
         /// <summary>Simulation frames in a game day (SkiDayRules.TicksPerDay; a game hour is about LastRideGraceFrames).</summary>
         public const int FramesPerDay = 262144;
 
-        /// <summary>The hub's "Last ride" : the last minute of the day a day rider may board a
+        /// <summary>The hub's "Last ride": the last minute of the day a day rider may board a
         /// lift whose ride takes <paramref name="rideFrames"/>: MayBoard with the deadline at the closing (<paramref name="closeHour"/>,
         /// SkiDayRules.CloseHourOf). The closing itself at the latest; earlier on a lift whose ride would end past closing +
         /// LastRideGraceFrames. Minutes after midnight, floored (the first frame of that minute boards); never before midnight.</summary>
@@ -195,7 +197,8 @@ namespace SkiResortMod.Systems
         public static uint DayDeadline(uint leisureDeadline, bool inHours, uint closingFrame, uint now) =>
             !inHours ? now : AtOrAfter(leisureDeadline, closingFrame) ? closingFrame : leisureDeadline;
 
-        /// <summary>A rider in line: stays until boarded while it may still board (up to its deadline); after the deadline it leaves (the last boarding is never after closing).
+        /// <summary>A rider in line: stays until boarded while it may still board (up to its deadline); after the deadline it leaves
+        /// (the last boarding is never after closing).
         /// One that reached the line after its deadline leaves.</summary>
         public static LineExit InLine(uint now, uint deadline, uint readyFrame) => InLine(now, deadline, readyFrame, 0u);
 

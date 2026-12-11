@@ -51,9 +51,9 @@ namespace SkiResortMod.Systems
         private readonly LiftLoopCache m_Cache = new LiftLoopCache();   // our own instance, never ChairPin's
 
         private EntityQuery m_AllCabinQuery;                  // = ChairPin's m_AllChairQuery shape
-        private EntityQuery m_ChangedCabinQuery;              // = ChairPin's m_UpdatedChairQuery shape (:458-477)
-        private EntityQuery m_LaneQuery;                      // = ChairPin's (:513-520)
-        private EntityQuery m_StationQuery;                   // = ChairPin's (:522-527)
+        private EntityQuery m_ChangedCabinQuery;              // = ChairPin's m_UpdatedChairQuery shape
+        private EntityQuery m_LaneQuery;                      // = ChairPin's lane query
+        private EntityQuery m_StationQuery;                   // = ChairPin's station query
 
         // The Shuttle carrier prefabs of this load (by catalog Generation)
         private struct CarrierInfo
@@ -74,7 +74,7 @@ namespace SkiResortMod.Systems
             public Entity Base, Top;
             public int BayOfA;                                     // hosted bay of chain A's cabin. Chain B's is 1 − BayOfA
             public readonly Entity[] Cabin = new Entity[2];        // [0] rides chain A, [1] chain B. Entity.Null = none
-            public readonly Entity[] Carriage = new Entity[2];     // the carrier grip round: each cabin's carriage (CarriagesOf), Entity.Null = none
+            public readonly Entity[] Carriage = new Entity[2];     // the carrier grip: each cabin's carriage (CarriagesOf), Entity.Null = none
             public readonly float[] Drop = new float[2];
             public readonly Transform[] Park = new Transform[2];   // world hosted pose of the bay of chain A / chain B
             public readonly bool[] ParkKnown = new bool[2];
@@ -690,7 +690,7 @@ namespace SkiResortMod.Systems
 
         private void MovePass(double timeS)
         {
-            PollTramWind(timeS);   // the carrier grip round: the cabins' wind (every 512 render frames)
+            PollTramWind(timeS);   // the carrier grip: the cabins' wind (every 512 render frames)
             int moved = 0, inPlace = 0, missing = 0, running = 0, cabinsRunning = 0;
             for (int r = 0; r < m_Runs.Count; r++)
             {
@@ -740,7 +740,7 @@ namespace SkiResortMod.Systems
 
                 // Bounds refresh: Updated on both cabins every BoundsRefreshMeters of travel (and on a jump).
                 bool tag = run.PoseDirty || double.IsNaN(run.BoundsU) || Math.Abs(u - run.BoundsU) * run.L >= BoundsRefreshMeters;
-                // The carrier grip round: a cabin with a paired carriage is posed with it (TramShuttleSystem.Carriages.cs).
+                // The carrier grip: a cabin with a paired carriage is posed with it (TramShuttleSystem.Carriages.cs).
                 for (int c = 0; c < 2; c++)
                 {
                     Entity cabin = run.Cabin[c];
@@ -908,7 +908,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The shuttle's lift is closed when its ski area
-        /// has no open run or the player closed it, and no rider of ours is aboard (run until empty). The signal is SkiLiftChargeSystem.IsLiftClosed, the one per-lift signal the chairs read too (LiftClosedRule: the
+        /// has no open run or the player closed it, and no rider of ours is aboard (run until empty). The signal is
+        /// SkiLiftChargeSystem.IsLiftClosed, the one per-lift signal the chairs read too (LiftClosedRule: the
         /// state the 25 % billing reads, held one game hour before it flips). No census row, or no ski area: never closed.</summary>
         private bool IsClosed(Run run)
         {
@@ -1190,8 +1191,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The HV lanes owned by a Shuttle line's edges and nodes (as ChairPinSystem.HarvestCableLanes with the
-        /// Mover test inverted): the track ropes are the only HV lanes. The haul ropes (LV, 8) fail the flag.</summary>
         private bool m_LaneScanLogged;  // one cost line per load
 
         // Scoped harvest (ChairPinSystem.Harvest.cs is the twin). The census's
@@ -1201,6 +1200,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_HarvestOwners = new List<Entity>();
         private readonly HashSet<Entity> m_HarvestSeen = new HashSet<Entity>();
 
+        /// <summary>The HV lanes owned by a Shuttle line's edges and nodes (as ChairPinSystem.HarvestCableLanes with the
+        /// Mover test inverted): the track ropes are the only HV lanes. The haul ropes (LV, 8) fail the flag.</summary>
         private void HarvestLanes()
         {
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
@@ -1327,7 +1328,7 @@ namespace SkiResortMod.Systems
                 kv.Value.Sort(s_ByEntity);
                 m_HostedCount[kv.Key] = kv.Value.Count;
             }
-            HarvestCarriages();   // the carrier grip round: the carriages and their cabin pairing (TramShuttleSystem.Carriages.cs)
+            HarvestCarriages();   // the carrier grip: the carriages and their cabin pairing (TramShuttleSystem.Carriages.cs)
         }
 
         private void BuildRuns(double timeS)
@@ -1485,7 +1486,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.HasComponent<Updated>(cabin) && !EntityManager.HasComponent<Created>(cabin))
                     EntityManager.AddComponent<Updated>(cabin);
             }
-            EnrollCarriages(run);   // the carrier grip round: the carriages ride with their cabins
+            EnrollCarriages(run);   // the carrier grip: the carriages ride with their cabins
         }
 
         /// <summary>(engine notes CABIN A / B IDENTITY) The shuttle's riders (the first two Shuttle carriers its

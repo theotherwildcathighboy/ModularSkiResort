@@ -1,4 +1,4 @@
-// The carrier grip round in TramShuttleSystem: the tram's CARRIAGE is the grip (pitched to the track rope) and its CABIN the body
+// The carrier grip in TramShuttleSystem: the tram's CARRIAGE is the grip (pitched to the track rope) and its CABIN the body
 // (plumb, swinging in the wind on the span). The base station hosts the carriage like the cabin (a second ObjectSubObjects
 // entry per cabin entry, added by prefab surgery after the art import). So HarvestCabins finds both among the base's
 // sub-objects (Owner = the station). Pairing: carriage i with cabin i, i.e. the assignment of the base's carriages to its cabins

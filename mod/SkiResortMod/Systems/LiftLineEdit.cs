@@ -776,7 +776,7 @@ namespace SkiResortMod.Systems
             station == null || !math.isfinite(station.PadBackLocalZ) ? float.NaN : math.max(0f, station.StubTipLocalZ - station.PadBackLocalZ);
 
         /// <summary>How far past the stub tip a station the build queue PLACED holds its plane: 0. The bare terrain is read
-        /// 10 m past a DQ base's stub tip in game (a 12 m runway would leave the plane 10 m lower). Whether a
+        /// 10 m past a DQ base's stub tip at one site (e.g. a 12 m runway would leave the plane 10 m lower). Whether a
         /// ground end's coming station (PadReachM, the lift tool) cuts further is not measured.</summary>
         public const float PlacedPadReachM = 0f;
 

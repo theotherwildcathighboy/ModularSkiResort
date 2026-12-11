@@ -127,7 +127,7 @@ in this section refer to the 1.6.2f1 decompile.
   - The first roll convention (yaw x roll x pitch about the horizontal travel axis) tilted the jaw off the rope by roll x sin(pitch).
     The tilt was 3.8 deg at the FG clamp on 30 deg.
   - Toggle off: no pitch, no swing.
-- **Swing** (`CarrierPose.Swing`, the visible-sway round 2026-11-06, after an in-game check found the lean steady and no sway):
+- **Swing** (`CarrierPose.Swing`, added after an in-game check found the lean steady and no sway):
   - For each axis, the swing is ramp.x x clamp(LeanPerWind2 x G x |w| x w_component x gust, +-room) + ramp.y x A x G x (sin, cos)(`SwayArg`).
     G is the roll gain RollGain for roll and ForeAftShare for fore-aft. A = min(SwayPerWind x |w|, MaxSway) x (1 - SwayGustShare +
     SwayGustShare x gust). room = the clamp - A x G.
@@ -216,10 +216,10 @@ in this section refer to the 1.6.2f1 decompile.
 
   They are for the field test to flip if the cost is over budget.
 - **Cost**: the `[cost] chair mover` line counts the grips apart (paired, written per pass, Updated tags, animated on / off, the
-  fallbacks). MoverBench B-5 setup: 2,000 carriers, one thread, JIT, 2026-11-03, the roll about the rope tangent. Result: rigid p50 0.261 ms, split
+  fallbacks). MoverBench B-5 setup: 2,000 carriers, one thread, JIT, the roll about the rope tangent. Result: rigid p50 0.261 ms, split
   p50 0.481 ms (0.240 us per carrier). That is +0.44 ms on the x2 mid-range estimate, 0.06 ms under the 0.5 ms budget. The job spreads it
   over the workers (B-3b: ~5x). Budget (PIPELINE.md): 0.5 ms worker, 0.1 ms main thread.
-  - The gust (2026-11-06) adds two sin calls per carrier and one GustClock per loop and pass on the main thread. The test compared base
+  - The gust adds two sin calls per carrier and one GustClock per loop and pass on the main thread. The test compared base
     vs head, alternated, 3 rounds each on a loaded machine. Split p50 was 0.249 / 0.340 / 0.335 vs 0.370 / 0.354 / 0.358 us per carrier. The steady rounds
     show about +0.02 us, +0.04 ms per 2,000 carriers on one JIT thread.
   - The B-5 budget line is load-noisy. It failed on the base commit too (0.70 / 0.71 ms in 2 of 3 rounds). It read 0.46 to 0.58 ms when

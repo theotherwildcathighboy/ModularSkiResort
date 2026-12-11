@@ -1,4 +1,5 @@
-// Serializable service choice of one lift, on its base station building. Only the player's choice is saved: m_Flags bit 0 = Close lift requested (SkiLiftDayRules.FlagCloseRequested).
+// Serializable service choice of one lift, on its base station building. Only the player's choice is saved: m_Flags bit 0 = Close lift
+// requested (SkiLiftDayRules.FlagCloseRequested).
 // The line, the counts and the wait are rebuilt at load (SkiRiderSystem). A station without the component is open.
 // A base station can serve two lifts (LiftCensus keeps a shared station as two rows, EngineNotes/LiftCensus.md rule
 // 3; our line tool refuses it, other tools may not). The flag stays on the base station and means "every lift loading at this station":

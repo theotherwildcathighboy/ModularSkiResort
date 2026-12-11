@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
             new TowerPlate("SkiTramTower30", 2, 29.850f, 1.6560f, -1.6560f),
             new TowerPlate("SkiTramTower45", 2, 44.850f, 1.6560f, -1.6560f),
             new TowerPlate("SkiTramTower60", 2, 59.850f, 1.6560f, -1.6560f),
-            // The FG8 member (SkiLiftTowerFG2, its name frozen) and the B2 head twins: measured on their shipped Q / R meshes at the
+            // The FG8 member (SkiLiftTowerFG2, its name frozen) and the head twins: measured on their shipped Q / R meshes at the
             // import (number_tiles.py --measure-plates --towers shipped-t1). The plate sits on the head (DQ / GD gantry
             // beam, FG mast top), so a DQ / GD twin's row is its member's + the head raise (Hold 2 seats, Combo 1). FG twins keep the
             // member's.

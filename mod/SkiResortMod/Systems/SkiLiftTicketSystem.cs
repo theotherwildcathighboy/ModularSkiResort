@@ -74,7 +74,7 @@ namespace SkiResortMod.Systems
             public Entity Sign; public byte RunStateKnown; public int OpenRuns; public byte SchoolActive; public double DestShare; public int DestFee; public int PriceTolerance;
             public int Ticket, LessonPrice, SalePrice; public double PassDemand, AppliedPos; public byte OnDefault;
         }
-        // Booked = the income booked as public transportation fees instead of added to PlayerMoney (tickets, passes, lessons, lodge
+        // Booked = the income booked as Leisure fees (FeeLine) instead of added to PlayerMoney (tickets, passes, lessons, lodge
         // spend). PassSold (0/1) and PassIncome = the pass this arrival bought (PassSeason = its season key). PassHolders = the people who
         // came in on a pass.
         // DestPaid / DestIncome = the tourists on a destination pass who paid the fee, and the fee money (pass income, not tickets).
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
 
         internal float LessonMultiplier { get; private set; } = SkiMoneyRules.LessonMultiplierDefault;
 
-        /// <summary>Resort income booked as public transportation fees this load, as ApplyResults and ApplySale booked it (the counter's
+        /// <summary>Resort income booked as Leisure fees (FeeLine) this load, as ApplyResults and ApplySale booked it (the counter's
         /// `Guests [month]` totals take month baselines of it).</summary>
         internal long FeeBookedThisLoad => m_FeeBookedTotal;
 
@@ -610,7 +610,7 @@ namespace SkiResortMod.Systems
         private int JobDayKeyNow() => SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
 
         /// <summary>The area's ticket gate now: the hub's rule (SkiResortStatsSystem, the `live.TicketGate` line) at the area's own ticket
-        /// state. known = a score present AND not in the first-write hold; the efficiency is the result's while a score is present (held
+        /// price. known = a score present AND not in the first-write hold; the efficiency is the result's while a score is present (held
         /// or not), 1 without one. The gate watch and OutingWalksAway use it.</summary>
         private SkiMoneyRules.TicketGate AreaGateNow(Entity sign, int ticket, out float efficiency, out bool known, out int runs)
         {

@@ -731,7 +731,7 @@ namespace SkiResortMod.Systems
             Entity owner = EntityManager.GetComponentData<Owner>(chair).m_Owner;
             if (owner == Entity.Null || !EntityManager.Exists(owner))
                 return PinResult.NoCableLane;
-            // The carrier grip round: a carrier left where vanilla placed it (the returns below) gets its grip assembled on it
+            // The carrier grip: a carrier left where vanilla placed it (the returns below) gets its grip assembled on it
             // (ParkGripOnBody). It never gets a grip at its own spawn under a body that stands elsewhere.
             if (!EntityManager.TryGetBuffer(owner, isReadOnly: true, out DynamicBuffer<Game.Net.SubLane> subLanes))
             {
@@ -867,7 +867,7 @@ namespace SkiResortMod.Systems
             float3 newPosition = lanePoint;
             newPosition.y -= drop;
 
-            // The carrier grip round: a split carrier's grip pitches with the lane at the same rope point and yaw. It has its own
+            // The carrier grip: a split carrier's grip pitches with the lane at the same rope point and yaw. It has its own
             // idempotence, so a grip spawned after its chair is pinned even when the chair is already in place. The body takes the pose of
             // the SAME CarrierPose.Pose call at zero swing: plumb and still, hung from the pitched grip's pin. The rigid pose above would
             // leave the body's pin off the grip's by |GripPin - GripRope| x sin(pitch) (CP-15: 10 cm on a 30 deg span, and more with the
@@ -1340,7 +1340,7 @@ namespace SkiResortMod.Systems
                     home.m_Chairs.Add(chair);
                     home.m_Drops.Add(drop);
                     riding++;
-                    // The carrier grip round: its grip (paired by edge, slot and side) rides along, enrolled like the chair.
+                    // The carrier grip: its grip (paired by edge, slot and side) rides along, enrolled like the chair.
                     RosterGrip(home, chair, chairDef ?? SkiCatalog.LiftByIndex(home.m_TypeIndex), gripTypes);
 
                     if (!EntityManager.HasComponent<InterpolatedTransform>(chair))
@@ -1360,7 +1360,7 @@ namespace SkiResortMod.Systems
             }
             m_DiagEnrolled = enrolled;
             m_DiagShuttleCarriers = shuttleCarriers;
-            // The carrier grip round: each loop with paired grips takes its base station's wind state (kept across rebuilds). One INFO line
+            // The carrier grip: each loop with paired grips takes its base station's wind state (kept across rebuilds). One INFO line
             // is written when the pairing counts change (silence must be impossible: an unpaired split carrier rides rigid, and that shows
             // here).
             for (int l = 0; l < m_LoopCache.m_Loops.Count; l++)

@@ -68,7 +68,7 @@ namespace SkiResortMod.Systems
             public LiftMoverMath.LoopPace m_Pace;
             public float3 m_BoxMin, m_BoxMax;
             public bool m_BoxKnown;
-            /// <summary>The carrier grip round (ChairPinSystem.Grips.cs): per rostered chair (parallel to m_Chairs) its paired grip
+            /// <summary>The carrier grip (ChairPinSystem.Grips.cs): per rostered chair (parallel to m_Chairs) its paired grip
             /// (Entity.Null = none: the body takes the rigid pose) and its sway phase. Also the count of paired grips and the wind state
             /// (kept per base station across rebuilds). Mover data only: nothing in this file reads them.</summary>
             public readonly List<Entity> m_Grips = new List<Entity>();
@@ -633,7 +633,7 @@ namespace SkiResortMod.Systems
             SampleSegments(loop.m_Segments, s, out position, out travelTangent);
         }
 
-        /// <summary>Sample plus the swing ramp's inputs (the carrier grip round, ChairPinSystem's managed paths). The inputs are:
+        /// <summary>Sample plus the swing ramp's inputs (the carrier grip, ChairPinSystem's managed paths). The inputs are:
         ///   * Whether s lies on a guided segment (an arc or a synthesized terminal run, Owner == Entity.Null: LiftLoopSampler.Flatten's
         ///     rule).
         ///   * Otherwise, the distance to the nearest guided segment along the loop, both ways around the wrap (CarrierPose.NoGuidedM when

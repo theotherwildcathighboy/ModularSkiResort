@@ -1,4 +1,4 @@
-// The carrier grip round in ChairPinSystem: each rostered carrier (the BODY) is paired with its GRIP, a second vanilla sub-object of the
+// The carrier grip in ChairPinSystem: each rostered carrier (the BODY) is paired with its GRIP, a second vanilla sub-object of the
 // same edge. CarrierPose poses both (the grip pitched with the rope, the body plumb and swinging in the wind).
 // Pairing: the grips are rows of the line prefab's NetSubObjects (prefab surgery after the art import) with the carrier row's EvenSpacing
 // and spacing. So vanilla's EvenSpacing loop gives both the same slot m on their edge: Aligned.m_SubObjectIndex = m x rowCount + row

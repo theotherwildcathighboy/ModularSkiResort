@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
         private readonly List<(List<LiftCensus.Edge> Comp, bool Load)> m_Pending = new List<(List<LiftCensus.Edge> Comp, bool Load)>();
         private int m_LoadKept, m_LoadFitted;   // this load's baseline lines: kept as saved / fitted (one summary line when the last is done)
         private readonly Dictionary<Entity, int2> m_Writes = new Dictionary<Entity, int2>();   // first inner node -> (count, first frame)
-        // Each line tower's train kind as last classified (computed and logged only): the hysteresis input (LiftAlignMath.KindHystDeg)
+        // Each line tower's train kind as last classified (it feeds m_Planner.PreviousKinds, which drives the heads): the hysteresis input (LiftAlignMath.KindHystDeg)
         // and the "Towers [angles]" change detector. In session only. Never saved. Cleared per load.
         private readonly Dictionary<Entity, LiftTrainKind> m_Kinds = new Dictionary<Entity, LiftTrainKind>();
         private int m_Fitted, m_Written, m_Short;
@@ -391,8 +391,8 @@ namespace SkiResortMod.Systems
             // A station end gets the approach floor. A loose end or plain node is a tower: the full floor. Every line edge has HV rope
             // lanes ending at both its nodes, so a rope lane (laneA / laneB) says only where the rope height came from.
             // The test is the census rule (LiftCensusSystem.StationOfNode). So a line-first station (its stub course reuses the line's
-            // UNOWNED end node) is a station end in session as after a load (FIX-LIST 52: Owner alone read a ground end in session, a
-            // station after it).
+            // UNOWNED end node) is a station end in session as after a load  (Owner alone would read a ground end in session, a
+            // station after a load).
             m_Planner.StationA = IsStationEnd(path[0].Node);
             m_Planner.StationB = IsStationEnd(path[n - 1].Node);
             // Kinds and heads with hysteresis: every plan at the line's own node positions starts from the kinds and heads it carries.
@@ -654,7 +654,7 @@ namespace SkiResortMod.Systems
                 else if (kind == LiftTrainKind.HoldDown) h++;
                 else if (kind == LiftTrainKind.PushPull) p++;
                 if (pn.Head != LiftTowerHead.Line) twins++;
-                if (pn.HasAngles && math.abs(pn.DeflectionDeg) > pn.CapDeg + LiftTowerPlan.AngleTolDeg) over++;   // the tram: its saddle cap (600 a)
+                if (pn.HasAngles && math.abs(pn.DeflectionDeg) > pn.CapDeg + LiftTowerPlan.AngleTolDeg) over++;   // the tram: its saddle cap
                 if (pn.HasAngles && !c.HasTrains && pn.BareDeg < LiftAlignMath.SaddleMinBreakDeg) under++;
                 sb.Append(i == 1 ? string.Empty : ", ").Append('t').Append(i + 1).Append(' ').Append(F(pn.AlongM, "F0")).Append(" m ")
                   .Append(Short(c.NameOf(pn.Member, pn.Head))).Append(" d ").Append(Sg(pn.DeflectionDeg));

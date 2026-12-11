@@ -29,8 +29,8 @@ namespace SkiResortMod.Systems
         /// runs until it is empty, then holds. A power cut is not this input (GateOf holds an unpowered lift whatever rides it).</summary>
         public static bool ClosedForGate(bool areaClosed, bool playerClosed, bool occupied) => (areaClosed || playerClosed) && !occupied;
 
-        /// <summary>The phase a held loop stands at: speed x frozenTimeS, ChairPinSystem.PhaseOf's product at the frozen clock
-        /// (the PhaseOf method), bit for bit.</summary>
+        /// <summary>The phase a held loop stands at: speed x frozenTimeS, the product ChairPinSystem.PhaseOf computes at the frozen
+        /// clock, bit for bit.</summary>
         public static double FrozenPhase(double speedMps, double frozenTimeS)
         {
             return speedMps * frozenTimeS;

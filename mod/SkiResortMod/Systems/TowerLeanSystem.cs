@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
                 bool line = LiftEdgesOf(node, lines, out string typeId);
                 if (!line && !GroundEndOf(node, lines))
                     continue;   // a station, junction or shared end: never ours (vanilla re-aligns a node's tower plumb on its update)
-                // The padded face (+z) uphill (600 e): the section's direction, else (flat) vanilla's node yaw.
+                // The padded face (+z) uphill: the section's direction, else (flat) vanilla's node yaw.
                 float2 vanilla = math.mul(nodeData.m_Rotation, new float3(0f, 0f, 1f)).xz;
                 if (!m_Uphill.TryGetValue(node, out float2 uphill) || math.lengthsq(uphill) < 1e-8f)
                     uphill = vanilla;
@@ -209,7 +209,7 @@ namespace SkiResortMod.Systems
                          $"load totals leaned {m_Leaned}, plumb {m_Restored}, turned {m_Turned}; {ms:F2} ms");
         }
 
-        /// <summary>The padded face's direction for every node of every section a node to check lies on (600 e), into m_Uphill, and every
+        /// <summary>The padded face's direction for every node of every section a node to check lies on, into m_Uphill, and every
         /// node of those sections into m_Nodes.
         /// The section's higher end decides for all its towers, so an edit anywhere on it re-checks
         /// them all (a few buffer reads per tower. The rotation test skips an unchanged pose).</summary>

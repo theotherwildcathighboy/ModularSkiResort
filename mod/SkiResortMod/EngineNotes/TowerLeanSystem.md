@@ -43,7 +43,7 @@ buffer reads). The system never touches Temp / Deleted towers, line ends, statio
 - TowerNumberTileSystem: tiles are placed in the tower frame (`inverse(tt.m_Rotation)`), so they follow the lean. The carry keeps their
   local pose, so a lean does not churn them.
 
-## 600 a: FG rule, tram pedestals
+## FG rule, tram pedestals
 - FG lean rule: clamp(|pitch| - 12, 0, 25) (`FgLeanFreeDeg`, `FgMaxLeanDeg`). DQ / GD stay 20 / 20, tram 30 / 25. Nothing changes in this
   system. It reads `LeanDeg` per type.
 - Tram pedestals: a leaned tram tower floats its pivot `FloatM` above the ground. The planner writes the node at ground + E + FloatM with
@@ -51,13 +51,13 @@ buffer reads). The system never touches Temp / Deleted towers, line ends, statio
   This system keeps the Transform position. So the lean turns about the floated pivot, and `PlumbAnchor` reads the floated rope. These are
   the same rope points the planner's final pitch uses (Build re-runs SetLeans after the float), so plan and game still agree.
 
-## 600 e: the padded face uphill
+## The padded face uphill
 - **The defect:** every tower mesh carries its crash pad (padded face, warning triangle) and its TrainFront half on local +z. The ladder,
-  the pad's opening and the Hold / Combo deck end on -z (art convention, research art/tower-lean-2026-11/build.md "Yaw fix"). For the
+  the pad's opening and the Hold / Combo deck end on -z (art convention). For the
   tram, `tram_tower.py` authors travel on +X and the ladder on -X, which `orient_for_net` maps to game +z / -z. Vanilla yaws a node tower
   along the draw direction: `NodeAlignSystem.AlignNode` sums the edges' travel tangents (`Game.Net/NodeAlignSystem.cs:85-111`) and
   flips the yaw to agree with that sum (`:209-212`). AlignSystem copies the node yaw to the tower. A line drawn top to bottom showed every
-  pad downhill (smoke check 2026-11-04, FG, plumb towers too).
+  pad downhill (smoke check, FG, plumb towers too).
 - **The rule:** this system turns each line tower, and each ground-end tower (one lift edge, nothing else, no Owner: never a station
   stub), by 0 or 180 deg about vertical. The turn makes +z point toward its SECTION's higher rope end (`LiftAlignMath.SectionUphill`, then
   `PadUphillYaw`). Then it leans the tower with the pitch read along the new +z. The system makes one decision per section (a walk over the
@@ -80,6 +80,6 @@ buffer reads). The system never touches Temp / Deleted towers, line ends, statio
   tower, TrainFront is the uphill half and both halves read nose up (PF-3). Number tiles: both plates are posed in the tower frame and
   carried with it (same local pose, no churn). The GD beacon is posed through the head in the tower frame. The planner's kind (Hold / Combo
   by convex / concave) does not depend on the yaw. The twin's deck end (-z) is now downhill as the art intends.
-- **In game (DECISIONS 600 f, bridge):** pad uphill on 64 of 64 towers (FG, DQ, GD, tram, both draw orders, ground ends, a
+- **In game (bridge):** pad uphill on 64 of 64 towers (FG, DQ, GD, tram, both draw orders, ground ends, a
   station-to-station section). Rope lane ends on the turned, leaned anchors within 0.019 m (tram 0.023), no side swap. Save / reload
-  keeps yaw and lean (one tram tower re-fit 1.05 m lower at load. The fit did it, not this system. FIX-LIST 57 candidate).
+  keeps yaw and lean (one tram tower re-fit 1.05 m lower at load. The fit did it, not this system. it is a fit matter).

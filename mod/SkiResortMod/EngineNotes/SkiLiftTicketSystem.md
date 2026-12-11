@@ -130,7 +130,7 @@ arrivals). Step 1b applies it. Step 2c starts it. It feeds the same pass totals.
 
 ### Sale window and destination pass (1.0.3, R3-B, `SkiPassRules.cs`)
 
-Design: `docs/research/round3-2026-11-18/r4-fleet/dest-pass/DESIGN.md` (main checkout). Nothing new is saved: every decision is a hash
+Nothing new is saved: every decision is a hash
 of (household, season) or a standing that 1.0.2 already writes.
 
 - **Sale window.** Season months 1-2 sell at the setting. Months 3-4 sell at `SteppedPrice` (+15 %, snapped to 20). From month 5

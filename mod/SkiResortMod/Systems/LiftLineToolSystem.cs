@@ -1313,7 +1313,7 @@ namespace SkiResortMod.Systems
         /// <summary>The station's own net node nearest its stub tip (the node the vanilla net tool snaps a line to: the station-owned
         /// stub node, LiftCensusSystem.StationOfNode), from its SubNet buffer. Only power nodes count (the net prefab carries
         /// ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
-        /// near the stub tip is never taken for the stub (docs/research/1.1/PEDLANES-RESEARCH.md C5; stations carry no walk lanes, gate
+        /// near the stub tip is never taken for the stub (stations carry no walk lanes, gate
         /// STATIONLANES).</summary>
         private bool TryStubNode(Entity station, float3 stubTip, out Entity node, bool quiet = false)
         {
@@ -2397,7 +2397,7 @@ namespace SkiResortMod.Systems
                     else if (plan.Spans[s].HeightViolated && status == 0)
                         status = 2;
                 }
-                if (plan.IsOverCap(i) || plan.IsTooSteep(i) || plan.IsOverClearance(i))   // red: past its sheave train's cap, its pitch cap (600) or its carrier clearance (600 c)
+                if (plan.IsOverCap(i) || plan.IsTooSteep(i) || plan.IsOverClearance(i))   // red: past its sheave train's cap, its pitch cap or its carrier clearance
                     status = 1;
                 bool hover = i == m_HoverTower && !Dragging;
                 UnityEngine.Color tc = hover ? HoverColor : TowerColors[status];

@@ -75,7 +75,7 @@ AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompil
 over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier uses it (ChairPinSystem pin and mover through the
 `CarrierDrops` view of the catalog, the tram). Gates: LiftBatch AL-1, `tools/check-lift-align.js` PINDROP (preflight ALIGN, CI).
 
-## 600 a: FG lean rule, tram saddle cap, tram pedestals
+## FG lean rule, tram saddle cap, tram pedestals
 - `FgLeanFreeDeg` 12, `FgMaxLeanDeg` 25: the FG leans from 12 deg of pitch. The call said about 10. 10 leaves 1-2 deg leans that break
   LP-10 / LP-30 by a 2 cm floor shortfall that LeanPass cannot raise. The result at the 38 cap is the same: mean 13 relative to the
   mast. The bound is max(free, cap - max lean): FG 13, DQ / GD 20, tram 30 (PC-2).
@@ -87,10 +87,10 @@ over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier us
   table of the art within 3 mm (PC-8). The uphill legs buried in a steep slope are the pre-existing slope condition (the lean only
   reduces it). They do not count toward floor.
 
-## 600 c: carrier clearance (the rope half's world pitch)
+## Carrier clearance (the rope half's world pitch)
 - The carrier hangs plumb in the WORLD. Past a world pitch of the rope half it rides (`WorldHalfDeg` = max(|in|, |out|) of `RopeAngles`),
   the body swings into its own sheave train or the deck end of the head, whatever the lean. Sources: art test_grip_clearance
-  `--world-scan`, research art/tower-lean-2026-11/build.md "Pre-import checks" 1. `WorldHalfTable()` is THE table (family, kind, passes-to deg): FG
+  `--world-scan`, the pre-import checks of the tower art. `WorldHalfTable()` is THE table (family, kind, passes-to deg): FG
   support 41.5, FG Break 41.5, GD support 55, GD Hold 45, DQ Hold 57.5. No row (DQ members, every Combo, FG Hold, the tram) means no
   limit. It mirrors the `ART_WORLD_HALF_MAX` of the art. LiftBatch PC-9 parses that file and fails on a difference, a missing file or a
   missing table (the art is merged and imported, 600 d). `LIFTBATCH_GRIP_PY=<path>` compares another copy. `WorldHalfMaxDeg(typeId,
@@ -101,7 +101,7 @@ over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier us
 - Why it binds: at the FG cap (pitch 38, lean 25), a 16 deg half-break puts a half at 54 world. The table allows about a 3.5 deg
   half-break there. A uniform 38 deg FG slope gives halves of 40.7 / 35.0 (in / out), which is inside.
 
-## 600 e: the padded face uphill
+## The padded face uphill
 - `SectionUphill(nodes, firstRopeY, lastRopeY, into)`: per node of one section (ends included, in order), the unit xz that the +z of the
   tower must point: toward the next node on the side of the higher end. The higher end points away from its neighbor. All zero when the
   ends differ by less than `PadFlatRiseM` (1 m) or are not finite (keep vanilla). Draw-order invariant (PF-1).

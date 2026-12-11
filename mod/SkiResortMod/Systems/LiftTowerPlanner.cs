@@ -148,7 +148,8 @@ namespace SkiResortMod.Systems
         /// Member is a ladder index.</summary>
         public readonly LiftTowerTwin[] Twins;
 
-        /// <summary>The hard / soft rope pitch caps at a tower, degrees (LiftAlignMath.PitchCapDeg / PitchSoftDeg by TypeId). The angle pass repairs a tower whose pitch (LiftAlignMath.ChordPitchDeg) is past the hard cap in the same way as one past
+        /// <summary>The hard / soft rope pitch caps at a tower, degrees (LiftAlignMath.PitchCapDeg / PitchSoftDeg by TypeId). The
+        /// angle pass repairs a tower whose pitch (LiftAlignMath.ChordPitchDeg) is past the hard cap in the same way as one past
         /// its bend cap. +infinity means no pitch rule (tests: the plans as before the cap).</summary>
         public readonly float PitchCapDeg, PitchSoftDeg;
 
@@ -159,7 +160,7 @@ namespace SkiResortMod.Systems
         public readonly float SaddleHalfCapDeg;
 
         /// <summary>The carrier-clearance rule is on. The angle pass repairs a tower whose steeper rope half
-        /// passes WorldHalfMaxDeg(head) in the world. Otherwise the tower is PAST CLEARANCE. Off means the plans as before 600 c
+        /// passes WorldHalfMaxDeg(head) in the world. Otherwise the tower is PAST CLEARANCE. Off means the plans without it
         /// (tests).</summary>
         public readonly bool WorldHalfOn;
 
@@ -519,9 +520,9 @@ namespace SkiResortMod.Systems
         // Twin members (the twin manifests: top_anchor_y, twin_of_prefab, placeholder, and lanes = the member's).
         // E = top - ladder[0] top. FG 0.2 / 0.35 / 0.5 (FG8), 4.2 / 4.35 / 4.5 (FG12), 8.5 (FG16 Break), 12.5 (FG20 Break).
         // DQ 0.5178 / 0.2589 (DQ10), 2.5178 / 2.2589 (DQ12). GD 0.568 / 0.284 (GD12), 4.568 / 4.284 (GD16).
-        // art-601 (taller twins, assets/import/towers/Q manifests): FG16 Hold / Combo 8.2 / 8.35, DQ16 / DQ20 Hold 6.5178 / 10.5178, GD20
+        // Taller twins (assets/import/towers/Q manifests): FG16 Hold / Combo 8.2 / 8.35, DQ16 / DQ20 Hold 6.5178 / 10.5178, GD20
         // Hold 8.568.
-        // Every E is under the line's m_ElevationRange.max (FG 16, DQ 11 since art-601 for DQ20 Hold, GD 28). Every top is >= 0.1 m from
+        // Every E is under the line's m_ElevationRange.max (FG 16, DQ 11 for DQ20 Hold, GD 28). Every top is >= 0.1 m from
         // every other member of its placeholder (check-lift-align LADDER).
 
         public static readonly LiftTowerTwin[] FixedGripTwins =
@@ -592,7 +593,7 @@ namespace SkiResortMod.Systems
                         supportWheels: 4, holdWheels: 4, comboWheels: 2, breakWheels: 8, twins: Available(FixedGripTwins));
                 case "detachable":
                     return new LiftTowerPlanConstants(def.Id, DetachableLadder, DetachableLadder[0].TopM - (def.AxleM + def.RopeSeatM), def.HangM, 3f, 30f,
-                        110f, 245f, 10f, 3f, def.Envelope.LaneHanging, 11f, stationClearM: run, maxEdgeSlope: 0.9f,   // 11: DQ20 Hold E 10.52 (art-601)
+                        110f, 245f, 10f, 3f, def.Envelope.LaneHanging, 11f, stationClearM: run, maxEdgeSlope: 0.9f,   // 11: DQ20 Hold E 10.52
                         supportWheels: 8, holdWheels: 8, comboWheels: 4, twins: Available(DetachableTwins));
                 case "gondola":
                     return new LiftTowerPlanConstants(def.Id, GondolaLadder, GondolaLadder[0].TopM - (def.AxleM + def.RopeSeatM), def.HangM, 3f, 30f,
@@ -1487,7 +1488,8 @@ namespace SkiResortMod.Systems
         /// :899). Too small = the reference is cut too and the raw sample stands (no harm). Too large = the plane spans more of a cross
         /// slope's curvature.</summary>
         public const float CutFarMarginM = 8f;
-        /// <summary>NetTerrainPiece m_MinHeightOffset of all four line pieces (gamedata-mirror Ski*Piece: (0, 0, 0), so the cut stays at edge y + 4). The fit reads the edge's
+        /// <summary>NetTerrainPiece m_MinHeightOffset of all four line pieces (gamedata-mirror Ski*Piece: (0, 0, 0), so the cut stays
+        /// at edge y + 4). The fit reads the edge's
         /// TerrainComposition when it has one.</summary>
         public const float PieceMinHeightOffsetM = 0f;
 

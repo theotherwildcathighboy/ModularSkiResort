@@ -370,7 +370,7 @@ namespace SkiResortMod.Systems
             // The last value read for this station feeds the rule's hysteresis (NoPower under half, back at three quarters). A first read
             // passes Unknown
             bool known = m_LastPower.TryGetValue(baseStation, out LiftPower last);
-            // With the cooldown counter: a station the first dispatch has not judged yet reads Pending (held), not Powered (601 i)
+            // With the cooldown counter: a station the first dispatch has not judged yet reads Pending (held), not Powered
             LiftPower raw = LiftServedRule.PowerOf((byte)consumer.m_Flags, consumer.m_WantedConsumption,
                                                    consumer.m_FulfilledConsumption, consumer.m_CooldownCounter,
                                                    known ? last : LiftPower.Unknown);

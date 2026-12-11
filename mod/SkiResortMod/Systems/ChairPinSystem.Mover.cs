@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
             public int SegFirst, SegCount;
             public double Length, Phase, Speed;
             public byte Active;   // 1 = write this loop's chairs this pass
-            // The carrier grip round (ChairPinSystem.Grips.cs): the type's pivots, the pass's blended wind, the pendulum frequency, the
+            // The carrier grip (ChairPinSystem.Grips.cs): the type's pivots, the pass's blended wind, the pendulum frequency, the
             // ramp length and the flags. Split = the loop has paired grips. PitchSwing = the Options toggle "Animated lift carriers" (pitch
             // + swing). It is not named Animated: that is a Game.Rendering component, and the surface gate reads names. GripWrite = 0 when
             // a fallback hook skips the grips this pass (the bodies still move).
@@ -222,7 +222,7 @@ namespace SkiResortMod.Systems
         private NativeList<JobLoop> m_JobLoops;
         private NativeList<JobChair> m_JobChairs;
         private NativeList<byte> m_JobResults;
-        private NativeList<byte> m_JobGripResults;   // per chair index, its grip's result (the carrier grip round)
+        private NativeList<byte> m_JobGripResults;   // per chair index, its grip's result (the carrier grip)
         private NativeArray<int> m_JobCounts;
         private ComponentLookup<Transform> m_TransformLookup;
         private ComponentLookup<Deleted> m_DeletedLookup;
@@ -375,7 +375,7 @@ namespace SkiResortMod.Systems
                     LiftLoopSampler.GrowBox(flat, ref min, ref max);
                     m_JobSegments.Add(flat);
                 }
-                // The free runs around each segment (the swing ramp and the carrier grip round).
+                // The free runs around each segment (the swing ramp and the carrier grip).
                 var store = new NativeSegmentList { List = m_JobSegments };
                 LiftLoopSampler.MarkRuns(ref store, first, loop.m_Segments.Count);
                 loop.m_BoxKnown = loop.m_Segments.Count > 0 && math.all(math.isfinite(min)) && math.all(math.isfinite(max)) &&
@@ -422,7 +422,7 @@ namespace SkiResortMod.Systems
             int moved = 0, inPlace = 0, missing = 0, riding = 0, heldWrites = 0;
             int near = 0, far = 0, written = 0, tags = 0;
             int heldSway = 0, heldSwayFar = 0, heldSwayWritten = 0;   // held loops that keep swinging
-            // The carrier grip round: the toggle (one read per pass) and the wind poll (every WindPollFrames, and at a rebuild).
+            // The carrier grip: the toggle (one read per pass) and the wind poll (every WindPollFrames, and at a rebuild).
             bool animated = AnimatedOn;
             PollWind(timeS, rebuilt);
             int gripsRiding = 0, gripsWritten = 0, gripTags = 0;
