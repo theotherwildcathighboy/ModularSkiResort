@@ -117,14 +117,6 @@ namespace SkiResortMod.Systems
             return ResolveArea(sign, season, pos, firstMonth, ws, we, lockNow: false);
         }
 
-        /// <summary>The Options defaults as an area without its own prices reads them (the clamped settings, live).</summary>
-        internal AreaPrice DefaultAreaPrice()
-        {
-            SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
-            return Compose(SkiPassPlanRules.Resolve(false, 0, 0, default, SkiPassPlanRules.NoLock, default, season, ReadPrice(), ReadPassPrice()),
-                           season, pos, firstMonth, ws, we);
-        }
-
         private AreaPrice ResolveArea(Entity sign, int season, double pos, int firstMonth, double ws, double we, bool lockNow)
         {
             bool has = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiPassPlan>(sign);

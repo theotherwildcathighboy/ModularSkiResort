@@ -1192,8 +1192,6 @@ namespace SkiResortMod.Systems
         public const float MaxAngle = 40f;
         /// <summary>A stretch may bend this share of the box height off its chord and still carry a straight name.</summary>
         public const float BendShare = 0.6f;
-        public static readonly float[] TrailShares = { 0.5f, 0.35f, 0.65f, 0.2f, 0.8f };
-        public static readonly float[] LiftShares = { 0.7f, 0.62f, 0.78f, 0.55f, 0.85f, 0.45f, 0.35f, 0.25f };
         public const int FlatTries = 16;
 
         // ---- T352f step 3: the back side inset (the trails the main view hides, painted from their own side) ---------------------------------------

@@ -218,28 +218,6 @@ namespace SkiResortMod.Systems
         /// slide gate reads it; T354a logs it at the arm.</summary>
         internal bool NaturalDisastersOn => m_CityConfig != null && m_CityConfig.naturalDisasters;
 
-        /// <summary>The area's highest trail danger this hour (0 when unknown or the switch is off).</summary>
-        internal double AreaDanger(Entity sign) => m_SeenOn && m_AreaDanger.TryGetValue(sign, out double h) ? h : 0.0;
-
-        /// <summary>The area's patrol coverage share 0..1 (-1 when not computed yet).</summary>
-        internal double AreaCoverage(Entity sign) => m_AreaCoverage.TryGetValue(sign, out double c) ? c : -1.0;
-
-        /// <summary>One trail's hazard facts for the hub (T354c): danger now, covered, the reason, the until frame of a control closure.</summary>
-        internal bool TryGetTrail(Entity trail, out double danger, out bool covered, out HazardReason reason, out int untilFrame)
-        {
-            danger = 0.0;
-            covered = false;
-            reason = ReasonOf(trail);
-            untilFrame = 0;
-            if (!m_Memo.TryGetValue(trail, out TrailMemo m))
-                return false;
-            danger = m.H;
-            covered = m.Covered;
-            if (EntityManager.TryGetComponent(trail, out SkiTrailHazard hz))
-                untilFrame = hz.m_UntilFrame;
-            return true;
-        }
-
         // ------------------------------------------------------------------------------------------------ the pass
 
         protected override void OnUpdate()

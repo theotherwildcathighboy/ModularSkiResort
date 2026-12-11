@@ -118,9 +118,6 @@ namespace SkiResortMod.Systems
                 dst.Add(Shapes[k]);
         }
 
-        /// <summary>The flat table as the TS side holds it (PICTO-twin): the shapes with their end marks.</summary>
-        public static float[] ShapesCopy() => (float[])Shapes.Clone();
-
         private static int Size(int op, int p)
         {
             int b = op > OpCut ? op - OpCut : op;
