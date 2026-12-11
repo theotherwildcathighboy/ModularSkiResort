@@ -9,10 +9,11 @@
  * - Glyphs are masked.
  * Engine notes: EngineNotes/parts.tsx.md
  */
-import { isValidElement, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { isValidElement, useEffect, useMemo, useState } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useValue } from "cs2/api";
-import { Tooltip } from "cs2/ui";
+import { Button, Tooltip } from "cs2/ui";
+import { FOCUS_DISABLED } from "cs2/input";
 import { Unit, useLocalization } from "cs2/l10n";
 import type { LocStringRenderer, Localization, LocalizedNumberProps, LocalizedStringProps, PropsAreEqual } from "cs2/l10n";
 import { LocalizedNumber, LocalizedString } from "../cs2shim";
@@ -553,6 +554,85 @@ export function CheckBox({ on }: { on: boolean }): JSX.Element {
       {on && <Glyph src="Media/Glyphs/Checkmark.svg" className={styles.checkGlyph} />}
     </div>
   );
+}
+
+/** The header buttons' guard (HubHeader noDrag, the vanilla close button's own, index.js@686490). On the pen,
+*  preventDefault keeps the input focused. So a second click closes the field through the toggle (the unmount commits,
+*  RenameField header). The alternative is a blur that commits, re-renders and lets the click land elsewhere. */
+export function keepFocus(e: MouseEvent): void {
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+/** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (1.1 T6, deleteTrail).
+ *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
+ *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
+export function TrashButton({ lines, armed, setArmed, onDelete }: {
+  lines: readonly [string, string, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
+}): JSX.Element {
+  useEffect(() => {
+    if (!armed) return undefined;
+    const id = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(id);
+  }, [armed, setArmed]);
+  return (
+    <Tip tip={<TipLines lines={[lines[0], armed ? lines[2] : lines[1]]} />}>
+      <Button
+        focusKey={FOCUS_DISABLED}
+        variant="icon"
+        src="Media/Glyphs/Trash.svg"
+        tinted
+        className={cx(styles.rowPen, armed && styles.rowTrashArmed)}
+        onMouseDown={keepFocus}
+        onSelect={() => {
+          if (!armed) {
+            setArmed(true);
+            return;
+          }
+          setArmed(false);
+          onDelete();
+        }}
+      />
+    </Tip>
+  );
+}
+
+export function Act({ label, tip, on, disabled, onSelect, next }: {
+  label: string; tip?: string; on?: boolean; disabled?: boolean; onSelect: () => void; next?: boolean;
+}): JSX.Element {
+  return (
+    <Tip tip={tip}>
+      <Button
+        focusKey={FOCUS_DISABLED}
+        variant="flat"
+        className={cx(styles.segButton, next && styles.segButtonNext, on && styles.buttonOn)}
+        disabled={!!disabled}
+        selected={!!on}
+        onSelect={onSelect}
+      >
+        {label}
+      </Button>
+    </Tip>
+  );
+}
+
+/* An on / off feature: a check box and its label, the plan rows' idiom (DECISIONS 668: a state is never coded by color alone). The button
+   has its own Tip, like Act. */
+export function ToggleAct({ label, tip, on, disabled, onSelect }: {
+  label: string; tip?: ReactNode; on: boolean; disabled?: boolean; onSelect: () => void;
+}): JSX.Element {
+  return (
+    <Tip tip={tip}>
+      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.toggleAct }} disabled={!!disabled} selected={on} onSelect={onSelect}>
+        <CheckBox on={on} />
+        <div className={styles.toggleLabel}>{label}</div>
+      </Button>
+    </Tip>
+  );
+}
+
+export function Caption({ text }: { text: string }): JSX.Element {
+  return <div className={styles.quickCaption}>{text}</div>;
 }
 
 /** A game notification icon (<img>). On a load error it shows the masked Warning glyph. */

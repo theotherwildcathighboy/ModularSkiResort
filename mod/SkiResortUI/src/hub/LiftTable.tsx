@@ -24,9 +24,8 @@ import { liftCostReason, liftKey, liftLine2, liftMark, liftRowShown, sameFields 
 import type { LiftCostReason } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
-import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, numArg, speedArg, useUnits } from "./parts";
+import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, keepFocus, numArg, speedArg, useUnits } from "./parts";
 import { RenameField } from "./RenameField";
-import { keepFocus } from "./RunList";
 import styles from "./hub.module.scss";
 
 /** Tolerance of the alignment aid: within it the stations count as straight */

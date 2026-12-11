@@ -1,7 +1,7 @@
 /*
  * src/hub/RunList.tsx - one run row of the Runs view (RunLine) and the list header (RunHeader).
  * Row `div.runRow` (fixed 1.9 em): [fly part | pen]. The fly part leads with the state dot (RunDot). A cat track's trash lives in the
- * context area once the track is picked (TrashButton, exported for RunPropRows; 1.1 T6: a trail's too). The pen is a
+ * context area once the track is picked (TrashButton in parts.tsx; 1.1 T6: a trail's too). The pen is a
  * sibling Button, never nested. While a row renames, the fly part is a plain div
  * with RenameField (an <input> is never inside a <button>).
  * Mouse enter sends hoverRun through hubState.sendHoverRun (dedup). Click -> onPick (every Button FOCUS_DISABLED, as in all of the hub: rule R15).
@@ -9,8 +9,7 @@
  * RunLine is memoized on every prop and every RunRow / RunLive field (hubRules.sameFields).
  * Width (Overpass advances): name room 167 / 201 / 224 rem at 100 / 130 / 150 % text. The ellipsis is the net. The full name is tooltip line 1.
  */
-import { memo, useEffect } from "react";
-import type { MouseEvent } from "react";
+import { memo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit, useLocalization } from "cs2/l10n";
@@ -22,20 +21,12 @@ import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sa
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, slopeArg, useUnits } from "./parts";
+import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, keepFocus, numArg, slopeArg, useUnits } from "./parts";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
 import { trailLabel } from "./trailMapRules";
 import styles from "./hub.module.scss";
-
-/** The header buttons' guard (HubHeader noDrag, the vanilla close button's own, index.js@686490). On the pen,
-*  preventDefault keeps the input focused. So a second click closes the field through the toggle (the unmount commits,
-*  RenameField header). The alternative is a blur that commits, re-renders and lets the click land elsewhere. */
-export function keepFocus(e: MouseEvent): void {
-  e.preventDefault();
-  e.stopPropagation();
-}
 
 export interface RunLineProps {
   row: RunRow;
@@ -183,39 +174,6 @@ function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Eleme
   const cls = state === OPEN_STATE.Open ? styles.liftDotNormal
     : state === OPEN_STATE.Closed ? cx(styles.liftDotRing, styles.liftRingDim) : styles.liftDotNone;
   return <div className={cx(styles.liftDot, cls)} />;
-}
-
-/** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (1.1 T6, deleteTrail).
- *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
- *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
-export function TrashButton({ lines, armed, setArmed, onDelete }: {
-  lines: readonly [string, string, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
-}): JSX.Element {
-  useEffect(() => {
-    if (!armed) return undefined;
-    const id = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(id);
-  }, [armed, setArmed]);
-  return (
-    <Tip tip={<TipLines lines={[lines[0], armed ? lines[2] : lines[1]]} />}>
-      <Button
-        focusKey={FOCUS_DISABLED}
-        variant="icon"
-        src="Media/Glyphs/Trash.svg"
-        tinted
-        className={cx(styles.rowPen, armed && styles.rowTrashArmed)}
-        onMouseDown={keepFocus}
-        onSelect={() => {
-          if (!armed) {
-            setArmed(true);
-            return;
-          }
-          setArmed(false);
-          onDelete();
-        }}
-      />
-    </Tip>
-  );
 }
 
 function RunLineImpl(p: RunLineProps): JSX.Element {

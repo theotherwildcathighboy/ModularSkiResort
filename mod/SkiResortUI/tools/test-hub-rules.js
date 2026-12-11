@@ -1079,10 +1079,14 @@ function run(srcDir) {
   eq("T31.1 the trash is the picked cat track's or trail's only (RunPropRows), no list row draws one",
     [/\{catTrack && \(\s*<TrashButton [^]*?onDelete=\{\(\) => hubTriggers\.deleteCatTrack\(row\.entity\)\} \/>/.test(propRowsSrc),
       propRowsSrc.includes("onDelete={() => hubTriggers.deleteTrail(row.entity)}"), runList.includes("<TrashButton")], [true, true, false]);
+  // r99: TrashButton lives in parts.tsx (the shared widgets)
+  const partsTsx = read(path.join("hub", "parts.tsx"));
+  const trashAt = partsTsx.indexOf("export function TrashButton(");
+  const trashSrc = trashAt < 0 ? "" : partsTsx.slice(trashAt, partsTsx.indexOf("\n}\n", trashAt));
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
-    [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(runList), /setArmed\(false\);\s*onDelete\(\);/.test(runList)], [true, true]);
+    [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
+    [trashSrc.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).

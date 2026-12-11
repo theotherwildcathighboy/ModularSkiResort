@@ -51,8 +51,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
 import { liveOf, mountainFacts, rootFontPx } from "./hubRules";
-import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
-import { ToggleAct } from "./QuickRunsControls";
+import { BandMarker, LocText, Num, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
   MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,

@@ -23,11 +23,9 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { RUN_PROP_SPACING_STOPS } from "./hubRules";
 import { HUB_FMT, HUB_LOC } from "./hubText";
-import { LocText, TipLines, cx, numArg } from "./parts";
+import { Act, Caption, LocText, TipLines, ToggleAct, TrashButton, cx, numArg } from "./parts";
 import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
-import { TrashButton } from "./RunList";
-import { Act, Caption, ToggleAct } from "./QuickRunsControls";
 import styles from "./hub.module.scss";
 
 /** A spacing row (r3/sliders): caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more

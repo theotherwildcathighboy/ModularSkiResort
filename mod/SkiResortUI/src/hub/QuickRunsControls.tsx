@@ -26,7 +26,6 @@
  * in its own Tip (one focusable child per Tooltip FocusBoundary, TreeControls.tsx).
  * Engine notes: EngineNotes/QuickRunsControls.tsx.md
  */
-import type { ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
@@ -39,7 +38,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { GLADE_STOPS, RULE_DIST_M, plannerStepIndex, rejectSummary } from "./hubRules";
 import type { PlannerStep } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_TYPE, QUICK_REJECT_TEXT, QUICK_SITE_TEXT, gladeLevelEntry, sentKeyEntry } from "./hubText";
-import { BandMarker, CheckBox, Divider, LocText, Tip, TipLines, cx, meterArg, numArg, slopeArg, useUnits } from "./parts";
+import { Act, BandMarker, Caption, CheckBox, Divider, LocText, Tip, TipLines, ToggleAct, cx, meterArg, numArg, slopeArg, useUnits } from "./parts";
 import { EU_CLASS, euCounts, isEuropean } from "./units";
 import { Slider } from "./Slider";
 import styles from "./hub.module.scss";
@@ -86,44 +85,6 @@ function treeJob(q: QuickRunsState): boolean {
 /* C# is busy (a scan, a build or a tree job in flight): every knob waits. Only Stop answers. */
 function busy(q: QuickRunsState): boolean {
   return q.phase === "Scanning" || building(q) || treeJob(q);
-}
-
-export function Act({ label, tip, on, disabled, onSelect, next }: {
-  label: string; tip?: string; on?: boolean; disabled?: boolean; onSelect: () => void; next?: boolean;
-}): JSX.Element {
-  return (
-    <Tip tip={tip}>
-      <Button
-        focusKey={FOCUS_DISABLED}
-        variant="flat"
-        className={cx(styles.segButton, next && styles.segButtonNext, on && styles.buttonOn)}
-        disabled={!!disabled}
-        selected={!!on}
-        onSelect={onSelect}
-      >
-        {label}
-      </Button>
-    </Tip>
-  );
-}
-
-/* An on / off feature: a check box and its label, the plan rows' idiom (DECISIONS 668: a state is never coded by color alone). The button
-   has its own Tip, like Act. */
-export function ToggleAct({ label, tip, on, disabled, onSelect }: {
-  label: string; tip?: ReactNode; on: boolean; disabled?: boolean; onSelect: () => void;
-}): JSX.Element {
-  return (
-    <Tip tip={tip}>
-      <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.toggleAct }} disabled={!!disabled} selected={on} onSelect={onSelect}>
-        <CheckBox on={on} />
-        <div className={styles.toggleLabel}>{label}</div>
-      </Button>
-    </Tip>
-  );
-}
-
-export function Caption({ text }: { text: string }): JSX.Element {
-  return <div className={styles.quickCaption}>{text}</div>;
 }
 
 /* T167: the steps in order, the next one highlighted, the ones before it dimmed (hubRules.plannerStepIndex). Two steps carry a fact in a
