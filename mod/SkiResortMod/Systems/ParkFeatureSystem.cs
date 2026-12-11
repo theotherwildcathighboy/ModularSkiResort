@@ -329,7 +329,7 @@ namespace SkiResortMod.Systems
                     GateRevision++;
                 Unstand(s);
                 m_Standing.Remove(g);
-                Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(g)}: no longer a terrain park with features (off, natural or gone): {n} prop(s) removed");
+                Mod.Log.Info($"{Tag} [plan] {SkiLog.Ent(g)}: no longer a terrain park with features (off, natural or gone): {n} prop(s) removed");
             }
             ParksStanding = parks;
             FeaturesStanding = features;
@@ -407,7 +407,7 @@ namespace SkiResortMod.Systems
             if (st.Size != oldSize || math.abs(st.GateAtM - oldGate) > 0.5f)
                 GateRevision++;
             Stands++;
-            Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
+            Mod.Log.Info($"{Tag} [plan] {SkiLog.Ent(e.Entity)}: {stood.Count} of {items.Count} feature(s) stand (size {"-SML"[st.Size]}, upkeep " +
                          $"{st.Upkeep} a month), {st.Props.Count} prop(s) incl. {masts} mast(s) and {flagsStood} flag part(s); {waiting} wait for the season " +
                          $"(open, or the halfpipe's guns and {TerrainParkRules.PipeSnowM:F1} m of snow), {skipped} without loaded art, {dressBlocked} dressing part(s) kept clear of lifts and other trails, {unknown} unknown kind(s); " +
                          $"{felled} tree(s) felled in {m_TreeBoxes.Count} footprint(s) (+{TerrainParkRules.TreeMarginM:F0} m) and {m_TreeDress.Count} mast / flag spot(s) " +

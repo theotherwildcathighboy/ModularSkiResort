@@ -329,7 +329,7 @@ namespace SkiResortMod.Systems
                 }
                 catch (Exception e)
                 {
-                    Mod.Log.Warn($"Towers [plan]: line {typeName} edge {Fmt(LiftCensusSystem.Ent(comp[0].Id))} — planner failed " +
+                    Mod.Log.Warn($"Towers [plan]: line {typeName} edge {SkiLog.Ent(LiftCensusSystem.Ent(comp[0].Id))} — planner failed " +
                                  $"({e.GetType().Name}: {e.Message})\n{e}");
                 }
                 return true;
@@ -344,7 +344,7 @@ namespace SkiResortMod.Systems
                     SummarizeNode(ref hd, paths[p][i], carriers, towerCounts, ref noTower, ref maxFloat, ref minClr, ref maxElev);
 
             var sb = new StringBuilder(512);
-            sb.Append("Towers [summary]: line ").Append(typeName).Append(" edge ").Append(Fmt(LiftCensusSystem.Ent(comp[0].Id)))
+            sb.Append("Towers [summary]: line ").Append(typeName).Append(" edge ").Append(SkiLog.Ent(LiftCensusSystem.Ent(comp[0].Id)))
               .Append(" (").Append(why).Append("): ").Append(nodeTotal).Append(" node(s), ").Append(comp.Count).Append(" span(s), ")
               .Append(F(totalLen, "F0")).Append(" m of curve");
             if (paths.Count > 1)
@@ -374,7 +374,7 @@ namespace SkiResortMod.Systems
             }
             catch (Exception e)
             {
-                Mod.Log.Warn($"Towers [plan]: line {typeName} edge {Fmt(LiftCensusSystem.Ent(comp[0].Id))} — planner failed " +
+                Mod.Log.Warn($"Towers [plan]: line {typeName} edge {SkiLog.Ent(LiftCensusSystem.Ent(comp[0].Id))} — planner failed " +
                              $"({e.GetType().Name}: {e.Message}); the [summary] line above is unaffected\n{e}");
             }
             return true;
@@ -414,7 +414,7 @@ namespace SkiResortMod.Systems
         private void WritePlans(List<LiftCensus.Edge> comp, List<List<Hop>> paths, LiftTypeDef typeDef, string typeName, string why,
                                 ref TerrainHeightData hd, bool log)
         {
-            string head = "line " + typeName + " edge " + Fmt(LiftCensusSystem.Ent(comp[0].Id));
+            string head = "line " + typeName + " edge " + SkiLog.Ent(LiftCensusSystem.Ent(comp[0].Id));
             LiftTowerPlanConstants constants = LiftTowerPlanConstants.For(typeDef);
             if (constants == null)
             {
@@ -667,6 +667,5 @@ namespace SkiResortMod.Systems
 
         private static string F(float v, string format) => v.ToString(format, CultureInfo.InvariantCulture);
         private static string Sg(float v) => (v >= 0f ? "+" : string.Empty) + v.ToString("F1", CultureInfo.InvariantCulture);
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
     }
 }

@@ -351,7 +351,7 @@ namespace SkiResortMod.Systems
             Entity sign = p.Sign;
             if (!EntityManager.Exists(sign) || EntityManager.HasComponent<Deleted>(sign))
             {
-                Mod.Log.Info($"History [month] {MonthText(p.Element.m_MonthKey)} ski area {Fmt(sign)}: deleted before its sample was " +
+                Mod.Log.Info($"History [month] {MonthText(p.Element.m_MonthKey)} ski area {SkiLog.Ent(sign)}: deleted before its sample was " +
                              "stored — nothing stored (its history went with it)");
                 return;
             }
@@ -491,7 +491,7 @@ namespace SkiResortMod.Systems
         private void WriteMonthLine(Entity sign, in SkiResortHistoryMonth m, SkiResortHistory.AppendResult result, int length, string note)
         {
             StringBuilder sb = m_Sb.Clear();
-            sb.Append("History [month] ").Append(MonthText(m.m_MonthKey)).Append(" ski area ").Append(Fmt(sign)).Append(NameSuffix(sign))
+            sb.Append("History [month] ").Append(MonthText(m.m_MonthKey)).Append(" ski area ").Append(SkiLog.Ent(sign)).Append(NameSuffix(sign))
               .Append(": tourists ").Append(m.m_Tourists).Append(", residents ").Append(m.m_Residents)
               .Append(", ski days ").Append(m.m_SkiDays < 0 ? "?" : m.m_SkiDays.ToString())
               .Append(", tickets paid ").Append(m.m_TicketsPaid)
@@ -537,7 +537,7 @@ namespace SkiResortMod.Systems
                     elements += b.Length;
                     if (areas <= Tuning.ArmedListMax)
                     {
-                        sb.Append(areas == 1 ? "" : ", ").Append(Fmt(entities[i])).Append(NameSuffix(entities[i])).Append(' ').Append(b.Length);
+                        sb.Append(areas == 1 ? "" : ", ").Append(SkiLog.Ent(entities[i])).Append(NameSuffix(entities[i])).Append(' ').Append(b.Length);
                         if (b.Length > 0)
                             sb.Append(" (").Append(MonthText(b[0].m_MonthKey)).Append("..").Append(MonthText(b[b.Length - 1].m_MonthKey)).Append(')');
                     }
@@ -580,6 +580,5 @@ namespace SkiResortMod.Systems
             return SkiMoneyRules.YearOfKey(key) + "-" + SkiMoneyRules.MonthOfKey(key).ToString("D2");
         }
 
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
     }
 }

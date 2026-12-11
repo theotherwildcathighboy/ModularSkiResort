@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
             Entity edge = m_DelPending;
             if (!EdgeAlive(edge))
             {
-                Mod.Log.Info($"LiftLine [section] {Fmt(edge)} is gone before its delete applied — nothing to do");
+                Mod.Log.Info($"LiftLine [section] {SkiLog.Ent(edge)} is gone before its delete applied — nothing to do");
                 m_DelPending = Entity.Null;
                 return false;
             }
@@ -362,7 +362,7 @@ namespace SkiResortMod.Systems
             {
                 if (m_Frame - m_DelPendingFrame > DeleteWaitFrames)
                 {
-                    Mod.Log.Warn($"LiftLine [section] no delete preview of {Fmt(edge)} {DeleteWaitFrames} frames after the click — not removed " +
+                    Mod.Log.Warn($"LiftLine [section] no delete preview of {SkiLog.Ent(edge)} {DeleteWaitFrames} frames after the click — not removed " +
                                  "(please send the log)");
                     m_Notice = T("SECTION_REFUSED");
                     m_NoticeTime = UnityEngine.Time.unscaledTime;
@@ -375,7 +375,7 @@ namespace SkiResortMod.Systems
             if (!base.GetAllowApply())
             {
                 string kinds = DescribeErrors(out string summary, out _);
-                Mod.Log.Warn($"LiftLine [section] the game refuses to remove {Fmt(edge)} ({summary}) — not removed{kinds}");
+                Mod.Log.Warn($"LiftLine [section] the game refuses to remove {SkiLog.Ent(edge)} ({summary}) — not removed{kinds}");
                 m_Notice = T("SECTION_REFUSED");
                 m_NoticeTime = UnityEngine.Time.unscaledTime;
                 m_DelPending = Entity.Null;
@@ -387,8 +387,8 @@ namespace SkiResortMod.Systems
             m_SectionsDeleted++;
             m_RopeFrame = int.MinValue / 2;    // the rope cache and the loose ends change with it
             m_LooseFrame = int.MinValue / 2;
-            Say($"LiftLine [section] DELETED {Fmt(edge)} ({(s.Type != null ? s.Type.Id : "?")}, {s.LengthM:F0} m, nodes {Fmt(s.Start)} / " +
-                $"{Fmt(s.End)}) through the vanilla delete definition, {m_Frame - m_DelPendingFrame} frame(s) after the click; picked " +
+            Say($"LiftLine [section] DELETED {SkiLog.Ent(edge)} ({(s.Type != null ? s.Type.Id : "?")}, {s.LengthM:F0} m, nodes {SkiLog.Ent(s.Start)} / " +
+                $"{SkiLog.Ent(s.End)}) through the vanilla delete definition, {m_Frame - m_DelPendingFrame} frame(s) after the click; picked " +
                 (m_HoverBySheet || index < 0 ? "by the vanilla sheet fallback" : $"by the rope, miss {m_HoverRope.MissM:F2} m of {m_HoverRope.TolM:F2} m") +
                 $"; {m_SectionsDeleted} section(s) removed this session");
             return true;
@@ -431,8 +431,8 @@ namespace SkiResortMod.Systems
                 : $"by the rope: miss {m_HoverRope.MissM:F2} m of {m_HoverRope.TolM:F2} m at {m_HoverRope.CamM:F0} m from the camera, rope point " +
                   $"({m_HoverRope.RopePoint.x:F1}, {m_HoverRope.RopePoint.y:F2}, {m_HoverRope.RopePoint.z:F1}) at {m_HoverRope.RopeT:F2} of the rope; " +
                   $"{tested} segment(s) tested of {m_RopePoints.Count - m_Ropes.Count}";
-            Mod.Log.Info($"LiftLine [section] hover {Fmt(s.Edge)} ({(s.Type != null ? s.Type.Id : "?")}, {s.LengthM:F0} m, nodes {Fmt(s.Start)} / " +
-                         $"{Fmt(s.End)}) {how}{(m_SectionLogs == SectionLogLines ? " (further hover lines: every 25th)" : string.Empty)}");
+            Mod.Log.Info($"LiftLine [section] hover {SkiLog.Ent(s.Edge)} ({(s.Type != null ? s.Type.Id : "?")}, {s.LengthM:F0} m, nodes {SkiLog.Ent(s.Start)} / " +
+                         $"{SkiLog.Ent(s.End)}) {how}{(m_SectionLogs == SectionLogLines ? " (further hover lines: every 25th)" : string.Empty)}");
         }
 
         /// <summary>The hovered section's ropes in the pick overlay, in the bulldozer's red, about 3 px wide at any distance.</summary>

@@ -1202,7 +1202,7 @@ namespace SkiResortMod.Systems
                 band++;
                 if (!anyArea || p.Sign != area)
                 {
-                    codes.Append(anyArea ? "; " : "").Append(p.Sign == Entity.Null ? "not linked" : "area " + Ent(p.Sign)).Append(": ");
+                    codes.Append(anyArea ? "; " : "").Append(p.Sign == Entity.Null ? "not linked" : "area " + SkiLog.Ent(p.Sign)).Append(": ");
                     area = p.Sign;
                     anyArea = true;
                 }
@@ -3901,11 +3901,6 @@ namespace SkiResortMod.Systems
             return v > int.MaxValue ? int.MaxValue : v < int.MinValue ? int.MinValue : (int)v;
         }
 
-        private static string Ent(Entity e)
-        {
-            return e == Entity.Null ? "null" : e.Index + ":" + e.Version;
-        }
-
         private static string F(float v, string format)
         {
             return v.ToString(format, CultureInfo.InvariantCulture);
@@ -3940,7 +3935,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_Lifts.Count; i++)
                 {
                     LiftStats l = m_Lifts[i];
-                    sb.Append("    lift '").Append(l.Name).Append("' ").Append(Ent(l.Entity))
+                    sb.Append("    lift '").Append(l.Name).Append("' ").Append(SkiLog.Ent(l.Entity))
                       .Append(" [").Append(string.IsNullOrEmpty(l.Type) ? "untyped" : l.Type).Append(", ").Append(l.Seats)
                       .Append(" seats, ").Append(F(l.SpeedMps, "0.#")).Append(" m/s").Append(l.Mixed ? ", MIXES lift types" : "");
                     // A Shuttle row names the mover's view of it (DUMP time only). l.Entity is the census row id = the base station when the row has
@@ -3963,7 +3958,7 @@ namespace SkiResortMod.Systems
                       .Append(" (capacity ").Append(l.CapacityPerHour >= 0f ? F(l.CapacityPerHour, "F0") + "/h" : "–").Append(')')
                       .Append(", ride ").Append(F(l.RideTimeS, "F0")).Append(" s, runs in reach ").Append(l.RunsServed)
                       .Append(", cost ").Append(l.CostMonth).Append("/month").Append(l.BilledReduced ? " (at 25 %)" : "")
-                      .Append(", sign ").Append(Ent(l.Sign)).Append('\n');
+                      .Append(", sign ").Append(SkiLog.Ent(l.Sign)).Append('\n');
                 }
             }
             catch (Exception e)
@@ -4011,7 +4006,7 @@ namespace SkiResortMod.Systems
                 if (lift.Sign == r.Sign && (lift.State == 0 || lift.State == 1))
                     completeLifts++;
             }
-            sb.Append("    resort ").Append(i + 1).Append(" '").Append(r.Name).Append("' ").Append(notLinked ? "(not linked)" : Ent(r.Sign))
+            sb.Append("    resort ").Append(i + 1).Append(" '").Append(r.Name).Append("' ").Append(notLinked ? "(not linked)" : SkiLog.Ent(r.Sign))
               .Append(": runs ").Append(r.Runs).Append(" (rated ").Append(r.Rated).Append(": ")
               .Append(r.Flat).Append('/').Append(r.Green).Append('/').Append(r.Blue).Append('/').Append(r.Black).Append('/').Append(r.DoubleBlack)
               .Append(", unrateable ").Append(unrateable).Append(", being rated ").Append(Math.Max(0, r.Runs - r.Rated - unrateable))
@@ -4143,7 +4138,7 @@ namespace SkiResortMod.Systems
         /// Log only.</summary>
         private void AppendSignDetail(StringBuilder sb, Entity sign)
         {
-            sb.Append("      sign ").Append(Ent(sign)).Append(": own provider ");
+            sb.Append("      sign ").Append(SkiLog.Ent(sign)).Append(": own provider ");
             bool exists = EntityManager.Exists(sign);
             if (exists && EntityManager.TryGetComponent(sign, out AttractivenessProvider provider))
                 sb.Append(provider.m_Attractiveness).Append(" now");
@@ -4155,7 +4150,7 @@ namespace SkiResortMod.Systems
             if (road == Entity.Null)
                 sb.Append("none");
             else
-                sb.Append(Ent(road)).Append(" '").Append(PrefabNameOf(road)).Append('\'');
+                sb.Append(SkiLog.Ent(road)).Append(" '").Append(PrefabNameOf(road)).Append('\'');
             if (!exists || !EntityManager.HasBuffer<Efficiency>(sign))
             {
                 sb.Append(", efficiency n/a (no Efficiency buffer)\n");
@@ -4204,7 +4199,7 @@ namespace SkiResortMod.Systems
         /// line settles which names the game raises on our sign.</summary>
         private void AppendSignNotifications(StringBuilder sb, Entity sign)
         {
-            sb.Append("      sign ").Append(Ent(sign)).Append(" notifications: ");
+            sb.Append("      sign ").Append(SkiLog.Ent(sign)).Append(" notifications: ");
             if (!EntityManager.Exists(sign))
             {
                 sb.Append("none (sign gone)\n");
@@ -4242,7 +4237,7 @@ namespace SkiResortMod.Systems
                 if (!string.IsNullOrEmpty(p.Name))
                     Key(sb, ref first, "lift='" + p.Name + "'");
                 if (p.Code == (int)HubProblemCode.LodgeNoRoad)
-                    Key(sb, ref first, "lodge=" + Ent(p.Subject)); // the row's subject
+                    Key(sb, ref first, "lodge=" + SkiLog.Ent(p.Subject)); // the row's subject
                 if (p.Count != -1)
                     Key(sb, ref first, "count=" + p.Count.ToString(CultureInfo.InvariantCulture));
                 if (p.Pct != -1)

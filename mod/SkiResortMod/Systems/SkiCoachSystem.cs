@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
             {
                 TurnRow row = m_JobTurns[i];
                 if (++m_Turns <= LoggedTurns)
-                    Mod.Log.Info($"Coach [turn] {Fmt(row.Vehicle)} of depot {Fmt(row.Depot)} now drives to {Fmt(row.Target)}");
+                    Mod.Log.Info($"Coach [turn] {SkiLog.Ent(row.Vehicle)} of depot {SkiLog.Ent(row.Depot)} now drives to {SkiLog.Ent(row.Target)}");
             }
         }
 
@@ -476,7 +476,7 @@ namespace SkiResortMod.Systems
             {
                 if (frame - slot.ProbeFrame < ProbeTimeoutFrames)
                     return;
-                Mod.Log.Warn($"Coach [probe] depot {Fmt(depot)}: no answer after {ProbeTimeoutFrames} frames, trying again");
+                Mod.Log.Warn($"Coach [probe] depot {SkiLog.Ent(depot)}: no answer after {ProbeTimeoutFrames} frames, trying again");
             }
             else if (info.m_Origin != Entity.Null && EntityManager.Exists(slot.From) && EntityManager.Exists(slot.To))
             {
@@ -488,7 +488,7 @@ namespace SkiResortMod.Systems
             {
                 slot.RetryFrame = frame + NoRoadRetryFrames;
                 if (!slot.NoRoadLogged)
-                    Mod.Log.Info($"Coach [no road] depot {Fmt(depot)}: no road from {Fmt(slot.From)} to {Fmt(slot.To)}, no coach; retries every {NoRoadRetryFrames} frames");
+                    Mod.Log.Info($"Coach [no road] depot {SkiLog.Ent(depot)}: no road from {SkiLog.Ent(slot.From)} to {SkiLog.Ent(slot.To)}, no coach; retries every {NoRoadRetryFrames} frames");
                 slot.NoRoadLogged = true;
             }
             EntityManager.DestroyEntity(slot.Probe);
@@ -513,7 +513,7 @@ namespace SkiResortMod.Systems
             PathUtils.CopyPath(EntityManager.GetBuffer<PathElement>(probe), default(PathOwner), 0, path);
             commands.SetComponent(bus, new PathOwner(0, PathFlags.Updated));
             m_Spawns++;
-            Mod.Log.Info($"Coach [spawn] depot {Fmt(depot)}: {Fmt(from)} -> {Fmt(to)}, {info.m_Distance:F0} m, {info.m_Duration:F0} s by the pathfinder; " +
+            Mod.Log.Info($"Coach [spawn] depot {SkiLog.Ent(depot)}: {SkiLog.Ent(from)} -> {SkiLog.Ent(to)}, {info.m_Distance:F0} m, {info.m_Duration:F0} s by the pathfinder; " +
                          $"end {EndText(depot)}; spawn {m_Spawns}, {m_Turns} turnaround(s) since the load");
         }
 
@@ -543,7 +543,7 @@ namespace SkiResortMod.Systems
                 bool changed = !known.Valid || known.Kind != next.Kind || known.Edge != next.Edge || known.Hill != hill || known.Fallback != fallback;
                 m_EndOf[depot.Depot] = known = next;
                 if (changed)
-                    Mod.Log.Info($"Coach [end] depot {Fmt(depot.Depot)}: {EndText(depot.Depot)}");
+                    Mod.Log.Info($"Coach [end] depot {SkiLog.Ent(depot.Depot)}: {EndText(depot.Depot)}");
             }
             switch (known.Kind)
             {
@@ -562,11 +562,11 @@ namespace SkiResortMod.Systems
             string far = float.IsInfinity(end.DistanceM) ? "none" : $"{end.DistanceM:F0} m";
             switch (end.Kind)
             {
-                case SkiBusRules.CoachEndKind.HillLodge: return $"lodge {Fmt(end.Hill)} (the hill lodge, it has a road)";
-                case SkiBusRules.CoachEndKind.RoadNearHill: return $"road {Fmt(end.Edge)} near lodge {Fmt(end.Hill)}, {end.DistanceM:F0} m from it (the hill lodge has no road)";
+                case SkiBusRules.CoachEndKind.HillLodge: return $"lodge {SkiLog.Ent(end.Hill)} (the hill lodge, it has a road)";
+                case SkiBusRules.CoachEndKind.RoadNearHill: return $"road {SkiLog.Ent(end.Edge)} near lodge {SkiLog.Ent(end.Hill)}, {end.DistanceM:F0} m from it (the hill lodge has no road)";
                 case SkiBusRules.CoachEndKind.OtherLodge:
-                    return end.Hill == Entity.Null ? $"lodge {Fmt(end.Fallback)} (no hill lodge known)"
-                        : $"lodge {Fmt(end.Fallback)} (the hill lodge {Fmt(end.Hill)} has no road and the nearest drivable road is {far} from it, " +
+                    return end.Hill == Entity.Null ? $"lodge {SkiLog.Ent(end.Fallback)} (no hill lodge known)"
+                        : $"lodge {SkiLog.Ent(end.Fallback)} (the hill lodge {SkiLog.Ent(end.Hill)} has no road and the nearest drivable road is {far} from it, " +
                           $"over {SkiBusRules.CoachRoadRadiusM:F0} m: the nearest billed lodge with a road)";
                 default: return $"none (no road within {SkiBusRules.CoachRoadRadiusM:F0} m of the hill lodge, no billed lodge with a road)";
             }
@@ -677,6 +677,5 @@ namespace SkiResortMod.Systems
 
         private bool Alive(Entity entity) => EntityManager.Exists(entity) && !EntityManager.HasComponent<Deleted>(entity);
 
-        private static string Fmt(Entity entity) => $"{entity.Index}:{entity.Version}";
     }
 }

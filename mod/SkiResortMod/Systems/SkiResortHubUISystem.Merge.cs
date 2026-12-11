@@ -245,14 +245,14 @@ namespace SkiResortMod.Systems
         private void ApplyMerge(Entity building, int tier, string source)
         {
             SkiMergeSystem.Outcome outcome = MergeSystem.Merge(building, tier);
-            LastTriggerText = $"mergeBuilding {Ent(building)} tier {tier}: {outcome}{SourceSuffix(source)}";
+            LastTriggerText = $"mergeBuilding {SkiLog.Ent(building)} tier {tier}: {outcome}{SourceSuffix(source)}";
             m_MergeCardTicks = 0;   // refresh the card on the next frame
         }
 
         private void ApplyUnmerge(Entity building, string source)
         {
             SkiMergeSystem.Outcome outcome = MergeSystem.Unmerge(building);
-            LastTriggerText = $"unmergeBuilding {Ent(building)}: {outcome}{SourceSuffix(source)}";
+            LastTriggerText = $"unmergeBuilding {SkiLog.Ent(building)}: {outcome}{SourceSuffix(source)}";
             m_MergeCardTicks = 0;
         }
 

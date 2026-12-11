@@ -206,7 +206,7 @@ namespace SkiResortMod.Systems
             if (!quiet && !m_LunchFirstLogged && q.Lunch == LunchHill && r.Spends > 0)
             {
                 m_LunchFirstLogged = true;
-                Mod.Log.Info($"Tickets [lunch spend] first: ski area {Fmt(sign)}: a guest paid {q.SpendPerPerson} for lunch at a lodge on the hill " +
+                Mod.Log.Info($"Tickets [lunch spend] first: ski area {SkiLog.Ent(sign)}: a guest paid {q.SpendPerPerson} for lunch at a lodge on the hill " +
                              $"({SkiMoneyRules.LunchSpendPercent} % of the lodge spend at that lodge's tier; the rest was paid at the arrival lodge)");
             }
         }

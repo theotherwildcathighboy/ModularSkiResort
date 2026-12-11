@@ -227,7 +227,7 @@ namespace SkiResortMod.Systems
                 {
                     if (!m_ByLodge.TryGetValue(m_Order[i], out LodgeParking p))
                         continue;
-                    sb.Append("    lodge ").Append(Fmt(p.Lodge)).Append(" of ski area ").Append(Fmt(p.Sign)).Append(": ");
+                    sb.Append("    lodge ").Append(SkiLog.Ent(p.Lodge)).Append(" of ski area ").Append(SkiLog.Ent(p.Sign)).Append(": ");
                     if (!p.Done)
                     {
                         sb.Append("no census (no position)\n");
@@ -812,7 +812,7 @@ namespace SkiResortMod.Systems
         /// slot 0 = the lodge's car spaces).</summary>
         private void CensusLine(LodgeParking p)
         {
-            string body = "lodge " + Fmt(p.Lodge) + " of ski area " + Fmt(p.Sign) + NameSuffix(p.Sign) + ": ";
+            string body = "lodge " + SkiLog.Ent(p.Lodge) + " of ski area " + SkiLog.Ent(p.Sign) + NameSuffix(p.Sign) + ": ";
             if (!p.Done)
             {
                 body += "no census (no position)";
@@ -880,8 +880,6 @@ namespace SkiResortMod.Systems
                 return "";
             return " '" + name + "'";
         }
-
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
 
         private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
 

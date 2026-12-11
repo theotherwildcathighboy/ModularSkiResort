@@ -2042,9 +2042,9 @@ CapLine(); // right after the ARMED line, once per Game load
                 sent += m.Sent;
                 arrived += m.Arrived;
                 failed += m.Gone + m.Retargeted + m.Expired;
-                Mod.Log.Info($"SkiDays [day] {month} ski area {Fmt(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m, m_TripKnobs)}");
+                Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m, m_TripKnobs)}");
                 string[] parts = MeasureParts(mem, m, mem.MThis, mem.HThis, mem.CThis, m_LeisureInterval, m_TripKnobs);
-                string head = $"SkiDays [day] {month} ski area {Fmt(pair.Key)}{NameSuffix(pair.Key)} (measure";
+                string head = $"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)} (measure";
                 if (parts == null)
                 {
                     Mod.Log.Info(head + "): nothing measured");
@@ -2999,7 +2999,7 @@ CapLine(); // right after the ARMED line, once per Game load
                     }
                     else if (mem.NearPrinted)
                     {
-                        Mod.Log.Info($"SkiDays [near] ski area {Fmt(aj.Sign)}{NameSuffix(aj.Sign)}: no ski-day guest on site or followed in the hour to " +
+                        Mod.Log.Info($"SkiDays [near] ski area {SkiLog.Ent(aj.Sign)}{NameSuffix(aj.Sign)}: no ski-day guest on site or followed in the hour to " +
                                      $"{label}; hourly walker lines pause until there is one (the Dump still shows the last scan)");
                         mem.NearPrinted = false;
                     }
@@ -3016,14 +3016,14 @@ CapLine(); // right after the ARMED line, once per Game load
         private string NearHourLine(in AreaJob aj, string label)
         {
             var sb = new StringBuilder(320);
-            sb.Append("SkiDays [near] hour to ").Append(label).Append(", ski area ").Append(Fmt(aj.Sign)).Append(NameSuffix(aj.Sign)).Append(" (")
+            sb.Append("SkiDays [near] hour to ").Append(label).Append(", ski area ").Append(SkiLog.Ent(aj.Sign)).Append(NameSuffix(aj.Sign)).Append(" (")
               .Append(m_NearHourScans).Append(Invariant($" scans of walkers within {SkiDayTiming.NearLodgeM:F0} m of each lodge): "));
             int end = Math.Min(aj.LodgeStart + aj.LodgeCount, m_Lodges.Length);
             bool first = true;
             for (int li = Math.Max(0, aj.LodgeStart); li < end; li++)
             {
                 Entity lodge = m_Lodges[li].Lodge;
-                sb.Append(first ? "" : " | ").Append("lodge ").Append(Fmt(lodge));
+                sb.Append(first ? "" : " | ").Append("lodge ").Append(SkiLog.Ent(lodge));
                 first = false;
                 if (!m_NearHour.TryGetValue(lodge, out NearHour h) || h.Scans == 0)
                 {
@@ -3218,7 +3218,7 @@ CapLine(); // right after the ARMED line, once per Game load
                     snowSum += m_YearSnowHours[i];
                 }
                 string sampled = refilled ? Invariant($"sampled in {m_YearSampleMs:F2} ms") : "year sampled earlier";
-                Mod.Log.Info(Invariant($"SkiDays [powder] year {year} ski area {Fmt(sign)}") + NameSuffix(sign) +
+                Mod.Log.Info(Invariant($"SkiDays [powder] year {year} ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                              Invariant($" (top {top:F0} m, {mem.PowderYearWhen}; {sampled}): the weather repeats every game year; ") +
                              Invariant($"\"Powder day\" hours per month (of {hours / 12}): ") + MonthList(m_YearMarks) + "; snow-hours per month: " +
                              MonthList(m_YearSnowHours) + Invariant($"; year {markSum} \"Powder day\" hours, {snowSum} snow-hours"));
@@ -3339,7 +3339,7 @@ CapLine(); // right after the ARMED line, once per Game load
             mem.RushLogged = true;
             double n = mem.RushDecisions, p0 = mem.RushBaseSum / n, p = mem.RushChanceSum / n;
             double extra = SkiDayRules.RushExtraClaims(mem.RushClaims, mem.RushChanceSum, mem.RushBaseSum);
-            Mod.Log.Info(Invariant($"SkiDays [rush] ski area {Fmt(sign)}") + NameSuffix(sign) +
+            Mod.Log.Info(Invariant($"SkiDays [rush] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                          Invariant($": {mem.RushDecisions} ski-day decisions in the rush hours (05:00-10:00), {mem.RushClaims} claims; mean chance ") +
                          Invariant($"{p0:P1} without the rush, {p:P1} with it (x{(p0 > 0.0 ? p / p0 : 0.0):F2}); about {extra:F0} of the claims came from ") +
                          Invariant($"the rush (powder at the mark this morning {rushPowder:F2} at the last pass)"));
@@ -4253,7 +4253,7 @@ CapLine(); // right after the ARMED line, once per Game load
                 Entity sign = m_DumpSigns[i];
                 if (!m_State.TryGetValue(sign, out AreaMemory mem) || !mem.HasPass)
                     continue;
-                areas.Append(areas.Length > 0 ? ", " : "").Append(Fmt(sign)).Append(' ').Append((SkiDayRules.AreaState)mem.State);
+                areas.Append(areas.Length > 0 ? ", " : "").Append(SkiLog.Ent(sign)).Append(' ').Append((SkiDayRules.AreaState)mem.State);
             }
             Mod.Log.Info(Invariant($"SkiDays [cost] main thread per pass: mean {m_CostSumMs / m_CostPasses:F3} ms, max {m_CostMaxMs:F3} ms over {m_CostPasses} ") +
                          "passes with work" + (m_CostPasses < Tuning.CostPasses ? Invariant($" (fewer than {Tuning.CostPasses})") : "") +
@@ -4289,14 +4289,14 @@ CapLine(); // right after the ARMED line, once per Game load
             if (co.HasFirst != 0 && !mem.FirstClaimLogged)
             {
                 mem.FirstClaimLogged = true;
-                Mod.Log.Info(Invariant($"SkiDays [first] ski area {Fmt(sign)}") + NameSuffix(sign) +
-                             Invariant($": first ski day this load — {KindText(co.FirstKind)} by {ClassText(co.FirstClass)} to lodge {Fmt(co.FirstLodge)}, ") +
+                Mod.Log.Info(Invariant($"SkiDays [first] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
+                             Invariant($": first ski day this load — {KindText(co.FirstKind)} by {ClassText(co.FirstClass)} to lodge {SkiLog.Ent(co.FirstLodge)}, ") +
                              Invariant($"{co.FirstDistM / 1000.0:F1} km, chance {co.FirstChance:F3}"));
             }
             if (ro.HasFirst != 0 && !mem.FirstArrivalLogged)
             {
                 mem.FirstArrivalLogged = true;
-                Mod.Log.Info(Invariant($"SkiDays [first] ski area {Fmt(sign)}") + NameSuffix(sign) +
+                Mod.Log.Info(Invariant($"SkiDays [first] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                              Invariant($": first arrival this load — {KindText(ro.FirstKind)} by {ClassText(ro.FirstClass)} after {ro.FirstHours:F1} game hours"));
             }
         }
@@ -4313,10 +4313,10 @@ CapLine(); // right after the ARMED line, once per Game load
             double conf = SkiDayRules.Confidence(SkiDayRules.TravelClass.Car, car);
             int window = (int)Math.Round(1.0 / (1.0 - SkiDayRules.TrackKeep));
             Offer(m_ReachLog, "reach",
-                  Invariant($"SkiDays [reach] ski area {Fmt(sign)}") + NameSuffix(sign) +
+                  Invariant($"SkiDays [reach] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                   Invariant($": recent car ski days arrived {pct:F0} % (weighted over about the last {window}; {car.Resolved} resolved this load; ") +
                   Invariant($"confidence {conf:F2}, on below {SkiDayRules.CannotReachBelow:F2}, off from {SkiDayRules.CannotReachClearAt:F2}; most failures: lodge ") +
-                  (reachLodge == Entity.Null ? "-" : Fmt(reachLodge)) + ") — hub row \"" + ReachRowText() + "\" (SkiDaysCannotReach) " + (on ? "on" : "off") +
+                  (reachLodge == Entity.Null ? "-" : SkiLog.Ent(reachLodge)) + ") — hub row \"" + ReachRowText() + "\" (SkiDaysCannotReach) " + (on ? "on" : "off") +
                   Invariant($"; failed causes (faded) no route {car.CauseNoRoute:F1}, stuck {car.CauseStuck:F1}, never left {car.CauseNeverLeft:F1}, ") +
                   Invariant($"out of time {car.CauseOutOfTime:F1} of {car.Failed:F1}: tip {SkiDayRules.DominantCause(car)}"));
         }
@@ -4366,7 +4366,7 @@ CapLine(); // right after the ARMED line, once per Game load
                     text = "open for ski days";
                     break;
             }
-            Offer(m_AreaLog, "area", $"SkiDays [area] ski area {Fmt(sign)}{NameSuffix(sign)}: {text}");
+            Offer(m_AreaLog, "area", $"SkiDays [area] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {text}");
         }
 
         /// <summary>One line per closure edge per area (ClosingEdgeOf: 1 no counted run, 2 the night run closed), with that pass's pulls
@@ -4379,7 +4379,7 @@ CapLine(); // right after the ARMED line, once per Game load
         private void ClosingLine(Entity sign, byte edge, in ResolveOut ro, int minute, uint nowFrame)
         {
             string why = edge == 2 ? "the night run closed" : "no counted run";
-            string head = $"SkiDays [closing] ski area {Fmt(sign)}{NameSuffix(sign)}: the hill closed early ({why}); ";
+            string head = $"SkiDays [closing] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: the hill closed early ({why}); ";
             string tail = "later arrivals today are pulled in when they arrive" + (m_HourStep != 0 && m_HourStep != 1 ? "; the clock jumped this pass" : "");
             string body = ro.Pulled > 0
                 ? Invariant($"{ro.Pulled} guest(s) on site now leave by {ClockText(SkiDayTiming.ClockMinuteAfter(minute, nowFrame, ro.PulledTo))} (deadline pulled ") +
@@ -4421,7 +4421,7 @@ CapLine(); // right after the ARMED line, once per Game load
                 if (dl.IsDepot)
                 {
                     depots++;
-                    depotText.Append(' ').Append(Fmt(dl.Lodge));
+                    depotText.Append(' ').Append(SkiLog.Ent(dl.Lodge));
                     continue;
                 }
                 StringBuilder into = dl.NoRoadNeeded ? mountainText : sb;
@@ -4429,11 +4429,11 @@ CapLine(); // right after the ARMED line, once per Game load
                     mountain++;
                 else
                     targets++;
-                into.Append(' ').Append(Fmt(dl.Lodge));
+                into.Append(' ').Append(SkiLog.Ent(dl.Lodge));
                 if (dl.LodgeIndex > 0)
                     into.Append(' ').Append(TierOf(dl.LodgeIndex));
             }
-            string text = $"SkiDays [lodges] ski area {Fmt(sign)}{NameSuffix(sign)}: {targets} ski-day lodge(s){sb}" +
+            string text = $"SkiDays [lodges] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {targets} ski-day lodge(s){sb}" +
                           (mountain > 0 ? $"; {mountain} mountain or off-road lodge(s) holding skiers, not a ski-day target:{mountainText}" : "") +
                           (depots > 0 ? $"; {depots} bus depot(s) in town, a ski-day target, holding no skiers:{depotText}" : "") +
                           $"; not used: {end - start - targets - mountain - depots}";
@@ -4442,7 +4442,7 @@ CapLine(); // right after the ARMED line, once per Game load
             {
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.None)
                     continue;
-                sb.Append(dl.IsDepot ? "; bus depot " : "; lodge ").Append(Fmt(dl.Lodge)).Append(' ').Append((SkiDayRules.LodgeReject)dl.Reject);
+                sb.Append(dl.IsDepot ? "; bus depot " : "; lodge ").Append(SkiLog.Ent(dl.Lodge)).Append(' ').Append((SkiDayRules.LodgeReject)dl.Reject);
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.NoLeisureTag) // counted in capacity, never claimed
                     sb.Append(" (leisure tag removed, e.g. a Tourism Overhaul gate; still counted in capacity if nothing else fails)");
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.NotSlopeside)
@@ -4580,7 +4580,7 @@ CapLine(); // right after the ARMED line, once per Game load
                 SkiDayRules.ClassTrack tw = mem.Tracks[(int)SkiDayRules.TravelClass.Walk];
                 SkiDayRules.ClassTrack tc = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 SkiDayRules.ClassTrack tn = mem.Tracks[(int)SkiDayRules.TravelClass.NoCarFar];
-                sb.Append("    ski area ").Append(Fmt(sign)).Append(NameSuffix(sign)).Append(": state ").Append((SkiDayRules.AreaState)mem.State)
+                sb.Append("    ski area ").Append(SkiLog.Ent(sign)).Append(NameSuffix(sign)).Append(": state ").Append((SkiDayRules.AreaState)mem.State)
                   .Append(", A ").Append(mem.Attraction).Append(", open share ").Append(mem.OpenShare.ToString("F2", ic))
                   .Append(", powder ").Append(double.IsNaN(mem.Powder) ? "-" : mem.Powder.ToString("F2", ic))
                   .Append(" (").Append(mem.SnowHours >= 0 ? mem.SnowHours.ToString(ic) : "-").Append(" h, top ")
@@ -4647,7 +4647,7 @@ CapLine(); // right after the ARMED line, once per Game load
                     if (dl.Area != a)
                         continue;
                     m_CarFailsByLodge.TryGetValue(dl.Lodge, out int fails);
-                    sb.Append(dl.IsDepot ? "      bus depot " : "      lodge ").Append(Fmt(dl.Lodge)).Append(": ").Append((SkiDayRules.LodgeReject)dl.Reject)
+                    sb.Append(dl.IsDepot ? "      bus depot " : "      lodge ").Append(SkiLog.Ent(dl.Lodge)).Append(": ").Append((SkiDayRules.LodgeReject)dl.Reject)
                       .Append(dl.Reject == (byte)SkiDayRules.LodgeReject.NoLeisureTag ? " (gated by Tourism Overhaul? leisure tag removed)" : "")
                       .Append(", ").Append(dl.IsDepot ? "no tier" : TierOf(dl.LodgeIndex)).Append(' ').Append(dl.Capacity).Append(" a day")
                       .Append(dl.NoRoadNeeded ? ", mountain or off-road (not a ski-day target)" : "")
@@ -4734,7 +4734,7 @@ CapLine(); // right after the ARMED line, once per Game load
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             var sb = new StringBuilder(320);
-            sb.Append(Fmt(r.Citizen)).Append(' ').Append(KindText(r.Kind)).Append(" by ").Append(ClassText(r.Class)).Append(' ')
+            sb.Append(SkiLog.Ent(r.Citizen)).Append(' ').Append(KindText(r.Kind)).Append(" by ").Append(ClassText(r.Class)).Append(' ')
               .Append((r.DistanceM / 1000.0).ToString("F1", ic)).Append(" km, claimed ").Append(ClockText(r.ClaimMinute))
               .Append(" (deadline ").Append(ClockText(SkiDayTiming.ClockMinuteAfter(r.ClaimMinute, r.ClaimFrame, r.Deadline)))
               .Append((r.Flags & SkiDayTiming.FlagDeadlineIsClosing) != 0 ? ", lifts closing" : ", own deadline")
@@ -4802,7 +4802,7 @@ CapLine(); // right after the ARMED line, once per Game load
                       .Append(Word(s_PlaceWords, r.Place)).Append("; why ").Append(Word(s_WhyWords, r.GoneWhy)).Append(')');
                     break;
             }
-            sb.Append("; ski area ").Append(Fmt(r.Sign));
+            sb.Append("; ski area ").Append(SkiLog.Ent(r.Sign));
             return sb.ToString();
         }
 
@@ -5037,7 +5037,6 @@ CapLine(); // right after the ARMED line, once per Game load
         }
 
         private static EntityRef Ref(Entity e) => new EntityRef(e.Index, e.Version);
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
 
 
         /// <summary>Per-sign state that outlives a snapshot rebuild (named AreaMemory so that AreaState

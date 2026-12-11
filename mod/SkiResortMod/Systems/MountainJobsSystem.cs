@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
                     EntityManager.SetComponentData(sign, wp);
                 }
                 m_Writes++;
-                Mod.Log.Info($"MountainJobs [sign] Welcome Sign {Id(sign)} workplaces {current} -> {target} ({BreakdownOf(sign)}" +
+                Mod.Log.Info($"MountainJobs [sign] Welcome Sign {SkiLog.Ent(sign)} workplaces {current} -> {target} ({BreakdownOf(sign)}" +
                              (has ? string.Empty : "; WorkProvider + Employee added, as ServiceUpgradeSystem does for an upgrade") +
                              (grace ? $"; vanilla grace {graceValue}" : string.Empty) +
                              (target == 0 ? "; staff over the target are laid off by the game's tick" : "; staff ride up") + ")");
@@ -294,7 +294,7 @@ namespace SkiResortMod.Systems
                 int j = SeasonalSignJobsOf(m_Buildings[i], m_Signs[i], out string name);
                 if (j <= 0)
                     continue;
-                names.Add(name + " " + Id(m_Buildings[i]));
+                names.Add(name + " " + SkiLog.Ent(m_Buildings[i]));
                 jobs.Add(j);
             }
             return MountainJobsRules.Breakdown(names, jobs);
@@ -321,7 +321,7 @@ namespace SkiResortMod.Systems
                 m_Targets.TryGetValue(LiftCensusSystem.Ref(sign), out int target);
                 bool has = EntityManager.TryGetComponent(sign, out WorkProvider wp);
                 int staff = EntityManager.HasBuffer<Employee>(sign) ? EntityManager.GetBuffer<Employee>(sign, isReadOnly: true).Length : 0;
-                sb.Append(" sign ").Append(Id(sign)).Append(": max workers ").Append(has ? wp.m_MaxWorkers.ToString(CultureInfo.InvariantCulture) : "none")
+                sb.Append(" sign ").Append(SkiLog.Ent(sign)).Append(": max workers ").Append(has ? wp.m_MaxWorkers.ToString(CultureInfo.InvariantCulture) : "none")
                   .Append(", target ").Append(target).Append(", staff ").Append(staff)
                   .Append(", efficiency cooldown ").Append(has ? wp.m_EfficiencyCooldown : 0)
                   .Append(" (").Append(BreakdownOf(sign)).Append(");");
@@ -332,12 +332,11 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(lodge))
                     continue;
                 bool has = EntityManager.TryGetComponent(lodge, out WorkProvider wp);
-                sb.Append(" carrier lodge ").Append(Id(lodge)).Append(": carries ").Append(kv.Value).Append(" (").Append(BreakdownOf(lodge))
+                sb.Append(" carrier lodge ").Append(SkiLog.Ent(lodge)).Append(": carries ").Append(kv.Value).Append(" (").Append(BreakdownOf(lodge))
                   .Append("), max workers ").Append(has ? wp.m_MaxWorkers.ToString(CultureInfo.InvariantCulture) : "none").Append(';');
             }
             sb.Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

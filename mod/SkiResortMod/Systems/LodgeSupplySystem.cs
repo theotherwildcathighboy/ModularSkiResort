@@ -201,7 +201,7 @@ namespace SkiResortMod.Systems
                 if (changed)
                 {
                     m_Switches++;
-                    Mod.Log.Info($"LodgeSupply [switch] {NameOf(lodge)} {Id(lodge)}: {(w.Known ? Word(w.Mode) : "first seen")} -> {Word(mode)}" +
+                    Mod.Log.Info($"LodgeSupply [switch] {NameOf(lodge)} {SkiLog.Ent(lodge)}: {(w.Known ? Word(w.Mode) : "first seen")} -> {Word(mode)}" +
                                  $" ({did ?? "nothing to change"}; {m_Attractiveness.SupplyDumpOf(lodge)})");
                 }
                 w.Known = true;
@@ -309,7 +309,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(lodge))
                     continue;
                 m_State.TryGetValue(lodge, out Watched w);
-                sb.Append(' ').Append(NameOf(lodge)).Append(' ').Append(Id(lodge)).Append(": ").Append(w.Known ? Word(w.Mode) : "not seen")
+                sb.Append(' ').Append(NameOf(lodge)).Append(' ').Append(SkiLog.Ent(lodge)).Append(": ").Append(w.Known ? Word(w.Mode) : "not seen")
                   .Append(", consumers ")
                   .Append(EntityManager.HasComponent<ElectricityConsumer>(lodge) ? "E" : "-")
                   .Append(EntityManager.HasComponent<WaterConsumer>(lodge) ? "W" : "-")
@@ -322,6 +322,5 @@ namespace SkiResortMod.Systems
             sb.Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

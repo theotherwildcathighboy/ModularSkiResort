@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
                 m_Cleared++;
             }
             if (action != LineIconAction.None && (!m_LastNeed.TryGetValue(owner, out bool last) || last != need))
-                Line($"LiftIcon [{LiftLineIconRule.Describe(action)}] {what} {Id(owner)}: {facts} — " +
+                Line($"LiftIcon [{LiftLineIconRule.Describe(action)}] {what} {SkiLog.Ent(owner)}: {facts} — " +
                      (need ? "needs a lift line" : "has its lift line"));
             m_LastNeed[owner] = need;
         }
@@ -385,6 +385,5 @@ namespace SkiResortMod.Systems
               .Append("; owners judged ").Append(m_LastNeed.Count).Append(", needing a line ").Append(needing).Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

@@ -172,7 +172,7 @@ namespace SkiResortMod.Systems
                 else
                     EntityManager.AddComponentData(trail, new SkiTrailNumber(sign, write.Number));
                 m_Assigned++;
-                Mod.Log.Info($"TrailNumber [assign] {Id(trail)}: number {write.Number} in the area of Welcome Sign {Id(sign)} (" +
+                Mod.Log.Info($"TrailNumber [assign] {SkiLog.Ent(trail)}: number {write.Number} in the area of Welcome Sign {SkiLog.Ent(sign)} (" +
                              (!has ? "had none" : old.m_Sign != sign ? $"had {old.m_Number} in another area" : $"had {old.m_Number}, held by an older trail") + ")");
             }
 
@@ -211,10 +211,9 @@ namespace SkiResortMod.Systems
             if (m_Shown.Count == 0)
                 sb.Append(" no numbered trail");
             foreach (KeyValuePair<Entity, int> kv in m_Shown)
-                sb.Append(' ').Append(Id(kv.Key)).Append(" = ").Append(kv.Value).Append(';');
+                sb.Append(' ').Append(SkiLog.Ent(kv.Key)).Append(" = ").Append(kv.Value).Append(';');
             sb.Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

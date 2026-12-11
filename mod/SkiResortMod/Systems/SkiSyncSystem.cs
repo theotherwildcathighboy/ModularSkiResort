@@ -487,7 +487,7 @@ namespace SkiResortMod.Systems
                 SkiRulesStampSystem.StampCurrent(EntityManager, e, SkiRulesLevel.FlagKept);
             m_Items.RemoveAt(i);
             m_Revision++;
-            Mod.Log.Info($"Sync [keep]: {Ent(e)} {Name(e)} kept as is (stamped rules level {SkiRulesLevel.Current}, Kept)");
+            Mod.Log.Info($"Sync [keep]: {SkiLog.Ent(e)} {Name(e)} kept as is (stamped rules level {SkiRulesLevel.Current}, Kept)");
             return true;
         }
 
@@ -596,7 +596,7 @@ namespace SkiResortMod.Systems
                     SkiRulesStampSystem.StampCurrent(EntityManager, it.Entity, 0);
                     m_Items.RemoveAt(i);
                 }
-                Mod.Log.Info($"Sync [done]: {Ent(it.Entity)} {Name(it.Entity)} step {level} done, now at rules level " +
+                Mod.Log.Info($"Sync [done]: {SkiLog.Ent(it.Entity)} {Name(it.Entity)} step {level} done, now at rules level " +
                              $"{(next == SyncVerdict.HandEdited ? level : SkiRulesLevel.Current)} (parts beyond the prefab's rows: {extra})" +
                              (next == SyncVerdict.HandEdited ? $"; step {step} skips it (edited by hand)" : string.Empty));
             }
@@ -609,7 +609,7 @@ namespace SkiResortMod.Systems
             m_Items[i] = it;
             m_RunFailed++;
             m_Revision++;
-            Mod.Log.Warn($"Sync [failed]: {Ent(it.Entity)} {Name(it.Entity)} — {why}. It keeps its rules level; no retry until the next load " +
+            Mod.Log.Warn($"Sync [failed]: {SkiLog.Ent(it.Entity)} {Name(it.Entity)} — {why}. It keeps its rules level; no retry until the next load " +
                          "(Sync again tries once more)");
         }
 
@@ -686,8 +686,6 @@ namespace SkiResortMod.Systems
             EntityManager.TryGetComponent(e, out PrefabRef pr) ? m_PrefabSystem.GetPrefabName(pr.m_Prefab) : "?";
 
         private string Name(Entity e) => PrefabName(e);
-
-        private static string Ent(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>World position of an object for the card's markers (Transform for buildings). False when it has none.</summary>
         internal bool TryGetPosition(Entity e, out float3 position)

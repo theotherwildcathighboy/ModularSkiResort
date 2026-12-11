@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
                 if (baseDestroyed || topDestroyed)
                 {
                     if (m_DestroyedWarned.Add(baseStation))
-                        Mod.Log.Info($"LiftCensus [power] base station {Fmt(baseStation)}: {(baseDestroyed ? "the base" : "the top")} station is " +
+                        Mod.Log.Info($"LiftCensus [power] base station {SkiLog.Ent(baseStation)}: {(baseDestroyed ? "the base" : "the top")} station is " +
                                      "destroyed: the lift reads no power (it stops; riders in line take the Close lift reroute)");
                     return DestroyedRules.LiftPowerOf(LiftPower.Unknown, baseDestroyed, topDestroyed);
                 }
@@ -362,7 +362,7 @@ namespace SkiResortMod.Systems
             if (!EntityManager.TryGetComponent(baseStation, out Game.Buildings.ElectricityConsumer consumer))
             {
                 if (m_NoConsumerWarned.Add(baseStation))
-                    Mod.Log.Info($"LiftCensus [power] base station {Fmt(baseStation)} has no ElectricityConsumer — its lift " +
+                    Mod.Log.Info($"LiftCensus [power] base station {SkiLog.Ent(baseStation)} has no ElectricityConsumer — its lift " +
                                  "is treated as powered");
                 return LiftPower.Unknown;
             }
@@ -531,7 +531,7 @@ namespace SkiResortMod.Systems
             }
             return TryGetRowOfStation(baseStation, out LiftCensus.Row row)
                 ? Describe(row)
-                : $"lift (base {Fmt(baseStation)})";
+                : $"lift (base {SkiLog.Ent(baseStation)})";
         }
 
         /// <summary>The row whose Id and Top are exactly these (the hub's (entity, top) pair).</summary>
@@ -1496,7 +1496,7 @@ namespace SkiResortMod.Systems
                 if (lines++ >= RemovedLinesPerBuild) { suppressed += kv.Value; continue; }
                 string name = row >= 0 ? Describe(m_Census.Rows[row]) : "an unknown lift";
                 LastEvent = "removed by another tool: chairs at update " + m_Frame;
-                Mod.Log.Info($"Lift [removed by another tool]: {kv.Value} chair(s) of section {Fmt(kv.Key)} on {name} — " +
+                Mod.Log.Info($"Lift [removed by another tool]: {kv.Value} chair(s) of section {SkiLog.Ent(kv.Key)} on {name} — " +
                              "an honest gap until that section is next edited");
             }
             for (int i = 0; i < m_RemovedTowers.Count; i++)
@@ -1508,7 +1508,7 @@ namespace SkiResortMod.Systems
                 if (lines++ >= RemovedLinesPerBuild) { suppressed++; continue; }
                 string name = row >= 0 ? Describe(m_Census.Rows[row]) : "an unknown lift";
                 LastEvent = "removed by another tool: tower at update " + m_Frame;
-                Mod.Log.Info($"Lift [removed by another tool]: 1 tower at node {Fmt(node)} on {name} — " +
+                Mod.Log.Info($"Lift [removed by another tool]: 1 tower at node {SkiLog.Ent(node)} on {name} — " +
                              "redraw a section next to it to restore it");
             }
             for (int i = 0; i < m_RemovedLanes.Count; i++)
@@ -1520,7 +1520,7 @@ namespace SkiResortMod.Systems
                 if (lines++ >= RemovedLinesPerBuild) { suppressed++; continue; }
                 string name = row >= 0 ? Describe(m_Census.Rows[row]) : "an unknown lift";
                 LastEvent = "removed by another tool: cable at update " + m_Frame;
-                Mod.Log.Info($"Lift [removed by another tool]: the cable of section {Fmt(edge)} on {name} — redraw that section");
+                Mod.Log.Info($"Lift [removed by another tool]: the cable of section {SkiLog.Ent(edge)} on {name} — redraw that section");
             }
             if (suppressed > 0)
                 Mod.Log.Info($"Lift [removed by another tool]: … and {suppressed} more element(s) in the same frame " +
@@ -1549,7 +1549,7 @@ namespace SkiResortMod.Systems
                     {
                         LiftCensus.Row row = rows[ev.Row];
                         UnparkRow(ev.Row);
-                        LastEvent = "line closed " + Fmt(row.Id) + " at update " + m_Frame;
+                        LastEvent = "line closed " + SkiLog.Ent(row.Id) + " at update " + m_Frame;
                         Mod.Log.Info($"Lift [line closed]: {Describe(row)} complete{(ev.Count > 0 ? " again" : string.Empty)} — " +
                                      $"{row.LengthM:F0} m, rise {row.RiseM:F0} m, {row.Sections} section(s), {row.Chairs} chair(s)");
                         break;
@@ -1557,10 +1557,10 @@ namespace SkiResortMod.Systems
                     case LiftCensus.EventKind.NewLine:
                     {
                         LiftCensus.Row row = rows[ev.Row];
-                        LastEvent = "new line " + Fmt(row.Id) + " at update " + m_Frame;
-                        string where = !row.Base.IsNull ? $"from base station {Fmt(row.Base)} — not at a top station yet"
-                            : !row.Top.IsNull ? $"from top station {Fmt(row.Top)} — not at a base station yet"
-                            : $"first section {Fmt(row.Id)} — not connected to a station yet";
+                        LastEvent = "new line " + SkiLog.Ent(row.Id) + " at update " + m_Frame;
+                        string where = !row.Base.IsNull ? $"from base station {SkiLog.Ent(row.Base)} — not at a top station yet"
+                            : !row.Top.IsNull ? $"from top station {SkiLog.Ent(row.Top)} — not at a base station yet"
+                            : $"first section {SkiLog.Ent(row.Id)} — not connected to a station yet";
                         Mod.Log.Info($"Lift [new line]: {where} ({row.Sections} section(s), {row.LengthM:F0} m)");
                         break;
                     }
@@ -1611,7 +1611,7 @@ namespace SkiResortMod.Systems
             string went = matched > 0
                 ? $"; {chairs} chair(s) and {towers} tower(s) went with it" + (stub ? " and the station's connection stub" : string.Empty)
                 : "; chairs and towers not counted (the deletion was not seen in this frame)";
-            LastEvent = "section deleted " + Fmt(named.Id) + " at update " + m_Frame;
+            LastEvent = "section deleted " + SkiLog.Ent(named.Id) + " at update " + m_Frame;
             Mod.Log.Info($"Lift [section deleted]: {Describe(named)} lost {ev.Count} section(s) ({ev.LengthM:F0} m{ends}){went}");
         }
 
@@ -1663,10 +1663,10 @@ namespace SkiResortMod.Systems
             bool baseGone = !row.Base.IsNull && !StationInBuild(row.Base);
             bool topGone = !row.Top.IsNull && !StationInBuild(row.Top);
             string what = baseGone && topGone ? "both stations removed"
-                : baseGone ? $"base station {Fmt(row.Base)} removed"
-                : topGone ? $"top station {Fmt(row.Top)} removed"
+                : baseGone ? $"base station {SkiLog.Ent(row.Base)} removed"
+                : topGone ? $"top station {SkiLog.Ent(row.Top)} removed"
                 : $"{ev.Count} gap(s)";
-            LastEvent = (baseGone || topGone ? "station removed " : "line opened ") + Fmt(row.Id) + " at update " + m_Frame;
+            LastEvent = (baseGone || topGone ? "station removed " : "line opened ") + SkiLog.Ent(row.Id) + " at update " + m_Frame;
             string until = baseGone || topGone ? "a station is placed and connected again" : "the gap is redrawn";
             // "parked" counts every chair on the surviving sections. The re-seat check counts the chairs that were riding. Print both: they
             // differ by design
@@ -1804,7 +1804,7 @@ namespace SkiResortMod.Systems
                 int chairs = last.Chairs - row.Chairs, towers = last.Towers - row.Towers;
                 if (chairs <= 0 && towers <= 0)
                     continue;
-                LastEvent = "unexplained drop " + Fmt(row.Id) + " at update " + m_Frame;
+                LastEvent = "unexplained drop " + SkiLog.Ent(row.Id) + " at update " + m_Frame;
                 Mod.Log.Info($"Lift [removed by another tool]: {Describe(row)} has {math.max(0, chairs)} chair(s) and " +
                              $"{math.max(0, towers)} tower(s) fewer than at the last census with no deletion seen " +
                              $"(found by the '{why}' census){(towers > 0 ? " — redraw a section next to a missing tower to restore it" : string.Empty)}");
@@ -1881,7 +1881,7 @@ namespace SkiResortMod.Systems
                 if (rows[r].Mixed)
                     mixedRows++;
             SkiLog.Armed("LiftCensus [arm]", $"LiftCensus [arm]: lines: {ChairliftsText()}, stub " +
-                         $"'{SkiCatalog.MarkerPrefab}' {(marker == Entity.Null ? "NOT FOUND (no stub note in section lines)" : Fmt(marker))}, " +
+                         $"'{SkiCatalog.MarkerPrefab}' {(marker == Entity.Null ? "NOT FOUND (no stub note in section lines)" : SkiLog.Ent(marker))}, " +
                          $"{m_PrefabCatalog.StationPrefabSet.Count} station prefab(s) (base = {BaseStationNames()}; roles and types from SkiCatalog); coalesce {CoalesceFrames} frames, " +
                          $"watchdog {WatchdogFrames} frames, park check +{ParkCheckFrames} frames, park emitter timeout " +
                          $"{ParkEmitterTimeoutFrames} frames, removed-line cap {RemovedLinesPerBuild}/census, " +
@@ -1908,8 +1908,8 @@ namespace SkiResortMod.Systems
                 name = "'" + custom + "'";
             else if (StationInBuild(row.Top) && m_NameSystem.TryGetCustomName(Ent(row.Top), out string topName) && !string.IsNullOrEmpty(topName))
                 name = "'" + topName + "'";
-            string b = row.Base.IsNull ? "none" : Fmt(row.Base) + (StationInBuild(row.Base) ? "" : " (removed)");
-            string t = row.Top.IsNull ? "none" : Fmt(row.Top) + (StationInBuild(row.Top) ? "" : " (removed)");
+            string b = row.Base.IsNull ? "none" : SkiLog.Ent(row.Base) + (StationInBuild(row.Base) ? "" : " (removed)");
+            string t = row.Top.IsNull ? "none" : SkiLog.Ent(row.Top) + (StationInBuild(row.Top) ? "" : " (removed)");
             return $"{name} (base {b} → top {t})";
         }
 
@@ -1949,7 +1949,7 @@ namespace SkiResortMod.Systems
                     sb.Append(", ");
                 Entity line = m_PrefabCatalog.LineEntity(lifts[i]);
                 sb.Append(lifts[i].Id).Append(" '").Append(lifts[i].LinePrefab).Append("' ")
-                  .Append(line != Entity.Null ? Fmt(line) : lifts[i].LineExpected ? "NOT FOUND" : "pending");
+                  .Append(line != Entity.Null ? SkiLog.Ent(line) : lifts[i].LineExpected ? "NOT FOUND" : "pending");
             }
             return sb.ToString();
         }
@@ -2009,24 +2009,24 @@ namespace SkiResortMod.Systems
             sb.AppendLine($"LiftCensus [dump: {reason}] armed={m_Armed} disabled={m_Disabled} revision={Revision} builds={Builds} " +
                           $"last {LastBuildMs:F2} ms max {MaxBuildMs:F2} ms; last event \"{LastEvent}\"; update {m_Frame}, last build {m_LastBuildFrame}; " +
                           $"{m_Edges.Count} section(s), {m_Nodes.Count} node(s), {m_Stations.Count} station(s); parked {m_Parked.Count}, " +
-                          $"queue {m_ParkQueue.Count}; last moved {Fmt(LastMovedStation)} at frame {LastMovedFrame}");
+                          $"queue {m_ParkQueue.Count}; last moved {SkiLog.Ent(LastMovedStation)} at frame {LastMovedFrame}");
             var rows = m_Census.Rows;
             for (int r = 0; r < rows.Count; r++)
             {
                 LiftCensus.Row row = rows[r];
                 LiftTypeDef rowDef = SkiCatalog.LiftByIndex(row.Type);   // the row's type (and Mixed)
-                sb.AppendLine($"  row {r}: {Describe(row)} id {Fmt(row.Id)} {row.State} " +
+                sb.AppendLine($"  row {r}: {Describe(row)} id {SkiLog.Ent(row.Id)} {row.State} " +
                               $"[{(rowDef != null ? rowDef.Id : "untyped")}{(row.Mixed ? ", MIXES lift types" : string.Empty)}]; " +
                               $"{row.Sections} section(s), {row.Towers} tower(s) " +
                               (row.SplitNodes > 0 ? $"[touches {row.SplitNodes} split node(s)] " : string.Empty) +
                               $"({row.TowersRemoved} missing), {row.Chairs} chair(s), {row.Gaps} gap(s){(row.HasGap ? $" at ({row.GapAt.x:F0},{row.GapAt.z:F0})" : string.Empty)}; " +
                               $"{row.LengthM:F0} m, rise {row.RiseM:F0} m, horizontal {row.HorizontalM:F0} m" +
                               (row.AlignKnown ? $", offset {row.AlignOffsetM:F2} m, yaw {row.AlignYawDeg:F2}°" : string.Empty) +
-                              (row.BendDeg > 0f ? $", sharpest bend {row.BendDeg:F1}° at tower {row.BendTower} (node {Fmt(row.BendNode)})" +
+                              (row.BendDeg > 0f ? $", sharpest bend {row.BendDeg:F1}° at tower {row.BendTower} (node {SkiLog.Ent(row.BendNode)})" +
                                                   (LiftCensus.BendWarnTenths(row.BendDeg) > 0 ? " OVER the warning angle" : string.Empty) : string.Empty) +
-                              (row.TrainTower > 0 ? $", tower {row.TrainTower} (node {Fmt(row.TrainNode)}) {row.TrainOverDeg:F1}° past its train's limits" : string.Empty) +
+                              (row.TrainTower > 0 ? $", tower {row.TrainTower} (node {SkiLog.Ent(row.TrainNode)}) {row.TrainOverDeg:F1}° past its train's limits" : string.Empty) +
                               (row.LowSpan ? $", carriers {row.LowClearM:F2} m above the ground between {LowEnd(row.LowFrom)} and " +
-                                             $"{LowEnd(row.LowTo)} (edge {Fmt(row.LowEdge)}) UNDER the floor" : string.Empty));
+                                             $"{LowEnd(row.LowTo)} (edge {SkiLog.Ent(row.LowEdge)}) UNDER the floor" : string.Empty));
             }
             for (int n = 0; n < m_Census.Notes.Count; n++)
                 sb.AppendLine("  note: " + m_Census.Notes[n]);
@@ -2041,7 +2041,7 @@ namespace SkiResortMod.Systems
             {
                 int recuts = m_GuardRecuts.TryGetValue(kv.Key, out int r) ? r : 0;
                 LiftPower effective = m_LastPower.TryGetValue(kv.Key, out LiftPower p) ? p : LiftPower.Unknown;
-                sb.AppendLine($"  power guard: base {Fmt(kv.Key)} raw Powered, effective {effective} for " +
+                sb.AppendLine($"  power guard: base {SkiLog.Ent(kv.Key)} raw Powered, effective {effective} for " +
                               $"{unchecked(dumpNow - kv.Value)} / {LiftServedRule.PowerBackHoldFrames} frames ({recuts} re-cut(s))");
             }
             int noPower = 0;
@@ -2053,7 +2053,7 @@ namespace SkiResortMod.Systems
                 noPower++;
                 if (noPowerText.Length > 0)
                     noPowerText.Append(", ");
-                noPowerText.Append(Fmt(kv.Key));
+                noPowerText.Append(SkiLog.Ent(kv.Key));
                 if (m_GuardRecuts.TryGetValue(kv.Key, out int r) && r > 0)
                     noPowerText.Append(" (").Append(r).Append(" re-cut(s))");
             }
@@ -2069,8 +2069,6 @@ namespace SkiResortMod.Systems
         private static string LowEnd(int tower) => tower > 0 ? "tower " + tower : "a station";
 
         internal static Entity Ent(EntityRef r) => new Entity { Index = r.Index, Version = r.Version };
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
-        private static string Fmt(EntityRef r) => r.Index + ":" + r.Version;
     }
 
     // LiftParkSystem: the park emitter (why it exists: EngineNotes/LiftCensusSystem.md, "Near LiftParkSystem").

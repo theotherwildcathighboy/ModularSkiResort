@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
                 m_Sheet.SetState(r.Key, SheetLiftState.Built, null);
                 DropWatch(r.Key);
                 Mod.Log.Info($"ResortLifts [sheet]: {r.Name} BUILT by hand — a complete lift of its type stands between its two stations " +
-                             $"(base {Fmt(Alive(r.BaseStation))}, top {Fmt(Alive(r.TopStation))})");
+                             $"(base {SkiLog.Ent(Alive(r.BaseStation))}, top {SkiLog.Ent(Alive(r.TopStation))})");
             }
         }
 

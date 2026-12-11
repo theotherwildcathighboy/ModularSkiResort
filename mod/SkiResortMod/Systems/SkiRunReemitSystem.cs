@@ -159,7 +159,7 @@ namespace SkiResortMod.Systems
             string why = Check(run, groomed, out Entity oldPrefab, out Entity newPrefab);
             if (why != null)
             {
-                Mod.Log.Info($"Reemit [groomed] {Ent(run)} → {(groomed ? "groomed" : "natural")} skipped at apply: {why}");
+                Mod.Log.Info($"Reemit [groomed] {SkiLog.Ent(run)} → {(groomed ? "groomed" : "natural")} skipped at apply: {why}");
                 return;
             }
 
@@ -217,8 +217,8 @@ namespace SkiResortMod.Systems
             int charged = groomed ? m_Ownership.SettleFeatureSteps(neu, "groomed on", areaM2) : 0;
             m_Catalog.RequestRebuild("run re-emitted");
             m_Stats.RequestRebuild("run re-emitted");
-            Mod.Log.Info($"Reemit [groomed] {Ent(run)} → {Ent(neu)} as {(groomed ? "groomed" : "natural")} (prefab {Ent(oldPrefab)} → " +
-                         $"{Ent(newPrefab)}): binding {(hasBinding ? "kept" : "none")}, sliders {(hasProps ? "kept" : "none")}, " +
+            Mod.Log.Info($"Reemit [groomed] {SkiLog.Ent(run)} → {SkiLog.Ent(neu)} as {(groomed ? "groomed" : "natural")} (prefab {SkiLog.Ent(oldPrefab)} → " +
+                         $"{SkiLog.Ent(newPrefab)}): binding {(hasBinding ? "kept" : "none")}, sliders {(hasProps ? "kept" : "none")}, " +
                          $"name {(string.IsNullOrEmpty(customName) ? "default" : "kept")}, {trees} tree(s) retargeted, charged {charged}");
         }
 
@@ -244,6 +244,5 @@ namespace SkiResortMod.Systems
             return moved;
         }
 
-        private static string Ent(Entity e) => $"{e.Index}:{e.Version}";
     }
 }

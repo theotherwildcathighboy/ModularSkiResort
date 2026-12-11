@@ -427,22 +427,20 @@ namespace SkiResortMod.Systems
             else
             {
                 float straight = math.distance(r.Door, r.Approach);
-                string by = r.Block == WalkBlock.Building ? $"building {Id(r.BlockBy)} ({NameOf(r.BlockBy)})"
-                    : r.Block == WalkBlock.Tower ? $"tower {Id(r.BlockBy)} ({NameOf(r.BlockBy)})"
+                string by = r.Block == WalkBlock.Building ? $"building {SkiLog.Ent(r.BlockBy)} ({NameOf(r.BlockBy)})"
+                    : r.Block == WalkBlock.Tower ? $"tower {SkiLog.Ent(r.BlockBy)} ({NameOf(r.BlockBy)})"
                     : r.Block == WalkBlock.Water ? "water"
                     : r.Block == WalkBlock.Grade ? FormattableString.Invariant($"a grade over {BootWalkRules.MaxGrade:F1}")
-                    : r.Block == WalkBlock.Road ? $"road {Id(r.BlockBy)} ({NameOf(r.BlockBy)}) not square (no crossing within the cap)"
+                    : r.Block == WalkBlock.Road ? $"road {SkiLog.Ent(r.BlockBy)} ({NameOf(r.BlockBy)}) not square (no crossing within the cap)"
                     : "nothing (unexpected)";
                 what = FormattableString.Invariant(
                     $"the straight line ({straight:F1} m, door {r.Door.x:F1}, {r.Door.y:F1} -> corral point {r.Approach.x:F1}, {r.Approach.y:F1}) crosses {by}; ") +
                     FormattableString.Invariant($"no detour within {BootWalkRules.DetourCapM(straight):F1} m and {BootWalkRules.MaxTurnDeg:F0} deg turns") +
                     $" ({r.Roads} road piece(s), {r.Crosswalks} crosswalk(s) near the line)";
             }
-            Mod.Log.Info($"Skiers [walk]: no boot walk from lodge {Id(lodge)} ({NameOf(lodge)}) to base {Id(baseStation)} ({NameOf(baseStation)}): " +
+            Mod.Log.Info($"Skiers [walk]: no boot walk from lodge {SkiLog.Ent(lodge)} ({NameOf(lodge)}) to base {SkiLog.Ent(baseStation)} ({NameOf(baseStation)}): " +
                          $"{r.Kind}, {what}. Its riders walk hidden both ways on this pair (morning, lunch and home); once per load.");
         }
-
-        private static string Id(Entity e) => $"{e.Index}:{e.Version}";
 
         private string NameOf(Entity e)
         {

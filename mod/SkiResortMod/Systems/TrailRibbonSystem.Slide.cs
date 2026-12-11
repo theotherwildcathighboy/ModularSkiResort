@@ -277,7 +277,7 @@ namespace SkiResortMod.Systems
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             SlideParts s = r.Parts ?? (r.Parts = new SlideParts());
             m_SlideRibbons[e] = r;
-            string id = TrailSystem.Id(e);
+            string id = SkiLog.Ent(e);
             if (b.Stage == 0)
             {
                 b.Stage = 1;

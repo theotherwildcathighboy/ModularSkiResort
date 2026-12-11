@@ -342,13 +342,13 @@ namespace SkiResortMod.Systems
                 {
                     Entity lodge = lodges[i];
                     Entity sign = EntityManager.TryGetComponent(lodge, out Owner owner) ? owner.m_Owner : Entity.Null;
-                    sb.Append("    lodge ").Append(Ent(lodge)).Append(" (sign ").Append(Ent(sign)).Append("): road ");
+                    sb.Append("    lodge ").Append(SkiLog.Ent(lodge)).Append(" (sign ").Append(SkiLog.Ent(sign)).Append("): road ");
                     AppendRoad(sb, RoadOf(lodge));
                     sb.Append('\n');
                 }
                 for (int i = 0; i < signs.Count; i++)
                 {
-                    sb.Append("    sign ").Append(Ent(signs[i])).Append(": road ");
+                    sb.Append("    sign ").Append(SkiLog.Ent(signs[i])).Append(": road ");
                     AppendRoad(sb, RoadOf(signs[i]));
                     sb.Append('\n');
                 }
@@ -359,7 +359,7 @@ namespace SkiResortMod.Systems
                     Entity prefab = EntityManager.TryGetComponent(building, out PrefabRef pr) ? pr.m_Prefab : Entity.Null;
                     string what = m_PrefabCatalog.TryGetSchool(prefab, out SchoolDef _) ? "school" : "patrol hut";
                     Entity sign = EntityManager.TryGetComponent(building, out Owner owner) ? owner.m_Owner : Entity.Null;
-                    sb.Append("    ").Append(what).Append(' ').Append(Ent(building)).Append(" (sign ").Append(Ent(sign)).Append("): road ");
+                    sb.Append("    ").Append(what).Append(' ').Append(SkiLog.Ent(building)).Append(" (sign ").Append(SkiLog.Ent(sign)).Append("): road ");
                     AppendRoad(sb, RoadOf(building));
                     sb.Append('\n');
                 }
@@ -396,7 +396,7 @@ namespace SkiResortMod.Systems
         private void RoadDetailLine(StringBuilder sb, Entity building, string what, ref int viaRoad, ref int none)
         {
             Entity prefab = EntityManager.TryGetComponent(building, out PrefabRef pr) ? pr.m_Prefab : Entity.Null;
-            sb.Append("    Lodge [road] ").Append(what).Append(' ').Append(Ent(building)).Append(" '")
+            sb.Append("    Lodge [road] ").Append(what).Append(' ').Append(SkiLog.Ent(building)).Append(" '")
               .Append(prefab != Entity.Null ? m_PrefabSystem.GetPrefabName(prefab) : "?").Append("': ");
             bool haveFront = TryFrontPoint(building, prefab, out float3 front);
             Entity edge = RoadOf(building);
@@ -409,7 +409,7 @@ namespace SkiResortMod.Systems
             {
                 Entity edgePrefab = EntityManager.Exists(edge) && EntityManager.TryGetComponent(edge, out PrefabRef er) ? er.m_Prefab : Entity.Null;
                 viaRoad++;
-                sb.Append("satisfied by edge ").Append(Ent(edge)).Append(" '")
+                sb.Append("satisfied by edge ").Append(SkiLog.Ent(edge)).Append(" '")
                   .Append(edgePrefab != Entity.Null ? m_PrefabSystem.GetPrefabName(edgePrefab) : "?").Append('\'');
                 if (haveFront && EdgeDistances(edge, front, out float boundary, out float centre, out float t))
                 {
@@ -475,7 +475,7 @@ namespace SkiResortMod.Systems
                 sb.Append("none");
                 return;
             }
-            sb.Append(Ent(road)).Append(" '");
+            sb.Append(SkiLog.Ent(road)).Append(" '");
             if (EntityManager.Exists(road) && EntityManager.TryGetComponent(road, out PrefabRef prefabRef))
                 sb.Append(m_PrefabSystem.GetPrefabName(prefabRef.m_Prefab));
             else
@@ -484,9 +484,5 @@ namespace SkiResortMod.Systems
         }
 
 
-        private static string Ent(Entity e)
-        {
-            return e == Entity.Null ? "null" : e.Index + ":" + e.Version;
-        }
     }
 }

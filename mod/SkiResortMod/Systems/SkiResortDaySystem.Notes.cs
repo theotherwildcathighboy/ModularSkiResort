@@ -136,32 +136,32 @@ namespace SkiResortMod.Systems
             {
                 FirstNote n = m_NoteSkier;
                 m_NoteSkier.Pending = false;
-                Mod.Log.Info($"Day [ledger] first skier: ski area {Ent(n.Sign)}, level {n.I}{(n.X ? ", snowboard" : "")}, " +
-                             $"{(n.Y ? "tourist" : "resident")}, {(n.Z ? "a trail at its level" : "no trail at its level")} from top {Ent(n.A)}");
+                Mod.Log.Info($"Day [ledger] first skier: ski area {SkiLog.Ent(n.Sign)}, level {n.I}{(n.X ? ", snowboard" : "")}, " +
+                             $"{(n.Y ? "tourist" : "resident")}, {(n.Z ? "a trail at its level" : "no trail at its level")} from top {SkiLog.Ent(n.A)}");
             }
             if (m_NoteRun.Pending)
             {
                 FirstNote n = m_NoteRun;
                 m_NoteRun.Pending = false;
-                Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first run done: ski area {Ent(n.Sign)}, run {Ent(n.A)}, drop {n.F:F0} m"));
+                Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first run done: ski area {SkiLog.Ent(n.Sign)}, run {SkiLog.Ent(n.A)}, drop {n.F:F0} m"));
             }
             if (m_NoteRide.Pending)
             {
                 FirstNote n = m_NoteRide;
                 m_NoteRide.Pending = false;
-                Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first boarding: ski area {Ent(n.Sign)}, lift {Ent(n.A)}, {n.I} rider(s), longest wait {SkiResortDayRules.WaitSeconds((uint)n.J):F0} s at 1x"));
+                Mod.Log.Info(FormattableString.Invariant($"Day [ledger] first boarding: ski area {SkiLog.Ent(n.Sign)}, lift {SkiLog.Ent(n.A)}, {n.I} rider(s), longest wait {SkiResortDayRules.WaitSeconds((uint)n.J):F0} s at 1x"));
             }
             if (m_NoteLesson.Pending)
             {
                 FirstNote n = m_NoteLesson;
                 m_NoteLesson.Pending = false;
-                Mod.Log.Info($"Day [ledger] first lessons: ski area {Ent(n.Sign)}, {n.I} lesson(s)");
+                Mod.Log.Info($"Day [ledger] first lessons: ski area {SkiLog.Ent(n.Sign)}, {n.I} lesson(s)");
             }
             if (m_NoteLevelUp.Pending)
             {
                 FirstNote n = m_NoteLevelUp;
                 m_NoteLevelUp.Pending = false;
-                Mod.Log.Info($"Day [ledger] first level up: ski area {Ent(n.Sign)}, resident {Ent(n.A)} level {n.I} -> {n.J}{(n.X ? " (grew up here)" : "")}");
+                Mod.Log.Info($"Day [ledger] first level up: ski area {SkiLog.Ent(n.Sign)}, resident {SkiLog.Ent(n.A)} level {n.I} -> {n.J}{(n.X ? " (grew up here)" : "")}");
             }
             for (int i = 0; i < m_HookEvents.Count; i++)
                 OfferChirp(m_HookEvents[i].Sign, m_HookEvents[i].Kind, m_HookEvents[i].Subject, m_HookEvents[i].Count, m_HookEvents[i].Slide,
@@ -176,7 +176,7 @@ namespace SkiResortMod.Systems
                 return;
             FirstNote n = m_NoteEvent;
             m_NoteEvent.Pending = false;
-            Mod.Log.Info($"Day [ledger] first event: ski area {Ent(n.Sign)}, {(SkiDayEventKind)n.J} at {n.I / 60:D2}:{n.I % 60:D2}, subject {Ent(n.A)}");
+            Mod.Log.Info($"Day [ledger] first event: ski area {SkiLog.Ent(n.Sign)}, {(SkiDayEventKind)n.J} at {n.I / 60:D2}:{n.I % 60:D2}, subject {SkiLog.Ent(n.A)}");
         }
 
         /// <summary>One line per area with the day that ended, and the Day [cost] line (from the notes).</summary>
@@ -186,10 +186,10 @@ namespace SkiResortMod.Systems
             {
                 DayEndNote a = m_EndNotes[i];
                 Mod.Log.Info(FormattableString.Invariant(
-                    $"Day [ledger] day ended{(m_EndRoll == SkiDayRoll.Jump ? " (the clock jumped: yesterday unknown)" : "")}: ski area {Ent(a.Sign)}{(a.SinceLoad ? " (since the load)" : "")}: ") +
+                    $"Day [ledger] day ended{(m_EndRoll == SkiDayRoll.Jump ? " (the clock jumped: yesterday unknown)" : "")}: ski area {SkiLog.Ent(a.Sign)}{(a.SinceLoad ? " (since the load)" : "")}: ") +
                     FormattableString.Invariant($"skiers {a.Skiers}{(a.Capped ? "+ (capped)" : "")} (levels {a.Levels[0]}/{a.Levels[1]}/{a.Levels[2]}/{a.Levels[3]}, no trail at their level {a.NoLevel[0]}/{a.NoLevel[1]}/{a.NoLevel[2]}/{a.NoLevel[3]}, ") +
                     FormattableString.Invariant($"boarders {a.Boarders}, residents {a.Residents}, tourists {a.Tourists}), rides {a.Rides}, vertical {a.VerticalM:F0} m, lessons {a.Lessons}, ") +
-                    FormattableString.Invariant($"levels gained {a.LevelsGained}, lunches {a.Lunches}, busiest {Ent(EntityOf(a.Busiest))} ({a.BusiestRides}), longest wait {SkiResortDayRules.WaitSeconds(a.WaitFrames):F0} s at {Ent(EntityOf(a.WaitLift))}, ") +
+                    FormattableString.Invariant($"levels gained {a.LevelsGained}, lunches {a.Lunches}, busiest {SkiLog.Ent(EntityOf(a.Busiest))} ({a.BusiestRides}), longest wait {SkiResortDayRules.WaitSeconds(a.WaitFrames):F0} s at {SkiLog.Ent(EntityOf(a.WaitLift))}, ") +
                     FormattableString.Invariant($"groomed {a.Groomed} of {a.Groomable}, new snow {a.NewSnowCm} cm, events {a.Events}"));
             }
             Mod.Log.Info(FormattableString.Invariant(

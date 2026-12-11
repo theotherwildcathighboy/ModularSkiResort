@@ -1363,8 +1363,8 @@ namespace SkiResortMod.Systems
                 }
                 if (NeedsEntity(request.Kind, request.Entity) && !EntityManager.Exists(request.Entity))
                 {
-                    Mod.Log.Info($"Hub [{name}] refused — entity {Ent(request.Entity)} does not exist (stale row?)");
-                    LastTriggerText = $"{name} {Ent(request.Entity)}: refused, no such entity";
+                    Mod.Log.Info($"Hub [{name}] refused — entity {SkiLog.Ent(request.Entity)} does not exist (stale row?)");
+                    LastTriggerText = $"{name} {SkiLog.Ent(request.Entity)}: refused, no such entity";
                     return;
                 }
                 Enqueue(name, request);
@@ -1536,7 +1536,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.DeleteCatTrack:
                     // Queued for PostTool: a Deleted tag added here, in UIUpdate, would never reach vanilla's area search tree
                     m_CatTrackDelete.Request(r.Entity, "hub row" + SourceSuffix(r.Source));
-                    LastTriggerText = $"deleteCatTrack {Ent(r.Entity)}: queued";
+                    LastTriggerText = $"deleteCatTrack {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 case RequestKind.SetCatTrackDeleteMode:
                     ApplyCatTrackDeleteMode(r.Bool, r.Source);
@@ -1555,8 +1555,8 @@ namespace SkiResortMod.Systems
                 case RequestKind.SetRunGroomed:
                 {
                     string why = m_Reemit.Request(r.Entity, r.Bool);
-                    Mod.Log.Info($"Hub [groomed] setRunGroomed {Ent(r.Entity)} {r.Bool}: {why} ({r.Source})");
-                    LastTriggerText = $"setRunGroomed {Ent(r.Entity)} {r.Bool}: {why}";
+                    Mod.Log.Info($"Hub [groomed] setRunGroomed {SkiLog.Ent(r.Entity)} {r.Bool}: {why} ({r.Source})");
+                    LastTriggerText = $"setRunGroomed {SkiLog.Ent(r.Entity)} {r.Bool}: {why}";
                     break;
                 }
                 case RequestKind.SetDrawRun:
@@ -1761,8 +1761,8 @@ namespace SkiResortMod.Systems
                 m_Catalog.RequestRebuild("run features");
                 m_Stats.RequestRebuild("hub run props");
             }
-            Mod.Log.Info($"Hub [props] {what} {Ent(run)} {meters} m: {(ok ? "stored" : "refused")}{(charged > 0 ? $", step charged {charged}" : "")} ({source})");
-            LastTriggerText = $"{what} {Ent(run)} {meters}: {(ok ? "stored" : "refused")}";
+            Mod.Log.Info($"Hub [props] {what} {SkiLog.Ent(run)} {meters} m: {(ok ? "stored" : "refused")}{(charged > 0 ? $", step charged {charged}" : "")} ({source})");
+            LastTriggerText = $"{what} {SkiLog.Ent(run)} {meters}: {(ok ? "stored" : "refused")}";
         }
 
         private void ApplyPisteMap(bool on, string source)
@@ -1790,7 +1790,7 @@ namespace SkiResortMod.Systems
                 if (!m_HoverRefusedLogged)
                 {
                     m_HoverRefusedLogged = true;
-                    Mod.Log.Warn($"Hub [hover] refused {Ent(run)} (not one of our runs); later refusals are counted (DUMP)");
+                    Mod.Log.Warn($"Hub [hover] refused {SkiLog.Ent(run)} (not one of our runs); later refusals are counted (DUMP)");
                 }
                 return;
             }
@@ -1798,7 +1798,7 @@ namespace SkiResortMod.Systems
             if (!m_HoverLogged)
             {
                 m_HoverLogged = true;
-                Mod.Log.Info($"Hub [hover] first run hover this load: run {Ent(run)} '{row.Name}'; later hovers are counted (DUMP)");
+                Mod.Log.Info($"Hub [hover] first run hover this load: run {SkiLog.Ent(run)} '{row.Name}'; later hovers are counted (DUMP)");
             }
             m_HoveredRun = run;
         }
@@ -1818,7 +1818,7 @@ namespace SkiResortMod.Systems
             }
             if (m_NameSystem.TryGetCustomName(sign, out string custom) && !string.IsNullOrEmpty(custom))
                 return custom;
-            return "sign " + Ent(sign);
+            return "sign " + SkiLog.Ent(sign);
         }
 
         private static string SourceSuffix(string source) => source == "ui" ? "" : " (" + source + ")";
@@ -1856,7 +1856,7 @@ namespace SkiResortMod.Systems
             if (!m_Ownership.IsLiveGate(selected))
                 return;   // auto-open stays sign-only
             m_HubOpen.Update(true);
-            Mod.Log.Info($"Hub [open] Ski Area Welcome Sign {Ent(selected)} selected (setting OpenHubOnSignSelect)");
+            Mod.Log.Info($"Hub [open] Ski Area Welcome Sign {SkiLog.Ent(selected)} selected (setting OpenHubOnSignSelect)");
         }
 
         /// <summary>Rule 2 (Engine notes: Selected resort). Event time only (a selection change). A user action: it
@@ -1865,7 +1865,7 @@ namespace SkiResortMod.Systems
         {
             if (m_Ownership.IsLiveGate(selected))
             {
-                Select(selected, $"world selection of the Welcome Sign {Ent(selected)}", true);
+                Select(selected, $"world selection of the Welcome Sign {SkiLog.Ent(selected)}", true);
                 m_LastUserSelectAt = UnityEngine.Time.realtimeSinceStartup;
                 return;
             }
@@ -1874,25 +1874,25 @@ namespace SkiResortMod.Systems
             if (m_Attractiveness.TryGetTopLevelLink(selected, out Entity schoolSign))
             {
                 if (schoolSign != Entity.Null && m_Ownership.IsLiveGate(schoolSign))
-                    Select(schoolSign, $"world selection of {PrefabNameOf(selected)} {Ent(selected)}, linked to the sign " +
-                                       $"{Ent(schoolSign)}", true);
+                    Select(schoolSign, $"world selection of {PrefabNameOf(selected)} {SkiLog.Ent(selected)}, linked to the sign " +
+                                       $"{SkiLog.Ent(schoolSign)}", true);
                 else
-                    Select(Entity.Null, $"world selection of {PrefabNameOf(selected)} {Ent(selected)}: not linked " +
+                    Select(Entity.Null, $"world selection of {PrefabNameOf(selected)} {SkiLog.Ent(selected)}: not linked " +
                                         $"(no Welcome Sign within {SkiRunOwnershipSystem.TetherMeters:F0} m)", true);
                 m_LastUserSelectAt = UnityEngine.Time.realtimeSinceStartup;
                 return;
             }
             if (EntityManager.TryGetComponent(selected, out Owner owner) && m_Ownership.IsLiveGate(owner.m_Owner))
             {
-                Select(owner.m_Owner, $"world selection of {PrefabNameOf(selected)} {Ent(selected)}, owned by the sign " +
-                                      $"{Ent(owner.m_Owner)}", true);
+                Select(owner.m_Owner, $"world selection of {PrefabNameOf(selected)} {SkiLog.Ent(selected)}, owned by the sign " +
+                                      $"{SkiLog.Ent(owner.m_Owner)}", true);
                 m_LastUserSelectAt = UnityEngine.Time.realtimeSinceStartup;
                 return;
             }
             if (IsStation(selected))
             {
                 string how = ResolveStationResort(selected, out Entity sign);
-                Select(sign, $"world selection of station {PrefabNameOf(selected)} {Ent(selected)}: {how}", true);
+                Select(sign, $"world selection of station {PrefabNameOf(selected)} {SkiLog.Ent(selected)}: {how}", true);
                 m_LastUserSelectAt = UnityEngine.Time.realtimeSinceStartup;
             }
             // anything else: unchanged, no line (a click anywhere in the city must not log)
@@ -1913,7 +1913,7 @@ namespace SkiResortMod.Systems
                 if (b != Entity.Null && !EntityManager.Exists(b)) b = Entity.Null;
                 if (t != Entity.Null && !EntityManager.Exists(t)) t = Entity.Null;
                 anchor = b != Entity.Null ? b : (t != Entity.Null ? t : station);
-                how = $"its lift (base {Ent(b)}, top {Ent(t)}) belongs to the nearest sign within " +
+                how = $"its lift (base {SkiLog.Ent(b)}, top {SkiLog.Ent(t)}) belongs to the nearest sign within " +
                       $"{SkiRunOwnershipSystem.TetherMeters:F0} m of its {(b != Entity.Null ? "base" : "top")} station";
             }
             else
@@ -1965,15 +1965,15 @@ namespace SkiResortMod.Systems
             }
             if (!m_Ownership.IsLiveGate(sign))
             {
-                Mod.Log.Info($"Hub [select] refused — {Ent(sign)} is not a live Ski Area Welcome Sign ({source})");
-                LastTriggerText = $"selectResort {Ent(sign)}: refused";
+                Mod.Log.Info($"Hub [select] refused — {SkiLog.Ent(sign)} is not a live Ski Area Welcome Sign ({source})");
+                LastTriggerText = $"selectResort {SkiLog.Ent(sign)}: refused";
                 return;
             }
             Select(sign, $"selectResort ({source})", true);
             m_LastUserSelectAt = UnityEngine.Time.realtimeSinceStartup;   // rule 3 is a user action (rule 7 guard)
             // FocusAfterSwitch may write LastTriggerText (ApplyFocusBuilding): the switch's text is set after it.
             string camera = source == "ui" ? ": camera " + FocusAfterSwitch(sign) : "";
-            LastTriggerText = $"selectResort {Ent(sign)}{camera}";
+            LastTriggerText = $"selectResort {SkiLog.Ent(sign)}{camera}";
         }
 
         /// <summary>After an accepted ‹ › switch only. Writes the one
@@ -2102,7 +2102,7 @@ namespace SkiResortMod.Systems
             Select(c.Sign, "D36 follow: " + c.Reason, always: false, writeLine: false);
             m_LastFollowAt = now;
             m_FollowBinding.Update(++m_FollowCount);
-            Mod.Log.Info($"Hub [follow] now showing '{AreaName(c.Sign)}' ({Ent(c.Sign)}) — {c.Reason}; was '{AreaName(old)}'");
+            Mod.Log.Info($"Hub [follow] now showing '{AreaName(c.Sign)}' ({SkiLog.Ent(c.Sign)}) — {c.Reason}; was '{AreaName(old)}'");
         }
 
         private void ReconcileResorts()
@@ -2153,7 +2153,7 @@ namespace SkiResortMod.Systems
             }
             if (m_SelectedResort != Entity.Null && !m_Ownership.IsLiveGate(m_SelectedResort))
             {
-                m_RuleSwitchedThisPass |= Select(first, $"the selected sign {Ent(m_SelectedResort)} is gone", false);   // rule 5 (first may be Null)
+                m_RuleSwitchedThisPass |= Select(first, $"the selected sign {SkiLog.Ent(m_SelectedResort)} is gone", false);   // rule 5 (first may be Null)
             }
             if (m_SelectedResort == Entity.Null && notLinkedEmpty && first != Entity.Null)
             {
@@ -2198,7 +2198,7 @@ namespace SkiResortMod.Systems
                 noticed++;
                 if (noticed <= Tuning.BindNoticesPerPass)
                 {
-                    Mod.Log.Info($"Hub [bind-notice] run '{r.Name}' {Ent(r.Entity)} bound to {ResortLabel(r.Sign)} while " +
+                    Mod.Log.Info($"Hub [bind-notice] run '{r.Name}' {SkiLog.Ent(r.Entity)} bound to {ResortLabel(r.Sign)} while " +
                                  $"{ResortLabel(selected)} was selected (nearest sign wins)");
                 }
             }
@@ -2251,7 +2251,7 @@ namespace SkiResortMod.Systems
                 noticed++;
                 if (noticed <= Tuning.BindNoticesPerPass)
                 {
-                    Mod.Log.Info($"Hub [bind-notice] lift '{r.Name}' (base {Ent(r.Entity)}, top {Ent(r.Top)}) " +
+                    Mod.Log.Info($"Hub [bind-notice] lift '{r.Name}' (base {SkiLog.Ent(r.Entity)}, top {SkiLog.Ent(r.Top)}) " +
                                  $"{(had ? "closed again" : "closed")} in {ResortLabel(r.Sign)} while " +
                                  $"{ResortLabel(selected)} was selected (a lift belongs to the nearest sign within " +
                                  $"{SkiRunOwnershipSystem.TetherMeters:F0} m of its base station)");
@@ -2297,7 +2297,7 @@ namespace SkiResortMod.Systems
             if (station == Entity.Null || !m_StationsScratch.Add(station) || baseline || m_StationsKnown.Contains(station))
                 return;
             if (sign != Entity.Null && sign != m_SelectedResort && m_Ownership.IsLiveGate(sign))
-                OfferFollow(sign, $"station {Ent(station)} placed in it");
+                OfferFollow(sign, $"station {SkiLog.Ent(station)} placed in it");
         }
 
         /// <summary>LiftStats.State 0 Running or 1 Static: the census row is Complete (SkiResortStatsSystem
@@ -2343,11 +2343,11 @@ namespace SkiResortMod.Systems
             {
                 ResortStats r = m_Stats.GetResort(i);
                 if (r.Sign == sign)
-                    return $"'{r.Name}' {Ent(sign)}";
+                    return $"'{r.Name}' {SkiLog.Ent(sign)}";
             }
             if (m_NameSystem.TryGetCustomName(sign, out string custom) && !string.IsNullOrEmpty(custom))
-                return $"'{custom}' {Ent(sign)}";
-            return $"sign {Ent(sign)}";
+                return $"'{custom}' {SkiLog.Ent(sign)}";
+            return $"sign {SkiLog.Ent(sign)}";
         }
 
         private void ApplyRename(Entity entity, string text, string source)
@@ -2355,9 +2355,9 @@ namespace SkiResortMod.Systems
             string what = NameableKind(entity);
             if (what == null)
             {
-                Mod.Log.Info($"Hub [rename] refused — {Ent(entity)} ({PrefabNameOf(entity)}) is not a live sign, run or " +
+                Mod.Log.Info($"Hub [rename] refused — {SkiLog.Ent(entity)} ({PrefabNameOf(entity)}) is not a live sign, run or " +
                              $"lift station of ours (a lift row without a station cannot be renamed) ({source})");
-                LastTriggerText = $"rename {Ent(entity)}: refused";
+                LastTriggerText = $"rename {SkiLog.Ent(entity)}: refused";
                 return;
             }
             string name = CleanName(text);
@@ -2387,8 +2387,8 @@ namespace SkiResortMod.Systems
                 m_Catalog.RequestRebuild("hub rename");
             m_Stats.RequestRebuild("hub rename");   // rebuilt next frame, logged with this reason
             string after = name.Length == 0 ? "(default name)" : "'" + name + "'";
-            Mod.Log.Info($"Hub [rename] {what} {Ent(entity)} '{before}' → {after}{note} ({source})");
-            LastTriggerText = $"rename {what} {Ent(entity)} → {after}";
+            Mod.Log.Info($"Hub [rename] {what} {SkiLog.Ent(entity)} '{before}' → {after}{note} ({source})");
+            LastTriggerText = $"rename {what} {SkiLog.Ent(entity)} → {after}";
         }
 
         /// <summary>A base station shared by two or more lift rows is labeled "&lt;name&gt; → &lt;top label&gt;"
@@ -2834,9 +2834,9 @@ namespace SkiResortMod.Systems
             if (TopLevelConflict(sign, item, out Entity other) != ReasonNone)
             {
                 Mod.Log.Info($"Hub [launch] {id} refused — {(shownLive ? "the shown ski area's" : "the nearest")} sign " +
-                             $"{Ent(sign)} already has {Ent(other)} {PrefabNameOf(other)} linked (one per sign, the hub's lock; a " +
+                             $"{SkiLog.Ent(sign)} already has {SkiLog.Ent(other)} {PrefabNameOf(other)} linked (one per sign, the hub's lock; a " +
                              $"second adds nothing) ({source})");
-                LastTriggerText = $"launch {id} on {Ent(sign)}: refused, already built";
+                LastTriggerText = $"launch {id} on {SkiLog.Ent(sign)}: refused, already built";
                 return false;
             }
             string fate = Items[item].Kind == BuildItemKind.Depot
@@ -2939,21 +2939,21 @@ namespace SkiResortMod.Systems
                 !EntityManager.TryGetComponent(run, out PrefabRef prefabRef) || m_Ownership.KindOf(prefabRef.m_Prefab) < 0 ||
                 !EntityManager.TryGetComponent(run, out Game.Areas.Geometry geometry))
             {
-                Mod.Log.Info($"Hub [focus] refused — {Ent(run)} is not a live ski run of ours ({source})");
-                LastTriggerText = $"focusRun {Ent(run)}: refused";
+                Mod.Log.Info($"Hub [focus] refused — {SkiLog.Ent(run)} is not a live ski run of ours ({source})");
+                LastTriggerText = $"focusRun {SkiLog.Ent(run)}: refused";
                 return;
             }
             float2 half = MathUtils.Extents(geometry.m_Bounds.xz);
             if (!Fly(run, default, math.length(half) * Tuning.FocusZoomFactor, out float zoom, out string failure))
             {
-                Mod.Log.Warn($"Hub [focus] run {Ent(run)} refused — {failure} ({source})");
-                LastTriggerText = $"focusRun {Ent(run)}: {failure}";
+                Mod.Log.Warn($"Hub [focus] run {SkiLog.Ent(run)} refused — {failure} ({source})");
+                LastTriggerText = $"focusRun {SkiLog.Ent(run)}: {failure}";
                 return;
             }
             string name = RunName(run);
-            Mod.Log.Info($"Hub [focus] run {Ent(run)} \"{name}\" zoom={zoom:F0} (outline {half.x * 2f:F0} × " +
+            Mod.Log.Info($"Hub [focus] run {SkiLog.Ent(run)} \"{name}\" zoom={zoom:F0} (outline {half.x * 2f:F0} × " +
                          $"{half.y * 2f:F0} m, center {geometry.m_CenterPosition.x:F0}, {geometry.m_CenterPosition.z:F0}) ({source})");
-            LastTriggerText = $"focusRun {Ent(run)} \"{name}\": zoom {zoom:F0}";
+            LastTriggerText = $"focusRun {SkiLog.Ent(run)} \"{name}\": zoom {zoom:F0}";
         }
 
         /// <summary>focusBuilding (the engine notes pin and the list rows) and the switcher's fly, with the reason in
@@ -2977,31 +2977,31 @@ namespace SkiResortMod.Systems
             }
             if (what == null)
             {
-                Mod.Log.Info($"Hub [focus] refused — {Ent(building)} ({PrefabNameOf(building)}) is not a live sign, lodge, " +
+                Mod.Log.Info($"Hub [focus] refused — {SkiLog.Ent(building)} ({PrefabNameOf(building)}) is not a live sign, lodge, " +
                              $"school, patrol hut, lift station or merged building of ours ({source})");
-                LastTriggerText = $"focusBuilding {Ent(building)}: refused";
+                LastTriggerText = $"focusBuilding {SkiLog.Ent(building)}: refused";
                 return false;
             }
             int element = -1;
             if (!SelectedInfoUISystem.TryGetPosition(building, EntityManager, ref element, out Entity _, out float3 position,
                     out Bounds3 bounds, out quaternion _))
             {
-                Mod.Log.Warn($"Hub [focus] {what} {Ent(building)} refused — no position (SelectedInfoUISystem.TryGetPosition) " +
+                Mod.Log.Warn($"Hub [focus] {what} {SkiLog.Ent(building)} refused — no position (SelectedInfoUISystem.TryGetPosition) " +
                              $"({source})");
-                LastTriggerText = $"focusBuilding {Ent(building)}: no position";
+                LastTriggerText = $"focusBuilding {SkiLog.Ent(building)}: no position";
                 return false;
             }
             float radius = math.length(MathUtils.Extents(bounds.xz));
             float wanted = math.max(radius * Tuning.FocusZoomFactor, Tuning.FocusBuildingMinZoomM);
             if (!Fly(building, default, wanted, out float zoom, out string failure))
             {
-                Mod.Log.Warn($"Hub [focus] {what} {Ent(building)} refused — {failure} ({source})");
-                LastTriggerText = $"focusBuilding {Ent(building)}: {failure}";
+                Mod.Log.Warn($"Hub [focus] {what} {SkiLog.Ent(building)} refused — {failure} ({source})");
+                LastTriggerText = $"focusBuilding {SkiLog.Ent(building)}: {failure}";
                 return false;
             }
-            Mod.Log.Info($"Hub [focus] {what} {Ent(building)} {PrefabNameOf(building)} zoom={zoom:F0} (at {position.x:F0}, " +
+            Mod.Log.Info($"Hub [focus] {what} {SkiLog.Ent(building)} {PrefabNameOf(building)} zoom={zoom:F0} (at {position.x:F0}, " +
                          $"{position.z:F0}) ({source})");
-            LastTriggerText = $"focusBuilding {what} {Ent(building)}: zoom {zoom:F0}";
+            LastTriggerText = $"focusBuilding {what} {SkiLog.Ent(building)}: zoom {zoom:F0}";
             return true;
         }
 
@@ -3021,13 +3021,13 @@ namespace SkiResortMod.Systems
                 float3 at = row.BendAt;
                 if (!Fly(Entity.Null, at, Tuning.FocusGapZoomM, out float bendZoom, out string bendFailure))
                 {
-                    Mod.Log.Warn($"Hub [focus] lift bend {Ent(id)} refused — {bendFailure} ({source})");
-                    LastTriggerText = $"focusLift {Ent(id)}: {bendFailure}";
+                    Mod.Log.Warn($"Hub [focus] lift bend {SkiLog.Ent(id)} refused — {bendFailure} ({source})");
+                    LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {bendFailure}";
                     return;
                 }
-                Mod.Log.Info($"Hub [focus] lift bend: tower {row.BendTower} node {Ent(id)} turns {row.BendDeg:F1}° → ({at.x:F0}, {at.z:F0}) " +
+                Mod.Log.Info($"Hub [focus] lift bend: tower {row.BendTower} node {SkiLog.Ent(id)} turns {row.BendDeg:F1}° → ({at.x:F0}, {at.z:F0}) " +
                              $"zoom={bendZoom:F0} ({source})");
-                LastTriggerText = $"focusLift {Ent(id)}: the bent tower {row.BendTower}";
+                LastTriggerText = $"focusLift {SkiLog.Ent(id)}: the bent tower {row.BendTower}";
                 return;
             }
             // The LiftTrainLimit row sends the tower's node the same way.
@@ -3036,13 +3036,13 @@ namespace SkiResortMod.Systems
                 float3 at = row.TrainAt;
                 if (!Fly(Entity.Null, at, Tuning.FocusGapZoomM, out float trainZoom, out string trainFailure))
                 {
-                    Mod.Log.Warn($"Hub [focus] lift train limit {Ent(id)} refused — {trainFailure} ({source})");
-                    LastTriggerText = $"focusLift {Ent(id)}: {trainFailure}";
+                    Mod.Log.Warn($"Hub [focus] lift train limit {SkiLog.Ent(id)} refused — {trainFailure} ({source})");
+                    LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {trainFailure}";
                     return;
                 }
-                Mod.Log.Info($"Hub [focus] lift train limit: tower {row.TrainTower} node {Ent(id)} {row.TrainOverDeg:F1}° past its train → " +
+                Mod.Log.Info($"Hub [focus] lift train limit: tower {row.TrainTower} node {SkiLog.Ent(id)} {row.TrainOverDeg:F1}° past its train → " +
                              $"({at.x:F0}, {at.z:F0}) zoom={trainZoom:F0} ({source})");
-                LastTriggerText = $"focusLift {Ent(id)}: the tower {row.TrainTower} past its train's limits";
+                LastTriggerText = $"focusLift {SkiLog.Ent(id)}: the tower {row.TrainTower} past its train's limits";
                 return;
             }
             // The LiftLowSpan row sends the low span's edge: fly to its lowest carrier point.
@@ -3051,13 +3051,13 @@ namespace SkiResortMod.Systems
                 float3 at = row.LowAt;
                 if (!Fly(Entity.Null, at, Tuning.FocusGapZoomM, out float lowZoom, out string lowFailure))
                 {
-                    Mod.Log.Warn($"Hub [focus] lift low span {Ent(id)} refused — {lowFailure} ({source})");
-                    LastTriggerText = $"focusLift {Ent(id)}: {lowFailure}";
+                    Mod.Log.Warn($"Hub [focus] lift low span {SkiLog.Ent(id)} refused — {lowFailure} ({source})");
+                    LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {lowFailure}";
                     return;
                 }
-                Mod.Log.Info($"Hub [focus] lift low span: edge {Ent(id)} between towers {row.LowFrom} and {row.LowTo} (0 = a station), " +
+                Mod.Log.Info($"Hub [focus] lift low span: edge {SkiLog.Ent(id)} between towers {row.LowFrom} and {row.LowTo} (0 = a station), " +
                              $"carriers {row.LowClearM:F2} m above the ground → ({at.x:F0}, {at.z:F0}) zoom={lowZoom:F0} ({source})");
-                LastTriggerText = $"focusLift {Ent(id)}: the low span {row.LowFrom}-{row.LowTo}";
+                LastTriggerText = $"focusLift {SkiLog.Ent(id)}: the low span {row.LowFrom}-{row.LowTo}";
                 return;
             }
             // T169: a lone base and a lone top of one type are ONE hub row (SkiResortStatsSystem.MergeLoneStationPairs: entity = the base,
@@ -3067,20 +3067,20 @@ namespace SkiResortMod.Systems
                 float pairWanted = math.max(pairRadius * Tuning.FocusZoomFactor, Tuning.FocusLiftMinZoomM);
                 if (!Fly(Entity.Null, pairAt, pairWanted, out float pairZoom, out string pairFailure))
                 {
-                    Mod.Log.Warn($"Hub [focus] lift stations {Ent(id)} / {Ent(top)} refused — {pairFailure} ({source})");
-                    LastTriggerText = $"focusLift {Ent(id)}: {pairFailure}";
+                    Mod.Log.Warn($"Hub [focus] lift stations {SkiLog.Ent(id)} / {SkiLog.Ent(top)} refused — {pairFailure} ({source})");
+                    LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {pairFailure}";
                     return;
                 }
-                Mod.Log.Info($"Hub [focus] lift stations (no line yet): {pairWhat} base {Ent(id)}, top {Ent(top)} → " +
+                Mod.Log.Info($"Hub [focus] lift stations (no line yet): {pairWhat} base {SkiLog.Ent(id)}, top {SkiLog.Ent(top)} → " +
                              $"({pairAt.x:F0}, {pairAt.z:F0}) radius {pairRadius:F0} m zoom={pairZoom:F0} ({source})");
-                LastTriggerText = $"focusLift {Ent(id)}: the stations ({pairWhat})";
+                LastTriggerText = $"focusLift {SkiLog.Ent(id)}: the stations ({pairWhat})";
                 return;
             }
             if (!found)
             {
-                Mod.Log.Info($"Hub [focus] lift refused — no lift row ({Ent(id)}, top {Ent(top)}) in the census (stale row?) " +
+                Mod.Log.Info($"Hub [focus] lift refused — no lift row ({SkiLog.Ent(id)}, top {SkiLog.Ent(top)}) in the census (stale row?) " +
                              $"({source})");
-                LastTriggerText = $"focusLift {Ent(id)}: refused";
+                LastTriggerText = $"focusLift {SkiLog.Ent(id)}: refused";
                 return;
             }
             float3 point;
@@ -3100,13 +3100,13 @@ namespace SkiResortMod.Systems
             }
             if (!Fly(Entity.Null, point, wanted, out float zoom, out string failure))
             {
-                Mod.Log.Warn($"Hub [focus] lift {Ent(id)} refused — {failure} ({source})");
-                LastTriggerText = $"focusLift {Ent(id)}: {failure}";
+                Mod.Log.Warn($"Hub [focus] lift {SkiLog.Ent(id)} refused — {failure} ({source})");
+                LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {failure}";
                 return;
             }
-            Mod.Log.Info($"Hub [focus] lift '{LiftName(id, top)}' (base {Ent(ToEntity(row.Base))}, top {Ent(ToEntity(row.Top))}, " +
+            Mod.Log.Info($"Hub [focus] lift '{LiftName(id, top)}' (base {SkiLog.Ent(ToEntity(row.Base))}, top {SkiLog.Ent(ToEntity(row.Top))}, " +
                          $"{row.State}) → {where} zoom={zoom:F0} ({source})");
-            LastTriggerText = $"focusLift {Ent(id)}: {where}";
+            LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {where}";
         }
 
         /// <summary>T169: the focus of a hub row that pairs a lone base and a lone top (no line yet). The census holds them as (base, Null)
@@ -3145,8 +3145,8 @@ namespace SkiResortMod.Systems
         {
             if (!((IRunSource)m_Catalog).TryGet(trail, out RunSourceView v) || v.Outline == null || v.Outline.Length < 2)
             {
-                Mod.Log.Info($"Hub [focus] refused — trail {Ent(trail)} has no outline in the catalog yet ({source})");
-                LastTriggerText = $"focusRun {Ent(trail)}: refused";
+                Mod.Log.Info($"Hub [focus] refused — trail {SkiLog.Ent(trail)} has no outline in the catalog yet ({source})");
+                LastTriggerText = $"focusRun {SkiLog.Ent(trail)}: refused";
                 return;
             }
             float2 lo = v.Outline[0], hi = v.Outline[0];
@@ -3159,14 +3159,14 @@ namespace SkiResortMod.Systems
             float y = v.TopNode.y;
             if (!Fly(Entity.Null, new float3(c.x, y, c.y), math.length(half) * Tuning.FocusZoomFactor, out float zoom, out string failure))
             {
-                Mod.Log.Warn($"Hub [focus] trail {Ent(trail)} refused — {failure} ({source})");
-                LastTriggerText = $"focusRun {Ent(trail)}: {failure}";
+                Mod.Log.Warn($"Hub [focus] trail {SkiLog.Ent(trail)} refused — {failure} ({source})");
+                LastTriggerText = $"focusRun {SkiLog.Ent(trail)}: {failure}";
                 return;
             }
             string name = RunName(trail);
-            Mod.Log.Info($"Hub [focus] trail {Ent(trail)} \"{name}\" zoom={zoom:F0} (outline {half.x * 2f:F0} x {half.y * 2f:F0} m, " +
+            Mod.Log.Info($"Hub [focus] trail {SkiLog.Ent(trail)} \"{name}\" zoom={zoom:F0} (outline {half.x * 2f:F0} x {half.y * 2f:F0} m, " +
                          $"center {c.x:F0}, {c.y:F0}) ({source})");
-            LastTriggerText = $"focusRun {Ent(trail)} \"{name}\": zoom {zoom:F0}";
+            LastTriggerText = $"focusRun {SkiLog.Ent(trail)} \"{name}\": zoom {zoom:F0}";
         }
 
         private bool Fly(Entity follow, float3 point, float wantedZoom, out float zoom, out string failure)
@@ -4611,7 +4611,7 @@ namespace SkiResortMod.Systems
                 if (ReferenceEquals(raw, r.RawName) || string.Equals(raw, r.RawName, StringComparison.Ordinal))
                     continue;
                 string shown = LodgeNumberRule.DisplayName(raw);
-                Mod.Log.Info($"Hub [lodge-name] lodge {Ent(r.Lodge)}: {(r.Name == null ? "(no custom name)" : "'" + r.Name + "'")} -> " +
+                Mod.Log.Info($"Hub [lodge-name] lodge {SkiLog.Ent(r.Lodge)}: {(r.Name == null ? "(no custom name)" : "'" + r.Name + "'")} -> " +
                              $"{(shown == null ? "(no custom name: the tier word and number show)" : "'" + shown + "'")}");
                 r.RawName = raw;
                 r.Name = shown;
@@ -5081,11 +5081,6 @@ namespace SkiResortMod.Systems
             return new Entity { Index = r.Index, Version = r.Version };
         }
 
-        private static string Ent(Entity e)
-        {
-            return e == Entity.Null ? "null" : $"{e.Index}:{e.Version}";
-        }
-
 #if SKI_DEV
         // Dev surface (dev tab + DUMP), compiled only into dev builds (SKI_DEV, SkiResortMod.csproj): the published Release DLL has none of
         // it. The dumpHub trigger stays in the contract; a release build answers it with one line (DumpToLog below).
@@ -5140,7 +5135,7 @@ namespace SkiResortMod.Systems
             ToolBaseSystem tool = m_ToolSystem.activeTool;
             int item = m_Armed ? ActiveItemIndex() : -1;
             return $"tool '{ToolId(tool)}' mode {ModeText(tool)}, hub item {(item >= 0 ? Items[item].Id : "-")}, selected " +
-                   $"{Ent(m_ToolSystem.selected)}";
+                   $"{SkiLog.Ent(m_ToolSystem.selected)}";
         }
 
         private void DumpToLog(string source)
@@ -5268,12 +5263,12 @@ namespace SkiResortMod.Systems
             if (atSign.Count == 0)
                 sb.Append(" none");
             foreach (KeyValuePair<Entity, int> kv in atSign)
-                sb.Append(' ').Append(Ent(kv.Key)).Append('=').Append(kv.Value);
+                sb.Append(' ').Append(SkiLog.Ent(kv.Key)).Append('=').Append(kv.Value);
             sb.Append("; at lodges");
             if (atLodge.Count == 0)
                 sb.Append(" none");
             foreach (KeyValuePair<Entity, int> kv in atLodge)
-                sb.Append(' ').Append(Ent(kv.Key)).Append('=').Append(kv.Value);
+                sb.Append(' ').Append(SkiLog.Ent(kv.Key)).Append('=').Append(kv.Value);
             sb.Append('\n');
         }
 
@@ -5291,7 +5286,7 @@ namespace SkiResortMod.Systems
                     if (!IsStation(e) || !EntityManager.TryGetComponent(e, out Game.Buildings.ElectricityConsumer c))
                         continue;
                     stations++;
-                    sb.Append(' ').Append(PrefabNameOf(e)).Append(' ').Append(Ent(e)).Append(" wanted ")
+                    sb.Append(' ').Append(PrefabNameOf(e)).Append(' ').Append(SkiLog.Ent(e)).Append(" wanted ")
                       .Append(c.m_WantedConsumption).Append(" fulfilled ").Append(c.m_FulfilledConsumption)
                       .Append(" cooldown ").Append(c.m_CooldownCounter).Append(" flags ").Append(c.m_Flags).Append(';');
                 }

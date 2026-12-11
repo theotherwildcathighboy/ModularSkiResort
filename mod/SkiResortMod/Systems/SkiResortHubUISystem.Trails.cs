@@ -61,8 +61,8 @@ namespace SkiResortMod.Systems
         {
             if (m_LiftLineTool == null || !m_LiftLineTool.Usable)
             {
-                Mod.Log.Info($"Hub [editLift] {Ent(id)} refused: the lift tool is {(m_LiftLineTool == null ? "missing" : "not usable (not armed, or disabled after an exception)")} ({source})");
-                LastTriggerText = $"editLift {Ent(id)}: no lift tool";
+                Mod.Log.Info($"Hub [editLift] {SkiLog.Ent(id)} refused: the lift tool is {(m_LiftLineTool == null ? "missing" : "not usable (not armed, or disabled after an exception)")} ({source})");
+                LastTriggerText = $"editLift {SkiLog.Ent(id)}: no lift tool";
                 return;
             }
             bool found = m_Census.TryGetRow(id, top, out LiftCensus.Row row);
@@ -70,15 +70,15 @@ namespace SkiResortMod.Systems
                 found = m_Census.TryGetRow(id, Entity.Null, out row);
             LiftTypeDef type = found ? EditToolType(row.Type, row.Mixed) : null;
             bool opened = m_LiftLineTool.TryActivate("hub edit" + SourceSuffix(source), type);
-            Mod.Log.Info($"Hub [editLift] {Ent(id)} (top {Ent(top)}{(found ? "" : ", no census row")}) -> lift tool (type {type?.Id ?? "any"}) " +
+            Mod.Log.Info($"Hub [editLift] {SkiLog.Ent(id)} (top {SkiLog.Ent(top)}{(found ? "" : ", no census row")}) -> lift tool (type {type?.Id ?? "any"}) " +
                          $"ok={opened} ({source})");
             if (!opened)
             {
-                LastTriggerText = $"editLift {Ent(id)}: lift tool refused";
+                LastTriggerText = $"editLift {SkiLog.Ent(id)}: lift tool refused";
                 return;
             }
             ApplyFocusLift(id, top, source);   // the gap while a section is missing, else the whole lift (one more [focus] line)
-            LastTriggerText = $"editLift {Ent(id)}: lift tool (type {type?.Id ?? "any"})";
+            LastTriggerText = $"editLift {SkiLog.Ent(id)}: lift tool (type {type?.Id ?? "any"})";
         }
 
         /// <summary>The lift type the Edit opens the tool with: the row's type, or null (any) when the row is untyped or mixed.</summary>
@@ -90,8 +90,8 @@ namespace SkiResortMod.Systems
             string source = "hub row" + SourceSuffix(r.Source);
             if (trails == null || !trails.IsLiveTrail(r.Entity))
             {
-                Mod.Log.Info($"Hub [trail] {r.Kind} refused — {Ent(r.Entity)} is not a live trail ({r.Source})");
-                LastTriggerText = $"{r.Kind} {Ent(r.Entity)}: not a live trail";
+                Mod.Log.Info($"Hub [trail] {r.Kind} refused — {SkiLog.Ent(r.Entity)} is not a live trail ({r.Source})");
+                LastTriggerText = $"{r.Kind} {SkiLog.Ent(r.Entity)}: not a live trail";
                 return;
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(r.Entity);
@@ -101,26 +101,26 @@ namespace SkiResortMod.Systems
                 {
                     if (t.m_Kind != TrailRules.TrailGroomed && t.m_Kind != TrailRules.TrailCatTrack)
                     {
-                        LastTriggerText = $"trail feature {Ent(r.Entity)}: kind {t.m_Kind} carries none";
-                        Mod.Log.Info($"Hub [trail] feature 0x{r.Int:X} on {Ent(r.Entity)} refused — kind {t.m_Kind} carries no features ({r.Source})");
+                        LastTriggerText = $"trail feature {SkiLog.Ent(r.Entity)}: kind {t.m_Kind} carries none";
+                        Mod.Log.Info($"Hub [trail] feature 0x{r.Int:X} on {SkiLog.Ent(r.Entity)} refused — kind {t.m_Kind} carries no features ({r.Source})");
                         return;
                     }
                     trails.RequestFeatures(r.Entity, TrailSystem.KeepKind, r.Int, r.Bool ? r.Int : 0, source);
-                    Mod.Log.Info($"Hub [trail] feature 0x{r.Int:X} {(r.Bool ? "on" : "off")} on {Ent(r.Entity)}: queued ({r.Source})");
-                    LastTriggerText = $"trail feature 0x{r.Int:X} {r.Bool} {Ent(r.Entity)}: queued";
+                    Mod.Log.Info($"Hub [trail] feature 0x{r.Int:X} {(r.Bool ? "on" : "off")} on {SkiLog.Ent(r.Entity)}: queued ({r.Source})");
+                    LastTriggerText = $"trail feature 0x{r.Int:X} {r.Bool} {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 }
                 case RequestKind.SetTrailSigns:
                 {
                     if (!TrailSignRules.Signed(t.m_Kind))
                     {
-                        LastTriggerText = $"trail signs {Ent(r.Entity)}: kind {t.m_Kind} carries none";
-                        Mod.Log.Info($"Hub [trail] signs on {Ent(r.Entity)} refused: kind {t.m_Kind} carries no signs ({r.Source})");
+                        LastTriggerText = $"trail signs {SkiLog.Ent(r.Entity)}: kind {t.m_Kind} carries none";
+                        Mod.Log.Info($"Hub [trail] signs on {SkiLog.Ent(r.Entity)} refused: kind {t.m_Kind} carries no signs ({r.Source})");
                         return;
                     }
                     trails.RequestFeatures(r.Entity, TrailSystem.KeepKind, TrailRules.FlagSignsOff, r.Bool ? 0 : TrailRules.FlagSignsOff, source);
-                    Mod.Log.Info($"Hub [trail] signs {(r.Bool ? "on" : "off")} on {Ent(r.Entity)}: queued ({r.Source})");
-                    LastTriggerText = $"trail signs {r.Bool} {Ent(r.Entity)}: queued";
+                    Mod.Log.Info($"Hub [trail] signs {(r.Bool ? "on" : "off")} on {SkiLog.Ent(r.Entity)}: queued ({r.Source})");
+                    LastTriggerText = $"trail signs {r.Bool} {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 }
                 case RequestKind.SetTrailPark:
@@ -129,16 +129,16 @@ namespace SkiResortMod.Systems
                 {
                     if (!TerrainParkRules.ParkKind(t.m_Kind) && (r.Kind != RequestKind.SetTrailPark || r.Bool))
                     {
-                        LastTriggerText = $"{r.Kind} {Ent(r.Entity)}: kind {t.m_Kind} is not groomed";
-                        Mod.Log.Info($"Hub [trail] {r.Kind} on {Ent(r.Entity)} refused: only a groomed trail can be a terrain park ({r.Source})");
+                        LastTriggerText = $"{r.Kind} {SkiLog.Ent(r.Entity)}: kind {t.m_Kind} is not groomed";
+                        Mod.Log.Info($"Hub [trail] {r.Kind} on {SkiLog.Ent(r.Entity)} refused: only a groomed trail can be a terrain park ({r.Source})");
                         return;
                     }
                     TrailSystem.ParkAction action = r.Kind == RequestKind.ParkAutoLine ? TrailSystem.ParkAction.Auto
                         : r.Kind == RequestKind.ParkClear ? TrailSystem.ParkAction.Clear
                         : r.Bool ? TrailSystem.ParkAction.On : TrailSystem.ParkAction.Off;
                     trails.RequestPark(r.Entity, action, source);
-                    Mod.Log.Info($"Hub [trail] park {action} on {Ent(r.Entity)}: queued ({r.Source})");
-                    LastTriggerText = $"park {action} {Ent(r.Entity)}: queued";
+                    Mod.Log.Info($"Hub [trail] park {action} on {SkiLog.Ent(r.Entity)}: queued ({r.Source})");
+                    LastTriggerText = $"park {action} {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 }
                 case RequestKind.EditParkFeatures:
@@ -146,18 +146,18 @@ namespace SkiResortMod.Systems
                     TrailStrokeToolSystem tool = TrailTool;
                     if (tool == null)
                     {
-                        LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: no trail tool";
+                        LastTriggerText = $"editParkFeatures {SkiLog.Ent(r.Entity)}: no trail tool";
                         return;
                     }
                     if (!TerrainParkRules.ParkKind(t.m_Kind))
                     {
-                        LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: kind {t.m_Kind} is not groomed";
+                        LastTriggerText = $"editParkFeatures {SkiLog.Ent(r.Entity)}: kind {t.m_Kind} is not groomed";
                         return;
                     }
                     if (tool.Active && tool.ParkTarget == r.Entity)
                     {
                         tool.Deactivate(source);   // the button is a toggle, like Edit
-                        LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: tool closed";
+                        LastTriggerText = $"editParkFeatures {SkiLog.Ent(r.Entity)}: tool closed";
                         PushDrawRun();
                         return;
                     }
@@ -165,8 +165,8 @@ namespace SkiResortMod.Systems
                     string opened = tool.ActivatePark(r.Entity, "hub park" + SourceSuffix(r.Source));
                     m_DrawBowl = false;
                     ApplyFocusRun(r.Entity, r.Source);
-                    Mod.Log.Info($"Hub [trail] edit features {Ent(r.Entity)} -> {opened} ({r.Source})");
-                    LastTriggerText = $"editParkFeatures {Ent(r.Entity)}: {opened}";
+                    Mod.Log.Info($"Hub [trail] edit features {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source})");
+                    LastTriggerText = $"editParkFeatures {SkiLog.Ent(r.Entity)}: {opened}";
                     PushDrawRun();
                     break;
                 }
@@ -175,33 +175,33 @@ namespace SkiResortMod.Systems
                     bool now = TrailRules.PlayerClosed(t.m_Flags);
                     if (now == r.Bool)
                     {
-                        LastTriggerText = $"setTrailClosed {Ent(r.Entity)} {r.Bool}: already";
-                        Mod.Log.Info($"Hub [trail] closed {r.Bool} on {Ent(r.Entity)}: nothing to do, already {(now ? "closed" : "open")} ({r.Source})");
+                        LastTriggerText = $"setTrailClosed {SkiLog.Ent(r.Entity)} {r.Bool}: already";
+                        Mod.Log.Info($"Hub [trail] closed {r.Bool} on {SkiLog.Ent(r.Entity)}: nothing to do, already {(now ? "closed" : "open")} ({r.Source})");
                         return;
                     }
                     trails.RequestClosed(r.Entity, r.Bool, source);
-                    Mod.Log.Info($"Hub [trail] closed {r.Bool} on {Ent(r.Entity)}: queued (FlagClosed, flags 0x{t.m_Flags:X}) ({r.Source})");
-                    LastTriggerText = $"setTrailClosed {Ent(r.Entity)} {r.Bool}: queued";
+                    Mod.Log.Info($"Hub [trail] closed {r.Bool} on {SkiLog.Ent(r.Entity)}: queued (FlagClosed, flags 0x{t.m_Flags:X}) ({r.Source})");
+                    LastTriggerText = $"setTrailClosed {SkiLog.Ent(r.Entity)} {r.Bool}: queued";
                     break;
                 }
                 case RequestKind.DeleteTrail:
                     trails.RequestDelete(r.Entity, source);
-                    Mod.Log.Info($"Hub [trail] delete {Ent(r.Entity)}: queued ({r.Source})");
-                    LastTriggerText = $"deleteTrail {Ent(r.Entity)}: queued";
+                    Mod.Log.Info($"Hub [trail] delete {SkiLog.Ent(r.Entity)}: queued ({r.Source})");
+                    LastTriggerText = $"deleteTrail {SkiLog.Ent(r.Entity)}: queued";
                     break;
                 case RequestKind.EditTrail:
                 {
                     TrailStrokeToolSystem tool = TrailTool;
                     if (tool == null)
                     {
-                        LastTriggerText = $"editTrail {Ent(r.Entity)}: no trail tool";
+                        LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: no trail tool";
                         return;
                     }
                     bool bowl = t.m_Kind == TrailRules.TrailBowl;
                     if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode)   // T355c: from park mode, Edit switches to the trail
                     {
                         tool.Deactivate(source);   // the Edit button is a toggle, like the tile
-                        LastTriggerText = $"editTrail {Ent(r.Entity)}: tool closed";
+                        LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: tool closed";
                         PushDrawRun();
                         return;
                     }
@@ -210,8 +210,8 @@ namespace SkiResortMod.Systems
                     string opened = bowl ? tool.ActivateArea(0f, why) : tool.ActivateStroke(why);
                     m_DrawBowl = bowl;
                     ApplyFocusRun(r.Entity, r.Source);   // fly to it: the handles show under the cursor
-                    Mod.Log.Info($"Hub [trail] edit {Ent(r.Entity)} -> {opened} ({r.Source})");
-                    LastTriggerText = $"editTrail {Ent(r.Entity)}: {opened}";
+                    Mod.Log.Info($"Hub [trail] edit {SkiLog.Ent(r.Entity)} -> {opened} ({r.Source})");
+                    LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: {opened}";
                     PushDrawRun();
                     break;
                 }

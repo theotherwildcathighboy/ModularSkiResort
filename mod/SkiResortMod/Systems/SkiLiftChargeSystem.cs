@@ -579,11 +579,11 @@ namespace SkiResortMod.Systems
             string power = c.State != LiftCensus.State.Complete ? "power not read" : c.Powered ? "powered" : "no power";
             // The lift's type names the rate it bills.
             LiftTypeDef def = SkiCatalog.LiftByIndex(c.Type);
-            return $"lift base {Fmt(baseStation)} top {Fmt(c.Top)} ({LiftName(baseStation, c.Top)}, {(def != null ? def.Id : "fixedGrip")}) " +
-                   $"→ ski area {(c.Sign == Entity.Null ? "not linked" : Fmt(c.Sign))}: {state}, {power}, " +
+            return $"lift base {SkiLog.Ent(baseStation)} top {SkiLog.Ent(c.Top)} ({LiftName(baseStation, c.Top)}, {(def != null ? def.Id : "fixedGrip")}) " +
+                   $"→ ski area {(c.Sign == Entity.Null ? "not linked" : SkiLog.Ent(c.Sign))}: {state}, {power}, " +
                    $"{c.LengthM:F0} m — billed {billed} {c.RatePerMonth:F2}/month" +
                    // the chairs / cabins stand while the area has no open run (held one game hour, LiftClosedRule)
-                   (c.Closed ? $" — closed: no open run in {Fmt(c.Sign)}" : string.Empty);
+                   (c.Closed ? $" — closed: no open run in {SkiLog.Ent(c.Sign)}" : string.Empty);
         }
 
         private void WriteStateSummary(float now)
@@ -892,7 +892,7 @@ namespace SkiResortMod.Systems
                     notLinked = rc.RatePerMonth;
                     continue;
                 }
-                sb.Append(Fmt(sign)).Append(' ').Append(math.round(rc.RatePerMonth).ToString("F0")).Append(", ");
+                sb.Append(SkiLog.Ent(sign)).Append(' ').Append(math.round(rc.RatePerMonth).ToString("F0")).Append(", ");
             }
             sb.Append("not linked ").Append(math.round(notLinked).ToString("F0"));
             return sb.ToString();
@@ -965,8 +965,6 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private static string Fmt(Entity e) => e == Entity.Null ? "none" : e.Index + ":" + e.Version;
-
         /// <summary>DUMP lines (appends only, never throws).</summary>
         internal void AppendDump(StringBuilder sb)
         {
@@ -989,7 +987,7 @@ namespace SkiResortMod.Systems
                     Entity sign = m_ResortOrder[i];
                     if (!m_Resorts.TryGetValue(sign, out ResortLiftCharge rc))
                         continue;
-                    sb.Append("    ski area ").Append(sign == Entity.Null ? "not linked" : Fmt(sign)).Append(": ")
+                    sb.Append("    ski area ").Append(sign == Entity.Null ? "not linked" : SkiLog.Ent(sign)).Append(": ")
                       .Append(rc.Lifts).Append(" lift(s), ").Append(rc.Complete).Append(" complete, ")
                       .Append(rc.Operating).Append(" operating, ").Append(rc.Full).Append(" full (")
                       .Append(rc.FullKm.ToString("F1")).Append(" km) + ").Append(rc.Reduced).Append(" reduced (")

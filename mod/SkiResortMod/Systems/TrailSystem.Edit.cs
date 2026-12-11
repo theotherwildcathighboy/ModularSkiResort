@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
             what = what ?? "edit";
             if (!IsLiveTrail(e))
             {
-                Refuse("NOTHING", 0, $"[{what}] {Id(e)} is not a live trail", source);
+                Refuse("NOTHING", 0, $"[{what}] {SkiLog.Ent(e)} is not a live trail", source);
                 return;
             }
             if (RefuseBowl(e, what, source))
@@ -113,14 +113,14 @@ namespace SkiResortMod.Systems
             string refusal = TrailRules.Refusal(shape);
             if (refusal != null)
             {
-                Refuse(refusal, 0, $"[{what}] {Id(e)}: {refusal}", source);
+                Refuse(refusal, 0, $"[{what}] {SkiLog.Ent(e)}: {refusal}", source);
                 return;
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             int fee = TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(shape));
             if (fee < 0)
             {
-                Refuse("REFUSE_SHAPE", 0, $"[{what}] {Id(e)}: unknown kind {t.m_Kind}", source);
+                Refuse("REFUSE_SHAPE", 0, $"[{what}] {SkiLog.Ent(e)}: unknown kind {t.m_Kind}", source);
                 return;
             }
             // T355c: the fee delta on the geometry share only; the park features follow the new shape (dropped ones refunded)
@@ -128,7 +128,7 @@ namespace SkiResortMod.Systems
             int charge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0), fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
-                Refuse("REFUSE_MONEY", charge, $"[{what}] {Id(e)}: costs {charge}, the city has {money}", source);
+                Refuse("REFUSE_MONEY", charge, $"[{what}] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
             Snapshot snap = Take(e);
@@ -151,7 +151,7 @@ namespace SkiResortMod.Systems
             SlopeBand band = RateRing(shape, out SlopeBand b, out float g) ? b : SlopeBand.Flat;
             Notice(charge > 0 ? "EDITED" : "EDITED_FREE", charge, band, band == SlopeBand.Flat ? float.NaN : g);
             DropNotice(fs);
-            Mod.Log.Info($"{Tag} [{what}] {Id(e)}: {snap.Points.Length} -> {shape.Count} points, fee now {fee}, charged {charge}, m_Paid " +
+            Mod.Log.Info($"{Tag} [{what}] {SkiLog.Ent(e)}: {snap.Points.Length} -> {shape.Count} points, fee now {fee}, charged {charge}, m_Paid " +
                          $"{t.m_Paid} -> {newPaid}, rated {band} (ring){((t.m_Flags & TrailRules.FlagBandPinned) != 0 ? ", band pin cleared" : "")}" +
                          $"{SpreadLine(fs)} ({source})");
         }
@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
         {
             if (!IsLiveTrail(e))
             {
-                Refuse("NOTHING", 0, $"[split] {Id(e)} is not a live trail", source);
+                Refuse("NOTHING", 0, $"[split] {SkiLog.Ent(e)} is not a live trail", source);
                 return;
             }
             if (RefuseBowl(e, "split", source))
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
             TrailShape shape = ShapeOf(e);
             if (!TrailEditRules.Split(shape, k, out TrailShape head, out TrailShape tail))
             {
-                Refuse("REFUSE_SPLIT", 0, $"[split] {Id(e)} at point {k} of {shape.Count}: not an inner node, or a piece under " +
+                Refuse("REFUSE_SPLIT", 0, $"[split] {SkiLog.Ent(e)} at point {k} of {shape.Count}: not an inner node, or a piece under " +
                                            $"{TrailRules.MinLengthM:F0} m", source);
                 return;
             }
@@ -198,7 +198,7 @@ namespace SkiResortMod.Systems
             Version++;
             Notice("SPLIT", 0);
             DropNotice(fs);
-            Mod.Log.Info($"{Tag} [split] {Id(e)} at point {k}: upper {head.Count} points (m_Paid {paid[0]}), lower {Id(f)} {tail.Count} points " +
+            Mod.Log.Info($"{Tag} [split] {SkiLog.Ent(e)} at point {k}: upper {head.Count} points (m_Paid {paid[0]}), lower {SkiLog.Ent(f)} {tail.Count} points " +
                          $"(m_Paid {paid[1]}), {trees} glade tree(s) moved to the lower piece{SpreadLine(fs)} ({source})");
         }
 
@@ -206,7 +206,7 @@ namespace SkiResortMod.Systems
         {
             if (!IsLiveTrail(a) || !IsLiveTrail(b) || a == b)
             {
-                Refuse("NOTHING", 0, $"[join] {Id(a)} + {Id(b)}: not two live trails", source);
+                Refuse("NOTHING", 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: not two live trails", source);
                 return;
             }
             if (RefuseBowl(a, "join", source) || RefuseBowl(b, "join", source))
@@ -221,20 +221,20 @@ namespace SkiResortMod.Systems
             }
             if (j == null)
             {
-                Refuse("REFUSE_JOIN", 0, $"[join] {Id(a)} + {Id(b)}: no end meets a start within {TrailEditRules.JoinM:F0} m", source);
+                Refuse("REFUSE_JOIN", 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: no end meets a start within {TrailEditRules.JoinM:F0} m", source);
                 return;
             }
             SkiTrail ta = EntityManager.GetComponentData<SkiTrail>(a), tb = EntityManager.GetComponentData<SkiTrail>(b);
             if (ta.m_Kind != tb.m_Kind || (ta.m_Flags & TrailRules.FeatureMask) != (tb.m_Flags & TrailRules.FeatureMask) || ta.m_Source != tb.m_Source)
             {
-                Refuse("REFUSE_JOIN_KIND", 0, $"[join] {Id(a)} + {Id(b)}: kind {ta.m_Kind}/{tb.m_Kind}, features 0x{ta.m_Flags & TrailRules.FeatureMask:X}/" +
-                                               $"0x{tb.m_Flags & TrailRules.FeatureMask:X} or source {Id(ta.m_Source)}/{Id(tb.m_Source)} differ", source);
+                Refuse("REFUSE_JOIN_KIND", 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: kind {ta.m_Kind}/{tb.m_Kind}, features 0x{ta.m_Flags & TrailRules.FeatureMask:X}/" +
+                                               $"0x{tb.m_Flags & TrailRules.FeatureMask:X} or source {SkiLog.Ent(ta.m_Source)}/{SkiLog.Ent(tb.m_Source)} differ", source);
                 return;
             }
             string refusal = TrailRules.Refusal(j);
             if (refusal != null)
             {
-                Refuse(refusal, 0, $"[join] {Id(a)} + {Id(b)}: {refusal}", source);
+                Refuse(refusal, 0, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: {refusal}", source);
                 return;
             }
             int fee = TrailRules.Fee(ta.m_Kind, ta.m_Flags, TrailRules.AreaM2(j));
@@ -247,7 +247,7 @@ namespace SkiResortMod.Systems
             int charge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(ta.m_Paid + tb.m_Paid, fs?.BeforePaid ?? 0), fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
-                Refuse("REFUSE_MONEY", charge, $"[join] {Id(a)} + {Id(b)}: costs {charge}, the city has {money}", source);
+                Refuse("REFUSE_MONEY", charge, $"[join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)}: costs {charge}, the city has {money}", source);
                 return;
             }
             Snapshot snapA = Take(a), snapB = Take(b);
@@ -277,15 +277,15 @@ namespace SkiResortMod.Systems
             Version++;
             Notice(charge > 0 ? "JOINED" : "JOINED_FREE", charge);
             DropNotice(fs);
-            Mod.Log.Info($"{Tag} [join] {Id(a)} + {Id(b)} -> {Id(a)}: {j.Count} points, m_Paid {ta.m_Paid} + {tb.m_Paid} -> {newPaid} (charged " +
-                         $"{charge}), {trees} glade tree(s) moved, {Id(b)} tagged Deleted{SpreadLine(fs)} ({source})");
+            Mod.Log.Info($"{Tag} [join] {SkiLog.Ent(a)} + {SkiLog.Ent(b)} -> {SkiLog.Ent(a)}: {j.Count} points, m_Paid {ta.m_Paid} + {tb.m_Paid} -> {newPaid} (charged " +
+                         $"{charge}), {trees} glade tree(s) moved, {SkiLog.Ent(b)} tagged Deleted{SpreadLine(fs)} ({source})");
         }
 
         private void CutSection(Entity e, int fromK, int toK, string source)
         {
             if (!IsLiveTrail(e))
             {
-                Refuse("NOTHING", 0, $"[cut] {Id(e)} is not a live trail", source);
+                Refuse("NOTHING", 0, $"[cut] {SkiLog.Ent(e)} is not a live trail", source);
                 return;
             }
             if (RefuseBowl(e, "cut", source))
@@ -293,7 +293,7 @@ namespace SkiResortMod.Systems
             TrailShape shape = ShapeOf(e);
             if (!TrailEditRules.Cut(shape, fromK, toK, out TrailShape head, out TrailShape tail))
             {
-                Refuse("REFUSE_SHAPE", 0, $"[cut] {Id(e)} points {fromK}-{toK} of {shape.Count}: not two nodes in order", source);
+                Refuse("REFUSE_SHAPE", 0, $"[cut] {SkiLog.Ent(e)} points {fromK}-{toK} of {shape.Count}: not two nodes in order", source);
                 return;
             }
             if (head == null && tail == null)
@@ -338,8 +338,8 @@ namespace SkiResortMod.Systems
             Version++;
             Notice("CUT", refund);
             DropNotice(fs);
-            Mod.Log.Info($"{Tag} [cut] {Id(e)} points {fromK}-{toK}: upper {(head != null ? head.Count + " points" : "gone")}, lower " +
-                         $"{(tail != null ? (f != Entity.Null ? Id(f) + " " : "") + tail.Count + " points" : "gone")}; refunded {refund} of m_Paid " +
+            Mod.Log.Info($"{Tag} [cut] {SkiLog.Ent(e)} points {fromK}-{toK}: upper {(head != null ? head.Count + " points" : "gone")}, lower " +
+                         $"{(tail != null ? (f != Entity.Null ? SkiLog.Ent(f) + " " : "") + tail.Count + " points" : "gone")}; refunded {refund} of m_Paid " +
                          $"{t.m_Paid}; {felled} glade tree(s) of the section deleted, {moved} moved{SpreadLine(fs)} ({source})");
         }
 
@@ -347,14 +347,14 @@ namespace SkiResortMod.Systems
         {
             if (!IsLiveTrail(e))
             {
-                Refuse("NOTHING", 0, $"[features] {Id(e)} is not a live trail", source);
+                Refuse("NOTHING", 0, $"[features] {SkiLog.Ent(e)} is not a live trail", source);
                 return;
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             byte k2 = kind == KeepKind ? t.m_Kind : kind;
             if (k2 != t.m_Kind && (!Switchable(t.m_Kind) || !Switchable(k2)))
             {
-                Refuse("REFUSE_KIND", 0, $"[features] {Id(e)}: kind {t.m_Kind} -> {k2} is not a Groomed toggle", source);
+                Refuse("REFUSE_KIND", 0, $"[features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2} is not a Groomed toggle", source);
                 return;
             }
             if ((mask & TrailRules.FeatureMask) != 0 && RefuseBowl(e, "features", source))
@@ -374,7 +374,7 @@ namespace SkiResortMod.Systems
             int fee = TrailRules.Fee(k2, f2, area);
             if (fee < 0)
             {
-                Refuse("REFUSE_SHAPE", 0, $"[features] {Id(e)}: unknown kind {k2}", source);
+                Refuse("REFUSE_SHAPE", 0, $"[features] {SkiLog.Ent(e)}: unknown kind {k2}", source);
                 return;
             }
             // r33: a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee. r34: so is a request that does
@@ -387,13 +387,13 @@ namespace SkiResortMod.Systems
                                                    oldFee, fee, paidSteps, out int newPaid);
             if (!TryPay(charge, out long money))
             {
-                Refuse("REFUSE_MONEY", charge, $"[features] {Id(e)}: costs {charge}, the city has {money}", source);
+                Refuse("REFUSE_MONEY", charge, $"[features] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
             Snapshot snap = Take(e);
             const int unparkRefund = 0;
             if (unpark)
-                Mod.Log.Info($"{Tag} [features] {Id(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
+                Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: no longer groomed, so no terrain park: {feats.Length} feature(s) kept dormant (saved and paid)");
             EntityManager.SetComponentData(e, t.WithKind(k2).WithFlags(mask | (unpark ? TrailRules.FlagPark : 0), bits & ~TrailRules.FlagPark).WithPaid(newPaid));
             if (!free && EntityManager.TryGetComponent(e, out SkiRunBinding b))   // nothing paid: no paid step to note
             {
@@ -405,7 +405,7 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             Notice(charge > 0 ? "FEATURES" : "FEATURES_FREE", charge);
-            Mod.Log.Info($"{Tag} [features] {Id(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee {oldFee} -> {fee}" +
+            Mod.Log.Info($"{Tag} [features] {SkiLog.Ent(e)}: kind {t.m_Kind} -> {k2}, flags 0x{t.m_Flags:X} -> 0x{f2:X}, fee {oldFee} -> {fee}" +
                          $"{(free ? " (not raised or paid before: free)" : "")}, charged {charge} " +
                          $"(m_Paid {t.m_Paid} -> {newPaid}){((f2 & TrailRules.FlagBandPinned) != 0 ? ", band pin kept" : "")} ({source})");
         }
@@ -417,7 +417,7 @@ namespace SkiResortMod.Systems
         {
             if (EntityManager.GetComponentData<SkiTrail>(e).m_Kind != TrailRules.TrailBowl)
                 return false;
-            Refuse("REFUSE_BOWL_EDIT", 0, $"[{what}] {Id(e)} is a bowl: its brush changes it", source);
+            Refuse("REFUSE_BOWL_EDIT", 0, $"[{what}] {SkiLog.Ent(e)} is a bowl: its brush changes it", source);
             return true;
         }
 
@@ -433,7 +433,7 @@ namespace SkiResortMod.Systems
             v.m_Rating = band;   // m_Rating is the pin's band (LAYOUT-REVIEW 3.3); only this field and the bit change
             EntityManager.SetComponentData(e, v);
             Version++;
-            return $"{Id(e)} pin {(band == 0 ? "cleared" : "band " + (SlopeBand)band)}, flags 0x{v.m_Flags:X}";
+            return $"{SkiLog.Ent(e)} pin {(band == 0 ? "cleared" : "band " + (SlopeBand)band)}, flags 0x{v.m_Flags:X}";
         }
 
         // ------------------------------------------------------------------------------------------------------------ helpers
@@ -494,7 +494,7 @@ namespace SkiResortMod.Systems
                 return;
             EntityManager.SetComponentData(a, r);
             SkiHazardSystem.Current?.RefreshReason(a);
-            Mod.Log.Info($"{Tag} [join] {Id(a)}: the lower trail's avalanche debris joins it ({r.m_DebrisFromCm / 100f:F0}-{r.m_DebrisToCm / 100f:F0} m)");
+            Mod.Log.Info($"{Tag} [join] {SkiLog.Ent(a)}: the lower trail's avalanche debris joins it ({r.m_DebrisFromCm / 100f:F0}-{r.m_DebrisToCm / 100f:F0} m)");
         }
 
         /// <summary>1.1 T354b (critique M3 hole 2): a reshape clips the debris span to the new length (TrailHazardEditRules.Reshaped), with
@@ -508,7 +508,7 @@ namespace SkiResortMod.Systems
                 return;
             EntityManager.SetComponentData(e, r);
             SkiHazardSystem.Current?.RefreshReason(e);
-            Mod.Log.Info($"{Tag} [edit] {Id(e)}: {what}");
+            Mod.Log.Info($"{Tag} [edit] {SkiLog.Ent(e)}: {what}");
         }
 
         /// <summary>A new trail for a piece of <paramref name="from"/> (split, cut): the given SkiTrail value, the shape, the binding (its bind
