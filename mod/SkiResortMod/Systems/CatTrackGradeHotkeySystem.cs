@@ -24,8 +24,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class CatTrackGradeHotkeySystem : GameSystemBase
     {
-        private const int ProbeDelayFrames = 120;
-
         /// <summary>A key that is live only while the tool is open, with its once-per-load liveness probe.</summary>
         private sealed class ModeKey
         {
@@ -38,8 +36,7 @@ namespace SkiResortMod.Systems
         private ProxyAction m_Toggle, m_Build;
         private readonly ModeKey m_DeleteMode = new ModeKey { Name = SkiResortSettings.ActCatTrackDeleteMode, ChipName = "Delete cat tracks" };
         private readonly ModeKey m_SkiWay = new ModeKey { Name = SkiResortSettings.ActCatTrackSkiWay, ChipName = "Ski way" };
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
-        private int m_Probe = -1;
+        private HotkeyState m_State;
 
         protected override void OnCreate()
         {
@@ -51,17 +48,15 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Armed = m_Disabled = m_ErrorLogged = false;
-            m_Probe = -1;
+            m_State.Reset();
             try
             {
-                SkiResortSettings s = Mod.Settings;
-                m_Toggle = s != null ? TryGet(s, SkiResortSettings.ActToggleCatTrackGrade) : null;
-                m_Build = s != null ? TryGet(s, SkiResortSettings.ActBuildLiftLine) : null;
+                m_Toggle = Hotkeys.TryGet(SkiResortSettings.ActToggleCatTrackGrade);
+                m_Build = Hotkeys.TryGet(SkiResortSettings.ActBuildLiftLine);
                 foreach (ModeKey k in new[] { m_DeleteMode, m_SkiWay })
                 {
                     k.Probe = -1;
-                    k.Action = s != null ? TryGet(s, k.Name) : null;
+                    k.Action = Hotkeys.TryGet(k.Name);
                     if (k.Action != null)
                         k.Action.shouldBeEnabled = false;
                 }
@@ -72,12 +67,10 @@ namespace SkiResortMod.Systems
                     return;
                 if (m_Toggle == null || m_Build == null)
                 {
-                    Mod.Log.Warn($"Grade [keys]: INERT — action(s) not registered ({(m_Toggle == null ? SkiResortSettings.ActToggleCatTrackGrade + " " : string.Empty)}" +
-                                 $"{(m_Build == null ? SkiResortSettings.ActBuildLiftLine : string.Empty)}; RegisterKeyBindings missing or failed in Mod.OnLoad)");
+                    Hotkeys.WarnInert("Grade", m_Toggle, SkiResortSettings.ActToggleCatTrackGrade, m_Build);
                     return;
                 }
-                m_Armed = true;
-                m_Probe = ProbeDelayFrames;
+                m_State.Arm();
                 Mod.Log.Info($"Grade [keys]: ARMED — {SkiResortSettings.ActToggleCatTrackGrade} toggles the cat track tool, " +
                              $"{SkiResortSettings.ActBuildLiftLine} (shared with the lift tool) grades and builds while it is open, " +
                              $"{m_DeleteMode.Name} toggles its delete mode ({(m_DeleteMode.Action != null ? "registered" : "NOT registered")}), " +
@@ -92,7 +85,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled || !m_Armed)
+            if (m_State.Disabled || !m_State.Armed)
                 return;
             try
             {
@@ -100,9 +93,7 @@ namespace SkiResortMod.Systems
                 if (gm == null || gm.isGameLoading)
                     return;
                 bool active = m_Tool.IsActive;
-                if (m_Probe > 0 && --m_Probe == 0 && !m_Toggle.enabled)
-                    Mod.Log.Warn($"Grade [keys]: {SkiResortSettings.ActToggleCatTrackGrade} is not live {ProbeDelayFrames} frames after the " +
-                                 "load (probable key conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it");
+                m_State.Probe("Grade", m_Toggle, SkiResortSettings.ActToggleCatTrackGrade);
                 if (m_Toggle.WasPressedThisFrame())
                 {
                     if (active)
@@ -132,34 +123,15 @@ namespace SkiResortMod.Systems
             {
                 k.Action.shouldBeEnabled = active;
                 if (active && k.Probe < 0)
-                    k.Probe = ProbeDelayFrames;   // once per load (0 = done)
+                    k.Probe = Hotkeys.ProbeDelayFrames;   // once per load (0 = done)
             }
             if (active && k.Probe > 0 && --k.Probe == 0 && !k.Action.enabled)
-                Mod.Log.Warn($"Grade [keys]: {k.Name} is not live {ProbeDelayFrames} frames after the tool opened (probable key conflict with a " +
+                Mod.Log.Warn($"Grade [keys]: {k.Name} is not live {Hotkeys.ProbeDelayFrames} frames after the tool opened (probable key conflict with a " +
                              $"vanilla action, InputConflictResolution.cs:138-198) — rebind it; the hub's {k.ChipName} chip still works");
             return active && k.Action.WasPressedThisFrame();
         }
 
-        private static ProxyAction TryGet(SkiResortSettings settings, string name)
-        {
-            try
-            {
-                return settings.GetAction(name);   // ModSetting.cs:289-292
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
-
-        private void Fail(Exception e)
-        {
-            m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(CatTrackGradeHotkeySystem)} EXCEPTION — grading keys disabled until the next game load:\n{e}");
-            }
-        }
+        private void Fail(Exception e) =>
+            m_State.Fail($"!!! {nameof(CatTrackGradeHotkeySystem)} EXCEPTION — grading keys disabled until the next game load:\n{e}");
     }
 }

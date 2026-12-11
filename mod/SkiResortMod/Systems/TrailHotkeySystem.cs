@@ -33,14 +33,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Game = mode.IsGame();
             m_Disabled = m_KeyLogged = false;
-            try
-            {
-                m_Toggle = Mod.Settings != null ? Mod.Settings.GetAction(SkiResortSettings.ActToggleTrailTool) : null;   // ModSetting.cs:289-292
-            }
-            catch (Exception)
-            {
-                m_Toggle = null;
-            }
+            m_Toggle = Hotkeys.TryGet(SkiResortSettings.ActToggleTrailTool);
             if (m_Toggle != null)
                 m_Toggle.shouldBeEnabled = m_Game;
             if (m_Game)
