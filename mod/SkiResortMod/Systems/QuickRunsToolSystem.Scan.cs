@@ -53,7 +53,6 @@ namespace SkiResortMod.Systems
         private Entity[] m_GateOf = new Entity[0];
 
         internal bool IsEnabled(int i) => i >= 0 && i < m_EnabledByIndex.Length && m_EnabledByIndex[i];
-        internal bool IsRefused(AutoRun r) => r != null && m_Refused.Contains(r.Id);
 
 
         private void BeginScan(string why)

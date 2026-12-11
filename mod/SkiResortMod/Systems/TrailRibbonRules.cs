@@ -337,12 +337,6 @@ namespace SkiResortMod.Systems
             return p;
         }
 
-        /// <summary>The weight of the debris lift and jitter at debris distance <paramref name="dM"/>: the old ramp over DebrisRampRows
-        /// rows (the mean of the in-span flags over +-DebrisRampRows rows), as a line: 0 from DebrisRampRows + 1 rows outside, 1 from
-        /// DebrisRampRows rows inside.</summary>
-        public static float DebrisWeight(float dM) =>
-            math.saturate((dM + (DebrisRampRows + 1) * RowStepM) / ((2 * DebrisRampRows + 1) * RowStepM));
-
         /// <summary>A slide's span ends at offset <paramref name="offM"/> across a trail of half width <paramref name="halfM"/> (m along
         /// the spine): a tongue (the toe runs 1 to DebrisTongueRows rows past debris.y in the middle, a round lobe), the head ragged
         /// inward at the walls (0.5-2 rows past debris.x); both wobble by smooth noise across the trail (DebrisEdgeWobbleM). r19: the toe also

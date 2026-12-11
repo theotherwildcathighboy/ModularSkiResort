@@ -115,9 +115,6 @@ namespace SkiResortMod.Systems
         /// <summary>Signs standing now (dev / bridge).</summary>
         public int StandingCount { get; private set; }
 
-        /// <summary>Signs still queued to stand (dev / bridge).</summary>
-        public int QueuedCount => m_Queue.Count;
-
         /// <summary>Re-plans this load (dev / bridge).</summary>
         public int Plans { get; private set; }
 

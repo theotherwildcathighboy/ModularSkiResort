@@ -230,9 +230,6 @@ namespace SkiResortMod.Systems
         /// <summary>The trail's name on its trailhead (the catalog's, as the blades read it); null when unknown.</summary>
         internal string TrailheadNameOf(Entity trail) => m_Catalog.TryGetRow(trail, out SkiRunCatalogSystem.RunRow row) ? row.Name : null;
 
-        /// <summary>T355b: the closed state the layer shows for <paramref name="trail"/> (false when unknown or open).</summary>
-        public bool ShowsClosedNow(Entity trail) => m_ClosedNow.TryGetValue(trail, out bool c) && c;
-
         // ---------------------------------------------------------------------------------------------------------------- lodges
 
         /// <summary>Every lodge of every ski area (file header) into <paramref name="lodges"/> and <paramref name="entities"/> (index-aligned).

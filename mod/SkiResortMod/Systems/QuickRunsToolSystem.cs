@@ -76,7 +76,6 @@ namespace SkiResortMod.Systems
         internal string Notice => m_Notice != null && m_Frame - m_NoticeFrame < NoticeFrames ? m_Notice : null;
         internal bool CanUndoBatch => m_Batch.Count > 0;
         internal int BatchRuns => m_Batch.Count;
-        internal long BatchPaid => m_BatchPaidSeen;
         internal AutoPlanKnobs Knobs => m_Knobs;
         internal bool HasPreview => m_Phase == ToolPhase.Preview && m_Published.Status == AutoPlanStatus.Ok;
         internal QuickTotals Totals => m_Totals;
