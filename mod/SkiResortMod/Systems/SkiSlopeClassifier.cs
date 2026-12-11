@@ -1092,21 +1092,7 @@ namespace SkiResortMod.Systems
         {
             if (pts == null || m < 3 || m > pts.Length)
                 return 0.0;
-            double x0 = pts[0].x, z0 = pts[0].z;
-            double per = 0.0, s2 = 0.0;
-            for (int k = 0; k < m; k++)
-            {
-                int l = k + 1 < m ? k + 1 : 0;
-                double ax = pts[k].x - x0, az = pts[k].z - z0, bx = pts[l].x - x0, bz = pts[l].z - z0;
-                double dx = bx - ax, dz = bz - az;
-                per += math.sqrt(dx * dx + dz * dz);
-                s2 += ax * bz - bx * az;
-            }
-            double area = math.abs(0.5 * s2);
-            double disc = per * per - 16.0 * area;
-            if (!(disc > 0.0))
-                disc = 0.0;
-            double len = (per + math.sqrt(disc)) * 0.25;
+            double len = RingMath.RectLength(pts, m);
             return IsFinite(len) ? len : 0.0;
         }
 

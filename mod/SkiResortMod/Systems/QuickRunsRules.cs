@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
             for (float z = lo.y + 0.5f * step; z < hi.y; z += step)
                 for (float x = lo.x + 0.5f * step; x < hi.x; x += step)
                 {
-                    if (!InsideRing(ring, new float2(x, z)))
+                    if (!RingMath.Inside(ring, new float2(x, z)))
                         continue;
                     float gx = (height(new float2(x + h, z)) - height(new float2(x - h, z))) / baselineM;
                     float gz = (height(new float2(x, z + h)) - height(new float2(x, z - h))) / baselineM;
@@ -226,21 +226,11 @@ namespace SkiResortMod.Systems
             }
             for (float z = bl.y + 0.5f * step; z < bh.y; z += step)
                 for (float x = bl.x + 0.5f * step; x < bh.x; x += step)
-                    if (InsideRing(ring, new float2(x, z)))
+                    if (RingMath.Inside(ring, new float2(x, z)))
                         Take(new float2(x, z));
             lo = l;
             hi = h;
             return l <= h;
-        }
-
-        private static bool InsideRing(float2[] ring, float2 p)
-        {
-            bool inside = false;
-            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
-                if ((ring[i].y > p.y) != (ring[j].y > p.y) &&
-                    p.x < (ring[j].x - ring[i].x) * (p.y - ring[i].y) / (ring[j].y - ring[i].y) + ring[i].x)
-                    inside = !inside;
-            return inside;
         }
 
         /// <summary>The area-weighted centroid of a ring (xz, either winding, no closing duplicate needed). It is the sign check's point.
@@ -585,7 +575,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k + 1 < cuts.Count; k++)
             {
                 float t0 = cuts[k], t1 = cuts[k + 1];
-                if (t1 - t0 < 1e-6f || !InsideRing(region, a + d * (0.5f * (t0 + t1))))
+                if (t1 - t0 < 1e-6f || !RingMath.Inside(region, a + d * (0.5f * (t0 + t1))))
                     continue;
                 float2 s = a + d * t0, f = a + d * t1;
                 into.Add(new float4(s.x, s.y, f.x, f.y));

@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
                     if (!g.In[c])
                         continue;
                     float2 p = g.World(c);
-                    bool hit = ring && Inside(pts, p);
+                    bool hit = ring && RingMath.Inside(pts, p);
                     if (!hit && clear > 0f)
                         hit = ShapeDistanceSq(pts, p, clear2) <= clear2;
                     if (hit)

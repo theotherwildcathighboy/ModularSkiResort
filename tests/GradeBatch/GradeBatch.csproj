@@ -22,6 +22,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="SplitSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <!-- GR-31: the full solve as one pure function (worker-safe), and the snapshot sampler it reads on the worker -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeSolve.cs" Link="CatTrackGradeSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />

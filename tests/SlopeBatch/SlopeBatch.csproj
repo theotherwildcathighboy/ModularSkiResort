@@ -29,6 +29,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeContours.cs" Link="SkiSlopeContours.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeOverlayTiles.cs" Link="SkiSlopeOverlayTiles.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
   </ItemGroup>

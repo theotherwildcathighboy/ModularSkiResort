@@ -253,72 +253,17 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private int[] m_WetA0 = new int[0], m_WetA1 = new int[0], m_WetB0 = new int[0], m_WetB1 = new int[0];
-        private bool[] m_WetNode = new bool[0];
+        private readonly WetMask m_WetMask = new WetMask();
 
-        /// <summary>The wet layer: WaterUtils.SampleDepth over WetDepthM at each texel center, as before, but it is sampled only where one of
-        /// the four water nodes the bilinear sample reads is deeper than WetDepthM less a margin (a bilinear sample never exceeds its
-        /// largest node, so every skipped texel is dry). Node indices are clamped exactly as SampleDepth clamps them (WaterUtils.cs:80-96).
-        /// P2: at the 9 km2 cap a full sample per texel would cost a long frame. Dry land now costs a few table reads per texel.</summary>
+        /// <summary>The wet layer (WetMask over WetDepthM at each texel center), then each wet texel folds into the print in row order.
+        /// s.Wet is cleared by the caller. A texel center in world: (index / scale) - offset (the snapshot's Origin + index * texel).</summary>
         private void FillWet(ref WaterSurfaceData<SurfaceWater> water, HeightSnapshot s, int x0, int z0, int w, int d, float texel, float3 offset,
             ref ulong h)
         {
-            int3 res = water.resolution;
-            float3 sc = water.scale, of = water.offset;
-            if (m_WetA0.Length < w)
-            {
-                m_WetA0 = new int[w];
-                m_WetA1 = new int[w];
-            }
-            if (m_WetB0.Length < d)
-            {
-                m_WetB0 = new int[d];
-                m_WetB1 = new int[d];
-            }
-            int a0 = int.MaxValue, a1 = int.MinValue, b0 = int.MaxValue, b1 = int.MinValue;
-            for (int k = 0; k < w; k++)
-            {
-                // texel (k, l) center in world: (index / scale) - offset (the snapshot's Origin + index * texel), ToSurfaceSpace
-                float x = (x0 + k) * texel - offset.x;
-                int f = (int)math.floor((x + of.x) * sc.x);
-                m_WetA0[k] = math.clamp(f, 0, res.x - 1);
-                m_WetA1[k] = math.clamp(f + 1, 0, res.x - 1);
-                a0 = Math.Min(a0, m_WetA0[k]);
-                a1 = Math.Max(a1, m_WetA1[k]);
-            }
-            for (int l = 0; l < d; l++)
-            {
-                float z = (z0 + l) * texel - offset.z;
-                int f = (int)math.floor((z + of.z) * sc.z);
-                m_WetB0[l] = math.clamp(f, 0, res.z - 1);
-                m_WetB1[l] = math.clamp(f + 1, 0, res.z - 1);
-                b0 = Math.Min(b0, m_WetB0[l]);
-                b1 = Math.Max(b1, m_WetB1[l]);
-            }
-            int nw = a1 - a0 + 1, nd = b1 - b0 + 1;
-            if (m_WetNode.Length < nw * nd)
-                m_WetNode = new bool[nw * nd];
-            NativeArray<SurfaceWater> depths = water.depths;
-            for (int j = 0; j < nd; j++)
-                for (int i = 0; i < nw; i++)
-                    m_WetNode[j * nw + i] = WaterUtils.ToWorldSpace(ref water, depths[(b0 + j) * res.x + a0 + i].m_Depth) > WetDepthM - 0.01f;
-            for (int l = 0; l < d; l++)
-            {
-                int r0 = (m_WetB0[l] - b0) * nw - a0, r1 = (m_WetB1[l] - b0) * nw - a0;
-                float z = (z0 + l) * texel - offset.z;
-                for (int k = 0; k < w; k++)
-                {
-                    int i0 = m_WetA0[k], i1 = m_WetA1[k];
-                    if (!m_WetNode[r0 + i0] && !m_WetNode[r0 + i1] && !m_WetNode[r1 + i0] && !m_WetNode[r1 + i1])
-                        continue;
-                    float x = (x0 + k) * texel - offset.x;
-                    if (WaterUtils.SampleDepth(ref water, new float3(x, 0f, z)) > WetDepthM)
-                    {
-                        s.Wet[l * w + k] = 1;
-                        h = (h ^ 0xABu) * 1099511628211UL;
-                    }
-                }
-            }
+            m_WetMask.Fill(ref water, w, d, k => (x0 + k) * texel - offset.x, l => (z0 + l) * texel - offset.z, WetDepthM, s.Wet);
+            for (int i = 0; i < w * d; i++)
+                if (s.Wet[i] != 0)
+                    h = (h ^ 0xABu) * 1099511628211UL;
         }
 
         private static HeightSnapshot Reuse(HeightSnapshot s, int x0, int z0, int w, int d, int resX, int resZ, float3 scale, float3 offset)

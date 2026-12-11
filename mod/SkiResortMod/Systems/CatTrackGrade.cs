@@ -209,13 +209,7 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        public static float SegDistance(float2 p, float2 a, float2 b, out float u)
-        {
-            float2 ab = b - a;
-            float l2 = math.lengthsq(ab);
-            u = l2 > 1e-8f ? math.saturate(math.dot(p - a, ab) / l2) : 0f;
-            return math.distance(p, a + u * ab);
-        }
+        public static float SegDistance(float2 p, float2 a, float2 b, out float u) => RingMath.SegDistance(p, a, b, out u);
     }
 
     /// <summary>The solved profile (pipeline 2).</summary>
@@ -725,18 +719,8 @@ namespace SkiResortMod.Systems
             return w;
         }
 
-        /// <summary>Even-odd point in polygon.</summary>
-        public static bool Inside(float2[] poly, float2 c)
-        {
-            bool inside = false;
-            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
-            {
-                if ((poly[i].y > c.y) != (poly[j].y > c.y) &&
-                    c.x < (poly[j].x - poly[i].x) * (c.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
-                    inside = !inside;
-            }
-            return inside;
-        }
+        /// <summary>Even-odd point in polygon (RingMath.Inside).</summary>
+        public static bool Inside(float2[] poly, float2 c) => RingMath.Inside(poly, c);
 
         /// <summary>Margin of the along-track surface guard over the max grade: 1 pp (the bilinear read of the raster at the path samples
         /// shows up to 0.7 pp of noise, GradeBatch GR-21).</summary>

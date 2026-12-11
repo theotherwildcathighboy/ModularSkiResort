@@ -27,6 +27,7 @@
     <Compile Include="Spacing.cs" />
     <!-- 1.1 wave 4 MB-SG: the trail signs on the converted layouts -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.Derived.cs" Link="TrailSignRules.Derived.cs" />
     <!-- 1.1 T324 MB-JS: the junction gantries on the converted layouts -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\JunctionSignRules.cs" Link="JunctionSignRules.cs" />

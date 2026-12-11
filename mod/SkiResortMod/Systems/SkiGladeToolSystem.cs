@@ -2322,7 +2322,7 @@ namespace SkiResortMod.Systems
                             continue;
                         if (!EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
                             continue;
-                        if (DistanceToSegment(tr.m_Position.xz, a, b) > bandMargin)
+                        if (RingMath.SegDistance(tr.m_Position.xz, a, b) > bandMargin)
                             continue;
                         m_Processed.Add(e);
                         if (EntityManager.HasComponent<Deleted>(e))
@@ -2401,14 +2401,6 @@ namespace SkiResortMod.Systems
                 return false;   // filler trees are wild (DECISIONS 415)
             return EntityManager.TryGetComponent(e, out PrefabRef pr) &&
                    EntityManager.HasComponent<TreeData>(pr.m_Prefab);
-        }
-
-        private static float DistanceToSegment(float2 p, float2 a, float2 b)
-        {
-            float2 ab = b - a;
-            float len2 = math.dot(ab, ab);
-            float t = len2 > 1e-8f ? math.clamp(math.dot(p - a, ab) / len2, 0f, 1f) : 0f;
-            return math.distance(p, a + ab * t);
         }
 
         /// <summary>Rings of every other bound run (ownership.IsBound) and every cat track, bound or not (DECISIONS 601), whose
