@@ -18,7 +18,7 @@
  * r47 (r45 check: an unfolded lift row would not collapse): a click on the open row's header folds it (hubRules.pickFolds; no camera
  * fly), and a view switch (this view unmounts) folds a picked lift, as the Overview closes its Sync card.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
@@ -31,7 +31,7 @@ import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LI
 import { LiftLine2, liftId } from "./LiftTable";
 import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
 import type { LiftEdit } from "./LiftRiders";
-import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg } from "./parts";
+import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg, useFalling } from "./parts";
 import { LiftSheetAside } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
@@ -82,11 +82,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   }, []);
   const onRenameClose = useCallback(() => setRenaming(null), []);
   // r29: the tool closed (on -> off) by any path: no lift's Edit is lit any more
-  const toolWas = useRef(liftTool.active);
-  useEffect(() => {
-    if (toolWas.current && !liftTool.active) editLift$.update("");
-    toolWas.current = liftTool.active;
-  }, [liftTool.active]);
+  useFalling(liftTool.active, () => editLift$.update(""));
 
   const row = currentResort(resortEntries(resorts), selected).row;
   const lifts = liftsOf(liftRows, selected);

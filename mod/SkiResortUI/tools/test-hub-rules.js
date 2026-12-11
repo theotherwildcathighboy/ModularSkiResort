@@ -1055,7 +1055,7 @@ function run(srcDir) {
     eq("SL.1 the cap outlasts the slowest paused echo seen (5 s)", R.PENDING_ECHO_MS > 5000 && R.PENDING_ECHO_MS <= 10000, true);
     {
       const sl = fs.readFileSync(path.join(srcDir, "hub", "Slider.tsx"), "utf8");
-      eq("SL.1 Slider.tsx uses the rule (no fixed 3 s)", [/pendingHolds\(pend\.v, pend\.from, value\)/.test(sl), /PENDING_ECHO_MS\)/.test(sl), /PENDING_MS = 3000/.test(sl)], [true, true, false]);
+      eq("SL.1 Slider.tsx uses the rule (no fixed 3 s)", [/pendingHolds\(pend\.v, pend\.from, value\)/.test(sl), /setPend\(null\), PENDING_ECHO_MS/.test(sl), /PENDING_MS = 3000/.test(sl)], [true, true, false]);
     }
     // PG.2: margin-box tops (see above)
     eq("PG.2 fit.tsx measures margin-box tops", /getBoundingClientRect\(\)\.top - mt\[i\]/.test(fs.readFileSync(path.join(srcDir, "hub", "fit.tsx"), "utf8")), true);
@@ -1086,7 +1086,7 @@ function run(srcDir) {
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
     [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [trashSrc.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -1387,7 +1387,7 @@ function run(srcDir) {
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
   eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
     propRows.includes("reshapeRun$.update(editing ? NULL_ENTITY : row.entity)"),
-    runsView.includes("if (drawWas.current && !draw.active) reshapeRun$.update(NULL_ENTITY);"),
+    runsView.includes("useFalling(draw.active, () => reshapeRun$.update(NULL_ENTITY));"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
   eq("T35.3 a cat track row shows its running cost (billed by plan area while its guns can run)",
     [read(path.join("hub", "RunList.tsx")).includes("row.kind !== RUN_KIND.Natural && row.bound && {\n          label: t(HUB_LOC.runCost)")], [true]);

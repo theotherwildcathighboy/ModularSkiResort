@@ -15,7 +15,7 @@
 import { memo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit, useLocalization } from "cs2/l10n";
+import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
 import type { LiftRow } from "../bindings";
@@ -24,7 +24,7 @@ import { liftCostReason, liftKey, liftLine2, liftMark, liftRowShown, sameFields 
 import type { LiftCostReason } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
-import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, keepFocus, numArg, speedArg, useUnits } from "./parts";
+import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, keepFocus, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
 import { RenameField } from "./RenameField";
 import styles from "./hub.module.scss";
 
@@ -150,8 +150,7 @@ export interface LiftLineProps {
 }
 
 function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
-  const loc = useLocalization();
-  const lastRide = clockText(row.lastRideMin, !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1);   // TimeFormat.TwelveHours (the enum is not a cs2/l10n runtime export)
+  const lastRide = clockText(row.lastRideMin, useTwelveHour());
   // r15 (slot 9 note): a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
   const shown = liftRowShown(row.status, why);
   const status = shown.status;

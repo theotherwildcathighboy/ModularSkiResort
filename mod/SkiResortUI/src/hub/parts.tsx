@@ -9,7 +9,7 @@
  * - Glyphs are masked.
  * Engine notes: EngineNotes/parts.tsx.md
  */
-import { isValidElement, useEffect, useMemo, useState } from "react";
+import { isValidElement, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { useValue } from "cs2/api";
 import { Button, Tooltip } from "cs2/ui";
@@ -30,6 +30,37 @@ import styles from "./hub.module.scss";
  *  Re-renders the caller when one changes. Snow depth has no vanilla format: depthImperial picks whole inches (SNOW_DEPTH_IN). */
 export function useUnits(): DisplayUnits {
   return unpackUnits(useValue(displayUnits$));
+}
+
+/** The game's clock option: true = 12 hours (TimeFormat.TwelveHours = 1; the enum is not a cs2/l10n runtime export). */
+export function twelveHour(loc: Localization | null | undefined): boolean {
+  return !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;
+}
+
+/** twelveHour of the game's localization. */
+export function useTwelveHour(): boolean {
+  return twelveHour(useLocalization());
+}
+
+/** Calls `onFall` when `on` goes from true to false (a tool closed by any path). */
+export function useFalling(on: boolean, onFall: () => void): void {
+  const was = useRef(on);
+  useEffect(() => {
+    if (was.current && !on) onFall();
+    was.current = on;
+  }, [on]);
+}
+
+/** While `on`, calls `fire` (the latest one passed) once after `ms`: a notice that goes away, an armed button that disarms. The timer
+ *  starts again when `on` or a value of `deps` changes, and a change or an unmount clears it. */
+export function useResetAfter(on: boolean, fire: () => void, ms: number, deps: readonly unknown[] = []): void {
+  const latest = useRef(fire);
+  latest.current = fire;
+  useEffect(() => {
+    if (!on) return undefined;
+    const id = window.setTimeout(() => latest.current(), ms);
+    return () => window.clearTimeout(id);
+  }, [on, ms, ...deps]);
 }
 
 /** The localization vanilla's number formatter reads for one unit: the game's, with the unit system (lengths, heights, areas) or the
@@ -570,11 +601,7 @@ export function keepFocus(e: MouseEvent): void {
 export function TrashButton({ lines, armed, setArmed, onDelete }: {
   lines: readonly [string, string, string]; armed: boolean; setArmed: (on: boolean) => void; onDelete: () => void;
 }): JSX.Element {
-  useEffect(() => {
-    if (!armed) return undefined;
-    const id = setTimeout(() => setArmed(false), 4000);
-    return () => clearTimeout(id);
-  }, [armed, setArmed]);
+  useResetAfter(armed, () => setArmed(false), 4000);
   return (
     <Tip tip={<TipLines lines={[lines[0], armed ? lines[2] : lines[1]]} />}>
       <Button

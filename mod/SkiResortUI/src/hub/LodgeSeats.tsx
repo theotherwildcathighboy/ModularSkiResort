@@ -9,12 +9,12 @@
  * The line is no button: the building row above it flies to the lodge.
  * Panel file (gate R11): the views subscribe lodgeSeats$ and hand rows in. The pure rules (bar parts, share, which tooltip lines) are hubRules.seat*.
  */
-import { Unit, useLocalization } from "cs2/l10n";
+import { Unit } from "cs2/l10n";
 import type { BuildItemId, LodgeSeatRow, ResortLive } from "../bindings";
 import type { Translate } from "../l10n";
 import { LUNCH_LINK_M, seatBarParts, seatOthers, seatPercent, seatTipParts, seatsLunchOff, todaySummer } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LODGE_BUILDING } from "./hubText";
-import { FlexBar, LocText, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
+import { FlexBar, LocText, StableWidth, Tip, TipLines, cx, numArg, useTwelveHour } from "./parts";
 import { clockText } from "./trailMapRules";
 import styles from "./hub.module.scss";
 
@@ -60,8 +60,7 @@ const VALUE_SAMPLES = [<LocText key="w" entry={HUB_FMT.seatsOf} args={{ N: "000"
 
 /** The "Seats" line of a lodge's fold (BuildingsView): label, fill bar, "{N} of {SEATS}", the seat tooltip. */
 export function SeatLine({ r, t }: { r: LodgeSeatRow; t: Translate }): JSX.Element {
-  const loc = useLocalization();
-  const twelve = !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;   // TimeFormat.TwelveHours (LiftTable's rule)
+  const twelve = useTwelveHour();
   const [fill, rest] = seatBarParts(r.inside, r.seats);
   return (
     <Tip tip={rowTip(r, twelve, t)}>

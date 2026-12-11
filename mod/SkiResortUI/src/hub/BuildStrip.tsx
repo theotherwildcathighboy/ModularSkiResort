@@ -43,7 +43,7 @@ import {
 import type { BuildFamily, DockTool, NextVariant } from "./hubRules";
 import { buildOpen$, buildShown$, dockMore$, footerShape$, liftTypeLast$, shedLast$ } from "./hubState";
 import { BUILD_FAMILY_NAME, BUILD_LABEL, HUB_FMT, HUB_LOC, NEXT_LINE1, sentKeyEntry } from "./hubText";
-import { AssetIcon, LocText, Tip, TipLines, cx, numArg } from "./parts";
+import { AssetIcon, LocText, Tip, TipLines, cx, numArg, useResetAfter } from "./parts";
 import { MergeLegend } from "./MergedFold";
 import { currentResort, resortEntries } from "./resortData";
 import { Dock, KeyHintsView, ViewToggles, dockCells } from "./BuildDock";
@@ -415,12 +415,11 @@ export function OkFooter(): JSX.Element {
   const baseline = useRef(follow);
 
   useEffect(() => {
-    if (follow === baseline.current) return undefined;
+    if (follow === baseline.current) return;
     baseline.current = follow;
     setNoticeOn(true);
-    const id = window.setTimeout(() => setNoticeOn(false), FOLLOW_NOTICE_MS);
-    return () => window.clearTimeout(id);
   }, [follow]);
+  useResetAfter(noticeOn, () => setNoticeOn(false), FOLLOW_NOTICE_MS, [follow]);
 
   const e = resortEntries(resorts);
   const cur = currentResort(e, selected);

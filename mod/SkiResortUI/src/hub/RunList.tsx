@@ -12,7 +12,7 @@
 import { memo } from "react";
 import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
-import { Unit, useLocalization } from "cs2/l10n";
+import { Unit } from "cs2/l10n";
 import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, gradeScheme$ } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
 import type { Translate } from "../l10n";
@@ -21,7 +21,7 @@ import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sa
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, keepFocus, numArg, slopeArg, useUnits } from "./parts";
+import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, keepFocus, numArg, slopeArg, useTwelveHour, useUnits } from "./parts";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
@@ -184,8 +184,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   // Contract 94 (r29): a trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
   const state = row.closed ? OPEN_STATE.Closed : live ? live.openState : OPEN_STATE.None;
   const hazard = live ? live.hazard : RUN_HAZARD.None;
-  const loc = useLocalization();
-  const twelve = !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;   // TimeFormat.TwelveHours (TodayCard's rule)
+  const twelve = useTwelveHour();
   const inner = (
     <>
       <RunDot state={state} hazard={hazard} />
