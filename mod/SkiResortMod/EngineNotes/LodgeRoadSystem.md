@@ -3,11 +3,11 @@
 This system writes road and access flags on our building prefab entities at every Game-mode load (decompile 1.6.0f1). Every file cited
 here is byte-identical in 1.6.2f1.
 
-## W4: top-level roadless buildings
+## Top-level roadless buildings
 Every SkiCatalog Lodges / Schools / Patrols row is a top-level building (no ServiceUpgradeData).
 - Base rows (the school, the bus depot) are not written: the game sets RequireRoad from their demands
   (BuildingInitializeSystem.cs:209-300).
-- RoadOptional rows (A-frame, mid, grand) demand utilities and workers, so the game sets RequireRoad and RequireAccess. W4 clears both
+- RoadOptional rows (A-frame, mid, grand) demand utilities and workers, so the game sets RequireRoad and RequireAccess. The write clears both
   with no WARN (by design). Placement snapping is unaffected: it reads PlacementFlags.RoadSide (ObjectToolSystem.cs:3574-3585).
   RoadConnectionSystem still links a road edge (:460 only marks it not required). ValidationHelpers.cs:19 no longer refuses an off-road
   lot. LodgeSupplySystem decides per building what such a lodge consumes (LodgeSupplySystem.md). It also puts back the mail
@@ -15,7 +15,7 @@ Every SkiCatalog Lodges / Schools / Patrols row is a top-level building (no Serv
 - Mountain and None rows (the hut, the summit lodge, both patrol huts) demand nothing (power / water / garbage 0, no Workplace), so the
   game sets no RequireRoad. But their Park component sets RequireAccess (BuildingInitializeSystem.cs:284-287). This arms the
   pathfind-island warning (ConnectionWarningSystem.cs:612-631) on a lot with no road and no lane.
-- W4 clears RequireAccess on those prefab entities, recorded in m_Written. It also clears RequireRoad, with a WARN, should a demand come back.
+- The write clears RequireAccess on those prefab entities, recorded in m_Written. It also clears RequireRoad, with a WARN, should a demand come back.
   Park stays (the attraction walk and Tourism Overhaul need it).
 - A row whose prefab carries ServiceUpgradeData gets one WARN and no write (the mod ships none).
 - An expected row that is missing gets one WARN. Pending rows (not imported yet, SkiCatalog.IsExpected false) share one Info line.
@@ -36,7 +36,7 @@ cycle logs the "already" line.
 ## Logs
 - "created"
 - Per load in Game mode:
-  - one line per W4 row (written / already),
+  - one line per roadless row (written / already),
   - one Info line naming the top-level rows left to the game's rule,
   - WARNs (prefab missing, RequireRoad set, ServiceUpgradeData),
   - a one-shot "!!!" if the write throws.
@@ -48,7 +48,7 @@ The DUMP lists, per lodge and per Welcome Sign, the road edge (entity and prefab
 It only reads. A building is a lodge / sign when the prefab catalog says so (LodgePrefabSet / IsSign), not by entity equality.
 
 ## Write sites
-The write is EntityManager.SetComponentData of vanilla BuildingData on the W4 prefab entities (ApplyRoadless). RestoreForEditor writes the game's values
+The write is EntityManager.SetComponentData of vanilla BuildingData on the roadless prefab entities (ApplyRoadless). RestoreForEditor writes the game's values
 back. The mod adds no component to any entity and removes none. We serialize nothing. There is no
 prefab JSON change, no Harmony and no reflection.
 

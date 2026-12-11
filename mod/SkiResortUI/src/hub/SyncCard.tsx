@@ -2,8 +2,8 @@
  * src/hub/SyncCard.tsx - Sync Resort (contract 51): the Overview's "Sync resort (N)" button and the Sync card.
  * The button shows only while the shown area has objects Sync can bring up to date (sync$.areas). It opens the card in place of the
  * Overview's sections (syncCardOpen$). The card lists the area's objects: a check box (unchecked = skipped by the next Sync), the name and
- * one sentence of what changes (SYNC_STEP), the state while queued or after a failure, "Keep as is" per row. The row is one .planRow toggle
- *. One Sync button for the checked rows; Sync is free and has no undo (the
+ * one sentence of what changes (SYNC_STEP), the state while queued or after a failure, "Keep as is" per row. The row is one .planRow toggle.
+ * One Sync button for the checked rows; Sync is free and has no undo (the
  * title's tooltip says so).
  * While the card is mounted, C# draws a ring around each listed object (syncCard trigger: open on mount, closed on unmount). A view switch,
  * an area switch or closing the hub unmounts it.

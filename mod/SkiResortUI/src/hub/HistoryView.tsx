@@ -439,7 +439,7 @@ export function HistoryView(): JSX.Element {
   const attrTip = hovered
     ? head([bucketTitle(hovered, t), stateLine(hovered, t),
       !hovered.none && { label: t(HUB_LOC.historyAttraction), value: hovered.attraction >= 0 ? <Num value={round(hovered.attraction)} unit={Unit.Integer} /> : "–" },
-      // B7b: the month's snow, always the two numbers together (one may read "–" for a month stored before contract 15)
+      // The month's snow, always the two numbers together (one may read "–" for a month stored before contract 15)
       ...(!hovered.none && (hovered.snowDepthCm >= 0 || hovered.snowPct >= 0) ? [
         { label: t(HUB_LOC.mountainSnowDepth), value: hovered.snowDepthCm < 0 ? "–" : inches
           ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(round(hovered.snowDepthCm), true), Unit.Integer) }} />

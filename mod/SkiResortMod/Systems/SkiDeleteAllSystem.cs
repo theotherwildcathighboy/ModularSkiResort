@@ -126,7 +126,7 @@ namespace SkiResortMod.Systems
                 None = none,
             });
             m_Passes = GetEntityQuery(ComponentType.ReadOnly<SkiSeasonPass>());
-            // 1.1 T2a: the prefab-less trails (SkiTrail). Not a prefab target: selected by their own component.
+            // The prefab-less trails (SkiTrail). Not a prefab target: selected by their own component.
             m_TrailQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<SkiTrail>() },

@@ -231,7 +231,7 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
     const v = problemVariant(b.row);
     return v !== null && TITLE_ONLY_TIP.has(v) ? null : problemTip(b.row, factors, live, t);
   }
-  // B5b: folded no-power rows carry the area's "all powered" attraction (C# SkiResortStatsSystem: the same number on every row)
+  // Folded no-power rows carry the area's "all powered" attraction (C# SkiResortStatsSystem: the same number on every row)
   const all = b.row.code === PROBLEM.LiftNoPower && gainShown(b.row.ifFixed, live ? live.attraction : null)
     ? <LocText key="g" entry={HUB_FMT.problemGainLiftsPower} args={{ A: numArg(b.row.ifFixed, Unit.Integer) }} /> : null;
   return (

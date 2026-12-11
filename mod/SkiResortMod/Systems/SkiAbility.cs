@@ -1,5 +1,4 @@
-// Serializable lesson progress of one RESIDENT citizen (1.1 S2, PLAN-1.1 "S2 Ability, lines, snowboarders, Ski School"; "New persisted
-// types" row 22; layout review LAYOUT-REVIEW.md 3.8; precedent SkiSeasonPass on households since 1.0.0).
+// Serializable lesson progress of one RESIDENT citizen (precedent: SkiSeasonPass on households since 1.0.0).
 // Why saved: a skier's starting ability is rebuilt from the citizen hash at every use (SkiAbilityRules.StartSkill: Citizen.m_PseudoRandom +
 // m_BirthDay, saved by vanilla, and the age group), but what lessons taught a citizen cannot be rebuilt. The ski school's lesson counts are
 // per area and month (ledger, history), the daily lesson roll hashes the household's entity index (SkiMoneyRules.LessonRoll), which

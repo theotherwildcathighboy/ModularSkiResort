@@ -1,9 +1,9 @@
-// SkiResortHubUISystem.Trails.cs - the Runs view's trail rows (1.1 T6, contract 70). A picked trail's context area: Edit (opens the trail
+// SkiResortHubUISystem.Trails.cs - the Runs view's trail rows (contract 70). A picked trail's context area: Edit (opens the trail
 // tool in the trail's mode and flies to it; the tool's handles do the editing), the trash (TrailSystem.RequestDelete: refunded, undoable)
 // and Snow guns / Lights as on / off (TrailSystem.RequestFeatures with KeepKind: the one-time step is billed there, the props follow).
 // Groomed stays setRunGroomed (SkiRunReemitSystem already routes a trail to TrailSystem.RequestGroomed). A cat track keeps deleteCatTrack
 // (CatTrackGradeToolSystem routes a trail cat track to TrailSystem itself).
-// 1.1 T7 (contract 71): Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
+// Contract 71: Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
 // TrailSignSystem re-plans from the flag).
 // Every request is queued: TrailSystem applies it at its PostTool update, so no Deleted tag is added from UIUpdate (gate UIPHASEDEL).
 // Closed sets or clears the trail's FlagClosed (TrailSystem.RequestClosed: the features edit

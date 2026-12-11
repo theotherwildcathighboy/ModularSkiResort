@@ -586,7 +586,7 @@ namespace SkiResortMod.Systems
         internal float[] ShownSpots { get; private set; } = new float[0];
         /// <summary>The shown build's overlay places (PanoramaPlaces.OvStride records, map units).</summary>
         internal float[] ShownPlaces { get; private set; } = new float[0];
-        /// <summary>Contract 79 (P3a): the shown build's view azimuth (degrees; the hub's compass).</summary>
+        /// <summary>Contract 79: the shown build's view azimuth (degrees; the hub's compass).</summary>
         internal float ShownAzDeg { get; private set; }
 
         internal string TrailName(int i) => i >= 0 && i < m_Shown.TrailNames.Count ? m_Shown.TrailNames[i] : "";
@@ -657,7 +657,7 @@ namespace SkiResortMod.Systems
             m_PrefabsRead = false;   // prefab sets can change between loads (asset packs)
             ResetPlaces();           // The places scan of the last city
             if (mode.IsGame())
-                StartWarm();   // P3a: the schedule path compiled on a worker thread, once per process
+                StartWarm();   // the schedule path compiled on a worker thread, once per process
             Dispose();
             Revision++;
         }
@@ -894,7 +894,7 @@ namespace SkiResortMod.Systems
         private void Schedule()
         {
             if (!PrepStep())
-                return;   // P3a: the texture, the prefabs and the buffers each on a frame of their own first (PanoramaSystem.Warm)
+                return;   // the texture, the prefabs and the buffers each on a frame of their own first (PanoramaSystem.Warm)
             long t0 = Stopwatch.GetTimestamp();
             TerrainHeightData hd = m_Terrain.GetHeightData();
             if (!hd.isCreated)
@@ -1412,7 +1412,7 @@ namespace SkiResortMod.Systems
                     m_TreePrefabs[e] = tp;
                     conifers += tp.Conifer;
                 }
-            // P3a: the catalog's sets (lodges, schools, the resort gate: the 7 kinds the name scan found) instead of a name scan over every
+            // the catalog's sets (lodges, schools, the resort gate: the 7 kinds the name scan found) instead of a name scan over every
             // building prefab on the first build's frame
             SkiPrefabCatalogSystem catalog = World.GetExistingSystemManaged<SkiPrefabCatalogSystem>();
             if (catalog != null)

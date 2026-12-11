@@ -281,7 +281,7 @@ namespace SkiResortMod.Systems
         public int TourismBonusCapPct, TouristsDayMean;
         // Contract 57: the ski season's first calendar month 1..12 (SkiClimateCalendar.SeasonFirstMonth), for the pass sale window.
         public int SeasonFirstMonth;
-        // Contract 63 (B5): our resort buildings that stand inside a vanilla LeisureDistrict (LeisureDistrictCheckSystem), 0 = none or no district.
+        // Contract 63: our resort buildings that stand inside a vanilla LeisureDistrict (LeisureDistrictCheckSystem), 0 = none or no district.
         public int ParkDistrictBuildings;
 
         public bool Equals(CityStats o)
@@ -426,9 +426,9 @@ namespace SkiResortMod.Systems
         private SkiGuestCounterSystem m_GuestCounter;
         private SkiLiftChargeSystem m_LiftCharge;
         private SkiBusChargeSystem m_BusCharge;
-        private SkiMergeSystem m_Merge;
-        private LeisureDistrictCheckSystem m_DistrictCheck;   // B5 (contract 63): the hub note
-        private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean (contract 50); the merged buildings' monthly fee (BuildingsCost)
+        private SkiMergeSystem m_Merge;                    // the merged buildings' monthly fee (BuildingsCost)
+        private LeisureDistrictCheckSystem m_DistrictCheck;   // contract 63: the hub note
+        private ResortTourismBonusSystem m_Bonus;   // the bonus parts and the tourist day mean (contract 50)
         private SkiLiftTicketSystem m_LiftTicket;            // DUMP only
         private CityServiceBudgetSystem m_CityServiceBudget;
         private SimulationSystem m_Simulation;
@@ -565,7 +565,7 @@ namespace SkiResortMod.Systems
             // Active lodges whose row counts more summit-served (MuSummit > Mu) and that are not (LodgeInfo.SummitServed false), and the
             // lowest such lodge (the problem's subject).
             public int SummitNotServed; public Entity SummitNotServedLodge;
-            // B5b: the attraction with every one of them summit-served, the raw what-if (-1 = none). Build keeps it only above the attraction
+            // The attraction with every one of them summit-served, the raw what-if (-1 = none). Build keeps it only above the attraction
             public int IfSummitServed;
             // The attraction chapter's view of the area (BuildResortRows, reused by BuildProblems).
             public bool HasResult;
@@ -2905,8 +2905,6 @@ namespace SkiResortMod.Systems
             return live;
         }
 
-        /// <summary>The Net rows (and the two earlier rows that are Net terms: TicketsThisMonth, LessonIncomeMonth) from the terms
-        /// NetMonth uses, so the UI's rows and the Net come from one HubMonthMoney.</summary>
         /// <summary>Contract 62: the area's own prices into the live row.</summary>
         private static void SetPriceFields(ref ResortLiveStats live, in SkiLiftTicketSystem.AreaPrice ap)
         {
@@ -2932,6 +2930,8 @@ namespace SkiResortMod.Systems
             live.WinterEnd = (float)ap.WinterEnd;
         }
 
+        /// <summary>The Net rows (and the two earlier rows that are Net terms: TicketsThisMonth, LessonIncomeMonth) from the terms
+        /// NetMonth uses, so the UI's rows and the Net come from one HubMonthMoney.</summary>
         private static void SetNetRows(ref ResortLiveStats live, in HubMonthMoney money)
         {
             live.TicketsThisMonth = money.TicketIncome;
@@ -3203,7 +3203,7 @@ namespace SkiResortMod.Systems
                 }
                 m_PLifts.Clear();
                 m_PLiftRows.Clear();
-                // B5b: the LiftNoPower rows' "if fixed". One row: its own base station powered. Two or more fold into one band row
+                // The LiftNoPower rows' "if fixed". One row: its own base station powered. Two or more fold into one band row
                 // (hubRules.ts foldBandRows), so they all carry the area's "all powered" number and no per-lift what-if is computed.
                 int noPowerRows = 0;
                 for (int k = 0; k < m_LiftsNext.Count; k++)
@@ -3230,7 +3230,7 @@ namespace SkiResortMod.Systems
                         TrainTower = l.TrainTower,                          // the LiftTrainLimit row
                         LowSpan = l.LowSpan, LowFrom = l.LowFrom, LowTo = l.LowTo, LowTenths = l.LowTenths,   // the LiftLowSpan row
                         Cabins = l.Type == "gondola" || l.Type == "tram",
-                        // B5b: the row's raw "if fixed" (HubProblems.Build keeps it only above the attraction)
+                        // The row's raw "if fixed" (HubProblems.Build keeps it only above the attraction)
                         IfPowered = !hasResult || !HubRules.ShowsNoPower(l.State, l.Powered) ? -1
                             : noPowerRows >= 2 ? ifAllPowered
                             : m_Attractiveness.TryAttractionIfPowered(sign, l.Entity, l.Top, out int ifPowered) ? ifPowered : -1,
@@ -3289,7 +3289,7 @@ namespace SkiResortMod.Systems
                     // Rows 24 and 25. School: active, runs count, none of them a counted green or cat track. Closed: such a run
                     // exists but none is open (the row's detail 1).
                     SummitLodgesNotServed = notLinked ? 0 : work.SummitNotServed,
-                    IfSummitServed = notLinked ? -1 : work.IfSummitServed,   // B5b
+                    IfSummitServed = notLinked ? -1 : work.IfSummitServed,
                     Attraction = hasResult ? r.Attraction : -1,
                     SchoolNoGreenRun = hasResult && r.SchoolActive && r.RunsCounted > 0 && !r.SchoolRunCounted,
                     SchoolRunClosed = hasResult && HubRules.SchoolRunClosed(r.BandsWhenOpen),
@@ -3387,7 +3387,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The area's ACTIVE lodges whose row counts more when summit-served (MuSummit &gt; Mu: the Hut and the Summit lodge)
         /// and that are not (LodgeInfo.SummitServed of the attraction model's last recompute), and the lowest such lodge by (Index,
-        /// Version): HubProblemCode 24's count and subject. B5b: with a result, also the row's "if fixed" (w.IfSummitServed): the ladder over
+        /// Version): HubProblemCode 24's count and subject. with a result, also the row's "if fixed" (w.IfSummitServed): the ladder over
         /// the same lodges with each of those marked served (HubRules.AttractionWithLadder). HubProblems.Build keeps it only as a gain.
         /// Allocation-free after m_LodgeInfo and m_LadderLodges grow.</summary>
         private void CountSummitNotServed(Entity sign, ref AreaWork w, bool hasResult, in SkiResortScore.Result r)

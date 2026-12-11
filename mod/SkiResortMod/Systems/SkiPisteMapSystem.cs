@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
             public const float BackstopS = 5f;               // rebuild the cache at least this often while drawn (a pure move keeps the catalog hash)
             // A buffer of 4096 cut 89 of 245 planner runs (about 37 segments per run measured: 3967 for 106 runs). 32768 holds
             // ~880 such runs (about 3x the tested resort). Memory: 64 B per segment, 2 MB native + 2 MB managed stage. This is the overlay
-            // draw list, not a UI binding: no Gameface payload. A build of 4000 segments took 0.45 ms, so ~28000 take ~3 ms (every BackstopS).
+            // draw list, not a UI binding: no Gameface payload. A build costs about 0.1 ms per 1000 segments, so ~28000 take ~3 ms (every BackstopS).
             public const int MaxSegments = 32768;
             public const int CostLogAfterDraws = 600;
             public const float SlowDrawWarnMs = 0.5f;        // main-thread part of one draw

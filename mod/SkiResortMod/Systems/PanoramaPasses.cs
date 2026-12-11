@@ -1,5 +1,5 @@
-// PanoramaPasses.cs - the painted panorama's orchestration as pure passes (1.1 panorama P1 runtime; docs/research/1.1 PANORAMA-P1-REPORT).
-// The P0 host (tests/PanoramaBatch Render.cs, Prepared) ran every pass over float[] on one thread. This file is the same orchestration
+// PanoramaPasses.cs - the painted panorama's orchestration as pure passes.
+// The PanoramaBatch host (tests/PanoramaBatch Render.cs, Prepared) runs every pass over float[] on one thread. This file is the same orchestration
 // over caller-owned buffers (struct generics, no allocation, no exceptions, no managed arrays), so the Burst jobs of PanoramaSystem and
 // the host's parity test (tests/PanoramaBatch/Parity.cs) run the SAME code: PB-P1 renders a small view with both and requires equal
 // pixels. Every per-pixel / per-cell / per-stroke rule is a PanoramaRules call; this file owns loops, buffers and scene preparation.
@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
         /// or more each show under BackLowShare of their length. A trail under BackSetShare visible that falls away from the view (its bottom
         /// farther along the view's heading than its top: the other face, not a trail hidden in its own gully on this one) belongs to the back
         /// set (the "Back side" view and the poster inset); so does a lift whose line the view hides over half of, or whose base station it
-        /// hides, and (fix round) the lift whose top is nearest a back trail's top (its way up: an inset of trails with no lift is no trail map).</summary>
+        /// hides, and the lift whose top is nearest a back trail's top (its way up: an inset of trails with no lift is no trail map).</summary>
         public const float BackHiddenShare = 0.15f, BackLowShare = 0.30f, BackSetShare = 0.50f;
         public const int BackLowCount = 2;
         /// <summary>OvHidden's head: back flag, hidden share, low trail count, arrow x, arrow y (map units, -1 none), trail count, lift count.
@@ -131,15 +131,15 @@ namespace SkiResortMod.Systems
         /// <summary>A trail's spine is sampled every OverlayStepM (m), at most OverlayMaxPts points per trail (longer trails step wider).</summary>
         public const float OverlayStepM = 15f;
         public const int OverlayMaxPts = 120;
-        /// <summary>P0f (Prepared.SuppressTrees): trees on a building's painted footprint plus this yard (m) are dropped.</summary>
+        /// <summary>Prepared.SuppressTrees: trees on a building's painted footprint plus this yard (m) are dropped.</summary>
         public const float BuildingYardM = 5f;
-        /// <summary>P0f (Renderer.FarBand): a real far band under FarBandThin of the height is painted as a range foot, full weight under
+        /// <summary>Renderer.FarBand: a real far band under FarBandThin of the height is painted as a range foot, full weight under
         /// it, none from FarBandFull; its crest rises FarBandPeak of the height at most.</summary>
         public const float FarBandThin = 0.045f, FarBandFull = 0.075f, FarBandPeak = 0.04f;
-        /// <summary>P0f (Renderer.LoneSingles / LoneFactor): open-snow conifers (cover under LoneCover) with no conifer within LoneClumpM
+        /// <summary>Renderer.LoneSingles / LoneFactor: open-snow conifers (cover under LoneCover) with no conifer within LoneClumpM
         /// are singles: LoneSingleDrop of them dropped, the rest at LoneSingleScale; every open-snow conifer +-LoneSizeVar in size.</summary>
         public const float LoneCover = 0.2f, LoneClumpM = 25f, LoneSingleDrop = 0.5f, LoneSingleScale = 0.75f, LoneSizeVar = 0.35f;
-        /// <summary>P0f (Renderer.ForegroundGroups): frame groups only where FgNearNeed live game trees of the group's kind stand within
+        /// <summary>Renderer.ForegroundGroups: frame groups only where FgNearNeed live game trees of the group's kind stand within
         /// FgNearM; a bare frame tree is drawn FgBareScale larger than a conifer frame tree of its height.</summary>
         public const float FgNearM = 220f, FgBareScale = 2.2f;
         public const int FgNearNeed = 3;
@@ -1501,7 +1501,7 @@ namespace SkiResortMod.Systems
             bool onLift = false;
             for (int l = 0; l < Lifts.Count; l++)
                 onLift |= TrailMapRules.DistanceToSegment(new float2(t.X, t.Z), Lifts.Get(l).Base, Lifts.Get(l).Top) < 6f;
-            // P0f: a building's painted footprint plus a yard (enlarged tree strokes there cut the walls into tree shapes)
+            // a building's painted footprint plus a yard (enlarged tree strokes there cut the walls into tree shapes)
             for (int b = 0; b < Buildings.Count && !onLift; b++)
             {
                 PanoBuilding bi = Buildings.Get(b);
@@ -2019,7 +2019,7 @@ namespace SkiResortMod.Systems
                         lMax = math.max(lMax, l);
                     }
                 }
-            // the summit keeps SummitEdgeShare of the frame width from either side edge (Renderer.FrameAt, P0e)
+            // the summit keeps SummitEdgeShare of the frame width from either side edge (Renderer.FrameAt)
             if (hSum > float.MinValue)
                 for (int it = 0; it < 2; it++)
                 {
@@ -2396,7 +2396,7 @@ namespace SkiResortMod.Systems
             float sunSide = v.SunSign;
             for (int layer = 0; layer < PanoramaRules.SynthLayers; layer++)
             {
-                // P0f: three layers, each lower, darker and more modeled toward the viewer (PanoramaRules.SynthRidgeColor)
+                // three layers, each lower, darker and more modeled toward the viewer (PanoramaRules.SynthRidgeColor)
                 float lt = layer / (PanoramaRules.SynthLayers - 1f);
                 float lift = math.lerp(PanoramaRules.SynthFarLift, PanoramaRules.SynthNearLift, lt);
                 float amp = math.lerp(PanoramaRules.SynthFarAmp, PanoramaRules.SynthNearAmp, lt);
@@ -2424,7 +2424,7 @@ namespace SkiResortMod.Systems
             st.SynthRidge = 1;
         }
 
-        /// <summary>A thin far band (Renderer.FarBand, P0f, one job after SynthRidges): where the real terrain beyond the resort shows
+        /// <summary>A thin far band (Renderer.FarBand, one job after SynthRidges): where the real terrain beyond the resort shows
         /// only as a thin band above its silhouette, paint it as the foot of a distant range (a synthesized crest on its top, the mid
         /// layer's modeling over it), the weight smoothed across columns. Uses BlurA..D as column scratch (free after Prepare2).</summary>
         public void FarBand(in PanoramaState st)
@@ -2586,7 +2586,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Foreground framing (Renderer.ForegroundGroups, P0e / P0f): one group in each bottom corner and one between where the
+        /// <summary>Foreground framing (Renderer.ForegroundGroups): one group in each bottom corner and one between where the
         /// ground is free, anchored FgBelowM toward the viewer, only where the game has trees nearby (the group's kind is theirs: conifer
         /// frames, or bare broadleaf frames); 3-4 clumps, none over a building or station on screen. Appended to Trees (Fg = 1) for
         /// Strokes, removed after. Returns how many.</summary>
@@ -2611,7 +2611,7 @@ namespace SkiResortMod.Systems
                     float2 c = new float2(Wx.Get(i), Wz.Get(i)) - v.Fwd * PanoramaRules.FgBelowM;
                     if (!FgFree(st, c, 20f))
                         continue;
-                    // P0f: never a frame group where the game has no trees nearby; its kind is the nearby trees' kind
+                    // never a frame group where the game has no trees nearby; its kind is the nearby trees' kind
                     if (GameTreesNear(c, PanoramaPasses.FgNearM, false) >= PanoramaPasses.FgNearNeed)
                         broad = false;
                     else if (GameTreesNear(c, PanoramaPasses.FgNearM, true) >= PanoramaPasses.FgNearNeed)
@@ -3152,7 +3152,7 @@ namespace SkiResortMod.Systems
                 float upPerM = PanoramaRules.Tab(ref CTab, v, it.D, false);
                 if (t.Fg != 0)
                 {
-                    // P0f: the frame's ground contact, a soft cool pool under each tree pushed to the shadow side
+                    // the frame's ground contact, a soft cool pool under each tree pushed to the shadow side
                     float fgHp = FgPx(t.HeightM, t.Broadleaf != 0, upPerM, v.Scale);
                     float prx = fgHp * (t.Broadleaf != 0 ? 0.3f : 0.55f);
                     PanoramaRules.PaintContactPool(ref Img, w, h, it.S.x - sunSide * prx * 0.45f, it.S.y + prx * 0.06f, prx, prx * 0.3f, 0.75f);
@@ -3210,7 +3210,7 @@ namespace SkiResortMod.Systems
                     }
                     if (t.Fg != 0)
                     {
-                        // P0f: bare broadleaf frames where the game has broadleaves, conifer frames where it has conifers; a snow bank over the foot
+                        // bare broadleaf frames where the game has broadleaves, conifer frames where it has conifers; a snow bank over the foot
                         float fgHp = FgPx(t.HeightM, t.Broadleaf != 0, upPerM, v.Scale);
                         if (t.Broadleaf != 0)
                             PanoramaRules.PaintBareTree(ref Img, w, h, it.S.x, it.S.y + 0.5f, fgHp, (uint)it.Index);
@@ -3486,7 +3486,7 @@ namespace SkiResortMod.Systems
             return z / math.max(1, n);
         }
 
-        /// <summary>The baked overlay lines (Labels.BakeLines, P0e: they belong to the painting; only text goes to the UI): trail center
+        /// <summary>The baked overlay lines (Labels.BakeLines: they belong to the painting; only text goes to the UI): trail center
         /// lines wherever the terrain shows them (forest included) in the rating color on a light casing (black trails dashed), each lift's rope shadow, the lift lines far to
         /// near (the farther of two crossing lifts breaks), tower ticks and red square terminals. Widths scale with the image.</summary>
         public void BakeLines(in PanoramaState st)
@@ -3740,7 +3740,7 @@ namespace SkiResortMod.Systems
         /// <summary>The scene's hidden set from the overlay just written (Overlay; the same samples the labels read). A trail's
         /// visible share is its visible samples over its samples (the samples sit every OverlayStepM along it); the hidden share is the hidden
         /// trail length over the whole. The scene has a back side (st.Back) when the hidden share is over BackHiddenShare, or BackLowCount
-        /// trails or more show under BackLowShare. The back set (fix round): the trails under BackSetShare visible that fall away from the
+        /// trails or more show under BackLowShare. The back set: the trails under BackSetShare visible that fall away from the
         /// view (FallsAway: a trail hidden in its own gully on the face the view shows stays out, the main view names it), the lifts whose line
         /// the view hides over half of or whose base station it hides, and the lift whose top is nearest each back trail's top (its way up).
         /// The inset's arrow starts at the top station of a back lift the view shows (the shared top), else at the summit spot, else none (-1).</summary>

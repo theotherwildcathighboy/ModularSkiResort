@@ -1757,9 +1757,9 @@ namespace SkiResortMod.Systems
         /// <summary>How long the warm Run waits for every export job type to run Burst-compiled (ms), and its pause between rounds.</summary>
         internal const int ExportWarmWaitMs = 20000, ExportWarmPauseMs = 50;
 
-        /// <summary>The first export of a game ran its probe, row passes and lettering as managed code, every later one Burst.
-        /// <summary>Without it, the first export of a game would run its probe, row passes and lettering as managed code (every later one Burst).
-        /// the export runs them, until all of them run Burst-compiled or ExportWarmWaitMs passed. A BelowNormal thread at the first load,
+        /// <summary>Without it, the first export of a game would run its probe, row passes and lettering as managed code (every later one
+        /// Burst). Each job type the export threads Run is Run once off the main thread with nothing to do (Warm 1, or an empty row range), the
+        /// way the export runs them, until all of them run Burst-compiled or ExportWarmWaitMs passed. A BelowNormal thread at the first load,
         /// minutes before a player can export. Nothing is read or written but the flags. Why the first Run of a job type runs managed is
         /// unverified (Unity's native job code is not readable): the result line says what the warm saw.</summary>
         private static void StartWarmRuns()

@@ -545,7 +545,7 @@ namespace SkiResortMod.Settings
         public bool CatTrackGradeConstant { get; set; }
 
         /// <summary>The Resort Planner tool (code name Quick runs). Outline a region. The planner proposes runs, cat tracks
-        /// and lifts. Enter builds them. On by default. Off = the
+        /// and lifts. Enter builds them. On by default (older settings files were saved with the default off). Off = the
         /// tool cannot open, its key is inert and the hub button is grayed with the reason. Read live by QuickRunsToolSystem.OptionOn.
         /// The settings file stores a diff against the defaults it was saved with (Colossal SettingAsset.cs:184, DiffWithForceSave). A player
         /// who never turned it on has no stored value and gets the new default (on). A stored true stays on. A false written while off was

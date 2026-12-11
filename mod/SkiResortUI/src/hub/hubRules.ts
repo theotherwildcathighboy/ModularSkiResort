@@ -228,7 +228,7 @@ export function foldBandRows(rows: readonly ProblemRow[]): BandRow[] {
   return out;
 }
 
-/** B5b: a problem row's "if fixed" attraction is shown as a gain only when it is above the attraction now (C# HubRules.GainOrNone,
+/** a problem row's "if fixed" attraction is shown as a gain only when it is above the attraction now (C# HubRules.GainOrNone,
  *  the same bar). A row never reads "raise the attraction to" a number that is not higher. An unknown attraction (null or below 0)
  *  leaves the bar to C#. */
 export function gainShown(ifFixed: number, attraction: number | null): boolean {
@@ -664,7 +664,7 @@ export function closeCancel(m: EngagedModes): CloseCancel[] {
   return out;
 }
 
-/** The tile row's fixed slot count: the most tiles any family draws, at least 6, so a tile has one
+/** The tile row's fixed slot count: the most tiles any family draws, at least 6 (Lodges holds 6 with Merge), so a tile has one
  *  width in every family and a family change moves nothing. */
 export const STRIP_MIN_SLOTS = 6;
 export function stripSlots(tileCounts: readonly number[]): number {
@@ -1986,7 +1986,7 @@ export function anchoredPage(pageOf: readonly number[], asked: number, anchorRow
   return Math.min(Math.max(0, asked), n - 1);
 }
 
-/** Slider.tsx after a commit (r8-testpass B2: a paused game echoed in 0.25-5.0 s, n=5, and the old fixed 3 s let the thumb snap back
+/** Slider.tsx after a commit (a paused game echoes in 0.25-5.0 s, and a fixed 3 s would let the thumb snap back
  *  to the old value). The slider shows the asked value while this holds: C#'s value is still the one it had at the commit
  *  (`sentFrom`) and is not the asked one. Any echo ends it, the asked value or another (C# clamped or refused it), so a refusal shows at
  *  once when C# says so. PENDING_ECHO_MS is the safety cap when C# never answers. */
@@ -1996,7 +1996,7 @@ export function pendingHolds(pending: number | null, sentFrom: number, value: nu
 }
 
 /** A computed CSS length in px (fit.tsx reads margins and paddings with getComputedStyle). Chrome returns px; Gameface returns the
- *  authored unit: "4rem" for a margin, and "0.0520833vw" for the root font size (r8-testpass B1: "4rem" read as 4 px, exact only at
+ *  authored unit: "4rem" for a margin, and "0.0520833vw" for the root font size ("4rem" would read as 4 px, exact only at
  *  1920 px wide, under-read by width / 1920 at 4K). `remPx` = px of 1 rem (rootFontPx), `vw` / `vh` = the viewport in px. Units:
  *  px, rem, vw, vh, a bare number (px); anything else or unparsable = 0. */
 export function cssPx(value: string | null | undefined, remPx: number, vw: number, vh: number): number {
@@ -2236,7 +2236,7 @@ export function iconKeyRows(sources: readonly IconKeySource[], mode: "inline" | 
 /* ---- the key row width budget. At text scale 1.25 the Variety key row 2 (double-black, open or patchy) measured
  * scrollWidth 730 px in a 720 px box (4K). Gameface has no flex-wrap, and a measure-then-repack
  * would lag a drawn frame and change the balloon after it opened. So the key packs its pairs by an ESTIMATE, at mount, from the
- * text scale alone: no size read, no second render. The estimate leans wide (B4 row 2 at 1.25: 740 px estimated, 730 px measured), so a row
+ * text scale alone: no size read, no second render. The estimate leans wide (row 2 at text scale 1.25: 740 px estimated, 730 px measured), so a row
  * breaks a little early rather than late. ------------------------------------------------------------------------------------- */
 
 /** Overpass-Regular advance widths in em: the game's --fontFamily is Overpass, then Noto Sans (index.css :root); the files ship in

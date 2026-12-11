@@ -337,7 +337,7 @@ namespace SkiResortMod.Systems
             return HazardWorldRules.IsTunnel(hasElevation, hasElevation ? el.m_Elevation : float2.zero, tunnelFlag);
         }
 
-        /// <summary>the snow shed edges over a road edge (P0c "debris query", reverse direction): the net search tree around the road
+        /// <summary>The snow shed edges over a road edge (reverse direction): the net search tree around the road
         /// edge's curve (widened by ShedReachM, wider than the widest shed's half width), kept when the edge's prefab carries the shed layer
         /// bit (SnowShedSystem.IsShedPrefab). Each becomes a band: its curve sampled every SnowShedRules.SpineStepM, half its composition
         /// width. Main thread; the tree's writers are completed first.</summary>

@@ -126,7 +126,7 @@ namespace SkiResortMod.Systems
         public List<HubProblemLift> Lifts;        // the area's lift rows, `lifts` order. May be null = none
         public int LiftRows, Runs, RunsUnserved, RunsUnrateable, RunsRating, RunsFlat, BackcountryPct;
         public int AttractionFull;                // −1 = unknown
-        public int Attraction;                    // B5b: the attraction now (the bar the what-ifs must beat). −1 = unknown
+        public int Attraction;                    // the attraction now (the bar the what-ifs must beat). −1 = unknown
         public int IfOneLodge, IfLodgesOn;        // AttractionWithLodges. −1 = unknown
         // Building.m_RoadEdge is Entity.Null on the sign / on this many of the area's lodges.
         public bool SignNoRoad;
@@ -150,7 +150,7 @@ namespace SkiResortMod.Systems
         // Next field (SchoolNoGreenRun): the school is active and runs count, but none of them is a counted green run or cat track (its +12
         // and its demand share need one). SchoolRunClosed: such a run exists but none is open (the row's Detail 1).
         public int SummitLodgesNotServed;
-        // B5b: the attraction with every one of those lodges summit-served (HubRules.AttractionWithLadder), the raw what-if. −1 = none.
+        // The attraction with every one of those lodges summit-served (HubRules.AttractionWithLadder), the raw what-if. −1 = none.
         // Build keeps it only above Attraction (GainOrNone).
         public int IfSummitServed;
         public bool SchoolNoGreenRun;
@@ -449,8 +449,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The closed overload. <paramref name="closed"/> = the lift's held-closed flag (SkiLiftChargeSystem LiftCharge.Closed:
         /// its area has no open run, one game hour of hysteresis, never a tram). A complete lift (state 0 or 1) that is powered and closed
-        /// reads Closed whether or not its chairs are on the loop. Held chairs stand on it: state 0 with riding &gt; 0 reads
-        /// Running. No power wins over Closed (the fix the player can make). SectionMissing / Unfinished are not complete.</summary>
+        /// reads Closed whether or not its chairs are on the loop. State 0 with riding &gt; 0 reads Closed too.
+        /// No power wins over Closed (the fix the player can make). SectionMissing / Unfinished are not complete.</summary>
         public static HubLiftStatus LiftStatusOf(int statsState, bool powered, bool closed)
         {
             if ((statsState == 0 || statsState == 1) && powered && closed)
@@ -756,17 +756,17 @@ namespace SkiResortMod.Systems
         /// (not rated) passes through, as CatTrackBand does.</summary>
         public static int PlanCountBand(bool catTrack, int band) => catTrack && band >= 0 ? 1 : band;
 
-        /// <summary>B5b: a lift row shows LiftNoPower: complete (state 0 Running or 1 chairs stopped) and not powered. The stats system asks
+        /// <summary>A lift row shows LiftNoPower: complete (state 0 Running or 1 chairs stopped) and not powered. The stats system asks
         /// the what-ifs for exactly these rows, and folds two or more into one "all powered" number (hubRules.ts foldBandRows).</summary>
         public static bool ShowsNoPower(int state, bool powered) => (state == 0 || state == 1) && !powered;
 
-        /// <summary>B5b: power would make this lift run: it reads NoPower and neither station is destroyed. A destroyed base or top station
+        /// <summary>Power would make this lift run: it reads NoPower and neither station is destroyed. A destroyed base or top station
         /// also reads NoPower (DestroyedRules.LiftPowerOf), but power does not fix a ruin, so its row gets no "power its base
         /// station" number and an "all powered" what-if leaves it off.</summary>
         public static bool PowerFixes(LiftPower power, bool baseDestroyed, bool topDestroyed) =>
             power == LiftPower.NoPower && !baseDestroyed && !topDestroyed;
 
-        /// <summary>B5b: a what-if attraction is a gain only when it is above the attraction now. Else −1 (the row carries no gain line).
+        /// <summary>A what-if attraction is a gain only when it is above the attraction now. Else −1 (the row carries no gain line).
         /// A what-if of 0 is never a gain. HubProblems.Build applies it once to the raw what-ifs (IfPowered, IfSummitServed); the UI
         /// applies the same bar (hubRules.ts gainShown).</summary>
         public static int GainOrNone(int ifFixed, int attraction)
@@ -774,7 +774,7 @@ namespace SkiResortMod.Systems
             return ifFixed > 0 && ifFixed > attraction ? ifFixed : -1;
         }
 
-        /// <summary>B5b: the model's A with the lifts flagged in <paramref name="powerLift"/> powered and each run's Served flag from
+        /// <summary>The model's A with the lifts flagged in <paramref name="powerLift"/> powered and each run's Served flag from
         /// <paramref name="servedIfPowered"/> (the served rule re-run with those lifts powered, LiftServedRule.AssignLinked). Everything else as
         /// in <paramref name="runs"/> / <paramref name="lifts"/>. <paramref name="area"/> is the recompute's AreaInput, its Lodges the lodges
         /// with the what-if's summit service. One SkiResortScore.Compute on the scratch lists (cleared and filled, no allocation once grown).

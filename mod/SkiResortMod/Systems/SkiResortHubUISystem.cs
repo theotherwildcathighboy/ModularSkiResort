@@ -413,7 +413,7 @@ namespace SkiResortMod.Systems
                 // Contract 57: the ski season's first calendar month 1..12, the pass sale window's months.
                 writer.PropertyName("seasonFirstMonth");
                 writer.Write(Fin(value.SeasonFirstMonth));
-                // Contract 63 (B5): our resort buildings inside a vanilla park district (0 = none). The Money view shows a note above 0.
+                // Contract 63: our resort buildings inside a vanilla park district (0 = none). The Money view shows a note above 0.
                 writer.PropertyName("parkDistrictBuildings");
                 writer.Write(Fin(value.ParkDistrictBuildings));
                 writer.TypeEnd();
@@ -3125,8 +3125,6 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The shared camera move (Engine notes: Focus). follow != Null: the orbit camera follows it.
-        /// Else it flies to <paramref name="point"/> and follows nothing.</summary>
         /// <summary>The camera fly to a trail: no follow (a trail has no transform), the pivot on its outline center, the zoom from the
         /// outline's extent like a run area's bounds.</summary>
         private void FocusTrail(Entity trail, string source)
@@ -3157,6 +3155,8 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"focusRun {SkiLog.Ent(trail)} \"{name}\": zoom {zoom:F0}";
         }
 
+        /// <summary>The shared camera move (Engine notes: Focus). follow != Null: the orbit camera follows it.
+        /// Else it flies to <paramref name="point"/> and follows nothing.</summary>
         private bool Fly(Entity follow, float3 point, float wantedZoom, out float zoom, out string failure)
         {
             zoom = 0f;
@@ -4829,7 +4829,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The month in progress: the ledger's This booked so far (the stored months' own mapping,
-        /// SkiResortHistoryMonth.FromLedger), ski days so far. B1: the eight money terms from the ResortLive row (its NetTerms, the
+        /// SkiResortHistoryMonth.FromLedger), ski days so far. The eight money terms from the ResortLive row (its NetTerms, the
         /// Finances tile's rows: History's last bar nets to netMonth exactly). Attraction and snow now. Flags CURRENT | PARTIAL when the
         /// ledger counts it since load.</summary>
         private void HistoryAddProgress(HistoryRow row, SkiResortLedger ledger, int resortIndex, int key)

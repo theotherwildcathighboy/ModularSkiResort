@@ -89,7 +89,7 @@ namespace SkiResortMod.Systems
         private readonly List<ParkItem> m_Stood = new List<ParkItem>();
         private readonly List<bool> m_PipeOk = new List<bool>();
         private readonly List<float2> m_Anchors = new List<float2>();
-        // fix check M3: what the pipe dressing keeps clear of, read once per pass (ReadBlockers)
+        // What the pipe dressing keeps clear of, read once per pass (ReadBlockers)
         private readonly List<float2> m_BlockTops = new List<float2>(), m_BlockBottoms = new List<float2>(), m_BlockStations = new List<float2>();
         private readonly List<float4> m_BlockLines = new List<float4>();
         private bool m_BlockersRead;
@@ -226,7 +226,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Fix check M3: the lift stations and line chords, read once per pass.</summary>
+        /// <summary>The lift stations and line chords, read once per pass.</summary>
         private void ReadBlockers()
         {
             if (m_BlockersRead)
@@ -292,7 +292,7 @@ namespace SkiResortMod.Systems
                 ulong key = TerrainParkRules.StandKey(flags, e.Shape, saved, items, m_PipeOk, lit, m_PrefabByName.Count);
                 if (m_PipeOk.Contains(true))
                 {
-                    // fix check M3: a lift or a trail built next to the pipe later re-stands its masts and flags
+                    // A lift or a trail built next to the pipe later re-stands its masts and flags
                     ReadBlockers();
                     key = TerrainParkRules.BlockersKey(key, m_BlockStations, m_BlockLines, m_Trails.Version);
                 }
@@ -368,7 +368,7 @@ namespace SkiResortMod.Systems
                 if (it.Kind != TerrainParkRules.KindPipe)
                     continue;
                 TerrainParkRules.PipeDress(pose, spec.LengthM, lit, m_Flag, m_FlagCloth, m_Dress);
-                // fix check M3: the masts and flags keep the trail dressing's clear rules (stations, lift lines, other trails); the Placer drops
+                // The masts and flags keep the trail dressing's clear rules (stations, lift lines, other trails); the Placer drops
                 // the same pipe mast points, so its own wall mast stands there instead
                 ReadBlockers();
                 Entity self = e.Entity;

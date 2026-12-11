@@ -128,10 +128,9 @@ export function hubIconOf(name: string): HubIcon | null {
  * ICON_MODE is the build default. A test flips it live without a rebuild: in the game's UI console (gameface game_eval)
  * `window.skiResortIconMode = "flex"`. The tooltip body is built when the hub renders, not on hover: let the hub re-render (one sim
  * tick, or close and open it) before you hover again.
- * "flex". Inline layout was fine on size, baseline and wrap, but
- * Gameface drops the leading ASCII space of a text run after an inline element ("andone", "runis").
- * "inline". The NBSP pass (hubRules iconInlinePieces) renders those spaces
- * as U+00A0. In game, at text scale 1.0 and 1.25: no glued word, no wrapped line that starts with a space, inside the viewport,
+ * Why "flex" was the default once: inline layout was fine on size, baseline and wrap, but Gameface drops the leading ASCII space of a text
+ * run after an inline element ("andone", "runis"). Why "inline" is the default now: the NBSP pass (hubRules iconInlinePieces) renders those
+ * spaces as U+00A0. In game, at text scale 1.0 and 1.25: no glued word, no wrapped line that starts with a space, inside the viewport,
  * no content mutation (Variety, Ski school, Vertical, the Ski School and Ski Patrol Hut tiles).
  */
 export type IconMode = "inline" | "flex" | "words";

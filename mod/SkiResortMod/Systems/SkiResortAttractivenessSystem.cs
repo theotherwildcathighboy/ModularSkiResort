@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> ServedVia = new List<Entity>(16);  // parallel to Runs. The run this one is served through (Entity.Null = directly served, or unserved)
             public readonly List<SkiResortScore.RunPart> Parts = new List<SkiResortScore.RunPart>(16);
             public readonly List<SkiResortScore.LiftInput> Lifts = new List<SkiResortScore.LiftInput>(8);
-            public readonly List<int> LiftServe = new List<int>(8);   // parallel to Lifts: the row's m_ServeLifts index, -1 when not aligned (B5b what-if)
+            public readonly List<int> LiftServe = new List<int>(8);   // parallel to Lifts: the row's m_ServeLifts index, -1 when not aligned (what-if)
             public readonly List<Entity> Active = new List<Entity>(4);
             public readonly List<Entity> Inactive = new List<Entity>(2);
             public readonly List<Efficiency> Factors = new List<Efficiency>(8);   // < 1, worst first
@@ -998,7 +998,7 @@ namespace SkiResortMod.Systems
             m_DampedTicks.Clear();
             m_DampedLogged.Clear();
             ResetMerged();
-            ResetWhatIf();   // B5b: the what-if cache and its cost counters are per load
+            ResetWhatIf();   // the what-if cache and its cost counters are per load
             m_CensusOpenLogged = false;
             m_HeldCount = 0;
             m_StructuralPending = m_SoftPending = false;
@@ -1280,7 +1280,7 @@ namespace SkiResortMod.Systems
             m_LastRecomputeTick = m_Tick;
 
             ReadSettings(out int k, out int backcountry, out bool gating);
-            m_WhatIfReady = false;   // B5b: the served-rule inputs below are rebuilt; the what-if waits for the swap
+            m_WhatIfReady = false;   // the served-rule inputs below are rebuilt; the what-if waits for the swap
             Snapshot next = m_Next;
             next.Clear();
             m_DropProvider.Clear();
@@ -1390,7 +1390,7 @@ namespace SkiResortMod.Systems
             Prune();
             m_StateHash = stateHash;
             m_WhatIfCensusArmed = censusArmed;
-            m_WhatIfReady = true;   // B5b: m_RunRefs / m_RunTops / m_ServeLifts now describe m_Cur
+            m_WhatIfReady = true;   // m_RunRefs / m_RunTops / m_ServeLifts now describe m_Cur
 
             // 8. Cost. The first recompute of a load pays one-off costs (Mono JIT of this call tree on the
             // session's first load, the first sync on the park query after the load, the first-call log lines
@@ -1839,7 +1839,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The published answer of a road-optional lodge. First sight (a load, a new lodge): the shape it stands in, so a load changes
-        /// nothing until the walk gives its answer. A save's off-grid lodge has no WaterConsumer (B5: it may keep its ElectricityConsumer).</summary>
+        /// nothing until the walk gives its answer. A save's off-grid lodge has no WaterConsumer (it may keep its ElectricityConsumer).</summary>
         private bool SuppliedNow(Entity lodge)
         {
             if (m_SupplyStates.TryGetValue(lodge, out LodgeSupplyState s))
@@ -1913,7 +1913,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(lodge))
                     continue;
                 bool hasRoad = EntityManager.TryGetComponent(lodge, out Building data) && data.m_RoadEdge != Entity.Null;
-                bool saved = !EntityManager.HasComponent<WaterConsumer>(lodge);   // B5: the power consumer may stay off-grid, water never does
+                bool saved = !EntityManager.HasComponent<WaterConsumer>(lodge);   // the power consumer may stay off-grid, water never does
                 m_SupplyStates.TryGetValue(lodge, out LodgeSupplyState s);
                 if (hasRoad)
                     LodgeSupplyRule.AtRoad(ref s);
@@ -2392,7 +2392,7 @@ namespace SkiResortMod.Systems
         private void ScoreAreas(Snapshot next, int k, int backcountry, bool gating, string reason)
         {
             var settings = new SkiResortScore.ScoreSettings { K = k, BackcountryPercent = backcountry, SnowGating = gating };
-            m_WhatIfSettings = settings;   // B5b: the what-if re-runs Compute with the same settings
+            m_WhatIfSettings = settings;   // the what-if re-runs Compute with the same settings
             bool ratingFailed = m_Catalog.ServiceState == SkiRunCatalogSystem.RatingServiceState.Failed;
             bool snowSettled = m_Injection.SnowSettled;
             m_HeldCount = 0;

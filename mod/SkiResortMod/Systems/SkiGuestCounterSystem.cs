@@ -121,7 +121,7 @@ namespace SkiResortMod.Systems
         // 1.0.5: the citizens of our tracked ski days (SkiDaySystem.CopyClaimedCitizens), refreshed before each leisure scan. Game 1.7.0f1
         // made leisure types preferences, so vanilla seekers of any type now visit our lodges and depots; 1.0.4 counted the ski days.
         private NativeParallelHashSet<Entity> m_Claimed;
-        // 1.1 L2: day skiers in lift custody (citizen -> lodge). They are on site at that lodge: counted once at the intercept (the lodge's
+        // Day skiers in lift custody (citizen -> lodge). They are on site at that lodge: counted once at the intercept (the lodge's
         // door), never again while in custody, and a save / load re-adopts them into the first scan's baseline (no second ticket).
         private NativeParallelHashMap<Entity, Entity> m_Custody;
         private SkiRiderSystem m_RiderSys;
@@ -1597,7 +1597,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public NativeParallelHashMap<Entity, Entity> TargetSign;
             [ReadOnly] public NativeParallelHashSet<Entity> Claimed;      // our ski days' citizens (1.0.5)
-            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // 1.1 L2: day skiers in lift custody -> their lodge (on site there)
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // day skiers in lift custody -> their lodge (on site there)
             [ReadOnly] public NativeParallelHashSet<Entity> OnSiteBefore;
             [ReadOnly] public NativeParallelHashSet<Entity> NewTargets;   // per-target baseline (targets new since the last scan)
             public NativeParallelHashSet<Entity> OnSiteNow;

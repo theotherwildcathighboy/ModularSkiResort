@@ -8,7 +8,7 @@
  * C# writes: onCommit once, on release, and only when the stop changed. onShown gets the value the slider shows (each stop while
  * dragging, then the asked value, then C#'s), so a text line can show it and its effect live (the demand next to the price) with no trigger. After a commit the slider shows the asked value until C# sends it
  * back, or until C# sends any other value (it clamped or refused), or PENDING_ECHO_MS passes (no answer): hubRules.pendingHolds
- * (r8-testpass B2: a paused game echoed in up to 5 s, and the old fixed 3 s let the thumb snap back). As the old price stepper.
+ * (a paused game echoes in up to 5 s, and a fixed 3 s would let the thumb snap back). Same behavior as the price stepper.
  * The track position math is hubRules.sliderPos / sliderStopAt (test-hub-rules oracles). heat: a demand-colored track (the price and the
  * pass) in place of the accent fill.
  * Gameface: no <input type=range> (not drawn there). The thumb and fill sit by percent inside a fixed box, so a value change never moves

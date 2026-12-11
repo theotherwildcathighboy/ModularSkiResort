@@ -19,7 +19,7 @@
 //              releases or seats a rider; it waits for them.
 //   Clear      debris and the lift close end after 12 game hours with an active patrol building in the ski area at the slide, 36 without
 //              (minute resolution through the pass's expiry check). A destroyed building stays vanilla's (the player rebuilds or
-//              bulldozes it); every reader of ours treats it as the reader table in HazardRules says.
+//              bulldozes it); every reader of ours treats it as the DestroyedRules header says.
 // Logs: "Hazard [event] Avalanche on ..." (the hub's ledger kind 13), "Hazard [event] ... closed: avalanche debris" (kind 14),
 // "Hazard [damage]" per destroyed building, "Hazard [slide]" for a wait, a skipped day, a roll without a slide and the disasters gate (once a
 // day per ski area), "Hazard [load]" (the reasons seeded from the save).
@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
             m_LiftServiceQuery = GetEntityQuery(ComponentType.ReadOnly<SkiLiftService>(), ComponentType.Exclude<Deleted>());
             m_BuildingQuery = GetEntityQuery(ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.ReadOnly<Game.Objects.Transform>(), ComponentType.Exclude<Destroyed>(), ComponentType.Exclude<Deleted>(),
-                ComponentType.Exclude<Temp>(), ComponentType.Exclude<Game.Objects.Placeholder>());   // fix check N1: every vanilla disaster
+                ComponentType.Exclude<Temp>(), ComponentType.Exclude<Game.Objects.Placeholder>());   // every vanilla disaster
             // path skips Placeholder buildings (FloodCheckSystem.cs:262, WeatherPhenomenonSystem.cs:190, FireHazardSystem.cs:309-312)
             m_FireConfigQuery = GetEntityQuery(ComponentType.ReadOnly<FireConfigurationData>());
             m_DisasterConfigQuery = GetEntityQuery(ComponentType.ReadOnly<DisasterConfigurationData>());
@@ -281,7 +281,7 @@ namespace SkiResortMod.Systems
             if ((int)(m_Simulation.frameIndex - m_LoadFrame) < (int)AvalancheRules.FramesPerHour)
                 why = (why == null ? "" : why + "; ") + "the first game hour after the load (the rider tables settle first)";
             if (why != null)
-                return true;   // fix check note A: already occupied, no path scan
+                return true;   // already occupied, no path scan
             m_PathBuildings.Clear();
             ScanPath(m, m_PathBuildings);
             // the candidates (not spared), then the slide's targets: ours first, then the nearest to the center line, at most 3 (H1)
@@ -416,7 +416,7 @@ namespace SkiResortMod.Systems
         {
             m_BuildingsCapped += capped;   // per slide, not per scan: here, so the forced slide (bridge) counts it too
             if (m_DestroyedFrame == now)
-                destroy.RemoveAll(b => m_DestroyedThisPass.Contains(b.Entity));   // fix check N3: an earlier slide of this pass hit it
+                destroy.RemoveAll(b => m_DestroyedThisPass.Contains(b.Entity));   // an earlier slide of this pass hit it
             bool patrol = m.Gate != Entity.Null && m_GatePatrols.TryGetValue(m.Gate, out List<PatrolCoverageRules.Patrol> pl) && pl.Count > 0;
             double hours = HazardSlideRules.ClearHours(patrol);
             int until = AvalancheRules.FrameIn(now, hours);

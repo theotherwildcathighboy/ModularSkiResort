@@ -1,4 +1,4 @@
-// Mountain hazards, the core . One pass every game
+// Mountain hazards, the core. One pass every game
 // hour (and on a coverage change), main thread, no per-frame work:
 //   0. Ready gate: nothing runs until the attraction model has published its patrol lists this load and the run catalog has
 //      rebuilt its rows once (HazardRules.ReadyToPass). An inactive attraction model reads every run uncovered (logged once).
@@ -27,7 +27,7 @@
 // Never a custody API here (gate HAZARDCUSTODY, tools/check-custody.js): closures are entry-only, the carrier and rider systems apply them.
 // Logs: "Hazard [armed]" once per load, "Hazard [replay]" per area at the arm and on a new climate table (the city's own year through the
 // rules: closure days per terrain band, uncovered and patrolled), "Hazard [coverage]" per area on change, "Hazard [trail]" per reason
-// change, "Hazard [event]" for the ledger events (hub ledger kinds 10-12), "Hazard [cost]"
+// change, "Hazard [event]" for the ledger events (hub ledger kinds in SkiDayEventKind), "Hazard [cost]"
 // once per load after CostReportPasses passes, "!!!" once on an exception (the system is off until the next load).
 
 using System;

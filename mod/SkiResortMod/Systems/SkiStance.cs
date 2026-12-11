@@ -1,6 +1,6 @@
 // SkiStance: the ski stance from vanilla clips.
 // Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip and blended SquatMixW
-// toward Vehicle_ElectricScooterStopped . Snowboarders show Vehicle_Scooter01Stopped:
+// toward Vehicle_ElectricScooterStopped. Snowboarders show Vehicle_Scooter01Stopped:
 // their relabeled Skateboarding_Gliding, pinned at BoardT0, blended at BoardMixW0 = 1 toward that clip (route 1b). Nothing here is
 // saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at every load;
 // RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).

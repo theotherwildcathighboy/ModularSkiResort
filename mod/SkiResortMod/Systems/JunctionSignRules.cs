@@ -315,7 +315,7 @@ namespace SkiResortMod.Systems
         public const string BoardPlain = "SkiLiftBoardPlain";
         public const string LampOpen = "SkiLiftBoardLampOpen";
         public const string LampClosed = "SkiLiftBoardLampClosed";
-        // The lodge plate and the closed sashes
+        // The lodge plate and the closed sashes (not in AllPrefabs: TrailSignRules.DerivedPrefabs resolves them)
         public const string PlateLodge = "SkiSignPlateLodge";
         public const string Sash16 = "SkiSignSashClosed16";
         public const string Sash20 = "SkiSignSashClosed20";

@@ -611,7 +611,7 @@ namespace SkiResortMod.Systems
     public static class SkiCatalog
     {
         /// <summary>Lunch seats per design-day skier: real lodges seat about 0.28 of a design day (lunch peak demand over
-        /// a turnover of 3-4; docs/research/game-1.7.0/SKI-CAPACITY-REAL-WORLD.md). LodgeDef.Seats derives from it; the lodge prefabs carry
+        /// a turnover of 3-4). LodgeDef.Seats derives from it; the lodge prefabs carry
         /// Seats as VisitLocationData (ResortParkRulesSystem), and SkiDaySystem keeps this share of the claimed skiers on site in the lodge's
         /// LocationVisitor buffer (the lunch crowd).</summary>
         public const double LunchSeatRatio = 0.28;
@@ -890,7 +890,7 @@ namespace SkiResortMod.Systems
                         Envelope = new LiftEnvelope(60f, 0.8f, 0.02f, 0.02f, 4f, 16f),   // net + own rope lane 0.02 (rope sag round, docs research rope-sag)
                         CloseElectricityView = FixedGrip.CloseElectricityView, LineExpected = true,
                         // Pivots of the split meshes (lift_chair.py --split --envelope, SkiLiftChair6O + SkiLiftChair6GripO). Prefab frame:
-                        // x lateral, y up, z travel. B2 v2 grip passage envelope: the clamp block, clevis and pins 0.20 m outboard, the jaw
+                        // x lateral, y up, z travel. Grip passage envelope: the clamp block, clevis and pins 0.20 m outboard, the jaw
                         // plate on the rope. The pin is 0.1405 below the rope and 0.20 outboard. Rigid offset (-0.2, 2.1795) + (0, 0.1955)
                         // - (-0.2, 0.055) = (0, 2.32) = hang - grip top (CT-17).
                         GripPrefab = Names.GripFixedGrip, GripExpected = true,
@@ -914,7 +914,7 @@ namespace SkiResortMod.Systems
                         CloseElectricityView = true, LineExpected = true,
                         // SkiDetachableHV and SkiLiftChairDQ4 exist game-side: line and carrier Expected, the row derived-Expected.
                         CarrierExpected = new[] { true },
-                        // Pivots of the split meshes (SkiLiftChairDQ4N + SkiLiftChairDQ4GripO, B2 v2: the O grip moved its carriage 0.25 m
+                        // Pivots of the split meshes (SkiLiftChairDQ4N + SkiLiftChairDQ4GripO: the O grip moves its carriage 0.25 m
                         // outboard, pins unchanged). The pin is 0.258 below the rope on the outboard C-hanger (x -0.2459, authoring -Y).
                         // Rigid offset 2.8225 + 0.3155 - 0.058 = 3.08 (CT-17).
                         GripPrefab = Names.GripDetachable, GripExpected = true,
@@ -938,8 +938,8 @@ namespace SkiResortMod.Systems
                         CloseElectricityView = true, LineExpected = true,
                         // SkiGondolaHV and SkiGondolaCabin8 exist game-side: line and carrier Expected, the row derived-Expected.
                         CarrierExpected = new[] { true },
-                        // Pivots of the split meshes (lift_cabin.py --split, SkiGondolaCabin8B + SkiGondolaCabin8GripC, B2 v2: the C grip
-                        // lowered its jaw bar inboard, pins unchanged). The pin is 0.504 below the rope on the outboard hanger (x -0.655).
+                        // Pivots of the split meshes (lift_cabin.py --split, SkiGondolaCabin8B + SkiGondolaCabin8GripC: the C grip
+                        // has its jaw bar inboard, pins unchanged). The pin is 0.504 below the rope on the outboard hanger (x -0.655).
                         // Rigid offset 3.9165 + 0.5735 - 0.07 = 4.42 (CT-17).
                         GripPrefab = Names.GripGondola, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 0.5735f, 0f), new float3(-0.655f, 0.07f, 0f), new float3(-0.655f, 3.9165f, 0f)),

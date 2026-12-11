@@ -157,7 +157,7 @@ namespace SkiResortMod
             // Resort tourism bonus: right after CityModifierUpdateSystem (interval 256), which clears and rebuilds the city modifier
             // buffer. Runs every simulation frame and re-applies only after a rebuild or a change of the bonus, so TourismSystem never reads
             // the buffer without it. Reads the attractiveness system's last recompute by a Generation compare (no order needed).
-            // the same system lowers AttractivenessParameterData.m_ExtremeTemperature.x while a
+            // ResortTourismBonusSystem.Cold.cs: the same system lowers AttractivenessParameterData.m_ExtremeTemperature.x while a
             // ski area is open. No order needed: TourismSystem reads the singleton when it schedules (every 32,768 frames), and a write a
             // frame late changes nothing. Restored from the prefab in OnGamePreload, before GameModeSystem (Deserialize) applies a mode.
             updateSystem.UpdateAfter<ResortTourismBonusSystem, Game.Simulation.CityModifierUpdateSystem>(
@@ -445,7 +445,7 @@ namespace SkiResortMod
             // (ValidationSystem.cs:450-531). An UpdateAt would sort after Components, and every Error we wrote would be stripped on the
             // next validation.
             updateSystem.UpdateBefore<PowerJoinRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
-            // A lift station snapped onto a line end facing away from it: refused). Anchor is load-bearing for the same
+            // A lift station snapped onto a line end facing away from it: refused. Anchor is load-bearing for the same
             // reason as PowerJoinRefusalSystem's. The error map must be written after ValidationSystem fills it and before Components reads
             // it.
             updateSystem.UpdateBefore<StationFacingRefusalSystem, Game.Tools.ValidationSystem.Components>(SystemUpdatePhase.ModificationEnd);
@@ -552,11 +552,11 @@ namespace SkiResortMod
             // Modification4B, registered AFTER the SkiRiderSystem line and BEFORE it, so the seat lands in the phase of the arrival intercept and
             // the rider table it writes is read by SkiRiderSystem in the same frame. Main thread, one pass per 64 simulation frames.
             updateSystem.UpdateBefore<SkiPatrolSweepSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);
-            // the outing meetings read in a Burst job on the system's Dependency (never on the main
+            // The outing meetings read in a Burst job on the system's Dependency (never on the main
             // thread), harvested once complete and handed to SkiRiderSystem's outing scan. Modification4B, BEFORE SkiRiderSystem so a frame's
             // harvest is there for that frame's intercept. Not load-bearing for correctness: a later snapshot only means an older view.
             updateSystem.UpdateBefore<SkiOutingSnapSystem, SkiRiderSystem>(SystemUpdatePhase.Modification4B);
-            // a walking group that vanilla GroupSystem formed around a creature in a vehicle without a Passenger buffer
+            // Crash fix: a walking group that vanilla GroupSystem formed around a creature in a vehicle without a Passenger buffer
             // (our custody) loses that follower before any boarding. ModificationEnd is load-bearing: after Modification5, where GroupSystem
             // runs and ModificationBarrier5 plays (SystemOrder.cs:84/:92/:207, 1.7.0f1), and before the frame's GameSimulation steps
             // (LateUpdate, after MainLoop: GameManager.cs:2493/:2509), where
@@ -716,7 +716,7 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiLiftTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
 
-            // Power-line join and reversed-station) refusal lines. Anchor is load-bearing like the lift tooltip's: after
+            // Power-line join and reversed-station refusal lines. Anchor is load-bearing like the lift tooltip's: after
             // TempCostTooltipSystem (SystemOrder.cs:911).
             updateSystem.UpdateAfter<RefusalTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
@@ -754,7 +754,7 @@ namespace SkiResortMod
             // PrepareCleanUpSystem.cs:48-52). ModificationSystem runs in MainLoop (SystemOrder.cs:60), so this runs paused or not.
             updateSystem.UpdateAt<LodgeSupplySystem>(SystemUpdatePhase.Modification1);
 
-            // Park district check (B5): counts the city's vanilla LeisureDistrict entities every 256 frames and answers which counted guest already
+            // Park district check: counts the city's vanilla LeisureDistrict entities every 256 frames and answers which counted guest already
             // paid a district entry (DistrictCoverRule). Read-only, keyed on presence never DLC ownership. Phase not load-bearing.
             updateSystem.UpdateAt<LeisureDistrictCheckSystem>(SystemUpdatePhase.GameSimulation);
 

@@ -3,7 +3,7 @@
 // way, after the drive they are on when it is short). A prop, not a vehicle:
 // no pathfinding, no lanes, no traffic, no effect on snow, rating or upkeep. Never more than one per track.
 // The trip is a pure function of the render clock (GroomerRules). The path comes from the run's outline (GroomerCenterline).
-// 1.1 T3: a groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
+// A groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
 // no ring guess); its season is the trail snow model's (SkiSnowInjectionSystem.GetRunSnow reads TrailSnowSystem first).
 // The ground comes from the terrain's CPU heights. This system computes poses on the main thread.
 // One Burst job on Dependency writes them (Transform + CullingInfo).
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
             public int Kind;
             public float BottomM, TopM;
             public float2[] Outline;     // the catalog's array: the same object until the outline moves
-            public bool IsTrail;         // 1.1 T3: drives the spine below, not the outline
+            public bool IsTrail;         // Drives the spine below, not the outline
             public float2[] Spine;
             public float[] Widths;
             public int SpineKey;
@@ -497,7 +497,7 @@ namespace SkiResortMod.Systems
                 LogState($"removed {removed} with their tracks");
         }
 
-        /// <summary>1.1 T3: a trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
+        /// <summary>A trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
         /// "never", TrailSnowRules.GroomIntervalDays). The spine comes with it.</summary>
         private bool GroomedTrail(Entity trail, out TrailShape spine)
         {

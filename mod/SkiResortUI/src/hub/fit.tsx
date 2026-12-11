@@ -95,7 +95,7 @@ function freeHeight(body: HTMLElement, box: HTMLElement): number {
   } catch { return 0; }
 }
 /** A computed length in px. Gameface's getComputedStyle returns the authored unit ("4rem") and a root font size in vw, Chrome returns
- *  px (r8-testpass B1: a margin of "4rem" read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
+ *  px (a margin of "4rem" would read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
 function lengthPx(v: string): number {
   const w = window.innerWidth, h = window.innerHeight;
   let rem = 16;
@@ -205,7 +205,7 @@ const SETTLE_MS = 500;
  * frames pass. Only a pass on fresh geometry measures the row heights and the room. The pager keeps the heights per row, so hidden
  * rows keep the height they had when drawn.
  * A stale pass still pages with the cached heights and room, so a page switch hides the old page at once.
- * Measuring stale frames broke the Attraction view (with view with the Merged buildings fold open on the Buildings tab, about
+ * Measuring stale frames broke the Attraction view (the view with the Merged buildings fold open on the Buildings tab, about
  * 21 px over). Polls read "fits", dropped the pager and showed all rows. Then they read "overflows" and paged again, so the view
  * and the pager flickered. Also, a fold opened onto a page that was not shown, and the fold vanished until a view switch.
  */

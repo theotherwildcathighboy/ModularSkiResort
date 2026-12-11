@@ -470,7 +470,7 @@ namespace SkiResortMod.Settings
                     "From dusk to dawn, one snow groomer drives each linked cat track and groomed trail that is open. Look only: snow, rating " +
                     "and upkeep do not change. Default on."
                 },
-                // Look only (1.1 T3). Snow and the bill never read the ribbon
+                // Look only . Snow and the bill never read the ribbon
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailRibbons)),
                     "Snow on trails"
@@ -746,7 +746,7 @@ namespace SkiResortMod.Settings
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
-                // The trail tool (1.1 T2a)
+                // The trail tool 
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
                     "Trail tool: toggle"

@@ -9,8 +9,8 @@
 //   Timing    in simulation frames (60 a game second: SimulationSystem.cs:238). The VFX clock is the simulation clock too (VFXSystem.cs:268
 //             playRate = frameDelta / (60 x dt)), so the burst keeps its shape at 8x and freezes with the game when paused.
 //             Stagger: point i starts i / (n - 1) x StaggerS after the release, StaggerS = L / StaggerSpeedMps clamped to [2, 10] s: the
-//             cloud's front runs downhill at about 30 m/s (a real powder avalanche runs 20-60 m/s; slower than that, the cloud
-//             stood everywhere at once). Life: the point at the start zone burns LifeTopS = 5 s, the one at the runout end
+//             cloud's front runs downhill at about 30 m/s (a real powder avalanche runs 20-60 m/s; faster than that, the stagger collapses and the cloud
+//             stands everywhere at once). Life: the point at the start zone burns LifeTopS = 5 s, the one at the runout end
 //             LifeS = 5 + L / LifeGrowthM clamped to [9, 15] s, the others in between: the cloud clears from the top and
 //             settles over the runout, where the debris then rises (AvalancheLookRules.Motion reads StaggerS as the front's run).
 //             A set lives at most StaggerMaxS + LifeMaxS = 25 s.

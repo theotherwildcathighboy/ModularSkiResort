@@ -1,4 +1,4 @@
-// Refuses a lift station preview that snaps onto the end of a built lift line facing away from it).
+// Refuses a lift station preview that snaps onto the end of a built lift line facing away from it.
 // One of its stub nodes sits on the line's END node while the line's next node lies behind the stub. The line would then run back
 // through the building.
 // The vanilla object tool offers two snap candidates at a net node: the tool's own rotation, and the stub aligned to the edge.

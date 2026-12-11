@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
         /// <summary>Contract 78: the map view (bindings.ts TRAIL_MAP_VIEW): Plan (the default each load) or Panorama. Never saved. Contract 91
         /// Back side: the panorama of the area's back set only (BackSideKeeper: tied to the area, dropped on another area or a
         /// free, refreshed on new geometry), offered while this area's last Panorama build found a back side (panoBack). The written view is
-        /// the drawn one (fix round H1): Back only while the Back side of this area is on screen.</summary>
+        /// the drawn one: Back only while the Back side of this area is on screen.</summary>
         private const int MapViewPlan = 0, MapViewPanorama = 1, MapViewBack = 2;
         private int m_MapView;
         private bool m_MapPanoForce;

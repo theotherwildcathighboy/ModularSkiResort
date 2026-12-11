@@ -916,7 +916,7 @@ export const PANO_ROAD_TAGS_MAX = 1;
 /** A highway tag needs a clear run of its road this long (map units) through its point:
  *  the points next to it visible and on open snow. */
 export const PANO_TAG_RUN_U = 60;
-/** The length (map units) of the clear run (visible and open points) of a road line through
+/** The length (map units) of the clear run (visible and open points) of a road line through (C# PanoramaRoads.ClearRun twin),
  *  point j; 0 when point j is not clear. */
 export function panoClearRun(pts: readonly number[], j: number): number {
   const want = PANO_VISIBLE | PANO_OPEN, n = Math.floor(pts.length / 3);
@@ -927,10 +927,10 @@ export function panoClearRun(pts: readonly number[], j: number): number {
   for (let i = j; i > 0 && ok(i - 1); i--) len += Math.hypot(pts[3 * i] - pts[3 * i - 3], pts[3 * i + 1] - pts[3 * i - 2]);
   return len;
 }
-/** The access road's plain label sits up to this many rings of 0.75 name
+/** The access road's plain label (C# PosterPaint RoadPlain, PlainRings) sits up to this many rings of 0.75 name
  *  heights past its road's edge. */
 export const PANO_PLAIN_RINGS = 3;
-/** The plain label also tries up to this many steps
+/** The plain label (C# PosterPaint PlainShifts, PlainShiftH) also tries up to this many steps
  *  along its road either way, each this many name heights, the smallest first. */
 export const PANO_PLAIN_SHIFTS = 3;
 export const PANO_PLAIN_SHIFT_H = 1.5;
@@ -2021,7 +2021,7 @@ export const PICTO_KEYLINE_SHARE = 0.06;
 export const PICTO_OFFSET_SHARE = 0.6;
 export const PICTO_RING_SHARE = 1.2;
 export const PICTO_LEADER_SHARE = 1.0;
-/** A row's leader is at most this many badge sides long; a spot farther away is not taken. */
+/** A row's leader (C# Pictos.LeaderMaxShare) is at most this many badge sides long; a spot farther away is not taken. */
 export const PICTO_LEADER_MAX_SHARE = 4;
 export const PICTO_RINGS = 3;
 /** The merge radius in badge sides (C# Pictos.MergeShare): a row's painted cluster is every building box this near its anchor. */
@@ -2291,7 +2291,7 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
   return { placed, dropped };
 }
 
-/** The building box under an anchor (the anchor within its x span, between its top less 0.1 side
+/** The building box under an anchor (C# PosterPaint.BodyOf twin: the anchor within its x span, between its top less 0.1 side
  *  and its bottom; the nearest in x wins), else the anchor as an empty box. */
 export function badgeBodyOf(ax: number, ay: number, boxes: readonly MapRect[], s: number): MapRect {
   let body: MapRect = { x: ax, y: ay, w: 0, h: 0 }, best = Infinity;
@@ -2305,7 +2305,7 @@ export function badgeBodyOf(ax: number, ay: number, boxes: readonly MapRect[], s
   return body;
 }
 
-/** The union of a row's own box and every building box within `radius` of its anchor. */
+/** The union of a row's own box and every building box within `radius` of its anchor (C# PosterPaint.ClusterOf twin). */
 export function badgeClusterOf(ax: number, ay: number, own: MapRect, boxes: readonly MapRect[], radius: number): MapRect {
   let x0 = own.x, y0 = own.y, x1 = own.x + own.w, y1 = own.y + own.h;
   for (const q of boxes) {

@@ -1,4 +1,4 @@
-// SkiFrameCost (r8 perf): per-section main-thread timing of one system's OnUpdate, for the "[cost] spike" line and the bridge reads
+// SkiFrameCost: per-section main-thread timing of one system's OnUpdate, for the "[cost] spike" line and the bridge reads
 // ("skier read", "rider read": "sections"). A frame whose total is at or over SpikeMs writes one line that names every section and the
 // wait points inside them (SkiWaitProbe), so the game pins the hot path. The line prints only with Options > Diagnostics > Measurement
 // diagnostics on; the section maxima (since the load) are always kept (a Stopwatch tick per section, no allocation).

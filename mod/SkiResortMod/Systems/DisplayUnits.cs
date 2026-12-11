@@ -1,4 +1,4 @@
-// The display layer for numbers and grading names the player reads . Internal math stays in
+// The display layer for numbers and grading names the player reads. Internal math stays in
 // grade (rise / run) and meters. Every conversion for display goes through this file (C#) or src/hub/units.ts (the hub), which
 // mirrors the same factors and rules (ResortBatch DU-* and test-hub-rules.js check both).
 //   Four Options, each independent (players mix them: North American run names with metric heights and °C is common):

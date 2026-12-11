@@ -87,7 +87,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiGondolaTopStationBuilding]", "Gondola: Top Station" },
                 { "Assets.DESCRIPTION[SkiGondolaTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiTramBaseStationBuilding]", "Aerial Tram: Base Terminal" },
-                // The base hosts the two cabins. Not in hubText.ts (no R4 pair).
+                // The base hosts the two cabins. Not in hubText.ts (check-bundle R4 has no pair for it).
                 { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. Its low-voltage hookup is the wire end at its front corner." },
                 { "Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal" },
                 { "Assets.DESCRIPTION[SkiTramTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
@@ -421,7 +421,7 @@ namespace SkiResortMod
                 // (SkiRunTooltipSystem.KeyLength).
                 { "SkiResort.Tooltip.RUN_LENGTH", "Length" },
 
-                // --- The trail tool (1.1 T2a, TrailTooltipSystem) ---------------------------------------------------------
+                // --- The trail tool (TrailTooltipSystem) ---------------------------------------------------------
                 { "SkiResort.Trail.PROMPT", "Draw a trail" },
                 { "SkiResort.Trail.PROMPT_HOVER", "Right-click deletes this trail, Shift+right-click this section. Alt+drag adds a point" },
                 { "SkiResort.Trail.PROMPT_NODE", "Shift+click splits the trail here" },
@@ -475,7 +475,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_SHAPE", "Not built: the stroke could not become a trail" },
                 { "SkiResort.Trail.NOTICE_REFUSE_MONEY", "Not built: it costs {MONEY}, more than the city has" },
                 { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
-                // 1.1 T4: the bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
+                // The bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
                 { "SkiResort.Trail.PROMPT_BOWL", "Drag to paint a bowl" },
                 { "SkiResort.Trail.PROMPT_BOWL_HOVER", "Shift+drag makes it smaller. Right-click deletes it" },
                 { "SkiResort.Trail.PROMPT_HOVER_BOWL", "Right-click deletes this bowl. The bowl brush reshapes it" },
@@ -1219,7 +1219,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone." },
                 { "SkiResort.Hub.CONVERT_LINE[Open]", "Open" },
                 { "SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss" },
-                // 1.1 T6: the trail tool rows, a trail's rows, the trail map, the lift rows' last ride
+                // The trail tool rows, a trail's rows, the trail map, the lift rows' last ride
                 { "SkiResort.Hub.DRAW_BOWL_TITLE", "New bowl" },
                 { "SkiResort.Hub.DRAW_SHAPE", "Shape" },
                 { "SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail" },
@@ -1349,7 +1349,6 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_FMT[RowBand]", "{NAME}: keeps {BAND}, the new shape reads {SHAPE}" },
                 { "SkiResort.Hub.CONVERT_FMT[More]", "{N} more runs" },
                 { "SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}" },
-                // 1.1 T6
                 { "SkiResort.Hub.TRAIL_MAP_FMT[Title]", "Trail map: {NAME}" },
                 { "SkiResort.Hub.TRAIL_PARK_FMT[Facts]", "{N} features, {S} standing, upkeep {MONEY} a month" },
                 { "SkiResort.Hub.TRAIL_PARK_FMT[FactsOne]", "1 feature, {S} standing, upkeep {MONEY} a month" },
@@ -1463,7 +1462,7 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for." },
-                // Contract 64 (1.1 L3): the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
+                // Contract 64: the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city." },
                 { "SkiResort.Hub.LIFT_EDIT", "Edit" },
@@ -2556,9 +2555,9 @@ namespace SkiResortMod
                 // The Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there." },
-                // B5 park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
+                // Park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
-                // Contract 64 (1.1 L3 text; L2 appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
+                // Contract 64 (appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
                 { "SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats." },
 

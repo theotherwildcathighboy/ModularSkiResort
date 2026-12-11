@@ -14,7 +14,7 @@
 //                  Control. A change calls SkiRiderSystem.NoteLiftService (the hub word, the ski day's lift term, the line's reroute). Never a custody API
 //                  (gate HAZARDCUSTODY). Off with "Mountain hazards" off, "Storm holds" off, or after an exception of the system.
 //   Logs           "Hazard [storm]" once per year table (storm hours per class), on a level change, and one "Hazard [event]" per lift that
-//                  stops or starts again (the hub ledger has no kind for it: the contract is not changed here).
+//                  stops or starts again (hub ledger kinds StormStop 16 and StormOver 17, SkiDayEventKind).
 
 using System;
 using System.Collections.Generic;

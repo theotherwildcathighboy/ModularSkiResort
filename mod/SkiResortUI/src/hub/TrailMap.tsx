@@ -565,7 +565,7 @@ export function TrailMapPanel(): JSX.Element | null {
   }), [map.trails, imgOn, map.reliefLayers]);
   // The chips grow with the text scale (the map is a fixed square), so the placement estimate does too. A style read at render: a scale
   // change re-renders the hub (the panel remounts its text), so the next render picks it up.
-  // The chips grow with
+  // The chips also grow with
   // the game's XS font, which grows faster than the text scale (xsFontRem: 24.9 rem at 1.5, not 18), so the estimate's scale is that ratio.
   const fs = xsFontRem(textScale()) / 12;
   // The Plan's candidates and placement live in trailMapRules planLabels (the label hierarchy; a numbered trail never
@@ -588,7 +588,7 @@ export function TrailMapPanel(): JSX.Element | null {
   // Every named trail and lift that found no free spot (the unnamed ones have nothing to show); a numbered trail never counts
   const dropped = useMemo(() => planDropped(map.trails, map.lifts, labels, !!map.numbersOn), [labels, map.trails, map.lifts, map.numbersOn]);
 
-  // Contract 78: the panorama's text. The toggle's corner follows the text scale; the lettering itself has a fixed size.
+  // Contract 78: the panorama's text. The chip row's corner follows the text scale; the lettering itself has a fixed size.
   const panoLines = overlay.lines;
   const panoSpots = overlay.spots;
   // the elevation text's width estimate: "Summit 2,345 m" and "Base 1,400 ft" in characters (a placeholder entry fills only in <LocText>)

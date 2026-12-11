@@ -947,7 +947,7 @@ namespace SkiResortMod.Systems
             // each group by its longest open stretch (a selection order: n is small)
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
                 if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && (Count(TrailSlot + (int)Lines.Get(at + 1)) > 0 || HasNumber((int)Lines.Get(at + 1))))
-                {   // fix round (M9): a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
+                {   // a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
                     Order.Add(at);
                     Order.Add(LongestOpen(at) + (IsLead(at) ? LeadKey : 0f));
                 }
@@ -1238,7 +1238,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>A number plate: a capsule in the trail's rating color (fix round M5: as the panel's discs; ink without a mark), a paper ring
+        /// <summary>A number plate: a capsule in the trail's rating color (as the panel's discs; ink without a mark), a paper ring
         /// first for a last-resort plate, a thin white keyline otherwise; the number in paper ink, or in ink on a light plate.</summary>
         private void DrawPlate(int index, float2 c, float w, float h, bool halo)
         {
@@ -1262,7 +1262,7 @@ namespace SkiResortMod.Systems
             return math.all(c == float3.zero) && Marks.Get(index * 4) == 0f ? InkColor : c;
         }
 
-        /// <summary>Fix round (M4): the legend row's name, the bare name (BareSlot) or the trail's text past its number ("12 Falcon Plunge"
+        /// <summary>The legend row's name, the bare name (BareSlot) or the trail's text past its number ("12 Falcon Plunge"
         /// reads "Falcon Plunge" beside plate 12).</summary>
         private void LegendName(int index, out int first, out int n)
         {

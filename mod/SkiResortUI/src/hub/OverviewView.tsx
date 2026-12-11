@@ -302,7 +302,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
   return (
     <>
       {/* The score itself is the result row below and the tile above. The bar's ticks (park 10,
-          attraction 50, landmark 120) give the scale. The cap is in its tooltip. */}
+          attraction 50, landmark 120) give the scale. The cap is in its tooltip: never "44 of 200", it read as 22 %. */}
       <FlexBar
         className={styles.scoreBar}
         tip={barTip}

@@ -25,11 +25,11 @@
 
 ## Panorama (contract 78)
 
-- A Plan / Panorama toggle sits top left in the map box. Plan is the default on each load (trigger trailMapView).
+- A row of view chips sits above the picture: Plan, Panorama and, when the build found a back side, Back (contract 91). Plan is the default on each load (trigger trailMapView).
 - The panorama is a painted view of the same area from the valley, looking uphill. C# paints one image off the main thread (PanoramaSystem, a second live:// texture) with the trail and lift lines baked in.
 - The UI places only text over it (trailMapRules panoLabels). Trail names run along a visible open stretch as rotated straight text, never steeper than 40 degrees. Otherwise they sit flat beside the trail. Lift names sit flat beside the line. The summit and base elevations are shown. The text has a fixed size.
 - A name flies the camera there, as in Plan.
-- There is no scale bar and no north mark. A perspective view has neither.
+- There is no scale bar and no north mark: a perspective view has neither. The compass (see Panel layout) stands in for the north mark.
 - An image that errors, or does not load in RELIEF_LOAD_MS, tells C# (trailMapPanoFailed). C# then turns the panorama off for the load and shows Plan. The Panorama button is disabled with its reason.
 
 ## Panel layout

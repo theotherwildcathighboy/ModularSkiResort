@@ -68,7 +68,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The chance of a daytime slide at one hourly pass: DayHourShare x (H - 0.40) / 0.60, clamped. NaN gives 0. The frequency
-        /// option is in H only (as the morning roll, fix check L11).</summary>
+        /// option is in H only (as the morning roll).</summary>
         public static double DayChance(double h)
         {
             if (!(h >= HazardSlideRules.SlideFrom))
@@ -195,7 +195,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The vanilla flags of an avalanche injury: Injured | RequireTransport (Game.Citizens.HealthProblemFlags 4 | 8): the walker
-        /// waits and HealthProblemSystem files the ambulance request (research B4). Mirrored here so the host test needs no Game.dll.</summary>
+        /// waits and HealthProblemSystem files the ambulance request. Mirrored here so the host test needs no Game.dll.</summary>
         public const byte InjuryFlags = 4 | 8;
 
         // ---------------------------------------------------------------------------------------------------------------- roads

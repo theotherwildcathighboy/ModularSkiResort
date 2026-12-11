@@ -196,7 +196,7 @@ export const BUILDING_KIND = { Lodge: 0, School: 1, Patrol: 2, Depot: 3, Merged:
 export const BUILDING_STATE = { Open: 0, Closed: 1, Off: 2, Destroyed: 3, NotCounted: 4 } as const;
 
 /** Contract 64: RiderRow.state. C# SkiCustodyRules CustodyState. Holding = the rider's chair was removed: it waits at the station and
- *  boards first. SkiCarrier and DeckSeat are the carrier and deck-seat custody states. */
+ *  boards first. SkiCarrier (skiing a trail) and DeckSeat (a lunch seat) mirror the enum; RiderRow never carries them. */
 export const RIDER_STATE = { Line: 0, Chair: 1, Holding: 2, SkiCarrier: 3, DeckSeat: 4 } as const;
 
 /** Contract 64: names listed per lift (C# LiftRiderRules.ListMax). The view keeps this many fixed slots. */
@@ -583,13 +583,13 @@ export interface TrailMapState {
   pano: string;
   /** Contract 78: TRAIL_MAP_PANO_STATE. */
   panoState: number;
-  /** Contract 79 (P3a): the shown panorama's view direction in degrees (0 = looking north, 90 = east; C# PanoramaRules.MakeView), 0
+  /** Contract 79: the shown panorama's view direction in degrees (0 = looking north, 90 = east; C# PanoramaRules.MakeView), 0
    *  without one. The compass turns its needle by minus this. */
   panoAzDeg: number;
   /** Contract 91: the last Panorama build hides enough of the trails to have a back side (over 15 % of the trail length, or
    *  2 or more trails each under 30 % visible): the "Back side" view chip shows. */
   panoBack: boolean;
-  /** Contract 79 (P3a): the area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
+  /** Contract 79: the area's summit and base for the stats line (whole meters: the highest and lowest point of its trails and lift
    *  stations), -1 = none. Contract 83: baseM is the base area (the lowest lift bottom of the cluster where most lifts start:
    *  the lodges, the Welcome Sign), no longer the lowest trail point; the hub's vertical drop stays summit to lowest trail point. */
   summitM: number;
@@ -1868,7 +1868,7 @@ export interface CityStats {
   /** Contract 57: the ski season's first calendar month 1..12 (C# SkiClimateCalendar.SeasonFirstMonth), for the pass
    *  sale window (hubRules.saleWindow). 0 = not known. */
   seasonFirstMonth: number;
-  /** Contract 63 (B5): our resort buildings that stand inside a vanilla park district (C# LeisureDistrictCheckSystem.BuildingsInDistrict), 0 = none
+  /** Contract 63: our resort buildings that stand inside a vanilla park district (C# LeisureDistrictCheckSystem.BuildingsInDistrict), 0 = none
    *  or no district in the city. The Money view shows a note above 0. */
   parkDistrictBuildings: number;
 }
@@ -2228,7 +2228,7 @@ export const liftRiders$: ValueBinding<LiftRidersState> = bindValue<LiftRidersSt
 export const convert$: ValueBinding<ConvertState> = bindValue<ConvertState>(GROUP, BINDING.convert, FALLBACK.convert);
 /** Contract 70: the trail map. Panel only, the map panel subscribes it; C# builds it only while open (and demands the stats). */
 export const trailMap$: ValueBinding<TrailMapState> = bindValue<TrailMapState>(GROUP, BINDING.trailMap, FALLBACK.trailMap);
-/** Contract 76: today on the mountain, every area. Memory only; the UI may ignore it. */
+/** Contract 76: today on the mountain, every area. Memory only; SkierFolds.tsx and TodayCard.tsx subscribe it. */
 export const skiDay$: ValueBinding<SkiDayState> = bindValue<SkiDayState>(GROUP, BINDING.skiDay, FALLBACK.skiDay);
 /** Contract 76: the resident skier facts. Observing it runs the scan job; subscribe only where it shows. */
 export const residentSkiers$: ValueBinding<ResidentSkiersState> = bindValue<ResidentSkiersState>(GROUP, BINDING.residentSkiers, FALLBACK.residentSkiers);

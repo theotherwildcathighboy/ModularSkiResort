@@ -10,7 +10,7 @@
 //               building the slide would destroy (a lodge's lunch seat, a station's line, holding spot or carriers); at the last window
 //               pass (07:00) it skips the day (SkipDay). So a building is destroyed only with nobody of ours in it: custody is never
 //               touched, the slide waits for it (the order, gate HAZARDCUSTODY and AV-S7).
-//   Chance      a day: SlideDayShare 0.5 x (H - 0.40) / 0.60, clamped to [0, 1] (the frequency option is in H only: fix check L11).
+//   Chance      a day: SlideDayShare 0.5 x (H - 0.40) / 0.60, clamped to [0, 1] (the frequency option is in H only).
 //               Seed: Fmix32(hash(top x cm, top z cm, day key)) (PIPELINE: math.hash alone is linear). Saved facts only, so a reload rolls the same answer.
 //   Runout      the spine below the start zone (SteepToM) down to the first 30 m window under grade 0.18, at most 300 m (at least 30 m,
 //               never past the trail's end). Debris span = that stretch along the spine (cm, SkiTrailHazard m_DebrisFromCm..m_DebrisToCm).
@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
         public static bool MarksDay(SlideGate g) => g == SlideGate.SkipDay || g == SlideGate.Roll;
 
         /// <summary>The chance of a slide this day: 0.5 x (H - 0.40) / 0.60, clamped to [0, 1]. NaN gives 0. The frequency option is in H
-        /// only (AvalancheRules.DangerOf), not here again (fix check L11, lead call: 200 % gives about twice the slides, as the text says).</summary>
+        /// only (AvalancheRules.DangerOf), not here again (200 % gives about twice the slides, as the text says).</summary>
         public static double Chance(double h)
         {
             if (!(h >= SlideFrom))

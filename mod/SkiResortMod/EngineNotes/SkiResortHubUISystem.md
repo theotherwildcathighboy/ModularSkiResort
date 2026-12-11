@@ -582,17 +582,6 @@ Appended fields and bindings by contract:
   writes every field.
 - 97: SkiDayEvent.extra (PatrolSweep: patrol staff called in from home for tonight's sweep). It feeds the sweep line's tooltip.
 - 96: LiftRiderCount.feed (LIFT_FEED, SkiCarrierSystem.FeedOf: why a lift gets no riders). The Lifts row says so.
-- 94: triggers editLift (lift, top: the lift tool on that lift + focusLift) and setTrailClosed (trail, closed: FlagClosed). RunRow.closed (the player closed the trail). TrailMapTrail.openState reads Closed for a player-closed trail.
-- 93: the build dock. DrawRun.signs / parkPicking / parkTrail / parkTrailName, setDrawRun keys "signs" and "park" (the Park mode's map pick), binding keyHints (KeyHints: the player's own keys).
-- 92: HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep).
-- 91: TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view).
-- 90: terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear.
-- 89: ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles).
-- 86: LodgeParkingRow.areaSpaces (the area's car spaces, each counted once).
-- 80: lodgeSeats.
-- 81: TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport.
-- 87: RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off). TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always). TrailMapState.numbersOn (Options switch).
-- 88: mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris.
 - 95 (r30 buildings, DECISIONS 821): the raw value binding `buildings` for the Buildings view (the 4th of seven tiles). A row is
   `BuildingRow` {sign, building, kind, item, number, name, state, tier, merge, monthly}. `BuildingRowRules.cs` holds the rules and the
   writer. `SkiResortHubUISystem.Buildings.cs` builds the rows. Own rows come from `SkiResortAttractivenessSystem.CopyTopLevelLinks`
@@ -601,6 +590,17 @@ Appended fields and bindings by contract:
   numbers or the merged rows move, and every 60 frames for the states. Every field is written on every row. Nothing is saved. The UI joins
   `lodgeSeats` and `lodgeParking` by entity for a lodge's fold. The Guests view keeps only the totals of those two bindings.
   The Attraction view lost its Merged buildings fold. `mergedLodges` stays registered, but no view reads it now.
+- 94: triggers editLift (lift, top: the lift tool on that lift + focusLift) and setTrailClosed (trail, closed: FlagClosed). RunRow.closed (the player closed the trail). TrailMapTrail.openState reads Closed for a player-closed trail.
+- 93: the build dock. DrawRun.signs / parkPicking / parkTrail / parkTrailName, setDrawRun keys "signs" and "park" (the Park mode's map pick), binding keyHints (KeyHints: the player's own keys).
+- 92: HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep).
+- 91: TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view).
+- 90: terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear.
+- 89: ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles).
+- 88: mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris.
+- 87: RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off). TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always). TrailMapState.numbersOn (Options switch).
+- 86: LodgeParkingRow.areaSpaces (the area's car spaces, each counted once).
+- 81: TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport.
+- 79: TrailMapState.panoAzDeg (the panorama compass).
 - 76 (1.1 T342, H-A day ledger): two raw value bindings, no trigger. `skiDay` (`SkiDayState` {ready, areas}) is the day ledger of
   every area. `SkiResortDaySystem` keeps it in memory only and never saves it. The day rolls at 05:00. `sinceLoad` marks a day
   that started before the load. `SkiDayArea` counts: sign, sinceLoad, skiers, skiersCapped, levels[4], noLevel[4], missingLevel,
@@ -613,7 +613,7 @@ Appended fields and bindings by contract:
   makes them. The job runs only while the binding is observed: at the first observe, at a season change and once an in-game hour.
   `RiderRow` appends `level` (the tier, -1 not a resident) and `flags` (`RIDER_FLAG`: 1 board, 2 local) after `state`.
   `SKI_DAY_EVENT` is in the R17 enum pairs (`SkiDayEventKind`). The UI ignores all of it until H-B / H-C.
-- 79 (1.1 T345b, lodge seats): the raw value binding `lodgeSeats`. A row is `LodgeSeatRow` {sign, lodge, item, number, name, road, seats, inside,
+- 80 (lodge seats): the raw value binding `lodgeSeats`. A row is `LodgeSeatRow` {sign, lodge, item, number, name, road, seats, inside,
   skiers, fullest, fullestMin, sinceLoad, perMonth}. There is one row per active own lodge of every area, road and roadless.
   A merged building has no row.
   `SkiResortHubUISystem.Seats.cs` builds it from the attraction snapshot and `SkiDayLunchShareSystem.TryGetSeat`. The numbers are vanilla's:

@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
             m_WhatIfSumMs = m_WhatIfMaxMs = 0.0;
         }
 
-        /// <summary>B5b, one LiftNoPower row: the attraction of <paramref name="sign"/>'s area if census lift (<paramref name="id"/>,
+        /// <summary>One LiftNoPower row: the attraction of <paramref name="sign"/>'s area if census lift (<paramref name="id"/>,
         /// <paramref name="top"/>) had power at its base station (every lift sharing that base station too). False (attraction −1) when
         /// the last recompute cannot say: no snapshot, a census that was not armed, a lift with no score view in this area, a lift that has
         /// power, or a lift with a destroyed station (power does not fix it). Cached per (area, base station) and recompute.</summary>
@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
             return attraction >= 0;
         }
 
-        /// <summary>B5b, folded LiftNoPower rows: the attraction of <paramref name="sign"/>'s area with the base station of every lift of
+        /// <summary>Folded LiftNoPower rows: the attraction of <paramref name="sign"/>'s area with the base station of every lift of
         /// the area that has no power (and no destroyed station) powered at once. False (−1) as TryAttractionIfPowered, or when no such
         /// lift exists. Cached per area and recompute.</summary>
         internal bool TryAttractionAllPowered(Entity sign, out int attraction)
@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
             return attraction >= 0;
         }
 
-        /// <summary>B5b what-if count and cost this load (the stats DUMP line).</summary>
+        /// <summary>What-if count and cost this load (the stats DUMP line).</summary>
         internal string WhatIfCostText() =>
             m_WhatIfComputes == 0 ? "0 what-if(s)" :
             string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} what-if(s), mean {1:F3} ms, max {2:F3} ms",
