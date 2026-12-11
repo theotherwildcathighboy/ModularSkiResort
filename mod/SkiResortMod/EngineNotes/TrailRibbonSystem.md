@@ -1,0 +1,71 @@
+# TrailRibbonSystem: the trail ribbon mesh, its jobs, stages and rebuild triggers
+
+Header: `Systems/TrailRibbonSystem.cs` (slides: `Systems/TrailRibbonSystem.Slide.cs`).
+
+## What it draws
+Each trail gets one runtime mesh with its snow, corduroy and ice. A GameObject with a MeshRenderer draws it. Nothing here is an entity.
+So nothing can reach a save. A load rebuilds every ribbon. The option "Snow on trails" (ShowTrailRibbons) hides them all.
+
+## Layout and terrain
+- Layout and textures are `TrailRibbonRules` (pure, tests/TrailBatch TB-R*).
+- A Burst job (`RibbonHeightJob`) samples the terrain under the plan. It reads `TerrainHeightData` height and normal per vertex. It is a
+  registered CPU height reader (`TerrainSystem.AddCPUHeightReader`), the same contract as the snow injection.
+- The layout clips its cells at a smooth outline field. It adds a skirt under every outline segment. So the vertex count is the grid plus
+  two per outline point (`RibbonPlan.Xz.Length`, not Rows x Cols).
+- The lift is straight up. The shading normal is the world normal.
+- `SampleHeight` gives its normal in heightmap space (1.7.0f1 `TerrainUtils.cs:139-157`, raw height steps per texel).
+  `TerrainHeightData.scale` converts it (`TrailRibbonRules.WorldNormal`). Unconverted, it tilts about 56 times too far at the default scale.
+  A lift along it goes mostly sideways. That gives V-notches and slivers at the edge, and triangles turned over on rough slopes.
+  The ribbon then lights like a wall.
+- Two more Burst jobs on the same reader raise each top triangle over the bulges between its corners. `RibbonSagJob` works per triangle
+  and `RibbonRaiseJob` scatters. The limits are `SagClearanceM` and `SagMaxM`. The status line names the count.
+- Tangents and bounds of every mesh come from `MeshFrameJob` (a worker), never from `Mesh.Recalculate*`.
+
+## Slides
+`AvalancheLookRules.cs` holds the look. The fourth surface is the slide's scoured bed. The crown step (curb) and the debris (pile, two LOD
+meshes) are separate objects per slide trail. They are built behind the ribbon's stage 4 in their own stages (5 curb, 6 pile, 7 pile LOD 1).
+A Burst job drapes them as CPU height readers too. The pile only moves (rise, sink, LOD swap). It needs no rebuild.
+
+## Surfaces
+Four shared opaque materials: groomed corduroy, packed, icy, and the slide's bed. They use HDRP/Lit through `Shader.Find`. The material
+library's "Default" template is the fallback. Base color and normal map use UV0 only. A detail map on UV1 never rendered. A stripped
+`_DETAIL_MAP` variant is the likely cause. So the corduroy is the base map itself. The chosen shader and keywords are logged once.
+
+## Rebuild triggers
+The system queues a trail only when what its ribbon DRAWS changed. There is no blanket timer.
+- Shape (`TrailSystem.Version`) or keep-clear points (the placer's per-trail stamp): due after `MinRebuildS`.
+- A slide's debris span: polled every `DebrisPollS` of real time. A slide, its clearing, a split or the hazards switch changes the span.
+- Look (`TrailRibbonRules.DrawKey`: surface, patchy cover and depth lift per segment): due after `LookRebuildS`.
+  This key is coarser than the model's LookKey. LookKey moves at every 5 cm on any segment. It would rebuild a trail under running guns every
+  `MinRebuildS`.
+- The terrain under it: checked every `TerrainCheckS` of real time, NOT while paused (`SimulationSystem.selectedSpeed` 0).
+  One Burst job samples each ribbon's signature points (`TrailRibbonRules.SignaturePoints`, 5 per 8 m of spine).
+  A trail whose quantized height signature (`TrailRibbonRules.TerrainSignature`) moved is queued, due after `MinRebuildS`.
+  A terraform while paused shows at the first check after the game runs again.
+- The game's own terrain-change signal is `TerrainSystem.GetTerrainBrushUpdate` (1.7.0f1 `TerrainSystem.cs:2772-2786`).
+  It resets its flag when read. So it has one consumer, and it is not ours to take.
+  `heightMapSliceUpdated` (`:2644`) is per frame. It also moves for roads and buildings anywhere.
+
+## Build budget: at most ONE main-thread build stage per frame
+1. Copy the inputs: the shape from its buffer, the snow segments as a table, and the keep-clear points.
+   Hand `TrailRibbonRules.Lay` and `Triangles` to a worker thread (`Task.Run`). The rules are pure and work on private copies.
+   They use no entity and no Unity API. They test the keep-clear points per row, only where the points reach it.
+2. When the layout is done, schedule the height job as a CPU height reader (not completed).
+   A layout that throws on the worker is rethrown here (the one-shot "!!!").
+3. On the next frame, the job is done. TerrainSystem completes its readers before it writes (1.7.0f1 `TerrainSystem.cs:3866`).
+   Stage 3 waits up to `MaxJobWaitFrames` while the jobs still run.
+   Then it uploads the mesh data straight from the job's arrays into a NEW mesh (no managed copy), with its tangents and bounds.
+4. On the next frame, swap the mesh onto the ribbon and destroy the old one.
+The `[build]` log line names each stage's time.
+
+## Materials
+The first build waits for the staged setup. It runs one step per frame:
+1. The pixels of the eleven textures on a worker thread (8 x 256 px, and 3 x 512 px for the pile).
+2. One texture per frame.
+3. One material per frame (the ribbon's four, the pile's two).
+
+Doing all of it inside the first mesh stage costs one very long frame. The `[material]` log line names each step's time.
+
+## Keep-clear
+Ribbons keep clear of lift stations (`LiftStations`: `StationClearM`). They also keep clear of the trail's own props
+(`SkiRunPropMember`: guns, masts, `PropClearM`). So no ribbon buries a pedestal or shows a bright sliver at a station.

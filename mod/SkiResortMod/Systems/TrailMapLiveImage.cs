@@ -1,19 +1,19 @@
-// TrailMapLiveImage.cs - the ONE mod file that names Colossal.UI and cohtml.Net (T328, the trail map relief texture; DECISIONS 753 / 756;
-// 1.1 panorama P1: the second name). It answers Gameface's request for `live://skiresort/SkiResortRelief` with TrailMapReliefSystem's
-// Texture2D and `live://skiresort/SkiResortPanorama` with PanoramaSystem's. Proven in the wave-5 game slot with the bridge spike
-// (WAVE5-MERGE 3.7): the image name comes from the URL path (Gameface lowercases the host; vanilla reads the path, decompile 1.7.0f1
-// Game.UI/GameUIResourceHandler.cs:161), and a refill + Apply of the same texture shows without a new URL (isDynamic).
+// TrailMapLiveImage.cs - the ONE mod file that names Colossal.UI and cohtml.Net (the trail map relief texture and the panorama texture).
+// It answers Gameface's request for `live://skiresort/SkiResortRelief` with TrailMapReliefSystem's
+// Texture2D and `live://skiresort/SkiResortPanorama` with PanoramaSystem's. The image name comes from the URL path
+// (Gameface lowercases the host; vanilla reads the path, decompile 1.7.0f1 Game.UI/GameUIResourceHandler.cs:161), and a refill + Apply of the
+// same texture shows without a new URL (isDynamic).
 // Route: an unknown live:// name reaches the public event Colossal.UI UserImagesManager.AllocateUserImageData (Func<string, int, int,
 // cohtml.Net.ResourceResponse.UserImageData>); the handler answers our names with GetUserImageData(texture, ResourceType.Unmanaged,
 // isDynamic: true) and every other name with null, so vanilla and other mods go on (MenuUISystem.cs:907 reaches the manager the same way).
 // ONE handler for both names (Shared): a multicast Func returns only the last subscriber's result, so a second handler of ours would
 // answer null for the first one's name after it.
-// The Colossal.UI rule (docs PIPELINE section 7, "Colossal.UI and cohtml.Net in the mod"): no Colossal.UI decompile is kept and
+// The Colossal.UI rule: no Colossal.UI decompile is kept and
 // game-surface-check reads only Game.dll, so (1) these calls live in this one file, (2) every method is NoInlining and its caller wraps it
 // in try/catch (a TypeLoadException / MissingMethodException after a game patch is thrown at the caller's call site, not at mod load),
 // (3) any failure turns only that image off: the map draws its cells (relief) or Plan (panorama) and the log says so once,
-// (4) tools/game-surface.lock holds an `extern` row with this file's hash, so a new or changed call here is a lock diff in the same round,
-// (5) after a game patch the compile against the new Colossal.UI.dll is the signature check (PIPELINE section 7 step 5).
+// (4) tools/game-surface.lock holds an `extern` row with this file's hash, so a new or changed call here is a lock diff,
+// (5) after a game patch the compile against the new Colossal.UI.dll is the signature check.
 // Main thread only (the event is raised by the UI resource handler on the main thread).
 
 using System;

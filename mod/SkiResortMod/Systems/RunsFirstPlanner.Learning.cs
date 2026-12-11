@@ -123,12 +123,12 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        // off by default (RF_LEARNABOVE=1). A learning area on a green bench just above a base lift top found no site that the other
-        // modes missed on the five sets (no plan changed). It cost planning time
+        // off by default (RF_LEARNABOVE=1). A learning area on a green bench just above a base lift top
+        // finds no site the other modes miss and costs planning time
         private bool LearnAbove => O.LearnAbove;
         private EasyLimits LearnWayShort => new EasyLimits(0.22f, GreenRawPitch, 0.40f, 7f, 0.08f, 1600f, false, O.LearnGround);
 
-        // off by default (RF_LEARNCONVERT=1): turning a short base lift into the beginner chair changed no plan on the five sets
+        // off by default (RF_LEARNCONVERT=1): turning a short base lift into the beginner chair gains no plan quality
         private bool LearnConvert => O.LearnConvert;
 
         /// <summary>A short lift (30-150 m of rise, not aerial) becomes a beginner chair, with up to two green runs from its top back

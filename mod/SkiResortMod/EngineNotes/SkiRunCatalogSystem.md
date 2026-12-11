@@ -83,7 +83,7 @@ Names, in order of priority:
 1. A custom name from `NameSystem.TryGetCustomName` (NameSystem.cs:209-212) wins.
 2. Then a re-emitted run's carried custom name.
 3. Then the run's trail name. `SkiRunName.m_Index` holds it (given by SkiRunNameSystem once the run is rated, the active dictionary's
-   `SkiResort.RUN_NAME:<index>`, R3 DECISIONS 578). The run shows it in its form (`m_Form`: `RUN_NAME_FORM[Upper]` / `[Lower]` with "{NAME}" replaced,
+   `SkiResort.RUN_NAME:<index>`). The run shows it in its form (`m_Form`: `RUN_NAME_FORM[Upper]` / `[Lower]` with "{NAME}" replaced,
    cached per index and form).
 4. Only without a trail name (pool full, not given yet): "Run N" from `SkiResort.Hub.RUN_DEFAULT[Run]` or, for a
    cat track, "Cat track N" from `RUN_DEFAULT[CatTrack]`.

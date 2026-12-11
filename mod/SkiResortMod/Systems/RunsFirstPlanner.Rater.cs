@@ -1,5 +1,5 @@
-// RunsFirstPlanner rater bands (port round 2, step R2-p1): the band the mod's rater gives a run's outline, the band the game shows and
-// scorecard v7 reads. The scorecard rates a raw plan's run on a ribbon around its centerline (RunsFirst.Score.cs RibbonBand): the
+// RunsFirstPlanner rater bands: the band the mod's rater gives a run's outline, the band the game shows and
+// the scorecard reads. The scorecard rates a raw plan's run on a ribbon around its centerline (RunsFirst.Score.cs RibbonBand): the
 // Catmull-Rom path at a 4 m step, a ribbon of constant half width (15 m for a run, 7.5 m for a graded element), its nodes at
 // snapshot heights, SkiRunRater.Rate. A ribbon that cannot be built or rated, and a rated ribbon whose mask is not connected, rate
 // double black. RaterBand is that rule line for line (a mod file cannot call the host), so the planner and the scorecard agree bit
@@ -17,8 +17,8 @@ namespace SkiResortMod.Systems
         private const float RaterStepM = 4f;          // the scorecard's RibbonStepM: the realizer's centerline step
         private const float RaterRunHalfM = 15f;      // the scorecard's RibbonHalfWidthM: a run is rated as a 30 m piste
 
-        // Which band decisions read the rater (RunsFirstOptions.RaterBands, one bit each; 0: the planner's own predictors, the plans
-        // before this step). On by default: 1, 2, 128. The others were measured and left off (the option's comment)
+        // Which band decisions read the rater (RunsFirstOptions.RaterBands, one bit each; 0: the planner's own predictors).
+        // On by default: 1, 2, 128. The others were measured and left off (the option's comment)
         private const int RaterResult = 1;       // the result's band of a plain run (what the realizer plans and the game shows)
         private const int RaterGraph = 2;        // the ski graph: way home, beginner terrain, learning km, the keeps of every cut
         private const int RaterGreen = 4;        // green routes: beginner ways down and pods

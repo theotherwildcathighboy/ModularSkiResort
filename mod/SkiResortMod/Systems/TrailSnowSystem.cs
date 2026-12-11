@@ -1,10 +1,10 @@
-// The per-segment snow of the spine trails, live (1.1, PLAN-1.1 T3). The model is TrailSnowRules (pure, tests/TrailBatch TB-S*); this
-// system feeds it and owns the saved row 19 (SkiTrailSnow buffer, one element per 10 m segment).
+// The per-segment snow of the spine trails, live. The model is TrailSnowRules (pure, tests/TrailBatch TB-S*); this
+// system feeds it and owns the saved SkiTrailSnow buffer ( one element per 10 m segment).
 //   * Every StepFrames sim frames (GameSimulation, after the injection, so the snapshot it reads is the one the injection just used): the air
 //     (SnowLineSystem's coefficients), the gun season (the injection's pass value), the dark window (SkiDarkSignalSystem: grooming at
 //     night, traffic and sun by day), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one;
-//     r10: a read older than MaxSnapshotAgeFrames is Estimated and melts at the air, TrailSnowRules.NaturalFresh)
-//     and the CCC traffic estimate (S1a's per-segment skiers replace it through SetTraffic). dt = the sim frames since the last pass.
+//     A read older than MaxSnapshotAgeFrames is Estimated and melts at the air, TrailSnowRules.NaturalFresh)
+//     and the CCC traffic estimate (the per-segment skiers replace it through SetTraffic). dt = the sim frames since the last pass.
 //   * Write-through: after each pass every trail's buffer holds the live fields (Write keeps the spare bits) and SkiTrail.m_Flags bit 7
 //     (TrailRules.FlagOpen) the open state, so a save at any frame holds them and a load does not flicker. Gun state and the band merge
 //     are rebuilt at load (TrailSnowRules.Seed), as in 1.0.x.
@@ -59,9 +59,9 @@ namespace SkiResortMod.Systems
         private double m_PassMsSum;
         private double m_PassMsMax;
         private int m_Resampled;
-        private int m_SnapPasses;      // r90: passes since the load that saw a usable snapshot (RunSnowRules.TrailsSettled)
-        private int m_Measured;        // r90: models whose natural snow is read from the grid, at the last pass
-        private int m_RegisteredVersion = -1, m_Registered;   // r90: the registry's live non-bowl trails, per TrailSystem.Version
+        private int m_SnapPasses;      // Passes since the load that saw a usable snapshot (RunSnowRules.TrailsSettled)
+        private int m_Measured;        // Models whose natural snow is read from the grid, at the last pass
+        private int m_RegisteredVersion = -1, m_Registered;   // The registry's live non-bowl trails, per TrailSystem.Version
 
         /// <summary>++ when any trail's look changed (depth step, ice, bare, a trail added or removed): the ribbon rebuilds what changed.</summary>
         internal int LookVersion => m_LookVersion;
@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
                 Night = dark,
                 Day = !dark,
                 TrafficLoad = TrailSnowRules.EstimatedTrafficLoad,
-                Continuity = true,   // T311: the top-to-bottom rule is always on
+                Continuity = true,   // The top-to-bottom rule is always on
             };
             bool relayout = m_Passes % RelayoutPasses == RelayoutPasses - 1;
             bool generation = false;
@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
             }
             if (generation)
                 m_Injection.NoteTrailSnowChanged();
-            // r90: the settle counts for the attraction chapter's first write (RunSnowRules.TrailsSettled)
+            // The settle counts for the attraction chapter's first write (RunSnowRules.TrailsSettled)
             if (snapKnown)
                 m_SnapPasses++;
             int measured = 0;
@@ -200,8 +200,8 @@ namespace SkiResortMod.Systems
             var live = new HashSet<Entity>();
             foreach (TrailSystem.Entry t in trails)
             {
-                // A bowl (T4) is an area, not a corridor: its snow stays on the grid measure (SkiSnowInjectionSystem.Bowls), the 1-D model
-                // and the ribbon skip it (PLAN-1.1 T3: "the grid only as a projection for wide trails").
+                // A bowl is an area, not a corridor: its snow stays on the grid measure (SkiSnowInjectionSystem.Bowls), the 1-D model
+                // and the ribbon skip it.
                 if (t.Trail.m_Kind == TrailRules.TrailBowl)
                     continue;
                 live.Add(t.Entity);
@@ -250,8 +250,8 @@ namespace SkiResortMod.Systems
                 m.Published = have.Published;
                 m.TrailGun = have.TrailGun;
                 m.NaturalKnown = have.NaturalKnown;   // natural snow itself is re-read next pass
-                m.NaturalFrame = have.NaturalFrame;   // r10: and keeps its age (TrailSnowRules.NaturalFresh)
-                // r10: so the natural snow comes along too (nearest segment by arc share). Seed carries only the made pack, and a trail that
+                m.NaturalFrame = have.NaturalFrame;   // And keeps its age (TrailSnowRules.NaturalFresh)
+                // So the natural snow comes along too (nearest segment by arc share). Seed carries only the made pack, and a trail that
                 // stays Measured must not read 0 natural snow until the next read (none comes during a readback outage).
                 for (int i = 0; i < m.Count && have.Count > 0; i++)
                     m.Natural[i] = have.Natural[Math.Min(have.Count - 1, (int)((i + 0.5f) * have.Count / m.Count))];
@@ -368,7 +368,7 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ reads (main thread)
 
-        /// <summary>(r90) The counts RunSnowRules.TrailsSettled reads: the registry's live non-bowl trails (TrailSystem, so a trail with no
+        /// <summary>The counts RunSnowRules.TrailsSettled reads: the registry's live non-bowl trails (TrailSystem, so a trail with no
         /// model yet still counts), the models, the models whose natural snow is read from the grid (at the last pass), the passes since the
         /// load with a usable snapshot and in all. Main thread.</summary>
         internal void SettleCounts(out int registered, out int modeled, out int measured, out int snapPasses, out int passes)
@@ -389,7 +389,7 @@ namespace SkiResortMod.Systems
             passes = m_Passes;
         }
 
-        /// <summary>(r90) True when this system cannot settle this load (not a game, or disabled by an exception): the first write then does
+        /// <summary>True when this system cannot settle this load (not a game, or disabled by an exception): the first write then does
         /// not wait for it.</summary>
         internal bool SettleGaveUp => !m_Game || m_Disabled;
 
@@ -404,7 +404,7 @@ namespace SkiResortMod.Systems
                 s = default;
                 return false;
             }
-            s = TrailSnowRules.ToRunSnow(m, TrailSnowRules.NaturalFresh(m, m_Simulation.frameIndex));   // r10: the age cap
+            s = TrailSnowRules.ToRunSnow(m, TrailSnowRules.NaturalFresh(m, m_Simulation.frameIndex));   // The age cap
             return true;
         }
 
@@ -442,7 +442,7 @@ namespace SkiResortMod.Systems
             return (m.Flags[best] & TrailSnowRules.SegMaking) != 0;
         }
 
-        /// <summary>S1a's hook: skiers on each segment per hour over the trail's capacity per hour (null = the CCC estimate).</summary>
+        /// <summary>Hook: skiers on each segment per hour over the trail's capacity per hour (null = the CCC estimate).</summary>
         internal void SetTraffic(Entity trail, float[] loadPerSegment)
         {
             if (loadPerSegment == null)

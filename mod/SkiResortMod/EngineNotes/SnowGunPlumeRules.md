@@ -8,7 +8,7 @@ So a plume never shows on a run that the injection is not raising, and the bill 
 
 Cat tracks: `TrackGunsCanRun` = in gun season and a cold share above 0 at the day-mean estimate (`RunSnowRules.ThresholdC` gives a
 track freezing + the gun margin). There is no pack to fill and nothing is raised, so the row of the hub never reads "deep enough".
-`TrackBilledHa` is the plan area while they can run and the gun value of the track is above Off (`gunsOn`, DECISIONS 563). It is 0
+`TrackBilledHa` is the plan area while they can run and the gun value of the track is above Off (`gunsOn`). It is 0
 otherwise.
 
 ## A run's guns run only when
@@ -23,7 +23,7 @@ otherwise.
    top. The guns could never open the run (it opens on 60 % of its texels). So they would bill and plume for nothing. Out of season
    the fold raises nothing and no plume shows. The state still steps.
 
-Warm texels are never cold, so a warm-only pass is never "running" (T222 dropped warm-spell protection).
+Warm texels are never cold, so a warm-only pass is never "running" (there is no warm-spell protection).
 
 ## Pack measure (PackDepthM)
 

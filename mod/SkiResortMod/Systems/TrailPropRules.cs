@@ -1,18 +1,18 @@
-// 1.1 T3 (V2 A32, A29): where snow guns, hydrants and light masts stand along a trail's edges. A trail has a spine and a width, not a ring,
+// Where snow guns, hydrants and light masts stand along a trail's edges. A trail has a spine and a width, not a ring,
 // so the walk runs along the two walls (spine +- half width) instead of around an outline. SkiRunPropSystem.Placer.cs does the entities
 // with the same Diff and the same prop table as the area walk (RunPropPlacerRules.Props, Pick).
 // Rules:
 //   * Guns and hydrants stand when the trail has Snowmaking, masts when it has Lights (TrailRules.FeaturesOf: the flags, never the count,
 //     decide snow and the bill).
-//   * Spacing = the kind's area default (guns 50 m on a piste, 60 m on a cat track; masts 90 m) x 100 / the global density (A29 slider,
+//   * Spacing = the kind's area default (guns 50 m on a piste, 60 m on a cat track; masts 90 m) x 100 / the global density (the density slider,
 //     25-200 %), clamped to MinSpacingM..MaxSpacingM. A converted trail carries its old run area's spacing (SkiTrail.PropGunM /
-//     PropLightM, T339): that replaces the kind's default as the base, the density still scales it.
+//     PropLightM): that replaces the kind's default as the base, the density still scales it.
 //   * A trail narrower than BothSidesFromM stands guns on its left wall and masts on its right (left / right of the spine's direction).
 //     A wider trail alternates both walls slot by slot (guns start left, masts start right), so a 60 m bowl-like piste is covered evenly.
 //   * Props stand EdgeOutsideM outside the wall (the ribbon feathers to the wall, so a base never sits on the snow band), keep EndClearM
 //     off the spine's ends, skip a slot inside another trail or a keep-out circle (lift stations) and move a gun off a mast by MastClearM.
 //   * Masts aim into the trail and a little downhill (MastAimRules). Guns face along the edge, as on a run area.
-//   * 1.1 T355c (critique v1 M3): on a lit terrain park with a halfpipe, the pipe's own mast pairs light that section
+//   * On a lit terrain park with a halfpipe, the pipe's own mast pairs light that section
 //     (TerrainParkRules.PipeMastPoints): a wall mast within ParkMastKeepM of a pipe mast is skipped, and a gun moves off
 //     a pipe mast by MastClearM like off a wall mast. So no two masts stand closer than MinSpacingM.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-P).
@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
         public const int MinSpacingM = 10;
         public const int MaxSpacingM = 400;
         public const float MastClearM = RunPropPlacerRules.MastClearM;
-        /// <summary>T355c: a lit trail's wall mast keeps this far from a halfpipe mast: the pipe's pairs light that section. Half the pipe's
+        /// <summary>A lit trail's wall mast keeps this far from a halfpipe mast: the pipe's pairs light that section. Half the pipe's
         /// pair spacing (TerrainParkRules.MastSpacingM, 27.5 m) plus 1 m, above MinSpacingM. Owned here, not in TerrainParkRules, so a test host
         /// that compiles this file alone (MigrationBatch) builds; TrailBatch TB-PK12f pins the formula.</summary>
         public const float ParkMastKeepM = 14.75f;
@@ -58,21 +58,21 @@ namespace SkiResortMod.Systems
 
         public static int MastBaseM(RunFeatures f) => f.Lights ? RunPropPlacerRules.LightSpacingNightM : 0;
 
-        /// <summary>GunBaseM with a carried spacing (SkiTrail.PropGunM, T339): the carried value when above 0 and the trail has guns.</summary>
+        /// <summary>GunBaseM with a carried spacing (SkiTrail.PropGunM): the carried value when above 0 and the trail has guns.</summary>
         public static int GunBaseM(RunFeatures f, int carriedM)
         {
             int b = GunBaseM(f);
             return b > 0 && carriedM > 0 ? carriedM : b;
         }
 
-        /// <summary>MastBaseM with a carried spacing (SkiTrail.PropLightM, T339).</summary>
+        /// <summary>MastBaseM with a carried spacing (SkiTrail.PropLightM).</summary>
         public static int MastBaseM(RunFeatures f, int carriedM)
         {
             int b = MastBaseM(f);
             return b > 0 && carriedM > 0 ? carriedM : b;
         }
 
-        /// <summary>The value a converted trail carries (T339): the old run area's spacing when it stood props (above 0) and differs from the
+        /// <summary>The value a converted trail carries: the old run area's spacing when it stood props (above 0) and differs from the
         /// trail's own base; else 0 (the default, so a later default change reaches it). <paramref name="trailBaseM"/> = GunBaseM or
         /// MastBaseM of the new trail.</summary>
         public static int CarriedSpacing(int oldSpacingM, int trailBaseM)
@@ -89,7 +89,7 @@ namespace SkiResortMod.Systems
             Plan(shape, heights, kind, flags, 0, 0, densityPct, blocked, keepOut, into);
         }
 
-        /// <summary>Plan with the trail's carried spacings (SkiTrail.PropGunM, PropLightM; 0 = the kind's default, T339).</summary>
+        /// <summary>Plan with the trail's carried spacings (SkiTrail.PropGunM, PropLightM; 0 = the kind's default).</summary>
         public static void Plan(TrailShape shape, float[] heights, byte kind, int flags, int carriedGunM, int carriedLightM, int densityPct,
             Func<float2, bool> blocked, float3[] keepOut, List<PlacedProp> into) =>
             Plan(shape, heights, kind, flags, carriedGunM, carriedLightM, densityPct, blocked, keepOut, null, into);
@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
                 if (blocked != null && blocked(p))
                     continue;
                 if (mastWalk && NearAny(p, parkMasts, ParkMastKeepM))
-                    continue;   // T355c: the halfpipe's own pairs light this section
+                    continue;   // the halfpipe's own pairs light this section
                 if (InKeepOut(p, keepOut))
                     continue;
                 int prop = RunPropPlacerRules.Pick(seed, mastWalk, k);

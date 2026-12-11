@@ -1,10 +1,10 @@
-// Quick runs tool: the scan dump (port round R2-a, plan 7.4 and the round's cross-runtime gate). The tool writes the exact input of its
+// Quick runs tool: the scan dump (the cross-runtime gate). The tool writes the exact input of its
 // last scan (snapshot with its wet layer, region, obstacles, existing lifts, access points, knobs, the planner options, the bare flag)
 // and the hashes it got. The test host reads the file (mode rf-replay), runs the same QuickRunsScanJob and prints both hashes. Equal
 // hashes prove that the game plans what the host scores.
 // Binary, little endian (BinaryWriter): floats keep their bits. Options by field name, so a file stays readable when an option is
 // added (a field the file lacks keeps its default, a field the build lacks is reported and skipped).
-// Version 2 (port round 2b-f) appends the game's per-pass prints (RunsFirstPrint), the realizer's stage prints and the game's own plan
+// Version 2 appends the game's per-pass prints (RunsFirstPrint), the realizer's stage prints and the game's own plan
 // (every RunsFirstResult field), so rf-replay names the first pass where the runtimes split and rf-game-plans scores the game's plan.
 // Read accepts version 1 (no prints, no plan).
 // Pure: System, System.IO streams (the caller opens the file), Unity.Mathematics.
@@ -30,7 +30,7 @@ namespace SkiResortMod.Systems
             public ulong PlanHash, ResultHash, OptionsPrint;
             public string Status = string.Empty;
             public readonly List<string> UnknownOptions = new List<string>();
-            // version 2 (port round 2b-f): the game's per-pass prints, realizer stage prints and its own plan. Null in a version 1 file.
+            // version 2: the game's per-pass prints, realizer stage prints and its own plan. Null in a version 1 file.
             public int Version = 2;
             public List<RunsFirstPrint> Passes, Stages;
             public RunsFirstResult Plan;

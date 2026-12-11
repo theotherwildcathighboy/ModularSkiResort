@@ -1,4 +1,4 @@
-// Serializable trail name pick of a run (R3, DECISIONS 578). It holds an index into the trail-name list (SkiRunNameRules, locale keys
+// Serializable trail name pick of a run. It holds an index into the trail-name list (SkiRunNameRules, locale keys
 // SkiResort.RUN_NAME:<index>). The index is -1 when every name was taken (the catalog then shows "Run N" / "Cat track N"). It also holds the form
 // the name takes ("Upper ..." / "Lower ...", SkiRunNameRules.Form*). A persisted component: its type name and Serialize layout
 // are a save-format contract (see SaveLayouts). SkiRunNameSystem adds it once the run is rated. SkiRunReemitSystem copies it to the

@@ -1,4 +1,4 @@
-// RunsFirstPlanner: the runs-first resort planner (after field test 5). It reads the mountain the way a person does: drainages and
+// RunsFirstPlanner: the runs-first resort planner. It reads the mountain the way a person does: drainages and
 // spurs, top to bottom. It rates each line, picks a spaced set, places lifts to serve them, then builds the plan a skier would see
 // in about 35 passes (RunsFirstPlanner.Plan.cs). Pure C# 9 on System and Unity.Mathematics: no game type, no console, no file.
 // One instance plans one region (Plan). It holds all the state of that plan, so two instances can plan at the same time on two
@@ -114,7 +114,7 @@ namespace SkiResortMod.Systems
             public float[] Hr;             // raw height at each cell center
             public BandRater Rater;        // the mod rater's band of a polyline, cached (RunsFirstPlanner.Rater.cs)
             public RunsFirstInputs.Station[] Stations;   // the station lots the game already has (null: none), RunsFirstPlanner.Inputs.cs
-            public float2[][] Rail;                      // r41: the at-grade rail rings a planned lot keeps clear of (null: none)
+            public float2[][] Rail;                      // the at-grade rail rings a planned lot keeps clear of (null: none)
             public bool HasLots => Stations != null || Rail != null;   // PadFree has something to check
             public float2 World(int c) => new float2((float)(OX + (c % W) * CellM), (float)(OZ + (c / W) * CellM));
         }
@@ -133,8 +133,7 @@ namespace SkiResortMod.Systems
             public string Why = "";
         }
 
-        // The clock only reports: no pass reads it, so a plan depends on its input alone (the time cutoff RF_LATEMS and the learning
-        // search's RF_ABOVEMS went in the port round R0-c). Tick records the end of each pass; the host prints the table.
+        // The clock only reports: no pass reads it, so a plan depends on its input alone. Tick records the end of each pass; the host prints the table.
         private System.Diagnostics.Stopwatch Clock = new System.Diagnostics.Stopwatch();
         private bool Timing => O.Timing;
         private readonly List<(string Pass, long Ms)> m_Ticks = new List<(string, long)>();   // each pass's end, ms since the start
@@ -367,7 +366,7 @@ namespace SkiResortMod.Systems
             // lifts the lift tool can build: a lift whose tower plan is not Sound is shifted, retyped or kept flagged (Towers.cs)
             if (O.Towers)
                 FitTowers(g, built, lifts, km2r);
-            // no station lot on another station's lot (T171): the lifts the last passes added, retyped or shifted (Layout.cs)
+            // no station lot on another station's lot: the lifts the last passes added, retyped or shifted (Layout.cs)
             ClearLots(g, built, lifts);
             Tick("towers");
             // the way to the bottom of every lift on the finished plan (the result field; the realizer warns from it)

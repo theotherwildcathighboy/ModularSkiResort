@@ -1,8 +1,8 @@
 # CatTrackGradeToolSystem: how the cat track tool inputs, solves, guards, writes terrain and builds the run
 
 The player clicks points up the mountain. The tool solves a grade-limited track through them (`CatTrackGrade.cs`, pure, tested in
-GradeBatch) and previews it as an overlay. On Enter, the tool does two things in one action (2026-10-24). Before that, the player drew the
-run separately with the vanilla area tool. The two things are:
+GradeBatch) and previews it as an overlay. On Enter, the tool does two things in one action (the player does not draw the run separately
+with the vanilla area tool). The two things are:
 
 1. It grades the corridor into the game's BASE heightmap once (`HeightmapWriter`).
 2. It builds the cat-track run (`SkiRunCatTrackA`) on the graded flat top.
@@ -27,14 +27,14 @@ Same as `LiftLineToolSystem`'s:
 
 - Left click adds a point. A click within `PickPathM` of the track inserts the point between its two neighbors. Press on a point and drag
   moves it.
-- Right click and Esc both reach the tool's Cancel action while it is live (the field log of 2026-10-26b shows Esc presses logged as
+- Right click and Esc both reach the tool's Cancel action while it is live (Esc presses are logged as
   right clicks). Each Cancel goes one step back. The first case that applies wins:
   1. Leave Delete mode.
   2. Cancel a drag.
   3. Undo the last add / insert / move.
   4. Close the tool.
 
-  A built cat track is never undone or deleted by them (field test 2026-10-26b).
+  A built cat track is never undone or deleted by them.
 - The Build key grades. It is Enter, shared with the lift tool. `LiftLineHotkeySystem` keeps it live while either tool is open.
 - Delete mode (`CatTrackDeleteMode`, default Ctrl+Shift+D, live only while the tool is open. Logic: `GradeDeleteInput`, pure): the tool
   tests the terrain hit point in outline against the cat track rings. It re-reads the rings every 30 frames and after a delete. The
@@ -42,7 +42,7 @@ Same as `LiftLineToolSystem`'s:
   (red outline). A second click on it calls `DeleteTrack` (the hub row trash's path). A click off it disarms. Enter is refused in Delete
   mode.
 
-## Solve on change, not per frame: quick on every edit, full debounced on a worker (hand-test note 20, DECISIONS 601 f)
+## Solve on change, not per frame: quick on every edit, full debounced on a worker
 
 These events mark the plan dirty: a point added / inserted / moved (on release) / undone, a grading setting changed, or the Ski way switched. The next frame runs
 the QUICK solve (`SolveQuick`, main thread, about 1 to 3 ms at 30 points). The QUICK solve does these steps in order:
@@ -115,7 +115,7 @@ It takes 10 to 190 ms in game, growing with the rect, so it never runs per edit.
 2. Re-check the guards.
 3. Write, verified bit-exact by readback. A mismatch writes the pre-image back and refuses.
 4. Delete the trees standing on the flat top (plain `Deleted` on trees with no `Owner`, the `SkiGladeCleanupSystem` idiom).
-5. (No undo entry: a built track is never un-graded. The undo stack and the dev-tab probe were removed in T194.)
+5. (No undo entry: a built track is never un-graded. There is no grade undo stack and no dev-tab probe.)
 6. Tell the run catalog to re-rate (terrain epoch).
 7. Log one line.
 
@@ -123,18 +123,17 @@ Grading is free, like the vanilla terrain tool. The run pays the cat-track fee (
 
 ## Undo and the Ski way mode
 
-There is no terrain undo. Right click / Esc undo point edits only. A built track stays (field test 2026-10-26b). The hub row's trash
+There is no terrain undo. Right click / Esc undo point edits only. A built track stays. The hub row's trash
 and Delete mode delete the run with the bulldozer's end state (ground stays graded, no refund). After a reload the vanilla terrain tool
-is the only terrain undo. The grade undo stack and the dev-tab probe (a 40 m strip in front of the camera) were removed in T194
-(planners-12). Only the probe ever pushed to the stack.
+is the only terrain undo.
 
-Ski way (T194): `m_SkiWay` switches the params to `GradeParams.SkiWay(ReadParams())` (CatTrackGrade.md, Ski way). The key
-(CatTrackSkiWay, default Ctrl+Shift+J since T214, CatTrackGradeHotkeySystem) and the hub chip (contract 45) call `SetSkiWay`. It is refused while a build is
+Ski way: `m_SkiWay` switches the params to `GradeParams.SkiWay(ReadParams())` (CatTrackGrade.md, Ski way). The key
+(CatTrackSkiWay, default Ctrl+Shift+J, CatTrackGradeHotkeySystem) and the hub chip (contract 45) call `SetSkiWay`. It is refused while a build is
 in flight. It keeps the points, and UpdateCore re-solves on the params change. The quick solve takes `GradeInput.SolveGround`, so the
 worker and Enter solve against the same low-edge ground. The tooltip shows MODE_SKI_WAY under the step hint and PLAN_SKI_WAY as the
 plan line. The mode stays on across closing the tool and resets on load.
 
-## Crossed runs: inside allowance and band check (DECISIONS 420)
+## Crossed runs: inside allowance and band check
 
 Solve does these steps:
 
@@ -147,29 +146,28 @@ Solve does these steps:
 One `Grade [crossing]` line names the allowance and the bands. ApplyCore re-rates on the base raster with the plan's params and refuses on
 a change.
 
-## Delete (DECISIONS 420)
+## Delete
 
 The game-mode bulldozer raycasts only Lot and Surface areas (BulldozeToolSystem.cs:1497-1500. The filter is AreaUtils.GetTypeMask(m_Type),
-RaycastJobs.cs:113, AreaUtils.cs:423-430). The cat track's type is forged to Space, so the bulldozer never hits one. Since DECISIONS 423b,
-the delete is the trash button of the cat track's hub Runs row (two clicks, RunList.tsx TrashButton). The delete chain is:
+RaycastJobs.cs:113, AreaUtils.cs:423-430). The cat track's type is forged to Space, so the bulldozer never hits one. The
+delete is the trash button of the cat track's hub Runs row (two clicks, RunList.tsx TrashButton). The delete chain is:
 
 1. The trash button triggers `deleteCatTrack` (contract 18).
-2. SkiResortHubUISystem.OnUpdate queues and applies it (never in the binding callback, DECISIONS 418).
+2. SkiResortHubUISystem.OnUpdate queues and applies it (never in the binding callback).
 3. The public `DeleteTrack(entity, why)` runs `IsCatTrack` (our prefab, live, not Temp), then RunAreaEmit.DeleteLikeBulldozer.
 
 The ground stays as graded, with no refund. The tool itself raycasts Terrain only: a click on an existing cat track starts a new track
-there (branching), as before 2026-10-26.
+there (branching).
 
-## Crossing cost (F4, round-2 critique, superseded by the split solve above)
+## Crossing cost
 
-Until 2026-11-05, the plan stepped the inside allowance one step per frame while editing (a band change marked the plan pending). Enter
-settled all steps in one call. The worker now tries all steps in one job. The `Grade [crossing]` line still lists each step with its ms
+The worker tries all inside-allowance steps in one job (the solve above). The `Grade [crossing]` line still lists each step with its ms
 ("2.0 m changed 131 ms; 1.0 m kept 128 ms").
 
 ## Guards (never under lifts, lots or water)
 
 - Crossed runs: `CollectObstacles` reads every run of ours but cat tracks in the rect (Area + Node + PrefabRef, kind by
-  SkiRunOwnershipSystem.KindOf) BEFORE the raster. Inside them the raster applies only the limited along-track correction (DECISIONS 420),
+  SkiRunOwnershipSystem.KindOf) BEFORE the raster. Inside them the raster applies only the limited along-track correction,
   and the trees inside them stay. A cat track over a groomed / snowmaking / night / natural run raises no game error. Their AreaTypes
   differ (cat track forged to Space, the others Surface), and in a game neither carries PhysicalGeometry (ValidationHelpers.cs:549-553).
   A cat track over another cat track is OverlapExisting (same type, :566-582). `CrossingSteep` trips when the FINAL surface along the
@@ -184,8 +182,7 @@ settled all steps in one call. The worker now tries all steps in one job. The `G
   BuildingUtils.cs:72-86) in the static object search tree over the rect. Each lot also guards the ground it holds past its rectangle.
   That is its cut / fill window from the prefab's `BuildingTerraformData` (`GradeObstacles.LotWindow`, BuildingUtils.cs:571-617).
   The window is m_Smooth grown to the flat zone, and the flags empty it. A pad-cutting base station's 12 m runway is in it. Block A
-  stations and lodges hold nothing past the lot. The guard does not hold the engine's 8 m apron past the window. GradeBatch GR-10b
-  (banks-pass 2026-11-09).
+  stations and lodges hold nothing past the lot. The guard does not hold the engine's 8 m apron past the window. GradeBatch GR-10b.
 - Lift lines: every lift-line net edge (`SkiPrefabCatalogSystem.LiftLineTypes`), straight a -> d, `LiftClearanceM` each side.
 - Water: surface depth (`WaterSystem.GetSurfaceData`, WaterSystem.cs:754, `WaterUtils.SampleDepth`, WaterUtils.cs:80) above
   `WetDepthM` on any texel the grade changes.

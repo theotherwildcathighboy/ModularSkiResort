@@ -1,4 +1,4 @@
-// Quick runs tool: the tree filler (DECISIONS 412-415). It fills the region with trees below a tree line, outside every run by a margin.
+// Quick runs tool: the tree filler. It fills the region with trees below a tree line, outside every run by a margin.
 // The runs are ours, existing and the enabled candidates. It reuses the glade tool's compose path with a fill mask (SkiGladeCompose.Compose
 // with ComposeInput.Fill = GladeMask, layer LayerFiller), its census idiom (static search tree, TreeBoundsIterator), its definitions
 // (SkiGladeToolSystem.EmitPlantDefinition / EmitThinDefinition) and its tag system (this tool is the second IGladeTagSource: run Null,
@@ -10,7 +10,7 @@
 // refunds Recent trees) in slices of the glade cap MaxRemovePerApply, one Apply each ("Removing trees 4,000 / 9,000"). Right click stops
 // after the slice in flight. The rest stays undoable. While the preview is on, an edit (tree line, species, level, corners) only marks the
 // plan dirty, and the compose runs TreeDebounceFrames after the last edit. The planting slices, trees on and Plant re-plan at once.
-// The compose is a job (DECISIONS 419, the 9 km2 region cap). The census runs on the main thread within TreeCensusBudgetMs per frame. Then
+// The compose is a job (the 9 km2 region cap). The census runs on the main thread within TreeCensusBudgetMs per frame. Then
 // SkiGladeCompose.Compose (pure: no statics, its own cache, a private copy of the height snapshot) runs on a worker thread. The frame it
 // finishes clears the old preview and emits the new one (the Replan idiom). An edit during the job cancels the worker (GladeCancel, polled
 // by the planner and MatchSlots) and drops its result.
@@ -38,8 +38,8 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class QuickRunsToolSystem
     {
-        private const float HoleMarginM = 3f;    // package C's margin (BUILD-BRIEF, filler mask)
-        /// <summary>The filler's ragged outer edge (T157, DECISIONS 650): darts thin toward the region outline over a band 20-40 m deep,
+        private const float HoleMarginM = 3f;    // the filler mask's margin around runs
+        /// <summary>The filler's ragged outer edge darts thin toward the region outline over a band 20-40 m deep,
         /// the depth varying by a world-anchored noise with a 60 m cell (SkiGladePlanner, GladeMask edge band). Run holes keep the hard margin.</summary>
         internal const float EdgeBandMinM = 20f, EdgeBandMaxM = 40f, EdgeNoiseCellM = 60f;
         private const int ContourSide = 65;      // contour grid (64 x 64 cells over the region's bounds)
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
         private int m_TreeCostPreview, m_TreeCostPlants;   // the ready preview's Temp cost and its planted Temps (what ToolApplySystem charges)
         private SnowLineRules.Segment[] m_Contour = new SnowLineRules.Segment[2 * (ContourSide - 1) * (ContourSide - 1)];
         private int m_ContourCount;
-        private readonly List<float4> m_ContourInRegion = new List<float4>();   // the contour clipped to the region (ax, az, bx, bz): what draws (T165)
+        private readonly List<float4> m_ContourInRegion = new List<float4>();   // the contour clipped to the region (ax, az, bx, bz): what draws
         private float[] m_ContourHeights = new float[ContourSide * ContourSide];
 
         internal bool TreesOn => m_TreesOn;
@@ -967,7 +967,7 @@ namespace SkiResortMod.Systems
                         holes.Add(ring);
                 }
             }
-            // T2c: trail outlines are holes too (no filler tree on a trail)
+            // Trail outlines are holes too (no filler tree on a trail)
             TrailRunSource trails = World.GetOrCreateSystemManaged<TrailSystem>().RunSource;
             int trailCount = trails.Count;
             for (int i = 0; i < trailCount; i++)
@@ -1003,10 +1003,10 @@ namespace SkiResortMod.Systems
         private readonly List<LiftServedRule.Chord> m_HoleChords = new List<LiftServedRule.Chord>();
         private readonly List<LiftCensus.Row> m_HoleRows = new List<LiftCensus.Row>();
 
-        /// <summary>T184: one hole per chord of every built lift line near the region (the census rows, any state), as wide as the lift
-        /// tool's tree corridor (LiftTreeCorridor.HoleRing: the carrier envelope, + the hole margin = the corridor's trunk test). Before,
-        /// the filler planted into a corridor the lift build had cut. An unknown type uses the fixed-grip width. No census: no lift
-        /// holes.</summary>
+        /// <summary>One hole per chord of every built lift line near the region (the census rows, any state), as wide as the lift
+        /// tool's tree corridor (LiftTreeCorridor.HoleRing: the carrier envelope, + the hole margin = the corridor's trunk test), so the filler never plants into a
+        /// corridor the lift build cut.
+        /// An unknown type uses the fixed-grip width. No census: no lift holes.</summary>
         private void AddLiftCorridorHoles(List<float3[]> holes, Bounds2 rb)
         {
             if (m_LiftCensus == null)
@@ -1119,7 +1119,7 @@ namespace SkiResortMod.Systems
                 return;
             m_ContourCount = SnowLineRules.MarchingSquares(m_ContourHeights, ContourSide, m_ContourOriginX, m_ContourOriginZ, m_ContourCell,
                 m_TreeLine, m_Contour);
-            // The grid is the region's bounding square: only the pieces inside the region draw (T165, long green lines outside the zone)
+            // The grid is the region's bounding square: only the pieces inside the region draw (no long lines outside the zone)
             for (int i = 0; i < m_ContourCount; i++)
             {
                 SnowLineRules.Segment s = m_Contour[i];
@@ -1200,7 +1200,7 @@ namespace SkiResortMod.Systems
             return $"group {g} ({m_Pool.Count} species)";
         }
 
-        /// <summary>T151: the close keeps the batch (the planner's close for its own lift build). An undo in flight ends: the slices it applied
+        /// <summary>The close keeps the batch (the planner's close for its own lift build). An undo in flight ends: the slices it applied
         /// leave the batch, the slice emitted but not applied stays (the close destroys its definitions). The rest waits for the reopen.</summary>
         private void KeepTreeBatchOverClose()
         {
@@ -1213,7 +1213,7 @@ namespace SkiResortMod.Systems
             m_RemoveCursor = 0;
         }
 
-        /// <summary>T151: the reopen after the lift build. Trees that no longer exist (the lift corridor fells trees, the player may have
+        /// <summary>The reopen after the lift build. Trees that no longer exist (the lift corridor fells trees, the player may have
         /// bulldozed some) leave the batch, so the hub's Undo trees state and the undo count only live trees. Returns the count removed.</summary>
         private int PruneKeptTreeBatch()
         {

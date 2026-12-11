@@ -1,8 +1,8 @@
-// Junction sign gantries and lift-base status boards (1.1 T324; DECISIONS 754 / 756 / 763). The plan is the pure JunctionSignRules.Plan on
-// the T7 decision points; this partial stands it with the T7 never-saved idiom and keeps it current.
-//   * Never saved, like every T7 sign: the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (Spawn). A
+// Junction sign gantries and lift-base status boards (1.1). The plan is the pure JunctionSignRules.Plan on
+// the sign decision points; this partial stands it with the trail signs' never-saved idiom and keeps it current.
+//   * Never saved, like every trail sign: the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (Spawn). A
 //     load stands everything again from the trails and the lift census (OnGamePreload forgets the lists; ClearSystem destroys the props).
-//   * Re-plan: in the same pass as the T7 signs (TrailSignSystem.Replan). The input hash also reads the lift census (revision, line
+//   * Re-plan: in the same pass as the trail signs (TrailSignSystem.Replan). The input hash also reads the lift census (revision, line
 //     chords) and JunctionSignSeam.NamesAvailable (and the lift names while names are on), so a lift edit or a Write Everywhere bind re-plans.
 //     A gantry stands again only when its JunctionSignRules.Key changed; a board when its key changed. Everything else stays.
 //   * A gantry stands at the mean ground height of its two posts (they sink 0.75 m: a fall up to MaxFallM across them keeps both feet in
@@ -10,18 +10,17 @@
 //   * The lamp is live and cheap: every LampCheckFrames frames (no re-plan, no burst running) each board's state is read (SkiLiftChargeSystem
 //     row: complete, powered, area closed; SkiRiderSystem: Close lift, the ride for the last ride; SkiDaySystem: the night run; TimeSystem:
 //     the hour) and JunctionSignRules.IsLampOpen decides. A change swaps the lamp prop (one delete, one stand). One [lamp] line per 60 s
-//     of real time at most. T338 (test slot 1: "Last ride" read 15:46, then 20:16 after a Close lift; owner verdict: the lamp stays lit
-//     from the day's last ride into night skiing, no dark gap 16:30-17:00): the night run is read from the area score itself
+//     of real time at most. The lamp stays lit from the day's last ride into night skiing (no dark gap), so the night run is read from the area score itself
 //     (SkiResortAttractivenessSystem.TryGetAreaScore, known and not held; the ski-day pass memory lagged while the score was unknown),
 //     else from the pass memory, and latched for NightLatchFrames after it was last seen; while it is unknown the board prints no last
 //     ride (the lamp uses the day close).
-//   * Write Everywhere (T325, Integrations/WriteEverywhereIntegration.cs): JunctionSignSeam.NamesAvailable is true only once WE took our
-//     layouts. False = no gantry at all (GantriesOn: the T7 signposts stay, no stub blades, DECISIONS 770) and the plain board. True = name
+//   * Write Everywhere (Integrations/WriteEverywhereIntegration.cs): JunctionSignSeam.NamesAvailable is true only once WE took our
+//     layouts. False = no gantry at all (GantriesOn: the trail signposts stay, no stub blades) and the plain board. True = name
 //     blades and the WE board; the formulas read TryGetBladeText / TryGetBoardRows (TextRevision moves when any of it changed). Names on, the
 //     input hash also reads every trail name and the hub's lift names (a rename re-stands that gantry: WE's blade text is frozen per entity),
 //     and the lamp check keeps each board's printed rows (status, wait, last ride) as finished strings. WE polls the board rows itself.
-//   * Prefabs: JunctionSignRules.AllPrefabs, resolved with the T7 set (one [prefab] line names the missing ones). No gantry prefab: no
-//     gantry is planned and the T7 signposts stand; no board prefab: no board. A missing blade or plate prefab skips that prop only.
+//   * Prefabs: JunctionSignRules.AllPrefabs, resolved with the trail sign set (one [prefab] line names the missing ones). No gantry prefab: no
+//     gantry is planned and the trail signposts stand; no board prefab: no board. A missing blade or plate prefab skips that prop only.
 
 using System;
 using System.Collections.Generic;
@@ -43,21 +42,21 @@ namespace SkiResortMod.Systems
     public sealed partial class TrailSignSystem
     {
         private const int LampCheckFrames = 64;
-        private const uint NightLatchFrames = 65536;   // T338: 6 game hours (262,144 frames a day)
+        private const uint NightLatchFrames = 65536;   // 6 game hours (262,144 frames a day)
         private const double LampLogS = 60.0;
 
-        /// <summary>T325's data for one blade: what it names (a trail or a lift's base station), the name when names are on, its arrow.</summary>
+        /// <summary>The data for one blade: what it names (a trail or a lift's base station), the name when names are on, its arrow.</summary>
         public struct BladeText
         {
             public RowKind Kind;
             public Entity Target;
             public string Name;
             public BladeSide Side;
-            /// <summary>T355b: the trail showed closed when the blade stood (the live layer re-stands the gantry on a change): "(Closed)".</summary>
+            /// <summary>The trail showed closed when the blade stood (the live layer re-stands the gantry on a change): "(Closed)".</summary>
             public bool Closed;
         }
 
-        /// <summary>T325's data for one lift-base board: the lift (its base station), its name when names are on, the lamp state, the
+        /// <summary>The data for one lift-base board: the lift (its base station), its name when names are on, the lamp state, the
         /// service (Close lift), the last ride minute (minutes after midnight, -1 unknown) and the wait shown (JunctionSignRules.WaitShownMin).
         /// With names on, the three printed rows are kept here as finished strings (BoardTexts), so a Write Everywhere formula only reads a
         /// field: nothing is formatted or allocated per WE call.</summary>
@@ -100,13 +99,13 @@ namespace SkiResortMod.Systems
         private SkiResortStatsSystem m_Stats;
         private SkiResortAttractivenessSystem m_Attract;
         private SimulationSystem m_Simulation;
-        /// <summary>T338: the frame each area's night run was last seen open (NightOf's latch).</summary>
+        /// <summary>The frame each area's night run was last seen open (NightOf's latch).</summary>
         private readonly Dictionary<Entity, uint> m_NightSeen = new Dictionary<Entity, uint>();
 
-        /// <summary>T325, names on: the hub's lift name and capacity per base station (SkiResortStatsSystem rows; RefreshStatsLifts).</summary>
+        /// <summary>Names on: the hub's lift name and capacity per base station (SkiResortStatsSystem rows; RefreshStatsLifts).</summary>
         private readonly Dictionary<Entity, (string Name, float Capacity)> m_StatsLifts = new Dictionary<Entity, (string, float)>();
 
-        // the applied plan (T336: the worker's job objects, swapped in by ApplyPlan)
+        // the applied plan (the worker's job objects, swapped in by ApplyPlan)
         private SignPlanOut m_PlanOut = new SignPlanOut();
         private JunctionPlanOut m_Junctions = new JunctionPlanOut();
         private readonly List<float4> m_Lines = new List<float4>();   // the input hash's scratch
@@ -128,13 +127,13 @@ namespace SkiResortMod.Systems
         public int GantryCount { get; private set; }
         public int BoardCount { get; private set; }
 
-        /// <summary>Moves whenever a blade's or a board's T325 data changed (a re-stand, a lamp or service change).</summary>
+        /// <summary>Moves whenever a blade's or a board's data changed (a re-stand, a lamp or service change).</summary>
         public int TextRevision { get; private set; }
 
-        /// <summary>T325: the blade's target and name. False for an entity that is not one of our standing blades.</summary>
+        /// <summary>The blade's target and name. False for an entity that is not one of our standing blades.</summary>
         public bool TryGetBladeText(Entity blade, out BladeText text) => m_BladeText.TryGetValue(blade, out text);
 
-        /// <summary>T325: the board's rows. False for an entity that is not one of our standing boards.</summary>
+        /// <summary>The board's rows. False for an entity that is not one of our standing boards.</summary>
         public bool TryGetBoardRows(Entity board, out BoardRows rows) => m_BoardRows.TryGetValue(board, out rows);
 
         private bool JunctionBusy => m_GantryQueue.Count > 0 || m_BoardQueue.Count > 0;
@@ -193,7 +192,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T325: the lift's name on a sign: the hub's name (RefreshStatsLifts), else the stations' custom name, else the plain word
+        /// <summary>The lift's name on a sign: the hub's name (RefreshStatsLifts), else the stations' custom name, else the plain word
         /// (SkiResort.Sign.LIFT). Never empty, so a name blade is never blank.</summary>
         private string SignLiftName(Entity baseStation, Entity top)
         {
@@ -213,7 +212,7 @@ namespace SkiResortMod.Systems
         private static bool TwelveHourClock() =>
             Game.Settings.SharedSettings.instance?.userInterface?.timeFormat == Game.Settings.InterfaceSettings.TimeFormat.TwelveHours;
 
-        /// <summary>T325: the board's printed rows from its state (names on only): Open / Closing / Closed, the wait, the last ride.</summary>
+        /// <summary>The board's printed rows from its state (names on only): Open / Closing / Closed, the wait, the last ride.</summary>
         private static void BoardTexts(ref BoardRows rows)
         {
             rows.StatusText = rows.Service == LiftServiceState.Closing ? SignText("SkiResort.Sign.STATUS[Closing]", "Closing")
@@ -226,7 +225,7 @@ namespace SkiResortMod.Systems
             rows.LastRideText = clock == null ? "" : SignText("SkiResort.Sign.LAST_RIDE", "Last ride {TIME}").Replace("{TIME}", clock);
         }
 
-        /// <summary>T325: the wait shown on a board (names on only): the hub's line (in line + held) over the hub's capacity.</summary>
+        /// <summary>The wait shown on a board (names on only): the hub's line (in line + held) over the hub's capacity.</summary>
         private int BoardWait(Entity baseStation, bool open, int shownBefore)
         {
             if (!open || m_Riders == null || !m_StatsLifts.TryGetValue(baseStation, out (string Name, float Capacity) s))
@@ -263,7 +262,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The lift's custom name: its base station's, else its top's; null when neither is named (T325 decides a default).</summary>
+        /// <summary>The lift's custom name: its base station's, else its top's; null when neither is named.</summary>
         private string LiftName(Entity baseStation, Entity top)
         {
             if (m_Names == null)
@@ -276,7 +275,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The census rows as the sign rules read them (index-aligned with the job's LiftBases / LiftTops) and the line chords, into
-        /// the plan job (T336).</summary>
+        /// The plan job.</summary>
         private void CollectLifts(PlanJob job)
         {
             bool names = job.Input.Names;
@@ -320,7 +319,7 @@ namespace SkiResortMod.Systems
             for (int gi = 0; gi < m_Junctions.Gantries.Count; gi++)
             {
                 GantryPlan g = m_Junctions.Gantries[gi];
-                ulong key = job.GantryKeys[gi];   // T338: computed on the worker
+                ulong key = job.GantryKeys[gi];   // computed on the worker
                 if (m_Gantries.TryGetValue(key, out GantryStanding st))
                 {
                     st.Seen = true;
@@ -348,7 +347,7 @@ namespace SkiResortMod.Systems
             {
                 BoardPlan b = m_Junctions.Boards[bi];
                 Entity baseStation = m_LiftBases[b.Lift];
-                ulong key = job.BoardKeys[bi];   // T338: computed on the worker
+                ulong key = job.BoardKeys[bi];   // computed on the worker
                 if (m_Boards.TryGetValue(baseStation, out BoardStanding st))
                 {
                     st.Seen = true;
@@ -429,7 +428,7 @@ namespace SkiResortMod.Systems
             JunctionSignRules.Posts(st.Plan, out float2 a, out float2 b);
             st.Y = 0.5f * (Sample(ref heights, a) + Sample(ref heights, b));
             m_Parts.Clear();
-            JunctionSignRules.Parts(st.Plan, st.Y, m_Parts, SashPredicate());   // T355b: the A2 sashes over closed trails' blades
+            JunctionSignRules.Parts(st.Plan, st.Y, m_Parts, SashPredicate());   // the sashes over closed trails' blades
             int made = 0;
             foreach (SignPart p in m_Parts)
             {
@@ -487,7 +486,7 @@ namespace SkiResortMod.Systems
             };
             if (st.Plan.Names)
             {
-                // T325: the Write Everywhere rows, finished here and on each change (CheckLamps)
+                // The Write Everywhere rows, finished here and on each change (CheckLamps)
                 rows.WaitMin = BoardWait(baseStation, st.LampOpen, -1);
                 rows.TwelveHour = TwelveHourClock();
                 BoardTexts(ref rows);
@@ -508,7 +507,7 @@ namespace SkiResortMod.Systems
             return Spawn(info, lamp.Pos, lamp.Rot, SeedAt(lamp.Pos, (int)lamp.Role, -1, 0));
         }
 
-        /// <summary>One never-saved prop (the T7 archetype changes, TrailSignSystem.Stand).</summary>
+        /// <summary>One never-saved prop (the trail sign archetype changes, TrailSignSystem.Stand).</summary>
         private Entity Spawn(PrefabInfo info, float3 pos, quaternion rot, ushort seed)
         {
             Entity prop;
@@ -550,7 +549,7 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- the lamp
 
-        /// <summary>The lamp of one lift (JunctionSignRules.IsLampOpen) and its service and last ride (T325's board rows).</summary>
+        /// <summary>The lamp of one lift (JunctionSignRules.IsLampOpen) and its service and last ride (the board rows).</summary>
         private bool LampStateOf(Entity baseStation, Entity top, out LiftServiceState service, out int lastRideMin)
         {
             JunctionSystems();
@@ -569,19 +568,19 @@ namespace SkiResortMod.Systems
             uint ride = 0u;
             if (m_Riders != null)
             {
-                playerClosed = m_Riders.IsLiftClosedForRiders(baseStation, top);   // 1.1 T354a: + top blocked, destroyed
+                playerClosed = m_Riders.IsLiftClosedForRiders(baseStation, top);   // + top blocked, destroyed
                 service = m_Riders.ServiceOf(baseStation);
                 ride = m_Riders.RideFramesAtBase(baseStation);
             }
             bool known = NightOf(sign, out bool night);
             double close = SkiDayRules.CloseHourOf(night);
             int lampMin = ride > 0u ? SkiLiftDayRules.LastRideMinute(close, ride) : (int)math.floor(close * 60.0);
-            lastRideMin = known ? lampMin : -1;   // T338: no "Last ride" row while the night run is unknown
+            lastRideMin = known ? lampMin : -1;   // no "Last ride" row while the night run is unknown
             double hour = m_Time != null ? SkiDayRules.HourOf(m_Time.normalizedTime) : 12.0;
             return JunctionSignRules.IsLampOpen(complete, powered, playerClosed, areaClosed, hour, SkiDayRules.LiftsOpenHour, lampMin);
         }
 
-        /// <summary>T338 (file header): whether the area runs a night session; false when it is not known yet (then night is false). The
+        /// <summary>Whether the area runs a night session; false when it is not known yet (then night is false). The
         /// area score first (known, not held), else the ski-day pass memory; a night seen within NightLatchFrames stays night (the lamp
         /// and the last ride do not drop to the day close between the day's last ride and the night session).</summary>
         private bool NightOf(Entity sign, out bool night)
@@ -630,7 +629,7 @@ namespace SkiResortMod.Systems
                 bool open = LampStateOf(kv.Key, st.Top, out LiftServiceState service, out int lastRide);
                 if (m_BoardRows.TryGetValue(st.Board, out BoardRows rows))
                 {
-                    // T325: the wait and the clock setting only matter for the printed rows (a board planned with names)
+                    // The wait and the clock setting only matter for the printed rows (a board planned with names)
                     bool printed = names && st.Plan.Names;
                     int wait = printed ? BoardWait(kv.Key, open, rows.WaitMin) : -1;
                     bool clock = printed && twelve;

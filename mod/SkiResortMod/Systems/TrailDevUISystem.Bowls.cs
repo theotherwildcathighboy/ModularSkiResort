@@ -1,6 +1,5 @@
 #if SKI_DEV
-// The bowls' dev commands (1.1, PLAN-1.1 T4), the partial of TrailDevUISystem. Dev builds only (SKI_DEV), never ships. The T4 in-game slot
-// drives the bowls through these (T4-REPORT, "In-game test sheet"):
+// The bowls' dev commands, the partial of TrailDevUISystem. Dev builds only (SKI_DEV), never ships. The in-game test drives the bowls through these:
 //   bowl disc <x> <z> <radius m> [<island x> <island z> <island r>]   a new round bowl (CoverageRules.Disc), optionally with an erased
 //                                                                       tree island; through TrailSystem: judge, fee, money, sign, name
 //   bowl blob <x> <z> <size m>                                         a new bowl of three overlapping discs (an irregular outline)

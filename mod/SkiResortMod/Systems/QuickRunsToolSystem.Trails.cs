@@ -1,4 +1,4 @@
-// Quick runs tool (the Resort Planner): the build makes spine trails, not run areas (1.1, PLAN-1.1 T7; T6 call 13 ends here).
+// Quick runs tool (the Resort Planner): the build makes spine trails, not run areas.
 //   * The plan's trails: for the published result, each run's trail shape (PlannerTrailRules.ShapeOf from the realizer's centerline and
 //     half widths), kind and flags (the conversion's mapping), ends snapped like the trail tool's strokes (against the plan's other trails,
 //     the live trails and the existing lift stations), and the fee TrailSystem will charge (TrailRules.Fee on the shape). Computed once per
@@ -9,14 +9,14 @@
 //     entities come back (TakePlanned, matched by tag = the build's tag base + the result index); a refused one (too short, the city ran out
 //     of money) is counted and shown red like a refused area was. There is no Temp / validation step: a trail has no vanilla geometry, the
 //     planner's own checks (obstacles, region, crossings) stand, as with the game checks off for areas.
-//   * Trees (T150): the wild trees inside each built trail's ring are felled (plain Deleted, the bulldozer's end state, the cat track tool's
+//   * Trees: the wild trees inside each built trail's ring are felled (plain Deleted, the bulldozer's end state, the cat track tool's
 //     ClearTrees idiom), and Quick runs filler trees with them. Glade and belt members of a run (SkiRunTreeMember) stay: they belong to a
 //     glade. Owned trees (sub-objects) stay. The felled trees do not come back with the hub's Undo (the bulldozer's rule).
-//     r17: the felling is TrailSystem.FellTreesIn (TrailSystem.Trees.cs, rule TrailTreeRules), the one the trail tool and the dev command
+//     The felling is TrailSystem.FellTreesIn (TrailSystem.Trees.cs, rule TrailTreeRules), the one the trail tool and the dev command
 //     use too; inside another live glade trail's ring nothing falls.
 //   * Undo (the hub's): every trail of the batch through TrailSystem.RequestDeleteNoUndo (refund of m_Paid there, riders first), then the
-//     scan again as before. The batch ends with the tool session (DECISIONS 418).
-// TrailOutput false (dev only) keeps the released area emission for comparison (the cat track tool's TrailOutput idiom, T2b).
+//     scan again as before. The batch ends with the tool session.
+// TrailOutput false (dev only) keeps the released area emission for comparison (the cat track tool's TrailOutput idiom).
 
 using System.Collections.Generic;
 using System.Globalization;
@@ -36,8 +36,8 @@ namespace SkiResortMod.Systems
         /// only).</summary>
         internal bool TrailOutput { get; set; } = true;
 
-        /// <summary>Trails queued per frame. A create is the trail rules, one ring rating and a name pick (well under a millisecond each in
-        /// the T2a create lines); 6 keeps a 170-run plan at about 30 frames.</summary>
+        /// <summary>Trails queued per frame. A create is the trail rules, one ring rating and a name pick (well under a millisecond each);
+        /// 6 keeps a 170-run plan at about 30 frames.</summary>
         internal const int TrailChunkRuns = 6;
         /// <summary>Frames to wait for TrailSystem's answer to a chunk (it answers the same frame at PostTool; a guard only).</summary>
         private const int TrailWaitFrames = 30;
@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 m_Batch.Add(new BatchRun { Run = o.Trail, Prefab = Entity.Null, Id = run.Id, Fee = o.Fee });
-                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build");   // r17: the shared rule (TrailTreeRules)
+                felled += trails.FellTreesIn(o.Trail, m_PlanShapes[i], null, "planner build");   // the shared rule (TrailTreeRules)
             }
             m_TrailRefused += refused;
             m_TrailMissing += missing;

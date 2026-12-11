@@ -1,8 +1,8 @@
-// RunsFirstPlanner towers (port round 2, step R2-p2): lifts the lift tool can build. The realizer runs the mod's tower planner on every
+// RunsFirstPlanner towers: lifts the lift tool can build. The realizer runs the mod's tower planner on every
 // planned lift (RunsFirstRealizer.Lifts.cs RealizeLifts, TowerPlan) and the lift queue builds a line only when its plan is Sound, or with
 // exactly one tower over its sheave-train limit and nothing else wrong (flagged, LiftTowerPlan.QueueRule). Any other line waits for a hand
 // fit. This pass runs the same tower plan on each planned lift (LiftLineInput.PlanQueueLine: the stations where the queue places them, the
-// line the queue's lift tool plans, as the realizer's lift rows call it; task 2b-l) and, for a lift that is not Sound,
+// line the queue's lift tool plans, as the realizer's lift rows call it) and, for a lift that is not Sound,
 // tries in this order: a small shift of its stations, another lift type on the same line, then a flagged plan. A lift that still needs a
 // hand fit is kept and marked in the log. The plans are cached per line, and each new plan polls the cancel token. Pure C# 9, net48-clean.
 

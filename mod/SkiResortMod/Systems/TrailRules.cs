@@ -1,10 +1,10 @@
-// Pure rules of the spine trails (1.1, DECISIONS 691; PLAN-1.1 T2a, LAYOUT-REVIEW rows 17 / 18, T0-SPIKES W16).
-// A trail is a prefab-less entity: SkiTrail (row 17) + a SkiTrailPoint buffer (row 18) + the reused SkiRunBinding, SkiRunName and
+// Pure rules of the spine trails (1.1).
+// A trail is a prefab-less entity: SkiTrail + a SkiTrailPoint buffer + the reused SkiRunBinding, SkiRunName and
 // SkiRulesStamp. Every number a system or the tool needs about a trail comes from here, so tests/TrailBatch can pin it:
 //   * the save contract of the shape: THE SPINE IS THE POLYLINE THROUGH THE SAVED POINTS (cm, order = skiing direction), one width per
-//     point with the spine centered between the walls (W16). The smoothing that made the points is not a contract: a later version may
-//     smooth better without a layout change. Handles (T2b) move control nodes (PointControl) and regenerate the points between them.
-//   * the stroke smoothing (from the T1 spike S6, T1-SPIKES): raw brush samples -> points every PointStepM of arc;
+//     point with the spine centered between the walls. The smoothing that made the points is not a contract: a later version may
+//     smooth better without a layout change. Handles move control nodes (PointControl) and regenerate the points between them.
+//   * the stroke smoothing: raw brush samples -> points every PointStepM of arc;
 //   * the profile: length, drop, the steepest GradeWindowM window (where it lies), the rating band;
 //   * money: the fee by plan area (width x length) with the 1.0.x fee table (SkiRunFees), m_Paid as the truth for refunds and deltas;
 //   * the tool readouts: capacity (skiers at once) and winter snow reliability.
@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         /// <summary>DropM: the first point's height less the last one's, so negative for a stroke drawn uphill. Players see SkiedDropM.</summary>
         public float LengthM, AreaM2, DropM, TopM, BottomM, MeanGrade, MaxGrade, MinWidthM, MaxWidthM;
 
-        /// <summary>(r47, r45 check: an uphill stroke read "drop -232 m") The drop a skier skis: the carriers ski a trail downhill whatever way
+        /// <summary>The drop a skier skis: the carriers ski a trail downhill whatever way
         /// it was drawn (SkiCarrierSystem's spine, "reversed"), so it is the absolute DropM. 0 for NaN.</summary>
         public float SkiedDropM => float.IsNaN(DropM) ? 0f : Math.Abs(DropM);
         /// <summary>The steepest window: its start and end as arc lengths (m) along the spine.</summary>
@@ -54,31 +54,31 @@ namespace SkiResortMod.Systems
         //      9 tubing. Snowmaking and night lights are flags, not kinds.
         public const byte TrailUnknown = 0, TrailGroomed = 1, TrailNatural = 2, TrailCatTrack = 3, TrailBowl = 4;
 
-        // ---- SkiTrail.m_Flags bits (saved). Bit 9 is the terrain park (T355c); 10 and up are reserved (moguls, race, avalanche control). A writer changes only
+        // ---- SkiTrail.m_Flags bits (saved). Bit 9 is the terrain park; 10 and up are reserved (moguls, race, avalanche control). A writer changes only
         //      its own bits (spare rule P3, SkiTrail.WithFlags).
-        public const int FlagSignsOff = 1 << 0;      // T7: no generated signs on this trail
+        public const int FlagSignsOff = 1 << 0;      // no generated signs on this trail
         public const int FlagClosed = 1 << 1;        // closed by the player
         public const int FlagSnowmaking = 1 << 2;    // snowmaking on this trail
         public const int FlagLights = 1 << 3;        // night lights on this trail
-        public const int GroomingPlanMask = 3 << 4;  // T3: grooming plan (0 = nightly)
-        public const int FlagTwoWay = 1 << 6;        // cat tracks (T2b)
-        public const int FlagOpen = 1 << 7;          // T3: the saved open state, so a load does not flicker (as SkiTrackPack)
-        public const int FlagBandPinned = 1 << 8;    // W21 (T2b defines it, T5 sets it): m_Rating holds the converted run's band until a
+        public const int GroomingPlanMask = 3 << 4;  // grooming plan (0 = nightly)
+        public const int FlagTwoWay = 1 << 6;        // cat tracks
+        public const int FlagOpen = 1 << 7;          // the saved open state, so a load does not flicker (as SkiTrackPack)
+        public const int FlagBandPinned = 1 << 8;    // m_Rating holds the converted run's band until a
                                                      // geometry edit clears the bit (TrailEditRules.ClearPin / PinnedBand)
-        public const int FlagPark = 1 << 9;          // T355c: a terrain park (groomed only); its features are the SkiTrailFeature buffer
+        public const int FlagPark = 1 << 9;          // A terrain park (groomed only); its features are the SkiTrailFeature buffer
         public const int FeatureMask = FlagSnowmaking | FlagLights;
 
         // ---- SkiTrailPoint.m_Flags bits (saved). Bit 3 and 4 are reserved by the layout review ("no sign here", rope line).
-        public const int PointControl = 1 << 0;      // a control node (a handle in T2b); points without it are generated between
+        public const int PointControl = 1 << 0;      // a control node (a handle); points without it are generated between
         public const int PointCorner = 1 << 1;       // a hard corner (no smoothing through it)
         public const int PointWidthByHand = 1 << 2;  // the width was set by hand (an auto-width pass leaves it)
         public const int PointNoSign = 1 << 3;       // reserved
         public const int PointRope = 1 << 4;         // reserved
 
-        /// <summary>SkiTrail.m_StepCm of a new trail: one SkiTrailSnow element per 10 m of arc (T0 S0; P6).</summary>
+        /// <summary>SkiTrail.m_StepCm of a new trail: one SkiTrailSnow element per 10 m of arc.</summary>
         public const int DefaultStepCm = 1000;
 
-        // ---- the stroke (T1 S6 spike values)
+        // ---- the stroke
         public const float RawMinStepM = 0.5f;       // raw brush samples closer than this to the last one are dropped
         public const float StrokeStepShare = 0.25f;  // a drag is sampled every width x this (the vanilla brush drag density)
         public const int MaxStrokeSamplesPerFrame = 256;
@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
         // ---- features and money
 
         /// <summary>The 1.0.x feature view of a trail: groomed / natural piste, cat track; snowmaking and lights from the flags. A bowl
-        /// counts as a natural piste until T4 says otherwise. Unknown kinds: RunFeatures.Unknown (no fee, no capacity).</summary>
+        /// counts as a natural piste. Unknown kinds: RunFeatures.Unknown (no fee, no capacity).</summary>
         public static RunFeatures FeaturesOf(byte kind, int flags)
         {
             bool snow = (flags & FlagSnowmaking) != 0, lights = (flags & FlagLights) != 0;
@@ -123,14 +123,14 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The build fee of a trail: the 1.0.x one-time run fee (SkiRunFees) by plan area = width x length, every feature step
-        /// it has included. -1 for an unknown kind. The same rule T0 S1 used for the refund table, so a converted run's paid fee and a
+        /// it has included. -1 for an unknown kind. The same rule as the refund table, so a converted run's paid fee and a
         /// drawn trail's fee agree within rounding.</summary>
         public static int Fee(byte kind, int flags, float areaM2) => SkiRunFees.Fee(FeaturesOf(kind, flags), areaM2);
 
         /// <summary>The paid-steps bits a new trail's SkiRunBinding carries (SkiRunFees.PaidSteps): every step its fee included.</summary>
         public static byte PaidStepsOf(byte kind, int flags) => SkiRunFees.StepsOf(FeaturesOf(kind, flags));
 
-        // ---- the player's Close (r29 A2, DECISIONS 821): the hub's Closed check writes FlagClosed through TrailSystem.RequestClosed
+        // ---- the player's Close: the hub's Closed check writes FlagClosed through TrailSystem.RequestClosed
 
         /// <summary>The player closed the trail (FlagClosed). Readers: HazardRules.TakesSkiers (routing), TrailSignRules.ShowsClosed (ropes),
         /// SkiResortDaySystem.WatchTrails (no thin-snow event), the hub's trail row and map.</summary>
@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
         /// <summary>The RequestFeatures bits of the Closed check (the mask is FlagClosed alone, so no other bit moves: spare rule P3).</summary>
         public static int ClosedBits(bool closed) => closed ? FlagClosed : 0;
 
-        /// <summary>A features request's mask without the bits no toggle may write: the band pin (T5 and the geometry edits own it) and the
+        /// <summary>A features request's mask without the bits no toggle may write: the band pin (the geometry edits own it) and the
         /// park flag (the park actions own it). TrailSystem.SetFeatures applies it before it writes.</summary>
         public static int FeatureRequestMask(int mask) => mask & ~(FlagBandPinned | FlagPark);
 
@@ -155,21 +155,21 @@ namespace SkiResortMod.Systems
             return charge;
         }
 
-        /// <summary>r33: a features request leaves the fee's inputs as they were (FeaturesOf: the kind, snowmaking and lights as the fee reads
+        /// <summary>A features request leaves the fee's inputs as they were (FeaturesOf: the kind, snowmaking and lights as the fee reads
         /// them). The Closed check, Signs on / off, a grooming plan or two-way bit: these are free.</summary>
         public static bool FeeNeutral(byte kind, int flags, byte newKind, int newFlags) => FeaturesOf(kind, flags).Equals(FeaturesOf(newKind, newFlags));
 
-        /// <summary>r34: a features request whose new fee is at most the fee of the old flags at today's rates (same area): snowmaking Off,
+        /// <summary>A features request whose new fee is at most the fee of the old flags at today's rates (same area): snowmaking Off,
         /// lights Off, Groomed to natural. Both fees known (an unknown kind's -1 is never "not raised").</summary>
         public static bool FeeNotRaised(int oldFee, int newFee) => oldFee >= 0 && newFee >= 0 && newFee <= oldFee;
 
-        /// <summary>r37: the fee steps (SkiRunFees.StepsOf) a features request turns on: the new features' steps the old ones lack.</summary>
+        /// <summary>The fee steps (SkiRunFees.StepsOf) a features request turns on: the new features' steps the old ones lack.</summary>
         public static byte StepsTurnedOn(byte kind, int flags, byte newKind, int newFlags) =>
             (byte)(SkiRunFees.StepsOf(FeaturesOf(newKind, newFlags)) & ~SkiRunFees.StepsOf(FeaturesOf(kind, flags)));
 
-        /// <summary>r37: a features request that turns on only steps the trail paid once already (<paramref name="paidSteps"/>: its
+        /// <summary>A features request that turns on only steps the trail paid once already (<paramref name="paidSteps"/>: its
         /// SkiRunBinding.m_Flags &amp; SkiRunFees.PaidSteps, the bits the hub reads as RunRow.paidSteps). The hub promises it: "Fee paid: on
-        /// again costs nothing." (RUN_PROPS_PAID, RUN_PROPS_TIP[FeePaid]). In game, guns On again on a lagging trail charged ¢60 of catch-up.
+        /// again costs nothing." (RUN_PROPS_PAID, RUN_PROPS_TIP[FeePaid]).
         /// Both features known and the same base (piste or cat track): the steps and the area are then the fee's only inputs, so nothing else
         /// in the request can raise it. The lag stays in m_Paid for a later edit that raises the fee.</summary>
         public static bool OnAgainPaid(byte kind, int flags, byte newKind, int newFlags, byte paidSteps)
@@ -187,12 +187,13 @@ namespace SkiResortMod.Systems
             FeeNeutral(kind, flags, newKind, newFlags) || FeeNotRaised(oldFee, newFee) || OnAgainPaid(kind, flags, newKind, newFlags, paidSteps);
 
         /// <summary>What a features request (TrailSystem.SetFeatures) costs and the m_Paid it writes. A free request (FeaturesFree: fee-neutral,
-        /// a new fee at most the old flags' fee <paramref name="oldFee"/>, or only steps in <paramref name="paidSteps"/> turned on) costs 0 and keeps <paramref name="paid"/> exactly, even when it
-        /// lags today's fee (a rates change, a converted run): EditCharge would settle that lag, and the Closed check, the Signs toggle (r33,
-        /// in-game: closing a trail charged ¢60), turning a feature off (r34) and turning a paid step on again (r37) are promised free. m_Paid is kept, never lowered: Off has never
-        /// refunded (EditCharge: m_Paid keeps the most the trail ever paid, the delete refunds it all), so a lower m_Paid would only cut the
-        /// later delete refund. Any other request (an unpaid step On, natural to Groomed with the step unpaid): EditCharge on the geometry share (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the park features'
-        /// own paid sum (<paramref name="featuresPaid"/>) goes back on top.</summary>
+        /// a new fee at most the old flags' fee <paramref name="oldFee"/>, or only steps in <paramref name="paidSteps"/> turned on) costs 0 and keeps
+        /// <paramref name="paid"/> exactly, even when it lags today's fee (a rates change, a converted run): EditCharge would settle that lag, and the
+        /// Closed check, the Signs toggle, turning a feature off and turning a paid step on again are promised free. m_Paid is kept, never lowered:
+        /// Off has never refunded (EditCharge: m_Paid keeps the most the trail ever paid, the delete refunds it all), so a lower m_Paid would only cut the
+        /// later delete refund. Any other request (an unpaid step On, natural to Groomed with the step unpaid): EditCharge on the geometry share
+        /// (<paramref name="geometryPaid"/>, TerrainParkRules.GeometryPaid), then the park features' own paid sum (<paramref name="featuresPaid"/>) goes
+        /// back on top.</summary>
         public static int FeaturesCharge(byte kind, int flags, byte newKind, int newFlags, int paid, int geometryPaid, int featuresPaid, int oldFee,
                                          int newFee, byte paidSteps, out int newPaid)
         {
@@ -220,8 +221,7 @@ namespace SkiResortMod.Systems
         public static int StepMoney(int charged) => -charged;
 
         /// <summary>The city money its undo books: the step's money reversed, +Charged. A cost comes back to the city; a refund is charged
-        /// back, and the undo is refused when the city cannot pay it. Action + undo nets 0; doing the action again books StepMoney again
-        /// (wave 1 round 5: the undo booked -Charged, so undoing a delete or cut refunded twice and undoing a create charged twice).</summary>
+        /// back, and the undo is refused when the city cannot pay it. Action + undo nets 0; doing the action again books StepMoney again.</summary>
         public static int UndoMoney(int charged) => charged;
 
         /// <summary>Can the city pay <paramref name="cost"/>? Unlimited money reads PlayerMoney.kMaxMoney. A free action always passes.</summary>
@@ -536,14 +536,13 @@ namespace SkiResortMod.Systems
             return math.lerp(pos[k], pos[k + 1], f);
         }
 
+        /// <summary>The trail tool's winter snow line key (SkiResort.Trail.SNOW / SNOW_NO_GUNS). The guns share of SnowShares is where guns
+        /// could make snow; it counts only for a trail built with snowmaking (FeaturesOf: groomed and FlagSnowmaking, the dock's Snow guns box).</summary>
+        public static string SnowLineKey(byte kind, int flags) => FeaturesOf(kind, flags).Snowmaking ? "SNOW" : "SNOW_NO_GUNS";
+
         /// <summary>Winter snow reliability of a trail by height: the share of its length (0..1) above the winter snow line (natural
         /// snow) and above the snowmaking line (guns can work). Heights every SmoothStepM along the spine. A NaN line (no climate) gives
         /// NaN shares; a shape without length gives 0.</summary>
-        /// <summary>r37: the trail tool's winter snow line (SkiResort.Trail.SNOW / SNOW_NO_GUNS). The guns share of SnowShares is where guns
-        /// could make snow; it counts only for a trail built with snowmaking (FeaturesOf: groomed and FlagSnowmaking, the dock's Snow guns box).
-        /// In game the tooltip read "snowmaking on 100 %" with the box unchecked.</summary>
-        public static string SnowLineKey(byte kind, int flags) => FeaturesOf(kind, flags).Snowmaking ? "SNOW" : "SNOW_NO_GUNS";
-
         public static void SnowShares(TrailShape s, Func<float2, float> heightAt, float snowLineM, float gunsLineM,
                                       out float naturalShare, out float gunsShare)
         {

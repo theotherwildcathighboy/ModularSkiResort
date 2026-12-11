@@ -69,15 +69,15 @@ namespace SkiResortMod.Systems
         public const double MaxAreaHa = 2000.0;
         public const int RoundTo = 10;
 
-        // The feature steps (DECISIONS 576): a groomed piste pays the groomed fee. Snowmaking adds its step. Lights add theirs. So
+        // The feature steps: a groomed piste pays the groomed fee. Snowmaking adds its step. Lights add theirs. So
         // groomed + snowmaking = SnowmakingBase / PerHa and + lights = NightBase / PerHa. The code sums base and per-ha parts as ints before
         // the one rounding, so the totals are exact.
         public const int SnowmakingStepBase = SnowmakingBase - GroomedBase, SnowmakingStepPerHa = SnowmakingPerHa - GroomedPerHa;
         public const int LightsStepBase = NightBase - SnowmakingBase, LightsStepPerHa = NightPerHa - SnowmakingPerHa;
-        // R2 (DECISIONS 577): a piste starts from the natural fee and Groomed is a step too (natural + groomed step = GroomedBase / PerHa).
+        // A piste starts from the natural fee and Groomed is a step too (natural + groomed step = GroomedBase / PerHa).
         public const int GroomedStepBase = GroomedBase - NaturalBase, GroomedStepPerHa = GroomedPerHa - NaturalPerHa;
 
-        // The paid-once memory (DECISIONS 577): the steps a run paid, kept in SkiRunBinding.m_Flags beside FlagPaid (1) and
+        // The paid-once memory: the steps a run paid, kept in SkiRunBinding.m_Flags beside FlagPaid (1) and
         // FlagRestored (2). The system charges a step the first time its feature is on while the run is bound, and never again. Turning a
         // feature off refunds nothing. Turning it back on is free. A cat track has no steps (its guns and lights carry no fee).
         public const byte PaidGroomed = 4, PaidSnowmaking = 8, PaidLights = 16, PaidSteps = PaidGroomed | PaidSnowmaking | PaidLights;
@@ -158,11 +158,10 @@ namespace SkiResortMod.Systems
         public static int Fee(int kind, float areaM2) => Fee(RunFeatures.FromKind(kind), areaM2);
     }
 
-    /// <summary>The monthly run upkeep per billed hectare as feature steps (DECISIONS 576): a groomed run (piste or cat track) pays
+    /// <summary>The monthly run upkeep per billed hectare as feature steps: a groomed run (piste or cat track) pays
     /// GroomedPerHaMonth. Snowmaking adds its step. Lights add theirs. Natural and unknown pay 0. So groomed 150, snowmaking 500, night 800,
     /// and a cat track 150 with its guns on, 500 while they build made snow (TrackUpkeep). SkiRunUpkeepSystem.Tuning derives its totals
-    /// from these. Field check (1.0.0 save, 93 runs, 8 lifts, a full winter month): runs ₵19.7k of a ₵355k resort bill (6 %), cat tracks
-    /// ₵10.9k of it before the build-only snowmaking rule (₵3.7k after). The rates are kept: lifts, lodges and wages carry the cost.</summary>
+    /// from these.</summary>
     public static class SkiRunUpkeepRates
     {
         public const int GroomedPerHaMonth = 150, SnowmakingStepPerHaMonth = 350, LightsStepPerHaMonth = 300;
@@ -174,7 +173,7 @@ namespace SkiResortMod.Systems
             return GroomedPerHaMonth + (f.Snowmaking ? SnowmakingStepPerHaMonth : 0) + (f.Lights ? LightsStepPerHaMonth : 0);
         }
 
-        /// <summary>One piste's monthly upkeep by feature (R3, DECISIONS 578), the one rule SkiRunUpkeepSystem charges and the hub
+        /// <summary>One piste's monthly upkeep by feature, the one rule SkiRunUpkeepSystem charges and the hub
         /// shows. <paramref name="snowHa"/>: the billed hectares on which its guns make snow now (the injection's active mask), or the cold
         /// hectares of a run without guns. <paramref name="coveredHa"/>: those plus the cold hectares of a gun run whose guns stopped at
         /// depth (the caller caps both at the plan area). Grooming and lights bill the covered hectares. Snowmaking bills only the
@@ -201,10 +200,11 @@ namespace SkiResortMod.Systems
             return u;
         }
 
-        /// <summary>A cat track's lit hectares (R3 follow-up, DECISIONS 579): its plan area (m2) while it is lit and its season is on, at
+        /// <summary>A cat track's lit hectares: its plan area (m2) while it is lit and its season is on, at
         /// LightsStepPerHaMonth, whatever its gun switch. <paramref name="inSeason"/> = SkiSnowInjectionSystem.CatTrackGunsCanRun: the gun
-        /// season and part of the track cold enough for the guns (by the air at the track now while the injection runs, T220). The track has no texels, so the plan area stands in, as for its guns
-        /// (SnowGunPlumeRules.TrackBilledHa). 0 for a piste, an unlit track or a plan area that is not a finite positive number.</summary>
+        /// season and part of the track cold enough for the guns (by the air at the track now while the injection runs). The track has no texels,
+        /// so the plan area stands in, as for its guns (SnowGunPlumeRules.TrackBilledHa). 0 for a piste, an unlit track or a plan area that is not a
+        /// finite positive number.</summary>
         public static float TrackLitHa(RunFeatures f, float planAreaM2, bool inSeason)
         {
             if (!f.IsCatTrack || !f.Lights || !inSeason || float.IsNaN(planAreaM2) || float.IsInfinity(planAreaM2) || planAreaM2 <= 0f)
@@ -214,8 +214,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>One cat track's monthly upkeep by feature, the one rule the upkeep charge, its per-area booking and the hub read. A track
         /// has no texels, so its plan area (m2) stands in. Grooming bills it while its guns can run and are not Off (SnowGunPlumeRules
-        /// .TrackBilledHa, DECISIONS 563). Snowmaking bills the share of it the guns make snow on now (<paramref name="makingShare"/>, 0..1 =
-        /// RunSnowRules.TrackMadeSnow.MakingShare: Running and cold enough, T222), as a piste bills the texels its guns raise. Lights: TrackLitHa.</summary>
+        /// .TrackBilledHa). Snowmaking bills the share of it the guns make snow on now (<paramref name="makingShare"/>, 0..1 =
+        /// RunSnowRules.TrackMadeSnow.MakingShare: Running and cold enough), as a piste bills the texels its guns raise. Lights: TrackLitHa.</summary>
         public static RunUpkeep TrackUpkeep(RunFeatures f, float planAreaM2, bool gunsCanRun, bool gunsOn, float makingShare)
         {
             RunUpkeep u = default;

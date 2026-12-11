@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
 
         private EntityQuery m_DeletedAreaQuery;
-        private EntityQuery m_DeletedTrailQuery;   // T2c: a deleted trail takes its member trees, like a deleted run area
+        private EntityQuery m_DeletedTrailQuery;   // a deleted trail takes its member trees, like a deleted run area
         private EntityQuery m_MemberQuery;
         private EntityQuery m_PrefabScanQuery;
 
@@ -204,7 +204,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Fills m_DeletedRuns with this frame's Deleted trails (T2c) and Deleted, non-Temp areas whose prefab is one of our runs.</summary>
+        /// <summary>Fills m_DeletedRuns with this frame's Deleted trails and Deleted, non-Temp areas whose prefab is one of our runs.</summary>
         private void CollectDeletedRuns()
         {
             m_DeletedRuns.Clear();
@@ -386,11 +386,10 @@ namespace SkiResortMod.Systems
 
         private bool IsOrphan(Entity run)
         {
-            // 1.0.6 downgrade insurance (T1 LQ4): a 1.1 trail loads as a run with SkiRunBinding and no Area. It is a live run:
+            // 1.0.6 downgrade insurance: a 1.1 trail loads as a run with SkiRunBinding and no Area. It is a live run:
             // stripping its members' tags would lose the glade membership at the next save. Rule and host test: SkiGladeCompose.IsOrphanRun.
-            // 1.1 (PLAN T2a, the 1.1 side of R1's fix): a trail is a live run owner without Area (SkiTrail, prefab-less; T1 LQ4). TrailSystem
-            // adds SkiRunBinding at create (gate Null until the sweep links a sign), so R1's rule covers it; the SkiTrail test keeps a trail
-            // live even if a later round drops that binding.
+            // A trail is a live run owner without Area (SkiTrail, prefab-less). TrailSystem adds SkiRunBinding at create (gate Null until the sweep links
+            // a sign), so the rule above covers it; the SkiTrail test keeps a trail live even if that binding is dropped.
             bool exists = run != Entity.Null && EntityManager.Exists(run);
             return SkiGladeCompose.IsOrphanRun(run == Entity.Null, exists,
                 exists && EntityManager.HasComponent<Area>(run),

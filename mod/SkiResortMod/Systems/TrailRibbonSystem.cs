@@ -1,52 +1,13 @@
-// The trail ribbon (1.1, PLAN-1.1 T3; the look ships with the 1-D model, never the model alone, Q5): one runtime mesh per trail with its
-// snow, corduroy and ice, drawn by a GameObject + MeshRenderer (conforming-run-mesh.md option (a), the T1 S3 path). Nothing here is an
-// entity, so nothing can reach a save; a load rebuilds every ribbon.
-//   * Layout and textures: TrailRibbonRules (pure, tests/TrailBatch TB-R*). The terrain under the plan: a Burst job (RibbonHeightJob)
-//     samples TerrainHeightData (height and normal per vertex) as a registered CPU height reader (TerrainSystem.AddCPUHeightReader), the
-//     injection's contract. Since r17 the layout clips its cells at a smooth outline field and adds a skirt under every outline segment,
-//     so the vertex count is the grid plus two per outline point (RibbonPlan.Xz.Length, not Rows x Cols).
-//     Since r19 the lift is straight up and the shading normal is the world normal: SampleHeight's normal is in heightmap space (1.7.0f1
-//     TerrainUtils.cs:139-157, raw height steps per texel; TerrainHeightData.scale converts it, TrailRibbonRules.WorldNormal), so it tilted
-//     about 56 times too far: a lift along it went mostly sideways (the V-notches and slivers at the edge, triangles turned over on rough
-//     slopes) and the ribbon lit like a wall. Two more Burst jobs on the same reader then raise each top triangle over the bulges between
-//     its corners (RibbonSagJob per triangle, RibbonRaiseJob scatters; SagClearanceM, at most SagMaxM); the status line names the count.
-//   * r21, slides (AvalancheLookRules.cs; this system's part is TrailRibbonSystem.Slide.cs): the fourth surface is the slide's scoured bed;
-//     the crown step (curb) and the debris (pile, two LOD meshes) are separate objects per slide trail, built behind the ribbon's stage 4
-//     in their own stages (5 curb, 6 pile, 7 pile LOD 1), draped by a Burst job as CPU height readers too. The pile only moves (rise,
-//     sink, LOD swap): no rebuild. Tangents and bounds of every mesh come from MeshFrameJob (a worker), never Mesh.Recalculate*.
-//   * Surfaces: four shared opaque materials (groomed corduroy, packed, icy, and the slide's bed), HDRP/Lit through Shader.Find with the material library's
-//     "Default" template as the fallback; base color + normal map on UV0 only (the T1 detail map on UV1 never rendered: a stripped
-//     _DETAIL_MAP variant is the likely cause, so the corduroy is the base map itself). The chosen shader and keywords are logged once.
-//   * Rebuilds (critic 2026-12-04 item 1: the old 60 s tick rebuilt every trail, paused too, 12-237 ms each on the main thread). A trail is
-//     queued when what the ribbon DRAWS changed (T354e: also a slide's debris span, polled every DebrisPollS of real time: a slide, its
-//     clearing, a split or the hazards switch changes the span, the ribbon builds again):
-//       - its shape (TrailSystem.Version) or its keep-clear points (the placer's per-trail stamp): due after MinRebuildS;
-//       - its look (TrailRibbonRules.DrawKey: surface, patchy cover and depth lift per segment, coarser than the model's LookKey, which
-//         moved at every 5 cm on any segment and rebuilt a trail under running guns every MinRebuildS): due after LookRebuildS;
-//       - the terrain under it: every TerrainCheckS of real time, NOT while paused (SimulationSystem.selectedSpeed 0), one Burst job
-//         samples each ribbon's signature points (TrailRibbonRules.SignaturePoints, 5 per 8 m of spine) and a trail whose quantized height
-//         signature (TrailRibbonRules.TerrainSignature) moved is queued, due after MinRebuildS. A terraform while paused shows at the
-//         first check after the game runs again. The game's own terrain-change signal (TerrainSystem.GetTerrainBrushUpdate, 1.7.0f1
-//         TerrainSystem.cs:2772-2786) resets its flag when read, so it has one consumer and is not ours to take; heightMapSliceUpdated
-//         (:2644) is per frame and also moves for roads and buildings anywhere.
-//   * Budget: at most ONE main-thread build stage per frame. Stage 1: the inputs copied (the shape from its buffer, the snow segments as a
-//     table, the keep-clear points) and TrailRibbonRules.Lay + Triangles handed to a worker thread (Task.Run: pure rules on private copies,
-//     no entity, no Unity API; the keep-clear points are tested per row only where they reach it, so 39 points no longer cost vertices x
-//     points). Stage 2, once the layout is done: the height job scheduled as a CPU height reader (not completed). Stage 3, the next frame (r19: up to MaxJobWaitFrames while the jobs still run):
-//     the job is done (TerrainSystem completes its readers before it writes, 1.7.0f1 TerrainSystem.cs:3866), the mesh data is uploaded
-//     straight from the job's arrays into a NEW mesh (no managed copy; r21: with its tangents and bounds). Stage 4, the next frame: the mesh swapped
-//     onto the ribbon (the old one destroyed). A layout that throws on the worker is rethrown at stage 2 (the one-shot "!!!" below). The
-//     [build] line names each stage's time.
-//   * Materials (T339: the first build of a session had a 111 ms mesh stage, the material setup inside it): before the first build, one
-//     step per frame. The eleven textures' pixels (r21: 8 x 256 px, 3 x 512 px for the pile) on a worker thread, then one texture per
-//     frame, then one material per frame (the ribbon's four, the pile's two). The
-//     [material] line names each step's time.
-//   * Keep-clear: lift stations (LiftStations: StationClearM) and the trail's own props (SkiRunPropMember: guns, masts, PropClearM), so no
-//     ribbon buries a pedestal or shows a bright sliver at a station.
-//   * Options "Snow on trails" (ShowTrailRibbons) hides them all.
+// The trail ribbon (1.1): one runtime mesh per trail with its snow, corduroy and ice, drawn by a GameObject + MeshRenderer. Nothing here is an
+// entity, so nothing can reach a save; a load rebuilds every ribbon. Layout and textures are TrailRibbonRules (pure, tests/TrailBatch TB-R*);
+// slides (AvalancheLookRules.cs) add a scoured bed, a crown step and a debris pile in TrailRibbonSystem.Slide.cs.
+// The terrain under the plan is read by Burst jobs as registered CPU height readers (TerrainSystem.AddCPUHeightReader). At most ONE main-thread
+// build stage runs per frame. A trail is queued only when what its ribbon DRAWS changed (shape, keep-clear points, look, terrain signature).
+// Options "Snow on trails" (ShowTrailRibbons) hides them all.
 // Game mode only, PreCulling (the frame's camera is set, nothing simulates; paused included). A one-shot "!!!" disables it until the next load.
 // Log discipline: [material] once, [build] at a new slowest stage (each stage named), [terrain] at most once per TerrainLogS when a
 // check queued trails.
+// Engine notes: EngineNotes/TrailRibbonSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -91,14 +52,14 @@ namespace SkiResortMod.Systems
             {
                 float2 q = Xz[i];
                 float h = TerrainUtils.SampleHeight(ref Height, new float3(q.x, 0f, q.y), out float3 n);
-                // r19: the lift is vertical and the shading normal the world normal. SampleHeight's normal is in heightmap space (56 times
-                // too steep at the default height scale): T3 lifted along it, so the lift went sideways (TrailRibbonRules, the drape).
+                // The lift is vertical and the shading normal the world normal. SampleHeight's normal is in heightmap space (56 times
+                // too steep at the default height scale): lifting along it would go sideways (TrailRibbonRules, the drape).
                 Pos[i] = new float3(q.x, h + Lift[i], q.y);
                 Normal[i] = TrailRibbonRules.WorldNormal(n, Height.scale);
             }
         }
 
-        /// <summary>r19: the terrain under a plan point for TrailRibbonRules.SagNeed.</summary>
+        /// <summary>The terrain under a plan point for TrailRibbonRules.SagNeed.</summary>
         private struct TerrainHeight : TrailRibbonRules.ITerrainHeight
         {
             public TerrainHeightData Data;
@@ -106,7 +67,7 @@ namespace SkiResortMod.Systems
             public float Height(float2 xz) => TerrainUtils.SampleHeight(ref Data, new float3(xz.x, 0f, xz.y));
         }
 
-        /// <summary>r19: per top triangle, how far its corners must rise to clear the terrain at its probe points (TrailRibbonRules.SagNeed).
+        /// <summary>Per top triangle, how far its corners must rise to clear the terrain at its probe points (TrailRibbonRules.SagNeed).
         /// Runs after the height job (it reads the draped heights).</summary>
         [BurstCompile]
         private struct RibbonSagJob : IJobParallelFor
@@ -125,7 +86,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r19: each vertex rises by the largest need of its triangles (at most SagMaxM). Stats: raised vertices, the most.</summary>
+        /// <summary>Each vertex rises by the largest need of its triangles (at most SagMaxM). Stats: raised vertices, the most.</summary>
         [BurstCompile]
         private struct RibbonRaiseJob : IJob
         {
@@ -165,9 +126,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r21: tangents and bounds of a draped mesh on a worker (TrailRibbonRules.TriangleTangent / VertexTangent, the engine's
-        /// own math), so no main-thread stage calls Mesh.RecalculateTangents or RecalculateBounds (test slot 14: 5.2 ms on Corwen's cold
-        /// load). Runs behind the drape (and the ribbon's raise). S and T are zeroed scratch; Bounds = { min, max }.</summary>
+        /// <summary>Tangents and bounds of a draped mesh on a worker (TrailRibbonRules.TriangleTangent / VertexTangent, the engine's
+        /// own math), so no main-thread stage calls Mesh.RecalculateTangents or RecalculateBounds
+        /// Runs behind the drape (and the ribbon's raise). S and T are zeroed scratch; Bounds = { min, max }.</summary>
         [BurstCompile]
         private struct MeshFrameJob : IJob
         {
@@ -222,13 +183,13 @@ namespace SkiResortMod.Systems
             public GameObject Go;
             public Mesh Mesh;
             public int ShapeKey, LookKey, KeepKey;   // of the state last built (or being built)
-            public int DebrisKey;                    // T354e, r21: the slide look (SlideLook.Key) of the state last built (0 = none)
-            public bool Now;                         // r21: a slide's stage changed: due at once (no MinRebuildS wait)
-            public float PileShare;                  // r21: the pile's shown share now (motion, cleanup; SkiHazardSystem.TrySlideLook)
-            public bool Moving;                      // r21: the slide is in motion (the share is read every frame)
-            public int DirtKey;                      // r21: the span whose dirt accent was decided (latched while the debris lies)
+            public int DebrisKey;                    // the slide look (SlideLook.Key) of the state last built (0 = none)
+            public bool Now;                         // a slide's stage changed: due at once (no MinRebuildS wait)
+            public float PileShare;                  // the pile's shown share now (motion, cleanup; SkiHazardSystem.TrySlideLook)
+            public bool Moving;                      // the slide is in motion (the share is read every frame)
+            public int DirtKey;                      // the span whose dirt accent was decided (latched while the debris lies)
             public bool Dirt;
-            public SlideParts Parts;                 // r21: the curb and the pile (TrailRibbonSystem.Slide.cs); null without a slide
+            public SlideParts Parts;                 // the curb and the pile (TrailRibbonSystem.Slide.cs); null without a slide
             public uint TerrainSig;                  // of the terrain at the last build; 0 = unknown
             public float2[] SigPoints;               // the plan points of that signature
             public float BuiltAt = -1e9f;
@@ -245,23 +206,23 @@ namespace SkiResortMod.Systems
             public float2[] SigPoints;
             public Task<LaidOut> Work;
             public bool Heights;   // false: the layout runs; true: the height job is scheduled
-            public int WaitFrames; // r19: frames stage 3 waited for the jobs (the sag check is real work on the workers)
+            public int WaitFrames; // frames stage 3 waited for the jobs (the sag check is real work on the workers)
             public RibbonPlan Plan;
             public int[][] Tris;
             public NativeArray<float2> Xz;
             public NativeArray<float> Lift;
             public NativeArray<float3> Pos, Nrm;
-            public NativeArray<int> Top;          // r19: the top triangles (TrailRibbonRules.TopTriangles) for the sag jobs
+            public NativeArray<int> Top;          // the top triangles (TrailRibbonRules.TopTriangles) for the sag jobs
             public NativeArray<float3> Need;
             public NativeArray<float> Raise, SagStats;
-            // r21: the mesh frame (MeshFrameJob): UVs and every triangle as native copies, the tangents, the bounds
+            // The mesh frame (MeshFrameJob): UVs and every triangle as native copies, the tangents, the bounds
             public NativeArray<float2> Uv;
             public NativeArray<int> Idx;
             public NativeArray<float3> TanS, TanT, Bounds;
             public NativeArray<float4> Tan;
-            public SlideLook Look;            // r21: the slide being built (Any = false: none)
+            public SlideLook Look;            // the slide being built (Any = false: none)
             public bool GroomedCrown;
-            public ReliefBuild Relief;        // r21: the curb and pile in flight (null without a slide)
+            public ReliefBuild Relief;        // the curb and pile in flight (null without a slide)
             public JobHandle Job;
             public double PrepMs, LayMs, ScheduleMs;
         }
@@ -271,9 +232,9 @@ namespace SkiResortMod.Systems
         {
             public RibbonPlan Plan;
             public int[][] Tris;
-            public int[] Top;   // r19
-            public int[] All;   // r21: every triangle of every surface (MeshFrameJob)
-            public ReliefPlan Curb, Pile0, Pile1;   // r21: the slide's relief (null without a slide; the pile only when the whole slide shows)
+            public int[] Top;
+            public int[] All;   // every triangle of every surface (MeshFrameJob)
+            public ReliefPlan Curb, Pile0, Pile1;   // the slide's relief (null without a slide; the pile only when the whole slide shows)
             public int[] CurbIdx, Pile0Idx, Pile1Idx;
             public double ReliefMs;
             public double Ms;
@@ -294,15 +255,15 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_SigOrder = new List<Entity>();
         private PendingBuild m_Pending;
         private Material[] m_Materials;          // set when all are ready (the gate of the first build)
-        private Material[] m_ReliefMaterials;    // r21: the pile's (blocks, blocks with dirt), ready with m_Materials
+        private Material[] m_ReliefMaterials;    // the pile's (blocks, blocks with dirt), ready with m_Materials
         private Texture2D[] m_Textures;
-        // T339: the staged material setup (MaterialsReady): the pixels on a worker, then one texture or material per frame
+        // The staged material setup (MaterialsReady): the pixels on a worker, then one texture or material per frame
         private Task<byte[][]> m_TexturePixels;
         private Material[] m_MaterialsBuilding;
         private int m_TexturesMade, m_MaterialsMade;
         private double m_PixelsMs;
         private readonly List<string> m_MaterialSteps = new List<string>();
-        // T339: stage 4 of a build (the mesh uploaded at stage 3, attached the next frame)
+        // Stage 4 of a build (the mesh uploaded at stage 3, attached the next frame)
         private PendingMesh m_PendingMesh;
 
         private sealed class PendingMesh
@@ -312,17 +273,18 @@ namespace SkiResortMod.Systems
             public Mesh Mesh;
             public RibbonPlan Plan;
             public int Triangles, KeepCount;
-            public ReliefBuild Relief;   // r21
+            public ReliefBuild Relief;
             public double PrepMs, LayMs, ScheduleMs, UploadMs;
         }
         private bool m_Game, m_Disabled, m_MaterialLogged, m_Visible = true;
         private int m_SeenTrails = -1, m_SeenLook = -1, m_SeenProps = -1;
         private float m_LastTerrainCheck, m_LastTerrainLog, m_LastDebrisPoll;
-        private const float DebrisPollS = 0.25f;   // T354e: real time between slide look checks (one component read per ribbon). r21: 4 a second, so a slide's first stage (the crown) shows right behind the release
+        // Real time between slide look checks (one component read per ribbon): 4 a second, so a slide's first stage (the crown) shows right behind the release
+        private const float DebrisPollS = 0.25f;
         private double m_StageMsMax;
         private int m_Generation;   // ++ at every clear: a layout finishing on its worker thread after a clear is dropped
         private int m_Built, m_TerrainChecks, m_TerrainQueued, m_TerrainQueuedLogged, m_LookQueued;
-        private int m_SagRaised;      // r19: the last build's sag raise (vertices, the most in m)
+        private int m_SagRaised;      // the last build's sag raise (vertices, the most in m)
         private float m_SagMost;
 
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
@@ -338,7 +300,7 @@ namespace SkiResortMod.Systems
             m_Placer = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
-            m_Camera = World.GetOrCreateSystemManaged<Game.Rendering.CameraUpdateSystem>();   // r21: the pile's LOD
+            m_Camera = World.GetOrCreateSystemManaged<Game.Rendering.CameraUpdateSystem>();   // the pile's LOD
             m_Props = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<SkiRunPropMember>(), ComponentType.ReadOnly<Game.Objects.Transform>() },
@@ -393,7 +355,7 @@ namespace SkiResortMod.Systems
                     {
                         if (r.Go != null)
                             r.Go.SetActive(show);
-                        ShowParts(r, show);   // r21
+                        ShowParts(r, show);
                     }
                 }
                 if (!m_Visible)
@@ -403,7 +365,7 @@ namespace SkiResortMod.Systems
                 }
                 Sync();
                 Advance();   // one build stage this frame at most
-                MoveSlides();   // r21: the piles' rise, sink and LOD (transforms only)
+                MoveSlides();   // the piles' rise, sink and LOD (transforms only)
             }
             catch (Exception ex)
             {
@@ -439,7 +401,7 @@ namespace SkiResortMod.Systems
             foreach (TrailSystem.Entry t in trails)
             {
                 if (t.Trail.m_Kind == TrailRules.TrailBowl)
-                    continue;   // a bowl drapes its own mask (T4, CoverageRules), never a corridor ribbon
+                    continue;   // a bowl drapes its own mask (CoverageRules), never a corridor ribbon
                 live.Add(t.Entity);
                 m_Ribbons.TryGetValue(t.Entity, out Ribbon r);
                 if (r == null)
@@ -463,11 +425,11 @@ namespace SkiResortMod.Systems
             {
                 Destroy(m_Ribbons[e]);
                 m_Ribbons.Remove(e);
-                m_SlideRibbons.Remove(e);   // r21
+                m_SlideRibbons.Remove(e);
             }
         }
 
-        /// <summary>T354e, r21: queues every built ribbon whose slide look changed (a slide, a stage of its motion, its clearing, a
+        /// <summary>Queues every built ribbon whose slide look changed (a slide, a stage of its motion, its clearing, a
         /// controlled release and its end, a trail split or cut, the "Mountain hazards" switch) and notes each pile's share. The look is
         /// read from the hazard system (SkiHazardSystem.TrySlideLook).</summary>
         private void PollDebris()
@@ -575,13 +537,13 @@ namespace SkiResortMod.Systems
             }
             if (m_Relief != null)
             {
-                ReliefStage();           // r21: stages 5-7 of a slide trail (curb, pile, pile LOD 1)
+                ReliefStage();           // stages 5-7 of a slide trail (curb, pile, pile LOD 1)
                 return;
             }
             if (m_Pending == null)
             {
                 if (m_Queue.Count > 0 && !MaterialsReady())
-                    return;              // T339: a material setup step this frame (before the session's first build)
+                    return;              // a material setup step this frame (before the session's first build)
                 StartBuild();
                 return;
             }
@@ -591,7 +553,7 @@ namespace SkiResortMod.Systems
                     ScheduleHeights();   // stage 2
                 return;                  // the layout still runs: nothing this frame
             }
-            // r19: stage 3 waits for the jobs (height, sag, raise) up to MaxJobWaitFrames, so the main thread never blocks on worker work;
+            // Stage 3 waits for the jobs (height, sag, raise) up to MaxJobWaitFrames, so the main thread never blocks on worker work;
             // then it completes them anyway (TempJob arrays live at most 4 frames)
             if (!m_Pending.Job.IsCompleted && ++m_Pending.WaitFrames < MaxJobWaitFrames)
                 return;
@@ -644,7 +606,7 @@ namespace SkiResortMod.Systems
             r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = EntityManager.GetComponentData<SkiTrail>(e) });
             r.LookKey = TrailRibbonRules.DrawKey(model);
             r.KeepKey = m_Placer.TrailPropStamp(e);
-            r.DebrisKey = SlideKeyOf(e, r, out SlideLook look, out float pileShare, out bool moving, segs, stepM);   // T354e, r21
+            r.DebrisKey = SlideKeyOf(e, r, out SlideLook look, out float pileShare, out bool moving, segs, stepM);
             r.PileShare = pileShare;
             r.Moving = moving;
             r.Now = false;
@@ -675,7 +637,7 @@ namespace SkiResortMod.Systems
                     double ms = SkiFrameCost.Ms(w0);
                     var lo = new LaidOut { Plan = plan, Tris = tris, Top = top, All = Flat(tris), Ms = ms };
                     if (tris != null && look.Any)
-                        LayRelief(lo, shape, look, seed);   // r21: the curb and the pile, on this worker too
+                        LayRelief(lo, shape, look, seed);   // the curb and the pile, on this worker too
                     return lo;
                 }),
             };
@@ -703,7 +665,7 @@ namespace SkiResortMod.Systems
             }
             p.Plan = lo.Plan;
             p.Tris = lo.Tris;
-            int n = p.Plan.Xz.Length, sig = p.SigCount;   // the grid, the outline points and their skirt points (r17)
+            int n = p.Plan.Xz.Length, sig = p.SigCount;   // the grid, the outline points and their skirt points
             p.Xz = new NativeArray<float2>(n + sig, Allocator.TempJob);
             p.Lift = new NativeArray<float>(n + sig, Allocator.TempJob);   // zeroed: the signature points ride along with lift 0
             p.Pos = new NativeArray<float3>(n + sig, Allocator.TempJob);
@@ -713,7 +675,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < sig; i++)
                 p.Xz[n + i] = p.SigPoints[i];
             JobHandle heights = new RibbonHeightJob { Height = hd, Xz = p.Xz, Lift = p.Lift, Pos = p.Pos, Normal = p.Nrm }.Schedule(n + sig, 256);
-            // r19: the sag check on the draped heights, then the raise (both read the terrain or wait on it: one reader handle)
+            // The sag check on the draped heights, then the raise (both read the terrain or wait on it: one reader handle)
             int tris = lo.Top.Length / 3;
             p.Top = new NativeArray<int>(lo.Top, Allocator.TempJob);
             p.Need = new NativeArray<float3>(tris, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
@@ -721,7 +683,7 @@ namespace SkiResortMod.Systems
             p.SagStats = new NativeArray<float>(2, Allocator.TempJob);
             JobHandle sag = new RibbonSagJob { Height = hd, Xz = p.Xz, Pos = p.Pos, Top = p.Top, Need = p.Need }.Schedule(tris, 128, heights);
             JobHandle raise = new RibbonRaiseJob { Top = p.Top, Need = p.Need, Raise = p.Raise, Pos = p.Pos, Stats = p.SagStats, Vertices = n }.Schedule(sag);
-            // r21: tangents and bounds on a worker, behind the raise (no Mesh.Recalculate* on the main thread)
+            // Tangents and bounds on a worker, behind the raise (no Mesh.Recalculate* on the main thread)
             p.Uv = new NativeArray<float2>(n, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             NativeArray<float2>.Copy(p.Plan.Uv, 0, p.Uv, 0, n);
             p.Idx = new NativeArray<int>(lo.All, Allocator.TempJob);
@@ -731,7 +693,7 @@ namespace SkiResortMod.Systems
             p.Bounds = new NativeArray<float3>(2, Allocator.TempJob);
             p.Job = new MeshFrameJob { Pos = p.Pos, Nrm = p.Nrm, Uv = p.Uv, Tri = p.Idx, S = p.TanS, T = p.TanT, Tan = p.Tan, Bounds = p.Bounds, Vertices = n }.Schedule(raise);
             JobHandle readers = p.Job;
-            p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // r21: the curb and the pile drape on the same terrain read
+            p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // the curb and the pile drape on the same terrain read
             m_Terrain.AddCPUHeightReader(readers);
             p.Heights = true;
             p.ScheduleMs = SkiFrameCost.Ms(t0);
@@ -759,13 +721,13 @@ namespace SkiResortMod.Systems
                 m_SagRaised = (int)p.SagStats[0];
                 m_SagMost = p.SagStats[1];
                 r.SigPoints = p.SigPoints;
-                // T339: a NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
+                // A NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
                 // ribbon never shows a half-written mesh
                 var mesh = new Mesh { name = "SkiTrailRibbon " + SkiLog.Ent(e) };
                 mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 mesh.SetVertices(p.Pos, 0, n);
                 mesh.SetNormals(p.Nrm, 0, n);
-                mesh.SetTangents(p.Tan, 0, n);   // r21: from MeshFrameJob
+                mesh.SetTangents(p.Tan, 0, n);   // from MeshFrameJob
                 mesh.SetUVs(0, p.Uv, 0, n);
                 mesh.subMeshCount = TrailRibbonRules.Surfaces;
                 int triCount = 0;
@@ -774,7 +736,7 @@ namespace SkiResortMod.Systems
                     mesh.SetTriangles(p.Tris[s], s, false);
                     triCount += p.Tris[s].Length / 3;
                 }
-                mesh.bounds = BoundsOf(p.Bounds);   // r21: from MeshFrameJob (SetTriangles above computes none)
+                mesh.bounds = BoundsOf(p.Bounds);   // from MeshFrameJob (SetTriangles above computes none)
                 m_PendingMesh = new PendingMesh
                 {
                     Trail = e, R = r, Mesh = mesh, Plan = plan, Triangles = triCount, KeepCount = p.KeepCount, Relief = p.Relief,
@@ -789,8 +751,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Stage 4 (T339): the uploaded mesh swapped onto the ribbon, the old one destroyed. r21: bounds and tangents come with
-        /// the upload (MeshFrameJob), so this stage no longer grows with the triangle count; a slide's relief stages follow it.</summary>
+        /// <summary>Stage 4: the uploaded mesh swapped onto the ribbon, the old one destroyed. Bounds and tangents come with
+        /// the upload (MeshFrameJob), so this stage does not grow with the triangle count; a slide's relief stages follow it.</summary>
         private void AttachMesh()
         {
             PendingMesh pm = m_PendingMesh;
@@ -824,7 +786,7 @@ namespace SkiResortMod.Systems
                 UnityEngine.Object.Destroy(r.Mesh);
             r.Mesh = mesh;
             r.Triangles = pm.Triangles;
-            AfterAttach(e, r, pm.Relief);   // r21: the relief stages next, or the parts of a slide that ended go now
+            AfterAttach(e, r, pm.Relief);   // the relief stages next, or the parts of a slide that ended go now
             double ms = SkiFrameCost.Ms(t0);
             m_Built++;
             double stage = Math.Max(Math.Max(ms, pm.UploadMs), Math.Max(pm.PrepMs, pm.ScheduleMs));
@@ -877,7 +839,7 @@ namespace SkiResortMod.Systems
                     m_SeenTrails = -1;
                 }
             }
-            DropRelief(true);   // r21
+            DropRelief(true);
             if (m_Pending == null)
                 return;
             PendingBuild p = m_Pending;
@@ -916,7 +878,7 @@ namespace SkiResortMod.Systems
 
         private static readonly string[] s_TextureNames =
             { "corduroy albedo", "corduroy normal", "packed albedo", "packed normal", "icy albedo", "flat normal", "scour albedo", "scour normal",
-              "blocks albedo", "blocks normal", "blocks dirt albedo" };   // r21: the slide's bed (in place of T354e's debris pair) and its pile
+              "blocks albedo", "blocks normal", "blocks dirt albedo" };   // the slide's bed and its pile
         private const int BlockTextureFrom = 8;   // s_TextureNames from here: AvalancheLookRules.BlockTextureSize px
         private const int ReliefMaterials = 2;    // the pile's: blocks, blocks with the dirt accent
 
@@ -927,14 +889,14 @@ namespace SkiResortMod.Systems
             TrailRibbonRules.CorduroyAlbedo(TextureSize), TrailRibbonRules.CorduroyNormal(TextureSize),
             TrailRibbonRules.PackedAlbedo(TextureSize), TrailRibbonRules.PackedNormal(TextureSize),
             TrailRibbonRules.IcyAlbedo(TextureSize), TrailRibbonRules.FlatNormal(TextureSize),
-            AvalancheLookRules.ScourAlbedo(TextureSize), AvalancheLookRules.ScourNormal(TextureSize),   // r21 (T354e's debris pair is gone)
+            AvalancheLookRules.ScourAlbedo(TextureSize), AvalancheLookRules.ScourNormal(TextureSize),
             AvalancheLookRules.BlockAlbedo(AvalancheLookRules.BlockTextureSize, false), AvalancheLookRules.BlockNormal(AvalancheLookRules.BlockTextureSize),
             AvalancheLookRules.BlockAlbedo(AvalancheLookRules.BlockTextureSize, true),
         };
 
-        /// <summary>T339: one step of the material setup per call (one frame): the pixels start on a worker thread, then each texture,
+        /// <summary>One step of the material setup per call (one frame): the pixels start on a worker thread, then each texture,
         /// then each material. True when the materials are ready. The first build of a session waits for it (a few frames after the
-        /// load); test slot 1 measured 111 ms for the whole setup inside the first mesh stage.</summary>
+        /// load).</summary>
         private bool MaterialsReady()
         {
             if (m_Materials != null)
@@ -976,7 +938,7 @@ namespace SkiResortMod.Systems
                 m_MaterialsBuilding[s] = s < TrailRibbonRules.Surfaces
                     ? MaterialFor(s, m_Textures[2 * s], m_Textures[2 * s + 1], TrailRibbonRules.Smoothness((byte)s))
                     : MaterialFor(s, m_Textures[s == TrailRibbonRules.Surfaces ? BlockTextureFrom : BlockTextureFrom + 2], m_Textures[BlockTextureFrom + 1],
-                                  AvalancheLookRules.BlockSmoothness);   // r21: the pile's two
+                                  AvalancheLookRules.BlockSmoothness);   // the pile's two
                 step = "material " + s;
             }
             double ms = SkiFrameCost.Ms(t0);
@@ -995,7 +957,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>r24: the packed-snow material for the snow shed roof strips (SnowShedSystem), or null while the staged setup runs (one
+        /// <summary>The packed-snow material for the snow shed roof strips (SnowShedSystem), or null while the staged setup runs (one
         /// step per call, the same steps as a first ribbon build: a city with sheds and no trail still gets it). Shared: never destroy it.</summary>
         internal Material RoofSnowMaterial() => MaterialsReady() ? m_Materials[TrailRibbonRules.SurfacePacked] : null;
 
@@ -1074,7 +1036,7 @@ namespace SkiResortMod.Systems
                 UnityEngine.Object.Destroy(r.Go);
             if (r.Mesh != null)
                 UnityEngine.Object.Destroy(r.Mesh);
-            DestroyParts(r);   // r21
+            DestroyParts(r);
             r.Go = null;
             r.Mesh = null;
         }
@@ -1093,11 +1055,11 @@ namespace SkiResortMod.Systems
                 m_PendingMesh.Relief?.Dispose();
                 m_PendingMesh = null;
             }
-            DropRelief(false);   // r21
+            DropRelief(false);
             foreach (Ribbon r in m_Ribbons.Values)
                 Destroy(r);
             m_Ribbons.Clear();
-            m_SlideRibbons.Clear();   // r21
+            m_SlideRibbons.Clear();
             m_Queue.Clear();
             m_Queued.Clear();
         }

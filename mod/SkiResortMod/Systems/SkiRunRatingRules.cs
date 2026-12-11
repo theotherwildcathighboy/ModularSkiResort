@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
         /// settings cap it at 25 %). GradeBatch GR-18 pins the two equal.</summary>
         public const float CatTrackMaxGrade = 0.25f;
 
-        /// <summary>The band a RATED cat track shows: always Green (2026-10-25). Every cat track is built by the cat track tool (the hub
+        /// <summary>The band a RATED cat track shows: always Green. Every cat track is built by the cat track tool (the hub
         /// tile has no area-tool fallback). The tool grades the whole length under CatTrackMaxGrade, so the 25 % rule holds by
         /// construction. The rater is not the judge: on a ribbon it reads the surface's steepest slope, not the grade along the track.
         /// A hairpin graded to 25 % reads up to 29 %, and a crossing rides the crossed run's own fall line (GradeBatch GR-20).

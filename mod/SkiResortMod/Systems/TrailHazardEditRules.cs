@@ -1,4 +1,4 @@
-// The trail hazard state across trail edits (1.1 T354b, fix-check L2, critique M3). Pure (SkiTrailHazard, AvalancheRules, TrailRules),
+// The trail hazard state across trail edits. Pure (SkiTrailHazard, AvalancheRules, TrailRules),
 // linked into tests/SaveBatch (SL-HZ6). TrailSystem's edits call it; the ECS side only reads and writes the component.
 //   Split / cut   each piece keeps the state as read; the debris span (cm along the old spine) is shifted by where the piece starts and
 //                 clipped to its length (SkiTrailHazard.ForPiece). A piece the debris does not reach has none.
@@ -8,7 +8,7 @@
 //                 the closure and never moves debris onto ground the slide did not reach).
 //   Undo          the edited entity gets its snapshot's debris back exactly (set or cleared), unless a slide hit the trail after the
 //                 snapshot (that newer debris stays). Every other hazard field stays live: a closure or a slide decision made after the
-//                 edit is never undone. A slide after the snapshot on the kept trail or on a piece (fix check N2): the restored trail
+//                 edit is never undone. A slide after the snapshot on the kept trail or on a piece : the restored trail
 //                 gets the snapshot's debris united with every part's debris moved into its spine (UndoneWhole); a join's re-created lower
 //                 trail gets the joined trail's debris that falls on it (UndonePiece). A slide is never undone, on any piece.
 
@@ -73,7 +73,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Where the point of <paramref name="spine"/> nearest to <paramref name="p"/> (plan) lies along it, in cm (0 for a bad
-        /// spine). An undo finds a piece's place in the restored trail this way (fix check N2).</summary>
+        /// spine). An undo finds a piece's place in the restored trail this way.</summary>
         public static int OffsetOfCm(TrailShape spine, float2 p)
         {
             if (spine == null || spine.Count < 2)
@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
             return (int)math.round(at * 100f);
         }
 
-        /// <summary>Undo of a split, a cut, a join or a reshape after a slide hit one of its trails (fix check N2): the restored trail gets
+        /// <summary>Undo of a split, a cut, a join or a reshape after a slide hit one of its trails: the restored trail gets
         /// the snapshot's debris (if it still lies) united with every part's lying debris, each moved from its own spine into the restored
         /// one (<paramref name="partOffsetCm"/>: where the part starts in it) and clipped to <paramref name="snapLengthCm"/>. The parts are
         /// the kept trail as it is now and the pieces the step created. Other fields from <paramref name="now"/> (live). A union of two
@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
             return r;
         }
 
-        /// <summary>Undo of a join after a slide hit the joined trail (fix check N2): the re-created lower trail gets its snapshot's
+        /// <summary>Undo of a join after a slide hit the joined trail: the re-created lower trail gets its snapshot's
         /// state plus the joined trail's lying debris that falls on it (<paramref name="pieceOffsetCm"/>: where it starts in the joined
         /// spine).</summary>
         public static SkiTrailHazard UndonePiece(SkiTrailHazard pieceSnap, SkiTrailHazard whole, int pieceOffsetCm, int pieceLengthCm, uint frame) =>

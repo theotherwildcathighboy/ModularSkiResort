@@ -1,10 +1,10 @@
-// The bowls (1.1, PLAN-1.1 T4), the partial of TrailSystem that applies bowl requests at PostTool (same phase and rules as create and
-// delete: TrailSystem.cs header). A bowl is a trail of kind TrailBowl that owns its coverage mask as one SkiCoverageRow buffer (row 20;
-// PLAN-1.1-CRITIQUE finding 7: the coverage tiles go on the trail entity). Mask rules: CoverageRules (pure, tests/TrailBatch TB-B*, SaveBatch
+// The bowls (1.1), the partial of TrailSystem that applies bowl requests at PostTool (same phase and rules as create and
+// delete: TrailSystem.cs header). A bowl is a trail of kind TrailBowl that owns its coverage mask as one SkiCoverageRow buffer.
+// The coverage tiles go on the trail entity. Mask rules: CoverageRules (pure, tests/TrailBatch TB-B*, SaveBatch
 // SL-CR). Everything else is the trail's: SkiRunBinding (the sign), SkiRunName, SkiRulesStamp, m_Paid, undo, the Deleted tag.
 //   * The mask is the truth. The SkiTrailPoint buffer holds the generated main fall line (CoverageRules.FallLines: the highest point to the
 //     lowest, through the mask), rewritten on every mask edit, so the spine readers (the sign link, the profile, the name, the census, the
-//     S1a spine seam for skiers) work on a bowl unchanged. The other fall lines (more entries over the top band) are rebuilt, never saved.
+//     spine seam for skiers) work on a bowl unchanged. The other fall lines (more entries over the top band) are rebuilt, never saved.
 //   * Create: the mask is clipped by every other bowl (two bowls never share a cell), judged (CoverageRules.Refusal: too small, too large,
 //     in pieces), its main fall line built (none: REFUSE_BOWL_FLAT), the fee by the mask's area (TrailRules.Fee with TrailBowl, the natural
 //     piste row), PlayerMoney, then the entity as TrailSystem.Create does it, with the buffer. One undo step.
@@ -351,7 +351,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The terrain height at a plan point (null without height data).</summary>
-        internal Func<float2, float> HeightFunc()   // T355c: ParkFeatureSystem and the park mode read it too
+        internal Func<float2, float> HeightFunc()   // ParkFeatureSystem and the park mode read it too
         {
             TerrainHeightData hd = m_Terrain.GetHeightData(true);
             if (!hd.isCreated)

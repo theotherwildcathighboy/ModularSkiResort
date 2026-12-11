@@ -1,21 +1,21 @@
-// The Resort Planner tool (code name Quick runs, experimental, DECISIONS 404). Its entry points are the hub's Resort Planner button and
+// The Resort Planner tool (code name Quick runs, experimental). Its entry points are the hub's Resort Planner button and
 // Ctrl+Shift+Q. Click the corners of a region. With the region empty, click a lift station instead: the region becomes that lift's corridor
 // (QuickRunsToolSystem.Plan.cs).
 // Enter scans the region with the runs-first planner and its realizer (QuickRunsScanJob: RunsFirstPlanner, RunsFirstRealizer) on a worker
 // thread (Worker.cs). The tool previews the plan as an overlay in the piste map's colors: lift groups, proposed lifts, their pistes and
 // cat tracks. A click leaves a run, a group or a lift out (or puts it back). The knobs live in the hub. Runs-first reads Density (a new
 // plan, RunsFirstOptions.ForDensity) and Kinds (the realizer only). Lifts, Way home, Mix and Shuffle do nothing in runs-first: the tool
-// logs and ignores them (plan 7.4, DECISIONS 632).
-// Enter builds the enabled runs in one batch: since 1.1 (T7) as spine trails through TrailSystem (QuickRunsToolSystem.Trails.cs; the
+// logs and ignores them.
+// Enter builds the enabled runs in one batch as spine trails through TrailSystem (QuickRunsToolSystem.Trails.cs; the
 // wild trees inside them felled). The released area emission (emit, then Temp, then Apply, RunAreaEmit shared with the cat track tool; a
-// refused run dropped and the rest re-emitted once) stays behind the dev flag TrailOutput. The hub's Undo removes the batch with a refund of exactly what the binds charged (never right
-// click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
+// refused run dropped and the rest re-emitted once) stays behind the dev flag TrailOutput. The hub's Undo removes the batch with a
+// refund of exactly what the binds charged (never right click). The same tool fills the region with trees below a tree line (the glade compose path with a fill mask,
 // QuickRunsToolSystem.Trees.cs).
 // The skeleton is CatTrackGradeToolSystem's (a prefab-less ToolBaseSystem, point editing, emit then Temp then Apply, hotkey + tooltip
 // idioms).
 // Files: this (lifecycle, input, knobs), .Scan.cs (snapshot, obstacles, planner launch, warnings), .Worker.cs (the scan job on a worker
-// thread, cancel, collect, the plan cache, existing lifts, access points, the dev scan and dump), .Plan.cs (pod / lift toggles, picks, plan around a lift), .Build.cs (emit,
-// validate, apply, undo, refund), .Trees.cs (tree filler), .Draw.cs (overlay).
+// thread, cancel, collect, the plan cache, existing lifts, access points, the dev scan and dump), .Plan.cs (pod / lift toggles, picks,
+// plan around a lift), .Build.cs (emit, validate, apply, undo, refund), .Trees.cs (tree filler), .Draw.cs (overlay).
 // Logs (silence impossible): ARMED / NOT ARMED per load. One line per activation, scan, toggle, build step, undo, refusal. Developer probes
 // ([probe]) only with Measurement diagnostics on. An exception disables the tool until the next load.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         public bool IsArmed => m_Armed;
         public bool IsDisabled => m_Disabled;
 
-        /// <summary>The setting (Options, Runs: "Resort Planner"). It is read live, null-tolerant (the default, on since T193).</summary>
+        /// <summary>The setting (Options, Runs: "Resort Planner"). It is read live, null-tolerant (the default is on).</summary>
         public static bool OptionOn => Mod.Settings?.QuickRunsEnabled ?? SkiResortSettings.DefaultQuickRunsEnabled;
 
         /// <summary>Null when the tool can open. Otherwise the hub reason key (the button stays visible, grayed with this
@@ -110,7 +110,7 @@ namespace SkiResortMod.Systems
         private NameSystem m_NameSystem;
         private ToolOutputBarrier m_Barrier;
         private EntityQuery m_AreaQuery, m_DefinitionQuery, m_TempAreaQuery, m_TreePrefabQuery, m_RailQuery;
-        private EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData, the plan lines' width (VanillaOutline)
+        private EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData, the plan lines' width (VanillaOutline)
 
         private bool m_Armed, m_Disabled, m_ErrorLogged;
         private int m_Frame;
@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
             });
             m_TreePrefabQuery = GetEntityQuery(ComponentType.ReadOnly<TreeData>(), ComponentType.ReadOnly<PrefabData>());
             m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Prefabs.AreaOutlineSettingsData>());
-            // r36: rail the planner keeps clear of (AutoObstacleKind.Rail): train, tram and subway track edges, not a tram road (Road),
+            // Rail the planner keeps clear of (AutoObstacleKind.Rail): train, tram and subway track edges, not a tram road (Road),
             // the same shape as SkiHazardSystem.Tracks' track query
             m_RailQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -178,7 +178,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = false;
             m_Disabled = m_ErrorLogged = false;
-            // Entity handles never survive a load (DECISIONS 404: undo is per tool session. The lists are cleared here and on close)
+            // Entity handles never survive a load (undo is per tool session. The lists are cleared here and on close)
             ClearBatch("load");
             ClearTreeBatch("load");
             ResetAll("load");
@@ -210,10 +210,10 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"QuickRuns [tool]: running — knobs {KnobsText(m_Knobs)}{kept}");
         }
 
-        // T168: the lift build queue takes the tool (the station placer), which closes this tool. A run of the queue started from here keeps
+        // The lift build queue takes the tool (the station placer), which closes this tool. A run of the queue started from here keeps
         // the region's corners for that close, and the next open (the queue's return, or the player's) gets them back: the player goes on with
-        // Trees or Build lifts on the same region. The Undo of the run build still ends with the close (DECISIONS 418: per tool session).
-        // The Undo trees batch stays with the kept region (T151): the reopen drops the trees the lift corridor felled.
+        // Trees or Build lifts on the same region. The Undo of the run build still ends with the close (per tool session).
+        // The Undo trees batch stays with the kept region the reopen drops the trees the lift corridor felled.
         private bool m_KeepRegionOnClose;
         private float2[] m_KeptCorners;
 
@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
             {
                 Mod.Log.Info($"QuickRuns [region]: the kept region of {m_KeptCorners.Length} corner(s) and {m_TreeBatch.Count} undoable tree(s) " +
                              $"are dropped ({why}): the undo ends with the tool session");
-                ClearTreeBatch(null);   // T151: the batch was kept only for the reopen with this region
+                ClearTreeBatch(null);   // the batch was kept only for the reopen with this region
             }
             m_KeptCorners = null;
         }
@@ -246,7 +246,7 @@ namespace SkiResortMod.Systems
                 m_Edit.Add(p);
             m_RegionClosed = true;
             UpdateReadout();
-            int felled = PruneKeptTreeBatch();   // T151: the lift corridor may have felled some planted trees
+            int felled = PruneKeptTreeBatch();   // the lift corridor may have felled some planted trees
             Bump();
             return $"; the region of {corners.Length} corner(s) kept over the lift build is back ({ReadoutText()}), {m_TreeBatch.Count} tree(s) " +
                    $"still undoable ({felled} gone since the close)";
@@ -283,7 +283,7 @@ namespace SkiResortMod.Systems
                 bool keep = m_KeepRegionOnClose && m_Edit.Count >= 3 && LiftBuild() != null && LiftBuild().QueueRunning;
                 m_KeepRegionOnClose = false;
                 ClearBatch(null);
-                // T151: the planner's close for its own lift build keeps the Undo trees batch with the region (the reopen goes on with both)
+                // The planner's close for its own lift build keeps the Undo trees batch with the region (the reopen goes on with both)
                 if (QuickRunsRules.KeepTreeBatchOnClose(keep))
                     KeepTreeBatchOverClose();
                 else
@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
                 DrainHub(false);   // Stop acts. Any other hub action is refused as busy
                 m_EnterRequested = false;
                 if (m_Phase == ToolPhase.Emitted && m_TrailBuild)
-                    UpdateTrailsEmitted();   // 1.1 T7 (Trails.cs)
+                    UpdateTrailsEmitted();   // (Trails.cs)
                 else if (m_Phase == ToolPhase.Emitted)
                     UpdateEmitted();
                 else if (m_Phase == ToolPhase.Retry && m_TrailBuild)
@@ -490,8 +490,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Right click: cancel a drag, stop a scan, leave the preview, undo a corner edit, clear the corners, or, with nothing
-        /// left, close. It never undoes built runs or planted trees: only the hub's Undo / Undo trees buttons do (field test 2026-10-25:
-        /// right click after a build undid the batch 1-2 s later, twice, and the owner thought nothing was built. DECISIONS 418).</summary>
+        /// left, close. It never undoes built runs or planted trees: only the hub's Undo / Undo trees buttons do (a right click
+        /// that undid the batch a moment after a build looked like nothing was built).</summary>
         private void StepBack()
         {
             if (Dragging)
@@ -631,7 +631,7 @@ namespace SkiResortMod.Systems
             if (corners != null && hd.isCreated)
             {
                 TerrainHeightData terrain = hd;   // a copy: a lambda cannot capture the struct by reference
-                // r41: the ground range over the whole outline (corners, edges and inside), not the corners only
+                // The ground range over the whole outline (corners, edges and inside), not the corners only
                 QuickRunsRules.GroundRange(corners, p => RunAreaEmit.Ground(ref terrain, p).y, out lo, out hi);
                 m_SiteGrade = QuickRunsRules.EstimateMeanGrade(corners, p => RunAreaEmit.Ground(ref terrain, p).y);
             }
@@ -659,7 +659,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One hub action (SkiResortHubUISystem quickRunsSet(key, value), main thread, in the HUB's update): only queued here.
         /// The tool acts on it in its own OnUpdate (DrainHub), the path Enter takes: a command buffer from the hub's update throws
-        /// "Trying to create EntityCommandBuffer when it's not allowed!" (field test 2026-10-25, DECISIONS 418).</summary>
+        /// "Trying to create EntityCommandBuffer when it's not allowed!".</summary>
         internal string HubSet(string key, int value)
         {
             if (!IsActive)
@@ -705,7 +705,7 @@ namespace SkiResortMod.Systems
                 case "lifts":
                 case "home":
                 case "shuffle":
-                    // Runs-first has no mix presets, no lift cap, no way-home level and one deterministic layout (plan 7.4, DECISIONS 632)
+                    // Runs-first has no mix presets, no lift cap, no way-home level and one deterministic layout
                     Say($"QuickRuns [knobs]: {key} -> {value} ignored: the runs-first planner does not use it; {KnobsText(m_Knobs)}");
                     return key + " ignored (runs-first)";
                 case "density":
@@ -775,7 +775,7 @@ namespace SkiResortMod.Systems
         private int ResolveRunPrefabs()
         {
             m_RunPrefabs[(int)RunKind.Groomed] = m_Catalog.EntityOf(SkiCatalog.Names.RunGroomed);
-            // Run types R3 (DECISIONS 578): a planned snowmaking or night run is a groomed run with the kind's sliders (FinishApplied seeds
+            // A planned snowmaking or night run is a groomed run with the kind's sliders (FinishApplied seeds
             // them). The retired looks are never emitted.
             m_RunPrefabs[(int)RunKind.Snowmaking] = m_Catalog.EntityOf(SkiCatalog.Names.RunGroomed);
             m_RunPrefabs[(int)RunKind.Night] = m_Catalog.EntityOf(SkiCatalog.Names.RunGroomed);

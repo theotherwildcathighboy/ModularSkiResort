@@ -1,19 +1,18 @@
-// Serializable hazard state of one trail (1.1 T354a, T354-DESIGN section 2.5), on the trail entity beside SkiTrail. A NEW type with a new
-// SaveLayouts row (the row after SkiAbility). Only what cannot be recomputed from the date is saved: the danger, the coverage and the morning
+// Serializable hazard state of one trail, on the trail entity beside SkiTrail. Its own type with its own SaveLayouts row. Only what cannot be recomputed from the date
+// is saved: the danger, the coverage and the morning
 // decision's inputs are pure functions of the weather table, the trails and the buildings (AvalancheRules, PatrolCoverageRules).
 // Absent = no hazard state yet: SkiHazardSystem adds it at its first pass with m_ArmFrame = that frame (old saves and new trails start at
-// danger 0 and build from the next snowfall). A build without T354 skips the unknown type (ComponentSerializer.cs:51-73, the SkiTrackPack
+// danger 0 and build from the next snowfall). A build without this type skips the unknown type (ComponentSerializer.cs:51-73, the SkiTrackPack
 // precedent): trails load open.
-// Layout v1 (37 bytes): version (u8), m_Flags (i32, AvalancheRules.Flag*: bit 0 risk closed, bit 1 debris (T354b), bit 2 control today,
+// Layout v1 (37 bytes): version (u8), m_Flags (i32, AvalancheRules.Flag*: bit 0 risk closed, bit 1 debris, bit 2 control today,
 // bit 3 rise closure today; the rest reserved, 0), m_ArmFrame (i32, snow before it never counts), m_UntilFrame (i32, control / rise closure end, 0 = none),
 // m_DayKey (i32, the day of the last morning decision, SkiDayRules.DayKey; int.MinValue = none), m_DebrisFromCm and m_DebrisToCm (i32, the
-// debris span along the spine, T354b), m_DebrisUntilFrame (i32, T354b), m_Spare and m_Spare2 (i32, reserved, 0;
-// the second added before release for T354b's slide-roll marker, critique L1). Frame stamps as i32, as m_GroomFrame.
-// 1.1 T354b (no layout change, the spare rule): m_Flags bit 1 FlagDebris with m_DebrisFromCm..m_DebrisToCm (the debris span along the spine)
-// and m_DebrisUntilFrame (WithDebris / WithoutDebris); m_Flags bit 4 FlagSlideRolled with m_Spare = the day key of the last slide decision
+// debris span along the spine), m_DebrisUntilFrame (i32), m_Spare and m_Spare2 (i32, reserved, 0). Frame stamps as i32, as m_GroomFrame.
+// Debris and slide state (spare rule, no layout change): m_Flags bit 1 FlagDebris with m_DebrisFromCm..m_DebrisToCm (the debris
+// span along the spine) and m_DebrisUntilFrame (WithDebris / WithoutDebris); m_Flags bit 4 FlagSlideRolled with m_Spare = the day key of the last slide decision
 // (WithSlideDecision: one decision a day, a reload never rolls twice). m_Spare2 stays reserved. A trail piece made by a split or a cut,
-// and a trail an undo re-creates, carry the state (ForPiece, TrailSystem's snapshot: fix-check L2).
-// SPARE RULE (layout review P3): a later build gives other m_Flags bits or m_Spare a meaning WITHOUT a version bump. So every writer changes
+// and a trail an undo re-creates, carry the state (ForPiece, TrailSystem's snapshot).
+// SPARE RULE: a later build gives other m_Flags bits or m_Spare a meaning WITHOUT a version bump. So every writer changes
 // only its own fields (WithState below, read-modify-write) and keeps the rest as read; never `new SkiTrailHazard(...)` over an existing value.
 // Gate: SaveBatch SL-HZ. This layout never changes; a new field is a new type. Never rename the type or move its namespace without
 // [FormerlySerializedAs].
@@ -62,7 +61,7 @@ namespace SkiResortMod.Systems
             return v;
         }
 
-        // ------------------------------------------------------------------------------------------------ 1.1 T354b
+        // ------------------------------------------------------------------------------------------------ slide decision and debris
 
         /// <summary>The slide decision of <paramref name="dayKey"/> is made (FlagSlideRolled with m_Spare = that day).</summary>
         public bool SlideDecidedOn(int dayKey) => (m_Flags & AvalancheRules.FlagSlideRolled) != 0 && m_Spare == dayKey;
@@ -96,7 +95,7 @@ namespace SkiResortMod.Systems
             return v;
         }
 
-        /// <summary>Fix-check L2: the state of a trail piece that starts <paramref name="offsetCm"/> along this trail's spine and is
+        /// <summary>The state of a trail piece that starts <paramref name="offsetCm"/> along this trail's spine and is
         /// <paramref name="lengthCm"/> long (a split's or a cut's lower piece: offset = where it starts; the upper piece: offset 0). Arm,
         /// closures, control times, the day's decisions and the spares carry as read, so a redraw never re-arms a trail at danger 0 or
         /// opens a risk closure. The debris span is shifted into the piece and clipped to it; a piece the debris does not reach has none.</summary>

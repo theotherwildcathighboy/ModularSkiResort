@@ -1,4 +1,4 @@
-// Pure rules of trail editing (1.1, PLAN-1.1 T2b): handles, snapping, junctions, split / join / section cut, the pinned band (W21).
+// Pure rules of trail editing: handles, snapping, junctions, split / join / section cut, the pinned band.
 // Trails are edited section by section, like lifts: a node handle or an edge handle changes only the two sections next to that node,
 // a split or a section cut leaves the rest of the trail as it was. Never "delete and redraw".
 //   * Control nodes (TrailRules.PointControl; both ends always count as one) are the handles. Moving one regenerates only the points of the
@@ -6,17 +6,17 @@
 //     at the neighbor node, 1 at the moved one), then the section is resampled about every TrailRules.PointStepM. Points outside the two
 //     sections stay byte for byte. The save contract stays "the spine is the polyline through the saved points" (TrailRules header):
 //     this displacement is one way to regenerate them and may improve later without a layout change.
-//   * The one-sided edge handle (W16, one width per point): dragging one wall by d changes the width by d and moves the point by d / 2
+//   * The one-sided edge handle (one width per point): dragging one wall by d changes the width by d and moves the point by d / 2
 //     toward that wall, so the other wall holds (the same ramp spreads both over the two sections). At a snapped end the point holds
 //     and only the width changes (by d), so the snap holds.
 //   * Snapping: a stroke's start snaps to a lift top station, its end to a lift bottom station; either end also snaps to another trail:
 //     onto its spine (a branch, a junction), or onto its start or end point (a chain). Snaps are positions only: junctions and snaps are
-//     rebuilt from the end points (HoldM), never saved (LAYOUT-REVIEW 3.3).
+//     rebuilt from the end points (HoldM), never saved.
 //   * Junctions: where a trail end lies on another trail (Split = a branch leaves it, Merge = a branch joins it, Chain = an end meets the
 //     other's start; Shared = two starts or two ends at one point). Rebuilt from the shapes whenever a trail changes.
 //   * Split at a node, join two chained trails, cut one section out (between two nodes): m_Paid moves with the plan area (SplitPaid), so
 //     the money of the pieces always adds up to what the trail paid; a cut refunds the cut section's share.
-//   * The pinned band (W21, T5): a converted trail keeps the old run's band (SkiTrail.m_Rating, TrailRules.FlagBandPinned) until the player
+//   * The pinned band a converted trail keeps the old run's band (SkiTrail.m_Rating, TrailRules.FlagBandPinned) until the player
 //     edits its geometry. Every geometry edit clears the bit (ClearPin); a feature or kind edit keeps it.
 // Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts: tests/TrailBatch TB-18..TB-24, tests/SaveBatch SL-TR6).
 
@@ -174,7 +174,7 @@ namespace SkiResortMod.Systems
         /// regenerated (file header). <paramref name="newK"/> = the node's index in the result. Null when k is not a control node.</summary>
         public static TrailShape MoveNode(TrailShape s, int k, float2 to, out int newK) => Regenerate(s, k, to, 0f, false, out newK);
 
-        /// <summary>The one-sided edge handle (W16). <paramref name="left"/> = the left wall (skiing direction). <paramref name="dragM"/> =
+        /// <summary>The one-sided edge handle. <paramref name="left"/> = the left wall (skiing direction). <paramref name="dragM"/> =
         /// how far that wall moves outward (negative: inward). The width changes by the drag (clamped to the tool's range) and the point
         /// moves half of it toward the dragged wall, so the other wall holds; with <paramref name="held"/> (a snapped end) the point stays and
         /// only the width changes. <paramref name="appliedM"/> = the width change after the clamp. The node gets PointWidthByHand.</summary>
@@ -570,10 +570,10 @@ namespace SkiResortMod.Systems
             return pts.Count;
         }
 
-        // ---- the pinned band (W21)
+        // ---- the pinned band
 
         /// <summary>m_Flags after a geometry edit (stroke, handle, width, split, join, cut): the pinned band bit cleared, every other bit as
-        /// read (spare rule P3).</summary>
+        /// read (spare rule).</summary>
         public static int ClearPin(int flags) => flags & ~TrailRules.FlagBandPinned;
 
         /// <summary>A geometry edit's pin clear on the whole value: with the bit set, m_Rating held the pinned band, so it goes to 0 with the

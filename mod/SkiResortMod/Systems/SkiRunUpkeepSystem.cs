@@ -1,6 +1,6 @@
 // SkiRunUpkeepSystem - run operating costs: snowmaking runs cost the most (guns + water + power), groomed runs a third of that (cat
 // fuel), natural terrain is free. So season length versus money is a real decision.
-// Billing, per run and by feature (R3, DECISIONS 578, SkiRunUpkeepRates.PisteUpkeep via SkiSnowInjectionSystem.PisteUpkeep, the one rule the
+// Billing, per run and by feature (SkiRunUpkeepRates.PisteUpkeep via SkiSnowInjectionSystem.PisteUpkeep, the one rule the
 // hub's rows read):
 //   * Grooming and lights bill a groomed run's cold texels (the injection's active mask, plus a gun run's texels held off
 //     while its guns stopped at depth).
@@ -8,8 +8,8 @@
 //   * Each run is capped at its plan area (BilledHa).
 //   * First claim across runs, so overlapping runs do not double-bill.
 // A cat track is in no mask, so its plan area stands in (SkiRunUpkeepRates.TrackUpkeep): grooming while its guns can run and its gun value is
-// above Off (SkiRunPropSystem.CatTrackGunsOn, DECISIONS 563), snowmaking on the share of it the guns make snow on now (RunSnowRules.TrackMadeSnow.MakingShare,
-// T222: as a piste bills the texels its guns raise), lights on a lit track in its season whatever its gun switch (DECISIONS 579). No other prop slider counts.
+// above Off (SkiRunPropSystem.CatTrackGunsOn), snowmaking on the share of it the guns make snow on now (RunSnowRules.TrackMadeSnow.MakingShare,
+// as a piste bills the texels its guns raise), lights on a lit track in its season whatever its gun switch. No other prop slider counts.
 // Money goes to Game.City.PlayerMoney (no budget-panel line item without Harmony). Every debit is also booked per ski area into SkiResortLedger.
 // Charges accrue per elapsed frame between passes (wrap-safe uint math, fractional carry). The meter stops while paused.
 // Scheduling: GameSimulation, Game action mode only, anchored after SkiSnowInjectionSystem so its same-frame top-up publishes first.
@@ -330,7 +330,7 @@ namespace SkiResortMod.Systems
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
                 if (IsFrozen(row.Entity))
-                    continue;   // T5: an old run that waits for the conversion choice bills nothing
+                    continue;   // an old run that waits for the conversion choice bills nothing
                 if (!row.Features.Groomed)   // natural and unknown (a cat track is groomed)
                     continue;
                 double w;
@@ -390,7 +390,7 @@ namespace SkiResortMod.Systems
         /// track's gun switch. The one track rule the charge, its per-area booking and the hub's rows read. Main thread.</summary>
         internal static RunUpkeep TrackUpkeepOf(SkiSnowInjectionSystem injection, SkiRunPropSystem props, in SkiRunCatalogSystem.RunRow row)
         {
-            if (injection.TryTrailUpkeep(row.Entity, out RunUpkeep trail))   // T3: a cat-track trail bills its segments (TrailSnowRules.Upkeep)
+            if (injection.TryTrailUpkeep(row.Entity, out RunUpkeep trail))   // a cat-track trail bills its segments (TrailSnowRules.Upkeep)
                 return trail;
             bool gunsCanRun = injection.CatTrackGunsCanRun(row.Entity, row.NodeBottomM, row.NodeTopM);
             return SkiRunUpkeepRates.TrackUpkeep(row.Features, row.AreaM2, gunsCanRun, props.CatTrackGunsOn(row.Entity),
@@ -413,7 +413,7 @@ namespace SkiResortMod.Systems
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
                 if (IsFrozen(row.Entity))
-                    continue;   // T5: an old run that waits for the conversion choice bills nothing
+                    continue;   // an old run that waits for the conversion choice bills nothing
                 if (row.Kind != (int)RunKind.CatTrack)
                     continue;
                 RunUpkeep u = TrackUpkeepOf(row);
@@ -436,7 +436,7 @@ namespace SkiResortMod.Systems
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
                 if (IsFrozen(row.Entity))
-                    continue;   // T5: an old run that waits for the conversion choice bills nothing
+                    continue;   // an old run that waits for the conversion choice bills nothing
                 if (!row.Features.IsPiste || !row.Features.Groomed)
                     continue;
                 RunUpkeep u = m_SnowInjectionSystem.PisteUpkeep(row.Entity, row.Features, row.AreaM2);

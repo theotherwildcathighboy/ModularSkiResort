@@ -1,22 +1,22 @@
 // Quick runs tool: the overlay. It draws the region (white, amber near the area cap, red over it) with its corners. It draws the candidates
 // in the piste map's band colors (SkiPisteMapSystem's palette and PisteMapRules' ring pieces, so a preview looks like the runs it builds):
 // natural runs dashed, left-out runs thin gray, refused runs red. It draws a ring on each top cluster (hover: "beginner lift" /
-// "mid-station" / "one lift here serves N runs"). It draws the tree line's contour while trees are on, clipped to the region (T165). Segments are cached when the preview
-// changes.
-// Resort mode (A4) adds the plan from m_Published.Resort, never the live planner. It draws a dashed chord per proposed lift (colored by its
-// Home verdict, white until A6 fills it), 6 m tower discs and hatched station lots. It draws white station rings for pinned lifts (the game
+// "mid-station" / "one lift here serves N runs"). It draws the tree line's contour while trees are on, clipped to the region. Segments are
+// cached when the preview changes.
+// Resort mode adds the plan from m_Published.Resort, never the live planner. It draws a dashed chord per proposed lift (colored by its
+// Home verdict, white while Home is None), 6 m tower discs and hatched station lots. It draws white station rings for pinned lifts (the game
 // draws the lift itself). It draws hatched pads under the lifts' stations plus the three largest unused (benches with a dashed edge). It
-// draws a ring per pod in its class color in place of the v1 cluster rings. Everything shares the MaxPieces budget. Black / Double Black
+// draws a ring per pod in its class color instead of the cluster rings. Everything shares the MaxPieces budget. Black / Double Black
 // marks carry the piste map's white edge (a black line on dark ground is invisible). The marks are cached per published plan (rebuilt on a
 // new plan reference only). A pod or lift switched off dims its marks at draw time from the off sets, so a toggle rebuilds the run pieces
 // only.
-// Runs-first plans (round R2-b): a plan has up to about 170 areas, 60 to 100 of them cat tracks. A cat track draws as its center line in
+// Runs-first plans: a plan has up to about 170 areas, 60 to 100 of them cat tracks. A cat track draws as its center line in
 // CatTrackColor (a ring of 10 m is two lines, and the pistes around it are rings too), so the two read apart. A graded piste draws as a
-// piste (round 2 paints it). Rings and lines are thinned to DrawSimplifyM before they are cut into pieces (a realized ring keeps a vertex
+// piste. Rings and lines are thinned to DrawSimplifyM before they are cut into pieces (a realized ring keeps a vertex
 // each meter or so for the game, and the overlay needs none of that). The piece budget is MaxPieces. An area that does not fit in the
 // budget is skipped whole and counted, and one WARN line per published plan says how many (a silent cut would show a half plan).
-// r50 (game 1.7): the plan lines (run and cat track pieces, lift chords, the marks' edges) take the piste map's line scale (VanillaOutline:
-// vanilla's 1.7 district border width at the camera zoom), so a preview reads like the map it builds. The region, its corners, the tree line
+// The plan lines (run and cat track pieces, lift chords, the marks' edges) take the piste map's line scale (VanillaOutline:
+// vanilla's district border width at the camera zoom), so a preview reads like the map it builds. The region, its corners, the tree line
 // and the disc sizes keep the marker scale (PisteMapRules.WidthScale).
 // Engine notes: EngineNotes/QuickRunsToolSystem.md (Overlay)
 
@@ -47,10 +47,10 @@ namespace SkiResortMod.Systems
         private static readonly UnityEngine.Color HoverColor = new UnityEngine.Color(1f, 1f, 1f, 0.95f);
         private static readonly UnityEngine.Color OffColor = new UnityEngine.Color(0.6f, 0.62f, 0.66f, 0.6f);
         private static readonly UnityEngine.Color RefusedColor = new UnityEngine.Color(0.95f, 0.15f, 0.15f, 0.95f);
-        private static readonly UnityEngine.Color CatTrackColor = SkiPisteMapSystem.CatTrackLine;   // not a band color, not the lift colors: the map's (T165)
+        private static readonly UnityEngine.Color CatTrackColor = SkiPisteMapSystem.CatTrackLine;   // not a band color, not the lift colors: the map's
         private static readonly UnityEngine.Color ClusterColor = new UnityEngine.Color(1f, 1f, 1f, 0.7f);
         private static readonly UnityEngine.Color TreeLineColor = new UnityEngine.Color(0.35f, 0.85f, 0.45f, 0.9f);
-        private static readonly UnityEngine.Color LiftColor = new UnityEngine.Color(1f, 1f, 1f, 0.95f);   // Home None (until A6)
+        private static readonly UnityEngine.Color LiftColor = new UnityEngine.Color(1f, 1f, 1f, 0.95f);   // Home None
         private static readonly UnityEngine.Color DownloadColor = new UnityEngine.Color(0.62f, 0.38f, 0.95f, 0.95f);
         private static readonly UnityEngine.Color PinnedColor = new UnityEngine.Color(1f, 1f, 1f, 0.9f);
         private static readonly UnityEngine.Color PadColor = new UnityEngine.Color(1f, 1f, 1f, 0.3f);
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
             var ring = new float2(0f, 1f);
             float zoom = SkiPisteMapSystem.ReadZoom(m_Camera);
             float k = PisteMapRules.WidthScale(zoom);                            // markers: discs, dashes, the region
-            float lk = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);     // r50: plan lines, as the piste map
+            float lk = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);     // plan lines, as the piste map
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
 
             if (m_DrawDirty)
@@ -299,7 +299,7 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    int style = (int)PisteMapRules.StyleOf((int)run.Band, DisplayState.Scheme, run.RatingGrade * 100f);   // European class by the crux (T162 rev. 2)
+                    int style = (int)PisteMapRules.StyleOf((int)run.Band, DisplayState.Scheme, run.RatingGrade * 100f);   // European class by the crux
                     fill = SkiPisteMapSystem.PisteFill[style];
                     outline = SkiPisteMapSystem.PisteOutline[style];
                     outlineWidth = SkiPisteMapSystem.PisteOutlineWidth[style];

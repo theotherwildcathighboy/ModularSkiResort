@@ -1,4 +1,4 @@
-// RunsFirstPlanner graded tracks (round v3): how scorecard v3 reads an element, so the planner sees what the scorecard sees. The
+// RunsFirstPlanner graded tracks: how the scorecard reads an element, so the planner sees what the scorecard sees. The
 // scorecard rates a run by the ground under it (the 85th percentile of the raw 10 m terrain grade at its 10 m samples). The
 // game's classifier rates a painted run the same way. A traverse across a black face is black. A connector is a graded cat
 // track (the grading tool cuts a bench across the face). The scorecard rates it by its own grade along the path. Under the

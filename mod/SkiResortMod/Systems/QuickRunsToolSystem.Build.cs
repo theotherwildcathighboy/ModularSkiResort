@@ -1,8 +1,8 @@
-// Quick runs tool: the build. 1.1 (T7): with TrailOutput on (the default) BuildFromTool hands over to BuildTrails (Trails.cs) after its
-// checks; what follows describes the released area output, kept for the dev comparison. Enter refuses a stale plan (re-scan) and a batch the city cannot pay. Otherwise the enabled candidates are
-// built in chunks of BuildChunkRuns (smoothness over speed: no long single-frame hitch, "Building runs 4 / 11"). Order (plan 7.6): the cat
-// tracks first, then the pistes, then the lifts switched on (ResortLiftBuildSystem's queue, after the last chunk). Round 2 paints the cat
-// tracks as cat track areas (no grading yet). A runs-first plan has up to about 170 areas. The tool emits each chunk
+// Quick runs tool: the build. With TrailOutput on (the default) BuildFromTool hands over to BuildTrails (Trails.cs) after its
+// checks; what follows describes the area output, kept for the dev comparison. Enter refuses a stale plan (re-scan) and a batch the city
+// cannot pay. Otherwise the enabled candidates are built in chunks of BuildChunkRuns (smoothness over speed: no long single-frame hitch,
+// "Building runs 4 / 11"). Order: the cat tracks first, then the pistes, then the lifts switched on (ResortLiftBuildSystem's queue, after
+// the last chunk). Cat tracks are painted as cat track areas (no grading). A runs-first plan has up to about 170 areas. The tool emits each chunk
 // in one frame (RunAreaEmit.Emit, the cat track tool's definition). It validates and applies each chunk before the next. The game's Temp
 // areas are mapped back to candidates by geometry (QuickRunsRules.MatchRing: the engine recycles Temps, an entity never identifies a
 // candidate). Apply is all-or-nothing per emission (ToolBaseSystem.cs:533-540), so a refused run is dropped and the chunk's survivors
@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         private int m_ScanAfterUndoFrame = -1;     // the frame of the scan after an Undo, -1 = none
         private const int BindCheckFrames = 150;    // the bind line: ownership binds new runs within its sweep (64 frames) + margin
         /// <summary>Areas (pistes and cat tracks) per emission. Smoothness over speed: a validation and a binding wave per chunk, never the
-        /// whole batch in one frame. First field value (CRITIQUE F6: each chunk's Apply is a full sweep + ratings in one frame). A runs-first
+        /// whole batch in one frame. Each chunk's Apply is a full sweep + ratings in one frame. A runs-first
         /// plan of about 170 areas takes about 85 chunks. To measure (Measurement diagnostics, the bridge sheet): build a full plan and read
         /// the [probe] build chunk lines and the [probe] build summary line (frames and wall ms per chunk, the worst chunk). The value may
         /// rise while the worst chunk stays under one long frame (about 50 ms).</summary>
@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
             }
             if (TrailOutput)
             {
-                BuildTrails(why);   // 1.1 T7: spine trails (QuickRunsToolSystem.Trails.cs)
+                BuildTrails(why);   // spine trails (QuickRunsToolSystem.Trails.cs)
                 return;
             }
             m_TrailBuild = false;
@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
             return sb.Length > 0 ? sb.ToString() : "none";
         }
 
-        /// <summary>The planned kind's sliders on its new groomed run (run types R3): the placer's defaults for that kind (snowmaking:
+        /// <summary>The planned kind's sliders on its new groomed run: the placer's defaults for that kind (snowmaking:
         /// guns, night: guns and lights, groomed and natural: none), and the steps settled, so the run pays what the kind's fee always
         /// was.</summary>
         private void SeedFeatures(Entity run, RunKind kind)
@@ -467,7 +467,7 @@ namespace SkiResortMod.Systems
                 }
                 if (TrailBind(b, out Entity trailGate, out int trailPaid))
                 {
-                    // 1.1 T7: a trail paid its fee at create (m_Paid); its binding only links the sign
+                    // A trail paid its fee at create (m_Paid); its binding only links the sign
                     if (trailGate != Entity.Null)
                     {
                         bound++;
@@ -534,7 +534,7 @@ namespace SkiResortMod.Systems
             {
                 if (b.Prefab == Entity.Null)
                 {
-                    // 1.1 T7: a trail. TrailSystem refunds its m_Paid when the queued delete applies (no refund here)
+                    // A trail: TrailSystem refunds its m_Paid when the queued delete applies (no refund here)
                     if (UndoTrail(b, out int trailPaid))
                     {
                         trailRefund += trailPaid;
@@ -564,8 +564,8 @@ namespace SkiResortMod.Systems
             m_BindCheck.Clear();
             m_BindCheckFrame = -1;
             m_BatchFresh = false;
-            // The build dropped the plan (FinishBuild), so Build stayed gray after an Undo until the player scanned again (field pass
-            // 2026-11-10). The region is still there: scan it again on its own. The obstacles then match the scan before the build, so the
+            // The build dropped the plan (FinishBuild), so Build stayed gray after an Undo until the player scanned again.
+            // The region is still there: scan it again on its own. The obstacles then match the scan before the build, so the
             // scan job's plan cache gives that plan back (realize only). The scan replaces the lift sheet, as a hand scan does.
             bool rescan = ScanAfterUndoPossible(out string noScan);
             if (rescan)
@@ -664,7 +664,7 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- probes (Measurement diagnostics only)
 
-        /// <summary>The scan's proof lines (round 2's cross-runtime gate): the plan hash, the options and inputs prints, the planner's
+        /// <summary>The scan's proof lines (the cross-runtime gate): the plan hash, the options and inputs prints, the planner's
         /// per-pass ms, the realizer's ms by stage, the total, the blocked cells, what the realizer kept. Then the snapshot parity (the
         /// planner's sampler vs TerrainUtils.SampleHeight at 64 points of the region).</summary>
         private void ProbeScan(QuickRunsScanJob job, double ms)
@@ -685,7 +685,7 @@ namespace SkiResortMod.Systems
                     p == null ? 0 : p.BlockedCells + p.OpenCells, job.RealizeMs, rep.LatticeMs, rep.LiftMs, rep.PisteMs, rep.TrackMs, rep.GraphMs,
                     job.PrecheckMs, job.TotalMs, ms, rep.PisteKmKept + rep.GradedKmKept, rep.PisteKmPlanned + rep.GradedKmPlanned, rep.TrackKmKept,
                     rep.TrackKmPlanned, rep.UnservedAreas, rep.LiftsClear, rep.Lifts, rep.LayerBytes / 1048576.0));
-                // the cross-runtime prints (port round 2b-f): rf-replay on a dump of this scan names the first pass that differs from the host
+                // the cross-runtime prints: rf-replay on a dump of this scan names the first pass that differs from the host
                 Mod.Log.Info($"QuickRuns [probe] runs-first prints {job.Id}: plan {(p == null ? "none" : p.Hash.ToString("x16", CultureInfo.InvariantCulture))}; {job.PrintsText()}");
             }
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();

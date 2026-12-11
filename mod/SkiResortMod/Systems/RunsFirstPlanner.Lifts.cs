@@ -583,7 +583,7 @@ namespace SkiResortMod.Systems
             // this check returns true for:
             // - a twin (both ends within TwinM)
             // - a parallel (the middle 60 % within parallelM of the placed chord)
-            // - a crossing in plan away from a shared station (a gondola or tram may cross a chair: the owner's rule, pending an in-game check)
+            // - a crossing in plan away from a shared station (a gondola or tram may cross a chair)
             float2 a0 = g.World(b), a1 = g.World(t);
             foreach (Lift lf in lifts)
             {
@@ -761,8 +761,8 @@ namespace SkiResortMod.Systems
             // the real ground, as the rope sees it: raw heights at the stations and every 10 m along the chord
             float3 a = new float3(g.World(b).x, g.Hr[b], g.World(b).y), c = new float3(g.World(t).x, g.Hr[t], g.World(t).y);
             float len = math.distance(a, c), rise = c.y - a.y, run = math.distance(a.xz, c.xz);
-            // optional stacking cap (from the opus-med contest entry): no lift over RF_MAXRISE m of rise. Off by default. At 560 m it
-            // halved the served vertical on alpine terrain (Chamonix 97.9 -> 93.9) and cost ft5-r4 4 points. At 700 m ft5-r2 lost 6.6
+            // optional stacking cap: no lift over RF_MAXRISE m of rise. Off by default
+            // (a cap of 560 m halved the served vertical on alpine terrain)
             if (MaxRiseM > 0f && rise > MaxRiseM)
                 return null;
             for (float d = 10f; d < run - 10f; d += 10f)

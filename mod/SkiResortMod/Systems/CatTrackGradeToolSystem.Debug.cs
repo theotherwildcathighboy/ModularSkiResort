@@ -3,8 +3,7 @@
 // "Ski Grading" tab of the game's developer menu. The pattern is the same as SkiGladeToolSystem.Debug.cs. DebugSystem.RegisterDebug invokes
 // each [DebugTab] method of every [DebugContainer] type on the live system (DebugSystem.cs:996-1045), so this partial needs no registration
 // in Mod.cs. The tab name must be unique. AddPanel replaces a panel registered under the same name (:1085-1095).
-// Value getters read plain fields at 10 Hz. The one button opens the tool. The dev probe and its undo stack were removed in T194 (planners-12):
-// a built cat track is never un-graded, and the probe was their only user.
+// Value getters read plain fields at 10 Hz. The one button opens the tool.
 
 using System;
 using System.Collections.Generic;

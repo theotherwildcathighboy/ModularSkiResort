@@ -25,14 +25,13 @@ namespace SkiResortMod.Systems
     public sealed class GradeParams
     {
         public const float DefaultMaxGrade = 0.25f;
-        /// <summary>20 m = 2.5x the 8 m of the first build. The 8 m graded visibly but was too narrow in the field (2026-10-24). The flat
-        /// top is also the cat-track run's outline (GradeRibbon), so this is the run's width.</summary>
+        /// <summary>Flat top width (20 m). The flat top is also the cat-track run's outline (GradeRibbon), so this is the run's width.</summary>
         public const float DefaultTopWidthM = 20f;
         public const float MinTopWidthM = 8f, MaxTopWidthM = 32f;
         public const float DefaultCutRun = 1.5f;
         public const float DefaultFillRun = 2f;
 
-        /// <summary>The narrow full-cut profile (<see cref="NarrowFullCut"/>, DECISIONS 443, the tool's Ski way mode): a bench cut into a steep face. The
+        /// <summary>The narrow full-cut profile (<see cref="NarrowFullCut"/>, the tool's Ski way mode): a bench cut into a steep face. The
         /// default top width is 10 m (a caller may ask for NarrowMinTopWidthM..NarrowMaxTopWidthM). The cut bank is 1:1 and there is no
         /// fill.</summary>
         public const float NarrowTopWidthM = 10f;
@@ -49,7 +48,7 @@ namespace SkiResortMod.Systems
         /// tread then ends at the natural edge, and GradeRaster.UnfilledTopTexels says how much of the top is missing). The downhill side
         /// slope is the ground itself. Nothing is ever raised. A caller solves a full-cut bench against GradeProfile.LowEdgeGround (the
         /// lowest ground across the top). This keeps the whole top in cut: the bench sinks into the hill instead of being filled. Default
-        /// false: every other profile is exactly as before. Meaningful with FollowGround. A ConstantGrade ramp stays one straight line but
+        /// false: every other profile is unaffected. Meaningful with FollowGround. A ConstantGrade ramp stays one straight line but
         /// still raises nothing.</summary>
         public bool NoFill;
         public float SampleStepM = 2f;
@@ -62,7 +61,7 @@ namespace SkiResortMod.Systems
         /// before the outline. So a crossed run is met at its own ground. 15 m. A bench step of up to ~5 m (a 20 m top across a 45 %
         /// hillside) eases in at about 1:3.</summary>
         public float CrossBlendM = 15f;
-        /// <summary>Inside a crossed run (DECISIONS 420, 2026-10-26): no bench. The ground keeps its own cross slope. The tool applies only
+        /// <summary>Inside a crossed run: no bench. The ground keeps its own cross slope. The tool applies only
         /// the along-track correction (profile minus the ground under the centerline). The correction is clamped to InsideMaxM. It fades in
         /// from the run's outline over InsideFadeM, and it fades out sideways beyond the flat top over InsideSideFadeM. The tool lowers
         /// InsideMaxM along InsideAllowanceSteps until every crossed run keeps its rated band.</summary>
@@ -72,7 +71,7 @@ namespace SkiResortMod.Systems
         public static readonly float[] InsideAllowanceSteps = { 2f, 1f, 0.5f, 0f };
         public const int BlendTexels = 3;
 
-        /// <summary>The narrow full-cut profile (DECISIONS 443). The top width is <paramref name="topWidthM"/>
+        /// <summary>The narrow full-cut profile. The top width is <paramref name="topWidthM"/>
         /// (clamped to NarrowMinTopWidthM..NarrowMaxTopWidthM). The cut bank is 1:1, there is no fill, and the same max grade rule applies.
         /// Every other knob keeps its default.</summary>
         public static GradeParams NarrowFullCut(float maxGrade = DefaultMaxGrade, float topWidthM = NarrowTopWidthM) => new GradeParams
@@ -83,9 +82,9 @@ namespace SkiResortMod.Systems
             NoFill = true,
         };
 
-        /// <summary>The cat track tool's Ski way mode (T194): the narrow full-cut profile at NarrowTopWidthM, with the max grade and the
+        /// <summary>The cat track tool's Ski way mode: the narrow full-cut profile at NarrowTopWidthM, with the max grade and the
         /// profile mode of <paramref name="standard"/> (the settings). Width, cut slope and fill do not follow the settings: the Ski way is
-        /// the fixed narrow bench of DECISIONS 443. The caller solves it against GradeProfile.LowEdgeGround.</summary>
+        /// the fixed narrow bench. The caller solves it against GradeProfile.LowEdgeGround.</summary>
         public static GradeParams SkiWay(GradeParams standard)
         {
             GradeParams p = NarrowFullCut(standard.MaxGrade);
@@ -619,7 +618,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Per keep outline: does the path enter it (any sample inside)? Only those outlines fade the bench into the ground. A run
-        /// the track merely runs beside keeps its own ground but never tilts the flat top (review fix, 2026-10-25). Null for no
+        /// the track merely runs beside keeps its own ground but never tilts the flat top. Null for no
         /// keep.</summary>
         public static bool[] EnteredOutlines(GradePath path, IList<float2[]> keep)
         {
@@ -762,7 +761,7 @@ namespace SkiResortMod.Systems
             return math.lerp(math.lerp(a[Index(i, j)], a[Index(i1, j)], fx), math.lerp(a[Index(i, j1)], a[Index(i1, j1)], fx), fz);
         }
 
-        /// <summary>The safety net behind the pins (review fix, 2026-10-25). It returns the FIRST path sample whose step to the next is
+        /// <summary>The safety net behind the pins. It returns the FIRST path sample whose step to the next is
         /// steeper than <paramref name="maxGrade"/> + AlongTrackSlack. The step is measured on the FINAL surface (After, read at the path
         /// samples). Only steps where either end lies inside a kept outline or its fade band count. It returns -1 when there is none. The
         /// solver and the ground check know nothing of the fade, so this is the only test of the surface the crossing really builds (a
@@ -834,7 +833,7 @@ namespace SkiResortMod.Systems
         /// <summary>The rectangle a lot holds at its plane (local xz), from the prefab's BuildingTerraformData, as
         /// BuildingUtils.CalculateLotInfo builds it (BuildingUtils.cs:571-617): the cut window = m_Smooth grown to the flat zone (the .y of
         /// m_FlatX0 / Z0 / X1 / Z1), emptied by m_DontLower; the fill window = m_Smooth, emptied by m_DontRaise. The cut window holds the
-        /// fill window, so the result is the cut window when the lot cuts, else m_Smooth when it fills, else none (block A: both flags).
+        /// fill window, so the result is the cut window when the lot cuts, else m_Smooth when it fills, else none (both flags set).
         /// The engine's 8 m apron past the window is not in it: the guard never held the apron around a lot.</summary>
         public static bool LotWindow(float4 smooth, float flatX0, float flatZ0, float flatX1, float flatZ1, bool dontRaise, bool dontLower,
                                      out float2 min, out float2 max)
@@ -1155,7 +1154,7 @@ namespace SkiResortMod.Systems
 
         public static GradeMsg Of(string key, params (string, float)[] args) => new GradeMsg(key, args);
 
-        /// <summary>How an {ARG} is shown (T160 / T161): LENGTH and SHORT are meters (the game's length unit), MAX and LIMIT are
+        /// <summary>How an {ARG} is shown: LENGTH and SHORT are meters (the game's length unit), MAX and LIMIT are
         /// slopes already in degrees (DisplayUnits.Deg1), CUT and FILL are earthwork in m³ (m³ or yd³). Anything else is a whole number.</summary>
         public static GradeArgUnit UnitOf(string name)
         {
@@ -1320,9 +1319,9 @@ namespace SkiResortMod.Systems
         public static GradeStep StepOf(int points, bool applying) =>
             applying ? GradeStep.Applying : points == 0 ? GradeStep.Empty : points == 1 ? GradeStep.OnePoint : GradeStep.Path;
 
-        /// <summary>Right click or Esc (both reach the tool's Cancel action while it is live, and the field log of 2026-10-26b shows Esc
-        /// presses logged as right clicks). It does the first of these that applies: leave Delete mode, cancel a drag, undo the last point
-        /// edit, or close. It never touches a built cat track (field test 2026-10-26b, the Quick runs rule, DECISIONS 417).</summary>
+        /// <summary>Right click or Esc (both reach the tool's Cancel action while it is live; Esc presses are logged as right clicks). It does the first of
+        /// these that applies: leave Delete mode, cancel a drag, undo the last point edit, or close. It never touches a built cat track (the Quick runs
+        /// rule).</summary>
         public static GradeBack RightClick(GradeStep step, bool dragging, int undoDepth, bool deleteMode = false)
         {
             if (step == GradeStep.Applying)
@@ -1334,8 +1333,7 @@ namespace SkiResortMod.Systems
             return undoDepth > 0 ? GradeBack.UndoEdit : GradeBack.CloseTool;
         }
 
-        /// <summary>The step hint: a line naming what the next click does in this step. Null while a point is dragged (r27 tooltip sweep:
-        /// releasing a drag is standard).</summary>
+        /// <summary>The step hint: a line naming what the next click does in this step. Null while a point is dragged (releasing a drag is standard).</summary>
         public static string PromptKey(GradeStep step, bool dragging)
         {
             if (dragging)
@@ -1358,7 +1356,7 @@ namespace SkiResortMod.Systems
         {
             if (path == null || prof == null)
                 return GradeMsg.Empty;
-            float max = DisplayUnits.Deg1(prof.MaxGradeAbs), limit = DisplayUnits.Deg1(p.MaxGrade);   // degrees (T160)
+            float max = DisplayUnits.Deg1(prof.MaxGradeAbs), limit = DisplayUnits.Deg1(p.MaxGrade);   // degrees
             if (prof.ShortfallM > 0f)
                 return GradeMsg.Of("PLAN_STEEP", ("MAX", max), ("LIMIT", limit), ("SHORT", (float)Math.Ceiling(prof.ShortfallM)));
             if (raster == null)
@@ -1408,7 +1406,7 @@ namespace SkiResortMod.Systems
         Disarm, // off every cat track while one is armed
     }
 
-    /// <summary>The Delete mode rules (pure, field test 2026-10-26b): a two-click confirm on the hovered cat track. Right click / Esc only
+    /// <summary>The Delete mode rules: a two-click confirm on the hovered cat track. Right click / Esc only
     /// leave the mode (GradeBack.LeaveDeleteMode via RightClick) and never delete. Tracks are indexes into the picked ring list.</summary>
     public static class GradeDeleteInput
     {

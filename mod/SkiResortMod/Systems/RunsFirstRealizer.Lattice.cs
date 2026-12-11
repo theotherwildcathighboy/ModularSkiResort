@@ -1,7 +1,7 @@
-// Runs-first realizer: the lattice (spec section 3). One grid on the snapshot's texels over the region's box. Layers: the blocked bits
+// Runs-first realizer: the lattice. One grid on the snapshot's texels over the region's box. Layers: the blocked bits
 // (all types, pistes only, tracks only), the 20 m window grade (the v1 field kernel), and per type the distance to the nearest accepted
 // outline with that outline's index (a chamfer that carries the owner). Pure: System, System.Collections.Generic, Unity.Mathematics.
-// Spec: docs/research/quickruns-v2/port/REALIZER-SPEC.md section 3. Engine notes: EngineNotes/RunsFirstRealizer.md
+// Engine notes: EngineNotes/RunsFirstRealizer.md
 
 using System;
 using System.Collections.Generic;
@@ -157,7 +157,7 @@ namespace SkiResortMod.Systems
                 switch (ob.Kind)
                 {
                     case AutoObstacleKind.Unowned: bit = FBlockHard; clear = PlanGeometry.UnownedClearanceM; break;
-                    case AutoObstacleKind.Rail: bit = FBlockHard; clear = PlanGeometry.RailClearanceM; break;   // r36: no run or track across a train line
+                    case AutoObstacleKind.Rail: bit = FBlockHard; clear = PlanGeometry.RailClearanceM; break;   // no run or track across a train line
                     case AutoObstacleKind.CatTrack: bit = FBlockTrack; clear = 0f; break;
                     case AutoObstacleKind.ExistingRun: bit = FBlockPiste; clear = PlanGeometry.ClearanceOf(ob.Kind, m_Density); break;
                     default: bit = FBlockPiste; clear = PlanGeometry.SurfaceClearanceM; break;
@@ -333,7 +333,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One chamfer pass (3x3 mask, texel and texel x sqrt 2) over the window, the owner carried with the distance. Copied from
-        /// SkiRunAutoPlanner.Chamfer, the owner index added (spec section 9).</summary>
+        /// SkiRunAutoPlanner.Chamfer, the owner index added.</summary>
         private static void Chamfer(float[] d, int[] own, int nx, int i0, int i1, int j0, int j1, bool forward, float texel)
         {
             float a = texel, b = texel * Sqrt2;

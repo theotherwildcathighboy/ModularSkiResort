@@ -1,17 +1,17 @@
-// Serializable trail component (1.1, PLAN-1.1 T2a; LAYOUT-REVIEW 3.3, "New persisted types" row 17). It sits on a PREFAB-LESS trail entity
-// beside the SkiTrailPoint buffer (row 18) and the reused shipped SkiRunBinding, SkiRunName and SkiRulesStamp (same layouts). The entity has
+// Serializable trail component. It sits on a PREFAB-LESS trail entity beside the SkiTrailPoint buffer and the reused shipped SkiRunBinding,
+// SkiRunName and SkiRulesStamp (same layouts). The entity has
 // no PrefabRef, no Area and no geometry of the game's: every 1.0.x query over SkiRunBinding also needs Area, so an older build never sees a
-// trail as a run (LAYOUT-REVIEW 3.3; T1 LQ4). Mod-less, every block is skipped and the entity loads component-less, then is gone after one
-// mod-less save (T1 LQ1, an accepted engine limit, G-U).
+// trail as a run. Mod-less, every block is skipped and the entity loads component-less, then is gone after one
+// mod-less save (an accepted engine limit).
 // DELETE A TRAIL WITH THE Deleted TAG, NEVER DestroyEntity: the vanilla NameSystem drops a custom name only for an entity tagged Deleted
 // (NameSystem.cs:176-197, 1.7.0f1); CleanUpSystem destroys it at the end of the frame (PrepareCleanUpSystem.cs:21-51). Preflight TRAILDEL.
-// Layout v1 (31 bytes): m_Kind (u8, the TrailRules.Trail* kinds), m_Rating (u8, 0 = rated from the slope, 1-4 = the player's override, 1.2),
-// m_Flags (i32, TrailRules.Flag*), m_StepCm (i32, the arc length of one SkiTrailSnow element, a bowl's cell size; P6), m_Source (entity,
-// the old run area it was converted from, T5), m_Link (entity, the trail group of a kept converted network, T5; else Null), m_Paid (i32, everything this trail paid: the refund on
-// delete and the base of an edit's delta; TrailRules.EditCharge / Refund), m_Created (i32, the day key it was drawn or converted on,
-// SkiDayRules.DayKey), m_Spare (i32: bits 0-9 and 10-19 the prop spacing carried from an old run area, T339, PropGunM / PropLightM; bits
+// Layout v1 (31 bytes): m_Kind (u8, the TrailRules.Trail* kinds), m_Rating (u8, 0 = rated from the slope, 1-4 = the player's override),
+// m_Flags (i32, TrailRules.Flag*), m_StepCm (i32, the arc length of one SkiTrailSnow element, a bowl's cell size), m_Source (entity,
+// the old run area it was converted from), m_Link (entity, the trail group of a kept converted network; else Null), m_Paid (i32, everything
+// this trail paid: the refund on delete and the base of an edit's delta; TrailRules.EditCharge / Refund), m_Created (i32, the day key it was drawn or converted on,
+// SkiDayRules.DayKey), m_Spare (i32: bits 0-9 and 10-19 the prop spacing carried from an old run area, PropGunM / PropLightM; bits
 // 20-31 reserved, 0).
-// SPARE RULE (layout review P3): a later build gives m_Flags bits, m_Rating values, m_Link or m_Spare a meaning WITHOUT a version bump. So every
+// SPARE RULE: a later build gives m_Flags bits, m_Rating values, m_Link or m_Spare a meaning WITHOUT a version bump. So every
 // writer reads the whole value, changes only its own field or bits (the With* helpers below) and writes the rest back as read; never
 // `new SkiTrail(...)` over an existing value (SkiTrail.New is for a trail that has none). Gate: SaveBatch SL-TR.
 // This layout never changes; a new field is a new type. Never rename the type or move its namespace without [FormerlySerializedAs].
@@ -40,10 +40,10 @@ namespace SkiResortMod.Systems
         /// <summary>The arc length (cm) of one SkiTrailSnow element; for a bowl the mask cell size.</summary>
         public int m_StepCm;
 
-        /// <summary>The old run area this trail was converted from (T5). Null for a drawn trail and after "Keep trails".</summary>
+        /// <summary>The old run area this trail was converted from. Null for a drawn trail and after "Keep trails".</summary>
         public Entity m_Source;
 
-        /// <summary>The trail group: after "Keep trails" the first trail of a converted network (T5, W22: the group scores as one run while
+        /// <summary>The trail group: after "Keep trails" the first trail of a converted network (the group scores as one run while
         /// its band is pinned). Null for any other trail.</summary>
         public Entity m_Link;
 
@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
         public int m_Created;
 
         /// <summary>Bits 0-9: the guns' and hydrants' spacing (m) carried from the old run area this trail was converted from; bits 10-19:
-        /// the light masts' (T339). 0 = the kind's default (TrailPropRules). Bits 20-31: reserved, 0, keep as read. Write through
+        /// the light masts'. 0 = the kind's default (TrailPropRules). Bits 20-31: reserved, 0, keep as read. Write through
         /// WithPropSpacing only.</summary>
         public int m_Spare;
 
@@ -62,10 +62,10 @@ namespace SkiResortMod.Systems
         public const int PropSpacingMaxM = 1023;
         private const int PropGunMask = 0x3FF, PropLightShift = 10, PropMask = 0xFFFFF;
 
-        /// <summary>The guns' and hydrants' spacing carried from the old run area (m), 0 = the kind's default (T339).</summary>
+        /// <summary>The guns' and hydrants' spacing carried from the old run area (m), 0 = the kind's default.</summary>
         public int PropGunM => m_Spare & PropGunMask;
 
-        /// <summary>The light masts' spacing carried from the old run area (m), 0 = the kind's default (T339).</summary>
+        /// <summary>The light masts' spacing carried from the old run area (m), 0 = the kind's default.</summary>
         public int PropLightM => (m_Spare >> PropLightShift) & PropGunMask;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
             return v;
         }
 
-        /// <summary>The value with only m_Source changed (T5).</summary>
+        /// <summary>The value with only m_Source changed.</summary>
         public SkiTrail WithSource(Entity source)
         {
             SkiTrail v = this;
@@ -121,7 +121,7 @@ namespace SkiResortMod.Systems
             return v;
         }
 
-        /// <summary>The value with only m_Link changed (T5: the trail group of a kept converted network, W22).</summary>
+        /// <summary>The value with only m_Link changed (the trail group of a kept converted network).</summary>
         public SkiTrail WithLink(Entity link)
         {
             SkiTrail v = this;
@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The value with only the carried prop spacing (m_Spare bits 0-19) changed; each clamped to 0..PropSpacingMaxM, 0 = the
-        /// kind's default. Bits 20-31 as read (T339; the spare rule).</summary>
+        /// kind's default. Bits 20-31 as read (the spare rule).</summary>
         public SkiTrail WithPropSpacing(int gunM, int lightM)
         {
             int g = gunM < 0 ? 0 : gunM > PropSpacingMaxM ? PropSpacingMaxM : gunM;

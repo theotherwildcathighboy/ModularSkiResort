@@ -1,14 +1,13 @@
-// The cat track tool (one action since 2026-10-24: the hub's Cat track tile, Ctrl+Shift+K). The player clicks points up the mountain. The
+// The cat track tool (one action: the hub's Cat track tile, Ctrl+Shift+K). The player clicks points up the mountain. The
 // tool solves a grade-limited track through them (CatTrackGrade.cs, pure, tested in GradeBatch) and previews it as an overlay. On Enter the
 // tool emits the cat-track run (SkiRunCatTrackA, outline = the graded flat top, GradeRibbon) as an area creation definition. It then waits
 // for the game's Temp area and validation. After that, in ONE frame, it writes the corridor into the game's BASE heightmap
 // (HeightmapWriter: terrain the player keeps, stored in the save by the game itself) and applies the run. A refusal by the game grades
 // nothing.
 // The skeleton is LiftLineToolSystem's (a prefab-less ToolBaseSystem, emit -> Temp -> Apply). The tool solves on change, not per frame: a
-// quick solve per edit, and the full one (raster, band rating, guards, outline) debounced on a worker (CatTrackGradeSolve.cs, hand-test
-// note 20, DECISIONS 601 f).
-// Two profiles (T194): the standard track (the settings' width, cut and fill) and the Ski way (GradeParams.SkiWay: a narrow bench cut into
-// the hillside, nothing filled, DECISIONS 443). The Ski way key (default Ctrl+Shift+J) and the hub's Ski way chip switch it (SetSkiWay). It stays
+// quick solve per edit, and the full one (raster, band rating, guards, outline) debounced on a worker (CatTrackGradeSolve.cs).
+// Two profiles: the standard track (the settings' width, cut and fill) and the Ski way (GradeParams.SkiWay: a narrow bench cut into
+// the hillside, nothing filled). The Ski way key (default Ctrl+Shift+J) and the hub's Ski way chip switch it (SetSkiWay). It stays
 // on for the session until switched off or the next load.
 // Logs (silence impossible): ARMED / NOT ARMED per load. One line per activation, mode switch, edit, solve, apply, refusal. An exception
 // disables the tool.
@@ -47,7 +46,7 @@ namespace SkiResortMod.Systems
         private const float TreeMarginM = 1f;      // trees within half the top width + this are cleared
         private const int NoticeFrames = 240;
         private const int TempTimeoutFrames = 30;   // frames to wait for the run definition's Temp area (LiftLineToolSystem's value)
-        private const double DebounceMs = 150.0;   // the full solve starts this long after the last edit (DECISIONS 601 f)
+        private const double DebounceMs = 150.0;   // the full solve starts this long after the last edit
         private const int MaxSnapshotTexels = 4 * 1024 * 1024;   // 8 MB of heights. A bigger rect solves inline on the engine sampler
         private const int DeleteRingsFrames = 30;   // Delete mode re-reads the cat track outlines this often (and after each delete)
 
@@ -78,7 +77,7 @@ namespace SkiResortMod.Systems
         internal GradeStep Step => GradeInput.StepOf(m_Edit.Count, m_Phase != RunPhase.Edit);
         internal bool Dragging => m_DragIndex >= 0;
         internal bool DeleteMode => m_DeleteMode;
-        /// <summary>The Ski way profile is on (T194): the next track is the narrow cut-only bench.</summary>
+        /// <summary>The Ski way profile is on: the next track is the narrow cut-only bench.</summary>
         public bool SkiWay => m_SkiWay;
         internal string ModeKey => GradeInput.ModeKey(m_Params);
         internal string DeletePromptKey => GradeDeleteInput.PromptKey(m_DelHover, ArmedIndex);
@@ -115,7 +114,7 @@ namespace SkiResortMod.Systems
         private GradeProfile m_Prof;
         private GradeRaster m_Raster;
         private float2[] m_Ring;   // the run outline of the current plan (GradeRibbon), null when it fails
-        private GradeParams m_PlanParams;   // the params the plan was built with (its inside allowance, DECISIONS 420)
+        private GradeParams m_PlanParams;   // the params the plan was built with (its inside allowance)
         // The split solve (SolveQuick / UpdateFull): the quick plan on screen, the debounce, the worker job of the full one
         private SolveCtx m_Ctx;
         private bool m_Checking;
@@ -138,7 +137,7 @@ namespace SkiResortMod.Systems
         private float2 m_DragTo;
         private GradeMsg m_Notice;
         private int m_NoticeFrame;
-        // Delete mode (field test 2026-10-26b): the cat track outlines (refreshed every DeleteRingsFrames), the hovered index and the
+        // Delete mode: the cat track outlines (refreshed every DeleteRingsFrames), the hovered index and the
         // armed track (an Entity: it survives a refresh)
         private bool m_DeleteMode;
         private readonly List<Entity> m_DelTracks = new List<Entity>();
@@ -321,7 +320,7 @@ namespace SkiResortMod.Systems
             m_ApplyRequested = true;
         }
 
-        /// <summary>Delete mode on / off (the field-test ruling of 2026-10-26b). While on, a click on a cat track arms it (red), a second
+        /// <summary>Delete mode on / off. While on, a click on a cat track arms it (red), a second
         /// click on it deletes it with the hub row trash's path (DeleteTrack). Right click / Esc only turn the mode off. The call is
         /// refused while a build is in flight. The points of a track being drawn stay.</summary>
         public bool SetDeleteMode(bool on, string why)
@@ -338,14 +337,14 @@ namespace SkiResortMod.Systems
             m_DelArmed = Entity.Null;
             m_DelRingsFrame = int.MinValue;
             m_DragIndex = m_HoverPoint = -1;
-            // r27 tooltip sweep: no notice, the prompt line names Delete mode while it is on
+            // No notice: the prompt line names Delete mode while it is on
             Say($"Grade [delete]: delete mode {(on ? "ON" : "off")} ({why}){(on ? " — click a cat track twice to delete it" : string.Empty)}");
             return true;
         }
 
         public bool ToggleDeleteMode(string why) => SetDeleteMode(!m_DeleteMode, why);
 
-        /// <summary>The Ski way profile on / off (T194). Refused while a build is in flight. The points stay: the plan is solved again
+        /// <summary>The Ski way profile on / off. Refused while a build is in flight. The points stay: the plan is solved again
         /// with the other profile at once (UpdateCore sees the params change). It needs no open tool: the hub chip may switch it and
         /// then open the tool. It is reset on load.</summary>
         public bool SetSkiWay(bool on, string why)
@@ -562,7 +561,7 @@ namespace SkiResortMod.Systems
             m_DelRingsFrame = m_Frame;
             m_DelTracks.Clear();
             m_DelRings.Clear();
-            AddTrailCatTrackRings();   // T2b: trail cat tracks
+            AddTrailCatTrackRings();   // trail cat tracks
             if (m_RunPrefab == Entity.Null)
             {
                 if (m_DelArmed != Entity.Null && !m_DelTracks.Contains(m_DelArmed))
@@ -587,7 +586,7 @@ namespace SkiResortMod.Systems
                 m_DelArmed = Entity.Null;   // gone meanwhile (the hub trash)
         }
 
-        // ---------------------------------------------------------------- the solve, split (DECISIONS 601 f, hand-test note 20)
+        // ---------------------------------------------------------------- the solve, split
         // Every edit runs the QUICK solve on the main thread (path, ground, rect, obstacles, profile: ~2 ms at 30 points). It shows the
         // plan line and the overlay at once. "Checking the ground." stands in for the rest. The FULL solve (raster over the whole rect,
         // crossed-run band rating, guards, outline: 10 to 190 ms, growing with the rect) starts DebounceMs after the last edit, on a
@@ -595,7 +594,7 @@ namespace SkiResortMod.Systems
         // main thread only copies the rect first and applies the result after. A newer edit cancels the job and drops its result. Enter
         // never uses a stale plan. Enter waits for the job of the current revision or runs the same function inline (GradeSolver.Run). So
         // the guards it checks are always those of the points on screen. A snapshot that cannot be taken (over MaxSnapshotTexels) or that
-        // is read outside its rect makes the solve use the engine's own sampler inline (the pre-split solve, a hitch, logged as such).
+        // is read outside its rect makes the solve use the engine's own sampler inline (a hitch, logged as such).
 
         /// <summary>What the quick solve hands to the full one: the inputs of the plan on screen.</summary>
         private sealed class SolveCtx
@@ -1013,7 +1012,7 @@ namespace SkiResortMod.Systems
                         Half = (float2)bd.m_LotSize * 4f,   // BuildingUtils.CalculateCorners: lot cells of 8 m, centered
                     };
                     // The ground the lot holds past its rectangle: a pad-cutting base station's runway (12 m on the line side) is the
-                    // station's terrain, so a track graded there is cut away by the lot (field 2026-11-09 banks-pass).
+                    // station's terrain, so a track graded there is cut away by the lot.
                     if (EntityManager.TryGetComponent(pr.m_Prefab, out BuildingTerraformData td))
                         lot.HasWindow = GradeObstacles.LotWindow(td.m_Smooth, td.m_FlatX0.y, td.m_FlatZ0.y, td.m_FlatX1.y, td.m_FlatZ1.y,
                                                                  td.m_DontRaise, td.m_DontLower, out lot.WinMin, out lot.WinMax);
@@ -1046,14 +1045,14 @@ namespace SkiResortMod.Systems
                 {
                     int kind = m_Ownership.KindOf(prefabs[k].m_Prefab);
                     if (kind < 0 || kind == (int)RunKind.CatTrack || trailSystem.IsShadowedArea(runs[k]))
-                        continue;   // a shadowed area: its trails stand for it (T2c), one crossed run, not two
+                        continue;   // a shadowed area: its trails stand for it, one crossed run, not two
                     float2[] outline = RunAreaEmit.ReadRing(EntityManager, runs[k], out Bounds2 b);
                     if (outline != null && MathUtils.Intersect(b, area))
                         m_Obstacles.Runs.Add(outline);
                 }
             }
 
-            // T2c: every trail of ours but cat tracks, by its outline ring (a trail has no area entity)
+            // Every trail of ours but cat tracks, by its outline ring (a trail has no area entity)
             TrailRunSource trails = trailSystem.RunSource;
             int trailCount = trails.Count;
             for (int i = 0; i < trailCount; i++)
@@ -1074,7 +1073,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The crossing guard (m_Obstacles.Runs): the FINAL surface along the track steeper than the max grade + 1 pp where a
         /// crossed outline or its fade reaches (GradeRaster.AlongTrackSteepSample). Inside a run that surface is the run's ground plus the
-        /// up-to-2 m correction, so it fires only where the correction cannot reach (DECISIONS 420). It is also the only protection of a
+        /// up-to-2 m correction, so it fires only where the correction cannot reach. It is also the only protection of a
         /// constant grade.</summary>
         private bool CrossingSteep(GradeMap map, GradePath path, GradeRaster raster, GradeParams p, out float2 at)
         {
@@ -1152,7 +1151,7 @@ namespace SkiResortMod.Systems
             }
             if (TrailOutput)
             {
-                BuildTrail();   // T2b: a spine trail (CatTrackGradeToolSystem.Trails.cs)
+                BuildTrail();   // a spine trail (CatTrackGradeToolSystem.Trails.cs)
                 return;
             }
             if (m_RunPrefab == Entity.Null)
@@ -1336,8 +1335,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"Grade [apply:{label}]: the verify readback failed; the write is assumed to have landed (undo kept)");
             }
             int trees = ClearTrees(path, p);
-            // A built cat track is never un-graded by a right click or Esc (field test 2026-10-26b: repeated right clicks popped built
-            // tracks). The hub row's trash deletes the run, the ground stays.
+            // A built cat track is never un-graded by a right click or Esc. The hub row's trash deletes the run, the ground stays.
             m_RunCatalog?.NoteTerrainChanged("cat-track grade (" + label + ")");
             sw.Stop();
             LastApplyText = string.Format(CultureInfo.InvariantCulture, "{0}: {1} texels, cut {2:F0} m³, fill {3:F0} m³, {4} tree(s), {5:F0} ms",
@@ -1400,7 +1398,7 @@ namespace SkiResortMod.Systems
             e != Entity.Null && m_RunPrefab != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e) &&
             !EntityManager.HasComponent<Temp>(e) && EntityManager.TryGetComponent(e, out PrefabRef pr) && pr.m_Prefab == m_RunPrefab;
 
-        /// <summary>Deletes a cat track (the hub row's trash button, DECISIONS 423b). The game-mode bulldozer cannot pick a Space area
+        /// <summary>Deletes a cat track (the hub row's trash button). The game-mode bulldozer cannot pick a Space area
         /// (BulldozeToolSystem.cs:1495-1500, RaycastJobs.cs:113). The result is the bulldozer's end state: the ground stays as graded and
         /// no fee comes back. Call it on the main thread, before Modification only: from this tool's update or SkiCatTrackDeleteSystem
         /// (PostTool, the hub row), never UIUpdate. False when the entity is not a live cat track (already gone, or the index was
@@ -1409,7 +1407,7 @@ namespace SkiResortMod.Systems
         {
             if (IsTrailCatTrack(e))
             {
-                Trails.RequestDelete(e, "cat track tool: " + why);   // T2b: a trail goes through TrailSystem (its fee refunded, undoable)
+                Trails.RequestDelete(e, "cat track tool: " + why);   // a trail goes through TrailSystem (its fee refunded, undoable)
                 Mod.Log.Info($"Grade [delete]: cat-track trail {Describe(e)} queued for delete ({why}); the ground stays graded");
                 return true;
             }
@@ -1532,7 +1530,7 @@ namespace SkiResortMod.Systems
             var p = new GradeParams();
             if (s == null)
                 return p;
-            p.MaxGrade = DisplayUnits.CatTrackMaxGrade(s.CatTrackGradeMaxDeg);   // Options in degrees since T160; 14 = 25 % (1.0.0's default)
+            p.MaxGrade = DisplayUnits.CatTrackMaxGrade(s.CatTrackGradeMaxDeg);   // Options are in degrees; 14 = 25 %
             p.TopWidthM = math.clamp(s.CatTrackWidthM, GradeParams.MinTopWidthM, GradeParams.MaxTopWidthM);
             p.CutRun = math.clamp(s.CatTrackGradeCutRun, 1f, 3f);
             p.FillRun = math.clamp(s.CatTrackGradeFillRun, 1f, 4f);

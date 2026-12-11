@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
     public static class SkiGladeCompose
     {
         /// <summary>The glade cleanup's orphan rule for a member's run (SkiGladeCleanupSystem.IsOrphan): a run is dead when it is null,
-        /// gone, or has neither an Area nor a SkiRunBinding. 1.0.6 downgrade insurance (T1 LQ4): a 1.1 trail loads here as a run with
+        /// gone, or has neither an Area nor a SkiRunBinding. 1.0.6 downgrade insurance: a 1.1 trail loads here as a run with
         /// SkiRunBinding and no Area, and it is live, so its glade trees keep their tag across a 1.1 -> 1.0.6 -> 1.1 round trip.</summary>
         public static bool IsOrphanRun(bool isNull, bool exists, bool hasArea, bool hasRunBinding)
         {

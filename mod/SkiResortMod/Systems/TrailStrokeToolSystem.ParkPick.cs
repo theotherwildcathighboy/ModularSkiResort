@@ -1,4 +1,4 @@
-// The trail tool's park pick (r25 hubbuild, contract 93): the hub dock's Park mode opens the tool without a trail. The tool then waits for a
+// The trail tool's park pick: the hub dock's Park mode opens the tool without a trail. The tool then waits for a
 // click on a groomed trail: the trail under the cursor draws highlighted (green when groomed, red when not), and a click on a groomed trail
 // makes it the park target (ParkTarget), so the park mode (TrailStrokeToolSystem.Park.cs) runs on it. A click on any other trail sends
 // the REFUSE_PARK_NOT_GROOMED notice (the same words as the hub row's refusal). The Trails view's Park chip and "Edit features" stay a

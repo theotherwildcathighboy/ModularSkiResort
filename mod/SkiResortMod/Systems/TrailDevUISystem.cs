@@ -1,6 +1,5 @@
 #if SKI_DEV
-// The trails' dev trigger (1.1, PLAN-1.1 T2a; replaces the T1 spike trigger). Dev builds only (SKI_DEV), never ships. The bridge test spec of
-// the wave merge drives the trails through it (T2a-REPORT, "Bridge test spec").
+// The trails' dev trigger. Dev builds only (SKI_DEV), never ships. The bridge tests drive the trails through it.
 // One TriggerBinding in the group "skiResortDev" (not the hub's contract):
 //   engine.trigger("skiResortDev.trail", "<command>"), commands:
 //     line <x0> <z0> <x1> <z1> <width m> [<kind> [<flags hex>]]   a straight trail (TrailRules.Line) through TrailSystem: fee, money, sign
@@ -10,20 +9,20 @@
 //     name <target> <text>                                           a typed custom name (vanilla NameSystem)
 //     report                                                         every trail, the totals and the city's money, to the log
 //     tool on [<width m>] | off | kind <k> | flags <hex> | status    the trail tool (TrailStrokeToolSystem)
-//   T2b edits (each through TrailSystem, undoable; <k> = a control node index, "controls" lists them):
+//   Edits (each through TrailSystem, undoable; <k> = a control node index, "controls" lists them):
 //     controls <target>                                              the control node indices of a trail
-//     node <target> <k> <x> <z>                                      move control node k (W16 regeneration, ends re-snapped)
-//     width <target> <k> <left|right> <drag m>                       one-sided edge drag at node k (W16)
+//     node <target> <k> <x> <z>                                      move control node k (regenerates the two sections, ends re-snapped)
+//     width <target> <k> <left|right> <drag m>                       one-sided edge drag at node k
 //     insert <target> <at m>                                         add a control node at the arc length
 //     split <target> <k> | join <a> <b> | cut <target> <k0> <k1>    sections
 //     features <target> <kind|keep> <mask hex> <bits hex>            kind and flag bits (the Groomed toggle path)
 //     groomed <target> on|off                                        the hub toggle path (SkiRunReemitSystem routes trails here)
-//     pin <target> <rating 1-4>                                      W21 pinned band, immediate (no undo)
+//     pin <target> <rating 1-4>                                      the pinned band, immediate (no undo)
 //     junctions                                                      the junction census, to the log
 //     snap <x> <z> start|end                                         what a stroke end at (x, z) snaps to
-//     ribbon status | rebuild                                       the T3 production ribbons (TrailRibbonSystem)
-//     snow [<target> | all]                                          the T3 snow model of a trail (all: one line per trail, to the log)
-//   T4 bowls: bowl disc | blob | paint | brush | report | lines (TrailDevUISystem.Bowls.cs header)
+//     ribbon status | rebuild                                       the production ribbons (TrailRibbonSystem)
+//     snow [<target> | all]                                          the snow model of a trail (all: one line per trail, to the log)
+//   bowls: bowl disc | blob | paint | brush | report | lines (TrailDevUISystem.Bowls.cs header)
 // The trigger body only queues; OnUpdate (UIUpdate, main thread) hands requests to TrailSystem (applied at the next PostTool) or reads.
 // Logs: one line per call, "Trail [dev]". No Measurement diagnostics gate: SKI_DEV is the gate.
 
@@ -155,13 +154,13 @@ namespace SkiResortMod.Systems
                 case "snow":
                     return SnowCmd(t);
                 case "bowl":
-                    return BowlCmd(t);   // T4 (TrailDevUISystem.Bowls.cs)
+                    return BowlCmd(t);   // (TrailDevUISystem.Bowls.cs)
                 default:
                     return "unknown command";
             }
         }
 
-        /// <summary>The T2b edit commands (header). Each builds the new shape with TrailEditRules and queues it, as the tool does.</summary>
+        /// <summary>The edit commands (header). Each builds the new shape with TrailEditRules and queues it, as the tool does.</summary>
         private string EditCmd(string[] t)
         {
             CultureInfo ci = CultureInfo.InvariantCulture;
@@ -331,7 +330,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ------------------------------------------------------------------------------------------------------------ snow (T3)
+        // ------------------------------------------------------------------------------------------------------------ snow
 
         /// <summary>One trail's model in one line (state, shares, depths, guns, ice, bill), or every trail's to the log.</summary>
         private string SnowCmd(string[] t)
@@ -376,7 +375,7 @@ namespace SkiResortMod.Systems
                 minD, m.TrailGun, making, icy, bare, bill);
         }
 
-        // ------------------------------------------------------------------------------------------------------------ ribbon (T3)
+        // ------------------------------------------------------------------------------------------------------------ ribbon
 
         /// <summary>The production ribbons (TrailRibbonSystem): status, or rebuild every trail's ribbon at the next frames.</summary>
         private string RibbonCmd(string[] t)

@@ -1,11 +1,11 @@
-// RunsFirstPlanner inputs from the game (port round R2-a, plan section 7.5): ground the plan must not use. Each blocked shape takes its
+// RunsFirstPlanner inputs from the game: ground the plan must not use. Each blocked shape takes its
 // cells out of the grid mask (Grid.In), the hole mechanism the "hole" regions of the test host use. Every pass already reads the mask,
 // so a blocked cell is never a line, a station, a traverse or a run cell. The pick's area (lines and lifts per km2) is the open area.
 // Additive: with no input (Inputs null or empty) the planner does exactly what it did before, and every plan hash stays the same. The
 // hooks are two lines in RunsFirstPlanner.cs (ApplyInputs at the end of BuildGrid, BlockedKm2 off the region's km2).
 // What the tool passes (QuickRunsScanJob.InputsFrom): other areas and unowned tiles with the realizer's clearances, existing runs with
 // the density's gap, the wet texels of the snapshot, and each existing lift as its stations and a corridor along its line. Existing
-// cat tracks are passable (no shape). Access points are the bottom landing class 2 of the way to the bottom (plan 5.1, Bottom.cs).
+// cat tracks are passable (no shape). Access points are the bottom landing class 2 of the way to the bottom (Bottom.cs).
 // Pure C# 9 on System and Unity.Mathematics, net48-clean. See EngineNotes/RunsFirstPlanner.md (Inputs).
 
 using System;
@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
             public float ClearM;
         }
 
-        /// <summary>A station lot the game already has (post-release round 1, T171): its center and the radius of the disc that holds it
+        /// <summary>A station lot the game already has: its center and the radius of the disc that holds it
         /// (PlanGeometry.StationHalfDiagonalOf, more when the lot's direction is unknown). No planned station lot may overlap it.</summary>
         public struct Station
         {
@@ -37,14 +37,14 @@ namespace SkiResortMod.Systems
         /// <summary>The station lots of the existing lifts, the stations with no line yet included. The blocked shapes keep runs and
         /// lines off them. This list keeps a planned station's own lot off them too.</summary>
         public readonly List<Station> Stations = new List<Station>();
-        /// <summary>r41: the at-grade rail rings (AutoObstacleKind.Rail, PlanGeometry.RailRings). They are blocked shapes too (cells keep
+        /// <summary>The at-grade rail rings (AutoObstacleKind.Rail, PlanGeometry.RailRings). They are blocked shapes too (cells keep
         /// RailClearanceM). This list keeps a planned station's whole lot clear of them (PlanGeometry.LotClearOfRail): a station center on
         /// an open cell could still have its lot on the track. Derived from the blocked shapes, so the fingerprint needs no more.</summary>
         public readonly List<float2[]> Rail = new List<float2[]>();
         /// <summary>The wet texels of the snapshot (HeightSnapshot.Wet) block their cells: a cell is wet when any of its texels is.</summary>
         public bool Water;
         /// <summary>Road samples and the Welcome Sign near the region, sorted (AutoPlanInput.Access). The way-to-the-bottom pass reads them: flat
-        /// base-band ground in reach of one is its landing class 2 (plan 5.1, Bottom.cs).</summary>
+        /// base-band ground in reach of one is its landing class 2 (Bottom.cs).</summary>
         public float2[] Access;
 
         /// <summary>True when the inputs change nothing in the plan.</summary>
@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
                     }
             }
             U(Water ? 1u : 0u);
-            if (Stations.Count > 0)   // no station: the print of the inputs before T171
+            if (Stations.Count > 0)   // no station: the print of the inputs is unchanged
             {
                 U((uint)Stations.Count);
                 foreach (Station s in Stations)

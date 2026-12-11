@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
             public const int RunLinesPerPassMax = 16;
         }
 
-        // Every Welcome Sign variant is the gate (SkiCatalog.Signs: the straight sign and the angled one, DECISIONS 422).
+        // Every Welcome Sign variant is the gate (SkiCatalog.Signs: the straight sign and the angled one).
         private static readonly string[] GateNames = GateNamesOf(SkiCatalog.Signs);
 
         private static string[] GateNamesOf(IReadOnlyList<SignDef> signs)
@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
         private SimulationSystem m_SimulationSystem;
         private PrefabSystem m_PrefabSystem;
         private CitySystem m_CitySystem;
-        private SkiRunPropSystem m_RunProps;   // FeaturesOf: the fee and the paid steps (R2)
+        private SkiRunPropSystem m_RunProps;   // FeaturesOf: the fee and the paid steps
 
         private EntityQuery m_RunAreaQuery;
         private EntityQuery m_GateQuery;
@@ -509,7 +509,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The binding flags of a run credited with the features it has now: FlagStepsKnown plus its steps (SkiRunFees.StepsOf).
-        /// The paid-once memory, DECISIONS 577.</summary>
+        /// The paid-once memory.</summary>
         private byte PaidStepFlags(Entity run, Entity runPrefab)
         {
             return (byte)(SkiRunBinding.FlagStepsKnown | SkiRunFees.StepsOf(FeaturesFor(run, runPrefab)));
@@ -940,7 +940,7 @@ namespace SkiResortMod.Systems
                         }
                         Entity sign = m_Gates[plan.Nearest];
                         // The area fee of the run's features now, SkiRunFees.Fee(features, plan area). A preset prefab answers its kind's
-                        // features, the fee the drawing tooltip shows (SkiRunTooltipSystem). The steps paid are remembered (DECISIONS 577).
+                        // features, the fee the drawing tooltip shows (SkiRunTooltipSystem). The steps paid are remembered.
                         RunFeatures features = FeaturesFor(plan.Run, plan.Prefab);
                         int cost = Math.Max(0, SkiRunFees.Fee(features, plan.AreaM2));
                         // Binding first, synchronously. Charge right after (a later feature: SettleFeatureSteps).

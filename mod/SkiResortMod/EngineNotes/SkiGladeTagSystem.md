@@ -84,7 +84,7 @@ the spot.
 - One-shot "!!!" catch that disables tagging until the next load (the tool keeps planting, and those trees are simply untagged, i.e. plain trees).
 - No managed allocation outside Apply frames (OnUpdate returns on the guards first).
 
-## Two sources, one tag system (DECISIONS 415, Quick runs package D)
+## Two sources, one tag system
 The planting tool is read through `IGladeTagSource` (ApplyingNow, ApplyingRun, ApplyingLayer, ApplyingVariant, OnTagged). Two tools
 implement it:
 - The glade tool (ApplyingNow = ApplyingRun != Null, the old guard unchanged. OnTagged is empty).

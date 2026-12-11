@@ -323,8 +323,7 @@ namespace SkiResortMod.Systems
                 links += BridgeLifts(g, plan, lifts, km2);
             Tick("bridge");
             // a learning pod on the green ground a base's runs leave alone, in the lift slots still free. Off by default (RF_LEARNPOD=1)
-            // because it cost more than it gave. Visible 97.84 -> 97.65: owner-1 gets a violation and loses cover and crowding.
-            // 80 % outlines 95.75 -> 95.97, 120 % 96.88 -> 96.62, squares unchanged.
+            // because it cost more than it gave.
             if (O.LearningPods)
                 AddLearningPods(g, plan, lifts, km2);
             Tick("learning pods");

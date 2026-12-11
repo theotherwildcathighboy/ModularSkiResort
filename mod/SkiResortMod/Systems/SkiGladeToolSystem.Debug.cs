@@ -155,7 +155,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A getter that cannot throw into the 10 Hz refresh (copied from ChairPinSystem.Debug.cs:323-334)</summary>
+        /// <summary>A getter that cannot throw into the 10 Hz refresh (copied from ChairPinSystem.Debug.cs, Val)</summary>
         private static DebugUI.Value Val(string name, Func<object> getter)
         {
             return new DebugUI.Value

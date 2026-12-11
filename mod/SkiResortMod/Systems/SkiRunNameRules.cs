@@ -1,4 +1,4 @@
-// The trail-name pool (R3, DECISIONS 578): Count names, one locale key each (SkiResort.RUN_NAME:<index>, LocaleEN.cs). The system picks one name
+// The trail-name pool: Count names, one locale key each (SkiResort.RUN_NAME:<index>, LocaleEN.cs). The system picks one name
 // per run and stores it (SkiRunName). The list is APPEND ONLY. An index is a save contract (a removed or moved name renames runs in every
 // save). Translators translate per index. tests/ResortBatch pins the count, the order and the tags. A name fits the run's character:
 // each name carries traits (TraitCodes). Pick takes a random unused name among those that match the run best. A black run gets a "Chute"

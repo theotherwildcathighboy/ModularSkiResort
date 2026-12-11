@@ -1,7 +1,7 @@
-// Runs-first realizer: pistes and graded pistes (spec section 5). The planner's centerline is cut into stretches of free samples, each
+// Runs-first realizer: pistes and graded pistes. The planner's centerline is cut into stretches of free samples, each
 // stretch is marched to its half widths, cut again at a long pinch, and kept when long enough. A junction end that misses its partner
-// by more than 20 m is extended straight toward it (at most 40 m). Each piece's ring is built (v2's GradeRibbon tail), checked exactly,
-// and rated by SkiRunRater on today's ground. Pure. Spec: docs/research/quickruns-v2/port/REALIZER-SPEC.md section 5.
+// by more than 20 m is extended straight toward it (at most 40 m). Each piece's ring is built (the GradeRibbon tail), checked exactly,
+// and rated by SkiRunRater on the current ground. Pure.
 
 using System;
 using System.Collections.Generic;
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
             int n = path.Count;
             if (!ctx.Graded)
                 FairShare(ctx, path);
-            // Partners (5.1): the accepted pistes the planner relates to this run, and those whose ring its centerline enters
+            // Partners: the accepted pistes the planner relates to this run, and those whose ring its centerline enters
             for (int b = 0; b < m_P.Count; b++)
             {
                 Area B = m_P[b];
@@ -158,7 +158,7 @@ namespace SkiResortMod.Systems
                 DropElem(e, anyPiste ? AutoReject.Overlap : anyRegion ? AutoReject.Region : AutoReject.Obstacle, "no free stretch");
                 return;
             }
-            // March each stretch, cut it at its longest pinch while over PinchShare of it is pinched (5.2)
+            // March each stretch, cut it at its longest pinch while over PinchShare of it is pinched
             var final = new List<Piece>();
             foreach (Piece pc in pieces)
             {
@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
                 }
                 else if (why == AutoReject.Crosses && BendSplit(path, pc, out Piece first, out Piece second, out float2 bend))
                 {
-                    // T172: a line that doubles back (a spur skied out and back as the start of a run) has no outline in one piece.
+                    // A line that doubles back (a spur skied out and back as the start of a run) has no outline in one piece.
                     // It goes on as the pieces on both sides of the bend, in place of the whole run dropped
                     final.RemoveAt(k);
                     if (second != null)
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
                 DropElem(e, last, "every piece failed");
         }
 
-        /// <summary>T172: the pieces of a stretch whose ring crosses itself, cut at its sharpest bend (the largest turn between the 8 m
+        /// <summary>The pieces of a stretch whose ring crosses itself, cut at its sharpest bend (the largest turn between the 8 m
         /// legs on both sides of a sample, 90 degrees or more). The cut widens from the bend until its two ends are BendOpenM apart,
         /// room for two outlines of the least width side by side. A side under MinJoinedPieceM is left out (first or second null), and so
         /// is the way out of a spur that comes back past its own start. False
@@ -391,15 +391,15 @@ namespace SkiResortMod.Systems
             return CFree;
         }
 
-        /// <summary>The region part of a free test (post-release round 1, T172). A cell near the region's edge is decided by the exact test
+        /// <summary>The region part of a free test. A cell near the region's edge is decided by the exact test
         /// at the point: clear meters inside the region and the map margin. The cell flag alone closed single samples of a line that runs
         /// 2 to 5 m inside the edge (the cells are 3.5 m), which cut the run into scraps that were then lost as too short. Any other cell
         /// is decided by its flag.</summary>
         private bool RegionOpen(byte f, float2 p, float clear) => (f & FNearEdge) != 0 ? InRegion(p, clear) : (f & FBlockRegion) == 0;
 
         /// <summary>The element's line with every point that lies inside the region but nearer than need to its edge moved straight in
-        /// to need (post-release round 1, T172). The planner's mask is its 10 m cells, so a line may run 1 to 3 m inside the edge, where
-        /// no outline fits (EdgeBlockM, then at least 1 m of half width). Such a run was cut at every sample under the limit and lost
+        /// to need. The planner's mask is its 10 m cells, so a line may run 1 to 3 m inside the edge, where
+        /// no outline fits (EdgeBlockM, then at least 1 m of half width). Such a run would be cut at every sample under the limit and lost
         /// piece by piece. The move is at most need meters, on the edge of the region only. A point outside the region, or one whose
         /// moved place is no better (a corner), stays. The planner's contact samples (Elem.Samp) keep the planned line.</summary>
         private List<float2> OffEdge(Elem e, float need)
@@ -445,7 +445,7 @@ namespace SkiResortMod.Systems
                 xz.Add(path.Xz[i]);
         }
 
-        /// <summary>The gap to accepted piste N at a sample sFrom from the piece start and sTo from its end (5.3): the pair gap, tapering
+        /// <summary>The gap to accepted piste N at a sample sFrom from the piece start and sTo from its end: the pair gap, tapering
         /// to MergeGapM over MergeTaperM toward an end that is a junction with N.</summary>
         private float GapAt(PisteCtx ctx, int N, float sFrom, float sTo, List<int> j0, List<int> j1)
         {
@@ -459,7 +459,7 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>The half widths (5.2): per sample and side, march outward in 1 m steps to the first blocked cell, steep cell (normal
+        /// <summary>The half widths: per sample and side, march outward in 1 m steps to the first blocked cell, steep cell (normal
         /// pistes) or gap. Half width = free distance less 1 m, at least 1 m, at most the target (cap per sample when given). Then the v1
         /// smoothing.</summary>
         private void March(PisteCtx ctx, List<float2> xz, float[] cap, List<int> j0, List<int> j1, float scale, out float[] hl, out float[] hr)
@@ -1162,7 +1162,7 @@ namespace SkiResortMod.Systems
             return q;
         }
 
-        /// <summary>March, ring, exact check and rating at full width, then once at RetryShare of the half widths (5.5).</summary>
+        /// <summary>March, ring, exact check and rating at full width, then once at RetryShare of the half widths.</summary>
         private Built TryRing(PisteCtx ctx, List<float2> xz, float[] cap, List<int> j0, List<int> j1)
         {
             Built b = null;
@@ -1277,7 +1277,7 @@ namespace SkiResortMod.Systems
                     continue;
                 Area acc = m_P[a];
                 float need = ctx.Partners.Contains(a) ? ExactGapShare * MergeGapM : ExactGapShare * PairGap(ctx.Gap, a);
-                // R2-x: a re-check of an accepted area (self) tests each later area by the rule that accepted the pair: the partners
+                // A re-check of an accepted area (self) tests each later area by the rule that accepted the pair: the partners
                 // and the gap of the later area. The later area can converge on self as a partner. The rule of self calls that an overlap.
                 if (self >= 0 && a > self && acc.Ctx != null)
                     need = acc.Ctx.Partners.Contains(self) ? ExactGapShare * MergeGapM : ExactGapShare * PairGap(acc.Ctx.Gap, self);

@@ -1,8 +1,8 @@
-// RunsFirst options: every knob of the planner in one plain object, with today's defaults. The planner reads only this object
+// RunsFirst options: every knob of the planner in one plain object, with its defaults. The planner reads only this object
 // (RunsFirstPlanner.O, set by Plan); it never reads the environment. The test host fills it from the RF_* environment switches
-// (RunsFirst.HostOptions in tests/AutoGenBatch/RunsFirst.Host.cs), so experiments still work there; the mod will pass its own. The comment after each field names its switch.
-// Density presets (port round R2-a, plan 7.4): ForDensity sets the pick's lines per km2 and the serve cap; Normal is the default. The
-// tool plans with ForDensity(knob) and logs Fingerprint() per scan. Pure C# 9, net48-clean.
+// (RunsFirst.HostOptions in tests/AutoGenBatch/RunsFirst.Host.cs), so experiments still work there; the mod passes its own.
+// The comment after each field names its switch. Density presets: ForDensity sets the pick's lines per km2 and the serve cap; Normal is the
+// default. The tool plans with ForDensity(knob) and logs Fingerprint() per scan. Pure C# 9, net48-clean.
 
 using System;
 using System.Globalization;
@@ -18,7 +18,7 @@ namespace SkiResortMod.Systems
         public float MixGreenMin = 1.5f;          // RF_MIXGREEN
         // RF_RATER: which band decisions read the mod rater's band of a run (the band scorecard v7 reads and the game shows), one bit
         // each (RunsFirstPlanner.Rater.cs). Default 131: 1 the result's band, 2 the ski graph (way home, beginner, learning km), 128 a
-        // learning chair's further green runs. Measured and left off (each lowered a set mean, port step R2-p1): 4 green ways down and pods,
+        // learning chair's further green runs. Left off (each lowered the mean score of the test sets): 4 green ways down and pods,
         // 8 the serve value, 16 link runs, 32 chords, 64 the line pick, 256 a learning chair's own run. 0: the planner's own predictors
         public int RaterBands = 131;
 
@@ -94,13 +94,13 @@ namespace SkiResortMod.Systems
         public float EasyUpTol = 0.10f;           // RF_UPTOL
         public float EasyBudget = 3.0e6f;         // RF_EBUDGET: cells the easy-ground searches may settle per region
         public float LinkBudget = 1.8e6f;         // RF_LBUDGET
-        // cells the way-home pass may settle, a budget of its own (0: it spends the shared EasyBudget, the plans before R2-p2). With
-        // the rater on the ski graph more lifts read without a way home, and on big-4 the way home spent all of the shared budget:
-        // the regrade and the learning ways then found nothing (69 legs past the budget, -11.2)
+        // cells the way-home pass may settle, a budget of its own (0: it spends the shared EasyBudget). With
+        // the rater on the ski graph more lifts read without a way home, and on a big region the way home spends all of the shared budget:
+        // the regrade and the learning ways then find nothing
         public float WayHomeBudget = 3.0e6f;      // RF_WBUDGET
-        // lifts the lift tool can build (R2-p2): a lift whose tower plan is not Sound is shifted, retyped or kept flagged
+        // lifts the lift tool can build: a lift whose tower plan is not Sound is shifted, retyped or kept flagged
         public bool Towers = true;                // RF_NOTOWERS=1 turns off
-        // the way to the bottom (R2-c): from the top of every lift with skiing, a trail of any rating or a cat track to the bottom of
+        // the way to the bottom: from the top of every lift with skiing, a trail of any rating or a cat track to the bottom of
         // the region (RunsFirstPlanner.Bottom.cs). It spends a budget of its own
         public bool WayToBottom = true;           // RF_NOBOTTOM=1 turns off
         public float BottomBudget = 3.0e6f;       // RF_BBUDGET
@@ -159,9 +159,9 @@ namespace SkiResortMod.Systems
         public RunsFirstOptions Clone() => (RunsFirstOptions)MemberwiseClone();
 
         // ---- density presets (the hub's Density knob). Normal = the scored defaults above
-        // Measured in the host (rf-scan, port round R2-a): the line and serve caps alone barely move a plan, because the fill pass
+        // Measured in the host (rf-scan): the line and serve caps alone barely move a plan, because the fill pass
         // covers the open faces again. Sparse also turns the fill and the face lines off. Dense has no stronger lever in the options:
-        // the spacing of the lines is a planner constant (RunsFirstPlanner.SpacingM, FillCrowdM). LiftsPerKm2 did not bind on the field test 5 regions.
+        // the spacing of the lines is a planner constant (RunsFirstPlanner.SpacingM, FillCrowdM). LiftsPerKm2 did not bind on the host's built-in regions.
         public const float SparsePicksPerKm2 = 3.5f, SparseServeCapPerKm2 = 5.5f;
         public const float DensePicksPerKm2 = 7f, DenseServeCapPerKm2 = 11f;
 

@@ -1,0 +1,25 @@
+# TrailStrokeToolSystem: what the trail tool does
+
+The trail tool draws a trail with a brush stroke. It then edits the trail section by section with handles. It is our own prefab-less `ToolBaseSystem`. It never writes the terrain (gate TRAILTERRAIN).
+
+## Input and effects
+
+- **Draw.** While the left button is down, each frame's move of the terrain hit is sampled every width x 0.25 m (`TrailRules.AddSegment`: x, z, width). On release the samples become a shape (`TrailRules.Smooth`). `TrailSystem.RequestCreate` gets the shape and handles the fee, the money, the sign link and the name.
+- **Snapping** (`TrailEditRules`). The start snaps to a lift top station. The end snaps to a lift bottom station. Either end can snap to another trail. Its spine gives a junction. Its start or end gives a chain. The snap target shows as a ring while drawing.
+- **Handles.** On the hovered trail, a dot shows on each control node and on both walls at each node. Drag a node: it moves and the two sections next to it follow. An end node re-snaps. Drag a wall: the width changes by the drag and the point moves by half, so the other wall holds. At a snapped end only the width changes. Alt + drag on the trail adds a node there and drags it. The edit applies on release (`TrailSystem.RequestEdit`: the fee delta, the pinned band cleared).
+- **Sections.** Shift + click on a node splits the trail there. Shift + click on an end node that meets another trail's start or end joins the two. Shift + right click on a trail cuts out the section under the cursor, between its two nodes. Its share is refunded.
+- **Width.** Ctrl + mouse wheel scales the width (`TrailRules.MinWidthM` to `MaxWidthM`), also during a drag. While Ctrl is held, a vanilla `InputBarrier` blocks "Camera / Zoom" (`InputManager.CreateActionBarrier`, `InputBarrier.cs:27-40`). So the wheel does not also zoom.
+- **Delete.** A right click (press and release within `ClickPixels`) on a trail deletes it with the refund of `m_Paid` (`TrailSystem`).
+- **Undo.** Ctrl+Z while the tool is open. It is raw keyboard input like Ctrl + wheel. Vanilla 1.7.0f1 has no undo action to clash with. Every create, delete and edit is one step.
+- **Raw input.** Shift, Alt, right click, Ctrl+Z and Ctrl + wheel are read raw. No vanilla action covers them.
+
+## Readout and overlay
+
+- **Readout** (`TrailTooltipSystem`). While drawing, it shows the live shape every `LiveEveryFrames`. It covers the steepest window and where it lies. It also covers the length, the drop, the width, the fee, the skiers a day, the winter snow shares, a missing sign and the snaps. On a hovered trail it shows the rating from the ring rater (the hub's band), the refund and the name. While a handle is dragged, it shows the new width and the fee delta.
+- **Overlay.** The cursor ring shows the width. Every trail shows its spine colored by the local grade band, with two edge lines. The hovered trail is brighter and shows its handles. The overlay also shows the junctions, the stroke or the dragged preview, the snap target and the steepest window.
+
+## Entry
+
+The `ToggleTrailTool` key opens the tool (Options, no default key). `TrailHotkeySystem` reads the key, because an inactive tool never ticks. The dev trigger is `TrailDevUISystem`.
+
+The tool runs in the ToolUpdate phase (`Mod.cs`: `ToolSystem` runs only the active tool). It runs in game mode only. An exception disables the tool until the next load and writes one "!!!" line.

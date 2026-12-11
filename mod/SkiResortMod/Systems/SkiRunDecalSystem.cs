@@ -228,7 +228,7 @@ namespace SkiResortMod.Systems
             {
                 new Target(GroomedPrefabName, GroomedBaseColorFile, GroomedNormalFile,
                     Tuning.GroomedWinterAlphaScale, useSnowPair: true),
-                // Two looks (DECISIONS 577): the snowmaking and night presets are groomed runs with guns or lights on, so they wear the
+                // Two looks: the snowmaking and night presets are groomed runs with guns or lights on, so they wear the
                 // groomed dress. Guns and masts are props, not a surface.
                 new Target(SnowmakingPrefabName, GroomedBaseColorFile, GroomedNormalFile,
                     Tuning.GroomedWinterAlphaScale, useSnowPair: true),

@@ -1,15 +1,14 @@
-// SkiRunToolAssistSystem: two small helpers for the run drawing tool (1.0.2). They work without the slope overlay's rating.
+// SkiRunToolAssistSystem: two small helpers for the run drawing tool. They work without the slope overlay's rating.
 //
-// T244, Esc restarts the outline. Vanilla Esc never reaches the area tool in its Create state: AreaToolSystem.UpdateCancelAction keeps
+// Esc restarts the outline. Vanilla Esc never reaches the area tool in its Create state: AreaToolSystem.UpdateCancelAction keeps
 // cancelAction disabled there. Esc goes to the UI instead. The asset menu closes (onClose = toolbar.clearAssetSelection), and
 // ToolbarUISystem.ClearAssetSelection calls ToolSystem.ActivatePrefabTool(null), which selects the default tool. So one Esc drops the whole
 // tool and loses the outline. There is no Harmony in this mod, so the system cannot take the key first. It undoes the switch instead: when
 // the tool changed from our run tool (a new outline with at least one placed point) to the default tool within EscWindowFrames of an Esc
 // press, it activates the same run prefab again. AreaToolSystem.OnStartRunning clears its control points, so the outline starts over with
-// the tool still in hand. A second Esc (no placed point) leaves the tool as vanilla does. Needs a game check (the hub and the asset menu
-// may also react to the key).
+// the tool still in hand. A second Esc (no placed point) leaves the tool as vanilla does.
 //
-// T243b, money icon. Vanilla ValidationSystem shows NotEnoughMoney only on a Temp with Temp.m_Cost > 0. A run Temp carries no cost (the fee
+// Money icon. Vanilla ValidationSystem shows NotEnoughMoney only on a Temp with Temp.m_Cost > 0. A run Temp carries no cost (the fee
 // is charged at the bind). This system adds the same vanilla icon on the new run's Temp when the fee is above the city balance. It does not
 // block the creation: an icon adds no Game.Tools.Error component, so ApplyAreasSystem still applies the area.
 //
@@ -56,13 +55,13 @@ namespace SkiResortMod.Systems
         private AreaPrefab m_CachedPrefab;
         private bool m_CachedIsRun;
 
-        // T244 state.
+        // Esc restart state.
         private AreaPrefab m_DrawPrefab;
         private int m_DrawFrame = int.MinValue / 2;
         private int m_EscFrame = int.MinValue / 2;
         private int m_EscLogs;
 
-        // T243b state.
+        // Money icon state.
         private Entity m_MoneyIcon;
         private Entity m_IconOwner;
 
@@ -138,7 +137,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Game 1.7 Replace mode (AUDIT row 12): the area tool's mode is sticky across prefabs and Replace is allowed for every
+        /// <summary>Game 1.7 Replace mode: the area tool's mode is sticky across prefabs and Replace is allowed for every
         /// rendered SurfacePrefab (AreaToolSystem.cs:2741-2762, :2819, decompile 1.7.0f1). A run drawn in Replace turns the hovered surface
         /// (a lot surface, another run) into a new run entity (GenerateAreasSystem.cs:179-201), and the old run's bindings are lost. Our run
         /// prefabs draw in Edit only, as on 1.6.4: the mode is set back each frame the run tool is active (the UI button shows Replace for
@@ -150,7 +149,7 @@ namespace SkiResortMod.Systems
             m_AreaTool.mode = AreaToolSystem.Mode.Edit;
             // The vanilla Tool Mode buttons read uiModeIndex only when ToolUISystem updates its activeTool binding (on a mode click, a
             // tool change or a prefab change, ToolUISystem.cs:446-481, :515-529). Without this the button kept showing Replace while the
-            // tool was back in Edit (in game 2026-12-02). The area tool raises this same event on a prefab change (AreaToolSystem.cs:2820).
+            // tool was back in Edit. The area tool raises this same event on a prefab change (AreaToolSystem.cs:2820).
             m_ToolSystem.EventPrefabChanged?.Invoke(m_AreaTool.prefab);
             ReplaceBlocks++;
             if (ReplaceBlocks <= 3)
@@ -216,7 +215,7 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>T244. Records the Esc press and the last frame of a started outline; undoes an Esc tool switch (see the file header).</summary>
+        /// <summary>Records the Esc press and the last frame of a started outline; undoes an Esc tool switch (see the file header).</summary>
         private void EscReset(int frame, bool runTool, bool started)
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
@@ -250,7 +249,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T243b. The vanilla NotEnoughMoney icon on the new run's Temp while the fee is above the balance. Re-added when the tool
+        /// <summary>The vanilla NotEnoughMoney icon on the new run's Temp while the fee is above the balance. Re-added when the tool
         /// rebuilds the Temp (a new entity), removed when the fee becomes affordable. A Temp icon dies with its Temp (ToolClearSystem).</summary>
         private void MoneyIcon(Entity temp, float3 at)
         {

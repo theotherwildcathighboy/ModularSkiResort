@@ -133,9 +133,9 @@ has these effects:
 - Cost: the quadrature runs once per Plan call (compose calls Plan twice: probe + stream). 1 km2 with 14 run holes: ~90 ms per compose
   on CoreCLR (GladeBatch TIME `filler.1000m`), 4 km2 ~190 ms (capped slice). Under Mono, expect more (unmeasured).
 
-## Edge band (T157, the filler's ragged outer edge)
+## Edge band (the filler's ragged outer edge)
 
-The filler planted its ring uniformly up to the outline. So the forest edge was the outline: a straight line (DECISIONS 650).
+The filler planted its ring uniformly up to the outline. So the forest edge was the outline: a straight line.
 `GladeMask.EdgeBandMinM`, `EdgeBandMaxM` and `EdgeNoiseWavelengthM` add a band inside the polygon's own outline. The defaults are off
 (EdgeBandMaxM <= 0). The mask is then the pre-band mask, bit for bit. Only the Glade layer reads the band. Thin and Belt never do.
 

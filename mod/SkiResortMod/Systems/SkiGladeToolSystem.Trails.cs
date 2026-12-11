@@ -1,9 +1,9 @@
-// SkiGladeToolSystem, trail half (1.1, PLAN-1.1 T2c: "the glade tool creates glades on trails"). A trail is a prefab-less entity with no
+// SkiGladeToolSystem, trail half (the glade tool creates glades on trails). A trail is a prefab-less entity with no
 // Area, Node, Triangle or Geometry, and the tool's raycast never hits it (it is no area). So the hover finds a trail by the point scan,
 // and every geometry read of the tool has a trail branch here:
 //   * the ring = the trail's outline (RunSourceRules.TrailRing through TrailSystem.RunSource) at the terrain heights, the triangles = the
 //     strip between the two walls (two per segment: the area Triangle buffer's role), the bounds = the ring's;
-//   * a cat-track trail is a foreign surface with the cat-track reason (no glade on a cat track, 601), like a cat-track run area;
+//   * a cat-track trail is a foreign surface with the cat-track reason (no glade on a cat track), like a cat-track run area;
 //   * the planted trees are tagged with the trail entity (SkiRunTreeMember.m_Run, SkiGladeTagSystem is component-agnostic), so the census,
 //     the name trait and the delete cascade (SkiGladeCleanupSystem: deleted trails) work on the trail entity as on an area.
 // Main thread only (EntityManager reads), like the rest of the tool.
@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
                    !EntityManager.HasComponent<Temp>(e);
         }
 
-        /// <summary>A trail a glade can be planned on: any live trail but a cat track or a bowl (T4: a bowl's outline is no two-wall strip,
+        /// <summary>A trail a glade can be planned on: any live trail but a cat track or a bowl (a bowl's outline is no two-wall strip,
         /// so TryTrailGeometry's triangles do not fit it; a tree island in a bowl is a hole in its mask instead).</summary>
         private bool IsGladeTrail(Entity e)
         {
@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The trail half of CollectExclusionRings: the rings of every other bound trail and every cat-track trail near ours (a
-        /// glade belt must not plant on a neighboring trail or a groomer lane, DECISIONS 601).</summary>
+        /// glade belt must not plant on a neighboring trail or a groomer lane).</summary>
         private void AddTrailExclusionRings(Entity run, Bounds2 near, List<float3[]> rings)
         {
             TrailRunSource trails = Trails.RunSource;

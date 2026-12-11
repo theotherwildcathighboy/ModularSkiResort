@@ -7,7 +7,7 @@
 // Layers run in a fixed order (sanitize, thin, glade, belt). Each has its own salted random stream with a FIXED number of draws
 // per attempt and per accepted tree. SkiGladeCompose relies on the resulting prefix property (MaxPlant m1 is a bit-exact prefix of m2).
 // An optional GladeMask (the Quick runs tree filler: run holes + margin, tree line) narrows Thin and Glade. A null mask changes nothing, bit for bit.
-// Its optional edge band (T157) thins Glade darts toward the polygon's outline (no draws). Band off = the pre-band mask, bit for bit.
+// Its optional edge band thins Glade darts toward the polygon's outline (no draws). Band off = the pre-band mask, bit for bit.
 // Engine notes: EngineNotes/SkiGladePlanner.md
 
 using System;
@@ -85,7 +85,7 @@ namespace SkiResortMod.Systems
         /// <summary>Cell (m) of the masked-area quadrature. 0 or less = DefaultAreaCellM.</summary>
         public float AreaCellM;
 
-        /// <summary>Edge band (T157): a Glade dart at distance d inside the polygon's own outline stands with probability
+        /// <summary>Edge band: a Glade dart at distance d inside the polygon's own outline stands with probability
         /// smoothstep(0, depth, d). depth runs from EdgeBandMinM to EdgeBandMaxM by a world-anchored 2-D value noise with lattice cell
         /// EdgeNoiseWavelengthM. The hole margins stay hard. EdgeBandMaxM 0 or less (the default) = no band: the mask is the pre-band mask,
         /// bit for bit. MaskedArea then weighs each allowed cell by that probability, so the Glade target counts what the band lets stand.</summary>
@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
 
     public static class SkiGladePlanner
     {
-        /// <summary>DECISIONS 601 (T2b): whether a neighboring run outline keeps a glade belt off it. A cat track always does (the groomer
+        /// <summary>Whether a neighboring run outline keeps a glade belt off it. A cat track always does (the groomer
         /// lane stays clear, bound or not); any other run only when it is bound to a resort (an unbound run is not ours to protect).</summary>
         public static bool ExcludesGlade(bool catTrack, bool bound) => catTrack || bound;
 
@@ -176,7 +176,7 @@ namespace SkiResortMod.Systems
         private const uint SaltGlade = 0x9E3779B9u;
         private const uint SaltBelt = 0x85EBCA6Bu;
         private const uint SaltNoise = 0xC2B2AE35u;
-        // Edge band (T157): the depth noise lattice (world-anchored, no plan seed: the probe and the stream must weigh the same area) and the
+        // Edge band: the depth noise lattice (world-anchored, no plan seed: the probe and the stream must weigh the same area) and the
         // per-dart gate hash (with the plan seed)
         private const uint SaltEdgeNoise = 0x27D4EB2Fu;
         private const uint SaltEdgeGate = 0x165667B1u;
@@ -190,7 +190,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>32-bit run seed. FNV-1a (word-wise, offset 2166136261, prime 16777619) over
         /// (int)round(10·x), (int)round(10·y), (int)round(10·z). This is exactly the 0.1 m quantization
-        /// of SkiRunPropSystem.HashSeed (SkiRunPropSystem.cs:251-264). The hash then takes the salt as a
+        /// of SkiRunPropSystem.HashSeed's input (its ushort result is never 0). The hash then takes the salt as a
         /// fourth word, then h ^= h >> 15. Non-finite components quantize to 0. It never returns 0.</summary>
         public static uint Seed32(float3 firstNode, uint salt)
         {
@@ -924,7 +924,7 @@ namespace SkiResortMod.Systems
             private readonly float m_TreeLine;
             private readonly double m_Cell;
 
-            // Edge band (T157). Off: none of these is read and the mask is the pre-band mask, bit for bit
+            // Edge band. Off: none of these is read and the mask is the pre-band mask, bit for bit
             private readonly Polygon m_Poly;
             private readonly bool m_Band;
             private readonly double m_BandMin, m_BandSpan, m_BandMaxSq, m_NoiseCell;

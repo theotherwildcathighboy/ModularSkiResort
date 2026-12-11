@@ -1,4 +1,4 @@
-// RunsFirstPlanner way home (round v3): every lift needs an easy way home, Whistler's "easiest way down": a green cat track cut with the
+// RunsFirstPlanner way home: every lift needs an easy way home, Whistler's "easiest way down": a green cat track cut with the
 // grading tool. The track winds across whole faces from the lift's top to a base, crossing black runs as a bench where it must.
 // The planner reads the plan the way scorecard v3 does (bases, bands, a gondola or tram top a skier may ride down from). For every
 // lift whose top has no green or blue route home, it searches uphill from where home is, until it reaches the lift's top. Home is
@@ -156,8 +156,8 @@ namespace SkiResortMod.Systems
             return hi;
         }
 
-        // round v3's rule (every lift needs an easy way home: way-home tracks from every top, download gondolas, stranded lifts taken
-        // out). Scorecard v4 reads experts-only lifts as normal, so the rule is off (RF_V3HOME=1 turns it back on)
+        // The way-home rule (every lift needs an easy way home: way-home tracks from every top, download gondolas, stranded lifts taken
+        // out). The scorecard reads experts-only lifts as normal, so the rule is off (RF_V3HOME=1 turns it back on)
         private bool V3Home => O.V3Home;
 
         /// <summary>A lift still without an easy way home is a download lift: its riders ride it down, so it is a gondola, or a tram
@@ -191,7 +191,7 @@ namespace SkiResortMod.Systems
             return changed;
         }
 
-        /// <summary>A lift can break the owner's first rule (every upper lift gets a green or blue way down). That happens when it still has
+        /// <summary>A lift can break the first rule (every upper lift gets a green or blue way down). That happens when it still has
         /// no way home and cannot be a download lift. A lift with no served run is a dead lift. The method takes out each of these lifts
         /// together with the skiing that then serves no one. This skiing is runs and tracks no other lift's skiers reach, and runs that came
         /// home only to its bottom. The method does this only where the rest of the ski graph loses nothing:

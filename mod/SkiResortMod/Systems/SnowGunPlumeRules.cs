@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hectares a cat track bills while its guns can run and are on: its plan area (m2, Geometry.m_SurfaceArea), since it
         /// has no active texels. <paramref name="gunsOn"/> = its snow gun value is above Off (SkiRunPropSystem.CatTrackGunsOn).
-        /// A track set to Off stands no gun and bills nothing (DECISIONS 563). The result is 0 for a plan area that is not a finite positive
+        /// A track set to Off stands no gun and bills nothing. The result is 0 for a plan area that is not a finite positive
         /// number.</summary>
         public static float TrackBilledHa(float planAreaM2, bool gunsCanRun, bool gunsOn)
         {

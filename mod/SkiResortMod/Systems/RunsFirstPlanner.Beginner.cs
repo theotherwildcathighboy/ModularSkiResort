@@ -202,7 +202,7 @@ namespace SkiResortMod.Systems
             plan.Log.Add($"beginner terrain: {ways} green way(s) down, {pods} pod(s) ({tried} base(s) without a green way home)");
         }
 
-        /// <summary>The owner's sixth rule (generous at the bottom, learning terrain where the terrain is). A base that laps green already
+        /// <summary>Generous at the bottom, learning terrain where the terrain is. A base that laps green already
         /// still gets a learning pod on the green ground its runs leave alone. This holds while the lift budget has room (the slots held for
         /// the beginner pods often stay free). The method keeps a pod only where it joins the network and the ski graph loses nothing.
         /// Returns the pods added.</summary>
@@ -489,7 +489,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>For each base that still has no green skiing to lap once the ways home and the regrade are in (no green way down, pod,
-        /// way home or regraded track gives it one), the method gives it a winding green that the grading tool cuts. The owner's rule: a green
+        /// way home or regraded track gives it one), the method gives it a winding green that the grading tool cuts. The rule: a green
         /// learning run on steep ground is a graded track. The green runs from the top of a lift of the base down to its stations. Returns the
         /// bases given one.</summary>
         private int AddGradedLearningWays(Grid g, PlanDraft plan, List<Lift> lifts)

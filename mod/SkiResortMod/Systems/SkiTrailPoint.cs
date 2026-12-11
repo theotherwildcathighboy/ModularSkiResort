@@ -1,11 +1,11 @@
-// Serializable trail point, a buffer element on the trail entity (1.1, PLAN-1.1 T2a; "New persisted types" row 18, W16).
+// Serializable trail point, a buffer element on the trail entity.
 // THE SAVE CONTRACT: the spine is the polyline through these points, in order (= skiing direction). Positions and the full width are in
-// cm; the spine is centered between the two walls (one width per point, T0 S1: two half-widths fit no better). Height is never stored:
+// cm; the spine is centered between the two walls (one width per point: two half-widths fit no better). Height is never stored:
 // the terrain is the truth. The smoothing that produced the points is not part of the contract (TrailRules header).
 // Layout v1 (21 bytes per point): m_X, m_Z (i32 cm), m_Width (i32 cm, full width), m_Flags (i32, TrailRules.Point*: control node, hard
 // corner, width by hand; bits 3-4 reserved for "no sign here" and rope line), m_Aux (i32, reserved, 0; a candidate is a height offset).
-// SPARE RULE (layout review P3): keep unknown flag bits and m_Aux as read (WithFlags / WithPlace / WithWidth). Gate: SaveBatch SL-TR.
-// This layout never changes; a new field is a new type (a second, index-aligned buffer, P7). Never rename the type or move its
+// SPARE RULE: keep unknown flag bits and m_Aux as read (WithFlags / WithPlace / WithWidth). Gate: SaveBatch SL-TR.
+// This layout never changes; a new field is a new type (a second, index-aligned buffer). Never rename the type or move its
 // namespace without [FormerlySerializedAs].
 
 using Colossal.Serialization.Entities;
@@ -31,7 +31,7 @@ namespace SkiResortMod.Systems
         /// <summary>TrailRules.Point* bits. Keep unknown bits as read.</summary>
         public int m_Flags;
 
-        /// <summary>Reserved, 0 in 1.1. Keep as read.</summary>
+        /// <summary>Reserved, 0. Keep as read.</summary>
         public int m_Aux;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>
