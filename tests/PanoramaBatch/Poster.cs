@@ -1173,7 +1173,7 @@ namespace PanoramaBatch
                 foreach (float4 sg in segs)
                 {
                     float2 p = sg.xy - c, q = sg.zw - c;
-                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)),
+                    if (PosterRules.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)),
                         new float2(math.dot(q, u), math.dot(q, v)), hw, hh))
                     {
                         hits++;
@@ -1279,7 +1279,7 @@ namespace PanoramaBatch
                 {
                     if (si == index) continue;
                     float2 p = sg.xy - c, q = sg.zw - c;
-                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), hw, hh))
+                    if (PosterRules.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), hw, hh))
                     { hit = true; which.Add($"PT-18 \"{name}\" at {c.x:F0},{c.y:F0} covers trail #{si}'s line"); break; }
                 }
                 if (hit) covers++;
@@ -1364,9 +1364,9 @@ namespace PanoramaBatch
                     float onRoad = PolyDist(c, RecordSegments(r.Lines, PanoramaPasses.LineRoad, index, r.W, r.PaintH));
                     bool crosses = false;
                     foreach (var (_, sg) in trails)
-                        crosses |= PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, hw, hh);
+                        crosses |= PosterRules.SegmentInBox(sg.xy - c, sg.zw - c, hw, hh);
                     foreach (float4 sg in lifts)
-                        crosses |= PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, hw, hh);
+                        crosses |= PosterRules.SegmentInBox(sg.xy - c, sg.zw - c, hw, hh);
                     if (onRoad > 1.5f || crosses || hw <= 0f || hh <= 0f)
                     {
                         tagBad++;
@@ -1739,7 +1739,7 @@ namespace PanoramaBatch
                             continue;
                         float2 a = new float2(r.Lines.Get(at + 3 + 3 * i) * r.W / 1000f, r.Lines.Get(at + 4 + 3 * i) * r.PaintH / 1000f);
                         float2 b = new float2(r.Lines.Get(at + 6 + 3 * i) * r.W / 1000f, r.Lines.Get(at + 7 + 3 * i) * r.PaintH / 1000f);
-                        bool hit = PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(a - c, b - c, hw, hh);
+                        bool hit = PosterRules.SegmentInBox(a - c, b - c, hw, hh);
                         if (own)
                             near = math.min(near, PointSegDist(c, new float4(a, b)));
                         if (hit && (plain || !own))

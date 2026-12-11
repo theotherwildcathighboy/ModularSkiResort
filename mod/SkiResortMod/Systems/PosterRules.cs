@@ -631,8 +631,9 @@ namespace SkiResortMod.Systems
             return top;
         }
 
-        /// <summary>Does the segment a-b cross the box [-hw, hw] x [-hh, hh] (box frame)? Liang-Barsky clipping.</summary>
-        private static bool SegmentInBox(float2 a, float2 b, float hw, float hh)
+        /// <summary>Does the segment a-b cross the box [-hw, hw] x [-hh, hh] (box frame)? Liang-Barsky clipping. Burst-safe: the poster job
+        /// (PosterWork) calls it too.</summary>
+        public static bool SegmentInBox(float2 a, float2 b, float hw, float hh)
         {
             float t0 = 0f, t1 = 1f;
             float2 d = b - a;
