@@ -29,7 +29,12 @@ namespace SkiResortMod.Systems
         private static readonly Dictionary<string, string> s_Last = new Dictionary<string, string>(StringComparer.Ordinal);
         private static int s_Load;
         // Problem states an ARMED text can carry: such a text is never shortened. "MISSING: none" (the catalog's empty list) is not one.
-        private static readonly string[] s_ProblemWords = { "inert", "inactive", "NOT FOUND", "NOT registered", "NOT REGISTERED", "refused", "!!!" };
+        private static readonly string[] s_ProblemWords = { "NOT FOUND", "NOT registered", "NOT REGISTERED", "!!!" };
+        // r101: these count only as a state token ("Glade: refused", "Editor — inactive", "placer inert —", "inert until"), not in a
+        // description of what a tool does ("(inert while the option is off)", "refused when the city cannot pay", "under 30 m refused,").
+        private static readonly string[] s_StateWords = { "inert", "inactive", "refused" };
+        private static readonly string[] s_StateBefore = { ": ", "— ", "- ", "] " };
+        private static readonly string[] s_StateAfter = { ":", " —", " -", " (", " until", " this load" };
 
         /// <summary>A Game or Editor load begins: counts it and clears the OnChange memory.</summary>
         public static void NewLoad()
@@ -41,7 +46,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>True when <paramref name="text"/> names a problem state (s_ProblemWords, or MISSING other than "MISSING: none").</summary>
+        /// <summary>True when <paramref name="text"/> names a problem state (s_ProblemWords, a state token of s_StateWords, or MISSING other
+        /// than "MISSING: none").</summary>
         public static bool NamesProblem(string text)
         {
             for (int i = 0; i < s_ProblemWords.Length; i++)
@@ -49,9 +55,38 @@ namespace SkiResortMod.Systems
                 if (text.IndexOf(s_ProblemWords[i], StringComparison.Ordinal) >= 0)
                     return true;
             }
+            foreach (string word in s_StateWords)
+            {
+                for (int at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + 1, StringComparison.Ordinal))
+                {
+                    if (IsStateToken(text, at, at + word.Length))
+                        return true;
+                }
+            }
             for (int at = text.IndexOf("MISSING", StringComparison.Ordinal); at >= 0; at = text.IndexOf("MISSING", at + 7, StringComparison.Ordinal))
             {
                 if (string.CompareOrdinal(text, at, "MISSING: none", 0, 13) != 0)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The word at [<paramref name="at"/>, <paramref name="end"/>) is a whole word that starts or ends the text, follows a
+        /// separator (s_StateBefore) or is followed by one (s_StateAfter).</summary>
+        private static bool IsStateToken(string text, int at, int end)
+        {
+            if ((at > 0 && char.IsLetter(text[at - 1])) || (end < text.Length && char.IsLetter(text[end])))
+                return false;
+            if (at == 0 || end == text.Length)
+                return true;
+            foreach (string b in s_StateBefore)
+            {
+                if (at >= b.Length && string.CompareOrdinal(text, at - b.Length, b, 0, b.Length) == 0)
+                    return true;
+            }
+            foreach (string a in s_StateAfter)
+            {
+                if (end + a.Length <= text.Length && string.CompareOrdinal(text, end, a, 0, a.Length) == 0)
                     return true;
             }
             return false;

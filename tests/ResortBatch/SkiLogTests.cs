@@ -69,6 +69,24 @@ namespace ResortBatch
             string both = "MISSING: none; MISSING: 'SkiTramHV'";
             check(SkiResortMod.Systems.SkiLog.NamesProblem(both) && !SkiResortMod.Systems.SkiLog.NamesProblem("Hub: ARMED - contract 97"),
                   "SL-5c", "NamesProblem: a real MISSING after an empty one counts; a plain ARMED text does not");
+            // r101 (the r100 check: three descriptive texts printed in full at every load)
+            string[] described =
+            {
+                "QuickRuns [tool]: ARMED — 'SkiResort Quick Runs Tool' (experimental, DECISIONS 404; setting ON): click the corners of a region, " +
+                "Enter builds the enabled runs in one batch (as spine trails, 1.1 T7; refused when the city cannot pay the total), the hub's Undo removes the batch",
+                "QuickRuns [keys]: ARMED — ToggleQuickRunsTool toggles the Quick runs tool (inert while the option is off), BuildLiftLine scans",
+                "Trail tool: ARMED; width 6-400 m (Ctrl + wheel), trails under 30 m refused, undo 16 steps (this session); snaps: lift stations within 25 m",
+            };
+            foreach (string d in described)
+                check(!SkiResortMod.Systems.SkiLog.NamesProblem(d), "SL-5d", "a problem word in a description is no problem state: " + d.Substring(0, 40));
+            string[] states =
+            {
+                "Hazard [cloud] inert: no cloud prefab registered", "TramShuttle [arm]: Editor — inactive, cabins keep their hosted pose",
+                "Props: placer inert — no prop prefab found", "Snow: injection inert until a run prefab is imported", "Glade: run cascade inert (expected pre-import)",
+                "LiftCensus [arm]: the hub's lift rows are inactive this load", "Glade: activation refused",
+            };
+            foreach (string s in states)
+                check(SkiResortMod.Systems.SkiLog.NamesProblem(s), "SL-5d", "a state token counts: " + s);
             SkiResortMod.Systems.SkiLog.ResetForTests();
         }
 
