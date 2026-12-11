@@ -1,9 +1,9 @@
-// r53 L3: the ski-day trip measure of one game day, for the `SkiDays [trips]` day line and the `SkiDays [hour]` line (developer log).
-// It answers "why do car guests ride the bus: long walks to stops, waits, or price?" and "when do guests decide and arrive?".
+// the ski-day trip measure of one game day, for the `SkiDays [trips]` day line and the `SkiDays [hour]` line (developer log). It answers
+// "why do car guests ride the bus: long walks to stops, waits, or price?" and "when do guests decide and arrive?".
 // - By hour (0-23, the clock of the pass that counted it): claims sent (and tourists), fresh decisions (and with a car), on-time
 //   arrivals, outing arrivals (vanilla tourist sightseeing meetings at our sign or lodges: people, parties, people at a lodge).
 // - By trip cell (travel class x main mode, SkiDayTiming.TripCellOf): arrivals, held cars, the four phases (SkiDayTiming.TripPhasesOf),
-//   all waits at a stop, the walk to the first stop or vehicle, the give-ups at a stop (r58), the first transit fare.
+//   all waits at a stop, the walk to the first stop or vehicle, the give-ups at a stop, the first transit fare.
 // - The parking at the target lodges (ParkingFees, from the lodge parking census) against the fares.
 // Writer: SkiDaySystem (TripDayPass), main thread only. In memory only (no saved type): a load starts a partial day.
 // Pure file: System, System.Globalization, System.Text only. Tests: tests/ResortBatch SkiDayTripTests.
@@ -14,8 +14,8 @@ using System.Text;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>r53 L3: the car spaces of a ski area's target lodges at the line (the census per lodge, SkiLodgeParkingSystem). The lodges'
-    /// 600 m circles can overlap, so a space near two lodges counts twice: the fee range and the mean stay right.</summary>
+    /// <summary>The car spaces of a ski area's target lodges at the line (the census per lodge, SkiLodgeParkingSystem). The lodges' 600 m
+    /// circles can overlap, so a space near two lodges counts twice: the fee range and the mean stay right.</summary>
     public struct ParkingFees
     {
         public int Lodges, Spaces, FreeSpaces, FeeMin, FeeMax;   // FeeMin -1 = no counted space
@@ -105,8 +105,8 @@ namespace SkiResortMod.Systems
             OutingAtLodge[h] += Math.Max(0, atLodge);
         }
 
-        /// <summary>One trip cell's sums from a pass (the job's RM.Trip* counts and RH.Trip* sums of one row). gaveUp: r58, the arrivals
-        /// whose walker gave up waiting at a stop on the way (the game's wait limit).</summary>
+        /// <summary>One trip cell's sums from a pass (the job's RM.Trip* counts and RH.Trip* sums of one row). gaveUp: the arrivals whose
+        /// walker gave up waiting at a stop on the way (the game's wait limit).</summary>
         public void AddCell(int cell, int n, int stopN, int held, int fareN, int waited, int gaveUp, double walkTo, double wait, double ride,
                             double walkFrom, double waitAll, double stopM, double fare)
         {

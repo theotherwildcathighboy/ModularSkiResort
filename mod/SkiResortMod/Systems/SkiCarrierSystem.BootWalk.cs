@@ -1,36 +1,10 @@
-// SkiCarrierSystem.BootWalk (1.1 S4 r18, DECISIONS 740 option D, 741): the visible boot walk on a ski carrier. Pure rules: BootWalkRules.cs;
-// custody side: SkiRiderSystem.BootWalk.cs.
-//   route    BootRoute per (lodge, base station), planned once and kept RouteKeepFrames or until the lift list changes: the lodge door
-//            (BootWalkRules.DoorPoint on its lot toward the corral) to the corral point behind the line (ApproachLocal in the line anchor's
-//            frame, pushed back out of the station's lot), around building lots (the repo's lot idiom: BuildingData.m_LotSize x 4 half
-//            extents) and node-owned towers (ObjectGeometryData, TowerMinHeightM and up), never over water (WaterUtils.SampleDepth over
-//            WetDepthM) or a grade over MaxGrade, straight or through one or two waypoints (BootWalkRules.PlanRoute).
-//   walk     PhaseWalk: the carrier moves s += dt x WalkMps along the WalkPath (the route plus the last leg to the line's tail), upright,
-//            on the terrain; the gear rides in the carry pose (skis on the shoulder, a board under the arm), no poles. The rider stands
-//            (RidePassengerAnimation Standing) and SkiRiderComposeSystem's WalkJob plays the style's walk clip at the walked distance.
-//   end      to the line: WalkIntoLine (TakeIntoLine), else released at the base; home: hidden at the door until HomeAt, then
-//            WalkHomeDone (the release at the lodge). The target station or lodge gone: released (at the lodge, else the nearest lane).
-//   load     a kind-6 carrier whose rider stands (Standing; skiers squat or glide) and whose m_Host is no run is a walker (AdoptWalker):
-//            m_Host a known base = to its line (the walk resumes from the nearest route point), else home (released at the lodge now).
-// Caps: BootWalkRules.MaxWalkers at once, WalkStartsPerPass per frame, CullM from the camera; a refusal is the old hidden walk.
-// r20 (test slot 13): obstacles and the lodge door are the buildings themselves (BuildingOf: the prefab's meshes in plan, decals left out;
-// the lot only when a prefab has no mesh), not their lots: a lot is walkable ground. A refused pair writes one Mod.log line per load that
-// names its reason and the obstacle (LogRefusedRoute): "0 walks" is never silent.
-// r22 (test slot 14): the roads around the line (CollectRouteRoads: Game.Net road edges from the net search tree, their sidewalks from
-// their walk sub-lanes, the marked crosswalks of their nodes) go to the planner, which crosses them square or on a crosswalk
-// (BootWalkRules.CrossingPlan). Starts from one door (the lodge to the line, the base home) on one lane are StartGapS apart
-// (m_LaneStarts, memory only): a later walker stands at the door with S below 0 (no walk clip) until its turn.
-// r81 (the r80 check: one route build 3.5-5 ms on the main thread, a Blocked pair 8.4-10.0 ms, the first of the process 12.14 ms): a build
-// runs in steps (StepRoute), at most BootWalkRules.RouteStepMs of route work per simulation frame, the rest in later frames (the asks
-// meanwhile get the stale route of the same lift list or none, as past r78's budget; OnUpdate's AdvanceRoute moves it on). One build is
-// under way at a time; it collects and plans into scratch (m_PendingRoute) and its route is copied in only at its end. The obstacle
-// candidates come from a Burst job over the static search tree (RouteCandidatesJob: buildings and tall node-owned objects only, the
-// trees and props never reach managed code), in the tree's order as before. The plan keeps its leg verdicts (BootWalkRules.LegMemo), so a
-// plan cut by the step's time goes on in the next step. The cost line splits the route time: collect, waits, plan, steps.
-// r83: a later unit of a step (the roads after the obstacles, the plan after the roads) starts only when its last measured cost still
-// fits before the step's end (BootWalkRules.UnitFits, StageTicks), the plan's cost being its setup (the water wait), its replay over the
-// kept verdicts and the build's longest leg. Only the frame's first unit runs whatever it costs (the build always moves on).
-// Main thread, except the MoveJob branch and RouteCandidatesJob (run on the main thread).
+// SkiCarrierSystem.BootWalk: the visible boot walk on a ski carrier. Pure rules: BootWalkRules.cs; custody side:
+// SkiRiderSystem.BootWalk.cs. A route is planned per (lodge, base station) around buildings (their meshes: BuildingOf) and tall node-owned towers, never over
+// water or steep grade, crossing roads square or on a crosswalk. The route build runs in steps (StepRoute, at most
+// BootWalkRules.RouteStepMs per simulation frame); the walk (PhaseWalk) moves the carrier upright on the terrain. A refused pair writes
+// one Mod.log line per load that names its reason ("0 walks" is never silent). Main thread, except the MoveJob branch and
+// RouteCandidatesJob (run on the main thread).
+// Engine notes: EngineNotes/SkiCarrierSystem.BootWalk.md
 
 using System;
 using System.Collections.Generic;
@@ -66,28 +40,28 @@ namespace SkiResortMod.Systems
         {
             public bool Ok;
             public WalkRoute Kind;
-            public float2[] Pts = new float2[6];   // r22: a crossing adds two curb points
+            public float2[] Pts = new float2[6];   // a crossing adds two curb points
             public int Count;
             public float Length;
             public float2 Door, Approach;
             public uint BuiltAt;
             public int LiftsRev;
-            public WalkBlock Block;     // r20: a refused route: what its straight line crosses first
+            public WalkBlock Block;     // a refused route: what its straight line crosses first
             public Entity BlockBy;      // the building or tower (Null for water, grade or no obstacle)
             public string Why;          // a refusal before the plan (no corral pose, no door)
-            public int Roads, Crosswalks; // r22: road pieces and vanilla crosswalks the plan saw (the bridge, the log)
+            public int Roads, Crosswalks; // road pieces and vanilla crosswalks the plan saw (the bridge, the log)
         }
 
         private readonly Dictionary<(Entity Lodge, Entity Base), BootRoute> m_BootRoutes = new Dictionary<(Entity, Entity), BootRoute>();
         private readonly WalkBox[] m_RouteBoxes = new WalkBox[MaxRouteBoxes];
         private readonly WalkCircle[] m_RouteCircles = new WalkCircle[MaxRouteCircles];
-        private readonly Entity[] m_RouteBoxOwners = new Entity[MaxRouteBoxes];       // r20: the building of each box (the log, the bridge)
+        private readonly Entity[] m_RouteBoxOwners = new Entity[MaxRouteBoxes];       // the building of each box (the log, the bridge)
         private readonly Entity[] m_RouteCircleOwners = new Entity[MaxRouteCircles];
-        private readonly WalkRoad[] m_RouteRoads = new WalkRoad[MaxRouteRoads];             // r22: road pieces near the line (CollectRouteRoads)
+        private readonly WalkRoad[] m_RouteRoads = new WalkRoad[MaxRouteRoads];             // road pieces near the line (CollectRouteRoads)
         private readonly Entity[] m_RouteRoadOwners = new Entity[MaxRouteRoads];
         private readonly WalkCrossing[] m_RouteCrossings = new WalkCrossing[MaxRouteCrossings];
         private readonly float2[] m_RoadLine = new float2[64];
-        private readonly Dictionary<(Entity Door, int Lane), uint> m_LaneStarts = new Dictionary<(Entity, int), uint>();   // r22: last start per door and lane
+        private readonly Dictionary<(Entity Door, int Lane), uint> m_LaneStarts = new Dictionary<(Entity, int), uint>();   // last start per door and lane
         private Game.Net.SearchSystem m_NetSearch;
         private readonly Dictionary<Entity, (bool Ok, float2 Min, float2 Max)> m_MeshPlans = new Dictionary<Entity, (bool, float2, float2)>();
         private readonly HashSet<(Entity, Entity)> m_RouteLogged = new HashSet<(Entity, Entity)>();
@@ -103,9 +77,9 @@ namespace SkiResortMod.Systems
         private int m_WalkStarted, m_WalkHome, m_WalkCap, m_WalkPassCap, m_WalkFar, m_WalkNoRoute, m_WalkLate, m_WalkLine, m_WalkReleased, m_WalkHomeDone,
             m_WalkAdopted, m_WalkRoutes, m_WalkRoutesBlocked, m_WalkDetours, m_WalkCrossings, m_WalkStaggered;
         private double m_WalkRouteMs;
-        private uint m_RouteBuildFrame;   // r78: the route build budget's frame and its builds (BootWalkRules.RouteBuildsPerFrame)
+        private uint m_RouteBuildFrame;   // the route build budget's frame and its builds (BootWalkRules.RouteBuildsPerFrame)
         private int m_RouteBuildsThisFrame, m_WalkRoutesDeferred;
-        // r81: the build under way (one at a time: the obstacle arrays are its scratch) and the frame's route time (BootWalkRules.RouteStepMs)
+        // the build under way (one at a time: the obstacle arrays are its scratch) and the frame's route time (BootWalkRules.RouteStepMs)
         private enum RouteStage : byte { None = 0, Collect = 1, Roads = 2, Plan = 3 }
         private RouteStage m_PendingStage;
         private (Entity Lodge, Entity Base) m_PendingKey;
@@ -114,7 +88,7 @@ namespace SkiResortMod.Systems
         private int m_PendingBoxes, m_PendingCircles, m_PendingRoads, m_PendingCrossings, m_PendingRev, m_PendingSteps;
         private uint m_PendingFrom;
         private double m_RouteFrameMs;
-        // r83: the last measured cost of each stage's unit (Stopwatch ticks): a later unit of a step starts only when it fits (UnitFits)
+        // the last measured cost of each stage's unit (Stopwatch ticks): a later unit of a step starts only when it fits (UnitFits)
         private long m_CollectTicks, m_RoadsTicks, m_PlanSetupTicks;
         private int m_WalkRouteSteps, m_WalkRouteStepsMax;
         private long m_WalkRouteLegs, m_WalkRouteLegHits;
@@ -130,7 +104,7 @@ namespace SkiResortMod.Systems
         private EntityStorageInfoLookup m_RouteStorage;
         private bool m_RouteLookups;
 
-        /// <summary>The hooks for L1 (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
+        /// <summary>The hooks for the rider system (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
         private void ArmBootWalk(bool armed)
         {
             m_BootStart = m_BootStart ?? StartBootWalk;
@@ -154,7 +128,7 @@ namespace SkiResortMod.Systems
             m_WalkRouteMs = 0;
             m_RouteBuildFrame = 0;
             m_RouteBuildsThisFrame = m_WalkRoutesDeferred = 0;
-            m_PendingStage = RouteStage.None;   // r81
+            m_PendingStage = RouteStage.None;
             m_PendingKey = default;
             m_RouteMemo.Clear();
             m_RouteFrameMs = 0.0;
@@ -164,7 +138,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the route
 
-        /// <summary>L1's hook: the planned walk (m) from the lodge door to the corral point and on to the line's tail as it stands now;
+        /// <summary>The rider system's hook: the planned walk (m) from the lodge door to the corral point and on to the line's tail as it stands now;
         /// -1 with no route.</summary>
         private float BootRouteLength(Entity lodge, Entity baseStation)
         {
@@ -185,10 +159,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The kept route of the pair, built when missing, stale or of an older lift list. r78: at most
+        /// <summary>The kept route of the pair, built when missing, stale or of an older lift list. at most
         /// BootWalkRules.RouteBuildsPerFrame builds per simulation frame (BootWalkRules.AskRoute); past it a stale route of the same lift
         /// list is used once more and a missing one is null this frame (the caller's hidden walk). <paramref name="force"/>: the load's
-        /// walker adoption builds regardless. r81: a build runs in steps of at most BootWalkRules.RouteStepMs of route work per frame
+        /// walker adoption builds regardless. a build runs in steps of at most BootWalkRules.RouteStepMs of route work per frame
         /// (StepRoute; the rest of it in later frames, also from OnUpdate's AdvanceRoute). Until it ends the ask is answered as one past
         /// the budget (the stale route of the same lift list, else null), and one build is under way at a time (one scratch).</summary>
         private BootRoute RouteOf(Entity lodge, Entity baseStation, bool force = false)
@@ -202,12 +176,12 @@ namespace SkiResortMod.Systems
             RollRouteFrame(now);
             if (m_PendingStage != RouteStage.None && m_PendingKey == key)
             {
-                if (StepRoute(force))   // r81: this pair's build is under way: its next step
+                if (StepRoute(force))   // this pair's build is under way: its next step
                     return m_BootRoutes.TryGetValue(key, out r) ? r : null;
                 return RouteWhileBuilding(kept, r, rev);
             }
             if (force && m_PendingStage != RouteStage.None)
-                StepRoute(true);   // r81: the load's walker adoption: another pair's build ends first (one scratch)
+                StepRoute(true);   // the load's walker adoption: another pair's build ends first (one scratch)
             int built = m_PendingStage != RouteStage.None ? BootWalkRules.RouteBuildsPerFrame : m_RouteBuildsThisFrame;
             switch (BootWalkRules.AskRoute(kept, kept && r.LiftsRev == rev, kept && unchecked(now - r.BuiltAt) < BootWalkRules.RouteKeepFrames,
                                            built, force))
@@ -230,7 +204,8 @@ namespace SkiResortMod.Systems
             return RouteWhileBuilding(kept, r, rev);
         }
 
-        /// <summary>r81: the answer while the pair's build is under way: the kept route of the same lift list (Stale), else none (Later).</summary>
+        /// <summary>The answer while the pair's build is under way: the kept route of the same lift list (Stale), else none
+        /// (Later).</summary>
         private BootRoute RouteWhileBuilding(bool kept, BootRoute r, int rev)
         {
             SkiWaitProbe.RoutesDeferred++;
@@ -238,7 +213,7 @@ namespace SkiResortMod.Systems
             return kept && r.LiftsRev == rev ? r : null;
         }
 
-        /// <summary>r81: the per-frame route budget's frame.</summary>
+        /// <summary>The per-frame route budget's frame.</summary>
         private void RollRouteFrame(uint now)
         {
             if (now == m_RouteBuildFrame)
@@ -248,8 +223,8 @@ namespace SkiResortMod.Systems
             m_RouteFrameMs = 0.0;
         }
 
-        /// <summary>r81: OnUpdate's share: a build under way takes its next step when the frame's route budget has room. Never throws (a
-        /// failure turns the boot walks off for the load, as BootRouteLength does).</summary>
+        /// <summary>OnUpdate's share: a build under way takes its next step when the frame's route budget has room. Never throws (a failure
+        /// turns the boot walks off for the load, as BootRouteLength does).</summary>
         private void AdvanceRoute()
         {
             if (m_PendingStage == RouteStage.None)
@@ -282,13 +257,14 @@ namespace SkiResortMod.Systems
             m_RouteMemo.Clear();
         }
 
-        /// <summary>r81: one step of the build under way, within what is left of the frame's BootWalkRules.RouteStepMs (<paramref name="all"/>:
+        /// <summary>One step of the build under way, within what is left of the frame's BootWalkRules.RouteStepMs (<paramref name="all"/>:
         /// to its end, the load's walker adoption). Stages: Collect (the door, the corral point, the obstacles: BeginBuild and
         /// CollectRouteObstacles), Roads (CollectRouteRoads), Plan (PlanStep: the planner with the build's LegMemo; a plan that ran out of
         /// the step's time is thrown away and planned again in the next step with every leg verdict kept: BootWalkRules.LegMemo). A step
-        /// always does one unit of work. r83: a later unit starts only when its last measured cost still fits before the step's end
-        /// (BootWalkRules.UnitFits), and a leg only when the build's longest leg still fits (LegMemo). True when the build ended (FinishRoute put the route in m_BootRoutes); false while under way, when
-        /// the frame's budget is spent, or when the lodge or the base is gone (the build is dropped).</summary>
+        /// always does one unit of work. a later unit starts only when its last measured cost still fits before the step's end
+        /// (BootWalkRules.UnitFits), and a leg only when the build's longest leg still fits (LegMemo). True when the build ended
+        /// (FinishRoute put the route in m_BootRoutes); false while under way, when the frame's budget is spent, or when the lodge or the
+        /// base is gone (the build is dropped).</summary>
         private bool StepRoute(bool all)
         {
             if (m_PendingStage == RouteStage.None)
@@ -303,7 +279,7 @@ namespace SkiResortMod.Systems
                 return false;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             long end = all ? 0L : t0 + (long)((BootWalkRules.RouteStepMs - m_RouteFrameMs) * System.Diagnostics.Stopwatch.Frequency / 1000.0);
-            // r83: only the frame's first unit runs whatever it costs (the build moves on); a later one only when it fits
+            // only the frame's first unit runs whatever it costs (the build moves on); a later one only when it fits
             if (!all && m_RouteFrameMs > 0.0 && !BootWalkRules.UnitFits(t0, StageTicks(), end))
                 return false;
             m_PendingSteps++;
@@ -330,7 +306,7 @@ namespace SkiResortMod.Systems
                     }
                     else if (m_PendingStage == RouteStage.Roads)
                     {
-                        CollectRouteRoads(m_PendingRoute.Door, m_PendingRoute.Approach, out m_PendingRoads, out m_PendingCrossings);   // r22
+                        CollectRouteRoads(m_PendingRoute.Door, m_PendingRoute.Approach, out m_PendingRoads, out m_PendingCrossings);
                         m_PendingRoute.Roads = m_PendingRoads;
                         m_PendingRoute.Crosswalks = m_PendingCrossings;
                         m_PendingStage = RouteStage.Plan;
@@ -343,7 +319,7 @@ namespace SkiResortMod.Systems
                         SkiWaitProbe.RoutePlanMs += SkiWaitProbe.Ms(s0);
                         break;
                     }
-                    // r83: the next unit only when its last measured cost still fits (StageTicks)
+                    // the next unit only when its last measured cost still fits (StageTicks)
                     if (!all && !BootWalkRules.UnitFits(System.Diagnostics.Stopwatch.GetTimestamp(), StageTicks(), end))
                         break;
                 }
@@ -360,13 +336,13 @@ namespace SkiResortMod.Systems
             return done;
         }
 
-        /// <summary>r83: the last measured cost of the pending stage's next unit (Stopwatch ticks): the obstacles, the roads, or a plan step
+        /// <summary>The last measured cost of the pending stage's next unit (Stopwatch ticks): the obstacles, the roads, or a plan step
         /// (its setup with the water wait, the replay over the kept verdicts to its first new leg, and the build's longest leg).</summary>
         private long StageTicks() =>
             m_PendingStage == RouteStage.Roads ? m_RoadsTicks :
             m_PendingStage == RouteStage.Plan ? m_PlanSetupTicks + m_RouteMemo.ReplayTicks + m_RouteMemo.LongestLegTicks : m_CollectTicks;
 
-        /// <summary>r81: the build ended: its route goes into the pair's kept route (copied: a stale route served meanwhile stays whole until
+        /// <summary>The build ended: its route goes into the pair's kept route (copied: a stale route served meanwhile stays whole until
         /// now), with the lift list and the frame of the build's start; the counters and the refusal line as before.</summary>
         private void FinishRoute()
         {
@@ -414,7 +390,7 @@ namespace SkiResortMod.Systems
             to.Crosswalks = from.Crosswalks;
         }
 
-        /// <summary>r20 log discipline: a refused lodge / base pair names its reason once per load (Corwen showed "0 walks" was silent).</summary>
+        /// <summary>Log discipline: a refused lodge / base pair names its reason once per load, so "0 walks" is never silent.</summary>
         private void LogRefusedRoute(BootRoute r, Entity lodge, Entity baseStation)
         {
             string what;
@@ -448,8 +424,8 @@ namespace SkiResortMod.Systems
             return m_Prefabs.GetPrefabName(em.GetComponentData<PrefabRef>(e).m_Prefab) ?? "?";
         }
 
-        /// <summary>The build's head (r81: the Collect stage's first part): the route reset, the corral point and the lodge door. False when
-        /// the build ends here (r.Why names it).</summary>
+        /// <summary>The build's head: the route reset, the corral point and the lodge door. False when the build ends here (r.Why names
+        /// it).</summary>
         private bool BeginBuild(BootRoute r, Entity lodge, Entity baseStation)
         {
             r.Ok = false;
@@ -465,7 +441,7 @@ namespace SkiResortMod.Systems
                 r.Why = "the base station has no corral pose";
                 return false;
             }
-            if (!BuildingOf(lodge, out WalkBox lodgeBox))   // r20: the door on the building, not on its lot's edge
+            if (!BuildingOf(lodge, out WalkBox lodgeBox))   // the door on the building, not on its lot's edge
             {
                 r.Why = "the lodge has no footprint";
                 return false;
@@ -491,9 +467,9 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The build's plan (r81: the Plan stage, one step): the planner over the collected obstacles and roads with the build's
-        /// LegMemo, every leg test stopping at <paramref name="end"/> (Stopwatch ticks; 0: no limit). False when the step ran out (the
-        /// next step plans again with the kept verdicts); true with r.Kind, r.Ok and, for a refusal, its reason.</summary>
+        /// <summary>The build's plan: the planner over the collected obstacles and roads with the build's LegMemo, every leg test stopping
+        /// at <paramref name="end"/> (Stopwatch ticks; 0: no limit). False when the step ran out (the next step plans again with the kept
+        /// verdicts); true with r.Kind, r.Ok and, for a refusal, its reason.</summary>
         private bool PlanStep(BootRoute r, long end)
         {
             float2 door = r.Door, approach = r.Approach;
@@ -526,19 +502,19 @@ namespace SkiResortMod.Systems
                 return WalkBlock.None;
             }
             Func<float2, float2, bool> blocked = (a, b) => LegTerrain(a, b) != WalkBlock.None;
-            m_PlanSetupTicks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;   // r83: the water wait and the setup, before the first leg
+            m_PlanSetupTicks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;   // the water wait and the setup, before the first leg
             m_RouteMemo.BeginStep(-1, end);
             WalkRoute kind = BootWalkRules.PlanRoute(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, m_RouteRoads, nRoads, m_RouteCrossings,
                 nCrossings, blocked, r.Pts, out int count, out float length, m_RouteMemo);
             if (m_RouteMemo.OutOfBudget)
-                return false;   // r81: this step's plan is not a plan; the next step replays the kept verdicts and goes on
+                return false;   // this step's plan is not a plan; the next step replays the kept verdicts and goes on
             r.Kind = kind;
             r.Count = count;
             r.Length = length;
             r.Ok = r.Kind == WalkRoute.Straight || r.Kind == WalkRoute.Detour || r.Kind == WalkRoute.Crossing;
             if (r.Kind == WalkRoute.Blocked)
             {
-                // r20: the reason for the log line (once per refused pair and load, so the extra leg test costs nothing)
+                // the reason for the log line (once per refused pair and load, so the extra leg test costs nothing)
                 r.Block = BootWalkRules.FirstBlock(door, approach, m_RouteBoxes, nBoxes, m_RouteCircles, nCircles, out int at);
                 if (r.Block == WalkBlock.Building)
                     r.BlockBy = m_RouteBoxOwners[at];
@@ -549,7 +525,7 @@ namespace SkiResortMod.Systems
                     r.Block = LegTerrain(door, approach);
                     if (r.Block == WalkBlock.None && !BootWalkRules.LegRoadsOk(door, approach, m_RouteRoads, nRoads, out int road))
                     {
-                        r.Block = WalkBlock.Road;   // r22: along a road (or past a highway) with no square crossing within the cap
+                        r.Block = WalkBlock.Road;   // along a road (or past a highway) with no square crossing within the cap
                         r.BlockBy = m_RouteRoadOwners[road];
                     }
                 }
@@ -557,8 +533,8 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>r20: a building in plan as its meshes stand (BootWalkRules.FootprintFromBounds over the prefab's SubMesh bounds, decals
-        /// left out: vanilla's ObjectGeometryData of a building is its lot, BuildingInitializeSystem.InitializeLotSize), else its lot
+        /// <summary>A building in plan as its meshes stand (BootWalkRules.FootprintFromBounds over the prefab's SubMesh bounds, decals left
+        /// out: vanilla's ObjectGeometryData of a building is its lot, BuildingInitializeSystem.InitializeLotSize), else its lot
         /// (FootprintOf). Kept per prefab for the load. False with neither.</summary>
         private bool BuildingOf(Entity e, out WalkBox box)
         {
@@ -600,8 +576,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A building's lot in plan (Building or Extension with BuildingData: m_LotSize x 4 half extents, the repo's lot idiom),
-        /// else its object geometry's plan bounds. False with neither. r20: the base station's lot keeps the corral point out; obstacles
-        /// and the lodge door use BuildingOf.</summary>
+        /// else its object geometry's plan bounds. False with neither. the base station's lot keeps the corral point out; obstacles and the
+        /// lodge door use BuildingOf.</summary>
         private bool FootprintOf(Entity e, out WalkBox box)
         {
             box = default;
@@ -627,10 +603,10 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): buildings
-        /// (Building, Extension; r20: their meshes, BuildingOf, not their lots) and node-owned objects of TowerMinHeightM or taller (lift
-        /// towers, poles), each grown by ObstacleMarginM. One that holds the door or the corral point is left out (never avoidable; the
-        /// station's lot is handled by the corral point). m_RouteBoxOwners / m_RouteCircleOwners get the entity of each.</summary>
+        /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): buildings (Building,
+        /// Extension; their meshes, BuildingOf, not their lots) and node-owned objects of TowerMinHeightM or taller (lift towers, poles),
+        /// each grown by ObstacleMarginM. One that holds the door or the corral point is left out (never avoidable; the station's lot is
+        /// handled by the corral point). m_RouteBoxOwners / m_RouteCircleOwners get the entity of each.</summary>
         private void CollectRouteObstacles(float2 door, float2 approach, out int nBoxes, out int nCircles)
         {
             nBoxes = nCircles = 0;
@@ -644,14 +620,13 @@ namespace SkiResortMod.Systems
                 long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_ObjectSearch.GetStaticSearchTree(readOnly: true, out JobHandle deps);
                 deps.Complete();
-                // r81: the job reads these on the main thread; vanilla jobs that write them finish first (LeisurePointsContext's idiom)
+                // the job reads these on the main thread; vanilla jobs that write them finish first (LeisurePointsContext's idiom)
                 em.CompleteDependencyBeforeRO<PrefabRef>();
                 em.CompleteDependencyBeforeRO<Owner>();
                 em.CompleteDependencyBeforeRO<ObjectGeometryData>();
                 SkiWaitProbe.RouteWaitMs += SkiWaitProbe.Ms(w0);
                 RouteLookups();
-                // r81: the filter in Burst (the r80 C1 pair: a 254 m line on a forested hill meets thousands of trees and props, each four
-                // to six EntityManager reads in managed code); the same tests, the same tree order, then the boxes and circles below
+                // the filter in Burst; the same tests, the same tree order, then the boxes and circles below
                 new RouteCandidatesJob
                 {
                     Tree = tree, Area = area, TowerMinHeight = BootWalkRules.TowerMinHeightM, Found = found, Kinds = kinds,
@@ -694,7 +669,7 @@ namespace SkiResortMod.Systems
 
         private const byte RouteCandidateBuilding = 1, RouteCandidateTower = 2;
 
-        /// <summary>r81: the route's lookups, made once and brought up to date before each job.</summary>
+        /// <summary>The route's lookups, made once and brought up to date before each job.</summary>
         private void RouteLookups()
         {
             if (!m_RouteLookups)
@@ -723,9 +698,9 @@ namespace SkiResortMod.Systems
             m_RouteStorage.Update(this);
         }
 
-        /// <summary>r81: the obstacle candidates of a route in the static search tree's order: a building (Building or Extension) or a
-        /// node-owned object with a Transform whose prefab's ObjectGeometryData is TowerMinHeight or taller; never Deleted, Temp or without a
-        /// PrefabRef. The r20 tests of CollectRouteObstacles, moved here unchanged. Run on the main thread (Run), read only.</summary>
+        /// <summary>The obstacle candidates of a route in the static search tree's order: a building (Building or Extension) or a
+        /// node-owned object with a Transform whose prefab's ObjectGeometryData is TowerMinHeight or taller; never Deleted, Temp or without
+        /// a PrefabRef. Run on the main thread (Run), read only.</summary>
         [BurstCompile]
         private struct RouteCandidatesJob : IJob
         {
@@ -791,14 +766,13 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_RoadNodes = new HashSet<Entity>();
 
-        /// <summary>r22 (test slot 14: the Grand Lodge walk's first leg ran about 22 m diagonally inside Lafayette Street): the roads around
-        /// the straight line door -> corral point (the obstacle search's area). Every road edge (Game.Net.Road on an Edge, not Deleted or
-        /// Temp, not a tunnel or elevated composition) becomes WalkRoad pieces of its centerline (Curve). Its roadway comes from its own
-        /// sidewalks (the innermost pedestrian sub-lane's offset), else the composition width (BootWalkRules.RoadWidths). At a junction of
-        /// 3+ edges it is trimmed by the widest other edge's half width (the crosswalks stand there). A highway (RoadData UseHighwayRules)
-        /// gets no crossing (Curb 0). A piece whose roadway holds the door or the corral point is left out (never avoidable). The marked
-        /// vanilla crosswalks of those edges' nodes (node sub-lanes with PedestrianLaneFlags.Crosswalk, not Unsafe) go to
-        /// m_RouteCrossings. m_RouteRoadOwners gets each piece's edge.</summary>
+        /// <summary>The roads around the straight line door -> corral point (the obstacle search's area). Every road edge (Game.Net.Road on
+        /// an Edge, not Deleted or Temp, not a tunnel or elevated composition) becomes WalkRoad pieces of its centerline (Curve). Its
+        /// roadway comes from its own sidewalks (the innermost pedestrian sub-lane's offset), else the composition width
+        /// (BootWalkRules.RoadWidths). At a junction of 3+ edges it is trimmed by the widest other edge's half width (the crosswalks stand
+        /// there). A highway (RoadData UseHighwayRules) gets no crossing (Curb 0). A piece whose roadway holds the door or the corral point
+        /// is left out (never avoidable). The marked vanilla crosswalks of those edges' nodes (node sub-lanes with
+        /// PedestrianLaneFlags.Crosswalk, not Unsafe) go to m_RouteCrossings. m_RouteRoadOwners gets each piece's edge.</summary>
         private void CollectRouteRoads(float2 door, float2 approach, out int nRoads, out int nCrossings)
         {
             nRoads = nCrossings = 0;
@@ -866,9 +840,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r22: the sidewalks' middle of a road edge (m from its centerline, m_RoadLine's first <paramref name="n"/> points): per
-        /// side the innermost walk sub-lane (PedestrianLane, not a crosswalk, a side connection or on water), the wider side of the two; 0
-        /// with no sidewalk.</summary>
+        /// <summary>The sidewalks' middle of a road edge (m from its centerline, m_RoadLine's first <paramref name="n"/> points): per side
+        /// the innermost walk sub-lane (PedestrianLane, not a crosswalk, a side connection or on water), the wider side of the two; 0 with
+        /// no sidewalk.</summary>
         private float SidewalkOffset(Entity edge, int n)
         {
             EntityManager em = EntityManager;
@@ -902,7 +876,8 @@ namespace SkiResortMod.Systems
             return hasL && hasR ? math.max(left, right) : hasL ? left : hasR ? right : 0f;
         }
 
-        /// <summary>r22: at a junction node (3+ connected edges) a road's pieces stop the widest other road's half width short of the node.</summary>
+        /// <summary>At a junction node (3+ connected edges) a road's pieces stop the widest other road's half width short of the
+        /// node.</summary>
         private float JunctionTrim(Entity node, Entity self)
         {
             EntityManager em = EntityManager;
@@ -922,11 +897,11 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the start
 
-        /// <summary>L1's hook: a walk carrier for a rider on its line anchor (SkiRiderSystem.TryBootWalk / TryHomeWalk). False (nothing
+        /// <summary>The rider system's hook: a walk carrier for a rider on its line anchor (SkiRiderSystem.TryBootWalk / TryHomeWalk). False (nothing
         /// changed) past a cap, far from the camera, with no route or no carrier prefab: the caller keeps the hidden walk.</summary>
         private bool StartBootWalk(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest)
         {
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();   // r78: the rider system's cost line names this hook's share
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();   // the rider system's cost line names this hook's share
             SkiWaitProbe.WalkStartAsks++;
             try
             {
@@ -967,8 +942,7 @@ namespace SkiResortMod.Systems
                     m_WalkPts[n++] = TailPoint(baseStation, corral, depth);
                 }
                 WalkPath path = WalkPath.Of(m_WalkPts, n, lane);
-                // r22 (test slot 14: overlapping walkers at the door): one start per door and lane every StartGapS; a later walker waits
-                // at the door (S below 0, Standing) for its turn
+                // one start per door and lane every StartGapS; a later walker waits at the door (S below 0, Standing) for its turn
                 var laneKey = (home ? baseStation : lodge, BootWalkRules.LaneKey(lane));
                 bool anyStart = m_LaneStarts.TryGetValue(laneKey, out uint lastStart);
                 uint delay = BootWalkRules.StartDelayFrames(frame, lastStart, anyStart);
@@ -1128,7 +1102,7 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_Riders.NoteAdoptedWalker(body, host);
-            BootRoute route = Live(lodge) ? RouteOf(lodge, host, true) : null;   // r78: once per walker at the load, never deferred
+            BootRoute route = Live(lodge) ? RouteOf(lodge, host, true) : null;   // once per walker at the load, never deferred
             if (route == null || !route.Ok || !m_Riders.CorralOf(host, out Transform corral, out float depth))
             {
                 if (!m_Riders.WalkIntoLine(body, carrier, host))
@@ -1177,7 +1151,7 @@ namespace SkiResortMod.Systems
             {
                 CarrierState c = m_States[i];
                 if (c.Phase != PhaseWalk || (c.Flags & FlagWalkHidden) != 0 || c.S < 0f)
-                    continue;   // r22: S below 0 waits at the door for its start (Standing, no walk clip)
+                    continue;   // S below 0 waits at the door for its start (Standing, no walk clip)
                 bodies.Add(c.Body);
                 walkedM.Add(c.S);
             }

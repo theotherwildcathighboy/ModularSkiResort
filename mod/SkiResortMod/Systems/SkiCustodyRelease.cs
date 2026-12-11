@@ -1,14 +1,13 @@
-// SkiCustodyRelease - the one walker reset every custody release runs (1.1 L1, W14 round 2; docs/PIPELINE.md "Code mod: citizens in
-// custody"; gate CUSTODYRESET in tools/check-custody.js: a method that takes CurrentVehicle off a creature calls ResetWalker).
+// SkiCustodyRelease - the one walker reset every custody release runs (gate CUSTODYRESET in tools/check-custody.js: a method that takes CurrentVehicle off a creature calls ResetWalker).
 //
 // A seat leaves the walker state stale. Vanilla's ride release resets it before its pathfind (AmusementRideReleaseUtils.QueuePathfind
 // :252-266, decompile 1.7.0f1, clears Failed / Obsolete / DivertObsolete). Ours sets PathOwner = Obsolete only (no Failed, no Stuck,
-// no Pending), the element index 0, the old PathElement buffer empty and the Blocker default. Hypothesis H1 (L1-REPORT section 9): a
+// no Pending), the element index 0, the old PathElement buffer empty and the Blocker default. Hypothesis, not proven: without the reset, a
 // seated rider keeps its walking Blocker, StuckMovingObjectSystem (:66-170) can set PathFlags.Stuck on it while it sits,
 // HumanNavigationSystem (:621-636) only ORs Obsolete in on release, and ResidentAISystem.TickWalking (:1430-1435) then deletes the
 // creature as a StuckLoop. The trip (Target, TravelPurpose) is kept: ResidentAISystem finds a new path to the rider's Target.
 //
-// Two forms: main thread (EntityManager: SkiRiderSystem, S1a / L2 hand-backs) and a command buffer for a Burst job (SkiCustodyHeal).
+// Two forms: main thread (EntityManager: SkiRiderSystem, the hand-backs) and a command buffer for a Burst job (SkiCustodyHeal).
 
 using Game.Pathfind;
 using Game.Vehicles;
@@ -18,10 +17,10 @@ namespace SkiResortMod.Systems
 {
     public static class SkiCustodyRelease
     {
-        /// <summary>The Resident flags a seat clears (gate SEAT in tools/check-custody.js; WAVE1-MERGE 5.8). Disembarking is the one that
+        /// <summary>The Resident flags a seat clears (gate SEAT in tools/check-custody.js). Disembarking is the one that
         /// matters: a walker that just left a car or bus keeps it until its first walking tick (ResidentAISystem.TickWalking :1418-1420,
         /// decompile 1.7.0f1), and vanilla's TickInVehicle (:1302-1305) walks a rider that has it out of whatever vehicle it sits in, ours
-        /// included, behind custody's back (wave 1: day skiers arrive by car next to the lodge).</summary>
+        /// included, behind custody's back (day skiers arrive by car next to the lodge).</summary>
         public const Game.Creatures.ResidentFlags SeatClearFlags = Game.Creatures.ResidentFlags.WaitingTransport | Game.Creatures.ResidentFlags.Arrived |
             Game.Creatures.ResidentFlags.Hangaround | Game.Creatures.ResidentFlags.Disembarking;
 

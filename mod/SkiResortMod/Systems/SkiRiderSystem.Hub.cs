@@ -1,5 +1,5 @@
-// SkiRiderSystem, the hub's read (1.1 L3, contract 64). The Lifts view names riders and the Follow button picks one; neither may name a
-// rider the player cannot see. Since L2 the Line state also holds the day skiers on the way (walking to the line or skiing down for the
+// SkiRiderSystem, the hub's read (contract 64). The Lifts view names riders and the Follow button picks one; neither may name a
+// rider the player cannot see. The Line state also holds the day skiers on the way (walking to the line or skiing down for the
 // next lap, hidden: ReadyAt in the future) and the ones leaving, so RidersOf(Line) is not "standing in the line". This read splits them
 // the way DayCounts does (standing = Line, not leaving, ready). Main thread; one pass over the rider table.
 

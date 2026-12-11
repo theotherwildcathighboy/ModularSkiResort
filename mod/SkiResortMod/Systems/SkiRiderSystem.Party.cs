@@ -1,4 +1,4 @@
-// SkiRiderSystem.Party - families at the arrival intercept (T335, docs/research/1.1/T335-PLAN.md; pure rules SkiPartyRules.cs).
+// SkiRiderSystem.Party - families at the arrival intercept.
 //   census   (step 0) every walking group the intercept meets is looked at once per pass (by its leader) and classified: the first
 //            reason that holds of pet, unclaimed member, not in reach, other (SkiPartyRules.FirstReason), or None (every member could
 //            be taken). Per load: distinct creatures passed over, distinct groups with their last reason and size, distinct solos taken
@@ -59,8 +59,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Classifies the group in m_GroupMembers (GroupMembersOf first) for the intercept at <paramref name="lodge"/>: the first
         /// reason of SkiPartyRules.FirstReason, None when every member could be taken. A member counts as claimed when its ski-day Leisure
-        /// aims at the lodge, or (r69) when it is a sightseeing tourist the outing scan would take (option on, outing on its way to the lodge
-        /// in the snapshot, price paid); those members go into m_GroupOuting. On None, <paramref name="deadline"/> is the earliest member
+        /// aims at the lodge, or when it is a sightseeing tourist the outing scan would take (option on, outing on its way to the lodge in
+        /// the snapshot, price paid); those members go into m_GroupOuting. On None, <paramref name="deadline"/> is the earliest member
         /// deadline (DayDeadline, or an outing's stay: OutingDeadline), <paramref name="walk"/> the longest member walk to the lift's load
         /// point and <paramref name="lift"/> the lift.</summary>
         private PartySkip ClassifyGroup(Entity leader, Entity lodge, uint now, out uint deadline, out uint walk, out Entity lift)
@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             bool pet = false, unclaimed = false, reach = false, other = m_GroupMembers.Count < 2;
             float farthest = 0f;
             bool anyDeadline = false;
-            m_GroupOuting.Clear();   // r69: the members taken as sightseeing tourists (TakeParty reads it)
+            m_GroupOuting.Clear();   // the members taken as sightseeing tourists (TakeParty reads it)
             float3 lodgePos = Live(lodge) && em.HasComponent<Transform>(lodge) ? em.GetComponentData<Transform>(lodge).m_Position : default;
             if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
                 other = true;
@@ -94,12 +94,12 @@ namespace SkiResortMod.Systems
                 if (em.HasComponent<TripSource>(m))
                     other = true;
                 Entity citizen = em.GetComponentData<Game.Creatures.Resident>(m).m_Citizen;
-                // a claimed ski day (its Leisure at this lodge), else (r69, the option on) a sightseeing tourist whose outing heads here
+                // a claimed ski day (its Leisure at this lodge), else a sightseeing tourist whose outing heads here
                 bool claimedHere = citizen != Entity.Null && m_Claimed.IsCreated && m_Claimed.Contains(citizen) &&
                                    em.TryGetComponent(citizen, out Leisure leisure) && leisure.m_TargetAgent == lodge;
                 bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge) &&
-                                  !m_OutingTaken.Contains(citizen) &&    // r75: a member taken (or adopted) today walks in, no second ride
-                                  !OutingTurnedAway(citizen, lodge);   // T258: a party the price turns away rides no lift
+                                  !m_OutingTaken.Contains(citizen) &&    // a member taken (or adopted) today walks in, no second ride
+                                  !OutingTurnedAway(citizen, lodge);   // a party the price turns away rides no lift
                 if (!claimedHere && !outingHere)
                 {
                     unclaimed = true;
@@ -139,8 +139,8 @@ namespace SkiResortMod.Systems
                     other = true;
                 else
                 {
-                    // r62: the party walks to one entry lift together (one draw on the leader's hash); a farther one that fails MayBoard
-                    // falls back to the nearest
+                    // the party walks to one entry lift together (one draw on the leader's hash); a farther one that fails MayBoard falls
+                    // back to the nearest
                     Entity leaderCitizen = em.HasComponent<Game.Creatures.Resident>(leader) ? em.GetComponentData<Game.Creatures.Resident>(leader).m_Citizen : Entity.Null;
                     lift = EntryLift(lodge, nearest, CitizenHash(leaderCitizen), now);
                     walk = GroupWalk(lift);
@@ -168,11 +168,11 @@ namespace SkiResortMod.Systems
             return walk;
         }
 
-        /// <summary>The intercept met <paramref name="creature"/> walking in a group toward <paramref name="lodge"/>: the group is looked at
-        /// once per pass (by its leader), classified and counted. A group with no reason to walk on (PartySkip.None) is taken as a party
+        /// <summary>The intercept met <paramref name="creature"/> walking in a group toward <paramref name="lodge"/>: the group is looked
+        /// at once per pass (by its leader), classified and counted. A group with no reason to walk on (PartySkip.None) is taken as a party
         /// (TakeParty) while the pass has room for all its members; any other walks on as vanilla does. Two callers: the claimed ski days'
-        /// intercept and (r69) the outing scan (SkiRiderSystem.Outings.cs), which counts a group that walks on as "group could not ride".
-        /// A member may be a claimed ski day or, with the option on, a sightseeing tourist whose outing heads to this lodge and whose party
+        /// intercept and the outing scan (SkiRiderSystem.Outings.cs), which counts a group that walks on as "group could not ride". A
+        /// member may be a claimed ski day or, with the option on, a sightseeing tourist whose outing heads to this lodge and whose party
         /// the ticket price does not turn away (ClassifyGroup); each member keeps its own kind (Rider.Outing), the party the earliest
         /// deadline.</summary>
         private void InterceptGroup(Entity creature, Entity lodge, uint now, ref int taken)
@@ -202,7 +202,7 @@ namespace SkiResortMod.Systems
                 m_GroupSkipped++;
         }
 
-        // ================================================================ the party table (T335 step 2; memory only, rebuilt at a load)
+        // ================================================================ the party table (memory only, rebuilt at a load)
 
         /// <summary>A family in custody: the members of one dissolved walking group (or, after a load, the day riders of one household at
         /// one lodge). Memory only. A member leaves the party when it leaves custody (ReleaseRider, vanished, lost); a party of one is gone.</summary>
@@ -214,29 +214,29 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> Members = new List<Entity>();
             public bool Waiting;                // (step 3) regrouping in a line since WaitSince
             public uint WaitSince;
-            public Entity WaitAt;               // (r10) the base station of that wait: a wait at another station starts again (WaitStart)
+            public Entity WaitAt;               // the base station of that wait: a wait at another station starts again (WaitStart)
             public Entity BoardingAt;           // (step 3) boarding at this base since BoardingSince (a party larger than a carrier)
             public uint BoardingSince;
             public bool Leaving;                // (step 3) one member started home: the rest of the line follows in the same pass
             public bool HomeWait;               // (step 4) going home: members wait at HomeBase until complete or the regroup cap
             public uint HomeSince;
             public Entity HomeBase;
-            public bool Rerouted;               // (r9) Close lift rerouted a member from RerouteFrom to RerouteTo (NoteReroute)
-            public uint ReroutedAt;             // (r10) the arrival at RerouteTo (the reroute frame plus the walk): the hold counts from it
+            public bool Rerouted;               // Close lift rerouted a member from RerouteFrom to RerouteTo (NoteReroute)
+            public uint ReroutedAt;             // the arrival at RerouteTo (the reroute frame plus the walk): the hold counts from it
             public Entity RerouteFrom, RerouteTo;
-            public uint RerouteWalk;            // (r10) the walk between the two lines (frames)
-            public int RerouteHeldPeak;         // (r10) the most members held at once in this reroute (regroupRerouteHeld counts the rise)
+            public uint RerouteWalk;            // the walk between the two lines (frames)
+            public int RerouteHeldPeak;         // the most members held at once in this reroute (regroupRerouteHeld counts the rise)
         }
 
         private readonly Dictionary<int, Party> m_Parties = new Dictionary<int, Party>();
         private readonly Dictionary<Entity, int> m_PartyOf = new Dictionary<Entity, int>();   // creature -> party id
         private readonly List<Party> m_PartyScratch = new List<Party>();
         private int m_NextParty = 1;
-        private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on as before T335
+        private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on without family parties
         private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
-        private string m_FirstPartyLine;   // r88: the first family's line, written after the frame's timer (FlushTakeLines)
+        private string m_FirstPartyLine;   // the first family's line, written after the frame's timer (FlushTakeLines)
 
-        /// <summary>r88: the take's once-per-load line, after the frame's timer (the take's own cost no longer holds a log write).</summary>
+        /// <summary>The take's once-per-load line, after the frame's timer (the take's own cost no longer holds a log write).</summary>
         private void FlushTakeLines()
         {
             if (m_FirstPartyLine == null)
@@ -320,7 +320,7 @@ namespace SkiResortMod.Systems
             return hm.m_Household;
         }
 
-        /// <summary>T335 step 2: takes the classified group in m_GroupMembers (ClassifyGroup said None) as a party in ONE frame: the group is
+        /// <summary>Takes the classified group in m_GroupMembers (ClassifyGroup said None) as a party in ONE frame: the group is
         /// dissolved (DissolveGroup, all or nothing), then every member is seated hidden on the line anchor of <paramref name="lift"/> as a
         /// day rider with the party's deadline (the earliest) and ReadyAt (the longest walk). A member the seat refuses after the dissolve
         /// walks on as a solo walker (safe: it is in no group any more; counted). False when nothing was taken (the group walks on).</summary>
@@ -351,17 +351,17 @@ namespace SkiResortMod.Systems
                 {
                     Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
                     ReadyAt = now + walk,
-                    Outing = m_GroupOuting.Contains(m),   // r69
+                    Outing = m_GroupOuting.Contains(m),
                 };
                 Board(r, a.Entity, float3.zero, ActivityType.Standing);
                 Hide(r);
-                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // r18: side by side, one lane per member
+                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
                 if (r.Outing)
-                    NoteOutingTaken(r.Citizen, !outingParty);   // r69: one party counted once
+                    NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
                 outingParty |= r.Outing;
-                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);   // r62
+                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);
                 m_PartyMembersTaken++;
                 taken++;
             }
@@ -372,13 +372,13 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_PartiesTaken++;
-            if (m_PartiesTaken == 1)   // r88: written after the frame's timer (FlushTakeLines; PIPELINE: no log line in a timed region)
+            if (m_PartiesTaken == 1)   // written after the frame's timer (FlushTakeLines; no log line in a timed region)
                 m_FirstPartyLine = $"Riders [party]: first family taken into a lift line ({p.Members.Count} members, group of {leader.Index}:{leader.Version} " +
                                    $"dissolved) at frame {now}";
             return true;
         }
 
-        /// <summary>Dev (bridge op rider groupline, T335 step 6): takes the walking group of <paramref name="anyMember"/> into this base
+        /// <summary>Dev (bridge op rider groupline): takes the walking group of <paramref name="anyMember"/> into this base
         /// station's line as a party, as the intercept does (DissolveGroup, then CanSeat + Board each member, in line at once, visible),
         /// without the claim and reach checks: every member must already have a live Target (its lodge) and a Leisure. Returns the members
         /// seated (0 when the group is no group, the dissolve refused or the station has no lift). Main thread.</summary>
@@ -389,7 +389,7 @@ namespace SkiResortMod.Systems
             if (!m_PartiesOn)
             {
                 Mod.Log.Info("Riders [dev]: groupline refused: families are switched off (rider parties {on:false})");
-                return 0;   // T350: no party exists while off
+                return 0;   // no party exists while off
             }
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, anyMember);
@@ -434,10 +434,10 @@ namespace SkiResortMod.Systems
             return seated;
         }
 
-        /// <summary>Dev seam (bridge rider parties): on = the intercept takes families (T335), off = groups walk on (the A/B and the step 0
-        /// baseline on the same build). T350: off also ends every party in custody (its members ride on as solos: no regroup wait, no
-        /// timeout, a member waiting to go home goes now), and while off no party is rebuilt at a load or rejoined. Slot 2 S0 switched off
-        /// after the load had rebuilt 8 parties; those kept regrouping (5 waits, 4 timeouts). Returns the new value.</summary>
+        /// <summary>Dev seam (bridge rider parties): on = the intercept takes families, off = groups walk on (the A/B and the step 0
+        /// baseline on the same build).: off also ends every party in custody (its members ride on as solos: no regroup wait, no
+        /// timeout, a member waiting to go home goes now), and while off no party is rebuilt at a load or rejoined. Switching it off
+        /// after a load keeps the rebuilt parties from regrouping. Returns the new value.</summary>
         public bool DevParties(bool on)
         {
             int ended = 0, members = 0;

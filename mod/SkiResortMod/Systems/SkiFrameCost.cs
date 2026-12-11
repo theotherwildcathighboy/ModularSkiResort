@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
         /// next frame (SkiLiftDayRules.InterceptGoesOn: 1 when the frame's budget stopped it).</summary>
         public static double InterceptSoloMs, InterceptSoloMaxMs, InterceptGroupMs, InterceptGroupMaxMs, BoardMs;
         public static int InterceptCandidates, InterceptSolos, InterceptGroups, Boards, InterceptCarried;
-        /// <summary>r106 (r105 A: "proximity 21.46" with no wait point): the proximity pass split. Its first main-thread Transform read
+        /// <summary>The proximity pass split (a proximity spike named no wait point before). Its first main-thread Transform read
         /// completes every job that writes Transform (the chair mover among them), then the boarding checks (BoardFrom) and the unloads
         /// at a base or a top (UnloadAtBase, UnloadAtTop: a lap, a lunch, a hand-off or a release).</summary>
         public static double ProximityWaitMs, ProximityBoardMs, ProximityUnloadMs;

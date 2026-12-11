@@ -1,41 +1,10 @@
-// SkiRiderSystem.DeckSeats (r102, docs/research/1.1/deck-lunch/RESEARCH.md option 1): visible lunch on the lodge's own seats.
-// A luncher on the hidden kind-7 lunch seat (SkiRiderSystem.Lunch.cs) sits visibly on a free vanilla seat of its lodge from the end of its
-// walk in (ArriveAt) to its LunchEnd. The pure picker is SkiLunchRules.PickDeckSeat / DeckHolds / SitPoseOf (LiftBatch LU-17).
-//   cache    per lunch lodge, the BenchSitting ActivityLocationElements of its sub-object props (TableSetCommercial, GardenBench,
-//            ChairCommercial, DeckChair: the engine registers them as seats) as world poses: prop Transform x element pose, the pose vanilla
-//            seats a walker at (CreatureUtils.CalculateTransformPosition, 1.7.0f1 :342-393). Built with the lunch link rebuild
-//            (RefreshLunchLinks, main thread, never per frame). Each seat keeps its prop's Transform: vanilla keeps the sub-object entities
-//            when their owner is updated (SubObjectSystem.cs:2643, 3478-3523), so a rotated or nudged lodge keeps live props at new poses.
-//            The lodge's Transform is compared when a seat is asked or checked, the seat's prop Transform when it is taken or checked: a
-//            change caches the lodge again, re-poses its seated lunchers (and the kind-7 anchor when the lodge moved) or stands them up.
-//            One "Lunch [seats]" line per lodge and load, on change only (through LogAfterFrame: the rebuild can run in the timed pass).
-//   r106     vanilla makes a lodge's sub-objects again when its snow flag flips (r105 A: Grand 20 -> 31 seat props at a spring
-//            midday melt; deck chairs and outdoor sofas forbid snow): a seated check or a pick compares the lodge's direct sub-object list
-//            (DeckSubChanged, at most once per DeckSigFrames per lodge) and caches the lodge again at once; a luncher whose prop was replaced
-//            moves to the successor prop's nearest open seat (SkiLunchRules.ReseatPick), else stands up hidden.
-//   sit      at ArriveAt (LunchPass, its visibility budget): one Relative Set (the seat pose in the kind-7 anchor's frame) + the
-//            RidePassengerAnimation activity, the rider's own Transform and InterpolatedTransform written to the composed pose (harmless:
-//            RelativeObjectSystem.cs:167-170 draws the anchor's InterpolatedTransform x Relative, so they keep reads honest), the anchor's
-//            InterpolatedTransform set to its Transform (a loaded anchor has none: IEmptySerializable), then Show. Culling and LOD of a
-//            passenger use the anchor's bounds, copied every frame (PreCullingSystem.cs:1357-1363): measured to the lodge center, so a far
-//            seat can pop in or out by its offset from it. The activity is BenchSitting when every character style of the creature has it
-//            (CharacterStyleData.m_ActivityMask, the per-style mask vanilla's CreatureData.m_SupportedActivities is the union of,
-//            ObjectInitializeSystem.cs:1424-1427), else JoyRideSitting (the chair riders' pose) when every style has that, else it stays
-//            inside: a passenger activity with no clip plays clips[0] (ObjectInterpolateSystem.FindAnimationClip :4713-4715), and a
-//            non-Standing passenger takes AnimatedPropID.Any (GetPropID :4810-4827), so the clip needs no prop.
-//   family   a family sits at one table where its seats allow: the first member holds seats for the members still walking in, the
-//            next members take a held seat or a seat at the table of a seated member.
-//   vanilla  seats on props linked to a walk lane can hold a town visitor. Those seats come last, and before one is used the moving
-//            object search tree is read (read only, once per lodge and frame) with vanilla's own test (a moving object within 0.5 m of the
-//            seat's 1 m forward segment, CreatureUtils.ActivityLocationIterator :24-52): a visitor already sitting keeps its seat.
-//            Vanilla cannot see our luncher (a passenger is in no search tree), so a visitor may later sit on it: accepted (rare,
-//            roadless lodges have no linked seat).
-//   end      LunchEnd hides the luncher before the ski-out or walk-back set (EndLunch). A deck full, no seats or no sitting clip: hidden
-//            inside as before r102. Show and Hide take one unit of the line pass's visibility budget each; a stand-up hide is never
-//            refused (with the budget out it is forced and counted), so no luncher stays visible on a freed seat.
-// Memory only: a load adopts a seated luncher with its lunch over; AdoptLunch hides it at once (its saved pose has no Unspawned). The
-// "asked inside the window" set is memory only too: after a reload past 13:45 the takers not lunched read "arrived after lunch".
+// SkiRiderSystem.DeckSeats: visible lunch on the lodge's own seats. A luncher on the hidden kind-7 lunch seat (SkiRiderSystem.Lunch.cs)
+// sits visibly on a free vanilla seat of its lodge from the end of its walk in (ArriveAt) to its LunchEnd. The pure picker is
+// SkiLunchRules.PickDeckSeat / DeckHolds / SitPoseOf (LiftBatch LU-17). The seat cache is built with the lunch link rebuild (main thread,
+// never per frame); culling of a seated passenger uses the anchor's bounds, so a far seat can pop in or out.
+// Memory only: a load adopts a seated luncher with its lunch over; AdoptLunch hides it at once (its saved pose has no Unspawned).
 // Log discipline: no line in a decision or a sit; counters for the hourly "Riders [day]" lunch phrase and the bridge (rider lunchseats).
+// Engine notes: EngineNotes/SkiRiderSystem.DeckSeats.md
 
 using System.Collections.Generic;
 using System.Globalization;
@@ -94,8 +63,8 @@ namespace SkiResortMod.Systems
             public readonly List<DeckSeat> Seats = new List<DeckSeat>();
             public uint BusyAt;
             public bool BusyRead;
-            public uint SubSig;        // r106: the lodge's direct sub-object list when cached (DeckSubSig)
-            public uint SigAt;         // r106: the frame the list was last compared (DeckSubChanged; 0: never)
+            public uint SubSig;        // the lodge's direct sub-object list when cached (DeckSubSig)
+            public uint SigAt;         // the frame the list was last compared (DeckSubChanged; 0: never)
         }
 
         private readonly Dictionary<Entity, DeckLodge> m_DeckLodges = new Dictionary<Entity, DeckLodge>();
@@ -107,16 +76,16 @@ namespace SkiResortMod.Systems
         private readonly List<Rider> m_DeckMoved = new List<Rider>();
         private readonly List<Entity> m_DeckProps = new List<Entity>();
         private readonly HashSet<Entity> m_DeckSeen = new HashSet<Entity>();
-        // r102 counters (item 2): the taker keys asked inside the window today, and the takers that came after it (not "missed")
+        // counters (item 2): the taker keys asked inside the window today, and the takers that came after it (not "missed")
         private readonly HashSet<int> m_LunchAskedIn = new HashSet<int>();
         private readonly HashSet<int> m_LunchAfter = new HashSet<int>();
-        // r102 deck counters, this load
+        // deck counters, this load
         private int m_DeckAsked, m_DeckSat, m_DeckBench, m_DeckJoyRide, m_DeckFull, m_DeckNoSeats, m_DeckNoPose, m_DeckTogether, m_DeckApart,
             m_DeckStood, m_DeckLostSeat, m_DeckBusySeen, m_DeckTreeReads, m_DeckBuilds, m_DeckStale, m_DeckReposed, m_DeckAnchorMoves,
             m_DeckForcedHides;
-        private int m_DeckSubChanges, m_DeckReseated;   // r106: rebuilds after vanilla re-created the sub-objects; lunchers moved to a successor seat
+        private int m_DeckSubChanges, m_DeckReseated;   // rebuilds after vanilla re-created the sub-objects; lunchers moved to a successor seat
         private readonly List<LunchReseatIn> m_ReseatIn = new List<LunchReseatIn>();
-        private readonly List<int> m_DeckLost = new List<int>();   // r106: indices into m_DeckOld of seated lunchers whose seat went
+        private readonly List<int> m_DeckLost = new List<int>();   // indices into m_DeckOld of seated lunchers whose seat went
         private double m_DeckTreeMs;
         private bool m_DeckFirstDone;
 
@@ -214,18 +183,17 @@ namespace SkiResortMod.Systems
             }
             else if (DeckSubChanged(d, false))
             {
-                m_DeckSubChanges++;   // r106: vanilla made the lodge's sub-objects again: the seats at once
+                m_DeckSubChanges++;   // vanilla made the lodge's sub-objects again: the seats at once
                 BuildDeckLodge(d);
             }
             return d;
         }
 
-        /// <summary>r106: frames between two reads of a lodge's sub-object list (DeckSubChanged): a seated check or a pick sees a change
+        /// <summary>Frames between two reads of a lodge's sub-object list (DeckSubChanged): a seated check or a pick sees a change
         /// within about 0.35 game minutes, and a lodge's list is read at most once in that time.</summary>
         private const uint DeckSigFrames = 64;
 
-        /// <summary>r106 (r105 A: Grand 20 -> 31 seat props at about 11:55, Hut 5 -> 7 and Summit 10 -> 16 at about 13:00, the cache kept
-        /// gone props until its next rebuild): the lodge's direct sub-object list differs from the one its seats were cached from. Vanilla
+        /// <summary>The lodge's direct sub-object list differs from the one its seats were cached from. Vanilla
         /// makes a building's sub-objects again when its snow flag flips (WetnessSystem.cs:62-95 1.7.0f1: the Surface's accumulated snow
         /// crosses 15 of 255, a SubObjectsUpdated event for an owner whose prefab's sub-object mask has Snow; SubObjectSystem.cs:3384 the
         /// Snow requirement), and the deck chairs, outdoor sofas and parasols forbid snow (WeatherObject, docs/research/art/
@@ -240,7 +208,7 @@ namespace SkiResortMod.Systems
             return DeckSubSig(d.Lodge) != d.SubSig;
         }
 
-        /// <summary>r106: a hash of the lodge's direct SubObject list (its length and each entity's index and version). Main thread.</summary>
+        /// <summary>A hash of the lodge's direct SubObject list (its length and each entity's index and version). Main thread.</summary>
         private uint DeckSubSig(Entity lodge)
         {
             uint h = 2166136261u;
@@ -280,7 +248,7 @@ namespace SkiResortMod.Systems
                 d.Name = DeckNameOf(d.Lodge);
             if (lodgeMoved)
                 DeckAnchorFollow(d.Lodge);
-            d.SubSig = DeckSubSig(d.Lodge);   // r106: the list these seats come from (DeckSubChanged)
+            d.SubSig = DeckSubSig(d.Lodge);   // the list these seats come from (DeckSubChanged)
             d.SigAt = m_Simulation.frameIndex == 0 ? 1u : m_Simulation.frameIndex;
             m_DeckProps.Clear();
             m_DeckSeen.Clear();
@@ -351,7 +319,7 @@ namespace SkiResortMod.Systems
                 s.HeldUntil = old.HeldUntil;
                 d.Seats[n] = s;
             }
-            // r106: a luncher whose seat prop vanilla replaced moves to the successor prop's nearest open seat (SkiLunchRules.ReseatPick);
+            // a luncher whose seat prop vanilla replaced moves to the successor prop's nearest open seat (SkiLunchRules.ReseatPick);
             // none: it stands up hidden, as before
             uint at = m_Simulation.frameIndex;
             foreach (int o in m_DeckLost)
@@ -839,8 +807,8 @@ namespace SkiResortMod.Systems
         private bool DeckSitting(Rider r) =>
             r.DeckSlot >= 0 && m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.Seats.Count && d.Seats[r.DeckSlot].TakenBy == r.Body;
 
-        /// <summary>r102: the claimed day skiers on ski carriers (runs and boot walks; the rider table holds the rest), for the lunch
-        /// window's denominator (LunchWindowTally.CustodyDaySkiers).</summary>
+        /// <summary>The claimed day skiers on ski carriers (runs and boot walks; the rider table holds the rest), for the lunch window's
+        /// denominator (LunchWindowTally.CustodyDaySkiers).</summary>
         private int ClaimedOnCarriers()
         {
             int n = 0;
@@ -850,7 +818,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>r106: the seats a town visitor held at each lodge's last seat check (DeckBusyRead; a lodge's flags clear at its next
+        /// <summary>The seats a town visitor held at each lodge's last seat check (DeckBusyRead; a lodge's flags clear at its next
         /// rebuild), summed over the lodges.</summary>
         private int DeckBusyNow()
         {
@@ -862,8 +830,8 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>The deck part of the hourly lunch phrase. r106 (r105: "seats held by town visitors" climbed to 236 of 268 seats): that
-        /// count summed every seat check of the load; now the seats held at the lodges' last checks, and the load's finds named as such.</summary>
+        /// <summary>The deck part of the hourly lunch phrase. Town visitors: the seats held at the lodges' last checks (a live count), and
+        /// the load's seat finds named as such (a sum over every check, so it climbs all day).</summary>
         private string DeckText()
         {
             DeckCounts(out int seated, out int inside, out int walking);
@@ -888,7 +856,7 @@ namespace SkiResortMod.Systems
 
         private static string M3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
 
-        /// <summary>Dev read (bridge rider lunchseats, r102): per lodge with deck seats or lunchers its seats, props, reachable seats, our
+        /// <summary>Dev read (bridge rider lunchseats): per lodge with deck seats or lunchers its seats, props, reachable seats, our
         /// lunchers seated now (drawn / not drawn by the renderer) / inside now / walking in, the seats held for families, and three gaps
         /// the game check reads: maxDrawnGapM (a drawn seated luncher's InterpolatedTransform, the pose RelativeObjectSystem drew, vs its
         /// seat; -1 = none drawn), anchorGapM / anchorBoundsGapM (the kind-7 anchor's InterpolatedTransform and its culling bounds' center vs
@@ -900,7 +868,7 @@ namespace SkiResortMod.Systems
             if (m_InGame)
             {
                 RefreshLunchLinks(now);
-                // r106: a lodge whose sub-objects vanilla made again is cached again first (the r105 read showed seatsGone until a rebuild)
+                // a lodge whose sub-objects vanilla made again is cached again first (else the read shows its gone seats until a rebuild)
                 foreach (DeckLodge dl in new List<DeckLodge>(m_DeckLodges.Values))
                     if (Live(dl.Lodge) && DeckSubChanged(dl, true))
                     {

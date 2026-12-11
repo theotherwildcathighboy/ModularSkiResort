@@ -1,4 +1,4 @@
-// Patrol coverage (1.1 T354a, T354-DESIGN section 3.1, owner call 3 = A): how much of a ski area's skiable area its patrol buildings can
+// Patrol coverage: how much of a ski area's skiable area its patrol buildings can
 // look after. Pure file (System + Unity.Mathematics), linked into tests/ResortBatch (CV-1..CV-6).
 //   Need       every member run's plan area (trails, bowls, 1.0.x run areas), cat tracks excluded (the caller filters).
 //   Capacity   a hut 12 ha, an HQ 24 ha. A building covers only runs whose top lies within PatrolRule.RadiusM (1 km, inclusive).
@@ -7,8 +7,8 @@
 //              the nearest building in radius with capacity left (ties: x, z, then the building id), then the next nearest, until its area is
 //              met or no building in radius has capacity. Fractional shares.
 //   Covered    a run with at least CoveredShare (half) of its area assigned. Coverage = assigned area / need.
-// The score's PatrolRule (any active building within 1 km, x1.15 on experts) stays as it is (owner call 8): no balance change for
-// released saves. Cost O(runs x buildings) per call, main thread, on change only (SkiHazardSystem).
+// The score's PatrolRule (any active building within 1 km, x1.15 on experts) stays as it is: no balance change for released saves. Cost
+// O(runs x buildings) per call, main thread, on change only (SkiHazardSystem).
 
 using System;
 using System.Collections.Generic;
@@ -29,7 +29,7 @@ namespace SkiResortMod.Systems
             public float2 TopXz;
             public double AreaM2;
             public float Terrain;     // AvalancheRules.Terrain (0 for a run without a start zone)
-            public float Exposure;    // what a slide would hit below it (T354b fills it; 0 = nothing known)
+            public float Exposure;    // what a slide would hit below it (0 = nothing known)
             public float Grade;       // the steepest-window grade, unclamped (the tie-break T cannot give above 0.75: T saturates)
         }
 
@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
                     int c = math.distancesq(run.TopXz, patrols[a].Xz).CompareTo(math.distancesq(run.TopXz, patrols[b].Xz));
                     if (c != 0)
                         return c;
-                    c = patrols[a].Xz.x.CompareTo(patrols[b].Xz.x);   // saved facts before the entity index (critique M6)
+                    c = patrols[a].Xz.x.CompareTo(patrols[b].Xz.x);   // saved facts before the entity index
                     if (c != 0)
                         return c;
                     c = patrols[a].Xz.y.CompareTo(patrols[b].Xz.y);
@@ -120,8 +120,8 @@ namespace SkiResortMod.Systems
             return math.saturate(got / need);
         }
 
-        /// <summary>The tie-break after T and exposure on facts that survive a save and load (critique M6; the entity index does not):
-        /// grade descending, area descending, top x ascending, top z ascending. 0 = the same facts.</summary>
+        /// <summary>The tie-break after T and exposure on facts that survive a save and load: grade descending, area descending, top x
+        /// ascending, top z ascending. 0 = the same facts.</summary>
         public static int StableOrder(in Run a, in Run b)
         {
             int c = b.Grade.CompareTo(a.Grade);
@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
             return c != 0 ? c : a.TopXz.y.CompareTo(b.TopXz.y);
         }
 
-        /// <summary>Coverage in whole percent, rounded half away from zero (the hub's number, T354c).</summary>
+        /// <summary>Coverage in whole percent, rounded half away from zero (the hub's number).</summary>
         public static int Pct(double share) => (int)Math.Round(100.0 * math.saturate(share), MidpointRounding.AwayFromZero);
     }
 }

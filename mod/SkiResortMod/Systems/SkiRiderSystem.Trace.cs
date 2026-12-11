@@ -1,4 +1,4 @@
-// SkiRiderSystem.Trace - the release trace (1.1 L1, W14 round 3; L1-REPORT section 9). Dev only: off until the bridge turns it on
+// SkiRiderSystem.Trace - the release trace. Dev only: off until the bridge turns it on
 // (rider trace), nothing persisted (a table in memory, cleared on load; no component, no save layout).
 //
 // Every rider released while the trace is on (and every matched control walker the bridge places with DevReleaseControl) is
@@ -33,8 +33,7 @@ namespace SkiResortMod.Systems
         }
 
         private const uint TraceWindowFrames = 16384;   // a creature alive this long after release counts as survived
-        // The window-matched gate (W14 round 3: watchread counted riders from the seat, ~17800 frames, but the control from its placement,
-        // ~5200, so city life after a lodge visit counted against the riders). Both groups are judged over the same age since release:
+        // The window-matched gate: riders and control are judged over the same age since release, so city life after a lodge visit does not count against the riders:
         // exposed = alive at EarlyWindowFrames or deleted before; vanished = deleted within it and not arrived. The bridge gates on it.
         public const uint EarlyWindowFrames = 4096;
         private readonly int[] m_EarlyExposed = new int[2], m_EarlyVanished = new int[2];

@@ -1,5 +1,5 @@
-// Serializable marker on every vehicle that holds custody riders (1.0.6, R1; docs PLAN-1.1 "New persisted types" row 0, layout review
-// LAYOUT-REVIEW.md section 3.1 / row 15): a lift chair, gondola cabin or tram carriage with seated citizens, and the 1.1 carriers (line
+// Serializable marker on every vehicle that holds custody riders: a lift chair, gondola cabin or tram carriage with seated citizens, and
+// the 1.1 carriers (line
 // anchor, holding anchor, ski carrier, deck seat).
 // 1.0.6 never adds it and never branches on its fields: a marked vehicle is ours, whatever its kind (a kind a later build invents is still
 // healed). It ships first so that a 1.1 save loaded in 1.0.6 still names its custody vehicles: SkiCustodyHeal releases their riders and
@@ -10,8 +10,8 @@
 // unknown type cleanly (ComponentSerializer.cs:51-73, the SkiTrackPack precedent of 1.0.1).
 // Layout v1 (14 bytes): m_Kind (u8: Kind* below, 0 = unknown, 8-255 reserved), m_Flags (i32, reserved, 0), m_Host (entity: the station,
 // trail or lodge the vehicle serves; Null for chairs, cabins, carriages, whose vanilla Owner says it), m_Aux (i32, reserved, 0; since 1.1
-// S2 a ski carrier's frozen skier skill + 1, 0 = not set: WithAux. A spare given a meaning under P3, so no version bump; 1.0.6 never reads it).
-// SPARE RULE (layout review P3): a later build gives m_Flags bits, m_Aux or a new kind a meaning WITHOUT a version bump. So every writer
+// A ski carrier's frozen skier skill + 1, 0 = not set: WithAux. A spare given a meaning under the spare rule, so no version bump; 1.0.6 never reads it).
+// SPARE RULE: a later build gives m_Flags bits, m_Aux or a new kind a meaning WITHOUT a version bump. So every writer
 // changes only its own field (WithKind / WithHost below) and keeps the rest as read; never `new SkiCustodyVehicle(...)` over an existing
 // value. Gate: SaveBatch SL-CV. This layout never changes; a new field is a new type. Never rename the type or move its namespace without
 // [FormerlySerializedAs].
@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
             return v;
         }
 
-        /// <summary>The value with only m_Aux changed (spare rule: kind, flags, host kept as read). 1.1 S2 (spare use, no version bump):
+        /// <summary>The value with only m_Aux changed (spare rule: kind, flags, host kept as read). Spare use, no version bump:
         /// on a ski carrier (KindSkiCarrier) m_Aux = the skier's skill + 1 frozen at the top handoff (SkiAbilityRules points, 0 = not
         /// set: rebuild it), so a load mid-run adopts the skier with the line it had, even if a lesson or a birthday came in between.</summary>
         public SkiCustodyVehicle WithAux(int aux)

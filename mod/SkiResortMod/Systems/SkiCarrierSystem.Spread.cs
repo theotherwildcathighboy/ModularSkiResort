@@ -1,9 +1,8 @@
-// SkiCarrierSystem, the lift spread (r62; the pure rules are SkiLiftSpreadRules.cs, tests/LiftBatch LS-*). Skiers explore the mountain, avoid
-// long lines and still lap the lift they just rode.
+// SkiCarrierSystem, the lift spread. Skiers explore the mountain, avoid long lines and still lap the lift they just rode.
 //   Memory     per skier (creature) and game day: the lifts ridden (a 64-bit mask by base station) and the last one, noted at each top
 //              handoff (NoteRide). Memory only: a load starts every skier fresh; nothing is saved.
-//   Top        OnTopHandoff multiplies the S2 route weights by the lift factor of the lift each run leads to (SkiLiftSpreadRules.LeadLift) and
-//              the T317 transfer weights by their target's (TopLiftFactors). PickTop's classes are unchanged: the ability fit and a route
+//   Top        OnTopHandoff multiplies the route weights by the lift factor of the lift each run leads to (SkiLiftSpreadRules.LeadLift) and
+//              the top-transfer weights by their target's (TopLiftFactors). PickTop's classes are unchanged: the ability fit and a route
 //              home first, so a beginner keeps to its grades.
 //   Run's end  DecideOwn asks TrySpread when the skier may lap (or its bottom lift refused it): the lap at the run's own base, another base
 //              of the base area (RunGraph.NearBases) or a run whose own end reaches another lift (one hop, the band fits), each within the
@@ -89,7 +88,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, LiftFeed> m_FeedByBase = new Dictionary<Entity, LiftFeed>();
 
-        /// <summary>r65: why the lift at this base station gets riders or not, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED). Unknown
+        /// <summary>Why the lift at this base station gets riders or not, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED). Unknown
         /// with no graph, the skiers off, or before the first skier reached a lodge this load (the feed would be a guess then).</summary>
         public byte FeedOf(Entity baseStation)
         {
@@ -109,8 +108,8 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
-        /// <summary>The game calendar day (r65), so the day rolls at midnight like Riders [day] and the SkiDays lines; the frame day until
-        /// the TimeSystem is there.</summary>
+        /// <summary>The game calendar day, so the day rolls at midnight like Riders [day] and the SkiDays lines; the frame day until the
+        /// TimeSystem is there.</summary>
         private uint SpreadDayNow(uint now)
         {
             if (m_SpreadTime == null)
@@ -234,7 +233,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The choice at a run's end (see the file header). <paramref name="lapOk"/>: the lap at <paramref name="bottom"/> is
         /// possible (else only other bases compete). True when it decided another base or a run (Phase, Base, NextSpine set); false = the
-        /// caller's own path (the lap, or S1b's).</summary>
+        /// caller's own path (the lap, or the run graph's).</summary>
         private bool TrySpread(ref CarrierState c, Spine sp, int gi, float2 end, Entity bottom, bool lapOk, bool hasDeadline, uint deadline, uint now)
         {
             RunGraph g = m_Graph;
