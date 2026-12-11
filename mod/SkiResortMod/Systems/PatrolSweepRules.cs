@@ -680,6 +680,81 @@ namespace SkiResortMod.Systems
             return Math.Max(callHour, due);
         }
 
+        // ================================================================ the open slots
+        // An open slot is a pick from home that nobody at home can make at the roster. It gets a first try with on-duty staff only at the
+        // shift roster, while the day shift is still at work. A slot that nobody on duty takes then keeps its own call and the full search.
+        // A staff member who comes on duty later fills a waiting open slot at the next send from home; the pick from home still goes.
+        // LiftBatch PS107-OPEN replays the night that left three slots open.
+
+        /// <summary>The first try of an open slot (game hour): the shift roster or now (<paramref name="earliestSendHour"/>), never
+        /// after the slot's own call (<paramref name="slotCallHour"/>). A NaN roster: the slot's call.</summary>
+        public static double OpenSlotTryHour(double earliestSendHour, double slotCallHour)
+        {
+            if (double.IsNaN(earliestSendHour) || double.IsInfinity(earliestSendHour))
+                return slotCallHour;
+            return double.IsNaN(slotCallHour) ? earliestSendHour : Math.Min(earliestSendHour, slotCallHour);
+        }
+
+        /// <summary>The first try of an open slot takes on-duty staff only: it comes before the slot's own call. A try at the call is
+        /// the full search.</summary>
+        public static bool OpenSlotDutyTry(double tryHour, double slotCallHour) =>
+            !double.IsNaN(tryHour) && !double.IsNaN(slotCallHour) && tryHour < slotCallHour - 1e-9;
+
+        /// <summary>What the late roster does with a staff member on duty since the roster, at the send of a pick from home.</summary>
+        public enum LateRoster : byte { None = 0, Swap = 1, FillOpen = 2 }
+
+        /// <summary>The late roster at the send of a pick from home. An open slot waits (<paramref name="openWaiting"/>): the staff
+        /// member on duty fills it when it can still stand in line there (<paramref name="reachesOpen"/>), and the pick from home still
+        /// goes. It cannot: nothing changes, so it stays free for a later search. No open slot waits: it goes instead of the pick from
+        /// home when it can still stand in line there (<paramref name="reachesOwn"/>).</summary>
+        public static LateRoster LateRosterOf(bool openWaiting, bool reachesOpen, bool reachesOwn)
+        {
+            if (openWaiting)
+                return reachesOpen ? LateRoster.FillOpen : LateRoster.None;
+            return reachesOwn ? LateRoster.Swap : LateRoster.None;
+        }
+
+        /// <summary>The waiting open slot that a staff member on duty fills at <paramref name="now"/>: the one with the earliest
+        /// <paramref name="lastBoard"/> that it can still reach with an on-duty trip (CanStillReach with TripAllowanceHours and the
+        /// slot's <paramref name="moveFrames"/>). The first one wins a tie. -1: none. Lists of unequal length use the shortest.</summary>
+        public static int OpenSlotFor(IReadOnlyList<uint> lastBoard, IReadOnlyList<uint> moveFrames, uint now)
+        {
+            int best = -1;
+            int n = Math.Min(lastBoard.Count, moveFrames.Count);
+            for (int i = 0; i < n; i++)
+            {
+                if (!CanStillReach(now, TripAllowanceHours, moveFrames[i], lastBoard[i]))
+                    continue;
+                if (best < 0 || !SkiLiftDayRules.AtOrAfter(lastBoard[i], lastBoard[best]))
+                    best = i;
+            }
+            return best;
+        }
+
+        /// <summary>The `Patrol [plan]` line, written at the roster. The `[call]` line comes only after the last send, so this line
+        /// tells the reader what the roster planned and when the sends go (<paramref name="firstSend"/> to <paramref
+        /// name="lastSend"/>, clock texts).</summary>
+        public static string PlanLineText(string area, string at, int picked, int onDuty, int fromHome, int standby, int open,
+                                          string firstSend, string lastSend) =>
+            $"Patrol [plan] area {area} at {at}: {picked} picked ({onDuty} on duty, {fromHome} from home, {standby} standby, {open} open slots), " +
+            $"sends {firstSend}-{lastSend}; the [call] line follows the last send";
+
+        /// <summary>The text of a search that found no free staff member (the `[replace]` and `[mode]` lines, without the replacements
+        /// count). When the search found nobody free on duty (<paramref name="searched"/>, <paramref name="dutyFree"/> 0), the text says
+        /// so: it does not say that on-duty staff could make it.</summary>
+        public static string NoStandInText(string lastBoardClock, bool dutyOk, bool homeOk, double tripHours, int homeLate, bool searched,
+                                           int dutyFree, int atHome)
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            bool noDuty = searched && dutyFree == 0;
+            string duty = noDuty ? "nobody free on duty"
+                : $"on duty {(dutyOk ? "could" : "could not")} with a {TripAllowanceHours.ToString("0.0", inv)} h trip";
+            return $"no free staff member can still stand in line by {lastBoardClock} ({duty}, from home {(homeOk ? "could" : "could not")} " +
+                   $"with {tripHours.ToString("0.00", inv)} h" +
+                   (homeLate > 0 ? $", {homeLate} at home predicted late on foot" : "") +
+                   (searched ? (noDuty ? $", {atHome} at home not in the day's sends" : $", {dutyFree} on duty and {atHome} at home not in the day's sends") : "");
+        }
+
         /// <summary>A called-in pick still at home, never seen away, StuckHomeHours or more after its call (<paramref name="sentAt"/>,
         /// wrap-safe frames).</summary>
         public static bool StuckAtHome(bool atHome, bool everLeft, uint sentAt, uint now) =>
