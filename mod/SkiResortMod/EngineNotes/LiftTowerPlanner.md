@@ -55,9 +55,9 @@ Constants provenance:
   - Flags: Shoulder (the ground pokes through the chord), Valley (max height), Breakover.
   - In `PlanCore`, this legacy path runs only after the exact search failed three times (as is, removed spots allowed, the station
     clearance allowed). Where it does not leave the segment clear either, the soft search replaces it (see "No clear plan" below).
-- (b) Infill: a span between anchors gets max(ceil(len / MaxSpanM), round(len / TypicalSpanM)) sub-spans. The planner tries the
+- (b) Infill: a span between anchors gets ceil(len / MaxSpanM) sub-spans (the fewest that respect MaxSpanM). The planner tries the
   equal-spacing samples first. Else each infill node slides inside +-half a sub-span of its spot to the clear spot with the shortest
-  member, nearest the spot. No sub-span exceeds MaxSpanM or 1.5 x TypicalSpanM - StepM (so a re-plan rounds it to one span: idempotence).
+  member, nearest the spot. No sub-span exceeds MaxSpanM.
   If no arrangement is clear, the planner tries one to three extra sub-spans. It keeps the best and reports its violation.
 - (c) Elevation: every tower starts at the shortest member that keeps the floor at its own node (side-hill). Then, while a span has a
   floor violation, the end nearer the worst sample goes up one member. (If that end is at the top of the ladder or is a station, the other
@@ -138,7 +138,7 @@ clear. Cause: ground inside a ground end's tower-free zone (`NearStation` uses S
 that the end's fixed rope cannot clear. Every exact search fails, and `Anchors` fails. Then the greedy `Split` scattered towers along the
 whole segment. The twins did not cause this: B1's code gives 17 towers on the same ground (LiftBatch FB-1). The game's terrain samples come
 from the height cascade and differ a little between sessions, so the same line planned clean in B1's run.
-- **Rule.** After `LegacySegment`, `SegmentClear` checks the result (every span's floor and max height with the sag, every tower node,
+- **Rule.** After the legacy phases (`FallbackSegment`), `SegmentClear` checks the result (every span's floor and max height with the sag, every tower node,
   and with CheckEdgeSlope the engine's own edge limit MaxEdgeSlope + 0.0005).
   - Clear: the planner keeps the result (LP-27's knoll keeps its legacy plan).
   - Not clear: `SoftInsteadOfLegacy` takes the legacy nodes out and runs `MinTowers` once more with `m_Soft` (removed spots allowed, the
@@ -147,7 +147,7 @@ from the height cascade and differ a little between sessions, so the same line p
   - Max rope height, the edge slope rule, MaxSpanM, MinGap and the station clearance stay hard.
   - Result: the least summed shortfall, then the fewest towers, as usual.
   - Nothing found: the legacy nodes go back.
-  - `Fit`'s free plan goes through `Plan`, so its count on such a line follows (no scatter count). `LegacySpacing` keeps the old path.
+  - `Fit`'s free plan goes through `Plan`, so its count on such a line follows (no scatter count).
 - **Cost.** `SearchMin<TMode>` takes the mode as a struct type argument, so the strict search the JIT compiles has no soft branches.
   Warm, full-opt (.NET 8, tiered compilation off): DQ 1.2 km 17.0 vs 16.9 ms, DQ 2 km 28.0-28.5 vs 27.6-27.8 ms, the same as before.
   With .NET's default tiered PGO, LiftBatch's single-run numbers swing about 10 % either way (not a cost of the change). A soft segment costs more than the legacy split. On 877 random noisy lines that reach it, it takes 9.8 ms on average (max 76) vs 3.9 ms. Lines with

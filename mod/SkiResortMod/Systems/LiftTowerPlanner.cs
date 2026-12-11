@@ -430,7 +430,7 @@ namespace SkiResortMod.Systems
         /// shortest member) on the towers next to the stations (MinCost.EndRiseM). Fewest towers alone put DQ18 / DQ20 100-125 m from both
         /// stations of an ordinary 1,200 m slope (LP-27). The long end span from a low station rope needs a tall tower. A short one needs
         /// one tower more. A value of 8 m buys that tower (DQ18 + DQ20 = 18 m of rise). It keeps a 2-tower DQ line with one DQ14 (4 m) at
-        /// 2. It does not stand an FG8 15 m from a station to save an FG12 (LP-3, LP-17). A strict station-first order did all three. A
+        /// 2. It does not stand an FG8 15 m from a station to save an FG12 (LP-3). A strict station-first order did all three. A
         /// value of 0 means fewest towers first, and the rise only breaks ties. The tram uses 0 (its towers are the rare 11.4 m wide ones,
         /// and a span of up to 3 km is the point of the type, DECISIONS 381). The fit uses 0 too (LiftTowerPlanner.StationRule off: its
         /// free plan only counts towers).</summary>
@@ -1580,12 +1580,6 @@ namespace SkiResortMod.Systems
         private float m_RopeA, m_RopeB;
         private bool m_UseSag = true;
 
-        /// <summary>Objective switch. false (default) = fewest towers: an exact search for the fewest towers with every span <= MaxSpanM
-        /// and clear with its real sag, tall members wherever one saves a tower. The next ranks are the fewest ladder steps, then even
-        /// spans. true = the legacy objective (anchors, then infill at the typical span, shortest members). It is kept for the before /
-        /// after replays (LiftBatch LP-17) and as the fallback where no clear arrangement exists.</summary>
-        public bool LegacySpacing;
-
         /// <summary>Lift-line tool: spots the user removed a tower from (meters along). The fewest-towers search puts a NEW tower
         /// within ForbiddenRadiusM of one only where the line has no clear plan without it (a seed there is still kept). Null / empty = none.</summary>
         public IList<float> Forbidden;
@@ -2026,21 +2020,21 @@ namespace SkiResortMod.Systems
                     chooseMembers |= seeds[i].Member < 0;
                 }
             }
-            if (chooseMembers && !LegacySpacing)
+            if (chooseMembers)
                 ChooseSeedMembers();
 
             // (a+b) fewest towers: per segment (station to station, or between seeds) the exact search. Where it finds no clear
             // arrangement, the legacy phases (a) anchors / greedy split + (b) infill minimize what is left.
             for (int i = 0; i < m_K.Count - 1; )
             {
-                int added = LegacySpacing ? -1 : MinTowers(i, i + 1);
-                if (added < 0 && !LegacySpacing && ((Forbidden != null && Forbidden.Count > 0) || (Keepouts != null && Keepouts.Count > 0)))
+                int added = MinTowers(i, i + 1);
+                if (added < 0 && ((Forbidden != null && Forbidden.Count > 0) || (Keepouts != null && Keepouts.Count > 0)))
                 {
                     // a removed spot or a road stretch yields where the line has no clear plan without a tower there (LP-32, KO-1).
                     m_IgnoreForbidden = true;
                     added = MinTowers(i, i + 1);
                 }
-                if (added < 0 && !LegacySpacing)
+                if (added < 0)
                 {
                     // the station clearance yields only where the ground leaves no clear plan without a tower inside it. The 1,408 m
                     // gondola's top station is such a case: it sits on a crest, and the ground 8 m in front of it is at station level
@@ -2056,7 +2050,7 @@ namespace SkiResortMod.Systems
                 }
                 m_IgnoreForbidden = false;
                 if (added < 0)
-                    added = LegacySpacing ? LegacySegment(i) : FallbackSegment(i);
+                    added = FallbackSegment(i);
                 i += added + 1;
             }
 
@@ -3070,14 +3064,14 @@ namespace SkiResortMod.Systems
         /// member wins wherever it lets a span reach further and saves a tower. With the station rule on, a segment that ends at a station
         /// may use more towers for shorter station-side ones (TowerWorthM), at most one more than the fewest per line. Returns the nodes
         /// added (0 when the segment is already one clear span), or -1 when no clear arrangement exists (the caller then runs
-        /// LegacySegment).</summary>
+        /// FallbackSegment).</summary>
         private int MinTowers(int a, int b)
         {
             m_UseSag = true;
             int i = m_K[a], j = m_K[b];
             float ri = Rope(i, m_M[a]), rj = Rope(j, m_M[b]);
             // One span, clear for the floor: done when the edge also passes the slope rule. Otherwise the search runs. Where it finds
-            // nothing, the span stays as it is and Build flags it SlopeViolated (no LegacySegment towers that fix nothing). A chord between
+            // nothing, the span stays as it is and Build flags it SlopeViolated (no legacy-phase towers that fix nothing). A chord between
             // fixed end heights steeper than the rule cannot be cut by towers: their edges average the same slope.
             bool oneSpan = m_S[j] - m_S[i] <= m_C.MaxSpanM + 1e-3f && SpanViolation(i, ri, j, rj) <= Tol;
             if (oneSpan && SlopeOk(i, m_M[a], j, m_M[b]))
@@ -3141,7 +3135,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The segment from working node a had no clear arrangement, and LegacySegment left it violated (its
+        /// <summary>The segment from working node a had no clear arrangement, and the legacy phases left it violated (its
         /// <paramref name="legacy"/> nodes after a). This method runs the soft search instead (m_Soft: the least floor shortfall, then the fewest
         /// towers, the edge slope rule kept), so the violation stays where no tower can remove it. The legacy greedy split had put 13
         /// towers 10 m apart across a 450 m FG line for ground inside its end zone that no tower may stand in
@@ -3196,19 +3190,6 @@ namespace SkiResortMod.Systems
             m_ExtraTowers = extra;
             m_UseSag = false;
             anchors = Split(a, a + 1, 0);
-            m_UseSag = true;
-            return anchors + InfillAnchors(a, anchors);
-        }
-
-        /// <summary>The legacy phases for the segment from working node a to a + 1: (a) anchors (exact search, else the greedy
-        /// split), then (b) infill of every anchor span. Returns the nodes added.</summary>
-        private int LegacySegment(int a)
-        {
-            // (a) The floor test ignores the sag here: a long chord sags meters that its infilled spans will not.
-            m_UseSag = false;
-            int anchors = Anchors(a, a + 1);
-            if (anchors < 0)
-                anchors = Split(a, a + 1, 0);   // no clear arrangement exists: the greedy split minimizes what is left
             m_UseSag = true;
             return anchors + InfillAnchors(a, anchors);
         }
@@ -3493,9 +3474,8 @@ namespace SkiResortMod.Systems
         /// <summary>Sub-spans phase (b) will make of a span of <paramref name="len"/> meters, minus one = the infill towers it adds.</summary>
         private int InfillTowers(float len)
         {
-            // The fewest sub-spans that respect MaxSpanM. LegacySpacing keeps the typical-span count.
-            int n = LegacySpacing ? math.max((int)math.ceil(len / m_C.MaxSpanM - 1e-4f), (int)math.round(len / m_C.TypicalSpanM))
-                                  : (int)math.ceil(len / m_C.MaxSpanM - 1e-4f);
+            // The fewest sub-spans that respect MaxSpanM.
+            int n = (int)math.ceil(len / m_C.MaxSpanM - 1e-4f);
             return math.max(0, n - 1);
         }
 
@@ -3575,7 +3555,7 @@ namespace SkiResortMod.Systems
             int prev = i0;
             float rPrev = Rope(i0, m_M[a]);
             float total = 0f;
-            float maxSub = LegacySpacing ? math.min(m_C.MaxSpanM, 1.5f * m_C.TypicalSpanM - m_C.StepM) : m_C.MaxSpanM;
+            float maxSub = m_C.MaxSpanM;
             int minGap = MinGap();
             for (int r = n; r >= 2; r--)
             {

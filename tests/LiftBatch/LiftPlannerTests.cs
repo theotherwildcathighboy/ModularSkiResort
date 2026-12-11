@@ -46,7 +46,6 @@ namespace LiftBatch
             Lp14Short();
             Lp15EngineNumbers();
             Lp16TramRefit();
-            Lp17Objective();
             Lp18ToolEmission();
             Lp19Pins();
             Lp20VanillaAfterPatch();
@@ -213,14 +212,6 @@ namespace LiftBatch
             s_Report.Add(caseName + " | " + expected + " | " + Describe(p));
         }
 
-        private static int MaxMember(LiftTowerPlan p)
-        {
-            int m = -1;
-            for (int i = 0; i < p.Nodes.Length; i++)
-                m = math.max(m, p.Nodes[i].Member);
-            return m;
-        }
-
 
         private static void Lp0Constants()
         {
@@ -266,7 +257,7 @@ namespace LiftBatch
             Profile p = Reconstruct(DqGully);
             LiftTowerPlanConstants c = LiftTowerPlanConstants.For("detachable").With(sagRatio: LoggedSag);
             LiftTowerPlan plan = PlanAndReplan("LP-1", (s, l) => p.At(s), p.Length, c, p.Start, p.End);
-            // Fewest towers: one tower spans the gully (the previous objective built 2 x DQ16, and LP-17 prints both). Until the 2026-10-26
+            // Fewest towers: one tower spans the gully (the previous objective built 2 x DQ16). Until the 2026-10-26
             // lift pass it had to be a DQ18, because the full floor applied right up to each station. The station approach floor
             // (LiftTowerPlanConstants.ApproachFloor) lets a DQ10 clear it.
             AddReport("LP-1 DQ gully (log :628), catalog drop 3.3 + floor 3, logged sag 0.004", "1 line tower, clear (DQ18 before the station approach floor)", plan);
@@ -442,7 +433,7 @@ namespace LiftBatch
             LiftTowerPlanConstants c = LiftTowerPlanConstants.For("fixedGrip");
             // A 50 % pitch rising to a plateau. The knee rounds over 160-180 m (crest = the knee at 170 m). The rule is a tie-break
             // after the tower count. So the knee sits where 260 m on 90 m spans allows its second tower (170-180 m). A knee at 190-210 m
-            // would cost a third tower, and LP-17 reports it instead.
+            // would cost a third tower.
             Func<float, float> g = s =>
             {
                 if (s <= 160f) return 1000f + 0.5f * s;
@@ -789,12 +780,6 @@ namespace LiftBatch
             N(56f, 1143.03f, 1138.96f, -2.7f, -2.3f, -2.4f, -2.9f), N(56f, 1164.14f, 1164.14f, 0.8f, -1.9f, -2.4f, -2.6f),
             N(0f, 1192.52f, 1192.52f),
         };
-        private static readonly LogNode[] Gd483 =
-        {
-            N(180f, 1191.71f, 1191.71f, 2.2f, -2.3f, 7.1f, -2.9f), N(30f, 1274.89f, 1274.89f, 2.5f, 2.9f, 1.6f, 0.2f),
-            N(137f, 1295.46f, 1295.65f, -2.8f, -1.8f, 10.9f, 5.2f), N(137f, 1299.85f, 1299.79f, -4.0f, 2.2f, 2.7f, 2.6f),
-            N(0f, 1353.32f, 1353.32f),
-        };
         private static readonly LogNode[] Dq619 =
         {
             N(88f, 952.62f, 952.62f, -0.7f, -0.3f, -1.1f, -1.5f), N(88f, 975.09f, 975.08f, -1.5f, -2.0f, 1.1f, 2.5f),
@@ -807,68 +792,6 @@ namespace LiftBatch
             N(206f, 955.94f, 955.94f, -1.4f, -2.9f, -3.2f, -0.2f), N(206f, 989.47f, 989.44f, -0.1f, -2.1f, -0.4f, 0.7f),
             N(206f, 1039.06f, 1039.08f, 7.5f, 4.1f, 7.5f, 0.8f), N(0f, 1103.06f, 1103.06f),
         };
-        private static readonly LogNode[] Tram1605Engine = // 13 clicked nodes
-        {
-            N(382f, 992.93f, 992.78f, 7.9f, 17.3f, 23.8f, 7.9f), N(64f, 1159.03f, 1158.50f, -5.4f, -11.4f, -10.5f, -3.9f),
-            N(322f, 1184.26f, 1184.15f, 8.2f, 17.6f, -3.0f, -11.7f), N(32f, 1302.86f, 1302.61f, 3.5f, 4.3f, 3.1f, 1.1f),
-            N(148f, 1318.45f, 1318.20f, 3.2f, 14.0f, 26.3f, 19.1f), N(20f, 1370.83f, 1370.31f, 0.1f, -1.1f, -1.0f, -0.4f),
-            N(76f, 1376.13f, 1375.85f, 6.9f, 7.0f, 6.3f, 7.5f), N(96f, 1451.53f, 1450.20f, -11.2f, -5.3f, 1.1f, -0.6f),
-            N(52f, 1532.11f, 1531.80f, -1.6f, -4.0f, -5.7f, -4.2f), N(166f, 1578.19f, 1578.08f, -5.3f, 17.2f, 18.3f, 12.8f),
-            N(48f, 1713.01f, 1711.78f, -2.9f, -8.7f, -9.6f, -6.5f), N(82f, 1783.61f, 1783.54f, 13.3f, 23.1f, 13.2f, -0.1f),
-            N(84f, 1864.09f, 1863.46f, 0.8f, 1.5f, 9.8f, 8.3f), N(32f, 1924.01f, 1923.33f, -0.3f, -2.9f, -2.1f, -1.1f),
-            N(0f, 1937.73f, 1937.47f),
-        };
-
-        private static void Lp17Objective()
-        {
-            const string W = "planner/LP-17";
-            var lines = new (string Name, LogNode[] Log, string Type, float RopeA, float RopeB)[]
-            {
-                ("FG 516 m (log :566)", Fg516, "fixedGrip", 947.84f, 1097.81f),
-                ("FG 312 m (log :1231, Short)", Fg312, "fixedGrip", 1169.13f, 1199.56f),
-                ("DQ 328 m (log :999)", Dq328, "detachable", 1194.16f, 1209.45f),
-                ("DQ 619 m (log :2155)", Dq619, "detachable", 960.62f, 1117.56f),
-                ("GD 483 m (log :1348)", Gd483, "gondola", 1201.71f, 1363.32f),
-                ("GD 619 m (log :2271, Short)", Gd619, "gondola", 965.94f, 1113.06f),
-                ("tram 1605 m (log :1537)", Tram1605Engine, "tram", 1019.18f, 1963.98f),
-                ("tram 2292 m (log :4851)", Tram2292, "tram", 986.73f, 2132.94f),
-            };
-            int fewer = 0, tallerAndFewer = 0;
-            var legacy = new LiftTowerPlanner { LegacySpacing = true };
-            foreach (var ln in lines)
-            {
-                Profile p = Reconstruct(ln.Log);
-                LiftTowerPlanConstants c = LiftTowerPlanConstants.For(ln.Type);
-                LiftTerrainSampler t = (s, l) => p.At(s);
-                LiftTowerPlan before = legacy.Plan(t, p.Length, ln.RopeA, ln.RopeB, c);
-                LiftTowerPlan after = PlanAndReplan("LP-17/" + ln.Name, t, p.Length, c, p.Start, p.End, ln.RopeA, ln.RopeB);
-                s_Report.Add("LP-17 " + ln.Name + " free plan | 2026-10-19 objective -> fewest towers | {" + before.MemberCounts() + "} " +
-                             Describe(before) + "  ->  {" + after.MemberCounts() + "} " + Describe(after));
-                // Since the 2026-10-26 lift pass a tower may buy shorter towers beside the stations (TowerWorthM). The result is no worse than the
-                // 2026-10-19 plan under that objective. The objective is towers x TowerWorthM + the station towers' rise. For the tram, it is towers.
-                Check(LiftPassTests.Score(after) <= LiftPassTests.Score(before) + 1e-3f, W, ln.Name + ": worse than the 2026-10-19 objective (" +
-                      LiftPassTests.Score(after).ToString("F1") + " vs " + LiftPassTests.Score(before).ToString("F1") + "): " + Describe(after));
-                Check(after.Clear || !before.Clear, W, ln.Name + ": the 2026-10-19 plan is clear and the new one is not: " + Describe(after));
-                if (after.LineTowers < before.LineTowers)
-                {
-                    fewer++;
-                    if (MaxMember(after) > MaxMember(before))
-                        tallerAndFewer++;
-                }
-            }
-            s_Report.Add("LP-17 summary | fewer towers on most lines, taller members where they save one | fewer on " + fewer + " / " +
-                         lines.Length + " line(s), taller max member on " + tallerAndFewer);
-            Check(fewer >= lines.Length / 2, W, "fewer towers on only " + fewer + " of " + lines.Length + " lines");
-
-            // The earlier LP-7 knee (190-210 m on a 260 m FG line): the breakover rule never costs a tower.
-            LiftTowerPlanConstants fg = LiftTowerPlanConstants.For("fixedGrip");
-            Func<float, float> g = s => s <= 190f ? 1000f + 0.5f * s : s >= 210f ? 1100f : 1095f + 0.5f * (s - 190f) - 0.0125f * (s - 190f) * (s - 190f);
-            LiftTowerPlan kOld = legacy.Plan((s, l) => g(s), 260f, g(0f) + fg.RopeAboveBase(0), g(260f) + fg.RopeAboveBase(0), fg);
-            LiftTowerPlan kNew = PlanAndReplan("LP-17/knee", (s, l) => g(s), 260f, fg, g(0f), g(260f));
-            s_Report.Add("LP-17 FG knee 190-210 m (the 2026-10-19 LP-7) | breakover rule after the tower count | " + Describe(kOld) + "  ->  " + Describe(kNew));
-            Check(kNew.LineTowers <= kOld.LineTowers && kNew.Clear, W, "knee: " + Describe(kNew));
-        }
-
 
         /// <summary>A straight line along +x from (0, ground(0), 0). The profile's along = world x.</summary>
         private static LiftLineEdit EditOn(Profile p, LiftTowerPlanConstants c, float ropeA, float ropeB)
