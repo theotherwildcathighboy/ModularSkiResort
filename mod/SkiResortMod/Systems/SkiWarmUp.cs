@@ -16,7 +16,8 @@
 // whose class constructors are thread-safe: ours (pure: arrays, names, no engine call; audited for T349) and the generic instantiations of
 // the listed assemblies (the BCL; Unity's SharedStatic-based statics, made for any thread). Never add UnityEngine.* or Game to
 // ExternalAssemblies. Nothing runs: only code is compiled. Caps: MaxMethods and MaxMs.
-// Pure: System and System.Reflection only (ResortBatch WU-1..WU-8 walk fixture types with it).
+// WarmWalk (r101, C4) is the one way a system uses the walk: whole-type roots, Start at the first Game-mode preload, Note at each first
+// use, Flush after the frame's timer. Pure apart from Flush's log write (ResortBatch WU-1..WU-9 walk fixture types with it).
 
 using System;
 using System.Collections.Generic;
@@ -24,9 +25,112 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace SkiResortMod.Systems
 {
+    /// <summary>One code path's warm-up. Start runs SkiWarmUp.Run over the root types on a worker thread, once per process (call it at the
+    /// first Game-mode preload: the loading screen). Note(use) records at the first use of the path whether the walk was done. Flush (main
+    /// thread, after the frame's timer: no log line in a timed region) writes one line per process, once the walk is done and a use was
+    /// noted: the walk's numbers and the state at each use noted until then. A use first noted after the line found the walk done.</summary>
+    public sealed class WarmWalk
+    {
+        private readonly string m_Head;
+        private readonly Type[] m_Roots;
+        private readonly List<(string use, bool ready)> m_Uses = new List<(string use, bool ready)>();
+        private bool m_Started, m_Logged, m_Late;
+        private volatile bool m_Done;
+        private volatile string m_Text;
+
+        /// <param name="head">The line's start: tag and path, e.g. "SkiDays [warm]: the ski-day pass's call tree".</param>
+        /// <param name="roots">Every method of these types and of their nested types, and the call tree below.</param>
+        public WarmWalk(string head, params Type[] roots)
+        {
+            m_Head = head;
+            m_Roots = roots;
+        }
+
+        /// <summary>The walk finished (it never goes back).</summary>
+        public bool Done => m_Done;
+
+        /// <summary>The walk's numbers (SkiWarmUp.Result.Text), null until Done.</summary>
+        public string Text => m_Text;
+
+        /// <summary>pending (the walk runs), late (a use came before the walk finished) or ready.</summary>
+        public string State => !m_Done ? "pending" : m_Late ? "late" : "ready";
+
+        /// <summary>Once per process: the walk on a worker thread. Never throws (GameSystemBase disables a system whose OnGamePreload
+        /// throws).</summary>
+        public void Start()
+        {
+            if (m_Started)
+                return;
+            m_Started = true;
+            try
+            {
+                Task.Run(Walk);
+            }
+            catch (Exception e)
+            {
+                m_Text = $"not started: {e.GetType().Name}: {e.Message}";
+                m_Done = true;
+            }
+        }
+
+        /// <summary>The walk itself (Start runs it on a worker; tests call it inline).</summary>
+        internal void Walk()
+        {
+            string text;
+            try
+            {
+                text = SkiWarmUp.Run(m_Roots, null).Text();
+            }
+            catch (Exception e)
+            {
+                text = $"stopped: {e.GetType().Name}: {e.Message}";
+            }
+            m_Text = text;
+            m_Done = true;
+        }
+
+        /// <summary>The first <paramref name="use"/> of the path (main thread): was the walk done.</summary>
+        public void Note(string use)
+        {
+            if (m_Logged)
+                return;
+            foreach ((string u, bool _) in m_Uses)
+                if (u == use)
+                    return;
+            bool ready = m_Done;
+            m_Late |= !ready;
+            m_Uses.Add((use, ready));
+        }
+
+        /// <summary>The line, once: null until the walk is done and a use was noted, and after it was taken.</summary>
+        public string TakeLine()
+        {
+            if (m_Logged || !m_Done || m_Uses.Count == 0)
+                return null;
+            m_Logged = true;
+            var sb = new StringBuilder(m_Head).Append(": ").Append(m_Text);
+            foreach ((string use, bool ready) in m_Uses)
+                sb.Append(ready ? "; ready at the first " : "; NOT ready at the first ").Append(use)
+                  .Append(ready ? "" : " (it paid part of the first-use compile)");
+            return sb.ToString();
+        }
+
+#if !NETCOREAPP
+        /// <summary>After the frame's timer: writes the line once (TakeLine).</summary>
+        public void Flush()
+        {
+            string line = TakeLine();
+            if (line != null)
+                Mod.Log.Info(line);
+        }
+#endif
+    }
+
     public static class SkiWarmUp
     {
         /// <summary>The walk's limits.</summary>

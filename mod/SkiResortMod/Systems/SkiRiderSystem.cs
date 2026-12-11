@@ -300,10 +300,7 @@ namespace SkiResortMod.Systems
             ForgetAll();
             m_InGame = false;
             if (mode == GameMode.Game)
-            {
-                StartLunchWarm();   // r12: the lunch path's call tree compiled on a worker during the loading screen, once per process
-                StartDayWarm();     // r84: the intercept, line and proximity paths, the same way (SkiRiderSystem.DayWarm.cs)
-            }
+                s_Warm.Start();
             if (SkiSkierCarrier.Find(m_Prefabs) != Entity.Null)
                 return;
             try
@@ -427,9 +424,9 @@ namespace SkiResortMod.Systems
             double ms = SkiFrameCost.Ms(t0);
             m_CostRing.Add(ms);
             m_Sections.End(ms, m_Simulation.frameIndex);
-            FlushDayWarmLine();  // r84: once per process (SkiRiderSystem.DayWarm.cs)
+            s_Warm.Flush();      // once per process
             FlushTakeLines();    // r88: the first family's line (SkiRiderSystem.Party.cs)
-            FlushLunchLines();   // r12: the lunch warm line and the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
+            FlushLunchLines();   // r12: the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
             FlushFrameLines();   // r96: the day pass's lines (the hourly Riders [day] line, the first arrivals, the close requests)
         }
 

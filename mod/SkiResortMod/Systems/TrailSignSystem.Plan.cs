@@ -208,7 +208,7 @@ namespace SkiResortMod.Systems
         private void StartPlan(IReadOnlyList<TrailSystem.Entry> trails, TerrainHeightData heights, ulong hash)
         {
             long t0 = Stopwatch.GetTimestamp();
-            NoteWarmAtGather();   // T349: the [warm] line says whether the compile walk was done here
+            s_Warm.Note("gather");
             var job = new PlanJob { Hash = hash, Heights = heights };
             SignPlanInput input = job.Input;
             input.Scheme = DisplayState.Scheme;
@@ -380,7 +380,7 @@ namespace SkiResortMod.Systems
             Restand(job, out int changed, out int gone, out int queued, out int jQueued, out int jGone);
             double applyMs = SkiFrameCost.Ms(start);
             Plans++;
-            LogWarm();
+            s_Warm.Flush();
             SignPlanOut r = m_PlanOut;
             JunctionPlanOut j = m_Junctions;
             SignObstacles o = job.Obstacles;
