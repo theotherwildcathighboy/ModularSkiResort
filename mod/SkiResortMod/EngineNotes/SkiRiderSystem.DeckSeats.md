@@ -1,8 +1,8 @@
 # SkiRiderSystem.DeckSeats: visible lunch on the own seats of the lodge
 
-A luncher on the hidden kind-7 lunch seat (`SkiRiderSystem.Lunch.cs`) sits visibly on a free vanilla seat of its lodge. This lasts from
-the end of its walk in (`ArriveAt`) to its `LunchEnd`. The pure picker is `SkiLunchRules.PickDeckSeat` / `DeckHolds` / `SitPoseOf`
-(`LiftBatch` LU-17).
+A luncher on the hidden kind-7 lunch seat (`SkiRiderSystem.Lunch.cs`) sits visibly on a free vanilla seat of its lodge. This lasts from the
+end of its walk in (`ArriveAt`) to its `LunchEnd`. The pure picker is `SkiLunchRules.PickDeckSeat` / `DeckHolds` / `SitPoseOf` (`LiftBatch`
+LU-17).
 
 ## Seat cache
 
@@ -10,10 +10,10 @@ the end of its walk in (`ArriveAt`) to its `LunchEnd`. The pure picker is `SkiLu
   `GardenBench`, `ChairCommercial`, `DeckChair`: the engine registers them as seats). They are stored as world poses: prop `Transform` x
   element pose. This is the pose where vanilla seats a walker (`CreatureUtils.CalculateTransformPosition`, 1.7.0f1 `:342-393`).
 - The cache is built with the lunch link rebuild (`RefreshLunchLinks`, main thread, never per frame).
-- Each seat keeps the `Transform` of its prop. Vanilla keeps the sub-object entities when their owner is updated
-  (`SubObjectSystem.cs:2643, 3478-3523`), so a rotated or nudged lodge keeps live props at new poses.
-- The `Transform` of the lodge is compared when a seat is asked or checked. The prop `Transform` of the seat is compared when it is taken
-  or checked. A change caches the lodge again, re-poses its seated lunchers (and the kind-7 anchor when the lodge moved) or stands them up.
+- Each seat keeps the `Transform` of its prop. Vanilla keeps the sub-object entities when their owner is updated (`SubObjectSystem.cs:2643,
+  3478-3523`), so a rotated or nudged lodge keeps live props at new poses.
+- The `Transform` of the lodge is compared when a seat is asked or checked. The prop `Transform` of the seat is compared when it is taken or
+  checked. A change caches the lodge again, re-poses its seated lunchers (and the kind-7 anchor when the lodge moved) or stands them up.
 - One `Lunch [seats]` line per lodge and load, on change only (through `LogAfterFrame`: the rebuild can run in the timed pass).
 
 ## Sit
@@ -21,8 +21,8 @@ the end of its walk in (`ArriveAt`) to its `LunchEnd`. The pure picker is `SkiLu
 At `ArriveAt` (`LunchPass`, its visibility budget) the system does the following.
 
 1. One `Relative` Set (the seat pose in the frame of the kind-7 anchor) and the `RidePassengerAnimation` activity.
-2. It writes the own `Transform` and `InterpolatedTransform` of the rider to the composed pose. This is harmless: `RelativeObjectSystem.cs:167-170`
-   draws the `InterpolatedTransform` of the anchor x `Relative`, so the writes only keep reads honest.
+2. It writes the own `Transform` and `InterpolatedTransform` of the rider to the composed pose. This is harmless:
+   `RelativeObjectSystem.cs:167-170` draws the `InterpolatedTransform` of the anchor x `Relative`, so the writes only keep reads honest.
 3. It sets the `InterpolatedTransform` of the anchor to its `Transform` (a loaded anchor has none: `IEmptySerializable`), then Show.
 
 - Culling and LOD of a passenger use the bounds of the anchor, copied every frame (`PreCullingSystem.cs:1357-1363`). They are measured to
@@ -38,8 +38,8 @@ At `ArriveAt` (`LunchPass`, its visibility budget) the system does the following
 - A family sits at one table where its seats allow. The first member holds seats for the members still walking in. The next members take a
   held seat or a seat at the table of a seated member.
 - Seats on props linked to a walk lane can hold a town visitor. Those seats come last. Before one is used, the moving object search tree is
-  read (read only, once per lodge and frame) with the own test of vanilla: a moving object within 0.5 m of the 1 m forward segment of the
-  seat (`CreatureUtils.ActivityLocationIterator`, `:24-52`). A visitor already sitting keeps its seat.
+  read (read only, once per lodge and frame). The test is the own test of vanilla (`CreatureUtils.ActivityLocationIterator`, `:24-52`): is a
+  moving object within 0.5 m of the 1 m forward segment of the seat? A visitor already sitting keeps its seat.
 - Vanilla cannot see our luncher, because a passenger is in no search tree. So a visitor may later sit on it. This is accepted: it is rare,
   and roadless lodges have no linked seat.
 
