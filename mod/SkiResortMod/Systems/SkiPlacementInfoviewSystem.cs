@@ -176,12 +176,8 @@ namespace SkiResortMod.Systems
                 m_TargetNames = found.Count + " target(s)";
                 m_Armed = true;
                 SkiLog.Armed("Infoview", $"Infoview: ARMED — targets {string.Join(", ", found.ToArray())} only; pending: " +
-                             $"{(pending.Count > 0 ? string.Join(", ", pending.ToArray()) : "none")}; on each activation of a " +
-                             "lift line or station tool the view it opened is closed once (ToolSystem.infoview = null), unless the " +
-                             "player had it open before (kept); re-opening it by hand is kept until the next activation; a view we " +
-                             "closed is reopened when the player switches straight to another tool whose own view it is (the vanilla " +
-                             "power lines and transformers: ToolSystem's cache would not); UIUpdate before " +
-                             $"InfoviewsUISystem; LogLinesMax={Tuning.LogLinesMax}");
+                             $"{(pending.Count > 0 ? string.Join(", ", pending.ToArray()) : "none")}; closes the view a lift tool opened " +
+                             $"once per activation; LogLinesMax={Tuning.LogLinesMax}");
             }
             catch (Exception e)
             {

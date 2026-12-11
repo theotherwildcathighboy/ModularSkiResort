@@ -354,58 +354,28 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            SkiLog.Armed("Tickets", $"Tickets: ARMED — price {Price} (setting LiftTicketPrice, 0 = off; read live); each counted guest " +
-                         "pays once on arrival, taken from the guest's household; " + BookingText +
-                         "; a household pays for as many " +
-                         "members as its money covers, never below 0; gate = Welcome Sign efficiency above 0 and a counted run " +
-                         "(open or patchy; a running lift alone does not open it), not known while the ski area's first score " +
-                         "after a load is held; one job per 16-frame tick with arrivals; " +
-                         $"lodge spend {LodgeSpend} per paying guest at a lodge (setting LodgeSpendPerGuest, 0 = off; read live; " +
-                         "× the lodge tier's multiplier, A-frame / hut 1, mid 1.5, luxury 3, × sqrt(the day ticket price / "+SkiMoneyRules.TicketPriceDefault+") (the setting is the spend at the default ticket); after the ticket and the lesson, open gate only, " +
-                         $"r44: {SkiMoneyRules.LunchSpendPercent} % of it is the lunch, booked at the tier of the lodge where the guest sits down for lunch on the hill, " +
-                         "else at the arrival lodge once no lunch can start (after 13:45, or the lunch break off: then all of it on arrival), " +
-                         "never below 0; booked like the ticket: a fee each); " + PassArmedText() + "; " +
-                         LessonArmedText());
+            SkiLog.Armed("Tickets", $"Tickets: ARMED — price {Price} (LiftTicketPrice, 0 = off), paid once per counted guest on arrival " +
+                         $"from the household (never below 0), booked as fees; lodge spend {LodgeSpend} per paying guest " +
+                         $"(LodgeSpendPerGuest), {SkiMoneyRules.LunchSpendPercent} % of it at lunch; " + PassArmedText() + "; " +
+                         LessonArmedText() + "; settings read live");
             WarnRwhOnce();
         }
 
         private string LessonArmedText()
         {
             return LessonShare > 0
-                ? $"lessons: {LessonShare} % of the people counted at an open gate of a ski area with an ACTIVE ski school (installed, not " +
-                  $"switched off) take one (setting LessonShare, 0 = off; read live; a stateless hash of household, day and person), price " +
-                  $"{LessonMultiplier:0.0#} × the lift ticket now = {SkiMoneyRules.LessonPrice(LessonMultiplier, Price)} (setting LessonMultiplier; read live); " +
-                  "taken from what the household has left after the ticket or pass (never below 0), booked like the ticket"
-                : "lessons: off (setting LessonShare 0; read live)";
+                ? $"lessons: {LessonShare} % at an active ski school (LessonShare), price {LessonMultiplier:0.0#} × the ticket = " +
+                  $"{SkiMoneyRules.LessonPrice(LessonMultiplier, Price)} (LessonMultiplier)"
+                : "lessons: off (LessonShare 0)";
         }
 
         private string PassArmedText()
         {
             return PassShare > 0
-                ? $"season passes: {PassShare} % of a resident household's first arrivals of the season buy one (setting SeasonPassShare, " +
-                  $"0 = off; read live), PER AREA (1.0.4): each ski area's own day ticket and pass plan (the hub), else the Options defaults " +
-                  $"(ticket {Price}, early price {PassPriceSetting}, +" + SkiPassRules.StepPct + " % from season month 3, on sale in season months 1-4); " +
-                  "a season's plan locks when its sale starts (no cuts; an edit applies from the next season); the price is locked at the sale, sales × " +
-                  $"the pass demand factor (full up to {SkiMoneyRules.PassFullAt} × the area's lift ticket, then fewer; in the winter judged against the " +
-                  "share of the winter still ahead and × that share: SkiPassPlanRules.Demand); " +
-                  "taken from the household (never below 0), booked like a ticket; the pass holder pays 0 at the gate for the season " +
-                  "(July to June) at the area that sold it (a pass of an area on the default plan: at every area on the default plan; a 1.0.3 pass: " +
-                  "everywhere) and gets the full price factor there in the ski-day chance; a household that does not buy pays lift tickets all season; " +
-                  "SALE RUN: the area's months on sale (one unbroken run) at its price of the month; each resident household is in the pool of " +
-                  "its nearest area within reach and has its own " +
-                  "buy hour in the run (front-loaded, a stateless hash) and the hourly sale (once per ski area per game hour, nothing open " +
-                  "needed: the area rated as if fully open) rolls it once against the share × its ski-day chance as a pass holder (Bought or " +
-                  "Declined); first arrivals decide only households whose hour has come and that no sale pool held; DESTINATION PASS (1.0.3): " +
-                  "tourist parties roll once a season (stateless) against share × pass demand × the price factor of the fee; one on a pass pays " +
-                  "a quarter of the area's early pass price per person and day (never above its ticket) instead of the ticket, booked as pass income, and " +
-                  "the ticket price does not deter it in the send"
-                : "season passes: off (setting SeasonPassShare 0; read live); holders keep what they bought";
+                ? $"season passes: {PassShare} % (SeasonPassShare), per area plan; defaults ticket {Price}, early price {PassPriceSetting}, +" +
+                  SkiPassRules.StepPct + $" % from season month 3, on sale in months 1-4, full demand up to {SkiMoneyRules.PassFullAt} × the ticket"
+                : "season passes: off (SeasonPassShare 0; holders keep what they bought)";
         }
-
-        private const string BookingText =
-            "booked as public transportation fees: one FeeEvent per paid lift ticket, pass, lesson and lodge spend like the vanilla bus fare " +
-            "(ResidentAISystem.cs:3922-3935), credited to the city by the budget (BudgetApplySystem), shown in the " +
-            "Economy panel, NOT added to the balance directly (that would pay twice)";
 
         /// <summary>One WARN per load when Realistic Workplaces And Households (assembly "RWH", by name only,
         /// SkiOtherMods) is loaded (income is always booked as fees). RWH replaces BudgetApplySystem with its own copy, so

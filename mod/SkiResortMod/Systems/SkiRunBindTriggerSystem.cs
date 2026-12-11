@@ -165,21 +165,10 @@ namespace SkiResortMod.Systems
             m_Armed = true;
             // Ownership's own ARMED line follows or precedes this one (OnGameLoadingComplete
             // order between systems is not ours to rely on). The system re-reads IsArmed every frame.
-            SkiLog.Armed("Ownership bind-on-draw", "Ownership: bind-on-draw trigger ARMED — ModificationEnd every frame " +
-                         "(paused included); fires SweepNow on a Created run of ours (no Owner, " +
-                         "no SkiRunBinding) or a placed (Created) Ski Area Welcome Sign — a " +
-                         "RELOCATED sign is not a trigger (its runs stay bound; unbound runs it " +
-                         "brings into tether bind on the next unpaused 64-frame sweep); reasons " +
-                         $"'{ReasonRun}' / '{ReasonGate}' / '{ReasonBoth}'; gated per frame on the " +
-                         $"'{nameof(SkiResortSettings.EnableBindOnDraw)}' setting " +
-                         $"(now {(BindOnDrawEnabled() ? "on" : "off")}) and ownership armed; the " +
-                         "64-frame sweep stays the backstop; after a FAILED load pass one immediate " +
-                         $"'{ReasonLoadPassRetry}' sweep (migrate / re-link only, no charge) on the first " +
-                         "frame, whatever the setting. U2: a placed (Created) Welcome Sign with no custom name is " +
-                         $"named '{ResortDefaultEnglish}' (key {ResortDefaultKey}, active dictionary) with the smallest " +
-                         "N no live sign's name uses, whatever the bind setting — picked here, written through " +
-                         "NameSystem.SetCustomName by SkiSignNameSystem at UIUpdate (EndFrameBarrier is not allowed at " +
-                         $"ModificationEnd); not within AutoNameLoadGuardFrames={AutoNameLoadGuardFrames} update(s) of a load; " +
+            SkiLog.Armed("Ownership bind-on-draw", "Ownership: bind-on-draw trigger ARMED — SweepNow on a created run of ours or a placed " +
+                         $"Welcome Sign; reasons '{ReasonRun}' / '{ReasonGate}' / '{ReasonBoth}' / '{ReasonLoadPassRetry}'; " +
+                         $"{nameof(SkiResortSettings.EnableBindOnDraw)} {(BindOnDrawEnabled() ? "on" : "off")}; new signs named " +
+                         $"'{ResortDefaultEnglish}' N (key {ResortDefaultKey}), AutoNameLoadGuardFrames={AutoNameLoadGuardFrames} " +
                          $"AutoNameMaxN={AutoNameMaxN}");
         }
 

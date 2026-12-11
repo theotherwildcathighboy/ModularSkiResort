@@ -1129,45 +1129,17 @@ namespace SkiResortMod.Systems
                 if (s_FirstArmAt < 0f)
                     s_FirstArmAt = UnityEngine.Time.realtimeSinceStartup;   // the session's first arm
                 SkiLog.Armed("Hub", $"Hub: ARMED — group '{Group}', contract {HubContract}, DLL stamp {s_DllStamp} (UI " +
-                             $"bundled at build: {BuildStamp.UiBundled}); bindings hubOpen, contract, buildStamp, " +
-                             "showHubButton (always observed), build, glade, resorts, resortLive, selectedResort, runs, " +
-                             "runLive, lifts, problems, city (panel bindings: catalog and stats Demand follow them, nothing " +
-                             "is computed while closed), pisteMap and follow (panel values, no Demand), gradeScheme (contract 44, always observed), displayUnits (contract 46, always observed), liftLine (contract 12: the Lifts " +
-                             "tab toggle, no Demand), catTrackDeleteMode (contract 19: the Runs tab chip, no Demand), catTrackSkiWay (contract 45: the " +
-                             "Runs tab chip, no Demand), history (contract 10: " +
-                             "the History view only, no Demand; pushed when a stored month or the area set changed, the month " +
-                             $"in progress at most every {Tuning.HistoryProgressPushS:0.#} s, HistoryProgressPushS); arrays pushed per " +
-                             "stats revision (slow rows and live rows apart), logged only when a row count changes; triggers " +
-                             "toggleHub, setHubOpen, uiHello, uiError, launch, focusRun, deleteCatTrack (contract 18), gladeToggle, gladeSetLevel, " +
-                             "gladeSetTreeLine, dumpHub, selectResort, rename, focusLift, focusBuilding, uiLayout, setPisteMap " +
-                             "liftLineToggle (contract 12), setCatTrackDeleteMode (contract 19), setCatTrackSkiWay (contract 45), setSlopeOverlay (contract 60), " +
-                             "ridersOpen, selectRider, followSkier (lift), setLiftClosed (contract 64; binding liftRiders, the Lifts view only, no Demand), editLift, setTrailClosed (contract 94) (queued, applied in OnUpdate, one line each; uiLayout only when changed) and hoverRun (a field " +
-                             "write, validated next update, counted; first per load logged); settings " +
-                             $"ShowHubButton={Mod.Settings == null || Mod.Settings.ShowHubButton} OpenHubOnSignSelect=" +
+                             $"bundled at build: {BuildStamp.UiBundled}); settings ShowHubButton=" +
+                             $"{Mod.Settings == null || Mod.Settings.ShowHubButton} OpenHubOnSignSelect=" +
                              $"{Mod.Settings == null || Mod.Settings.OpenHubOnSignSelect}; {itemText}; {catalogItems}; item " +
-                             $"costs: {ItemCostText()}; station prefabs {stationPrefabs}; " +
-                             $"locks (Locked, Missing, NoSign; AlreadyBuilt on the shown sign, re-checked on the " +
-                             $"picked sign at an upgrade launch) re-checked every {Tuning.LockRefreshS:0.#} s while the build " +
-                             "section is open (LockRefreshS); the line hints follow the shown ski area, per lift type; D36 " +
-                             "follow (rule 7): a run bound, a " +
-                             "station placed or a lift closed in another live ski area switches the hub to it while it is " +
-                             "open — not in a pass where a new or removed sign already switched, not within " +
-                             $"FollowQuietAfterUserS={HubRules.FollowQuietAfterUserS:0.#} s of the player's own switch, at " +
-                             $"most one per FollowMinIntervalS={HubRules.FollowMinIntervalS:0.#} s, never moving the camera; " +
-                             "piste map on at load (D19, drawn by SkiPisteMapSystem); ‹ › (UI requests only) fly to the " +
-                             "sign unless the camera " +
-                             $"is already on it (pivot within {HubCameraRules.KeepZoomFraction} × zoom of the sign and zoom " +
-                             $"<= {HubCameraRules.KeepMaxZoomM} m: HubCameraRules.KeepZoomFraction, KeepMaxZoomM), Not " +
-                             "linked never moves it; " +
-                             "a lift that closes in another resort than the one shown is logged (Hub [bind-notice]); " +
-                             $"focus zoom = radius × {Tuning.FocusZoomFactor} at {Tuning.FocusPitchDeg}° " +
-                             $"(FocusZoomFactor, FocusPitchDeg; no selection, OD6), buildings >= {Tuning.FocusBuildingMinZoomM} m " +
-                             $"(FocusBuildingMinZoomM), lifts >= {Tuning.FocusLiftMinZoomM} m (FocusLiftMinZoomM), a lift's gap " +
-                             $"{Tuning.FocusGapZoomM} m (FocusGapZoomM); rename max {Tuning.RenameMaxChars} chars " +
-                             $"(RenameMaxChars); LayoutLinesMax={Tuning.LayoutLinesMax} BindNoticesPerPass=" +
-                             $"{Tuning.BindNoticesPerPass} SlowPushMs={Tuning.SlowPushMs} QueueCapacity={Tuning.QueueCapacity} " +
-                             $"UiErrorsMax={Tuning.UiErrorsMax}; selected resort Null until the first stats rebuild; hub " +
-                             "closed at load");
+                             $"costs: {ItemCostText()}; station prefabs {stationPrefabs}; LockRefreshS={Tuning.LockRefreshS:0.#} " +
+                             $"HistoryProgressPushS={Tuning.HistoryProgressPushS:0.#} FollowQuietAfterUserS={HubRules.FollowQuietAfterUserS:0.#} " +
+                             $"FollowMinIntervalS={HubRules.FollowMinIntervalS:0.#} KeepZoomFraction={HubCameraRules.KeepZoomFraction} " +
+                             $"KeepMaxZoomM={HubCameraRules.KeepMaxZoomM} FocusZoomFactor={Tuning.FocusZoomFactor} FocusPitchDeg={Tuning.FocusPitchDeg} " +
+                             $"FocusBuildingMinZoomM={Tuning.FocusBuildingMinZoomM} FocusLiftMinZoomM={Tuning.FocusLiftMinZoomM} " +
+                             $"FocusGapZoomM={Tuning.FocusGapZoomM} RenameMaxChars={Tuning.RenameMaxChars} LayoutLinesMax={Tuning.LayoutLinesMax} " +
+                             $"BindNoticesPerPass={Tuning.BindNoticesPerPass} SlowPushMs={Tuning.SlowPushMs} QueueCapacity={Tuning.QueueCapacity} " +
+                             $"UiErrorsMax={Tuning.UiErrorsMax}; hub closed at load");
             }
             catch (Exception e)
             {

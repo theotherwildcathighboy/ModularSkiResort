@@ -1053,7 +1053,7 @@ namespace SkiResortMod.Systems
             // Integers and fixed text only, or invariant culture (ArmModelText): the ladder, the per-type
             // lift values, the school and the patrol, every number from SkiCatalog.
             SkiLog.Armed("Attractiveness [arm]", 
-                "Attractiveness [arm]: model v2 (E1) + Catalog Phase B — one score per ski area: A = clamp(round((lodge applied + K × sqrt(S)) × staffing factor), 0, 200), staffing factor = sign efficiency averaged over one game day, 25-100 %, " +
+                "Attractiveness [arm]: one score per ski area: A = clamp(round((lodge applied + K × sqrt(S)) × staffing factor), 0, 200), staffing factor = sign efficiency averaged over one game day, 25-100 %, " +
                 "S = (runs + lifts (summer: × each type's share) + school) × variety × vertical; " + ArmModelText() + "; band 0/6/12/20/28, unrateable 3; " +
                 "size 1 + 0.3 ln(area / 20000 m²) in [0.25, 2] from 10000 m², proportional below (0.792 per ha); night ×1.25; natural ×0.5/0.75/1/1; " +
                 "variety ×1.15; vertical / 600 m (max ×2); summer = no run worth more than 0; " +

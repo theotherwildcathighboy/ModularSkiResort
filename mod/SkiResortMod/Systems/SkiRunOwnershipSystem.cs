@@ -243,32 +243,16 @@ namespace SkiResortMod.Systems
                     return;
                 }
 
-                SkiLog.Armed("Ownership", "Ownership: ARMED — runs carry SkiRunBinding v" +
-                             $"{SkiRunBinding.CurrentVersion} (serialized: sign, flags, paid) to the " +
-                             $"nearest Ski Area Welcome Sign within {Tuning.TetherM:F0} m of the run's " +
-                             "center at bind time; NO Owner and NO sign SubArea buffer (the bulldozer " +
-                             "deletes one run; SkiRunGateCascadeSystem deletes a deleted sign's runs); " +
-                             "one-time run fee by plan area (SkiRunFees.Fee, rounded to ₵" +
-                             $"{SkiRunFees.RoundTo}): natural {SkiRunFees.NaturalBase} + {SkiRunFees.NaturalPerHa}/ha, " +
+                SkiLog.Armed("Ownership", "Ownership: ARMED — SkiRunBinding v" +
+                             $"{SkiRunBinding.CurrentVersion}, nearest Welcome Sign within {Tuning.TetherM:F0} m at bind; run fee rounded to ₵" +
+                             $"{SkiRunFees.RoundTo}: natural {SkiRunFees.NaturalBase} + {SkiRunFees.NaturalPerHa}/ha, " +
                              $"groomed {SkiRunFees.GroomedBase} + {SkiRunFees.GroomedPerHa}/ha, snowmaking " +
                              $"{SkiRunFees.SnowmakingBase} + {SkiRunFees.SnowmakingPerHa}/ha, night " +
-                             $"{SkiRunFees.NightBase} + {SkiRunFees.NightPerHa}/ha (area capped at " +
-                             $"{SkiRunFees.MaxAreaHa:0} ha), charged at bind, never in the load pass, never twice " +
-                             "(FlagPaid), never on a reshape; load pass now: Owner(sign)->binding " +
-                             "migration (fee kept), sign SubArea cleanup, free restore of lost links " +
-                             $"(D6); sweep every {Tuning.SweepIntervalFrames} sim frames (census line on " +
-                             $"change, else every {Tuning.CensusHeartbeatS:0} s wall clock) plus SweepNow on a drawn run or a " +
-                             "placed sign (paused too); a run whose sign died without the cascade " +
-                             "stays a paid orphan and re-links free (never deleted on an inferred " +
-                             "event); a load-pass exception means no charges this load but the sweep " +
-                             "keeps migrating legacy runs (no charge) from the first frame; " +
-                             $"per-run lines capped at {Tuning.RunLinesPerPassMax} per pass; " +
-                             $"prefab sets: {m_GatePrefabs.Count} sign + {m_GroomedPrefabs.Count} " +
-                             $"groomed / {m_SnowmakingPrefabs.Count} snowmaking / " +
-                             $"{m_NightPrefabs.Count} night / {m_NaturalPrefabs.Count} natural / " +
-                             $"{m_CatTrackPrefabs.Count} cat track (groomed fee); " +
-                             "DOWNGRADE HAZARD: a save made by this " +
-                             "build opened in an older build re-charges every run");
+                             $"{SkiRunFees.NightBase} + {SkiRunFees.NightPerHa}/ha (area cap {SkiRunFees.MaxAreaHa:0} ha), once at bind; " +
+                             $"sweep every {Tuning.SweepIntervalFrames} sim frames, census heartbeat {Tuning.CensusHeartbeatS:0} s, " +
+                             $"run lines capped at {Tuning.RunLinesPerPassMax} per pass; prefab sets: {m_GatePrefabs.Count} sign + {m_GroomedPrefabs.Count} " +
+                             $"groomed / {m_SnowmakingPrefabs.Count} snowmaking / {m_NightPrefabs.Count} night / {m_NaturalPrefabs.Count} natural / " +
+                             $"{m_CatTrackPrefabs.Count} cat track");
 
                 RunLoadPass();
                 // IsArmed stays TRUE when the pass threw: the sweep must keep migrating. LoadPassDone stays false, so it never charges this

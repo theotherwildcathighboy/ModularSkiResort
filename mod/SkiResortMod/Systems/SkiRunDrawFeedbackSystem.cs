@@ -558,19 +558,7 @@ namespace SkiResortMod.Systems
             {
                 m_Armed = true;
                 SkiLog.Armed("RunFeedback", 
-                    "RunFeedback: ARMED — rating v2 + R2b (crux of the easiest line, spec §9 / §9.8: end zones " +
-                    "along the mean fall line when |mean g| >= EndZoneMinMeanGrade OR coherence >= " +
-                    "EndZoneMinCoherence, else by node height; " +
-                    "diagonal rule at step multiple >= 2) heat-map + " +
-                    "crux ring + tooltip readout while the vanilla area tool draws/edits a run " +
-                    "(Temp area, Rendering before OverlayRenderSystem; strips + ring written by a " +
-                    "Burst IJob registered with AddBufferWriter; height reuse over two ping-pong " +
-                    "grids while the heights were verified < HeartbeatSeconds ago, full resample " +
-                    "on a step/origin change or a verify mismatch; R3: no time-based recompute — " +
-                    "a held run's heights are re-verified bit-exact, VerifyNodesPerFrame per frame, " +
-                    "once HeartbeatSeconds old (wall clock); readout adds run length = max(equivalent " +
-                    "rectangle, fall-line extent), horizontal m; gate in range for an edited run = " +
-                    "ownership.IsBound(original)); " +
+                    "RunFeedback: ARMED — heat map, crux ring and tooltip while the area tool draws or edits a run; " +
                     $"MinRecomputeFrames={Tuning.MinRecomputeFrames} HeartbeatSeconds={Tuning.HeartbeatSeconds} " +
                     $"VerifyNodesPerFrame={Tuning.VerifyNodesPerFrame} " +
                     $"NodeMoveEpsilonM={Tuning.NodeMoveEpsilonM} ThrottleFactor={Tuning.ThrottleFactor} " +
@@ -596,9 +584,7 @@ namespace SkiResortMod.Systems
                     $"WindowLength={SkiSlopeClassifier.WindowLength} RatingAreaM2={SkiSlopeClassifier.RatingAreaM2} " +
                     $"MinRatingCells={SkiSlopeClassifier.MinRatingCells} CellBudget={SkiSlopeClassifier.CellBudget} " +
                     $"Dilation={SkiSlopeClassifier.Dilation} DisplayHysteresis={SkiSlopeClassifier.DisplayHysteresis}; " +
-                    "gated on Settings.ShowRunGradeWhileDrawing and the ownership prefab sets being ready " +
-                    "(not on binding being armed: a binding exception no longer switches the feedback off; a " +
-                    "new run then reads 'gate in range' false while binding is off for new runs)");
+                    "gated on Settings.ShowRunGradeWhileDrawing and the ownership prefab sets");
 
                 PrewarmJit();
             }

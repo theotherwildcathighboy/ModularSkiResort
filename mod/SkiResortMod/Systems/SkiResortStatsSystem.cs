@@ -856,35 +856,13 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             int providers = m_ProviderQuery.CalculateEntityCount();
-            SkiLog.Armed("Stats [arm]", "Stats [arm] — the Ski Resort hub's rows (contract 6; econ-round spec ch5, ski-days spec ch4, code-round-2 " +
-                         "§6.4: lift rows typed — capacity riding × the type's seats × speed × 3600 / loop for a Loop type; ride " +
-                         "time half the loop at the type's speed; code-round-3 §6.2: a Shuttle row (tram) reads TramShuttleSystem " +
-                         "— capacity cabins on the path × seats × 3600 / (2 × (trip + dwell)), ride time the dock-to-dock trip " +
-                         "(dwell " + (HubRules.ShuttleRideIncludesDwell ? "included" : "excluded") + "), chairs = the cabins its " +
-                         "base hosts, state 0 with a path and a cabin on it, else 1; tram mover: " +
-                         (m_Tram != null ? "registered" : "NOT registered (Shuttle rows: state 1, capacity and ride −1, chairs 0)") +
-                         "; problems 23 mixed lift types, 24 summit " +
-                         "lodges not lift-served, 25 school without a counted green run; LodgeNoRoad counts lodges with no road and " +
-                         "no cat track chain whose row needs one; IfLodgesOn = the ladder with every lodge on; lodge spend in the net): ski areas = live Welcome " +
-                         "Signs in (Index, Version) order + a Not linked row; runs by their bound sign (catalog Gate), lodges " +
-                         "by their published link (else free-standing → Not linked), lifts and stations by the " +
-                         $"nearest live sign within TetherMeters={SkiRunOwnershipSystem.TetherMeters:F0} m of the base station " +
-                         "(else top station, else the line's first node); score, run parts, lift parts and efficiency factors " +
-                         "read from SkiResortAttractivenessSystem's last recompute (never recomputed here); per-run snow from " +
-                         "SkiSnowInjectionSystem.GetRunSnow; guests and tickets from SkiGuestCounterSystem's ledger; lift " +
-                         "charges from SkiLiftChargeSystem; buildings and wages = CityServiceBudgetSystem's formula at the " +
-                         "current service budget × daysPerYear / 12; served lift and runs served from LiftServedRule.Assign " +
-                         "over every run; share = S_res / S_all over every AttractivenessProvider; rebuilds only while the hub " +
-                         "observes a panel binding (or on a request: dev tab, DUMP, a hub rename) — at once when the panel " +
-                         "opens, on a catalog / lift census / chair loop / attractiveness / snow texel / snow state / guests / " +
-                         $"lift charge change at most every MinRebuildIntervalS={Tuning.MinRebuildIntervalS} s (after QuietS=" +
-                         $"{Tuning.QuietS} s without a catalog / census move, at most MaxDeferS={Tuning.MaxDeferS} s late), and every " +
-                         $"HeartbeatS={Tuning.HeartbeatS} s wall clock; LogWindowS={Tuning.LogWindowS}; " +
-                         $"StubTipLocalZ={StationAlign.StubTipLocalZ} (fixed-grip; per station row since Catalog Phase B); daysPerYear {m_TimeSystem.daysPerYear} (TimeSettingsData, " +
-                         "copied by TimeSystem's first sim update — 1 before it; a later line reports the value once it is > " +
-                         $"1); {providers} attractiveness provider(s) at load; contract 3: resorts/resortLive and runs/runLive " +
-                         "split, problems built in C#; ski days from SkiDaySystem " + (m_SkiDays != null ? "(present)" : "(absent)") +
-                         "; a lift that does not carry (unpowered) shows capacity – (Phase D)");
+            SkiLog.Armed("Stats [arm]", "Stats [arm] — the hub's rows: tram mover " + (m_Tram != null ? "registered" : "NOT registered (Shuttle rows: state 1, capacity and ride −1, chairs 0)") +
+                         ", Shuttle ride " + (HubRules.ShuttleRideIncludesDwell ? "includes" : "excludes") + " dwell; ski days " +
+                         (m_SkiDays != null ? "present" : "absent") + $"; TetherMeters={SkiRunOwnershipSystem.TetherMeters:F0} " +
+                         $"MinRebuildIntervalS={Tuning.MinRebuildIntervalS} QuietS={Tuning.QuietS} MaxDeferS={Tuning.MaxDeferS} " +
+                         $"HeartbeatS={Tuning.HeartbeatS} LogWindowS={Tuning.LogWindowS} (one folded line per window) StubTipLocalZ={StationAlign.StubTipLocalZ}; " +
+                         $"daysPerYear {m_TimeSystem.daysPerYear} (1 until TimeSystem's first sim update; a later line reports it); {providers} " +
+                         "attractiveness provider(s) at load; rebuilds only while a panel binding is observed");
         }
 
         protected override void OnUpdate()

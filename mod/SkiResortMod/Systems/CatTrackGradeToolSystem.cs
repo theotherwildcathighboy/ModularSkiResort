@@ -199,15 +199,10 @@ namespace SkiResortMod.Systems
             }
             m_Armed = true;
             m_RunPrefab = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
-            SkiLog.Armed("Grade [tool]", $"Grade [tool]: ARMED — '{toolID}' (T139, one action since 2026-10-24): click points up the mountain, drag a " +
-                         "point to move it, right click / Esc step back one action (with no point: close; a built track is never undone), " +
-                         "Ctrl+Shift+D toggles delete mode (two clicks on a track delete it), Enter grades the corridor AND builds the cat-track run on its flat top " +
-                         $"(run prefab {SkiCatalog.Names.RunCatTrack} {(m_RunPrefab != Entity.Null ? "FOUND" : "MISSING: Enter refuses")}), " +
-                         $"{ReadParams().Describe()}; guards: lots, lift lines ({LiftClearanceM:F0} m), water " +
-                         $"(> {WetDepthM:F1} m), run outline clearance {GradeRibbon.MinClearanceM:F1} m, crossed runs keep their ground (fade " +
-                         $"{ReadParams().CrossBlendM:F0} m) and must be crossed under the max grade; trees on the flat top are " +
-                         $"removed; grading free, the run pays its fee at bind; Ski way mode (Ski way key / hub chip): " +
-                         $"{GradeParams.SkiWay(ReadParams()).Describe()}, solved against the lowest ground across the top");
+            SkiLog.Armed("Grade [tool]", $"Grade [tool]: ARMED — '{toolID}', run prefab {SkiCatalog.Names.RunCatTrack} " +
+                         $"{(m_RunPrefab != Entity.Null ? "FOUND" : "MISSING: Enter refuses")}; {ReadParams().Describe()}; guards: lift lines " +
+                         $"{LiftClearanceM:F0} m, water > {WetDepthM:F1} m, run outline {GradeRibbon.MinClearanceM:F1} m, cross fade " +
+                         $"{ReadParams().CrossBlendM:F0} m; ski way {GradeParams.SkiWay(ReadParams()).Describe()}");
         }
 
         protected override void OnStartRunning()

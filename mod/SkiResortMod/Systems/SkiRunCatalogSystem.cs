@@ -728,39 +728,18 @@ namespace SkiResortMod.Systems
             m_ArmedAt = UnityEngine.Time.realtimeSinceStartup;
             m_RebuildRequest = "load";   // the first rebuild writes one "Catalog [rebuild] (load)" line, hub or no hub
             RatingRevision++;
-            SkiLog.Armed("Catalog [arm]", "Catalog [arm] — run list, resort links and built-run ratings, ALWAYS ON (Round E1, D12: the " +
-                         "simulation scores runs by these ratings). Panel open: rebuild at once when it opens, then on " +
-                         "one of our bound runs Created/Updated/Deleted (coalesced to " +
-                         $"{Tuning.ClosedMinRebuildIntervalS:0.##} s), BindGeneration, a language change, a " +
-                         $"{Tuning.HeartbeatS:0.##} s heartbeat (wall clock; Round M2: no building, surface-area or area-edit " +
-                         "trigger). Panel closed: rebuild when one of our bound runs is " +
-                         "Created/Updated/Deleted or BindGeneration moves (at most every " +
-                         $"ClosedMinRebuildIntervalS={Tuning.ClosedMinRebuildIntervalS:0.##} s) or every " +
-                         $"ClosedHeartbeatS={Tuning.ClosedHeartbeatS:0.##} s; no sign count, no language trigger. Changed " +
-                         $"signature rebuilds logged at most RebuildLinesPerWindow={Tuning.RebuildLinesPerWindow} per " +
-                         $"RebuildLineWindowS={Tuning.RebuildLineWindowS:0.##} s (the rest counted). Per run: " +
-                         "area = Geometry.m_SurfaceArea (plan), U1 estimates length = (P + sqrt(max(0, P² − 16A))) / 4 over the " +
-                         "node ring and drop = max − min node height until rated; Gate = TryGetBoundGate; kinds " +
-                         $"[{string.Join(", ", KindNames)}]; default names: a piste's trail name (SkiRunName, {SkiRunNameRules.Count} names), else " +
-                         $"[{string.Join(", ", DefaultNameEnglish)}] numbered per (resort, piste / cat track) by top height (OD-3), custom names from NameSystem win; rows sent linked first, " +
-                         "unlinked last. RATING CACHE (hub-u2-spec §3.5): SkiRunRater on the built node ring, stepCurrent 0, " +
-                         "no height reuse; key = FNV-1a of node x/z + count (edit → front), y-key = node y + count (re-snap → " +
-                         "background 'terrain'); warm-up entries never promoted by 'bind'; band -1 pending, -2 cannot be rated; " +
-                         $"WarmupFrames={Tuning.WarmupFrames} (+ heights ready, MinHeightmapResolution=" +
-                         $"{SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution}); one rating per UIUpdate frame, paused " +
-                         "included; bind/edit at once; warm-up/terrain/backstop duty factor " +
-                         $"DutyFactorOpen={SkiRunRatingRules.DutyFactorOpen:0.##} open, " +
-                         $"DutyFactorClosed={SkiRunRatingRules.DutyFactorClosed:0.##} and " +
-                         $"ClosedMinGapS={SkiRunRatingRules.ClosedMinGapS:0.##} s closed; backstop " +
-                         $"BackstopS={Tuning.BackstopS:0.##} s open, ClosedBackstopS={Tuning.ClosedBackstopS:0.##} s closed; " +
-                         $"warm-up deadline WarmupDeadlineS={SkiRunRatingRules.WarmupDeadlineS:0.##} s; RatingRevision moves " +
-                         "when a run fact the simulation reads changes (gate, kind, area, rate state, band, length, drop, top, " +
-                         "bottom, top node); terrain epoch on leaving the terrain tool + " +
-                         $"TerrainEpochDelayFrames={Tuning.TerrainEpochDelayFrames}; ShrinkCells={Tuning.ShrinkCells}; [rate] " +
-                         $"lines for bind / edit, at most RateLinesPerWindow={Tuning.RateLinesPerWindow} per " +
-                         $"RateLineWindowS={Tuning.RateLineWindowS:0.##} s; one slow-rating WARN per load above the drawing " +
-                         $"tooltip's SlowRecomputeWarnMs={SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs:0.##} ms; " +
-                         $"DumpRowsMax={Tuning.DumpRowsMax}");
+            SkiLog.Armed("Catalog [arm]", "Catalog [arm] — run list, resort links and built-run ratings, always on; kinds " +
+                         $"[{string.Join(", ", KindNames)}]; {SkiRunNameRules.Count} trail names, default names [{string.Join(", ", DefaultNameEnglish)}]; " +
+                         $"ClosedMinRebuildIntervalS={Tuning.ClosedMinRebuildIntervalS:0.##} HeartbeatS={Tuning.HeartbeatS:0.##} " +
+                         $"ClosedHeartbeatS={Tuning.ClosedHeartbeatS:0.##} RebuildLinesPerWindow={Tuning.RebuildLinesPerWindow} " +
+                         $"RebuildLineWindowS={Tuning.RebuildLineWindowS:0.##} WarmupFrames={Tuning.WarmupFrames} " +
+                         $"MinHeightmapResolution={SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution} " +
+                         $"DutyFactorOpen={SkiRunRatingRules.DutyFactorOpen:0.##} DutyFactorClosed={SkiRunRatingRules.DutyFactorClosed:0.##} " +
+                         $"ClosedMinGapS={SkiRunRatingRules.ClosedMinGapS:0.##} BackstopS={Tuning.BackstopS:0.##} " +
+                         $"ClosedBackstopS={Tuning.ClosedBackstopS:0.##} WarmupDeadlineS={SkiRunRatingRules.WarmupDeadlineS:0.##} " +
+                         $"TerrainEpochDelayFrames={Tuning.TerrainEpochDelayFrames} ShrinkCells={Tuning.ShrinkCells} " +
+                         $"RateLinesPerWindow={Tuning.RateLinesPerWindow} RateLineWindowS={Tuning.RateLineWindowS:0.##} " +
+                         $"SlowRecomputeWarnMs={SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs:0.##} DumpRowsMax={Tuning.DumpRowsMax}");
         }
 
         protected override void OnUpdate()

@@ -1665,49 +1665,23 @@ namespace SkiResortMod.Systems
 
                 m_Armed = true;
                 m_InitialTopupPending = true; // first sim tick after load tops up immediately
-                SkiLog.Armed("Snow", "Snow: ARMED — PER-TEXEL thermal line: snowmaking " +
-                             $"{Tuning.SnowmakingTargetDepthM:F2} m where T_local(texel elev) <= " +
-                             $"freezing+{m_LastMarginC:F1} C (Options: Snowmaking margin), groomed " +
-                             $"{Tuning.GroomedTargetDepthM:F2} m where <= " +
-                             $"freezing+{Tuning.GroomedMarginC:F1} C; ramp " +
-                             $"+{Tuning.RampPerTopupM:F3} m/top-up x{Tuning.RampRateMin:F2}-" +
-                             $"{Tuning.RampRateMin + Tuning.RampRateSpan:F2} noisy (no pop-in; a bare gun texel above freezing first seeds to the depth that outgrows the melt, T269); " +
-                             $"too-warm texels melt at the game's rate (no hold, no managed melt, T222); top-up every " +
-                             $"{Tuning.TopupIntervalFrames} sim frames + once on first sim tick, at most one per " +
-                             $"{RunSnowRules.MinPassIntervalS:F2} s wall clock (ramp and decay scaled by elapsed " +
-                             $"frames / {Tuning.TopupIntervalFrames}, cap x{RunSnowRules.MaxStepScale:F0} = {RunSnowRules.MaxPackStepHours:F0} game hours); dry skip " +
-                             "when no run texel is cold and the footprint was bare at the last real pass; packed skip " +
-                             "when no run texel is cold, the runs held >= " +
-                             $"{RunSnowRules.PackedSkipMinRunDepthM:F2} m and every measured run's snow share was >= " +
-                             $"{RunSnowRules.CalmOpenShare * 100:F0} % or < {RunSnowRules.CalmClosedShare * 100:F0} % at the " +
-                             "last real pass; either way a real pass every " +
-                             $"{RunSnowRules.ForcedRealPassFrames} sim frames; per-run snow measured " +
-                             "from the last snow-map snapshot (skiable >= " +
-                             $"{RunSnowRules.SkiableDepthM:F2} m ({RunSnowRules.ExpertNaturalSkiableDepthM:F2} m on a natural run rated black or double black) or the texel's own fringe target; open >= " +
-                             $"{RunSnowRules.OpenAtShare * 100f:F0} %, closed < {RunSnowRules.CloseBelowShare * 100f:F0} %, " +
-                             "multiplier ramps between); measure-only async readback every " +
-                             $"{RunSnowRules.MeasureIntervalFrames} sim frames when no write pass is due; " +
-                             $"mask supersample {Tuning.SupersampleGrid}x{Tuning.SupersampleGrid}, " +
-                             "fringe contained to run footprints; top-up lines at most one per " +
-                             $"LogWindowS={Tuning.LogWindowS:0} s wall clock (a burst is folded into one summary; " +
-                             $"a gate change is written at once; unchanged, a heartbeat every HeartbeatS={Tuning.HeartbeatS:0} s); " +
-                             $"snow & season gating {(m_LastGating ? "on" : "off")}; " +
-                             $"{m_SnowmakingPrefabs.Count} snowmaking + {m_GroomedPrefabs.Count} " +
-                             $"groomed + {m_NightPrefabs.Count} night + {m_NaturalPrefabs.Count} natural run " +
-                             "prefab(s) watched (natural: measured only); " +
-                             // The numbers of the rules, every one a named constant in RunSnowRules.
-                             $"T09: gun gate margin default {RunSnowRules.DefaultSnowmakingMarginC:F1} C (now {m_LastMarginC:F1}), gun target " +
-                             $"{RunSnowRules.GunTargetDepthM:F2} m / groomed {RunSnowRules.GroomedTargetDepthM:F2} m (open bar " +
-                             $"{RunSnowRules.SkiableDepthM:F2} m), slowest texel reaches the gun target in " +
+                SkiLog.Armed("Snow", "Snow: ARMED — per-texel thermal line: snowmaking " +
+                             $"{Tuning.SnowmakingTargetDepthM:F2} m at <= freezing+{m_LastMarginC:F1} C (default {RunSnowRules.DefaultSnowmakingMarginC:F1}), " +
+                             $"groomed {Tuning.GroomedTargetDepthM:F2} m at <= freezing+{Tuning.GroomedMarginC:F1} C; ramp " +
+                             $"+{Tuning.RampPerTopupM:F3} m/top-up x{Tuning.RampRateMin:F2}-{Tuning.RampRateMin + Tuning.RampRateSpan:F2}; top-up every " +
+                             $"{Tuning.TopupIntervalFrames} sim frames, >= {RunSnowRules.MinPassIntervalS:F2} s apart, cap x{RunSnowRules.MaxStepScale:F0}; " +
+                             $"packed skip >= {RunSnowRules.PackedSkipMinRunDepthM:F2} m, calm >= {RunSnowRules.CalmOpenShare * 100:F0} % / < " +
+                             $"{RunSnowRules.CalmClosedShare * 100:F0} %, real pass every {RunSnowRules.ForcedRealPassFrames} frames; skiable >= " +
+                             $"{RunSnowRules.SkiableDepthM:F2} m ({RunSnowRules.ExpertNaturalSkiableDepthM:F2} m natural expert); open >= " +
+                             $"{RunSnowRules.OpenAtShare * 100f:F0} %, closed < {RunSnowRules.CloseBelowShare * 100f:F0} %; measure every " +
+                             $"{RunSnowRules.MeasureIntervalFrames} frames; supersample {Tuning.SupersampleGrid}x{Tuning.SupersampleGrid}; " +
+                             $"LogWindowS={Tuning.LogWindowS:0} (one folded line per window) HeartbeatS={Tuning.HeartbeatS:0}; " +
+                             $"gating {(m_LastGating ? "on" : "off")}; {m_SnowmakingPrefabs.Count} snowmaking + {m_GroomedPrefabs.Count} " +
+                             $"groomed + {m_NightPrefabs.Count} night + {m_NaturalPrefabs.Count} natural run prefab(s); gun target " +
+                             $"{RunSnowRules.GunTargetDepthM:F2} m, reached in " +
                              $"{RunSnowRules.WindowsToGameHours(RunSnowRules.GunWindowsToReach(RunSnowRules.GunTargetDepthM, -3f, RunSnowRules.DefaultSnowmakingMarginC, RunSnowRules.RampRateMin)):F1} " +
-                             "game h at -3 C; made snow melts at the game's rate, " +
-                             $"max({RunSnowRules.MeltFloorPerHourM:F3} m, {RunSnowRules.MeltDepthCoef:F4} x C above freezing / depth) per game hour " +
-                             "(measured; cat tracks melt by it; T222, no hold); " +
-                             "snow made ledger per run (Snow [made] once per game day, catalog DUMP row; not saved); " +
-                             // the guns stop and restart (SnowGunPlumeRules).
-                             $"T46: the guns of a snowmaking or night run or a cat track build to {RunSnowRules.GunStopDepthM:F2} m and STOP there " +
-                             $"(natural snow that deep included), restart below {SnowGunPlumeRules.RestartBelowM:F2} m; only " +
-                             "running guns raise, bill and plume; a run's guns wait for the first measurement of the load");
+                             $"game h at -3 C; melt max({RunSnowRules.MeltFloorPerHourM:F3} m, {RunSnowRules.MeltDepthCoef:F4} x C / depth) per game hour; " +
+                             $"guns stop at {RunSnowRules.GunStopDepthM:F2} m, restart below {SnowGunPlumeRules.RestartBelowM:F2} m");
             }
             catch (Exception e)
             {

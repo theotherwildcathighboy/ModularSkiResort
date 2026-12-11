@@ -1891,16 +1891,10 @@ namespace SkiResortMod.Systems
                          $"{rows.Count} row(s): {complete} complete / {open} open / {unfinished} unfinished / {stationsOnly} stations only" +
                          $"{(towersRemoved > 0 ? $", {towersRemoved} tower(s) missing" : string.Empty)}" +
                          $"{(mixedRows > 0 ? $", {mixedRows} mixing lift types" : string.Empty)}; {LastBuildMs:F2} ms" +
-                         $"; served rule (E1, per lift type since Catalog Phase B): run top within ServeRadiusM={LiftServedRule.ServeRadiusM:0} m (xz) of a Complete " +
-                         $"lift's line chords and at most TopMarginM={LiftServedRule.TopMarginM:0} m above its top station ({ServeRulesText()}); power " +
-                         "from the base station's ElectricityConsumer: NoPower while it shows the game's warning and under half " +
-                         "of its wanted power arrives; back at three quarters or when the warning clears (Round S1 F2; " +
-                         $"PowerGatesService={(LiftServedRule.PowerGatesService ? "true" : "false")})" +
-                         // The guard clause, plus the base-only power read and the stale-streak restart
-                         $"; flicker guard (Phase D): a lift without power runs again after PowerBackHoldFrames=" +
-                         $"{LiftServedRule.PowerBackHoldFrames} sim frames of power (LiftServedRule.GuardPower); THE run predicate " +
-                         $"LiftServedRule.Carries; power read at the base station only; a power streak unread for over " +
-                         $"PowerStreakStaleFrames={LiftServedRule.PowerStreakStaleFrames} frames restarts");
+                         $"; served: run top within ServeRadiusM={LiftServedRule.ServeRadiusM:0} m of a complete lift's chords, " +
+                         $"TopMarginM={LiftServedRule.TopMarginM:0} ({ServeRulesText()}); power at the base station, " +
+                         $"PowerGatesService={(LiftServedRule.PowerGatesService ? "true" : "false")} " +
+                         $"PowerBackHoldFrames={LiftServedRule.PowerBackHoldFrames} PowerStreakStaleFrames={LiftServedRule.PowerStreakStaleFrames}");
             m_LastNotes = null;
             LogNotesIfChanged();
         }

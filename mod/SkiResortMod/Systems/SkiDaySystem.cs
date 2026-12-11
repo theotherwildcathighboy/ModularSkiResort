@@ -1147,47 +1147,23 @@ namespace SkiResortMod.Systems
             SkiDayRules.Knobs k = ReadKnobs();
             int price = m_Ticket.Price;
             SkiDayRules.TripKnobs tk = m_TripKnobs;
-            SkiLog.Armed("SkiDays", 
-                Invariant($"SkiDays: ARMED — residents at home and hotel tourists (not on an outing, real hotel) who just decided to go out may get a ski day: ") +
-                Invariant($"LeisureSystem's two writes plus the car-reserve queue for a free household car; pass every {m_LeisureInterval} sim frames after ") +
-                Invariant($"LeisureSystem, its slice skipped, CitizenBehaviorSystem's slice skipped within 8 frames of its run (TripNeededSystem every {m_TripInterval}; ") +
-                Invariant($"intervals read from the game's own systems; trip systems {trips}); ") +
-                Invariant($"walk <= {SkiDayRules.WalkMaxM} m, car beyond (not a child), no car far at learned confidence (start {SkiDayRules.PriorNoCar}); ") +
-                Invariant($"reach {k.ReachKm} km; trip = km x {SkiDayRules.DetourFactor} / speed (walk {SkiDayRules.StartSpeedWalk}, car {SkiDayRules.StartSpeedCar}, ") +
-                Invariant($"no car {SkiDayRules.StartSpeedNoCar} km per game hour, learned) + {tk.StayHours} h stay before deadline and closing; ") +
-                Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00-16:30 (21:00 with an open night run), ") +
-                "deadline = closing, pulled in when the hill closes early (no counted run, or the night run closed): a guest on site then leaves at the " +
-                Invariant($"new closing but at least {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h from then, a guest on the way when it arrives; ") +
-                "the same Leisure field, lowered only; " +
-                Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}% x A/100 x D) x W x P x confidence x school ({SchoolRule.DemandFactor} while ") +
-                "the ski school is active and a green run counts), tourists " +
-                Invariant($"min({SkiDayRules.TouristCap}, {k.TouristsPct}% x A/200 x D) x Wt x P x confidence, D = 1 to 1 km then 0 at reach, P at price ") +
-                Invariant($"{price} = {SkiDayRules.PriceFactor(price):F2} (the full-price threshold raised by the highest price tolerance among the lodges that pass: ") +
-                TierText(tolerance: true) +
-                Invariant($"); powder = clamp01((fresh - 3.0) / 3.0) in 0.5 steps, fresh = the precipitation summed over the snow-hours of the last 24 game hours (precipitation >= 0.1, ") +
-                Invariant($"top at or below freezing), pull {k.PowderPct}%; capacity min(runs, {SkiDayRules.LodgeSkiersPerDay} x ski-day lodges ") +
-                "for A-frames — by tier the lodges' skiers a day: " + TierText(tolerance: false) +
-                "; ski-day targets are road lodges, a mountain lodge holds skiers only; no limit on the number of lodges) x " +
-                Invariant($"(1 + {SkiDayRules.PowderCapacityBoost} x powder); slope-side <= {SkiDayRules.SlopesideMaxM} m to a run's outline or a lift station; ") +
-                Invariant($"back-off per area and class: confidence = (arrived + {SkiDayRules.PriorWeight} x prior) / (arrived + failed + {SkiDayRules.PriorWeight}), ") +
-                Invariant($"{SkiDayRules.ConfidenceMin}-1, history x {SkiDayRules.TrackKeep} per outcome; a guest found in the lodge with the outing gone ") +
-                "counts as arrived, visit ended \"removed (on arrival)\"; " +
-                Invariant($"\"cannot reach\" after {SkiDayRules.CannotReachMinResolved} resolved car ski days below {SkiDayRules.CannotReachBelow}, clears at ") +
-                Invariant($"{SkiDayRules.CannotReachClearAt}; speeds learned at rate {SkiDayRules.SpeedLearnRate} between a floor (walk {tk.FloorWalk}, car ") +
-                Invariant($"{tk.FloorCar}, no car {tk.FloorNoCar}) and a cap (walk {SkiDayRules.MaxSpeedWalk}, car {SkiDayRules.MaxSpeedCar}, no car ") +
-                Invariant($"{SkiDayRules.MaxSpeedNoCar}) from arrivals; a second, all-outcomes speed also learns from late arrivals (exact) and upper bounds ") +
-                Invariant($"(an expired claim when its late watch ends, or a claim gone or retargeted on the road without turning back: km x {SkiDayRules.DetourFactor} ") +
-                "/ hours from the claim to the last pass it was not there, applied only when lower); " +
-                (tk.FitUsesAllOutcomes ? "the fit check uses all outcomes; " : "the fit check uses arrivals only; ") +
-                Invariant($"at most {Tuning.ClaimsCap} tracked; in memory, reset on load; ") +
-                "measure only (Round M1): failures by place, cause and marker, trip phases, visit end and exit, modes seen, refusals, " +
-                Invariant($"distance bands, car reserve, late arrivals after expiry, walkers within {SkiDayTiming.NearLodgeM:F0} m of each lodge every ") +
-                Invariant($"{Tuning.NearScanPasses} passes, guests followed up to {SkiDayTiming.HoursFor(SkiDayTiming.FollowWatchFrames):F0} h after leaving for ") +
-                Invariant($"home, the map exit or with no trip purpose (at most {Tuning.FollowCap}), guest-ledger check, daily cost at midday, last ") +
-                Invariant($"{Tuning.RingSize} ski days in the Dump; why a visit ended before its deadline (the game's traces at the visit end) and where ") +
-                "no-trip-purpose exits stood (in those lines \"home\" means home or hotel); Round M2: door wait, arrivals after the hill closed, " +
-                "late arrivals by hour, Full in the [area] lines");
-            CapLine(); // right after the ARMED line, once per Game load
+            SkiLog.Armed("SkiDays",
+                Invariant($"SkiDays: ARMED — pass every {m_LeisureInterval} sim frames after LeisureSystem (TripNeededSystem every {m_TripInterval}; trip systems {trips}); ") +
+                Invariant($"walk <= {SkiDayRules.WalkMaxM} m, reach {k.ReachKm} km, trip = km x {SkiDayRules.DetourFactor} / speed (start walk {SkiDayRules.StartSpeedWalk}, ") +
+                Invariant($"car {SkiDayRules.StartSpeedCar}, no car {SkiDayRules.StartSpeedNoCar} km/h, prior no car {SkiDayRules.PriorNoCar}) + {tk.StayHours} h stay; ") +
+                Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00-16:30 (21:00 with a night run), ") +
+                Invariant($"early-close grace {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h; ") +
+                Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}%), school x {SchoolRule.DemandFactor}, tourists min({SkiDayRules.TouristCap}, {k.TouristsPct}%); ") +
+                Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2}, tolerance ") + TierText(tolerance: true) +
+                Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
+                Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
+                Invariant($"keep {SkiDayRules.TrackKeep}; cannot reach after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
+                Invariant($"{SkiDayRules.CannotReachClearAt}; speed learn rate {SkiDayRules.SpeedLearnRate}, floor {tk.FloorWalk} / {tk.FloorCar} / {tk.FloorNoCar}, ") +
+                Invariant($"cap {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}; fit uses ") +
+                (tk.FitUsesAllOutcomes ? "all outcomes" : "arrivals only") +
+                Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
+                Invariant($"{SkiDayTiming.NearLodgeM:F0} m, Dump ring {Tuning.RingSize}"));
+CapLine(); // right after the ARMED line, once per Game load
         }
 
         /// <summary>The six trip systems' Enabled flags (SkiDayRules.Trip… bits). <paramref name="found"/> has the bit of every system that
