@@ -987,6 +987,7 @@ namespace SkiResortMod.Systems
         private void Proximity()
         {
             EntityManager em = EntityManager;
+            bool synced = false;   // r106: the first Transform read waits for the Transform writers (SkiWaitProbe.ProximityWaitMs)
             for (int l = 0; l < m_Loops.Count; l++)
             {
                 RideLoop loop = m_Loops[l];
@@ -996,6 +997,13 @@ namespace SkiResortMod.Systems
                                (m_HoldAnchors.TryGetValue(loop.Base, out Anchor hold) && LoadOf(hold.Entity) > 0);
                 bool held = (TryGate(loop, out bool h, out _) && h) || IsLiftClosedForRiders(loop.Base, loop.Top);   // 1.1 T354a
                 bool dayOpen = DayBoardingOpen(loop);
+                if (!synced)
+                {
+                    synced = true;
+                    long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    em.CompleteDependencyBeforeRO<Transform>();
+                    SkiWaitProbe.ProximityWaitMs += SkiWaitProbe.Ms(w0);
+                }
                 float3 basePos = em.GetComponentData<Transform>(loop.Base).m_Position;
                 float3 topPos = Live(loop.Top) ? em.GetComponentData<Transform>(loop.Top).m_Position : new float3(float.NaN);
                 int seats = SeatsOf(loop);
@@ -1015,12 +1023,25 @@ namespace SkiResortMod.Systems
                     {
                         if (ride == 0u)
                             ride = RideFramesOf(loop);
+                        long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         UnloadAtBase(loop, v, ride);
+                        SkiWaitProbe.ProximityUnloadMs += SkiWaitProbe.Ms(u0);
+                        SkiWaitProbe.ProximityUnloads++;
                     }
                     if (waiting && !held && atBase)
+                    {
+                        long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         waiting = BoardFrom(loop, v, seats, bench, hold, line, dayOpen);
+                        SkiWaitProbe.ProximityBoardMs += SkiWaitProbe.Ms(b0);
+                        SkiWaitProbe.ProximityBoards++;
+                    }
                     else if (!math.isnan(topPos.x) && LoadOf(v) > 0 && math.distancesq(p.xz, topPos.xz) < StationRadiusM * StationRadiusM)
+                    {
+                        long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         UnloadAtTop(loop, v);
+                        SkiWaitProbe.ProximityUnloadMs += SkiWaitProbe.Ms(u0);
+                        SkiWaitProbe.ProximityUnloads++;
+                    }
                 }
             }
         }
