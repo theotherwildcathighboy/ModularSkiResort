@@ -7,6 +7,7 @@ using Colossal.Mathematics;
 using Game.Common;
 using Game.Simulation;
 using Game.Tools;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -92,6 +93,46 @@ namespace SkiResortMod.Systems
             if (em.HasComponent<Updated>(e))
                 em.RemoveComponent<Updated>(e);
             em.AddComponent<Deleted>(e);
+        }
+
+        /// <summary>The vanilla owner-cascade shape (SubElementDeleteSystem.cs:78-79, SubObjectSystem.cs:1241-1242) for a batch: remove
+        /// Applied / Created / Updated where present, add Deleted, through the EntityManager array overloads (precedents: AddComponent
+        /// over a NativeList, DebugSystem.cs:2900; RemoveComponent over an array, MapTileSystem.cs:142). Each remove batch holds only
+        /// entities that have the component, so no call depends on how the batch API treats a missing one (unverified). The caller
+        /// collects entities from a query that excludes Deleted, so none has it yet.</summary>
+        public static void DeleteLikeOwnerCascade(EntityManager em, NativeList<Entity> entities)
+        {
+            if (entities.Length == 0)
+                return;
+            var applied = new NativeList<Entity>(4, Allocator.Temp);
+            var created = new NativeList<Entity>(4, Allocator.Temp);
+            var updated = new NativeList<Entity>(4, Allocator.Temp);
+            try
+            {
+                for (int i = 0; i < entities.Length; i++)
+                {
+                    Entity e = entities[i];
+                    if (em.HasComponent<Applied>(e))
+                        applied.Add(e);
+                    if (em.HasComponent<Created>(e))
+                        created.Add(e);
+                    if (em.HasComponent<Updated>(e))
+                        updated.Add(e);
+                }
+                if (applied.Length > 0)
+                    em.RemoveComponent<Applied>(applied.AsArray());
+                if (created.Length > 0)
+                    em.RemoveComponent<Created>(created.AsArray());
+                if (updated.Length > 0)
+                    em.RemoveComponent<Updated>(updated.AsArray());
+                em.AddComponent<Deleted>(entities.AsArray());
+            }
+            finally
+            {
+                applied.Dispose();
+                created.Dispose();
+                updated.Dispose();
+            }
         }
     }
 }

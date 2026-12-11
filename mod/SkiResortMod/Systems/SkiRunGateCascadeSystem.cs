@@ -204,7 +204,7 @@ namespace SkiResortMod.Systems
                     }
                     if (trails.Length > 0)
                         m_Trails.ReleaseRidersOn(trails.AsArray(), "sign deleted");
-                    DeleteLikeOwnerCascade(runs);
+                    RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, runs);
                     m_Trails.NoteDeletedElsewhere(trails.Length, "the sign cascade");
                 }
                 finally
@@ -251,46 +251,6 @@ namespace SkiResortMod.Systems
             }
             sb.Append(" (plain Deleted, no refund)");
             return sb.ToString();
-        }
-
-        /// <summary>The vanilla owner-cascade shape (SubElementDeleteSystem.cs:78-79). Remove Applied/Created/Updated where present. Add Deleted.
-        /// Batch the calls through the EntityManager array overloads (precedents: DebugSystem.cs:2900, MapTileSystem.cs:142).
-        /// Each remove batch holds only entities that have the component. So no call depends on how the batch API treats a missing
-        /// one (unverified).</summary>
-        private void DeleteLikeOwnerCascade(NativeList<Entity> entities)
-        {
-            if (entities.Length == 0)
-                return;
-            var applied = new NativeList<Entity>(4, Allocator.Temp);
-            var created = new NativeList<Entity>(4, Allocator.Temp);
-            var updated = new NativeList<Entity>(4, Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < entities.Length; i++)
-                {
-                    Entity e = entities[i];
-                    if (EntityManager.HasComponent<Applied>(e))
-                        applied.Add(e);
-                    if (EntityManager.HasComponent<Created>(e))
-                        created.Add(e);
-                    if (EntityManager.HasComponent<Updated>(e))
-                        updated.Add(e);
-                }
-                if (applied.Length > 0)
-                    EntityManager.RemoveComponent<Applied>(applied.AsArray());
-                if (created.Length > 0)
-                    EntityManager.RemoveComponent<Created>(created.AsArray());
-                if (updated.Length > 0)
-                    EntityManager.RemoveComponent<Updated>(updated.AsArray());
-                // m_BoundRuns excluded Deleted, so no entity here has it yet
-                EntityManager.AddComponent<Deleted>(entities.AsArray());
-            }
-            finally
-            {
-                applied.Dispose();
-                created.Dispose();
-                updated.Dispose();
-            }
         }
 
         private string Label(Entity e)
