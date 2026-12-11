@@ -178,26 +178,7 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            if (m_Refused.Count > 0)
-            {
-                // ProcessValidationResultsJob writes the map. It must finish before the main thread touches it.
-                m_ValidationComponents.m_ErrorMapDeps.Complete();
-                NativeHashMap<Entity, ErrorSeverity> map = m_ValidationComponents.m_ErrorMap;
-                for (int i = 0; i < m_Refused.Count; i++)
-                {
-                    Entity e = m_Refused[i];
-                    // AddError's rule (ValidationSystem.cs:1787-1798): keep a stronger severity (Cancel / CancelError).
-                    if (map.TryGetValue(e, out ErrorSeverity have))
-                    {
-                        if (have < ErrorSeverity.Error)
-                            map[e] = ErrorSeverity.Error;
-                    }
-                    else
-                    {
-                        map.Add(e, ErrorSeverity.Error);
-                    }
-                }
-            }
+            TempRefusal.MarkErrors(m_ValidationComponents, m_Refused);
             Settle(m_Refused.Count, firstWhat);
         }
 
@@ -251,16 +232,9 @@ namespace SkiResortMod.Systems
             RefusingNow = refused > 0;
             if (refused > 0)
                 RefusingEvaluations++;
-            switch (m_Episode.Step(refused > 0))
-            {
-                case PowerJoinEpisode.Event.Started:
-                    Mod.Log.Info($"StationFacing: REFUSED — {what}; shown red, " +
-                                 "cannot be placed (the station faces away from the line)");
-                    break;
-                case PowerJoinEpisode.Event.Ended:
-                    Mod.Log.Info($"StationFacing: refusal episode ended after {m_Episode.Evaluations} refusing evaluation(s)");
-                    break;
-            }
+            if (TempRefusal.Step(ref m_Episode, refused > 0, "StationFacing"))
+                Mod.Log.Info($"StationFacing: REFUSED — {what}; shown red, " +
+                             "cannot be placed (the station faces away from the line)");
         }
     }
 }

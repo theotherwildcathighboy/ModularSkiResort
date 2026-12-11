@@ -941,8 +941,8 @@ anchor LiftReconnectSystem before Game.Net.LaneSystem Modification4
 anchor LiftTowerPlanOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor PowerBridgeSystem before Game.Simulation.ElectricityBuildingGraphSystem Modification4B
 anchor PowerJoinRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd
-anchor PowerJoinTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor QuickRunsTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
+anchor RefusalTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor ResortParkRulesSystem after Game.Simulation.ParkAISystem GameSimulation interval{return 262144 / kUpdatesPerDay;}
 anchor ResortPlanMarksSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor ResortTourismBonusSystem after Game.Simulation.CityModifierUpdateSystem GameSimulation interval{return 256;}
@@ -983,7 +983,6 @@ anchor SkiStubCleanupSystem before Game.Objects.SubElementDeleteSystem PostTool
 anchor SkiSyncOverlaySystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor SnowShedTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationFacingRefusalSystem before Game.Tools.ValidationSystem.Components ModificationEnd
-anchor StationFacingTooltipSystem after Game.UI.Tooltip.TempCostTooltipSystem UITooltip
 anchor StationLvMarkerSystem before Game.Rendering.OverlayRenderSystem Rendering
 anchor TowerLeanSystem after Game.Objects.AlignSystem Modification4
 anchor TrailClearSystem before Game.Serialization.ClearSystem Deserialize
