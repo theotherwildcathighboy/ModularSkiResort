@@ -23,18 +23,8 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiGladeHotkeySystem : GameSystemBase
     {
-        private static class Tuning
-        {
-            /// <summary>UIUpdate frames between arming and the one-shot conflict probe. Conflict resolution runs when the enabled-action set
-            /// changes, and two seconds is comfortably after that (exact latency unverified).</summary>
-            public const int ProbeDelayFrames = 120;
-
-            /// <summary>Watcher drop lines per action and per cause label (mask / not mask) per load, each with its matching "live again"
-            /// line. Then one "further drops not logged" line for that action and label.</summary>
-            public const int WatcherLinesPerAction = 8;
-        }
-
-        private const int CauseMask = 0, CauseOther = 1, CauseCount = 2;
+        /// <summary>UIUpdate frames between arming and the one-shot "not live" check (as QuickRunsHotkeySystem).</summary>
+        private const int ProbeDelayFrames = 120;
 
         private const int SlotToggle = 0, SlotVariant = 1, SlotMode = 2, SlotDump = 3, SlotCount = 4;
         private static readonly string[] SlotNames =
@@ -61,19 +51,10 @@ namespace SkiResortMod.Systems
         private bool m_ErrorLogged;
         private bool m_DumpOffLogged;  // the "diagnostics off" refusal, once per load
         private int m_ProbeCountdown = -1;
-        private readonly bool[] m_WasLive = new bool[SlotCount];
-        // Re-arming watcher state
-        private readonly int[] m_DropLines = new int[SlotCount * CauseCount];      // [slot * CauseCount + cause]
-        private readonly bool[] m_DropCapNoted = new bool[SlotCount * CauseCount];
-        private readonly bool[] m_BackPending = new bool[SlotCount];                // a logged drop awaits its "live again"
 
-        public int WatcherDrops;
-
-        /// <summary>One-line hotkey status for the "Ski Glades" developer tab. The system writes it at arm/probe/watcher time, so the 10 Hz
+        /// <summary>One-line hotkey status for the "Ski Glades" developer tab. The system writes it at arm and probe time, so the 10 Hz
         /// tab getter costs nothing.</summary>
         public string StatusLine { get; private set; } = "not armed (no city loaded yet)";
-
-        public long DumpPresses;
 
         protected override void OnCreate()
         {
@@ -99,18 +80,6 @@ namespace SkiResortMod.Systems
             m_ErrorLogged = false;
             m_DumpOffLogged = false;
             m_ProbeCountdown = -1;
-            DumpPresses = 0;
-            WatcherDrops = 0;
-            for (int i = 0; i < SlotCount; i++)
-            {
-                m_WasLive[i] = false;
-                m_BackPending[i] = false;
-            }
-            for (int i = 0; i < m_DropLines.Length; i++)
-            {
-                m_DropLines[i] = 0;
-                m_DropCapNoted[i] = false;
-            }
 
             // shouldBeEnabled = mode.IsGame() (GameModeExtensions.cs:21-24)
             bool inGame = mode.IsGame();
@@ -155,7 +124,7 @@ namespace SkiResortMod.Systems
                 }
 
                 m_Armed = true;
-                m_ProbeCountdown = Tuning.ProbeDelayFrames;
+                m_ProbeCountdown = ProbeDelayFrames;
                 string bindings = DescribeBindings(withState: false);
                 StatusLine = "armed — " + bindings;
                 Mod.Log.Info($"Glade: hotkeys ARMED — {bindings}; glade keys {(m_GladeArmed ? "armed" : "INERT")}, " +
@@ -164,13 +133,7 @@ namespace SkiResortMod.Systems
                              "run feedback dump, glade tool → glade dump, otherwise both), then toggle always, " +
                              $"{SkiResortSettings.ActGladeNextMode} (interior / tree line) and " +
                              $"{SkiResortSettings.ActGladeNextVariant} (tree density 1-8) only while the tool is " +
-                             "active; per-frame watcher logs every time " +
-                             "an armed action turns non-live and back (with the active tool and a cause label: " +
-                             "text field / overlay mask, or probable key conflict), at most " +
-                             $"{Tuning.WatcherLinesPerAction} lines per action and label per load " +
-                             "(WatcherLinesPerAction), then one 'further drops not logged' line; " +
-                             $"conflict probe (runtime + options marker) after {Tuning.ProbeDelayFrames} frames " +
-                             "(ProbeDelayFrames)");
+                             $"active; one WARN if an armed key is not live {ProbeDelayFrames} frames after the load");
             }
             catch (Exception e)
             {
@@ -196,14 +159,8 @@ namespace SkiResortMod.Systems
                 if (gm == null || gm.isGameLoading)
                     return;
 
-                if (m_ProbeCountdown > 0)
-                {
-                    m_ProbeCountdown--;
-                    if (m_ProbeCountdown == 0)
-                        ProbeConflicts();
-                }
-
-                WatchActions();
+                if (m_ProbeCountdown > 0 && --m_ProbeCountdown == 0)
+                    ProbeNotLive();
 
                 // The dump key first, in any tool, independent of the glade keys
                 if (m_DumpArmed && m_Dump.WasPressedThisFrame())
@@ -268,7 +225,6 @@ namespace SkiResortMod.Systems
                 }
                 return;
             }
-            DumpPresses++;
             bool area = m_ToolSystem.activeTool == m_AreaTool;   // ToolSystem.cs:84-99
             bool glade = m_Tool.IsActive;
             string context = area ? "area tool" : glade ? "glade tool" : "tool '" + ActiveToolId() + "': both dumps";
@@ -363,118 +319,10 @@ namespace SkiResortMod.Systems
             return sb.Length == 0 ? "none missing" : "missing " + sb;
         }
 
-
-        /// <summary>Per-frame watcher, re-arming (see engine notes, Probe): four bool reads per frame. The watcher counts every true -> false
-        /// of an armed action's `enabled` (WatcherDrops). It logs the drop with the active tool's id and a cause label read at that moment,
-        /// at most Tuning.WatcherLinesPerAction lines per action and label per load. Then it writes one "further drops not logged" line.
-        /// Each logged drop arms one "live again" line. Actions that change on the same frame share one line (all at once is the signature
-        /// of a keyboard mask rather than a key conflict). No allocation unless a line is written.</summary>
-        private void WatchActions()
+        /// <summary>One-shot, ProbeDelayFrames after arming: a WARN when an armed action is not live (a lost key conflict or a masked
+        /// keyboard). The dev tab's status line then shows each action's state.</summary>
+        private void ProbeNotLive()
         {
-            // Read once per frame only when something dropped (two public getters, InputManager.cs:325, :341). They serve as labels, never as filters
-            int dropped = 0, capped = 0, back = 0;   // slot bitmasks of this frame's logged transitions
-            int cause = -1;
-            for (int i = 0; i < SlotCount; i++)
-            {
-                ProxyAction a = m_Slots[i];
-                if (a == null || (i == SlotDump ? !m_DumpArmed : !m_GladeArmed))
-                    continue;
-                bool live = a.enabled;   // ProxyAction.cs:303-307 (the Unity source action's state)
-                if (m_WasLive[i] && !live)
-                {
-                    WatcherDrops++;
-                    if (cause < 0)
-                    {
-                        InputManager im = InputManager.instance;
-                        cause = im != null && (im.hasInputFieldFocus || im.overlayActive) ? CauseMask : CauseOther;
-                    }
-                    int k = i * CauseCount + cause;
-                    if (m_DropLines[k] < Tuning.WatcherLinesPerAction)
-                    {
-                        m_DropLines[k]++;
-                        m_BackPending[i] = true;
-                        dropped |= 1 << i;
-                    }
-                    else if (!m_DropCapNoted[k])
-                    {
-                        m_DropCapNoted[k] = true;
-                        capped |= 1 << i;
-                    }
-                }
-                else if (!m_WasLive[i] && live && m_BackPending[i])
-                {
-                    m_BackPending[i] = false;
-                    back |= 1 << i;
-                }
-                m_WasLive[i] = live;
-            }
-            if (dropped != 0)
-            {
-                string names = SlotList(dropped);
-                string tool = ActiveToolId();
-                if (cause == CauseMask)
-                {
-                    Mod.Log.Info($"Glade: hotkey watcher — runtime: {names} turned NOT live in tool '{tool}' while a " +
-                                 "text field has focus or an overlay is up — the keyboard mask (InputManager.cs:644-652), " +
-                                 "harmless while it lasts; a 'live again' line follows when it ends " +
-                                 $"(≤ {Tuning.WatcherLinesPerAction} such lines per action per load)");
-                }
-                else
-                {
-                    Mod.Log.Info($"Glade: hotkey watcher — runtime: {names} turned NOT live in tool '{tool}' with no " +
-                                 "text field focus and no overlay — probably a key conflict lost to an action enabled " +
-                                 "in that tool (InputConflictResolution.cs:138-198), or a mask this mod cannot read " +
-                                 "(key-rebinding capture, a UI input barrier); a 'live again' line follows when it " +
-                                 $"returns (≤ {Tuning.WatcherLinesPerAction} such lines per action per load)");
-                }
-                StatusLine = "armed — " + names + " went NOT live in tool '" + tool + "' (" +
-                             (cause == CauseMask ? "text field / overlay mask" : "probable key conflict") + "; see mod log)";
-            }
-            if (capped != 0)
-            {
-                Mod.Log.Info($"Glade: hotkey watcher — {SlotList(capped)}: further drops " +
-                             (cause == CauseMask ? "under a text field / overlay mask" : "without a text field / overlay") +
-                             $" not logged this load (WatcherLinesPerAction = {Tuning.WatcherLinesPerAction}; " +
-                             "the dev tab's hotkey row still shows the current state)");
-                StatusLine = "armed — " + SlotList(capped) + " NOT live in tool '" + ActiveToolId() + "' (" +
-                             (cause == CauseMask ? "text field / overlay mask" : "probable key conflict") +
-                             "; further drops not logged)";
-            }
-            if (back != 0)
-            {
-                Mod.Log.Info($"Glade: hotkey watcher — runtime: {SlotList(back)} live again (tool '{ActiveToolId()}')");
-                bool anyDown = false;
-                for (int i = 0; i < SlotCount; i++)
-                {
-                    if (m_Slots[i] != null && (i == SlotDump ? m_DumpArmed : m_GladeArmed) && !m_WasLive[i])
-                        anyDown = true;
-                }
-                if (!anyDown)
-                    StatusLine = "armed — " + DescribeBindings(withState: true) + "; " + WatcherDrops + " drop(s) this load";
-            }
-        }
-
-        private string SlotList(int mask)
-        {
-            var sb = new StringBuilder(96);
-            for (int i = 0; i < SlotCount; i++)
-            {
-                if ((mask & (1 << i)) == 0)
-                    continue;
-                if (sb.Length > 0)
-                    sb.Append(", ");
-                sb.Append(SlotNames[i]).Append(" (").Append(m_Slots[i] == null ? "?" : FormatBinding(m_Slots[i])).Append(')');
-            }
-            return sb.ToString();
-        }
-
-        /// <summary>One-shot, ProbeDelayFrames after arming. Runtime: a false `enabled` while shouldBeEnabled is true means the conflict
-        /// pass disabled it, or the keyboard is masked right now (WARN). Options marker (INFO): every binding's hasConflicts and each
-        /// conflicting map/action.</summary>
-        private void ProbeConflicts()
-        {
-            string line = DescribeBindings(withState: true);
-            StatusLine = "armed — " + line;
             bool anyOff = false;
             for (int i = 0; i < SlotCount; i++)
             {
@@ -482,63 +330,12 @@ namespace SkiResortMod.Systems
                 if (a != null && (i == SlotDump ? m_DumpArmed : m_GladeArmed) && !a.enabled)
                     anyOff = true;
             }
+            string line = DescribeBindings(withState: true);
+            StatusLine = "armed — " + line;
             if (anyOff)
-            {
-                Mod.Log.Warn($"Glade: hotkey probe — runtime: {line} (tool '{ActiveToolId()}') — an action that " +
-                             "should be live is NOT enabled. Most likely it lost a key conflict to an enabled vanilla " +
-                             "action (InputConflictResolution.cs:138-198), or a text field/overlay masked the keyboard " +
-                             "at probe time (InputManager.cs:644-652). Rebind under Options → Modular Ski Resort → Key " +
-                             "bindings.");
-            }
-            else
-            {
-                Mod.Log.Info($"Glade: hotkey probe — runtime: {line} (tool '{ActiveToolId()}')");
-            }
-            Mod.Log.Info("Glade: hotkey probe — options marker (ProxyBinding.hasConflicts, checkUsage true, any " +
-                         "enabled state — the options row's triangle; may disagree with the runtime state above): " +
-                         DescribeOptionsMarkers());
-        }
-
-        /// <summary>Per armed action: "none" or the conflicting bindings as map/action [built-in|mod]. ProxyBinding.conflicts allocates a
-        /// list per call (probe only).</summary>
-        private string DescribeOptionsMarkers()
-        {
-            var sb = new StringBuilder(256);
-            for (int i = 0; i < SlotCount; i++)
-            {
-                ProxyAction a = m_Slots[i];
-                if (i > 0)
-                    sb.Append("; ");
-                sb.Append(SlotNames[i]).Append(": ");
-                if (a == null)
-                {
-                    sb.Append("MISSING");
-                    continue;
-                }
-                bool any = false;
-                foreach (ProxyBinding b in a.bindings)
-                {
-                    if (!b.isSet)
-                        continue;
-                    ProxyBinding.ConflictType type = b.hasConflicts;   // ProxyBinding.cs:414-456
-                    if (type == ProxyBinding.ConflictType.None)
-                        continue;
-                    any = true;
-                    sb.Append(type).Append(" with ");
-                    IList<ProxyBinding> conflicts = b.conflicts;      // ProxyBinding.cs:458-501
-                    for (int c = 0; c < conflicts.Count; c++)
-                    {
-                        ProxyBinding o = conflicts[c];
-                        if (c > 0)
-                            sb.Append(", ");
-                        sb.Append(o.mapName).Append('/').Append(o.actionName)
-                          .Append(o.isBuiltIn ? " [built-in]" : " [mod]");
-                    }
-                }
-                if (!any)
-                    sb.Append("none");
-            }
-            return sb.ToString();
+                Mod.Log.Warn($"Glade: hotkey probe — {line} {ProbeDelayFrames} frames after the load: a key that should be live is NOT " +
+                             "(probable key conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it under Options → " +
+                             "Modular Ski Resort → Key bindings");
         }
 
         private string DescribeBindings(bool withState)
