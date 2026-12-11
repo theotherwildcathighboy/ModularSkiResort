@@ -19,7 +19,7 @@ Ski resorts: lifts and trails that fit your terrain, skiers on the snow, lodges,
 
 ---
 
-**Long description** (4895 characters; the live one is 4741):
+**Long description** (4851 characters; the live one is 4741):
 
 ---
 
@@ -44,7 +44,7 @@ Draw lifts up your mountain and trails down it. Your citizens and tourists line 
 - **A resort economy.** Tickets, season passes, lessons and lodge spend against running costs. The resort tourism bonus raises the whole city's Tourist Appeal, as an airport does.
 
 ## Updating from 1.0
-The first load of an older save offers to turn its painted runs into trails and bowls, with a preview, and writes a backup save first. Do not load a 1.1 save in an older version.
+The first load of an older save offers to turn its painted runs into trails and bowls, with a preview, and writes a backup save first.
 
 ## Requirements
 Cities: Skylines II 1.7 (tested on 1.7.0f1). No DLC or other mod required.
