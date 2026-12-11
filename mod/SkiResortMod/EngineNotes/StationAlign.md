@@ -105,7 +105,7 @@ A match gets ErrorSeverity.Error for the station in ValidationSystem.Components'
 anchor: UpdateBefore Components at ModificationEnd). The results:
 
 - The preview is red and cannot be placed.
-- StationFacingTooltipSystem shows SkiResort.StationFacing.REFUSED.
+- RefusalTooltipSystem (its station-facing row) shows SkiResort.StationFacing.REFUSED.
 - The INFO line names the stub node, the end node, its Temp copy and the next node.
 
 The system refuses and never re-snaps, because picking the aligned candidate would mean patching the vanilla tool. Other cases:
