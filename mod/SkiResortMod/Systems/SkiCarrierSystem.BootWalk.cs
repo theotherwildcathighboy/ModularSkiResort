@@ -1,5 +1,5 @@
 // SkiCarrierSystem.BootWalk: the visible boot walk on a ski carrier. Pure rules: BootWalkRules.cs; custody side:
-// SkiRiderSystem.BootWalk.cs. A route is planned per (lodge, base station) around building lots and tall node-owned towers, never over
+// SkiRiderSystem.BootWalk.cs. A route is planned per (lodge, base station) around buildings (their meshes: BuildingOf) and tall node-owned towers, never over
 // water or steep grade, crossing roads square or on a crosswalk. The route build runs in steps (StepRoute, at most
 // BootWalkRules.RouteStepMs per simulation frame); the walk (PhaseWalk) moves the carrier upright on the terrain. A refused pair writes
 // one Mod.log line per load that names its reason ("0 walks" is never silent). Main thread, except the MoveJob branch and
@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
         private EntityStorageInfoLookup m_RouteStorage;
         private bool m_RouteLookups;
 
-        /// <summary>The hooks for L1 (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
+        /// <summary>The hooks for the rider system (OnGameLoadingComplete: armed; null when skiers are off for the load).</summary>
         private void ArmBootWalk(bool armed)
         {
             m_BootStart = m_BootStart ?? StartBootWalk;
@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the route
 
-        /// <summary>L1's hook: the planned walk (m) from the lodge door to the corral point and on to the line's tail as it stands now;
+        /// <summary>The rider system's hook: the planned walk (m) from the lodge door to the corral point and on to the line's tail as it stands now;
         /// -1 with no route.</summary>
         private float BootRouteLength(Entity lodge, Entity baseStation)
         {
@@ -897,7 +897,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the start
 
-        /// <summary>L1's hook: a walk carrier for a rider on its line anchor (SkiRiderSystem.TryBootWalk / TryHomeWalk). False (nothing
+        /// <summary>The rider system's hook: a walk carrier for a rider on its line anchor (SkiRiderSystem.TryBootWalk / TryHomeWalk). False (nothing
         /// changed) past a cap, far from the camera, with no route or no carrier prefab: the caller keeps the hidden walk.</summary>
         private bool StartBootWalk(Entity creature, Entity lodge, Entity baseStation, bool home, float lane, uint arriveAt, uint latest)
         {

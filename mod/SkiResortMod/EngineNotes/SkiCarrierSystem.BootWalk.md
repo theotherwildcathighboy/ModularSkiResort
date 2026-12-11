@@ -7,7 +7,7 @@ Pure rules: `BootWalkRules.cs`. The custody side is `SkiRiderSystem.BootWalk.cs`
 - `BootRoute` is planned per (lodge, base station) once, and kept `RouteKeepFrames` or until the lift list changes.
 - It runs from the lodge door (`BootWalkRules.DoorPoint` on its lot toward the corral) to the corral point behind the line. That point is
   `ApproachLocal` in the frame of the line anchor, pushed back out of the lot of the station.
-- It goes around building lots (the lot idiom of the repo: `BuildingData.m_LotSize` x 4 half extents) and node-owned towers
+- It goes around buildings (their meshes, see `BuildingOf`) and node-owned towers
   (`ObjectGeometryData`, `TowerMinHeightM` and up). It never goes over water (`WaterUtils.SampleDepth` over `WetDepthM`) or a grade over
   `MaxGrade`. The route is straight or goes through one or two waypoints (`BootWalkRules.PlanRoute`).
 - The obstacles and the lodge door are the buildings themselves, not their lots, because a lot is walkable ground. `BuildingOf` takes the

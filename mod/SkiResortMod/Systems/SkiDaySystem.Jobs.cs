@@ -261,7 +261,7 @@ namespace SkiResortMod.Systems
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
             public int Ticket, PassEarly;
             public byte OnDefault;
-            public int LiftPeople;   // 1.1 L2: the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
+            public int LiftPeople;   // the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
@@ -307,7 +307,7 @@ namespace SkiResortMod.Systems
             // 1.0.5 parking gate: the room without parking (carless guests: walk, bus, transit), the parking term (-1 = ungated), the car claims
             // sent past a full lot to another lodge in reach, and the car decisions refused because every lot in reach was full (last sighting).
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
-            public int LiftPeople;   // 1.1 L2: the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
+            public int LiftPeople;   // the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
             // the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as the pool), the claims
             // among them, and their chances with the rush and without it (the rush's share of the claims: SkiDays [rush]).
@@ -367,7 +367,7 @@ namespace SkiResortMod.Systems
         private static class Stat
         {
             public const int Chunks = 0, SkippedLeisure = 1, SkippedBehavior = 2, Walked = 3;
-            public const int RejectBase = 4;   // + (int)SkiDayRules.Reject, 0..8 (slot 4 = passed)
+            public const int RejectBase = 4;   // + (int)SkiDayRules.Reject, 0..8 (4 = passed)
             public const int FreshLocals = 13, FreshTourists = 14, FreshWithCar = 15, ShoppingNeed = 16, LeavingToday = 17,
                              Claimed = 18, CapReached = 19, WalkRan = 20;
             public const int Count = 24;
@@ -504,7 +504,7 @@ namespace SkiResortMod.Systems
             // Read-write: the deadline pull writes Leisure.m_LastPossibleFrame of the claim's own citizen. It is the only RW lookup in the job
             // (engine notes).
             public ComponentLookup<Leisure> Leisures;
-            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // 1.1 L2: day skiers in lift custody -> their lodge (= at it)
+            [ReadOnly] public NativeParallelHashMap<Entity, Entity> Custody;   // day skiers in lift custody -> their lodge (= at it)
             [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
             [ReadOnly] public NativeParallelHashMap<Entity, int> AreaOfSign;
             [ReadOnly] public NativeParallelHashMap<Entity, int> LodgeIndex;
@@ -1873,7 +1873,7 @@ namespace SkiResortMod.Systems
                     int act = a < ActiveNow.Length ? ActiveNow[a] : 0;
                     // 1.0.5 parking gate. The area state follows the room without parking (carless guests still come when the lots are full);
                     // car guests check the room with parking (ClaimOut.CapacityPeople, the hub's number) and their pool's room.
-                    capacity = SkiDayRules.CapacityWithLifts(capacity, aj.LiftPeople, ref limit);   // 1.1 L2: every guest rides the lifts
+                    capacity = SkiDayRules.CapacityWithLifts(capacity, aj.LiftPeople, ref limit);   // every guest rides the lifts
                     int capacityCarless = SkiDayRules.CapacityPeople(capacity);
                     int parkingPeople = ParkingPeopleOf(aj, act);
                     capacity = SkiDayRules.CapacityWithParking(capacity, parkingPeople, ref limit);

@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRiderSystem
     {
-        /// <summary>SkiCarrierSystem's practice day for a member released by the party home path. Null: none.</summary>
+        /// <summary>SkiCarrierSystem's practice day for a member released by the party home path (the citizen-per-day guard makes a second call harmless). Null: none.</summary>
         internal Action<Entity> HomePractice { get; set; }
 
         private readonly Dictionary<int, uint> m_LineReady = new Dictionary<int, uint>();   // party -> its first ready frame in this line

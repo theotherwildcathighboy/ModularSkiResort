@@ -126,7 +126,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The share of custody day skiers that want lunch (permille). NotTooLate makes
         /// about a quarter of the takers skip lunch on a big mountain; the larger share brings the lunches a day back to main's count
-        /// (LiftBatch LT-7: the real Corwen table at 400 skiers, at least 95 %). ClockAtLunch keeps ClockTakerPermille.</summary>
+        /// (LiftBatch LT-7: the real table of a test city at 400 skiers, at least 95 %). ClockAtLunch keeps ClockTakerPermille.</summary>
         public const int TakerPermille = 775;
 
         /// <summary>The taker share of the lunch clock of a claimed skier outside custody (ClockAtLunch): 600.
@@ -405,8 +405,8 @@ namespace SkiResortMod.Systems
         public static bool MemoHolds(uint decidedAt, uint now) => (int)(now - decidedAt) >= 0 && (int)(now - decidedAt) < (int)MemoFrames;
 
         /// <summary>The seats a party lunch needs: the members that still need lunch (in custody, not lunched today, not going home) and
-        /// can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together. At least 1
-        /// (the decider).</summary>
+        /// can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together: a family lunches
+        /// as one or not at all. At least 1 (the decider).</summary>
         public static int PartySeats(List<LunchMemberIn> members, out bool together)
         {
             int n = 0;
@@ -482,7 +482,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A taker that is not lunched at a decision point after 13:45. Too late (counted in the late set) stays late; a taker
         /// that was asked inside the window missed lunch; a taker never asked inside the window arrived after lunch (it pays lunch at its
-        /// arrival lodge by design). They do not count as "missed".</summary>
+        /// arrival lodge by design). Asked inside the window and not too late: Missed. Never asked inside the window: AfterLunch. Too late: Late.</summary>
         public static LunchMissKind MissKindAfterWindow(bool askedInWindow, bool tooLate) =>
             tooLate ? LunchMissKind.Late : askedInWindow ? LunchMissKind.Missed : LunchMissKind.AfterLunch;
 

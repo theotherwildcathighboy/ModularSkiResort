@@ -1,4 +1,4 @@
-// SkiCarrierSystem, the run graph side (1.1 S1b, PLAN-1.1 "S1b Run graph on trails"). The pure rules are SkiRunGraphRules.cs (tests/LiftBatch
+// SkiCarrierSystem, the run graph side (the run graph on trails). The pure rules are SkiRunGraphRules.cs (tests/LiftBatch
 // RG-*, tests/MigrationBatch MB-G); this file feeds them the live spines and lifts and acts on the answer.
 //   graph    UpdateGraph: one GraphRun per live spine (a trail, a bowl fall line, a 1.0.x run's centerline; a run's spines share a group),
 //            one GraphLift per lift of ours. the geometry (BuildGeometry) is rebuilt only when a spine, the lifts or their stations changed
@@ -7,9 +7,9 @@
 //            its end leads back to a lift; Spine.Reachable = a
 //            lift top's candidates or a reachable run's end lead onto it. "Skiers [graph]" logs the counts when they change and names
 //            the runs whose end leads nowhere.
-//   bottom   Decide (near the end): another lap at the base at the end (S1a), else at a run-out's base (a longer lead-out); else onto
+//   bottom   Decide (near the end): another lap at the base at the end, else at a run-out's base (a longer lead-out); else onto
 //            another run (PhaseChain: PickRoute by "leads back to a lift" and ability, the same carrier, only m_Host moves); else a run-out
-//            home (PhaseHomeOut: released at that base); else home at the end (a dead end: released at the nearest walk lane by L1's
+//            home (PhaseHomeOut: released at that base); else home at the end (a dead end: released at the nearest walk lane by the rider system's
 //            release ladder, m_DeadEnd). A skier with no time left takes no chain away from a base at the end: it goes home there. before
 //            the lap, TrySpread (SkiCarrierSystem.Spread.cs) weighs the lap against the other bases of the base area (RunGraph.NearBases)
 //            and the runs whose end reaches another lift; the lap stays the default.
@@ -22,7 +22,7 @@
 //            base station (a load adopts the glide). At the gate: TakeIntoLine, else released at that base. The base gone mid-glide: another
 //            route from the top it left (Replan), else the release at that top. Hub: TopEndOf (LiftRiderCount.topEnd).
 //   seam     TrailSystem.ReleaseRidersOn -> NoteTrailsLeaving: a log line only. A deleted trail drops at the next frame (Live); its skiers
-//            wait up to SuccessorWaitFrames for the run they now stand on (a conversion's trails, a join's survivor), else S1a's run-gone
+//            wait up to SuccessorWaitFrames for the run they now stand on (a conversion's trails, a join's survivor), else the run-gone
 //            rule. A cut keeps the trail alive: its new shape re-projects its skiers, and one left off it moves to the cut-off part.
 
 using System;
@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
     {
         /// <summary>A bowl's fall line takes skiers from a lift top only in its top band (this share of its length).</summary>
         private const float BowlTopBandShare = 0.35f;
-        /// <summary>A skier whose run left waits this many frames for the run it now stands on (a conversion, a split) before S1a's rule.</summary>
+        /// <summary>A skier whose run left waits this many frames for the run it now stands on (a conversion, a split) before the rule.</summary>
         private const int SuccessorWaitFrames = 120;
         /// <summary>While it waits, it looks for a spine every this many frames (a rehost scans every spine).</summary>
         private const int RehostEveryFrames = 15;
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
         private uint m_TrafficSampleAt, m_TrafficPushAt;
         private bool m_TrafficClock;
 
-        // counters this load (S1b)
+        // counters this load
         private int m_DeadEnd, m_RunOutHome, m_Chained, m_RunOutLap, m_Rehosted, m_GraphBuilds, m_TrafficPushes;
 
         private void ForgetGraph()
@@ -336,7 +336,7 @@ namespace SkiResortMod.Systems
             m_OpenPasses++;
 
             // Reach: the closure and the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
-            // (each can get riders: the lodge intercept, L2's reroute, the lift's own line) through its top's runs and its top transfers,
+            // (each can get riders: the lodge intercept, the lift day's reroute, the lift's own line) through its top's runs and its top transfers,
             // down the Run exits, and on through the lift at a reachable run's end (SkiRunGraphRules.Reachable).
             for (int i = 0; i < m_GraphSpines.Count; i++)
                 m_GraphSpines[i].Reach = m_Graph.ReachesLift[i];
@@ -532,7 +532,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Starts a transfer: a carrier at the rider's composed pose (m_Host = the target's base station) facing the target's line
-        /// gate, L1's HandOff (one Set), the state in PhaseTransfer. False when the handoff seated nobody (the carrier is deleted empty).</summary>
+        /// gate, the rider system's HandOff (one Set), the state in PhaseTransfer. False when the handoff seated nobody (the carrier is deleted empty).</summary>
         private bool StartTransfer(Entity creature, Entity topStation, Entity targetBase, SkiLine line, int skill)
         {
             EntityManager em = EntityManager;
@@ -563,8 +563,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A transfer whose target base left mid-glide (bulldozed, a section redo that took the station): another route from the
-        /// top it left (S1b's PickRoute over that top's runs; the skier glides from where it is to the run's entry, same carrier). False
-        /// when the top is gone or offers no run: the caller releases the rider through L1's ladder at that top.</summary>
+        /// top it left (PickRoute over that top's runs; the skier glides from where it is to the run's entry, same carrier). False
+        /// when the top is gone or offers no run: the caller releases the rider through the rider system's ladder at that top.</summary>
         private bool Replan(ref CarrierState c)
         {
             if (!Live(c.From) || !EntityManager.HasComponent<Transform>(c.From))
@@ -580,7 +580,7 @@ namespace SkiResortMod.Systems
                 m_BandScratch.Add(k.Spine.Band);
                 m_ReachScratch.Add(k.Spine.Reach);
             }
-            RouteWeights(list, c.Skill, c.Body);   // S2: the skill frozen at the handoff
+            RouteWeights(list, c.Skill, c.Body);   // the skill frozen at the handoff
             int pick = SkiRunGraphRules.PickRoute(SkiAbilityRules.TierOf(c.Skill), m_BandScratch, m_ReachScratch,
                                                   SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltReplan), m_RouteWeights);
             if (pick < 0)
@@ -647,9 +647,9 @@ namespace SkiResortMod.Systems
                     runOut = false;
             }
             else
-                bottom = NearestBase(end);   // no graph yet (the first frames of a load): S1a's rule
+                bottom = NearestBase(end);   // no graph yet (the first frames of a load): the rule
             c.Base = bottom;
-            // A day rider takes the bottom lift's line even when it is closed (L2 reroutes it there); one whose lodge is gone
+            // A day rider takes the bottom lift's line even when it is closed (the lift day reroutes it there); one whose lodge is gone
             // takes none and is released through the release ladder. Other skiers: only a lift that takes riders.
             bool accepts = bottom != Entity.Null && m_Riders.LapAtBottom(c.Body, bottom);
             Entity citizen = CitizenOf(c.Body);
@@ -719,7 +719,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The exit (index into Exits[gi]) a skier takes onto another run: SkiRunGraphRules.PickRoute over the Run exits (only those
-        /// that lead back to a lift when <paramref name="onlyReach"/>), by the skier's frozen skill (S2: weighted by ceiling x crowd x
+        /// that lead back to a lift when <paramref name="onlyReach"/>), by the skier's frozen skill (weighted by ceiling x crowd x
         /// novelty) and a seed per hop and lap. -1 when none.</summary>
         private int PickExit(RunGraph g, int gi, Entity body, int skill, int hops, bool onlyReach)
         {
@@ -760,7 +760,7 @@ namespace SkiResortMod.Systems
                 case PhaseChain:
                     if (m_SpineById.TryGetValue(c.NextSpine, out Spine next) && next.Slice >= 0 && next.Owner.Open && Live(next.Run))
                     {
-                        NoteRun(c.Body, next, remember: false);   // S2: picks by band (the novelty memory keeps the top pick)
+                        NoteRun(c.Body, next, remember: false);   // picks by band (the novelty memory keeps the top pick)
                         MoveOnto(ref c, next, c.NextEntry, true);
                         c.Hops++;
                         c.Base = Entity.Null;
@@ -812,7 +812,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>TrailSystem.ReleaseRidersOn (delete, Delete all, the sign cascade, Undo conversion, a cut or join): the log line. Nothing
         /// else is needed here: a deleted trail drops at the next frame (SyncSpines, Live) and its skiers move to the run they stand on, else
-        /// S1a's run-gone rule (HandleEvents); a cut trail stays and re-projects. The carriers keep their riders: a trail's Deleted tag never
+        /// the run-gone rule (HandleEvents); a cut trail stays and re-projects. The carriers keep their riders: a trail's Deleted tag never
         /// touches a carrier. Main thread.</summary>
         internal void NoteTrailsLeaving(NativeArray<Entity> trails, string source)
         {
@@ -945,7 +945,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ dev
 
-        /// <summary>Dev (bridge op skier "graph"): the counts, the shares, the S1b counters and one row per spine (its exits as L = lift base,
+        /// <summary>Dev (bridge op skier "graph"): the counts, the shares, the graph counters and one row per spine (its exits as L = lift base,
         /// O = run-out, R = run, with the target index and the entry arc).</summary>
         public string DevGraph()
         {

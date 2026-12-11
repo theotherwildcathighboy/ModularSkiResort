@@ -231,9 +231,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A load starts here, before the deserialize (GameManager.LoadSimulationData, 1.7.0f1 GameManager.cs:1073-1080). Until
-        /// OnGameLoadingComplete the system's passes ran on with the old day's state: the new save's clock put the area in its Before phase
-        /// (EndSweep "the day's reset") and the old city's trails were gone (TrailClearSystem destroys them before the deserialize), so the
-        /// summary read them as closed since the call. Now an area whose sweep had not ended writes one "[sweep] skipped" line instead
+        /// OnGameLoadingComplete the system's passes would run on with the old day's state: the new save's clock puts the area in its Before phase
+        /// (EndSweep "the day's reset") and the old city's trails are gone (TrailClearSystem destroys them before the deserialize), so the
+        /// summary would read them as closed since the call. An area whose sweep had not ended writes one "[sweep] skipped" line instead
         /// (PatrolSweepRules.UnloadSkipText; no summary, no chirp, no [patroller] lines), and no pass runs until the next load completes.
         /// Called first in OnGamePreload (SkiPatrolSweepSystem.Warm.cs), at every load whatever its mode.</summary>
         private void SkipUnloadedSweep()
@@ -699,7 +699,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             // one standby from home per pick from home (the next homes in rank order), sent with it to the same target; the first arrivals
-            // take the lifts (TryTake, PatrolSweepRules.ChooseLift). each pick from home and each standby is drawn per lift from the
+            // take the lifts (TryTake, PatrolSweepRules.ChooseLift). Each pick from home and each standby is drawn per lift from the
             // candidates at home in CallerRank order, the first not predicted late for that lift with its own trip (CallerTripHours: the
             // allowance with a car, else the walk), sent at the roster at the earliest; a caller on foot is called that much earlier. A
             // slot nobody at home can make stays open until its lift's call (PickReplacement: on-duty staff then, or a caller who can make

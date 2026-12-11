@@ -202,7 +202,7 @@ namespace SkiResortMod.Systems
                 m_GroupSkipped++;
         }
 
-        // ================================================================ the party table
+        // ================================================================ the party table (memory only, rebuilt at a load)
 
         /// <summary>A family in custody: the members of one dissolved walking group (or, after a load, the day riders of one household at
         /// one lodge). Memory only. A member leaves the party when it leaves custody (ReleaseRider, vanished, lost); a party of one is gone.</summary>
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_PartiesTaken++;
-            if (m_PartiesTaken == 1)   // written after the frame's timer (FlushTakeLines; PIPELINE: no log line in a timed region)
+            if (m_PartiesTaken == 1)   // written after the frame's timer (FlushTakeLines; no log line in a timed region)
                 m_FirstPartyLine = $"Riders [party]: first family taken into a lift line ({p.Members.Count} members, group of {leader.Index}:{leader.Version} " +
                                    $"dissolved) at frame {now}";
             return true;
@@ -436,8 +436,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Dev seam (bridge rider parties): on = the intercept takes families, off = groups walk on (the A/B and the step 0
         /// baseline on the same build).: off also ends every party in custody (its members ride on as solos: no regroup wait, no
-        /// timeout, a member waiting to go home goes now), and while off no party is rebuilt at a load or rejoined. Slot 2 S0 switched off
-        /// after the load had rebuilt 8 parties; those kept regrouping (5 waits, 4 timeouts). Returns the new value.</summary>
+        /// timeout, a member waiting to go home goes now), and while off no party is rebuilt at a load or rejoined. Switching it off
+        /// after a load keeps the rebuilt parties from regrouping. Returns the new value.</summary>
         public bool DevParties(bool on)
         {
             int ended = 0, members = 0;

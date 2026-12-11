@@ -1,7 +1,7 @@
 // SkiCarrierSystem, the lift spread. Skiers explore the mountain, avoid long lines and still lap the lift they just rode.
 //   Memory     per skier (creature) and game day: the lifts ridden (a 64-bit mask by base station) and the last one, noted at each top
 //              handoff (NoteRide). Memory only: a load starts every skier fresh; nothing is saved.
-//   Top        OnTopHandoff multiplies the S2 route weights by the lift factor of the lift each run leads to (SkiLiftSpreadRules.LeadLift) and
+//   Top        OnTopHandoff multiplies the route weights by the lift factor of the lift each run leads to (SkiLiftSpreadRules.LeadLift) and
 //              the top-transfer weights by their target's (TopLiftFactors). PickTop's classes are unchanged: the ability fit and a route
 //              home first, so a beginner keeps to its grades.
 //   Run's end  DecideOwn asks TrySpread when the skier may lap (or its bottom lift refused it): the lap at the run's own base, another base
@@ -233,7 +233,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The choice at a run's end (see the file header). <paramref name="lapOk"/>: the lap at <paramref name="bottom"/> is
         /// possible (else only other bases compete). True when it decided another base or a run (Phase, Base, NextSpine set); false = the
-        /// caller's own path (the lap, or S1b's).</summary>
+        /// caller's own path (the lap, or the run graph's).</summary>
         private bool TrySpread(ref CarrierState c, Spine sp, int gi, float2 end, Entity bottom, bool lapOk, bool hasDeadline, uint deadline, uint now)
         {
             RunGraph g = m_Graph;

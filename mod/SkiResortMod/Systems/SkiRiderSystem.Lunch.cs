@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
         internal int DevLunchMode => m_DevLunch;
 
         /// <summary>The hash day (SkiDayRules.DayKey) and the minute of the day; rolls the once-a-day sets. False before the clock is
-        /// known. The line pass calls it too.</summary>
+        /// known. The line pass calls it too ("lunches today" rolls at the day change, not at the first decision).</summary>
         private bool LunchClock(out int day, out int minute)
         {
             day = minute = 0;
@@ -763,13 +763,13 @@ namespace SkiResortMod.Systems
                 m_LunchPassMaxEnds = m_PassEnds;   // what the slowest pass did (ends), so a slot can tell an end from the rest
             }
             if (dt * 1000L > System.Diagnostics.Stopwatch.Frequency)
-                m_LunchPassOver1++;   // the slot 7 bar: no lunch pass over 1 ms
+                m_LunchPassOver1++;   // the bar: no lunch pass over 1 ms
         }
 
         private void LunchPassCore(uint now)
         {
             // the day roll of "lunches today"; the lunch window's skiers (one CountDay a day)
-            // the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch):
+            // the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch);
             // the day skiers on runs and boot walks count too (they are in custody, on a ski carrier, in no table)
             if (LunchClock(out int day, out int minute) && m_LunchWindow.Tick(day, minute, ClaimedIntercepted))
                 m_LunchWindow.Open(LunchWindowTally.CustodyDaySkiers(CountDay(), CountOuting(), ClaimedOnCarriers(), 0), ClaimedIntercepted);
@@ -1093,7 +1093,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A lunch rider's release base: its lift's base (standing or remembered), else Null (PickSpot then takes the nearest base).
-        /// Never the lodge: a roadless lodge has no walk lanes (PIPELINE: a released rider away from the walk network despawns).</summary>
+        /// Never the lodge: a roadless lodge has no walk lanes (a released rider away from the walk network despawns).</summary>
         private Entity LunchReleaseBase(Rider r) =>
             r.LunchBase != Entity.Null && (Live(r.LunchBase) || m_StationPos.ContainsKey(r.LunchBase)) ? r.LunchBase : Entity.Null;
 

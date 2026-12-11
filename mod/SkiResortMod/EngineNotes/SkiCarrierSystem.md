@@ -26,7 +26,7 @@ SC-P). They cover lines across the width, S-turns, the lean, the time budget and
 
 ## Custody rules
 
-The custody rules (`docs/PIPELINE.md` "custody") hold here without exception.
+The custody rules (the custody section of the pipeline doc) hold here without exception.
 
 - The seat is the vanilla boarding of the rider system. A carrier is never deleted while a creature sits in it.
 - Every exit goes through the rider system (`EngagedInActivity` taken off). Check `Exists` and not `Deleted` before every touch.
@@ -43,9 +43,9 @@ The custody rules (`docs/PIPELINE.md` "custody") hold here without exception.
 
 - A ride passenger with `RidePassengerAnimation` Standing plays the clip whose prop ID is `ActivityLocationElement[0].m_PropID` of the
   parent prefab (`ObjectInterpolateSystem.GetPropID:4807`, `RelativeObjectSystem:307-370`, decompile 1.7.0f1).
-- At load the system writes the e-scooter prop ID (found by clip name, `ElectricScooter`) on the `SkiSkierCarrierA` prefab. The skiers stand
-  like an e-scooter rider. The riders of the holding anchor (Standing) take the same stance. Line riders (`WaitingAccess`) do not.
-- Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats` (pinned and blended by
+- At load the system writes the e-scooter prop ID (found by clip name, `ElectricScooter`) on the `SkiSkierCarrierA` prefab. The prop ID serves
+  only the riders of the holding anchor (Standing). Line riders (`WaitingAccess`) do not use it.
+- Every rider activity write goes through `SkiStance.ActivityFor(line.Board)`. Skiers get `Squats` (`SkiStance.cs`, pinned and blended by
   `SkiRiderComposeSystem`). Boarders get the relabeled glide clip (relabeled in `SetUpPrefab`, once per load).
 - The bridge op `skier pose` overrides the values until the next load (`SkiCarrierSystem.Stance.cs`).
 

@@ -1,5 +1,5 @@
-// The lift day (1.1 L2, docs/research/1.1/PLAN-1.1.md "L2 The lift day", L2-REPORT.md). The pure rules are SkiLiftDayRules.cs; this
-// partial applies them on top of the L1 custody core (SkiRiderSystem.cs: seat, hand, release, anchors).
+// The lift day. The pure rules are SkiLiftDayRules.cs; this
+// partial applies them on top of the custody core (SkiRiderSystem.cs: seat, hand, release, anchors).
 //   intercept  every InterceptEvery frames: each claimed skier (SkiDaySystem.CopyClaimedCitizens) whose creature walks (no vehicle, not
 //              hidden) within SkiLiftDayRules.InterceptRadiusM of its lodge (the creature's Target, = its Leisure target) is seated on the
 //              line anchor of the nearest base station in reach whose lift takes riders, hidden (Unspawned, the vanilla passenger
@@ -12,7 +12,7 @@
 //              spike: WaitingAccess has no clip). Budgeted: at most LinePassReleases releases and
 //              LinePassVisibility hide / show changes per pass; the rest carries over and the pass runs again the next frame.
 //   top        a day rider who reached the top (the ski-down IS the lap's way down): the lap bookkeeping first
-//              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff (S1a) puts it on a
+//              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff puts it on a
 //              ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else it runs down
 //              hidden on the line anchor; both count as a lap. Otherwise the way home, never a carrier (hidden for the run down and the
 //              walk to the lodge, then released at the lodge's walk lanes and its Leisure ends).
@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_DirtyLines = new HashSet<Entity>();
         private readonly Dictionary<Entity, int> m_CarrierCount = new Dictionary<Entity, int>();   // station (base and top) -> riders on carriers
         private readonly Dictionary<Entity, Entity> m_LodgeLift = new Dictionary<Entity, Entity>(); // per intercept pass: lodge -> base (Null = none)
-        private readonly List<Entity> m_OpenLiftScratch = new List<Entity>();   // NearestOpenLift scratch (named apart from L1's m_Bases at the wave-1 merge)
+        private readonly List<Entity> m_OpenLiftScratch = new List<Entity>();   // NearestOpenLift scratch (named apart from m_Bases)
         private readonly List<Rider> m_DayScratch = new List<Rider>();
         private readonly Dictionary<Entity, bool> m_ClosedMemo = new Dictionary<Entity, bool>();   // per line pass: base -> closed for riders
         private readonly Dictionary<Entity, uint> m_RideSeen = new Dictionary<Entity, uint>();   // base -> the last ride observed (frames)
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
-        // ================================================================ public API for L3 (contract: L2-REPORT.md)
+        // ================================================================ public API for the hub
 
         /// <summary>The player's Close lift is on for this station (SkiLiftService bit 0). False for a station without the component.</summary>
         public bool IsPlayerClosed(Entity station)
@@ -262,7 +262,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the
-        /// carriers) or Closed. 1.1: it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
+        /// carriers) or Closed. It reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
         /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state
         /// with no hub contract change).</summary>
         public LiftServiceState ServiceOf(Entity baseStation)
@@ -352,7 +352,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // Dev bisect (wave-1 silent exit, WAVE1-MERGE 5.8): parts of the day switched off by the bridge (rider dayparts mask).
+        // Dev bisect (a silent exit once): parts of the day switched off by the bridge (rider dayparts mask).
         internal const int DayOffHideShow = 1, DayOffIntercept = 2, DayOffLinePass = 4, DayOffRelease = 8, DayLogRelease = 16, DayAssertEveryFrame = 32;
         private int m_DevDayOff;
 
@@ -684,7 +684,7 @@ namespace SkiResortMod.Systems
             m_FrameLines.Clear();
         }
 
-        /// <summary>The latest day deadline in custody as a clock time ("none" without day riders): the closing check (T-L2) reads that
+        /// <summary>The latest day deadline in custody as a clock time ("none" without day riders): the closing check reads that
         /// every deadline is the area's closing (16:30, 21:00 with an open night run) or earlier, and that custody drains past it.</summary>
         private string LatestDeadlineText(uint now)
         {
@@ -764,7 +764,7 @@ namespace SkiResortMod.Systems
             SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), LodgeStands(r.Lodge));
 
         /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
-        /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as L1).</summary>
+        /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as the rider system).</summary>
         private bool DayAtTop(in RideLoop loop, Rider r, TopExit exit)
         {
             uint now = m_Simulation.frameIndex;
@@ -1313,7 +1313,7 @@ namespace SkiResortMod.Systems
             SkiWaitProbe.InterceptCarried = 1;
         }
 
-        /// <summary>The pass ended: the first outing line (as OutingScan writes it, with the frames the pass took).</summary>
+        /// <summary>The pass ended: the first outing line, written here with the frames the pass took.</summary>
         private void EndPass(uint now)
         {
             m_PassOpen = false;
@@ -1334,7 +1334,7 @@ namespace SkiResortMod.Systems
                 return SkiOutingRules.SoloSkip(true, nearest != Entity.Null, false, true, false);
             // the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
             Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
-            // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride ending
+            // On long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride ending
             // within deadline + grace; vanilla keeps the visit). a farther entry lift that fails it falls back to the nearest.
             uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
             if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
@@ -1368,7 +1368,7 @@ namespace SkiResortMod.Systems
             return OutingSkip.None;
         }
 
-        /// <summary>Adoption at load (L1's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline
+        /// <summary>Adoption at load (the rider system's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline
         /// is the Leisure's; else one whose outing meeting still heads to its lodge is an outing skier again (AdoptsOuting, a fresh stay);
         /// a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's first scan after
         /// the load takes these riders as its baseline, so nobody pays twice).</summary>

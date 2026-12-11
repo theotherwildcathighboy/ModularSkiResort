@@ -9,7 +9,7 @@
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
 //              a Leisure (SkiOutingRules.EndsLeisure). Its creature keeps its Target (the lodge) and walks in; the meeting then attends and
 //              ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended, and counts
-//              the overdue ones. an arrival by vanilla's rule while the creature stands outside (a hangaround spot) ends the watch
+//              the overdue ones. An arrival by vanilla's rule while the creature stands outside (a hangaround spot) ends the watch
 //              (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot (SkiOutingRules.OverdueFrames).
 //   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>ReleaseRider of an outing skier: counted by band and place, then watched until its meeting moves on. <paramref
-        /// name="at"/>: the release spot.</summary>
+        /// name="at"/>: the release spot (its distance to the lodge sets the overdue walk allowance, SkiOutingRules.OverdueFrames).</summary>
         private void NoteOutingRelease(Rider r, Entity spotHost, float3 at)
         {
             m_OutingReleased++;

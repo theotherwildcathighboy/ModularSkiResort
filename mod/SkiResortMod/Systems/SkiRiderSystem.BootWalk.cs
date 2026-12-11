@@ -3,7 +3,7 @@
 //   to the line  A day rider taken in at its lodge (Intercept, TakeParty) or back from lunch at a lodge (LunchToLine) goes on the line
 //                anchor hidden as before, with ReadyAt = the end of the old hidden walk. PlanBootWalk decides once: a route exists and
 //                ends within BootWalkRules.MaxLateShare of the hidden walk -> WalkAt = ReadyAt - the route's frames (the time "inside the
-//                lodge"). At WalkAt the line pass hands it to a walk carrier (BootWalkStart: L1's HandOff, one Set) and shows it; it
+//                lodge"). At WalkAt the line pass hands it to a walk carrier (BootWalkStart: the rider system's HandOff, one Set) and shows it; it
 //                walks out of the door to the corral and joins the line there (WalkIntoLine: TakeIntoLine, one Set). Any refusal (the
 //                caps, the camera, no route, the hook off) leaves the old hidden walk untouched: same ReadyAt, same line.
 //   home         A day rider that starts home from the corral where it stands visible (StartLeaving) walks the route back to its lodge

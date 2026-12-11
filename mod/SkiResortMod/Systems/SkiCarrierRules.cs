@@ -1,9 +1,8 @@
-// Pure rules of the ski carriers (1.1 S1a, docs/research/1.1/PLAN-1.1.md "S1a Carriers on an abstract spine"; spike
-// SPIKE-RESULTS.md rows 11-12, "Problem 3"; RUNS.md 3.2-3.4). SkiCarrierSystem applies them; tests/LiftBatch SkiCarrierTests (SC-1..SC-10)
-// pins them.
+// Pure rules of the ski carriers (skiers on an abstract spine). SkiCarrierSystem applies them; tests/LiftBatch SkiCarrierTests
+// (SC-1..SC-10) pins them.
 //   Ability tier  a stable hash of the citizen (Citizen.m_PseudoRandom + m_BirthDay, both saved by vanilla) into the approved mix
-//                 green 20 / blue 60 / black 15 / double black 5 (DESIGN-REFERENCES 1.5, est). Not saved: the S1a stand-in until S2's
-//                 SkiAbility row. S2 keeps the seed or replaces TierOf.
+//                 green 20 / blue 60 / black 15 / double black 5 (an estimate). Not saved: a stand-in until the SkiAbility row takes over.
+//                 The ability system keeps the seed or replaces TierOf.
 //   The line      every skier has its own line down the spine: a lane across the trail width plus its own S-turns,
 //                 both in units of the usable half width, so |lane| + amplitude <= 1 keeps the line inside the width at every point.
 //                 Ability sets them: beginners traverse the whole width in long, wide turns; experts stay near the fall line (the spine)
@@ -545,7 +544,7 @@ namespace SkiResortMod.Systems
         // ================================================================ snowboarders and the body frame
 
         public const byte BoardNone = 0, BoardRegular = 1, BoardGoofy = 2;
-        /// <summary>The share of riders on a snowboard (PLAN-1.1 W10: 25 %, est; S2 decides the real mix).</summary>
+        /// <summary>The share of riders on a snowboard (25 %, an estimate; the ability mix decides the real one).</summary>
         public const float BoarderShare = 0.25f;
         /// <summary>The goofy share among boarders (left foot back). ESTIMATE, unverified: roughly a third of riders are goofy.</summary>
         public const float GoofyShare = 0.35f;
@@ -586,7 +585,7 @@ namespace SkiResortMod.Systems
         /// <summary>The body's rotation about the boot midpoint (the carrier origin). Built in this order: heading + lean (the carrier pose,
         /// <paramref name="fwdH"/> plan heading, <paramref name="up"/> the leaned up), then a pitch about the body's side axis of
         /// slopeShare x slope + tilt (forward = the top moves ahead), then the boarder's yaw about the pitched up. With pitch 0 and yaw 0
-        /// it is S1a's LookRotation(fwdH, up) exactly.</summary>
+        /// it is the LookRotation(fwdH, up) exactly.</summary>
         public static quaternion BodyRotation(float3 fwdH, float3 up, float slopeDownRad, float slopeShare, float tiltRad, float yawRad)
         {
             quaternion r = quaternion.LookRotationSafe(fwdH, up);

@@ -1,9 +1,9 @@
-// SkiCarrierSystem, the ability side (1.1 S2, PLAN-1.1 "S2 Ability, lines, snowboarders, Ski School"). The pure rules are SkiAbilityRules.cs
+// SkiCarrierSystem, the ability side (ability, lines, snowboarders, ski school). The pure rules are SkiAbilityRules.cs
 // (tests/LiftBatch SA-1..SA-12).
-//   Skill     SkillOf: the citizen hash (SkiCarrierRules.SkierHash, as S1a) -> SkiAbilityRules.StartSkill with the age group
+//   Skill     SkillOf: the citizen hash (SkiCarrierRules.SkierHash) -> SkiAbilityRules.StartSkill with the age group
 //             (Citizen.GetAge(), saved by vanilla) and the origin, plus the lesson progress SkiAbility.m_Skill when the resident has one
 //             (row 22, written by SkiLiftTicketSystem). A creature without a citizen reads as an adult who moved here, with its entity hash
-//             (S1a's fallback).
+//             (the fallback).
 //   Practice: a resident whose day on the hill ends (Finish releases it) gains one practice day, at most once per
 //             citizen per game day (memory guard), applied after HandleEvents (ApplyPractice): SkiAbilityRules.AfterPractice, capped per
 //             season, slowing to 0 at the middle of black, x1.5 for children and teens. Written into SkiAbility (row 22, m_Skill and the

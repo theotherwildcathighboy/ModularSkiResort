@@ -18,7 +18,7 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
   open runs of one lift top, the staff pick, or one clock-out. The inputs are these. First, the patrol jobs P (`SignJobs` of the live,
   active patrol buildings of the area). Second, the lifts whose tops offer open trails (the sign of the lift in `SkiLiftChargeSystem`,
   `SkiRiderSystem.PatrolLiftOpen`, `SkiCarrierSystem.CopyOpenRunsAt`). Third, the staff on duty (`PatrolSweepRules.OnDuty`) and their ranks.
-  Each patroller gets the vanilla clock-out (`TravelPurpose` Working removed: the shift-end write of `WorkerSystem.cs:245-248`) and one
+  Each patroller gets the vanilla clock-out (`TravelPurpose` Working removed: the shift-end write of `WorkerSystem.cs:245-248`, decompile 1.7.0f1) and one
   `TripNeeded` (Leisure, priority 128). The target is the road lodge or the Welcome Sign nearest the base of the lift, never the carrier
   itself. The bridge op `patrol read` counts the `Worker` rows kept (job, home and pay stay).
 - **take**: a patroller creature walking within `InterceptRadiusM` of that target goes into the line of its lift (`TakePatroller`). It stays
@@ -42,7 +42,7 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
   removed at home.
 - **allowance**: the trip allowance of a called-in pick is the allowance of the city. `PatrolSweepRules.TripMemory` holds it: the
   door-to-arrival time of the ski-day guests from the trip day of `SkiDaySystem` (sampled every pass), and the called-in trips of the
-  patrol. It is memory only and forgotten at a load). One area call serves the worst case. An on-duty pick leaves for its line at the
+  patrol. It is memory only and forgotten at a load. One area call serves the worst case. An on-duty pick leaves for its line at the
   on-duty call of its lift, or `ShiftEndMarginHours` before its own shift ends (`WorkerSystem.GetTimeToWork`, the vanilla end). The earlier
   time wins. It never goes home first.
 - **replacement**: a pick is replaced once in four cases. A called-in pick is dropped at home. Or it is still at home `StuckHomeHours` after
@@ -74,6 +74,6 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
 ## Log discipline
 
 "Patrol" lines are these. One `[armed]` comes per load. One `[call]` comes per area and day (or the reason there is none). One `[patroller]`
-comes per patroller and day. One `[sweep]` summary comes per area and day. An EXCEPTION line stops the system for the load. The `[call]`
+comes per patroller and day (called at, home distance, car asked, left, modes, at the target, walk, `ReadyAt`, `BoardEnd`, `LastBoard`, the end). One `[sweep]` summary comes per area and day. An EXCEPTION line stops the system for the load. The `[call]`
 line waits for the last send of the day. The `[replace]`, `[late roster]` and `[patroller]` lines of that day, written before it, are held
 and follow it (`AreaLog`). Held lines are never lost: the summary or the reset writes them with a note.

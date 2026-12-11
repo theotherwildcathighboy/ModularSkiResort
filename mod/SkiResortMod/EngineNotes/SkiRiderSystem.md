@@ -4,7 +4,7 @@ Real citizens ride our chairs, gondola cabins and tram cabins as ride passengers
 line on a line anchor at the base station and stay safe in every state and event. The pure rules (removal policy, power debounce, hold
 window, slot and seat geometry) are in `SkiCustodyRules.cs`. This system applies them.
 
-## Custody, the vanilla way (`docs/PIPELINE.md` "custody")
+## Custody, the vanilla way
 
 - **seat**: the write of `AmusementRideOnboardingSystem` (`:390-427`, 1.7.0f1). `CurrentVehicle` Ready, `Relative` (bone 0,-1,-1) and
   `RidePassengerAnimation` are set. `Moving`, `TransformFrame`, `HumanNavigation` and `HumanCurrentLane` are off. `EngagedInActivity` is on

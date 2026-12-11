@@ -150,7 +150,7 @@ namespace SkiResortMod.Systems
         public static OutingSkip DoorSkip(bool optionOn, bool takenToday, bool priceTurned) =>
             !optionOn ? OutingSkip.Off : takenToday ? OutingSkip.Again : FirstSkip(true, priceTurned);
 
-        /// <summary>(revenue: what the guest counter's
+        /// <summary>The guest counter's
         /// meeting scan does with a tourist party's meeting at one of our lodges. PartyNone: nothing. PartyCount: one arrival, for the
         /// members not counted there today (the ticket and the guest count: SkiMoneyRules.OutingPeople). PartyMarkOnly: the members join
         /// the day set with no arrival.
@@ -399,7 +399,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>One hour band of the outing tourists' targets for the `Riders [outings] targets HH` line. Vanilla ranks every building
     /// with an AttractivenessProvider by the path cost plus -100 x value x random (CitizenPathfindSetup.cs:912, SetupAttractionJob over the
-    /// query of:1466, 1.7.0f1), so the line names the two inputs this mod can see: our lodges' values as read back after our write
+    /// query of line 1466, 1.7.0f1), so the line names the two inputs this mod can see: our lodges' values as read back after our write
     /// (SkiResortAttractivenessSystem.WriteProviders), and the band's top targets with their value, their tourists and the tourists' mean
     /// straight distance to them. Keys are an entity's (index, version) packed into a long (KeyOf), so this file stays free of
     /// Unity.Entities. Memory only, managed (not Burst).</summary>

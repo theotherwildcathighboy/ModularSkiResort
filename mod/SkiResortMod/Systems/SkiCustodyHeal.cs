@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         /// <summary>Simulation frames between the load pass and the second pass.</summary>
         internal const uint SecondPassFrames = 64;
 
-        /// <summary>Simulation frames between the periodic passes after the second one (1.1 L1: "at load and every 4096 frames").</summary>
+        /// <summary>Simulation frames between the periodic passes after the second one ("at load and every 4096 frames").</summary>
         internal const uint PeriodicFrames = 4096;
 
         /// <summary>Updates the release step waits for the CPU terrain heights after a load before it releases without the terrain drop.</summary>

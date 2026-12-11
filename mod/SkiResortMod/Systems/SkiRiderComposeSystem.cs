@@ -1,13 +1,13 @@
-// SkiRiderComposeSystem (1.1 L1): the drawn pose of our riders, re-composed after vanilla's RelativeObjectSystem.
+// SkiRiderComposeSystem: the drawn pose of our riders, re-composed after vanilla's RelativeObjectSystem.
 //
-// Why: L1 step 2 measured riders drawn one frame behind their chairs at sim speed 8 in some frames (0.6 m, one frame of chair travel)
+// Why: riders were drawn one frame behind their chairs at sim speed 8 in some frames (0.6 m, one frame of chair travel)
 // and exactly 0 at speed 1. RelativeObjectSystem (Rendering, SystemOrder.cs:701, decompile 1.7.0f1) composes a seated rider's
 // InterpolatedTransform from its vehicle's InterpolatedTransform x Relative (RelativeObjectSystem.cs:145-170) while the rider is
 // NearCamera. This system runs right after it and writes the same composition from the chair's final drawn pose of this frame, so a rider
 // never draws behind its seat. Riders not drawn (CullingInfo.m_CullingIndex == 0) are skipped: nobody sees their stale pose, and the
 // game's own culling copies the chair's bounds to the rider every frame (PreCullingSystem.RelativeCullingJob).
 //
-// Cost: one job over the riders of SkiRiderSystem and the skiers of SkiCarrierSystem (1.1 S1a) (a list copied each frame, ~500-1,500
+// Cost: one job over the riders of SkiRiderSystem and the skiers of SkiCarrierSystem (a list copied each frame, ~500-1,500
 // entries), work only on drawn riders. No sync point:
 // the job chains on Dependency. Diagnostics: the largest correction of the last measured frame (DevRead "composeMax"), so a field test
 // can tell a real draw-time lag (> 0) from a measuring artifact (0).
@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
     public partial class SkiRiderComposeSystem : GameSystemBase
     {
         private SkiRiderSystem m_RiderSystem;
-        private SkiCarrierSystem m_CarrierSystem;   // 1.1 S1a: the skiers on ski carriers, same pass
+        private SkiCarrierSystem m_CarrierSystem;   // the skiers on ski carriers, same pass
         private NativeList<Entity> m_Bodies;
         private NativeList<Entity> m_Vehicles;
         private NativeArray<float> m_Diag;      // [0] largest correction (m) of the last job, [1] riders corrected, [2] riders drawn

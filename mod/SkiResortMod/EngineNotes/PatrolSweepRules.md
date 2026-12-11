@@ -45,8 +45,9 @@
   than `MaxCallLeadHours` and never later than `CallLeadHours` before the closing (16:30, or 21:00 with an open night run).
 - The call also comes `NeedHourOf` before each planned lift's `LastBoard`. `NeedHourOf` adds `ReadySlackHours`, the move from the target to
   the loading point and the trip allowance. It is never earlier than `MaxWalkCallLeadHours` before the closing (`CallHourFor`).
-- The night call at 21:00 must fall after every day shift ends (15:00 to 17:00). The Welcome Sign carries day shifts only. A day close at
-  16:30 calls while most of the day shift is on duty (`PS-DAY`).
+- A night close at 21:00 calls at about 19:10. That is after the day shifts end (15:00 to 17:00), so the called-in staff come from home. The
+  Welcome Sign carries day shifts only. A day close at 16:30 calls while most of the day shift is on duty (`PS-DAY`). The roster hour of each
+  caller follows the `RosterCallHour` and `RosterHour` rules below.
 
 ## Reaching the lift
 
@@ -55,7 +56,7 @@
   (304 m per game hour) outlasts the call window.
 - Called-in staff are ranked by the distance from home to the carrier (`HomeRank`, nearest first). They get vanilla's own car reservation
   before the trip, as `WorkerSystem` does for the commute. A citizen at home without it holds no car and travels on foot, by taxi or by
-  transit only (`TripNeededSystem.cs:1123-1183`).
+  transit only (`TripNeededSystem.cs:1123-1183`). All `File.cs:line` citations in this note are from decompile 1.7.0f1.
 - Walk speed in game time: the vanilla walk is 6 km/h (`HumanPrefab.cs:14,43`). A move is 1/60 s per frame (`HumanMoveSystem.cs:343` with a
   time step of 4/15 s per 16-frame update, `:767`). A game hour is 10,923 frames (`TimeSystem.cs:18`). So 304 m take one game hour, and 1.5
   km take about 5 game hours.

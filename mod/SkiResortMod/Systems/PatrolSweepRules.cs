@@ -36,8 +36,8 @@ namespace SkiResortMod.Systems
         public const double MaxCallLeadHours = 4.0;
 
         /// <summary>The earliest call when a planned lift's walk from its target to its loading point needs it (h before the closing):
-        /// 13:00 for a 21:00 closing, 08:30 for 16:30. At the patrol pace this cap reaches a line about 7 km from its target on Lift 4
-        /// (LiftBatch PS-NIGHT reach prints the reach per lift); it guards a bad layout, Corwen's lines never need it.</summary>
+        /// 13:00 for a 21:00 closing, 08:30 for 16:30. At the patrol pace this cap reaches a line about 7 km from its target on a long lift
+        /// (LiftBatch PS-NIGHT reach prints the reach per lift); it guards a bad layout.</summary>
         public const double MaxWalkCallLeadHours = 8.0;
 
         /// <summary>A called patroller should stand in line this long before its LastBoard (h): a held lift or a slow trip still
@@ -720,7 +720,7 @@ namespace SkiResortMod.Systems
         /// <summary>The farthest a caller's car may stand from its home (m, straight) to plan the caller with a car. A trip from home with
         /// a kept car starts at that car's parked lane (TripNeededSystem.cs:1169-1188 1.7.0f1: m_ParkingTarget is the ParkedCar's lane, and
         /// only a ParkedCar adds the car's methods), so a car parked away from home is a walk to the car first.
-        /// A caller whose car stands 1.4 km or more away walks and comes late. The [patroller] line names where the car stood at the send.
+        /// A car parked farther away does not count for the plan (CarCounts). The [patroller] line names where the car stood at the send.
         /// 150 m: a car on the home's lot or its street.</summary>
         public const float CarNearHomeM = 150f;
 

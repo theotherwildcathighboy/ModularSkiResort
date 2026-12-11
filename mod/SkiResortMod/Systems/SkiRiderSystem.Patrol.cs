@@ -1,5 +1,5 @@
 // The ski patrol sweep's side of the custody core. Its own file so the sweep adds to
-// L1's class without editing the day code. SkiPatrolSweepSystem calls in here, main thread:
+// the rider system's class without editing the day code. SkiPatrolSweepSystem calls in here, main thread:
 //   TakePatroller    a patroller's creature that walks within SkiLiftDayRules.InterceptRadiusM of its trip target is seated on the line
 //                    anchor of its lift, hidden, like a day skier at the arrival intercept, but NOT as a day rider (Day false): the day's
 //                    MayBoard / InLine / lunch rules never touch it. It stands hidden until ReadyAt (PatrolSweepRules.BoardAt: the sweep

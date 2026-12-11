@@ -15,7 +15,7 @@ namespace SkiResortMod.Systems
 {
     /// <summary>What limits a ski area's ski-day capacity. Literal values: gate rule R17 pairs it with
     /// SKI_DAY_LIMIT (bindings.ts).</summary>
-    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3, Lifts = 4 }   // Parking: 1.0.5, Lifts: 1.1 L2 (append only)
+    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3, Lifts = 4 }   // Parking: 1.0.5, Lifts: 1.1 (append only)
 
     /// <summary>The ski-day rules. Pure, static, Burst-callable.</summary>
     public static class SkiDayRules
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The carless rule of the target pick: a guest with no car whose nearest road lodge is beyond walking distance (WalkMaxM)
         /// goes to the area's nearest bus depot instead, when that depot is within reach, even if the depot is farther than the lodge.
-        /// Measured (Ash Flat winter capture, Dec): carless ski days to a lodge 3-5 km away arrived 4 of 43, depot ski days 77 of 81. Everyone
+        /// Measured on a winter capture: carless ski days to a lodge 3-5 km away arrived 4 of 43, depot ski days 77 of 81. Everyone
         /// else keeps the nearest target (lodge or depot). No depot (NaN or negative distance) gives false.</summary>
         public static bool PreferDepot(bool withCar, double nearestLodgeM, double nearestDepotM, int reachKm)
             => !withCar && nearestLodgeM > WalkMaxM && nearestDepotM >= 0.0 && WithinReach(nearestDepotM, reachKm);
@@ -1053,7 +1053,7 @@ namespace SkiResortMod.Systems
         public static int CarRoom(int spaces, int parked, int inboundCars) => CarRoom(spaces, parked, inboundCars, 1.0);
 
         /// <summary>A pool's room for more Car-class GUESTS (1.0.5 parking gate). Only the guests who drive park: about half of the Car class
-        /// takes transit (the game's pathfinder picks the mode; Corwen 2026-12-02: 48 by car, 56 by transit of 105). So, with s =
+        /// takes transit (the game's pathfinder picks the mode). So, with s =
         /// DriveShareClamp(<paramref name="driveShare"/>):
         /// free spaces = floor(spaces x ParkingUsableShare) - parked now - s x our Car-class guests on the way; room = floor(free / s), never
         /// below 0. Guests already there are not counted: the census's parked count holds the cars of those who drove (and the town's), and
@@ -1071,7 +1071,7 @@ namespace SkiResortMod.Systems
             return (int)math.min(math.floor(free / s + 1e-9), 1000000.0);
         }
 
-        /// <summary>The drive share's prior, its weight (pseudo-samples) and its clamp. Prior 0.5: the Corwen soaks saw 40-46 % of Car-class
+        /// <summary>The drive share's prior, its weight (pseudo-samples) and its clamp. Prior 0.5: soak runs saw 40-46 % of Car-class
         /// arrivals drive. Floor 0.3: a few transit samples never open the lot more than about threefold. Ceiling 1: every guest drives.</summary>
         public const double DriveSharePrior = 0.5, DriveSharePriorWeight = 4.0, DriveShareMin = 0.3, DriveShareMax = 1.0;
 
@@ -1109,9 +1109,9 @@ namespace SkiResortMod.Systems
             return parkingPeople;
         }
 
-        // ------------------------------------------------------------ 1.1 L2: the lift term of the capacity
+        // ------------------------------------------------------------ the lift term of the capacity
 
-        /// <summary>The lift term (PLAN-1.1 L2, SKI-CAPACITY-REAL-WORLD s1.2 and s5): skiers a day = people per hour x lift hours x
+        /// <summary>The lift term (the capacity model): skiers a day = people per hour x lift hours x
         /// LiftOperatingShare / MeanLapsPerSkier. Laps by ability (beginner 5-10, intermediate 10-15, advanced 15-20, expert 10-20; mix
         /// 20 / 60 / 15 / 5 at the band middles) average 12.375 (estimate). Lift hours: LiftsOpenHour to CloseHour.</summary>
         public const double LiftOperatingShare = 0.85, MeanLapsPerSkier = 12.375;

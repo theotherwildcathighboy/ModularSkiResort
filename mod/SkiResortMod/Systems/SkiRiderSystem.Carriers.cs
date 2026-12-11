@@ -1,11 +1,10 @@
-// The ski carriers' side of the custody core (1.1 S1a): the two ways a skier comes back from SkiCarrierSystem into L1's hands, and the
-// read-only lift views S1a needs. Its own file so S1a adds to L1's class without editing SkiRiderSystem.cs (PLAN-1.1 S1a: "the handoffs
-// use L1's interface"). Both handbacks take a rider that sits on a ski carrier (CurrentVehicle = that carrier) and is in no table:
+// The ski carriers' side of the custody core : the two ways a skier comes back from SkiCarrierSystem into the rider system's hands, and the
+// read-only lift views the carriers need. Its own file, so the carriers add to the rider system without editing SkiRiderSystem.cs. Both handbacks take a rider that sits on a ski carrier (CurrentVehicle = that carrier) and is in no table:
 //   TakeIntoLine        the rider joins the line anchor of a base station (one Set, WaitingAccess), then boards like any line rider.
 //   ReleaseFromCarrier  the vanilla release at the release spot (the station's walk lanes, else the nearest walk lane, else the composed
-//                       pose on the terrain), EngagedInActivity removed. Works while L1 is switched off for the load (m_Disabled): a
+//                       pose on the terrain), EngagedInActivity removed. Works while the rider system is switched off for the load (m_Disabled): a
 //                       release must never depend on the rest of custody running.
-// Since the wave-1 merge a rider handed to a ski carrier at the top is noted in m_OnCarrier (the lift it came off, and for a day rider its
+// A rider handed to a ski carrier at the top is noted in m_OnCarrier (the lift it came off, and for a day rider its
 // lodge and deadline): the hub's "Skiing" count per lift, and TakeIntoLine gives the day back. Memory only: after a load a skier on a run
 // is adopted by AdoptDay (its Leisure aims at its lodge) when it comes back into a line.
 
@@ -95,7 +94,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_DayScratchBodies = new List<Entity>();
 
         /// <summary>The bottom decision's day side (SkiLiftDayRules.CarrierLapAtBottom): a day rider takes the line of a known lift while its
-        /// lodge stands (L2 reroutes it from a closed lift); another skier only when the lift takes riders. A skier with no note (adopted
+        /// lodge stands (the lift day reroutes it from a closed lift); another skier only when the lift takes riders. A skier with no note (adopted
         /// after a load) is not a known day rider. Main thread.</summary>
         internal bool LapAtBottom(Entity creature, Entity bottom)
         {
@@ -133,15 +132,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Releases a skier from its ski carrier the vanilla way (ReleaseRider: the release spot, EngagedInActivity off).
-        /// <paramref name="host"/> is the base station whose walk lanes come first (W14: also where a deleted one stood; Null: the nearest
+        /// <paramref name="host"/> is the base station whose walk lanes come first (also where a deleted one stood; Null: the nearest
         /// walk lane). False when the rider is not on that carrier (gone or moved: nothing to release). Main thread.</summary>
         public bool ReleaseFromCarrier(Entity creature, Entity carrier, Entity host)
         {
             if (!m_InGame || !OnCarrier(creature, carrier))
                 return false;
             // A day skier that ends its day at the run's end (SkiCarrierRules.AtBottom: no lap before the deadline, or no line) goes home
-            // from the bottom: it counts as leaving and as released at the end of its day like a rider released at its lodge (wave-1 5.5.3:
-            // `leaving` missed them), and past its deadline its visit ends (LeaveNow's rule).
+            // from the bottom: it counts as leaving and as released at the end of its day like a rider released at its lodge
+            // (`leaving` alone missed them), and past its deadline its visit ends (LeaveNow's rule).
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
             m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, host, CustodyState.SkiCarrier);

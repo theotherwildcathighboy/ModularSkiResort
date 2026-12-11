@@ -219,7 +219,7 @@ namespace SkiResortMod.Systems
         // NearJob's per-lodge result (aligned with m_Lodges) and its totals ([0] walkers scanned, [1] line stop points scanned).
         private NativeList<NearOut> m_NearOut;
         private NativeArray<int> m_NearTotals;
-        // 1.1 L2: day skiers in lift custody (citizen -> lodge), filled from SkiRiderSystem before the resolve job: they count as at their
+        // day skiers in lift custody (citizen -> lodge), filled from SkiRiderSystem before the resolve job: they count as at their
         // lodge. And the rider system's Close lift revision (a change re-reads the lift term).
         private NativeParallelHashMap<Entity, Entity> m_Custody;
         private SkiRiderSystem m_RiderSys;
@@ -3709,7 +3709,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Schedule's body. <paramref name="all"/> comes in as Dependency and holds the newest job's handle
         /// the moment that job exists (each job depends on the one before it).</summary>
-        /// <summary>1.1 L2, the lift term of the room on the hill (SkiDayRules.CapacityWithLifts): Σ LiftSkiersPerDay over the area's
+        /// <summary>The lift term of the room on the hill (SkiDayRules.CapacityWithLifts): Σ LiftSkiersPerDay over the area's
         /// Complete census rows whose base station is a site member (m_SiteStations from <paramref name="stationStart"/>), a lift the player
         /// closed counting 0. -1 = ungated (no Complete lift: a lift-less area keeps the 1.0 room). Power is not read here (a transient cut
         /// would make the room flicker; ReadLiftPower also feeds a hysteresis that only the hold poll may step).</summary>

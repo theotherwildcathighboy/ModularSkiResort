@@ -5,7 +5,7 @@
 //           than the slowest skier, so it stays behind every skier on that trail. With every open trail at the top already swept or taken
 //           it skis down a plain descent, nothing marked: the open run whose end leads to a lift whose top still has a trail left for
 //           nobody (SkiPatrolSweepSystem.PlainDescent; the lap at the bottom takes it up there), else the first open one; with no open run
-//           it returns false (L1 releases it at the top, as a skier). Not counted in the day ledger (it is staff, not a guest).
+//           it returns false (the rider system releases it at the top, as a skier). Not counted in the day ledger (it is staff, not a guest).
 //   bottom  near the trail's end (DecideOwn) the sweep marks the trail swept (NoteTrailEnd) and asks for another lap: only when the lift at
 //           the bottom takes riders, its top still has an unswept open trail and the lap (the ride up and the descent) ends by the lap cap
 //           (PatrolSweepRules.AnotherLap). Else the skier rules send it home: it has no Leisure, so no chain from a base and the
@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>OnTopHandoff's patrol branch. False: not a patroller (the skier rules go on). True: <paramref name="taken"/> says
-        /// whether a carrier took it (false: L1 releases it at the top).</summary>
+        /// whether a carrier took it (false: the rider system releases it at the top).</summary>
         private bool TryPatrolHandoff(Entity creature, Entity topStation, List<Candidate> list, out bool taken)
         {
             taken = false;

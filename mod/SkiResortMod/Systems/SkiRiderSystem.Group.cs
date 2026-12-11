@@ -1,17 +1,17 @@
-// SkiRiderSystem.Group - no walking group in custody (wave 1, WAVE1-MERGE section 5.8; PIPELINE "custody never takes a group member").
+// SkiRiderSystem.Group - no walking group in custody (custody never takes a group member).
 //
 // Vanilla walks a household as a group: the leader carries a GroupCreature buffer, each follower a GroupMember { m_Leader }, and
 // ResidentAISystem keeps a follower with its leader (decompile 1.7.0f1): on foot, with the leader in a vehicle, the follower boards the
 // LEADER'S vehicle (TickGroupMemberWalking :1386-1401; TryEnterVehicle then runs `m_Passengers[vehicle].Add` with no HasBuffer check,
 // :3984, and our custody vehicles have no Passenger buffer); in a vehicle, with the leader out of one, it exits (TickGroupMemberInVehicle
 // :1122-1129, vanilla's ExitVehicle puts it into its leader's lane's LaneObject buffer). Either one under a custody rider leaves a stale
-// entry once custody moves it, and a release build (Burst, no safety checks) dies with no exception, dump or event: the wave-1 silent
-// exits, every one with day riders in custody. L2's intercept took real arrivals, families included; S1a's ski carriers then split a
-// group across custody (a follower released at a run's end while its leader still rode a chair: the repro, WAVE1-MERGE 5.8). L1's seat
-// op never seats a group (TestBridgeSystem.Seat.cs filters GroupMember and leaders): the L1 windows never exited.
+// entry once custody moves it, and a release build (Burst, no safety checks) dies with no exception, dump or event: a silent
+// exit with day riders in custody. The intercept takes real arrivals, families included, and the ski carriers can split a
+// group across custody (a follower released at a run's end while its leader still rode a chair). The seat op of the bridge never
+// seats a group (TestBridgeSystem.Seat.cs filters GroupMember and leaders).
 //
 // The rule: a creature in a group (GroupMember, or a non-empty GroupCreature buffer) is never taken into custody (CanSeat), and one
-// already in custody (a save of the wave-1 builds) is released back to its group, from the rider table every frame and from every custody
+// already in custody (from an older build's save) is released back to its group, from the rider table every frame and from every custody
 // vehicle (the ski carriers' skiers are in no table) in the frame of the load and every SeatedScanEvery frames. The same scan asserts the
 // custody invariant (no Disembarking, Relative kept: `Riders [assert]`). Dev seam DevGroupGuard(false) turns the release off and logs the
 // trigger instead (the A/B of section 5.8).
@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every creature on a custody vehicle (SkiCustodyVehicle): (1) the invariant asserted - custody owns it, so vanilla
         /// never exits it (no ResidentFlags.Disembarking) and it keeps its Relative; a breach is logged once per creature with its group
-        /// role (the wave-1 silent exits: vanilla's exit put the follower into its leader's LaneObject buffer, then our release moved it
+        /// role (the silent exits: vanilla's exit put the follower into its leader's LaneObject buffer, then our release moved it
         /// away and left a stale entry); (2) guard on, a skier on a ski carrier that walks in a group is released through the carriers'
         /// handback. Returns the skiers released.</summary>
         private int ScanCustodySeats()
@@ -110,7 +110,7 @@ namespace SkiResortMod.Systems
                     Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
                     if (m_GroupGuard && (res.m_Flags & ResidentFlags.Disembarking) != 0 && em.HasComponent<Relative>(c))
                     {
-                        // a rider seated before the seat cleared the flag (a save of the wave-1 builds): healed before vanilla exits it
+                        // a rider seated before the seat cleared the flag (a save of an older build): healed before vanilla exits it
                         res.m_Flags &= ~SkiCustodyRelease.SeatClearFlags;
                         em.SetComponentData(c, res);
                         m_DisembarkHealed++;

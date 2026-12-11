@@ -64,7 +64,7 @@ One rule per entry, `LunchBufferRule.Classify` (pure, `ResortBatch` LB-1..LB-8):
 Then come the adds (on only). Each lunch skier of the lodge that is not listed is added once per stay, with the `ParkVisitorCounter` bump of
 vanilla. The add-backs (`LunchBufferRule.AddsBack`) run when on, and once in the first off pass after an on pass. A claimed skier inside
 that its rule keeps is listed again while the lodge has a free seat (no bump). Off all along, nothing is added. A mod-made entry is removed
-by the mod, because vanilla removes only entries of the `CurrentBuilding` of the citizen (`docs/PIPELINE.md`).
+by the mod, because vanilla removes only entries of the `CurrentBuilding` of the citizen.
 
 The sweep lodges stay in the job. These are a lodge that left the hand-over with a lunch entry still listed. They are also every lodge with
 a lunch seat (adopted from a save too). The job runs for them even before a hand-over, or without one. So the lunch entries of a save go at
