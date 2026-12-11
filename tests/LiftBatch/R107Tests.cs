@@ -6,9 +6,11 @@
 // - PS107-EVEN   the evening case: nobody free on duty at the first try, an evening worker and two car owners at the slots' call
 //                17:37: the same three fills under both rules. A caller from home sent after the evening worker came in: the old
 //                rules swap, the current rules fill a slot
+// - PS107-KEEP   a slot filled before its own call whose staff member is gone at the send: the slot keeps its call and the full search
+//                then (a car owner home by 17:00 takes it), not a search at once that leaves it done hours early
 // - PS107-NONE   nobody on duty all day: the slots keep their call and the full search, the same result as the old rules; the
 //                [replace] text does not say that on-duty staff could make it
-// - PS107-RULES  OpenSlotTryHour, OpenSlotDutyTry, LateRosterOf, OpenSlotFor, PlanLineText, NoStandInText
+// - PS107-RULES  OpenSlotTryHour, OpenSlotFirstTryOnDuty, LateRosterOf, OpenSlotFor, PlanLineText, NoStandInText
 // - PS107-SRC    the wiring in SkiPatrolSweepSystem
 // Where-tags `patrol/PS107-*`.
 
@@ -37,6 +39,7 @@ namespace LiftBatch
             Rules(check);
             NightB(check);
             Evening(check);
+            KeepCall(check);
             NoneOnDuty(check);
             Sources(check);
         }
@@ -66,10 +69,10 @@ namespace LiftBatch
 
         private sealed class Slot
         {
-            public string Lift, Who, How, Text = "", InsteadOf;
+            public string Lift, Who, How, Text = "", InsteadOf, Lost;
             public double LastBoardH, Due, OpenCall, At = double.NaN;
             public float MoveM;
-            public bool Open, DutyTry, Done;
+            public bool Open, DutyTry, Done, Pending;   // Pending: filled, its send on the next pass
         }
 
         private sealed class Night
@@ -77,6 +80,7 @@ namespace LiftBatch
             public readonly List<Slot> Sends = new List<Slot>();
             public readonly List<Worker> Staff = new List<Worker>();
             public double Allowance;
+            public bool KeepCall = true;   // a filled slot whose staff member is gone before its call keeps the call (false: a search at once)
             public int Swaps, LateFills;
         }
 
@@ -85,19 +89,20 @@ namespace LiftBatch
 
         /// <summary>A night: <paramref name="open"/> open slots of the far lift, an optional caller from home sent at <paramref
         /// name="callerAt"/>, the staff. <paramref name="current"/>: the open slots get their first try (OpenSlotTryHour).</summary>
-        private static Night Make(bool current, double allowance, int open, double callerAt, List<Worker> staff)
+        private static Night Make(bool current, double allowance, int open, double callerAt, List<Worker> staff, double rosterHour = Roster)
         {
             var n = new Night { Allowance = allowance };
             n.Staff.AddRange(staff);
             if (!double.IsNaN(callerAt))
                 n.Sends.Add(new Slot { Lift = "864840", Who = "775958:1", LastBoardH = CallerLastBoard, MoveM = CallerMoveM, Due = callerAt });
             double due = SlotCall(allowance);
-            double tryAt = current ? R.OpenSlotTryHour(Math.Max(Roster, PickRoster), due) : due;
+            double tryAt = R.OpenSlotTryHour(Math.Max(rosterHour, PickRoster), due);
+            bool dutyTry = current && R.OpenSlotFirstTryOnDuty(tryAt, due, rosterHour);
             for (int i = 0; i < open; i++)
                 n.Sends.Add(new Slot
                 {
-                    Lift = "116403", LastBoardH = OpenLastBoard, MoveM = OpenMoveM, Open = true, Due = tryAt, OpenCall = due,
-                    DutyTry = current && R.OpenSlotDutyTry(tryAt, due),
+                    Lift = "116403", LastBoardH = OpenLastBoard, MoveM = OpenMoveM, Open = true, Due = dutyTry ? tryAt : due, OpenCall = due,
+                    DutyTry = dutyTry,
                 });
             return n;
         }
@@ -117,6 +122,23 @@ namespace LiftBatch
         /// lowest CallerRank at home that can still reach the line).</summary>
         private static void SendOne(Night n, Slot s, double h, bool current)
         {
+            if (s.Open && s.Pending)
+            {
+                // the send of a filled slot: its staff member read again
+                Worker w = n.Staff.Find(x => x.Id == s.Who);
+                s.Pending = false;
+                if (w.OnDuty(h) || w.AtHome(h))
+                {
+                    s.Done = true;
+                    return;
+                }
+                s.Lost = s.Who;
+                s.Who = s.How = null;
+                s.At = double.NaN;
+                s.DutyTry = false;
+                s.Due = n.KeepCall && h < s.OpenCall - 1e-9 ? s.OpenCall : h;
+                return;
+            }
             if (s.Who == null && s.Open)
             {
                 bool dutyOk = Reaches(h, R.TripAllowanceHours, s);
@@ -222,7 +244,8 @@ namespace LiftBatch
             s.Who = w.Id;
             s.How = how;
             s.At = h;
-            s.Done = true;
+            s.Pending = true;   // sent on the next pass, read again then
+            s.Due = h + 1.0 / 60;
             w.Taken = true;
         }
 
@@ -358,6 +381,44 @@ namespace LiftBatch
                   "a caller from home sent after the evening worker came in: the old swap leaves a slot open, the fill leaves none");
         }
 
+        // ---------------------------------------------------------------- PS107-KEEP
+        private static void KeepCall(Func<bool, string, string, bool> check)
+        {
+            const string W = "patrol/PS107-KEEP";
+            const double Allow = 3.07;
+            double due = SlotCall(Allow);
+            // far walkers (2.0-2.9 km: nobody on foot reaches the line from 13:42), a staff member gone before the send, a car owner
+            List<Worker> Staff(float nearestM)
+            {
+                var staff = new List<Worker>();
+                for (int i = 0; i < 10; i++)
+                    staff.Add(new Worker { Id = $"home{i + 1}", HomeM = nearestM + 100f * i, HomeFrom = 0.0 });
+                staff.Add(new Worker { Id = "brief", OnFrom = H(13, 41), OnUntil = H(13, 42) });   // gone before the slot's send
+                staff.Add(new Worker { Id = "car900", HomeM = 900f, HomeFrom = 17.0, Car = true });   // home with its car by 17:00
+                return staff;
+            }
+            Night keep = Make(true, Allow, 1, H(13, 41), Staff(2000f));
+            Replay(keep, true);
+            Night atOnce = Make(true, Allow, 1, H(13, 41), Staff(2000f));
+            atOnce.KeepCall = false;
+            Replay(atOnce, true);
+            Report.Add("PS107-KEEP the slot keeps its call:   " + Text(keep));
+            Report.Add("PS107-KEEP a search at once instead: " + Text(atOnce));
+            check(keep.LateFills == 1 && keep.Sends[1].Lost == "brief" && keep.Sends[1].Who == "car900" &&
+                  Math.Abs(keep.Sends[1].At - due) < 1.5 / 60 && keep.Sends[0].Who == "775958:1", W,
+                  "the late roster fills the slot at 13:41, its staff member is gone at 13:42: the slot keeps its call and a car owner takes it then");
+            check(atOnce.Sends[1].Who == null && atOnce.Sends[1].At < 14.0, W,
+                  "a search at once (13:42) finds nobody and leaves the slot done hours before its call");
+            // the trade: with walkers from 1.4 km, a search at once still finds one, the kept call does not (reported, no check)
+            Night nearKeep = Make(true, Allow, 1, H(13, 41), Staff(1400f));
+            Replay(nearKeep, true);
+            Night nearOnce = Make(true, Allow, 1, H(13, 41), Staff(1400f));
+            nearOnce.KeepCall = false;
+            Replay(nearOnce, true);
+            Report.Add("PS107-KEEP walkers from 1.4 km, the slot keeps its call:   " + Text(nearKeep));
+            Report.Add("PS107-KEEP walkers from 1.4 km, a search at once instead: " + Text(nearOnce));
+        }
+
         // ---------------------------------------------------------------- PS107-NONE
         private static void NoneOnDuty(Func<bool, string, string, bool> check)
         {
@@ -384,8 +445,13 @@ namespace LiftBatch
             const string W = "patrol/PS107-RULES";
             check(R.OpenSlotTryHour(14.75, 17.43) == 14.75 && R.OpenSlotTryHour(18.0, 17.43) == 17.43 && R.OpenSlotTryHour(double.NaN, 17.43) == 17.43 &&
                   R.OpenSlotTryHour(14.75, double.NaN) == 14.75, W, "the first try: the shift roster or now, never after the slot's call");
-            check(R.OpenSlotDutyTry(14.75, 17.43) && !R.OpenSlotDutyTry(17.43, 17.43) && !R.OpenSlotDutyTry(double.NaN, 17.43) &&
-                  !R.OpenSlotDutyTry(14.75, double.NaN), W, "on-duty staff only when the first try comes before the slot's call");
+            check(R.OpenSlotFirstTryOnDuty(14.75, 17.43, 13.0) && !R.OpenSlotFirstTryOnDuty(17.43, 17.43, 13.0) &&
+                  !R.OpenSlotFirstTryOnDuty(double.NaN, 17.43, 13.0) && !R.OpenSlotFirstTryOnDuty(14.75, double.NaN, 13.0) &&
+                  !R.OpenSlotFirstTryOnDuty(14.75, 17.43, 14.75) && !R.OpenSlotFirstTryOnDuty(14.75, 17.43, double.NaN), W,
+                  "a first try with on-duty staff only after the roster's own hour and before the slot's call");
+            Night same = Make(true, 3.07, 3, double.NaN, NightBStaff(true), PickRoster);
+            check(!same.Sends[0].DutyTry && Math.Abs(same.Sends[0].Due - SlotCall(3.07)) < 1e-9, W,
+                  "a roster at the shift roster's hour: no first try (it took every staff member on duty), the slot goes to its call");
             check(R.LateRosterOf(true, true, true) == R.LateRoster.FillOpen && R.LateRosterOf(true, true, false) == R.LateRoster.FillOpen &&
                   R.LateRosterOf(true, false, true) == R.LateRoster.None && R.LateRosterOf(true, false, false) == R.LateRoster.None &&
                   R.LateRosterOf(false, false, true) == R.LateRoster.Swap && R.LateRosterOf(false, false, false) == R.LateRoster.None, W,
@@ -418,7 +484,8 @@ namespace LiftBatch
             string s = File.ReadAllText(Path.Combine(Dir, "SkiPatrolSweepSystem.cs"));
             string staff = Body(s, "private void CallStaff(");
             check(staff.Contains("double tryAt = PatrolSweepRules.OpenSlotTryHour(earliest, due);") &&
-                  staff.Contains("DueHour = tryAt, OpenCall = due, DutyTry = PatrolSweepRules.OpenSlotDutyTry(tryAt, due),") &&
+                  staff.Contains("bool dutyTry = PatrolSweepRules.OpenSlotFirstTryOnDuty(tryAt, due, hour);") &&
+                  staff.Contains("DueHour = dutyTry ? tryAt : due, OpenCall = due, DutyTry = dutyTry,") &&
                   staff.Contains("Open = true"), W, "an open slot's first try at the shift roster (earliest), its own call kept for the full search");
             int step = staff.IndexOf("area.Step = CallStep.Send;", StringComparison.Ordinal);
             check(step > 0 && staff.IndexOf("Mod.Log.Info(PlanLine(area, hour));", StringComparison.Ordinal) > step &&
@@ -428,6 +495,11 @@ namespace LiftBatch
             int duty = send.IndexOf("s.DutyTry && LiftNeeds(area, s.Base) && !OpenSlotDutyTry(area, ref s, now, hour)", StringComparison.Ordinal);
             check(duty > 0 && duty < send.IndexOf("PickReplacement(area, ref s, now)", StringComparison.Ordinal), W,
                   "the send tries an open slot with on-duty staff first, before the full search");
+            int keep = send.IndexOf("if (now2 == 0 && s.Open && !double.IsNaN(s.OpenCall) && hour < s.OpenCall - 1e-9)", StringComparison.Ordinal);
+            check(keep > 0 && keep < send.IndexOf("else if (now2 == 0)", StringComparison.Ordinal) &&
+                  send.Substring(keep, send.IndexOf("else if (now2 == 0)", StringComparison.Ordinal) - keep).Contains("s.DueHour = s.OpenCall;") &&
+                  send.Substring(keep, send.IndexOf("else if (now2 == 0)", StringComparison.Ordinal) - keep).Contains("s.Citizen = Entity.Null;"), W,
+                  "a slot filled before its call whose staff member is no longer free keeps its call (no replacement at once)");
             string first = Body(s, "private bool OpenSlotDutyTry(");
             check(first.Contains("s.DutyTry = false;") && first.Contains("FindStandIn(area, s, now, out StandIn r) && r.Kind == 1") &&
                   first.Contains("s.DueHour = s.OpenCall;"), W, "the first try takes on-duty staff only, else the slot waits for its own call");
@@ -438,7 +510,7 @@ namespace LiftBatch
                   late.Contains("if (plan == PatrolSweepRules.LateRoster.None)") && fill > 0 && fill < late.IndexOf("s.InsteadOf = fromHome;", StringComparison.Ordinal), W,
                   "the late roster fills a waiting open slot before it would swap, and makes no swap while one waits");
             string fillBody = Body(s, "private void FillOpenSlot(");
-            check(fillBody.Contains("o.DueHour = -1.0;") && fillBody.Contains("o.DutyTry = false;") && fillBody.Contains("area.Sends[at] = o;") &&
+            check(fillBody.Contains("ApplyStandIn(area, ref o, new StandIn { Best = onDuty, Kind = 1 });") && fillBody.Contains("o.DutyTry = false;") && fillBody.Contains("area.Sends[at] = o;") &&
                   fillBody.Contains("AreaLog(area, $\"Patrol [late roster] area"), W, "the filled slot is sent next; its [late roster] line is held as the others");
             int text = s.IndexOf("private string NoStandInText(", StringComparison.Ordinal);
             check(text > 0 && s.Substring(text, s.IndexOf(';', text) - text).Contains("PatrolSweepRules.NoStandInText(") &&

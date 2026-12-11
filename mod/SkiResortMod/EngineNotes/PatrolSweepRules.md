@@ -110,8 +110,12 @@
 ## Open slots
 
 - A slot is open when the shift roster predicts every caller at home late for it (`PredictedLate`).
-- The first try of an open slot comes at the shift roster, or at once when the roster runs later. It never comes after the call of the
-  slot (`OpenSlotTryHour`). This try takes on-duty staff only (`OpenSlotDutyTry`). The day shift is still at work then.
+- The first try of an open slot comes at the shift roster. It never comes after the call of the slot (`OpenSlotTryHour`). This try
+  takes on-duty staff only (`OpenSlotFirstTryOnDuty`). The day shift is still at work then.
+- The first try runs only when the shift roster comes after the roster itself (the walker roster). When both are the same hour, the
+  roster took every staff member on duty, so a try then cannot find anyone. The slot then goes straight to its own call.
+- A slot filled before its own call can lose its staff member before the send. The slot then keeps its own call and the full search.
+  It is not a replacement at that hour.
 - When nobody free on duty can take the slot, the slot keeps its own call. At that call the full search runs. It takes on-duty staff
   first, then a caller from home who can still make it.
 - The late roster (`LateRosterOf`): a staff member comes to work after the roster. At the next send of a pick from home, it fills a

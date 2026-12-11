@@ -57,7 +57,7 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
   day when vanilla's reservation would give it a car (`HasCarFor`). Otherwise it is the walk at 304 m per game hour along `WalkDetour` times
   the straight distance. It is ranked by that trip (`CallerRank`) and called that much earlier (from the roster at the earliest). It is not
   picked when even a send at the roster would stand in line after the ready time of the plan (`PredictedLate`). Such a slot stays open. Its
-  first try at the shift roster takes on-duty staff only (`OpenSlotDutyTry`). When nobody free on duty takes it, the call of its lift
+  first try at the shift roster takes on-duty staff only (`OpenSlotFirstTryOnDuty`). When nobody free on duty takes it, the call of its lift
   runs the full search (`PickReplacement`). That search takes on-duty staff, or a caller who can still make it. A trip planned on foot is
   no allowance sample.
 - **car**: a caller is planned with a car only when the car that its trip would use (`CarFor`) is parked within
@@ -76,8 +76,9 @@ custody side is `SkiRiderSystem.Patrol.cs` (the line) and `SkiCarrierSystem.Patr
 ## Log discipline
 
 "Patrol" lines are these. One `[armed]` comes per load. One `[plan]` comes per area and day at the roster. It names the picks by kind
-(on duty, from home, standby, open slots) and the hours of the first and the last send. It is not held. One `[call]` comes per area and day (or the reason there is none). One `[patroller]`
-comes per patroller and day (called at, home distance, car asked, left, modes, at the target, walk, `ReadyAt`, `BoardEnd`, `LastBoard`, the end). One `[sweep]` summary comes per area and day. An EXCEPTION line stops the system for the load. The `[call]`
-line waits for the last send of the day. The `[replace]`, `[late roster]` and `[patroller]` lines of that day, written before it, are held
-and follow it (`AreaLog`). Held lines are never lost: the summary or the reset writes them with a note. A `[replace]` line for a search
-that found nobody free on duty says so (`PatrolSweepRules.NoStandInText`).
+(on duty, from home, standby, open slots) and the hours of the first and the last send. It is not held. One `[call]` comes per area
+and day (or the reason there is none). One `[patroller]` comes per patroller and day (called at, home distance, car asked, left,
+modes, at the target, walk, `ReadyAt`, `BoardEnd`, `LastBoard`, the end). One `[sweep]` summary comes per area and day. An
+EXCEPTION line stops the system for the load. The `[call]` line waits for the last send of the day. The `[replace]`, `[late roster]`
+and `[patroller]` lines of that day, written before it, are held and follow it (`AreaLog`). Held lines are never lost: the summary or the
+reset writes them with a note. A `[replace]` line for a search that found nobody free on duty says so (`PatrolSweepRules.NoStandInText`).

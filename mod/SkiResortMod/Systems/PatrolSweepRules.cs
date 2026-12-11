@@ -695,10 +695,12 @@ namespace SkiResortMod.Systems
             return double.IsNaN(slotCallHour) ? earliestSendHour : Math.Min(earliestSendHour, slotCallHour);
         }
 
-        /// <summary>The first try of an open slot takes on-duty staff only: it comes before the slot's own call. A try at the call is
-        /// the full search.</summary>
-        public static bool OpenSlotDutyTry(double tryHour, double slotCallHour) =>
-            !double.IsNaN(tryHour) && !double.IsNaN(slotCallHour) && tryHour < slotCallHour - 1e-9;
+        /// <summary>An open slot gets a separate first try with on-duty staff only: that try comes after the roster's own hour
+        /// (<paramref name="rosterHour"/>) and before the slot's own call. A try at the roster's hour cannot find anyone, because the
+        /// roster took every staff member on duty then. A try at the call is the full search.</summary>
+        public static bool OpenSlotFirstTryOnDuty(double tryHour, double slotCallHour, double rosterHour) =>
+            !double.IsNaN(tryHour) && !double.IsNaN(slotCallHour) && !double.IsNaN(rosterHour) && tryHour > rosterHour + 1e-9 &&
+            tryHour < slotCallHour - 1e-9;
 
         /// <summary>What the late roster does with a staff member on duty since the roster, at the send of a pick from home.</summary>
         public enum LateRoster : byte { None = 0, Swap = 1, FillOpen = 2 }
