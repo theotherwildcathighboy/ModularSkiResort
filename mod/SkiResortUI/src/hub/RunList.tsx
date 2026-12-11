@@ -6,7 +6,7 @@
  * with RenameField (an <input> is never inside a <button>).
  * Mouse enter sends hoverRun through hubState.sendHoverRun (dedup). Click -> onPick (every Button FOCUS_DISABLED, as in all of the hub: rule R15).
  * Number columns carry the useNumberSamples widths (no jitter).
- * RunLine is memoized on the row's own RunRow / RunLive fields, lift name, focus, renaming, settings, `t`, samples, state words and the stable callbacks.
+ * RunLine is memoized on every prop and every RunRow / RunLive field (hubRules.sameFields).
  * Width (Overpass advances): name room 167 / 201 / 224 rem at 100 / 130 / 150 % text. The ellipsis is the net. The full name is tooltip line 1.
  */
 import { memo, useEffect } from "react";
@@ -18,7 +18,7 @@ import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, g
 import type { RunLive, RunRow } from "../bindings";
 import type { Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sameFields } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -277,36 +277,8 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
   );
 }
 
-function sameRunRow(a: RunRow, b: RunRow): boolean {
-  return a.name === b.name && a.number === b.number && a.kind === b.kind && a.bound === b.bound && a.lengthM === b.lengthM &&
-    a.dropM === b.dropM && a.areaM2 === b.areaM2 && a.band === b.band && a.gradePct === b.gradePct &&
-    a.steepestPct === b.steepestPct && a.approx === b.approx && a.member === b.member && a.served === b.served &&
-    a.servedBy?.index === b.servedBy?.index && a.servedBy?.version === b.servedBy?.version &&
-    a.valueFull === b.valueFull && a.bandValue === b.bandValue && a.sizeFactor === b.sizeFactor &&
-    a.typeFactor === b.typeFactor && a.servedFactor === b.servedFactor &&
-    a.gunSpacingM === b.gunSpacingM && a.lightSpacingM === b.lightSpacingM && a.trailKind === b.trailKind && a.signsOff === b.signsOff &&
-    a.closed === b.closed &&   // contract 94 (r29)
-    a.paidSteps === b.paidSteps &&   // wave 3 (T7 found it): the paid-once lines read it
-    a.entity?.index === b.entity?.index && a.entity?.version === b.entity?.version;
-}
-
-function sameRunLive(a: RunLive | undefined, b: RunLive | undefined): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  return a.openState === b.openState && a.openFactor === b.openFactor && a.snowPct === b.snowPct &&
-    a.snowEstimated === b.snowEstimated && a.valueNow === b.valueNow && a.costMonth === b.costMonth &&
-    a.snowDepthCm === b.snowDepthCm && a.gunWhy === b.gunWhy &&
-    a.snowGap === b.snowGap && a.runEnd === b.runEnd &&   // 1.1 T6: both drive tooltip lines and were missing here
-    a.thinM === b.thinM && a.thinCount === b.thinCount && a.icyM === b.icyM &&
-    a.hazard === b.hazard && a.hazardUntilMin === b.hazardUntilMin && a.hazardLevel === b.hazardLevel;   // 1.1 T354c
-}
-
-/** Re-render a row only when something it shows or uses changed. */
-export const RunLine = memo(RunLineImpl, (a, b) =>
-  a.t === b.t && a.samples === b.samples && a.focused === b.focused && a.renaming === b.renaming &&
-  a.gating === b.gating && a.backcountryPct === b.backcountryPct && a.liftName === b.liftName &&
-  a.onPick === b.onPick && a.onPen === b.onPen && a.onRename === b.onRename && a.onRenameClose === b.onRenameClose &&
-  sameRunRow(a.row, b.row) && sameRunLive(a.live, b.live));
+/** Re-render a row only when a prop or a field of its RunRow / RunLive changed (hubRules.sameFields). */
+export const RunLine = memo(RunLineImpl, (a, b) => sameFields(a, b, ["row", "live"]));
 
 /** The list header: the name column's free cell (hubui round 2: the piste-map toggle moved to its own row above), then the Lift /
 *  Length / Drop column labels and the pen column's spacer. It aligns with RunLine's cells (same padding, same NumCell blinds). */

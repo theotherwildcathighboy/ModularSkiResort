@@ -3281,7 +3281,7 @@ function run(srcDir) {
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
       [/<ToggleAct label=\{t\(HUB_LOC\.trailClosed\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
-      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!row.closed && t(HUB_LOC.trailClosed)"), listTsx.includes("a.closed === b.closed"),
+      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!row.closed && t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
         /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],
       [true, true, true, true]);
     const rsc = harnessWin.SkiScenarios;
@@ -3296,6 +3296,14 @@ function run(srcDir) {
   // view switch folds a picked lift (the Lifts view clears focused$ when it unmounts, as the Overview closes its Sync card). The harness
   // walk is `node tools/test-hub-layout.js --shots=<dir> --list=r47` (it prints the open block after each click).
   {
+    // r99: the rows memoize on every field (sameFields: entities by index / version, the named props one level down); liftKey is the row id
+    eq("T-r99.1 sameFields: every key, entities by value, nested props by field, a missing or extra key differs",
+      [R.sameFields({ a: 1, e: E(3) }, { a: 1, e: E(3) }), R.sameFields({ a: 1, e: E(3) }, { a: 1, e: E(3, 2) }), R.sameFields({ a: 1 }, { a: 1, b: 2 }),
+        R.sameFields({ a: 1, b: undefined }, { a: 1, c: undefined }), R.sameFields({ r: { x: 1, e: E(4) } }, { r: { x: 1, e: E(4) } }),
+        R.sameFields({ r: { x: 1 } }, { r: { x: 1 } }, ["r"]), R.sameFields({ r: { x: 1 } }, { r: { x: 2 } }, ["r"]), R.sameFields({ r: undefined }, { r: undefined }, ["r"]),
+        R.sameFields({ r: undefined }, { r: { x: 1 } }, ["r"]), R.sameFields(undefined, undefined), R.sameFields({ w: [1] }, { w: [1] })],
+      [true, false, false, false, false, true, false, true, false, true, false]);
+    eq("T-r99.2 liftKey: entity / top as index:version, Null for a missing top", [R.liftKey(E(3), E(5, 2)), R.liftKey(E(3), undefined)], ["3:1/5:2", "3:1/0:0"]);
     eq("T-r47.1 pickFolds: the open row folds, another row or no open row picks",
       [R.pickFolds("1:0/2:0", "1:0/2:0"), R.pickFolds("1:0/2:0", "3:0/4:0"), R.pickFolds("", "1:0/2:0"), R.pickFolds("", "")],
       [true, false, false, false]);

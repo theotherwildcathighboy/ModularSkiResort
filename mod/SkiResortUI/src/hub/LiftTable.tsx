@@ -8,8 +8,7 @@
  * LiftRow.powered is the raw LiftPower. `counted` follows the one predicate LiftServedRule.IsPowered.
  * Both arrive from C#, and the UI decides nothing. While renaming, the fly part is a plain div (an <input> is never inside a <button>).
  * hubRules.liftCostReason gives the "billed at 25 %" reason, and liftCostReducedEntry maps it. The row shows the rise with its sign
- * (it prints a negative rise and does not treat it as unknown). LiftLine2 memoizes on every LiftRow field it shows, plus focus,
- * renaming, `t`, the callbacks, type, seats, speedMps and typeWords.
+ * (it prints a negative rise and does not treat it as unknown). LiftLine2 memoizes on every prop and every LiftRow field (hubRules.sameFields).
  * The fly part and the pen pass focusKey={FOCUS_DISABLED}, like every hub control (rule R15). The hub is mouse-only and never takes
  * the game's key focus. (FIX-LIST 58 suspected a focused row re-firing. That was a false positive of a test helper. The row itself is fine.)
  */
@@ -18,10 +17,10 @@ import { Button } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit, useLocalization } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
-import { LIFT_FEED, LIFT_STATE, LIFT_STATUS, entityId } from "../bindings";
+import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
 import type { LiftRow } from "../bindings";
 import type { LocEntry, Translate } from "../l10n";
-import { liftCostReason, liftLine2, liftMark, liftRowShown } from "./hubRules";
+import { liftCostReason, liftKey, liftLine2, liftMark, liftRowShown, sameFields } from "./hubRules";
 import type { LiftCostReason } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
@@ -36,7 +35,7 @@ export const ALIGN_TOLERANCE_DEG = 0.5;
 
 /** Row identity of a lift: (entity, top), the key focusLift sends */
 export function liftId(row: LiftRow): string {
-  return `${entityId(row.entity)}/${entityId(row.top)}`;
+  return liftKey(row.entity, row.top);
 }
 
 /** Line 2 as ONE text node (one <LocText> per variant: gate R13) */
@@ -215,19 +214,5 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, 
   );
 }
 
-/** Re-render a row only when something it shows changed */
-export const LiftLine2 = memo(LiftLine2Impl, (a, b) =>
-  a.t === b.t && a.partner === b.partner && a.words === b.words && a.why === b.why && a.feed === b.feed && a.typeWords === b.typeWords &&
-  a.focused === b.focused && a.renaming === b.renaming &&
-  a.row.type === b.row.type && a.row.seats === b.row.seats && a.row.speedMps === b.row.speedMps &&
-  a.onPick === b.onPick && a.onPen === b.onPen && a.onRename === b.onRename && a.onRenameClose === b.onRenameClose &&
-  a.row.name === b.row.name && a.row.state === b.row.state && a.row.sections === b.row.sections &&
-  a.row.towers === b.row.towers && a.row.chairs === b.row.chairs && a.row.chairsRiding === b.row.chairsRiding &&
-  a.row.gaps === b.row.gaps && a.row.towersRemoved === b.row.towersRemoved && a.row.lengthM === b.row.lengthM &&
-  a.row.riseM === b.row.riseM && a.row.alignKnown === b.row.alignKnown && a.row.alignOffsetM === b.row.alignOffsetM &&
-  a.row.alignYawDeg === b.row.alignYawDeg && a.row.capacityPerHour === b.row.capacityPerHour &&
-  a.row.hasBase === b.row.hasBase && a.row.hasTop === b.row.hasTop && a.row.powered === b.row.powered &&
-  a.row.counted === b.row.counted && a.row.status === b.row.status && a.row.rideTimeS === b.row.rideTimeS &&
-  a.row.runsServed === b.row.runsServed && a.row.lastRideMin === b.row.lastRideMin && a.row.costMonth === b.row.costMonth && a.row.billedReduced === b.row.billedReduced &&
-  a.row.entity?.index === b.row.entity?.index && a.row.entity?.version === b.row.entity?.version &&
-  a.row.top?.index === b.row.top?.index && a.row.top?.version === b.row.top?.version);
+/** Re-render a row only when a prop or a field of its row changed (hubRules.sameFields) */
+export const LiftLine2 = memo(LiftLine2Impl, (a, b) => sameFields(a, b, ["row"]));
