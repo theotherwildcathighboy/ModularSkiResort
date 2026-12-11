@@ -46,6 +46,7 @@ namespace LiftBatch
             Lp14Short();
             Lp15EngineNumbers();
             Lp16TramRefit();
+            Lp17FieldLines();
             Lp18ToolEmission();
             Lp19Pins();
             Lp20VanillaAfterPatch();
@@ -780,6 +781,12 @@ namespace LiftBatch
             N(56f, 1143.03f, 1138.96f, -2.7f, -2.3f, -2.4f, -2.9f), N(56f, 1164.14f, 1164.14f, 0.8f, -1.9f, -2.4f, -2.6f),
             N(0f, 1192.52f, 1192.52f),
         };
+        private static readonly LogNode[] Gd483 =
+        {
+            N(180f, 1191.71f, 1191.71f, 2.2f, -2.3f, 7.1f, -2.9f), N(30f, 1274.89f, 1274.89f, 2.5f, 2.9f, 1.6f, 0.2f),
+            N(137f, 1295.46f, 1295.65f, -2.8f, -1.8f, 10.9f, 5.2f), N(137f, 1299.85f, 1299.79f, -4.0f, 2.2f, 2.7f, 2.6f),
+            N(0f, 1353.32f, 1353.32f),
+        };
         private static readonly LogNode[] Dq619 =
         {
             N(88f, 952.62f, 952.62f, -0.7f, -0.3f, -1.1f, -1.5f), N(88f, 975.09f, 975.08f, -1.5f, -2.0f, 1.1f, 2.5f),
@@ -792,6 +799,59 @@ namespace LiftBatch
             N(206f, 955.94f, 955.94f, -1.4f, -2.9f, -3.2f, -0.2f), N(206f, 989.47f, 989.44f, -0.1f, -2.1f, -0.4f, 0.7f),
             N(206f, 1039.06f, 1039.08f, 7.5f, 4.1f, 7.5f, 0.8f), N(0f, 1103.06f, 1103.06f),
         };
+        private static readonly LogNode[] Tram1605Engine = // 13 clicked nodes
+        {
+            N(382f, 992.93f, 992.78f, 7.9f, 17.3f, 23.8f, 7.9f), N(64f, 1159.03f, 1158.50f, -5.4f, -11.4f, -10.5f, -3.9f),
+            N(322f, 1184.26f, 1184.15f, 8.2f, 17.6f, -3.0f, -11.7f), N(32f, 1302.86f, 1302.61f, 3.5f, 4.3f, 3.1f, 1.1f),
+            N(148f, 1318.45f, 1318.20f, 3.2f, 14.0f, 26.3f, 19.1f), N(20f, 1370.83f, 1370.31f, 0.1f, -1.1f, -1.0f, -0.4f),
+            N(76f, 1376.13f, 1375.85f, 6.9f, 7.0f, 6.3f, 7.5f), N(96f, 1451.53f, 1450.20f, -11.2f, -5.3f, 1.1f, -0.6f),
+            N(52f, 1532.11f, 1531.80f, -1.6f, -4.0f, -5.7f, -4.2f), N(166f, 1578.19f, 1578.08f, -5.3f, 17.2f, 18.3f, 12.8f),
+            N(48f, 1713.01f, 1711.78f, -2.9f, -8.7f, -9.6f, -6.5f), N(82f, 1783.61f, 1783.54f, 13.3f, 23.1f, 13.2f, -0.1f),
+            N(84f, 1864.09f, 1863.46f, 0.8f, 1.5f, 9.8f, 8.3f), N(32f, 1924.01f, 1923.33f, -0.3f, -2.9f, -2.1f, -1.1f),
+            N(0f, 1937.73f, 1937.47f),
+        };
+
+        // r98: the legacy objective (LiftTowerPlanner.LegacySpacing) is gone. Its results on these lines, from the last LiftBatch run that
+        // had it (line towers, every span clear), stay as fixed bounds for the current planner.
+        private static void Lp17FieldLines()
+        {
+            const string W = "planner/LP-17";
+            var lines = new (string Name, LogNode[] Log, string Type, float RopeA, float RopeB, int LegacyTowers)[]
+            {
+                ("FG 516 m (log :566)", Fg516, "fixedGrip", 947.84f, 1097.81f, 8),
+                ("FG 312 m (log :1231, Short)", Fg312, "fixedGrip", 1169.13f, 1199.56f, 3),
+                ("DQ 328 m (log :999)", Dq328, "detachable", 1194.16f, 1209.45f, 2),
+                ("DQ 619 m (log :2155)", Dq619, "detachable", 960.62f, 1117.56f, 5),
+                ("GD 483 m (log :1348)", Gd483, "gondola", 1201.71f, 1363.32f, 3),
+                ("GD 619 m (log :2271, Short)", Gd619, "gondola", 965.94f, 1113.06f, 5),
+                ("tram 1605 m (log :1537)", Tram1605Engine, "tram", 1019.18f, 1963.98f, 4),
+                ("tram 2292 m (log :4851)", Tram2292, "tram", 986.73f, 2132.94f, 2),
+            };
+            int fewer = 0;
+            foreach (var ln in lines)
+            {
+                Profile p = Reconstruct(ln.Log);
+                LiftTowerPlanConstants c = LiftTowerPlanConstants.For(ln.Type);
+                LiftTowerPlan plan = PlanAndReplan("LP-17/" + ln.Name, (s, l) => p.At(s), p.Length, c, p.Start, p.End, ln.RopeA, ln.RopeB);
+                s_Report.Add("LP-17 " + ln.Name + " free plan | clear, no more line towers than the 2026-10-19 objective's " + ln.LegacyTowers +
+                             " | {" + plan.MemberCounts() + "} " + Describe(plan));
+                // The legacy plan was clear on every line, so the current one must be too.
+                Check(plan.Clear, W, ln.Name + ": not clear: " + Describe(plan));
+                Check(plan.LineTowers <= ln.LegacyTowers, W, ln.Name + ": " + plan.LineTowers + " line towers, the 2026-10-19 objective built " +
+                      ln.LegacyTowers + ": " + Describe(plan));
+                if (plan.LineTowers < ln.LegacyTowers)
+                    fewer++;
+            }
+            s_Report.Add("LP-17 summary | fewer towers than the 2026-10-19 objective on most lines | fewer on " + fewer + " / " + lines.Length + " line(s)");
+            Check(fewer >= lines.Length / 2, W, "fewer towers on only " + fewer + " of " + lines.Length + " lines");
+
+            // The earlier LP-7 knee (190-210 m on a 260 m FG line): the breakover rule never costs a tower (the legacy plan: 3 line towers).
+            LiftTowerPlanConstants fg = LiftTowerPlanConstants.For("fixedGrip");
+            Func<float, float> g = s => s <= 190f ? 1000f + 0.5f * s : s >= 210f ? 1100f : 1095f + 0.5f * (s - 190f) - 0.0125f * (s - 190f) * (s - 190f);
+            LiftTowerPlan knee = PlanAndReplan("LP-17/knee", (s, l) => g(s), 260f, fg, g(0f), g(260f));
+            s_Report.Add("LP-17 FG knee 190-210 m (the 2026-10-19 LP-7) | clear, at most 3 line towers | " + Describe(knee));
+            Check(knee.LineTowers <= 3 && knee.Clear, W, "knee: " + Describe(knee));
+        }
 
         /// <summary>A straight line along +x from (0, ground(0), 0). The profile's along = world x.</summary>
         private static LiftLineEdit EditOn(Profile p, LiftTowerPlanConstants c, float ropeA, float ropeB)
