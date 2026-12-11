@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
             }
             m_Armed = true;
             m_RunPrefab = m_Catalog.EntityOf(SkiCatalog.Names.RunCatTrack);
-            Mod.Log.Info($"Grade [tool]: ARMED — '{toolID}' (T139, one action since 2026-10-24): click points up the mountain, drag a " +
+            SkiLog.Armed("Grade [tool]", $"Grade [tool]: ARMED — '{toolID}' (T139, one action since 2026-10-24): click points up the mountain, drag a " +
                          "point to move it, right click / Esc step back one action (with no point: close; a built track is never undone), " +
                          "Ctrl+Shift+D toggles delete mode (two clicks on a track delete it), Enter grades the corridor AND builds the cat-track run on its flat top " +
                          $"(run prefab {SkiCatalog.Names.RunCatTrack} {(m_RunPrefab != Entity.Null ? "FOUND" : "MISSING: Enter refuses")}), " +

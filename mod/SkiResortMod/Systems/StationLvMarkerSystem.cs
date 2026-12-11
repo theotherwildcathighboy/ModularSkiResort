@@ -133,7 +133,7 @@ namespace SkiResortMod.Systems
             Mode = LvMarkMode.None;
             Draws = Scans = 0;
             if (m_Game)
-                Mod.Log.Info("StationLvMark: ARMED — marks each base station's LV stub (ring + bar): every base station while the LV " +
+                SkiLog.Armed("StationLvMark", "StationLvMark: ARMED — marks each base station's LV stub (ring + bar): every base station while the LV " +
                              "power-line tool or the electricity view is on (orange = no wire, faint green = wired), a selected base station, " +
                              $"and the stub of a base station being placed (yellow); rescan every {Tuning.RescanFrames} frames while on; " +
                              "option LiftBuildAids");

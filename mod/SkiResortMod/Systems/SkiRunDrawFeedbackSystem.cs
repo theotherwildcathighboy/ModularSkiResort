@@ -557,7 +557,7 @@ namespace SkiResortMod.Systems
             try
             {
                 m_Armed = true;
-                Mod.Log.Info(
+                SkiLog.Armed("RunFeedback", 
                     "RunFeedback: ARMED — rating v2 + R2b (crux of the easiest line, spec §9 / §9.8: end zones " +
                     "along the mean fall line when |mean g| >= EndZoneMinMeanGrade OR coherence >= " +
                     "EndZoneMinCoherence, else by node height; " +

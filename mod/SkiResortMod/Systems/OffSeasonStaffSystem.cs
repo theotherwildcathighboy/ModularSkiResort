@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
             m_LastEnabled = EnabledSetting;
             m_LastCloseEnabled = CloseSetting;
             if (m_Armed)
-                Mod.Log.Info($"OffSeason: ARMED — setting {(m_LastEnabled ? "on" : "off")}; an area is off-season after " +
+                SkiLog.Armed("OffSeason", $"OffSeason: ARMED — setting {(m_LastEnabled ? "on" : "off")}; an area is off-season after " +
                              $"{OffSeasonRules.HoldToOffFrames} sim frames (12 game hours) with no open run, in season after " +
                              $"{OffSeasonRules.HoldToOnFrames} (one game hour) with one; off-season the A-frame, chalet, grand lodge and " +
                              "school keep half their workplaces (rounded up) and the hut / summit jobs on the sign halve; patrol stays full; " +

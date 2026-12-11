@@ -441,7 +441,7 @@ namespace SkiResortMod.Systems
             if (m_InEditor)
             {
                 m_ArmLogged = true;
-                Mod.Log.Info("TramShuttle [arm]: Editor — inactive, cabins keep their hosted pose");
+                SkiLog.Armed("TramShuttle [arm]", "TramShuttle [arm]: Editor — inactive, cabins keep their hosted pose");
             }
         }
 
@@ -2260,7 +2260,7 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    Mod.Log.Info(sb.ToString());
+                    SkiLog.Armed("TramShuttle [arm] " + def.Id, sb.ToString());
                 }
             }
         }

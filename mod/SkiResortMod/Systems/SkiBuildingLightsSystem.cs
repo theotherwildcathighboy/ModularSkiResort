@@ -79,7 +79,7 @@ namespace SkiResortMod.Systems
             m_Passes = m_Writes = m_SeatKnown = m_SeatUnknown = 0;
             m_Rows.Clear();
             if (m_Armed)
-                Mod.Log.Info("Lights: ARMED — every " + IntervalFrames + " sim frames after CitizenPresenceSystem: lodges " +
+                SkiLog.Armed("Lights", "Lights: ARMED — every " + IntervalFrames + " sim frames after CitizenPresenceSystem: lodges " +
                              BuildingLightRules.OpenBase + "-255 from 05:00 to the lift close + " + BuildingLightRules.TailHours.ToString(CultureInfo.InvariantCulture) +
                              " h by the guests inside (hut / summit at most " + BuildingLightRules.RoadlessCap + "), then down to " + BuildingLightRules.NightFloor +
                              " over " + BuildingLightRules.RampHours.ToString(CultureInfo.InvariantCulture) + " h; school " + BuildingLightRules.SchoolOpen +

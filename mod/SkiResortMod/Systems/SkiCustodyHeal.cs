@@ -389,7 +389,7 @@ namespace SkiResortMod.Systems
             m_Step = Step.Release;
             m_Pass = 1;
             m_DueFrame = 0;
-            Mod.Log.Info($"Custody heal: ARMED — releases riders of custody vehicles (SkiCustodyVehicle v{SkiCustodyVehicle.CurrentVersion}, our " +
+            SkiLog.Armed("Custody heal", $"Custody heal: ARMED — releases riders of custody vehicles (SkiCustodyVehicle v{SkiCustodyVehicle.CurrentVersion}, our " +
                          $"chairs with AmusementRideCart, ownerless placeholder carts) that SkiRiderSystem does not drive, at load, {SecondPassFrames} frames later and every {PeriodicFrames} frames");
         }
 

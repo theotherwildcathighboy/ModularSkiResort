@@ -170,7 +170,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_Armed = true;
-                Mod.Log.Info("Surface: ARMED — giving run areas the Game.Objects.Surface the " +
+                SkiLog.Armed("Surface", "Surface: ARMED — giving run areas the Game.Objects.Surface the " +
                              "renderer looks for (SurfacePrefab only adds the empty " +
                              "Game.Areas.Surface tag, so props on runs render snow-free in " +
                              "every season) and tracking it to measured run depth; full white " +

@@ -200,7 +200,7 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info("GladeTooltip: ARMED — while the glade tool is active: target (run interior / tree " +
+            SkiLog.Armed("GladeTooltip", "GladeTooltip: ARMED — while the glade tool is active: target (run interior / tree " +
                          "line), tree density L (1-8) and its name, then by hover: hint (+ 'no run linked' when " +
                          "the city has no bound run), 'run not linked' (Warning) for unbound/legacy runs, and on a " +
                          "bound run 'Trees now' and 'Target' (last compose), then 'cannot be planned' (Warning) / " +

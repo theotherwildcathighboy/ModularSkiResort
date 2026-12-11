@@ -166,7 +166,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_Armed = true;
-                Mod.Log.Info($"Plume: ARMED — {withEntry} of {GunNames.Length} gun prefab(s) carry '{PlumeEffectName}' " +
+                SkiLog.Armed("Plume", $"Plume: ARMED — {withEntry} of {GunNames.Length} gun prefab(s) carry '{PlumeEffectName}' " +
                              $"({m_GunPrefabs.Count} found), {m_RunPrefabs.Count} run prefab(s) watched; a gun plumes while its " +
                              $"run's guns run (cold, pack below {RunSnowRules.GunStopDepthM:F2} m, restart below " +
                              $"{SnowGunPlumeRules.RestartBelowM:F2} m, natural snow counts) and the gun's own elevation is at or " +

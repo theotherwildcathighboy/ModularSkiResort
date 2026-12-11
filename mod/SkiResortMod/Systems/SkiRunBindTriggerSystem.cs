@@ -165,7 +165,7 @@ namespace SkiResortMod.Systems
             m_Armed = true;
             // Ownership's own ARMED line follows or precedes this one (OnGameLoadingComplete
             // order between systems is not ours to rely on). The system re-reads IsArmed every frame.
-            Mod.Log.Info("Ownership: bind-on-draw trigger ARMED — ModificationEnd every frame " +
+            SkiLog.Armed("Ownership bind-on-draw", "Ownership: bind-on-draw trigger ARMED — ModificationEnd every frame " +
                          "(paused included); fires SweepNow on a Created run of ours (no Owner, " +
                          "no SkiRunBinding) or a placed (Created) Ski Area Welcome Sign — a " +
                          "RELOCATED sign is not a trigger (its runs stay bound; unbound runs it " +
@@ -551,7 +551,7 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_ErrorLogged = false;
             if (m_Armed)
-                Mod.Log.Info("SignName: ARMED — writes the Welcome Sign auto-names queued by SkiRunBindTriggerSystem " +
+                SkiLog.Armed("SignName", "SignName: ARMED — writes the Welcome Sign auto-names queued by SkiRunBindTriggerSystem " +
                              "(ModificationEnd) through NameSystem.SetCustomName at UIUpdate, where EndFrameBarrier is allowed");
         }
 

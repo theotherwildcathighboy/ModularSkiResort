@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info($"Tickets: ARMED — price {Price} (setting LiftTicketPrice, 0 = off; read live); each counted guest " +
+            SkiLog.Armed("Tickets", $"Tickets: ARMED — price {Price} (setting LiftTicketPrice, 0 = off; read live); each counted guest " +
                          "pays once on arrival, taken from the guest's household; " + BookingText +
                          "; a household pays for as many " +
                          "members as its money covers, never below 0; gate = Welcome Sign efficiency above 0 and a counted run " +

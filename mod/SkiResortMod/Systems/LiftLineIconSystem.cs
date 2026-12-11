@@ -159,7 +159,7 @@ namespace SkiResortMod.Systems
                               $"vanilla HV icon {(m_HvIcon != Entity.Null ? "found" : "missing")}) — the vanilla high-voltage icon stays on lifts");
                 return;
             }
-            Mod.Log.Info($"LiftIcon: ARMED — {LiftLineIconAsset.PrefabName} replaces the vanilla high-voltage icon on stations with no lift " +
+            SkiLog.Armed("LiftIcon", $"LiftIcon: ARMED — {LiftLineIconAsset.PrefabName} replaces the vanilla high-voltage icon on stations with no lift " +
                          "line and on loose lift ends; runs after ConnectionWarningSystem on its frames, a full pass now, a check every " +
                          $"{PollFrames} frames; LogLinesMax={LogLinesMax}");
         }

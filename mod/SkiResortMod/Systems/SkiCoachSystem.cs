@@ -236,7 +236,7 @@ namespace SkiResortMod.Systems
             if (!m_OffsetLogged)
             {
                 m_OffsetLogged = true;
-                Mod.Log.Info($"Coach [armed] frame mod 16 = {frame & 15}, TransportCarAISystem's offset is 1");
+                SkiLog.Armed("Coach [armed]", $"Coach [armed] frame mod 16 = {frame & 15}, TransportCarAISystem's offset is 1");
             }
 
             m_SkiDays.CopyDepots(m_Depots);

@@ -1880,7 +1880,7 @@ namespace SkiResortMod.Systems
             for (int r = 0; r < rows.Count; r++)
                 if (rows[r].Mixed)
                     mixedRows++;
-            Mod.Log.Info($"LiftCensus [arm]: lines: {ChairliftsText()}, stub " +
+            SkiLog.Armed("LiftCensus [arm]", $"LiftCensus [arm]: lines: {ChairliftsText()}, stub " +
                          $"'{SkiCatalog.MarkerPrefab}' {(marker == Entity.Null ? "NOT FOUND (no stub note in section lines)" : Fmt(marker))}, " +
                          $"{m_PrefabCatalog.StationPrefabSet.Count} station prefab(s) (base = {BaseStationNames()}; roles and types from SkiCatalog); coalesce {CoalesceFrames} frames, " +
                          $"watchdog {WatchdogFrames} frames, park check +{ParkCheckFrames} frames, park emitter timeout " +
@@ -2115,7 +2115,7 @@ namespace SkiResortMod.Systems
             m_ErrorLogged = false;
             EventsCreated = 0;
             if (m_Armed)
-                Mod.Log.Info("LiftPark: ARMED — parks the chairs of an opened lift: one {Event, SubObjectsUpdated} entity per " +
+                SkiLog.Armed("LiftPark", "LiftPark: ARMED — parks the chairs of an opened lift: one {Event, SubObjectsUpdated} entity per " +
                              "surviving section from an EndFrameBarrier buffer at UIUpdate (consumed by SubObjectSystem at the " +
                              "next Modification2B); queue owned by LiftCensusSystem");
         }

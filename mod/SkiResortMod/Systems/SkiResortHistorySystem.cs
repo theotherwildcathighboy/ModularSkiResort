@@ -187,7 +187,7 @@ namespace SkiResortMod.Systems
             m_Armed = true;
             try
             {
-                Mod.Log.Info("History: ARMED — one sample per ski area per closed calendar month on its Welcome Sign (saved; no " +
+                SkiLog.Armed("History", "History: ARMED — one sample per ski area per closed calendar month on its Welcome Sign (saved; no " +
                              $"range cap, {SkiResortHistory.CapMonths}-month safety cap), taken at the guest ledger's roll + one stats " +
                              $"snapshot; month in progress mirrored onto the sign every {Tuning.MirrorEveryFrames} sim frames and seeded " +
                              "back on load when its month matches; " + DescribeStored());

@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
                 m_WinterLook = EvaluateWinterLook();
                 Mod.Log.Info($"Decal [season]: initial dress {(m_WinterLook ? "WINTER (wear/corduroy)" : "SUMMER (green mowed-grass)")}" +
                              DressSourceText());
-                Mod.Log.Info($"Decal: armed — watching for {resolved} live batch material(s) " +
+                SkiLog.Armed("Decal", $"Decal: armed — watching for {resolved} live batch material(s) " +
                              $"(retry every {Tuning.FindRetryIntervalFrames} frames, deadline " +
                              $"~{Tuning.BatchFindDeadlineFrames} frames; probe dump on first find)");
             }

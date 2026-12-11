@@ -728,7 +728,7 @@ namespace SkiResortMod.Systems
             m_ArmedAt = UnityEngine.Time.realtimeSinceStartup;
             m_RebuildRequest = "load";   // the first rebuild writes one "Catalog [rebuild] (load)" line, hub or no hub
             RatingRevision++;
-            Mod.Log.Info("Catalog [arm] — run list, resort links and built-run ratings, ALWAYS ON (Round E1, D12: the " +
+            SkiLog.Armed("Catalog [arm]", "Catalog [arm] — run list, resort links and built-run ratings, ALWAYS ON (Round E1, D12: the " +
                          "simulation scores runs by these ratings). Panel open: rebuild at once when it opens, then on " +
                          "one of our bound runs Created/Updated/Deleted (coalesced to " +
                          $"{Tuning.ClosedMinRebuildIntervalS:0.##} s), BindGeneration, a language change, a " +

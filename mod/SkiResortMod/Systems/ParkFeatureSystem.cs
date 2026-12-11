@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
                 if (!m_Armed)
                 {
                     m_Armed = true;
-                    Mod.Log.Info($"{Tag}: ARMED (terrain park features: never-saved props from the trails' SkiTrailFeature lists, every " +
+                    SkiLog.Armed(Tag, $"{Tag}: ARMED (terrain park features: never-saved props from the trails' SkiTrailFeature lists, every " +
                                  $"{CheckEveryFrames} frames; height check every {HeightCheckS:F0} s; flag prefab {m_Flag ?? "none"})");
                 }
                 bool heights = m_Clock.Elapsed.TotalSeconds >= m_NextHeightS;

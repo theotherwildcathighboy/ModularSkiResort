@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
             m_Logged.Clear();
             m_LastState.Clear();
             Mod.Log.Info(m_Armed
-                ? $"StationPower [lv icon]: ARMED — polls every {PollFrames} frames; the first clear of a station is logged"
+                ? SkiLog.ArmedLine("StationPower [lv icon]", $"StationPower [lv icon]: ARMED — polls every {PollFrames} frames; the first clear of a station is logged")
                 : $"StationPower [lv icon]: NOT ARMED (mode {mode})");
         }
 

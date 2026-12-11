@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
             m_Shown.Clear();
             m_Revision++;
             if (m_Armed)
-                Mod.Log.Info("TrailNumber: ARMED — per ski area, a piste keeps its number while it exists and stays in that area; a new, split or " +
+                SkiLog.Armed("TrailNumber", "TrailNumber: ARMED — per ski area, a piste keeps its number while it exists and stays in that area; a new, split or " +
                              "relinked piste takes the lowest free number; trails seen together are numbered highest top first; cat tracks and " +
                              $"bowls carry none (pass on a trail change, backstop every {PollFrames} frames)");
         }

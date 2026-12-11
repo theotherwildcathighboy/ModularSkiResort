@@ -349,7 +349,7 @@ namespace SkiResortMod.Systems
             m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: another city's trips say nothing about this one
             m_WalkMemory = new PatrolSweepRules.WalkMemory();   // r86: nor do its walks
             if (m_Armed)
-                Mod.Log.Info("Patrol [armed]: the sweep calls the on-duty patrol staff " +
+                SkiLog.Armed("Patrol [armed]", "Patrol [armed]: the sweep calls the on-duty patrol staff " +
                              $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's first patrol boarding (at most " +
                              $"{PatrolSweepRules.MaxCallLeadHours:0.##} h before its closing), earlier when a called-in patroller needs it " +
                              $"(in line {PatrolSweepRules.ReadySlackHours:0.##} h before the last useful boarding after the trip and the move at " +

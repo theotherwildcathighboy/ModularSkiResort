@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
             m_FirstLogged = false;
             Marked = SkippedNoResort = NotNewborn = 0;
             if (m_Armed)
-                Mod.Log.Info($"Newborn [local]: ARMED. A baby born while a resort exists grows up here (SkiAbility Local bit, start mix " +
+                SkiLog.Armed("Newborn [local]", $"Newborn [local]: ARMED. A baby born while a resort exists grows up here (SkiAbility Local bit, start mix " +
                              $"{SkiAbilityRules.MixLocal[0]:0.00}/{SkiAbilityRules.MixLocal[1]:0.00}/1 cumulative); read at creation ({Upstream})");
         }
 

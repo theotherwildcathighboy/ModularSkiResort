@@ -1665,7 +1665,7 @@ namespace SkiResortMod.Systems
 
                 m_Armed = true;
                 m_InitialTopupPending = true; // first sim tick after load tops up immediately
-                Mod.Log.Info("Snow: ARMED — PER-TEXEL thermal line: snowmaking " +
+                SkiLog.Armed("Snow", "Snow: ARMED — PER-TEXEL thermal line: snowmaking " +
                              $"{Tuning.SnowmakingTargetDepthM:F2} m where T_local(texel elev) <= " +
                              $"freezing+{m_LastMarginC:F1} C (Options: Snowmaking margin), groomed " +
                              $"{Tuning.GroomedTargetDepthM:F2} m where <= " +

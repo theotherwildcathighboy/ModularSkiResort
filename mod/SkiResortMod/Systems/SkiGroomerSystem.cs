@@ -277,7 +277,7 @@ namespace SkiResortMod.Systems
             m_BurstProbe = 0;
             if (m_Armed)
             {
-                Mod.Log.Info("Groomers: ARMED, one snow groomer per bound cat track, dusk to dawn, while its snow share is open " +
+                SkiLog.Armed("Groomers", "Groomers: ARMED, one snow groomer per bound cat track, dusk to dawn, while its snow share is open " +
                              $"(leaves below {GroomerRules.CloseBelowShare:0.##}, returns at {GroomerRules.OpenAtShare:0.###}; spawns and dawn removals " +
                              $"{GroomerRules.SpawnGapS:0.##} s apart, nearest first; short tracks rest to {GroomerRules.MinOneWayS:0} s one way) " +
                              $"(option {(m_OptionOn ? "on" : "off")}; {GroomerRules.SpeedMps:0.##} m/s on the render clock, stop {GroomerRules.StopS:0.#} s, " +

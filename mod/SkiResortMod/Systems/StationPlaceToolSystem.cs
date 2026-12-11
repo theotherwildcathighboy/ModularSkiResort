@@ -194,9 +194,9 @@ namespace SkiResortMod.Systems
             m_Result = default;
             m_Armed = mode == GameMode.Game;
             Mod.Log.Info(m_Armed
-                ? $"StationPlace [tool]: ARMED — '{toolID}' places stations from code, one at a time from a queue (CreateDefinitions, one " +
+                ? SkiLog.ArmedLine("StationPlace [tool]", $"StationPlace [tool]: ARMED — '{toolID}' places stations from code, one at a time from a queue (CreateDefinitions, one " +
                   "control point each); callers: the lift build queue, and the dev trigger skiResortDev.probePlaceStation (Measurement " +
-                  "diagnostics only)"
+                  "diagnostics only)")
                 : $"StationPlace [tool]: NOT ARMED (mode {mode})");
         }
 

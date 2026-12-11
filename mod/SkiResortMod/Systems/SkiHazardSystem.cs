@@ -295,7 +295,7 @@ namespace SkiResortMod.Systems
                 if (!m_ArmLogged)
                 {
                     m_ArmLogged = true;
-                    Mod.Log.Info($"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
+                    SkiLog.Armed("Hazard [armed]", $"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
                                  $"(slides: T354b), climate table {precip.Length} hours, hour {hourNow}, storm reference year snowfall " +
                                  $"{AvalancheRules.StormRefYearFresh:F1}");
                 }

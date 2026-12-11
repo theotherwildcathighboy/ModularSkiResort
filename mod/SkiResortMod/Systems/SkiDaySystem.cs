@@ -1147,7 +1147,7 @@ namespace SkiResortMod.Systems
             SkiDayRules.Knobs k = ReadKnobs();
             int price = m_Ticket.Price;
             SkiDayRules.TripKnobs tk = m_TripKnobs;
-            Mod.Log.Info(
+            SkiLog.Armed("SkiDays", 
                 Invariant($"SkiDays: ARMED — residents at home and hotel tourists (not on an outing, real hotel) who just decided to go out may get a ski day: ") +
                 Invariant($"LeisureSystem's two writes plus the car-reserve queue for a free household car; pass every {m_LeisureInterval} sim frames after ") +
                 Invariant($"LeisureSystem, its slice skipped, CitizenBehaviorSystem's slice skipped within 8 frames of its run (TripNeededSystem every {m_TripInterval}; ") +

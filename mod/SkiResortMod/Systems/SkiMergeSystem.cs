@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
             LastOutcome = Outcome.None;
             LastOutcomeBuilding = Entity.Null;
             if (m_Armed)
-                Mod.Log.Info($"Merge: ARMED - {m_MergedQuery.CalculateEntityCount()} merged building(s); monthly fee billed every " +
+                SkiLog.Armed("Merge", $"Merge: ARMED - {m_MergedQuery.CalculateEntityCount()} merged building(s); monthly fee billed every " +
                              $"{ChargeIntervalFrames} sim frames by elapsed frames while counted and switched on; duplicate serials untagged (later entity)");
         }
 

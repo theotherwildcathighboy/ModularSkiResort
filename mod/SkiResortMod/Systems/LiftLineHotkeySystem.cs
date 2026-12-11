@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
                 }
                 m_Armed = true;
                 m_Probe = ProbeDelayFrames;
-                Mod.Log.Info($"LiftLine [keys]: ARMED — {SkiResortSettings.ActToggleLiftLine} toggles the lift-line tool, " +
+                SkiLog.Armed("LiftLine [keys]", $"LiftLine [keys]: ARMED — {SkiResortSettings.ActToggleLiftLine} toggles the lift-line tool, " +
                              $"{SkiResortSettings.ActBuildLiftLine} builds (live only while the tool is open); rebind in Options ▸ Modular Ski Resort ▸ Key bindings");
             }
             catch (Exception e)

@@ -856,7 +856,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             int providers = m_ProviderQuery.CalculateEntityCount();
-            Mod.Log.Info("Stats [arm] — the Ski Resort hub's rows (contract 6; econ-round spec ch5, ski-days spec ch4, code-round-2 " +
+            SkiLog.Armed("Stats [arm]", "Stats [arm] — the Ski Resort hub's rows (contract 6; econ-round spec ch5, ski-days spec ch4, code-round-2 " +
                          "§6.4: lift rows typed — capacity riding × the type's seats × speed × 3600 / loop for a Loop type; ride " +
                          "time half the loop at the type's speed; code-round-3 §6.2: a Shuttle row (tram) reads TramShuttleSystem " +
                          "— capacity cabins on the path × seats × 3600 / (2 × (trip + dwell)), ride time the dock-to-dock trip " +

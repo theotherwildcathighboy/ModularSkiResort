@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info("RunContour: ARMED — sets UndergroundViewSystem.globalContourLinesOn " +
+            SkiLog.Armed("RunContour", "RunContour: ARMED — sets UndergroundViewSystem.globalContourLinesOn " +
                          "while the area tool holds a run prefab (ContourLinesWhileDrawingRuns, " +
                          "ownership armed), restores it on leaving only if the flag still holds " +
                          "our write; a player write (contour button / hotkey) or a load wins and " +

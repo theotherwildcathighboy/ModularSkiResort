@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
             Strokes = Edits = BowlStrokes = 0;
             AreaMode = false;
             if (m_Game)
-                Mod.Log.Info($"{Tag}: ARMED; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
+                SkiLog.Armed(Tag, $"{Tag}: ARMED; width {TrailRules.MinWidthM:F0}-{TrailRules.MaxWidthM:F0} m (Ctrl + wheel), trails under " +
                              $"{TrailRules.MinLengthM:F0} m refused, undo {TrailRules.UndoDepth} steps (this session); snaps: lift stations within " +
                              $"{TrailEditRules.SnapLiftM:F0} m, trails within half their width + {TrailEditRules.SnapTrailMarginM:F0} m; handles within " +
                              $"{TrailEditRules.HandlePickM:F0} m; the tool never writes the terrain (own tool, raycast only)");

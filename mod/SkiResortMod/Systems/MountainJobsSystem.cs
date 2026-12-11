@@ -101,7 +101,7 @@ namespace SkiResortMod.Systems
             m_Carriers.Clear();
             m_LodgeTargets.Clear();
             if (m_Armed)
-                Mod.Log.Info("MountainJobs: armed — hut 4, summit 8, patrol HQ 2, patrol hut 2 job(s), and an off-road lodge's own jobs on a cat " +
+                SkiLog.Armed("MountainJobs", "MountainJobs: armed — hut 4, summit 8, patrol HQ 2, patrol hut 2 job(s), and an off-road lodge's own jobs on a cat " +
                              "track chain, ride on the nearest active road lodge to the linked Welcome Sign, else on the sign's WorkProvider " +
                              $"(poll every {PollFrames} frames; a sign changes only when its sum does; lodges are written by OffSeason)");
         }

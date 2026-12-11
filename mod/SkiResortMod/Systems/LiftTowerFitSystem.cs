@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
             m_LoadKept = m_LoadFitted = 0;
             LoadTwins();
             if (m_Armed)
-                Mod.Log.Info($"Towers [fit]: ARMED — fits new / changed lift lines {SettleFrames} quiet census updates after the edit " +
+                SkiLog.Armed("Towers [fit]", $"Towers [fit]: ARMED — fits new / changed lift lines {SettleFrames} quiet census updates after the edit " +
                              $"(heights by node elevation, positions along straight lines, the engine's node count); setting Plan lift towers = " +
                              $"{(Mod.Settings?.LiftTowerPlanner ?? true ? "on" : "OFF")}");
             else

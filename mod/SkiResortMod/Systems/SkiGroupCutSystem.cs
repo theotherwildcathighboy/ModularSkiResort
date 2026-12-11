@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
             m_Frames = m_CutTotal = m_LeaderSeated = m_FollowerSeated = m_Ours = m_Pets = m_Lines = 0;
             m_Scanned = 0;
             if (m_InGame)
-                Mod.Log.Info("Riders [groupcut]: ARMED - a walking group member whose leader or itself sits in a vehicle without a Passenger " +
+                SkiLog.Armed("Riders [groupcut]", "Riders [groupcut]: ARMED - a walking group member whose leader or itself sits in a vehicle without a Passenger " +
                              "buffer is cut from its group in ModificationEnd, before the frame's simulation boards it (0 cuts this load)");
         }
 

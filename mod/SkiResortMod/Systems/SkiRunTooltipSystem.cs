@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info("RunTooltip: ARMED — while the area tool holds an eligible run Temp " +
+            SkiLog.Armed("RunTooltip", "RunTooltip: ARMED — while the area tool holds an eligible run Temp " +
                          "(SkiRunDrawFeedbackSystem readout) and ShowRunGradeWhileDrawing is on: " +
                          "band, hardest unavoidable pitch (%, crux of the easiest line; a Warning " +
                          "'typical steep pitch, approximate' line instead when the run outline is " +

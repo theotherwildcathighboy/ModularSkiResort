@@ -68,7 +68,7 @@ namespace SkiResortMod.Systems
             m_Shown.Clear();
             m_Revision++;
             if (m_Armed)
-                Mod.Log.Info("LodgeNumber: ARMED — per ski area and lodge tier, a lodge keeps its number while it exists and stays in that area; " +
+                SkiLog.Armed("LodgeNumber", "LodgeNumber: ARMED — per ski area and lodge tier, a lodge keeps its number while it exists and stays in that area; " +
                              "a new or relinked lodge takes the lowest free number; the hub shows it only while the area has two or more of that " +
                              $"tier (pass on a new attraction snapshot, backstop every {PollFrames} frames)");
         }

@@ -1128,7 +1128,7 @@ namespace SkiResortMod.Systems
                 m_Armed = true;
                 if (s_FirstArmAt < 0f)
                     s_FirstArmAt = UnityEngine.Time.realtimeSinceStartup;   // the session's first arm
-                Mod.Log.Info($"Hub: ARMED — group '{Group}', contract {HubContract}, DLL stamp {s_DllStamp} (UI " +
+                SkiLog.Armed("Hub", $"Hub: ARMED — group '{Group}', contract {HubContract}, DLL stamp {s_DllStamp} (UI " +
                              $"bundled at build: {BuildStamp.UiBundled}); bindings hubOpen, contract, buildStamp, " +
                              "showHubButton (always observed), build, glade, resorts, resortLive, selectedResort, runs, " +
                              "runLive, lifts, problems, city (panel bindings: catalog and stats Demand follow them, nothing " +

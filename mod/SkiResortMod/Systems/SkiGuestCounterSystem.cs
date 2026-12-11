@@ -616,7 +616,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             int dpy = m_TimeSystem.daysPerYear;
-            Mod.Log.Info("Guests: ARMED — tourist parties counted when their meeting is Attending at a Welcome Sign or lodge " +
+            SkiLog.Armed("Guests", "Guests: ARMED — tourist parties counted when their meeting is Attending at a Welcome Sign or lodge " +
                          "(scan every 16 sim frames after MeetingSystem); residents counted when they first stand in a lodge " +
                          "they chose for leisure, tourists the same way at most once a game day per ski area and not when their " +
                          $"group already came there that day (scan every {16 * Tuning.LeisureEveryNthTick} sim frames, set " +

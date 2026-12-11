@@ -292,7 +292,7 @@ namespace SkiResortMod.Systems
             if (s_GameTicksPerDay != SkiMoneyRules.TicksPerDay)
                 Mod.Log.Warn($"Lifts [charge]: TimeSystem.kTicksPerDay is {s_GameTicksPerDay}, SkiMoneyRules.TicksPerDay " +
                              $"{SkiMoneyRules.TicksPerDay} — the month length of the lift charge and the ledger is off (rebuild the mod)");
-            Mod.Log.Info($"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
+            SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
                          $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line (complete, with or without power; by lift type since Catalog Phase B: " +
                          $"{TypeRatesText()}), " +
                          $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while its ski area (a tram {SkiMoneyRules.ShuttleNoOpenRunShare * 100f:F0} %, T137 S1) " +

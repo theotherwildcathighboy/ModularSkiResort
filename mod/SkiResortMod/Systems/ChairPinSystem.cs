@@ -1952,7 +1952,7 @@ namespace SkiResortMod.Systems
             if (ready && !m_HoldArmLogged)
             {
                 m_HoldArmLogged = true;
-                Mod.Log.Info($"{nameof(ChairPinSystem)} [hold] power gate armed: a complete lift without power stops its chairs " +
+                SkiLog.Armed("ChairPinSystem [hold]", $"{nameof(ChairPinSystem)} [hold] power gate armed: a complete lift without power stops its chairs " +
                              $"where they stand and resumes from there (poll every {HoldPollFrames} frames and at each rebuild; " +
                              $"LiftServedRule.Carries; PowerGatesService={(LiftServedRule.PowerGatesService ? "true" : "false")}; " +
                              "closed: its ski area has no open run, held one game hour — T13)");

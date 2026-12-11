@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
             AlignFramesShown = BulldozeFramesShown = 0;
             if (!m_Armed)
                 return;
-            Mod.Log.Info("LiftTooltip: ARMED — with Lift building aids on: alignment readout on the mouse while " +
+            SkiLog.Armed("LiftTooltip", "LiftTooltip: ARMED — with Lift building aids on: alignment readout on the mouse while " +
                          "placing (the tool's preview), at the station's stub tip with the default tool (a selected or " +
                          "just-moved station), on the mouse with any other tool for a station moved within " +
                          $"{SkiStationAlignSystem.MovedWindowS} s (e.g. a Move It nudge), none for a station only left selected " +

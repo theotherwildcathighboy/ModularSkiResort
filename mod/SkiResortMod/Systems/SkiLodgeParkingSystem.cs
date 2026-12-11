@@ -423,7 +423,7 @@ namespace SkiResortMod.Systems
             }
 
             m_Armed = true;
-            Mod.Log.Info($"Parking: ARMED — car spaces within {SkiParkingRules.RadiusM:0} m of each active road lodge (mountain lodges and patrol huts get no row): street parking lanes (not boarding-only " +
+            SkiLog.Armed("Parking", $"Parking: ARMED — car spaces within {SkiParkingRules.RadiusM:0} m of each active road lodge (mountain lodges and patrol huts get no row): street parking lanes (not boarding-only " +
                          "lanes such as the two-way Gravel Road's and Alley's) by their nearest point, lanes of parking lots, garages of parking " +
                          "halls by their entrance lane; " +
                          "not bicycle, service or private spaces; census when the lodge list or the parking count changes, at " +

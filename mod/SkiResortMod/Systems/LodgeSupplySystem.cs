@@ -90,7 +90,7 @@ namespace SkiResortMod.Systems
             m_Watch.Clear();
             m_State.Clear();
             if (m_Armed)
-                Mod.Log.Info("LodgeSupply: ARMED — A-frame, chalet and grand lodge: at a road, the city's utilities (plus mail and crime); " +
+                SkiLog.Armed("LodgeSupply", "LodgeSupply: ARMED — A-frame, chalet and grand lodge: at a road, the city's utilities (plus mail and crime); " +
                              $"off-road with a cat track within {LiftServedRule.LinkMeters:0} m whose chain reaches a road lodge or a bus depot, " +
                              "power, water, garbage, mail and crime off (no warnings, no fee); with neither, the game's warnings. A lost chain " +
                              $"holds for {LodgeSupplyRule.HoldFrames} sim frames (one game hour)");

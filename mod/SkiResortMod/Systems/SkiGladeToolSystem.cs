@@ -550,7 +550,7 @@ namespace SkiResortMod.Systems
                 bool separation = SkiGladeCompose.SeparationHolds(Tuning.InnerMargin, Tuning.BeltGap,
                     Tuning.GladeMinSpacing, Tuning.BeltMinSpacing);
                 m_Armed = true;
-                Mod.Log.Info(
+                SkiLog.Armed("Glade", 
                     $"Glade: ARMED — tool '{toolID}', {m_RunPrefabs.Count} run prefab(s) (bound test: " +
                     $"SkiRunOwnershipSystem.IsBound), species pool [{m_SpeciesPoolText}]; " +
                     $"dial (Round G3): Levels={SkiGladeCompose.Levels} DefaultLevel={SkiGladeCompose.DefaultLevel} " +

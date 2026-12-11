@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
 
-                Mod.Log.Info("Ownership: ARMED — runs carry SkiRunBinding v" +
+                SkiLog.Armed("Ownership", "Ownership: ARMED — runs carry SkiRunBinding v" +
                              $"{SkiRunBinding.CurrentVersion} (serialized: sign, flags, paid) to the " +
                              $"nearest Ski Area Welcome Sign within {Tuning.TetherM:F0} m of the run's " +
                              "center at bind time; NO Owner and NO sign SubArea buffer (the bulldozer " +

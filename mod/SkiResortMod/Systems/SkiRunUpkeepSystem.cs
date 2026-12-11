@@ -185,7 +185,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             IdleReason = IdleFirstPass;
-            Mod.Log.Info("Upkeep: ARMED — per run by feature: grooming " +
+            SkiLog.Armed("Upkeep", "Upkeep: ARMED — per run by feature: grooming " +
                          $"{SkiRunUpkeepRates.GroomedPerHaMonth}/ha/month on its cold hectares (a gun run's at depth too), snowmaking +" +
                          $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth}/ha/month only where its guns make snow, lights +" +
                          $"{SkiRunUpkeepRates.LightsStepPerHaMonth}/ha/month on its cold hectares (gates off = free, summer " +

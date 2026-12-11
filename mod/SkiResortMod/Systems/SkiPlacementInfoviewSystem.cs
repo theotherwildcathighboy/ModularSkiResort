@@ -175,7 +175,7 @@ namespace SkiResortMod.Systems
                                   "will stay open while placing that lift piece (asset pack missing?); the other target(s) stay armed");
                 m_TargetNames = found.Count + " target(s)";
                 m_Armed = true;
-                Mod.Log.Info($"Infoview: ARMED — targets {string.Join(", ", found.ToArray())} only; pending: " +
+                SkiLog.Armed("Infoview", $"Infoview: ARMED — targets {string.Join(", ", found.ToArray())} only; pending: " +
                              $"{(pending.Count > 0 ? string.Join(", ", pending.ToArray()) : "none")}; on each activation of a " +
                              "lift line or station tool the view it opened is closed once (ToolSystem.infoview = null), unless the " +
                              "player had it open before (kept); re-opening it by hand is kept until the next activation; a view we " +
