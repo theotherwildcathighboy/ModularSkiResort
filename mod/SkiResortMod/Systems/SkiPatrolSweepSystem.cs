@@ -408,7 +408,7 @@ namespace SkiResortMod.Systems
                 m_TripMemory.NoteGuests(tripDay, trips, tripHours);
             m_SkiDays.CopyAreaSigns(m_Signs);
             // one call slice per pass over all areas; r22: none in the first passes after a load (PatrolSweepRules.CallHeld)
-            bool held = PatrolSweepRules.CallHeld(m_PassesSinceLoad++, s_PatrolWarmDone);
+            bool held = PatrolSweepRules.CallHeld(m_PassesSinceLoad++, s_Warm.Done);
             bool heavy = held;
             foreach (Entity sign in m_Signs)
             {

@@ -208,7 +208,7 @@ namespace SkiResortMod.Systems
         private void StartPlan(IReadOnlyList<TrailSystem.Entry> trails, TerrainHeightData heights, ulong hash)
         {
             long t0 = Stopwatch.GetTimestamp();
-            NoteWarmAtGather();   // T349: the [warm] line says whether the compile walk was done here
+            s_Warm.Note("gather");
             var job = new PlanJob { Hash = hash, Heights = heights };
             SignPlanInput input = job.Input;
             input.Scheme = DisplayState.Scheme;
@@ -380,7 +380,7 @@ namespace SkiResortMod.Systems
             Restand(job, out int changed, out int gone, out int queued, out int jQueued, out int jGone);
             double applyMs = SkiFrameCost.Ms(start);
             Plans++;
-            LogWarm();
+            s_Warm.Flush();
             SignPlanOut r = m_PlanOut;
             JunctionPlanOut j = m_Junctions;
             SignObstacles o = job.Obstacles;
@@ -393,9 +393,10 @@ namespace SkiResortMod.Systems
                     blades += g.Front.Count + g.Back.Count;
                     back += g.Back.Count;
                 }
-                // Written when signs are queued or removed, or the plan's text changed (the obstacle census only with diagnostics on).
+                // Written when signs are queued or removed, or the plan's result changed. r101: the obstacle census (diagnostics on) rides
+                // along but never decides: in r100 a census of 499 -> 500 props alone wrote 12 daytime pairs.
                 string census = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn
-                    ? $" ({o.Buildings} building(s), {o.Props} prop(s), {o.Trees} tree(s), {o.Nets} net piece(s), {job.Overhead} overhead skipped)"
+                    ? $"; obstacle census {o.Buildings} building(s), {o.Props} prop(s), {o.Trees} tree(s), {o.Nets} net piece(s), {job.Overhead} overhead skipped"
                     : "";
                 string text = $"TrailSigns [junction]: {r.Decisions.Count} decision point(s) -> {j.Gantries.Count} gantr(ies) " +
                              $"({blades} blade(s), {back} on back faces, {j.Paired} paired, {j.RowsMerged} row(s) merged), {j.FewRows} with under 2 rows, " +
@@ -403,12 +404,12 @@ namespace SkiResortMod.Systems
                              $"clearances, {j.RowsDropped} row(s) over {JunctionSignRules.MaxRows} dropped; {j.Boards.Count} board(s) of {m_Lifts.Count} " +
                              $"lift(s) ({j.BoardNoSpot} with no clear spot); names {(input.Names ? "on" : "off")}; lift lines {m_PlanLines}: " +
                              $"{r.MovedForLifts} sign(s) moved off, {r.DroppedForLifts} dropped; stations: {r.MovedForStations} moved off, " +
-                             $"{r.DroppedForStations} dropped; obstacles{census}: {r.MovedForObstacles} sign(s) moved off, {r.DroppedForObstacles} dropped, " +
+                             $"{r.DroppedForStations} dropped; obstacles: {r.MovedForObstacles} sign(s) moved off, {r.DroppedForObstacles} dropped, " +
                              $"{r.Relaxed} by the relaxed clearances; {j.Unsigned.Count} decision point(s) with no sign" +
                              (j.Unsigned.Count > 0 ? $" ({string.Join(" | ", j.UnsignedWhy)})" : "");
                 bool changedText = SkiLog.Changed("TrailSigns [junction]", text);
                 if (changedText || jQueued > 0 || jGone > 0)
-                    Mod.Log.Info(text + $"; {jQueued} queued, {jGone} removed");
+                    Mod.Log.Info(text + $"; {jQueued} queued, {jGone} removed" + census);
             }
             if (changed > 0 || gone > 0)
                 Mod.Log.Info($"TrailSigns [plan]: {m_PlanTrails.Count} trail(s), {m_Spots.Count} spot(s) ({input.Scheme}), {changed} trail(s) re-stood, {gone} gone, " +

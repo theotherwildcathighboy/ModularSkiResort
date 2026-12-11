@@ -190,11 +190,12 @@ namespace SkiResortMod.Systems
                 SkiLog.Armed("History", "History: ARMED — one sample per ski area per closed calendar month on its Welcome Sign (saved; no " +
                              $"range cap, {SkiResortHistory.CapMonths}-month safety cap), taken at the guest ledger's roll + one stats " +
                              $"snapshot; month in progress mirrored onto the sign every {Tuning.MirrorEveryFrames} sim frames and seeded " +
-                             "back on load when its month matches; " + DescribeStored());
+                             "back on load when its month matches");
+                Mod.Log.Info("History [stored]: " + DescribeStored());
             }
             catch (Exception e)
             {
-                Mod.Log.Warn($"History: ARMED (the stored history could not be described: {e.GetType().Name}: {e.Message})");
+                Mod.Log.Warn($"History [stored]: the stored history could not be described ({e.GetType().Name}: {e.Message})");
             }
         }
 

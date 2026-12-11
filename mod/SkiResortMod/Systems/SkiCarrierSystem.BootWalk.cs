@@ -382,7 +382,7 @@ namespace SkiResortMod.Systems
             r.LiftsRev = m_PendingRev;
             SkiWaitProbe.Routes++;
             m_WalkRoutes++;
-            NoteRouteWarmAtFirstBuild();   // SkiCarrierSystem.RouteWarm.cs
+            s_Warm.Note("boot walk route build");
             m_WalkRouteStepsMax = math.max(m_WalkRouteStepsMax, m_PendingSteps);
             m_WalkRouteLegs += m_RouteMemo.Computed;
             m_WalkRouteLegHits += m_RouteMemo.Hits;

@@ -142,6 +142,12 @@ namespace SkiResortMod.Systems
         /// OnCreate and after OnDestroy.</summary>
         internal static TrailSignSystem Current { get; private set; }
 
+        /// <summary>T338 / T349 (test slots 1 and 2: the first plan of a process cost 2.75-7.3 ms to gather and 3.0-9.1 ms to apply, every
+        /// later load 0.2 / 0.03 ms): the sign code's call tree, compiled on a worker (SkiWarmUp) at the first Game-mode preload.</summary>
+        private static readonly WarmWalk s_Warm = new WarmWalk("TrailSigns [warm]: the sign plan's call tree",
+            typeof(TrailSignSystem), typeof(TrailSignRules), typeof(JunctionSignRules), typeof(SignObstacles), typeof(SignObstacle),
+            typeof(ObstacleClear), typeof(SignPlanInput), typeof(SignPlanResult), typeof(SignPlanOut), typeof(JunctionPlanOut));
+
         /// <summary>Never throws (GameSystemBase disables a system whose OnGamePreload throws). ClearSystem destroys every sign entity on a
         /// load, so forgetting them here leaves nothing behind. T325: the first preload binds the optional Write Everywhere integration once
         /// per session (every mod's OnLoad has run by then; its result sets JunctionSignSeam.NamesAvailable before the first plan).</summary>
@@ -152,7 +158,7 @@ namespace SkiResortMod.Systems
             ResetState();
             Integrations.WriteEverywhereIntegration.EnsureBound();
             if (mode == GameMode.Game)
-                StartWarm();   // T349: the compile walk runs during the loading screen (once per process)
+                s_Warm.Start();
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -163,8 +169,6 @@ namespace SkiResortMod.Systems
             m_Failed = false;
             m_Resolved = false;
             Plans = 0;
-            if (m_Armed)
-                StartWarm();   // T338: the first-use compile on a worker thread, once per process (T349: started at the preload already)
             if (m_Armed)
                 SkiLog.Armed("TrailSigns", "TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
                              $"(re-plan check every {CheckEveryFrames} frames, at most {MaxCreatesPerFrame} stood per frame)");

@@ -350,7 +350,7 @@ namespace LiftBatch
         {
             const string W = "r86/SRC86";
             string day = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.Day.cs")), outings = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.Outings.cs")),
-                   p = File.ReadAllText(Path.Combine(Dir, "SkiPatrolSweepSystem.cs")), dwarm = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.DayWarm.cs"));
+                   p = File.ReadAllText(Path.Combine(Dir, "SkiPatrolSweepSystem.cs"));
             check(day.Contains("if ((passFrame || m_PassOpen) && (m_DevDayOff & DayOffIntercept) == 0)") &&
                   day.Contains("if (!m_PassOpen && (!passFrame || !BeginInterceptPass(now)))") && day.Contains("m_PassOpen = false;   // r86: a pass under way belongs to the city being left"), W,
                   "a pass under way goes on in every frame, a new one starts only at a pass frame, a load drops it");
@@ -358,8 +358,6 @@ namespace LiftBatch
                   day.Contains("TakeEstimate(true)") && day.Contains("TakeEstimate(false)") && outings.Contains("TakeEstimate(group)") &&
                   outings.Contains("OutingMeetingRow row = m_PassRows[m_PassNextRow];"), W,
                   "the claims and the outing rows: the budget before each walker and before each take, from the pass's snapshot");
-            check(dwarm.Contains("\"BeginInterceptPass\", \"RunInterceptPass\", \"EndPass\", \"CarryPass\", \"NoteTake\", \"TakeEstimate\""), W,
-                  "the new intercept methods are day-warm roots");
             check(p.Contains("homeM, area.TripHours, area.WalkFactor);") && p.Contains("PatrolSweepRules.CallerCallTripHours(s.HomeM, area.TripHours, area.WalkFactor)") &&
                   Regex.Matches(p, @"PatrolSweepRules\.CallerCallTripHours\(p\.HomeM, planned, WalkFactorOf\(p\)\)").Count == 2 &&
                   p.Contains("m_WalkMemory.Note(outH, p.HomeM, p.WalkLost)") && p.Contains("{area.TripText}; {area.WalkText};") &&
