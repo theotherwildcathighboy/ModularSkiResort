@@ -1,6 +1,6 @@
 # TowerLeanSystem: where a line tower's lean is written, and why there
 
-Header: `Systems/TowerLeanSystem.cs`. Decision: DECISIONS 600. Spike: research tilted-towers-spike-2026-11-04 section 1 (option A).
+Header: `Systems/TowerLeanSystem.cs`.
 
 ## What it does
 A line tower is a node with exactly two lift edges of one type. Its rope pitch can be past what its head (or the tram's saddle) follows.
@@ -14,8 +14,7 @@ planner uses the same measure, so plan and game agree and the lean never feeds b
 ## Why after AlignSystem, before LaneSystem
 - SubObjectSystem re-derives a node tower's Transform yaw-only (Modification2B, `Game.Objects/SubObjectSystem.cs:1032-1034`,
   `:1757-1758`). AlignSystem does the same on every Updated (Modification4, `Game.Objects/AlignSystem.cs:153-160`, query `:927`). Nothing
-  else writes it (spike 1.1). The system writes the lean later in Modification4, so the lean survives until the next node update (U1 probe,
-  DECISIONS 570 c).
+  else writes it (spike 1.1). The system writes the lean later in Modification4, so the lean survives until the next node update (U1 probe).
 - The system uses `UpdateAfter<TowerLeanSystem, Game.Objects.AlignSystem>(Modification4)` (`Game/UpdateSystem.cs:178`). AlignSystem then
   LaneSystem are `SystemOrder.cs:153`, `:155`. So LaneSystem hangs the ropes from the leaned anchors in the same frame (no plumb frame).
 - The system carries sub-objects (GD beacon row, number tiles) like `AlignSystem.MoveObject` (`:167-180`). They keep the same pose relative

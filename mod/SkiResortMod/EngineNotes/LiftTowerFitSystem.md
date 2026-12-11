@@ -45,14 +45,14 @@ A load queues every line at once. Before, all were planned in one frame. On the 
 An engine-drawn or never-fitted line still takes the fit at load. One "Towers [fit]: load" line counts kept and fitted lines.
 The station ends are in the key. A station attached line-first (its stub course reuses the line's unowned end node,
 LiftReconnectSystem.md) changes no edge and no node position. Without them the line was fitted in session as ground-ended. The line was
-re-fitted only after the next load, against the station's lower rope anchor (FIX-LIST 52).
+re-fitted only after the next load, against the station's lower rope anchor.
 
 ## Ground
 The terrain sampler is `LiftTowerEdit.UncutSampler`. A sample at this line's own cut ceiling (edge y + composition height range min +
 terrain offset, `TerrainSystem.AddSegment`) is our trench. So the plane through the uncut ground beside it stands in. Otherwise towers
 stand in the trenches of a vanilla line drawn on the ground and keep round pits around them.
 
-## A built tower's ground is its foot (FIX-LIST 57)
+## A built tower's ground is its foot
 Our own cut sinks the ground under a line's towers AFTER the fit that placed them. The load re-fit (every line: `m_Seen` is in
 memory only) reads the sunk ground. Field (handtest-tower-lean run 2, 717be77, `bridgeleanpad`): the tram x -1700 was fitted 0.3 s
 after its build. The T60 520719 stood at ground 1290.82 (node 1320.82 = ground + E 30, float 0). The fit wrote Elevation only, so the key did
@@ -92,7 +92,7 @@ An end is a station end (approach floor, `LiftTowerPlanner.StationA/B`) when eit
 Owner alone (before FIX-LIST 52) read a line-first end as a ground end in session and as a station after a load. The end rope is the
 lowest end point of the end edge's HV sub-lanes (`StationRope`), which with a station attached is the station's own anchor.
 
-## Never worse over a built line (FIX-LIST 52)
+## Never worse over a built line
 A line is BUILT when both of these hold:
 - Every inner node's Elevation is exactly (E, E) of the member and head `MemberOf` reads from it.
 - There is evidence: a node raised above E 0, or every node classified this session.

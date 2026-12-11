@@ -21,7 +21,7 @@ A run is served by lift L when:
 Both bounds are inclusive. The serving lift is the nearest. An exact tie goes to the lower EntityRef (Index, then Version). The rule applies
 to all four run kinds. A curved section is measured along its straight chord (error unverified).
 
-A run is also served when a skier can get onto it DOWNHILL from a served run (2026-10-25). These conditions apply:
+A run is also served when a skier can get onto it DOWNHILL from a served run. These conditions apply:
 
 - The outlines are linked (nodes within LinkMeters, or overlapping, same ski area).
 - A junction exists that the skiers reach.
@@ -68,7 +68,7 @@ for the resort, and its carriers stop. A lift is powered from its base station o
   (LiftBatch PG-2 h).
 - `ExpireStreak` serves a caller that tracks its last read frame per station. It drops a Powered streak whose station went unread for more
   than PowerStreakStaleFrames. So a lift redrawn mid-streak waits a fresh 512.
-- **Pending: the start no longer fails open (2026-11-05, DECISIONS 601 i, owner note 7).** The game warns only on the SECOND short
+- **Pending: the start no longer fails open.** The game warns only on the SECOND short
   dispatch (`kAlertCooldown` = 2, DispatchElectricitySystem.cs:208, HandleCooldown :128-143). It sets the wanted power at offset 0
   (AdjustElectricityConsumptionSystem.cs:385-392), before the dispatch at offset 126. So a fresh unpowered station showed no warning for up
   to ~380 sim frames and read Powered. Its chairs ran a few seconds after an unpause, then stopped. The census reads the 5-argument

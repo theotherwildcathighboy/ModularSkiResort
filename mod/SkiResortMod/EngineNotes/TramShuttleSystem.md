@@ -286,7 +286,7 @@ Never:
 `ChairPinSystem.Debug.cs` builds this system's foldout and appends AppendDump to its dump. `SkiResortStatsSystem` reads TryGetShuttle,
 CabinsHostedBy and DescribeShuttle. `SkiResortHubUISystem` offers the tram items only while this system is registered.
 
-## Hosted carriers by name (T185, post-release round 1)
+## Hosted carriers by name
 
 A game that loads our prefabs twice (a local ImportedData copy beside the published package) has two `SkiTramCabin` prefab entities. The
 catalog's name scan keeps one. The base station's CID sub-object can resolve to the other one. Then `HostedLocal` and the per-station

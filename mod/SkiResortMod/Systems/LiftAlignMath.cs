@@ -171,7 +171,7 @@ namespace SkiResortMod.Systems
         public static float MaxLeanDegOf(string typeId) =>
             typeId == "tram" ? TramMaxLeanDeg : typeId == "fixedGrip" ? FgMaxLeanDeg : MaxLeanDeg;
 
-        /// <summary>How the lean follows the pitch (THE lean rule: the owner judges the look from previews, so it is one switch). HeadFirst
+        /// <summary>How the lean follows the pitch (THE lean rule: one switch, so the look can be judged in previews). HeadFirst
         /// (default): lean = clamp(|pitch| - LeanFreeDeg, 0, max lean). A mast leans only where the head alone cannot follow the rope.
         /// Proportional: lean = |pitch| x LeanShare, at most the max lean. Every pitched tower leans a little.</summary>
         public enum LeanRule : byte

@@ -2,7 +2,7 @@
 
 Engine citations are `Game.X/File.cs:line` in tools/decompile/1.6.0f1.
 
-## Rule (2026-11-02)
+## Rule
 
 A lift shows no vanilla electricity icon except the base station's "low voltage not connected" icon while its feed is not wired.
 The base's consumer warnings (no electricity, building bottleneck) go too. With no feed, they repeat the low-voltage icon. A city

@@ -151,7 +151,7 @@ of (household, season) or a standing that 1.0.2 already writes.
   The send gives such a party P = 1 (SkiDaySystem ClaimJob `DestPassAt`, the same roll). Logs: `Passes [destination] first`, then
   folded lines, and DUMP totals.
 
-## Per-area prices (1.0.4, T284, `SkiLiftTicketSystem.Prices.cs`, `SkiPassPlanRules.cs`)
+## Per-area prices (1.0.4, `SkiLiftTicketSystem.Prices.cs`, `SkiPassPlanRules.cs`)
 
 Each ski area (Welcome Sign) has its own day ticket and its own season pass plan. The plan has 4 parts:
 - the early price (20-2,000, step 20).
@@ -203,7 +203,7 @@ This applies to a counted arrival at an OPEN gate (pass holder or not, resident 
 LessonMultiplier x the lift ticket now. The taker pays from what remains of the household's money after the ticket or pass
 (`SkiMoneyRules.LessonsPaid`), BEFORE the lodge spend. The system books the lesson like tickets (Book).
 
-## Game-sent tourist parties check the price (1.0.3, T258)
+## Game-sent tourist parties check the price (1.0.3)
 
 A tourist arrival from the meeting scan is a vanilla attraction outing (`GuestArrival.OnLeisure` false, `TicketRequest.Outing` 1).
 When it is not on a destination pass, it rolls `SkiDayRules.PartyStays(price, tolerance, household, DayKey)` before the ticket. The

@@ -1196,8 +1196,8 @@ namespace SkiResortMod.Systems
             // end is a tower node at ground + E(member, head). Its rope is ground + TopM[member] - RopeBelowTopM = node y +
             // LiftTowerEdit.RopeAboveNodeM (RopeAboveBase(0) for a Line head, the twin gap lower for Hold / Combo / Break). A ground end is
             // where a station goes (line-first). It plans as a station end with that station's own, lower anchor
-            // (LiftLineInput.GroundEndRope, FIX-LIST 48: tram 2 of the Eishain pass planned +0.4 with node + 26.25 and read -6.58 once its
-            // stations stood).
+            // (LiftLineInput.GroundEndRope): planned with the node's rope, the line would read several meters
+            // off once its stations stood.
             // A station end's span hangs from the station's rope anchor past the stub node (runA / runB, LiftLineEdit.AnchorRunA / B).
             float ropeA = EndRope(m_Base, a, b, out string srcA, out m_PadStationA, out m_PadYA, out float runA),
                   ropeB = EndRope(end, b, a, out string srcB, out m_PadStationB, out m_PadYB, out float runB);

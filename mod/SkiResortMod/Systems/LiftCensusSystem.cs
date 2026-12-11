@@ -45,7 +45,7 @@ namespace SkiResortMod.Systems
         private LiftTowerFitSystem m_TowerFit;     // fits new / changed lines (writes at Modification1 of a later frame)
         private LiftTowerDiagSystem m_TowerDiag;   // read-only tower log, fed after each build and printed on DumpCensus
         private TowerNumberTileSystem m_TowerNumbers;   // per-tower number tiles, fed after each build and reconciled once quiet
-        private TrainPitchSystem m_TrainPitch;          // line towers' sheave train pitch (lift alignment Phase 2), fed after each build
+        private TrainPitchSystem m_TrainPitch;          // line towers' sheave train pitch, fed after each build
         private LiftClearanceSystem m_Clearance;        // low spans (hub row LiftLowSpan), fed after each build
 
         private EntityQuery m_EdgeProbe, m_NodeProbe, m_StationProbe, m_DeletedObjectProbe, m_DeletedLaneProbe;
