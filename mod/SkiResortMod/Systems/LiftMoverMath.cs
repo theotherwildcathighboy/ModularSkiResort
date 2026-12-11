@@ -2,8 +2,7 @@
 // so tests/LiftBatch links it (LoopPaceTests.cs). A riding chair's place is a pure function of the render clock, s = (offset + speed x
 // TimeS) % L, so skipped passes leave no per-chair state to drift. A far loop is written every Stride-th pass (the largest k <= MaxStride
 // whose travel stays under MaxStepRadians x distance). A loop that returns near is written at once at the exact unthrottled pose. Lane
-// scope: owners = the census's line edges plus each edge's two nodes, once each (OwnersOf). The load-time watchdog compares the scoped
-// harvest with the full scan. A miss switches that system back to the full scan for the load.
+// scope: owners = the census's line edges plus each edge's two nodes, once each (OwnersOf). CompareHarvests compares two harvests (LiftBatch).
 // Engine notes: EngineNotes/LiftMoverMath.md
 
 using System;
@@ -152,7 +151,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>Engine notes item 4: which entities the scoped cable-lane harvest visits, and the load-time watchdog's compare. Generic over
+    /// <summary>Engine notes item 4: which entities the scoped cable-lane harvest visits, and a compare of two harvests (LiftBatch). Generic over
     /// the id type so the Game side passes Entity and the tests pass int.</summary>
     internal static class LiftLaneScope
     {
@@ -187,7 +186,7 @@ namespace SkiResortMod.Systems
                 into.Add(id);
         }
 
-        /// <summary>The watchdog: lanes the full scan kept that the scoped harvest did not (<paramref name="missed"/>, full scan order) and
+        /// <summary>Lanes the full scan kept that the scoped harvest did not (<paramref name="missed"/>, full scan order) and
         /// lanes only the scoped harvest kept (<paramref name="extra"/>, in its order). A lane the scan would have rejected cannot appear
         /// when both apply the same filter, so extra &gt; 0 means the filters drifted.</summary>
         public static void CompareHarvests<T>(IReadOnlyList<T> full, IReadOnlyList<T> scoped, List<T> missed, List<T> extra)

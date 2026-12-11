@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         private double m_ChunkMaxMs;
         private int m_BuildStartFrame;
         private bool m_Retried, m_BatchFresh, m_BuildNextFrame, m_StopBuild, m_BuildPartial;
-        private long m_BatchPaidSeen, m_BuildFee, m_BuildStartTicks, m_ChunkStartTicks;
+        private long m_BuildFee, m_BuildStartTicks, m_ChunkStartTicks;
         private string m_EmitWhy = "retry";
 
         /// <summary>Runs built so far / runs in this build (the hub's and the tooltip's "Building runs N / M").</summary>
@@ -490,7 +490,6 @@ namespace SkiResortMod.Systems
                     sum += QuickRunsRules.RefundOf(true, true, (binding.m_Flags & SkiRunBinding.FlagRestored) != 0, binding.m_PaidAmount);
                 }
             }
-            m_BatchPaidSeen = sum;
             Mod.Log.Info($"QuickRuns [bind]: {bound} of {m_BindCheck.Count} run(s) bound to {gates.Count} sign(s), {paid} paid, charged {sum} " +
                          $"(preview total {m_BuildFee}{(sum == m_BuildFee ? ", equal" : ", DIFFERENT: the area the bind measured differs from the plan's")})" +
                          $"{(gone > 0 ? $", {gone} already gone" : string.Empty)}");
@@ -637,7 +636,6 @@ namespace SkiResortMod.Systems
             {
                 m_BindCheck.Clear();
                 m_BindCheckFrame = -1;
-                m_BatchPaidSeen = 0;
             }
         }
 

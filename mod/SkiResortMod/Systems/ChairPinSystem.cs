@@ -392,7 +392,7 @@ namespace SkiResortMod.Systems
             // its clock to the serialized SimulationSystem.frameIndex). The loops of the previous session carry that session's chair
             // entities and offsets. Clear them so no reader sees them between this load and the first rebuild. LoopGeneration moves so that
             // generation-keyed readers (hub stats) drop what they derived from them. The HV-lane prefab cache is hygiene.
-            MoverReset();      // the last job completed, flat arrays dirty, cost window and harvest watchdog re-armed
+            MoverReset();      // the last job completed, flat arrays dirty, cost window and lane-harvest diagnostics reset
             m_LoopCache.Clear();
             LoopGeneration++;
             m_LoopFingerprint = 0;
@@ -1210,8 +1210,7 @@ namespace SkiResortMod.Systems
             //    catalog's lift-line set is an explicit whitelist, fetched once before the chunk loop. The line -> type view makes a lane
             //    count when its owner's line type moves as a Loop (Shuttle lines, the tram, are not harvested). The lanes come from the
             //    census's line edges and their end nodes (HarvestCableLanes, ChairPinSystem.Harvest.cs), not from every utility lane of the
-            //    city. The city-wide scan stays as the once-per-load watchdog and as the fallback while the census is not armed (the
-            //    Editor).
+            //    city. The city-wide scan stays as the fallback while the census is not armed (the Editor).
             List<LiftLoopCache.CableLane> lanes = HarvestCableLanes();
             m_LastBuildHadLanes = lanes.Count > 0;
 

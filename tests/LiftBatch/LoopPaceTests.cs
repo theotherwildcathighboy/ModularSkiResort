@@ -1,5 +1,5 @@
 // The tests cover the pure arithmetic of LiftMoverMath.cs (far-loop pace, bounds cadence, cost percentiles). They also cover
-// LiftLaneScope (the owners of the scoped lane harvest and the load-time watchdog compare). Where-tags `loop-pace/...`, MP-1..MP-10.
+// LiftLaneScope (the owners of the scoped lane harvest, and CompareHarvests). Where-tags `loop-pace/...`, MP-1..MP-10.
 // The tests pin these facts:
 // - LoopPosition equals the mover's managed expression and the Burst job's expression, bit for bit.
 // - StrideFor never lets k x v x dt exceed the allowed step (unless k is the cap).
@@ -438,7 +438,7 @@ namespace LiftBatch
             Check(missed.Count == 0 && extra.Count == 0 && scoped.Count == full.Count && full.Count == 16, W,
                   $"identical sets expected: full {full.Count} (want 16), scoped {scoped.Count}, missed {missed.Count}, extra {extra.Count}");
 
-            // A lift node no census edge touches (an orphan tower node): the watchdog reports its lane missed.
+            // A lift node no census edge touches (an orphan tower node): CompareHarvests reports its lane missed.
             liftOwners.Add(7);
             AddLane(7, hv: true);
             byId[nextLane - 1] = lanes[lanes.Count - 1];
