@@ -38,6 +38,8 @@ Notes...
 - In the trail tool's Park mode, click a groomed trail on the map to build its terrain park features.
 - Snow sheds are one tile in the Hazards family. Its Width row picks 8, 16 or 24 m.
 - The safety net fence is now in the hub's Trails family only. It left the Pathways menu of the game's toolbar. Fences already built stay.
+- A problem row such as No power names the attraction the ski area reaches once the problem is fixed. Two lifts with the same problem share one row.
+- In the Resort Planner, a group's switched-on cat tracks count toward its green trails, as a green way home.
 **Trails:**
 - Trails are drawn with a brush stroke: drag along the slope, and Ctrl + mouse wheel sets the width.
 - The trail tool opens with Ctrl+Shift+T. Options, Keybindings sets another key.
@@ -152,7 +154,7 @@ Notes...
 - Families ride a lift together and ski as a group.
 - Skiers explore connected lifts, avoid long lines and still lap a favorite, instead of crowding the lift next to their lodge.
 - Local skiers come mostly in the morning, so more of them are on the hill by 11:00. Options, Early skiers turns that off.
-- Around midday, skiers stop for lunch in a lodge near a lift station, then ski on. Seats limit how many eat at once, and a family eats together.
+- Around midday, skiers stop for lunch at a lodge near a lift station, then ski on. They sit at the tables and benches on the lodge's deck and eat inside when the deck is full. Seats limit how many eat at once, and a family eats together.
 - Lunches start between 11:15 and 13:45. A skier who finds no seat by then skips lunch. The lodge rows in the hub show who eats there and how many lunches the day had.
 - On a powder day, more skiers come between 5 and 9 in the morning, and the lines at the lifts grow. The Today list notes it when 20 or more wait at a lift.
 
@@ -160,6 +162,7 @@ Notes...
 - After closing, patrollers ride up after the last skier and ski the open trails, hardest first, one trail per patroller on duty.
 - Patrol staff keep their jobs, homes and pay.
 - When too few patrollers are on duty at a night close, the patrol calls staff in from home, with a standby for each, and staff who come in later go first.
+- Staff who live far from their lift get the call at 13:00, so they reach it in daylight. A patroller still at work fills a place nobody at home can reach in time.
 - A patrol hut covers 12 ha of trails within 1 km of their tops, a patrol HQ 24 ha. The hub's Mountain page shows the share of trails under patrol cover.
 
 **Avalanches:**
