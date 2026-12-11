@@ -1,21 +1,21 @@
-// r69 (L4, sightseeing tourists ski): the vanilla outing meetings as SkiRiderSystem's outing scan reads them, taken in a Burst job on the
+// (L4, sightseeing tourists ski): the vanilla outing meetings as SkiRiderSystem's outing scan reads them, taken in a Burst job on the
 // system's Dependency so the main thread never waits for MeetingSystem's jobs (a main-thread read of CoordinatedMeeting would complete
 // them). Every SnapEvery frames (main loop frames) one job reads every CoordinatedMeeting (vanilla MeetingSystem's own query, calendar
 // events excluded) into the BACK buffers: citizen -> its meeting's row, and the rows of the attendees of meetings on their way (Waiting /
-// Traveling with a target). A later frame harvests the job once it is complete (IsCompleted: no wait) and swaps the buffers, so the
-// readers (SkiRiderSystem.Outings.cs) only ever touch the FRONT buffers, which no job writes. A snapshot is at most about two
-// SnapEvery periods old.
+// Traveling with a target). A later frame harvests the job once it is complete (IsCompleted: no wait) and swaps the buffers, so the readers
+// (SkiRiderSystem.Outings.cs) only ever touch the FRONT buffers, which no job writes. A snapshot is at most about two SnapEvery periods
+// old.
 // Not ready (Ready false) until the first harvest after a load: SkiRiderSystem then takes no outing and reads a meeting through the
 // EntityManager (the load's adoption only). The layout guard switches this system off when a game patch resizes a struct it reads
 // (GameLayoutGuardSystem): no snapshot, no outing taken; custody itself is not touched.
-// r92: each heading tourist row also carries its target's AttractivenessProvider value and its straight distance to the target and to our
+// each heading tourist row also carries its target's AttractivenessProvider value and its straight distance to the target and to our
 // nearest written lodge, and each snapshot reads back the value on every lodge SkiResortAttractivenessSystem writes (the probe rows), all
-// in the same job: the `Riders [outings] targets HH` line (SkiRiderSystem.Outings.cs, SkiOutingTargets) costs the main thread no sync.
-// r94: each heading tourist row also names why it heads there: its meeting phase's travel purpose (the prefab's HaveCoordinatedMeetingData),
-// its party's lodging (TouristHousehold.m_Hotel: a hotel, a hotel company gone, none) and whether vanilla preset the target from the party's
+// in the same job: the `Riders [outings] targets HH` line (SkiRiderSystem.Outings.cs, SkiOutingTargets) costs the main thread no sync. each
+// heading tourist row also names why it heads there: its meeting phase's travel purpose (the prefab's HaveCoordinatedMeetingData), its
+// party's lodging (TouristHousehold.m_Hotel: a hotel, a hotel company gone, none) and whether vanilla preset the target from the party's
 // own household Target (AddMeetingSystem.cs:94-99, 1.7.0f1: a party with no hotel), and whether the target is a hotel; each probe row reads
-// the lodge's road edge. The r93 check's fresh-load pull to our merged hotel is decided by these (SkiOutingRules.PresetByVanilla).
-// Phase: Modification4B, before SkiRiderSystem (Mod.cs). Memory only: nothing saved.
+// the lodge's road edge. The fresh-load pull to our merged hotel is decided by these (SkiOutingRules.PresetByVanilla). Phase:
+// Modification4B, before SkiRiderSystem (Mod.cs). Memory only: nothing saved.
 
 using Colossal.Serialization.Entities;
 using Game;
@@ -41,25 +41,25 @@ namespace SkiResortMod.Systems
         public Entity Citizen, Meeting, Target, Household;   // Household: the first attendee's (the party's), Null when unknown
         public int Status, Phase;                           // Status: MeetingStatus as a number (SkiOutingRules.Status*)
         public byte Tourist;                                // 1 = the party is a tourist household (the guest counter's partition)
-        // r92, heading tourist rows only (else -1): the target's AttractivenessProvider value, the attendee's straight xz distance (m) to the
+        // heading tourist rows only (else -1): the target's AttractivenessProvider value, the attendee's straight xz distance (m) to the
         // target and to our nearest written lodge (its creature, the vehicle it rides, else its current building)
         public int TargetValue;
         public float TargetDistM, NearLodgeM;
-        // r94, heading tourist rows only: the meeting phase's travel purpose (SkiOutingRules.Purpose*, PurposeUnknown else), the party's
-        // lodging (SkiOutingRules.Lodging*), 1 = vanilla preset the target from the party's household Target (SkiOutingRules.PresetByVanilla),
-        // 1 = a lodging company rents the target
+        // heading tourist rows only: the meeting phase's travel purpose (SkiOutingRules.Purpose*, PurposeUnknown else), the party's lodging
+        // (SkiOutingRules.Lodging*), 1 = vanilla preset the target from the party's household Target (SkiOutingRules.PresetByVanilla), 1 =
+        // a lodging company rents the target
         public int Purpose;
         public byte Lodging, Preset, TargetHotel;
     }
 
-    /// <summary>r92: one lodge SkiResortAttractivenessSystem writes, read back in the snapshot job (Read -1: no provider).</summary>
+    /// <summary>One lodge SkiResortAttractivenessSystem writes, read back in the snapshot job (Read -1: no provider).</summary>
     public struct OutingProbeRow
     {
         public Entity Lodge;
         public int Written;     // the value our write puts there (a merged building: the share P)
         public byte Merged;
         public int Read;
-        public int RoadEdge;    // r94: 1 = Building.m_RoadEdge set, 0 = none, -1 = not a building (out)
+        public int RoadEdge;    // 1 = Building.m_RoadEdge set, 0 = none, -1 = not a building (out)
     }
 
     public sealed partial class SkiOutingSnapSystem : GameSystemBase
@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Meetings;
         private NativeParallelHashMap<Entity, OutingMeetingRow> m_FrontByCitizen, m_BackByCitizen;
         private NativeList<OutingMeetingRow> m_FrontHeading, m_BackHeading;
-        private NativeList<OutingProbeRow> m_FrontProbe, m_BackProbe;   // r92
+        private NativeList<OutingProbeRow> m_FrontProbe, m_BackProbe;
         private SkiResortAttractivenessSystem m_Attract;
         private readonly List<Entity> m_ProbeLodges = new List<Entity>(8);
         private readonly List<int> m_ProbeValues = new List<int>(8);
@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
         /// <summary>A snapshot was harvested since the load.</summary>
         internal bool Ready { get; private set; }
 
-        /// <summary>r92: ++ at every harvest (the probe rows are new).</summary>
+        /// <summary>++ at every harvest (the probe rows are new).</summary>
         internal long Serial => m_Snaps;
 
         protected override void OnCreate()
@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             m_FrontProbe.Clear();
             m_BackProbe.Clear();
             m_Frame = 0;
-            m_Snaps = 0;   // r75: the "first meeting snapshot of this load" line prints once per load (before, once per game run)
+            m_Snaps = 0;   // the "first meeting snapshot of this load" line prints once per load (before, once per game run)
         }
 
         protected override void OnUpdate()
@@ -207,11 +207,11 @@ namespace SkiResortMod.Systems
         /// valid until this system's next harvest (the next frame at the earliest).</summary>
         internal NativeList<OutingMeetingRow> Heading => m_FrontHeading;
 
-        /// <summary>r92: the front snapshot's read back of every lodge SkiResortAttractivenessSystem writes. Read only, main thread; valid
-        /// until this system's next harvest.</summary>
+        /// <summary>The front snapshot's read back of every lodge SkiResortAttractivenessSystem writes. Read only, main thread; valid until
+        /// this system's next harvest.</summary>
         internal NativeList<OutingProbeRow> Probe => m_FrontProbe;
 
-        /// <summary>r92: the back probe rows from the lodges SkiResortAttractivenessSystem writes now (no job holds the back lists here: a
+        /// <summary>The back probe rows from the lodges SkiResortAttractivenessSystem writes now (no job holds the back lists here: a
         /// snapshot is scheduled only when none is in flight). A copy of a handful of entries every SnapEvery frames.</summary>
         private void FillProbe()
         {
@@ -237,22 +237,22 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public ComponentLookup<AttractivenessProvider> Providers;
-            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;                               // r94: the meeting's prefab
-            [ReadOnly] public BufferLookup<HaveCoordinatedMeetingData> MeetingDatas;            // r94: its phases' travel purposes
-            [ReadOnly] public ComponentLookup<PropertyRenter> PropertyRenters;                  // r94: m_Hotel's property (a hotel still there)
-            [ReadOnly] public ComponentLookup<Game.Common.Target> HouseholdTargets;             // r94: the household's own Target (the preset)
-            [ReadOnly] public BufferLookup<Renter> Renters;                                     // r94: the target's renters ...
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;                               // the meeting's prefab
+            [ReadOnly] public BufferLookup<HaveCoordinatedMeetingData> MeetingDatas;            // its phases' travel purposes
+            [ReadOnly] public ComponentLookup<PropertyRenter> PropertyRenters;                  // m_Hotel's property (a hotel still there)
+            [ReadOnly] public ComponentLookup<Game.Common.Target> HouseholdTargets;             // the household's own Target (the preset)
+            [ReadOnly] public BufferLookup<Renter> Renters;                                     // the target's renters ...
             [ReadOnly] public ComponentLookup<LodgingProvider> LodgingProviders;                // ... one a lodging company: a hotel
-            [ReadOnly] public ComponentLookup<Building> Buildings;                              // r94: a probe lodge's road edge
+            [ReadOnly] public ComponentLookup<Building> Buildings;                              // a probe lodge's road edge
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
             [ReadOnly] public ComponentLookup<CurrentTransport> CurrentTransports;
             [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
             [ReadOnly] public ComponentLookup<Game.Creatures.CurrentVehicle> CurrentVehicles;
             public NativeParallelHashMap<Entity, OutingMeetingRow> ByCitizen;
             public NativeList<OutingMeetingRow> Heading;
-            public NativeList<OutingProbeRow> Probe;   // r92: Lodge / Written / Merged in, Read out
+            public NativeList<OutingProbeRow> Probe;   // Lodge / Written / Merged in, Read out
 
-            /// <summary>r92: where the citizen is: its creature (or the vehicle the creature rides), else its current building.</summary>
+            /// <summary>Where the citizen is: its creature (or the vehicle the creature rides), else its current building.</summary>
             private bool PlaceOf(Entity citizen, out float3 at)
             {
                 at = default;
@@ -278,7 +278,7 @@ namespace SkiResortMod.Systems
                 return false;
             }
 
-            /// <summary>r94: why a heading tourist party heads to its target (once per meeting): the phase's purpose, the party's lodging, the
+            /// <summary>Why a heading tourist party heads to its target (once per meeting): the phase's purpose, the party's lodging, the
             /// vanilla preset, the target a hotel.</summary>
             private void Why(Entity meeting, CoordinatedMeeting m, Entity household, ref OutingMeetingRow row)
             {
@@ -307,7 +307,7 @@ namespace SkiResortMod.Systems
             {
                 ByCitizen.Clear();
                 Heading.Clear();
-                // r92: read back our written lodges, and their places for the nearest-lodge distance
+                // read back our written lodges, and their places for the nearest-lodge distance
                 var lodgeXz = new NativeList<float2>(Probe.Length, Allocator.Temp);
                 for (int p = 0; p < Probe.Length; p++)
                 {
@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
                         };
                         bool heading = m.m_Target != Entity.Null &&
                                        (row.Status == SkiOutingRules.StatusWaiting || row.Status == SkiOutingRules.StatusTraveling);
-                        // r92: a heading tourist party: its target's value and place (once per meeting)
+                        // a heading tourist party: its target's value and place (once per meeting)
                         bool probe = heading && row.Tourist != 0;
                         bool targetPlaced = false;
                         float2 targetXz = default;

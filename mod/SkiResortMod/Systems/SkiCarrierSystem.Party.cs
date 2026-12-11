@@ -1,7 +1,6 @@
-// SkiCarrierSystem, families skiing together (T335 step 4, T335-PLAN.md 4.4; owner call 1: the trail the weakest member can ski, at
-// the kids' pace, meeting at the lift line). The party itself is SkiRiderSystem's (memory only, PartyOf / PartyMembers); this side
-// keeps two per-party caches, also memory only:
-//   top        PartyTop at the top handoff: the party's pick skill (the members' minimum, S2 per member: a kid's green wins) and speed
+// SkiCarrierSystem, families skiing together. The party itself is SkiRiderSystem's (memory only, PartyOf / PartyMembers); this side keeps
+// two per-party caches, also memory only:
+//   top        PartyTop at the top handoff: the party's pick skill (the members' minimum, per member: a kid's green wins) and speed
 //              cap (the slowest member's SkiLine.SpeedMps), then ONE pick per party and top within SkiPartyRules.CacheFrames: the first
 //              member picks (PickTop with the party skill), the next members (same chair, or the next chair seconds later) take the
 //              cached run or transfer when it is still offered. Each member keeps its own SkiLine (lane, turns, skis or board), its speed

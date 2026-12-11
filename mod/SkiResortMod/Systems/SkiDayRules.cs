@@ -15,7 +15,7 @@ namespace SkiResortMod.Systems
 {
     /// <summary>What limits a ski area's ski-day capacity. Literal values: gate rule R17 pairs it with
     /// SKI_DAY_LIMIT (bindings.ts).</summary>
-    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3, Lifts = 4 }   // Parking: 1.0.5, Lifts: 1.1 L2 (append only)
+    public enum SkiDayLimit : byte { None = 0, Runs = 1, Lodges = 2, Parking = 3, Lifts = 4 }   // Parking: 1.0.5, Lifts: 1.1 (append only)
 
     /// <summary>The ski-day rules. Pure, static, Burst-callable.</summary>
     public static class SkiDayRules
@@ -57,15 +57,15 @@ namespace SkiResortMod.Systems
         public const double FreshStep = 0.5;                         // precipitation-hours per step
         public const int PowderStartSteps = 6, PowderFullSteps = 12; // 3.0 and 6.0 precipitation-hours
         public const double PowderMarkAt = 0.5;
-        // 1.1 T354d: the powder-day rush (RushFactor). The morning chance of a powder day rises by s x powder: residents s = 1.0, tourists
+        // the powder-day rush (RushFactor). The morning chance of a powder day rises by s x powder: residents s = 1.0, tourists
         // 0.5. Full from 05:00 to 09:00, linear down to 1 at 10:00. The event line (RushEventHour) needs RushLineMark in one line.
         public const double RushStartHour = 5.0, RushFullEndHour = 9.0, RushEndHour = 10.0;
         public const double ResidentRushShare = 1.0, TouristRushShare = 0.5;
         public const double RushEventHour = 8.5;
         public const int RushLineMark = 20;
-        // r53 L1: the morning tilt (MorningTilt). A resident's ski-day chance follows the hour: raw weight TiltMorningRatio from 05:00 to
-        // 09:00, linear down to 1 at 11:00, 1 after. The weight is divided by its mean over the hours a claim can fit (05:00 to closing
-        // minus MinStayHours), so a flat decision curve keeps its daily claim volume (TL-2). TiltMorningRatio 3 is a design value.
+        // the morning tilt (MorningTilt). A resident's ski-day chance follows the hour: raw weight TiltMorningRatio from 05:00 to 09:00,
+        // linear down to 1 at 11:00, 1 after. The weight is divided by its mean over the hours a claim can fit (05:00 to closing minus
+        // MinStayHours), so a flat decision curve keeps its daily claim volume (TL-2). TiltMorningRatio 3 is a design value.
         public const double TiltHighEndHour = 9.0, TiltLowFromHour = 11.0, TiltMorningRatio = 3.0;
         public const double LodgeSkiersPerDay = SkiCatalog.AFrameLodge.SkiersPerDay, PowderCapacityBoost = 0.25;   // Catalog const alias of the A-frame lodge's capacity
         public const int MaxCapacityPeople = 1000000;                // guard
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         public const int PowderPctDefault = 100, PowderPctMin = 0, PowderPctMax = 200;
         public const ulong ResidentSalt = 0x534B494441595331UL;      // "SKIDAYS1"
         public const ulong TouristSalt = 0x534B494441595332UL;       // "SKIDAYS2"
-        // 1.0.3 T258: the price check of a game-sent tourist party at the gate (PartyPriceFactor). Its full-price threshold is the default
+        // 1.0.3: the price check of a game-sent tourist party at the gate (PartyPriceFactor). Its full-price threshold is the default
         // ticket (SkiMoneyRules.TicketPriceDefault = PartyPriceFullAt − PriceSpan): the resident curve moved 60 to the right, same span.
         public const int PartyPriceFullAt = 300;                     // (300 − price) / 200: 1 up to 100, 0.75 at 150, 0.5 at 200
         public const ulong PartyPriceSalt = 0x534B495052494345UL;    // "SKIPRICE"
@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         {
             Open = 0, NoScore = 1, Held = 2, NoEfficiency = 3, NoOpenRun = 4, NoLodge = 5,
             OutOfHours = 6, Full = 7,
-            CutOff = 8,                     // r21/avaworld: avalanche debris on the sign's or a base station's road (append only)
+            CutOff = 8,                     // avalanche debris on the sign's or a base station's road (append only)
         }
         public enum MonthStep : byte { None = 0, Started = 1, Rolled = 2, Jumped = 3 }   // = SkiResortLedger.AdvanceResult values
         /// <summary>SystemOff: the game's own LeisureSystem or CitizenBehaviorSystem is switched off (ArmCheck's 5-argument overload). This
@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
         {
             public bool ScoreKnown, WriteHeld; public double Efficiency; public int RunsCounted;
             public int SkiDayLodges;
-            public bool CutOff;                         // r21/avaworld: SkiHazardSystem.CutOffArea (debris on its road): no new ski days
+            public bool CutOff;                         // SkiHazardSystem.CutOffArea (debris on its road): no new ski days
         }
 
         public struct ClassTrack                        // per area x class, in memory
@@ -142,14 +142,14 @@ namespace SkiResortMod.Systems
             /// <summary>The all-outcomes speed (arrivals, late arrivals, upper bounds from failures and expired claims). The fit check
             /// reads it only when TripKnobs.FitUsesAllOutcomes (FitSpeed).</summary>
             public double SpeedAllKmPerHour;
-            /// <summary>T249: failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
+            /// <summary>Failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
             public double CauseNoRoute, CauseStuck, CauseNeverLeft, CauseOutOfTime;
             /// <summary>1.0.5 parking gate: Car-class arrivals that drove (main mode Car) and that came another way (transit, taxi, bike),
             /// faded by TrackKeep per sample (RecordDrive). DriveShare reads them. Memory only.</summary>
             public double Drove, CameOtherWay;
         }
 
-        /// <summary>T249: why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
+        /// <summary>Why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
         public enum ReachCause : byte { None = 0, NoRoute = 1, Stuck = 2, NeverLeft = 3, OutOfTime = 4 }
 
         /// <summary>The trip-model numbers that were constants. One struct serves both jobs. The defaults equal today's constants
@@ -294,7 +294,7 @@ namespace SkiResortMod.Systems
             if (a.SkiDayLodges <= 0)
                 return AreaState.NoLodge;
             if (a.CutOff)
-                return AreaState.CutOff;   // r21/avaworld: no new ski days until a road crew clears the debris
+                return AreaState.CutOff;   // no new ski days until a road crew clears the debris
             if (!InClaimWindow(timeOfDay, nightRunOpen))
                 return AreaState.OutOfHours;
             return HasRoom(claimedActive, capacityPeople) ? AreaState.Open : AreaState.Full;
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The carless rule of the target pick: a guest with no car whose nearest road lodge is beyond walking distance (WalkMaxM)
         /// goes to the area's nearest bus depot instead, when that depot is within reach, even if the depot is farther than the lodge.
-        /// Measured (Ash Flat winter capture, Dec): carless ski days to a lodge 3-5 km away arrived 4 of 43, depot ski days 77 of 81. Everyone
+        /// Measured on a winter capture: carless ski days to a lodge 3-5 km away arrived 4 of 43, depot ski days 77 of 81. Everyone
         /// else keeps the nearest target (lodge or depot). No depot (NaN or negative distance) gives false.</summary>
         public static bool PreferDepot(bool withCar, double nearestLodgeM, double nearestDepotM, int reachKm)
             => !withCar && nearestLodgeM > WalkMaxM && nearestDepotM >= 0.0 && WithinReach(nearestDepotM, reachKm);
@@ -575,7 +575,7 @@ namespace SkiResortMod.Systems
         public static double PriceFactor(int ticketPrice, int tolerance)
             => Unit01((PriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan);
 
-        /// <summary>1.0.3 T258: the share of game-sent tourist parties (vanilla attraction outings, not ski days) that pay the ticket instead of
+        /// <summary>1.0.3: the share of game-sent tourist parties (vanilla attraction outings, not ski days) that pay the ticket instead of
         /// walking away. P = clamp01((300 + max(0, tolerance) − clamp(price, 0, 200)) / 200): 1 up to the default ticket 100 (plus the area's
         /// best lodge's tolerance, as PriceFactor), 0.5 at the slider maximum 200 (0.7 with the luxury lodge's 40). It is the resident
         /// curve moved 60 to the right with the same slope, so its own-price elasticity just above 100 is −0.5 against −0.71 for
@@ -596,7 +596,7 @@ namespace SkiResortMod.Systems
             return f >= 1.0 || PartyPriceRoll(householdIndex, householdVersion, dayKey) < f;
         }
 
-        /// <summary>The gate decision of T258: true when an arrival walks away at the price. Only a game-sent party (outing) can; a party on
+        /// <summary>The gate decision of: true when an arrival walks away at the price. Only a game-sent party (outing) can; a party on
         /// a destination pass never does (it paid for the season), and neither does any arrival that PartyStays.</summary>
         public static bool PartyWalksAway(bool outing, bool onDestPass, int ticketPrice, int tolerance, int householdIndex, int householdVersion, int dayKey)
             => outing && !onDestPass && !PartyStays(ticketPrice, tolerance, householdIndex, householdVersion, dayKey);
@@ -619,7 +619,7 @@ namespace SkiResortMod.Systems
             return Unit01(openShare) * (1.0 + s * Unit01(powder) * pull / 100.0);
         }
 
-        /// <summary>1.1 T354d, the powder-day rush: the factor on Chance in the early hours of a powder day. 1 + s x powder from 05:00 to
+        /// <summary>The powder-day rush: the factor on Chance in the early hours of a powder day. 1 + s x powder from 05:00 to
         /// 09:00, linear to 1 at 10:00; s = 1.0 residents, 0.5 tourists. It is exactly 1 when the option is off, below the powder mark
         /// (NaN counts as none), or outside 05:00..10:00 (NaN hour too). <paramref name="hour"/> is the clock in hours (0..24).</summary>
         public static double RushFactor(GuestKind who, double powder, double hour, bool on)
@@ -632,10 +632,10 @@ namespace SkiResortMod.Systems
             return 1.0 + gain * w;
         }
 
-        /// <summary>r14: the powder the rush reads (AreaJob.RushPowder, once per snapshot: at least hourly). Inside the rush hours
+        /// <summary>The powder the rush reads (AreaJob.RushPowder, once per snapshot: at least hourly). Inside the rush hours
         /// (RushStartHour to RushEndHour) the highest powder at the mark seen since RushStartHour this morning (<paramref name="latched"/>
         /// = the last value; NaN or below the mark reads 0), so a storm that ended overnight keeps its rush while the 24 h window slides
-        /// past it (slot 8: the hourly powder was at the mark for 4.2 h of the run). Outside the rush hours 0 (the next morning starts again).</summary>
+        /// past it. Outside the rush hours 0 (the next morning starts again).</summary>
         public static double RushLatch(double latched, double powder, double hour)
         {
             if (!(hour >= RushStartHour) || !(hour < RushEndHour))
@@ -644,12 +644,13 @@ namespace SkiResortMod.Systems
             return latched > now ? latched : now;
         }
 
-        /// <summary>r14: the rush line's watch at this clock: 0 before the first chair (LiftsOpenHour, nothing to watch), 1 from the first
-        /// chair to RushEventHour (sample the longest line, keep the max), 2 from RushEventHour (sample, then decide once on the max). NaN: 0.</summary>
+        /// <summary>The rush line's watch at this clock: 0 before the first chair (LiftsOpenHour, nothing to watch), 1 from the first chair
+        /// to RushEventHour (sample the longest line, keep the max), 2 from RushEventHour (sample, then decide once on the max). NaN:
+        /// 0.</summary>
         public static int RushWatchStep(double hour) => !(hour >= LiftsOpenHour) ? 0 : hour < RushEventHour ? 1 : 2;
 
-        /// <summary>r14: the claims the rush added, expected: claims x (1 - base / chance), where chance and base are the summed chances of
-        /// the rushed decisions with and without the rush. 0 with no claims or no chance.</summary>
+        /// <summary>The claims the rush added, expected: claims x (1 - base / chance), where chance and base are the summed chances of the
+        /// rushed decisions with and without the rush. 0 with no claims or no chance.</summary>
         public static double RushExtraClaims(int claims, double chanceSum, double baseSum) =>
             claims > 0 && chanceSum > 0.0 && baseSum >= 0.0 ? claims * Math.Max(0.0, 1.0 - baseSum / chanceSum) : 0.0;
 
@@ -657,11 +658,11 @@ namespace SkiResortMod.Systems
         /// it returns <paramref name="chance"/> unchanged (RU-OFF: the same double as before the rush existed).</summary>
         public static double WithRush(double chance, double rush) => rush == 1.0 ? chance : Unit01(chance * rush);
 
-        /// <summary>r53 L1: the last hour of the tilt's window, exclusive: closing minus MinStayHours (14:30, or 19:00 with a night run).
-        /// A decision at or after it never fits (ClaimFits needs the stay before closing, even with no travel).</summary>
+        /// <summary>The last hour of the tilt's window, exclusive: closing minus MinStayHours (14:30, or 19:00 with a night run). A
+        /// decision at or after it never fits (ClaimFits needs the stay before closing, even with no travel).</summary>
         public static double TiltWindowEnd(bool nightRunOpen) => CloseHourOf(nightRunOpen) - MinStayHours;
 
-        /// <summary>r53 L1: the tilt's raw weight: TiltMorningRatio up to 09:00, linear to 1 at 11:00, 1 after. NaN reads 1.</summary>
+        /// <summary>The tilt's raw weight: TiltMorningRatio up to 09:00, linear to 1 at 11:00, 1 after. NaN reads 1.</summary>
         public static double TiltRaw(double hour)
         {
             if (hour <= TiltHighEndHour)
@@ -671,8 +672,8 @@ namespace SkiResortMod.Systems
             return TiltMorningRatio + (1.0 - TiltMorningRatio) * (hour - TiltHighEndHour) / (TiltLowFromHour - TiltHighEndHour);
         }
 
-        /// <summary>r53 L1: the integral of TiltRaw from ClaimStartHour to <paramref name="end"/> (closed form, end clamped to
-        /// [ClaimStartHour, 24]).</summary>
+        /// <summary>The integral of TiltRaw from ClaimStartHour to <paramref name="end"/> (closed form, end clamped to [ClaimStartHour,
+        /// 24]).</summary>
         public static double TiltRawIntegral(double end)
         {
             double e = math.clamp(end, ClaimStartHour, 24.0);
@@ -688,7 +689,7 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
-        /// <summary>r53 L1: the scale that makes the mean of the tilt over [ClaimStartHour, TiltWindowEnd) exactly 1.</summary>
+        /// <summary>The scale that makes the mean of the tilt over [ClaimStartHour, TiltWindowEnd) exactly 1.</summary>
         public static double TiltScale(bool nightRunOpen)
         {
             double end = TiltWindowEnd(nightRunOpen);
@@ -696,11 +697,11 @@ namespace SkiResortMod.Systems
             return integral > 0.0 ? (end - ClaimStartHour) / integral : 1.0;
         }
 
-        /// <summary>r53 L1, the morning tilt: the factor on a RESIDENT's ski-day chance at this clock. It is TiltRaw(hour) x
-        /// TiltScale(night) inside the claim window (05:00 to closing), so it is 1.46 before 09:00 and 0.49 after 11:00 on a day hill,
-        /// 1.75 and 0.58 with a night run. Exactly 1 when the option is off, for tourists, outside the claim window, or for a NaN hour.
-        /// Tourists keep 1: their roll is once per party per day (TouristRoll), so a party already goes at its first decision of the day,
-        /// and a tilt would raise their daily volume to the peak factor instead of moving it.</summary>
+        /// <summary>The morning tilt: the factor on a RESIDENT's ski-day chance at this clock. It is TiltRaw(hour) x TiltScale(night)
+        /// inside the claim window (05:00 to closing), so it is 1.46 before 09:00 and 0.49 after 11:00 on a day hill, 1.75 and 0.58 with a
+        /// night run. Exactly 1 when the option is off, for tourists, outside the claim window, or for a NaN hour. Tourists keep 1: their
+        /// roll is once per party per day (TouristRoll), so a party already goes at its first decision of the day, and a tilt would raise
+        /// their daily volume to the peak factor instead of moving it.</summary>
         public static double MorningTilt(GuestKind who, double hour, bool nightRunOpen, bool on)
         {
             if (!on || who != GuestKind.Resident || !(hour >= ClaimStartHour) || !(hour < CloseHourOf(nightRunOpen)))
@@ -708,10 +709,10 @@ namespace SkiResortMod.Systems
             return TiltRaw(hour) * TiltScale(nightRunOpen);
         }
 
-        /// <summary>r53 L1: the chance after the tilt, <paramref name="chance"/> x <paramref name="tilt"/> clamped to [0, 1]. A factor
-        /// of exactly 1 returns <paramref name="chance"/> unchanged (TL-OFF: the same double as before the tilt existed). The tilt acts
-        /// outside the caps (ResidentCap bounds the base share before W, P and the school factor), so a capped hill keeps its daily volume
-        /// too. Only the clamp at 1 can lose volume: a chance above 1 / peak (0.68 day, 0.57 night) loses the part over 1 (TL-3).</summary>
+        /// <summary>The chance after the tilt, <paramref name="chance"/> x <paramref name="tilt"/> clamped to [0, 1]. A factor of exactly 1
+        /// returns <paramref name="chance"/> unchanged (TL-OFF: the same double as before the tilt existed). The tilt acts outside the caps
+        /// (ResidentCap bounds the base share before W, P and the school factor), so a capped hill keeps its daily volume too. Only the
+        /// clamp at 1 can lose volume: a chance above 1 / peak (0.68 day, 0.57 night) loses the part over 1 (TL-3).</summary>
         public static double WithTilt(double chance, double tilt) => tilt == 1.0 ? chance : Unit01(chance * tilt);
 
         /// <summary>base = min(cap, pct/100 × share × distanceFactor), share A/100 residents, A/200 tourists. The factors × W × P ×
@@ -840,7 +841,7 @@ namespace SkiResortMod.Systems
                 t.Resolved++;
         }
 
-        /// <summary>T249: adds 1 to a failure's cause. Call right after RecordOutcome(false), so it fades in the same window. None adds nothing.</summary>
+        /// <summary>Adds 1 to a failure's cause. Call right after RecordOutcome(false), so it fades in the same window. None adds nothing.</summary>
         public static void RecordCause(ref ClassTrack t, ReachCause cause)
         {
             switch (cause)
@@ -852,7 +853,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T249: the cause of one failed claim, first match.
+        /// <summary>The cause of one failed claim, first match.
         /// 1. NoRoute: the walker carried Divert{PathFailed} at the start. Vanilla sets that divert when the trip's pathfind returned an empty
         ///    path (TripNeededSystem.cs:1562, :683-686 in 1.6.4f1). So the pathfinder found no route from home to the lodge.
         /// 2. NeverLeft: never departed, or departed but the walker never moved off (MoveFrame 0).
@@ -872,11 +873,11 @@ namespace SkiResortMod.Systems
             return outcome == 2 ? ReachCause.OutOfTime : ReachCause.None;
         }
 
-        /// <summary>T249: a cause is named only when it holds at least this share of the faded failures, and at least ReachCauseMin of them.</summary>
+        /// <summary>A cause is named only when it holds at least this share of the faded failures, and at least ReachCauseMin of them.</summary>
         public const double ReachCauseShare = 0.5;
         public const double ReachCauseMin = 5.0;
 
-        /// <summary>T249: the dominant failure cause of a track, or None. The largest cause wins (ties: the lower number). It must hold at
+        /// <summary>The dominant failure cause of a track, or None. The largest cause wins (ties: the lower number). It must hold at
         /// least half of the faded failures (Failed also counts the failures with no cause), so the tip claims only what most failures show.</summary>
         public static ReachCause DominantCause(in ClassTrack t)
         {
@@ -1041,7 +1042,7 @@ namespace SkiResortMod.Systems
             return (freshSteps - PowderStartSteps) / (double)(PowderFullSteps - PowderStartSteps);
         }
 
-        /// <summary>The share of a lodge's car spaces a car guest can still use (1.0.5 parking gate, DECISIONS 704): a lot counts as full before
+        /// <summary>The share of a lodge's car spaces a car guest can still use (1.0.5 parking gate): a lot counts as full before
         /// its last space (cars circle for the last ones). A design choice, unverified.</summary>
         public const double ParkingUsableShare = 0.9;
 
@@ -1052,7 +1053,7 @@ namespace SkiResortMod.Systems
         public static int CarRoom(int spaces, int parked, int inboundCars) => CarRoom(spaces, parked, inboundCars, 1.0);
 
         /// <summary>A pool's room for more Car-class GUESTS (1.0.5 parking gate). Only the guests who drive park: about half of the Car class
-        /// takes transit (the game's pathfinder picks the mode; Corwen 2026-12-02: 48 by car, 56 by transit of 105). So, with s =
+        /// takes transit (the game's pathfinder picks the mode). So, with s =
         /// DriveShareClamp(<paramref name="driveShare"/>):
         /// free spaces = floor(spaces x ParkingUsableShare) - parked now - s x our Car-class guests on the way; room = floor(free / s), never
         /// below 0. Guests already there are not counted: the census's parked count holds the cars of those who drove (and the town's), and
@@ -1070,7 +1071,7 @@ namespace SkiResortMod.Systems
             return (int)math.min(math.floor(free / s + 1e-9), 1000000.0);
         }
 
-        /// <summary>The drive share's prior, its weight (pseudo-samples) and its clamp. Prior 0.5: the Corwen soaks saw 40-46 % of Car-class
+        /// <summary>The drive share's prior, its weight (pseudo-samples) and its clamp. Prior 0.5: soak runs saw 40-46 % of Car-class
         /// arrivals drive. Floor 0.3: a few transit samples never open the lot more than about threefold. Ceiling 1: every guest drives.</summary>
         public const double DriveSharePrior = 0.5, DriveSharePriorWeight = 4.0, DriveShareMin = 0.3, DriveShareMax = 1.0;
 
@@ -1108,9 +1109,9 @@ namespace SkiResortMod.Systems
             return parkingPeople;
         }
 
-        // ------------------------------------------------------------ 1.1 L2: the lift term of the capacity
+        // ------------------------------------------------------------ the lift term of the capacity
 
-        /// <summary>The lift term (PLAN-1.1 L2, SKI-CAPACITY-REAL-WORLD s1.2 and s5): skiers a day = people per hour x lift hours x
+        /// <summary>The lift term (the capacity model): skiers a day = people per hour x lift hours x
         /// LiftOperatingShare / MeanLapsPerSkier. Laps by ability (beginner 5-10, intermediate 10-15, advanced 15-20, expert 10-20; mix
         /// 20 / 60 / 15 / 5 at the band middles) average 12.375 (estimate). Lift hours: LiftsOpenHour to CloseHour.</summary>
         public const double LiftOperatingShare = 0.85, MeanLapsPerSkier = 12.375;
@@ -1147,7 +1148,7 @@ namespace SkiResortMod.Systems
             return liftPeople;
         }
 
-        /// <summary>Lodge leisure points (1.0.5, DECISIONS 704): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL
+        /// <summary>Lodge leisure points (1.0.5): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL
         /// lodge (venue = points x <paramref name="occupancyValueAtFull"/>, the config's occupancy value at occupancy 1.0) reaches
         /// <paramref name="topQuality"/> - 0.001, so a skier at the top quality has no shortfall up to a full lodge. None reaches it: maxPoints
         /// (capped = true). The prefab-script defaults (grade 10 x venue / 34, value 0.6 at 1.0) give 85 (CAPACITY-1.0.5.md section 10.1).</summary>

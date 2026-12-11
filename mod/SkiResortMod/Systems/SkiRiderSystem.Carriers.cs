@@ -1,13 +1,12 @@
-// The ski carriers' side of the custody core (1.1 S1a): the two ways a skier comes back from SkiCarrierSystem into L1's hands, and the
-// read-only lift views S1a needs. Its own file so S1a adds to L1's class without editing SkiRiderSystem.cs (PLAN-1.1 S1a: "the handoffs
-// use L1's interface"). Both handbacks take a rider that sits on a ski carrier (CurrentVehicle = that carrier) and is in no table:
+// The ski carriers' side of the custody core : the two ways a skier comes back from SkiCarrierSystem into the rider system's hands, and the
+// read-only lift views the carriers need. Its own file, so the carriers add to the rider system without editing SkiRiderSystem.cs. Both handbacks take a rider that sits on a ski carrier (CurrentVehicle = that carrier) and is in no table:
 //   TakeIntoLine        the rider joins the line anchor of a base station (one Set, WaitingAccess), then boards like any line rider.
 //   ReleaseFromCarrier  the vanilla release at the release spot (the station's walk lanes, else the nearest walk lane, else the composed
-//                       pose on the terrain), EngagedInActivity removed. Works while L1 is switched off for the load (m_Disabled): a
+//                       pose on the terrain), EngagedInActivity removed. Works while the rider system is switched off for the load (m_Disabled): a
 //                       release must never depend on the rest of custody running.
-// Since the wave-1 merge (DECISIONS 722) a rider handed to a ski carrier at the top is noted in m_OnCarrier (the lift it came off, and
-// for a day rider its lodge and deadline): the hub's "Skiing" count per lift, and TakeIntoLine gives the day back. Memory only: after a
-// load a skier on a run is adopted by AdoptDay (its Leisure aims at its lodge) when it comes back into a line.
+// A rider handed to a ski carrier at the top is noted in m_OnCarrier (the lift it came off, and for a day rider its
+// lodge and deadline): the hub's "Skiing" count per lift, and TakeIntoLine gives the day back. Memory only: after a load a skier on a run
+// is adopted by AdoptDay (its Leisure aims at its lodge) when it comes back into a line.
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -21,14 +20,14 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRiderSystem
     {
-        /// <summary>A rider on a ski carrier: the base station of the lift it came off and, for a day rider, its day (DECISIONS 722).</summary>
+        /// <summary>A rider on a ski carrier: the base station of the lift it came off and, for a day rider, its day.</summary>
         private struct CarrierDay
         {
             public Entity Base, Lodge, Citizen;
             public uint Deadline;
             public bool Day;
-            public bool Outing;   // (r69) a day rider on a sightseeing outing (Rider.Outing)
-            public bool Walk, Home, NoLunchAsk;   // (r18) on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
+            public bool Outing;   // a day rider on a sightseeing outing (Rider.Outing)
+            public bool Walk, Home, NoLunchAsk;   // on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
         }
 
         private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day
@@ -37,11 +36,11 @@ namespace SkiResortMod.Systems
         private void NoteOnCarrier(Rider r, Entity baseStation) =>
             m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing };
 
-        /// <summary>A skier the carrier system adopted from a save (critic item 3): m_OnCarrier is memory only, so its day is read back as
-        /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's deadline),
-        /// else (r69) a sightseeing tourist when its outing meeting still heads to that lodge (Outing, a fresh stay from now, never past the
-        /// closing: OutingDeadline; counted as adopted in the day's outing line). Neither: nothing noted (it is no day rider). The lift it
-        /// came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
+        /// <summary>A skier the carrier system adopted from a save: m_OnCarrier is memory only, so its day is read back as
+        /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's
+        /// deadline), else a sightseeing tourist when its outing meeting still heads to that lodge (Outing, a fresh stay from now, never
+        /// past the closing: OutingDeadline; counted as adopted in the day's outing line). Neither: nothing noted (it is no day rider). The
+        /// lift it came off is unknown after a load, so it counts in no lift's "Skiing" until its next lap. Main thread.</summary>
         internal void NoteAdoptedSkier(Entity creature)
         {
             EntityManager em = EntityManager;
@@ -53,18 +52,18 @@ namespace SkiResortMod.Systems
             if (citizen == Entity.Null || lodge == Entity.Null || !em.Exists(citizen))
                 return;
             bool leisureAtLodge = em.TryGetComponent(citizen, out Game.Citizens.Leisure l) && l.m_TargetAgent == lodge;
-            bool outing = !leisureAtLodge && AdoptsOuting(citizen, lodge);   // r69: a sightseeing tourist on a run at the load
+            bool outing = !leisureAtLodge && AdoptsOuting(citizen, lodge);   // a sightseeing tourist on a run at the load
             if (!leisureAtLodge && !outing)
                 return;
             if (outing)
-                NoteOutingAdopted(citizen);   // r75: and taken today
+                NoteOutingAdopted(citizen);   // and taken today
             m_OnCarrier[creature] = new CarrierDay
             {
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Day = true, Outing = outing,
                 Deadline = outing ? OutingDeadline(citizen, lodge) : DayDeadline(l.m_LastPossibleFrame),
             };
-            m_AdoptedSkiers.Add(creature);   // T335 step 5: it joins its household's party when it comes back into a line
-            NoteLoadSkier(creature);         // T350: and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
+            m_AdoptedSkiers.Add(creature);   // it joins its household's party when it comes back into a line
+            NoteLoadSkier(creature);         // and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
         }
 
         /// <summary>Whether a noted skier still sits on a vehicle (a ski carrier): released by anyone, it no longer counts.</summary>
@@ -75,7 +74,7 @@ namespace SkiResortMod.Systems
         {
             int n = 0;
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (kv.Value.Base == baseStation && !kv.Value.Walk && Live(kv.Key))   // r18: a boot walker is on the way, not skiing
+                if (kv.Value.Base == baseStation && !kv.Value.Walk && Live(kv.Key))   // a boot walker is on the way, not skiing
                     n++;
             return n;
         }
@@ -95,13 +94,13 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_DayScratchBodies = new List<Entity>();
 
         /// <summary>The bottom decision's day side (SkiLiftDayRules.CarrierLapAtBottom): a day rider takes the line of a known lift while its
-        /// lodge stands (L2 reroutes it from a closed lift); another skier only when the lift takes riders. A skier with no note (adopted
+        /// lodge stands (the lift day reroutes it from a closed lift); another skier only when the lift takes riders. A skier with no note (adopted
         /// after a load) is not a known day rider. Main thread.</summary>
         internal bool LapAtBottom(Entity creature, Entity bottom)
         {
             bool known = bottom != Entity.Null && m_BaseLoop.ContainsKey(bottom);
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
-            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && LodgeStands(d.Lodge));   // 1.1 T354a: + not destroyed
+            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && LodgeStands(d.Lodge));   // + not destroyed
         }
 
         /// <summary>Puts a skier from its ski carrier into the line of <paramref name="baseStation"/>'s lift (one Set onto the line anchor,
@@ -117,14 +116,14 @@ namespace SkiResortMod.Systems
             if (a == null)
                 return false;
             Rider r = Adopted(creature, fromCarrier, baseStation, CustodyState.Line);
-            // The day comes back (DECISIONS 722): from the note made at the top, else as at a load (the Leisure aims at the lodge).
+            // The day comes back: from the note made at the top, else as at a load (the Leisure aims at the lodge).
             if (m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day)
                 TakeDayNote(r, d);
             else
                 AdoptDay(r);
             m_OnCarrier.Remove(creature);
             if (m_AdoptedSkiers.Remove(creature))
-                RejoinParty(r);   // T335 step 5: a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)
+                RejoinParty(r);   // a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)
             r.ReadyAt = m_Simulation.frameIndex;   // at the line now: the next line pass lays it out in the corral
             Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
             m_DirtyLines.Add(baseStation);
@@ -133,15 +132,15 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Releases a skier from its ski carrier the vanilla way (ReleaseRider: the release spot, EngagedInActivity off).
-        /// <paramref name="host"/> is the base station whose walk lanes come first (W14: also where a deleted one stood; Null: the nearest
+        /// <paramref name="host"/> is the base station whose walk lanes come first (also where a deleted one stood; Null: the nearest
         /// walk lane). False when the rider is not on that carrier (gone or moved: nothing to release). Main thread.</summary>
         public bool ReleaseFromCarrier(Entity creature, Entity carrier, Entity host)
         {
             if (!m_InGame || !OnCarrier(creature, carrier))
                 return false;
             // A day skier that ends its day at the run's end (SkiCarrierRules.AtBottom: no lap before the deadline, or no line) goes home
-            // from the bottom: it counts as leaving and as released at the end of its day like a rider released at its lodge (wave-1 5.5.3:
-            // `leaving` missed them), and past its deadline its visit ends (LeaveNow's rule).
+            // from the bottom: it counts as leaving and as released at the end of its day like a rider released at its lodge
+            // (`leaving` alone missed them), and past its deadline its visit ends (LeaveNow's rule).
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
             m_OnCarrier.Remove(creature);
             Rider r = Adopted(creature, carrier, host, CustodyState.SkiCarrier);
@@ -154,12 +153,12 @@ namespace SkiResortMod.Systems
                 m_Leaving++;
                 m_LeftDay++;
                 m_SkiHome++;
-                NoteExit(HomeExit.RunEnd, false);   // r22: no lift base there, or the walk home refused before the corral
+                NoteExit(HomeExit.RunEnd, false);   // no lift base there, or the walk home refused before the corral
             }
             return !EntityManager.HasComponent<CurrentVehicle>(creature);
         }
 
-        /// <summary>r62: the plan spot of a day skier's lodge while it skis (its walk home sets how far it may wander late in the day). False
+        /// <summary>The plan spot of a day skier's lodge while it skis (its walk home sets how far it may wander late in the day). False
         /// for a skier with no day note or whose lodge is gone. Read-only. Main thread.</summary>
         internal bool DayLodgeSpot(Entity creature, out float2 spot)
         {
@@ -170,10 +169,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T317: a top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
+        /// <summary>A top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
         /// not closed for riders (Close lift, its area closed). Read-only. Main thread.</summary>
         internal bool TakesTransfer(Entity baseStation) =>
-            m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation));   // T354b critique L4
+            m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation));
 
         /// <summary>The known lifts (base, top, type index), for the ski carriers' bottom pick and lap estimate.</summary>
         internal void CopyLifts(List<RideLoop> into)
@@ -182,7 +181,7 @@ namespace SkiResortMod.Systems
             into.AddRange(m_Loops);
         }
 
-        /// <summary>Changes whenever the lift list changed (the chair and tram rider revisions; r14: a rebuild that hands out the same ride
+        /// <summary>Changes whenever the lift list changed (the chair and tram rider revisions; a rebuild that hands out the same ride
         /// view, such as a watchdog pass with nothing to repair, moves neither).</summary>
         internal int LiftsRevision => unchecked(m_ChairRev * 31 + m_TramRev);
 

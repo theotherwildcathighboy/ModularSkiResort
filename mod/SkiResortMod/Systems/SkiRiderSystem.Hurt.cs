@@ -1,4 +1,4 @@
-// The custody side of avalanche injuries (1.1 r21/avaworld, HazardWorldRules "Caught" / "Injure", research B5 "the custody-safe recipe").
+// The custody side of avalanche injuries (HazardWorldRules "Caught" / "Injure").
 // A daytime slide (SkiHazardSystem.Daytime.cs) hands SkiCarrierSystem a catch request; the carrier system picks the skiers in the corridor
 // and calls ReleaseHurt here, in its own frame (Modification4B, after this system). ReleaseHurt is the custody core's normal release
 // (ReleaseRider: the spot ladder of the host's walk lanes, EngagedInActivity off, the walker reset) with the patrol building or the base

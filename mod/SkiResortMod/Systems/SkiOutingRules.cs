@@ -1,12 +1,11 @@
-// r69 (travel-scope R-b, lever L4): sightseeing tourists ski. Most resort guests never ski: vanilla's LeisureSystem sends tourists on a
+// (travel-scope R-b, lever L4): sightseeing tourists ski. Most resort guests never ski: vanilla's LeisureSystem sends tourists on a
 // sightseeing outing (a CoordinatedMeeting, LeisureSystem.cs:1093-1104, decompile 1.7.0f1). They walk to the meeting's target (our lodge),
 // attend there and leave (MeetingSystem.cs:149-178). The ski custody took only claimed ski days (a Leisure aimed at the lodge), so the
 // outings never skied. Now an outing tourist whose meeting is on its way (Waiting / Traveling) to one of our lodges is taken into custody
-// at the lodge door in lift hours like a day skier (SkiRiderSystem.Day.cs Intercept, Party.cs ClassifyGroup), skis, and is released at
-// its lodge by its stay or the area's closing. It then walks into the lodge, the meeting turns Attending there and finishes the vanilla
-// way. Nothing is saved: at a load an outing rider is adopted again from its meeting (AdoptsAsOuting) with a fresh stay, never past the
-// closing. Options > Ski days > "Sightseeing tourists ski" (default on; off = no outing is taken, the riders in custody ride on to their
-// deadline).
+// at the lodge door in lift hours like a day skier (SkiRiderSystem.Day.cs Intercept, Party.cs ClassifyGroup), skis, and is released at its
+// lodge by its stay or the area's closing. It then walks into the lodge, the meeting turns Attending there and finishes the vanilla way.
+// Nothing is saved: at a load an outing rider is adopted again from its meeting (AdoptsAsOuting) with a fresh stay, never past the closing.
+// Options > Ski days > "Sightseeing tourists ski" (default on; off = no outing is taken, the riders in custody ride on to their deadline).
 // The rules here are pure (System + Unity.Mathematics, plus SkiDayRules' clock); SkiOutingDay is the managed per-day measure of the
 // `Riders [outings]` line. Tests: tests/ResortBatch OutingTests (OT-1..OT-15, OT-SRC, OT-R75SRC, OT-R78SRC).
 
@@ -19,14 +18,14 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Why an outing tourist at its lodge door was not taken into custody (the day measure's reasons). Append only.</summary>
-    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Again = 7, Count = 8 }   // Price: r69 follow-up; Again: r75
+    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Again = 7, Count = 8 }   // Price: the ticket price turned the party away; Again: taken once today
 
-    /// <summary>r75: where a released outing's citizen is (SkiOutingRules.PlaceOf). Append only. AtLodge (r78): arrived at its lodge by
-    /// vanilla's rule while its creature still stands outside (a hangaround spot, ResidentAISystem.ReachTarget).</summary>
+    /// <summary>Where a released outing's citizen is (SkiOutingRules.PlaceOf). Append only. AtLodge: arrived at its lodge by vanilla's rule
+    /// while its creature still stands outside (a hangaround spot, ResidentAISystem.ReachTarget).</summary>
     public enum OutingPlace : byte { OnWay = 0, InLodge = 1, MovedOn = 2, Gone = 3, Limbo = 4, AtLodge = 5 }
 
-    /// <summary>r88 (the r87 01-04 load: 101 tourists at a lodge door against 484 on the same day without the load): why a tourist whose
-    /// outing heads to one of our lodges was not at its door at a scan (SkiOutingRules.DoorMissOf). Append only.</summary>
+    /// <summary>Why a tourist whose outing heads to one of our lodges was not at its door at a scan (SkiOutingRules.DoorMissOf). Append
+    /// only.</summary>
     public enum DoorMiss : byte
     {
         None = 0,         // at the door (or never scanned)
@@ -45,31 +44,30 @@ namespace SkiResortMod.Systems
         /// the lock line), so this file stays free of Game.*.</summary>
         public const int StatusWaiting = 0, StatusTraveling = 1, StatusAttending = 2, StatusDone = 3;
 
-        /// <summary>r94: Game.Citizens.Purpose as numbers (tools/game-surface.lock: GoingHome=3 Traveling=30 Sightseeing=32 VisitAttractions=33;
-        /// OT-R94SRC pins them) for a meeting phase's travel purpose (HaveCoordinatedMeetingData.m_TravelPurpose). The vanilla prefabs: Sightseeing
-        /// is one phase Sightseeing, VisitAttractions one phase VisitAttractions, Traveling GoingHome / Traveling / GoingHome. Unknown: no
-        /// prefab data read.</summary>
+        /// <summary>Game.Citizens.Purpose as numbers (tools/game-surface.lock: GoingHome=3 Traveling=30 Sightseeing=32 VisitAttractions=33;
+        /// OT-R94SRC pins them) for a meeting phase's travel purpose (HaveCoordinatedMeetingData.m_TravelPurpose). The vanilla prefabs:
+        /// Sightseeing is one phase Sightseeing, VisitAttractions one phase VisitAttractions, Traveling GoingHome / Traveling / GoingHome.
+        /// Unknown: no prefab data read.</summary>
         public const int PurposeGoingHome = 3, PurposeTraveling = 30, PurposeSightseeing = 32, PurposeVisitAttractions = 33, PurposeUnknown = 255;
 
-        /// <summary>r94: a tourist party's lodging (the census words of SkiDaySystem): Hotel = TouristHousehold.m_Hotel names a lodging company
-        /// with a property; Gone = m_Hotel names an entity with no property (a hotel company deleted by vanilla's CompanyMoveAwaySystem, which
-        /// never clears its guests' m_Hotel: CompanyMoveAwaySystem.cs:185-217, 1.7.0f1, unlike RemovedSystem.cs:52-66); None = m_Hotel is
-        /// null. Unknown: not a tourist party.</summary>
+        /// <summary>A tourist party's lodging (the census words of SkiDaySystem): Hotel = TouristHousehold.m_Hotel names a lodging company
+        /// with a property; Gone = m_Hotel names an entity with no property (a hotel company deleted by vanilla's CompanyMoveAwaySystem,
+        /// which never clears its guests' m_Hotel: CompanyMoveAwaySystem.cs:185-217, 1.7.0f1, unlike RemovedSystem.cs:52-66); None =
+        /// m_Hotel is null. Unknown: not a tourist party.</summary>
         public const byte LodgingUnknown = 0, LodgingHotel = 1, LodgingGone = 2, LodgingNone = 3;
 
         public static byte LodgingOf(bool tourist, bool hotelSet, bool hotelHasProperty) =>
             !tourist ? LodgingUnknown : !hotelSet ? LodgingNone : hotelHasProperty ? LodgingHotel : LodgingGone;
 
-        /// <summary>r94 (the r93 check: after a fresh load of a 01-04 save our merged hotel drew 147-444 outing tourists per band against
-        /// 23-31 in the continuous run): vanilla preset this outing's target from the party's own household Target, not from an attraction
-        /// choice. AddMeetingSystem.cs:94-99 (1.7.0f1) gives a new meeting of a tourist party with no hotel (m_Hotel null) the household's
-        /// Target (set once by TouristFindTargetSystem.cs:140: the hotel or attraction it first headed to, never cleared while it is a
-        /// building: TouristHouseholdBehaviorSystem.cs:59-64). Read at the snapshot: no hotel, a household Target, and the meeting's target is
-        /// that Target.</summary>
+        /// <summary>Vanilla preset this outing's target from the party's own household Target, not from an attraction choice.
+        /// AddMeetingSystem.cs:94-99 (1.7.0f1) gives a new meeting of a tourist party with no hotel (m_Hotel null) the household's Target
+        /// (set once by TouristFindTargetSystem.cs:140: the hotel or attraction it first headed to, never cleared while it is a building:
+        /// TouristHouseholdBehaviorSystem.cs:59-64). Read at the snapshot: no hotel, a household Target, and the meeting's target is that
+        /// Target.</summary>
         public static bool PresetByVanilla(byte lodging, bool householdHasTarget, bool sameTarget) =>
             lodging == LodgingNone && householdHasTarget && sameTarget;
 
-        /// <summary>r94: the outing's target is vanilla's attraction choice (CitizenPathfindSetup.cs:890-915 ranks every building with an
+        /// <summary>The outing's target is vanilla's attraction choice (CitizenPathfindSetup.cs:890-915 ranks every building with an
         /// AttractivenessProvider): an attraction building the party was not preset to.</summary>
         public static bool ChoseAttraction(bool attractionTarget, bool preset) => attractionTarget && !preset;
 
@@ -81,12 +79,12 @@ namespace SkiResortMod.Systems
         /// of its party in custody, is overdue: the watch counts it and logs it.</summary>
         public const double OverdueHours = 2.0;
 
-        /// <summary>r78: the walk path over the straight line from the release spot to the lodge (a design value for a walk network, not
-        /// tuned to a city). The r77 check: an outing released at a run's end or a far base walks at vanilla's pace (SkiLiftDayRules.WalkMps,
+        /// <summary>The walk path over the straight line from the release spot to the lodge (a design value for a walk network, not tuned
+        /// to a city). An outing released at a run's end or a far base walks at vanilla's pace (SkiLiftDayRules.WalkMps,
         /// about 300 m per game hour): 1.2 km of straight line is about 6 game hours with this factor, far past the old 2 hours.</summary>
         public const float WalkDetour = 1.5f;
 
-        /// <summary>r78: vanilla's walking pace (m per 60 simulation frames), the same value as SkiLiftDayRules.WalkMps (OT-14 pins the two
+        /// <summary>Vanilla's walking pace (m per 60 simulation frames), the same value as SkiLiftDayRules.WalkMps (OT-14 pins the two
         /// equal: this file stays free of the custody rules so ResortBatch compiles it alone).</summary>
         public const float WalkMps = 1.67f, FramesPerSecond = 60f;
 
@@ -129,11 +127,11 @@ namespace SkiResortMod.Systems
         /// outing's release never does: the outing ends the vanilla way, when the tourist walks into its lodge and the meeting attends.</summary>
         public static bool EndsLeisure(bool endVisit, bool outing) => endVisit && !outing;
 
-        /// <summary>Only claimed day skiers take the lunch break (T351a): an outing skier is a shorter visit and its stop at the lodge is the
+        /// <summary>Only claimed day skiers take the lunch break: an outing skier is a shorter visit and its stop at the lodge is the
         /// meeting itself.</summary>
         public static bool MayLunch(bool day, bool outing) => day && !outing;
 
-        /// <summary>The ticket price turns the party away (1.0.3 T258), decided at the lodge door before it is taken to ski: the gate's own
+        /// <summary>The ticket price turns the party away, decided at the lodge door before it is taken to ski: the gate's own
         /// rule (SkiDayRules.PartyWalksAway for a game-sent party, outing = true) with the gate's inputs (SkiLiftTicketSystem.OutingWalksAway).
         /// A gate that charges nothing (tickets off, no efficiency, run state unknown, nothing open) turns nobody away: TicketJob books
         /// such an arrival Free before it reaches the price. The same household, area and day give the same answer as the gate later.</summary>
@@ -145,17 +143,18 @@ namespace SkiResortMod.Systems
         public static OutingSkip FirstSkip(bool optionOn, bool priceTurned) =>
             !optionOn ? OutingSkip.Off : priceTurned ? OutingSkip.Price : OutingSkip.None;
 
-        /// <summary>r75 (the re-take loop of the r73 check: a tourist released at its lodge was taken again at the same door, about 1.8
+        /// <summary>(the re-take loop: a tourist released at its lodge was taken again at the same door, about 1.8
         /// releases per taken tourist): the lodge door's first reasons. A citizen taken once today, or adopted from a save today (an outing
-        /// rider in custody at the load), is never taken again that day (Again); otherwise FirstSkip. The day roll clears the set.</summary>
+        /// rider in custody at the load), is never taken again that day (Again); otherwise FirstSkip. The day roll clears the
+        /// set.</summary>
         public static OutingSkip DoorSkip(bool optionOn, bool takenToday, bool priceTurned) =>
             !optionOn ? OutingSkip.Off : takenToday ? OutingSkip.Again : FirstSkip(true, priceTurned);
 
-        /// <summary>r75 (revenue, the r73 check: ski income ON was less than half of OFF, outing arrivals 616 -> 146): what the guest
-        /// counter's meeting scan does with a tourist party's meeting at one of our lodges. PartyNone: nothing. PartyCount: one arrival,
-        /// for the members not counted there today (the ticket and the guest count: SkiMoneyRules.OutingPeople). PartyMarkOnly: the
-        /// members join the day set with no arrival.
-        ///   Attending (everyone inside the lodge): Count, as before r75.
+        /// <summary>The guest counter's
+        /// meeting scan does with a tourist party's meeting at one of our lodges. PartyNone: nothing. PartyCount: one arrival, for the
+        /// members not counted there today (the ticket and the guest count: SkiMoneyRules.OutingPeople). PartyMarkOnly: the members join
+        /// the day set with no arrival.
+        ///   Attending (everyone inside the lodge): Count.
         ///   Traveling with a member in our custody at the meeting's target lodge: Count. The party arrived at the lodge door and rides our
         ///   lifts; the vanilla Attending can come hours later or never (the release, the walk in, a member still skiing), so the intake
         ///   is the arrival. DESIGN CHOICE, made overnight, owner to review: the intake counts the whole party, like a family arriving at
@@ -192,18 +191,18 @@ namespace SkiResortMod.Systems
         public static bool Finished(bool meetingLive, bool stillAttendee, int status, int phase, int phaseAtRelease, bool sameTarget) =>
             !meetingLive || !stillAttendee || phase != phaseAtRelease || !sameTarget || status == StatusAttending || status == StatusDone;
 
-        /// <summary>r75: where a released outing's citizen is, for the watch (SkiRiderSystem.OutingWatchPass). The meeting turns Attending
-        /// only when EVERY attendee is inside (MeetingSystem.cs:136-160), so a released tourist that walked in still shows a Traveling
-        /// meeting while a family member skis or never comes; and a tourist inside can start its next vanilla trip (a car or a taxi to
-        /// its hotel) before the meeting moves: the r73 WARN lines "creature targets X, in a vehicle". Gone: the citizen no longer
-        /// exists (a tourist household that left the city; the r73 "no creature" lines, still listed in the meeting).</summary>
+        /// <summary>Where a released outing's citizen is, for the watch (SkiRiderSystem.OutingWatchPass). The meeting turns Attending only
+        /// when EVERY attendee is inside (MeetingSystem.cs:136-160), so a released tourist that walked in still shows a Traveling meeting
+        /// while a family member skis or never comes; and a tourist inside can start its next vanilla trip (a car or a taxi to its hotel)
+        /// before the meeting moves: the WARN lines "creature targets X, in a vehicle". Gone: the citizen no longer exists (a tourist
+        /// household that left the city; the "no creature" lines, still listed in the meeting).</summary>
         public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge) =>
             PlaceOf(citizenLive, inBuilding, buildingIsLodge, hasCreature, creatureTargetsLodge, false);
 
-        /// <summary>r78: PlaceOf with <paramref name="arrivedAtLodge"/>: the creature carries ResidentFlags.Arrived and the citizen's
+        /// <summary>PlaceOf with <paramref name="arrivedAtLodge"/>: the creature carries ResidentFlags.Arrived and the citizen's
         /// CurrentBuilding is the lodge. Vanilla's ReachTarget (ResidentAISystem.cs:2427-2433, 1.7.0f1) sets both at the first arrival
         /// (TripResetSystem.cs:179-184 adds CurrentBuilding), and on a hangaround lane (a lodge's hangaround spawn) it keeps the creature
-        /// standing outside (:2372-2418): it leaves only on a 1-in-2500 roll per update. The r77 watch read such a creature as on its way
+        /// standing outside (:2372-2418): it leaves only on a 1-in-2500 roll per update. A watch would read such a creature as on its way
         /// (it still targets the lodge); for MeetingSystem (:139-160) the citizen is at the lodge. AtLodge: finished.</summary>
         public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge,
                                           bool arrivedAtLodge)
@@ -219,32 +218,33 @@ namespace SkiResortMod.Systems
             return OutingPlace.Limbo;
         }
 
-        /// <summary>r75: the lodge part of a released outing is over for its citizen (inside its lodge, on a new trip, gone): the watch
-        /// counts it finished, never overdue. On its way to the lodge or nowhere (Limbo): watched on, overdue after OverdueFrames.
-        /// r78: arrived at the lodge and standing outside (AtLodge) ends it too.</summary>
+        /// <summary>The lodge part of a released outing is over for its citizen (inside its lodge, on a new trip, gone): the watch counts
+        /// it finished, never overdue. On its way to the lodge or nowhere (Limbo): watched on, overdue after OverdueFrames. arrived at the
+        /// lodge and standing outside (AtLodge) ends it too.</summary>
         public static bool PlaceEnds(OutingPlace place) =>
             place == OutingPlace.InLodge || place == OutingPlace.MovedOn || place == OutingPlace.Gone || place == OutingPlace.AtLodge;
 
         /// <summary>The watch's overdue test (wrap-safe): OverdueHours since the release.</summary>
         public static bool Overdue(uint now, uint releasedAt) => Overdue(now, releasedAt, 0f);
 
-        /// <summary>r78: the watch's overdue test (wrap-safe): OverdueFrames(<paramref name="releaseDistM"/>) since the release.</summary>
+        /// <summary>The watch's overdue test (wrap-safe): OverdueFrames(<paramref name="releaseDistM"/>) since the release.</summary>
         public static bool Overdue(uint now, uint releasedAt, float releaseDistM) =>
             (long)(int)(now - releasedAt) >= OverdueFrames(releaseDistM);
 
-        /// <summary>r78: OverdueHours plus the plausible walk from the release spot: WalkDetour x the straight distance (xz, m) to the lodge at
-        /// vanilla's walking pace (WalkMps, as SkiLiftDayRules.WalkFrames). A negative or unknown distance counts as 0 (the old rule).</summary>
+        /// <summary>OverdueHours plus the plausible walk from the release spot: WalkDetour x the straight distance (xz, m) to the lodge at
+        /// vanilla's walking pace (WalkMps, as SkiLiftDayRules.WalkFrames). A negative or unknown distance counts as 0 (the old
+        /// rule).</summary>
         public static long OverdueFrames(float releaseDistM)
         {
             float d = float.IsNaN(releaseDistM) || float.IsInfinity(releaseDistM) || releaseDistM < 0f ? 0f : releaseDistM;
             return (long)math.floor(OverdueHours * SkiDayRules.FramesPerHour) + (long)math.ceil(d * WalkDetour / WalkMps * FramesPerSecond);
         }
 
-        /// <summary>r78: OverdueFrames in game hours (the WARN and the day line).</summary>
+        /// <summary>OverdueFrames in game hours (the WARN and the day line).</summary>
         public static double OverdueHoursFor(float releaseDistM) => OverdueFrames(releaseDistM) / SkiDayRules.FramesPerHour;
 
-        /// <summary>r88: the door test's outcome for a tourist heading to <paramref name=lodge/>'s door, in the test's order (the first
-        /// failing condition names it); None at the door (within <paramref name="radiusM"/>, the intercept radius).</summary>
+        /// <summary>The door test's outcome for a tourist heading to <paramref name=lodge/>'s door, in the test's order (the first failing
+        /// condition names it); None at the door (within <paramref name="radiusM"/>, the intercept radius).</summary>
         public static DoorMiss DoorMissOf(bool walker, bool inVehicle, bool hidden, bool targetHere, bool ours, float distM, float radiusM)
         {
             if (!walker)
@@ -287,7 +287,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r69: one game day of the outing measure for the `Riders [outings]` line (SkiRiderSystem.Outings.cs). Seen and taken count
+    /// <summary>One game day of the outing measure for the `Riders [outings]` line (SkiRiderSystem.Outings.cs). Seen and taken count
     /// distinct citizens (the system keeps the sets); released counts every custody exit of an outing skier. Memory only: a load starts a
     /// partial day. Managed (not Burst).</summary>
     public sealed class SkiOutingDay
@@ -295,16 +295,16 @@ namespace SkiResortMod.Systems
         public uint Day = uint.MaxValue;
         public bool Partial;   // started after a load or mid-day: not a whole day
         public readonly int[] Seen = new int[SkiOutingRules.Bands];
-        public readonly int[] Heading = new int[SkiOutingRules.Bands];          // r88: distinct tourists whose outing headed to one of our lodges
-        public readonly int[] NeverAtDoor = new int[(int)DoorMiss.Count];       // r88: of Heading, never at a door that day, by the last miss
-        // r90 (the r89 check: a fresh load of the 01-04 save sent 350 outing tourists to our lodges, the continuous day 759): every tourist
-        // on an outing on its way to any target, and to a building with an attraction value (vanilla's attraction choice,
+        public readonly int[] Heading = new int[SkiOutingRules.Bands];          // distinct tourists whose outing headed to one of our lodges
+        public readonly int[] NeverAtDoor = new int[(int)DoorMiss.Count];       // of Heading, never at a door that day, by the last miss
+        // every tourist on an outing on its way to any target, and to a building with an attraction value (vanilla's attraction choice,
         // CitizenPathfindSetup.cs:912, 1.7.0f1). Our lodges' part of the second tells a vanilla volume change from a target choice change.
         public readonly int[] HeadingAny = new int[SkiOutingRules.Bands];
         public readonly int[] HeadingAttraction = new int[SkiOutingRules.Bands];
-        // r94 (the metric fix): of the tourists on their way anywhere, the ones whose target vanilla preset from their party's own household
-        // Target (SkiOutingRules.PresetByVanilla: no attraction choice was made); of the ones to an attraction building, the ones that chose
-        // it (not preset), and of those, the ones heading to our lodges. "Our lodges' part of the chosen ones" is the attraction-choice share.
+        // (the metric fix): of the tourists on their way anywhere, the ones whose target vanilla preset from their party's own household
+        // Target (SkiOutingRules.PresetByVanilla: no attraction choice was made); of the ones to an attraction building, the ones that
+        // chose it (not preset), and of those, the ones heading to our lodges. "Our lodges' part of the chosen ones" is the
+        // attraction-choice share.
         public readonly int[] HeadingPreset = new int[SkiOutingRules.Bands];
         public readonly int[] HeadingChosen = new int[SkiOutingRules.Bands];
         public readonly int[] HeadingOursChosen = new int[SkiOutingRules.Bands];
@@ -312,9 +312,9 @@ namespace SkiResortMod.Systems
         public readonly int[] Released = new int[SkiOutingRules.Bands];
         public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
         public int TakenParties, ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue, Adopted;
-        public int Again;                                       // r75: taken citizens back at a lodge door, not taken again (distinct)
-        public int FinishedInLodge, FinishedMovedOn, FinishedGone;   // r75: of Finished, by the citizen's place (SkiOutingRules.PlaceOf)
-        public int FinishedAtLodge;                                  // r78: of Finished, arrived and standing outside its lodge (AtLodge)
+        public int Again;                                       // taken citizens back at a lodge door, not taken again (distinct)
+        public int FinishedInLodge, FinishedMovedOn, FinishedGone;   // of Finished, by the citizen's place (SkiOutingRules.PlaceOf)
+        public int FinishedAtLodge;                                  // of Finished, arrived and standing outside its lodge (AtLodge)
 
         /// <summary>Starts day <paramref name="day"/> (all counts 0).</summary>
         public void Reset(uint day, bool partial)
@@ -357,10 +357,10 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
-        /// <summary>(r90) Our part of a whole in whole percent, rounded; -1 for an empty whole.</summary>
+        /// <summary>Our part of a whole in whole percent, rounded; -1 for an empty whole.</summary>
         public static int SharePct(int part, int whole) => whole <= 0 ? -1 : (int)Math.Round(100.0 * part / whole, MidpointRounding.AwayFromZero);
 
-        /// <summary>(r90) "P %" or "-" for an empty whole.</summary>
+        /// <summary>"P %" or "-" for an empty whole.</summary>
         public static string ShareText(int part, int whole)
         {
             int pct = SharePct(part, whole);
@@ -397,13 +397,12 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r92 (the r91 check: after a fresh load of the 01-04 save, the outing tourists on their way to any target were as many as on the
-    /// continuous day, 1356 against 1226, but our lodges' part fell from 63 % to 26 %). One hour band of the outing tourists' targets for the
-    /// `Riders [outings] targets HH` line. Vanilla ranks every building with an AttractivenessProvider by the path cost plus
-    /// -100 x value x random (CitizenPathfindSetup.cs:912, SetupAttractionJob over the query of :1466, 1.7.0f1), so the line names the two
-    /// inputs this mod can see: our lodges' values as read back after our write (SkiResortAttractivenessSystem.WriteProviders), and the
-    /// band's top targets with their value, their tourists and the tourists' mean straight distance to them. Keys are an entity's (index,
-    /// version) packed into a long (KeyOf), so this file stays free of Unity.Entities. Memory only, managed (not Burst).</summary>
+    /// <summary>One hour band of the outing tourists' targets for the `Riders [outings] targets HH` line. Vanilla ranks every building
+    /// with an AttractivenessProvider by the path cost plus -100 x value x random (CitizenPathfindSetup.cs:912, SetupAttractionJob over the
+    /// query of line 1466, 1.7.0f1), so the line names the two inputs this mod can see: our lodges' values as read back after our write
+    /// (SkiResortAttractivenessSystem.WriteProviders), and the band's top targets with their value, their tourists and the tourists' mean
+    /// straight distance to them. Keys are an entity's (index, version) packed into a long (KeyOf), so this file stays free of
+    /// Unity.Entities. Memory only, managed (not Burst).</summary>
     public sealed class SkiOutingTargets
     {
         /// <summary>The targets the line names (by tourists, most first).</summary>
@@ -418,8 +417,9 @@ namespace SkiResortMod.Systems
             public double DistSum;        // their straight distances (m), only the ones with a known place
             public int DistN;
             public bool Ours;             // one of our lodges (SkiRiderSystem.IsOutingLodge)
-            // r94: of its tourists, the ones vanilla preset there (SkiOutingRules.PresetByVanilla); their parties' lodging (SkiOutingRules.Lodging*);
-            // their meeting phase's purpose; whether the target is a hotel (a lodging company rents it) at its last counted tourist
+            // of its tourists, the ones vanilla preset there (SkiOutingRules.PresetByVanilla); their parties' lodging
+            // (SkiOutingRules.Lodging*); their meeting phase's purpose; whether the target is a hotel (a lodging company rents it) at its
+            // last counted tourist
             public int Preset, WithHotel, HotelGone, NoHotel, Sightseeing, Attractions, OtherPurpose;
             public bool Hotel;
         }
@@ -433,7 +433,7 @@ namespace SkiResortMod.Systems
             public int Last = -1, Min = int.MaxValue, Max = int.MinValue;
             public int Reads;             // reads with a value
             public int Missing;           // reads without a provider
-            public int RoadEdge = -1;     // r94: at the last read, 1 = Building.m_RoadEdge set, 0 = none, -1 = not read (not a building)
+            public int RoadEdge = -1;     // at the last read, 1 = Building.m_RoadEdge set, 0 = none, -1 = not read (not a building)
         }
 
         private readonly Dictionary<long, Target> m_Targets = new Dictionary<long, Target>();
@@ -446,8 +446,8 @@ namespace SkiResortMod.Systems
         public int Placed;                // of them, with a known place
         public double NearSum;            // their straight distance to our nearest written lodge (m)
         public int NearN;
-        public int Preset;                // r94: of them, sent by vanilla to their party's own target (SkiOutingRules.PresetByVanilla)
-        public int NoHotel;               // r94: of them, of a party with no hotel (SkiOutingRules.LodgingNone)
+        public int Preset;                // of them, sent by vanilla to their party's own target (SkiOutingRules.PresetByVanilla)
+        public int NoHotel;               // of them, of a party with no hotel (SkiOutingRules.LodgingNone)
 
         public int TargetCount => m_Targets.Count;
 
@@ -468,9 +468,9 @@ namespace SkiResortMod.Systems
         public void NoteTourist(long target, int value, float distM, float nearLodgeM, bool ours) =>
             NoteTourist(target, value, distM, nearLodgeM, ours, SkiOutingRules.PurposeUnknown, SkiOutingRules.LodgingUnknown, false, false);
 
-        /// <summary>r94: NoteTourist with the why of the target: the meeting phase's <paramref name="purpose"/> (SkiOutingRules.Purpose*), the
-        /// party's <paramref name="lodging"/> (SkiOutingRules.Lodging*), <paramref name="preset"/> (SkiOutingRules.PresetByVanilla) and whether
-        /// the target is a hotel (<paramref name="hotel"/>: a lodging company rents it).</summary>
+        /// <summary>NoteTourist with the why of the target: the meeting phase's <paramref name="purpose"/> (SkiOutingRules.Purpose*), the
+        /// party's <paramref name="lodging"/> (SkiOutingRules.Lodging*), <paramref name="preset"/> (SkiOutingRules.PresetByVanilla) and
+        /// whether the target is a hotel (<paramref name="hotel"/>: a lodging company rents it).</summary>
         public void NoteTourist(long target, int value, float distM, float nearLodgeM, bool ours, int purpose, byte lodging, bool preset, bool hotel)
         {
             Tourists++;
@@ -518,8 +518,8 @@ namespace SkiResortMod.Systems
         /// <summary>One read back of one of our written lodges (<paramref name="read"/> -1: it has no provider now).</summary>
         public void NoteRead(long lodge, bool merged, int written, int read) => NoteRead(lodge, merged, written, read, -1);
 
-        /// <summary>r94: NoteRead with the lodge's <paramref name="roadEdge"/> at the read (1 = Building.m_RoadEdge set, 0 = none, -1 = not a
-        /// building): a building with no road edge has no lane for vanilla's pathfinder to reach (suspect b of the r93 check).</summary>
+        /// <summary>NoteRead with the lodge's <paramref name="roadEdge"/> at the read (1 = Building.m_RoadEdge set, 0 = none, -1 = not a
+        /// building): a building with no road edge has no lane for vanilla's pathfinder to reach.</summary>
         public void NoteRead(long lodge, bool merged, int written, int read, int roadEdge)
         {
             LodgeRead r = null;
@@ -602,7 +602,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The line's body after the `Riders [outings] targets HH: ` prefix. <paramref name="nameOf"/>: a target's prefab name
         /// ("?" when unknown).</summary>
-        /// <summary>r94: <paramref name="key"/> is a merged building our write reaches (a probe row flagged merged in this band).</summary>
+        /// <summary><paramref name="key"/> is a merged building our write reaches (a probe row flagged merged in this band).</summary>
         public bool IsMerged(long key)
         {
             for (int i = 0; i < m_Lodges.Count; i++)
@@ -611,7 +611,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>r94: ", road edge yes" / ", road edge none" at the last read, "" when it was not read.</summary>
+        /// <summary>", road edge yes" / ", road edge none" at the last read, "" when it was not read.</summary>
         public static string RoadEdgeText(int roadEdge) => roadEdge > 0 ? ", road edge yes" : roadEdge == 0 ? ", road edge none" : "";
 
         public string Line(Func<long, string> nameOf)

@@ -1,4 +1,4 @@
-// The ski carriers' side of a daytime slide (1.1 r21/avaworld, HazardWorldRules "Caught"). SkiHazardSystem (GameSimulation) queues a
+// The ski carriers' side of a daytime slide (HazardWorldRules "Caught"). SkiHazardSystem (GameSimulation) queues a
 // catch request with the slide's corridor; this system applies it in its own frame (Modification4B, after HandleEvents, before the job is
 // scheduled, so no state moves under a running job): the skiers on that trail whose carrier stands in the corridor, nearest the center line
 // first, at most the request's cap (HazardWorldRules.PickCaught). Each goes to the custody core's ReleaseHurt with the spot host

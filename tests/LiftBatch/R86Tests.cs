@@ -352,7 +352,7 @@ namespace LiftBatch
             string day = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.Day.cs")), outings = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.Outings.cs")),
                    p = File.ReadAllText(Path.Combine(Dir, "SkiPatrolSweepSystem.cs"));
             check(day.Contains("if ((passFrame || m_PassOpen) && (m_DevDayOff & DayOffIntercept) == 0)") &&
-                  day.Contains("if (!m_PassOpen && (!passFrame || !BeginInterceptPass(now)))") && day.Contains("m_PassOpen = false;   // r86: a pass under way belongs to the city being left"), W,
+                  day.Contains("if (!m_PassOpen && (!passFrame || !BeginInterceptPass(now)))") && day.Contains("m_PassOpen = false;   // a pass under way belongs to the city being left"), W,
                   "a pass under way goes on in every frame, a new one starts only at a pass frame, a load drops it");
             check(Regex.Matches(day, @"SkiLiftDayRules\.InterceptGoesOn\(").Count == 3 && Regex.Matches(outings, @"SkiLiftDayRules\.InterceptGoesOn\(").Count == 2 &&
                   day.Contains("TakeEstimate(true)") && day.Contains("TakeEstimate(false)") && outings.Contains("TakeEstimate(group)") &&

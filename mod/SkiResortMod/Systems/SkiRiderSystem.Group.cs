@@ -1,27 +1,27 @@
-// SkiRiderSystem.Group - no walking group in custody (wave 1, WAVE1-MERGE section 5.8; PIPELINE "custody never takes a group member").
+// SkiRiderSystem.Group - no walking group in custody (custody never takes a group member).
 //
 // Vanilla walks a household as a group: the leader carries a GroupCreature buffer, each follower a GroupMember { m_Leader }, and
 // ResidentAISystem keeps a follower with its leader (decompile 1.7.0f1): on foot, with the leader in a vehicle, the follower boards the
 // LEADER'S vehicle (TickGroupMemberWalking :1386-1401; TryEnterVehicle then runs `m_Passengers[vehicle].Add` with no HasBuffer check,
 // :3984, and our custody vehicles have no Passenger buffer); in a vehicle, with the leader out of one, it exits (TickGroupMemberInVehicle
 // :1122-1129, vanilla's ExitVehicle puts it into its leader's lane's LaneObject buffer). Either one under a custody rider leaves a stale
-// entry once custody moves it, and a release build (Burst, no safety checks) dies with no exception, dump or event: the wave-1 silent
-// exits, every one with day riders in custody. L2's intercept took real arrivals, families included; S1a's ski carriers then split a
-// group across custody (a follower released at a run's end while its leader still rode a chair: the repro, WAVE1-MERGE 5.8). L1's seat
-// op never seats a group (TestBridgeSystem.Seat.cs filters GroupMember and leaders): the L1 windows never exited.
+// entry once custody moves it, and a release build (Burst, no safety checks) dies with no exception, dump or event: a silent
+// exit with day riders in custody. The intercept takes real arrivals, families included, and the ski carriers can split a
+// group across custody (a follower released at a run's end while its leader still rode a chair). The seat op of the bridge never
+// seats a group (TestBridgeSystem.Seat.cs filters GroupMember and leaders).
 //
 // The rule: a creature in a group (GroupMember, or a non-empty GroupCreature buffer) is never taken into custody (CanSeat), and one
-// already in custody (a save of the wave-1 builds) is released back to its group, from the rider table every frame and from every custody
+// already in custody (from an older build's save) is released back to its group, from the rider table every frame and from every custody
 // vehicle (the ski carriers' skiers are in no table) in the frame of the load and every SeatedScanEvery frames. The same scan asserts the
 // custody invariant (no Disembarking, Relative kept: `Riders [assert]`). Dev seam DevGroupGuard(false) turns the release off and logs the
 // trigger instead (the A/B of section 5.8).
-// T335 (families ride): the arrival intercept takes a whole family by dissolving its group first (DissolveGroup, all or nothing, the
+// Families ride: the arrival intercept takes a whole family by dissolving its group first (DissolveGroup, all or nothing, the
 // leader buffer cleared, never removed) and seating every member as a solo rider in the same frame. Custody still never holds a group
 // member: the family is a memory-only party of ours (SkiRiderSystem.Party.cs). Gate GROUPCUT (tools/check-custody.js): no other code
 // writes GroupMember / GroupCreature, and DissolveGroup is called only from a method that calls CanSeat and Board.
-// r75 (the r73 crash): vanilla GroupSystem forms new groups in Modification5, AFTER GroupGuard, and a follower of a seated rider boarded
-// our vehicle before the guard's next frame. SkiGroupCutSystem (ModificationEnd) now cuts such a follower out in the same frame, through
-// CutFromGroups (the second GROUPCUT writer: removes only). GroupGuard stays as the backstop (a save of an older build).
+// vanilla GroupSystem forms new groups in Modification5, AFTER GroupGuard, and a follower of a seated rider boarded our vehicle before the
+// guard's next frame. SkiGroupCutSystem (ModificationEnd) now cuts such a follower out in the same frame, through CutFromGroups (the second
+// GROUPCUT writer: removes only). GroupGuard stays as the backstop (a save of an older build).
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Every creature on a custody vehicle (SkiCustodyVehicle): (1) the invariant asserted - custody owns it, so vanilla
         /// never exits it (no ResidentFlags.Disembarking) and it keeps its Relative; a breach is logged once per creature with its group
-        /// role (the wave-1 silent exits: vanilla's exit put the follower into its leader's LaneObject buffer, then our release moved it
+        /// role (the silent exits: vanilla's exit put the follower into its leader's LaneObject buffer, then our release moved it
         /// away and left a stale entry); (2) guard on, a skier on a ski carrier that walks in a group is released through the carriers'
         /// handback. Returns the skiers released.</summary>
         private int ScanCustodySeats()
@@ -110,7 +110,7 @@ namespace SkiResortMod.Systems
                     Game.Creatures.Resident res = em.GetComponentData<Game.Creatures.Resident>(c);
                     if (m_GroupGuard && (res.m_Flags & ResidentFlags.Disembarking) != 0 && em.HasComponent<Relative>(c))
                     {
-                        // a rider seated before the seat cleared the flag (a save of the wave-1 builds): healed before vanilla exits it
+                        // a rider seated before the seat cleared the flag (a save of an older build): healed before vanilla exits it
                         res.m_Flags &= ~SkiCustodyRelease.SeatClearFlags;
                         em.SetComponentData(c, res);
                         m_DisembarkHealed++;
@@ -191,7 +191,7 @@ namespace SkiResortMod.Systems
         private readonly List<GroupMemberFacts> m_DissolveFacts = new List<GroupMemberFacts>();
         private readonly List<(int Member, DissolveOp Op)> m_DissolveOps = new List<(int, DissolveOp)>();
 
-        /// <summary>T335 (gate GROUPCUT: the only place that writes vanilla group state): dissolves the walking group whose members are
+        /// <summary>Gate GROUPCUT: the only place that writes vanilla group state. Dissolves the walking group whose members are
         /// <paramref name="members"/> (index 0 = <paramref name="leader"/>) the way GroupSystem.ComposeGroup dissolves a singleton, all or
         /// nothing (SkiPartyRules.PlanDissolve checks every member before any write: risk 1, a follower left with GroupMember next to a
         /// seated leader boards our vehicle). Each follower loses GroupMember and its path is reset like RemoveGroupMember
@@ -251,11 +251,11 @@ namespace SkiResortMod.Systems
         private int m_Dissolved;
         private readonly List<GroupCut> m_CutLive = new List<GroupCut>();
 
-        /// <summary>r75 (gate GROUPCUT: the second writer of vanilla group state; the r73 crash, SkiGroupCutSystem.cs): each follower in
+        /// <summary>Gate GROUPCUT: the second writer of vanilla group state (SkiGroupCutSystem.cs). Each follower in
         /// <paramref name="cuts"/> leaves its group the way GroupSystem.RemoveGroupMember takes a member out (GroupSystem.cs:495-509,
         /// 1.7.0f1): GroupMember off, and a walking follower's path reset (element 0, Obsolete, elements cleared: it paths on its own). A
         /// seated follower keeps its path (custody owns it until the release resets the walker). The leader's GroupCreature buffer loses the
-        /// follower's entry; the buffer itself stays, empty or not (risk 2 of T335). Only removes: it never adds a group. A follower that is
+        /// follower's entry; the buffer itself stays, empty or not. Only removes: it never adds a group. A follower that is
         /// gone or follows another leader by now is skipped. Called from SkiGroupCutSystem in ModificationEnd. Returns the followers cut.</summary>
         internal int CutFromGroups(List<GroupCut> cuts)
         {

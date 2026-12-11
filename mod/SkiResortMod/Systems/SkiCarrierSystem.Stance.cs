@@ -1,6 +1,6 @@
-// SkiCarrierSystem, the stance's dev override (DECISIONS 718): the bridge op `skier pose` changes the stance values until the next load.
-// The rules and the decompile citations are in SkiStance.cs; the pin runs in SkiRiderComposeSystem, the body frame in the MoveJob.
-// Player code never calls DevStance; a load puts the production values back (OnGamePreload -> SkiStance.ResetForLoad).
+// SkiCarrierSystem, the stance's dev override: the bridge op `skier pose` changes the stance values until the next load. The rules and the
+// decompile citations are in SkiStance.cs; the pin runs in SkiRiderComposeSystem, the body frame in the MoveJob. Player code never calls
+// DevStance; a load puts the production values back (OnGamePreload -> SkiStance.ResetForLoad).
 
 using System;
 using System.Globalization;
@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                if (c.Phase == PhaseWalk || c.Body == Entity.Null || !em.Exists(c.Body) || !em.HasComponent<RidePassengerAnimation>(c.Body))   // r18: a walker stands
+                if (c.Phase == PhaseWalk || c.Body == Entity.Null || !em.Exists(c.Body) || !em.HasComponent<RidePassengerAnimation>(c.Body))   // a walker stands
                     continue;
                 em.SetComponentData(c.Body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(c.Line.Board) });
                 moved++;
