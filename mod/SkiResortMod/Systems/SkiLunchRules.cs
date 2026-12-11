@@ -26,6 +26,7 @@
 //            too; MissKindAfterWindow splits "missed" (asked inside the window) from "arrived after lunch" and "too late" (LU-18).
 //   deck     r102 PickDeckSeat / DeckHolds / SitPoseOf: a luncher sits visibly on a free seat of the lodge's own seat props, a family at
 //            one table where its seats allow, seats no vanilla visitor can reach first; a full deck leaves it inside (LU-17).
+//            r106 ReseatPick: a luncher whose seat prop vanilla replaced takes the successor prop's nearest open seat (LiftBatch LU106).
 // Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
 // r102 (the r101 warm review): the list parameters are List<>, not IReadOnlyList<>: the warm walk follows direct call tokens only, so
 // get_Count / get_Item reached through the interface compiled at the first lunch decision (~0.5 ms); on List<> they are warmed.
@@ -624,6 +625,50 @@ namespace SkiResortMod.Systems
                 into.Add(i);
                 n--;
             }
+        }
+
+        /// <summary>r106: a replaced seat prop's successor stands within this of the old prop (m, xz and height). Vanilla re-creates a
+        /// placeholder's variant at the same sub-object pose (the r105 deck props: the lodge's sub-objects made again when its snow flag
+        /// flipped), so a few centimeters would do; 1 m allows a variant with another pivot.</summary>
+        public const float ReseatPropM = 1f;
+
+        /// <summary>r106: the seat a luncher whose seat prop vanilla replaced moves to: among the open seats (<paramref name="seats"/>, the
+        /// lodge's new cache) whose prop stands within ReseatPropM of the old prop (<paramref name="oldPropPos"/>), the one nearest the old
+        /// seat (<paramref name="oldSeatPos"/>), ties the lower index. -1: none (it stands up hidden, as before r106).</summary>
+        public static int ReseatPick(List<LunchReseatIn> seats, float3 oldPropPos, float3 oldSeatPos)
+        {
+            if (seats == null)
+                return -1;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < seats.Count; i++)
+            {
+                LunchReseatIn s = seats[i];
+                if (!s.Open || !(math.distance(s.PropPos, oldPropPos) <= ReseatPropM))
+                    continue;
+                float d = math.distance(s.SeatPos, oldSeatPos);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return best;
+        }
+    }
+
+    /// <summary>r106: one seat of a lodge's new deck cache as ReseatPick sees it.</summary>
+    public struct LunchReseatIn
+    {
+        public float3 PropPos;   // its prop's position
+        public float3 SeatPos;   // the seat's world position
+        public bool Open;        // nobody of ours on it, not held for another family, no vanilla visitor read on it
+
+        public LunchReseatIn(float3 propPos, float3 seatPos, bool open)
+        {
+            PropPos = propPos;
+            SeatPos = seatPos;
+            Open = open;
         }
     }
 

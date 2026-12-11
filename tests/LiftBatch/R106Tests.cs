@@ -7,13 +7,16 @@
 //                measured one after; PlanAgain; why the cap ruled the r105 B callers out
 // - PS106-SRC    the wiring: TryNightRunKnown from a known, released score, the hold before the closing is read, the plan allowance,
 //                the [call] line's wait text
-// Where-tags `patrol/PS106-*`.
+// - LU106        the lunch deck after vanilla made a lodge's props again (the r105 A spring melt): ReseatPick, the sub-object check,
+//                the live town-visitor count
+// Where-tags `patrol/PS106-*`, `lunch/LU106-*`.
 
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using SkiResortMod.Systems;
+using Unity.Mathematics;
 using R = SkiResortMod.Systems.PatrolSweepRules;
 
 namespace LiftBatch
@@ -40,6 +43,7 @@ namespace LiftBatch
             Load(check);
             Allow(check);
             Sources(check);
+            Reseat(check);
         }
 
         private static double H(int h, int m) => h + m / 60.0;
@@ -241,6 +245,49 @@ namespace LiftBatch
             string known = Body(d, "internal bool TryNightRunKnown(");
             check(d.Contains("mem.NightKnown = scoreKnown && !held;") && known.Contains("mem.HasPass && mem.NightKnown"), W,
                   "SkiDaySystem: the night-run state is known only after a pass on a known, released score");
+        }
+
+        // LU106
+        private static void Reseat(Func<bool, string, string, bool> check)
+        {
+            const string W = "lunch/LU106-RESEAT";
+            // a table set (4 seats around a prop at (10, 0, 0)) replaced by a variant at the same pose; another table 6 m away
+            var seats = new List<LunchReseatIn>();
+            float3 prop = new float3(10f, 0f, 0f), other = new float3(16f, 0f, 0f);
+            float3[] around = { new float3(0.8f, 0f, 0f), new float3(-0.8f, 0f, 0f), new float3(0f, 0f, 0.8f), new float3(0f, 0f, -0.8f) };
+            foreach (float3 o in around)
+                seats.Add(new LunchReseatIn(prop, prop + o, true));
+            foreach (float3 o in around)
+                seats.Add(new LunchReseatIn(other, other + o, true));
+            check(SkiLunchRules.ReseatPick(seats, prop, prop + around[2]) == 2, W, "the successor prop's seat nearest the old seat");
+            seats[2] = new LunchReseatIn(prop, prop + around[2], false);
+            int next = SkiLunchRules.ReseatPick(seats, prop, prop + around[2]);
+            check(next == 0 || next == 1 || next == 3, W, "that seat taken: another open seat of the same prop, never the other table");
+            for (int i = 0; i < 4; i++)
+                seats[i] = new LunchReseatIn(prop, prop + around[i], false);
+            check(SkiLunchRules.ReseatPick(seats, prop, prop + around[2]) == -1, W, "the successor full: none (it stands up hidden), never another table");
+            var moved = new List<LunchReseatIn> { new LunchReseatIn(prop + new float3(0.6f, 0f, 0.6f), prop + new float3(1.4f, 0f, 0.6f), true),
+                                                  new LunchReseatIn(prop + new float3(1.2f, 0f, 0f), prop + new float3(1.2f, 0f, 0.8f), true) };
+            check(SkiLunchRules.ReseatPick(moved, prop, prop + around[0]) == 0 && SkiLunchRules.ReseatPick(null, prop, prop) == -1 &&
+                  SkiLunchRules.ReseatPick(new List<LunchReseatIn>(), prop, prop) == -1, W,
+                  $"a variant within {SkiLunchRules.ReseatPropM} m of the old prop counts, one 1.2 m off does not; no seats: none");
+            const string S = "lunch/LU106-SRC";
+            string d = File.ReadAllText(Path.Combine(Dir, "SkiRiderSystem.DeckSeats.cs"));
+            string deckOf = Body(d, "private DeckLodge DeckOf(");
+            check(deckOf.Contains("else if (DeckSubChanged(d, false))") && deckOf.Contains("m_DeckSubChanges++;") && deckOf.Contains("BuildDeckLodge(d);"), S,
+                  "a seated check or a pick (DeckOf) caches the lodge again when its sub-object list changed");
+            string build = Body(d, "private void BuildDeckLodge(");
+            check(build.Contains("d.SubSig = DeckSubSig(d.Lodge);") && build.Contains("SkiLunchRules.ReseatPick(m_ReseatIn, old.PropPos, old.Pos)") &&
+                  build.Contains("m_DeckReseated++;") && build.Contains("m_DeckLostSeat++;"), S,
+                  "the rebuild keeps the list it came from and moves a luncher whose prop went to the successor's seat, else stands it up");
+            check(Body(d, "private bool DeckSubChanged(").Contains("unchecked(now - d.SigAt) < DeckSigFrames") &&
+                  Body(d, "private void RebuildDeckSeats(").Contains("!DeckSubChanged(d, false)") &&
+                  Body(d, "public string DevLunchSeats(").Contains("DeckSubChanged(dl, true)"), S,
+                  "the list is read at most once per DeckSigFrames per lodge (the bridge read forces it); the link rebuild reads it too");
+            string text = Body(d, "private string DeckText(");
+            check(text.Contains("{DeckBusyNow()} seats held by town visitors at the ") && text.Contains("({m_DeckBusySeen} seat finds this load)") &&
+                  !text.Contains("{m_DeckBusySeen} seats held by town visitors"), S,
+                  "the hourly phrase: the seats held at the last checks, the load's finds named as such");
         }
 
         private static string Body(string text, string signature)
