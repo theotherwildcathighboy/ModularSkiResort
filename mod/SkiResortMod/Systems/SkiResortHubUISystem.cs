@@ -1837,13 +1837,8 @@ namespace SkiResortMod.Systems
         {
             if (sign == Entity.Null)
                 return "Not linked";
-            int count = m_Stats.ResortCount;
-            for (int i = 0; i < count; i++)
-            {
-                ResortStats r = m_Stats.GetResort(i);
-                if (r.Sign == sign)
-                    return r.Name ?? "";
-            }
+            if (m_Stats.TryGetResort(sign, out ResortStats r))
+                return r.Name ?? "";
             if (m_NameSystem.TryGetCustomName(sign, out string custom) && !string.IsNullOrEmpty(custom))
                 return custom;
             return "sign " + Ent(sign);
@@ -2366,13 +2361,8 @@ namespace SkiResortMod.Systems
         {
             if (sign == Entity.Null)
                 return "Not linked";
-            int count = m_Stats.ResortCount;
-            for (int i = 0; i < count; i++)
-            {
-                ResortStats r = m_Stats.GetResort(i);
-                if (r.Sign == sign)
-                    return $"'{r.Name}' {Ent(sign)}";
-            }
+            if (m_Stats.TryGetResort(sign, out ResortStats r))
+                return $"'{r.Name}' {Ent(sign)}";
             if (m_NameSystem.TryGetCustomName(sign, out string custom) && !string.IsNullOrEmpty(custom))
                 return $"'{custom}' {Ent(sign)}";
             return $"sign {Ent(sign)}";
@@ -2486,12 +2476,8 @@ namespace SkiResortMod.Systems
         {
             if (what == "sign")
             {
-                for (int i = 0; i < m_Stats.ResortCount; i++)
-                {
-                    ResortStats r = m_Stats.GetResort(i);
-                    if (r.Sign == entity)
-                        return r.Name ?? "";
-                }
+                if (m_Stats.TryGetResort(entity, out ResortStats r))
+                    return r.Name ?? "";
             }
             else if (what == "run")
             {
@@ -3362,15 +3348,8 @@ namespace SkiResortMod.Systems
                     card.State = BusCardNoHillLodge;
                 if (m_SkiDays.TryGetArea(view.Sign, out SkiDayAreaView area))
                     card.GuestsMonth = area.DepotArrivedThisMonth;
-                for (int i = 0; i < m_Stats.ResortCount; i++)
-                {
-                    ResortStats row = m_Stats.GetResort(i);
-                    if (row.Sign == view.Sign)
-                    {
-                        card.Area = row.Name;
-                        break;
-                    }
-                }
+                if (m_Stats.TryGetResort(view.Sign, out ResortStats row))
+                    card.Area = row.Name;
             }
             return card;
         }
@@ -4635,10 +4614,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_LodgeParkingRows.Count; i++)
             {
                 LodgeParkingRowData r = m_LodgeParkingRows[i];
-                string raw = m_NameSystem.TryGetCustomName(r.Lodge, out string custom) ? custom : null;
-                if (ReferenceEquals(raw, r.RawName) || string.Equals(raw, r.RawName, StringComparison.Ordinal))
+                if (!NameMoved(r.Lodge, r.RawName, out string raw, out string shown))
                     continue;
-                string shown = LodgeNumberRule.DisplayName(raw);
                 Mod.Log.Info($"Hub [lodge-name] lodge {Ent(r.Lodge)}: {(r.Name == null ? "(no custom name)" : "'" + r.Name + "'")} -> " +
                              $"{(shown == null ? "(no custom name: the tier word and number show)" : "'" + shown + "'")}");
                 r.RawName = raw;
@@ -4648,6 +4625,20 @@ namespace SkiResortMod.Systems
             }
             if (changed)
                 m_LodgeParkingRevision++;
+        }
+
+        /// <summary>The rename poll's read (PollLodgeNames, PollSeatNames, PollBuildingNames): the entity's custom name now (null without
+        /// one) and its display name, true when it differs from <paramref name="rawName"/> (ordinal; the same reference is the cheap case).</summary>
+        private bool NameMoved(Entity e, string rawName, out string raw, out string shown)
+        {
+            raw = m_NameSystem.TryGetCustomName(e, out string custom) ? custom : null;
+            if (ReferenceEquals(raw, rawName) || string.Equals(raw, rawName, StringComparison.Ordinal))
+            {
+                shown = null;
+                return false;
+            }
+            shown = LodgeNumberRule.DisplayName(raw);
+            return true;
         }
 
         /// <summary>`lodgeParking` (bindings.ts LodgeParkingRow).</summary>

@@ -194,11 +194,10 @@ namespace SkiResortMod.Systems
                 BuildingRowRules.Row r = m_BuildingRows[i];
                 if (r.Kind == BuildingKind.Merged)
                     continue;
-                string raw = m_NameSystem.TryGetCustomName(LiftCensusSystem.Ent(r.Building), out string custom) ? custom : null;
-                if (ReferenceEquals(raw, r.RawName) || string.Equals(raw, r.RawName, StringComparison.Ordinal))
+                if (!NameMoved(LiftCensusSystem.Ent(r.Building), r.RawName, out string raw, out string shown))
                     continue;
                 r.RawName = raw;
-                r.Name = LodgeNumberRule.DisplayName(raw);
+                r.Name = shown;
                 m_BuildingRows[i] = r;
                 changed = true;
             }

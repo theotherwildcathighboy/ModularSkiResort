@@ -386,13 +386,7 @@ namespace SkiResortMod.Systems
         {
             if (sign == Entity.Null)
                 return "";
-            for (int i = 0; i < m_Stats.ResortCount; i++)
-            {
-                ResortStats row = m_Stats.GetResort(i);
-                if (row.Sign == sign)
-                    return row.Name;
-            }
-            return "";
+            return m_Stats.TryGetResort(sign, out ResortStats row) ? row.Name : "";
         }
 
         /// <summary>`mergedLodges`: rebuilt when the attraction system's merged views move (or every MergeCardRefreshFrames for names and
