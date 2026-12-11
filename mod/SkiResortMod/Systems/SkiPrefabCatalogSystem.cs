@@ -462,6 +462,7 @@ namespace SkiResortMod.Systems
                 m_HangWarned.Clear();
             m_SplitLogged.Clear();
                 m_Loads++;
+                SkiLog.NewLoad();
             }
             catch (Exception e)
             {
