@@ -63,6 +63,10 @@
 //            the day's sweep (HillClosed: in-line patrollers released, the ones on their way stood down, no chirp); the summary counts
 //            every unswept trail not open now as closed since the call; each caller's own path is read at its departure (ReadPath) and
 //            a caller planned with its car whose path does not drive is planned again on foot ([mode] line).
+//   r106     (r105 B: a 12:36 load on a night-run day called at 12:37 with the closing 16:30 and the 6 h cap; 1 of 6 picked) an area is
+//            neither planned nor called until its night-run state is known since the load (SkiDaySystem.TryNightRunKnown: a ski-day pass on
+//            a known, released score; PatrolSweepRules.PlanHeld); a plan from nothing measured uses the floor (PlanAllowance) and is made
+//            again at the first measurement before the call (PlanAgain). The [call] line names the waits (CallWaitText).
 //   day     the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
 //            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00
 //            closing, Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent (slot 13 FAIL 1).
@@ -218,6 +222,11 @@ namespace SkiResortMod.Systems
             public uint HillClosedAt;              // r79: the frame the hill was first read closed since the call (0: open)
             public int SnowClosedAtCall;           // r79: trail listings at the lift tops left out at the call: their snow closed them
             public string Skip;
+            // r106: the waits after a load (the [call] line names them) and a plan made from nothing measured (PatrolSweepRules.PlanAgain)
+            public uint NightWaitFrom, NightWaitEnd;   // the first pass held without the night-run state, the first with it (0: none)
+            public int NightWaitPasses, SettlePasses;
+            public bool PlannedUnmeasured;
+            public uint ReplanFrame;               // the plan made again at the first measurement (0: none)
             // the sliced call (r20)
             public CallStep Step;
             public int NextLift, NextSend;
@@ -255,7 +264,7 @@ namespace SkiResortMod.Systems
         private uint m_LastPass;
         private double m_CostMaxMs, m_CallMaxMs;
         private readonly double[] m_StepMaxMs = new double[5];   // r22: the slowest call slice by CallStep (None = the plan)
-        private int m_PassesSinceLoad, m_CallsHeld;
+        private int m_PassesSinceLoad, m_CallsHeld, m_NightHeld;   // r106: m_NightHeld, passes an area waited for its night-run state
         private int m_Calls, m_Sent, m_TakenTotal, m_SweptTotal, m_Lost, m_Passes, m_OverBudget;
 
         private readonly Dictionary<Entity, Area> m_Areas = new Dictionary<Entity, Area>();
@@ -347,7 +356,7 @@ namespace SkiResortMod.Systems
             m_LastPass = 0;
             m_CostMaxMs = m_CallMaxMs = 0.0;
             Array.Clear(m_StepMaxMs, 0, m_StepMaxMs.Length);
-            m_PassesSinceLoad = m_CallsHeld = 0;
+            m_PassesSinceLoad = m_CallsHeld = m_NightHeld = 0;
             m_Calls = m_Sent = m_TakenTotal = m_SweptTotal = m_Lost = m_Passes = m_OverBudget = 0;
             m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: another city's trips say nothing about this one
             m_WalkMemory = new PatrolSweepRules.WalkMemory();   // r86: nor do its walks
@@ -419,7 +428,22 @@ namespace SkiResortMod.Systems
             {
                 if (!m_Areas.TryGetValue(sign, out Area area))
                     m_Areas[sign] = area = new Area { Sign = sign };
-                bool night = m_SkiDays.TryNightRunOpen(sign, out bool n) && n;
+                // r106 (r105 B: called at 12:37 with the closing 16:30 on a night-run day): no plan and no call before the area's night-run
+                // state is known since the load (a ski-day pass on a known, released score); a called area keeps its closing
+                bool nightKnown = m_SkiDays.TryNightRunKnown(sign, out bool n);
+                bool night = nightKnown && n;
+                if (PatrolSweepRules.PlanHeld(area.Called, nightKnown))
+                {
+                    if (hour >= SkiDayRules.CloseHourOf(false) - PatrolSweepRules.MaxWalkCallLeadHours)   // from the earliest plan hour on
+                    {
+                        if (area.NightWaitPasses++ == 0)
+                            area.NightWaitFrom = now == 0 ? 1u : now;
+                        m_NightHeld++;
+                    }
+                    continue;
+                }
+                if (area.NightWaitPasses > 0 && area.NightWaitEnd == 0)
+                    area.NightWaitEnd = now == 0 ? 1u : now;
                 double close = area.Called ? area.CloseHour : SkiDayRules.CloseHourOf(night);
                 double callHour = area.Called ? area.CallHour : PlanCallHour(area, sign, hour, close);
                 PatrolPhase phase = PatrolSweepRules.PhaseOf(hour, close, callHour);
@@ -448,7 +472,10 @@ namespace SkiResortMod.Systems
                         m_StepMaxMs[step] = ms;
                 }
                 else if (held && area.Skip == null && area.Step != CallStep.Done && (area.Called || phase == PatrolPhase.Call))
+                {
                     m_CallsHeld++;
+                    area.SettlePasses++;   // r106: the [call] line names the wait
+                }
                 // r79 (r77 night 4): the hill closed since the call (snow gone, the season's end): the day's sweep stops here
                 if (area.Called && !area.Summarized && area.Skip == null && area.HillClosedAt == 0 && !area.ClosedAtCall &&
                     m_Charge.IsAreaClosed(sign))
@@ -464,17 +491,23 @@ namespace SkiResortMod.Systems
         /// when the closing moves: a night run opened or closed). Before that: the latest call hour (the phase reads Before anyway).</summary>
         private double PlanCallHour(Area area, Entity sign, double hour, double close)
         {
-            if (!double.IsNaN(area.CallHour) && area.PlanClose == close)
+            // r106: a plan made from nothing measured is made again at the first measurement (PatrolSweepRules.PlanAgain)
+            bool again = PatrolSweepRules.PlanAgain(area.PlannedUnmeasured, m_TripMemory.Measured, area.Called);
+            if (!double.IsNaN(area.CallHour) && area.PlanClose == close && !again)
                 return area.CallHour;
             if (!(hour >= close - PatrolSweepRules.MaxWalkCallLeadHours) || hour >= close)
                 return close - PatrolSweepRules.CallLeadHours;
+            if (again)
+                area.ReplanFrame = m_Simulation.frameIndex == 0 ? 1u : m_Simulation.frameIndex;
             m_Riders.CopyLiftPairs(m_Bases, m_Tops);
             uint longest = 0;
             double need = double.NaN;
             // r57: one allowance for every called-in pick of the day, this city's own (the worst case: the call is planned as if every pick
             // came from home)
-            area.TripHours = m_TripMemory.AllowanceHours;
-            area.TripText = m_TripMemory.Text();
+            // r106: the floor, not the cap, while nothing is measured since the load (PatrolSweepRules.PlanAllowance)
+            area.TripHours = m_TripMemory.PlanHours;
+            area.TripText = m_TripMemory.PlanText();
+            area.PlannedUnmeasured = !m_TripMemory.Measured;
             area.WalkFactor = m_WalkMemory.Factor;   // r86: the call plans each walk with this city's slowest measured ratio
             area.WalkText = m_WalkMemory.Text();
             Entity carrier = m_Attraction.CarrierOf(sign);
@@ -1341,7 +1374,11 @@ namespace SkiResortMod.Systems
             area.CallLogged = true;
             m_Calls++;
             m_Sent += area.Sent;
-            string when = $" called at {ClockOf(now, area.CallFrame)}: {area.TripText}; {area.WalkText}; " +
+            // r106: why the call waited after the load (the night-run state, the load settle) and a plan made again at the first measurement
+            string waited = PatrolSweepRules.CallWaitText(area.SettlePasses, area.NightWaitPasses,
+                area.NightWaitFrom != 0 ? ClockOf(now, area.NightWaitFrom) : "", ClockOf(now, area.NightWaitEnd != 0 ? area.NightWaitEnd : area.CallFrame),
+                area.ReplanFrame != 0 ? ClockOf(now, area.ReplanFrame) : "");
+            string when = $" called at {ClockOf(now, area.CallFrame)}:{waited} {area.TripText}; {area.WalkText}; " +
                 (double.IsNaN(area.NeedHour) ? "no lift needs an earlier call for a called-in patroller" :
                     $"a called-in patroller of lift {Name(area.NeedLift)} (move to the line {area.NeedWalkM:F0} m, {PatrolSweepRules.MoveHours(area.NeedWalkM):0.0} h) " +
                     $"needs a call by {HourText(area.NeedHour)}") +
@@ -2687,7 +2724,7 @@ namespace SkiResortMod.Systems
               .Append(",\"passes\":").Append(m_Passes).Append(",\"passesOverBudget\":").Append(m_OverBudget)
               .Append(",\"callMaxMs\":").Append(m_CallMaxMs.ToString("0.####", CultureInfo.InvariantCulture))
               .Append(",\"callStepMaxMs\":{").Append(StepMaxJson()).Append('}')
-              .Append(",\"passesSinceLoad\":").Append(m_PassesSinceLoad).Append(",\"callsHeld\":").Append(m_CallsHeld)
+              .Append(",\"passesSinceLoad\":").Append(m_PassesSinceLoad).Append(",\"callsHeld\":").Append(m_CallsHeld).Append(",\"nightHeld\":").Append(m_NightHeld)
               .Append(",\"warm\":\"").Append(PatrolWarmState()).Append('"')
               .Append(",\"riders\":{").Append(m_Riders.PatrolCountsJson()).Append("},\"carriers\":{").Append(m_Carriers.PatrolCountsJson())
               .Append("},\"frame\":").Append(now).Append('}');

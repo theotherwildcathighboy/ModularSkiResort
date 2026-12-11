@@ -398,6 +398,20 @@ namespace SkiResortMod.Systems
             return false;
         }
 
+        /// <summary>r106: TryNightRunOpen, but true only after a pass that ran on a known, released score. After a load the passes run on
+        /// a held score first (the attractiveness first write waits for the snow and the ratings), and a held or missing score reads "no
+        /// night run" (r105 B: the patrol took the 16:30 closing at 12:37 on a night-run day). Main thread, no job sync.</summary>
+        internal bool TryNightRunKnown(Entity sign, out bool nightRunOpen)
+        {
+            if (IsArmed && m_State.TryGetValue(sign, out AreaMemory mem) && mem.HasPass && mem.NightKnown)
+            {
+                nightRunOpen = mem.NightRunOpen;
+                return true;
+            }
+            nightRunOpen = false;
+            return false;
+        }
+
         /// <summary>r69: whether the area of <paramref name="lodge"/> had its night run open at its last pass (its lifts close at 21:00, else
         /// 16:30): SkiRiderSystem's outing stay never passes it. False for a lodge in no armed area. Main thread; completes the pass first
         /// (as CopyClaimedCitizens).</summary>
@@ -1542,6 +1556,7 @@ namespace SkiResortMod.Systems
                 mem.Limit = co.Limit;
                 mem.ClaimHours = co.ClaimHours != 0;
                 mem.NightRunOpen = aj.NightRunOpen != 0;
+                mem.NightKnown = scoreKnown && !held;   // r106: TryNightRunKnown
                 mem.Capacity = co.CapacityPeople;
                 mem.TargetLodges = co.TargetLodges;
                 mem.LodgeCapacity = co.LodgeCapacity;
@@ -5054,6 +5069,7 @@ namespace SkiResortMod.Systems
             public readonly List<LodgeVerdict> LodgeVerdicts = new List<LodgeVerdict>(4);
             // the last applied pass (DUMP copies)
             public bool HasPass, ClaimHours, NightRunOpen, TopKnown;
+            public bool NightKnown;   // r106: the last pass ran on a known, released score (TryNightRunKnown)
             public byte State, Limit;
             public int Attraction, Capacity, TargetLodges, OnTheWay, OnSite, SnowHours = -1;
             public int LodgeCapacity, PriceTolerance; // step A's lodge side and price tolerance (DUMP)

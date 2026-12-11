@@ -111,6 +111,9 @@
 //            last useful boarding) the roster runs no later than the walker roster (RosterHour: WalkerRosterHour 13:00, the 21:00
 //            closing's walk cap), so each caller's own walk call (CallerCallHour) is no longer held to 14:45. The pick rules keep the
 //            r57 roster (PredictedLate from it, the on-duty sends and an open slot's call never before it): only the calls move.
+//   r106     (r105 B: a load at 12:36 on a night-run day called at 12:37 with the closing 16:30 and the 6 h cap) after a load no area is
+//            planned or called until its night-run state is known (PlanHeld), and a plan from nothing measured uses the floor, not the cap
+//            (PlanAllowance), made again at the first measurement before the call (PlanAgain).
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -690,6 +693,26 @@ namespace SkiResortMod.Systems
                     ps += $", {m_PatrolLate} late, {m_PatrolLost} lost (not counted)";
                 string why = double.IsNaN(g) && double.IsNaN(p) ? "nothing measured: the cap" : a <= TripFloorHours ? "the floor" : a >= TripCapHours ? "the cap" : "measured";
                 return $"trip allowance {a.ToString("0.00", Inv)} h ({why}; {gs}; {ps}; floor {TripFloorHours.ToString("0.##", Inv)}, cap {TripCapHours.ToString("0.##", Inv)})";
+            }
+
+            /// <summary>(r106) Something of this city is measured: the guests' mean (MinTripsMeasured trips or more) or a patrol trip in
+            /// time. The memory is forgotten at a load, so false means "nothing measured since the load".</summary>
+            public bool Measured => !double.IsNaN(GuestMeanHours) || !double.IsNaN(PatrolSlowestHours);
+
+            /// <summary>(r106) The allowance the call plans with: PlanAllowance (AllowanceHours once measured, else the floor).</summary>
+            public double PlanHours => PlanAllowance(Measured, AllowanceHours);
+
+            /// <summary>(r106) The [call] line's allowance text: Text() once measured; else the floor and why it is not the cap.</summary>
+            public string PlanText()
+            {
+                if (Measured)
+                    return Text();
+                string t = Text();
+                int i = t.IndexOf("(nothing measured: the cap; ", StringComparison.Ordinal);
+                string rest = i >= 0 ? t.Substring(i + "(nothing measured: the cap; ".Length) : t;
+                return $"trip allowance {PlanHours.ToString("0.00", Inv)} h (nothing measured since the load: the floor, not the cap " +
+                       $"{TripCapHours.ToString("0.##", Inv)} h, which plans the call hours early; planned again at the first measurement before " +
+                       $"the call; {rest}";
             }
 
             private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -1324,6 +1347,51 @@ namespace SkiResortMod.Systems
         public static string UnloadSkipText(int swept, int trails, int stillOut) =>
             $"skipped: the save was unloaded before the sweep ended ({swept} of {trails} trails swept so far, {stillOut} patroller(s) still out, " +
             "no summary, no chirp)";
+
+        // ================================================================ r106: the call after a load
+        // r105 B (Corwen, bridgeR105lunch saved 12:34 on a night-run day, loaded 12:36): the first [call] said "closing 16:30" and "called
+        // at 12:37: trip allowance 6.00 h (nothing measured: the cap)", 1 called of 6 picked, 5 slots "from home could not with 6.00 h";
+        // the same area closed at 21:00 in Part A. The ski-day passes after a load run on a held score (the attractiveness first write waits
+        // for the snow and the ratings: "SkiDays [area] ... waiting for its first score" until 12:37), and a held or missing score reads "no
+        // night run" (SkiDaySystem: NightRunOpen = known && NightRunsCounted > 0). So the plan took 16:30; with the cap the trips' call came
+        // at 09:30 (Lift 93941's need), the phase read Call at 12:37, and CallPlan froze the closing at 16:30 for the day. Main before r104
+        // (4b75f8a2) did the same: its call was the r57 roster, 09:30 too (LiftBatch PS106-LOAD replays it).
+
+        /// <summary>(r106) The area's call is neither planned nor made while its night-run state is not known (no ski-day pass on a known,
+        /// released score since the load: SkiDaySystem.TryNightRunKnown). The closing (16:30 or 21:00) sets every hour of the plan, and a
+        /// call freezes it for the day. An area already called keeps its closing.</summary>
+        public static bool PlanHeld(bool called, bool nightKnown) => !called && !nightKnown;
+
+        /// <summary>(r106) The allowance the call plans with: the measured one (TripAllowance) once anything is measured, else
+        /// TripFloorHours. The memory is forgotten at a load and refills slowly after it (r105 B: 15 ski-day trips sent and 1 arrived from
+        /// 12:35 to 14:07, 73 % of a day's sends go by 11:00), so waiting for a measurement after a midday load waits all day. Why the floor,
+        /// not the cap: the floor gives the latest call of any allowance (CallHourFor, NeedHourOf), so a load never calls early; the cap
+        /// (r57's "nothing measured" value) planned Corwen's 16:30 call at 09:30 and ruled every caller from home out after a midday load
+        /// ("from home could not with 6.00 h"). Since r83 / r86 a caller from home is called for its walk x the walk factor whenever that is
+        /// longer than the allowance (CallerCallTripHours), and since r104 a night close's roster is 13:00 whatever the allowance, so the
+        /// cap's r57 reasons (a night roster while the day shift is on duty, callers walking in time) no longer need it.</summary>
+        public static double PlanAllowance(bool measured, double measuredAllowance) => measured ? measuredAllowance : TripFloorHours;
+
+        /// <summary>(r106) A plan made from nothing measured is made again once something is measured, until the call: the day's first
+        /// measurement replaces the floor (a call it moves into the past goes at once).</summary>
+        public static bool PlanAgain(bool plannedUnmeasured, bool measuredNow, bool called) => plannedUnmeasured && measuredNow && !called;
+
+        /// <summary>(r106) The [call] line's note on why the call waited after the load: <paramref name="settlePasses"/> passes of the
+        /// load settle (CallHeld) and <paramref name="nightPasses"/> passes without the night-run state, from <paramref name="from"/> to
+        /// <paramref name="to"/> (clock text). "" when it did not wait. <paramref name="replanAt"/>: the clock of a plan made again at the
+        /// first measurement ("" for none).</summary>
+        public static string CallWaitText(int settlePasses, int nightPasses, string from, string to, string replanAt)
+        {
+            string s = "";
+            if (nightPasses > 0)
+                s += $" the call waited from {from} to {to} ({nightPasses} pass(es)) for the area's night-run state: no ski-day pass on a known, " +
+                     "released score since the load, so its closing (16:30, or 21:00 with the night run) was not known;";
+            if (settlePasses > 0)
+                s += $" {settlePasses} pass(es) held while the load settled;";
+            if (!string.IsNullOrEmpty(replanAt))
+                s += $" planned again at {replanAt} at the first measurement;";
+            return s;
+        }
 
         /// <summary>Hours to simulation frames (a game hour is 262,144 / 24 frames), rounded down.</summary>
         public static uint Frames(double hours) => hours > 0.0 ? (uint)math.floor(hours * (262144.0 / 24.0)) : 0u;
