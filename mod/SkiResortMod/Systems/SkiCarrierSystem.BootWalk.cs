@@ -390,8 +390,7 @@ namespace SkiResortMod.Systems
             to.Crosswalks = from.Crosswalks;
         }
 
-        /// <summary>Log discipline: a refused lodge / base pair names its reason once per load (Corwen showed "0 walks" was
-        /// silent).</summary>
+        /// <summary>Log discipline: a refused lodge / base pair names its reason once per load, so "0 walks" is never silent.</summary>
         private void LogRefusedRoute(BootRoute r, Entity lodge, Entity baseStation)
         {
             string what;
@@ -701,7 +700,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The obstacle candidates of a route in the static search tree's order: a building (Building or Extension) or a
         /// node-owned object with a Transform whose prefab's ObjectGeometryData is TowerMinHeight or taller; never Deleted, Temp or without
-        /// a PrefabRef. The r20 tests of CollectRouteObstacles, moved here unchanged. Run on the main thread (Run), read only.</summary>
+        /// a PrefabRef. Run on the main thread (Run), read only.</summary>
         [BurstCompile]
         private struct RouteCandidatesJob : IJob
         {

@@ -557,7 +557,7 @@ namespace SkiResortMod.Systems
                         else if (mr.Leaving)
                             continue;   // walking home on its own (its deadline): not waited for
                         else if (mr.State == CustodyState.DeckSeat)
-                            continue;   // T351a (critique L4): at lunch, not waited for; its lunch ends home (the party goes home)
+                            continue;   // at lunch, not waited for; its lunch ends home (the party goes home)
                         else if (mr.Host == p.HomeBase && mr.State == CustodyState.Line && SkiLiftDayRules.AtOrAfter(now, mr.ReadyAt))
                         {
                             mr.HomeWait = true;   // in this line: it joins the way home

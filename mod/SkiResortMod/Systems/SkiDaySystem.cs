@@ -3733,7 +3733,7 @@ namespace SkiResortMod.Systems
                     continue;
                 any = true;
                 var top = new Entity { Index = row.Top.Index, Version = row.Top.Version };
-                // a lift closed for riders adds no capacity; T354b (fix-check N1): one that only waits for a timed morning
+                // a lift closed for riders adds no capacity;: one that only waits for a timed morning
                 // opening keeps it (no "Full, limit Lifts" from 05:00 on a control morning). A real close (the player's, a real top block, a
                 // ruin, debris) still counts 0.
                 if (m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))

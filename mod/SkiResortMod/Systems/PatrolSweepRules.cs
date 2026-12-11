@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
     public static class PatrolSweepRules
     {
         /// <summary>The call goes out this long before the area's first patrol boarding (h): time for the trip from the carrier to the
-        /// lift. Also the latest call: this long before the closing. 1.5 h, so the reach is 1,064 m on the r45 night close (LiftBatch
+        /// lift. Also the latest call: this long before the closing. 1.5 h, so the reach is 1,064 m on a night close (LiftBatch
         /// PS-NIGHT prints the reach for every lead). The reach grows 304 m an hour of lead with no knee; 3,000 m would need the call 8.2 h
         /// before the closing, past MaxCallLeadHours. A day close calls more of the day shift while it is still on duty (PS-DAY). The call
         /// moves nothing else: BoardAt, the sweep start and LastBoard come from the closing and the rides.</summary>
@@ -44,17 +44,17 @@ namespace SkiResortMod.Systems
         /// boards.</summary>
         public const double ReadySlackHours = 1.0;
 
-        /// <summary>The time allowed for the vanilla trip from the carrier to the walk target (h): CallLeadHours, the r47 lead that covered
-        /// the trip from the carrier. an on-duty pick's allowance only; a called-in pick's is TripAllowance (the city's own).</summary>
+        /// <summary>The time allowed for the vanilla trip from the carrier to the walk target (h): CallLeadHours, the lead that covers
+        /// the trip from the carrier. An on-duty pick's allowance only; a called-in pick's is TripAllowance (the city's own).</summary>
         public const double TripAllowanceHours = CallLeadHours;
 
-        /// <summary>The shortest allowance of a called-in trip (h): r54's TripAllowanceHours, so the call never comes later than
-        /// r54's.</summary>
+        /// <summary>The shortest allowance of a called-in trip (h): TripAllowanceHours, so the call never comes later than one planned with the plain
+        /// allowance.</summary>
         public const double TripFloorHours = TripAllowanceHours;
 
         /// <summary>The longest allowance of a called-in trip (h), and the allowance before any trip of this city is measured (an early
-        /// call costs hidden standing time in line, a late one the sweep). Why 6 h: with it a night close calls in the afternoon (Lift 4 on
-        /// Corwen, LastBoard 22:40 and a 1,173 m move: 14:30), while vanilla's day shift (ends 15:00-17:00) is still on duty, and inside
+        /// call costs hidden standing time in line, a late one the sweep). Why 6 h: with it a night close calls in the afternoon,
+        /// while vanilla's day shift (ends 15:00-17:00) is still on duty, and inside
         /// MaxWalkCallLeadHours. A trip longer than this is not planned for: the on-duty picks and the replacement carry it.</summary>
         public const double TripCapHours = 6.0;
 
@@ -170,8 +170,8 @@ namespace SkiResortMod.Systems
 
         // ================================================================ spread
 
-        /// <summary>Patrollers per lift over the trails each lift's top offers (trail ids; tops that share trails, Gully Express and its
-        /// neighbor on Corwen, wasted patrollers under r18's count-only spread). A lift with no open trail at its top gets none. First one
+        /// <summary>Patrollers per lift over the trails each lift's top offers (trail ids; a count-only spread wastes patrollers on tops that share trails).
+        /// A lift with no open trail at its top gets none. First one
         /// patroller per group of lifts whose tops share trails (the group with the most distinct trails first, ties: the lower lift
         /// index), on the group's lift with the most trails nobody is planned for; then each next patroller to the lift with the most such
         /// trails (ties: the lower index); none when every trail has a patroller. Each placed patroller plans one trail of its lift: the
@@ -320,7 +320,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A patroller in line boards by this frame or leaves the sweep: the later of its BoardAt and <paramref name="readyAt"/>
         /// (the end of its own hidden walk to the line, known at the take), plus BoardWindowHours (a held lift), never past
-        /// <paramref name="lastBoard"/>. r20 ran the window from the call + CallLeadHours, which a long walk outlasts.</summary>
+        /// <paramref name="lastBoard"/>. The window does not run from the call, because a long walk outlasts it.</summary>
         public static uint BoardEnd(uint boardAt, uint readyAt, uint lastBoard)
         {
             uint end = (SkiLiftDayRules.AtOrAfter(boardAt, readyAt) ? boardAt : readyAt) + Frames(BoardWindowHours);
@@ -408,22 +408,22 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A patrol trip for TripMemory (h): an arrived trip as it took. A trip that never reached its target is NaN (ignored): it
-        /// is a failure, not a travel time, and r59 night B showed that one such sample (5.06 h x the margin = 6.32 h) pinned the allowance
-        /// at the cap and moved the call to 14:00. NaN for a bad time.</summary>
+        /// is a failure, not a travel time: one such sample, times the margin, would pin the allowance at the cap and move the call hours
+        /// earlier. NaN for a bad time.</summary>
         public static double PatrolTripSample(double hours, bool arrived) =>
             arrived && hours >= 0.0 && !double.IsInfinity(hours) ? hours : double.NaN;
 
         /// <summary>The patroller stood in line in time: by the plan's own ready time, <paramref name="lastBoard"/> less ReadySlackHours
-        /// (what NeedHourOf plans for). Only such an arrival is a trip sample (PatrolTripSample's <c>arrived</c>): r63 counted a 4.70 h
-        /// trip in line at 22:37 (LastBoard 22:40, swept 0) and a 5.79 h trip refused as late, and the allowance climbed 3.81 -> 4.70 ->
-        /// 5.79 h. A pick sent at its due hour (LastBoard - slack - move - allowance) is in time only after a trip no longer than that
+        /// (what NeedHourOf plans for). Only such an arrival is a trip sample (PatrolTripSample's <c>arrived</c>). A late arrival counted as a sample would
+        /// ratchet the allowance up, because each late trip raises the allowance and the next trip is sent with it. A pick sent at its due hour
+        /// (LastBoard - slack - move - allowance) is in time only after a trip no longer than that
         /// allowance. Wrap-safe; <paramref name="readyAt"/> is the end of its hidden move (never before its BoardAt, which lies at least 1
         /// h before that time: LastBoard - BoardAt = LapEndHours less min(ride, LastRideGraceFrames)).</summary>
         public static bool InTime(uint readyAt, uint lastBoard) =>
             !SkiLiftDayRules.AtOrAfter(readyAt, lastBoard - Frames(ReadySlackHours) + 1u);
 
-        /// <summary>Standby picks called in per pick called in from home: the first arrivals take the lifts (ChooseLift). Why 1: r59 and
-        /// r63 logged 20 called-in trips on their counted nights, 11 of them in line in time (0.55); with one standby each, 2-6 picks from
+        /// <summary>Standby picks called in per pick called in from home: the first arrivals take the lifts (ChooseLift). Why 1: about half of the
+        /// called-in trips stand in line in time (0.55), and with one standby each, 2-6 picks from
         /// home are all covered with a chance of about 74-76 % instead of 3-30 % (LiftBatch PS-STANDBY). The cost: twice as many called-in
         /// trips to the lodge on a night close (the ones not needed stand down and go on as vanilla leisure trips).</summary>
         public const int StandbyPerCalledIn = 1;
@@ -466,7 +466,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The [sweep] line's replacement count: the replacements that went (<paramref name="sent"/>) and the ones asked
-        /// (<paramref name="asked"/>, the day's bound counts these). r63 night B printed "4 replacement(s)" for 2 that went.</summary>
+        /// (<paramref name="asked"/>, the day's bound counts these).</summary>
         public static string ReplacementText(int sent, int asked) =>
             asked > sent ? $"{sent} replacement(s) ({asked} asked)" : $"{sent} replacement(s)";
 
@@ -624,12 +624,10 @@ namespace SkiResortMod.Systems
         }
 
         // ================================================================ the walker roster
-        // night 01-03, r100 nights A 01-04 and B 01-03: callers from home 1.3-1.6 km from their target, 5.9-7.0 h on foot by the forecast
-        // (7.4-8.8 h at the walk factor 1.25), were called at 14:48-14:50: the roster came at 14:45 (RosterCallHour, before the day shift's
-        // earliest end), while their own walk calls (CallerCallHour) wanted 13:00-13:54. Of those roster callers, two on r85, three on r100
-        // A and one on r100 B were still walking at their last useful boarding. CallHourFor already lets a walk call come at the walk cap
-        // (MaxWalkCallLeadHours before the closing: 13:00 for 21:00); only the roster held it later. LiftBatch PS104-NIGHT replays the
-        // nights.
+        // The roster runs no later than the walker roster. A caller from home 1.3-1.6 km from its target walks 5.9-7.0 h by the forecast, so its own
+        // walk call (CallerCallHour) must come at 13:00-13:54, not at the roster hour 14:45 (RosterCallHour, before the day shift's earliest end).
+        // CallHourFor already lets a walk call come at the walk cap (MaxWalkCallLeadHours before the closing: 13:00 for 21:00), so only the roster
+        // held it later. LiftBatch PS104-NIGHT replays the situation.
 
         /// <summary>The walker roster (game hour): the roster runs no later than this, so a caller from home can walk from then. 13:00 =
         /// the 21:00 night close less MaxWalkCallLeadHours, the earliest call any walk gets (CallHourFor's cap).</summary>
@@ -645,11 +643,11 @@ namespace SkiResortMod.Systems
             return Math.Max(closeHour - MaxWalkCallLeadHours, Math.Min(WalkerRosterHour, closeHour - CallLeadHours));
         }
 
-        /// <summary>The hour the area's roster runs: the r57 roster (<paramref name="r57Roster"/>, RosterCallHour: the trips' call, before
+        /// <summary>The hour the area's roster runs: the shift roster (<paramref name="r57Roster"/>, RosterCallHour: the trips' call, before
         /// the day shift's earliest end on a later closing), but no later than the walker roster (WalkerRosterHourOf). Only the callers'
-        /// own walk calls read this hour (CallerCallHour, a car caller too: r83). The pick rules keep the r57 roster: PredictedLate reads
+        /// own walk calls read this hour (CallerCallHour, a car caller too). The pick rules keep the shift roster: PredictedLate reads
         /// from it (the same callers, standbys and open slots), and the on-duty sends (DutyDueHour) and an open slot's call are never
-        /// before it. A bad closing: the r57 roster.</summary>
+        /// before it. A bad closing: the shift roster.</summary>
         public static double RosterHour(double closeHour, double r57Roster)
         {
             double r57 = r57Roster;
@@ -691,16 +689,16 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the caller's own trip
 
-        /// <summary>A walk's route against the straight home-to-target distance: an assumption, not measured on a road graph. The r68 / r66
-        /// arrivals on foot read 1.43 (306 m in 1.16 h) and 1.49 (810 m on foot and transit in 3.97 h) from the straight distance less
+        /// <summary>A walk's route against the straight home-to-target distance: an assumption, not measured on a road graph. Measured arrivals
+        /// on foot read 1.43 and 1.49 from the straight distance less
         /// InterceptRadiusM at 304 m a game hour; city road nets run about 1.2-1.4.</summary>
         public const double WalkDetour = 1.4;
 
         /// <summary>A called-in trip without a car (h): on foot along WalkDetour x the straight distance (less the intercept radius: the
         /// take is within it) at the vanilla walk, 304 m a game hour (WalkHours: HumanPrefab.cs:14 +:43, 6 km/h = 1.67 m/s;
         /// HumanMoveSystem.cs:343 +:767, 4/15 s of movement per 16-frame update = 1/60 s a frame; TimeSystem.cs:18, 262,144 frames a day,
-        /// so 182 s of movement a game hour; 1.7.0f1). Transit is not modeled: r68 carless trips with transit legs took about as long as
-        /// the walk (810 m 3.97 h, 1,609 m 5.01 h). NaN for a bad distance.</summary>
+        /// so 182 s of movement a game hour; 1.7.0f1). Transit is not modeled: carless trips with transit legs took about as long as
+        /// the walk. NaN for a bad distance.</summary>
         public static double CarlessTripHours(float homeM)
         {
             if (!(homeM >= 0f) || float.IsInfinity(homeM))
@@ -711,8 +709,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trip a called-in caller is planned with (h): with a car (its household has a free car for vanilla's reservation, or
         /// it keeps one) the day's measured allowance (<paramref name="allowanceHours"/>, TripAllowance: the guests' trips, mostly by car
-        /// and bus); without, the longer of the allowance and the walk (CarlessTripHours). r68 night A: nine carless callers 1.4-1.7 km
-        /// away were sent with 2.60 h, walked about 5 h and never reached a lift. NaN distance: the allowance.</summary>
+        /// and bus); without, the longer of the allowance and the walk (CarlessTripHours).
+        /// NaN distance: the allowance.</summary>
         public static double CallerTripHours(bool hasCar, float homeM, double allowanceHours)
         {
             double walk = CarlessTripHours(homeM);
@@ -721,10 +719,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The farthest a caller's car may stand from its home (m, straight) to plan the caller with a car. A trip from home with
         /// a kept car starts at that car's parked lane (TripNeededSystem.cs:1169-1188 1.7.0f1: m_ParkingTarget is the ParkedCar's lane, and
-        /// only a ParkedCar adds the car's methods), so a car parked away from home is a walk to the car first. r73 night 1 and night 2:
-        /// the "car kept" callers 816-882 m away drove (0.89-2.09 h), the five 1,411-1,648 m away walked (one Lost after 3.48 h, two
-        /// reached their car only after a long walk: 4.13 h and 1.89 h on a 1.69 h allowance). The log did not show where those cars stood
-        /// (unverified: the [patroller] line now names it). 150 m: a car on the home's lot or its street.</summary>
+        /// only a ParkedCar adds the car's methods), so a car parked away from home is a walk to the car first.
+        /// A caller whose car stands 1.4 km or more away walks and comes late. The [patroller] line names where the car stood at the send.
+        /// 150 m: a car on the home's lot or its street.</summary>
         public const float CarNearHomeM = 150f;
 
         /// <summary>The caller's car counts for its plan: parked (a ParkedCar: a moving or missing car adds no car methods) and at most
@@ -794,7 +791,7 @@ namespace SkiResortMod.Systems
         /// ask.</summary>
         public enum ReplaceSkip : byte { None = 0, NoArea = 1, DayOver = 2, AlreadyAsked = 3, IsReplacement = 4, Standby = 5, Cap = 6 }
 
-        /// <summary>The ask's answer, in the r57 / r64 order: no area, its day summarized or skipped, one asked already, the caller
+        /// <summary>The ask's answer, in this order: no area, its day summarized or skipped, one asked already, the caller
         /// replaces another, a standby (the over-call itself), the day's cap (<paramref name="asked"/> of <paramref
         /// name="jobs"/>).</summary>
         public static ReplaceSkip ReplaceSkipOf(bool hasArea, bool dayOver, bool replaced, bool replaces, bool standby, int asked, int jobs)
@@ -832,12 +829,8 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the call for the slowest plausible mode, the car at the send, the driver
         //
-        // night 2 (01-03, 3 of 6 swept): the roster at 14:45 planned five of Lift 4's six callers from home "with a household car" at the
-        // measured allowance (2.10 h) and called them at 17:36-17:39. At the send two had no car any more (710501:1 none, 879635:1 not
-        // kept) and walked 5.43 / 5.77 h, past the last useful boarding 22:40; three more were no longer free at 17:36; nobody at home
-        // could still make it on foot. A car seen at the roster is no promise: a household member takes it, vanilla's reservation may not
-        // keep it, a kept car's path may walk. A real patrol dispatcher calls the crew early enough that a member without a ride still
-        // makes it, and checks the ride when the call goes out.
+        // A car seen at the roster is no promise: a household member takes it, vanilla's reservation may not keep it, a kept car's path may walk.
+        // A real patrol dispatcher calls the crew early enough that a member without a ride still makes it, and checks the ride when the call goes out.
 
         /// <summary>The trip a caller from home is CALLED for: its slowest plausible mode, on foot (CarlessTripHours, never shorter than
         /// the allowance <paramref name="allowanceHours"/>), whatever its car promises. The pick and its rank keep its plausible trip
@@ -969,8 +962,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hour a caller from home is called: the latest call that still puts it in line ReadySlackHours before
         /// <paramref name="lastBoardHour"/> after its walk (CallerCallTripHours) and the move of <paramref name="walkM"/> (CallHourFor, the
-        /// r47 call when that is earlier), never before <paramref name="rosterHour"/> (the area's call). r82 night 2: 879635:1 (1,313 m, its
-        /// car 58 m from home) 14:45 instead of 17:39; 710501:1 (1,240 m) 15:04 instead of 17:38.</summary>
+        /// plain call when that is earlier), never before <paramref name="rosterHour"/> (the area's call).</summary>
         public static double CallerCallHour(double rosterHour, double closeHour, double longestRideHours, double lastBoardHour, float walkM,
                                             float homeM, double allowanceHours) =>
             CallerCallHour(rosterHour, closeHour, longestRideHours, lastBoardHour, walkM, homeM, allowanceHours, 1.0);
@@ -995,9 +987,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A caller seen in its car (or a taxi) is checked once on its way at this share of its allowance after its call
-        /// (DriverLate): TripMargin, the margin the allowance itself carries over the guests' mean trip. r82 night 2: 724763:1 drove 79 of
-        /// 97 path elements on car or parking lanes and was out 5.04 h of 2.10 h with no line at all (RecheckMode stops once a caller is
-        /// seen in its car; ClearlyBehind measures the straight distance, which a car near its target never fails).</summary>
+        /// (DriverLate): TripMargin, the margin the allowance itself carries over the guests' mean trip. A driver can be out for hours with no line
+        /// at all: RecheckMode stops once a caller is seen in its car, and ClearlyBehind measures the straight distance, which a car near its
+        /// target never fails.</summary>
         public const double DriverLateShare = TripMargin;
 
         /// <summary>A driver late against its plan: seen in a car or taxi (<paramref name="seenInCar"/>), not at its target yet, and out
@@ -1019,7 +1011,7 @@ namespace SkiResortMod.Systems
             inCarNow ? (blockedNow ? DriveNow.InCarBlocked : DriveNow.InCar) : seenInCar ? DriveNow.WalkFromCar : DriveNow.NotSeen;
 
         /// <summary>The caller is planned on foot: no car and a walk longer than the allowance. Its trip is not an allowance sample (the
-        /// allowance plans the callers with a car; r63's ratchet came from samples longer than the trips they planned).</summary>
+        /// allowance plans the callers with a car; samples longer than the trips they planned would ratchet it up).</summary>
         public static bool PlannedOnFoot(bool hasCar, float homeM, double allowanceHours) =>
             !hasCar && CarlessTripHours(homeM) > allowanceHours;
 
@@ -1049,9 +1041,9 @@ namespace SkiResortMod.Systems
         public static bool CanStillReach(uint now, double tripHours, uint moveFrames, uint lastBoard) =>
             !SkiLiftDayRules.AtOrAfter(now + Frames(tripHours) + moveFrames, lastBoard);
 
-        /// <summary>The call hour with the walks: the r47 call (CallHourOf), or the earliest NeedHourOf of the planned lifts (<paramref
+        /// <summary>The call hour with the walks: the plain call (CallHourOf), or the earliest NeedHourOf of the planned lifts (<paramref
         /// name="earliestNeedHour"/>; NaN = none) when that is earlier, never earlier than MaxWalkCallLeadHours before the closing. A short
-        /// walk keeps the r47 call, so the on-duty rules and a day close without a far line stay as they were.</summary>
+        /// walk keeps the plain call, so the on-duty rules and a day close without a far line are unchanged.</summary>
         public static double CallHourFor(double closeHour, double longestRideHours, double earliestNeedHour)
         {
             double call = CallHourOf(closeHour, longestRideHours);
@@ -1105,9 +1097,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>The trail a patroller takes at a top: among the entries with state Unswept, the one the fewest patrollers still coming
         /// to OTHER tops can reach (<paramref name="othersComing"/>, OthersComing: 0 = no other top with a patroller on its way offers it,
-        /// so only this top's patrollers can sweep it), then NextTrail's order (the hardest band, the longest, the lowest id). r68 night C:
-        /// the hardest-first handout gave First Time's only patroller the trail Lift 4's top also offers (68470), the one only First Time's
-        /// top offers (65112) was never claimed, and Lift 4's 4th patroller found all 4 of its trails claimed. Null or a short
+        /// so only this top's patrollers can sweep it), then NextTrail's order (the hardest band, the longest, the lowest id). A plain hardest-first
+        /// handout could give the only patroller of one top a trail that another top also offers, leave the trail that only the first top offers
+        /// unclaimed, and leave the last patroller of the other top with every trail claimed. Null or a short
         /// <paramref name="othersComing"/> reads 0 (NextTrail). -1 when none.</summary>
         public static int HandOutTrail(IReadOnlyList<sbyte> bands, IReadOnlyList<float> lengths, IReadOnlyList<int> ids,
                                        IReadOnlyList<PatrolTrailState> states, IReadOnlyList<int> othersComing)
@@ -1161,7 +1153,7 @@ namespace SkiResortMod.Systems
         /// <summary>The plain descent's run when every open trail at a top is swept or claimed (index into the top's open runs): the run
         /// whose end leads to the lift whose top has the most trails left for nobody (<paramref name="spareAtBottomTop"/>: its open trails
         /// neither swept nor claimed, less the patrollers still coming to that top), so AnotherLap can send the patroller up there for one;
-        /// ties: the lower index. 0 (the first open run, the r20 plain descent) when no run's lift has a spare trail.</summary>
+        /// ties: the lower index. 0 (the first open run, the plain descent) when no run's lift has a spare trail.</summary>
         public static int DescentToward(IReadOnlyList<int> spareAtBottomTop)
         {
             int best = 0, bestSpare = 0;

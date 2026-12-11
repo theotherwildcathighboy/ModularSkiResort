@@ -1042,7 +1042,7 @@ namespace SkiResortMod.Systems
             return (freshSteps - PowderStartSteps) / (double)(PowderFullSteps - PowderStartSteps);
         }
 
-        /// <summary>The share of a lodge's car spaces a car guest can still use (1.0.5 parking gate, DECISIONS 704): a lot counts as full before
+        /// <summary>The share of a lodge's car spaces a car guest can still use (1.0.5 parking gate): a lot counts as full before
         /// its last space (cars circle for the last ones). A design choice, unverified.</summary>
         public const double ParkingUsableShare = 0.9;
 
@@ -1148,7 +1148,7 @@ namespace SkiResortMod.Systems
             return liftPeople;
         }
 
-        /// <summary>Lodge leisure points (1.0.5, DECISIONS 704): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL
+        /// <summary>Lodge leisure points (1.0.5): the smallest points 1..<paramref name="maxPoints"/> whose visit grade at a FULL
         /// lodge (venue = points x <paramref name="occupancyValueAtFull"/>, the config's occupancy value at occupancy 1.0) reaches
         /// <paramref name="topQuality"/> - 0.001, so a skier at the top quality has no shortfall up to a full lodge. None reaches it: maxPoints
         /// (capped = true). The prefab-script defaults (grade 10 x venue / 34, value 0.6 at 1.0) give 85 (CAPACITY-1.0.5.md section 10.1).</summary>

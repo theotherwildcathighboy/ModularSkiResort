@@ -9,9 +9,9 @@
 //              extra walk and the line (EntryLift); a farther lift that fails MayBoard falls back to the nearest.
 //   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
-//              spike: WaitingAccess has no clip). Budgeted (critic 2026-12-04 item 7): at most LinePassReleases releases and
+//              spike: WaitingAccess has no clip). Budgeted: at most LinePassReleases releases and
 //              LinePassVisibility hide / show changes per pass; the rest carries over and the pass runs again the next frame.
-//   top        a day rider who reached the top (DECISIONS 722: the ski-down IS the lap's way down): the lap bookkeeping first
+//   top        a day rider who reached the top (the ski-down IS the lap's way down): the lap bookkeeping first
 //              (SkiLiftDayRules.DayTop: only the deadline or the lodge gone send it home; a closed lift does not). A lap: TopHandoff (S1a) puts it on a
 //              ski carrier (its day kept in m_OnCarrier, SkiRiderSystem.Carriers.cs, until TakeIntoLine brings it back), else it runs down
 //              hidden on the line anchor; both count as a lap. Otherwise the way home, never a carrier (hidden for the run down and the
@@ -64,7 +64,7 @@ namespace SkiResortMod.Systems
 
         // Counters this load (bridge read, report).
         private int m_Intercepted, m_Boarded, m_Laps, m_Leaving, m_LeftDay, m_VisitsEnded, m_Rerouted, m_CloseApplied, m_OpenApplied;
-        private int m_SkiLaps;   // of m_Laps: the laps run down on a ski carrier (DECISIONS 722)
+        private int m_SkiLaps;   // of m_Laps: the laps run down on a ski carrier
         private int m_SkiHome;   // of m_Leaving / m_LeftDay: day skiers released at a run's end (ReleaseFromCarrier)
 
         private void ForgetDay()
@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
                 DebrisClosed(baseStation) || DebrisClosed(top) || SkiHazardSystem.StormHeld(baseStation));   // + a storm hold
         }
 
-        /// <summary>1.1 T354b (fix-check N1): the lift is closed for riders ONLY because every run at its top is in a timed morning Control
+        /// <summary>The lift is closed for riders ONLY because every run at its top is in a timed morning Control
         /// (HazardRules.WaitsForOpening): its line waits for the opening (no reroute, no leaving for the day) and the ski day counts it.</summary>
         public bool WaitsForOpening(Entity baseStation, Entity top)
         {
@@ -145,14 +145,14 @@ namespace SkiResortMod.Systems
             return HazardRules.WaitsForOpening(player, m_TopBlocked.Contains(baseStation), topWaits, baseDestroyed, topDestroyed, debris, storm);
         }
 
-        /// <summary>1.1 T354b (fix-check N1): the ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or
+        /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or
         /// only waiting for a timed opening. A real close (the player's, a real top block, a ruin, debris) counts 0, as T354a.</summary>
         public bool CountsForSkiDay(Entity baseStation, Entity top) =>
             HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
 
         /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base and a storm
         /// hold,
-        /// the destroyed stations (only while the city has a destroyed building, critique L9).</summary>
+        /// the destroyed stations (only while the city has a destroyed building).</summary>
         private void ReadClose(Entity baseStation, Entity top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed)
         {
             baseDestroyed = topDestroyed = false;
@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
                 topDestroyed = top != Entity.Null && em.Exists(top) && em.HasComponent<Destroyed>(top);
             }
             player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
-            debris = DebrisClosed(baseStation) || DebrisClosed(top);   // critique L5: either end, as the player's Close
+            debris = DebrisClosed(baseStation) || DebrisClosed(top);   // either end, as the player's Close
             storm = SkiHazardSystem.StormHeld(baseStation);   // a timed wait (H1): it stops boarding and the loop, the line waits
         }
 
@@ -178,7 +178,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
         /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change. T354b
-        /// (fix-check N1): <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures; (N5) a change bumps
+        /// <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures; (N5) a change bumps
         /// ServiceRevision, so the hub word and the ski day's lift term follow at once, as for the player's Close.</summary>
         internal void SetTopBlocked(HashSet<Entity> bases, HashSet<Entity> waits)
         {
@@ -240,7 +240,7 @@ namespace SkiResortMod.Systems
                 if (r.Host == building || r.Lodge == building || r.LunchBase == building || r.LunchStation == building)
                     n++;
                 else if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int l) && m_Loops[l].Top == building)
-                    n++;   // critique L7: a chair rider of a lift whose TOP is this building, read now (CarrierRiders is the update's start)
+                    n++;   // a chair rider of a lift whose TOP is this building, read now (CarrierRiders is the update's start)
             }
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
                 if (kv.Value.Lodge == building || kv.Value.Base == building)
@@ -286,7 +286,7 @@ namespace SkiResortMod.Systems
         public int CarrierRiders(Entity station) => m_CarrierCount.TryGetValue(station, out int n) ? n : 0;
 
         /// <summary>The day at this base station's lift: in line (standing in the corral), on the carriers, on the way (walking to the
-        /// line or running down for the next lap, hidden) and skiing (on a ski carrier down a run after this lift, visible; DECISIONS 722).
+        /// line or running down for the next lap, hidden) and skiing (on a ski carrier down a run after this lift, visible).
         /// A skier already on a run when a save loads counts again from its next lap (m_OnCarrier is memory only).</summary>
         public void DayCounts(Entity baseStation, out int line, out int carriers, out int onTheWay, out int skiing)
         {
@@ -312,7 +312,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Day skiers in our custody: citizen -> its lodge (SkiDaySystem's ResolveJob and SkiGuestCounterSystem read them as on
         /// site at that lodge, so a skier pays one ticket a day and a save / load never charges another). The table's day riders AND the
-        /// day riders on a ski carrier (m_OnCarrier, critic item 3: SkiLiftDayRules.CountsOnSite). Main thread.</summary>
+        /// day riders on a ski carrier (m_OnCarrier: SkiLiftDayRules.CountsOnSite). Main thread.</summary>
         internal void CopyDayCustody(NativeParallelHashMap<Entity, Entity> into)
         {
             into.Clear();
@@ -434,7 +434,7 @@ namespace SkiResortMod.Systems
             m_Time != null && SkiLiftDayRules.BoardingOpen(false, false, AreaClosed(loop),
                                                             SkiDayRules.HourOf(m_Time.normalizedTime) >= SkiDayRules.LiftsOpenHour);
 
-        /// <summary>1.1 T354b (fix-check N1): the lift at this base waits for a timed Control opening (its line stays, nobody is rerouted
+        /// <summary>The lift at this base waits for a timed Control opening (its line stays, nobody is rerouted
         /// or sent home for it; the deadline still sends a rider home), and its area is open.</summary>
         private bool WaitsAt(Entity baseStation)
         {
@@ -873,7 +873,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The base station nearest <paramref name="near"/> within LiftReachM whose lift takes riders now (running, not closed by
-        /// the player, its area open), other than <paramref name="except"/>. Null when none. 1.1 T354b (fix-check N1): with no such lift, the
+        /// the player, its area open), other than <paramref name="except"/>. Null when none. 1.1: with no such lift, the
         /// nearest one that waits for a timed avalanche control opening (its line waits; better than the way home on a control morning).</summary>
         private Entity NearestOpenLift(Entity near, Entity except)
         {
@@ -1423,7 +1423,7 @@ namespace SkiResortMod.Systems
                 return;
             if (!SkiLiftDayRules.Take(ref m_VisBudget))
             {
-                m_LineBacklog = true;   // a line pass ran out (critic item 7): its line is laid out again next frame
+                m_LineBacklog = true;   // a line pass ran out: its line is laid out again next frame
                 return;
             }
             em.AddComponent<Unspawned>(r.Body);

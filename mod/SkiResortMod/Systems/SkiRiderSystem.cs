@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
             // adopted on a lunch seat from a save (lunch over). LunchAskedAt: the line arrival (ReadyAt) a base decision already ran for.
             public Entity LunchStation, LunchBase;
             public bool LunchTop, LunchAdopted, LunchAsked;
-            public bool LunchStuck;   // (critique H2) its fallback release threw: left to the heal (SkiCustodyHeal.NoteLunchOff), no lunch code touches it
+            public bool LunchStuck;   // its fallback release threw: left to the heal (SkiCustodyHeal.NoteLunchOff), no lunch code touches it
             public uint ArriveAt, LunchEnd, LunchSeatedAt, LunchAskedAt;
             // the deck seat (SkiRiderSystem.DeckSeats.cs): DeckSlot = its seat in the lodge's deck cache, visible there (-1 = none: walking
             // in, inside, or no luncher). DeckTried: its arrival asked for a seat once (a full deck or no sitting clip: inside for this
@@ -1181,7 +1181,7 @@ namespace SkiResortMod.Systems
                 Func<Entity, Entity, bool> handoff = TopHandoff;
                 if (r.Day)
                 {
-                    // DECISIONS 722: the ski-down IS the lap's way down. The lap bookkeeping first: only the deadline or the lodge gone
+                    // the ski-down IS the lap's way down. The lap bookkeeping first: only the deadline or the lodge gone
                     // send the rider home. A closed lift with day left is a lap too: a ski carrier, else the hidden run down and L2's
                     // reroute from the line. Only a lap may take a ski carrier, and a lap counts either way.
                     TopExit exit = DayExitAtTop(loop, r);

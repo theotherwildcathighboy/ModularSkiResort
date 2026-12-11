@@ -315,7 +315,7 @@ namespace SkiResortMod.Systems
             OweOpenPass(null);
         }
 
-        /// <summary>The open half, no distance test (SkiGraphOpenTests' host benchmark: under 1 ms on the Corwen layout): each graph run's
+        /// <summary>The open half, no distance test: each graph run's
         /// open flag and band from its run, SkiRunGraphRules.WithOpen, the closure, the lift side from the cached top reach, the top block
         /// (PublishTopBlocked), Reachable and the log line.</summary>
         private void OpenPass()
@@ -384,7 +384,7 @@ namespace SkiResortMod.Systems
                 if (HazardRules.TopBlocksBoarding(all, open, transfers, m_GraphLiftShuttle[l]))
                 {
                     m_TopBlockedScratch.Add(m_GraphLiftBase[l]);
-                    // 1.1 T354b (fix-check N1): every closed run at the top is a timed morning Control: the line waits for the opening
+                    // Every closed run at the top is a timed morning Control: the line waits for the opening
                     if (HazardRules.TopWaitsForOpening(all, open, timed, transfers, m_GraphLiftShuttle[l]))
                         m_TopWaitsScratch.Add(m_GraphLiftBase[l]);
                 }
@@ -649,7 +649,7 @@ namespace SkiResortMod.Systems
             else
                 bottom = NearestBase(end);   // no graph yet (the first frames of a load): S1a's rule
             c.Base = bottom;
-            // DECISIONS 722: a day rider takes the bottom lift's line even when it is closed (L2 reroutes it there); one whose lodge is gone
+            // A day rider takes the bottom lift's line even when it is closed (L2 reroutes it there); one whose lodge is gone
             // takes none and is released through the release ladder. Other skiers: only a lift that takes riders.
             bool accepts = bottom != Entity.Null && m_Riders.LapAtBottom(c.Body, bottom);
             Entity citizen = CitizenOf(c.Body);

@@ -82,9 +82,9 @@ namespace SkiResortMod.Systems
             [ReadOnly] public EntityStorageInfoLookup Exists;
             [ReadOnly] public TerrainHeightData Heights;
             public bool HaveHeights;
-            public bool RidersOff, SkiersOff;   // critic item 4: a custody system switched itself off; its riders are no longer kept
-            public bool LunchOff;               // T351a (critique H2): a lunch release threw; LunchStuck holds those riders
-            [ReadOnly] public NativeParallelHashSet<Entity> LunchStuck;   // the lunch riders whose release threw (fix check item 2)
+            public bool RidersOff, SkiersOff;   // a custody system switched itself off; its riders are no longer kept
+            public bool LunchOff;               // a lunch release threw; LunchStuck holds those riders
+            [ReadOnly] public NativeParallelHashSet<Entity> LunchStuck;   // the lunch riders whose release threw
             public ComponentTypeSet Grounded;
             public EntityCommandBuffer Commands;
             public NativeArray<int> Stats;

@@ -31,10 +31,10 @@ namespace SkiResortMod.Systems
         KeepTown = 2,       // a town visitor: vanilla's
         RemoveSkier = 3,    // a claimed skier inside that is not at lunch (on) or not in the 1.0.5 share (off)
         RemoveStale = 4,    // (on only) a foreign entry by vanilla's own rule: the citizen is gone, or inside another building
-        RemoveEnded = 5,    // (critique M2/M3) an entry the mod made whose lunch is over (both modes): the mod removes its own entries
+        RemoveEnded = 5,    // an entry the mod made whose lunch is over (both modes): the mod removes its own entries
     }
 
-    /// <summary>One member of a party at a lunch decision (SkiLunchRules.PartySeats, critique H1).</summary>
+    /// <summary>One member of a party at a lunch decision (SkiLunchRules.PartySeats).</summary>
     public struct LunchMemberIn
     {
         public bool InCustody;   // in the custody table or on a ski carrier of ours
@@ -743,7 +743,7 @@ namespace SkiResortMod.Systems
         /// <summary>The job adds back this pass: while on, and in the first off pass after an on pass (the 1.0.5 share restored once).</summary>
         public static bool AddsBack(bool on, bool lastPassOn) => on || lastPassOn;
 
-        /// <summary>Fix check item 3: how long after a load the custody sweep runs while the lunch break is off (from the first frame the
+        /// <summary>How long after a load the custody sweep runs while the lunch break is off (from the first frame the
         /// rider table holds riders again). On, it runs always.</summary>
         public const uint LoadSweepFrames = 4096u;
 

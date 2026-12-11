@@ -58,7 +58,7 @@ namespace SkiResortMod.Systems
         private readonly List<bool> m_LinkEligible = new List<bool>(8), m_NewLinkEligible = new List<bool>(8);
         private int m_ModeLogged = -1;   // the lunch break mode last logged (0 off, 1 on)
         private bool m_JobOn;            // the mode of the job in flight
-        private int m_ClaimedCount;      // critique L8: the claimed citizens handed over (the day line)
+        private int m_ClaimedCount;      // the claimed citizens handed over (the day line)
         private long m_StaleThisLoad, m_LunchAddsThisLoad, m_EndedThisLoad;
 
         /// <summary>Moves when the lodge list handed over changed (a lodge, or its eligibility for lunch links).</summary>

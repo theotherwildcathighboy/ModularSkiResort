@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiCarrierSystem : GameSystemBase
     {
-        /// <summary>The gear object prefabs (A1, DECISIONS 718). The meshes are lettered (SkiSkierSkisA Mesh); these names are not.</summary>
+        /// <summary>The gear object prefabs (A1). The meshes are lettered (SkiSkierSkisA Mesh); these names are not.</summary>
         internal const string SkisPrefabName = "SkiSkierSkis", SkisCarryPrefabName = "SkiSkierSkisCarry", BoardPrefabName = "SkiSkierBoard", PolesPrefabName = "SkiSkierPoles";
 
         /// <summary>One resolved gear prefab.</summary>
@@ -1355,7 +1355,7 @@ namespace SkiResortMod.Systems
             foreach (Candidate k in TopReachAt(topStation))   // the cached reach, no NearestArc per closure
             {
                 // the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
-                // 1.1 T354b (fix-check N1): closed only by a timed morning Control: it opens by itself (read only for a closed run).
+                // closed only by a timed morning Control: it opens by itself (read only for a closed run).
                 bool runOpen = k.Spine.Owner.Open;
                 HazardRules.TallyTopRun(runOpen, !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run), ref all, ref open, ref timed);
             }
@@ -1905,7 +1905,7 @@ namespace SkiResortMod.Systems
                 }
             if (sp == null && AdoptTransfer(v, mark, body, mark.m_Host, t))
             {
-                m_Riders.NoteAdoptedSkier(body);   // its day back in the books (critic item 3)
+                m_Riders.NoteAdoptedSkier(body);   // its day back in the books
                 m_AdoptCount++;
                 return;
             }
@@ -1927,7 +1927,7 @@ namespace SkiResortMod.Systems
                 Path = new SkiPath { SStart = 0f, SEnd = sp.Length, GlideFrom = t.m_Position.xz },
                 Line = line, LastPos = t.m_Position, LastUp = math.up(), Prev1 = t.m_Position.xz, Prev2 = t.m_Position.xz,
             });
-            m_Riders.NoteAdoptedSkier(body);   // its day back in the books (critic item 3)
+            m_Riders.NoteAdoptedSkier(body);   // its day back in the books
             m_AdoptCount++;
         }
 

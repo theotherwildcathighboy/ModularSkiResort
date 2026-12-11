@@ -37,7 +37,7 @@ namespace SkiResortMod.Systems
         private void NoteOnCarrier(Rider r, Entity baseStation) =>
             m_OnCarrier[r.Body] = new CarrierDay { Base = baseStation, Lodge = r.Lodge, Citizen = r.Citizen, Deadline = r.Deadline, Day = r.Day, Outing = r.Outing };
 
-        /// <summary>A skier the carrier system adopted from a save (critic item 3): m_OnCarrier is memory only, so its day is read back as
+        /// <summary>A skier the carrier system adopted from a save: m_OnCarrier is memory only, so its day is read back as
         /// AdoptDay reads a line rider's: a claimed ski day when its Leisure aims at the lodge its creature targets (the Leisure's
         /// deadline), else a sightseeing tourist when its outing meeting still heads to that lodge (Outing, a fresh stay from now, never
         /// past the closing: OutingDeadline; counted as adopted in the day's outing line). Neither: nothing noted (it is no day rider). The
@@ -173,7 +173,7 @@ namespace SkiResortMod.Systems
         /// <summary>A top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
         /// not closed for riders (Close lift, its area closed). Read-only. Main thread.</summary>
         internal bool TakesTransfer(Entity baseStation) =>
-            m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation));   // T354b critique L4
+            m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation));
 
         /// <summary>The known lifts (base, top, type index), for the ski carriers' bottom pick and lap estimate.</summary>
         internal void CopyLifts(List<RideLoop> into)
