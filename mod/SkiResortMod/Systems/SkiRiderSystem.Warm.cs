@@ -11,11 +11,6 @@
 //                release writes (ReleaseGenerics). Nothing runs, nothing is written: only code is compiled.
 //   2. spot      PickSpot at a base station (the station lanes, the lane search, the release pick, the base ring when the station has
 //                no lane) and WalkLaneAt: read-only, it fills the same per-frame and base-ring caches a release would fill.
-//   3. writes    DEV ONLY, off by default (DevWarmWrites, bridge "rider warmwrites"): ReleaseWrites, the release's own writes, on a
-//                scratch creature with a scratch citizen, both destroyed in this call, then OnCarrier / Adopted / Forget on it. The B side
-//                of a slot A/B if step 1 leaves the first release over 5 ms. WAVE3-MERGE 2.1 says why it would be safe if it ever ships;
-//                it does not ship on by default because custody deletes no creature (L1) and a citizen-shaped entity is one more thing
-//                for vanilla systems to meet.
 // The "Riders [warm]" line gives each step's ms. The slot proof: the warm line at load carries the cold cost, and the first
 // "Skiers [cost] spike" line with a release is gone or far smaller. A second load in the same process shows a cheap warm line; if the
 // first release of that load still spikes, the cold part is per load, not per process.
@@ -33,8 +28,6 @@ namespace SkiResortMod.Systems
     {
         private bool m_WarmPending;
         private static bool s_ReleaseCompiled;
-        /// <summary>Dev seam (bridge "rider warmwrites"): step 3 on at the next load. Kept across loads of the process; off by default.</summary>
-        private static bool s_WarmWrites;
 
         /// <summary>The release path's own methods (all overloads), compiled once per process (step 1).</summary>
         private static readonly (Type type, string[] names)[] ReleaseMethods =
@@ -66,22 +59,13 @@ namespace SkiResortMod.Systems
             ("GetBuffer", new[] { typeof(Game.Pathfind.PathElement) }),
         };
 
-        /// <summary>Dev seam (bridge rider warmwrites): step 3 (the scratch-entity writes) on or off from the next load on, for the slot
-        /// A/B. Returns the new value. Player code never calls it.</summary>
-        public bool DevWarmWrites(bool on)
-        {
-            s_WarmWrites = on;
-            Mod.Log.Info($"Riders [dev]: release pre-warm scratch writes {(on ? "ON" : "OFF")} from the next load");
-            return on;
-        }
-
         private void WarmReleasePath()
         {
             m_WarmPending = false;
             long t0 = Stopwatch.GetTimestamp();
-            double compileMs = 0.0, spotMs = 0.0, writesMs = 0.0;
+            double compileMs = 0.0, spotMs = 0.0;
             int compiled = -1, failed = 0;
-            string spotText = "no base", writesText = "off";
+            string spotText = "no base";
             try
             {
                 if (!s_ReleaseCompiled)
@@ -118,13 +102,6 @@ namespace SkiResortMod.Systems
                     spotText = FormattableString.Invariant($"{spot}, lane at the pick {laneAt}");
                 }
                 spotMs = SkiWaitProbe.Ms(s0);
-
-                if (s_WarmWrites)
-                {
-                    long w0 = Stopwatch.GetTimestamp();
-                    writesText = WarmWritesOnScratch(baseStation);
-                    writesMs = SkiWaitProbe.Ms(w0);
-                }
             }
             catch (Exception e)
             {
@@ -134,7 +111,7 @@ namespace SkiResortMod.Systems
                                               : FormattableString.Invariant($"{compiled} method(s), {failed} refused, {compileMs:F2} ms");
             Mod.Log.Info(FormattableString.Invariant(
                 $"Riders [warm]: release path warmed at load in {SkiWaitProbe.Ms(t0):F2} ms: compile {compileText}, spot {spotMs:F2} ms ({spotText}), ") +
-                FormattableString.Invariant($"scratch writes {writesMs:F2} ms ({writesText}), at frame {m_Simulation.frameIndex}"));
+                FormattableString.Invariant($"at frame {m_Simulation.frameIndex}"));
         }
 
         /// <summary>Step 1: PrepareMethod + GetFunctionPointer on every non-generic method named in ReleaseMethods (all overloads) and on
@@ -183,46 +160,6 @@ namespace SkiResortMod.Systems
             catch (Exception)
             {
                 failed++;
-            }
-        }
-
-        /// <summary>Step 3 (dev only, DevWarmWrites): ReleaseWrites, then OnCarrier / Adopted / Forget, on a scratch creature with a scratch
-        /// citizen. Both are made and destroyed inside this call on the main thread, so no system runs while they exist; their components
-        /// are plain IComponentData and one buffer (no cleanup component: DestroyEntity removes them at once); the scratch is never seated
-        /// (its CurrentVehicle names no vehicle), so the L1 rule "never delete a seated creature" holds. The text for the warm line.</summary>
-        private string WarmWritesOnScratch(Entity baseStation)
-        {
-            EntityManager em = EntityManager;
-            Entity scratch = Entity.Null, citizen = Entity.Null;
-            try
-            {
-                citizen = em.CreateEntity(ComponentType.ReadWrite<Game.Citizens.EngagedInActivity>(), ComponentType.ReadWrite<Game.Citizens.Leisure>());
-                em.SetComponentData(citizen, new Game.Citizens.Leisure { m_TargetAgent = citizen });
-                scratch = em.CreateEntity(
-                    ComponentType.ReadWrite<Game.Creatures.Resident>(), ComponentType.ReadWrite<Game.Objects.Relative>(),
-                    ComponentType.ReadWrite<Game.Objects.Unspawned>(), ComponentType.ReadWrite<Game.Creatures.CurrentVehicle>(),
-                    ComponentType.ReadWrite<Game.Creatures.RidePassengerAnimation>(), ComponentType.ReadWrite<Game.Objects.Transform>(),
-                    ComponentType.ReadWrite<Game.Pathfind.PathOwner>(), ComponentType.ReadWrite<Game.Pathfind.PathElement>(),
-                    ComponentType.ReadWrite<Game.Vehicles.Blocker>(), ComponentType.ReadWrite<Game.Common.Target>());
-                em.SetComponentData(scratch, new Game.Creatures.Resident { m_Citizen = citizen });
-                bool onCarrier = OnCarrier(scratch, Entity.Null);
-                Rider r = Adopted(scratch, citizen, baseStation, CustodyState.SkiCarrier);
-                ReleaseWrites(em, scratch, em.GetComponentData<Game.Objects.Transform>(scratch), citizen, endVisit: true, resetPath: true);
-                Forget(r);
-                return onCarrier ? "on" : "on, scratch table check off";
-            }
-            finally
-            {
-                if (scratch != Entity.Null && em.Exists(scratch))
-                {
-                    m_Riders.Remove(scratch);
-                    em.DestroyEntity(scratch);
-                }
-                if (citizen != Entity.Null && em.Exists(citizen))
-                {
-                    m_Load.Remove(citizen);
-                    em.DestroyEntity(citizen);
-                }
             }
         }
     }
