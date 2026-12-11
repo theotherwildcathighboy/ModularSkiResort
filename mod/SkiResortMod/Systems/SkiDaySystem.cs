@@ -247,10 +247,11 @@ namespace SkiResortMod.Systems
         private readonly int[] m_CensusLast = new int[Census.Count];
         private readonly float[] m_Precip = new float[SkiDayRules.SnowHourSamples];    // newest at index 0
         private readonly float[] m_Ambient = new float[SkiDayRules.SnowHourSamples];
-        private readonly LogWindow m_AreaLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_LodgesLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_SettingsLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_ReachLog = new LogWindow(Tuning.LogWindowS); // on and off
+        private readonly FoldedLog m_AreaLog = new FoldedLog("SkiDays [area] ", "change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_LodgesLog = new FoldedLog("SkiDays [lodges] ", "change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_SettingsLog = new FoldedLog("SkiDays [settings] ", "change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_ReachLog = new FoldedLog("SkiDays [reach] ", "change(s)", Tuning.LogWindowS); // on and off
+        private FoldedLog[] m_Logs;   // the four (OnCreate)
         private readonly ClaimRecord[] m_RingCopy = new ClaimRecord[Tuning.RingSize];
         // Resident ski-day arrivals of the month in progress and of the closed month awaiting its
         // ledger check (swapped at a roll, so not readonly).
@@ -678,6 +679,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_Logs = new[] { m_AreaLog, m_LodgesLog, m_SettingsLog, m_ReachLog };
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Climate = World.GetOrCreateSystemManaged<ClimateSystem>();
@@ -1147,46 +1149,22 @@ namespace SkiResortMod.Systems
             SkiDayRules.Knobs k = ReadKnobs();
             int price = m_Ticket.Price;
             SkiDayRules.TripKnobs tk = m_TripKnobs;
-            Mod.Log.Info(
-                Invariant($"SkiDays: ARMED — residents at home and hotel tourists (not on an outing, real hotel) who just decided to go out may get a ski day: ") +
-                Invariant($"LeisureSystem's two writes plus the car-reserve queue for a free household car; pass every {m_LeisureInterval} sim frames after ") +
-                Invariant($"LeisureSystem, its slice skipped, CitizenBehaviorSystem's slice skipped within 8 frames of its run (TripNeededSystem every {m_TripInterval}; ") +
-                Invariant($"intervals read from the game's own systems; trip systems {trips}); ") +
-                Invariant($"walk <= {SkiDayRules.WalkMaxM} m, car beyond (not a child), no car far at learned confidence (start {SkiDayRules.PriorNoCar}); ") +
-                Invariant($"reach {k.ReachKm} km; trip = km x {SkiDayRules.DetourFactor} / speed (walk {SkiDayRules.StartSpeedWalk}, car {SkiDayRules.StartSpeedCar}, ") +
-                Invariant($"no car {SkiDayRules.StartSpeedNoCar} km per game hour, learned) + {tk.StayHours} h stay before deadline and closing; ") +
-                Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00-16:30 (21:00 with an open night run), ") +
-                "deadline = closing, pulled in when the hill closes early (no counted run, or the night run closed): a guest on site then leaves at the " +
-                Invariant($"new closing but at least {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h from then, a guest on the way when it arrives; ") +
-                "the same Leisure field, lowered only; " +
-                Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}% x A/100 x D) x W x P x confidence x school ({SchoolRule.DemandFactor} while ") +
-                "the ski school is active and a green run counts), tourists " +
-                Invariant($"min({SkiDayRules.TouristCap}, {k.TouristsPct}% x A/200 x D) x Wt x P x confidence, D = 1 to 1 km then 0 at reach, P at price ") +
-                Invariant($"{price} = {SkiDayRules.PriceFactor(price):F2} (the full-price threshold raised by the highest price tolerance among the lodges that pass: ") +
-                TierText(tolerance: true) +
-                Invariant($"); powder = clamp01((fresh - 3.0) / 3.0) in 0.5 steps, fresh = the precipitation summed over the snow-hours of the last 24 game hours (precipitation >= 0.1, ") +
-                Invariant($"top at or below freezing), pull {k.PowderPct}%; capacity min(runs, {SkiDayRules.LodgeSkiersPerDay} x ski-day lodges ") +
-                "for A-frames — by tier the lodges' skiers a day: " + TierText(tolerance: false) +
-                "; ski-day targets are road lodges, a mountain lodge holds skiers only; no limit on the number of lodges) x " +
-                Invariant($"(1 + {SkiDayRules.PowderCapacityBoost} x powder); slope-side <= {SkiDayRules.SlopesideMaxM} m to a run's outline or a lift station; ") +
-                Invariant($"back-off per area and class: confidence = (arrived + {SkiDayRules.PriorWeight} x prior) / (arrived + failed + {SkiDayRules.PriorWeight}), ") +
-                Invariant($"{SkiDayRules.ConfidenceMin}-1, history x {SkiDayRules.TrackKeep} per outcome; a guest found in the lodge with the outing gone ") +
-                "counts as arrived, visit ended \"removed (on arrival)\"; " +
-                Invariant($"\"cannot reach\" after {SkiDayRules.CannotReachMinResolved} resolved car ski days below {SkiDayRules.CannotReachBelow}, clears at ") +
-                Invariant($"{SkiDayRules.CannotReachClearAt}; speeds learned at rate {SkiDayRules.SpeedLearnRate} between a floor (walk {tk.FloorWalk}, car ") +
-                Invariant($"{tk.FloorCar}, no car {tk.FloorNoCar}) and a cap (walk {SkiDayRules.MaxSpeedWalk}, car {SkiDayRules.MaxSpeedCar}, no car ") +
-                Invariant($"{SkiDayRules.MaxSpeedNoCar}) from arrivals; a second, all-outcomes speed also learns from late arrivals (exact) and upper bounds ") +
-                Invariant($"(an expired claim when its late watch ends, or a claim gone or retargeted on the road without turning back: km x {SkiDayRules.DetourFactor} ") +
-                "/ hours from the claim to the last pass it was not there, applied only when lower); " +
-                (tk.FitUsesAllOutcomes ? "the fit check uses all outcomes; " : "the fit check uses arrivals only; ") +
-                Invariant($"at most {Tuning.ClaimsCap} tracked; in memory, reset on load; ") +
-                "measure only (Round M1): failures by place, cause and marker, trip phases, visit end and exit, modes seen, refusals, " +
-                Invariant($"distance bands, car reserve, late arrivals after expiry, walkers within {SkiDayTiming.NearLodgeM:F0} m of each lodge every ") +
-                Invariant($"{Tuning.NearScanPasses} passes, guests followed up to {SkiDayTiming.HoursFor(SkiDayTiming.FollowWatchFrames):F0} h after leaving for ") +
-                Invariant($"home, the map exit or with no trip purpose (at most {Tuning.FollowCap}), guest-ledger check, daily cost at midday, last ") +
-                Invariant($"{Tuning.RingSize} ski days in the Dump; why a visit ended before its deadline (the game's traces at the visit end) and where ") +
-                "no-trip-purpose exits stood (in those lines \"home\" means home or hotel); Round M2: door wait, arrivals after the hill closed, " +
-                "late arrivals by hour, Full in the [area] lines");
+            SkiLog.Armed("SkiDays",
+                Invariant($"SkiDays: ARMED — pass every {m_LeisureInterval} sim frames after LeisureSystem (TripNeededSystem every {m_TripInterval}; trip systems {trips}); ") +
+                Invariant($"walk <= {SkiDayRules.WalkMaxM} m, reach {k.ReachKm} km, trip = km x {SkiDayRules.DetourFactor} / speed (start walk {SkiDayRules.StartSpeedWalk}, ") +
+                Invariant($"car {SkiDayRules.StartSpeedCar}, no car {SkiDayRules.StartSpeedNoCar} km/h, prior no car {SkiDayRules.PriorNoCar}) + {tk.StayHours} h stay; ") +
+                Invariant($"claims from {(int)SkiDayRules.ClaimStartHour:D2}:00, lifts {(int)SkiDayRules.LiftsOpenHour:D2}:00-16:30 (21:00 with a night run), ") +
+                Invariant($"early-close grace {SkiDayTiming.HoursFor(SkiDayTiming.OnSiteGraceFrames):F0} h; ") +
+                Invariant($"locals min({SkiDayRules.ResidentCap}, {k.LocalsPct}%), school x {SchoolRule.DemandFactor}, tourists min({SkiDayRules.TouristCap}, {k.TouristsPct}%); ") +
+                Invariant($"P at price {price} = {SkiDayRules.PriceFactor(price):F2}, tolerance ") + TierText(tolerance: true) +
+                Invariant($"; powder pull {k.PowderPct}%, capacity boost {SkiDayRules.PowderCapacityBoost}; skiers a day ") + TierText(tolerance: false) +
+                Invariant($"; slope-side <= {SkiDayRules.SlopesideMaxM} m; confidence prior weight {SkiDayRules.PriorWeight}, min {SkiDayRules.ConfidenceMin}, ") +
+                Invariant($"keep {SkiDayRules.TrackKeep}; cannot reach after {SkiDayRules.CannotReachMinResolved} below {SkiDayRules.CannotReachBelow}, clears at ") +
+                Invariant($"{SkiDayRules.CannotReachClearAt}; speed learn rate {SkiDayRules.SpeedLearnRate}, floor {tk.FloorWalk} / {tk.FloorCar} / {tk.FloorNoCar}, ") +
+                Invariant($"cap {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}; fit uses ") +
+                (tk.FitUsesAllOutcomes ? "all outcomes" : "arrivals only") +
+                Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
+                Invariant($"{SkiDayTiming.NearLodgeM:F0} m, Dump ring {Tuning.RingSize}; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)"));
             CapLine(); // right after the ARMED line, once per Game load
         }
 
@@ -1743,10 +1721,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r53 L3: the finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours).</summary>
+        /// <summary>r53 L3: the finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours, an hour that
+        /// counted anything).</summary>
         private void TripHourLine(int hour)
         {
-            if (m_TripDay.HasData && SkiResortSettings.DiagnosticsOn && ResortPresence.EverSeen)
+            if (m_TripDay.HasData && SkiResortSettings.DiagnosticsOn && ResortPresence.EverSeen && !m_TripDay.HourEmpty(hour))
                 Mod.Log.Info(m_TripDay.HourLine(TripDayText(m_TripDay.DayKey), hour));
         }
 
@@ -2053,8 +2032,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>One line per ski area with memory, then the total, for the month in This (at a roll the closed month before the shift,
         /// before a jump or a load the month in progress). <paramref name="label"/> follows the month (since load, partial, until the jump
-        /// / load, since the time jump). Each area's line is followed by its measure lines ("(measure: failures)", "(measure: trips and
-        /// stays)", "(measure: modes, scan, powder)", or one "(measure): nothing measured").</summary>
+        /// / load, since the time jump). An area with pool 0 and nothing sent writes one short line. With Measurement diagnostics each area's
+        /// line is followed by its measure lines ("(measure: failures)", "(measure: trips and stays)", "(measure: modes, scan, powder)").</summary>
         private void WriteDayLines(int key, string label)
         {
             string month = MonthText(key) + label;
@@ -2066,14 +2045,18 @@ namespace SkiResortMod.Systems
                 sent += m.Sent;
                 arrived += m.Arrived;
                 failed += m.Gone + m.Retargeted + m.Expired;
-                Mod.Log.Info($"SkiDays [day] {month} ski area {Fmt(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m, m_TripKnobs)}");
-                string[] parts = MeasureParts(mem, m, mem.MThis, mem.HThis, mem.CThis, m_LeisureInterval, m_TripKnobs);
-                string head = $"SkiDays [day] {month} ski area {Fmt(pair.Key)}{NameSuffix(pair.Key)} (measure";
-                if (parts == null)
+                if (m.Pool == 0 && m.Sent == 0 && m.Arrived == 0 && m.Gone + m.Retargeted + m.Expired == 0)
                 {
-                    Mod.Log.Info(head + "): nothing measured");
+                    Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: pool 0, no ski-day activity");
                     continue;
                 }
+                Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m, m_TripKnobs)}");
+                if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                    continue;
+                string[] parts = MeasureParts(mem, m, mem.MThis, mem.HThis, mem.CThis, m_LeisureInterval, m_TripKnobs);
+                string head = $"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)} (measure";
+                if (parts == null)
+                    continue;
                 for (int p = 0; p < parts.Length; p++)
                 {
                     if (parts[p].Length > 0)
@@ -3023,7 +3006,7 @@ namespace SkiResortMod.Systems
                     }
                     else if (mem.NearPrinted)
                     {
-                        Mod.Log.Info($"SkiDays [near] ski area {Fmt(aj.Sign)}{NameSuffix(aj.Sign)}: no ski-day guest on site or followed in the hour to " +
+                        Mod.Log.Info($"SkiDays [near] ski area {SkiLog.Ent(aj.Sign)}{NameSuffix(aj.Sign)}: no ski-day guest on site or followed in the hour to " +
                                      $"{label}; hourly walker lines pause until there is one (the Dump still shows the last scan)");
                         mem.NearPrinted = false;
                     }
@@ -3040,21 +3023,27 @@ namespace SkiResortMod.Systems
         private string NearHourLine(in AreaJob aj, string label)
         {
             var sb = new StringBuilder(320);
-            sb.Append("SkiDays [near] hour to ").Append(label).Append(", ski area ").Append(Fmt(aj.Sign)).Append(NameSuffix(aj.Sign)).Append(" (")
+            sb.Append("SkiDays [near] hour to ").Append(label).Append(", ski area ").Append(SkiLog.Ent(aj.Sign)).Append(NameSuffix(aj.Sign)).Append(" (")
               .Append(m_NearHourScans).Append(Invariant($" scans of walkers within {SkiDayTiming.NearLodgeM:F0} m of each lodge): "));
             int end = Math.Min(aj.LodgeStart + aj.LodgeCount, m_Lodges.Length);
             bool first = true;
+            int empty = 0, unscanned = 0;   // folded: lodges with no walker all hour and none at a stop; lodges with no scan this hour
             for (int li = Math.Max(0, aj.LodgeStart); li < end; li++)
             {
                 Entity lodge = m_Lodges[li].Lodge;
-                sb.Append(first ? "" : " | ").Append("lodge ").Append(Fmt(lodge));
-                first = false;
                 if (!m_NearHour.TryGetValue(lodge, out NearHour h) || h.Scans == 0)
                 {
-                    sb.Append(": no scan this hour");
+                    unscanned++;
                     continue;
                 }
                 NearOut o = h.Last;
+                if (o.HasPosition != 0 && o.Walkers == 0 && h.MostWalkers == 0 && o.StopCount == 0)
+                {
+                    empty++;
+                    continue;
+                }
+                sb.Append(first ? "" : " | ").Append("lodge ").Append(SkiLog.Ent(lodge));
+                first = false;
                 if (o.HasPosition == 0)
                 {
                     sb.Append(": the lodge has no position");
@@ -3067,6 +3056,10 @@ namespace SkiResortMod.Systems
                   .Append("; the game's waiting count ").Append(o.StopCount).Append(" at ").Append(o.StopPoints).Append(" line stop point(s), nearest ")
                   .Append(NearestStopText(o.NearestStopM));
             }
+            if (empty > 0)
+                sb.Append(first ? "" : " | ").Append(empty).Append(" lodge(s) with no walkers");
+            if (unscanned > 0)
+                sb.Append(first && empty == 0 ? "" : " | ").Append(unscanned).Append(" lodge(s) with no scan this hour");
             return sb.ToString();
         }
 
@@ -3242,7 +3235,7 @@ namespace SkiResortMod.Systems
                     snowSum += m_YearSnowHours[i];
                 }
                 string sampled = refilled ? Invariant($"sampled in {m_YearSampleMs:F2} ms") : "year sampled earlier";
-                Mod.Log.Info(Invariant($"SkiDays [powder] year {year} ski area {Fmt(sign)}") + NameSuffix(sign) +
+                Mod.Log.Info(Invariant($"SkiDays [powder] year {year} ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                              Invariant($" (top {top:F0} m, {mem.PowderYearWhen}; {sampled}): the weather repeats every game year; ") +
                              Invariant($"\"Powder day\" hours per month (of {hours / 12}): ") + MonthList(m_YearMarks) + "; snow-hours per month: " +
                              MonthList(m_YearSnowHours) + Invariant($"; year {markSum} \"Powder day\" hours, {snowSum} snow-hours"));
@@ -3363,7 +3356,7 @@ namespace SkiResortMod.Systems
             mem.RushLogged = true;
             double n = mem.RushDecisions, p0 = mem.RushBaseSum / n, p = mem.RushChanceSum / n;
             double extra = SkiDayRules.RushExtraClaims(mem.RushClaims, mem.RushChanceSum, mem.RushBaseSum);
-            Mod.Log.Info(Invariant($"SkiDays [rush] ski area {Fmt(sign)}") + NameSuffix(sign) +
+            Mod.Log.Info(Invariant($"SkiDays [rush] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                          Invariant($": {mem.RushDecisions} ski-day decisions in the rush hours (05:00-10:00), {mem.RushClaims} claims; mean chance ") +
                          Invariant($"{p0:P1} without the rush, {p:P1} with it (x{(p0 > 0.0 ? p / p0 : 0.0):F2}); about {extra:F0} of the claims came from ") +
                          Invariant($"the rush (powder at the mark this morning {rushPowder:F2} at the last pass)"));
@@ -4277,7 +4270,7 @@ namespace SkiResortMod.Systems
                 Entity sign = m_DumpSigns[i];
                 if (!m_State.TryGetValue(sign, out AreaMemory mem) || !mem.HasPass)
                     continue;
-                areas.Append(areas.Length > 0 ? ", " : "").Append(Fmt(sign)).Append(' ').Append((SkiDayRules.AreaState)mem.State);
+                areas.Append(areas.Length > 0 ? ", " : "").Append(SkiLog.Ent(sign)).Append(' ').Append((SkiDayRules.AreaState)mem.State);
             }
             Mod.Log.Info(Invariant($"SkiDays [cost] main thread per pass: mean {m_CostSumMs / m_CostPasses:F3} ms, max {m_CostMaxMs:F3} ms over {m_CostPasses} ") +
                          "passes with work" + (m_CostPasses < Tuning.CostPasses ? Invariant($" (fewer than {Tuning.CostPasses})") : "") +
@@ -4313,14 +4306,14 @@ namespace SkiResortMod.Systems
             if (co.HasFirst != 0 && !mem.FirstClaimLogged)
             {
                 mem.FirstClaimLogged = true;
-                Mod.Log.Info(Invariant($"SkiDays [first] ski area {Fmt(sign)}") + NameSuffix(sign) +
-                             Invariant($": first ski day this load — {KindText(co.FirstKind)} by {ClassText(co.FirstClass)} to lodge {Fmt(co.FirstLodge)}, ") +
+                Mod.Log.Info(Invariant($"SkiDays [first] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
+                             Invariant($": first ski day this load — {KindText(co.FirstKind)} by {ClassText(co.FirstClass)} to lodge {SkiLog.Ent(co.FirstLodge)}, ") +
                              Invariant($"{co.FirstDistM / 1000.0:F1} km, chance {co.FirstChance:F3}"));
             }
             if (ro.HasFirst != 0 && !mem.FirstArrivalLogged)
             {
                 mem.FirstArrivalLogged = true;
-                Mod.Log.Info(Invariant($"SkiDays [first] ski area {Fmt(sign)}") + NameSuffix(sign) +
+                Mod.Log.Info(Invariant($"SkiDays [first] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                              Invariant($": first arrival this load — {KindText(ro.FirstKind)} by {ClassText(ro.FirstClass)} after {ro.FirstHours:F1} game hours"));
             }
         }
@@ -4336,11 +4329,11 @@ namespace SkiResortMod.Systems
             double pct = total > 0.0 ? 100.0 * car.Arrived / total : 0.0;
             double conf = SkiDayRules.Confidence(SkiDayRules.TravelClass.Car, car);
             int window = (int)Math.Round(1.0 / (1.0 - SkiDayRules.TrackKeep));
-            Offer(m_ReachLog, "reach",
-                  Invariant($"SkiDays [reach] ski area {Fmt(sign)}") + NameSuffix(sign) +
+            m_ReachLog.Offer(
+                  Invariant($"ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                   Invariant($": recent car ski days arrived {pct:F0} % (weighted over about the last {window}; {car.Resolved} resolved this load; ") +
                   Invariant($"confidence {conf:F2}, on below {SkiDayRules.CannotReachBelow:F2}, off from {SkiDayRules.CannotReachClearAt:F2}; most failures: lodge ") +
-                  (reachLodge == Entity.Null ? "-" : Fmt(reachLodge)) + ") — hub row \"" + ReachRowText() + "\" (SkiDaysCannotReach) " + (on ? "on" : "off") +
+                  (reachLodge == Entity.Null ? "-" : SkiLog.Ent(reachLodge)) + ") — hub row \"" + ReachRowText() + "\" (SkiDaysCannotReach) " + (on ? "on" : "off") +
                   Invariant($"; failed causes (faded) no route {car.CauseNoRoute:F1}, stuck {car.CauseStuck:F1}, never left {car.CauseNeverLeft:F1}, ") +
                   Invariant($"out of time {car.CauseOutOfTime:F1} of {car.Failed:F1}: tip {SkiDayRules.DominantCause(car)}"));
         }
@@ -4390,7 +4383,7 @@ namespace SkiResortMod.Systems
                     text = "open for ski days";
                     break;
             }
-            Offer(m_AreaLog, "area", $"SkiDays [area] ski area {Fmt(sign)}{NameSuffix(sign)}: {text}");
+            m_AreaLog.Offer($"ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {text}");
         }
 
         /// <summary>One line per closure edge per area (ClosingEdgeOf: 1 no counted run, 2 the night run closed), with that pass's pulls
@@ -4403,7 +4396,7 @@ namespace SkiResortMod.Systems
         private void ClosingLine(Entity sign, byte edge, in ResolveOut ro, int minute, uint nowFrame)
         {
             string why = edge == 2 ? "the night run closed" : "no counted run";
-            string head = $"SkiDays [closing] ski area {Fmt(sign)}{NameSuffix(sign)}: the hill closed early ({why}); ";
+            string head = $"SkiDays [closing] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: the hill closed early ({why}); ";
             string tail = "later arrivals today are pulled in when they arrive" + (m_HourStep != 0 && m_HourStep != 1 ? "; the clock jumped this pass" : "");
             string body = ro.Pulled > 0
                 ? Invariant($"{ro.Pulled} guest(s) on site now leave by {ClockText(SkiDayTiming.ClockMinuteAfter(minute, nowFrame, ro.PulledTo))} (deadline pulled ") +
@@ -4416,32 +4409,38 @@ namespace SkiResortMod.Systems
         private void LodgesLine(AreaMemory mem, Entity sign, in AreaJob aj)
         {
             int start = Math.Max(0, aj.LodgeStart), end = Math.Min(aj.LodgeStart + aj.LodgeCount, m_DumpLodges.Count);
+            // The same set in another order is no change (the job lists lodges in chunk order).
             bool same = mem.LodgesLogged && mem.LodgeVerdicts.Count == end - start;
             for (int li = start; same && li < end; li++)
             {
-                LodgeVerdict lv = mem.LodgeVerdicts[li - start];
-                same = lv.Lodge == m_DumpLodges[li].Lodge && lv.Reject == m_DumpLodges[li].Reject;
+                bool found = false;
+                for (int k = 0; k < mem.LodgeVerdicts.Count && !found; k++)
+                    found = mem.LodgeVerdicts[k].Lodge == m_DumpLodges[li].Lodge && mem.LodgeVerdicts[k].Reject == m_DumpLodges[li].Reject;
+                same = found;
             }
             if (same)
                 return;
             mem.LodgesLogged = true;
             mem.LodgeVerdicts.Clear();
+            var order = new List<DumpLodge>(Math.Max(0, end - start));   // listed by entity index, so a reorder never reads as a change
+            for (int li = start; li < end; li++)
+                order.Add(m_DumpLodges[li]);
+            order.Sort((x, y) => x.Lodge.Index.CompareTo(y.Lodge.Index));
             // A passing mountain lodge holds skiers but is not a ski-day (target) lodge. It is listed apart, and a tier other than the
             // A-frame is named. An A-frame-only area writes the single-tier text.
             int targets = 0, mountain = 0, depots = 0;
             var sb = new StringBuilder(160);
             var mountainText = new StringBuilder(0);
             var depotText = new StringBuilder(0);
-            for (int li = start; li < end; li++)
+            foreach (DumpLodge dl in order)
             {
-                DumpLodge dl = m_DumpLodges[li];
                 mem.LodgeVerdicts.Add(new LodgeVerdict { Lodge = dl.Lodge, Reject = dl.Reject });
                 if (dl.Reject != (byte)SkiDayRules.LodgeReject.None)
                     continue;
                 if (dl.IsDepot)
                 {
                     depots++;
-                    depotText.Append(' ').Append(Fmt(dl.Lodge));
+                    depotText.Append(' ').Append(SkiLog.Ent(dl.Lodge));
                     continue;
                 }
                 StringBuilder into = dl.NoRoadNeeded ? mountainText : sb;
@@ -4449,72 +4448,43 @@ namespace SkiResortMod.Systems
                     mountain++;
                 else
                     targets++;
-                into.Append(' ').Append(Fmt(dl.Lodge));
+                into.Append(' ').Append(SkiLog.Ent(dl.Lodge));
                 if (dl.LodgeIndex > 0)
                     into.Append(' ').Append(TierOf(dl.LodgeIndex));
             }
-            string text = $"SkiDays [lodges] ski area {Fmt(sign)}{NameSuffix(sign)}: {targets} ski-day lodge(s){sb}" +
+            string text = $"ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {targets} ski-day lodge(s){sb}" +
                           (mountain > 0 ? $"; {mountain} mountain or off-road lodge(s) holding skiers, not a ski-day target:{mountainText}" : "") +
                           (depots > 0 ? $"; {depots} bus depot(s) in town, a ski-day target, holding no skiers:{depotText}" : "") +
                           $"; not used: {end - start - targets - mountain - depots}";
             sb.Clear();
-            for (int li = start; li < end; li++)
+            foreach (DumpLodge dl in order)
             {
-                DumpLodge dl = m_DumpLodges[li];
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.None)
                     continue;
-                sb.Append(dl.IsDepot ? "; bus depot " : "; lodge ").Append(Fmt(dl.Lodge)).Append(' ').Append((SkiDayRules.LodgeReject)dl.Reject);
+                sb.Append(dl.IsDepot ? "; bus depot " : "; lodge ").Append(SkiLog.Ent(dl.Lodge)).Append(' ').Append((SkiDayRules.LodgeReject)dl.Reject);
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.NoLeisureTag) // counted in capacity, never claimed
                     sb.Append(" (leisure tag removed, e.g. a Tourism Overhaul gate; still counted in capacity if nothing else fails)");
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.NotSlopeside)
                     sb.Append(" (").Append(MetresText(dl.NearestM)).Append(" m)");
             }
-            Offer(m_LodgesLog, "lodges", text + sb);
+            m_LodgesLog.Offer(text + sb);
         }
 
         /// <summary>A settings change (folded: a slider drag writes one line per value otherwise).</summary>
         private void SettingsLine(SkiDayRules.Knobs k, int price)
         {
-            Offer(m_SettingsLog, "settings", $"SkiDays [settings] locals {k.LocalsPct}%, tourists {k.TouristsPct}%, reach {k.ReachKm} km, " +
-                                             $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
-        }
-
-        private static void Offer(LogWindow window, string tag, string text)
-        {
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (window.Offer(now, false, text))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info(text);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteFold(window, tag, now);
-                    break;
-            }
-        }
-
-        private static void WriteFold(LogWindow window, string tag, float now)
-        {
-            Mod.Log.Info(Invariant($"SkiDays [{tag}] {window.Count} more change(s) in {window.SpanS(now):F0} s, folded (one line per 10 s) — last: ") +
-                         window.LastText);
-            window.Wrote(now);
+            m_SettingsLog.Offer($"locals {k.LocalsPct}%, tourists {k.TouristsPct}%, reach {k.ReachKm} km, " +
+                                $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
         }
 
         /// <summary>The trailing fold summaries (on the pass: silence impossible), or every waiting fold
         /// (<paramref name="all"/>: OnGamePreload, OnDestroy, before an idle line).</summary>
         private void FlushLogs(bool all)
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            Flush(m_AreaLog, "area", now, all);
-            Flush(m_LodgesLog, "lodges", now, all);
-            Flush(m_SettingsLog, "settings", now, all);
-            Flush(m_ReachLog, "reach", now, all);
-        }
-
-        private static void Flush(LogWindow window, string tag, float now, bool all)
-        {
-            if (all ? window.Count > 0 : window.TrailingDue(now))
-                WriteFold(window, tag, now);
+            if (all)
+                FoldedLog.FlushAll(m_Logs);
+            else
+                FoldedLog.TickAll(m_Logs);
         }
 
 
@@ -4601,7 +4571,7 @@ namespace SkiResortMod.Systems
                 SkiDayRules.ClassTrack tw = mem.Tracks[(int)SkiDayRules.TravelClass.Walk];
                 SkiDayRules.ClassTrack tc = mem.Tracks[(int)SkiDayRules.TravelClass.Car];
                 SkiDayRules.ClassTrack tn = mem.Tracks[(int)SkiDayRules.TravelClass.NoCarFar];
-                sb.Append("    ski area ").Append(Fmt(sign)).Append(NameSuffix(sign)).Append(": state ").Append((SkiDayRules.AreaState)mem.State)
+                sb.Append("    ski area ").Append(SkiLog.Ent(sign)).Append(NameSuffix(sign)).Append(": state ").Append((SkiDayRules.AreaState)mem.State)
                   .Append(", A ").Append(mem.Attraction).Append(", open share ").Append(mem.OpenShare.ToString("F2", ic))
                   .Append(", powder ").Append(double.IsNaN(mem.Powder) ? "-" : mem.Powder.ToString("F2", ic))
                   .Append(" (").Append(mem.SnowHours >= 0 ? mem.SnowHours.ToString(ic) : "-").Append(" h, top ")
@@ -4668,7 +4638,7 @@ namespace SkiResortMod.Systems
                     if (dl.Area != a)
                         continue;
                     m_CarFailsByLodge.TryGetValue(dl.Lodge, out int fails);
-                    sb.Append(dl.IsDepot ? "      bus depot " : "      lodge ").Append(Fmt(dl.Lodge)).Append(": ").Append((SkiDayRules.LodgeReject)dl.Reject)
+                    sb.Append(dl.IsDepot ? "      bus depot " : "      lodge ").Append(SkiLog.Ent(dl.Lodge)).Append(": ").Append((SkiDayRules.LodgeReject)dl.Reject)
                       .Append(dl.Reject == (byte)SkiDayRules.LodgeReject.NoLeisureTag ? " (gated by Tourism Overhaul? leisure tag removed)" : "")
                       .Append(", ").Append(dl.IsDepot ? "no tier" : TierOf(dl.LodgeIndex)).Append(' ').Append(dl.Capacity).Append(" a day")
                       .Append(dl.NoRoadNeeded ? ", mountain or off-road (not a ski-day target)" : "")
@@ -4755,7 +4725,7 @@ namespace SkiResortMod.Systems
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             var sb = new StringBuilder(320);
-            sb.Append(Fmt(r.Citizen)).Append(' ').Append(KindText(r.Kind)).Append(" by ").Append(ClassText(r.Class)).Append(' ')
+            sb.Append(SkiLog.Ent(r.Citizen)).Append(' ').Append(KindText(r.Kind)).Append(" by ").Append(ClassText(r.Class)).Append(' ')
               .Append((r.DistanceM / 1000.0).ToString("F1", ic)).Append(" km, claimed ").Append(ClockText(r.ClaimMinute))
               .Append(" (deadline ").Append(ClockText(SkiDayTiming.ClockMinuteAfter(r.ClaimMinute, r.ClaimFrame, r.Deadline)))
               .Append((r.Flags & SkiDayTiming.FlagDeadlineIsClosing) != 0 ? ", lifts closing" : ", own deadline")
@@ -4823,7 +4793,7 @@ namespace SkiResortMod.Systems
                       .Append(Word(s_PlaceWords, r.Place)).Append("; why ").Append(Word(s_WhyWords, r.GoneWhy)).Append(')');
                     break;
             }
-            sb.Append("; ski area ").Append(Fmt(r.Sign));
+            sb.Append("; ski area ").Append(SkiLog.Ent(r.Sign));
             return sb.ToString();
         }
 
@@ -5058,7 +5028,6 @@ namespace SkiResortMod.Systems
         }
 
         private static EntityRef Ref(Entity e) => new EntityRef(e.Index, e.Version);
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
 
 
         /// <summary>Per-sign state that outlives a snapshot rebuild (named AreaMemory so that AreaState

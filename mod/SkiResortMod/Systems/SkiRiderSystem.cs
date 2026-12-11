@@ -332,7 +332,7 @@ namespace SkiResortMod.Systems
             if (m_InGame)
                 WarmTakeArchetypes();   // r88: on the loading screen, the archetypes the first take of the process made (SkiRiderSystem.TakeWarm.cs)
             if (m_InGame)
-                Mod.Log.Info("Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
+                SkiLog.Armed("Riders", "Riders: ARMED — custody of riders on chairs, cabins and anchors; removal policy hold-at-station / release " +
                              $"(hold window {SkiCustodyRules.HoldWindowFrames} frames, power debounce {SkiCustodyRules.PowerDebounceFrames} frames)");
         }
 

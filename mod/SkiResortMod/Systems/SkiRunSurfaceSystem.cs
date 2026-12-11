@@ -66,7 +66,8 @@ namespace SkiResortMod.Systems
         private int m_LastAreaCount = -1;
 
         // Folds the pass lines. Reset per load, flushed before a load
-        private readonly LogWindow m_PassLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_PassLog = new FoldedLog("Surface: ", "pass line(s)", Tuning.LogWindowS,
+            w => $"snow {w.Range(0, "F0")}/255");
 
         protected override void OnCreate()
         {
@@ -120,8 +121,7 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             try
             {
-                if (m_PassLog.Count > 0)
-                    WritePassSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_PassLog.Flush();
             }
             catch (Exception e)
             {
@@ -136,8 +136,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_PassLog.Count > 0)
-                    WritePassSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_PassLog.Flush();
             }
             catch (Exception)
             {
@@ -170,7 +169,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_Armed = true;
-                Mod.Log.Info("Surface: ARMED — giving run areas the Game.Objects.Surface the " +
+                SkiLog.Armed("Surface", "Surface: ARMED — giving run areas the Game.Objects.Surface the " +
                              "renderer looks for (SurfacePrefab only adds the empty " +
                              "Game.Areas.Surface tag, so props on runs render snow-free in " +
                              "every season) and tracking it to measured run depth; full white " +
@@ -248,7 +247,7 @@ namespace SkiResortMod.Systems
 
                 float now = UnityEngine.Time.realtimeSinceStartup;
                 bool log = value != m_LastByte || toWrite.Length != m_LastAreaCount ||
-                           added > 0 || m_PassLog.QuietFor(now, Tuning.HeartbeatS);   // unchanged: wall-clock heartbeat
+                           added > 0 || m_PassLog.Window.QuietFor(now, Tuning.HeartbeatS);   // unchanged: wall-clock heartbeat
                 if (log)
                 {
                     // The source of the depth
@@ -257,19 +256,11 @@ namespace SkiResortMod.Systems
                                   $"{(source == RunDressSource.NaturalMeasured ? "natural runs" : "managed")})" +
                                   (added > 0 ? $", Game.Objects.Surface added to {added}" : "");
                     // A pass that added the component is forced
-                    switch (m_PassLog.Offer(now, added > 0, body, value))
-                    {
-                        case LogWindow.Verdict.Plain:
-                            Mod.Log.Info("Surface: " + body);
-                            break;
-                        case LogWindow.Verdict.Summary:
-                            WritePassSummary(now);
-                            break;
-                    }
+                    m_PassLog.Offer(body, added > 0, value);
                 }
-                else if (m_PassLog.TrailingDue(now))
+                else
                 {
-                    WritePassSummary(now);   // the end of a burst: never silent
+                    m_PassLog.Tick();   // the end of a burst: never silent
                 }
                 m_LastByte = value;
                 m_LastAreaCount = toWrite.Length;
@@ -317,15 +308,6 @@ namespace SkiResortMod.Systems
                 chunks.Dispose();
             }
             return count;
-        }
-
-        /// <summary>One line for the folded passes: how many, over how long, the snow value range, then the last pass's full line.</summary>
-        private void WritePassSummary(float now)
-        {
-            Mod.Log.Info($"Surface: {m_PassLog.Count} more pass line(s) in {m_PassLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): snow {m_PassLog.Range(0, "F0")}/255 — last: " +
-                         m_PassLog.LastText);
-            m_PassLog.Wrote(now);
         }
 
         private void ResolveRunPrefabs()

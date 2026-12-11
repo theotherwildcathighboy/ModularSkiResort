@@ -127,7 +127,7 @@ namespace SkiResortMod.Systems
             LastCensusLine = null;
             LastCensus = null;
             if (m_Armed)
-                Mod.Log.Info($"Stamp: ARMED — what our tools build from now on carries rules level {SkiRulesLevel.Current} (SkiRulesStamp v" +
+                SkiLog.Armed("Stamp", $"Stamp: ARMED — what our tools build from now on carries rules level {SkiRulesLevel.Current} (SkiRulesStamp v" +
                              $"{SkiRulesStamp.CurrentVersion}): lift sections, stations, lodges, school, patrol huts, bus depot, Welcome Signs, " +
                              $"runs, cat tracks, merged buildings; objects from the save keep theirs, none = level 0; nothing stamped in " +
                              $"the first {GuardFrames} frames");

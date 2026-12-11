@@ -145,7 +145,7 @@ namespace SkiResortMod.Systems
 
                 m_Armed = true;
                 m_LoadSweepPending = true;
-                Mod.Log.Info("Glade: cleanup ARMED — Modification2, after SkiRunGateCascadeSystem: " +
+                SkiLog.Armed("Glade cleanup", "Glade: cleanup ARMED — Modification2, after SkiRunGateCascadeSystem: " +
                              $"when one of {m_RunPrefabs.Count} watched run prefab(s) is Deleted " +
                              "(direct bulldoze, area tool / info-panel delete, or a deleted sign " +
                              "via SkiRunGateCascadeSystem), the run is logged (0 trees included) and " +

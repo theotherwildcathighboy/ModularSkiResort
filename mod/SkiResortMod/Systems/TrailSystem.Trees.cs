@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
             LastFelled = doomed.Count;
             TreesFelled += doomed.Count;
             if (doomed.Count > 0 || members > 0)
-                Mod.Log.Info($"{Tag} [trees] {Id(self)}: {doomed.Count} tree(s) felled inside the trail{(before != null ? " (new ground only)" : "")}, " +
+                Mod.Log.Info($"{Tag} [trees] {SkiLog.Ent(self)}: {doomed.Count} tree(s) felled inside the trail{(before != null ? " (new ground only)" : "")}, " +
                              $"{members} glade member(s) kept, {TrailTreeRules.Crossed(ring, glades)} crossed glade trail(s) kept whole ({source})");
             return doomed.Count;
         }

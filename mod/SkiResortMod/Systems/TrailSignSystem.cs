@@ -166,7 +166,7 @@ namespace SkiResortMod.Systems
             if (m_Armed)
                 StartWarm();   // T338: the first-use compile on a worker thread, once per process (T349: started at the preload already)
             if (m_Armed)
-                Mod.Log.Info("TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
+                SkiLog.Armed("TrailSigns", "TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
                              $"(re-plan check every {CheckEveryFrames} frames, at most {MaxCreatesPerFrame} stood per frame)");
         }
 

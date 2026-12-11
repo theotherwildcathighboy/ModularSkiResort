@@ -68,7 +68,7 @@ namespace SkiResortMod.Systems
             m_Shown.Clear();
             m_Revision++;
             if (m_Armed)
-                Mod.Log.Info("LodgeNumber: ARMED — per ski area and lodge tier, a lodge keeps its number while it exists and stays in that area; " +
+                SkiLog.Armed("LodgeNumber", "LodgeNumber: ARMED — per ski area and lodge tier, a lodge keeps its number while it exists and stays in that area; " +
                              "a new or relinked lodge takes the lowest free number; the hub shows it only while the area has two or more of that " +
                              $"tier (pass on a new attraction snapshot, backstop every {PollFrames} frames)");
         }
@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
                 else
                     EntityManager.AddComponentData(lodge, value);
                 m_Assigned++;
-                Mod.Log.Info($"LodgeNumber [assign] {NameOf(lodge)} {Id(lodge)}: number {write.Number} in the area of Welcome Sign {Id(sign)} (" +
+                Mod.Log.Info($"LodgeNumber [assign] {NameOf(lodge)} {SkiLog.Ent(lodge)}: number {write.Number} in the area of Welcome Sign {SkiLog.Ent(sign)} (" +
                              (!has ? "had none" : old.m_Sign != sign ? $"had {old.m_Number} in another area" : $"had {old.m_Number}, held by a lower entity") + ")");
             }
 
@@ -184,10 +184,9 @@ namespace SkiResortMod.Systems
             if (m_Shown.Count == 0)
                 sb.Append(" no area has two lodges of one tier");
             foreach (KeyValuePair<Entity, int> kv in m_Shown)
-                sb.Append(' ').Append(NameOf(kv.Key)).Append(' ').Append(Id(kv.Key)).Append(" = ").Append(kv.Value).Append(';');
+                sb.Append(' ').Append(NameOf(kv.Key)).Append(' ').Append(SkiLog.Ent(kv.Key)).Append(" = ").Append(kv.Value).Append(';');
             sb.Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

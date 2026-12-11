@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             WrapBulldozeConfirm();
-            Mod.Log.Info("RunCascade: ARMED — Modification2 before glade cleanup: a Deleted " +
+            SkiLog.Armed("RunCascade", "RunCascade: ARMED — Modification2 before glade cleanup: a Deleted " +
                          "(non-Temp) Ski Area Welcome Sign deletes every run whose SkiRunBinding " +
                          "points at it (plain Deleted, the vanilla owner-cascade shape, no refund), " +
                          "so its member trees go in the same frame and its border props at " +

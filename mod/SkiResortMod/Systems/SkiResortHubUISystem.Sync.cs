@@ -45,22 +45,22 @@ namespace SkiResortMod.Systems
             {
                 case RequestKind.SyncCard:
                     sync.SetCard(r.Bool, r.Entity);
-                    LastTriggerText = $"syncCard {Ent(r.Entity)} {(r.Bool ? "open" : "closed")}{SourceSuffix(r.Source)}";
-                    Mod.Log.Info($"Hub [sync] card {(r.Bool ? "open" : "closed")} for {(r.Entity == Entity.Null ? "Not linked" : Ent(r.Entity))} " +
+                    LastTriggerText = $"syncCard {SkiLog.Ent(r.Entity)} {(r.Bool ? "open" : "closed")}{SourceSuffix(r.Source)}";
+                    Mod.Log.Info($"Hub [sync] card {(r.Bool ? "open" : "closed")} for {(r.Entity == Entity.Null ? "Not linked" : SkiLog.Ent(r.Entity))} " +
                                  $"({CountFor(sync, r.Entity)} listed){SourceSuffix(r.Source)}");
                     break;
                 case RequestKind.SyncInclude:
                     sync.SetInclude(r.Entity, r.Bool);
-                    LastTriggerText = $"syncInclude {Ent(r.Entity)} {r.Bool}";
+                    LastTriggerText = $"syncInclude {SkiLog.Ent(r.Entity)} {r.Bool}";
                     break;
                 case RequestKind.SyncKeep:
-                    LastTriggerText = $"syncKeep {Ent(r.Entity)}: {(sync.Keep(r.Entity) ? "kept" : "refused")}";
+                    LastTriggerText = $"syncKeep {SkiLog.Ent(r.Entity)}: {(sync.Keep(r.Entity) ? "kept" : "refused")}";
                     break;
                 case RequestKind.SyncRun:
                     Entity sign = r.Entity;
                     int n = sync.RequestSync(e => sync.AreaOf(e) == sign);
-                    LastTriggerText = $"syncRun {Ent(sign)}: {n} queued";
-                    Mod.Log.Info($"Hub [sync] Sync for {(sign == Entity.Null ? "Not linked" : Ent(sign))}: {n} object(s) queued{SourceSuffix(r.Source)}");
+                    LastTriggerText = $"syncRun {SkiLog.Ent(sign)}: {n} queued";
+                    Mod.Log.Info($"Hub [sync] Sync for {(sign == Entity.Null ? "Not linked" : SkiLog.Ent(sign))}: {n} object(s) queued{SourceSuffix(r.Source)}");
                     break;
             }
         }

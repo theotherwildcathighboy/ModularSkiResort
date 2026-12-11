@@ -66,15 +66,12 @@ namespace SkiResortMod.Systems
             if (s_LunchWarmStarted)
                 return;
             s_LunchWarmStarted = true;
-            // r14/lunch3 (slot 8: +19 methods, from the diff only): with Measurement diagnostics on, the line also names our compiled
-            // methods, so a round diffs two slots' lists. Read here: the Options are read on the main thread only.
-            bool list = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn;
             Task.Run(() =>
             {
                 try
                 {
-                    SkiWarmUp.Result r = SkiWarmUp.Run(LunchWarmTypes, LunchWarmRoots(), null, null, list);
-                    s_LunchWarmText = r.Text() + (list ? "; ours: " + OursNamed(r.Order) : "");
+                    SkiWarmUp.Result r = SkiWarmUp.Run(LunchWarmTypes, LunchWarmRoots());
+                    s_LunchWarmText = r.Text();
                 }
                 catch (Exception e)
                 {
@@ -84,19 +81,6 @@ namespace SkiResortMod.Systems
             });
         }
 
-        /// <summary>r14/lunch3: our assembly's compiled methods as "Type.Method", sorted (a diagnostics list, no order meaning).</summary>
-        private static string OursNamed(List<MethodBase> order)
-        {
-            if (order == null)
-                return "-";
-            Assembly ours = typeof(SkiRiderSystem).Assembly;
-            var names = new List<string>();
-            foreach (MethodBase m in order)
-                if (m.DeclaringType != null && m.DeclaringType.Assembly == ours)
-                    names.Add(m.DeclaringType.Name + "." + m.Name);
-            names.Sort(StringComparer.Ordinal);
-            return string.Join(",", names);
-        }
 
         private static IEnumerable<MethodBase> LunchWarmRoots()
         {

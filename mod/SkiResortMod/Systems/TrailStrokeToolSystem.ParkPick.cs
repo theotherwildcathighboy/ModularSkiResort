@@ -77,14 +77,14 @@ namespace SkiResortMod.Systems
             if (!PickHoverGroomed)
             {
                 m_Trails.ToolNotice("REFUSE_PARK_NOT_GROOMED");
-                Mod.Log.Info($"{Tag} [park] pick refused: {TrailSystem.Id(best)} is kind {kind}, not groomed");
+                Mod.Log.Info($"{Tag} [park] pick refused: {SkiLog.Ent(best)} is kind {kind}, not groomed");
                 return;
             }
             ParkPickClosed();
             ParkTarget = best;
             m_ParkCtxVersion = -1;
             ParkPicks++;
-            Mod.Log.Info($"{Tag} [mode] terrain park features on {TrailSystem.Id(best)} (picked on the map), pick {TerrainParkRules.Palette[ParkPick].Key}");
+            Mod.Log.Info($"{Tag} [mode] terrain park features on {SkiLog.Ent(best)} (picked on the map), pick {TerrainParkRules.Palette[ParkPick].Key}");
         }
 
         /// <summary>The trail under the cursor while picking: its spine and walls, green when it can be a park, red when not.</summary>

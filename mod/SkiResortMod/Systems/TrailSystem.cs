@@ -299,16 +299,16 @@ namespace SkiResortMod.Systems
             PendingName[] names = m_PendingNames.ToArray();
             m_PendingNames.Clear();
             foreach (PendingName n in names)
-                Guard($"the name of {Id(n.Trail)} ({n.Source})", () =>
+                Guard($"the name of {SkiLog.Ent(n.Trail)} ({n.Source})", () =>
                 {
                     if (!IsLiveTrail(n.Trail))
                     {
-                        Mod.Log.Info($"{Tag} [rename] {Id(n.Trail)} is gone before its name \"{n.Name}\" was written: skipped ({n.Source})");
+                        Mod.Log.Info($"{Tag} [rename] {SkiLog.Ent(n.Trail)} is gone before its name \"{n.Name}\" was written: skipped ({n.Source})");
                         return;
                     }
                     m_Names.SetCustomName(n.Trail, n.Name ?? string.Empty);
                     Version++;
-                    Mod.Log.Info($"{Tag} [rename] {Id(n.Trail)} \"{n.Name}\" ({n.Source})");
+                    Mod.Log.Info($"{Tag} [rename] {SkiLog.Ent(n.Trail)} \"{n.Name}\" ({n.Source})");
                 });
         }
 
@@ -420,10 +420,10 @@ namespace SkiResortMod.Systems
             Created++;
             Version++;
             Notice("BUILT", fee, band, bandGrade);
-            Mod.Log.Info($"{Tag} [create] {Id(e)} kind {kind} flags 0x{flags:X}: {shape.Count} points, {profile.LengthM:F0} m, width " +
+            Mod.Log.Info($"{Tag} [create] {SkiLog.Ent(e)} kind {kind} flags 0x{flags:X}: {shape.Count} points, {profile.LengthM:F0} m, width " +
                          $"{profile.MinWidthM:F0}-{profile.MaxWidthM:F0} m, {area / 10000f:F2} ha, drop {profile.DropM:F0} m, steepest " +
                          $"{TrailRules.GradeWindowM:F0} m {profile.MaxGrade:P0} = {profile.Band} (window), rated {band} (ring); fee {fee} " +
-                         $"(m_Paid), sign {Id(gate)}, name {nameIndex}; day {day} ({source})");
+                         $"(m_Paid), sign {SkiLog.Ent(gate)}, name {nameIndex}; day {day} ({source})");
             return e;
         }
 
@@ -448,7 +448,7 @@ namespace SkiResortMod.Systems
             if (!IsLiveTrail(trail))
             {
                 Notice("NOTHING", 0);
-                Mod.Log.Info($"{Tag} [delete] {Id(trail)} is not a live trail ({source})");
+                Mod.Log.Info($"{Tag} [delete] {SkiLog.Ent(trail)} is not a live trail ({source})");
                 return false;
             }
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
@@ -470,7 +470,7 @@ namespace SkiResortMod.Systems
             DeletedCount++;
             Version++;
             Notice("DELETED", snap.Refunded);
-            Mod.Log.Info($"{Tag} [delete] {Id(trail)}: refunded {snap.Refunded} (m_Paid), {snap.Points.Length} points, name " +
+            Mod.Log.Info($"{Tag} [delete] {SkiLog.Ent(trail)}: refunded {snap.Refunded} (m_Paid), {snap.Points.Length} points, name " +
                          $"{(snap.HasName ? snap.Name.m_Index : -1)}{(snap.CustomName != null ? " \"" + snap.CustomName + "\"" : "")} ({source})");
             return true;
         }
@@ -625,7 +625,7 @@ namespace SkiResortMod.Systems
             if (!string.IsNullOrEmpty(s.CustomName))
                 QueueName(e, s.CustomName, "undo");   // written at UIUpdate (header, Names)
             LastCreated = e;
-            Mod.Log.Info($"{Tag} [undo] re-created {Id(e)} (was {Id(s.Entity)}) from its snapshot: {s.Points.Length} points");
+            Mod.Log.Info($"{Tag} [undo] re-created {SkiLog.Ent(e)} (was {SkiLog.Ent(s.Entity)}) from its snapshot: {s.Points.Length} points");
             return e;
         }
 
@@ -721,7 +721,7 @@ namespace SkiResortMod.Systems
                 TrailHazardEditRules.LengthCm(ShapeOf(carry.Snap.Points)), carry.Parts, carry.PartOffsetCm);
             EntityManager.SetComponentData(carry.Kept, r);
             SkiHazardSystem.Current?.RefreshReason(carry.Kept);
-            Mod.Log.Info($"{Tag} [undo] {Id(carry.Kept)}: a slide came after the edit; its debris stays on the restored trail " +
+            Mod.Log.Info($"{Tag} [undo] {SkiLog.Ent(carry.Kept)}: a slide came after the edit; its debris stays on the restored trail " +
                          $"({(TrailHazardEditRules.Lies(r, frame) ? $"{r.m_DebrisFromCm / 100.0:F0}-{r.m_DebrisToCm / 100.0:F0} m" : "none left")})");
         }
 
@@ -1007,6 +1007,5 @@ namespace SkiResortMod.Systems
             NoticeFrame = UnityEngine.Time.frameCount;
         }
 
-        internal static string Id(Entity e) => e == Entity.Null ? "Null" : $"{e.Index}:{e.Version}";
     }
 }

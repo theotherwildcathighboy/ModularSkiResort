@@ -446,7 +446,7 @@ namespace SkiResortMod.Systems
                     m_ArmedLogged = true;
                     m_ModeLogged = on ? 1 : 0;
                     int dev = m_Riders != null ? m_Riders.DevLunchMode : 0;
-                    Mod.Log.Info($"SkiDays [lunch]: ARMED - {m_Handed} lodge(s); {ModeText(on)}{(dev != 0 ? $" (bridge mode {dev})" : "")}; the mod removes " +
+                    SkiLog.Armed("SkiDays [lunch]", $"SkiDays [lunch]: ARMED - {m_Handed} lodge(s); {ModeText(on)}{(dev != 0 ? $" (bridge mode {dev})" : "")}; the mod removes " +
                                  "its own lunch entries; in memory only");
                 }
                 else if (m_ArmedLogged && m_ModeLogged != (on ? 1 : 0))

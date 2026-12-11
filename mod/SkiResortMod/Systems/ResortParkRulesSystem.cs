@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
                 }
             }
             string costs = WriteRunningCosts();
-            Mod.Log.Info($"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
+            SkiLog.Armed("ParkRules", $"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
                          $"full (factor 1, no Low maintenance icon, no van), no visitor icons, lodge capacity = lunch seats ({m_SeatsSet} set:{seatsLine}), " +
                          $"no visitor capacity on the others ({m_CapacityRemoved} capacities removed); bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed); " +
                          $"lodge running costs ({m_CostsSet} set:{costs})");

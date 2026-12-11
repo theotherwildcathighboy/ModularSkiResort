@@ -166,7 +166,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_Armed = true;
-                Mod.Log.Info($"Plume: ARMED — {withEntry} of {GunNames.Length} gun prefab(s) carry '{PlumeEffectName}' " +
+                SkiLog.Armed("Plume", $"Plume: ARMED — {withEntry} of {GunNames.Length} gun prefab(s) carry '{PlumeEffectName}' " +
                              $"({m_GunPrefabs.Count} found), {m_RunPrefabs.Count} run prefab(s) watched; a gun plumes while its " +
                              $"run's guns run (cold, pack below {RunSnowRules.GunStopDepthM:F2} m, restart below " +
                              $"{SnowGunPlumeRules.RestartBelowM:F2} m, natural snow counts) and the gun's own elevation is at or " +
@@ -336,15 +336,16 @@ namespace SkiResortMod.Systems
             return running;
         }
 
-        /// <summary>One line when a run's plumes go from none to some or back (first time per run per load included).</summary>
+        /// <summary>One line when a run's plumes go from none to some or back. A run first seen without a plume writes nothing (the census
+        /// line counts it).</summary>
         private void NoteRun(Entity run, int on, int guns, bool running)
         {
             bool known = m_RunPlumes.TryGetValue(run, out int before);
             m_RunPlumes[run] = on;
             if (known && (before > 0) == (on > 0))
                 return;
-            if (!known && on == 0 && guns == 0)
-                return;   // a run with no plume gun: nothing to say
+            if (!known && on == 0)
+                return;
             Mod.Log.Info($"Plume: run {run.Index}:{run.Version} " + (on > 0
                 ? $"ON — {on} of {guns} gun(s) plume (guns running; the rest are above the snowmaking temperature)"
                 : $"OFF — 0 of {guns} gun(s) plume (" + (running ? "too warm at every gun" : "guns not running: warm, pack at " +

@@ -718,7 +718,7 @@ namespace SkiResortMod.Systems
             m_Names[area] = m_Catalog.TryGetRow(area, out SkiRunCatalogSystem.RunRow row) && !string.IsNullOrEmpty(row.Name) ? row.Name : "Trail " + area.Index;
             m_PrepIndex++;
             Revision++;
-            Mod.Log.Info($"{Tag} [plan] {TrailSystem.Id(area)} \"{m_Names[area]}\" kind {old.Kind}: {plan.Class}" +
+            Mod.Log.Info($"{Tag} [plan] {SkiLog.Ent(area)} \"{m_Names[area]}\" kind {old.Kind}: {plan.Class}" +
                          (plan.Class == ConvertClass.Lost ? $" ({plan.Why}: {plan.Detail}), refund {plan.Refund}" : $", {plan.Trails.Count} trail(s)") +
                          $"; area err {plan.Match.AreaErr:P1}, XOR {plan.Match.Xor:P1}, Hausdorff {plan.Match.HausdorffM:F1} m, aspect {plan.Aspect:F1}" +
                          $", band {(band == 0 ? "none" : ((SlopeBand)band).ToString())}, paid {old.PaidAmount}");
@@ -791,7 +791,7 @@ namespace SkiResortMod.Systems
                 if (!TrailConvertRules.SameInput(old, now))
                 {
                     ConvertPlan fresh = TrailConvertRules.Plan(now, HeightFunc());
-                    Mod.Log.Info($"{Tag} [apply] {TrailSystem.Id(area)}: the run changed since the preview; planned again: {plan.Class} -> " +
+                    Mod.Log.Info($"{Tag} [apply] {SkiLog.Ent(area)}: the run changed since the preview; planned again: {plan.Class} -> " +
                                  $"{fresh.Class}");
                     plan = fresh;
                     m_Plans[area] = plan;
@@ -812,7 +812,7 @@ namespace SkiResortMod.Systems
                             out SlopeBand rb);
                         if (e == Entity.Null)
                         {
-                            Mod.Log.Info($"{Tag} [apply] {TrailSystem.Id(area)}: trail {i} refused ({refusal}); the run is lost instead");
+                            Mod.Log.Info($"{Tag} [apply] {SkiLog.Ent(area)}: trail {i} refused ({refusal}); the run is lost instead");
                             if (made.Count > 0)
                             {
                                 using (var arr = new NativeArray<Entity>(made.ToArray(), Allocator.Temp))

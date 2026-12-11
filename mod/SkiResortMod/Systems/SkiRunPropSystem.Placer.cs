@@ -217,7 +217,7 @@ namespace SkiResortMod.Systems
                 }
                 m_PlacerLive = true;
                 m_LoadSweepDue = true;
-                Mod.Log.Info($"Props: placer ARMED — walks {m_RunKindOf.Count} run kind(s) by distance, {m_PropsFound} of " +
+                SkiLog.Armed("Props placer", $"Props: placer ARMED — walks {m_RunKindOf.Count} run kind(s) by distance, {m_PropsFound} of " +
                              $"{RunPropPlacerRules.Props.Length} prop prefab(s) found; per-run sliders Off or " +
                              $"{RunPropPlacerRules.SpacingMinM}..{RunPropPlacerRules.SpacingMaxM} m step {RunPropPlacerRules.SpacingStepM}; defaults guns " +
                              $"snowmaking {RunPropPlacerRules.GunSpacingSnowmakingM} m, night {RunPropPlacerRules.GunSpacingNightM} m, cat track " +

@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
                 }
                 m_Armed = true;
                 m_Probe = ProbeDelayFrames;
-                Mod.Log.Info($"QuickRuns [keys]: ARMED — {SkiResortSettings.ActToggleQuickRuns} toggles the Quick runs tool (inert while the option " +
+                SkiLog.Armed("QuickRuns [keys]", $"QuickRuns [keys]: ARMED — {SkiResortSettings.ActToggleQuickRuns} toggles the Quick runs tool (inert while the option " +
                              $"is off), {SkiResortSettings.ActBuildLiftLine} (shared with the lift tool) scans, builds or plants while it is open; " +
                              "rebind in Options ▸ Modular Ski Resort ▸ Key bindings");
             }

@@ -194,9 +194,9 @@ namespace SkiResortMod.Systems
             m_Result = default;
             m_Armed = mode == GameMode.Game;
             Mod.Log.Info(m_Armed
-                ? $"StationPlace [tool]: ARMED — '{toolID}' places stations from code, one at a time from a queue (CreateDefinitions, one " +
+                ? SkiLog.ArmedLine("StationPlace [tool]", $"StationPlace [tool]: ARMED — '{toolID}' places stations from code, one at a time from a queue (CreateDefinitions, one " +
                   "control point each); callers: the lift build queue, and the dev trigger skiResortDev.probePlaceStation (Measurement " +
-                  "diagnostics only)"
+                  "diagnostics only)")
                 : $"StationPlace [tool]: NOT ARMED (mode {mode})");
         }
 
@@ -223,9 +223,9 @@ namespace SkiResortMod.Systems
                 {
                     // Apply ran: the station stands. Find it by pose now (the Temp entity is the station, ApplyObjectsSystem.cs:670)
                     Entity found = EntityManager.Exists(m_Temp) && !EntityManager.HasComponent<Temp>(m_Temp) ? m_Temp : FindPermanent();
-                    Mod.Log.Info($"StationPlace [tool]: closed in the frame after Apply; station {(found == Entity.Null ? "not found yet" : Fmt(found))}");
+                    Mod.Log.Info($"StationPlace [tool]: closed in the frame after Apply; station {(found == Entity.Null ? "not found yet" : SkiLog.Ent(found))}");
                     Finish(found, found != Entity.Null ? PlaceStatus.Placed : PlaceStatus.Refused,
-                           found != Entity.Null ? $"placed {Fmt(found)} (tool closed after Apply)" : "Apply ran, the tool closed, no station found", null, null);
+                           found != Entity.Null ? $"placed {SkiLog.Ent(found)} (tool closed after Apply)" : "Apply ran, the tool closed, no station found", null, null);
                 }
                 CancelQueued("the tool was closed by another tool");
                 m_Phase = PlacePhase.Idle;
@@ -361,7 +361,7 @@ namespace SkiResortMod.Systems
                 m_Watches.RemoveAt(0);
                 if (!EntityManager.Exists(e) || EntityManager.HasComponent<Deleted>(e))
                 {
-                    Mod.Log.Warn($"StationPlace [after]: the station {Fmt(e)} is gone {FollowUpFrames} frames after Apply");
+                    Mod.Log.Warn($"StationPlace [after]: the station {SkiLog.Ent(e)} is gone {FollowUpFrames} frames after Apply");
                     return;
                 }
                 Mod.Log.Info($"StationPlace [after]: {FollowUpFrames} frames after Apply — {DescribeStation(e)}; money {CityMoney()}");
@@ -479,7 +479,7 @@ namespace SkiResortMod.Systems
                 Temp t0 = EntityManager.GetComponentData<Temp>(m_Temp);
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                     "StationPlace [temp]: #{0} Temp building {1} after {2} frame(s): flags {3}, cost {4}, at {5}; {6} Temp building(s) in the world",
-                    CurSerial, Fmt(m_Temp), waited, t0.m_Flags, t0.m_Cost, PosOf(m_Temp), m_TempBuildingQuery.CalculateEntityCount()));
+                    CurSerial, SkiLog.Ent(m_Temp), waited, t0.m_Flags, t0.m_Cost, PosOf(m_Temp), m_TempBuildingQuery.CalculateEntityCount()));
             }
             if (m_Frame - m_SeenFrame < SettleFrames)
                 return inputDeps;
@@ -504,7 +504,7 @@ namespace SkiResortMod.Systems
             applyMode = ApplyMode.Apply;   // ToolOutputSystem.cs:22-28 leads to ApplyObjectsSystem / ApplyNetSystem / ApplyAreasSystem
             m_Phase = PlacePhase.Applying;
             m_ApplyFrame = m_Frame;
-            Mod.Log.Info($"StationPlace [verdict]: #{CurSerial} APPLY — Temp {Fmt(m_Temp)} validated (flags {t.m_Flags}, cost {t.m_Cost}), " +
+            Mod.Log.Info($"StationPlace [verdict]: #{CurSerial} APPLY — Temp {SkiLog.Ent(m_Temp)} validated (flags {t.m_Flags}, cost {t.m_Cost}), " +
                          $"{waited} frame(s) after the emission");
             return deps;
         }
@@ -519,8 +519,8 @@ namespace SkiResortMod.Systems
             {
                 // Fall back to the newest permanent building of the prefab at the pose (the Temp entity was not kept)
                 Entity found = FindPermanent();
-                Mod.Log.Warn($"StationPlace [applied]: #{CurSerial} the Temp {Fmt(e)} is not the permanent station the frame after Apply " +
-                             $"(exists {EntityManager.Exists(e)}); by pose: {(found == Entity.Null ? "none" : Fmt(found))}");
+                Mod.Log.Warn($"StationPlace [applied]: #{CurSerial} the Temp {SkiLog.Ent(e)} is not the permanent station the frame after Apply " +
+                             $"(exists {EntityManager.Exists(e)}); by pose: {(found == Entity.Null ? "none" : SkiLog.Ent(found))}");
                 e = found;
             }
             if (e == Entity.Null)
@@ -535,7 +535,7 @@ namespace SkiResortMod.Systems
             m_Watches.Add((e, m_Frame + FollowUpFrames));
             if (m_Current != null)
                 m_Current.Paid = m_MoneyBefore - after;
-            Finish(e, PlaceStatus.Placed, $"placed {Fmt(e)}", null, null);
+            Finish(e, PlaceStatus.Placed, $"placed {SkiLog.Ent(e)}", null, null);
             NextOrDeactivate("applied");
         }
 
@@ -683,7 +683,7 @@ namespace SkiResortMod.Systems
         private string DescribeStation(Entity e)
         {
             var sb = new StringBuilder();
-            sb.Append(Fmt(e)).Append(' ').Append(PrefabNameOf(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab));
+            sb.Append(SkiLog.Ent(e)).Append(' ').Append(PrefabNameOf(EntityManager.GetComponentData<PrefabRef>(e).m_Prefab));
             if (EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
             {
                 TerrainHeightData hd = m_TerrainSystem.GetHeightData();
@@ -719,7 +719,7 @@ namespace SkiResortMod.Systems
             foreach (Entity n in nodes)
             {
                 if (EntityManager.TryGetComponent(n, out Game.Net.Node node))
-                    sb.AppendFormat(CultureInfo.InvariantCulture, " [{0} {1} ({2:F2}, {3:F2}, {4:F2})]", Fmt(n), PrefabNameOfInstance(n),
+                    sb.AppendFormat(CultureInfo.InvariantCulture, " [{0} {1} ({2:F2}, {3:F2}, {4:F2})]", SkiLog.Ent(n), PrefabNameOfInstance(n),
                         node.m_Position.x, node.m_Position.y, node.m_Position.z);
             }
             int subObjects = EntityManager.TryGetBuffer(e, true, out DynamicBuffer<Game.Objects.SubObject> so) ? so.Length : 0;
@@ -744,7 +744,7 @@ namespace SkiResortMod.Systems
                     string kind = EntityManager.HasComponent<Game.Buildings.Building>(e) ? "building" : EntityManager.HasComponent<Game.Net.Edge>(e) ? "edge"
                         : EntityManager.HasComponent<Game.Net.Node>(e) ? "node" : EntityManager.HasComponent<Game.Objects.Object>(e) ? "object"
                         : EntityManager.HasComponent<Game.Areas.Area>(e) ? "area" : "other";
-                    sb.Append("\n  ").Append(kind).Append(' ').Append(Fmt(e)).Append(' ').Append(PrefabNameOfInstance(e));
+                    sb.Append("\n  ").Append(kind).Append(' ').Append(SkiLog.Ent(e)).Append(' ').Append(PrefabNameOfInstance(e));
                     if (EntityManager.TryGetComponent(e, out Temp temp))
                         sb.Append(" Temp ").Append(temp.m_Flags);
                     if (!EntityManager.TryGetBuffer(e, true, out DynamicBuffer<Game.Notifications.IconElement> icons) || icons.Length == 0)
@@ -765,7 +765,7 @@ namespace SkiResortMod.Systems
                         Count(counts, type);
                         sb.Append(' ').Append(type);
                         if (EntityManager.TryGetComponent(icons[k].m_Icon, out Target target) && target.m_Target != Entity.Null)
-                            sb.Append(" (with ").Append(Fmt(target.m_Target)).Append(' ').Append(PrefabNameOfInstance(target.m_Target)).Append(')');
+                            sb.Append(" (with ").Append(SkiLog.Ent(target.m_Target)).Append(' ').Append(PrefabNameOfInstance(target.m_Target)).Append(')');
                     }
                 }
                 if (flagged.Length > 20)
@@ -816,8 +816,6 @@ namespace SkiResortMod.Systems
         private static string Dir(float3 d) => string.Format(CultureInfo.InvariantCulture, "({0:F2}, {1:F2})", d.x, d.z);
 
         private static string F3(float3 v) => string.Format(CultureInfo.InvariantCulture, "({0:F2}, {1:F2}, {2:F2})", v.x, v.y, v.z);
-
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
 
         private void Fail(Exception e, string where)
         {

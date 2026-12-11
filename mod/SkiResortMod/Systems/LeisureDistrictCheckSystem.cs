@@ -90,7 +90,7 @@ namespace SkiResortMod.Systems
             m_LastDistricts = m_LastInside = 0;
             m_CoveredGuests = 0;
             if (m_Armed)
-                Mod.Log.Info("LeisureDistrictCheck: ARMED — keyed on a LeisureDistrict existing in the city, never on owning the DLC. With one, our ski " +
+                SkiLog.Armed("LeisureDistrictCheck", "LeisureDistrictCheck: ARMED — keyed on a LeisureDistrict existing in the city, never on owning the DLC. With one, our ski " +
                              "buildings inside it are counted and a guest already on the district's visit (its entry fee booked by the game) skips the " +
                              "lift ticket: nobody pays twice. Our ski-day claims bypass the district and pay our ticket. With none, nothing changes");
         }

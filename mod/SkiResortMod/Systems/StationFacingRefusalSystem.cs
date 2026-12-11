@@ -100,8 +100,8 @@ namespace SkiResortMod.Systems
             m_Episode.Reset();
             RefusingNow = false;
             Mod.Log.Info(m_Armed
-                ? "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
-                  "its stub gets the game's Error (red preview, cannot be placed)"
+                ? SkiLog.ArmedLine("StationFacing", "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
+                  "its stub gets the game's Error (red preview, cannot be placed)")
                 : $"StationFacing: NOT ARMED (mode {mode})");
         }
 

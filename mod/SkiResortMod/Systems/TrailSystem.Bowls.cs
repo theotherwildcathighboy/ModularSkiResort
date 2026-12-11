@@ -100,10 +100,10 @@ namespace SkiResortMod.Systems
             Created++;
             Version++;
             Notice("BOWL_BUILT", fee, band);
-            Mod.Log.Info($"{Tag} [bowl] {Id(e)}: {facts.AreaM2 / 10000f:F2} ha in {rows.Length} row(s) of {mask.StepCm} cm cells " +
+            Mod.Log.Info($"{Tag} [bowl] {SkiLog.Ent(e)}: {facts.AreaM2 / 10000f:F2} ha in {rows.Length} row(s) of {mask.StepCm} cm cells " +
                          $"({CoverageRules.SavedBytes(rows.Length)} bytes saved), {facts.Holes} hole(s), span {facts.SpanM:F0} m, {clipped} cell(s) of " +
                          $"other bowls left out; {lines.Lines.Count} fall line(s), main {spine.Count} points {profile.LengthM:F0} m, drop " +
-                         $"{lines.TopM - lines.BottomM:F0} m; rated {band} (outline); fee {fee} (m_Paid), sign {Id(gate)}, name {nameIndex}; day {day} ({source})");
+                         $"{lines.TopM - lines.BottomM:F0} m; rated {band} (outline); fee {fee} (m_Paid), sign {SkiLog.Ent(gate)}, name {nameIndex}; day {day} ({source})");
             return e;
         }
 
@@ -112,26 +112,26 @@ namespace SkiResortMod.Systems
             what = what ?? "bowl edit";
             if (!IsBowl(e))
             {
-                Refuse("NOTHING", 0, $"[{what}] {Id(e)} is not a live bowl", source);
+                Refuse("NOTHING", 0, $"[{what}] {SkiLog.Ent(e)} is not a live bowl", source);
                 return;
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             if (mask == null || mask.StepCm != t.m_StepCm)
             {
-                Refuse("REFUSE_SHAPE", 0, $"[{what}] {Id(e)}: the mask's cell ({mask?.StepCm ?? 0} cm) is not the bowl's ({t.m_StepCm} cm)", source);
+                Refuse("REFUSE_SHAPE", 0, $"[{what}] {SkiLog.Ent(e)}: the mask's cell ({mask?.StepCm ?? 0} cm) is not the bowl's ({t.m_StepCm} cm)", source);
                 return;
             }
             string refusal = JudgeBowl(mask, e, out MaskFacts facts, out BowlLines lines, out int clipped);
             if (refusal != null)
             {
-                Refuse(refusal, 0, $"[{what}] {Id(e)}: {refusal}, {facts.AreaM2 / 10000f:F2} ha, {facts.Pieces} piece(s)", source);
+                Refuse(refusal, 0, $"[{what}] {SkiLog.Ent(e)}: {refusal}, {facts.AreaM2 / 10000f:F2} ha, {facts.Pieces} piece(s)", source);
                 return;
             }
             int fee = TrailRules.Fee(t.m_Kind, t.m_Flags, facts.AreaM2);
             int charge = TrailRules.EditCharge(t.m_Paid, fee, out int newPaid);
             if (!TryPay(charge, out long money))
             {
-                Refuse("REFUSE_MONEY", charge, $"[{what}] {Id(e)}: costs {charge}, the city has {money}", source);
+                Refuse("REFUSE_MONEY", charge, $"[{what}] {SkiLog.Ent(e)}: costs {charge}, the city has {money}", source);
                 return;
             }
             Snapshot snap = Take(e);
@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
             float2[] outer = OuterOf(mask);
             SlopeBand band = outer != null && RateRing(outer, out SlopeBand rb, out float _) ? rb : SlopeBand.Flat;
             Notice(charge > 0 ? "BOWL_EDITED" : "BOWL_EDITED_FREE", charge, band);
-            Mod.Log.Info($"{Tag} [{what}] {Id(e)}: {(snap.Coverage?.Length ?? 0)} -> {rows.Length} row(s), {facts.AreaM2 / 10000f:F2} ha, " +
+            Mod.Log.Info($"{Tag} [{what}] {SkiLog.Ent(e)}: {(snap.Coverage?.Length ?? 0)} -> {rows.Length} row(s), {facts.AreaM2 / 10000f:F2} ha, " +
                          $"{facts.Holes} hole(s), {clipped} cell(s) of other bowls left out; fee now {fee}, charged {charge}, m_Paid {t.m_Paid} -> " +
                          $"{newPaid}; rated {band} (outline) ({source})");
         }
@@ -332,7 +332,7 @@ namespace SkiResortMod.Systems
                 MaskRow[] rows = TakeCoverage(en.Entity);
                 CoverageMask mask = CoverageRules.FromRows(rows, en.Trail.m_StepCm, out int dups);
                 if (dups > 0)
-                    Mod.Log.Warn($"{Tag} [bowl] {Id(en.Entity)}: {dups} duplicate coverage row key(s), the later row kept");
+                    Mod.Log.Warn($"{Tag} [bowl] {SkiLog.Ent(en.Entity)}: {dups} duplicate coverage row key(s), the later row kept");
                 MaskGrid grid = CoverageRules.Grid(mask);
                 var info = new BowlInfo
                 {

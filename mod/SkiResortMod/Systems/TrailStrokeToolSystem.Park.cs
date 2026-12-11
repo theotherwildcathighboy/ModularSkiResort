@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
             // A tool already running never starts again: the target stays until ParkClosed (every exit, OnStopRunning included) clears it.
             m_ParkOnStart = trail;
             m_ParkCtxVersion = -1;
-            Mod.Log.Info($"{Tag} [mode] terrain park features on {TrailSystem.Id(trail)}, pick {TerrainParkRules.Palette[ParkPick].Key} ({source})");
+            Mod.Log.Info($"{Tag} [mode] terrain park features on {SkiLog.Ent(trail)}, pick {TerrainParkRules.Palette[ParkPick].Key} ({source})");
             return r + ", terrain park features";
         }
 
@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Trails.IsLiveTrail(ParkTarget))
             {
-                Mod.Log.Info($"{Tag} [park] {TrailSystem.Id(ParkTarget)} is gone: park mode closed");
+                Mod.Log.Info($"{Tag} [park] {SkiLog.Ent(ParkTarget)} is gone: park mode closed");
                 ParkClosed();
                 return;
             }

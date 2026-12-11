@@ -127,7 +127,7 @@ namespace SkiResortMod.Systems
                 m_ProbeCountdown = ProbeDelayFrames;
                 string bindings = DescribeBindings(withState: false);
                 StatusLine = "armed — " + bindings;
-                Mod.Log.Info($"Glade: hotkeys ARMED — {bindings}; glade keys {(m_GladeArmed ? "armed" : "INERT")}, " +
+                SkiLog.Armed("Glade hotkeys", $"Glade: hotkeys ARMED — {bindings}; glade keys {(m_GladeArmed ? "armed" : "INERT")}, " +
                              $"dump key {(m_DumpArmed ? "armed" : "INERT")} (resolved independently, R3); " +
                              "polled every frame at UIUpdate (paused included); dump first (any tool: area tool → " +
                              "run feedback dump, glade tool → glade dump, otherwise both), then toggle always, " +

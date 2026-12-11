@@ -56,10 +56,9 @@ namespace SkiResortMod.Systems
         private bool m_ChargeFrameValid;
         private uint m_LastChargeFrame;
         private double m_Carry;
-        // The [fee] log: on a rate change and every FeeLogEvery-th debit (about four lines a game month at 1,024 frames per pass).
-        private const int FeeLogEvery = 64;
+        // The [fee] log: on a rate change and once a game month of debits.
         private int m_FeeLoggedRate = -1;
-        private int m_FeeDebits;
+        private double m_FeeFramesSinceLine;
         private int m_HighestSerial;
         private bool m_SerialsKnown;
         private readonly List<SkiResortAttractivenessSystem.MergedView> m_Views = new List<SkiResortAttractivenessSystem.MergedView>(4);
@@ -109,11 +108,11 @@ namespace SkiResortMod.Systems
             MonthlyRate = 0;
             DebitedThisLoad = 0;
             m_FeeLoggedRate = -1;
-            m_FeeDebits = 0;
+            m_FeeFramesSinceLine = 0.0;
             LastOutcome = Outcome.None;
             LastOutcomeBuilding = Entity.Null;
             if (m_Armed)
-                Mod.Log.Info($"Merge: ARMED - {m_MergedQuery.CalculateEntityCount()} merged building(s); monthly fee billed every " +
+                SkiLog.Armed("Merge", $"Merge: ARMED - {m_MergedQuery.CalculateEntityCount()} merged building(s); monthly fee billed every " +
                              $"{ChargeIntervalFrames} sim frames by elapsed frames while counted and switched on; duplicate serials untagged (later entity)");
         }
 
@@ -220,7 +219,7 @@ namespace SkiResortMod.Systems
             Outcome outcome = MergeCore(building, tier, out string detail);
             LastOutcome = outcome;
             LastOutcomeBuilding = building;
-            Mod.Log.Info($"Merge [{(outcome == Outcome.Merged || outcome == Outcome.TierChanged ? "merge" : "refused")}] building {Id(building)} " +
+            Mod.Log.Info($"Merge [{(outcome == Outcome.Merged || outcome == Outcome.TierChanged ? "merge" : "refused")}] building {SkiLog.Ent(building)} " +
                          $"tier {TierName(tier)}: {outcome}{detail}");
             if (outcome == Outcome.Merged || outcome == Outcome.TierChanged)
             {
@@ -297,7 +296,7 @@ namespace SkiResortMod.Systems
             LastOutcome = Outcome.Unmerged;
             LastOutcomeBuilding = building;
             m_Overlay.RequestRebuild();   // the building may be an overlay candidate again
-            Mod.Log.Info($"Merge [unmerge] building {Id(building)} tier {TierName(tag.m_Tier)} serial {tag.m_Serial} (fee paid {tag.m_FeePaid}, no refund)");
+            Mod.Log.Info($"Merge [unmerge] building {SkiLog.Ent(building)} tier {TierName(tag.m_Tier)} serial {tag.m_Serial} (fee paid {tag.m_FeePaid}, no refund)");
             m_Attractiveness.RequestMergedRecompute();
             return Outcome.Unmerged;
         }
@@ -395,7 +394,7 @@ namespace SkiResortMod.Systems
                         m_SerialOwner[tag.m_Serial] = e;
                     SkiMergedLodge loserTag = EntityManager.GetComponentData<SkiMergedLodge>(loser);
                     Strip(loser, loserTag);
-                    Mod.Log.Info($"Merge [duplicate] building {Id(loser)} carried serial {tag.m_Serial} of {Id(m_SerialOwner[tag.m_Serial])} " +
+                    Mod.Log.Info($"Merge [duplicate] building {SkiLog.Ent(loser)} carried serial {tag.m_Serial} of {SkiLog.Ent(m_SerialOwner[tag.m_Serial])} " +
                                  "(a copy kept our component): untagged, the original stays merged");
                     m_Attractiveness.RequestMergedRecompute();
                 }
@@ -414,7 +413,7 @@ namespace SkiResortMod.Systems
             int best = MergeRules.BestAllowed(tag.m_Tier, cells, SkiCatalog.Lodges);
             if (best < 0)
                 return;
-            Mod.Log.Info($"Merge [tier] building {Id(building)}: lot {cells} cells no longer fits {TierName(tag.m_Tier)}; lowered to {TierName(best)} (no refund)");
+            Mod.Log.Info($"Merge [tier] building {SkiLog.Ent(building)}: lot {cells} cells no longer fits {TierName(tag.m_Tier)}; lowered to {TierName(best)} (no refund)");
             tag.m_Tier = (byte)best;
             tag.m_Flags |= SkiMergedLodge.FlagTierLowered;
             EntityManager.SetComponentData(building, tag);
@@ -452,9 +451,10 @@ namespace SkiResortMod.Systems
             money.Subtract(debit);
             EntityManager.SetComponentData(city, money);
             DebitedThisLoad += debit;
-            m_FeeDebits++;
-            if (rate != m_FeeLoggedRate || m_FeeDebits % FeeLogEvery == 1)
+            m_FeeFramesSinceLine += elapsedFrames;
+            if (rate != m_FeeLoggedRate || m_FeeFramesSinceLine >= monthFrames)
             {
+                m_FeeFramesSinceLine = 0.0;
                 Mod.Log.Info($"Merge [fee] rate {rate} a month; debited {debit} for {elapsedFrames} frame(s) (month {monthFrames:0} frames), " +
                              $"{DebitedThisLoad} this load");
                 m_FeeLoggedRate = rate;
@@ -463,6 +463,5 @@ namespace SkiResortMod.Systems
 
         private static string TierName(int tier) => tier >= 0 && tier < SkiCatalog.Lodges.Count ? SkiCatalog.Lodges[tier].Id : "?";
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

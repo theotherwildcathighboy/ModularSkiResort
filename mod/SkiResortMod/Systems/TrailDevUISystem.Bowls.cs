@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
                     Entity e = Target(t[2]);
                     TrailSystem.BowlInfo info = m_Trails.InfoOf(e);
                     if (info == null)
-                        return $"{TrailSystem.Id(e)} is not a live bowl";
+                        return $"{SkiLog.Ent(e)} is not a live bowl";
                     CoverageMask mask = info.Mask.Clone();
                     bool erase = t.Length > 8 && t[8] == "erase";
                     int n = CoverageRules.Stroke(mask, new float2(F(t[3]), F(t[4])), new float2(F(t[5]), F(t[6])), F(t[7]), erase);
@@ -71,8 +71,8 @@ namespace SkiResortMod.Systems
                     Entity e = Target(t.Length > 2 ? t[2] : "last");
                     BowlLines lines = m_Trails.LinesOf(e);
                     if (lines == null)
-                        return $"{TrailSystem.Id(e)}: no lines (not a bowl, or no way down fits)";
-                    var sb = new StringBuilder($"{TrailSystem.Id(e)}: {lines.Lines.Count} line(s), top {lines.TopM:F0} m, exit {lines.BottomM:F0} m at " +
+                        return $"{SkiLog.Ent(e)}: no lines (not a bowl, or no way down fits)";
+                    var sb = new StringBuilder($"{SkiLog.Ent(e)}: {lines.Lines.Count} line(s), top {lines.TopM:F0} m, exit {lines.BottomM:F0} m at " +
                                                $"({lines.Exit.x:F0}, {lines.Exit.y:F0})");
                     for (int i = 0; i < lines.Lines.Count; i++)
                     {
@@ -96,7 +96,7 @@ namespace SkiResortMod.Systems
                         rows += n;
                         BowlLines lines = m_Trails.LinesOf(e);
                         bool rated = m_Trails.RateBowl(e, out SlopeBand band, out float grade);
-                        sb.Append($"\n  {TrailSystem.Id(e)} cell {tr.m_StepCm} cm: {info.Facts.AreaM2 / 10000f:F2} ha, {info.Facts.InsideCells} cells, " +
+                        sb.Append($"\n  {SkiLog.Ent(e)} cell {tr.m_StepCm} cm: {info.Facts.AreaM2 / 10000f:F2} ha, {info.Facts.InsideCells} cells, " +
                                   $"{info.Facts.Pieces} piece(s), {info.Facts.Holes} hole(s), span {info.Facts.SpanM:F0} m; {n} row(s) = " +
                                   $"{CoverageRules.SavedBytes(n)} bytes; outline {info.Outline.Count} loop(s), outer " +
                                   $"{(info.Outline.Count > 0 ? info.Outline[0].Length : 0)} points; {lines?.Lines.Count ?? 0} fall line(s); " +

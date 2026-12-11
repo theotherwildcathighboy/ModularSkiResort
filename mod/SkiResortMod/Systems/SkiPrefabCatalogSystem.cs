@@ -461,6 +461,7 @@ namespace SkiResortMod.Systems
                 m_HangWarned.Clear();
             m_SplitLogged.Clear();
                 m_Loads++;
+                SkiLog.NewLoad();
             }
             catch (Exception e)
             {
@@ -553,7 +554,7 @@ namespace SkiResortMod.Systems
                     continue;
                 m_Gone.Add(i);
                 if (why == null)
-                    why = "'" + s.Name + "' " + Ref(e) + (exists ? " replaced (Deleted)" : " gone (entity destroyed)");
+                    why = "'" + s.Name + "' " + SkiLog.Ent(e) + (exists ? " replaced (Deleted)" : " gone (entity destroyed)");
             }
             if (m_Gone.Count > 1)
                 why += " (+" + I(m_Gone.Count - 1) + " more)";
@@ -593,14 +594,17 @@ namespace SkiResortMod.Systems
 
             if (why == null)
             {
-                sb.Insert(0, "PrefabCatalog [arm] load " + I(m_Loads) + ", generation " + I(m_Generation) + ": ");
+                string head = "PrefabCatalog [arm] load " + I(m_Loads) + ", generation " + I(m_Generation) + ": ";
                 AppendLiftTypes(sb);
-                sb.Append("; ").Append(ResolverText).Append(timing);
-                m_LastText = sb.ToString();
+                sb.Append("; ").Append(ResolverText);
+                string slotsText = sb.ToString();
+                m_LastText = head + slotsText + timing;
+                // The slot list in full at the first load and when it changed; later loads name the load it matches (the DUMP keeps it all)
+                string armed = SkiLog.ArmedLine("PrefabCatalog [arm]", slotsText);
                 if (warn)
                     Mod.Log.Warn(m_LastText);
                 else
-                    Mod.Log.Info(m_LastText);
+                    Mod.Log.Info(ReferenceEquals(armed, slotsText) ? m_LastText : head + armed.Substring("PrefabCatalog [arm]: ".Length) + timing);
                 LogPendingFound();
                 return;
             }
@@ -637,7 +641,7 @@ namespace SkiResortMod.Systems
                 NameSlot s = m_Slots[i];
                 if (s.Expected || s.Found == Entity.Null)
                     continue;
-                sb.Append(n++ == 0 ? "" : ", ").Append('\'').Append(s.Name).Append("' (").Append(s.TypeName).Append(") ").Append(Ref(s.Found));
+                sb.Append(n++ == 0 ? "" : ", ").Append('\'').Append(s.Name).Append("' (").Append(s.TypeName).Append(") ").Append(SkiLog.Ent(s.Found));
             }
             Mod.Log.Warn("PrefabCatalog [pending-found] " + I(n) + " pending name(s) exist: " + sb +
                          " — its SkiCatalog name is pending: set Expected = true and drop \", pending\" in Systems/SkiCatalog.cs " +
@@ -894,7 +898,7 @@ namespace SkiResortMod.Systems
             {
                 ResolveSlots(new List<int>(1) { index }, out int _, out int _, out int scanned);
                 if (slot.Found != Entity.Null)
-                    Mod.Log.Info($"PrefabCatalog [extra] '{key}' (not a catalog name with this type) FOUND {Ref(slot.Found)} " +
+                    Mod.Log.Info($"PrefabCatalog [extra] '{key}' (not a catalog name with this type) FOUND {SkiLog.Ent(slot.Found)} " +
                                  $"({slot.How}{(scanned > 0 ? ", scanned " + I(scanned) : "")}) — cached per load, validated with the catalog");
                 else
                     Mod.Log.Warn($"PrefabCatalog [extra] '{key}' (not a catalog name with this type) MISSING — cached per load, " +
@@ -975,7 +979,7 @@ namespace SkiResortMod.Systems
                 sb.Append("MISSING (").Append(s.TypeName).Append(')');
                 return;
             }
-            sb.Append(Ref(s.Found)).Append(" (").Append(s.TypeName).Append(", ").Append(s.How);
+            sb.Append(SkiLog.Ent(s.Found)).Append(" (").Append(s.TypeName).Append(", ").Append(s.How);
             if (s.IsExtra)
             {
                 sb.Append(')');
@@ -1206,11 +1210,6 @@ namespace SkiResortMod.Systems
         private static string Plural(int n, string one, string many)
         {
             return I(n) + " " + (n == 1 ? one : many);
-        }
-
-        private static string Ref(Entity e)
-        {
-            return I(e.Index) + ":" + I(e.Version);
         }
 
         private static string I(int v)

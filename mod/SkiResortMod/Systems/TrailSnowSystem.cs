@@ -261,7 +261,7 @@ namespace SkiResortMod.Systems
             if (resampled)
             {
                 m_Resampled++;
-                Mod.Log.Info($"{Tag} [resample] {TrailSystem.Id(t.Entity)} ({from}): {saved.Length} -> {m.Count} segment(s) by arc length " +
+                Mod.Log.Info($"{Tag} [resample] {SkiLog.Ent(t.Entity)} ({from}): {saved.Length} -> {m.Count} segment(s) by arc length " +
                              $"({m.LengthM:F0} m at {m.StepM:F1} m)");
             }
             TrailSnowRules.Measure(m, true);

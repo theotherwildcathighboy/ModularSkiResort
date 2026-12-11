@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
             ParkingMode = ParkingRingMode.None;
             Draws = Scans = ParkingDraws = 0;
             if (m_Game)
-                Mod.Log.Info($"SkiAreaRing: ARMED — draws the ski area radius ({SkiRunOwnershipSystem.TetherMeters:F0} m, option " +
+                SkiLog.Armed("SkiAreaRing", $"SkiAreaRing: ARMED — draws the ski area radius ({SkiRunOwnershipSystem.TetherMeters:F0} m, option " +
                              "SkiAreaRadiusKm) as a ring: bright around the cursor while a Welcome Sign is placed and around a selected sign, " +
                              "faint around every sign while a sign, run, lift or resort building is placed (option ShowSkiAreaRadius); " +
                              $"{SkiAreaRadiusRules.RingSegments} projected chords per ring, sign scan every {Tuning.RescanFrames} frames; " +

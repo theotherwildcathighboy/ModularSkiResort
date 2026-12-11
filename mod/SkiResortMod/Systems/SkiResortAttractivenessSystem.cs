@@ -1052,8 +1052,8 @@ namespace SkiResortMod.Systems
             ReadSettings(out int k, out int backcountry, out bool gating);
             // Integers and fixed text only, or invariant culture (ArmModelText): the ladder, the per-type
             // lift values, the school and the patrol, every number from SkiCatalog.
-            Mod.Log.Info(
-                "Attractiveness [arm]: model v2 (E1) + Catalog Phase B — one score per ski area: A = clamp(round((lodge applied + K × sqrt(S)) × staffing factor), 0, 200), staffing factor = sign efficiency averaged over one game day, 25-100 %, " +
+            SkiLog.Armed("Attractiveness [arm]",
+                "Attractiveness [arm]: one score per ski area: A = clamp(round((lodge applied + K × sqrt(S)) × staffing factor), 0, 200), staffing factor = sign efficiency averaged over one game day, 25-100 %, " +
                 "S = (runs + lifts (summer: × each type's share) + school) × variety × vertical; " + ArmModelText() + "; band 0/6/12/20/28, unrateable 3; " +
                 "size 1 + 0.3 ln(area / 20000 m²) in [0.25, 2] from 10000 m², proportional below (0.792 per ha); night ×1.25; natural ×0.5/0.75/1/1; " +
                 "variety ×1.15; vertical / 600 m (max ×2); summer = no run worth more than 0; " +
@@ -1999,7 +1999,7 @@ namespace SkiResortMod.Systems
             bool depot = kind == SchoolLinkRules.KindDepot;
             string tag = kind == SchoolLinkRules.KindSchool ? "School" : kind == SchoolLinkRules.KindPatrol ? "Patrol" : depot ? "Depot" : "Lodge";
             string what = (kind == SchoolLinkRules.KindSchool ? "ski school " : kind == SchoolLinkRules.KindPatrol ? "patrol hut " : depot ? "bus depot " : "lodge ") +
-                          IdOf(LiftCensusSystem.Ent(c.School));
+                          SkiLog.Ent(LiftCensusSystem.Ent(c.School));
             string role = kind == SchoolLinkRules.KindSchool ? "the school" : kind == SchoolLinkRules.KindPatrol ? "the patrol hut" : depot ? "the bus depot" : "the lodge";
             string rule = depot ? "nearest sign at any distance" : Invariant($"nearest sign within {SkiRunOwnershipSystem.TetherMeters:F0} m");
             string at = float.IsInfinity(c.After.Distance) ? "no position or no sign"
@@ -2007,21 +2007,21 @@ namespace SkiResortMod.Systems
             switch (c.Kind)
             {
                 case SchoolLinkRules.ChangeKind.Linked:
-                    Mod.Log.Info($"{tag} [link] {what} -> Welcome Sign {IdOf(LiftCensusSystem.Ent(c.After.Sign))} ({at}; top-level, " +
+                    Mod.Log.Info($"{tag} [link] {what} -> Welcome Sign {SkiLog.Ent(LiftCensusSystem.Ent(c.After.Sign))} ({at}; top-level, " +
                                  rule + ")");
                     break;
                 case SchoolLinkRules.ChangeKind.Relinked:
-                    Mod.Log.Info($"{tag} [link] {what} -> Welcome Sign {IdOf(LiftCensusSystem.Ent(c.After.Sign))} ({at}; was " +
-                                 $"{IdOf(LiftCensusSystem.Ent(c.Before.Sign))}: a nearer sign takes {role})");
+                    Mod.Log.Info($"{tag} [link] {what} -> Welcome Sign {SkiLog.Ent(LiftCensusSystem.Ent(c.After.Sign))} ({at}; was " +
+                                 $"{SkiLog.Ent(LiftCensusSystem.Ent(c.Before.Sign))}: a nearer sign takes {role})");
                     break;
                 case SchoolLinkRules.ChangeKind.Unlinked:
                     Mod.Log.Info($"{tag} [link] {what} NOT LINKED ({at}; no Welcome Sign{(depot ? "" : Invariant($" within {SkiRunOwnershipSystem.TetherMeters:F0} m"))}" +
-                                 (c.Before.Linked ? $", was {IdOf(LiftCensusSystem.Ent(c.Before.Sign))}" : "") +
+                                 (c.Before.Linked ? $", was {SkiLog.Ent(LiftCensusSystem.Ent(c.Before.Sign))}" : "") +
                                  "): it counts for no ski area");
                     break;
                 default:
                     Mod.Log.Info($"{tag} [link] {what} removed" +
-                                 (c.Before.Linked ? $" (was linked to {IdOf(LiftCensusSystem.Ent(c.Before.Sign))})" : " (was not linked)"));
+                                 (c.Before.Linked ? $" (was linked to {SkiLog.Ent(LiftCensusSystem.Ent(c.Before.Sign))})" : " (was not linked)"));
                     break;
             }
         }
@@ -2460,7 +2460,7 @@ namespace SkiResortMod.Systems
                 {
                     m_ZeroSigns.Add(slot.Sign);
                     if (m_ZeroSignLogged.Add(slot.Sign))
-                        Mod.Log.Info($"Attractiveness: Welcome Sign {IdOf(slot.Sign)} carries a game AttractivenessProvider (a city saved " +
+                        Mod.Log.Info($"Attractiveness: Welcome Sign {SkiLog.Ent(slot.Sign)} carries a game AttractivenessProvider (a city saved " +
                                      "before E1, or another mod) — held at 0 after the game's write each tick; the ski area's score " +
                                      "lives on its lodges");
                 }
@@ -2565,7 +2565,7 @@ namespace SkiResortMod.Systems
                 if (state.HoldWarned)
                     return;
                 state.HoldWarned = true;
-                Mod.Log.Warn($"Attractiveness [first-write] area {IdOf(slot.Sign)}: after {Tuning.RatingHoldMaxTicks} ticks " +
+                Mod.Log.Warn($"Attractiveness [first-write] area {SkiLog.Ent(slot.Sign)}: after {Tuning.RatingHoldMaxTicks} ticks " +
                              $"({Tuning.RatingHoldMaxTicks * 16} frames): {slot.Result.RunsPending} run(s) unrated, snow settled " +
                              $"{m_Injection.SnowSettled}, rating service {m_Catalog.ServiceState} — writing now; unrated runs count 0 " +
                              "until rated (look for 'Catalog [rate]' and 'Snow [' lines)");
@@ -2576,11 +2576,11 @@ namespace SkiResortMod.Systems
             {
                 if (!m_HeldValues.TryGetValue(slot.Active[i], out int value))
                     continue;
-                held.Append(held.Length > 0 ? ", " : "").Append(IdOf(slot.Active[i])).Append('=').Append(value.ToString(CultureInfo.InvariantCulture));
+                held.Append(held.Length > 0 ? ", " : "").Append(SkiLog.Ent(slot.Active[i])).Append('=').Append(value.ToString(CultureInfo.InvariantCulture));
             }
             // Name both release conditions, not only the ratings.
             string ratings = slot.Result.RunsPending == 0 ? "runs rated" : "rating service failed";
-            Mod.Log.Info($"Attractiveness [first-write] area {IdOf(slot.Sign)}: released after {state.HoldTicks} tick(s) of 16 frames " +
+            Mod.Log.Info($"Attractiveness [first-write] area {SkiLog.Ent(slot.Sign)}: released after {state.HoldTicks} tick(s) of 16 frames " +
                          $"({ratings}, snow settled: {SettledText()}) — A {slot.Result.Attraction}, each of {slot.Result.ActiveLodges} active lodge(s) " +
                          $"{slot.Result.PerLodge} (held until now: {(held.Length > 0 ? held.ToString() : "nothing")})");
         }
@@ -2693,8 +2693,7 @@ namespace SkiResortMod.Systems
         private static void WriteAreaSummary(Entity sign, LogWindow window, float now)
         {
             Mod.Log.Info(Invariant($"Attractiveness: area {sign.Index}:{sign.Version} — {window.Count} change(s) folded over {window.SpanS(now):F0} s ") +
-                         $"(A {window.Range(0, "F0")}, runs {window.Range(1, "F1")} pts, efficiency {window.Range(2, "F0")} %) — last: " +
-                         window.LastText);
+                         $"(A {window.Range(0, "F0")}, runs {window.Range(1, "F1")} pts, efficiency {window.Range(2, "F0")} %)");
             window.Wrote(now);
         }
 
@@ -2905,7 +2904,7 @@ namespace SkiResortMod.Systems
                     if (!EntityManager.Exists(drop.Lodge) || !EntityManager.HasComponent<AttractivenessProvider>(drop.Lodge))
                         continue;
                     EntityManager.RemoveComponent<AttractivenessProvider>(drop.Lodge);
-                    Mod.Log.Info($"Attractiveness: provider removed from lodge {IdOf(drop.Lodge)} — " +
+                    Mod.Log.Info($"Attractiveness: provider removed from lodge {SkiLog.Ent(drop.Lodge)} — " +
                                  $"{(drop.SwitchedOff ? "switched off" : "on no live Welcome Sign")} (no attraction while it is)");
                 }
                 m_DropProvider.Clear();
@@ -2939,7 +2938,7 @@ namespace SkiResortMod.Systems
                         // lodge prefab (Attraction 0) per slice pass and our anchored write restores it.
                         EntityManager.AddComponentData(lodge, new AttractivenessProvider { m_Attractiveness = pair.Value });
                         if (m_ProviderAddedLogged.Add(lodge))
-                            Mod.Log.Info($"Attractiveness: provider added to lodge {IdOf(lodge)} of area {IdOf(AreaOf(lodge))} (value {pair.Value})");
+                            Mod.Log.Info($"Attractiveness: provider added to lodge {SkiLog.Ent(lodge)} of area {SkiLog.Ent(AreaOf(lodge))} (value {pair.Value})");
                         continue;
                     }
                     if (toDetected)
@@ -3042,7 +3041,7 @@ namespace SkiResortMod.Systems
                 ticks++;
                 m_DampedTicks[lodge] = ticks;
                 if (ticks >= Tuning.DampedTicksToLog && m_DampedLogged.Add(lodge))
-                    Mod.Log.Info($"Attractiveness: lodge {IdOf(lodge)} of area {IdOf(AreaOf(lodge))} — Tourism Overhaul holds its provider at " +
+                    Mod.Log.Info($"Attractiveness: lodge {SkiLog.Ent(lodge)} of area {SkiLog.Ent(AreaOf(lodge))} — Tourism Overhaul holds its provider at " +
                                  $"{current} of {written} (crowding or its park gate); the game sums the lower value");
             }
             else if (m_DampedTicks.ContainsKey(lodge))
@@ -3054,11 +3053,6 @@ namespace SkiResortMod.Systems
         private Entity AreaOf(Entity lodge)
         {
             return m_Cur.LodgeArea.TryGetValue(lodge, out Entity sign) ? sign : Entity.Null;
-        }
-
-        private static string IdOf(Entity e)
-        {
-            return e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
         }
 
         // DUMP (hub dev tab through SkiResortStatsSystem.AppendDump)
@@ -3098,8 +3092,8 @@ namespace SkiResortMod.Systems
                 {
                     m_TopKindOf.TryGetValue(pair.Key, out byte kind);
                     sb.Append("; ").Append(kind == SchoolLinkRules.KindSchool ? "school " : kind == SchoolLinkRules.KindPatrol ? "patrol " : kind == SchoolLinkRules.KindDepot ? "bus depot " : "lodge ")
-                      .Append(IdOf(LiftCensusSystem.Ent(pair.Key))).Append(" -> ")
-                      .Append(pair.Value.Linked ? IdOf(LiftCensusSystem.Ent(pair.Value.Sign)) : "NOT LINKED")
+                      .Append(SkiLog.Ent(LiftCensusSystem.Ent(pair.Key))).Append(" -> ")
+                      .Append(pair.Value.Linked ? SkiLog.Ent(LiftCensusSystem.Ent(pair.Value.Sign)) : "NOT LINKED")
                       .Append(float.IsInfinity(pair.Value.Distance) ? "" : " (" + pair.Value.Distance.ToString("F0", CultureInfo.InvariantCulture) + " m)");
                 }
                 sb.Append("; link lines this load ").Append(m_TopLinkLines).Append('\n');
@@ -3109,7 +3103,7 @@ namespace SkiResortMod.Systems
                     AreaSlot slot = m_Cur.Slots[s];
                     SkiResortScore.Result r = slot.Result;
                     int holdTicks = slot.Held && m_AreaStates.TryGetValue(slot.Sign, out AreaState state) ? state.HoldTicks : 0;
-                    sb.Append("    area ").Append(IdOf(slot.Sign)).Append(": A ").Append(r.Attraction)
+                    sb.Append("    area ").Append(SkiLog.Ent(slot.Sign)).Append(": A ").Append(r.Attraction)
                       .Append(" (full ").Append(r.AttractionFullEfficiency).Append("), held ").Append(slot.Held)
                       .Append(" (").Append(holdTicks).Append(" ticks), efficiency ").Append(slot.EfficiencyPct)
                       .Append(" % now (sign ").Append(slot.SignEfficiencyPct).Append(" %, top-level lodge weight ")
@@ -3123,7 +3117,7 @@ namespace SkiResortMod.Systems
                     for (int i = 0; i < slot.Active.Count; i++)
                     {
                         Entity lodge = slot.Active[i];
-                        sb.Append(i > 0 ? ", " : "").Append(IdOf(lodge)).Append('=');
+                        sb.Append(i > 0 ? ", " : "").Append(SkiLog.Ent(lodge)).Append('=');
                         if (EntityManager.Exists(lodge) && EntityManager.TryGetComponent(lodge, out AttractivenessProvider provider))
                             sb.Append(provider.m_Attractiveness);
                         else
@@ -3163,7 +3157,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < slot.ActiveInfo.Count; i++)
             {
                 LodgeInfo info = slot.ActiveInfo[i];
-                sb.Append(i > 0 ? "," : "").Append(' ').Append(IdOf(info.Lodge)).Append(' ').Append(LodgeName(info.LodgeIndex));
+                sb.Append(i > 0 ? "," : "").Append(' ').Append(SkiLog.Ent(info.Lodge)).Append(' ').Append(LodgeName(info.LodgeIndex));
                 if (info.SummitServed)
                     sb.Append(" summit-served");
             }

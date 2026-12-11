@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
             m_Logged.Clear();
             m_LastState.Clear();
             Mod.Log.Info(m_Armed
-                ? $"StationPower [lv icon]: ARMED — polls every {PollFrames} frames; the first clear of a station is logged"
+                ? SkiLog.ArmedLine("StationPower [lv icon]", $"StationPower [lv icon]: ARMED — polls every {PollFrames} frames; the first clear of a station is logged")
                 : $"StationPower [lv icon]: NOT ARMED (mode {mode})");
         }
 
@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
                     if (!m_Logged.TryGetValue(station, out LvStubWire logged) || logged != wire)
                     {
                         m_Logged[station] = wire;
-                        Mod.Log.Info($"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {Id(station)}: removed {targets.Count} vanilla " +
+                        Mod.Log.Info($"StationPower [lv icon] {PrefabName(prefabs[i].m_Prefab)} {SkiLog.Ent(station)}: removed {targets.Count} vanilla " +
                                      $"'low voltage not connected' icon(s) — {StationLvRule.Describe(wire)} (at node {atNode}, mid-stub {mid}); " +
                                      "the station is LV-connected (ConnectionWarningSystem counts only edges at the stub node)");
                     }
@@ -167,7 +167,7 @@ namespace SkiResortMod.Systems
             if (m_LastState.Count == 0)
                 sb.Append(" no station carried an icon at a poll");
             foreach (KeyValuePair<Entity, string> kv in m_LastState)
-                sb.Append(' ').Append(Id(kv.Key)).Append(": ").Append(kv.Value).Append(';');
+                sb.Append(' ').Append(SkiLog.Ent(kv.Key)).Append(": ").Append(kv.Value).Append(';');
             sb.Append('\n');
         }
 
@@ -177,6 +177,5 @@ namespace SkiResortMod.Systems
             return ps != null && ps.TryGetPrefab(prefab, out PrefabBase p) ? p.name : "station";
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }
