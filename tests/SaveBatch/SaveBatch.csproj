@@ -90,6 +90,7 @@
     <!-- T2b SL-TR6: the junction census and the edit rules on a reloaded network (TrailEditRules needs RunSourceRules' normals) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailEditRules.cs" Link="TrailEditRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSourceRules.cs" Link="RunSourceRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\ISpineSource.cs" Link="ISpineSource.cs" />

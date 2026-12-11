@@ -195,10 +195,10 @@ namespace SkiResortMod.Systems
                 }
             }
             SkiRunRatingRules.Finish(ref key, ref yKey, m);
-            length = Finite((float)RingMath.RectLength(m, ref at));
-            drop = Finite(maxY - minY);
-            top = Finite(maxY);
-            bottom = Finite(minY);
+            length = SkiMath.Fin((float)RingMath.RectLength(m, ref at));
+            drop = SkiMath.Fin(maxY - minY);
+            top = SkiMath.Fin(maxY);
+            bottom = SkiMath.Fin(minY);
             topNode = at.At(topIndex);
         }
 
@@ -228,7 +228,5 @@ namespace SkiResortMod.Systems
             }
             return best;
         }
-
-        private static float Finite(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
     }
 }

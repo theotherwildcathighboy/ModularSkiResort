@@ -1166,10 +1166,10 @@ namespace SkiResortMod.Systems
                             Entity = entities[i],
                             Kind = kind,
                             Features = m_RunProps.FeaturesOf(entities[i], kind),
-                            AreaM2 = Finite(g.m_SurfaceArea),
-                            TopY = Finite(g.m_Bounds.max.y),
-                            CenterX = Finite(g.m_CenterPosition.x),
-                            CenterZ = Finite(g.m_CenterPosition.z),
+                            AreaM2 = SkiMath.Fin(g.m_SurfaceArea),
+                            TopY = SkiMath.Fin(g.m_Bounds.max.y),
+                            CenterX = SkiMath.Fin(g.m_CenterPosition.x),
+                            CenterZ = SkiMath.Fin(g.m_CenterPosition.z),
                             Open = true,
                         });
                     }
@@ -1248,9 +1248,9 @@ namespace SkiResortMod.Systems
                     IsTrail = true,
                     Kind = v.Kind,
                     Features = v.Features,
-                    AreaM2 = Finite(v.AreaM2),
-                    CenterX = Finite(v.Center.x),
-                    CenterZ = Finite(v.Center.y),
+                    AreaM2 = SkiMath.Fin(v.AreaM2),
+                    CenterX = SkiMath.Fin(v.Center.x),
+                    CenterZ = SkiMath.Fin(v.Center.y),
                     Open = v.Open,
                     OutlineXZ = v.Outline,
                     OutlineY = v.OutlineY,
@@ -1284,11 +1284,6 @@ namespace SkiResortMod.Systems
             public float3 At(int k) => m_Nodes[k].m_Position;
         }
 
-
-        private static float Finite(float v)
-        {
-            return float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
-        }
 
         private static ulong Mix(ulong hash, uint value)
         {

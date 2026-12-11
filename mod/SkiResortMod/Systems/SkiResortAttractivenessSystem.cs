@@ -2291,7 +2291,7 @@ namespace SkiResortMod.Systems
             {
                 input.State = SkiResortScore.BandState.Rated;
                 input.Band = (byte)band;
-                if (IsFinite(topM) && IsFinite(bottomM))
+                if (SkiMath.IsFinite(topM) && SkiMath.IsFinite(bottomM))
                 {
                     input.TopM = topM;
                     input.BottomM = bottomM;
@@ -2306,11 +2306,6 @@ namespace SkiResortMod.Systems
             {
                 input.State = SkiResortScore.BandState.Pending;
             }
-        }
-
-        private static bool IsFinite(float x)
-        {
-            return !float.IsNaN(x) && !float.IsInfinity(x);
         }
 
         /// <summary>The lift rule: census rows whose two stations are live, Complete or Open. The area comes from the

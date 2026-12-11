@@ -140,7 +140,7 @@ namespace SkiResortMod.Systems
         /// unusable lattice (the cache then stays empty).</summary>
         public bool SetLattice(double2 origin, float texel)
         {
-            if (!(texel > 0f) || texel > 100f || !IsFinite(origin.x) || !IsFinite(origin.y))
+            if (!(texel > 0f) || texel > 100f || !SkiMath.IsFinite(origin.x) || !SkiMath.IsFinite(origin.y))
                 return false;
             if (texel == m_Texel && origin.x == m_Origin.x && origin.y == m_Origin.y && m_Pad >= 0)
                 return true;
@@ -232,7 +232,7 @@ namespace SkiResortMod.Systems
         /// number of tiles still missing. Evicts above Capacity, never a tile of this disk.</summary>
         public int Update<T>(ref T sampler, double cx, double cz, float radius, int frame, float budgetMs) where T : struct, IHeightSampler
         {
-            if (m_Pad < 0 || !(radius > 0f) || !IsFinite(cx) || !IsFinite(cz))
+            if (m_Pad < 0 || !(radius > 0f) || !SkiMath.IsFinite(cx) || !SkiMath.IsFinite(cz))
                 return 0;
             double tileM = (double)TileCells * m_Texel;
             int ti0 = (int)math.floor((cx - radius - m_Origin.x) / tileM), ti1 = (int)math.floor((cx + radius - m_Origin.x) / tileM);
@@ -338,7 +338,7 @@ namespace SkiResortMod.Systems
                 {
                     float wx = (float)(m_Origin.x + (baseI + i) * (double)m_Texel);
                     float v = sampler.Sample(new float3(wx, 0f, wz));
-                    if (!IsFinite(v))
+                    if (!SkiMath.IsFinite(v))
                     {
                         t.Valid = false;
                         return;
@@ -508,7 +508,7 @@ namespace SkiResortMod.Systems
                                      List<SlopeOverlayRun> runs) where TSkip : struct, ISlopeCellSkip
         {
             runs.Clear();
-            if (m_Pad < 0 || !(radius > 0f) || !IsFinite(cx) || !IsFinite(cz) || stride < 1)
+            if (m_Pad < 0 || !(radius > 0f) || !SkiMath.IsFinite(cx) || !SkiMath.IsFinite(cz) || stride < 1)
                 return true;
             double t = m_Texel, r2 = (double)radius * radius;
             int jLo = (int)math.ceil((cz - radius - m_Origin.y) / t), jHi = (int)math.floor((cz + radius - m_Origin.y) / t);
@@ -640,9 +640,5 @@ namespace SkiResortMod.Systems
             int l = (int)math.floor(edgeM / fadeM * FadeLevels) + 1;
             return (byte)(l < 1 ? 1 : l > FadeLevels ? FadeLevels : l);
         }
-
-
-        private static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
-        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
     }
 }

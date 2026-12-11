@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
         /// <summary>Finite, L, v, a &gt; 0, dwell ≥ 0.</summary>
         public static bool Valid(double lengthM, double speedMps, double accelMps2, double dwellS)
         {
-            return Finite(lengthM) && Finite(speedMps) && Finite(accelMps2) && Finite(dwellS) &&
+            return SkiMath.IsFinite(lengthM) && SkiMath.IsFinite(speedMps) && SkiMath.IsFinite(accelMps2) && SkiMath.IsFinite(dwellS) &&
                    lengthM > 0.0 && speedMps > 0.0 && accelMps2 > 0.0 && dwellS >= 0.0;
         }
 
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         public static double DistanceAt(double tS, double lengthM, double speedMps, double accelMps2)
         {
             double trip = TripTimeS(lengthM, speedMps, accelMps2);
-            if (!(trip > 0.0) || !Finite(tS))
+            if (!(trip > 0.0) || !SkiMath.IsFinite(tS))
                 return 0.0;
             double t = tS < 0.0 ? 0.0 : tS > trip ? trip : tS;
             double rampS = speedMps / accelMps2;
@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
                                        out ShuttleLeg leg)
         {
             leg = ShuttleLeg.DwellBase;
-            if (!Valid(lengthM, speedMps, accelMps2, dwellS) || !Finite(timeS))
+            if (!Valid(lengthM, speedMps, accelMps2, dwellS) || !SkiMath.IsFinite(timeS))
                 return 0.0;
             double trip = TripTimeS(lengthM, speedMps, accelMps2);
             double tau = Tau(timeS, 2.0 * (trip + dwellS));
@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
                                            out ShuttleLeg leg)
         {
             leg = ShuttleLeg.DwellBase;
-            if (!Valid(lengthM, speedMps, accelMps2, dwellS) || !Finite(timeS))
+            if (!Valid(lengthM, speedMps, accelMps2, dwellS) || !SkiMath.IsFinite(timeS))
                 return 0.0;
             double trip = TripTimeS(lengthM, speedMps, accelMps2);
             double tau = Tau(timeS, 2.0 * (trip + dwellS));
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
         /// returned unchanged (Valid rejects it).</summary>
         public static double QuantizeLengthM(double lengthM)
         {
-            if (!Finite(lengthM))
+            if (!SkiMath.IsFinite(lengthM))
                 return lengthM;
             return Math.Round(lengthM / LengthQuantumM) * LengthQuantumM;
         }
@@ -164,11 +164,6 @@ namespace SkiResortMod.Systems
         private static double Clamp01(double x)
         {
             return x < 0.0 ? 0.0 : x > 1.0 ? 1.0 : x;
-        }
-
-        private static bool Finite(double x)
-        {
-            return !double.IsNaN(x) && !double.IsInfinity(x);
         }
     }
 }

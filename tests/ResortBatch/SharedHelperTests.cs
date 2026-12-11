@@ -1,6 +1,7 @@
 // Tests for the shared helpers of the r99 cleanup (one rule per helper, the copies they replaced as the oracle).
 //   SH-RS SkiCatalog.RunSurfaces: the run SurfacePrefab tables the run systems used to copy
 //   SH-RM RingMath: Inside, SegDistance and RectLength against the copies they replaced (bit-identical)
+//   SH-FN SkiMath: IsFinite / Fin against the private copies they replaced
 
 using System;
 using System.Linq;
@@ -18,6 +19,7 @@ namespace ResortBatch
             s_Check = check;
             RunSurfaces();
             RingMathCopies();
+            FiniteCopies();
         }
 
         private static void C(bool ok, string where, string msg) => s_Check(ok, where, msg);
@@ -128,6 +130,24 @@ namespace ResortBatch
                 "null and a 2-point ring are never inside");
             float3[] rect = { new float3(0f, 0f, 0f), new float3(40f, 0f, 0f), new float3(40f, 0f, 10f), new float3(0f, 0f, 10f) };
             C(math.abs(RingMath.RectLength(rect, 4) - 40.0) < 1e-9, W, "a 40 x 10 rectangle reads 40 m");
+        }
+
+        // SH-FN
+        private static void FiniteCopies()
+        {
+            const string W = "helpers SH-FN finite";
+            float[] fs = { 0f, -0f, 1.5f, -2e30f, float.MaxValue, float.MinValue, float.Epsilon, float.NaN, float.PositiveInfinity, float.NegativeInfinity };
+            foreach (float v in fs)
+            {
+                bool old = !float.IsNaN(v) && !float.IsInfinity(v);
+                C(SkiMath.IsFinite(v) == old, W, $"IsFinite({v}) float");
+                C(SkiMath.IsFinite((double)v) == old, W, $"IsFinite({v}) double");
+                float oldFin = float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
+                C(BitConverter.ToInt32(BitConverter.GetBytes(SkiMath.Fin(v)), 0) == BitConverter.ToInt32(BitConverter.GetBytes(oldFin), 0), W,
+                    $"Fin({v}) bit for bit");
+            }
+            C(!SkiMath.IsFinite(double.NaN) && !SkiMath.IsFinite(double.NegativeInfinity) && SkiMath.IsFinite(double.MaxValue), W,
+                "double NaN / infinity / max");
         }
     }
 }

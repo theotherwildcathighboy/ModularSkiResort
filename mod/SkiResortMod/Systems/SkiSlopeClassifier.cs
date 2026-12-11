@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
         /// feedback system publishes SteepestGrade == RatingGrade there, which fails (c)).</summary>
         public static bool SteepestPatchShown(float ratingGrade, float steepestGrade, SlopeBand shownBand, bool connected)
         {
-            if (!connected || !IsFinite(ratingGrade) || !IsFinite(steepestGrade))
+            if (!connected || !SkiMath.IsFinite(ratingGrade) || !SkiMath.IsFinite(steepestGrade))
                 return false;
             if (!(steepestGrade >= ratingGrade + DisplayHysteresis))
                 return false;
@@ -411,12 +411,12 @@ namespace SkiResortMod.Systems
             for (int k = 0; k < n; k++)
             {
                 float3 p = points[k];
-                if (!IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(p.z))
+                if (!SkiMath.IsFinite(p.x) || !SkiMath.IsFinite(p.y) || !SkiMath.IsFinite(p.z))
                     return SlopeStatus.NonFinite;
             }
             if (!(step > 0f) || step > MaxStep)
                 return SlopeStatus.BadStep; // also NaN and +Inf
-            if (!IsFinite(origin.x) || !IsFinite(origin.y))
+            if (!SkiMath.IsFinite(origin.x) || !SkiMath.IsFinite(origin.y))
                 return SlopeStatus.NonFinite;
 
             // ---- sanitize into grid.Points
@@ -916,7 +916,7 @@ namespace SkiResortMod.Systems
                 {
                     for (int i = runs[2 * k]; i <= runs[2 * k + 1]; i++)
                     {
-                        if (need[row + i] != 0 && !IsFinite(h[row + i]))
+                        if (need[row + i] != 0 && !SkiMath.IsFinite(h[row + i]))
                             return SlopeStatus.NonFinite;
                     }
                 }
@@ -1093,7 +1093,7 @@ namespace SkiResortMod.Systems
             if (pts == null || m < 3 || m > pts.Length)
                 return 0.0;
             double len = RingMath.RectLength(pts, m);
-            return IsFinite(len) ? len : 0.0;
+            return SkiMath.IsFinite(len) ? len : 0.0;
         }
 
 
@@ -1554,7 +1554,7 @@ namespace SkiResortMod.Systems
             result.CruxPitchM = 0f;
             result.CruxWidthM = -1f;
             if (!result.Connected || !result.CruxValid || result.PathLen < 1 || result.PathCrux < 0 || result.PathCrux >= result.PathLen ||
-                !IsFinite(rating) || !IsFinite(result.MeanGrade))
+                !SkiMath.IsFinite(rating) || !SkiMath.IsFinite(result.MeanGrade))
                 return;
             if (crux != SlopeBand.Blue && crux != SlopeBand.Black && crux != SlopeBand.DoubleBlack)
                 return;
@@ -2219,15 +2219,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static bool IsFinite(float f)
-        {
-            return !float.IsNaN(f) && !float.IsInfinity(f);
-        }
-
-        private static bool IsFinite(double d)
-        {
-            return !double.IsNaN(d) && !double.IsInfinity(d);
-        }
 
         private static double DistSqXz(float3 a, float3 b)
         {
