@@ -40,21 +40,22 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`LiftTowerFitSystem.md`](LiftTowerFitSystem.md) -> LiftTowerFitSystem: what the fit writes into the engine's line, why it holds, and when it runs
 - [`LiftTowerPlanner.md`](LiftTowerPlanner.md) -> LiftTowerPlanner: the planner's ground model and phases, the engine facts behind a fitted node, and the tram's 3 km span
 - [`LocaleEN.md`](LocaleEN.md) -> LocaleEN: how the English text source is keyed, gated and worded
+- [`LodgeNumberSystem.md`](LodgeNumberSystem.md) -> LodgeNumberSystem and SkiLodgeNumber: why same-tier lodges carry a persisted number, and how it is given
 - [`LodgeRoadSystem.md`](LodgeRoadSystem.md) -> LodgeRoadSystem: why roadless top-level buildings and the cat track need prefab flag writes, and what each write touches
 - [`LodgeSupplySystem.md`](LodgeSupplySystem.md) -> LodgeSupplySystem: how a road-optional lodge drops and regains city utilities, and why it runs in Modification1
-- [`LodgeNumberSystem.md`](LodgeNumberSystem.md) -> LodgeNumberSystem and SkiLodgeNumber: why same-tier lodges carry a persisted number, and how it is given
 - [`Mod.md`](Mod.md) -> Mod.cs: why each system runs in its update phase and anchor
 - [`MountainJobsSystem.md`](MountainJobsSystem.md) -> MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 - [`OffSeasonRules.md`](OffSeasonRules.md) -> OffSeasonRules: why off-season halves staff and not upkeep
 - [`OffSeasonStaffSystem.md`](OffSeasonStaffSystem.md) -> OffSeasonStaffSystem: how the half-staff write interacts with the game's workplace tick
 - [`parts.tsx.md`](parts.tsx.md) -> parts.tsx: engine facts of the cs2/ui and cs2/l10n bundle that the shared hub building blocks rely on
+- [`PatrolSweepRules.md`](PatrolSweepRules.md) -> PatrolSweepRules: the rules of the ski patrol sweep at closing
 - [`PowerBridgeSystem.md`](PowerBridgeSystem.md) -> PowerBridgeSystem: why station stubs need a valve bootstrap to join the electricity graph
 - [`QuickRunsControls.tsx.md`](QuickRunsControls.tsx.md) -> QuickRunsControls.tsx: the Quick runs chip and the Runs view's rows while the tool is open
 - [`QuickRunsToolSystem.md`](QuickRunsToolSystem.md) -> QuickRunsToolSystem: the Quick runs tool (off switch, scan, batch build, undo with refund, tree filler, overlay, probes)
-- [`ResortPlanner.md`](ResortPlanner.md) -> Resort Planner: the index (runs-first in the tool, the shared types, the test host, locale keys, the hub sections)
 - [`ResortBatch.CatalogGuardTests.md`](ResortBatch.CatalogGuardTests.md) -> CatalogGuardTests: what ties the prefab catalog to the rule files and the hub tip texts
 - [`ResortBatch.DensityTests.md`](ResortBatch.DensityTests.md) -> DensityTests: the settle rule, the prop classes and the mast aim
 - [`ResortBatch.RunOutlineTests.md`](ResortBatch.RunOutlineTests.md) -> RunOutlineTests: the engine's area-border drawing rules the run outline mirrors
+- [`ResortPlanner.md`](ResortPlanner.md) -> Resort Planner: the index (runs-first in the tool, the shared types, the test host, locale keys, the hub sections)
 - [`RunOutlineRules.md`](RunOutlineRules.md) -> RunOutlineRules: how the run outline mirrors the game's area outline (AreaBorderRenderSystem)
 - [`RunPropDensityRules.md`](RunPropDensityRules.md) -> RunPropDensityRules: what a run may carry, the settle rule, and mast aiming
 - [`RunPropPlacerRules.md`](RunPropPlacerRules.md) -> RunPropPlacerRules: where a run's guns, hydrants and masts stand, walked by distance along its border
@@ -62,9 +63,12 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`Settings.LocaleEN.md`](Settings.LocaleEN.md) -> Settings/LocaleEN: which locale keys the options UI and key bindings read
 - [`ShuttleProfile.md`](ShuttleProfile.md) -> ShuttleProfile: the jig-back tram's speed profile, cycle, clock and length quantum
 - [`SkiAvalancheCloudSystem.md`](SkiAvalancheCloudSystem.md) -> SkiAvalancheCloudSystem: a never-saved, short-lived effect at a world position (the avalanche powder cloud), its prefabs and frame order
-- [`SkiHazardSystem.Roads.md`](SkiHazardSystem.Roads.md) -> SkiHazardSystem.Roads: which road, track and path edges get avalanche debris, and why the terrain decides a bridge
+- [`SkiCarrierSystem.BootWalk.md`](SkiCarrierSystem.BootWalk.md) -> SkiCarrierSystem.BootWalk: the visible boot walk on a ski carrier
+- [`SkiCarrierSystem.md`](SkiCarrierSystem.md) -> SkiCarrierSystem: real citizens ski down on an invisible carrier
 - [`SkiCatalog.md`](SkiCatalog.md) -> SkiCatalog: the prefab catalog's contract (save-identity names, pending flags, text-parsed blocks, readers) and the tram frames
+- [`SkiCustodyHeal.md`](SkiCustodyHeal.md) -> SkiCustodyHeal: the custody heal pass
 - [`SkiDarkSignalSystem.md`](SkiDarkSignalSystem.md) -> SkiDarkSignalSystem: the shared dark signal from the sun, and how our Night-gated lights follow it without Harmony
+- [`SkiDayLunchShareSystem.md`](SkiDayLunchShareSystem.md) -> SkiDayLunchShareSystem: the lunch share of the lodges
 - [`SkiDayRules.md`](SkiDayRules.md) -> SkiDayRules: Burst-callable pure rules, overload families and the trip model
 - [`SkiDaySystem.Jobs.md`](SkiDaySystem.Jobs.md) -> SkiDaySystem.Jobs: what each Burst job reads and writes, the measure-only parts, and the deadline pull
 - [`SkiDaySystem.md`](SkiDaySystem.md) -> SkiDaySystem: scheduling anchor, the pass, claim writes into vanilla state, tracking and the cost measurement
@@ -80,6 +84,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiGladeTooltipSystem.md`](SkiGladeTooltipSystem.md) -> SkiGladeTooltipSystem: what the Glade tool's mouse tooltip shows and how it stays allocation-free
 - [`SkiGroomerSystem.md`](SkiGroomerSystem.md) -> SkiGroomerSystem: the groomer prop's entity shape, why it is respawned and not saved, the trip, the ground and the lifecycle
 - [`SkiGuestCounterSystem.md`](SkiGuestCounterSystem.md) -> SkiGuestCounterSystem: how ski-area guests are detected, counted once and booked into the ledger
+- [`SkiHazardSystem.Roads.md`](SkiHazardSystem.Roads.md) -> SkiHazardSystem.Roads: which road, track and path edges get avalanche debris, and why the terrain decides a bridge
 - [`SkiLiftChargeSystem.md`](SkiLiftChargeSystem.md) -> SkiLiftChargeSystem: how the monthly lift running charge is billed, resolved to a ski area and logged
 - [`SkiLiftSpreadRules.md`](SkiLiftSpreadRules.md) -> SkiLiftSpreadRules: how skiers pick a lift (the lift factor, the run-end options, the lodge feed)
 - [`SkiLiftTicketSystem.md`](SkiLiftTicketSystem.md) -> SkiLiftTicketSystem: how lift tickets, passes, lessons and lodge spend are charged and booked
@@ -87,8 +92,10 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiLiftTooltipSystem.md`](SkiLiftTooltipSystem.md) -> SkiLiftTooltipSystem: where the lift station alignment readout and bulldozer warning tooltips go, and why
 - [`SkiLodgeParkingSystem.md`](SkiLodgeParkingSystem.md) -> SkiLodgeParkingSystem: how the lodge parking census counts car spaces and when it re-runs
 - [`SkiLodgeSpotDiag.md`](SkiLodgeSpotDiag.md) -> SkiLodgeSpotDiag: which spawn spots the engine registers for a lodge
+- [`SkiLunchRules.md`](SkiLunchRules.md) -> SkiLunchRules: the pure rules of the skier lunch break
 - [`SkiMoneyRules.md`](SkiMoneyRules.md) -> SkiMoneyRules: the money rules (lift charge, tickets, passes, lessons, guest days)
 - [`SkiNightLightSystem.md`](SkiNightLightSystem.md) -> SkiNightLightSystem: why Night-gated lights on run props need a re-evaluation stamp
+- [`SkiPatrolSweepSystem.md`](SkiPatrolSweepSystem.md) -> SkiPatrolSweepSystem: the patrol sweep at closing, step by step
 - [`SkiPisteMapSystem.md`](SkiPisteMapSystem.md) -> SkiPisteMapSystem: how the piste-map overlay is cached, drawn and kept job-safe
 - [`SkiPlacementInfoviewSystem.md`](SkiPlacementInfoviewSystem.md) -> SkiPlacementInfoviewSystem: why and how the Electricity infoview is closed while drawing lifts
 - [`SkiPrefabCatalogSystem.md`](SkiPrefabCatalogSystem.md) -> SkiPrefabCatalogSystem: how catalog names resolve to prefab entities, per load
@@ -103,6 +110,9 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiResortSettings.md`](SkiResortSettings.md) -> SkiResortSettings: option design, density polling and key-binding plumbing
 - [`SkiResortStatsSystem.md`](SkiResortStatsSystem.md) -> SkiResortStatsSystem: ski-area membership, hub rebuild rules and the per-area numbers
 - [`SkiResortTourism.md`](SkiResortTourism.md) -> SkiResortTourism: the game's city tourism formula and the per-resort figures derived from it
+- [`SkiRiderSystem.DeckSeats.md`](SkiRiderSystem.DeckSeats.md) -> SkiRiderSystem.DeckSeats: visible lunch on the own seats of the lodge
+- [`SkiRiderSystem.Lunch.md`](SkiRiderSystem.Lunch.md) -> SkiRiderSystem.Lunch: the skier lunch break on top of the custody core
+- [`SkiRiderSystem.md`](SkiRiderSystem.md) -> SkiRiderSystem: the custody core
 - [`SkiRunAreaTypeSystem.md`](SkiRunAreaTypeSystem.md) -> SkiRunAreaTypeSystem: why the cat track prefab is switched to AreaType Space
 - [`SkiRunBinding.md`](SkiRunBinding.md) -> SkiRunBinding: the persisted run-to-sign link and its save-format contract
 - [`SkiRunBindingRules.md`](SkiRunBindingRules.md) -> SkiRunBindingRules: the run bind decision table and the facts it reads
@@ -131,8 +141,8 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiStationAlignSystem.md`](SkiStationAlignSystem.md) -> SkiStationAlignSystem: how the station alignment aid picks subject and partner, draws guides and logs placements
 - [`SlopeBatch.Program.md`](SlopeBatch.Program.md) -> SlopeBatch: terrain stand-in, oracle design and run-length checks for the slope classifier tests
 - [`SnowGunPlumeRules.md`](SnowGunPlumeRules.md) -> SnowGunPlumeRules: when a run's snow guns count as running, how the pack is measured, and the plume lease
-- [`SnowShedTooltipSystem.md`](SnowShedTooltipSystem.md) -> SnowShedTooltipSystem: the height line while a snow shed is drawn (a road, track or path out of the shed's height band)
 - [`SnowLineSystem.md`](SnowLineSystem.md) -> SnowLineSystem: the shared climate oracle (ambient temperature, snow line, day mean) and why it samples the climate curve
+- [`SnowShedTooltipSystem.md`](SnowShedTooltipSystem.md) -> SnowShedTooltipSystem: the height line while a snow shed is drawn (a road, track or path out of the shed's height band)
 - [`StationAlign.md`](StationAlign.md) -> StationAlign: station stub-tip geometry, the sign convention, readout classes and place, and move episodes
 - [`StationPlaceToolSystem.md`](StationPlaceToolSystem.md) -> StationPlaceToolSystem: the station placer, the plan sheet, the lift build queue and the plan marks outside the planner
 - [`TowerLeanSystem.md`](TowerLeanSystem.md) -> TowerLeanSystem: where a line tower's mast lean and its padded-face-uphill turn are written (after AlignSystem, before LaneSystem) and what follows them
