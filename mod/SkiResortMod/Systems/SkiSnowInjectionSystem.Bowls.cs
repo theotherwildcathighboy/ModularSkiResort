@@ -1,4 +1,4 @@
-// Bowl snow (1.1), the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural
+// Bowl snow, the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural
 // (no guns, no grooming: TrailRules.FeaturesOf), so its snow is the vanilla snow the game lays and melts: the newest snapshot of the snow
 // map (TrySampleDepthM, a 3 x 3 texel mean) at one sample per 14 m texel over the mask (TrailSystem.SnowSamplesOf), each weighted by its
 // coverage; the share at or above the skiable bar (RunSnowRules.SkiableBarNorm) is the bowl's share, with the usual open / close

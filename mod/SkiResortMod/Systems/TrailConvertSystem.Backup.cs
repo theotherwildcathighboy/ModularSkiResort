@@ -8,7 +8,7 @@
 // "SaveLoadGame" queue holds nothing (AutoSaveSystem.cs:35's read): a save that waits behind another save or a load never times out.
 // Whether that count includes the task that runs now is unverified (Colossal.Core is not in the decompile); the timeout stands either way.
 // The name: the city name with every character a file name cannot hold replaced (TrailConvertRules.BackupNameOf).
-// A failure leaves the old runs untouched and the card names it.
+// A failure leaves the old runs untouched and the card names it. Not checked in game: the backup step.
 
 using System;
 using System.Threading.Tasks;

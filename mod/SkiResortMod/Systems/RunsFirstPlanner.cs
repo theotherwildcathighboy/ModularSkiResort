@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         private float MixGreenMin => O.MixGreenMin;   // green keeps at least this weight (the learning areas)
         private float[] MixW;   // per band, for the region being planned (null: the fixed weights)
 
-        /// <summary>The region's ground mix as scorecard v5 rates it: 100 m cells inside the ring, each the 85th percentile of the raw
+        /// <summary>The region's ground mix as the scorecard rates it: 100 m cells inside the ring, each the 85th percentile of the raw
         /// grade on a 20 m grid inside it, skiable from the green line to a 1.0 pitch (hostile ground counts as double black).</summary>
         private static float[] GroundMix(Grid g, float2[] ring)
         {

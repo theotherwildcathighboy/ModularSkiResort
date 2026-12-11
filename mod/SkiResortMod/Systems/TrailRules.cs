@@ -1,4 +1,4 @@
-// Pure rules of the spine trails (1.1).
+// Pure rules of the spine trails.
 // A trail is a prefab-less entity: SkiTrail + a SkiTrailPoint buffer + the reused SkiRunBinding, SkiRunName and
 // SkiRulesStamp. Every number a system or the tool needs about a trail comes from here, so tests/TrailBatch can pin it:
 //   * the save contract of the shape: THE SPINE IS THE POLYLINE THROUGH THE SAVED POINTS (cm, order = skiing direction), one width per
@@ -50,7 +50,7 @@ namespace SkiResortMod.Systems
 
     public static class TrailRules
     {
-        // ---- SkiTrail.m_Kind (saved: never renumber). 0 = unknown. Reserved (LAYOUT-REVIEW 3.3): 5 glade, 6 park, 7 moguls, 8 race,
+        // ---- SkiTrail.m_Kind (saved: never renumber). 0 = unknown. Reserved: 5 glade, 6 park, 7 moguls, 8 race,
         //      9 tubing. Snowmaking and night lights are flags, not kinds.
         public const byte TrailUnknown = 0, TrailGroomed = 1, TrailNatural = 2, TrailCatTrack = 3, TrailBowl = 4;
 
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         public const int GroomingPlanMask = 3 << 4;  // grooming plan (0 = nightly)
         public const int FlagTwoWay = 1 << 6;        // cat tracks
         public const int FlagOpen = 1 << 7;          // the saved open state, so a load does not flicker (as SkiTrackPack)
-        public const int FlagBandPinned = 1 << 8;    // m_Rating holds the converted run's band until a
+        public const int FlagBandPinned = 1 << 8;    // m_Rating holds the converted run's band (set by the conversion) until a
                                                      // geometry edit clears the bit (TrailEditRules.ClearPin / PinnedBand)
         public const int FlagPark = 1 << 9;          // A terrain park (groomed only); its features are the SkiTrailFeature buffer
         public const int FeatureMask = FlagSnowmaking | FlagLights;
@@ -139,7 +139,7 @@ namespace SkiResortMod.Systems
         /// <summary>The RequestFeatures bits of the Closed check (the mask is FlagClosed alone, so no other bit moves: spare rule P3).</summary>
         public static int ClosedBits(bool closed) => closed ? FlagClosed : 0;
 
-        /// <summary>A features request's mask without the bits no toggle may write: the band pin (the geometry edits own it) and the
+        /// <summary>A features request's mask without the bits no toggle may write: the band pin (the conversion and the geometry edits own it) and the
         /// park flag (the park actions own it). TrailSystem.SetFeatures applies it before it writes.</summary>
         public static int FeatureRequestMask(int mask) => mask & ~(FlagBandPinned | FlagPark);
 

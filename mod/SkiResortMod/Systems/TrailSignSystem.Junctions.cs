@@ -1,4 +1,4 @@
-// Junction sign gantries and lift-base status boards (1.1). The plan is the pure JunctionSignRules.Plan on
+// Junction sign gantries and lift-base status boards. The plan is the pure JunctionSignRules.Plan on
 // the sign decision points; this partial stands it with the trail signs' never-saved idiom and keeps it current.
 //   * Never saved, like every trail sign: the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (Spawn). A
 //     load stands everything again from the trails and the lift census (OnGamePreload forgets the lists; ClearSystem destroys the props).
@@ -275,7 +275,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The census rows as the sign rules read them (index-aligned with the job's LiftBases / LiftTops) and the line chords, into
-        /// The plan job.</summary>
+        /// the plan job.</summary>
         private void CollectLifts(PlanJob job)
         {
             bool names = job.Input.Names;

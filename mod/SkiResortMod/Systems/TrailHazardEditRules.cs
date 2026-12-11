@@ -8,7 +8,7 @@
 //                 the closure and never moves debris onto ground the slide did not reach).
 //   Undo          the edited entity gets its snapshot's debris back exactly (set or cleared), unless a slide hit the trail after the
 //                 snapshot (that newer debris stays). Every other hazard field stays live: a closure or a slide decision made after the
-//                 edit is never undone. A slide after the snapshot on the kept trail or on a piece : the restored trail
+//                 edit is never undone. A slide after the snapshot on the kept trail or on a piece: the restored trail
 //                 gets the snapshot's debris united with every part's debris moved into its spine (UndoneWhole); a join's re-created lower
 //                 trail gets the joined trail's debris that falls on it (UndonePiece). A slide is never undone, on any piece.
 

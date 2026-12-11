@@ -509,7 +509,7 @@ namespace SkiResortMod.Systems
             return (Math.Abs(area) * 0.5 + perim * grow + Math.PI * grow * grow) / 1.0e6;
         }
 
-        // ---------------------------------------------------------------- the relation gate (spec section 10)
+        // ---------------------------------------------------------------- the relation gate
 
         /// <summary>Every planner relation between two kept areas, tested with the game's link rule on the realized outlines. A relation
         /// is an area end with a junction partner (a cut by a partner), or an area end that holds its source's end and a planner contact
@@ -927,7 +927,7 @@ namespace SkiResortMod.Systems
             return $"[link] {nu} to {nv}, outlines {gap:F0} m apart, {kind}; {nu} ends at {endY:F0} m, {nv} spans {lo:F0} to {hi:F0} m";
         }
 
-        // ---------------------------------------------------------------- EasiestDescent (copied from SkiRunAutoPlanner.Flow, spec section 9)
+        // ---------------------------------------------------------------- EasiestDescent (copied from SkiRunAutoPlanner.Flow)
 
         /// <summary>The easiest descent on a plan graph: Dijkstra over (hardest band so far, meters) from src along every edge but lifts
         /// (Kind 1), ties by node index, until the first target node is settled. The search skips link edges from src onto a node below

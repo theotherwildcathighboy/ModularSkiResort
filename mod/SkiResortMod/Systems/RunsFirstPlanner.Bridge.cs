@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
                         tops.Add((t, x));
                 }
                 // a pair with a station on another lift's station (bottom on bottom, top on top) comes after every other pair. The goal is that
-                // each lift has its own terminal (scorecard v4), though the spread may still give such a pair a shared station where no other pair fits
+                // each lift has its own terminal (the scorecard), though the spread may still give such a pair a shared station where no other pair fits
                 var pairs = new List<(float Cost, int B, int Ti)>();
                 for (int ti = 0; ti < tops.Count; ti++)
                 {

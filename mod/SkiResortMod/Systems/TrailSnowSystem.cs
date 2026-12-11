@@ -1,9 +1,9 @@
 // The per-segment snow of the spine trails, live. The model is TrailSnowRules (pure, tests/TrailBatch TB-S*); this
-// system feeds it and owns the saved SkiTrailSnow buffer ( one element per 10 m segment).
+// system feeds it and owns the saved SkiTrailSnow buffer (one element per 10 m segment).
 //   * Every StepFrames sim frames (GameSimulation, after the injection, so the snapshot it reads is the one the injection just used): the air
 //     (SnowLineSystem's coefficients), the gun season (the injection's pass value), the dark window (SkiDarkSignalSystem: grooming at
 //     night, traffic and sun by day), the natural snow per segment from the injection's newest snapshot (TrySampleDepthM, NaN without one;
-//     A read older than MaxSnapshotAgeFrames is Estimated and melts at the air, TrailSnowRules.NaturalFresh)
+//     a read older than MaxSnapshotAgeFrames is Estimated and melts at the air, TrailSnowRules.NaturalFresh)
 //     and the CCC traffic estimate (the per-segment skiers replace it through SetTraffic). dt = the sim frames since the last pass.
 //   * Write-through: after each pass every trail's buffer holds the live fields (Write keeps the spare bits) and SkiTrail.m_Flags bit 7
 //     (TrailRules.FlagOpen) the open state, so a save at any frame holds them and a load does not flicker. Gun state and the band merge

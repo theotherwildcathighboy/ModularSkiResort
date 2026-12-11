@@ -208,7 +208,7 @@ namespace SkiResortMod.Systems
             (m_DerivedOn & DerivedKinds.Sash) == 0 ? null : m_RowClosedCache ?? (m_RowClosedCache = RowTrailClosed);
 
         /// <summary>A closed trail's blade text: "{NAME} (Closed)" from SkiResort.Sign.CLOSED_SUFFIX (the active language, cached per load).
-        /// With the A2 sashes loaded (DerivedKinds.Sash) the sash says closed and the text stays the plain label (T355b2, A2 call 1); the
+        /// With the A2 sashes loaded (DerivedKinds.Sash) the sash says closed and the text stays the plain label; the
         /// suffix is the fallback while the sash prefabs are missing.</summary>
         internal string ClosedText(string label)
         {
@@ -219,7 +219,7 @@ namespace SkiResortMod.Systems
             return m_ClosedFormat.Replace("{NAME}", label ?? "");
         }
 
-        /// <summary>T355b2 (A2 H1): the trailhead name strip stands only with Write Everywhere names and a named trail; without them the header
+        /// <summary>The trailhead name strip stands only with Write Everywhere names and a named trail; without them the header
         /// stands alone (plate and number, a finished sign).</summary>
         private bool NameStripFor(SignSpot spot) =>
             spot.Kind == SignKind.Trailhead && spot.Trail >= 0 && spot.Trail < m_PlanNamed.Count && m_PlanNamed[spot.Trail];

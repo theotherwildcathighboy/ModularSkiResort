@@ -141,6 +141,6 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TrailConvertSystem.md`](TrailConvertSystem.md) -> TrailConvertSystem: old-run conversion: phases, guard, load pass and apply rules
 - [`TrailRibbonRules.md`](TrailRibbonRules.md) -> TrailRibbonRules: the trail ribbon layout, outline field, slide and debris looks, drape and tangents
 - [`TrailRibbonSystem.md`](TrailRibbonSystem.md) -> TrailRibbonSystem: the trail ribbon mesh, its Burst jobs and normal-space fact, the build stages, rebuild triggers and material staging
-- [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
+- [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem.Plan: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 - [`TramShuttleSystem.md`](TramShuttleSystem.md) -> TramShuttleSystem: how the aerial tram's two cabins are driven, gated, identified and placed against vanilla's sub-object system

@@ -161,14 +161,14 @@ namespace SkiResortMod.Systems
             return (direct, keeps, routed);
         }
 
-        /// <summary>What a cut must not lose, as scorecard v3 reads the plan: each lift's way home, the elements a skier reaches and
+        /// <summary>What a cut must not lose, as the scorecard reads the plan: each lift's way home, the elements a skier reaches and
         /// gets back from, the lifts with a served run from their top, the lifts that link up, and each base's green skiing to lap.</summary>
         private sealed class SkiRead
         {
             public bool[] Home, Live, Green;
             public Dictionary<object, (bool Reached, bool Returns)> Els;   // by plan run and connector (a piece changed or taken out is not compared)
             public int Net;
-            public float EasyHi;   // scorecard v4: the highest top an intermediate skis home from
+            public float EasyHi;   // the scorecard: the highest top an intermediate skis home from
 
             public static SkiRead Of(Grid g, PlanDraft plan, List<Lift> lifts)
             {
@@ -210,7 +210,7 @@ namespace SkiResortMod.Systems
             plan.Connectors[ci] = track;
         }
 
-        /// <summary>The terms of scorecard v3 a cut moves, read off the plan the way the scorecard reads it (every run taken as
+        /// <summary>The terms of the scorecard a cut moves, read off the plan the way the scorecard reads it (every run taken as
         /// served): crowding, connector economy, stubs, and coverage below its target. Gain is the score change of cutting a run
         /// element as a green cat track of the given length.</summary>
         private sealed class CutModel
@@ -643,7 +643,7 @@ namespace SkiResortMod.Systems
             return merged;
         }
 
-        /// <summary>The runs a lift line's middle may not lie along, as scorecard v3 reads them (runs, and graded tracks steeper than
+        /// <summary>The runs a lift line's middle may not lie along, as the scorecard reads them (runs, and graded tracks steeper than
         /// the blue line). It returns each with the connector that the graded track is (-1 for a plan run). It also returns whether the
         /// element is a green run (a learning chair's own green run does not count under its line).</summary>
         private static List<(List<float2> D, int Conn, PlanRun Run, bool Green)> ChordEls(Grid g, PlanDraft plan)
@@ -664,7 +664,7 @@ namespace SkiResortMod.Systems
             return els;
         }
 
-        /// <summary>The share of a lift chord's middle 70 % (every 10 m) within 20 m of a run as scorecard v3 reads it, and the
+        /// <summary>The share of a lift chord's middle 70 % (every 10 m) within 20 m of a run as the scorecard reads it, and the
         /// samples each element is near.</summary>
         [MethodImpl(Hot)]
         private static float ChordShareV3(Lift lf, List<(List<float2> D, int Conn, PlanRun Run, bool Green)> els, out int[] hits)

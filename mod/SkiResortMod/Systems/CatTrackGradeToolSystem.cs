@@ -587,9 +587,9 @@ namespace SkiResortMod.Systems
         }
 
         // ---------------------------------------------------------------- the solve, split
-        // Every edit runs the QUICK solve on the main thread (path, ground, rect, obstacles, profile: ~2 ms at 30 points). It shows the
+        // Every edit runs the QUICK solve on the main thread (path, ground, rect, obstacles, profile: cheap). It shows the
         // plan line and the overlay at once. "Checking the ground." stands in for the rest. The FULL solve (raster over the whole rect,
-        // crossed-run band rating, guards, outline: 10 to 190 ms, growing with the rect) starts DebounceMs after the last edit, on a
+        // crossed-run band rating, guards, outline: slow, growing with the rect) starts DebounceMs after the last edit, on a
         // worker. It works from a private copy of the heights and water (HeightSnapshot, the Resort Planner's idiom) and the obstacles. The
         // main thread only copies the rect first and applies the result after. A newer edit cancels the job and drops its result. Enter
         // never uses a stale plan. Enter waits for the job of the current revision or runs the same function inline (GradeSolver.Run). So

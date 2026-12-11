@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             ("detachable", 600f, 2200f, 95f, 512f, 0.9f),
             ("gondola", 800f, 2700f, 96f, 781f, 1.2f),
             ("tram", 800f, 3000f, 220f, 888f, 2.5f),
-            ("beginner", 150f, 1500f, 30f, 150f, 0.8f),   // scorecard v5: a learning chair, given by a pass, never by the ladder (TypeFor)
+            ("beginner", 150f, 1500f, 30f, 150f, 0.8f),   // the scorecard: a learning chair, given by a pass, never by the ladder (TypeFor)
         };
 
         [MethodImpl(Hot)]
@@ -474,7 +474,7 @@ namespace SkiResortMod.Systems
             if (O.CoverLifts)
                 AddCoverLifts(g, rec, lifts, cTops, cReachB, cReachBits, bottoms, latIdx, latCount, runs, km2, slope);
             Tick("cover lifts");
-            // each lift its own terminal (scorecard v4 layout): a station on another lift's spot moves to a pad of its own
+            // each lift its own terminal (the scorecard layout): a station on another lift's spot moves to a pad of its own
             if (O.Spread)
                 SpreadTerminals(g, lifts, null, runs);
             Tick("spread");
@@ -569,7 +569,7 @@ namespace SkiResortMod.Systems
 
         private static bool Aerial(string type) => type == "gondola" || type == "tram";
 
-        // scorecard v4's parallel lines are twins too (RF_PARALLELOK=1: allowed), past the lines a new one may run beside
+        // the scorecard's parallel lines are twins too (RF_PARALLELOK=1: allowed), past the lines a new one may run beside
         private bool NoParallel => O.NoParallel;
         private int TransferBeside => O.TransferBeside;
 
@@ -583,20 +583,20 @@ namespace SkiResortMod.Systems
             // this check returns true for:
             // - a twin (both ends within TwinM)
             // - a parallel (the middle 60 % within parallelM of the placed chord)
-            // - a crossing in plan away from a shared station (a gondola or tram may cross a chair)
+            // - a crossing in plan away from a shared station (a gondola or tram may cross a chair; not checked in game)
             float2 a0 = g.World(b), a1 = g.World(t);
             foreach (Lift lf in lifts)
             {
                 float2 b0 = lf.Bottom.xz, b1 = lf.Top.xz;
                 if (math.distance(a1, b1) < TwinM && math.distance(a0, b0) < TwinM)
                     return true;
-                // scorecard v5.1: the code rejects one lift riding up on another's line (tops together, bottoms apart)
+                // the scorecard: the code rejects one lift riding up on another's line (tops together, bottoms apart)
                 if (NoStacked && StackedLines(a0, a1, b0, b1))
                     return true;
                 bool parallel = true;
                 for (float s = 0.2f; s <= 0.8f && parallel; s += 0.1f)
                     parallel = SegDist(math.lerp(a0, a1, s), b0, b1) < parallelM;
-                // scorecard v4: side by side up one valley (a designer runs one long lift and branches from its top)
+                // the scorecard: side by side up one valley (a designer runs one long lift and branches from its top)
                 if (parallel || (NoParallel && ParallelLines(a0, a1, b0, b1) && ++v4 > beside))
                     return true;
                 float shared = math.min(math.min(math.distance(a0, b0), math.distance(a0, b1)), math.min(math.distance(a1, b0), math.distance(a1, b1)));
@@ -776,7 +776,7 @@ namespace SkiResortMod.Systems
             foreach (var ty in Types)
                 if (ty.Name != "beginner" && len >= ty.L0 && len <= ty.L1 && rise >= ty.R0 && rise <= ty.R1 && rise / run <= ty.Cap)
                     return ty.Name == "fixed-grip" && len > 1000f && len >= 600f ? "detachable" : ty.Name;
-            // past the ladder's lengths and rises: no lift length limit (scorecard v3), so the aerial lift that fits the grade
+            // past the ladder's lengths and rises: no lift length limit (the scorecard), so the aerial lift that fits the grade
             if (len >= 800f && rise >= 220f)
                 return rise / run <= 1.2f ? "gondola" : rise / run <= 2.5f ? "tram" : null;
             if (len >= 800f && rise >= 96f && rise / run <= 1.2f)

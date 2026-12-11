@@ -1,4 +1,4 @@
-// The trail ribbon (1.1): one runtime mesh per trail with its snow, corduroy and ice, drawn by a GameObject + MeshRenderer. Nothing here is an
+// The trail ribbon: one runtime mesh per trail with its snow, corduroy and ice, drawn by a GameObject + MeshRenderer. Nothing here is an
 // entity, so nothing can reach a save; a load rebuilds every ribbon. Layout and textures are TrailRibbonRules (pure, tests/TrailBatch TB-R*);
 // slides (AvalancheLookRules.cs) add a scoured bed, a crown step and a debris pile in TrailRibbonSystem.Slide.cs.
 // The terrain under the plan is read by Burst jobs as registered CPU height readers (TerrainSystem.AddCPUHeightReader). At most ONE main-thread

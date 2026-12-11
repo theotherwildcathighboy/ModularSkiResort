@@ -213,7 +213,7 @@ namespace SkiResortMod.Systems
         // The lift build queue takes the tool (the station placer), which closes this tool. A run of the queue started from here keeps
         // the region's corners for that close, and the next open (the queue's return, or the player's) gets them back: the player goes on with
         // Trees or Build lifts on the same region. The Undo of the run build still ends with the close (per tool session).
-        // The Undo trees batch stays with the kept region the reopen drops the trees the lift corridor felled.
+        // The Undo trees batch stays with the kept region: the reopen drops the trees the lift corridor felled.
         private bool m_KeepRegionOnClose;
         private float2[] m_KeptCorners;
 
@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
                 DrainHub(false);   // Stop acts. Any other hub action is refused as busy
                 m_EnterRequested = false;
                 if (m_Phase == ToolPhase.Emitted && m_TrailBuild)
-                    UpdateTrailsEmitted();   // (Trails.cs)
+                    UpdateTrailsEmitted();   // (QuickRunsToolSystem.Trails.cs)
                 else if (m_Phase == ToolPhase.Emitted)
                     UpdateEmitted();
                 else if (m_Phase == ToolPhase.Retry && m_TrailBuild)

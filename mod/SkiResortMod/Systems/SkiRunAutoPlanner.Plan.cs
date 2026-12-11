@@ -117,7 +117,7 @@ namespace SkiResortMod.Systems
         public int DeadEnds;              // run bottoms with no downhill path to a way out (Flow.cs: lift bottoms, their pads, base pads with access)
         public float RunKm, HullKm2, RunKmPerKm2;
         public readonly float[] MountainMix = new float[5];   // the terrain's honest mix (run-km share by rated band), Flat..DoubleBlack
-        public SiteVerdict Site;          //
+        public SiteVerdict Site;          // the site verdict of the region
         public float TreeLineY = float.NaN;   // the value used (NaN = none known)
         public ulong Fingerprint;         // over pads, pods, lifts, verdicts (AutoPlanResult.Fingerprint folds it in when non-zero)
 

@@ -1,4 +1,4 @@
-// The per-segment snow model of a spine trail (1.1). Pure: no ECS, no Unity engine types beyond
+// The per-segment snow model of a spine trail. Pure: no ECS, no Unity engine types beyond
 // Unity.Mathematics, so tests/TrailBatch runs it headless (TB-S*) and TrailSnowSystem only feeds it the air, the natural snow and the clock.
 //
 // A trail is cut into segments of SkiTrail.m_StepCm (10 m) of arc, in skiing direction. Each segment keeps:
@@ -105,11 +105,11 @@ namespace SkiResortMod.Systems
         public const float WearPerHourAtLoad1 = 1000f / 6f;   // permille: a trail at its capacity is chopped up in 6 open hours
         public const float WearSteepGain = 1.5f;         // wear x (1 + gain x grade): skidding on the steeps
         public const float GroomMinDepthM = 0.15f;       // a groomer needs this much snow
-        public const float EstimatedTrafficLoad = 0.6f;
+        public const float EstimatedTrafficLoad = 0.6f;   // the CCC estimate when no per-segment load is given (0.6 of capacity, an average day)
         /// <summary>The share of a piste trail's making area the snowmaking step bills (the balance lever). 1.0.x billed
         /// only the texels its guns raised, never a fringe texel, so on narrow runs the plan area bills more for the same snow.
         /// A faster build does not help: the bill is area x the time a segment sits under the stop depth while the guns run, not the meters built.</summary>
-        public const float SnowmakingBilledShare = 0.75f;  // the CCC estimate when no per-segment load is given (0.6 of capacity, an average day)
+        public const float SnowmakingBilledShare = 0.75f;
 
         /// <summary>The direction a sun-facing slope falls toward, in plan (x, z). UNVERIFIED: CS2's map north is taken as +z, so the sun
         /// at noon stands in -z (northern hemisphere). The bridge's sun direction check confirms or flips it.</summary>

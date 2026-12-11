@@ -1,4 +1,4 @@
-# SkiRunReemitSystem: the Groomed toggle by re-emit (the Groomed toggle)
+# SkiRunReemitSystem: the Groomed toggle by re-emit
 
 Decompile baseline `Game.dll` 1.6.2f1.
 

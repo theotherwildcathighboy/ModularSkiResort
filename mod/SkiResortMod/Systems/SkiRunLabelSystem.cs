@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
         private int m_LabelQueue;            // the labels' render queue (RunLabelRules.QueueAbove: over the piste map outlines), 0 = the source's own
         private int m_BuiltRevision = int.MinValue;
         private long m_BuiltRebuilds = -1;
-        private GradeScheme m_BuiltScheme;   // the label color follows the run grading : a change rebuilds
+        private GradeScheme m_BuiltScheme;   // the label color follows the run grading: a change rebuilds
         private int m_Step = -1;
 
         // tool prefab reference → "is one of our run prefabs" cache (re-resolved only when the reference changes).

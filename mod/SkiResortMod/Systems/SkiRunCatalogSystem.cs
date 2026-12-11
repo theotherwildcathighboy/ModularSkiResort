@@ -429,10 +429,6 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>True when the run has a current rating (state 1-4). Band = SlopeBand 0..4 when state 1, else -2. topM / bottomM =
-        /// SlopeResult.MaxHeight / MinHeight when state 1, else NaN. False when the run is unknown or pending. Works whether or not the
-        /// hub was ever opened. "Current" = the rating's outline key matched the row's key at the last rebuild (ApplyRating). The next rebuild
-        /// sees an outline edited since that rebuild (hub open: that frame, closed: within ClosedMinRebuildIntervalS).</summary>
         // ---- IRunSource: the union every run consumer reads. Rows = the run areas (shadowed ones left out) + the trails, in
         //      display order. Version = RatingRevision (any fact a consumer reads moved, a run arrived or left, a load). Main thread.
 
@@ -479,6 +475,10 @@ namespace SkiResortMod.Systems
             };
         }
 
+        /// <summary>True when the run has a current rating (state 1-4). Band = SlopeBand 0..4 when state 1, else -2. topM / bottomM =
+        /// SlopeResult.MaxHeight / MinHeight when state 1, else NaN. False when the run is unknown or pending. Works whether or not the
+        /// hub was ever opened. "Current" = the rating's outline key matched the row's key at the last rebuild (ApplyRating). The next rebuild
+        /// sees an outline edited since that rebuild (hub open: that frame, closed: within ClosedMinRebuildIntervalS).</summary>
         public bool TryGetRating(Entity run, out byte state, out sbyte band, out float topM, out float bottomM)
         {
             if (TryGetRow(run, out RunRow row) && row.RateState != RatePending)

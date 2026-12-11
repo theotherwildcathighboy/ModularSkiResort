@@ -83,9 +83,9 @@ Nothing logs per frame, per rebuild or per label.
 
 ## Fit across the trail, over the outlines
 
-Names on narrow trails in wide views smear into the trail outlines. The zoom scale
+Without a fit, names on narrow trails in wide views would smear into the trail outlines. The zoom scale
 (`AreaUtils.CalculateLabelScale`, Game.Areas/AreaUtils.cs:127-132 at 1.7.0f1) grows with distance, so in a wide view a name grows wider
-than a narrow trail. Three changes:
+than a narrow trail. Three rules prevent it:
 
 * A rebuild measures the clear width across the trail at the label (`RunLabelRules.AcrossAt`, a chord square to the text). It
   moves the label to the middle of that chord. A label with no direction keeps its spot: twice the distance to the nearer side, least of 8 chords.

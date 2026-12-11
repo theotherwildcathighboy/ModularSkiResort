@@ -572,7 +572,7 @@ namespace SkiResortMod.Systems
                 opened += fresh;
                 km += RunLength(pts) / 1000f;
             }
-            // diagonal blue runs (scorecard v3): a graded track that holds a blue grade across a face opens the wedge two converging
+            // diagonal blue runs (the scorecard): a graded track that holds a blue grade across a face opens the wedge two converging
             // fall lines leave. From a point a skier is on, it traverses down at a steady grade until it meets a run or a lift bottom
             int diagonals = 0, traces = 0, traced = 0;
             float diagKm = 0f;

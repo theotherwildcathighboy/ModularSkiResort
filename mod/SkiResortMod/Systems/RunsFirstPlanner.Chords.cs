@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
             return cleared;
         }
 
-        /// <summary>RF_CHORDDBG: per lift, the share of its chord middle on runs as scorecard v3 reads them, by element.</summary>
+        /// <summary>RF_CHORDDBG: per lift, the share of its chord middle on runs as the scorecard reads them, by element.</summary>
         private void ChordDebug(Grid g, PlanDraft plan, List<Lift> lifts)
         {
             var els = new List<(string Name, List<float2> P, bool Own)>();
@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
         private float NudgeMaxM => O.NudgeMaxM;
 
         /// <summary>A lift line may move instead of the runs when its middle still lies along runs, when it crosses another lift of its
-        /// kind, or when it runs beside another as scorecard v4 reads a parallel. The move shifts the whole line across itself, or swings
+        /// kind, or when it runs beside another as the scorecard reads a parallel. The move shifts the whole line across itself, or swings
         /// it about one station, up to NudgeMaxM, smallest move first. The code keeps a move where all of these hold:
         /// - the stations stay on pads inside the region
         /// - the rope clears the ground

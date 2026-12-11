@@ -2,7 +2,9 @@
 // headless (TB-R*). TrailRibbonSystem samples the terrain under the plan (a Burst job) and turns it into a mesh with one submesh per surface.
 // Geometry: rows every RowStepM along the spine, columns across the full width; each vertex is lifted straight up over the terrain. Each cell
 // has one opaque surface (Groomed, Packed, Icy, Debris). The drawn outline is a smooth field clipped per cell, never a cell staircase.
-// A slide's bed and debris are laid as extra looks (AvalancheLookRules; SkiTrailHazard's span passed to Lay as <debris>).
+// A slide's scoured bed is the fourth surface (the Debris slot; AvalancheLookRules, SkiTrailHazard's span passed to Lay as <debris>).
+// The crown and the debris pile are separate relief objects.
+// DebrisJitter, DebrisLiftMinM / DebrisLiftMaxM and DebrisGapDistance are from an earlier debris look and have no caller.
 // Engine notes: EngineNotes/TrailRibbonRules.md
 
 using System;
@@ -92,7 +94,7 @@ namespace SkiResortMod.Systems
         public const float DebrisGapWobble = 0.15f;
         public const float DebrisGapMarginM = 2.5f;    // a gap lies wholly this far inside the span and the drawn wall
         public const float DebrisEdgeWobbleM = 8f;     // the span ends' noise wavelength across the trail
-        public const float DebrisJitter = 0.15f;       // a debris vertex moves at most this share of a cell each way (a third could fold a triangle)
+        public const float DebrisJitter = 0.15f;       // a vertex moves at most this share of a cell each way (a third could fold a triangle; no fold needs under 1/6)
         public const float DebrisSpillM = 0.5f;        // on bare ground the drawn debris stops this far inside its line (no sliver)
         public const int DebrisBlocksLarge = 5, DebrisBlocksSmall = 13;   // block cells per tile (2.2 m and 0.86 m across)
         public const float DebrisSideMinM = 1.5f, DebrisSideMaxInsetM = 4.5f;  // the debris sides stay this far inside the walls (DebrisSide)
@@ -127,7 +129,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Lay with the keep-clear points tested per row only when they can reach it (<paramref name="prefilter"/>, the build) or
         /// against every vertex and cell (false: the reference the host compares with, TB-R9). Both give the same plan: a point farther from
-        /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row..</summary>
+        /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row.</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide)
         {
             var p = new RibbonPlan();

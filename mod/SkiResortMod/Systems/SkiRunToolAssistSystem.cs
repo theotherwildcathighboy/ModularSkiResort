@@ -1,4 +1,5 @@
 // SkiRunToolAssistSystem: two small helpers for the run drawing tool. They work without the slope overlay's rating.
+// Engine notes: EngineNotes/SkiRunToolAssistSystem.md
 //
 // Esc restarts the outline. Vanilla Esc never reaches the area tool in its Create state: AreaToolSystem.UpdateCancelAction keeps
 // cancelAction disabled there. Esc goes to the UI instead. The asset menu closes (onClose = toolbar.clearAssetSelection), and
@@ -6,7 +7,7 @@
 // tool and loses the outline. There is no Harmony in this mod, so the system cannot take the key first. It undoes the switch instead: when
 // the tool changed from our run tool (a new outline with at least one placed point) to the default tool within EscWindowFrames of an Esc
 // press, it activates the same run prefab again. AreaToolSystem.OnStartRunning clears its control points, so the outline starts over with
-// the tool still in hand. A second Esc (no placed point) leaves the tool as vanilla does.
+// the tool still in hand. A second Esc (no placed point) leaves the tool as vanilla does. Not checked in game: the hub and the asset menu may also react to the key.
 //
 // Money icon. Vanilla ValidationSystem shows NotEnoughMoney only on a Temp with Temp.m_Cost > 0. A run Temp carries no cost (the fee
 // is charged at the bind). This system adds the same vanilla icon on the new run's Temp when the fee is above the city balance. It does not

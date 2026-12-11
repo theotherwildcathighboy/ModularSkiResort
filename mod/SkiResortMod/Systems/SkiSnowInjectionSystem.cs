@@ -722,8 +722,8 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_PrefabSystem;
         private SkiRunOwnershipSystem m_Ownership; // the bound test (IsRunBound)
         private SkiRunPropSystem m_RunProps;       // a cat track's gun switch (CatTrackGunsOn): Off opens on natural snow only (GetRunSnow)
-        private TrailSystem m_Trails;              // the shadowed-area test (T2c): a converted area is never injected or billed
-        private TrailSnowSystem m_TrailSnow;       // T3: a trail's snow, open state and bill (GetRunSnow, PisteUpkeep, the cat-track reads)
+        private TrailSystem m_Trails;              // the shadowed-area test: a converted area is never injected or billed
+        private TrailSnowSystem m_TrailSnow;       // A trail's snow, open state and bill (GetRunSnow, PisteUpkeep, the cat-track reads)
 
         private EntityQuery m_RunScanQuery;        // live run polygons (prefab-filtered)
         private EntityQuery m_PrefabScanQuery;     // name-resolution fallback
@@ -959,8 +959,6 @@ namespace SkiResortMod.Systems
         /// <summary>++ whenever any run's guns-running flag changes or a run enters or leaves the map.</summary>
         internal int GunGeneration => m_GunGeneration;
 
-        /// <summary>Whether the guns of <paramref name="run"/> ran in the last mask pass (SnowGunPlumeRules.GunsRunning).
-        /// False when the run was not scheduled (unbound, off the map, not a gun run, injection idle or disabled).</summary>
         /// <summary>Whether the last pass was in the gun season (the run tooltip's "out of season"). Before the first pass of a load
         /// (GunSeasonKnown false) this is true. Callers then pass stateKnown false to HubRules.GunWhyOf, so it answers Waiting and never a
         /// season it has not seen (the last load's value would be stale).</summary>
@@ -969,7 +967,7 @@ namespace SkiResortMod.Systems
         /// <summary>False from a load to its first evaluated pass: GunSeasonNow is not observed yet (the hub's gun line waits).</summary>
         internal bool GunSeasonKnown => m_GunSeasonKnown;
 
-        /// <summary>T3: the gun season for the trail model: this pass's value once known, else the calendar rule on the climate's season and
+        /// <summary>The gun season for the trail model: this pass's value once known, else the calendar rule on the climate's season and
         /// date (the injection may be idle or off: a trail city with no polygon run never runs a real pass).</summary>
         internal bool GunSeasonForTrails
         {
@@ -983,11 +981,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T3: the trails the measure-only readback keeps measured (their natural snow, TrySampleDepthM). Bowls are not in it (TrailSnowSystem
-        /// skips them); every measure request adds BowlsToMeasure() next to it (T4, wave-2 merge).</summary>
+        /// <summary>The trails the measure-only readback keeps measured (their natural snow, TrySampleDepthM). Bowls are not in it (TrailSnowSystem
+        /// skips them); every measure request adds BowlsToMeasure() next to it.</summary>
         private int TrailsToMeasure => m_TrailSnow != null ? m_TrailSnow.TrailCount : 0;
 
-        /// <summary>T3: a trail's published state or multiplier changed (TrailSnowSystem): the score's watcher re-reads.</summary>
+        /// <summary>A trail's published state or multiplier changed (TrailSnowSystem): the score's watcher re-reads.</summary>
         internal void NoteTrailSnowChanged() => m_RunSnowGeneration++;
 
         /// <summary>Whether a cat track's guns can run: bound (only bound runs are scheduled or billed, as for a gun run), the gun season and part of
@@ -998,7 +996,7 @@ namespace SkiResortMod.Systems
         /// (SkiRunUpkeepSystem.TrackUpkeepOf) and the stats' cost row. No state: a cat track stays out of the fold.</summary>
         internal bool CatTrackGunsCanRun(Entity run, float bottomY, float topY)
         {
-            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // T3: a cat-track trail's own model
+            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // A cat-track trail's own model
                 return IsRunBound(run) && m_TrailSnow.GunSeason && tm.ColdAreaM2 > 0f && tm.Features.Snowmaking;
             if (!IsRunBound(run))
                 return false;
@@ -1013,7 +1011,7 @@ namespace SkiResortMod.Systems
         /// alone). At the gun stop depth or too warm: no plume. Otherwise CatTrackGunsCanRun's day-mean rule.</summary>
         internal bool CatTrackGunsMakingSnow(Entity run, float bottomY, float topY)
         {
-            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) != null)   // T3: a cat-track trail's own model
+            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) != null)   // A cat-track trail's own model
                 return IsRunBound(run) && m_TrailSnow.GunsMaking(run);
             if (IsRunBound(run) && TryGetCatTrackModel(run, out RunSnowRules.TrackMadeSnow made))
                 return m_GunSeasonKnown && m_PassGunSeason && RunSnowRules.TrackGunsBuilding(made);
@@ -1035,13 +1033,15 @@ namespace SkiResortMod.Systems
         /// 0 for a track not stepped this load or out of the gun season.</summary>
         internal float CatTrackGunsMakingShare(Entity run)
         {
-            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // T3: a cat-track trail's own model
+            if (m_TrailSnow != null && m_TrailSnow.ModelOf(run) is TrailSnowModel tm)   // A cat-track trail's own model
                 return tm.PlanAreaM2 > 0f ? tm.MakingAreaM2 / tm.PlanAreaM2 : 0f;
             if (!m_GunSeasonKnown || !m_PassGunSeason || !m_TrackMade.TryGetValue(run, out RunSnowRules.TrackMadeSnow made))
                 return 0f;
             return made.MakingShare;
         }
 
+        /// <summary>Whether the guns of <paramref name="run"/> ran in the last mask pass (SnowGunPlumeRules.GunsRunning).
+        /// False when the run was not scheduled (unbound, off the map, not a gun run, injection idle or disabled).</summary>
         internal bool TryGetRunGunsRunning(Entity run, out bool running)
         {
             return m_GunRunning.TryGetValue(run, out running);
@@ -1126,10 +1126,7 @@ namespace SkiResortMod.Systems
             return m_RunStopped.TryGetValue(run, out int texels) ? texels : 0;
         }
 
-        /// <summary>The hectares a piste is billed for by feature (SkiRunUpkeepRates.PisteUpkeep): its active texels for snowmaking, those plus
-        /// its stopped texels for grooming and lights, each capped at its plan area (SkiRunUpkeepSystem.BilledHa). The one rule the upkeep
-        /// charge, its per-area booking and the hub's rows read. Main thread.</summary>
-        /// <summary>T3: a trail's bill, sum(segment area x rate) (TrailSnowRules.Upkeep), only while bound (as a run). False for a non-trail
+        /// <summary>A trail's bill, sum(segment area x rate) (TrailSnowRules.Upkeep), only while bound (as a run). False for a non-trail
         /// or a trail before its first pass. The piste and the cat-track readers both go through it.</summary>
         internal bool TryTrailUpkeep(Entity run, out RunUpkeep u)
         {
@@ -1147,6 +1144,10 @@ namespace SkiResortMod.Systems
             }
             return true;
         }
+
+        /// <summary>The hectares a piste is billed for by feature (SkiRunUpkeepRates.PisteUpkeep): its active texels for snowmaking, those plus
+        /// its stopped texels for grooming and lights, each capped at its plan area (SkiRunUpkeepSystem.BilledHa). The one rule the upkeep
+        /// charge, its per-area booking and the hub's rows read. Main thread.</summary>
 
         internal RunUpkeep PisteUpkeep(Entity run, RunFeatures f, float planAreaM2)
         {
@@ -1237,7 +1238,7 @@ namespace SkiResortMod.Systems
                     BottomY = bottomY,
                     TopY = topY,
                 };
-                BowlSnowInto(run, ref s);   // T4: a bowl reads the vanilla snow grid over its mask (SkiSnowInjectionSystem.Bowls.cs)
+                BowlSnowInto(run, ref s);   // A bowl reads the vanilla snow grid over its mask (SkiSnowInjectionSystem.Bowls.cs)
             }
             if (!m_SnowLineSystem.IsSnowGatingEnabled())
             {
@@ -1373,8 +1374,8 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_RunProps = World.GetOrCreateSystemManaged<SkiRunPropSystem>();
-            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();   // the shadowed-area test (T2c)
-            m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();   // T3: the trail branch of the run reads
+            m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();   // the shadowed-area test
+            m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();   // The trail branch of the run reads
             m_ClimateSystem = World.GetOrCreateSystemManaged<ClimateSystem>();       // the season's name
 
             m_RunScanQuery = GetEntityQuery(new EntityQueryDesc
@@ -2275,7 +2276,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Consumes the callback's outcome on the sim clock. No copy is needed: the array is the snapshot. A failure is retried at
         /// the next pass. MeasureFailLimit failures in a row back off to one retry per MeasureBackoffFrames sim frames (RunSnowRules.MeasureRetry,
-        /// No whole-load latch). One line per state change: the first failure of a spell (the first MeasureFailLogEpisodes spells of a
+        /// no whole-load latch). One line per state change: the first failure of a spell (the first MeasureFailLogEpisodes spells of a
         /// load), the back-off (the first MeasureBackOffLogs), the recovery of a logged spell. The open episode's end line counts every
         /// failure. A request without a callback after MaxSnapshotAgeFrames sim frames and StuckRenderFrames rendered frames is awaited once
         /// and counted as a failure (one WARN per load). m_MeasureFrame is the sim frame of the request: the GPU copy is queued behind that
@@ -3371,7 +3372,7 @@ namespace SkiResortMod.Systems
                         // a lit groomed run's lights on top of the groomed rate).
                         Entity runPrefab = prefabRefs[i].m_Prefab;
                         if (m_Trails.IsOutOfService(entities[i]))
-                            continue;   // converted (T2c): no injection, measurement or bill; its trails stand for it (T3 snows them); frozen (T5): waits for the conversion choice
+                            continue;   // converted: no injection, measurement or bill; its trails stand for it (the trail snow system snows them); frozen: waits for the conversion choice
                         bool groomedPrefab = m_NightPrefabs.Contains(runPrefab) || m_SnowmakingPrefabs.Contains(runPrefab) ||
                                              m_GroomedPrefabs.Contains(runPrefab);
                         RunFeatures features = groomedPrefab ? m_RunProps.FeaturesOf(entities[i], m_Ownership.KindOf(runPrefab)) : RunFeatures.Unknown;
@@ -3833,10 +3834,6 @@ namespace SkiResortMod.Systems
                               System.Diagnostics.Stopwatch.Frequency;
         }
 
-        /// <summary>A managed throw mid-schedule must not leave jobs in flight against arrays a later pass (or OnDestroy) will touch: drain
-        /// the chain and free the per-run buffers. An interrupted run may have rasterized coverage whose scratch re-zero never got scheduled.
-        /// m_Disabled is per load but m_Scratch is per session. So a dirty scratch plane would read as phantom polygon coverage after the
-        /// next load: restore the scratch-is-zero invariant (the caller rethrows).</summary>
         /// <summary>Sums a run's per-row band sums (float per row, double per band, schedule order) and gives its worst band
         /// (RunSnowRules.WorstBandShare). Managed scratch, no allocation.</summary>
         private float ReduceBands(NativeArray<float> bands, int rows, out bool worstIsBottom)
@@ -3870,6 +3867,10 @@ namespace SkiResortMod.Systems
         private readonly double[] m_BandFootprint = new double[RunSnowRules.ContinuityBands];
         private readonly double[] m_BandKeep = new double[RunSnowRules.ContinuityBands];
 
+        /// <summary>A managed throw mid-schedule must not leave jobs in flight against arrays a later pass (or OnDestroy) will touch: drain
+        /// the chain and free the per-run buffers. An interrupted run may have rasterized coverage whose scratch re-zero never got scheduled.
+        /// m_Disabled is per load but m_Scratch is per session. So a dirty scratch plane would read as phantom polygon coverage after the
+        /// next load: restore the scratch-is-zero invariant (the caller rethrows).</summary>
         private void DrainPending(ref JobHandle chain, List<PendingRun> pending)
         {
             chain.Complete();
@@ -4054,8 +4055,6 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>Deterministic per-cell hash noise in [0,1) — integer mix, no state,
-        /// identical every top-up (a shimmering edge would read as simulation noise).</summary>
         /// <summary>The merge's per-texel ramp noise in 0..1: a coarse octave over 8 x 8 texel cells (0.65) and a fine one per texel (0.35).
         /// The fold sums it over a run's full texels for the run's rate scale (RunSnowRules.RunRateScale).</summary>
         private static float RampNoise01(int tx, int ty)
@@ -4063,6 +4062,8 @@ namespace SkiResortMod.Systems
             return 0.65f * Hash01(tx >> 3, ty >> 3, 0x6ADE) + 0.35f * Hash01(tx, ty, 0x6AF7);
         }
 
+        /// <summary>Deterministic per-cell hash noise in [0,1) — integer mix, no state,
+        /// identical every top-up (a shimmering edge would read as simulation noise).</summary>
         private static float Hash01(int x, int y, int salt)
         {
             uint h = (uint)(x * 374761393 + y * 668265263 + salt * 1442695041);

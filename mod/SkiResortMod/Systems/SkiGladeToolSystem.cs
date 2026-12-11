@@ -258,7 +258,7 @@ namespace SkiResortMod.Systems
         private const byte ReasonForeignOwner = 2;  // Unbound: a live non-sign Owner (LeaveForeign)
         /// <summary>Foreign: the surface under the cursor is a cat track with no ski run under the point. The tool plans ski runs only.
         /// The cat track tool clears a cat track's flat top of trees when it builds the track (CatTrackGradeToolSystem TreeMarginM).
-        /// So planting there would fight it (the tool would do nothing there and not say so).</summary>
+        /// So planting there would fight it.</summary>
         private const byte ReasonCatTrack = 3;
 
 

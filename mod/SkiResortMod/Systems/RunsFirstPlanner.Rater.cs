@@ -41,7 +41,7 @@ namespace SkiResortMod.Systems
             public int Rated, Hits, Unrated, NotConnected;   // a report only
         }
 
-        /// <summary>The band the mod's rater gives the ribbon of a centerline (scorecard v7's RibbonBand, bit-exact): DoubleBlack when
+        /// <summary>The band the mod's rater gives the ribbon of a centerline (the scorecard's RibbonBand, bit-exact): DoubleBlack when
         /// the ribbon cannot be built or rated or its mask is not connected; Flat reads green. halfWidth: RaterRunHalfM for a run.</summary>
         private static SlopeBand RaterBand(Grid g, List<float2> pts, float halfWidth = RaterRunHalfM)
         {

@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
             // a graded track: the search measures its steep pitches along the path (the scorecard rates a connector by its grade along the
             // path). So a route may zigzag down a face steeper than any one direction of the grid allows
             public readonly bool AlongPath;
-            // a green run (scorecard v5 rates it by the ground under it). Ground past GroundMax (raw 10 m grade) counts as steep. The route
+            // a green run (the scorecard rates it by the ground under it). Ground past GroundMax (raw 10 m grade) counts as steep. The route
             // does not go past GroundMax + 0.15 (0 = off)
             public readonly float GroundMax;
 
@@ -115,7 +115,7 @@ namespace SkiResortMod.Systems
             var failed = new HashSet<int>();   // bases (by their lowest lift's id) where nothing fits
             for (int pass = 0; pass < 6; pass++)
             {
-                // bases as scorecard v3 reads them: two or more lift bottoms within 400 m low on the mountain (else the lowest lift's)
+                // bases as the scorecard reads them: two or more lift bottoms within 400 m low on the mountain (else the lowest lift's)
                 int[] rootOf = V3Bases(g, lifts, out HashSet<int> bases, out List<int> baseOrder);
                 if (O.Debug && pass == 0)
                     Trace($"DEBUG bases: relief {hLo:F0}-{hHi:F0}, low cut {lowCut:F0}; " + string.Join("; ", bases.Select(b => string.Join(",", Enumerable.Range(0, lifts.Count).Where(L => rootOf[L] == b).Select(L => $"L{lifts[L].Id} ({RawH(g, lifts[L].Bottom.xz):F0})")))));
@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
                 // - then a pod with its own green run,
                 // - then a way down that shares its valley or a green branch lower down that leaves a run of the base.
                 // Off the lift lines first, then from a top first. The code keeps each try only when a beginner at the base then has green
-                // skiing to lap (as scorecard v3 reads it)
+                // skiing to lap (as the scorecard reads it)
                 int runsBefore = plan.Runs.Count, liftsBefore = lifts.Count, logBefore = plan.Log.Count;
                 bool Laps()
                 {
@@ -317,7 +317,7 @@ namespace SkiResortMod.Systems
             return o;
         }
 
-        /// <summary>A beginner at the base finds green skiing to lap (scorecard v3: up the base's lifts, anywhere they lead).</summary>
+        /// <summary>A beginner at the base finds green skiing to lap (the scorecard: up the base's lifts, anywhere they lead).</summary>
         private static bool BaseHasGreen(SkiGraph sg, PlanDraft plan, List<Lift> lifts, List<int> members) => LearnOk(sg, lifts, members, SlopeBand.Green);
 
         /// <summary>The winding route from a reached cell down to its origin as a green run, or null when it does not hold up. The route

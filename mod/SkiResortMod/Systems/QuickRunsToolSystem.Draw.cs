@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         private const float RunWidthM = PisteMapRules.OutlineBaseWidthM;   // the piste map's BaseWidthM (x the line scale)
         private const float OffWidthM = 1.2f;
         private const float DashM = 20f, GapM = 12f;  // the piste map's natural dash
-        private const int MaxPieces = 12288;           // was 4096: a runs-first plan of 170 areas needs about 6000 thinned pieces
+        private const int MaxPieces = 12288;           // a runs-first plan of 170 areas needs about 6000 thinned pieces
         private const float DrawSimplifyM = 1.5f;      // the overlay's vertex tolerance for a ring, 2 x that for a cat track's center line
         private const float CatTrackLineM = 2.4f;
 

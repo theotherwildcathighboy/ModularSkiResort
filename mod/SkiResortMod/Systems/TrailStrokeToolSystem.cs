@@ -4,8 +4,8 @@
 // brush entities, no creation definitions (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla
 // defaults and initialization order, so that path does not exist.
 // Raw input (Shift, Alt, right click, Ctrl+Z, Ctrl + wheel): no vanilla action covers them.
-// Entry: the ToggleTrailTool key (Options, no default key; TrailHotkeySystem, an inactive tool never ticks) and the dev trigger
-// (TrailDevUISystem).
+// Entry: the hub (SkiResortHubUISystem.DrawRun.cs opens the tool and sets Kind and Flags), the ToggleTrailTool key (Options, no default key;
+// TrailHotkeySystem, an inactive tool never ticks) and the dev trigger (TrailDevUISystem).
 // Engine notes: EngineNotes/TrailStrokeToolSystem.md (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 // Phase: ToolUpdate (Mod.cs; ToolSystem runs only the active tool). Game mode only. An exception disables the tool until the next load
 // (one "!!!" line).
@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         private bool m_DragLeft, m_DragHeld;
         private int m_DragSelf = -1;
 
-        /// <summary>The kind and flags the next stroke draws (groomed, no features; the dev trigger sets others).</summary>
+        /// <summary>The kind and flags the next stroke draws (groomed, no features; the hub and the dev trigger set others).</summary>
         internal byte Kind = TrailRules.TrailGroomed;
         internal int Flags;
 

@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
         /// (QUICK_TRAIL_COUNT, QUICK_TRACK_COUNT).</summary>
         public static string CountKey(string key, int n) => n == 1 ? key + "_ONE" : key;
 
-        /// <summary>Lifts a plan may hold (plan 7.8: runs-first plans 6 to 15). The hub lists that many lift rows.</summary>
+        /// <summary>Lifts a plan may hold (runs-first plans 6 to 15). The hub lists that many lift rows.</summary>
         public const int MaxLifts = 15;
 
         public enum PlanPickKind { None, Lift, Run, Pod }

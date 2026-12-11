@@ -22,8 +22,9 @@ namespace SkiResortMod.Systems
 
         // Station lots. A station is a building on a lot (16 x 24 to 48 x 24 m by lift type). The layout
         // rules above read stations as points: two bottoms (or two tops) keep SpreadMinM, but a top beside another lift's bottom (a
-        // transfer) would have no distance at all, and a station the game already has is only a blocked disc of its own size around its
-        // stub tip. So a planned top could sit on a bottom station. The rule: the discs that hold two lots (PlanGeometry.
+        // transfer) would have no distance at all, and a station the game already has is a blocked disc of its own size. The disc is centered on the lot
+        // (QuickRunsScanJob.StationSpot: the stub tip moved back along the line, or the tip with the disc grown by the stub).
+        // So a planned top could sit on a bottom station. The rule: the discs that hold two lots (PlanGeometry.
         // StationHalfDiagonalOf) do not overlap, whatever the ends, and a station that moves or is placed keeps LotGapM more.
         private const float LotGapM = 4f;
         private const float LotMaxR = 26.8f;   // the largest lot's half diagonal (the tram's): a station spot picked before its lift has a type
@@ -161,7 +162,7 @@ namespace SkiResortMod.Systems
         private float StackBottomMm => O.StackBottomMm;
         private bool NoStacked => O.NoStacked;
 
-        // scorecard v5's fall line: no cost to 30 degrees off the ground's mean downhill direction, full cost at 60
+        // the scorecard's fall line: no cost to 30 degrees off the ground's mean downhill direction, full cost at 60
         private const float FallFreeDeg = 30f, FallFullDeg = 60f;
 
         /// <summary>Scorecard v5's fall-line angle of a lift line: the chord against the mean uphill gradient of the raw ground under it
@@ -188,7 +189,7 @@ namespace SkiResortMod.Systems
         private static float FallCost(Grid g, float2 b, float2 t, float step = 10f) =>
             math.saturate((FallDeg(g, b, t, step) - FallFreeDeg) / (FallFullDeg - FallFreeDeg));
 
-        /// <summary>The lift pairs that run parallel as scorecard v4 reads them, with lift lf at stations b and t.</summary>
+        /// <summary>The lift pairs that run parallel as the scorecard reads them, with lift lf at stations b and t.</summary>
         private static int ParallelsOf(List<Lift> lifts, Lift lf, float2 b, float2 t) =>
             lifts.Count(o => o != lf && ParallelLines(b, t, o.Bottom.xz, o.Top.xz));
 

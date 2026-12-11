@@ -11,9 +11,8 @@
 //              nearer side, the least over AcrossDirections directions (it may turn any way on screen).
 //   FitLabel   the label's scale. The zoom scale, capped to the run's extent along (FitScale) and to the width across: the text
 //              height plus a GapFraction gap on each side must fit between the inner edges of the piste map's outline (StrokeInsideM).
-//              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (
-//              names on narrow trails in wide views smeared into the outlines). A hidden label needs
-//              FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
+//              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (names on narrow trails in
+//              wide views smeared into the outlines). A hidden label needs FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
 //   Place / FitLabel(profile)  the text is a straight bar up to some 100 m long, so the room at its middle is
 //              not enough on a bending trail (the name runs over its dashed outline). AcrossProfile samples the
 //              room on both sides of the text's center line along its whole length, and the fit keeps every covered sample clear. A spot off

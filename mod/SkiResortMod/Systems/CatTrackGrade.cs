@@ -25,7 +25,8 @@ namespace SkiResortMod.Systems
     public sealed class GradeParams
     {
         public const float DefaultMaxGrade = 0.25f;
-        /// <summary>Flat top width (20 m). The flat top is also the cat-track run's outline (GradeRibbon), so this is the run's width.</summary>
+        /// <summary>Flat top width (20 m). 8 m graded visibly but was too narrow in play.
+        /// The flat top is also the cat-track run's outline (GradeRibbon), so this is the run's width.</summary>
         public const float DefaultTopWidthM = 20f;
         public const float MinTopWidthM = 8f, MaxTopWidthM = 32f;
         public const float DefaultCutRun = 1.5f;

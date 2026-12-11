@@ -16,7 +16,7 @@
 //     other's start; Shared = two starts or two ends at one point). Rebuilt from the shapes whenever a trail changes.
 //   * Split at a node, join two chained trails, cut one section out (between two nodes): m_Paid moves with the plan area (SplitPaid), so
 //     the money of the pieces always adds up to what the trail paid; a cut refunds the cut section's share.
-//   * The pinned band a converted trail keeps the old run's band (SkiTrail.m_Rating, TrailRules.FlagBandPinned) until the player
+//   * The pinned band: a converted trail keeps the old run's band (SkiTrail.m_Rating, TrailRules.FlagBandPinned) until the player
 //     edits its geometry. Every geometry edit clears the bit (ClearPin); a feature or kind edit keeps it.
 // Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts: tests/TrailBatch TB-18..TB-24, tests/SaveBatch SL-TR6).
 

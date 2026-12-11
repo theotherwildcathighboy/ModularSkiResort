@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
             return RunsFirstBottom.Edge;
         }
 
-        /// <summary>The bottom landing : the cells of the first class with any. Returns the class (1 to 4, 0: none).</summary>
+        /// <summary>The bottom landing: the cells of the first class with any. Returns the class (1 to 4, 0: none).</summary>
         private int BottomLanding(Grid g, List<Lift> lifts, float bandTop, List<int> cells)
         {
             cells.Clear();

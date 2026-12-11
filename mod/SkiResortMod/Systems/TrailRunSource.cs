@@ -1,4 +1,4 @@
-// The two seams the trail spine hands on (1.1):
+// The two seams the trail spine hands on:
 //   * ISpineSource for the ski carriers: TrailBufferSpine, a struct over a trail's SkiTrailPoint buffer (no managed allocation, so a
 //     job can hold one), and TrailSpines.Of, a PolylineSpine per trail for main-thread readers. Contract: ISpineSource.cs.
 //   * IRunSource (consumer parity): what a run consumer needs to know about "a run", whether an old run area or a trail.

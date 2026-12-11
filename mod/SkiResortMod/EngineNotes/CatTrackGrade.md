@@ -26,7 +26,7 @@ One solve per change, never per frame.
    fill 1 : `FillRun`. Each slope meets the ground where its line crosses it (so the edit blends into the base with no step). Every
    texel takes the template of its nearest centerline point (two switchback legs that pass close never stack). The code finds it by
    per-segment stamping (cost = sum of the segment boxes, not texels x segments).
-   - Crossings (`keep`): inside the outline of another run (GradeObstacles.Runs), the texel keeps its ground (zone 0,
+   - Crossings (`keep`). This is the first rule. Inside grading below replaces it. Inside the outline of another run (GradeObstacles.Runs), the texel keeps its ground (zone 0,
      counted as KeptTexels). Within `CrossBlendM` 15 m outside it, the template fades into the ground (`KeepWeight`, linear).
    - Measured (GradeBatch GR-20b, 60 m run crossed by a 20 m top): graded straight through, a flat bench flips green 20-24 % runs to
      blue, blue 37 % to black, black 50 % to double black. Kept, the crux of the crossed run moves under 0.1 pp at 15-52 %.
@@ -46,7 +46,7 @@ One solve per change, never per frame.
      - A pitch 45 m before: 30.9 % unpinned, 18.4 % pinned (built).
      - 4 m hollow at the edge, 12 % constant grade: 33.4 % (now 24.7 %, inside the limit).
      - A track 18 m beside a run on a 30 % sidehill: 62 of 712 flat-top texels off the bench, worst 1.01 m (now 0).
-   - Inside grading: a texel inside a crossed outline is no longer kept. It gets ground + clamp(profile -
+   - Inside grading (replaces the Crossings rule above for a crossed outline): a texel inside a crossed outline is not kept. It gets ground + clamp(profile -
      ground under the nearest centerline point, +-InsideMaxM 2 m) x inward fade (depth / InsideFadeM 10 m) x side fade (1 on the flat
      top, falling over InsideSideFadeM 10 m). There is no bench: the cross slope stays the run's. The hold of the profile becomes a
      tolerance band (`PinTolerance`: 0 in the fade band, InsideMaxM x the inward fade inside). `CrossingSteepSample` (ground inside

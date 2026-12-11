@@ -20,6 +20,6 @@ The trail tool draws a trail with a brush stroke. It then edits the trail sectio
 
 ## Entry
 
-The `ToggleTrailTool` key opens the tool (Options, no default key). `TrailHotkeySystem` reads the key, because an inactive tool never ticks. The dev trigger is `TrailDevUISystem`.
+The hub opens the tool and sets its `Kind` and `Flags` (`SkiResortHubUISystem.DrawRun.cs`). The `ToggleTrailTool` key also opens the tool (Options, no default key). `TrailHotkeySystem` reads the key, because an inactive tool never ticks. The dev trigger is `TrailDevUISystem`.
 
 The tool runs in the ToolUpdate phase (`Mod.cs`: `ToolSystem` runs only the active tool). It runs in game mode only. An exception disables the tool until the next load and writes one "!!!" line.

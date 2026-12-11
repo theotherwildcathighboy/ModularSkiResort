@@ -289,7 +289,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>THE features of a built run . <paramref name="kind"/> is its prefab kind (the caller's own
+        /// <summary>THE features of a built run. <paramref name="kind"/> is its prefab kind (the caller's own
         /// classification: catalog row, injection set, ownership KindOf). The spacings are its saved SkiRunPropSettings, or the kind's defaults
         /// before the placer gave it settings. So a preset prefab answers its kind's features from the first frame. Every snow, bill, score
         /// and prop decision that depends on a slider reads it through here or CatTrackGunsOn (tools/check-run-props.js). Main thread. One

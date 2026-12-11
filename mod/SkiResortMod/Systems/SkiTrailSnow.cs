@@ -1,4 +1,4 @@
-// Serializable per-segment trail snow, a buffer element on the trail entity (1.1).
+// Serializable per-segment trail snow, a buffer element on the trail entity.
 // THE SAVE CONTRACT: one element per TrailRules segment of SkiTrail.m_StepCm along the spine (1000 cm = 10 m in 1.1), from the spine's
 // first point in skiing direction. A length mismatch at load (the spine was edited by a build that did not resample, or the step
 // changed) resamples by arc length (TrailSnowRules.Resample) and logs; it never errors. The open state is not here: SkiTrail.m_Flags

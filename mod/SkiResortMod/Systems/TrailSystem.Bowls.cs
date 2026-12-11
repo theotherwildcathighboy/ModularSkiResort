@@ -1,4 +1,4 @@
-// The bowls (1.1), the partial of TrailSystem that applies bowl requests at PostTool (same phase and rules as create and
+// The bowls, the partial of TrailSystem that applies bowl requests at PostTool (same phase and rules as create and
 // delete: TrailSystem.cs header). A bowl is a trail of kind TrailBowl that owns its coverage mask as one SkiCoverageRow buffer.
 // The coverage tiles go on the trail entity. Mask rules: CoverageRules (pure, tests/TrailBatch TB-B*, SaveBatch
 // SL-CR). Everything else is the trail's: SkiRunBinding (the sign), SkiRunName, SkiRulesStamp, m_Paid, undo, the Deleted tag.

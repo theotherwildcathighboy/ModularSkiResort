@@ -59,8 +59,8 @@ namespace SkiResortMod.Systems
         public const uint LayerMask = 1u << LayerBit;
         /// <summary>Lift line type layers start here (LiftLineToolSystem.TypeLayerFirstBit): the shed bit must stay above them.</summary>
         public const int LiftTypeFirstBit = 24;
-        public const float SpineStepM = 2f;          // the debris test's spine sampling (P0c: every 2 m)
-        public const float BandDyM = 3f;             // a host under the shed: |dy| at the nearest spine point (P0c)
+        public const float SpineStepM = 2f;          // the debris test's spine sampling (every 2 m)
+        public const float BandDyM = 3f;             // a host under the shed: |dy| at the nearest spine point
         /// <summary>The forged NetGeometryData.m_EdgeLengthRange.max (vanilla sets 200 m for every net, Game.Prefabs/NetInitializeSystem.cs:931).
         /// The piece is 64 m long and stretches over the whole edge, so a longer edge would stretch the art; it also keeps each validation
         /// sub-quad at 8 m or less (an edge is tested in 8 quads, Game.Net/ValidationHelpers.cs:3451-3500), which the band margin relies on.</summary>

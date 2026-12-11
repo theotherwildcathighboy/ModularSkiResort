@@ -39,7 +39,7 @@ namespace SkiResortMod.Systems
     public sealed partial class QuickRunsToolSystem
     {
         private const float HoleMarginM = 3f;    // the filler mask's margin around runs
-        /// <summary>The filler's ragged outer edge darts thin toward the region outline over a band 20-40 m deep,
+        /// <summary>The filler's ragged outer edge: it darts thin toward the region outline over a band 20-40 m deep,
         /// the depth varying by a world-anchored noise with a 60 m cell (SkiGladePlanner, GladeMask edge band). Run holes keep the hard margin.</summary>
         internal const float EdgeBandMinM = 20f, EdgeBandMaxM = 40f, EdgeNoiseCellM = 60f;
         private const int ContourSide = 65;      // contour grid (64 x 64 cells over the region's bounds)

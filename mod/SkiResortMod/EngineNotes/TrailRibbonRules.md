@@ -34,12 +34,12 @@ Each cell's two triangles are clipped at the field's zero. This is marching tria
 and has no saddle case. So the drawn outline is a polyline with a point on every grid edge it crosses (about every 1-2 m), never a step.
 
 Every outline segment folds down `SkirtDepthM` under its lift (a skirt in the same surface, with the same normal). So the terrain
-never bites into the edge.
+never bites into the edge. Host gates: TB-R13.
 
 A cell takes its other diagonal when the default misses a round hole's center by more than `DiagonalErrorM`.
 
 Each end of a trail is a half circle of the end's half width (`EndCapRadius`, `EndCap`). It is drawn inside the trail's square end,
-so no unfelled tree stands in it. The felling footprint (`RunSourceRules.TrailRing`) keeps square ends. Host gates: TB-R13.
+so no unfelled tree stands in it. The felling footprint (`RunSourceRules.TrailRing`) keeps square ends. Host gates: TB-R12h, TB-R14, TB-R15.
 
 ## Textures
 The textures are procedural, RGBA32 and linear.
@@ -53,35 +53,20 @@ The textures are procedural, RGBA32 and linear.
 - The slide look (`AvalancheLookRules`) is the fourth surface. It draws a slide's scoured bed and track, flat at `BedLiftM`.
   It is split on the zero of `AvalancheLookRules.Distance` (crown, flanks, track, deposit, toe). `Lay` takes a `SlideLook`.
   The crown step and the debris pile are separate relief objects (`AvalancheLookRules.Curb` and `Pile`).
-- The debris blob and toe are still laid for the deposit (`DebrisSide`, `DebrisSpan`). Its lift, jitter, lumps and gaps are not laid.
-  `DebrisGapDistance`, `DebrisAlbedo` and `DebrisNormal` remain for the tests of the blob and its previews.
-- Debris is the fifth look. It covers the stretch a slide buried (the span of `SkiTrailHazard` along the spine, passed to `Lay`
-  as `debris`). It is opaque and procedural.
-  - The span's vertices lift `DebrisLiftMinM` to `DebrisLiftMaxM` over the packed lift. A lumpy field sets the lift (value noise
-    plus a hash per vertex). The lump part grows toward the downhill toe.
-  - The vertices are jittered (`DebrisJitter`, 0.15 of a cell). A jitter of a third could fold a triangle. So no lattice shows.
-  - The span ends wobble across the trail. The toe runs 1-3 rows further in the middle than at the walls. The head is ragged inward at
-    the walls. A few gaps are left empty.
-  - The lift ramps over `DebrisRampRows` rows at each end. It tapers at the walls and the ends as the snow does.
-  - The span ignores the bare-ground and thin-snow holes, because a slide buries what lay there. It keeps the ragged walls and the
-    keep-clear circles.
-  - The debris texture is jittered, rotated blocks of two sizes (a Worley-style field, not a lattice). It has dirt streaks along the
-    fall line and an albedo mean of about 0.72.
-  - A trail without a slide lays exactly as without debris.
-- Debris outline: a second field per vertex, the debris distance (`DebrisDistance`), splits each clipped triangle on its zero. The
-  distance is meters inside the span, with smooth ends across the trail. One part is debris and the other part is snow. They share
-  one line, so there is no step.
-  - The gaps are smooth blobs of a 2-D noise in the outline field. They cover `DebrisGapShare` of the span.
-  - There is at most one wobbly circle per `DebrisGapCellM` square. It lies wholly `DebrisGapMarginM` inside the span and off the
-    walls. So no gap is ever a sliver.
-  - The lift tapers into the gaps as at a wall.
-  - Every field is read at the jittered vertex position. So the jitter never shows in an edge. Host gates: TB-R12g.
+- The debris span still shapes the bed. The cells of the span take the fourth surface (the Debris slot, now the bed look). The debris
+  distance (`DebrisDistance`: meters inside the span, smooth ends across the trail) splits each clipped triangle on its zero. One part is
+  bed and the other part is snow. They share one line, so there is no step. Every field is read at the vertex position.
+  Host gates: TB-R12b to TB-R12g.
+- The span ignores the bare-ground and thin-snow holes, because a slide buries what lay there. It keeps the keep-clear circles.
 - Debris sides wave `DebrisSideMinM` to `DebrisSideMaxInsetM` inside the walls (`DebrisSide`: two seeded waves, never a straight run).
-  They meet the head and the toe through a smooth minimum (`DebrisRoundM`).
-  - The result is an irregular round blob. So the debris never reads as a patch cut straight under a neighbor ribbon.
-  - The head stays ragged.
-  - The toe pulls back toward the walls (`DebrisToeBackShare`). So a slide wider than it is long ends on a lobe.
-  - Host gates: TB-R12h, TB-R14, TB-R15.
+  They meet the head and the toe through a smooth minimum (`DebrisRoundM`). So the bed never reads as a patch cut straight under a
+  neighbor ribbon. The head stays ragged. The toe pulls back toward the walls (`DebrisToeBackShare`), so a slide wider than it is long
+  ends on a lobe. Host gates: TB-R12h.
+- An earlier design laid the debris as a fifth look with a lumpy lift, vertex jitter and gaps. `Lay` no longer does this: it has no
+  jitter, no lumps and no gaps. `DebrisJitter`, `DebrisLiftMinM`, `DebrisLiftMaxM` and `DebrisGapDistance` have no caller. The
+  gap constants (`DebrisGapShare`, `DebrisGapCellM`, `DebrisGapMarginM`) and the debris textures (`DebrisAlbedo`, `DebrisNormal`)
+  remain for the tests of the blob and its previews.
+
 
 ## Drape
 `TerrainUtils.SampleHeight(ref data, pos, out normal)` (1.7.0f1 TerrainUtils.cs:139-157) returns the normal of the heightmap space.
@@ -96,7 +81,7 @@ So the lift is vertical. No vertex moves in plan, so no triangle can turn over. 
 
 The ribbon's triangles are planar over vertices up to 3.2 m apart. The terrain is bilinear over 3.5 m texels, with kinks at every
 texel line. Where the terrain bulges over a triangle's chord by more than the lift, it still shows through. So `SagNeed` raises each
-top triangle's corners. It raises them until the triangle clears the terrain by `SagClearanceM` at `SagProbes` points (the edge
+top triangle's corners. It raises them until the triangle clears the terrain by `SagClearanceM` at probe points (the edge
 quarters and the centroid), at most `SagMaxM`. Host gates: TB-R14.
 
 ## Tangents and bounds

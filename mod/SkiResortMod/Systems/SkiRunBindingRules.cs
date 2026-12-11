@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
     /// <summary>The monthly run upkeep per billed hectare as feature steps: a groomed run (piste or cat track) pays
     /// GroomedPerHaMonth. Snowmaking adds its step. Lights add theirs. Natural and unknown pay 0. So groomed 150, snowmaking 500, night 800,
     /// and a cat track 150 with its guns on, 500 while they build made snow (TrackUpkeep). SkiRunUpkeepSystem.Tuning derives its totals
-    /// from these.</summary>
+    /// from these. The rates stay: run upkeep is a small share of the resort bill, and lifts, lodges and wages carry the cost.</summary>
     public static class SkiRunUpkeepRates
     {
         public const int GroomedPerHaMonth = 150, SnowmakingStepPerHaMonth = 350, LightsStepPerHaMonth = 300;

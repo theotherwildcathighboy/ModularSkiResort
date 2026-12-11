@@ -1,8 +1,9 @@
 // The cat track tool's full solve as one pure function. It holds everything that is slow and does not need the engine: the raster over the
-// whole rect, the crossed-run band rating
-// (twice per allowance step), the guards over every changed texel, the along-track crossing check and the run outline. The tool takes the
+// whole rect, the crossed-run band rating (twice per allowance step), the guards over every changed texel,
+// the along-track crossing check and the run outline. The tool takes the
 // engine inputs on the main thread (heights and water of the rect as a HeightSnapshot, the obstacles, the profile). It runs this solve
 // either on a worker (the debounced preview) or inline (Enter, and the fallback). So the plan the player sees and the plan Enter checks are
+// the same function of the same inputs.
 // Pure file: System, Unity.Mathematics and the rater (the tests/GradeBatch rule). No Entities, no Unity API, no log on the worker.
 // Engine notes: EngineNotes/CatTrackGradeToolSystem.md (Solve split)
 
