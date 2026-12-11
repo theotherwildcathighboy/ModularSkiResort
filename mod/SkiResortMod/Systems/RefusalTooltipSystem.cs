@@ -2,8 +2,8 @@
 // HV line joining a lift, SkiResort.PowerJoin.REFUSED) and StationFacingRefusalSystem (a station snapped onto a lift line end facing away
 // from it, SkiResort.StationFacing.REFUSED). The vanilla tooltips show no text for our Error. It carries no ErrorType icon. The pattern is
 // the same as CatTrackGradeTooltipSystem.
-// In Mod.cs, the system runs UpdateAfter TempCostTooltipSystem at UITooltip. A "!!!" ERROR disables it until the next load (the refusals
-// themselves still work).
+// In Mod.cs, the system runs UpdateAfter TempCostTooltipSystem at UITooltip. A "!!!" ERROR disables that row only, for the rest of the
+// session (the refusals themselves still work; the other row keeps working).
 
 using System;
 using Game.UI.Localization;
@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
         private StationFacingRefusalSystem m_StationFacing;
         private StringTooltip m_PowerJoinLine;
         private StringTooltip m_StationFacingLine;
-        private bool m_Disabled;
+        private bool m_PowerJoinDisabled, m_StationFacingDisabled;   // one latch per row: a throw in one row never silences the other
 
         protected override void OnCreate()
         {
@@ -38,21 +38,36 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (m_Disabled)
-                return;
-            try
+            if (!m_PowerJoinDisabled)
             {
-                if (m_PowerJoin.RefusingNow)
-                    AddMouseTooltip(m_PowerJoinLine);
-                if (m_StationFacing.RefusingNow)
-                    AddMouseTooltip(m_StationFacingLine);
+                try
+                {
+                    if (m_PowerJoin.RefusingNow)
+                        AddMouseTooltip(m_PowerJoinLine);
+                }
+                catch (Exception ex)
+                {
+                    m_PowerJoinDisabled = true;
+                    Fail("power-line refusal tooltip", ex);
+                }
             }
-            catch (Exception ex)
+            if (!m_StationFacingDisabled)
             {
-                m_Disabled = true;
-                Mod.Log.Error($"!!! {nameof(RefusalTooltipSystem)} EXCEPTION — the power-line and reversed-station refusal tooltips are " +
-                              $"disabled until the next game load (the refusals themselves still work):\n{ex}");
+                try
+                {
+                    if (m_StationFacing.RefusingNow)
+                        AddMouseTooltip(m_StationFacingLine);
+                }
+                catch (Exception ex)
+                {
+                    m_StationFacingDisabled = true;
+                    Fail("reversed-station tooltip", ex);
+                }
             }
         }
+
+        private static void Fail(string what, Exception ex) =>
+            Mod.Log.Error($"!!! {nameof(RefusalTooltipSystem)} EXCEPTION — {what} disabled until the next game load (the refusal itself still " +
+                          $"works):\n{ex}");
     }
 }
