@@ -1,34 +1,12 @@
-// Pure rules of the skier lunch break (1.1 T351a, docs/research/1.1/T351-DESIGN.md, owner calls 1-8 of DECISIONS 797).
-// Around midday a day skier in custody that reaches a lift station (a top unload, or its arrival in a base's line) may go to a lodge
-// linked to that station. It sits hidden on the lodge's lunch seat (SkiCustodyVehicle kind 7, the DeckSeat row of the custody matrix),
-// and SkiDayLunchShareSystem lists its citizen in the lodge's LocationVisitor buffer while it eats. After the stay it skis off the top or
-// walks back into the base's line. SkiRiderSystem.Lunch.cs applies these rules; SkiDayLunchShareSystem applies LunchBufferRule.
-//   link     Links: an own lodge (known tier, not a depot, not merged) within LinkM (xz) of a lift station of the same ski area, at most
-//            ClimbM above it (skiers do not climb in boots; a lodge below is fine).
-//   timing   IsTaker (775 permille of the custody day skiers, r14; 600 for the clock outside custody; stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
-//            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes; shorter when late), MayLunch (the day guard: the lunch and
-//            one ride end by the deadline), once a day. HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
-//            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
-//            r12/lunch2: HoldForAsk: a ready rider in a base's line boards only after its decision ran (LU-14, LT-6). r14/lunch3:
-//            NotTooLate / LateStayMinutes: a lunch starts at most LateMinutes after the hungry minute, and a late lunch ends when its own
-//            slot (the hungry minute + the stay) ends, at least LateStayMinMinutes (LU-15, LT-7). TakerPermille 600 -> 775 brings the
-//            lunches a day back to main's count (LT-7).
-//   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
-//            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index.
-//            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half the
-//            draws, else one weighted by free seats; stable per skier or party and day (PickDraw); one in reach = PickLodge (LU-13, LT-5).
-//   party    one decision per party (its key's hash); the memo holds MemoFrames; a member joins with the same end (JoinMemo).
-//   end      EndRoute: ski off the top, back into the base's line, another lift's line, home, or a release (not a day rider).
-//   off      Gate: off (the Options switch, or an exception) ends every lunch, holds no memo and decides nothing (T350-OFF pattern).
-//   buffer   LunchBufferRule.Classify: one rule per LocationVisitor entry of our lodges (design section 5.1).
-//   tally    r52 LunchWindowTally (diagnostics only): the day skiers in custody while lunch could start, the lunch rate's denominator
-//            in the hourly "Riders [day]" line and the rider read (LiftBatch LU-16). CustodyDaySkiers counts the day skiers on runs too;
-//            MissKindAfterWindow splits "missed" (asked inside the window) from "arrived after lunch" and "too late" (LU-18).
-//   deck     r102 PickDeckSeat / DeckHolds / SitPoseOf: a luncher sits visibly on a free seat of the lodge's own seat props, a family at
-//            one table where its seats allow, seats no vanilla visitor can reach first; a full deck leaves it inside (LU-17).
-// Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
-// the list parameters are List<>, not IReadOnlyList<>: the warm walk follows direct call tokens only, so get_Count / get_Item reached
-// through the interface compiled at the first lunch decision (~0.5 ms); on List<> they are warmed.
+// Pure rules of the skier lunch break. Around midday a day skier in custody that reaches a lift station (a top unload, or its arrival in
+// a base's line) may go to a lodge linked to that station. It sits hidden on the lodge's lunch seat (SkiCustodyVehicle kind 7, the
+// DeckSeat row of the custody matrix), and SkiDayLunchShareSystem lists its citizen in the lodge's LocationVisitor buffer while it eats.
+// After the stay it skis off the top or walks back into the base's line. SkiRiderSystem.Lunch.cs applies these rules;
+// SkiDayLunchShareSystem applies LunchBufferRule.
+// Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it). The list
+// parameters are List<>, not IReadOnlyList<>: the warm walk follows direct call tokens only, so get_Count / get_Item reached through the
+// interface compiled at the first lunch decision (~0.5 ms); on List<> they are warmed.
+// Engine notes: EngineNotes/SkiLunchRules.md
 
 using System.Collections.Generic;
 using Unity.Mathematics;

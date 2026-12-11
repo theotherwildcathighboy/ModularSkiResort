@@ -1,81 +1,14 @@
-// The ski patrol sweep at closing (1.1 T319, DECISIONS 751 / 757, docs/research/1.1/R18-PATROL-REPORT.md, r20: R20-PATROL-REPORT.md). At
-// each ski area's closing the citizens who work the area's patrol jobs ride up behind the last skier and ski the last run down each open
-// trail. Pure rules: PatrolSweepRules.cs (tests/LiftBatch PS-*). Custody: SkiRiderSystem.Patrol.cs (the line), SkiCarrierSystem.Patrol.cs
-// (the trail).
-//   call     in the Call phase (PatrolSweepRules.CallHourOf: CallLeadHours before the area's first patrol boarding, set by its longest
-//            ride), once per area and day, SLICED: one unit of work per pass (the plan, one lift top's open runs, the staff pick, one
-//            clock-out). The patrol jobs P (SignJobs of the area's live, active patrol buildings), the lifts of the area whose tops offer
-//            open trails (SkiLiftChargeSystem's sign of the lift, SkiRiderSystem.PatrolLiftOpen, SkiCarrierSystem.CopyOpenRunsAt), the
-//            carrier's staff on duty (PatrolSweepRules.OnDuty), the P lowest ranks, spread over the lifts (Spread). Each patroller gets the
-//            vanilla clock-out and one vanilla trip: TravelPurpose Working removed (WorkerSystem's shift-end write, WorkerSystem.cs:245-248
-//            1.7.0f1) and one TripNeeded (Leisure, priority 128) to the road lodge or the Welcome Sign nearest the lift's base (never the
-//            carrier itself). The spike's proof that job, home and pay stay is the r18 report's section 2; the bridge op `patrol read`
-//            counts the Worker rows kept.
-//   take     a patroller's creature walking within InterceptRadiusM of that target goes into its lift's line (TakePatroller), hidden until
-//            its BoardAt (PatrolSweepRules: the sweep start less its shortest ride), then it boards ahead of the public line. One take
-//            per pass.
-//   sweep    at a top the carrier asks PickTrail (r71: an unswept open trail no other top with patrollers still coming offers, then the
-//            shared one the fewest of them can reach, then the hardest: PatrolSweepRules.HandOutTrail; none left: PlainDescent toward a
-//            lift whose top has a trail left for nobody); near the trail's end NoteTrailEnd marks it swept
-//            and answers the lap question (the lap must end by the closing + LapEndHours). The trail reads as swept for the rest of the day.
-//   watch    a patroller not taken by its LastBoard (the lap cap less its ride up) is let go (its vanilla trip goes on); one taken gets
-//            its BoardEnd at the take (from the later of its BoardAt and the end of its hidden walk, r47) and, still in line then, leaves
-//            through the line pass (ReleasePatroller marks it; the custody core releases it within its budget). A patroller off every
-//            vehicle is done.
-//   roster   (r47) the staff on duty first, then patrol staff called in from home (PatrolSweepRules.CalledIn): a night close calls after
-//            every day shift's end. A called-in patroller gets the same one trip; it has no TravelPurpose to remove. the roster runs no
-//            later than the walker roster (PatrolSweepRules.RosterHour, 13:00), so each caller's walk call is its own; the pick
-//            (PredictedLate), the on-duty sends and the open slots keep the r57 roster (Area.ShiftRosterHour). The [armed] line names it.
-//   reach    (r54, r49 check: 0 of 6 swept on nights 1-2, a hidden walk of 5.2 game hours from the Welcome Sign to Lift 4's line) the call
-//            also comes early enough for the longest walk from a planned lift's target to its loading point (PatrolSweepRules.CallHourFor,
-//            planned from MaxWalkCallLeadHours before the closing; each lift's picks go at its own call, read again then); called-in staff nearest home first (HomeRank) and vanilla's car
-//            reservation queued for them before their trips (AskCar: CitizenBehaviorSystem.GetCarReserveQueue, the WorkerSystem /
-//            SkiDaySystem handshake; vanilla's job writes the CarKeeper). The watch samples each called trip (SampleTrip: home, walk, car,
-//            taxi, transit) and drops a trip vanilla removed at home; a take that would stand in line only after LastBoard is refused.
-//   allow    (r57, r56 check: called-in trips took 2.45-4.18 h or never arrived in 5 h, not the 1.5 h allowance) a called-in pick's trip
-//            allowance is this city's own (PatrolSweepRules.TripMemory: the ski-day guests' door-to-arrival time from SkiDaySystem's trip
-//            day, sampled every pass, and the patrol's own called-in trips; memory only, forgotten at a load). One area call for the worst
-//            case (every called-in pick at that allowance, no per-home time: r56 trip times do not follow the home's distance). An on-duty
-//            pick leaves for its line at its lift's on-duty call or ShiftEndMarginHours before its own shift ends (WorkerSystem.GetTimeToWork,
-//            the vanilla end), whichever comes first: it never goes home first. A called-in pick dropped at home, still at home
-//            StuckHomeHours after its call, or clearly behind at its one check, and a pick no longer free at its send, is replaced once by
-//            the next free staff member who can still reach the line (on duty first, then nearest home), at most the area's patrol jobs a
-//            day (`Patrol [replace]` line). The chirp follows the final count (SkiChirpRules.SweepFlag), once per sweep.
-//   r64      (r63 check: the allowance ratchet 3.81 -> 4.70 -> 5.79 h, 1-3 of 30 staff on duty at the roster, about half of the trips from
-//            home in time) a called-in trip feeds the allowance only when in line by the plan's ready time (PatrolSweepRules.InTime); every
-//            pick from home gets a standby from home (StandbyCount) and a called-in arrival takes the lift at its target that still needs one
-//            (TakeNeededLift, ChooseLift) or stands down, also on its way (AnyLiftNeeds); at each send from home an on-duty staff member
-//            who came in since the roster goes instead (OnDutyInstead, `Patrol [late roster]`); [sweep] counts the replacements that went.
-//            Vanilla's work-day draw caps the staff on duty at any hour (PatrolSweepRules header "no shifts"): no shift change.
-//   r71      (r68 night A: nine callers without a car, 1.4-1.7 km away, out about 5 h on a 2.60 h allowance, none at a lift) each caller
-//            from home is planned with its own trip (PatrolSweepRules.CallerTripHours: the day's allowance when vanilla's reservation would
-//            give it a car, HasCarFor; else the walk at 304 m a game hour along WalkDetour x the straight distance), ranked by it
-//            (CallerRank), called that much earlier (from the roster at the earliest), and not picked when even a send at the roster
-//            would stand in line after the plan's ready time (PredictedLate); such a slot stays open until its lift's call, when
-//            PickReplacement fills it (on-duty staff, or a caller who can still make it). A trip planned on foot is no allowance sample.
-//   r75      (r73 nights 1-2: five "car kept" callers 1,411-1,648 m away walked, one Lost, two late on a 1.69 h allowance; the
-//            816-882 m ones drove) a caller is planned with a car only when the car its trip would use (CarFor) is parked within
-//            PatrolSweepRules.CarNearHomeM of its home (HasCarFor): vanilla's trip starts at the parked car's lane. The [patroller]
-//            line names where that car stood at the send.
-//   r79      (r77 night 4: the hill closed at 13:47 after the 11:12 call, "1 of 6 open trails swept (0 closed since the call)", a
-//            Partial chirp, four patrollers held in closed lines; nights 2 and 4: callers with the car 28 m and 77 m from home walked)
-//            the call plans no trail its snow closed (SnowOpen); a hill closed since the call (SkiLiftChargeSystem.IsAreaClosed) stops
-//            the day's sweep (HillClosed: in-line patrollers released, the ones on their way stood down, no chirp); the summary counts
-//            every unswept trail not open now as closed since the call; each caller's own path is read at its departure (ReadPath) and
-//            a caller planned with its car whose path does not drive is planned again on foot ([mode] line).
-//   day     the summary when nobody is out any more or at the closing + HardEndHours (the rest finish as plain riders); the Before
-//            phase (ResetHour, 04:00) resets the area. r18 reset at midnight and summarized at the closing + 2 h: on Corwen (21:00 closing,
-//            Gully Express a 2.82 h ride) the patroller reached the top at 23:5x and was dropped mid-descent.
-//   hub      (r70, contract 97) the summary counts every pick sent from home (standbys and stood-down ones too: they all came in) and
-//            hands it to the ledger's PatrolSweep event (Extra). The Today card's sweep tooltip leads with it; 0 shows nothing. Memory only.
+// The ski patrol sweep at closing: at each ski area's closing, the citizens who work its patrol jobs ride up behind the last skier and
+// ski the last run down each open trail. Pure rules: PatrolSweepRules.cs (tests/LiftBatch PS-*). Custody: SkiRiderSystem.Patrol.cs (the
+// line), SkiCarrierSystem.Patrol.cs (the trail). Engine notes: EngineNotes/SkiPatrolSweepSystem.md
 // Phase: Modification4B, BEFORE SkiRiderSystem (Mod.cs): the line seat (Board) is the custody core's structural write and lands in the
 // phase of the arrival intercept. Main thread, EntityManager, one pass per PassFrames simulation frames, at most ONE structural write
 // per pass (a clock-out or a take). The pass cost is measured; passes over PassBudgetMs are counted ([sweep] line, `patrol read`).
 // Nothing is saved: a load forgets the day (an adopted patroller is a plain non-day rider).
 // LOG DISCIPLINE: "Patrol" lines: armed per load, one [call] line per area and day (or the reason there is none), one [patroller] line per
-// patroller and day, one [sweep] summary per area and day, an EXCEPTION line that stops the system for the load. the day's [replace], [late
-// roster] and [patroller] lines written before its [call] line (which waits for the day's last send) are held and follow it (AreaLog); held
-// lines are never lost (the summary or the reset writes them with a note).
+// patroller and day, one [sweep] summary per area and day, an EXCEPTION line that stops the system for the load. The day's [replace],
+// [late roster] and [patroller] lines written before its [call] line (which waits for the day's last send) are held and follow it
+// (AreaLog); held lines are never lost (the summary or the reset writes them with a note).
 
 using System;
 using System.Collections.Generic;

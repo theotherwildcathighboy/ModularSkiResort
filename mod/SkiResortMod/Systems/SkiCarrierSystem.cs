@@ -1,60 +1,16 @@
-// SkiCarrierSystem (1.1 S1a, PLAN-1.1 "S1a Carriers on an abstract spine", DECISIONS 705 / 708): real citizens ski down. A skier rides an
-// invisible ski carrier (SkiSkierCarrierA, kind 6) that a Burst job moves along a spine (ISpineSource: arc length -> plan position,
-// tangent, half width). Wave 1 backs the spine with the GroomerCenterline of each bound run (T2a's trails replace it at the wave merge).
-// The pure rules (lines across the width, S-turns, the lean, the time budget, the packed spine) are SkiCarrierRules.cs, host-tested
-// (tests/LiftBatch SC-1..SC-11, SC-P).
-//
-// Life of a skier:
-//   top     L1 calls TopHandoff for a rider whose chair reached the top station. The skier's skill, tier and line come from its citizen
-//           hash (Citizen.m_PseudoRandom, m_BirthDay: saved by vanilla), its age group and, for a resident who took lessons, SkiAbility (S2,
-//           SkiCarrierSystem.Ability.cs; the skill is frozen on the carrier's m_Aux for the run); a run whose spine starts within
-//           GlideMaxM of the station is picked by band and weight (SkiRunGraphRules.PickTop). A carrier is created at the rider's composed pose with
-//           SkiCustodyVehicle(kind 6, m_Host = the run), then L1's HandOff moves the rider onto it (one Set, RidePassengerAnimation
-//           = the stance below). No run: false, L1 releases the rider at the top (its default).
-//           T317: another lift's base within 150 m of the top (a stacked lift) is a top transfer: PickTop weighs it against the
-//           top's runs, and the skier glides on its carrier straight to that lift's line (PhaseTransfer, SkiCarrierSystem.Graph.cs).
-//   down    the job glides from the unload point to the run, skis the line (its own lane and turns, leaning INTO the turn by the sideways
-//           acceleration only, the tier cap, 32 deg at most) and writes Transform, InterpolatedTransform and the culling bounds.
-//   bottom  near the end the time budget decides (SkiCarrierRules.AtBottom: Leisure.m_LastPossibleFrame vs a lap estimate, the bottom
-//           lift accepting riders). Another lap: a lead-out to the line gate of the base station within BottomReachM of the run's end,
-//           then L1's TakeIntoLine. Home: L1's ReleaseFromCarrier (the station's walk lanes, else the nearest walk lane).
-//   retire  the empty carrier is deleted the next frame, after checking that its skier no longer sits in it.
-// Custody rules (PIPELINE "custody", never broken here): the seat is L1's vanilla boarding; a carrier is never deleted while a creature
-// sits in it; every exit goes through L1 (EngagedInActivity removed); Exists and not Deleted before every touch; every carrier carries
-// SkiCustodyVehicle with m_Host set; positions of off-screen riders are composed (parent Transform x Relative), never their own Transform.
-// The matrix row (SkiCustodyRules.DecideSki): a carrier Deleted while its run stands -> a new carrier at the same arc, one Set (Hold); with
-// Delete all -> release. The run removed -> into the bottom lift's line (Hold), released with Delete all. A run edit -> the skier is
-// re-projected on the new spine. A lift removed, closed or out of power -> nothing on the run; at the end the lift takes no riders and the
-// skier goes home. Save / load: vanilla saves carrier + rider; adoption rebuilds the state from the carrier's Transform and m_Host. Stance
-// (decompile 1.7.0f1): a ride passenger with RidePassengerAnimation Standing plays the clip whose prop ID is the parent prefab's
-// ActivityLocationElement[0].m_PropID (ObjectInterpolateSystem.GetPropID:4807, RelativeObjectSystem:307-370). At load this system writes
-// the e-scooter prop ID (found by clip name, "ElectricScooter") on the SkiSkierCarrierA prefab: skiers stand like an e-scooter rider. Side
-// effect: L1's holding-anchor riders (Standing) take the same stance; line riders (WaitingAccess) do not. Stance: every rider activity
-// write goes through SkiStance.ActivityFor(line.Board): skiers Squats (pinned + blended by SkiRiderComposeSystem), boarders the relabeled
-// glide clip (relabeled in SetUpPrefab, once per load). The e-scooter prop ID above stays on the prefab for L1's Standing anchor riders.
-// The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs). Body frame
-// (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it: heading +
-// roll (the lean plus the cross slope, at most 32 deg: StackRoll), then BodySlopeShare of the slope pitch + ForwardTiltDeg about the side
-// axis, then a boarder's side-on yaw. The stack (skis or board and their rider) is lifted by BoardLift (at most 0.03 m) when the gear is
-// edged (the skis since the wave-1 merge, DECISIONS 724).
-// BoarderShare of the riders board (SkiCarrierRules.BoardOf, from the citizen hash: nothing saved), GoofyShare of those goofy.
-// Gear: SkiSkierSkis (skiers) or SkiSkierBoard (boarders), when loaded, one never-saved entity per carrier (LivePath) posed in the ski
-// frame (SkiCarrierRules.GearAxes: on the terrain normal from four probes, edged by the lean the cross slope leaves; the board yawed per
-// role). SkiSkierPoles (skiers) in the BODY frame, since the hands move with the body. Each gear entity gets a PseudoRandomSeed from the
-// rider hash (SkiLine.GearSeed / PoleSeed), so its worn color is the rider's own and the same after a reload. Object prefab names without
-// a letter: a re-export only repoints their meshes. A missing prefab is logged once per load and that gear is skipped.
+// SkiCarrierSystem: real citizens ski down. A skier rides an invisible ski carrier (SkiSkierCarrierA, kind 6) that a Burst job moves
+// along a spine (ISpineSource: arc length -> plan position, tangent, half width). The pure rules (lines across the width, S-turns, the
+// lean, the time budget, the packed spine) are SkiCarrierRules.cs, host-tested (tests/LiftBatch SC-1..SC-11, SC-P).
+// Custody rules (PIPELINE "custody", never broken here): the seat is the rider system's vanilla boarding; a carrier is never deleted
+// while a creature sits in it; every exit goes through the rider system (EngagedInActivity removed); Exists and not Deleted before every
+// touch; every carrier carries SkiCustodyVehicle with m_Host set; positions of off-screen riders are composed (parent Transform x
+// Relative), never their own Transform. The decision matrix is SkiCustodyRules.DecideSki.
 // Phase: Modification4B, AFTER SkiRiderSystem (its TopHandoff runs inside it) and BEFORE SkiCustodyHeal (Mod.cs). Main thread: events,
 // handoffs, structural changes (rare). Per frame: one IJobParallelFor over the carriers on Dependency, terrain heights as a CPU reader.
-// Hook for T3: SkierCounts(run) gives skiers per SegmentM segment of a run.
-// S1b (PLAN-1.1 "S1b Run graph on trails", SkiCarrierSystem.Graph.cs): the spines come from the trails' own points (a trail), a bowl's fall
-// lines (TrailSystem.LinesOf: one spine per line, entry in the top band, all ending at the exit) or the 1.0.x run area's centerline (above);
-// the run graph (SkiRunGraphRules) chains a run's end to a lift base, another run or a run-out, the skier picks by ability and by "leads back
-// to a lift", the real per-segment traffic goes to TrailSnowSystem.SetTraffic, a run whose end leads nowhere is named in the hub
-// (RunLive.runEnd) and in the "Skiers [graph]" line. A chain keeps the skier on its carrier (no seat change): only the carrier's m_Host moves to
-// the next run, so a load adopts it on the run it skis.
 // LOG DISCIPLINE: "Skiers" lines: created, the stance and gear lines once per load, ARMED + adoption per load, one line per removal
 // event, a summary of handoffs every 4096 frames while skiers ski, the graph line when its counts change, an EXCEPTION line that disables
 // the system for the load.
+// Engine notes: EngineNotes/SkiCarrierSystem.md
 
 using System;
 using System.Collections.Generic;

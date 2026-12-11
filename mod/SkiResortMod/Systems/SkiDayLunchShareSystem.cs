@@ -1,49 +1,14 @@
-// Ski days on game 1.7: the lunch share (1.0.5 capacity round, DECISIONS 704, CAPACITY-1.0.5.md section 10.1).
-// Lodges now carry a real capacity, their lunch seats (ResortParkRulesSystem: VisitLocationData = LodgeDef.Seats). In the simulation a
-// claimed skier sits in the lodge all day (CurrentBuilding = the lodge, an entry in its LocationVisitor buffer: CitizenTravelPurposeSystem
-// ArriveJob.SetPresentVisitor, 1.7.0f1). Really most of them are on the hill. So each pass this system keeps a stable share
-// (SkiCatalog.LunchSeatRatio, about 28 %) of the claimed skiers present in a lodge's LocationVisitor buffer and removes the rest. Stable =
-// SkiDayRules.LunchKeep, a hash of the citizen entity: the same skiers stay listed pass after pass. A removed skier is never re-added
-// (vanilla adds only on arrival). Town visitors are never touched. Vanilla occupancy is then (town visitors + lunch skiers) / seats: the
-// lodge panel reads like a real lodge, town seekers avoid a lodge busy at lunch (capacity penalty, 2x hard cap,
-// CitizenPathfindSetup.cs:408-419), and our skiers do not crowd their own venue value (LeisureSystem.cs:754-763).
-// Safety (1.7.0f1): the stay is matched by Leisure target == CurrentBuilding (LeisureSystem.cs:419-424), not by the buffer, so a removed
-// skier still runs its stay. When it leaves, LocationVisitorSystem.ProcessVisitorLeftJob finds no entry and only disables CurrentVisit
-// (LocationVisitorSystem.cs:41-55; no history entry). LocationVisitorMismatchSystem is [DebugWatchOnly]. ParkVisitorCounter was bumped
-// on arrival. The buffer is saved: a save holds fewer entries, a vanilla type (no new data). After a load the claims are gone (memory only),
-// so skiers present at the save count as town visitors until they leave.
+// Ski days on game 1.7: the lunch share. A lodge has a real capacity (its lunch seats), but a claimed skier sits in the lodge's
+// LocationVisitor buffer all day. Each pass this job keeps a stable share of the claimed skiers listed (SkiDayRules.LunchKeep, a hash of
+// the citizen entity) and removes the rest, so the lodge panel and vanilla occupancy read like a real lodge. Town visitors are never
+// touched. The buffer is saved (a vanilla type); the claims are memory only.
 // Own system and own job handle (not SkiDaySystem's chain), so vanilla readers of LocationVisitor never wait on the claim chain. SkiDaySystem
 // hands over the claimed citizens and its lodge list after each completed pass (Refresh, main thread). The job writes only the buffers of our
-// lodge entities.
-// Lodge seats (1.1 T345b, contract 80, docs/research/1.1/T345-DESIGN.md): the same job also reads, per lodge, vanilla's own numbers for the
-// hub's "Lodge seats" fold: the capacity (LeisureUtils.TryGetProviderCapacity, the call behind the info panel's Park visitors row), the people
-// inside (the buffer length after the trim: our lodges carry no ride queue, so it is LeisureUtils.CountPresent) and the park visitor
-// counter (ParkVisitorCounter, saved by the game). Fold keeps them per lodge with the fullest moment of the ledger day (SeatRules, memory
-// only). Read-only lookups in the existing job: no new hook, no sync point, nothing saved.
-// the job's count is the buffer at its pass, so the fold lagged the info panel by vanilla's arrivals and departures since (Grand 86 vs 84,
-// paused). While paused, FreshenWhilePaused reads each lodge with the panel's own call (LeisureUtils.GetProviderVisitors) and the skiers as
-// the job counts them. It never raises the fullest moment (only a job pass does). DevRead (bridge op lodgeSeats) gives the numbers' age:
-// frames since they were read, and since the hub fold last copied them.
-// The lunch break (1.1 T351a, docs/research/1.1/T351-DESIGN.md section 5.1): this job is the ONLY writer of our lodges' LocationVisitor
-// buffers (gate LUNCHWRITE in tools/check-custody.js). Two more inputs from SkiRiderSystem.CopyLunching: the lunching map (citizen -> lodge
-// and stay: the custody skiers on a lodge's hidden lunch seat after their walk in) and the ended map (citizen -> lodge: lunches that just
-// ended, or adopted from a save; lodge Null: the custody sweep, every custody rider off a lunch seat).
-// One rule per entry, LunchBufferRule.Classify (pure, ResortBatch LB-1..LB-8), the critique M2 rule:
-//   - a lunch skier here is kept (on only);
-//   - the mod's own entry is removed in both modes (LunchBufferRule.Ours: added this load, handed over as ended or adopted, or a custody
-//     rider with no CurrentBuilding: a lunch that ended in the last job interval before a save, fix check item 3), counted as Ended;
-//   - a foreign entry goes only by vanilla's own rule and only while on: its citizen is gone, or it is inside another building (Stale).
-//     An entry with no CurrentBuilding stays (vanilla's load cleanup keeps it too);
-//   - a claimed skier is kept while its lunch clock says "at lunch" (SkiLunchRules.ClockAtLunch, the custody draw) when on, by the 1.0.5
-//     flat share when off; a town visitor is kept. Off, every foreign entry gets exactly the 1.0.5 rule (LB-3, LB-8).
-// Then the adds (on only): each lunch skier of the lodge not listed is added once per stay with vanilla's ParkVisitorCounter bump. The
-// add-backs (on, and once in the first off pass after an on pass: LunchBufferRule.AddsBack): a claimed skier inside that its rule keeps is
-// listed again while the lodge has a free seat (no bump). Off all along, nothing is added: off is the 1.0.5 job. A mod-made entry is
-// removed by the mod: vanilla removes only entries of the citizen's CurrentBuilding (PIPELINE). The sweep lodges: a lodge that left the
-// hand-over with a lunch entry still listed, and every lodge with a lunch seat (adopted from a save too), stay in the job; it runs for them
-// even before (or without) a hand-over, so a save's lunch entries go at the first pass after the load. Nothing saved.
+// lodge entities and is the ONLY writer of them (gate LUNCHWRITE in tools/check-custody.js). One rule per entry: LunchBufferRule.Classify
+// (pure, ResortBatch LB-1..LB-8). Read-only lodge-seat lookups for the hub fold: no new hook, no sync point, nothing saved.
 // Logs: ARMED once per load (with the mode); a mode line when the lunch break is switched; "SkiDays [lunch] first pass" once per load;
 // "SkiDays [lunch] day N" per game day with Diagnostics on.
+// Engine notes: EngineNotes/SkiDayLunchShareSystem.md
 
 using System;
 using System.Collections.Generic;

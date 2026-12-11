@@ -1,41 +1,18 @@
-// The custody core (1.1 L1, docs/research/1.1/PLAN-1.1.md section 2a "L1", the custody state x event matrix, L1-REPORT.md): real
-// citizens ride our chairs, gondola cabins and tram cabins as ride passengers (vanilla's ride-passenger primitive), wait in a line on a
-// line anchor at the base station, and stay safe in every state and event. The pure rules (removal policy, power debounce, hold window,
-// slot / seat geometry) are SkiCustodyRules.cs; this system applies them.
-//
-// Custody, the vanilla way (PIPELINE "custody"):
-//   seat     AmusementRideOnboardingSystem's write (:390-427, 1.7.0f1): CurrentVehicle Ready + Relative (bone 0,-1,-1) + RidePassengerAnimation,
-//            Moving / TransformFrame / HumanNavigation / HumanCurrentLane off, EngagedInActivity on the citizen, InVehicle. The walker leaves
-//            its place as vanilla boarding does: out of its lane's LaneObject buffer, else out of the moving search tree
-//            (ResidentAISystem.cs:4098-4104). A stale lane entry ends the game after the release (spike problem 1).
-//   hand     a rider moves between our vehicles with ONE Set of CurrentVehicle + Relative + RidePassengerAnimation: no structural change
-//            (spike handoffs, SPIKE-RESULTS Q4: 0 gaps in 117,000 checks).
-//   release  AmusementRideDeletedBuildingCleanupSystem.DetachOccupant (:97-116) + the RidePassengerAnimation removal of
-//            AmusementRideReleaseUtils.DetachOccupant (:131-135), at the composed pose (Compose: parent Transform x Relative; a culled
-//            rider's own Transform is stale, spike Q1), upright, on the terrain; HumanCurrentLane Obsolete (vanilla finds the lane);
-//            EngagedInActivity removed (every custody exit).
-//   never    delete a seated creature while its vehicle exists (the game ends); touch a rider without Exists and not Deleted first (the
-//            game deletes a seated rider when the citizen dies or moves out: such a rider is dropped, its seat freed, logged once).
-// The removal policy (L1 step 1 hook proof): a carrier Deleted while its base station stands -> the rider goes to the station's holding
-// anchor in that frame (one Set) and re-boards a carrier of that station; with no carrier for SkiCustodyRules.HoldWindowFrames it is
-// released at the anchor. Station gone, Delete all -> the vanilla release in that frame at the composed pose. A lift bulldozed section by
-// section with its station standing is a run of carrier deletes: held, then released at the station when the window ends.
-// Power cut: SkiCustodyRules.PowerDebounce per lift; after the window the chair riders of that lift are released. Closed (no open run, or the
-// player's Close lift): the lift runs until it is empty, then holds (L2: LiftLoopHold.ClosedForGate in ChairPinSystem / TramShuttleSystem).
-// The lift day (L2, SkiRiderSystem.Day.cs, SkiLiftDayRules.cs): the arrival intercept, the hidden walk, the corral, laps and the day's end.
-// Carriers: every live carrier of a chair loop (ChairPinSystem) and every tram cabin (TramShuttleSystem) gets AmusementRideCart (ResidentAISystem
-// skips its riders, :1136-1140) and SkiCustodyVehicle with its kind when the loop lists change. Never a Temp tool-preview carrier (the loop
-// lists hold none: ChairPinSystem.cs:324-330; checked again here). Anchors are SkiSkierCarrierA entities (SkiSkierCarrier.cs), ownerless,
-// with SkiCustodyVehicle.m_Host = the base station.
-// Nothing persisted of ours beyond SkiCustodyVehicle: at load the rider table is rebuilt from the saved ride components (vanilla saves
-// them, SPIKE Q5): state from the vehicle's kind, host from the marker (anchors) or the loop (carriers), slot from the order, the home
-// lodge from the creature's Target. Unrebuildable: nothing (a rider who had passed the top rides up again: L1 unloads at the top).
+// The custody core: real citizens ride our chairs, gondola cabins and tram cabins as ride passengers (vanilla's ride-passenger primitive),
+// wait in a line on a line anchor at the base station, and stay safe in every state and event. The pure rules (removal policy, power
+// debounce, hold window, slot / seat geometry) are SkiCustodyRules.cs; this system applies them. The lift day is SkiRiderSystem.Day.cs.
+// Custody, the vanilla way (PIPELINE "custody"): seat = AmusementRideOnboardingSystem's write (:390-427, 1.7.0f1); hand = ONE Set of
+// CurrentVehicle + Relative + RidePassengerAnimation; release = AmusementRideDeletedBuildingCleanupSystem.DetachOccupant (:97-116) at the
+// composed pose (parent Transform x Relative; a culled rider's own Transform is stale). Never delete a seated creature while its vehicle
+// exists; never touch a rider without Exists and not Deleted first.
+// Nothing persisted of ours beyond SkiCustodyVehicle: at load the rider table is rebuilt from the saved ride components.
 // Phase: Modification4B, BEFORE SkiCustodyHeal and vanilla's ride release (AmusementRideDeletedBuildingCleanupSystem, SystemOrder.cs:668):
 // chairs carry Deleted from SubObjectSystem (2B) until CleanUpSystem at the end of the frame, and TickInVehicle deletes a passenger whose
 // vehicle has no PrefabRef (ResidentAISystem.cs:1136-1140) at the next simulation tick. Main thread, EntityManager (structural changes
 // are rare: seat, release, anchor create); the per-frame work is a query emptiness check and, every 8 frames, a proximity pass.
 // LOG DISCIPLINE: "Riders" lines: created, the prefab line per session, ARMED + adoption per load, one line per removal event, per power
 // unload, per hold timeout, a vanished summary at most once per 64 frames, an EXCEPTION line that disables the system for the load.
+// Engine notes: EngineNotes/SkiRiderSystem.md
 
 using System;
 using System.Collections.Generic;

@@ -1,37 +1,18 @@
-// Custody heal (1.0.6, R1 "downgrade insurance"; shared with 1.1's custody core, which adds a periodic pass). A save made by a newer build
-// can hold citizens in custody: seated on our chairs, cabins and tram carriages, or held by 1.1 carriers and anchors. This build does not
-// drive them, so without this pass they would sit forever (spike Q6: a seated rider keeps EngagedInActivity, and CitizenBehaviorSystem,
-// TripNeededSystem, WorkerSystem and StudentSystem all skip a citizen with that tag), and the 1.1-only vehicles would show as checkered
-// placeholder boxes. The heal runs at each game load, once more 64 simulation frames later, and (1.1 L1) every 4096 simulation frames after
-// that. 1.1 KEEP RULE (L1; the merge to main takes this version): a rider on a live carrier of ours (unmarked chair prefab with the cart tag,
-// or marked kinds 1-3) or on a marked anchor / carrier whose m_Host stands is SkiRiderSystem's and stays seated; only riders on placeholders,
-// kind-0 vehicles and anchors whose host is gone are released. A custody system that switches itself off after an exception
-// (critic 2026-12-04 item 4) releases its own riders and calls NoteCustodyOff: its riders are no longer kept and a pass runs at once,
-// the backstop for a release that threw. Each pass takes two frames:
-//   frame A  1. A resident creature with CurrentVehicle = V is ours when V has SkiCustodyVehicle, OR V's prefab is one of our carrier
-//               prefabs (chair, cabin, carriage: SkiPrefabCatalogSystem.CarrierGripTops) and V has AmusementRideCart, OR V's prefab is a
-//               missing-prefab placeholder (PrefabData disabled, ResolvePrefabsSystem.cs:536-544, 1.7.0f1) and V has AmusementRideCart with
-//               no Owner that is a vanilla ride building (the owner rule of AmusementRideSeatInitSystem.cs:44-52). Anything else is left
-//               alone: vanilla and DLC ride guests, other mods' carts; riders on an AmusementRideCart are counted as "foreign".
-//            2. Release ours with the vanilla recipe (AmusementRideDeletedBuildingCleanupSystem.DetachOccupant, :97-116, plus the
-//               RidePassengerAnimation removal of AmusementRideReleaseUtils.DetachOccupant, :131-135): grounded locomotion set back,
-//               HumanCurrentLane Obsolete (vanilla finds the lane), CurrentVehicle / Relative / RidePassengerAnimation / Unspawned off, trip
-//               flags cleared (InVehicle), the citizen's EngagedInActivity and CurrentBuilding off. The pose is the composed seat pose,
-//               parent Transform x Relative (a culled rider's own transform is stale, spike Q1), dropped to the terrain. Never by hand
-//               (lane buffers, search trees): the seat took the walker out the vanilla way, vanilla puts it back (spike problem 1).
-//   frame A+1 (the riders are off: ModificationBarrier4B played frame A's commands)
-//            3. Delete every vehicle that carries SkiCustodyVehicle and whose prefab is a placeholder (1.1 carriers and anchors), unless a
-//               creature still sits in it: never delete a vehicle with a seated creature (spike problem 2, trap 2 is the mirror case).
-//            4. A citizen with EngagedInActivity whose creature is on no AmusementRideCart and who has no ExpectedRidePassenger loses the
-//               tag (vanilla's rule: the tag exists only during a ride, AmusementRideOnboardingSystem.cs:393-394 adds it with the seat).
-//            5. One log line per pass: released N, deleted M placeholders, healed K tags, left alone J foreign riders, plus the
-//               placeholder census (whether a placeholder kept AmusementRideCart and SkiCustodyVehicle).
+// Custody heal (downgrade insurance, shared with the custody core's periodic pass). A save made by a newer build can hold citizens in
+// custody: seated on our chairs, cabins and tram carriages, or held by 1.1 carriers and anchors. This build does not drive them, so
+// without this pass they would sit forever (a seated rider keeps EngagedInActivity, and CitizenBehaviorSystem, TripNeededSystem,
+// WorkerSystem and StudentSystem all skip a citizen with that tag). The heal runs at each game load, once more 64 simulation frames later,
+// and every 4096 simulation frames after that. KEEP RULE: a rider on a live carrier of ours (unmarked chair prefab with the cart tag, or
+// marked kinds 1-3) or on a marked anchor / carrier whose m_Host stands is SkiRiderSystem's and stays seated; only riders on placeholders,
+// kind-0 vehicles and anchors whose host is gone are released. A custody system that switches itself off after an exception releases its
+// own riders and calls NoteCustodyOff (a pass runs at once). Release = the vanilla recipe at the composed seat pose, never by hand.
 // Phase: Modification4B, UpdateBefore AmusementRideDeletedBuildingCleanupSystem (Mod.cs): the slot of vanilla's own ride release, and its
 // barrier (ModificationBarrier4B plays after every 4B system, SystemOrder.cs:83/:91). Game mode only. Burst IJobs over entity lists taken
 // once per pass (4 frames per load; nothing per frame otherwise), structural changes through the barrier's command buffer. The layout guard
 // (GameLayoutGuardSystem) switches the system off when a vanilla struct its jobs read changed size.
 // LOG DISCIPLINE: "Custody heal" lines: created, ARMED per load, one line per pass (zeros included), an EXCEPTION line that disables it
 // for the load.
+// Engine notes: EngineNotes/SkiCustodyHeal.md
 
 using System;
 using System.Collections.Generic;

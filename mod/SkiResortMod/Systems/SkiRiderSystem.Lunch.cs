@@ -1,47 +1,13 @@
-// The skier lunch break (1.1 T351a, docs/research/1.1/T351-DESIGN.md sections 2-6, owner calls 1-8). The pure rules are SkiLunchRules.cs
-// (LiftBatch LU-1..LU-11); this partial applies them on top of the custody core (SkiRiderSystem.cs) and the lift day (SkiRiderSystem.Day.cs).
-//   links    RefreshLunchLinks: the lodges of SkiDayLunchShareSystem's list x the stations of the known lifts (SkiLunchRules.Links), per ski
-//            area (the lodge's top-level link, the lift views' signs). Rebuilt when the lift list or the lodge list changed, and every
-//            LunchLinkRebuildFrames (a sign moved); sooner (LunchLinkRetryFrames, a few times) while a lodge or a station has no area yet.
-//            Main thread, lodges x stations distance checks; never per frame.
-//   decide   TryLunch at two decision points: a day rider's top unload with a lap ahead (UnloadAtTop), and a day rider's arrival in a base's
-//            line (the line pass, once per arrival). Hungry by the hash of the citizen or its party, not lunched today, a linked lodge with
-//            room for the members that come (SkiLunchRules.PartySeats, PickLodgeBySeats on the lunch job's seats), the day guard
-//            (MayLunch). "hungry" at the decision point nearest the hungry minute (HungryAt with LeadMinutes of the ride up or the run down
-//            to the next point, LunchGapFrames): a big lift's ride takes game hours, so "the first point after it" started lunches late.
-//            r12/lunch2: the board pass holds a ready taker in a base's line until the line pass asked it (HoldForLunchAsk,
-//            SkiLunchRules.HoldForAsk): the board pass ran first and boarded it before the ask, so base lodges got no lunch.
-//   seat     Hand (one Set) onto the lodge's lunch seat: a SkiSkierCarrierA anchor marked SkiCustodyVehicle kind 7 (KindDeckSeat), m_Host = the
-//            lodge, made on first use like the line anchors (AnchorAt). Hidden. State DeckSeat, Host = the lodge. m_LunchBodies holds them.
-//            at ArriveAt the luncher sits visibly on a free seat of the lodge's own seat props (SkiRiderSystem.DeckSeats.cs); a full deck,
-//            a lodge with no seats or a creature with no sitting clip stays hidden inside. LunchEnd hides it again (EndLunch).
-//   present  from ArriveAt (the end of the hidden walk) CopyLunching hands the citizen to the lunch job, which lists it in the lodge's
-//            LocationVisitor buffer once per stay and removes the entry after the lunch (SkiDayLunchShareSystem, the only writer). An ended
-//            lunch is handed over as "ended" for LunchEndedFrames, so the job removes the mod's own entry (also after a load or with the
-//            switch off).
-//   end      LunchPass (in the line pass, its own end budget) at LunchEnd: SkiLunchRules.EndRoute. A top lodge: the ski-out point, then
-//            TopHandoff (a ski carrier) or the hidden lap; a base lodge: that base's line after the walk back; its lift gone or closed: the
-//            line of the nearest open lift; past the deadline or the party going home: the way home; not a day rider: released at the lift
-//            base's walk lanes. A forced end (the seat or the lodge gone, an adoption, the watchdog) never skis off.
-//   party    one decision per party (its key's hash), only when every member that needs lunch can come (critique M1: a family lunches as
-//            one). The memo holds MemoFrames and the seats of the members still to come (Pending): members in the same base line go along
-//            in the same pass, members that unload at the top or reach a linked station join with the same end (JoinMemo, JoinGuard). A
-//            pending member that does not come (refused, or the memo ran out) leaves its party at that point (LunchSplit: lunchSplits), so
-//            the lunchers' return gate never drops it as regroupUnreachable. A pending member that can no longer come for a reason that is
-//            not lunch (going home, its top exit is not a lap, out of custody) leaves Pending in the next pass, with no split
-//            (lunchPendingGone): its seat is free at once.
-//   off      the Options switch Lunch break (read every line pass) or an exception here: every lunch ends in the next passes, no memo, no new
-//            decision, empty lunch seats retire (SkiLunchRules.MayDecide / MustEnd / KeepMemo; the T350-OFF pattern).
-//   events   the seat deleted (OnCarriersDeleted), the lodge removed (LunchHostCheck every frame while a seat exists, so before the heal's
-//            pass sees the seat), the watchdog (Sweep): SkiCustodyRules.Decide's DeckSeat row (LunchEvent).
-//   guard    critique H2: every entry point from the custody core catches its own exception (LunchFail: the lunch break off for the load,
-//            all custody stays on). A rider whose fallback release throws too is left to the heal (SkiCustodyHeal.NoteLunchOff). The bridge
-//            seam DevLunchThrow throws once at a named site.
-// Memory only: a load adopts a rider on a lunch seat with its lunch over (AdoptLunch); empty seats are adopted too (no new seat per load).
+// The skier lunch break. The pure rules are SkiLunchRules.cs (LiftBatch LU-1..LU-11); this partial applies them on top of the custody core
+// (SkiRiderSystem.cs) and the lift day (SkiRiderSystem.Day.cs): links, decide (TryLunch), seat (a hidden lunch seat anchor, kind 7), present
+// (CopyLunching to the lunch job), end (LunchPass), party, off, events, guard.
+// Every entry point from the custody core catches its own exception (LunchFail: the lunch break off for the load, all custody stays on);
+// a rider whose fallback release throws too is left to the heal (SkiCustodyHeal.NoteLunchOff). Memory only: a load adopts a rider on a
+// lunch seat with its lunch over (AdoptLunch).
 // Log discipline: no line in a decision or an end (they run inside timed sections); the hourly "Riders [day]" line carries the lunch
-// phrase; an exception logs one "!!!" line and turns the lunch break off for the load. a lodge removed with lunchers on its seat gives one
-// "Riders [lunch]: N lunches ended: lodge gone" line after the frame's timer (FlushLunchLines). Warm: the rider system's WarmWalk
-// (SkiRiderSystem.cs; the first lunch end of a game process paid Mono's first-use compile, 4.0 ms).
+// phrase; an exception logs one "!!!" line and turns the lunch break off for the load. A lodge removed with lunchers on its seat gives one
+// "Riders [lunch]: N lunches ended: lodge gone" line after the frame's timer (FlushLunchLines). Warm: the rider system's WarmWalk.
+// Engine notes: EngineNotes/SkiRiderSystem.Lunch.md
 
 using System;
 using System.Collections.Generic;

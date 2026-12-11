@@ -1,35 +1,10 @@
-// SkiCarrierSystem.BootWalk (1.1 S4 r18, DECISIONS 740 option D, 741): the visible boot walk on a ski carrier. Pure rules: BootWalkRules.cs;
-// custody side: SkiRiderSystem.BootWalk.cs.
-//   route    BootRoute per (lodge, base station), planned once and kept RouteKeepFrames or until the lift list changes: the lodge door
-//            (BootWalkRules.DoorPoint on its lot toward the corral) to the corral point behind the line (ApproachLocal in the line anchor's
-//            frame, pushed back out of the station's lot), around building lots (the repo's lot idiom: BuildingData.m_LotSize x 4 half
-//            extents) and node-owned towers (ObjectGeometryData, TowerMinHeightM and up), never over water (WaterUtils.SampleDepth over
-//            WetDepthM) or a grade over MaxGrade, straight or through one or two waypoints (BootWalkRules.PlanRoute).
-//   walk     PhaseWalk: the carrier moves s += dt x WalkMps along the WalkPath (the route plus the last leg to the line's tail), upright,
-//            on the terrain; the gear rides in the carry pose (skis on the shoulder, a board under the arm), no poles. The rider stands
-//            (RidePassengerAnimation Standing) and SkiRiderComposeSystem's WalkJob plays the style's walk clip at the walked distance.
-//   end      to the line: WalkIntoLine (TakeIntoLine), else released at the base; home: hidden at the door until HomeAt, then
-//            WalkHomeDone (the release at the lodge). The target station or lodge gone: released (at the lodge, else the nearest lane).
-//   load     a kind-6 carrier whose rider stands (Standing; skiers squat or glide) and whose m_Host is no run is a walker (AdoptWalker):
-//            m_Host a known base = to its line (the walk resumes from the nearest route point), else home (released at the lodge now).
-// Caps: BootWalkRules.MaxWalkers at once, WalkStartsPerPass per frame, CullM from the camera; a refusal is the old hidden walk. obstacles
-// and the lodge door are the buildings themselves (BuildingOf: the prefab's meshes in plan, decals left out; the lot only when a prefab has
-// no mesh), not their lots: a lot is walkable ground. A refused pair writes one Mod.log line per load that names its reason and the
-// obstacle (LogRefusedRoute): "0 walks" is never silent.
-// the roads around the line (CollectRouteRoads: Game.Net road edges from the net search tree, their sidewalks from their walk sub-lanes,
-// the marked crosswalks of their nodes) go to the planner, which crosses them square or on a crosswalk (BootWalkRules.CrossingPlan). Starts
-// from one door (the lodge to the line, the base home) on one lane are StartGapS apart (m_LaneStarts, memory only): a later walker stands
-// at the door with S below 0 (no walk clip) until its turn.
-// a build runs in steps (StepRoute), at most BootWalkRules.RouteStepMs of route work per simulation frame, the rest in later frames (the
-// asks meanwhile get the stale route of the same lift list or none, as past r78's budget; OnUpdate's AdvanceRoute moves it on). One build
-// is under way at a time; it collects and plans into scratch (m_PendingRoute) and its route is copied in only at its end. The obstacle
-// candidates come from a Burst job over the static search tree (RouteCandidatesJob: buildings and tall node-owned objects only, the trees
-// and props never reach managed code), in the tree's order as before. The plan keeps its leg verdicts (BootWalkRules.LegMemo), so a plan
-// cut by the step's time goes on in the next step. The cost line splits the route time: collect, waits, plan, steps.
-// a later unit of a step (the roads after the obstacles, the plan after the roads) starts only when its last measured cost still fits
-// before the step's end (BootWalkRules.UnitFits, StageTicks), the plan's cost being its setup (the water wait), its replay over the kept
-// verdicts and the build's longest leg. Only the frame's first unit runs whatever it costs (the build always moves on). Main thread, except
-// the MoveJob branch and RouteCandidatesJob (run on the main thread).
+// SkiCarrierSystem.BootWalk: the visible boot walk on a ski carrier. Pure rules: BootWalkRules.cs; custody side:
+// SkiRiderSystem.BootWalk.cs. A route is planned per (lodge, base station) around building lots and tall node-owned towers, never over
+// water or steep grade, crossing roads square or on a crosswalk. The route build runs in steps (StepRoute, at most
+// BootWalkRules.RouteStepMs per simulation frame); the walk (PhaseWalk) moves the carrier upright on the terrain. A refused pair writes
+// one Mod.log line per load that names its reason ("0 walks" is never silent). Main thread, except the MoveJob branch and
+// RouteCandidatesJob (run on the main thread).
+// Engine notes: EngineNotes/SkiCarrierSystem.BootWalk.md
 
 using System;
 using System.Collections.Generic;
