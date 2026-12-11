@@ -434,6 +434,7 @@ namespace SkiResortMod.Systems
             FlushDayWarmLine();  // r84: once per process (SkiRiderSystem.DayWarm.cs)
             FlushTakeLines();    // r88: the first family's line (SkiRiderSystem.Party.cs)
             FlushLunchLines();   // r12: the lunch warm line and the "lodge gone" line, after the frame's timer (PIPELINE: no log line in a timed region)
+            FlushFrameLines();   // r96: the day pass's lines (the hourly Riders [day] line, the first arrivals, the close requests)
         }
 
         /// <summary>OnUpdate after the loops section (r81: split out so the loop-build frame of a load can skip it).</summary>

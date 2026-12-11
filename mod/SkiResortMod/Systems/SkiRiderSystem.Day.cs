@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
                 Entity baseStation = BaseOf(station);
                 if (!Live(baseStation))
                 {
-                    Mod.Log.Info($"Riders [service]: {(close ? "Close" : "Open")} lift for station {station.Index}:{station.Version} ignored (no lift station)");
+                    LogAfterFrame($"Riders [service]: {(close ? "Close" : "Open")} lift for station {station.Index}:{station.Version} ignored (no lift station)");
                     continue;
                 }
                 if (em.TryGetComponent(baseStation, out SkiLiftService s))
@@ -401,7 +401,7 @@ namespace SkiResortMod.Systems
                 if (close) m_CloseApplied++; else m_OpenApplied++;
                 ServiceRevision++;
                 m_DirtyLines.Add(baseStation);
-                Mod.Log.Info($"Riders [service]: {(close ? "Close" : "Open")} lift at station {baseStation.Index}:{baseStation.Version} — " +
+                LogAfterFrame($"Riders [service]: {(close ? "Close" : "Open")} lift at station {baseStation.Index}:{baseStation.Version} — " +
                              $"{CarrierRiders(baseStation)} riders on its carriers{(close ? " (it runs until empty, then holds)" : "")}, at frame {m_Simulation.frameIndex}");
             }
             m_CloseRequests.Clear();
@@ -590,7 +590,7 @@ namespace SkiResortMod.Systems
                 m_LastDayLog = now;
                 PruneOnCarrier();
                 int outingNow = CountOuting();
-                Mod.Log.Info($"Riders [day]: {CountDay()} day skiers in custody ({CountDay() - outingNow} on a ski day, {outingNow} on a sightseeing outing), " +
+                LogAfterFrame($"Riders [day]: {CountDay()} day skiers in custody ({CountDay() - outingNow} on a ski day, {outingNow} on a sightseeing outing), " +
                              $"{m_OnCarrier.Count} skiing ({OutingSkiing()} on an outing); this load {m_Intercepted} taken in " +
                              $"({m_Intercepted - m_OutingIntercepted} on a ski day, {m_OutingIntercepted} on a sightseeing outing; {m_OutingReleased} outing skiers released), " +
                              $"{m_Boarded} boardings, {m_Laps} laps ({m_SkiLaps} skied down), {m_Leaving} leaving, {m_LeftDay} released at the end of their day " +
@@ -603,6 +603,22 @@ namespace SkiResortMod.Systems
         }
 
         private uint m_LastDayLog;
+
+        // r96 (the r95 check: one "Riders [cost] spike 6.97 ms ... day 6.16" on the frame of the hourly Riders [day] line; PIPELINE: a log
+        // line costs ~0.5 ms and more when the write stalls): the day pass and the intercept only queue their lines; OnUpdate writes them
+        // after the frame's timer, so the [cost] line times our work, not the log write.
+        private readonly System.Collections.Generic.List<string> m_FrameLines = new System.Collections.Generic.List<string>();
+
+        private void LogAfterFrame(string line) => m_FrameLines.Add(line);
+
+        private void FlushFrameLines()
+        {
+            if (m_FrameLines.Count == 0)
+                return;
+            foreach (string line in m_FrameLines)
+                Mod.Log.Info(line);
+            m_FrameLines.Clear();
+        }
 
         /// <summary>The latest day deadline in custody as a clock time ("none" without day riders): the closing check (T-L2) reads that
         /// every deadline is the area's closing (16:30, 21:00 with an open night run) or earlier, and that custody drains past it.</summary>
@@ -1212,7 +1228,7 @@ namespace SkiResortMod.Systems
                 {
                     m_PassClaimsLogged = true;
                     if (taken > 0 && m_Intercepted == taken)
-                        Mod.Log.Info($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass, over {m_PassFrames} frame(s)) at frame {now}");
+                        LogAfterFrame($"Riders [day]: first arrivals taken into the lift lines ({taken} skiers this pass, over {m_PassFrames} frame(s)) at frame {now}");
                 }
                 if (m_PassNextRow < m_PassRows.Count && !OutingScan(now, ref taken, t0, ref moved))
                 {
@@ -1238,7 +1254,7 @@ namespace SkiResortMod.Systems
         {
             m_PassOpen = false;
             if (m_PassOutingsBefore == 0 && m_OutingIntercepted > 0)
-                Mod.Log.Info($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass, over {m_PassFrames} frame(s)) at frame {now}");
+                LogAfterFrame($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass, over {m_PassFrames} frame(s)) at frame {now}");
         }
 
         /// <summary>The solo intercept of a walker <paramref name="toLodge"/> meters from its lodge (inside InterceptRadiusM): to the lodge's
