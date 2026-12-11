@@ -72,13 +72,13 @@ export function liftTypeWord(row: LiftRow, t: Translate): string | null {
   return e ? t(e) : null;
 }
 
-function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate): JSX.Element {
+function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imperial: boolean): JSX.Element {
   const straight = row.alignKnown &&
     Math.abs(row.alignOffsetM) <= ALIGN_TOLERANCE_M && Math.abs(row.alignYawDeg) <= ALIGN_TOLERANCE_DEG;
   const complete = row.state === LIFT_STATE.Running || row.state === LIFT_STATE.Static;
   const reduced = liftCostReducedEntry(liftCostReason(row));
   // Per-type numbers go through placeholders. 0 (unknown) reads "–"
-  const SPEED = speedArg(row.speedMps, useUnits().lengthImperial);   // m/s or ft/min (Options > Lengths and elevation)
+  const SPEED = speedArg(row.speedMps, imperial);   // m/s or ft/min (Options > Lengths and elevation)
   const SEATS = row.seats > 0 ? numArg(row.seats, Unit.Integer) : "–";
   return (
     <TipLines
@@ -149,6 +149,7 @@ export interface LiftLineProps {
 
 function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   const lastRide = clockText(row.lastRideMin, useTwelveHour());
+  const imperial = useUnits().lengthImperial;   // a hook: called on every render, not only while the tip shows (React #300)
   // r15 (slot 9 note): a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
   const shown = liftRowShown(row.status, why);
   const status = shown.status;
@@ -181,7 +182,7 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, 
   return (
     <div className={cx(styles.liftRow2, focused && styles.runRowFocused)}>
       <div className={styles.liftLine1}>
-        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t)} onPick={() => onPick(row)}
+        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t, imperial)} onPick={() => onPick(row)}
           penLines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
           {inner}
         </RowShell>
