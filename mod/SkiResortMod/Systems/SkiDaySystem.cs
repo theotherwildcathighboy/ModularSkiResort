@@ -1165,7 +1165,7 @@ namespace SkiResortMod.Systems
                 (tk.FitUsesAllOutcomes ? "all outcomes" : "arrivals only") +
                 Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
                 Invariant($"{SkiDayTiming.NearLodgeM:F0} m, Dump ring {Tuning.RingSize}; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)"));
-CapLine(); // right after the ARMED line, once per Game load
+            CapLine(); // right after the ARMED line, once per Game load
         }
 
         /// <summary>The six trip systems' Enabled flags (SkiDayRules.Trip… bits). <paramref name="found"/> has the bit of every system that
@@ -4329,8 +4329,8 @@ CapLine(); // right after the ARMED line, once per Game load
             double pct = total > 0.0 ? 100.0 * car.Arrived / total : 0.0;
             double conf = SkiDayRules.Confidence(SkiDayRules.TravelClass.Car, car);
             int window = (int)Math.Round(1.0 / (1.0 - SkiDayRules.TrackKeep));
-            Offer(m_ReachLog, "reach",
-                  Invariant($"SkiDays [reach] ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
+            m_ReachLog.Offer(
+                  Invariant($"ski area {SkiLog.Ent(sign)}") + NameSuffix(sign) +
                   Invariant($": recent car ski days arrived {pct:F0} % (weighted over about the last {window}; {car.Resolved} resolved this load; ") +
                   Invariant($"confidence {conf:F2}, on below {SkiDayRules.CannotReachBelow:F2}, off from {SkiDayRules.CannotReachClearAt:F2}; most failures: lodge ") +
                   (reachLodge == Entity.Null ? "-" : SkiLog.Ent(reachLodge)) + ") — hub row \"" + ReachRowText() + "\" (SkiDaysCannotReach) " + (on ? "on" : "off") +
@@ -4383,7 +4383,7 @@ CapLine(); // right after the ARMED line, once per Game load
                     text = "open for ski days";
                     break;
             }
-            Offer(m_AreaLog, "area", $"SkiDays [area] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {text}");
+            m_AreaLog.Offer($"ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {text}");
         }
 
         /// <summary>One line per closure edge per area (ClosingEdgeOf: 1 no counted run, 2 the night run closed), with that pass's pulls
@@ -4422,7 +4422,9 @@ CapLine(); // right after the ARMED line, once per Game load
                 return;
             mem.LodgesLogged = true;
             mem.LodgeVerdicts.Clear();
-            var order = m_DumpLodges.GetRange(start, Math.Max(0, end - start));   // listed by entity index, so a reorder never reads as a change
+            var order = new List<DumpLodge>(Math.Max(0, end - start));   // listed by entity index, so a reorder never reads as a change
+            for (int li = start; li < end; li++)
+                order.Add(m_DumpLodges[li]);
             order.Sort((x, y) => x.Lodge.Index.CompareTo(y.Lodge.Index));
             // A passing mountain lodge holds skiers but is not a ski-day (target) lodge. It is listed apart, and a tier other than the
             // A-frame is named. An A-frame-only area writes the single-tier text.
@@ -4450,7 +4452,7 @@ CapLine(); // right after the ARMED line, once per Game load
                 if (dl.LodgeIndex > 0)
                     into.Append(' ').Append(TierOf(dl.LodgeIndex));
             }
-            string text = $"SkiDays [lodges] ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {targets} ski-day lodge(s){sb}" +
+            string text = $"ski area {SkiLog.Ent(sign)}{NameSuffix(sign)}: {targets} ski-day lodge(s){sb}" +
                           (mountain > 0 ? $"; {mountain} mountain or off-road lodge(s) holding skiers, not a ski-day target:{mountainText}" : "") +
                           (depots > 0 ? $"; {depots} bus depot(s) in town, a ski-day target, holding no skiers:{depotText}" : "") +
                           $"; not used: {end - start - targets - mountain - depots}";
@@ -4465,21 +4467,14 @@ CapLine(); // right after the ARMED line, once per Game load
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.NotSlopeside)
                     sb.Append(" (").Append(MetresText(dl.NearestM)).Append(" m)");
             }
-            Offer(m_LodgesLog, "lodges", text + sb);
+            m_LodgesLog.Offer(text + sb);
         }
 
         /// <summary>A settings change (folded: a slider drag writes one line per value otherwise).</summary>
         private void SettingsLine(SkiDayRules.Knobs k, int price)
         {
-            Offer(m_SettingsLog, "settings", $"SkiDays [settings] locals {k.LocalsPct}%, tourists {k.TouristsPct}%, reach {k.ReachKm} km, " +
-                                             $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
-        }
-
-        /// <summary>One line through its fold; <paramref name="text"/> carries the "SkiDays [tag] " head.</summary>
-        private static void Offer(FoldedLog log, string tag, string text)
-        {
-            string head = "SkiDays [" + tag + "] ";
-            log.Offer(text.StartsWith(head, StringComparison.Ordinal) ? text.Substring(head.Length) : text);
+            m_SettingsLog.Offer($"locals {k.LocalsPct}%, tourists {k.TouristsPct}%, reach {k.ReachKm} km, " +
+                                $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
         }
 
         /// <summary>The trailing fold summaries (on the pass: silence impossible), or every waiting fold
