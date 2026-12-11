@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
             {
                 try
                 {
-                    SkiWarmUp.Result r = SkiWarmUp.Run(LunchWarmTypes, LunchWarmRoots(), null, null);
+                    SkiWarmUp.Result r = SkiWarmUp.Run(LunchWarmTypes, LunchWarmRoots());
                     s_LunchWarmText = r.Text();
                 }
                 catch (Exception e)
