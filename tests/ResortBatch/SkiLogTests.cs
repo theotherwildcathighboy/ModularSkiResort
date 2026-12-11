@@ -84,6 +84,7 @@ namespace ResortBatch
                 "Hazard [cloud] inert: no cloud prefab registered", "TramShuttle [arm]: Editor — inactive, cabins keep their hosted pose",
                 "Props: placer inert — no prop prefab found", "Snow: injection inert until a run prefab is imported", "Glade: run cascade inert (expected pre-import)",
                 "LiftCensus [arm]: the hub's lift rows are inactive this load", "Glade: activation refused",
+                "Glade: hotkeys ARMED — G; glade keys INERT, dump key armed",
             };
             foreach (string s in states)
                 check(SkiResortMod.Systems.SkiLog.NamesProblem(s), "SL-5d", "a state token counts: " + s);

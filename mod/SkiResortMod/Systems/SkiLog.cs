@@ -29,7 +29,7 @@ namespace SkiResortMod.Systems
         private static readonly Dictionary<string, string> s_Last = new Dictionary<string, string>(StringComparer.Ordinal);
         private static int s_Load;
         // Problem states an ARMED text can carry: such a text is never shortened. "MISSING: none" (the catalog's empty list) is not one.
-        private static readonly string[] s_ProblemWords = { "NOT FOUND", "NOT registered", "NOT REGISTERED", "!!!" };
+        private static readonly string[] s_ProblemWords = { "NOT FOUND", "NOT registered", "NOT REGISTERED", "INERT", "!!!" };
         // r101: these count only as a state token ("Glade: refused", "Editor — inactive", "placer inert —", "inert until"), not in a
         // description of what a tool does ("(inert while the option is off)", "refused when the city cannot pay", "under 30 m refused,").
         private static readonly string[] s_StateWords = { "inert", "inactive", "refused" };
