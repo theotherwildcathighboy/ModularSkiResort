@@ -274,8 +274,9 @@ namespace SkiResortMod.Systems
                 {
                     m_ArmLogged = true;
                     SkiLog.Armed("Hazard [armed]", $"Hazard [armed] frequency {frequency} %, the city's Natural disasters {(NaturalDisastersOn ? "on" : "off")} " +
-                                 $"(slides: T354b), climate table {precip.Length} hours, hour {hourNow}, storm reference year snowfall " +
+                                 $"(slides: T354b), climate table {precip.Length} hours, storm reference year snowfall " +
                                  $"{AvalancheRules.StormRefYearFresh:F1}");
+                    Mod.Log.Info($"Hazard [clock]: the first pass of this load at climate hour {hourNow}");
                 }
                 int catalog = ((IRunSource)m_Catalog).Version;
                 bool facts = m_Trails.Version != m_FactsVersion || catalog != m_FactsCatalog;

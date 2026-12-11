@@ -38,8 +38,8 @@
 // Memory only: a load adopts a rider on a lunch seat with its lunch over (AdoptLunch); empty seats are adopted too (no new seat per load).
 // Log discipline: no line in a decision or an end (they run inside timed sections); the hourly "Riders [day]" line carries the lunch phrase;
 // an exception logs one "!!!" line and turns the lunch break off for the load. r12: a lodge removed with lunchers on its seat gives one
-// "Riders [lunch]: N lunches ended: lodge gone" line, and the lunch warm one "Riders [lunch warm]" line, both after the frame's timer
-// (FlushLunchLines). Warm: SkiRiderSystem.LunchWarm.cs (the first lunch end of a game process paid Mono's first-use compile, 4.0 ms).
+// "Riders [lunch]: N lunches ended: lodge gone" line after the frame's timer (FlushLunchLines). Warm: the rider system's WarmWalk
+// (SkiRiderSystem.cs; the first lunch end of a game process paid Mono's first-use compile, 4.0 ms).
 
 using System;
 using System.Collections.Generic;
@@ -753,7 +753,7 @@ namespace SkiResortMod.Systems
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_PassEnds = 0;
-            NoteLunchWarmAtFirstPass();   // r12: was the lunch warm done before the first pass of the process (SkiRiderSystem.LunchWarm.cs)
+            s_Warm.Note("lunch pass");
             try
             {
                 LunchPassCore(now);
@@ -1294,6 +1294,8 @@ namespace SkiResortMod.Systems
 
         private static string Ms4(double ms) => ms.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
 
+        private static bool s_LunchEndSeen;   // the game process's first lunch end was timed
+
         /// <summary>r12: one lunch end's cost (EndLunchSafe): the slowest of the load, and the first end of the game process.</summary>
         private void NoteEndCost(long ticks)
         {
@@ -1307,11 +1309,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r12: after the frame's timer (OnUpdate): the lunch warm line once, and one Info line per lodge removed with lunchers on
-        /// its seat (slot 6 finding 3; T351A section 6 step 5 reads "lunches ended").</summary>
+        /// <summary>r12: after the frame's timer (OnUpdate): one Info line per lodge removed with lunchers on its seat (slot 6 finding 3;
+        /// T351A section 6 step 5 reads "lunches ended").</summary>
         private void FlushLunchLines()
         {
-            LogLunchWarm();
             if (m_LunchGoneNotes.Count == 0)
                 return;
             foreach (LunchGoneNote n in m_LunchGoneNotes)
@@ -1349,7 +1350,7 @@ namespace SkiResortMod.Systems
             $"\"lunchPassMaxMs\":{LunchPassMaxMs().ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)},\"lunchPasses\":{m_LunchPasses}," +
             $"\"lunchPassMaxEnds\":{m_LunchPassMaxEnds},\"lunchPassOver1Ms\":{m_LunchPassOver1},\"lunchPassFirstMs\":{Ms4(TicksMs(m_LunchPassFirstTicks))}," +
             $"\"lunchEndMaxMs\":{Ms4(TicksMs(m_LunchEndMaxTicks))},\"lunchFirstEndMs\":{(m_LunchFirstEndTicks >= 0 ? Ms4(TicksMs(m_LunchFirstEndTicks)) : "-1")}," +
-            $"\"lunchWarm\":\"{LunchWarmState()}\",\"lunchEarly\":{m_LunchEarly},\"lunchMissed\":{m_LunchMissed.Count}," +
+            $"\"lunchWarm\":\"{s_Warm.State}\",\"lunchEarly\":{m_LunchEarly},\"lunchMissed\":{m_LunchMissed.Count}," +
             $"\"lunchStartBase\":{m_LunchStartBase},\"lunchStartTop\":{m_LunchStartTop},\"lunchAskBase\":{m_LunchAskBase},\"lunchAskTop\":{m_LunchAskTop}," +
             $"\"lunchAskHolds\":{m_LunchAskHolds},\"lunchLate\":{m_LunchLate.Count},\"lunchWindowSkiers\":{m_LunchWindow.Skiers}," +
             $"\"lunchWindowAtOpen\":{m_LunchWindow.AtOpen},\"lunchWindowTaken\":{m_LunchWindow.Taken},";

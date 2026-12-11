@@ -946,13 +946,17 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        /// <summary>r88 (the r87 check: a first-use pass of 9.4 ms per process): the pass's call tree, compiled on a worker (SkiWarmUp).</summary>
+        private static readonly WarmWalk s_Warm =
+            new WarmWalk("SkiDays [warm]: the ski-day pass's call tree", typeof(SkiDaySystem), typeof(SkiDayRules), typeof(SkiDayTiming));
+
         /// <summary>A load (or leaving to the menu): completes the last pass, books it, writes the month in progress and flushes the folds.
         /// It never throws. GameSystemBase.GamePreload DISABLES a system whose OnGamePreload throws (GameSystemBase.cs:85-96).</summary>
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
             if (mode == GameMode.Game)
-                StartWarm();   // r88: the pass's call tree compiled on a worker during the loading screen, once per process (SkiDaySystem.Warm.cs)
+                s_Warm.Start();
             try
             {
                 m_PassHandle.Complete();
@@ -1363,7 +1367,7 @@ namespace SkiResortMod.Systems
                 if (timed)
                     m_CensusDue = m_NearDue = true; // the timed pass carries every worker job (and the scan)
                 if (work)
-                    NoteWarmAtPass();               // r88: was the pass's call tree compiled (SkiDaySystem.Warm.cs)
+                    s_Warm.Note("pass with work");
                 double jobsMs = Schedule(work, timed);   // 8.
 
                 long tEnd = Stopwatch.GetTimestamp();
@@ -1371,7 +1375,7 @@ namespace SkiResortMod.Systems
                 m_StepAt[5] = tEnd;
                 RecordCost(ms, work, timed, jobsMs, t0);     // 9.
                 FlushLogs(all: false);
-                FlushWarmLine();   // r88: once per process, after the timer
+                s_Warm.Flush();   // once per process, after the timer
             }
             catch (Exception e)
             {

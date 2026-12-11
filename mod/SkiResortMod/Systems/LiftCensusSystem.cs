@@ -1862,15 +1862,15 @@ namespace SkiResortMod.Systems
                          $"watchdog {WatchdogFrames} frames, park check +{ParkCheckFrames} frames, park emitter timeout " +
                          $"{ParkEmitterTimeoutFrames} frames, removed-line cap {RemovedLinesPerBuild}/census, " +
                          $"stub tip z per station row ({StubTipsText()}; fixed-grip {StationAlign.StubTipLocalZ} m), min focus radius " +
-                         $"{LiftCensus.MinFocusRadiusM} m; moving chairs {(ChairPinSystem.MovingChairsOn ? "on (park on open)" : "off (no park)")}; " +
-                         $"first census: {m_Edges.Count} section(s), {m_Nodes.Count} node(s), {m_Stations.Count} station(s) → " +
-                         $"{rows.Count} row(s): {complete} complete / {open} open / {unfinished} unfinished / {stationsOnly} stations only" +
-                         $"{(towersRemoved > 0 ? $", {towersRemoved} tower(s) missing" : string.Empty)}" +
-                         $"{(mixedRows > 0 ? $", {mixedRows} mixing lift types" : string.Empty)}; {LastBuildMs:F2} ms" +
+                         $"{LiftCensus.MinFocusRadiusM} m; moving chairs {(ChairPinSystem.MovingChairsOn ? "on (park on open)" : "off (no park)")}" +
                          $"; served: run top within ServeRadiusM={LiftServedRule.ServeRadiusM:0} m of a complete lift's chords, " +
                          $"TopMarginM={LiftServedRule.TopMarginM:0} ({ServeRulesText()}); power at the base station, " +
                          $"PowerGatesService={(LiftServedRule.PowerGatesService ? "true" : "false")} " +
                          $"PowerBackHoldFrames={LiftServedRule.PowerBackHoldFrames} PowerStreakStaleFrames={LiftServedRule.PowerStreakStaleFrames}");
+            Mod.Log.Info($"LiftCensus [first census]: {m_Edges.Count} section(s), {m_Nodes.Count} node(s), {m_Stations.Count} station(s) → " +
+                         $"{rows.Count} row(s): {complete} complete / {open} open / {unfinished} unfinished / {stationsOnly} stations only" +
+                         $"{(towersRemoved > 0 ? $", {towersRemoved} tower(s) missing" : string.Empty)}" +
+                         $"{(mixedRows > 0 ? $", {mixedRows} mixing lift types" : string.Empty)}; {LastBuildMs:F2} ms");
             m_LastNotes = null;
             LogNotesIfChanged();
         }

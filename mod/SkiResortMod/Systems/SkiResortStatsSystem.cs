@@ -790,12 +790,17 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        /// <summary>T349 (test slot 2: the load hold's first rebuild of a process took 44.85 ms, the next load 8.84 ms): the rebuild's and the
+        /// day ledger's call tree, compiled on a worker (SkiWarmUp) at the first Game-mode preload. The [warm] line needs diagnostics.</summary>
+        private static readonly WarmWalk s_Warm =
+            new WarmWalk("Stats [warm]: the rebuild and the day ledger", typeof(SkiResortStatsSystem), typeof(SkiResortDaySystem));
+
         /// <summary>A load: write what the rebuild log holds before OnGameLoadingComplete resets it.</summary>
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
             base.OnGamePreload(purpose, mode);
             if (mode == GameMode.Game)
-                StartWarm();   // T349: the rebuild's call tree compiled on a worker during the loading screen (once per process)
+                s_Warm.Start();
             try
             {
                 FlushRebuildLog(UnityEngine.Time.realtimeSinceStartup);
@@ -970,7 +975,7 @@ namespace SkiResortMod.Systems
 
         private void Rebuild(string why, bool requested, float now)
         {
-            NoteWarmAtRebuild();   // T349
+            s_Warm.Note("rebuild");
             m_Timer.Reset();
             m_Timer.Start();
             long sec = Stopwatch.GetTimestamp();
@@ -1094,7 +1099,8 @@ namespace SkiResortMod.Systems
             LogRebuild(why, ms, ready, now, requested || why == WhyHubOpened,
                        resortsMoved, liveMoved, runsMoved, runLiveMoved, liftsMoved, problemsMoved);
             LogCost(why, ms, resorts);
-            LogWarm();   // T349
+            if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                s_Warm.Flush();
         }
 
         // T349 (TEST-SLOT-2-REPORT FAIL 2): the rebuild's sections, for the first rebuild of a load and the slow-rebuild WARN.

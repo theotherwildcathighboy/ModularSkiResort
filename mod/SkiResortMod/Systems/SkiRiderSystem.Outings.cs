@@ -468,7 +468,7 @@ namespace SkiResortMod.Systems
                 {
                     if (m_OutingTargetName == null)
                         m_OutingTargetName = OutingTargetName;
-                    Mod.Log.Info($"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}");
+                    LogAfterFrame($"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}");
                 }
                 m_OutingTargets.Reset(band, SkiOutingTargets.StartsPartial(band, hour));
                 m_OutingBandHeading.Clear();
@@ -514,7 +514,9 @@ namespace SkiResortMod.Systems
                     if (!m_OutingSeen.Contains(kv.Key))
                         m_OutingDay.NeverAtDoor[(int)kv.Value]++;   // r88: heading here, never at a door today (its last miss)
                 int inCustody = CountOuting() + OutingSkiing();
-                Mod.Log.Info($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
+                // r101 (the r100 check: "Riders [cost] spike 11.39 ms: ... intercept 11.10" on this line's frame): every outings line of the
+                // intercept waits for the frame's timer (LogAfterFrame, the r96 idiom)
+                LogAfterFrame($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
                 if (inCustody > 0)
                     LogOutingsAtMidnight(now, inCustody);   // r75: the r73 reload left 1 at midnight; the next check names each one
                 m_OutingDay.Reset(day, false);
@@ -583,7 +585,7 @@ namespace SkiResortMod.Systems
                 m_OutingDay.Overdue++;
                 m_OutingWatch.Remove(citizen);
                 if (m_OutingOverdueLogged++ < OutingOverdueLogs)
-                    Mod.Log.Info($"Riders [outings]: WARN an outing released at frame {w.ReleasedAt} " +
+                    LogAfterFrame($"Riders [outings]: WARN an outing released at frame {w.ReleasedAt} " +
                                  $"{(place == OutingPlace.Limbo ? "has no creature and is in no building" : "is still on its way to its lodge")} " +
                                  $"{w.Lodge.Index}:{w.Lodge.Version} (citizen {citizen.Index}:{citizen.Version}, meeting status {m.Status}, phase {m.Phase}, " +
                                  $"target {m.Target.Index}:{m.Target.Version}, {CreatureText(citizen)}; " +
@@ -602,7 +604,7 @@ namespace SkiResortMod.Systems
                 if (!r.Day || !r.Outing || n >= 5)
                     continue;
                 n++;
-                Mod.Log.Info($"Riders [outings]: WARN at the day roll outing rider {r.Body.Index}:{r.Body.Version} (citizen {r.Citizen.Index}:{r.Citizen.Version}) " +
+                LogAfterFrame($"Riders [outings]: WARN at the day roll outing rider {r.Body.Index}:{r.Body.Version} (citizen {r.Citizen.Index}:{r.Citizen.Version}) " +
                              $"is still in custody: state {r.State}, vehicle {r.Vehicle.Index}:{r.Vehicle.Version}, lodge {r.Lodge.Index}:{r.Lodge.Version}, " +
                              $"deadline {(int)(r.Deadline - now)} frames from now; {inCustody} outing skier(s) in custody at frame {now}");
             }
@@ -612,7 +614,7 @@ namespace SkiResortMod.Systems
                 if (!d.Day || !d.Outing || n >= 5)
                     continue;
                 n++;
-                Mod.Log.Info($"Riders [outings]: WARN at the day roll outing skier {kv.Key.Index}:{kv.Key.Version} (citizen {d.Citizen.Index}:{d.Citizen.Version}) " +
+                LogAfterFrame($"Riders [outings]: WARN at the day roll outing skier {kv.Key.Index}:{kv.Key.Version} (citizen {d.Citizen.Index}:{d.Citizen.Version}) " +
                              $"is still on a ski carrier: on a vehicle {StillOnCarrier(kv.Key)}, in the rider table {m_Riders.ContainsKey(kv.Key)}, lodge " +
                              $"{d.Lodge.Index}:{d.Lodge.Version}, deadline {(int)(d.Deadline - now)} frames from now; {inCustody} outing skier(s) in custody at frame {now}");
             }

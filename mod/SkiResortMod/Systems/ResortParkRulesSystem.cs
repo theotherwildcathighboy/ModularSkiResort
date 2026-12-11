@@ -133,6 +133,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < SkiCatalog.Lodges.Count; i++) seatsByName[SkiCatalog.Lodges[i].Prefab] = SkiCatalog.Lodges[i].Seats;
             var found = new List<string>(names.Count);
             var seatsLine = new System.Text.StringBuilder();
+            var changes = new System.Text.StringBuilder();   // r101: the live before -> after values, on their own line
             for (int i = 0; i < names.Count; i++)
             {
                 Entity prefab = m_PrefabCatalog.EntityOf(names[i]);
@@ -146,7 +147,9 @@ namespace SkiResortMod.Systems
                     else
                         EntityManager.AddComponentData(prefab, new VisitLocationData { m_Capacity = seats });
                     m_SeatsSet++;
-                    seatsLine.Append(' ').Append(names[i]).Append(' ').Append(before < 0 ? "none" : before.ToString()).Append(" -> ").Append(seats).Append(';');
+                    seatsLine.Append(' ').Append(names[i]).Append(' ').Append(seats).Append(';');
+                    if (before != seats)
+                        changes.Append(' ').Append(names[i]).Append(" seats ").Append(before < 0 ? "none" : before.ToString()).Append(" -> ").Append(seats).Append(';');
                 }
                 else if (EntityManager.HasComponent<VisitLocationData>(prefab))
                 {
@@ -167,16 +170,20 @@ namespace SkiResortMod.Systems
                     m_DepotLeisureDataRemoved++;
                 }
             }
-            string costs = WriteRunningCosts();
+            string costs = WriteRunningCosts(changes);
             SkiLog.Armed("ParkRules", $"ParkRules: ARMED - {m_OurPrefabs.Count} resort Park prefabs ({string.Join(", ", found)}): park maintenance kept " +
                          $"full (factor 1, no Low maintenance icon, no van), no visitor icons, lodge capacity = lunch seats ({m_SeatsSet} set:{seatsLine}), " +
-                         $"no visitor capacity on the others ({m_CapacityRemoved} capacities removed); bus depot no leisure venue ({m_DepotLeisureDataRemoved} leisure data removed); " +
+                         "no visitor capacity on the others; bus depot no leisure venue; " +
                          $"lodge running costs ({m_CostsSet} set:{costs})");
+            Mod.Log.Info(changes.Length == 0 && m_CapacityRemoved == 0 && m_DepotLeisureDataRemoved == 0
+                ? "ParkRules [prefabs]: no change needed (the prefabs hold the catalog's values)"
+                : $"ParkRules [prefabs]: changed{changes}; {m_CapacityRemoved} visitor capacities removed, {m_DepotLeisureDataRemoved} depot leisure data removed");
         }
 
         /// <summary>P5: each lodge prefab's money upkeep and workplaces become its catalog row (LodgeDef.Upkeep / Jobs). A prefab without
-        /// a Workplace stays without one: its jobs ride on the sign (SignJobs).</summary>
-        private string WriteRunningCosts()
+        /// a Workplace stays without one: its jobs ride on the sign (SignJobs). Returns the values set; the changed ones go to
+        /// <paramref name="changes"/> as "before -> after".</summary>
+        private string WriteRunningCosts(System.Text.StringBuilder changes)
         {
             var line = new System.Text.StringBuilder();
             for (int i = 0; i < SkiCatalog.Lodges.Count; i++)
@@ -213,8 +220,12 @@ namespace SkiResortMod.Systems
                 if (upkeepWas < 0 && jobsWas < 0)
                     continue;
                 m_CostsSet++;
-                line.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas < 0 ? "none" : upkeepWas + " -> " + d.Upkeep)
-                    .Append(", jobs ").Append(jobsWas < 0 ? "on the sign" : jobsWas + " -> " + d.Jobs).Append(';');
+                line.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas < 0 ? "none" : d.Upkeep.ToString())
+                    .Append(", jobs ").Append(jobsWas < 0 ? "on the sign" : d.Jobs.ToString()).Append(';');
+                if (upkeepWas >= 0 && upkeepWas != d.Upkeep)
+                    changes.Append(' ').Append(d.Prefab).Append(" upkeep ").Append(upkeepWas).Append(" -> ").Append(d.Upkeep).Append(';');
+                if (jobsWas >= 0 && jobsWas != d.Jobs)
+                    changes.Append(' ').Append(d.Prefab).Append(" jobs ").Append(jobsWas).Append(" -> ").Append(d.Jobs).Append(';');
             }
             return line.ToString();
         }

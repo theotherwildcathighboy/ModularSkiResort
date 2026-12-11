@@ -494,6 +494,13 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
+        /// <summary>r81 / r84 (the r80 and r82 checks: the first boot walk route build 12.14 ms, the first top handoff 9.85 ms, the first graph
+        /// build 4.1 ms with nothing to build, once per process): the system's call tree and its pure rules, compiled on a worker
+        /// (SkiWarmUp) at the first Game-mode preload.</summary>
+        private static readonly WarmWalk s_Warm = new WarmWalk("Skiers [warm]: the ski carrier system's call tree",
+            typeof(SkiCarrierSystem), typeof(SkiRunGraphRules), typeof(SkiCarrierRules), typeof(SpineNearest), typeof(SkiAbilityRules), typeof(UniformSpine),
+            typeof(BootWalkRules), typeof(LegMemo), typeof(LegKey));
+
         /// <summary>Never throws (GameSystemBase disables a system whose OnGamePreload throws). ClearSystem destroys the carriers' and the
         /// gear's entities on a load; the state is forgotten here.</summary>
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
@@ -505,10 +512,7 @@ namespace SkiResortMod.Systems
                 ForgetAll();
                 SkiStance.ResetForLoad(EntityManager);   // stance spike (dev): relabels back, config off
                 if (mode == GameMode.Game)
-                {
-                    StartRouteWarm();   // r81: the boot walk route path compiled on a worker during the loading screen (SkiCarrierSystem.RouteWarm.cs)
-                    StartPlayWarm();    // r84: the load, graph and top handoff paths, the same way (SkiCarrierSystem.PlayWarm.cs)
-                }
+                    s_Warm.Start();
             }
             catch (Exception)
             {
@@ -646,8 +650,7 @@ namespace SkiResortMod.Systems
             m_CostRing.Add(ms);
             m_Sections.End(ms, m_Simulation.frameIndex);
             FlushLoadLine();        // r84: the adoption line, after the timer (PIPELINE: no log line in a timed region)
-            FlushRouteWarmLine();   // r81: once per process, after the timer
-            FlushPlayWarmLine();    // r84: once per process, after the timer
+            s_Warm.Flush();         // once per process, after the timer
         }
 
         private void Schedule(float dt)
@@ -1212,7 +1215,7 @@ namespace SkiResortMod.Systems
                 m_Job.Complete();
                 if (!Enabled || !m_Armed || m_Disabled || !SkiSkierCarrier.Ready(EntityManager, m_CarrierPrefab) || !Live(creature) || !Live(topStation))
                     return false;
-                NotePlayWarmAtHandoff();   // r84: was the call tree compiled (SkiCarrierSystem.PlayWarm.cs)
+                s_Warm.Note("top handoff");
                 List<Candidate> list = CandidatesAt(topStation);
                 if (TryPatrolHandoff(creature, topStation, list, out bool patrolTaken))
                     return patrolTaken;   // 1.1 T319: a patroller sweeps the trail the sweep gives it (SkiCarrierSystem.Patrol.cs)
@@ -1871,7 +1874,7 @@ namespace SkiResortMod.Systems
             m_AdoptNext = 0;
             m_AdoptStartFrame = m_Simulation.frameIndex;
             m_AdoptSnapMs = SkiWaitProbe.Ms(t0);
-            NotePlayWarmAtAdopt();   // r84: was the call tree compiled (SkiCarrierSystem.PlayWarm.cs)
+            s_Warm.Note("adoption");
         }
 
         /// <summary>r84: one adoption step (Adopt's summary). The last step ends the adoption and leaves the "Skiers [load]" line.</summary>

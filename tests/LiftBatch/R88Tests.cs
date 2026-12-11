@@ -163,14 +163,12 @@ namespace LiftBatch
         private static void DaySources(Func<bool, string, string, bool> check)
         {
             const string W = "r88/SD88";
-            string sys = File.ReadAllText(Path.Combine(Dir, "SkiDaySystem.cs")), warm = File.ReadAllText(Path.Combine(Dir, "SkiDaySystem.Warm.cs"));
+            string sys = File.ReadAllText(Path.Combine(Dir, "SkiDaySystem.cs"));
             string preload = Body(sys, "protected override void OnGamePreload(Purpose purpose, GameMode mode)");
-            check(preload.Contains("if (mode == GameMode.Game)") && preload.Contains("StartWarm()"), W, "the walk starts at the Game-mode preload");
-            check(warm.Contains("SkiWarmUp.Run(WarmRoots, null)") && warm.Contains("typeof(SkiDaySystem)") && warm.Contains("Task.Run("), W,
-                  "the walk compiles SkiDaySystem's call tree on a worker");
+            check(preload.Contains("if (mode == GameMode.Game)") && preload.Contains("s_Warm.Start()"), W, "the walk starts at the Game-mode preload");
             string update = Body(sys, "protected override void OnUpdate()");
-            int note = update.IndexOf("NoteWarmAtPass()", StringComparison.Ordinal), sched = update.IndexOf("Schedule(work, timed)", StringComparison.Ordinal);
-            int record = update.IndexOf("RecordCost(", StringComparison.Ordinal), flush = update.IndexOf("FlushWarmLine()", StringComparison.Ordinal);
+            int note = update.IndexOf("s_Warm.Note(", StringComparison.Ordinal), sched = update.IndexOf("Schedule(work, timed)", StringComparison.Ordinal);
+            int record = update.IndexOf("RecordCost(", StringComparison.Ordinal), flush = update.IndexOf("s_Warm.Flush()", StringComparison.Ordinal);
             check(note >= 0 && sched > note, W, "noted before the first pass's schedule");
             check(record >= 0 && flush > record, W, "the warm line after the pass's timer");
             check(sys.Contains("SlowestStepsText()") && sys.Contains("NoteSlowestSteps(t0)"), W, "the [cost] line names the slowest pass's steps");
