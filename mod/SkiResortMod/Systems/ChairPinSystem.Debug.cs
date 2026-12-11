@@ -68,8 +68,8 @@ namespace SkiResortMod.Systems
                 $"{m_DiagLastTimeS:F2} / {m_DiagLastTimeS * SkiCatalog.FixedGrip.SpeedMps:F2}"));
             moving.children.Add(Val("Loops mixing lift types / shuttle carriers skipped / carriers on another type's loop", () =>
                 $"{m_DiagMixedLoops} / {m_DiagShuttleCarriers} / {m_DiagTypeMismatch}"));
-            moving.children.Add(Val("Loops / lanes matched / lanes total", () =>
-                $"{m_LoopCache.m_Loops.Count} / {m_DiagLanesMatched} / {m_DiagLaneTotal}"));
+            moving.children.Add(Val("Loops / lanes matched", () =>
+                $"{m_LoopCache.m_Loops.Count} / {m_DiagLanesMatched}"));
             moving.children.Add(Val("Chains / unclosed", () =>
                 $"{m_LoopCache.m_ChainCount} / {m_LoopCache.m_UnclosedChainCount}"));
             moving.children.Add(Val("Stations found", () => m_DiagStations));
@@ -111,8 +111,8 @@ namespace SkiResortMod.Systems
                 float seconds = m_TagWindowStart >= 0f ? UnityEngine.Time.realtimeSinceStartup - m_TagWindowStart : 0f;
                 return seconds > 0f ? $"{m_TagTotal / seconds:F0} ({m_TagTotal} in {seconds:F1} s)" : "-";
             }));
-            scale.children.Add(Val("Lane harvest: mode / owners / SubLane entries / ms / city utility lanes", () =>
-                $"{m_DiagHarvestMode} / {m_DiagHarvestOwners} / {m_DiagHarvestVisited} / {m_DiagHarvestMs:F3} / {m_DiagLaneTotal}"));
+            scale.children.Add(Val("Lane harvest: mode / owners / SubLane entries (full scan: city utility lanes) / ms", () =>
+                $"{m_DiagHarvestMode} / {m_DiagHarvestOwners} / {m_DiagHarvestVisited} / {m_DiagHarvestMs:F3}"));
             scale.children.Add(new DebugUI.Button
             {
                 displayName = s_MoverUseJob ? "Mover: switch to the MANAGED path (A/B)" : "Mover: switch to the BURST job",
@@ -417,7 +417,7 @@ namespace SkiResortMod.Systems
                               $"lastPass moved={m_DiagLastMoved} inPlace={m_DiagLastInPlace} missing={m_DiagLastMissing} riding={m_DiagLastRiding}");
                 sb.AppendLine($"  cache dirty={m_LoopCacheDirty} cooldown={m_RebuildCooldown} retries={m_EmptyRosterRetries} " +
                               $"rebuilds={m_DiagRebuilds} lastRebuildFrame={m_DiagLastRebuildFrame} " +
-                              $"lanesMatched={m_DiagLanesMatched} lanesTotal={m_DiagLaneTotal} stations={m_DiagStations} " +
+                              $"lanesMatched={m_DiagLanesMatched} stations={m_DiagStations} " +
                               $"chairsMatched={m_DiagChairsMatched} enrolled={m_DiagEnrolled} gripsPaired={m_DiagGripsPaired} gripsUnpaired={m_DiagGripsUnpaired} staticFallback={m_StaticFallbackChairs} " +
                               $"hadLanes={m_LastBuildHadLanes}");
                 sb.AppendLine($"  chains={m_LoopCache.m_ChainCount} unclosed={m_LoopCache.m_UnclosedChainCount} loops={m_LoopCache.m_Loops.Count} " +

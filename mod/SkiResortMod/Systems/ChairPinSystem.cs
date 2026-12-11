@@ -200,7 +200,6 @@ namespace SkiResortMod.Systems
         private int m_DiagPausedSkips;             // mover passes skipped (phase unchanged)
         private int m_DiagRebuilds;                // loop-cache rebuilds this load
         private long m_DiagLastRebuildFrame = -1;
-        private int m_DiagLaneTotal;               // m_LaneQuery entity count at the last rebuild
         private int m_DiagLanesMatched;            // lanes owned by the chairlift net, HV
         private int m_DiagStations;                // station buildings found
         private int m_DiagChairsMatched;           // chair-prefab entities found by the rebuild
@@ -429,7 +428,7 @@ namespace SkiResortMod.Systems
             m_DiagPausedSkips = 0;
             m_DiagRebuilds = 0;
             m_DiagLastRebuildFrame = -1;
-            m_DiagLaneTotal = m_DiagLanesMatched = m_DiagStations = m_DiagChairsMatched = m_DiagEnrolled = 0;
+            m_DiagLanesMatched = m_DiagStations = m_DiagChairsMatched = m_DiagEnrolled = 0;
 
             // the immediate-rebuild latch and its counters are per load.
             m_ImmediateRebuild = false;
@@ -1272,7 +1271,6 @@ namespace SkiResortMod.Systems
             m_DiagLastRebuildFrame = m_RenderingSystem.frameIndex;
             m_DiagStations = stations.Count;
             m_DiagLanesMatched = lanes.Count;
-            // m_DiagLaneTotal: set by HarvestCableLanes (the city-wide count when the full scan ran).
 
             // 3. Roster: every live chair joins its loop (by owner edge) or is static-pinned instead. Riding chairs are enrolled once
             //    with vanilla InterpolatedTransform (+ one Updated so batches/culling re-evaluate).

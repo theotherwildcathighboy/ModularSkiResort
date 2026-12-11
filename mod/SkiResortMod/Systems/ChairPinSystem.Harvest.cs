@@ -47,7 +47,6 @@ namespace SkiResortMod.Systems
                 m_DiagHarvestOwners = 0;
                 m_DiagHarvestVisited = seen;
                 m_DiagHarvestMs = fullMs;
-                m_DiagLaneTotal = seen;
                 if (!m_LaneScanLogged)
                 {
                     m_LaneScanLogged = true;
