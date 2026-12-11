@@ -47,7 +47,6 @@ export interface RunLineProps {
   focused: boolean;
   renaming: boolean;
   gating: boolean;
-  backcountryPct: number;
   onPick: (row: RunRow) => void;
   /** Toggle the rename field of this row (id = entityId(row.entity)). */
   onPen: (row: RunRow) => void;
@@ -304,7 +303,7 @@ function sameRunLive(a: RunLive | undefined, b: RunLive | undefined): boolean {
 /** Re-render a row only when something it shows or uses changed. */
 export const RunLine = memo(RunLineImpl, (a, b) =>
   a.t === b.t && a.samples === b.samples && a.focused === b.focused && a.renaming === b.renaming &&
-  a.gating === b.gating && a.backcountryPct === b.backcountryPct && a.liftName === b.liftName &&
+  a.gating === b.gating && a.liftName === b.liftName &&
   a.onPick === b.onPick && a.onPen === b.onPen && a.onRename === b.onRename && a.onRenameClose === b.onRenameClose &&
   sameRunRow(a.row, b.row) && sameRunLive(a.live, b.live));
 

@@ -79,7 +79,6 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const rows = runsOf(runs, selected);
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";
   const gating = city.snowGating;
-  const backcountryPct = city.backcountryPct;
 
   // One context area above the list (hub redesign 2026-11-07): the Quick runs rows, the picked run's rows (r25: the draw rows and the tree
   // rows moved to the build dock). The area shows nothing (and no divider) when idle.
@@ -131,7 +130,6 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
                 focused={id === focusedId}
                 renaming={id === renaming}
                 gating={gating}
-                backcountryPct={backcountryPct}
                 onPick={onPick}
                 onPen={onPen}
                 onRename={onRename}

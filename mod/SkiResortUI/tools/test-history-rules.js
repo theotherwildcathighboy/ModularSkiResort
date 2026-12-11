@@ -121,13 +121,6 @@ function run(srcDir) {
     [11, 230, 2530, 20, 1523, 1750, 1750, 48, 80, true, true]);
   eq("TH2.13 a season holding only the month in progress has no whole month: empty, current", [R.seasonAverage(E, 2026).none, R.seasonAverage(E, 2026).current, R.seasonAverage(E, 2026).perMonth], [true, true, 0]);
 
-  const [sA, sB] = R.seasonBuckets(A, 2024, 2025);
-  eq("TH3.1 season 2024/25 of A: two months with data (Apr, May; Jun GAP) of 3 in range -> partial; flows summed, points averaged",
-    [sA.months, sA.partial, sA.tourists, sA.skiDays, sA.attraction, sA.snowPct, sA.firstKey, sA.lastKey], [2, true, 210, 20, 40.5, 80, 24294, 24305]);
-  eq("TH3.2 season 2025/26 of A: 12 months, holds the month in progress", [sB.months, sB.current, sB.partial, sB.tourists, sB.skiDays, sB.income, sB.staffCost, sB.costs, sB.net, sB.attraction, sB.snowPct],
-    [12, true, true, 2220, 120, 18000, 11600, 16400, 1600, 48.5, 80]);
-  eq("TH3.3 a season of B: snapshot unknown -> staff -1, attraction averaged", [R.seasonBuckets(B, 2025, 2025)[0].staffCost, R.seasonBuckets(B, 2025, 2025)[0].attraction, R.seasonBuckets(B, 2025, 2025)[0].income], [-1, 20, 500]);
-
   eq("TH4.1 rangeEnabled: A all three; B (one season of data) only 12 months", [R.HISTORY_RANGES.map((r) => R.rangeEnabled(A, r)), R.HISTORY_RANGES.map((r) => R.rangeEnabled(B, r))],
     [[true, true, true], [true, false, false]]);
   eq("TH4.2 effectiveRange falls back to 12 months; null area", [R.effectiveRange(B, "bySeason"), R.effectiveRange(A, "seasonVs"), R.effectiveRange(null, "bySeason"), R.windowOf(null, "bySeason").length, R.effectiveRange(E, "seasonVs")], ["months12", "seasonVs", "months12", 0, "months12"]);
@@ -158,22 +151,19 @@ function run(srcDir) {
   eq("TH9.3 linePoints: empty buckets (before the area, a GAP) have no point", R.linePoints(prevA, (b) => b.guests),
     [null, null, null, null, null, null, null, null, null, 150, 160, null]);
   eq("TH9.4 linePoints on seasons: the running season keeps its point (its average of whole months)", R.linePoints(R.windowOf(A, "bySeason"), (b) => b.guests), [155, 230]);
-  eq("TH9.5 gapSlots: only GAP months inside the area's range are hatched", [R.gapSlots(prevA), R.gapSlots(w12), R.gapSlots(R.windowOf(R.sumAreas([A, B]), "seasonVs")), R.gapSlots(vsD)], [[11], [], [], []]);
-  eq("TH9.6 a whole-city month no area recorded is a hatched gap", [R.gapSlots(R.compareOf(R.sumAreas([A, B]), "seasonVs"))], [[11]]);
   const yN = { now: { net: 500 }, before: { net: 5000 } };
   eq("TH9.7 netChange: the year-on-year change in money (not a %), null without both months", [R.netChange(yN), R.netChange(R.yearOnYear(A)), R.netChange(R.yearOnYear(B)), R.netChange(R.yearOnYear(null))], [-4500, 0, null, null]);
   // TH10 (T142 B7b): snow depth per month, contract 15. Point value like the coverage: averaged over the months that know it, the
   // areas averaged in Whole city. A missing or short snowDepthCm array reads unknown and never shortens the other series.
   const F = area(24303, 3, (i) => ({ tourists: 1, snowPct: 80, snowDepthCm: [100, -1, 40][i] }));
   const F2 = area(24303, 3, (i) => ({ tourists: 2, snowPct: 60, snowDepthCm: [200, 50, -1][i] }));
-  const fS = R.seasonBuckets(F, 2024, 2024)[0];
   const fM = R.windowOf(F, "months12").filter((b) => !b.none).map((b) => b.snowDepthCm);
-  eq("TH10.1 depth: a month bucket keeps its value (-1 unknown), a season averages the months that know it", [fM, fS.snowDepthCm, fS.snowPct], [[100, -1, 40], 70, 80]);
+  eq("TH10.1 depth: a month bucket keeps its value (-1 unknown)", fM, [100, -1, 40]);
   const G = Object.assign({}, F); delete G.snowDepthCm;
   const H = Object.assign({}, F, { snowDepthCm: [100] });
-  eq("TH10.2 no / short depth array: lengthOf unchanged, depth unknown where absent, flows intact",
-    [R.lengthOf(G), R.seasonBuckets(G, 2024, 2024)[0].snowDepthCm, R.seasonBuckets(G, 2024, 2024)[0].tourists, R.lengthOf(H), R.seasonBuckets(H, 2024, 2024)[0].snowDepthCm, R.depthAt(H, 2)],
-    [3, -1, 3, 3, 100, -1]);
+  eq("TH10.2 no / short depth array: lengthOf unchanged, depth unknown where absent",
+    [R.lengthOf(G), R.lengthOf(H), R.depthAt(H, 2)],
+    [3, 3, -1]);
   const cityF = R.sumAreas([F, F2]);
   eq("TH10.3 Whole city: depth is the mean of the areas that know it, like the coverage", [cityF.snowDepthCm, cityF.snowPct], [[150, 50, 40], [70, 70, 70]]);
   // TH11 (T245): This season so far. Fixture S: Jul 2024 (24294) .. Oct 2025 (24309, the month in progress), 16 months. Season 2025

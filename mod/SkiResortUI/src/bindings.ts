@@ -1008,7 +1008,6 @@ export const RUN_PROP_SPACING_OFF = 0;
 export const RUN_PROP_SPACING_MIN = 20;
 export const RUN_PROP_SPACING_MAX = 200;
 export const RUN_PROP_SPACING_STEP = 10;
-export const RUN_PROP_SPACING_STEP_COARSE = 50;
 
 export const GLADE_LEVEL_MIN = 1;
 export const GLADE_LEVEL_MAX = 8;

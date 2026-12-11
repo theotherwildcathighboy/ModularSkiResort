@@ -6,7 +6,7 @@ The Build strip is the footer of the hub panel.
 
 r28/families replaced the eight r25 families. The r25 section below still holds for the dock, the status line and the focus rule.
 
-- `hubRules.BUILD_FAMILIES`: Lifts, Trails, Lodges, Services, Safety, in ONE row (`FAMILY_COLUMNS` 5). `stripSlots` stays 6 (Lodges:
+- `hubRules.BUILD_FAMILIES`: Lifts, Trails, Lodges, Services, Safety, in ONE row of 5. `stripSlots` stays 6 (Lodges:
   five tiers and Merge).
 - Lifts: Base, Top and Lift line of ONE lift type (`hubRules.liftTileType`). The order is: the type of the lit lift item, then the type
   the player started last (`hubState.liftTypeLast$`, UI-local), then the first complete type.
@@ -87,7 +87,7 @@ scrolls away. Its tiles never move under the mouse.
 ## Status lines
 
 The strip has TWO fixed lines (`div.buildStatusLine`, each ONE text node, 1.3 em of XS, nowrap + ellipsis). Each line has a fixed height,
-never min-height, or the footer would grow and move the tiles under the mouse. The priority (`hubRules.footerState`) is: empty > hovered
+never min-height, or the footer would grow and move the tiles under the mouse. The priority is: empty > hovered
 tile > the "Now showing" notice > the active tile > the last locked click > idle (NEXT / NEXT2 by `ResortLive.nextStep`). Line 1 of a
 tile is ONE `<LocText>` by `hubRules.line1Variant` on the kind of the item. Line 2: the locked reason, else the hint key from C#, else
 the short hint.
