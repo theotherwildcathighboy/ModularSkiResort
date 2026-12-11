@@ -1,7 +1,7 @@
 // RunsFirstPlanner heap: the cell queue of the flood, reach and easy-ground searches. PriorityQueue<int, float> is not precompiled in
-// the runtime, so the first region of a run used to drive every search through its unoptimized tier-0 code. This is the same
-// 4-ary min-heap on two plain arrays, compiled optimized from the first call. It has the same sift rules and tie order, so
-// every search settles its cells in the same order.
+// the runtime, so the first region of a run would drive every search through its unoptimized tier-0 code. This is a
+// 4-ary min-heap on two plain arrays, compiled optimized from the first call. It keeps the sift rules and tie order of
+// PriorityQueue, so every search settles its cells in the same order.
 
 using System;
 using System.Runtime.CompilerServices;

@@ -1,4 +1,4 @@
-// The trail tooltip's bowl lines (1.1, PLAN-1.1 T4), the partial of TrailTooltipSystem for the tool's area mode (the bowl brush). Lines,
+// The trail tooltip's bowl lines, the partial of TrailTooltipSystem for the tool's area mode (the bowl brush). Lines,
 // all LocaleEN keys SkiResort.Trail.*:
 //   * always: the prompt (painting, erasing, a hovered bowl, or idle) and the brush size;
 //   * while painting (TrailStrokeToolSystem.AreaCurrent): the rating on the outline, the area, the fee (a new bowl) or the edit's charge, skiers
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
             }
             bool painting = m_Tool.Drawing;
             Entity hover = painting ? Entity.Null : m_Tool.Hover;
-            // r27 tooltip sweep: no prompt while a stroke is painted (releasing a drag is standard; the size and rating lines stay)
+            // No prompt while a stroke is painted (releasing a drag is standard; the size and rating lines stay)
             if (!painting)
             {
                 m_Prompt.value = LocalizedString.Id(Prefix + (hover != Entity.Null ? "PROMPT_BOWL_HOVER" : "PROMPT_BOWL"));

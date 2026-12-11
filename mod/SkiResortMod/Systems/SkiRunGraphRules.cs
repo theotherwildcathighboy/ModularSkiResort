@@ -1,31 +1,31 @@
-// The run graph (1.1 S1b, PLAN-1.1 "S1b Run graph on trails"): where a skier can go when its run ends. Pure rules, host-tested (tests/LiftBatch
+// The run graph: where a skier can go when its run ends. Pure rules, host-tested (tests/LiftBatch
 // RG-1..RG-9, tests/MigrationBatch MB-G on the Corwen and torture trail layouts). SkiCarrierSystem.Graph.cs feeds it the live spines (trails,
 // bowl fall lines, 1.0.x run areas) and the lifts, and asks it at each run's end.
 //   * A run end has exits, nearest first in each kind:
-//       LiftBase    a lift's base station within BottomReachM (150 m) of the end: the lead-out to its line (S1a's rule).
+//       LiftBase    a lift's base station within BottomReachM (150 m) of the end: the lead-out to its line (SkiCarrierRules.BottomReachM).
 //       Run         another run whose spine passes within its half width + JoinMarginM of the end (BowlJoinMarginM for a bowl line), with
-//                   ChainMinM or more left below the entry point and its own end at least ChainDropM lower than this end. The trails' T2b
+//                   ChainMinM or more left below the entry point and its own end at least ChainDropM lower than this end. The trails'
 //                   junctions (Chain, Merge) are the exact case; painted 1.0.x runs that overlap are the loose one. The height rule keeps the
 //                   graph acyclic: every hop ends lower.
 //       LiftRunOut  no base within BottomReachM, but one within RunOutM that sits at most RunOutClimbM above the end: a longer lead-out
 //                   (a run-out to the lift).
 //   * ReachesLift: the run's end reaches a lift directly, by a run-out, or through runs that do (closure in end-height order).
 //   * The end of a run whose ReachesLift is false leads nowhere (RunEnd.Nowhere): its skiers go home there (released at the nearest walk lane
-//     by L1's release ladder). The hub names it on the run (RunLive.runEnd) and the log line "Skiers [graph]" lists such runs.
-//   * Picks (DECISIONS "planner: plausibility over rules" spirit, soft rules): a skier takes a route that leads back to a lift before one that
+//     by the release ladder). The hub names it on the run (RunLive.runEnd) and the log line "Skiers [graph]" lists such runs.
+//   * Picks (soft rules, plausibility over strict rules): a skier takes a route that leads back to a lift before one that
 //     does not; among those, a run its ability fits (SkiCarrierRules.BandFits); with no fitting route to a lift it takes the easiest route to a
 //     lift (a resort with no intermediate way down still runs: an intermediate skis the black that leads home); with no route to a lift at
-//     all, the ability rule of S1a (fits, else the easiest). S2 (SkiAbilityRules): inside the first class the pick is weighted (ceiling x
-//     crowd x novelty, SkiAbilityRules.RouteWeight) instead of uniform; the classes and the fallbacks stay, so a weight never refuses a
-//     route. With no weights (null) every pick is the uniform pick of S1b / T317, bit for bit.
-//   * Top transfer (T317, DECISIONS 740 A / 741): a lift whose base station lies within TransferM (150 m) of another lift's top station and at
+//     all, the ability rule of SkiCarrierRules.PickRun (fits, else the easiest). With weights (SkiAbilityRules): inside the first class the
+//     pick is weighted (ceiling x crowd x novelty, SkiAbilityRules.RouteWeight) instead of uniform; the classes and the fallbacks stay, so
+//     a weight never refuses a route. With no weights (null) every pick is the uniform pick, bit for bit.
+//   * Top transfer: a lift whose base station lies within TransferM (150 m) of another lift's top station and at
 //     most TransferClimbM (5 m) above it is a link (BuildLifts): a skier at that top may glide or skate on its carrier to the lift's line.
 //     A top leads to a run, only to another lift, or nowhere (LiftTopEnd, the hub's LIFT_TOP_END). PickTop weighs a top's runs and
 //     transfers (a transfer's band = the easiest route home from the target's top); Reachable follows lift tops, transfers, Run exits and
 //     the lifts at run ends. No paths: skiing never requires player-built paths.
-//   * Base areas (r62): RunGraph.NearBases lists every lift base within BottomReachM of a run's end (the LiftBase exit's lift first);
+//   * Base areas: RunGraph.NearBases lists every lift base within BottomReachM of a run's end (the LiftBase exit's lift first);
 //     SkiLiftSpreadRules lets a skier lead out to any of them. Reachable follows them only when asked (nearBases, the feed log).
-//   * Traffic (T3's hook): a segment's load = the skiers on it on average over the window / its comfortable carrying capacity (skiers per
+//   * Traffic: a segment's load = the skiers on it on average over the window / its comfortable carrying capacity (skiers per
 //     hectare by band x the kind factor, SkiResortScore.SkiersPerHa / SkiersFactorOf). TrailSnowSystem.SetTraffic takes it per 10 m segment.
 // Pure file: System + Unity.Mathematics only (net48 mod and the net8 hosts).
 
@@ -73,22 +73,22 @@ namespace SkiResortMod.Systems
         public float BaseY;
         public float2 Top;
         public float TopY;
-        /// <summary>T317: the lift has no top station (a half-built line): no top transfer from it.</summary>
+        /// <summary>The lift has no top station (a half-built line): no top transfer from it.</summary>
         public bool NoTop;
     }
 
-    /// <summary>T317: where a lift's top leads (the hub's LIFT_TOP_END, LiftRiderCount.topEnd). Unknown = no top, no graph or skiers off;
+    /// <summary>Where a lift's top leads (the hub's LIFT_TOP_END, LiftRiderCount.topEnd). Unknown = no top, no graph or skiers off;
     /// Run = an open run starts there; Lift = no run, but another lift's base is in transfer reach; Nowhere = neither.</summary>
     public enum LiftTopEnd : byte { Unknown = 0, Run = 1, Lift = 2, Nowhere = 3 }
 
-    /// <summary>T317: a top transfer, from a lift's top to another lift's base (its line).</summary>
+    /// <summary>A top transfer, from a lift's top to another lift's base (its line).</summary>
     public struct LiftLink
     {
         public int Target;         // the lift index
         public float DistanceM;    // plan distance top -> base (m)
     }
 
-    /// <summary>T317: the lift side of the graph: the top transfers, the runs each top offers, where each top leads and its easiest route
+    /// <summary>The lift side of the graph: the top transfers, the runs each top offers, where each top leads and its easiest route
     /// home.</summary>
     public sealed class LiftGraph
     {
@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
         public LiftTopEnd EndOf(int lift) => TopEnd == null || lift < 0 || lift >= TopEnd.Length ? LiftTopEnd.Unknown : TopEnd[lift];
     }
 
-    /// <summary>T317: what a skier at a lift top does: a run (Index into the runs), a transfer (Index into the transfers) or nothing.</summary>
+    /// <summary>What a skier at a lift top does: a run (Index into the runs), a transfer (Index into the transfers) or nothing.</summary>
     public enum TopPickKind : byte { None = 0, Run = 1, Transfer = 2 }
 
     public struct TopPick
@@ -123,9 +123,9 @@ namespace SkiResortMod.Systems
     {
         public List<RunExit>[] Exits;
         public bool[] ReachesLift;
-        /// <summary>r14: the run indices in end-height order (lowest end first): the closure order WithOpen walks.</summary>
+        /// <summary>The run indices in end-height order (lowest end first): the closure order WithOpen walks.</summary>
         public int[] Order;
-        /// <summary>r62: per run, every lift whose base station lies within BottomReachM of the end, nearest first (then by index). The
+        /// <summary>Per run, every lift whose base station lies within BottomReachM of the end, nearest first (then by index). The
         /// first is the LiftBase exit; the others are the lifts of a shared base area that a skier may also lead out to
         /// (SkiLiftSpreadRules). Geometry only (WithOpen shares it); empty for a run with no base in reach.</summary>
         public List<int>[] NearBases;
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
 
     public static class SkiRunGraphRules
     {
-        /// <summary>A lift base within this of a run's end takes its skiers straight into the line (S1a's BottomReachM).</summary>
+        /// <summary>A lift base within this of a run's end takes its skiers straight into the line (SkiCarrierRules.BottomReachM).</summary>
         public const float BottomReachM = SkiCarrierRules.BottomReachM;
         /// <summary>A run-out: a base this far from the end at most (no base within BottomReachM)...</summary>
         public const float RunOutM = 300f;
@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
         public const float ChainDropM = 1f;
         /// <summary>Hops between two lifts at most (a guard; the height rule already forbids loops).</summary>
         public const int MaxHops = 16;
-        /// <summary>T317 top transfer: another lift's base station within this of a lift's top station (plan, m) is a link: a skier at the
+        /// <summary>Top transfer: another lift's base station within this of a lift's top station (plan, m) is a link: a skier at the
         /// top glides to that lift's line. The same reach as a run's end to a base (BottomReachM).</summary>
         public const float TransferM = BottomReachM;
         /// <summary>...and that base at most this much higher than the top (a short skate up, never a climb: RunOutClimbM's rule).</summary>
@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
         /// = WithOpen(BuildGeometry(runs, lifts), runs).</summary>
         public static RunGraph Build(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts) => WithOpen(BuildGeometry(runs, lifts), runs);
 
-        /// <summary>r14 (perf): the geometry half of Build, the expensive part (every run end against every run: DistanceToSpine). Every Run
+        /// <summary>The geometry half of Build, the expensive part (every run end against every run: DistanceToSpine). Every Run
         /// exit is kept whatever the target's open flag; Order = the run indices in end-height order (the closure order). Rebuild it only
         /// when a spine, a lift's place or the terrain changed. A closure, an opening or a band change needs only WithOpen.</summary>
         public static RunGraph BuildGeometry(IReadOnlyList<GraphRun> runs, IReadOnlyList<GraphLift> lifts)
@@ -284,7 +284,7 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>r14 (perf): the open half of Build, the cheap part (no distance test): a new graph with the Run exits onto a closed run
+        /// <summary>The open half of Build, the cheap part (no distance test): a new graph with the Run exits onto a closed run
         /// dropped (a closed run takes no skiers), the closure (ReachesLift, in the geometry's end-height order) and the counts. A closed run
         /// keeps its own exits (its skiers still finish it). O(exits); <paramref name="geometry"/> stays unchanged.</summary>
         public static RunGraph WithOpen(RunGraph geometry, IReadOnlyList<GraphRun> runs)
@@ -333,7 +333,7 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>r14 (perf): what changed between two lift lists, as the "Skiers [rebuild]" reason, or null when they are the same lifts
+        /// <summary>What changed between two lift lists, as the "Skiers [rebuild]" reason, or null when they are the same lifts
         /// (base and top entities, the tram flag) with every station within <paramref name="sameM"/> of its old place (plan and height).
         /// A lift revision that passes this test (a watchdog's loop cache rebuild) rebuilds no graph geometry.</summary>
         public static string LiftsDiffer<T>(IReadOnlyList<GraphLift> a, IReadOnlyList<T> aBase, IReadOnlyList<T> aTop, IReadOnlyList<bool> aShuttle,
@@ -372,8 +372,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Picks among candidate runs (a lift top's runs, or the runs a run's end joins): a route to a lift the ability fits, else
-        /// the easiest route to a lift, else S1a's PickRun (fits, else the easiest). Uniform by hash inside a class; with
-        /// <paramref name="weights"/> (S2: SkiAbilityRules.RouteWeight per candidate) the first class picks by weight. -1 when none.</summary>
+        /// the easiest route to a lift, else SkiCarrierRules.PickRun (fits, else the easiest). Uniform by hash inside a class; with
+        /// <paramref name="weights"/> (SkiAbilityRules.RouteWeight per candidate) the first class picks by weight. -1 when none.</summary>
         public static int PickRoute(byte tier, IReadOnlyList<sbyte> bands, IReadOnlyList<bool> reachesLift, uint hash,
                                     IReadOnlyList<float> weights = null)
         {
@@ -437,7 +437,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ---------------------------------------------------------------- the top transfer (T317)
+        // ---------------------------------------------------------------- the top transfer
 
         /// <summary>The lift side of the graph: per lift with a top, the links to the lifts whose base station lies within TransferM of
         /// its top and at most TransferClimbM above it (nearest first, then by index; never itself or a lift loading at its own base),
@@ -530,8 +530,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The runs skiers can reach from the fed lifts (<paramref name="seedLifts"/>; null = every lift): a fed lift's top runs and
         /// its top transfers (the target lift is fed), a reachable run's Run exits, and the lift at a reachable run's end (base or run-out)
-        /// is fed. <paramref name="fedLifts"/>: the lifts reached. r62: <paramref name="nearBases"/> also feeds every lift of a reachable
-        /// run's NearBases (the base area a skier may lead out to; SkiLiftSpreadRules.Feed). Default off: the S1b / T317 closure.</summary>
+        /// is fed. <paramref name="fedLifts"/>: the lifts reached. <paramref name="nearBases"/> also feeds every lift of a reachable
+        /// run's NearBases (the base area a skier may lead out to; SkiLiftSpreadRules.Feed). Default off: the plain closure.</summary>
         public static bool[] Reachable(RunGraph g, LiftGraph lg, IReadOnlyList<bool> seedLifts, out bool[] fedLifts, bool nearBases = false)
         {
             int nr = g?.Exits?.Length ?? 0, nl = lg?.Links?.Length ?? 0;
@@ -590,7 +590,7 @@ namespace SkiResortMod.Systems
             return reach;
         }
 
-        /// <summary>The choice at a lift top between its runs and its transfers (S1b's PickRoute with the transfers as more routes; with
+        /// <summary>The choice at a lift top between its runs and its transfers (PickRoute with the transfers as more routes; with
         /// no transfer it IS PickRoute). A transfer leads to a lift by itself; its band is the easiest band of a route home from the
         /// target's top (<paramref name="xferHome"/> false: none). <paramref name="xferBusy"/>: the target's line is long (a wait over its
         /// ride). Transfers come nearest first.
@@ -600,9 +600,9 @@ namespace SkiResortMod.Systems
         ///      black takes the lift above to its green).
         ///   3. Else the easiest route home: runs home, then transfers (a transfer only when strictly easier).
         ///   4. Else (no route home here or after a transfer) the nearest transfer: it reaches a lift, a dead-end run does not.
-        ///   5. Else S1a's PickRun over the runs; nothing at all: None.
-        /// S2: with <paramref name="runWeights"/> / <paramref name="xferWeights"/> (SkiAbilityRules.RouteWeight / TransferWeight) step 1
-        /// picks by weight; null = uniform (T317 exactly).</summary>
+        ///   5. Else SkiCarrierRules.PickRun over the runs; nothing at all: None.
+        /// With <paramref name="runWeights"/> / <paramref name="xferWeights"/> (SkiAbilityRules.RouteWeight / TransferWeight) step 1
+        /// picks by weight; null = uniform.</summary>
         public static TopPick PickTop(byte tier, IReadOnlyList<sbyte> runBands, IReadOnlyList<bool> runReach, IReadOnlyList<sbyte> xferBands,
                                       IReadOnlyList<bool> xferHome, IReadOnlyList<bool> xferBusy, uint hash,
                                       IReadOnlyList<float> runWeights = null, IReadOnlyList<float> xferWeights = null)
@@ -660,7 +660,7 @@ namespace SkiResortMod.Systems
             return TopPick.TransferAt(0);   // step 4: nx > 0, and no route home from here or after a transfer
         }
 
-        /// <summary>The time budget of a transfer (the 722 / 726 rule, as at a run's end): only when the time left before the claim deadline
+        /// <summary>The time budget of a transfer (the same deadline rule as at a run's end): only when the time left before the claim deadline
         /// covers the lap through the other lift (its line, its ride, a run from its top) plus HomeMarginFrames.</summary>
         public static bool TransferInTime(uint now, uint deadline, bool hasDeadline, uint lapFramesViaTarget) =>
             SkiCarrierRules.AtBottom(now, deadline, hasDeadline, lapFramesViaTarget, true) == BottomChoice.AnotherLap;
@@ -668,7 +668,7 @@ namespace SkiResortMod.Systems
         /// <summary>A long line at the target: the wait for the last skier in it is longer than the ride (LiftRiderRules' Long grade).</summary>
         public static bool LineBusy(float waitS, float rideS) => rideS > 0f && waitS > rideS;
 
-        // ---------------------------------------------------------------- traffic (T3's hook)
+        // ---------------------------------------------------------------- traffic
 
         /// <summary>Comfortable skiers at once on a segment of this plan area (m2): skiers per hectare by band x the kind factor.</summary>
         public static float SegmentCapacity(sbyte band, RunFeatures features, float areaM2)
@@ -682,7 +682,7 @@ namespace SkiResortMod.Systems
             return (float)(areaM2 / 10000.0 * perHa * SkiResortScore.SkiersFactorOf(features));
         }
 
-        /// <summary>The load T3 reads: mean skiers on the segment over the window / its capacity (0 with no capacity).</summary>
+        /// <summary>The load of a segment: mean skiers on the segment over the window / its capacity (0 with no capacity).</summary>
         public static float Load(double skierFrames, double frames, float capacity) =>
             frames <= 0.0 || !(capacity > 0f) ? 0f : (float)(skierFrames / frames / capacity);
 

@@ -1,11 +1,11 @@
-// Bowl snow (1.1, PLAN-1.1 T4: "snow on the vanilla grid"), the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural
+// Bowl snow, the partial of SkiSnowInjectionSystem that measures a bowl. A bowl is natural
 // (no guns, no grooming: TrailRules.FeaturesOf), so its snow is the vanilla snow the game lays and melts: the newest snapshot of the snow
 // map (TrySampleDepthM, a 3 x 3 texel mean) at one sample per 14 m texel over the mask (TrailSystem.SnowSamplesOf), each weighted by its
 // coverage; the share at or above the skiable bar (RunSnowRules.SkiableBarNorm) is the bowl's share, with the usual open / close
 // hysteresis (RunSnowRules.NextState) kept per bowl for this load. No snapshot (no readback yet, all stale): the estimate GetRunSnow gives
 // every unmeasured run. The measure is re-read every BowlRefreshFrames sim frames, not per call.
 // The snapshot itself: a bowl counts as a natural run for the measure-only readback (BowlsToMeasure in Topup), so a city whose only runs
-// are bowls is measured too. T3's per-segment model takes over corridor trails; a bowl stays on this grid measure (PLAN-1.1 T4).
+// are bowls is measured too. The per-segment trail model (TrailSnowRules) takes over corridor trails; a bowl stays on this grid measure.
 
 using System.Collections.Generic;
 using Unity.Entities;

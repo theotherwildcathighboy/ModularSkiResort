@@ -1,12 +1,12 @@
 // Quick runs: the height snapshot that the planner and its rater read. A plain copy of one texel rectangle of the game's CPU heights
-// (TerrainHeightData.heights, R16) plus the heightmap's scale / offset / resolution. So a scan reads the terrain once, instead of calling
-// TerrainUtils.SampleHeight per texel from the main thread (128 ms per 28,710 texels measured, cattrack-merge-2026-10-24.md 1.4).
+// (TerrainHeightData.heights) plus the heightmap's scale / offset / resolution. So a scan reads the terrain once, instead of calling
+// TerrainUtils.SampleHeight per texel from the main thread.
 // Sample reproduces TerrainUtils.SampleHeightInternal (Game.Simulation/TerrainUtils.cs:121-137) operation for operation: heightmap
 // space (world + offset) * scale, floor, clamp to the full resolution, saturate, lerp along x then z, height / scale.y - offset.y.
 // So SkiRunRater.Rate over a SnapshotSampler gives the numbers the catalog computes after build with TerrainHeightSampler (same float
-// ops). CoreCLR vs Mono bit equality and the in-game parity are phase-2 probe items, UNVERIFIED. The backdrop branch of SampleHeight
+// ops). CoreCLR vs Mono bit equality and the in-game parity are UNVERIFIED. The backdrop branch of SampleHeight
 // is never reached: the realizer masks every cell within OffMapMarginTexels of the heightmap edge (RunsFirstRealizer.Lattice.cs).
-// The file keeps the name of the deleted v1 / v2 planner (port round R2-d) because the tool, the cat track tool and GradeBatch link it.
+// The file keeps the name of the deleted v1 / v2 planner because the tool, the cat track tool and GradeBatch link it.
 // Pure file: System and Unity.Mathematics only (the tests/AutoGenBatch rule). Engine notes: EngineNotes/ResortPlanner.md
 
 using System;
@@ -25,10 +25,10 @@ namespace SkiResortMod.Systems
         public int ResX, ResZ;
         public float3 Scale, Offset;
 
-        /// <summary>World meters per texel (1 / scale.x, the rater's texel expression, SkiRunCatalogSystem.cs:1373).</summary>
+        /// <summary>World meters per texel (1 / scale.x, the rater's texel expression in SkiRunCatalogSystem's rating pass).</summary>
         public float TexelM => 1f / Scale.x;
 
-        /// <summary>World position of texel (0, 0)'s center: the rater's lattice origin (SkiRunCatalogSystem.cs:1374).</summary>
+        /// <summary>World position of texel (0, 0)'s center: the rater's lattice origin (same pass).</summary>
         public double2 Origin => new double2(-Offset.x, -Offset.z);
 
         /// <summary>Usable: buffers sized to the rectangle, a positive scale, the rectangle inside the map.</summary>
@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
             return ck0 >= X0 && ck1 < X0 + Width && cl0 >= Z0 && cl1 < Z0 + Depth;
         }
 
-        /// <summary>Raw R16 value of full-map texel (k, l), clamped to the map like SampleHeightInternal. Returns 0 and false outside the
+        /// <summary>Raw 16-bit height value of full-map texel (k, l), clamped to the map like SampleHeightInternal. Returns 0 and false outside the
         /// rectangle.</summary>
         public bool TryRaw(long k, long l, out ushort raw)
         {

@@ -1,17 +1,16 @@
-// The two seams T2a handed on (1.1, PLAN-1.1 T2a / T2c; PLAN-1.1-CRITIQUE finding 1):
-//   * ISpineSource for S1a (the ski carriers): TrailBufferSpine, a struct over a trail's SkiTrailPoint buffer (no managed allocation, so a
+// The two seams the trail spine hands on:
+//   * ISpineSource for the ski carriers: TrailBufferSpine, a struct over a trail's SkiTrailPoint buffer (no managed allocation, so a
 //     job can hold one), and TrailSpines.Of, a PolylineSpine per trail for main-thread readers. Contract: ISpineSource.cs.
-//   * IRunSource (T2c, consumer parity): what a run consumer needs to know about "a run", whether an old run area or a trail.
+//   * IRunSource (consumer parity): what a run consumer needs to know about "a run", whether an old run area or a trail.
 //     - TrailRunSource (here) backs the trail half from TrailSystem: kind, features, binding, the outline ring and its heights, the
 //       spine profile. It is what SkiRunCatalogSystem reads to make a trail row.
 //     - SkiRunCatalogSystem is the union source every consumer reads (it implements IRunSource): the area rows of 1.0.x and the trail
-//       rows, both rated by the same rater (the trail on its ring), shadowed areas (RunSourceRules.Shadowed) left out. The T2c parity
-//       table (docs/research/1.1/T2c-REPORT.md) lists every consumer and how it reads the union.
+//       rows, both rated by the same rater (the trail on its ring), shadowed areas (RunSourceRules.Shadowed) left out.
 // RunSourceView carries the facts each consumer reads, in meters and the run's own terms: the sign (gate), bound, the bind flags, the run
 // kind (RunKind of the features) and the features, the rating state and band, plan area (the capacity's base), length, vertical, the top
 // and bottom heights, the plan top / bottom / center, the top node (the served rule's test point), the outline ring with its heights,
 // and open: the trail takes new skiers (HazardRules.TakesSkiers: not closed by the player and, with "Mountain hazards" on, no hazard
-// closure, 1.1 T354a; the snow and season gates stay with their systems). The hazard part is applied at each read (Get / TryGet) from
+// closure; the snow and season gates stay with their systems). The hazard part is applied at each read (Get / TryGet) from
 // SkiHazardSystem.ReasonOf, so a closure needs no view rebuild; the catalog rebuilds its rows on SkiHazardSystem.Version.
 // Main thread only (EntityManager reads); TrailRunSource rebuilds its views when TrailSystem.Version changes.
 
@@ -122,7 +121,7 @@ namespace SkiResortMod.Systems
         public bool Open;
     }
 
-    /// <summary>The run seam of T2c. TrailRunSource backs it for trails; SkiRunCatalogSystem is the union (areas + trails) consumers read.</summary>
+    /// <summary>The run seam. TrailRunSource backs it for trails; SkiRunCatalogSystem is the union (areas + trails) consumers read.</summary>
     public interface IRunSource
     {
         /// <summary>Changes whenever a run of this source was added, removed or changed (consumers rebuild their caches on a change).</summary>
@@ -135,17 +134,17 @@ namespace SkiResortMod.Systems
     /// <summary>The trails as runs. Views are rebuilt on the main thread when TrailSystem.Version changes (the profile and the ring heights
     /// sample the terrain: a terraform under a trail shows at the next trail change, and the catalog re-rates on its terrain epoch). The
     /// Band here is the spine's steepest window (the trail tool's preview); the catalog's row band is the rater's on the ring, and that one
-    /// counts (T2c call 1). The ring and its height array are new objects only when the trail changed, so a consumer's reference test
+    /// counts. The ring and its height array are new objects only when the trail changed, so a consumer's reference test
     /// sees "unchanged".</summary>
     public sealed class TrailRunSource : IRunSource
     {
         private readonly TrailSystem m_Trails;
         private readonly List<RunSourceView> m_Views = new List<RunSourceView>();
-        private readonly List<int> m_TrailFlags = new List<int>();   // T354a: SkiTrail.m_Flags per view (the player's Close for TakesSkiers)
+        private readonly List<int> m_TrailFlags = new List<int>();   // SkiTrail.m_Flags per view (the player's Close for TakesSkiers)
         private readonly Dictionary<Entity, int> m_Index = new Dictionary<Entity, int>();
         private readonly HashSet<Entity> m_Sources = new HashSet<Entity>();
         private int m_Built = -1;
-        // T339: each live trail's ring and ring heights of the last Refresh (kept when the values did not change); swapped per Refresh,
+        // each live trail's ring and ring heights of the last Refresh (kept when the values did not change); swapped per Refresh,
         // so a deleted trail's arrays go with it
         private Dictionary<Entity, Ring> m_Rings = new Dictionary<Entity, Ring>();
         private Dictionary<Entity, Ring> m_RingsNext = new Dictionary<Entity, Ring>();
@@ -190,14 +189,14 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>1.1 T354a: the view with Open = HazardRules.TakesSkiers (the player's Close, and a hazard closure while "Mountain hazards"
-        /// is on). O(1): one dictionary read in SkiHazardSystem.</summary>
-        /// <summary>1.1 T354b (fix-check N1): the trail <paramref name="run"/> is closed only by a timed morning Control
+        /// <summary>The trail <paramref name="run"/> is closed only by a timed morning Control
         /// (HazardRules.ClosedOnlyTimed): it opens by itself at the control's end. False for a non-trail run. Main thread (the graph build).</summary>
         internal static bool ClosedOnlyTimed(EntityManager em, Entity run) =>
             run != Entity.Null && em.TryGetComponent(run, out SkiTrail t) &&
             HazardRules.ClosedOnlyTimed(t.m_Flags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(run));
 
+        /// <summary>The view with Open = HazardRules.TakesSkiers (the player's Close, and a hazard closure while "Mountain hazards"
+        /// is on). O(1): one dictionary read in SkiHazardSystem.</summary>
         private static RunSourceView WithHazard(RunSourceView v, int trailFlags)
         {
             v.Open = HazardRules.TakesSkiers(trailFlags, SkiHazardSystem.On, SkiHazardSystem.ReasonOf(v.Run));
@@ -230,11 +229,11 @@ namespace SkiResortMod.Systems
                     m_Sources.Add(e.Trail.m_Source);
                 TrailProfile p = m_Trails.ProfileOf(e.Shape);
                 em.TryGetComponent(e.Entity, out SkiRunBinding b);
-                // T4: a bowl's ring is its mask's outer outline and its area the mask's (the spine is only its main fall line)
+                // A bowl's ring is its mask's outer outline and its area the mask's (the spine is only its main fall line)
                 float2[] bowlRing = e.Trail.m_Kind == TrailRules.TrailBowl ? m_Trails.OuterOf(e.Entity) : null;
                 float2[] ring = bowlRing ?? RunSourceRules.TrailRing(e.Shape);
                 float[] ringY = m_Trails.HeightsAt(ring);
-                // T339: an unchanged ring keeps its arrays (the consumers' reference tests: LiftServedRule.RunLinks)
+                // an unchanged ring keeps its arrays (the consumers' reference tests: LiftServedRule.RunLinks)
                 if (m_Rings.TryGetValue(e.Entity, out Ring kept))
                 {
                     ring = RunSourceRules.KeepSame(kept.XZ, ring);

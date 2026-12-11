@@ -1,4 +1,4 @@
-// The trail tool's park mode (1.1 T355c, T355-DESIGN 2.2): places terrain park features on ONE groomed trail (ParkTarget; the hub's "Edit
+// The trail tool's park mode: places terrain park features on ONE groomed trail (ParkTarget; the hub's "Edit
 // features" opens it). The picked feature (ParkPick: the hub's palette, or the keys 1-8) follows the cursor as its footprint, snapped to the
 // trail's feature lane (its center line); Alt keeps the cursor's lateral offset (placed by hand). The footprint draws green when it fits and
 // red when it does not; the tooltip names the reason (TerrainParkRules.Check through TrailSystem.CheckPark, the same check the request runs).
@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         /// <summary>Feature requests sent this load (dev / bridge).</summary>
         internal int ParkPlaced, ParkRemoved;
 
-        /// <summary>r17: the park target ActivatePark set before the tool ran; OnStartRunning restores it after its Closed().</summary>
+        /// <summary>The park target ActivatePark set before the tool ran; OnStartRunning restores it after its Closed().</summary>
         private Entity m_ParkOnStart = Entity.Null;
 
         private TrailSystem.ParkContext m_ParkCtx;
@@ -56,7 +56,7 @@ namespace SkiResortMod.Systems
                 return r;
             Closed();
             ParkTarget = trail;
-            // r17 (test slot 11 FAIL 3): the activeTool setter only stores the tool; ToolSystem.ToolUpdate enables it on the next tool
+            // The activeTool setter only stores the tool; ToolSystem.ToolUpdate enables it on the next tool
             // update (decompile 1.6.0f1 Game.Tools/ToolSystem.cs:84-98, 308-325), and OnStartRunning then runs Closed(), which cleared the
             // park target: the first "Edit features" opened the stroke mode. OnStartRunning keeps this target (m_ParkOnStart).
             // A tool already running never starts again: the target stays until ParkClosed (every exit, OnStopRunning included) clears it.
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
 
         private void ParkClosed()
         {
-            ParkPickClosed();   // r25
+            ParkPickClosed();
             ParkTarget = Entity.Null;
             m_ParkOnStart = Entity.Null;
             ParkCurrent = null;
@@ -145,7 +145,7 @@ namespace SkiResortMod.Systems
             }
             ParkCurrent = live;
 
-            if (pressed && live.HasCursor && live.HoverFeature < 0)   // critique v1 L13: a click on a feature places nothing (right click removes it)
+            if (pressed && live.HasCursor && live.HoverFeature < 0)   // a click on a feature places nothing (right click removes it)
             {
                 if (live.Refusal != ParkRefusal.None)
                     m_Trails.ToolNotice("REFUSE_PARK_" + TerrainParkRules.RefusalKey(live.Refusal));

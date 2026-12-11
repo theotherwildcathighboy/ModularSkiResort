@@ -1,4 +1,4 @@
-// The trail tool's area mode (1.1, PLAN-1.1 T4: "the stroke tool in area mode"): paint a bowl with the brush. The partial of
+// The trail tool's area mode: paint a bowl with the brush. The partial of
 // TrailStrokeToolSystem; the main file dispatches here while AreaMode is on. Same raycast, same Ctrl + wheel brush size, same Ctrl+Z undo,
 // same right-click delete; it never writes the terrain either (preflight TRAILTERRAIN).
 //   * Entry: the toggle key cycles trail tool -> bowl brush -> closed (Toggle in the main file); the dev trigger opens it directly.
@@ -8,7 +8,7 @@
 //   * Readout (TrailTooltipSystem): while painting, every AreaLiveEveryFrames, the working mask's area, its fee or the edit's charge, the
 //     rating on its outline, skiers a day, and why it would be refused (too small, too large, in pieces, no money, no sign).
 //   * Overlay: every bowl's outline and holes with a hatch every AreaHatchM (the draped look in the tool; the in-world look waits for the
-//     trail ribbon's material, see the T4 report); the hovered bowl brighter with its fall lines in band colors; the working mask's outline
+//     trail ribbon's material); the hovered bowl brighter with its fall lines in band colors; the working mask's outline
 //     and hatch while painting. Other bowls' cells are clipped out of the working mask (TrailSystem.ClipOtherBowls), so the outline shows
 //     what the build will keep.
 
@@ -78,11 +78,11 @@ namespace SkiResortMod.Systems
             return r + (Active ? ", bowl brush" : "");
         }
 
-        /// <summary>1.1 T6: opens the tool in trail mode (the hub's Trail tile and its Trail | Bowl row; leaves the bowl brush when it was on).</summary>
+        /// <summary>Opens the tool in trail mode (the hub's Trail tile and its Trail | Bowl row; leaves the bowl brush when it was on).</summary>
         internal string ActivateStroke(string source)
         {
             SetAreaMode(false, source);
-            ParkClosed();   // T355c: the trail mode leaves the park mode
+            ParkClosed();   // the trail mode leaves the park mode
             return Activate(0f, source);
         }
 
@@ -363,7 +363,7 @@ namespace SkiResortMod.Systems
         {
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
-            bool eu = SkiRunDrawFeedbackSystem.EuNow;   // r37: the shown grading scheme
+            bool eu = SkiRunDrawFeedbackSystem.EuNow;   // the shown grading scheme
             for (int i = 1; i < s.Count; i++)
             {
                 float3 a = RunAreaEmit.Ground(ref hd, s.Pos[i - 1]);

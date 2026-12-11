@@ -1,4 +1,4 @@
-// T2b (PLAN-1.1 rev 7): the cat track tool builds a spine trail of kind TrailCatTrack instead of a Space area.
+// The cat track tool builds a spine trail of kind TrailCatTrack instead of a Space area.
 // The grade itself is unchanged: ApplyCore writes the base heightmap once, through HeightmapWriter, at build time (the released cat
 // track behavior). The trail is built from the graded center line (TrailEditRules.FromLine, one width = the top width). Trail code never
 // grades: a later handle edit of the trail moves the spine only, the ground stays as graded (no re-grade of existing terrain).

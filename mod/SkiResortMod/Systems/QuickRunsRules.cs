@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         Renumber = 2,         // default-named runs exist: the new runs renumber them (SkiRunCatalogSystem ordinals)
         OtherResort = 4,      // the enabled runs bind to more than one Welcome Sign
         NoSign = 8,           // no enabled piste has a Welcome Sign within the tether: they build and wait unbound, as drawn runs do
-        // 16 was ChecksOff (the game's own checks off, Anarchy): retired, the build log keeps the checks state (DECISIONS 648)
+        // Bit 16 is retired and never reused (the build log keeps the checks state)
         NoSignSome = 32,      // some enabled pistes (not all) have no Welcome Sign within the tether. The hub and tooltip say how many
     }
 
@@ -101,7 +101,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A click on the map with no preview. Open: the first corner closes a region of 3 or more. Other corners drag. A click on
         /// an edge inserts. Anywhere else adds. Closed: corners drag and edges insert. Anywhere else does nothing, so a stray click cannot
-        /// make the outline cross itself (field test 2026-10-31). insertIndex == corners means no edge is near
+        /// make the outline cross itself. insertIndex == corners means no edge is near
         /// (GradeEdit.InsertIndex).</summary>
         public static QuickRegionClick RegionClick(bool closed, int corners, int hoverCorner, int insertIndex)
         {
@@ -112,8 +112,8 @@ namespace SkiResortMod.Systems
             return closed ? QuickRegionClick.Ignore : QuickRegionClick.AddCorner;
         }
 
-        /// <summary>Area and vertical of the outline drawn so far. minY / maxY = the ground range of the outline (r41: GroundRange,
-        /// corners, edges and inside; the corners only before). The planner measures the vertical over open ground on Enter.</summary>
+        /// <summary>Area and vertical of the outline drawn so far. minY / maxY = the ground range of the outline (GroundRange:
+        /// corners, edges and inside). The planner measures the vertical over open ground on Enter.</summary>
         public static QuickRegionReadout Readout(float2[] corners, float minY, float maxY, float maxAreaM2, float minAreaM2)
         {
             var r = new QuickRegionReadout { State = QuickRegionState.Open };
@@ -132,10 +132,10 @@ namespace SkiResortMod.Systems
             return r;
         }
 
-        // ---------------------------------------------------------------- site verdict (DECISIONS 443)
+        // ---------------------------------------------------------------- site verdict
 
         /// <summary>The plain-language verdict on how steep the outlined ground is (locale QUICK_SITE[Gentle|Steep|VerySteep|Beyond]).
-        /// Unknown = no figure yet. Tiers come from the real-resort data (docs/research/quickruns-v2/data-report.md: base areas 15-57 %,
+        /// Unknown = no figure yet. Tiers come from real-resort data (base areas 15-57 %,
         /// pods over 55 % have no green descent, 45-55 % rarely).</summary>
         public enum SiteTier : byte { Unknown, Gentle, Steep, VerySteep, Beyond }
 
@@ -189,9 +189,8 @@ namespace SkiResortMod.Systems
             return n > 0 ? (float)(sum / n) : float.NaN;
         }
 
-        /// <summary>r41: the ground range of the ring before any scan, for the region line's vertical. Before r41 the readout took the
-        /// corners only, so a ridge or a hollow inside the outline was missed (winter shots 2026-12-09: "201 m vertical" over a region whose
-        /// first planned lift rises 216 m). It samples the corners, every edge at the grid step, and a grid of at most maxSamples points
+        /// <summary>The ground range of the ring before any scan, for the region line's vertical: a ridge or a hollow
+        /// inside the outline counts, not only the corners. It samples the corners, every edge at the grid step, and a grid of at most maxSamples points
         /// inside the ring (at least 10 m apart, as EstimateMeanGrade). lo / hi stay infinite (and false returns) with fewer than 3
         /// corners or no finite height.</summary>
         public static bool GroundRange(float2[] ring, Func<float2, float> height, out float lo, out float hi, int maxSamples = 4000)
@@ -234,7 +233,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The area-weighted centroid of a ring (xz, either winding, no closing duplicate needed). It is the sign check's point.
-        /// It is nearer the bind's Geometry.m_CenterPosition than a vertex average when one end of a run is a narrow tongue (CRITIQUE F3).
+        /// It is nearer the bind's Geometry.m_CenterPosition than a vertex average when one end of a run is a narrow tongue.
         /// A ring of (nearly) zero area gives the vertex average. A null or empty ring gives 0.</summary>
         public static float2 Centroid(float2[] ring)
         {
@@ -292,7 +291,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Totals over the enabled candidates (enabled[i] for result.Runs[i]). A null or short array counts a run as enabled.
-        /// Variety = the score's rule (green, blue and black or double black, SkiResortScore.cs:407). <paramref name="fees"/> (1.1 T7): the
+        /// Variety = the score's rule (green, blue and black or double black: SkiResortScore.VarietyAll). <paramref name="fees"/>: the
         /// fee of each run as built (the planner's trails: TrailRules.Fee on the trail shape; -1 = not built, counts 0), null = the area fee.</summary>
         public static void Sum(AutoPlanResult result, bool[] enabled, QuickTotals t, int[] fees = null)
         {
@@ -355,7 +354,7 @@ namespace SkiResortMod.Systems
             return QuickBuildStep.GiveUp;
         }
 
-        /// <summary>Index of the emitted ring a Temp area's node ring belongs to, or -1. Geometry only (skeptic finding 6: the engine
+        /// <summary>Index of the emitted ring a Temp area's node ring belongs to, or -1. Geometry only (the engine
         /// recycles Temps by key, so an entity never identifies a candidate across emissions). A match needs the same node count (a
         /// trailing closing duplicate on either side is ignored). Every node must be within MatchToleranceM of the emitted node at the same
         /// position, for some rotation of the start node and either direction. Ties go to the lowest index.</summary>
@@ -491,7 +490,7 @@ namespace SkiResortMod.Systems
 
         public static AutoDensity ClampDensity(int v) => v >= 0 && v <= (int)AutoDensity.Dense ? (AutoDensity)v : AutoDensity.Normal;
 
-        /// <summary>Kinds bit set. Since run types R3 (DECISIONS 578) Groomed is always on. The hub's three feature chips are the other
+        /// <summary>Kinds bit set. Groomed is always on. The hub's three feature chips are the other
         /// bits (Natural = leave black runs natural, Snowmaking = snowmaking near the base, Night = light the two lowest).</summary>
         public static AutoKinds ClampKinds(int v) => (AutoKinds)(v & (int)AllKinds) | AutoKinds.Groomed;
 
@@ -551,7 +550,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The pieces of segment a-b inside the region polygon (even-odd), appended to <paramref name="into"/> as (ax, az, bx, bz).
-        /// The tree-line contour is marched over the region's bounding square, so a line outside the region drew too (T165). It cuts a-b at
+        /// The tree-line contour is marched over the region's bounding square, so a line outside the region drew too. It cuts a-b at
         /// every edge crossing and keeps the pieces whose midpoint is inside. Returns the number of pieces added.</summary>
         public static int ClipToRegion(float2[] region, float2 a, float2 b, List<float4> into)
         {
@@ -584,13 +583,13 @@ namespace SkiResortMod.Systems
             return added;
         }
 
-        // ---------------------------------------------------------------- the Undo trees batch over a tool close (T151)
+        // ---------------------------------------------------------------- the Undo trees batch over a tool close
 
-        /// <summary>T151: a close keeps the Undo trees batch only when it keeps the region, which is the planner's close for its own lift
-        /// build (the queue opens it again with that region). Every other close ends the undo with the tool session (DECISIONS 404).</summary>
+        /// <summary>A close keeps the Undo trees batch only when it keeps the region, which is the planner's close for its own lift
+        /// build (the queue opens it again with that region). Every other close ends the undo with the tool session.</summary>
         public static bool KeepTreeBatchOnClose(bool regionKept) => regionKept;
 
-        /// <summary>T151: makes a kept batch honest again. The first <paramref name="appliedPrefix"/> entries leave (an undo that applied
+        /// <summary>Makes a kept batch honest again. The first <paramref name="appliedPrefix"/> entries leave (an undo that applied
         /// those slices before the close), and so does each entry <paramref name="alive"/> rejects (felled by the lift corridor, bulldozed,
         /// removed). The order of the rest stays. Returns the number removed.</summary>
         public static int CompactBatch<T>(List<T> batch, int appliedPrefix, Func<T, bool> alive)

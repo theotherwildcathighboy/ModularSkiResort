@@ -1,4 +1,4 @@
-// Gives every new run a trail name that fits it (R3, DECISIONS 578). A run made this frame (drawn, built by Quick runs, re-emitted
+// Gives every new run a trail name that fits it. A run made this frame (drawn, built by Quick runs, re-emitted
 // without a pick, or found without one at load) waits for the catalog to rate it. Then it gets a SkiRunName: an unused index of the
 // trail-name pool among the names that match its traits (SkiRunNameRules.Pick, seeded by its first outline point):
 //   * steep for a black,

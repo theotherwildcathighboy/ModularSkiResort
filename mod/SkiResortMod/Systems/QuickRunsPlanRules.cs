@@ -37,13 +37,12 @@ namespace SkiResortMod.Systems
         private const float MinSideM = 20f;
         private const float EpsM = 1f;
 
-        /// <summary>r41: the locale key of a counted text: the key itself ("{N} trails"), or key + "_ONE" ("1 trail") for exactly one. 0 and
+        /// <summary>The locale key of a counted text: the key itself ("{N} trails"), or key + "_ONE" ("1 trail") for exactly one. 0 and
         /// every other count read plural ("reaches 0 trails"). Used by the plan labels (PLAN_LIFT) and the pod tooltip's counts
-        /// (QUICK_TRAIL_COUNT, QUICK_TRACK_COUNT), which wrote "trail(s)" before.</summary>
+        /// (QUICK_TRAIL_COUNT, QUICK_TRACK_COUNT).</summary>
         public static string CountKey(string key, int n) => n == 1 ? key + "_ONE" : key;
 
-        /// <summary>Lifts a plan may hold (plan 7.8: runs-first plans 6 to 15). The hub lists that many lift rows.
-        /// The old Lifts knob is hidden and ignored (DECISIONS 632).</summary>
+        /// <summary>Lifts a plan may hold (runs-first plans 6 to 15). The hub lists that many lift rows.</summary>
         public const int MaxLifts = 15;
 
         public enum PlanPickKind { None, Lift, Run, Pod }
@@ -155,7 +154,7 @@ namespace SkiResortMod.Systems
                 int band = (int)run.Band;
                 if (band >= 0 && band < 5)
                     row.Count[band]++;
-                row.Fee += QuickRunsRules.FeeAt(run, i, fees);   // 1.1 T7: the trail fee when given
+                row.Fee += QuickRunsRules.FeeAt(run, i, fees);   // the trail fee when given
                 row.Skiers += QuickRunsRules.SkiersOf(run.Kind, run.Band, run.AreaM2);
             }
             return rows;

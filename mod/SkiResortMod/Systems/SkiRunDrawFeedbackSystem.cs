@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
             public float SteepestGrade;
             public bool Connected;
             public bool IsNewRun;
-            /// <summary>T252: a new run whose outline is still open (the area tool's Create state, the Temp not Complete). The Temp is rated
+            /// <summary>A new run whose outline is still open (the area tool's Create state, the Temp not Complete). The Temp is rated
             /// as if closed through the cursor node (SkiSlopeClassifier.Plan treats >= 3 nodes with area as a ring, so FinishBand runs), but the
             /// next click changes the shape, so the band can still change. A 2-node Temp is a line (polyline mode, no difficulty layer).
             /// The tooltip then says "so far".</summary>
@@ -76,10 +76,10 @@ namespace SkiResortMod.Systems
             /// <summary>The cap of the throttle delay above, in ms.</summary>
             public const float MaxThrottleMs = 250f;
             /// <summary>Fill alpha per strip key (DisplayUnits.StripKey 0..5): flat, green, blue band (European red), black, double black
-            /// (European ski route), European blue. One table for the heat-map and the slope overlay (T253 look verdict: the heat-map takes
-            /// the overlay's softer alphas). Before T253 the heat-map drew 0.35 / 0.35 / 0.35 / 0.60 / 0.55 (T234).</summary>
+            /// (European ski route), European blue. One table for the heat-map and the slope overlay (the heat-map takes
+            /// the overlay's softer alphas).</summary>
             public static readonly float[] KeyAlpha = { 0.35f, 0.35f, 0.40f, 0.55f, 0.50f, 0.40f };
-            /// <summary>Black cells: a lighter black, so the band reads in low evening light (T234). The European black uses the same.</summary>
+            /// <summary>Black cells: a lighter black, so the band reads in low evening light. The European black uses the same.</summary>
             public const float BlackGray = 0.15f;
             /// <summary>Hard cap on Projected strips per frame (GPU overdraw, see OVERLAY).</summary>
             public const int MaxStrips = 3000;
@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
             public const float PolylineWidthM = 4f;
             /// <summary>Below this heightmap width the rating is skipped.</summary>
             public const int MinHeightmapResolution = 4096;
-            /// <summary>Log one WARN per load when a recompute exceeds this (4.0-5.0 ms under Mono).</summary>
+            /// <summary>Log one WARN per load when a recompute exceeds this.</summary>
             public const float SlowRecomputeWarnMs = 4f;
             /// <summary>Log one WARN per load when the per-frame draw (GetBuffer + job schedule + AddBufferWriter) exceeds this.</summary>
             public const double SlowDrawWarnMs = 2.0;
@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Band colors, index = (int)SlopeBand = the North American strip key. Alpha Tuning.KeyAlpha (black: the lighter
-        /// BlackGray, T234).</summary>
+        /// BlackGray).</summary>
         internal static readonly UnityEngine.Color[] BandColors =
         {
             new UnityEngine.Color(0.60f, 0.60f, 0.60f, Tuning.KeyAlpha[0]),
@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
             new UnityEngine.Color(0.85f, 0.20f, 0.10f, Tuning.KeyAlpha[4]),
         };
 
-        /// <summary>The same in European grading (T162 rev. 2, display only), index = the cell key (CellKey): green band under 15 % = green
+        /// <summary>The same in European grading (display only), index = the cell key (CellKey): green band under 15 % = green
         /// piste, blue band = red piste, black, double black = the ski route's orange, and key 5 = a green-band cell at 15 % or more (the
         /// blue piste). The North American table never sees key 5.</summary>
         internal static readonly UnityEngine.Color[] BandColorsEu =
@@ -126,7 +126,7 @@ namespace SkiResortMod.Systems
         /// <summary>The strip key of a cell or segment (DisplayUnits.StripKey, shared with the slope overlay).</summary>
         private static byte CellKey(byte band, float grade, bool eu) => DisplayUnits.StripKey(band, grade, eu);
 
-        /// <summary>r37: THE band color of a stretch in the grading scheme shown: the North American table at the band, or the European table
+        /// <summary>THE band color of a stretch in the grading scheme shown: the North American table at the band, or the European table
         /// at the cell key (DisplayUnits.StripKey: a green-band stretch at 15 % or more is the blue piste, the blue band the red piste, double
         /// black the route). This tool's strips and the 1.1 trail tool (stroke, built trails, steepest bar, fall lines) both use it. A band
         /// past DoubleBlack (none is drawn) reads Flat gray.</summary>
@@ -137,7 +137,7 @@ namespace SkiResortMod.Systems
             return eu ? BandColorsEu[CellKey(band, grade, true)] : BandColors[band];
         }
 
-        /// <summary>r37: the grading scheme the overlays draw in (Options, or the city theme for Auto).</summary>
+        /// <summary>The grading scheme the overlays draw in (Options, or the city theme for Auto).</summary>
         internal static bool EuNow => DisplayState.Scheme == GradeScheme.European;
 
         /// <summary>Crux ring: white outline, no fill (fill = outline with alpha 0, the vanilla
@@ -259,7 +259,7 @@ namespace SkiResortMod.Systems
         public Readout CurrentReadout => m_Readout;
         public bool ReadoutLive => m_ReadoutLive;
 
-        /// <summary>T253: the grid whose cells the heat-map paints this frame (ring mode, a valid readout, strips built), else null. The slope
+        /// <summary>The grid whose cells the heat-map paints this frame (ring mode, a valid readout, strips built), else null. The slope
         /// overlay (SkiSlopeOverlaySystem, ordered after this system) leaves these cells to the heat-map.</summary>
         internal SlopeGrid PaintedGrid =>
             m_ReadoutLive && m_ReadoutFrame == UnityEngine.Time.frameCount && m_Readout.Valid && (m_StripCount > 0 || m_CFillCount > 0) && m_Grid != null &&
@@ -296,7 +296,7 @@ namespace SkiResortMod.Systems
                 var flags = OverlayRenderSystem.StyleFlags.Projected;
                 var roundness = new float2(0f, 0f);
                 int n = Count < Strips.Length ? Count : Strips.Length;
-                // T253: a strip with a known height range draws in its own box (SkiSlopeOverlaySystem.BufferView): the vanilla box spans
+                // A strip with a known height range draws in its own box (SkiSlopeOverlaySystem.BufferView): the vanilla box spans
                 // the whole terrain height, and its GPU cost grows with strips x screen coverage.
                 SkiSlopeOverlaySystem.BufferView v = default;
                 if (TightBoxes)
@@ -443,7 +443,7 @@ namespace SkiResortMod.Systems
             m_Grid = m_GridA;
             m_Strips = new NativeArray<Strip>(Tuning.MaxStrips, Allocator.Persistent,
                 NativeArrayOptions.UninitializedMemory);
-            m_TightBoxes = SkiSlopeOverlaySystem.TightBoxesSupported;   // T253: the slope overlay logs the size check
+            m_TightBoxes = SkiSlopeOverlaySystem.TightBoxesSupported;   // the slope overlay logs the size check
             m_CFill = new NativeArray<ContourFill>(ContourMaxFill, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             m_CCurves = new NativeArray<ContourCurve>(ContourMaxCurves, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
             m_CFillColors = new NativeArray<UnityEngine.Color>(6, Allocator.Persistent);
@@ -1408,7 +1408,7 @@ namespace SkiResortMod.Systems
                 }
             }
             else
-                RequestContours(grid, r);   // T253 1.0.4: smooth band outlines over a fainter fill, built off the main thread
+                RequestContours(grid, r);   // smooth band outlines over a fainter fill, built off the main thread
 
             StripsBuilt = m_StripCount;
             if (capped)
@@ -1423,7 +1423,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // T253 1.0.4: ring mode draws the slope overlay's contour look (SkiSlopeContourRender.cs) inside the run polygon: the fill ends on
+        // Ring mode draws the slope overlay's contour look (SkiSlopeContourRender.cs) inside the run polygon: the fill ends on
         // the polygon, the outlines too. The builder runs on a worker thread; until a build lands the previous one stays drawn.
         private readonly SkiSlopeContourBuilder m_CBuilder = new SkiSlopeContourBuilder { MaxFill = ContourMaxFill, MaxCurves = ContourMaxCurves };
         private const int ContourMaxFill = 24000, ContourMaxCurves = 6000;

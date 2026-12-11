@@ -1,9 +1,8 @@
-// Runs-first realizer: the result (spec section 8). Groups replace pods one to one with lifts (plus one "other runs" group), two pads per
+// Runs-first realizer: the result. Groups replace pods one to one with lifts (plus one "other runs" group), two pads per
 // lift, one cluster per group. The graph has every area and every lift: lift top to area by the game's served rule, area to area by the
 // game's link graph (LiftServedRule.RunLinks), area to lift bottom by the planner's delivery rule, area to an aerial top by its
 // ride-down rule. From it: served (the game's rule, LiftServedRule.AssignLinked), each lift's way home (EasiestDescent, copied from
 // SkiRunAutoPlanner.Flow), the bottom reach (B-1), dead ends, the mix, the site line, the warnings, and the relation gate. Pure.
-// Spec: docs/research/quickruns-v2/port/REALIZER-SPEC.md section 8.
 
 using System;
 using System.Collections.Generic;
@@ -71,7 +70,7 @@ namespace SkiResortMod.Systems
                 res.Warnings |= AutoPlanWarning.NoBlue;
             if (res.BandCount[3] == 0)
                 res.Warnings |= AutoPlanWarning.NoBlack;
-            // NoWayToBottom (spec 8.3, plan 5.4, R2-y): the realized plan decides. A lift with a way down (skiing from its top on the
+            // NoWayToBottom: the realized plan decides. A lift with a way down (skiing from its top on the
             // realized plan, or skiing in the plan) whose skiing does not end in the base band sets the warning. The planner's named block
             // stays in the report.
             m_Rep.LiftPlanned = new RunsFirstBottom[m_Lifts.Length];
@@ -391,7 +390,7 @@ namespace SkiResortMod.Systems
         private static bool Aerial(byte type) => type == 2 || type == 3;
 
         /// <summary>The planner relation an unserved area lost: its nearest lift top (distance, height over it), and the planner contacts
-        /// into its source with their state (R2-r: the outline gap of a kept contact that is not a link, whether a linked contact is
+        /// into its source with their state (the outline gap of a kept contact that is not a link, whether a linked contact is
         /// served itself, and for a later segment whether the segment before it is a link).</summary>
         private string LostRelation(Area a, float3 top, List<int> root)
         {
@@ -510,7 +509,7 @@ namespace SkiResortMod.Systems
             return (Math.Abs(area) * 0.5 + perim * grow + Math.PI * grow * grow) / 1.0e6;
         }
 
-        // ---------------------------------------------------------------- the relation gate (spec section 10)
+        // ---------------------------------------------------------------- the relation gate
 
         /// <summary>Every planner relation between two kept areas, tested with the game's link rule on the realized outlines. A relation
         /// is an area end with a junction partner (a cut by a partner), or an area end that holds its source's end and a planner contact
@@ -588,7 +587,7 @@ namespace SkiResortMod.Systems
             MergedRelationGate();
         }
 
-        /// <summary>R2-r: the planner relations of a merged chain's own ends (it starts off b, it ends onto b, b has a kept area within
+        /// <summary>The planner relations of a merged chain's own ends (it starts off b, it ends onto b, b has a kept area within
         /// RelationM + JunctionReachM of that end). The chain is its hosts in the game, so each relation must be a game link between a host
         /// and a kept area of b. A host that is an area of b is the link (the chain merged into the element it relates to).</summary>
         private void MergedRelationGate()
@@ -641,7 +640,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>R2-r: a merged chain's relation to b also holds through one track that lies between them: a track area within RelationM
+        /// <summary>A merged chain's relation to b also holds through one track that lies between them: a track area within RelationM
         /// of the chain's end that is a game link to a host of the chain and to a kept area of b (the merged form of Via).</summary>
         private bool MergedVia(Elem a, Elem b, float2 endPt)
         {
@@ -694,7 +693,7 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        // ---------------------------------------------------------------- R2-y: why a lift loses the bottom (report only)
+        // ---------------------------------------------------------------- why a lift loses the bottom (report only)
 
         /// <summary>Report only. For each lift the planner reads as reaching the base band (ToBottom Reaches) and the realized plan does
         /// not: the cheapest way down when the planner's own link rules may fill in what the game does not link. Nodes are the realized
@@ -928,7 +927,7 @@ namespace SkiResortMod.Systems
             return $"[link] {nu} to {nv}, outlines {gap:F0} m apart, {kind}; {nu} ends at {endY:F0} m, {nv} spans {lo:F0} to {hi:F0} m";
         }
 
-        // ---------------------------------------------------------------- EasiestDescent (copied from SkiRunAutoPlanner.Flow, spec section 9)
+        // ---------------------------------------------------------------- EasiestDescent (copied from SkiRunAutoPlanner.Flow)
 
         /// <summary>The easiest descent on a plan graph: Dijkstra over (hardest band so far, meters) from src along every edge but lifts
         /// (Kind 1), ties by node index, until the first target node is settled. The search skips link edges from src onto a node below

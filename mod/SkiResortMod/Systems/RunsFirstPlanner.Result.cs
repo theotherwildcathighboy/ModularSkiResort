@@ -10,7 +10,7 @@ namespace SkiResortMod.Systems
     public sealed partial class RunsFirstPlanner
     {
         /// <summary>The plain plan object of a finished plan (copies: the planner's own types stay inside). A plain run's band is the
-        /// mod rater's band of its ribbon (RaterBands bit RaterResult): the band scorecard v7 reads and the game shows. A graded run keeps
+        /// mod rater's band of its ribbon (RaterBands bit RaterResult): the band the scorecard reads and the game shows. A graded run keeps
         /// its band along the path.</summary>
         private static RunsFirstResult MakeResult(Grid g, PlanDraft built, List<Lift> lifts, RunsFirstBottom[] bottom)
         {

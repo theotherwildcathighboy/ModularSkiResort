@@ -1,21 +1,22 @@
-// The rules of the old-run conversion (1.1, PLAN-1.1 T5; DECISIONS 712 Q4 (a)). A 1.0.x save holds painted area runs. 1.1 converts each
+// The rules of the old-run conversion. A 1.0.x save holds painted area runs. 1.1 converts each
 // one into spine trails at the first load, after the player sees a preview and a backup save is written. Nothing here touches an entity:
 // TrailConvertSystem reads the old runs into OldRun values, asks Plan for each, and applies the plans. Linked into tests/MigrationBatch.
-//   * Classes (T0-SPIKES S1, the thresholds of tests/TrailSpikes/S1Fit.cs):
+//   * Classes:
 //       corridor = one spine whose ribbon matches the old polygon: |area error| <= 10 %, XOR <= 25 %, Hausdorff <= max(20 m, 1 x mean width);
 //       network  = the same test passed with branches (depth <= 2): one trail per spine, all with m_Source = the old area;
-//       wide     = (T333, DECISIONS 770) fails both, a GROOMED piste of at least 2,500 m2: one corridor down the fall line as wide as
+//       wide     = fails both, a GROOMED piste of at least 2,500 m2: one corridor down the fall line as wide as
 //                  the outline (WideShape, at most the tool's 400 m), groomed, snowmaking and lights kept. Class Corridor, Detail
 //                  WideGroomed;
-//       bowl     = fails both, an ungroomed (natural) piste of at least 2,500 m2, or a groomed one whose wide shape is refused: a T4 bowl
+//       bowl     = fails both, an ungroomed (natural) piste of at least 2,500 m2, or a groomed one whose wide shape is refused: a bowl
 //                  (natural) from the polygon's cells;
 //       lost     = fails and under 2,500 m2, a cat track that fails, or a bowl the bowl rules refuse. Refunded in full at "Keep trails".
 //     The aspect (route^2 / area) is reported only: a short wide run that matches the ribbon test is still a corridor.
 //   * What carries over: kind and features (snowmaking, lights; a bowl is natural, so a gun or night run that becomes a bowl loses them,
-//     the preview says so; since T333 that needs a groomed run whose wide shape the trail rules refuse), the paid amount (split by trail area over a network, SkiRunBinding.m_PaidAmount and SkiTrail.m_Paid both
-//     hold the share, nothing is charged again), the binding flags (paid steps, restored), the name, the rules stamp, the rated band
-//     (W21: pinned in m_Rating with FlagBandPinned until the first geometry edit), the snow (T3 call 8), the glade trees (re-tagged to the
-//     trail that holds them). A converted cat track keeps the graded ground: a trail never writes terrain (check-trail-terrain).
+//     the preview says so; that needs a groomed run whose wide shape the trail rules refuse), the paid amount (split by trail area over a
+//     network, SkiRunBinding.m_PaidAmount and SkiTrail.m_Paid both hold the share, nothing is charged again), the binding flags (paid
+//     steps, restored), the name, the rules stamp, the rated band (pinned in m_Rating with FlagBandPinned until the first geometry edit),
+//     the snow,
+//     the glade trees (re-tagged to the trail that holds them). A converted cat track keeps the graded ground: a trail never writes terrain (check-trail-terrain).
 //   * Widths are clamped to the trail tool's range (6-400 m) before the match test, so the test judges what the player gets.
 //   * Points: the fit's Douglas-Peucker points, each gap split to at most TrailRules.PointStepM (the drawn trails' spacing, which the
 //     ribbon drape and the snow segments assume). Control nodes at both ends and about every ControlEveryM.
@@ -47,8 +48,8 @@ namespace SkiResortMod.Systems
         /// <summary>A cat track's made pack (SkiTrackPack.m_DepthMm), or -1 when the run has none.</summary>
         public int PackDepthMm = -1;
         public bool PackOpen;
-        /// <summary>The run's guns-and-hydrants and light-mast spacing (m; SkiRunPropSettings, else the kind's default; 0 = off). T339:
-        /// every trail of the plan carries it (ConvertTrail.GunSpacingM / LightSpacingM).</summary>
+        /// <summary>The run's guns-and-hydrants and light-mast spacing (m; SkiRunPropSettings, else the kind's default; 0 = off).
+        /// Every trail of the plan carries it (ConvertTrail.GunSpacingM / LightSpacingM).</summary>
         public int GunSpacingM, LightSpacingM;
     }
 
@@ -64,8 +65,8 @@ namespace SkiResortMod.Systems
         public int Parent = -1;
         /// <summary>A bowl's coverage (Kind = TrailBowl); its spine comes from the bowl rules at apply.</summary>
         public CoverageMask Mask;
-        /// <summary>The old run's spacing this trail carries (SkiTrail.WithPropSpacing; 0 = the trail kind's default). T339: an old run's
-        /// guns at 80 m or 40 m and lights at 40 m came back at the trail defaults (50 m, 90 m) after the conversion.</summary>
+        /// <summary>The old run's spacing this trail carries (SkiTrail.WithPropSpacing; 0 = the trail kind's default). Without it an old run's
+        /// guns at 80 m or 40 m and lights at 40 m would come back at the trail defaults (50 m, 90 m) after the conversion.</summary>
         public int GunSpacingM, LightSpacingM;
     }
 
@@ -96,12 +97,12 @@ namespace SkiResortMod.Systems
         public const double HausAbsM = 20.0;
         public const double HausPerWidth = 1.0;
         public const float BowlMinM2 = 2500f;
-        /// <summary>The aspect T0 called a corridor without a fit. Reported, never a gate.</summary>
+        /// <summary>The aspect that called a run a corridor without a fit. Reported, never a gate.</summary>
         public const double AspectHint = 2.5;
 
         // ---- kinds and flags
 
-        /// <summary>The trail kind of an old run's features (DECISIONS 576: the feature rules, not the kind): a cat track base is a cat track
+        /// <summary>The trail kind of an old run's features (the feature rules, not the kind): a cat track base is a cat track
         /// trail; a groomed piste (groomed, snowmaking and night runs) a groomed trail; an ungroomed piste a natural trail; unknown features
         /// (a kind outside the enum) none.</summary>
         public static byte TrailKindOf(RunFeatures f)
@@ -135,7 +136,7 @@ namespace SkiResortMod.Systems
             return flags;
         }
 
-        /// <summary>The ribbon test of T0 S1.</summary>
+        /// <summary>The ribbon test of the class rules (file header).</summary>
         public static bool Matches(ConvertMatch m) =>
             !double.IsNaN(m.AreaErr) && Math.Abs(m.AreaErr) <= CorridorAreaTol && m.Xor <= XorTol &&
             m.HausdorffM <= Math.Max(HausAbsM, HausPerWidth * m.MeanWidthM);
@@ -151,7 +152,7 @@ namespace SkiResortMod.Systems
             return plan;
         }
 
-        /// <summary>T339: each planned trail carries the old run's spacing where it differs from the trail's own default base
+        /// <summary>Each planned trail carries the old run's spacing where it differs from the trail's own default base
         /// (TrailPropRules.CarriedSpacing; a trail without guns or masts carries 0).</summary>
         public static void CarrySpacing(ConvertPlan plan, OldRun run)
         {
@@ -197,7 +198,7 @@ namespace SkiResortMod.Systems
                 return Lose(plan, run, "CAT_TRACK", plan.Detail);
             if (plan.OldAreaM2 < BowlMinM2)
                 return Lose(plan, run, "SMALL", plan.Detail);
-            // T333 (DECISIONS 770): a wide groomed run is a groomed corridor down its fall line, never an ungroomed bowl: it keeps its
+            // A wide groomed run is a groomed corridor down its fall line, never an ungroomed bowl: it keeps its
             // grooming, snowmaking, lights and name. Only a genuinely ungroomed (natural) wide area becomes a bowl.
             if (kind == TrailRules.TrailGroomed)
             {
@@ -241,7 +242,7 @@ namespace SkiResortMod.Systems
             return plan;
         }
 
-        // ---- T333: the wide groomed corridor
+        // ---- the wide groomed corridor
 
         /// <summary>ConvertPlan.Detail of a wide groomed run planned as one wide corridor (the log and the --table read it).</summary>
         public const string WideDetail = "WideGroomed";
@@ -257,7 +258,7 @@ namespace SkiResortMod.Systems
         /// <summary>Under this mean grade the terrain gives no fall line: the axis is the outline's long axis instead.</summary>
         public const float WideMinGrade = 0.02f;
 
-        /// <summary>One wide spine over a whole outline (T333). The axis is the fall line (a plane fitted to the terrain inside the outline;
+        /// <summary>One wide spine over a whole outline. The axis is the fall line (a plane fitted to the terrain inside the outline;
         /// the outline's principal axis when the terrain is flat or unknown). The outline is sliced across the axis every WideStationM:
         /// at each slice the spine point is the middle of the outermost crossings, smoothed along the spine (WideSmoothPasses), and the
         /// width reaches the farther crossing from it, clamped to the trail tool's range (so a run wider than MaxWidthM keeps its middle
@@ -655,7 +656,7 @@ namespace SkiResortMod.Systems
             return mask;
         }
 
-        // ---- snow (T3 call 8)
+        // ---- snow
 
         /// <summary>The seeded snow buffer of a converted trail: one element per TrailSnowRules segment, each with the made pack at its arc
         /// midpoint. <paramref name="depthMmAt"/>: a cat track passes its pack depth everywhere, a piste the grid depth once.</summary>
@@ -721,8 +722,8 @@ namespace SkiResortMod.Systems
             isRunArea && !converted && !deleted && !temp && !trailEra;
 
         /// <summary>A pending old run is frozen (out of service: no score, no snow, no upkeep) until the player chooses. A cat track is NOT
-        /// (critic 2026-12-04 item 6): frozen, it left the lodge supply reach (LodgeSupplyRule.Reach reads only runs in service), so every
-        /// lodge off the road that its cat track supplied went without supply while the card waited. It keeps working as in 1.0.x: no
+        /// frozen: it would leave the lodge supply reach (LodgeSupplyRule.Reach reads only runs in service), so every
+        /// lodge off the road that its cat track supplied would go without supply while the card waits. It keeps working as in 1.0.x: no
         /// snow injection either way (RunKindRules.HasSnowInjection), its reduced score weight and its upkeep as before the update.</summary>
         public static bool Freezes(RunFeatures f) => !(f.Known && f.Base == RunBase.CatTrack);
 

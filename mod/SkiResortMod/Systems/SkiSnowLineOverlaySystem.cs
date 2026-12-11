@@ -4,9 +4,9 @@
 // The tooltip (SkiSnowLineTooltipSystem, same file) names both elevations once and the ground height under the cursor. While the sign is
 // placed, it also names the site survey: the dry ground within the ski area radius of the cursor (SkiAreaRadiusRules.Survey, clipped to
 // the playable area, water deeper than SurveyWetDepthM left out). Game mode only.
-// r36: a line at or under the map's lowest ground (ScanFloor) is stated as reaching the valley floor, never as an elevation
+// A line at or under the map's lowest ground (ScanFloor) is stated as reaching the valley floor, never as an elevation
 // (SnowLineRules.Readout).
-// r50 (game 1.7): the line widths are the piste map's line scale (VanillaOutline), one line family with the trail outlines.
+// The line widths are the piste map's line scale (VanillaOutline), one line family with the trail outlines.
 // Phase: Rendering, anchored UpdateBefore<SkiSnowLineOverlaySystem, Game.Rendering.OverlayRenderSystem> (Mod.cs). Load-bearing:
 // OverlayRenderSystem uploads and clears its lists in the same frame, :738-741, :781, :790.
 // Logs: ONE INFO line per load (ARMED) with the elevations. WARN once per load for a missing climate and for a slow build. A one-shot
@@ -36,14 +36,14 @@ namespace SkiResortMod.Systems
     {
         private static class Tuning
         {
-            public const float SnowLineWidthM = 3f;      // plan-view width at line scale 1 (r50: × the piste map's line scale, VanillaOutline)
+            public const float SnowLineWidthM = 3f;      // plan-view width at line scale 1 (× the piste map's line scale, VanillaOutline)
             public const float GunsLineWidthM = 2f;
             public const float SlowBuildWarnMs = 3f;     // one cache build
             public const string WinterSeasonName = "SeasonWinter";   // ClimateSystem.SeasonInfo.name (the vanilla prefab name)
             public const float SurveyWetDepthM = 0.5f;   // a survey sample under deeper water is not dry ground
             public const int SurveyMinFrames = 6;        // at most one survey per this many frames while the cursor moves
             public const float SlowSurveyWarnMs = 3f;
-            public const int FloorStride = 4;            // r36: the map's lowest ground from every 4th texel each way (~1 M reads at 4096)
+            public const int FloorStride = 4;            // the map's lowest ground from every 4th texel each way (~1 M reads at 4096)
             public const int FloorMinResolution = 64;    // a heightmap not ready yet reports 2 x 2: no floor then (the elevations show)
         }
 
@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
         private float m_MarginC; // a float on purpose: an int cast drew the guns line ~30 m low
         private float m_BaseHeight, m_Lapse, m_Freezing;
         private float m_SnowLineM = float.NaN, m_GunsLineM = float.NaN;
-        private float m_FloorM = float.NaN;   // r36: the map's lowest ground, read once per activation (NaN = unknown)
+        private float m_FloorM = float.NaN;   // the map's lowest ground, read once per activation (NaN = unknown)
         private bool m_FloorLogged;
         private string m_ClimateName = "-", m_WinterSource = "-";
 
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
         public int SnowLineRounded { get; private set; }
         public int GunsLineRounded { get; private set; }
 
-        /// <summary>r36: what the tooltip states about the two lines (SnowLineRules.Readout against the map's lowest ground). Valid while
+        /// <summary>What the tooltip states about the two lines (SnowLineRules.Readout against the map's lowest ground). Valid while
         /// <see cref="Showing"/>.</summary>
         internal SnowLineRules.LineReadout Readout { get; private set; }
 
@@ -140,7 +140,7 @@ namespace SkiResortMod.Systems
                                   $"{Survey.SkiableVerticalM.ToString("F0", ci)} m skiable vertical, {Survey.PctAboveSnow} % above the snow line" : "-");
         }
 
-        private EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData, the line width (VanillaOutline)
+        private EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData, the line width (VanillaOutline)
 
         protected override void OnCreate()
         {
@@ -223,7 +223,7 @@ namespace SkiResortMod.Systems
                     m_Dirty = true;                       // the tool changed
                     if (!m_WinterValid && !m_WinterTried) // the climate was not ready at load: one more try per activation
                         ComputeWinter(logArmed: false);
-                    ScanFloor();                          // r36: terraforming since the last activation may have moved it
+                    ScanFloor();                          // terraforming since the last activation may have moved it
                 }
                 if (!m_WinterValid)
                 {
@@ -255,7 +255,7 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>The winter snow line and the snowmaking line (m); false while no climate gave them. 1.1 T2a: the trail tool's snow
+        /// <summary>The winter snow line and the snowmaking line (m); false while no climate gave them. The trail tool's snow
         /// reliability readout. The guns line follows the margin option while the overlay shows (it does while the trail tool is open).</summary>
         internal bool TryWinterLines(out float snowLineM, out float gunsLineM)
         {
@@ -271,7 +271,7 @@ namespace SkiResortMod.Systems
                 return false;
             if (!m_Ownership.PrefabSetsReady)
                 return false;
-            // 1.1 T2a: the trail tool shows the lines like the run tool. Looked up here, not in OnCreate: TrailStrokeToolSystem reads this
+            // The trail tool shows the lines like the run tool. Looked up here, not in OnCreate: TrailStrokeToolSystem reads this
             // system in its own OnCreate (no creation cycle).
             m_TrailTool ??= World.GetExistingSystemManaged<TrailStrokeToolSystem>();
             if (m_TrailTool != null && m_TrailTool.Active)
@@ -379,7 +379,7 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>r36: the map's lowest ground (world meters) for the readout: the lowest of every FloorStride-th texel each way of the CPU
+        /// <summary>The map's lowest ground (world meters) for the readout: the lowest of every FloorStride-th texel each way of the CPU
         /// heightmap (TerrainHeightData.heights, row-major resolution.x by resolution.z, TerrainSystem.cs:2748-2753), in world meters by
         /// TerrainUtils.ToWorldSpace (TerrainUtils.cs:30-33). Water does not count: the sea bed is ground, so "reaches the valley floor" is
         /// true of every dry spot too. A skipped texel can lie a little lower: the tooltip rounds to whole meters. NaN while the heightmap
@@ -454,7 +454,7 @@ namespace SkiResortMod.Systems
         {
             if (m_SnowCount == 0 && m_GunsCount == 0)
                 return;
-            float scale = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(ReadZoom());   // r50: one line family with the piste map (game 1.7)
+            float scale = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(ReadZoom());   // one line family with the piste map (game 1.7)
             OverlayRenderSystem.Buffer buffer = m_Overlay.GetBuffer(out JobHandle deps);   // :603-634
             deps.Complete();                                                               // main-thread write, no AddBufferWriter
             var flags = OverlayRenderSystem.StyleFlags.Projected;                          // drape on the terrain (:99-104)
@@ -604,12 +604,12 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The one tooltip line of the overlay: "Winter snow line ≈ N m · guns work above ≈ M m" (locale key
-    /// SkiResort.Tooltip.SNOW_LINE with {SNOW_LINE} / {GUN_LINE} as integers). r36: a line at or below the map's lowest ground is never an
+    /// SkiResort.Tooltip.SNOW_LINE with {SNOW_LINE} / {GUN_LINE} as integers). A line at or below the map's lowest ground is never an
     /// elevation (SnowLineRules.Readout): SNOW_LINE_GUNS_FLOOR or SNOW_LINE_FLOOR, and the cursor line then drops the snow line
     /// (HERE). UITooltip phase, anchored after the run
     /// tooltip (Mod.cs). Built like SkiRunTooltipSystem: one StringTooltip widget as a field. It rebuilds the LocalizedString
     /// only when a rounded elevation or the display units change (never per frame: LocalizedString.Id(key, args) builds a Dictionary).
-    /// r47 (r45 check: "Here 2,169 ft" stayed imperial after Options went metric until the cursor moved): DisplayState.Packed is part of
+    /// DisplayState.Packed is part of
     /// every line's cache key, as SnowShedTooltipSystem and SkiRunTooltipSystem do.</summary>
     public sealed partial class SkiSnowLineTooltipSystem : TooltipSystemBase
     {
@@ -638,7 +638,7 @@ namespace SkiResortMod.Systems
         private int m_ShownHere = int.MinValue, m_ShownDiff = int.MinValue;
         private SkiAreaRadiusRules.SurveyResult m_ShownSurvey;
         private float m_ShownRadiusKm = float.NaN;
-        private int m_ShownUnits = -1;   // r47: DisplayState.Packed the lines were built in
+        private int m_ShownUnits = -1;   // DisplayState.Packed the lines were built in
         private bool m_Disabled, m_ErrorLogged;
 
         protected override void OnCreate()
@@ -684,7 +684,7 @@ namespace SkiResortMod.Systems
             {
                 int snow = m_Overlay.SnowLineRounded, guns = m_Overlay.GunsLineRounded;
                 SnowLineRules.LineReadout readout = m_Overlay.Readout;
-                int units = DisplayState.Packed;   // r47: a units change in Options re-sets every line at once
+                int units = DisplayState.Packed;   // a units change in Options re-sets every line at once
                 bool unitsChanged = units != m_ShownUnits;
                 m_ShownUnits = units;
                 if (unitsChanged)
@@ -732,7 +732,7 @@ namespace SkiResortMod.Systems
                     {
                         m_ShownRadiusKm = km;
                         m_ShownSurvey = r;
-                        var radius = ("RADIUS", DisplayText.Length(km * 1000f));   // km / mi by the game's unit setting (T161)
+                        var radius = ("RADIUS", DisplayText.Length(km * 1000f));   // km / mi by the game's unit setting
                         int ski = (int)Math.Round(r.SkiableVerticalM);
                         m_Survey.value = r.Samples == 0
                             ? LocalizedString.Id(KeySurveyWet, radius)

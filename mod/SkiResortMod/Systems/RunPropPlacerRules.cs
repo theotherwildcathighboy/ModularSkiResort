@@ -5,7 +5,7 @@
 // Canonical ring: counter-clockwise (shoelace in x,z), starting at the lexicographically smallest (x, z) vertex. So the result does not
 // depend on the start node, the winding or extra nodes on a straight side. A closed ring takes N = round(perimeter / spacing) slots at
 // perimeter / N, so the seam shows no gap. A cat track walks one side of its ribbon only (SideChain).
-// Snow and upkeep read the spacings only as features (SkiRunPropSystem.FeaturesOf, DECISIONS 577). Pure file: System only (no Game.dll, no Unity types). C# 9 / net48.
+// Snow and upkeep read the spacings only as features (SkiRunPropSystem.FeaturesOf). Pure file: System only (no Game.dll, no Unity types). C# 9 / net48.
 // Engine notes: EngineNotes/RunPropPlacerRules.md
 
 using System;
@@ -209,7 +209,7 @@ namespace SkiResortMod.Systems
         private const int WalkGuns = 1, WalkMasts = 2;
 
         /// <summary>Every prefab the placer stands on a border. Same mix as the vanilla groups (SkiRunSnowmakingBorder, SkiRunNightBorder)
-        /// without the empty marker SkiPropNone: the spacing is the density now. Not read from the groups, so a cat track needs no
+        /// without the empty marker SkiPropNone: the spacing is the density. Not read from the groups, so a cat track needs no
         /// AreaSubObjects on its prefab.</summary>
         public static readonly PlacerProp[] Props =
         {
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
             return (m + SpacingStepM / 2) / SpacingStepM * SpacingStepM;
         }
 
-        /// <summary>Whether a run of this prefab kind can have snowmaking: every groomed run and the cat track (R2, DECISIONS 577: the gun
+        /// <summary>Whether a run of this prefab kind can have snowmaking: every groomed run and the cat track (the gun
         /// slider is the Snowmaking feature). Natural runs cannot (snowmaking needs Groomed).</summary>
         public static bool CarriesGuns(int runKind) => RunFeatures.FromSpacings(runKind, 1, SpacingOff).Snowmaking;
 
@@ -246,7 +246,7 @@ namespace SkiResortMod.Systems
         public static bool CarriesLights(int runKind) => RunFeatures.FromSpacings(runKind, SpacingOff, 1).Lights;
 
         /// <summary>Whether a gun value stands guns: above Off. It is the run's Snowmaking feature (RunFeatures.FromSpacings): Off = no
-        /// guns, no snow, no snowmaking bill, on every run (DECISIONS 563 for the cat track, 577 for runs).</summary>
+        /// guns, no snow, no snowmaking bill, on every run.</summary>
         public static bool GunsOn(int gunSpacingM) => gunSpacingM > SpacingOff;
 
         public static int DefaultGunSpacing(int runKind)

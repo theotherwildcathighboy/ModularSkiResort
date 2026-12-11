@@ -1,9 +1,9 @@
-// The cat track tool's FULL solve as one pure function (2026-11-05, DECISIONS 601 f: hand-test note 20, "massive hitches" while adding
-// points). It holds everything that is slow and does not need the engine: the raster over the whole rect, the crossed-run band rating
-// (twice per allowance step), the guards over every changed texel, the along-track crossing check and the run outline. The tool takes the
+// The cat track tool's full solve as one pure function. It holds everything that is slow and does not need the engine: the raster over the
+// whole rect, the crossed-run band rating (twice per allowance step), the guards over every changed texel,
+// the along-track crossing check and the run outline. The tool takes the
 // engine inputs on the main thread (heights and water of the rect as a HeightSnapshot, the obstacles, the profile). It runs this solve
 // either on a worker (the debounced preview) or inline (Enter, and the fallback). So the plan the player sees and the plan Enter checks are
-// the same function of the same inputs. The pure parts it calls (CatTrackGrade.cs) are unchanged.
+// the same function of the same inputs.
 // Pure file: System, Unity.Mathematics and the rater (the tests/GradeBatch rule). No Entities, no Unity API, no log on the worker.
 // Engine notes: EngineNotes/CatTrackGradeToolSystem.md (Solve split)
 
@@ -80,8 +80,8 @@ namespace SkiResortMod.Systems
             return GradeProfile.Solve(path, ground, pa, GradeRaster.PinTolerance(path, runs, pa));
         }
 
-        /// <summary>The full solve: raster at the largest inside allowance that keeps every crossed run's band (all steps tried, DECISIONS
-        /// 420), then the guards, the along-track crossing check and the run outline. Canceled = true when <see cref="GradeSolveInput.Cancel"/>
+        /// <summary>The full solve: raster at the largest inside allowance that keeps every crossed run's band (all steps tried), then the guards,
+        /// the along-track crossing check and the run outline. Canceled = true when <see cref="GradeSolveInput.Cancel"/>
         /// was requested between stages (the other fields are then incomplete).</summary>
         public static GradeSolveResult Run(GradeSolveInput inp)
         {

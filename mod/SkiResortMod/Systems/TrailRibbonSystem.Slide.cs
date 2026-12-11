@@ -1,4 +1,4 @@
-// The slide look's objects (1.1 r21; rules: AvalancheLookRules.cs; the ribbon itself draws the scoured bed, TrailRibbonSystem.cs).
+// The slide look's objects (rules: AvalancheLookRules.cs; the ribbon itself draws the scoured bed, TrailRibbonSystem.cs).
 // Per trail with a slide (SkiHazardSystem.TrySlideLook: natural debris, or the patrol's controlled release):
 //   * the curb  the crown step and the flanks (AvalancheLookRules.Curb): one mesh, two submeshes (the wedge in the trail's own surface at
 //               the crown, groomed or packed; the face in the icy material).

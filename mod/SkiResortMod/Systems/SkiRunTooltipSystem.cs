@@ -27,14 +27,14 @@ namespace SkiResortMod.Systems
         public const string KeyDrop = "SkiResort.Tooltip.VERTICAL_DROP";
         public const string KeyLength = "SkiResort.Tooltip.RUN_LENGTH";
         public const string KeySteepest = "SkiResort.Tooltip.STEEPEST_PATCH";
-        public const string KeySlope = "SkiResort.Tooltip.SLOPE_AVG_MAX"; // "Avg {AD} · steepest {SD}" (degrees since T160)
+        public const string KeySlope = "SkiResort.Tooltip.SLOPE_AVG_MAX"; // "Avg {AD} · steepest {SD}"
         public const string KeySlopeNarrow = "SkiResort.Tooltip.SLOPE_AVG_MAX_NARROW"; // + "· narrow {W} at the crux"
         public const string KeySlopeWide = "SkiResort.Tooltip.SLOPE_AVG_MAX_WIDE"; // + "· wide {W} at the crux"
         public const string KeySlopeShare = "SkiResort.Tooltip.SLOPE_AVG_MAX_SHARE"; // + "· only {SS} of the run is steeper than {ST}"
         public const string KeySlopeGentle = "SkiResort.Tooltip.SLOPE_AVG_MAX_GENTLE"; // + "· gentle run, short steep pitch"
         public const string KeyNoGate ="SkiResort.Tooltip.NO_GATE_IN_RANGE";
         public const string KeyFee = "SkiResort.Tooltip.RUN_FEE"; // "Run fee (one-time)"
-        public const string KeySoFar = "SkiResort.Tooltip.RATING_SO_FAR"; // "{BAND} (so far)": a new outline still open (T252)
+        public const string KeySoFar = "SkiResort.Tooltip.RATING_SO_FAR"; // "{BAND} (so far)": a new outline still open
 
         /// <summary>Built once, North American by (int)SlopeBand (Flat 0 .. DoubleBlack 4).</summary>
         private static readonly LocalizedString[] BandText =
@@ -46,7 +46,7 @@ namespace SkiResortMod.Systems
             LocalizedString.Id(KeyBandPrefix + "[DoubleBlack]"),
         };
 
-        /// <summary>European grading (T162 rev. 2), by (int)EuClass: Flat keeps the band's name, the rest the class names (EuClassKey).</summary>
+        /// <summary>European grading, by (int)EuClass: Flat keeps the band's name, the rest the class names (EuClassKey).</summary>
         private static readonly LocalizedString[] EuClassText =
         {
             LocalizedString.Id(KeyBandPrefix + "[Flat]"),
@@ -66,7 +66,7 @@ namespace SkiResortMod.Systems
         private SkiResortHubUISystem m_Hub; // the Run tile's draw row: the sliders a new run starts with (TryGetDrawSeed)
 
         private StringTooltip m_Grade;
-        private FloatTooltip m_Pitch; // crux (RatingGrade) in degrees (T160), path kept as "skiRunPitch"
+        private FloatTooltip m_Pitch; // crux (RatingGrade) in degrees, path kept as "skiRunPitch"
         private FloatTooltip m_PitchApprox; // P90 fallback when the Mask is not connected (Warning)
         private IntTooltip m_Length; // horizontal run length (m)
         private IntTooltip m_Drop;
@@ -105,7 +105,7 @@ namespace SkiResortMod.Systems
             {
                 path = "skiRunPitch",
                 label = LocalizedString.Id(KeyCrux),
-                unit = "angle", // degrees, one decimal (DisplayUnits.Deg1, T160)
+                unit = "angle", // degrees, one decimal (DisplayUnits.Deg1)
             };
             m_PitchApprox = new FloatTooltip
             {
@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
             {
                 path = "skiRunDrop",
                 label = LocalizedString.Id(KeyDrop),
-                unit = "height", // meters in, m or ft by the game's unit setting (vertical, T161)
+                unit = "height", // meters in, m or ft by the game's unit setting
             };
             m_LengthUnits = new UnitTooltipLine(m_Length.path, UnitTooltipLine.Kind.Length);
             m_DropUnits = new UnitTooltipLine(m_Drop.path, UnitTooltipLine.Kind.Height);
@@ -200,7 +200,7 @@ namespace SkiResortMod.Systems
                     bool eu = DisplayState.Scheme == GradeScheme.European;
                     if (eu)
                         m_ShownEu = DisplayUnits.EuClassShown(band, r.RatingGrade * 100f, m_ShownEu, 100f * SkiSlopeClassifier.DisplayHysteresis);
-                    // T252: while a new outline is still open, the next click changes the shape, so the band reads "so far". At the closing click
+                    // While a new outline is still open, the next click changes the shape, so the band reads "so far". At the closing click
                     // (and for an edited run) the readout is the rating the built run gets, so the plain band shows.
                     int shown = (eu ? 8 + (int)m_ShownEu : band) + (r.Open ? 100 : 0);   // a scheme change re-sets the text too
                     if (shown != m_ShownBand)
@@ -315,7 +315,7 @@ namespace SkiResortMod.Systems
                     if (km != m_NoGateKm)
                     {
                         m_NoGateKm = km;
-                        m_NoGate.value = LocalizedString.Id(KeyNoGate, ("RADIUS", DisplayText.Length(km * 1000f)));   // km / mi (T161)
+                        m_NoGate.value = LocalizedString.Id(KeyNoGate, ("RADIUS", DisplayText.Length(km * 1000f)));   // km / mi
                     }
                     AddMouseTooltip(m_NoGate);
                 }
@@ -333,7 +333,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The one-time fee of the new run being drawn, as the fee row shows it. False when there is no live new-run readout.
-        /// SkiRunToolAssistSystem reads it for the money icon (T243b).</summary>
+        /// SkiRunToolAssistSystem reads it for the money icon.</summary>
         public bool TryGetNewRunFee(out int fee)
         {
             fee = -1;

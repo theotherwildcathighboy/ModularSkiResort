@@ -1,11 +1,11 @@
-# SkiRunReemitSystem: the Groomed toggle by re-emit (run types R2, DECISIONS 577)
+# SkiRunReemitSystem: the Groomed toggle by re-emit
 
 Decompile baseline `Game.dll` 1.6.2f1.
 
 ## Why a new entity
 
-A placed area cannot change its prefab in place. The R0 probe (2026-11-02) swapped `PrefabRef` on a live run, and the renderer and the
-area search kept the batch of the old prefab. Groomed is the surface itself (SkiRunGroomedA draws the groomed decal, SkiRunNaturalA draws
+A placed area cannot change its prefab in place. Swapping `PrefabRef` on a live run leaves the renderer and the
+area search with the batch of the old prefab. Groomed is the surface itself (SkiRunGroomedA draws the groomed decal, SkiRunNaturalA draws
 nothing), so turning it on or off re-emits the run as the other prefab. Snowmaking and Lights are sliders on the same entity
 (`SkiRunPropSettings`, read through `SkiRunPropSystem.FeaturesOf`) and never re-emit.
 
@@ -35,7 +35,7 @@ undo is the Quick runs batch, which is rekeyed (below).
 | Binding (sign, paid flags, paid amount) | `SkiRunBinding` copied. `SkiRunBindTriggerSystem` only takes runs without one, so no bind fee |
 | Sliders | `SkiRunPropSettings` copied with `m_AppliedKey = 0`: the placer re-places on the new run |
 | Props | not moved: they cascade with the old run (`SkiRunPropSystem` CascadeDeletes, Modification4B) and the placer stands new ones |
-| Custom name | queued to `SkiResortHubUISystem.RunReplaced`, which calls `NameSystem.SetCustomName` at UIUpdate. That call makes an `EndFrameBarrier` command buffer, which throws in a Modification phase (in game, 2026-11-02). Until run types R3 stores a picked trail name, the mod builds a default name from the kind and an ordinal. So the name follows the new kind |
+| Custom name | queued to `SkiResortHubUISystem.RunReplaced`, which calls `NameSystem.SetCustomName` at UIUpdate. That call makes an `EndFrameBarrier` command buffer, which throws in a Modification phase. A run without a picked trail name gets a default name from the kind and an ordinal, so the name follows the new kind |
 | Glade trees | `SkiRunTreeMember.m_Run` retargeted before `SkiGladeCleanupSystem` (Modification2) would delete them with the old run |
 | Snow, texels, gun state, protection, ledger | `SkiSnowInjectionSystem.RekeyRun` |
 | Rating | `SkiRunCatalogSystem.RekeyRun` (the rating's key is the node hash: same nodes, so it stands) |
@@ -51,7 +51,7 @@ the score). So each of those systems keeps a `RunAliases` list. It re-applies th
 ## The flash
 
 The new entity draws once its batch is built later in the frame or the next one. The old one stops drawing at Cleanup. So the run may
-flash for a frame. Accepted (2026-11-02): this is how the game redraws an area that changes type.
+flash for a frame. Accepted: this is how the game redraws an area that changes type.
 
 ## Phase
 

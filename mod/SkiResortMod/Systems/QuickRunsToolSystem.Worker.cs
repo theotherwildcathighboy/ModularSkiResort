@@ -1,20 +1,20 @@
-// Quick runs tool: the scan job (runs-first since port round R2-a, plan 7.4). One QuickRunsScanJob per scan runs the runs-first planner
+// Quick runs tool: the scan job (runs-first). One QuickRunsScanJob per scan runs the runs-first planner
 // and the realizer on a worker thread (Task.Run). The tree filler's compose job is the pattern (QuickRunsToolSystem.Trees.cs: state,
 // launch bookkeeping with a GC count, stale test, per-frame poll and cancel, collect with IsFaulted and the stale drop, the summary fields).
 // States, in order: Idle, Running (the worker), collected on the main thread, then Idle again. There is no main-thread path: runs-first
-// cannot be sliced (plan 7.4), so the old Diagnostics fallback setting went with the v1 / v2 planner.
+// cannot be sliced.
 // The worker touches ONLY its job: a fresh AutoPlanInput per scan, a fresh obstacle list, a snapshot buffer, the planner inputs and the
 // options. The buffer is never rewritten while a job holds it (TakeSnapshot writes the other one). No Entities, no Unity API and no log on
 // the worker. The job owns its result, and no later job writes it, so m_Published is the job's result as it is. One job at a time. A scan
 // requested while a canceled job is still stopping is queued. It is launched when that job returns (the planner's cancel returns within
-// 90 ms, R1-a). Build, Undo and Plant never overlap a running job. The hub refuses build / undo / plant / trees while Scanning (ScanBlocks).
+// 90 ms). Build, Undo and Plant never overlap a running job. The hub refuses build / undo / plant / trees while Scanning (ScanBlocks).
 // The plan cache: the last two plans, keyed by snapshot, region, obstacles, existing lifts, access points, options and the bare flag
 // (QuickRunsScanJob.PlanKey). A key the cache holds only realizes again (the Kinds knob, a density switched back).
 // Existing lifts and access points are collected here on the main thread before the launch.
 // Dev path (Measurement diagnostics): DevScan (scan a given ring, optionally bare) and DevDump (the last published scan's exact input
 // and hashes to a file, replayed by the test host's rf-replay), called by QuickRunsDevUISystem.
 // Logs (silence impossible): START / DONE (Scan.cs), CANCELED (here, every cancel of a running or queued scan), `!!!` on a faulted job
-// (ScanFaulted, fix round 2b-x: the scan fails, its input goes to SkiResortMod.fault-n.rfscan, the tool stays on and the next scan runs).
+// (ScanFaulted: the scan fails, its input goes to SkiResortMod.fault-n.rfscan, the tool stays on and the next scan runs).
 // The drop of a stale result logs only with Measurement diagnostics.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md (Scan, Worker), EngineNotes/ResortPlanner.md (Runs-first in the tool)
 
@@ -38,12 +38,12 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class QuickRunsToolSystem
     {
-        /// <summary>Pinned lifts: a census lift counts when one of its chords comes within this of the region (spec 5.2 step 1).</summary>
+        /// <summary>Pinned lifts: a census lift counts when one of its chords comes within this of the region.</summary>
         private const float PinnedReachM = 150f;
-        /// <summary>Access points: road edges and the Welcome Sign within the region's bounds plus this (spec 2, AutoPlanInput.Access).</summary>
+        /// <summary>Access points: road edges and the Welcome Sign within the region's bounds plus this (AutoPlanInput.Access).</summary>
         private const float AccessReachM = 450f;
         private const float AccessStepM = 25f, PinnedSampleM = 10f;
-        /// <summary>Plans the cache keeps (plan 7.4: the last two).</summary>
+        /// <summary>Plans the cache keeps (the last two).</summary>
         private const int PlanCacheSize = 2;
 
         // The published result: the collected job's own result (no later job writes it)
@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
         /// <summary>A worker job has not returned yet (it may already be canceled).</summary>
         private bool ScanJobInFlight => m_ScanTask != null && !m_ScanTask.IsCompleted;
 
-        /// <summary>Hub actions that change the world or the tree preview: refused while a scan runs (the phase machine of spec 5.2 step 7).</summary>
+        /// <summary>Hub actions that change the world or the tree preview: refused while a scan runs.</summary>
         private static bool ScanBlocks(string key) =>
             key == "build" || key == "undo" || key == "plant" || key == "treesUndo" || key == "trees";
 
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_ScanTask.IsCompleted)
                 {
-                    AddScanMainMs(QuickRunsRules.MsSince(t0));   // the poll: well under 0.1 ms
+                    AddScanMainMs(QuickRunsRules.MsSince(t0));
                     return false;
                 }
                 CollectScanJob(true);
@@ -232,8 +232,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Main thread, the job is done. A fault is one failed scan (ScanFaulted): logged with its stack, its input dumped, the
         /// tool stays on and the next scan runs. A stale or canceled result is dropped (and a queued scan launches). Otherwise the plan is
-        /// cached, the result published and the v1 epilogue runs (FinishScan). Always true since fix round 2b-x (a fault no longer
-        /// disables the tool); canClose is unused since then.</summary>
+        /// cached, the result published and the epilogue runs (FinishScan). Always true (a fault does not disable the tool); canClose is
+        /// unused.</summary>
         private bool CollectScanJob(bool canClose)
         {
             m_CollectTicks = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -313,7 +313,7 @@ namespace SkiResortMod.Systems
                 j?.RealizeMs ?? 0.0, m_ScanMainMs + collect, m_ScanFrames, Math.Max(m_ScanFrameMaxMs, worst), GC.CollectionCount(0) - m_ScanGc0);
         }
 
-        /// <summary>The Resort plan in one clause (spec 7 DONE line). "plan none" without a plan.</summary>
+        /// <summary>The Resort plan in one clause. "plan none" without a plan.</summary>
         private static string PlanText(ResortPlan p)
         {
             if (p == null)
@@ -415,7 +415,7 @@ namespace SkiResortMod.Systems
         }
 
 
-        // ---------------------------------------------------------------- a failed scan (fix round 2b-x)
+        // ---------------------------------------------------------------- a failed scan
 
         /// <summary>Fault dumps kept in the log folder (SkiResortMod.fault-n.rfscan, the highest n are the newest).</summary>
         private const int FaultDumpsKept = 3;
@@ -482,8 +482,8 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- the plan context (main thread, before the launch)
 
-        /// <summary>Pinned lifts, access points and the tree line into <paramref name="input"/>, all sorted (spec 4.7). Main thread: census
-        /// copies, the net search tree, the sign lookup. Measured as m_ContextMs (budget 2 ms, spec 5.3).</summary>
+        /// <summary>Pinned lifts, access points and the tree line into <paramref name="input"/>, all sorted. Main thread: census
+        /// copies, the net search tree, the sign lookup. Measured as m_ContextMs (budget 2 ms).</summary>
         private void CollectPlanContext(AutoPlanInput input, float2[] region)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -497,7 +497,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Census lifts with a chord within PinnedReachM of the region (LiftCensusSystem.CopyServeLifts, row order = CopyRows).
         /// A row with no chord (stations placed, no line yet: LiftCensus.State.StationsOnly) is kept when one of its stations is within
-        /// PinnedReachM of the region (post-release round 1, T171: a scan after the lift queue placed stations must plan around them).
+        /// PinnedReachM of the region (a scan after the lift queue placed stations must plan around them).
         /// Bottom / Top = the stations' stub tips (NaN when that station is not in the census's last build). Key = FNV of the row's
         /// EntityRef. Null when none.</summary>
         private List<PinnedLift> CollectPinned(float2[] region)
@@ -597,7 +597,7 @@ namespace SkiResortMod.Systems
         /// one to the bounds center only (SkiRunOwnershipSystem.TryNearestGateEntity), when it lies within the reach.</summary>
         private float2[] CollectAccess(float2[] region)
         {
-            const int AccessMaxSamples = 2048;   // a dense road grid by a 9 km2 region gave 6-12 k samples at 25 m (A-R AR-8)
+            const int AccessMaxSamples = 2048;   // a dense road grid by a 9 km2 region gives 6-12 k samples at 25 m
             if (!PlanGeometry.BBox(region, out float2 lo, out float2 hi))
                 return null;
             var box = new Bounds2(lo - AccessReachM, hi + AccessReachM);

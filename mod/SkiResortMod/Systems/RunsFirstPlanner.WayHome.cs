@@ -1,6 +1,6 @@
-// RunsFirstPlanner way home (round v3): every lift needs an easy way home, Whistler's "easiest way down": a green cat track cut with the
+// RunsFirstPlanner way home: every lift needs an easy way home, Whistler's "easiest way down": a green cat track cut with the
 // grading tool. The track winds across whole faces from the lift's top to a base, crossing black runs as a bench where it must.
-// The planner reads the plan the way scorecard v3 does (bases, bands, a gondola or tram top a skier may ride down from). For every
+// The planner reads the plan the way the scorecard does (bases, bands, a gondola or tram top a skier may ride down from). For every
 // lift whose top has no green or blue route home, it searches uphill from where home is, until it reaches the lift's top. Home is
 // the base lifts' bottoms, gondola and tram tops, and every green or blue run or track already leading home. The search runs over
 // ground a graded track can be cut across.
@@ -101,7 +101,7 @@ namespace SkiResortMod.Systems
             return home;
         }
 
-        /// <summary>Beginner terrain as scorecard v3 reads it: from the lifts of a base a beginner rides lifts whose tops have skiing at
+        /// <summary>Beginner terrain as the scorecard reads it: from the lifts of a base a beginner rides lifts whose tops have skiing at
         /// their level (or a gondola / tram, both ways) and finds skiing there that delivers them to a lift again (a loop to lap).</summary>
         private static bool LearnOk(SkiGraph sg, List<Lift> lifts, IEnumerable<int> baseLifts, SlopeBand max)
         {
@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
             return loop;
         }
 
-        /// <summary>The lifts with an easy way home, as scorecard v3 reads the plan.</summary>
+        /// <summary>The lifts with an easy way home, as the scorecard reads the plan.</summary>
         private static bool[] WayHomeOk(SkiGraph sg, List<Lift> lifts, int[] root, HashSet<int> bases)
         {
             bool[] home = HomeElements(sg, lifts, root, bases);
@@ -145,7 +145,7 @@ namespace SkiResortMod.Systems
             return ok;
         }
 
-        /// <summary>The highest lift top (raw height) an intermediate skis home from, as scorecard v4 reads the plan (-inf: none).</summary>
+        /// <summary>The highest lift top (raw height) an intermediate skis home from, as the scorecard reads the plan (-inf: none).</summary>
         private static float EasyHi(Grid g, SkiGraph sg, List<Lift> lifts, int[] root, HashSet<int> bases)
         {
             bool[] ok = EasyHomeV4(sg, lifts, root, bases);
@@ -156,8 +156,8 @@ namespace SkiResortMod.Systems
             return hi;
         }
 
-        // round v3's rule (every lift needs an easy way home: way-home tracks from every top, download gondolas, stranded lifts taken
-        // out). Scorecard v4 reads experts-only lifts as normal, so the rule is off (RF_V3HOME=1 turns it back on)
+        // The way-home rule (every lift needs an easy way home: way-home tracks from every top, download gondolas, stranded lifts taken
+        // out). The scorecard reads experts-only lifts as normal, so the rule is off (RF_V3HOME=1 turns it back on)
         private bool V3Home => O.V3Home;
 
         /// <summary>A lift still without an easy way home is a download lift: its riders ride it down, so it is a gondola, or a tram
@@ -191,7 +191,7 @@ namespace SkiResortMod.Systems
             return changed;
         }
 
-        /// <summary>A lift can break the owner's first rule (every upper lift gets a green or blue way down). That happens when it still has
+        /// <summary>A lift can break the first rule (every upper lift gets a green or blue way down). That happens when it still has
         /// no way home and cannot be a download lift. A lift with no served run is a dead lift. The method takes out each of these lifts
         /// together with the skiing that then serves no one. This skiing is runs and tracks no other lift's skiers reach, and runs that came
         /// home only to its bottom. The method does this only where the rest of the ski graph loses nothing:
@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
         private bool PeakWayAgain => O.PeakWayAgain;
 
         /// <summary>The easy ways home: a track from every lift's top that has none (a gondola or tram top counts as home there, its
-        /// riders ride down), then, for scorecard v4, the way down from the peak (a gondola or tram top needs one of its own).
+        /// riders ride down), then, for the scorecard, the way down from the peak (a gondola or tram top needs one of its own).
         /// Returns the tracks added.</summary>
         private int AddWaysHome(Grid g, PlanDraft plan, List<Lift> lifts)
         {

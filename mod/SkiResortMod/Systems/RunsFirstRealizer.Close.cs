@@ -1,4 +1,4 @@
-// Runs-first realizer: closed ends (post-release round 1, T172 and T176). The passes before this one stop an end as soon as the game
+// Runs-first realizer: closed ends. The passes before this one stop an end as soon as the game
 // links it: a piste end within JunctionReachM (20 m) of the piste it joins, a track piece TrackFreeM (7 m) from the track that cuts it,
 // a reached end within TrackReachM (20 m). The game's link rule (LiftServedRule.LinkMeters, 25 m) reads those as joined. A player sees
 // runs that end before they connect and cat tracks in pieces.

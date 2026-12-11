@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
             return cleared;
         }
 
-        /// <summary>RF_CHORDDBG: per lift, the share of its chord middle on runs as scorecard v3 reads them, by element.</summary>
+        /// <summary>RF_CHORDDBG: per lift, the share of its chord middle on runs as the scorecard reads them, by element.</summary>
         private void ChordDebug(Grid g, PlanDraft plan, List<Lift> lifts)
         {
             var els = new List<(string Name, List<float2> P, bool Own)>();
@@ -220,13 +220,11 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // how far a station may move across its line. 100 m against 60 m moved three more stations 70-80 m (visible 97.64 -> 97.69,
-        // 80 % outlines 95.50 -> 95.72). 150 m moved one more, 120 m (ft5-r2 L5 off the summit station it shared: visible 97.69 -> 97.80).
-        // 350 m (scorecard v4) moved owner-4 L7 260 m off the valley runs it lay along (visible 97.30 -> 97.41)
+        // how far a station may move across its line
         private float NudgeMaxM => O.NudgeMaxM;
 
         /// <summary>A lift line may move instead of the runs when its middle still lies along runs, when it crosses another lift of its
-        /// kind, or when it runs beside another as scorecard v4 reads a parallel. The move shifts the whole line across itself, or swings
+        /// kind, or when it runs beside another as the scorecard reads a parallel. The move shifts the whole line across itself, or swings
         /// it about one station, up to NudgeMaxM, smallest move first. The code keeps a move where all of these hold:
         /// - the stations stay on pads inside the region
         /// - the rope clears the ground
@@ -318,8 +316,8 @@ namespace SkiResortMod.Systems
             foreach (Lift o in lifts)
                 if (o != lf && Aerial(o.Type) == Aerial(lf.Type) && SegCrossScore(o.Bottom.xz, o.Top.xz, pb, pt))
                     return false;
-            // T171: no station lot on a station the game already has
-            // r41: nor on or beside a rail track (PadFree)
+            // no station lot on a station the game already has
+            // nor on or beside a rail track (PadFree)
             return !g.HasLots || (PadFree(g, pb, LotR(lf.Type)) && PadFree(g, pt, LotR(lf.Type)));
         }
     }

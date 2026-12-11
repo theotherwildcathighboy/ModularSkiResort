@@ -1,5 +1,5 @@
-// When a sign is deleted, our own code deletes its bound runs: run areas and (1.1, T2c) trails. Runs carry no Owner and the sign has no SubArea buffer, so vanilla's
-// delete cascades ignore the relation. The link is SkiRunBinding.m_Gate and this system walks it.
+// When a sign is deleted, our own code deletes its bound runs: run areas and trails. Runs carry no Owner and the sign has no SubArea
+// buffer, so vanilla's delete cascades ignore the relation. The link is SkiRunBinding.m_Gate and this system walks it.
 // The system runs at Modification2, anchored BEFORE SkiGladeCleanupSystem so the glade cleanup sees the deleted runs the same frame (Mod.cs).
 // Only Deleted triggers it, not Destroyed: a disaster keeps the sign, so its runs stay bound.
 // An exception must not switch the cascade off (degraded mode stays "runs go with their sign"). The ownership sweep reports runs
@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
                 {
                     ComponentType.ReadOnly<SkiRunBinding>(),
                 },
-                // A run area or a trail (T2c). A 1.0.6 husk (SkiRunBinding and neither) is T5's to remove, never a cascade's.
+                // A run area or a trail. A 1.0.6 husk (SkiRunBinding and neither) is TrailConvertSystem.RemoveHusks's to remove, never a cascade's.
                 Any = new[]
                 {
                     ComponentType.ReadOnly<Area>(),
@@ -192,7 +192,7 @@ namespace SkiResortMod.Systems
                 foreach (Entity sign in m_DeletedSigns)
                     lines.Add(SignLine(sign, runs, runSigns));
 
-                // Trails: the riders seam first (TrailSystem.ReleaseRidersOn, L1's removal policy), then the same plain Deleted tag (the
+                // Trails: the riders seam first (TrailSystem.ReleaseRidersOn, the removal policy), then the same plain Deleted tag (the
                 // NameSystem drops a typed name on Deleted; never DestroyEntity, gate TRAILDEL), then TrailSystem's caches move on.
                 var trails = new NativeList<Entity>(4, Allocator.Temp);
                 try

@@ -1,6 +1,6 @@
 // Writes the trail names that TrailSystem queued (a typed rename, the custom name of an undone delete) at UIUpdate. NameSystem's
 // SetCustomName makes an EndFrameBarrier command buffer: refused at PostTool, where TrailSystem runs ("Trying to create
-// EntityCommandBuffer when it's not allowed", wave 1 part 2, WAVE1-MERGE 5.9), allowed at UIUpdate (SkiSignNameSystem's rule,
+// EntityCommandBuffer when it's not allowed"), allowed at UIUpdate (SkiSignNameSystem's rule,
 // SystemOrder.cs:62 before UIUpdateSystem :67, 1.7.0f1). Registered right after SkiSignNameSystem (Mod.cs), so the catalog and the hub
 // of the same frame read the new name. Game mode only. TrailSystem.FlushPendingNames catches per name: an exception never stops renames.
 

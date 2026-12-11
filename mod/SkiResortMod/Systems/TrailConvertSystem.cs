@@ -1,40 +1,10 @@
-// The old-run conversion (1.1, PLAN-1.1 T5; DECISIONS 712 Q4 (a); critique findings 5 and 6, W6). A save from 1.0.x holds painted area
-// runs. At the first 1.1 load this system offers to turn them into spine trails and bowls (TrailConvertRules), with a preview, a backup save
-// and a way back. Phases (the hub card, SkiResortHubUISystem.Convert.cs, shows them; the hub opens at load while one is due):
-//   Preparing  one old run planned per frame (the fit is milliseconds), after the catalog rated it (its band is pinned, W21) or after
-//              BandWaitFrames.
-//   Offer      the plan's totals; the overlay (TrailConvertOverlaySystem) draws every planned trail and every lost run while the card is
-//              open. Until the player chooses, the old runs are FROZEN: no score, no snow, no upkeep (TrailSystem.IsOutOfService). Cat
-//              tracks are not (TrailConvertRules.Freezes, critic 2026-12-04 item 6): they keep supplying their lodges off the road.
-//   Saving     Convert writes a backup save first (TrailConvertSystem.Backup.cs, the AutoSaveSystem recipe). A failed save returns to Offer
-//              with the failure named, and Convert then runs without a backup on a second press.
-//   Review     the trails stand; the old areas carry SkiConverted (saved). SkiConverted is the ONLY truth for "converted": every consumer
-//              asks TrailSystem.IsShadowedArea, never Hidden. Game.Tools.Hidden is cosmetic here (no render, raycast or search system reads
-//              it on an area: it hides the name and the area overlap check). Vanilla drops it after a tool hover (ToolClearSystem.cs:93-106),
-//              so the guard puts it back every frame. The surface still draws and the bulldozer can still pick the area: the guard refuses
-//              a bulldozer delete of a converted area in the same frame (below). "Keep trails" deletes the old areas (lost runs refunded in
-//              full) and makes the trails the player's (m_Source cleared). "Undo conversion" deletes the trails, books the signed money
-//              difference per area (TrailConvertRules.UndoBooking), puts the glade trees back and shows the old areas again.
-//              Both choices are flags from the hub (UIUpdate) that this system applies in PostTool (gate UIPHASEDEL).
-// Needs migration = a live run area of ours without SkiConverted and without SkiRulesLevel.FlagTrailEra on its stamp (critique 5: by the
-// old areas, not by a flag; an area painted in 1.1 carries the trail-era bit from SkiRulesStampSystem and is never offered).
-// Load pass, before anything is offered (each step is idempotent, so a load in any state, or a save taken between two frames, resumes):
-//   1. husks (SkiRunBinding, neither Area nor SkiTrail: a 1.1 trail through 1.0.x) are deleted; their glade trees move to the old area that
-//      holds them, if any.
-//   2. a trail whose m_Source is a live run area of ours WITHOUT SkiConverted is a stale half of a conversion that a 1.0.x round trip undid:
-//      deleted (no refund), so the area is never converted twice. A trail whose m_Source is gone, or is not a run area of ours, gets the
-//      link cleared.
-//   3. every SkiConverted area is hidden again (cosmetic, see Review).
-// The guard (every frame, before the phases; PostTool sees the bulldozer's Deleted tag before ModificationSystem, ApplyAreasSystem.cs:194-201):
-//   * a bulldozer delete (TempFlags.Delete) of a converted area is refused: the Deleted tag comes off the original, so no search tree,
-//     glade cleanup or prop cascade ever sees it. Undo can therefore always restore every converted area. The click gives no sign by
-//     itself, so the hub shows a short notice (RefusalNotice) and opens itself, at most once per TrailConvertRules.RefusalOpenGapS.
-//   * a converted area deleted any other way (Delete all, an area-tool replace) releases its trails (m_Source cleared): they are the
-//     player's from then on, like Keep trails for that run.
-// Apply is one frame (atomic: a save sees all of a run's trails with SkiConverted on its area, or none). Never deletes a 1.0.x entity before
-// the player confirms (Keep trails, or the vanilla bulldozer, or Delete all).
-// PostTool BEFORE SubElementDeleteSystem (Mod.cs), like TrailSystem: the Deleted tags it sets reach SkiGladeCleanupSystem (Modification2) and
-// the prop placer the same frame. Game mode only. A one-shot "!!!" disables the system until the next load.
+// The old-run conversion. A save from 1.0.x holds painted area runs. At the first 1.1 load this system offers to turn them into spine
+// trails and bowls (TrailConvertRules), with a preview, a backup save and a way back. Phases: Preparing, Offer, Saving, Review (the hub
+// card, SkiResortHubUISystem.Convert.cs, shows them). SkiConverted on the old area is the only truth for "converted". A guard refuses a
+// bulldozer delete of a converted area, so Undo can always restore it. Apply is one frame (atomic). PostTool BEFORE SubElementDeleteSystem
+// (Mod.cs), like TrailSystem: the Deleted tags it sets reach SkiGladeCleanupSystem (Modification2) and the prop placer the same frame.
+// Game mode only. A one-shot "!!!" disables the system until the next load.
+// Engine notes: EngineNotes/TrailConvertSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -250,7 +220,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [card] {(open ? "open" : "closed")} ({source})");
         }
 
-        /// <summary>True once after the load pass found work: the hub opens itself (W6: the choice is forced into view).</summary>
+        /// <summary>True once after the load pass found work: the hub opens itself (the choice is forced into view).</summary>
         internal bool TakeOpenHubRequest()
         {
             bool r = m_OpenHubRequest;
@@ -474,7 +444,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The trail group of a converted network (W22: scored as one run): the area's first trail (SkiConverted.m_Trail) when it is
+        /// <summary>The trail group of a converted network (scored as one run): the area's first trail (SkiConverted.m_Trail) when it is
         /// one of the trails, else the lowest index. Null for a single trail.</summary>
         private Entity GroupOf(Entity area, List<Entity> trails)
         {
@@ -576,7 +546,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The pending runs that freeze (TrailConvertRules.Freezes): every one but the cat tracks, which keep supplying their lodges
-        /// while the card waits (critic item 6).</summary>
+        /// while the card waits.</summary>
         private List<Entity> FrozenOf(List<Entity> pending)
         {
             var frozen = new List<Entity>(pending.Count);
@@ -734,7 +704,7 @@ namespace SkiResortMod.Systems
                 Kind = kind,
                 Features = m_RunProps.FeaturesOf(area, kind),
                 Band = band,
-                // T339: the run's prop spacing, carried into its trails (the hub slider's value, else the kind's default)
+                // The run's prop spacing, carried into its trails (the hub slider's value, else the kind's default)
                 GunSpacingM = RunPropPlacerRules.DefaultGunSpacing(kind),
                 LightSpacingM = RunPropPlacerRules.DefaultLightSpacing(kind),
             };
@@ -1151,7 +1121,7 @@ namespace SkiResortMod.Systems
 
         private int FrozenDays() => m_FrozenDay < 0 ? 0 : Math.Max(0, Today() - m_FrozenDay);
 
-        /// <summary>W6: what the freeze puts at risk, in the log: the last closed month's resort income (every area's history).</summary>
+        /// <summary>What the freeze puts at risk, in the log: the last closed month's resort income (every area's history).</summary>
         private void LogIncomeAtRisk()
         {
             long income = 0;

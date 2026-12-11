@@ -1,4 +1,4 @@
-// TrailSystem, the Resort Planner's trails (1.1, PLAN-1.1 T7). The planner (QuickRunsToolSystem, ToolUpdate) queues one Planned request
+// TrailSystem, the Resort Planner's trails. The planner (QuickRunsToolSystem, ToolUpdate) queues one Planned request
 // per trail of a build chunk; this system applies them at its PostTool update, like every other trail request (no entity is made from the
 // tool's phase or from UIUpdate):
 //   * CreatePlanned: the ordinary Create (the trail rules' refusal, the fee by plan area charged now into m_Paid, the sign link, a name of
@@ -26,7 +26,7 @@ namespace SkiResortMod.Systems
         private readonly List<PlannedOut> m_PlannedOut = new List<PlannedOut>();
         private bool m_QuietNotices;
 
-        /// <summary>Queues one planner trail (T7). <paramref name="tag"/> comes back with the entity in TakePlanned.</summary>
+        /// <summary>Queues one planner trail. <paramref name="tag"/> comes back with the entity in TakePlanned.</summary>
         internal void RequestPlanned(TrailShape shape, byte kind, int flags, int tag, string source)
         {
             m_Requests.Add(new Request { Op = Op.Planned, Shape = shape, Kind = kind, Flags = flags, Index = tag, Source = source });

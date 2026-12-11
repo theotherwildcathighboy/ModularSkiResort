@@ -1,5 +1,5 @@
-// Which trees a trail fells (r17, test slot 11 "trees stand inside the trails"). ONE rule for every tool path that makes or moves a
-// trail: the Resort Planner's build (T150, DECISIONS 743), the trail tool's stroke and handle edits, and the dev command
+// Which trees a trail fells. ONE rule for every tool path that makes or moves a
+// trail: the Resort Planner's build, the trail tool's stroke and handle edits, and the dev command
 // skiResortDev.trail. The ECS side is TrailSystem.Trees.cs (the search, the filter, the bulldozer's end state).
 //   * Footprint: the trunk stands inside the trail's ring (RunSourceRules.TrailRing: the left wall forward, the right wall back, no
 //     margin), even-odd point in polygon (the planner's GradeRaster.Inside, same formula).
@@ -12,7 +12,7 @@
 //   * An edit fells only on new ground: a trunk inside the ring the trail had before the edit stays (a tree the player planted there,
 //     a glade's wild tree, an older trail's stand). A widen or a moved node fells in the swath the trail gained.
 //   * No fee: felling is never billed (the planner's fee is TrailRules.Fee by plan area; the bulldozer bills nothing for a tree).
-//   * Felled trees stay felled on Undo and on a delete (the bulldozer's rule, DECISIONS 743).
+//   * Felled trees stay felled on Undo and on a delete (the bulldozer's rule).
 // Pure on purpose: System, System.Collections.Generic and Unity.Mathematics only. tests/TrailBatch (TB-TF*) and tests/GladeBatch link it.
 
 using System.Collections.Generic;
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>True when rings <paramref name="a"/> and <paramref name="b"/> share ground (r19, the glade log counts the glades a trail
+        /// <summary>True when rings <paramref name="a"/> and <paramref name="b"/> share ground (the glade log counts the glades a trail
         /// crosses): their bounds meet and a corner of one lies inside the other or two edges cross. False for a ring under 3 points.</summary>
         public static bool Overlaps(float2[] a, float2[] b)
         {

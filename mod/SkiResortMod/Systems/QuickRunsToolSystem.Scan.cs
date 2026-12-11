@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
         private readonly HeightSnapshot[] m_SnapBuf = new HeightSnapshot[2];
         private HeightSnapshot m_PlannerSnap;                                 // the buffer the planner holds (never rewritten)
         private ulong m_SnapPrint, m_ObstaclePrint;
-        private bool m_SnapTooLarge;   // r36: the last TakeSnapshot failed on the scan cap (PlanGeometry.SnapshotTooLarge)
+        private bool m_SnapTooLarge;   // the last TakeSnapshot failed on the scan cap (PlanGeometry.SnapshotTooLarge)
         private AutoPlanKnobs m_Knobs = AutoPlanKnobs.Default(0);
         private uint m_Shuffle;
         private string m_ScanWhy;
@@ -79,7 +79,7 @@ namespace SkiResortMod.Systems
                 SetTrees(false, "scan");
             if (!TakeSnapshot(region, out string failure))
             {
-                // r36: a region wider than the scan cap is too large (QUICK_STATUS[TooLarge] names PlanGeometry.MaxScanSideM), not unreadable
+                // a region wider than the scan cap is too large (QUICK_STATUS[TooLarge] names PlanGeometry.MaxScanSideM), not unreadable
                 Say($"QuickRuns [scan]: REFUSED — {failure}", QuickRunsRules.StatusKey(m_SnapTooLarge ? AutoPlanStatus.TooLarge : AutoPlanStatus.BadInput));
                 return;
             }
@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
             ushort[] sh = s.Heights;
             for (int l = 0; l < d; l++)
             {
-                // One row copy (memcpy), then the print over the managed row (P2: the 9 km2 cap's ~800k texels in one frame)
+                // One row copy (memcpy), then the print over the managed row (the 9 km2 cap's ~800k texels in one frame)
                 int dst = l * w;
                 NativeArray<ushort>.Copy(heights, (z0 + l) * resX + x0, sh, dst, w);
                 for (int k = dst; k < dst + w; k++)
@@ -278,8 +278,8 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>The obstacle model (BUILD-BRIEF 1): our runs (cat tracks soft), every other Surface area, every map tile the city does
-        /// not own (MapTile + Native: the game's ExceedsCityLimits, Game.Areas/ValidationHelpers.cs:555-582), and (r36) at-grade rail
+        /// <summary>The obstacle model: our runs (cat tracks soft), every other Surface area, every map tile the city does
+        /// not own (MapTile + Native: the game's ExceedsCityLimits, Game.Areas/ValidationHelpers.cs:555-582), and at-grade rail
         /// (CollectRail). Bounds-filtered to the snapshot rectangle. Fingerprinted so Enter can tell a changed world.</summary>
         private void CollectObstacles(float2[] region)
         {
@@ -320,7 +320,7 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            // T2c: our trails are runs too (no area entity): an existing run, or a soft cat track, by their outline ring
+            // Our trails are runs too (no area entity): an existing run, or a soft cat track, by their outline ring
             TrailRunSource trails = World.GetOrCreateSystemManaged<TrailSystem>().RunSource;
             int trailCount = trails.Count;
             for (int i = 0; i < trailCount; i++)
@@ -351,7 +351,7 @@ namespace SkiResortMod.Systems
             m_ObstacleMs = QuickRunsRules.MsSince(t0);
         }
 
-        /// <summary>r36: every at-grade rail edge in the snapshot rectangle (PlanGeometry.RailAtGrade: Game.Net.Elevation and the
+        /// <summary>Every at-grade rail edge in the snapshot rectangle (PlanGeometry.RailAtGrade: Game.Net.Elevation and the
         /// composition's Tunnel flag, as SkiHazardSystem.TunnelEdge reads them) as quads of its composition's width (NetCompositionData.m_Width,
         /// PlanGeometry.RailRings). Returns the print with them hashed in.</summary>
         private ulong CollectRail(Bounds2 area, ulong h)
@@ -516,7 +516,7 @@ namespace SkiResortMod.Systems
                 }
                 if (any && RenumbersDefaultNames(first, topByKind))
                     m_ToolWarn |= QuickToolWarning.Renumber;
-                // Field pass 2026-11-10: one flag for "any run unbound" read "the runs will not count" with 22 of 213 unbound
+                // Two flags: NoSign when every enabled piste is unbound, NoSignSome when only some are (one flag for "any" overstated it)
                 if (m_UnboundPistes > 0)
                     m_ToolWarn |= m_UnboundPistes == pistesOn ? QuickToolWarning.NoSign : QuickToolWarning.NoSignSome;
             }
@@ -553,7 +553,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_ToolErrorQuery;
         private bool m_ToolErrorQueryMade;
 
-        /// <summary>The game-checks state, the one source for the build / probe lines (no player warning since DECISIONS 648). The vanilla error prefabs
+        /// <summary>The game-checks state, the one source for the build / probe lines (no player warning). The vanilla error prefabs
         /// for OverlapExisting are read as ValidationSystem reads them (its query NotificationIconData + ToolErrorData,
         /// ValidationSystem.cs:1920. FillErrorPrefabsJob skips a prefab whose flags carry DisableInGame, :1318-1325), plus
         /// ToolSystem.ignoreErrors (ToolSystem.cs:159, ToolBaseSystem.cs:535). Our own reads of vanilla prefab data: no reflection, no
@@ -580,7 +580,7 @@ namespace SkiResortMod.Systems
             return QuickRunsRules.ChecksState(m_ToolSystem != null && m_ToolSystem.ignoreErrors, found, enabled);
         }
 
-        /// <summary>The cluster within 40 m of the cursor: pod labels (DECISIONS 409) and the summit line.</summary>
+        /// <summary>The cluster within 40 m of the cursor: pod labels and the summit line.</summary>
         private void UpdateHoverCluster()
         {
             string key = null;

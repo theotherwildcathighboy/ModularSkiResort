@@ -1,25 +1,25 @@
-// The trails' edits (1.1, PLAN-1.1 T2b), the partial of TrailSystem that applies them at PostTool (same phase and rules as create and
+// The trails' edits, the partial of TrailSystem that applies them at PostTool (same phase and rules as create and
 // delete: TrailSystem.cs header). Section by section, like lifts: a handle reshapes the two sections next to one node, a split, a join or a
 // section cut leaves the rest of the trail as it was. Shape rules: TrailEditRules (pure, tests/TrailBatch TB-18..TB-24, SaveBatch SL-TR6).
 //   * Edit: the handles' new shape (node move, one-sided width, inserted node). The fee of the new shape minus m_Paid is charged (never a
-//     refund: TrailRules.EditCharge); the pinned band bit is cleared (W21). r17: the trees on the ground the edit gained fall
+//     refund: TrailRules.EditCharge); the pinned band bit is cleared. The trees on the ground the edit gained fall
 //     (TrailSystem.Trees.cs, TrailTreeRules); a glade trail keeps its trees.
 //   * Split at a node: the trail keeps the upper piece, a new trail gets the lower one (binding, rules stamp, kind and flags copied, a name
 //     pick of its own); m_Paid splits by plan area (TrailEditRules.SplitPaid), so nothing is charged or refunded; glade trees in the lower
 //     piece follow it.
 //   * Join: two trails of the same kind, features and m_Source whose end and start meet (TrailEditRules.JoinM) become the upper one; the
 //     lower one is tagged Deleted (no refund: its m_Paid moves over); its glade trees move first, or the cleanup would take them.
-//   * Cut: the section between two nodes goes: its share of m_Paid (by area) is refunded, its glade trees go with it (W19), the pieces left
+//   * Cut: the section between two nodes goes: its share of m_Paid (by area) is refunded, its glade trees go with it, the pieces left
 //     keep theirs (a piece under TrailRules.MinLengthM goes with the section).
 //   * Features: the kind (groomed / natural; a cat track or a bowl keeps its kind) and the feature flags; a richer trail pays the fee
-//     delta and its binding gets the paid steps. The pinned band stays (no geometry changed). r33: a request that leaves the fee's inputs
+//     delta and its binding gets the paid steps. The pinned band stays (no geometry changed). A request that leaves the fee's inputs
 //     (Closed, Signs, TrailRules.FeeNeutral) charges 0 and keeps m_Paid, even when m_Paid lags today's fee (TrailRules.FeaturesCharge).
-//     r34: so does a request whose new fee is at most the old flags' fee at today's rates (guns Off, lights Off, Groomed -> natural,
-//     TrailRules.FeeNotRaised). m_Paid is kept, never lowered (Off never refunds; the delete refunds m_Paid); On pays the catch-up as before.
-//     r37: so does a request that turns on only steps the trail paid once (SkiRunBinding paid steps, TrailRules.OnAgainPaid); an unpaid
-//     step On pays the catch-up as before.
+//     So does a request whose new fee is at most the old flags' fee at today's rates (guns Off, lights Off, Groomed -> natural,
+//     TrailRules.FeeNotRaised). m_Paid is kept, never lowered (Off never refunds; the delete refunds m_Paid); On pays the catch-up.
+//     So does a request that turns on only steps the trail paid once (SkiRunBinding paid steps, TrailRules.OnAgainPaid); an unpaid
+//     step On pays the catch-up.
 //   * Every edit is one undo step (TrailSystem.Undo) and bumps Version (catalog, consumers, the tool's cache).
-// Riders: the cut and the join release riders on the trail that loses ground first (ReleaseRidersOn, the S1a seam), as a delete does.
+// Riders: the cut and the join release riders on the trail that loses ground first (ReleaseRidersOn), as a delete does.
 // Never DestroyEntity (preflight TRAILDEL); never a terrain write (preflight TRAILTERRAIN).
 
 using System.Collections.Generic;
@@ -73,8 +73,8 @@ namespace SkiResortMod.Systems
         public void RequestFeatures(Entity trail, byte kind, int mask, int bits, string source) =>
             m_Requests.Add(new Request { Op = Op.Features, Target = trail, Kind = kind, Mask = mask, Flags = bits, Source = source });
 
-        /// <summary>r29 A2 (DECISIONS 821): the hub's Closed check. FlagClosed set or clear through the features edit (KeepKind, mask
-        /// FlagClosed alone: free, one undo step, Version bumps so the catalog's Open and the routing follow). Any trail kind. r33: free also
+        /// <summary>The hub's Closed check. FlagClosed set or clear through the features edit (KeepKind, mask
+        /// FlagClosed alone: free, one undo step, Version bumps so the catalog's Open and the routing follow). Any trail kind. Free also
         /// when m_Paid lags the fee (TrailRules.FeaturesCharge: charge 0, m_Paid as it was).</summary>
         public void RequestClosed(Entity trail, bool closed, string source) =>
             RequestFeatures(trail, KeepKind, TrailRules.FlagClosed, TrailRules.ClosedBits(closed), source);
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_SHAPE", 0, $"[{what}] {SkiLog.Ent(e)}: unknown kind {t.m_Kind}", source);
                 return;
             }
-            // T355c: the fee delta on the geometry share only; the park features follow the new shape (dropped ones refunded)
+            // the fee delta on the geometry share only; the park features follow the new shape (dropped ones refunded)
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, shape);
             int charge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0), fee, out int newPaid);
             if (!TryPay(charge, out long money))
@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
             step.Changed.Add(new KeyValuePair<Entity, Snapshot>(e, snap));
             PushUndo(step);
             Version++;
-            // r17: the new ground the edit gave the trail loses its trees (TrailTreeRules; a glade trail keeps its trees, the glade tool
+            // the new ground the edit gave the trail loses its trees (TrailTreeRules; a glade trail keeps its trees, the glade tool
             // sets them). Felled trees stay on this step's undo (the bulldozer's rule).
             if (TrailTreeRules.EditFells(IsGladeTrail(e)))
                 FellTreesIn(e, shape, RunSourceRules.TrailRing(ShapeOf(snap.Points)), what + " " + source);
@@ -173,7 +173,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
-            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, head, tail);   // T355c: features go with their piece
+            FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, head, tail);   // features go with their piece
             int[] paid = TrailEditRules.SplitPaid(TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0),
                 new[] { TrailRules.AreaM2(head), TrailRules.AreaM2(tail) });
             Snapshot snap = Take(e);
@@ -238,7 +238,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             int fee = TrailRules.Fee(ta.m_Kind, ta.m_Flags, TrailRules.AreaM2(j));
-            // T355c: both trails' features re-projected onto the joined spine; the fee delta on the geometry share only
+            // both trails' features re-projected onto the joined spine; the fee delta on the geometry share only
             SkiTrailFeature[] fa = FeaturesOf(a), fb = FeaturesOf(b);
             var both = new SkiTrailFeature[fa.Length + fb.Length];
             fa.CopyTo(both, 0);
@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             float aH = head != null ? TrailRules.AreaM2(head) : 0f, aT = tail != null ? TrailRules.AreaM2(tail) : 0f;
             float rest = math.max(0f, TrailRules.AreaM2(shape) - aH - aT);
-            // T355c: the features go with the piece they lie on; those in the cut section are refunded with it
+            // the features go with the piece they lie on; those in the cut section are refunded with it
             FeatureSpread fs = SpreadFeatures(FeaturesOf(e), t.m_Flags, head, tail);
             int geo = TerrainParkRules.GeometryPaid(t.m_Paid, fs?.BeforePaid ?? 0);
             int[] paid = TrailEditRules.SplitPaid(geo, new[] { aH, aT, rest });
@@ -358,12 +358,12 @@ namespace SkiResortMod.Systems
                 return;
             }
             if ((mask & TrailRules.FeatureMask) != 0 && RefuseBowl(e, "features", source))
-                return;   // a bowl is natural (T4): no snowmaking, no lights; closing it and its sign bit stay open
-            // The pin is T5's (conversion) and a geometry edit's, never a feature toggle's; T355c: the park flag is the park actions'
+                return;   // a bowl is natural: no snowmaking, no lights; closing it and its sign bit stay open
+            // The pin is a conversion's and a geometry edit's, never a feature toggle's; the park flag is the park actions'
             // (TrailSystem.Park.cs)
             mask = TrailRules.FeatureRequestMask(mask);
             int f2 = (t.m_Flags & ~mask) | (bits & mask);
-            // T355c: a park that becomes natural is no park: the flag goes (design 2.1). Critique v1 M4: its layout stays dormant (saved, paid,
+            // a park that becomes natural is no park: the flag goes. Its layout stays dormant (saved, paid,
             // not stood, not billed); groomed again and Terrain park On bring it back. Only the hub's Remove all refunds it.
             SkiTrailFeature[] feats = FeaturesOf(e);
             int featPaid = TerrainParkRules.PaidOf(feats);
@@ -377,8 +377,8 @@ namespace SkiResortMod.Systems
                 Refuse("REFUSE_SHAPE", 0, $"[features] {SkiLog.Ent(e)}: unknown kind {k2}", source);
                 return;
             }
-            // r33: a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee. r34: so is a request that does
-            // not raise the fee at today's rates (guns Off, lights Off, Groomed -> natural). r37: and one that turns on only steps paid once
+            // a fee-neutral request (Closed, Signs) is free and keeps m_Paid, even when it lags the fee. So is a request that does
+            // not raise the fee at today's rates (guns Off, lights Off, Groomed -> natural). And one that turns on only steps paid once
             // already (the hub's "on again costs nothing", RunRow.paidSteps = these bits): TrailRules.FeaturesCharge
             int oldFee = TrailRules.Fee(t.m_Kind, t.m_Flags, area);
             byte paidSteps = EntityManager.TryGetComponent(e, out SkiRunBinding pb) ? (byte)(pb.m_Flags & SkiRunFees.PaidSteps) : (byte)0;
@@ -412,7 +412,7 @@ namespace SkiResortMod.Systems
 
         private static bool Switchable(byte kind) => kind == TrailRules.TrailGroomed || kind == TrailRules.TrailNatural;
 
-        /// <summary>The corridor edits refuse a bowl (T4: a bowl changes by its brush, TrailSystem.Bowls.cs). True when refused.</summary>
+        /// <summary>The corridor edits refuse a bowl (a bowl changes by its brush, TrailSystem.Bowls.cs). True when refused.</summary>
         private bool RefuseBowl(Entity e, string what, string source)
         {
             if (EntityManager.GetComponentData<SkiTrail>(e).m_Kind != TrailRules.TrailBowl)
@@ -421,7 +421,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Dev / bridge only: pins a band on a trail (as T5's conversion will: m_Rating + FlagBandPinned) or clears the pin (band
+        /// <summary>Dev / bridge only: pins a band on a trail (as the conversion does: m_Rating + FlagBandPinned) or clears the pin (band
         /// 0). Immediate, no undo, no money.</summary>
         internal string DevPin(Entity e, byte band)
         {
@@ -430,7 +430,7 @@ namespace SkiResortMod.Systems
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(e);
             SkiTrail v = band == 0 ? t.Unpinned()
                                    : t.WithFlags(TrailRules.FlagBandPinned, TrailRules.FlagBandPinned);
-            v.m_Rating = band;   // m_Rating is the pin's band (LAYOUT-REVIEW 3.3); only this field and the bit change
+            v.m_Rating = band;   // m_Rating is the pin's band; only this field and the bit change
             EntityManager.SetComponentData(e, v);
             Version++;
             return $"{SkiLog.Ent(e)} pin {(band == 0 ? "cleared" : "band " + (SlopeBand)band)}, flags 0x{v.m_Flags:X}";
@@ -448,7 +448,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Writes a shape into a trail's point buffer. A point at the same cm position as an old one keeps that one's m_Aux
-        /// (spare rule P3); the flags come from the shape (ShapeOf keeps every bit as read).</summary>
+        /// (the spare rule); the flags come from the shape (ShapeOf keeps every bit as read).</summary>
         private void WritePoints(Entity e, TrailShape shape, SkiTrailPoint[] old)
         {
             var aux = new Dictionary<long, int>();
@@ -469,7 +469,7 @@ namespace SkiResortMod.Systems
 
         private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
 
-        /// <summary>1.1 T354b (L2): the kept entity of a split or a cut keeps its hazard state; its debris span is clipped to its new shape
+        /// <summary>The kept entity of a split or a cut keeps its hazard state; its debris span is clipped to its new shape
         /// (shifted by <paramref name="offsetCm"/> when the kept piece is a cut's tail). A head above the debris opens at the next hazard
         /// pass. An undo puts the span back (TrailSystem.Restore).</summary>
         private void ClipKeptHazard(Entity e, Snapshot snap, TrailShape kept, int offsetCm)
@@ -481,7 +481,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>1.1 T354b (critique M3 hole 1): the joined trail keeps the lower trail's debris (shifted into the joined spine, merged
+        /// <summary>The joined trail keeps the lower trail's debris (shifted into the joined spine, merged
         /// with its own: TrailHazardEditRules.Joined). A split and a join never clear debris. The undo restores both (Restore, Recreate).</summary>
         private void JoinHazard(Entity a, Snapshot snapB, TrailShape joined, int upperCount)
         {
@@ -497,7 +497,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"{Tag} [join] {SkiLog.Ent(a)}: the lower trail's avalanche debris joins it ({r.m_DebrisFromCm / 100f:F0}-{r.m_DebrisToCm / 100f:F0} m)");
         }
 
-        /// <summary>1.1 T354b (critique M3 hole 2): a reshape clips the debris span to the new length (TrailHazardEditRules.Reshaped), with
+        /// <summary>A reshape clips the debris span to the new length (TrailHazardEditRules.Reshaped), with
         /// a log line when it changes.</summary>
         private void ReshapeHazard(Entity e, Snapshot snap, TrailShape shape)
         {
@@ -512,7 +512,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A new trail for a piece of <paramref name="from"/> (split, cut): the given SkiTrail value, the shape, the binding (its bind
-        /// fee stays with the original), the rules stamp, a name pick of its own, and (1.1 T354b, fix-check L2) the hazard state as read with
+        /// fee stays with the original), the rules stamp, a name pick of its own, and the hazard state as read with
         /// the debris span moved into the piece (SkiTrailHazard.ForPiece): a split never re-arms the lower piece at danger 0 or opens a risk
         /// closure. The upper piece keeps its entity and its state (debris included: it holds the start zone).</summary>
         private Entity NewPiece(Snapshot from, TrailShape shape, SkiTrail value, int offsetCm)
@@ -595,7 +595,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Deletes the glade trees of <paramref name="run"/> inside <paramref name="ring"/> and outside the keep rings (a cut
-        /// section's trees, W19: as a deleted trail's). Plain Deleted (the bulldozer's end state).</summary>
+        /// section's trees: as a deleted trail's). Plain Deleted (the bulldozer's end state).</summary>
         private int DeleteTreesIn(Entity run, float2[] ring, float2[] keepA, float2[] keepB)
         {
             EnsureEditQueries();
@@ -669,11 +669,11 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The area rater on the trail's outline ring (RunSourceRules.TrailRing at today's terrain): the catalog's and the hub's
-        /// band (T2c call 1, W17). About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
+        /// band. About a frame for a long trail. False without terrain heights or when the rater refuses.</summary>
         internal bool RateRing(TrailShape shape, out SlopeBand band, out float ratingGrade) =>
             RateRing(RunSourceRules.TrailRing(shape), out band, out ratingGrade);
 
-        /// <summary>The area rater on any plan ring (a bowl's outline, T4).</summary>
+        /// <summary>The area rater on any plan ring (a bowl's outline).</summary>
         internal bool RateRing(float2[] ring, out SlopeBand band, out float ratingGrade)
         {
             band = SlopeBand.Flat;

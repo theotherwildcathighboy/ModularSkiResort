@@ -6,24 +6,23 @@
 //   BandRgb    the piste-map fill colors of SkiPisteMapSystem.s_Fill by catalog RunRow.Band (-2 cannot be rated .. 4 double black), and
 //              in European grading by the class of the band and the crux grade (DisplayUnits.EuClassOf).
 //   CleanText  removes TextMeshPro mark-up characters ('<', '>') and control characters, so a run named "<b>x" cannot become mark-up.
-//   AcrossAt   r48: the clear width across the run at its label (ChordAt, perpendicular to the text) and the spot halfway between the two
+//   AcrossAt   the clear width across the run at its label (ChordAt, perpendicular to the text) and the spot halfway between the two
 //              sides, so the name sits in the middle of the trail. A label with no direction faces the camera: twice the distance to the
 //              nearer side, the least over AcrossDirections directions (it may turn any way on screen).
-//   FitLabel   r48: the label's scale. The zoom scale, capped to the run's extent along (FitScale) and to the width across: the text
+//   FitLabel   the label's scale. The zoom scale, capped to the run's extent along (FitScale) and to the width across: the text
 //              height plus a GapFraction gap on each side must fit between the inner edges of the piste map's outline (StrokeInsideM).
-//              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (the November and
-//              December release critics: names on narrow trails in wide views smeared into the outlines). A hidden label needs
-//              FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
-//   Place / FitLabel(profile)  r55 (field r49 on Corwen): the text is a straight bar up to some 100 m long, so the room at its middle is
-//              not enough on a bending trail ("Gully Washer Run" ran over its dashed outline from zoom 1000 to 1750). AcrossProfile samples the
+//              Under MinFitFraction of the zoom scale the label hides: the trail is too narrow on screen for its name (names on narrow trails in
+//              wide views smeared into the outlines). A hidden label needs FitHysteresis more to show again, so it does not blink while the camera moves at the limit.
+//   Place / FitLabel(profile)  the text is a straight bar up to some 100 m long, so the room at its middle is
+//              not enough on a bending trail (the name runs over its dashed outline). AcrossProfile samples the
 //              room on both sides of the text's center line along its whole length, and the fit keeps every covered sample clear. A spot off
-//              the run ("Steep Gullies" sat on its outline) moves to the run's deepest point (DeepestPoint); a sound ring with no spot on it
+//              the run (the name sits on its outline) moves to the run's deepest point (DeepestPoint); a sound ring with no spot on it
 //              hides the name.
-//   NameScaleK r50 (game 1.7): the run name's factor on vanilla's label scale (AreaUtils.CalculateLabelScale). Game 1.7 changed that curve
+//   NameScaleK the run name's factor on vanilla's label scale (AreaUtils.CalculateLabelScale). Game 1.7 changed that curve
 //              from sqrt(d x 0.001) to (0.03 + min(d, 2100) x 0.001222) x saturate((6500 - d) / 500) (Game.Areas/AreaUtils.cs:127-132 at
 //              1.7.0f1): a name keeps its size on screen out to 2100 m and fades out from 6000 m to 6500 m. The factor matches the 1.6 name
 //              size at MidZoomM (VanillaLabelScale, OldLabelScale). PlanNameScaleK does the same for the planner's labels.
-//   PlayerNameScale r50: the player's 1.7 district name scale (Game.City.DistrictVisibilitySetting.m_NameScale of the city district type,
+//   PlayerNameScale the player's 1.7 district name scale (Game.City.DistrictVisibilitySetting.m_NameScale of the city district type,
 //              the district panel's slider) multiplies both, as vanilla multiplies the district names (AreaBufferSystem.cs:543 at 1.7.0f1).
 //              Clamped to the panel's 0.5..2 (DistrictVisibilitySection.OnSetNameScale); anything that is not a positive number gives 1.
 // Pure file: `using System;` and Unity.Mathematics only (the ResortBatch host links it, with PisteMapRules).
@@ -40,7 +39,7 @@ namespace SkiResortMod.Systems
         public const float ZoomHideBelowM = 100f;   // closer than this: the run itself is the thing to look at
         public const float ZoomFullFromM = 250f;
         public const float ZoomFullToM = 1500f;
-        public const float ZoomHideAboveM = 4000f;  // r50: was 3000 (1.6 names shrank on screen). 1.7 names keep their size; FitLabel hides the narrow
+        public const float ZoomHideAboveM = 4000f;  // 1.7 names keep their size on screen; FitLabel hides the narrow
                                                     // trails' names. Vanilla hides district names only from 6500 m
 
         public const int AlphaSteps = 8;
@@ -59,13 +58,13 @@ namespace SkiResortMod.Systems
         public const float CurvedMinDegrees = 30f;  // local direction this far off the overall axis: the run counts as curved at its label
         public const float CurvedWindowM = 40f;     // edges this near the label give the local direction
 
-        // r48: the label fits across its trail (FitLabel)
+        // The label fits across its trail (FitLabel)
         public const float GapFraction = 0.25f;     // clear ground between the text and each side of the trail, x the text height
         public const float MinFitFraction = 0.5f;   // fitted under half its zoom size, a name no longer reads: hidden
         public const float FitHysteresis = 0.1f;    // a hidden label shows again from MinFitFraction + this
         public const int AcrossDirections = 8;      // a label with no direction: the narrowest of this many chords through it
 
-        // r50: the label size on vanilla's 1.7 curve
+        // The label size on vanilla's 1.7 curve
         public const float NameScaleK = 0.56f;      // x AreaUtils.CalculateLabelScale: a run name at MidZoomM is as large as at 1.6 (0.7 x the 1.6 curve)
         public const float PlanNameScaleK = 0.48f;  // the planner's labels: 0.6 x the 1.6 curve at MidZoomM
         public const float MidZoomM = 1000f;        // the camera distance the factors match the 1.6 size at
@@ -204,16 +203,15 @@ namespace SkiResortMod.Systems
             return scale >= min;
         }
 
-        // r55: the fit along the whole text. Field r49 (Corwen, game 1.7): "Gully Washer Run" was drawn over its dashed outline from zoom
-        // about 1000 to 1750. The chord at the text's middle was clear, but the text is a straight bar some 100 m long and the trail bends
-        // under it: its ends ran over the sides. FitLabel(profile) takes the least room over every sample the text covers.
+        // The fit along the whole text: the chord at the text's middle can be clear while the text, a straight bar some 100 m long, runs over the
+        // sides of a bending trail. FitLabel(profile) takes the least room over every sample the text covers.
         public const float ProfileMinStepM = 2f;    // the profile's sample spacing along the text: Extent / ProfileSamples, in these bounds
         public const float ProfileMaxStepM = 8f;
         public const int ProfileSamples = 64;       // per side, at most (half the extent / the step)
         public const int DeepGrid = 24;             // DeepestPoint: a DeepGrid x DeepGrid sampling of the bounds, then one finer pass around the best
         public const float DeepMoveFraction = 0.5f; // a label with no direction moves to the deepest point when its own room is under this x the deepest
 
-        /// <summary>The room on either side of the text's center line at every StepM along it (r55). Clear[Half + j] is the least of the two
+        /// <summary>The room on either side of the text's center line at every StepM along it. Clear[Half + j] is the least of the two
         /// distances to the outline (ChordAt across the axis) at j steps from the label's spot, 0 where that point is off the run. A text
         /// whose half length reaches past the last sample has no room (it runs off the run).</summary>
         public struct ClearProfile
@@ -260,7 +258,7 @@ namespace SkiResortMod.Systems
             return least;
         }
 
-        /// <summary>FitLabel with the room along the whole text (r55). The zoom scale, capped to the extent (FitScale), then the largest scale
+        /// <summary>FitLabel with the room along the whole text. The zoom scale, capped to the extent (FitScale), then the largest scale
         /// whose text, half its height plus GapFraction of it on each side, stays strokeInsideM inside the outline at every sample it
         /// covers. On a straight trail this is FitLabel(acrossM) (the middle sample is half the chord). An unknown profile: no cap
         /// across. False = hide, as FitLabel.</summary>
@@ -355,7 +353,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Where a run's name sits and how much room it has (r55: the Rebuild steps of SkiRunLabelSystem as one pure function).</summary>
+        /// <summary>Where a run's name sits and how much room it has (the Rebuild steps of SkiRunLabelSystem as one pure function).</summary>
         public struct LabelPlace
         {
             public float2 Pos;              // the text's middle on the map
@@ -366,8 +364,8 @@ namespace SkiResortMod.Systems
             public bool OffRun;             // the ring is sound but no spot on the run was found: the name hides
         }
 
-        /// <summary>The label's spot, direction and room. LongAxis, CurvedAnchor, then AcrossAt (the middle of the chord across). r55 (field r49:
-        /// the "Steep Gullies" name drawn on its outline): a spot off the run moves to its deepest point (DeepestPoint), and a label with no
+        /// <summary>The label's spot, direction and room. LongAxis, CurvedAnchor, then AcrossAt (the middle of the chord across).
+        /// A spot off the run moves to its deepest point (DeepestPoint), and a label with no
         /// direction moves there too when its own room is under DeepMoveFraction of the deepest. A sound ring with no spot on it: OffRun. A bad
         /// ring keeps the old rule: the center, no cap across.</summary>
         public static LabelPlace Place(float2[] outlineXZ, float2 center)
@@ -577,7 +575,7 @@ namespace SkiResortMod.Systems
             return (byte)Math.Round(255.0 * step / AlphaSteps);
         }
 
-        /// <summary>The piste map's fill color of a catalog band in a run grading (T162 rev. 2): European grading shows the class of the band
+        /// <summary>The piste map's fill color of a catalog band in a run grading: European grading shows the class of the band
         /// and its crux grade in percent (DisplayUnits.EuClassOf, EuRgb), North American the band. Display only.</summary>
         public static void BandRgb(int band, GradeScheme scheme, float gradePct, out byte r, out byte g, out byte b)
         {
@@ -682,8 +680,8 @@ namespace SkiResortMod.Systems
         /// renderer list, sorted by queue first: a queue moved outside every band is never drawn.</summary>
         private static readonly int[] s_QueueBands = { 2650, 2850, 2900, 3100, 3300, 3500, 3600, 3800, 3850, 3950, 4000, 5000 };
 
-        /// <summary>r41: the render queue of a label material that must draw over the overlay curves (the planner's plan lines drew over
-        /// the plan labels, winter shots 2026-12-09). A label already queued after the curves keeps its queue. One in the curves' band
+        /// <summary>The render queue of a label material that must draw over the overlay curves (else the planner's plan lines draw over
+        /// the plan labels). A label already queued after the curves keeps its queue. One in the curves' band
         /// moves to curveQueue + 1 when that stays in the band (else it keeps its queue: a tie, sorted by distance). A label in another,
         /// earlier band keeps its queue too: its shader may lack the pass that band's list draws.</summary>
         public static int QueueAbove(int textQueue, int curveQueue)

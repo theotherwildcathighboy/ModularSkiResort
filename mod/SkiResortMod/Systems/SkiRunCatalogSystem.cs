@@ -103,7 +103,7 @@ namespace SkiResortMod.Systems
             public RunFeatures Features; // SkiRunPropSystem.FeaturesOf(Entity, Kind) at this rebuild. A slider or a Groomed toggle requests one
             public bool Bound;
             public bool CustomName;
-            public bool NameIsOrdinal;   // T355a: the default name is the "Run {N}" fallback (no trail name pick), so N can follow the trail's saved number
+            public bool NameIsOrdinal;   // the default name is the "Run {N}" fallback (no trail name pick), so N can follow the trail's saved number
             public int Ordinal;      // N of the default name, per (Gate, NameGroup), top height descending
             public int NameIndex;    // the trail name pick (SkiRunName). SkiRunNameRules.None = none (the pool full, not given yet)
             public byte NameForm;    // its form (SkiRunNameRules.Form*)
@@ -115,10 +115,10 @@ namespace SkiResortMod.Systems
             public float CenterZ;
 
             public Entity Gate;
-            public bool IsTrail;         // a 1.1 trail row (SkiTrail, rated on its outline ring; T2c), else a 1.0.x run area
+            public bool IsTrail;         // a trail row (SkiTrail, rated on its outline ring), else a run area
             public bool Open;            // not closed by the player (a trail flag; an area run is always open here)
             public byte RateState;
-            public sbyte Band;           // -1 pending, -2 cannot be rated (states 2-4), else SlopeBand 0..4 (SkiSlopeClassifier.cs:441-448)
+            public sbyte Band;           // -1 pending, -2 cannot be rated (states 2-4), else SlopeBand 0..4 (SkiSlopeClassifier.BandOf)
             public float GradePct, SteepestPct;
             public float TopM, BottomM;
             public bool Approx;
@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
         }
 
         // Kind tables, indexed by RunKind. The default names by name group (NameGroup: 0 piste, 1 cat track): a run shows its trail name
-        // (SkiRunName, R3 DECISIONS 578), in its "Upper" / "Lower" form (FormKeys, by SkiRunNameRules.Form* - 1). It shows "Run {N}" or
+        // (SkiRunName), in its "Upper" / "Lower" form (FormKeys, by SkiRunNameRules.Form* - 1). It shows "Run {N}" or
         // "Cat track {N}" only without a trail name. N per (resort, group). m_Templates takes its length from DefaultNameKeys, so the tables
         // cannot drift apart.
         private static readonly string[] KindNames = { "Groomed", "Snowmaking", "Night", "Natural", "CatTrack" };
@@ -172,9 +172,9 @@ namespace SkiResortMod.Systems
         private const string OrdinalPlaceholder = "{N}", NamePlaceholder = "{NAME}";
 
         private SkiRunOwnershipSystem m_Ownership;
-        private TrailSystem m_TrailSystem;   // the trail rows (T2c): TrailSystem.RunSource, and the shadowed-area test
+        private TrailSystem m_TrailSystem;   // the trail rows: TrailSystem.RunSource, and the shadowed-area test
         private int m_SigTrails = int.MinValue;
-        private int m_SigHazards = int.MinValue;   // 1.1 T354a: SkiHazardSystem.Version (a trail closed or opened by a hazard: row Open)
+        private int m_SigHazards = int.MinValue;   // SkiHazardSystem.Version (a trail closed or opened by a hazard: row Open)
         private SkiRunPropSystem m_RunProps;
         private NameSystem m_NameSystem;
         private TerrainSystem m_TerrainSystem;
@@ -429,11 +429,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>True when the run has a current rating (state 1-4). Band = SlopeBand 0..4 when state 1, else -2. topM / bottomM =
-        /// SlopeResult.MaxHeight / MinHeight when state 1, else NaN. False when the run is unknown or pending. Works whether or not the
-        /// hub was ever opened. "Current" = the rating's outline key matched the row's key at the last rebuild (ApplyRating). The next rebuild
-        /// sees an outline edited since that rebuild (hub open: that frame, closed: within ClosedMinRebuildIntervalS).</summary>
-        // ---- IRunSource (T2c): the union every run consumer reads. Rows = the 1.0.x run areas (shadowed ones left out) + the trails, in
+        // ---- IRunSource: the union every run consumer reads. Rows = the run areas (shadowed ones left out) + the trails, in
         //      display order. Version = RatingRevision (any fact a consumer reads moved, a run arrived or left, a load). Main thread.
 
         int IRunSource.Version => RatingRevision;
@@ -479,6 +475,10 @@ namespace SkiResortMod.Systems
             };
         }
 
+        /// <summary>True when the run has a current rating (state 1-4). Band = SlopeBand 0..4 when state 1, else -2. topM / bottomM =
+        /// SlopeResult.MaxHeight / MinHeight when state 1, else NaN. False when the run is unknown or pending. Works whether or not the
+        /// hub was ever opened. "Current" = the rating's outline key matched the row's key at the last rebuild (ApplyRating). The next rebuild
+        /// sees an outline edited since that rebuild (hub open: that frame, closed: within ClosedMinRebuildIntervalS).</summary>
         public bool TryGetRating(Entity run, out byte state, out sbyte band, out float topM, out float bottomM)
         {
             if (TryGetRow(run, out RunRow row) && row.RateState != RatePending)
@@ -538,9 +538,9 @@ namespace SkiResortMod.Systems
             });
             // The panel-closed trigger (and the panel-open one too, coalesced the same way). The tags live until CleanUpSystem (Cleanup,
             // after UIUpdate), so UIUpdate sees this frame's tags (CleanUpSystem.cs:53, SystemOrder.cs:67). SkiRunBinding scopes the query to
-            // our bound runs. Without it the query matched every SurfacePrefab area, and vanilla buildings carry Surface sub-areas (grass,
-            // pavement, tiles placeholders in ObjectSubAreas). So every building spawn, upgrade or demolition in a growing city owed a
-            // closed rebuild every 0.5 s for the whole session. A SkiRunBinding write binds a new run, and BindGeneration
+            // our bound runs. Without it the query would match every SurfacePrefab area, and vanilla buildings carry Surface sub-areas (grass,
+            // pavement, tiles placeholders in ObjectSubAreas). So every building spawn, upgrade or demolition in a growing city would owe a
+            // closed rebuild every 0.5 s. A SkiRunBinding write binds a new run, and BindGeneration
             // below catches it. A Deleted run still carries its components this frame. An unbound run scores nothing. The
             // ClosedHeartbeatS heartbeat (or "hub opened") finds it.
             m_RunChangeQuery = GetEntityQuery(new EntityQueryDesc
@@ -1131,7 +1131,7 @@ namespace SkiResortMod.Systems
                         if (kind < 0)
                             continue;
                         if (m_TrailSystem.IsShadowedArea(entities[i]))
-                            continue;   // converted (hidden, or the m_Source of a live trail): its trails stand for it (T2c)
+                            continue;   // converted (hidden, or the m_Source of a live trail): its trails stand for it
                         Game.Areas.Geometry g = geometries[i];
                         m_Scratch.Add(new RunRow
                         {
@@ -1202,7 +1202,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The trail rows (T2c): one per live trail of TrailSystem.RunSource, in the shape of an area row. The outline is the trail
+        /// <summary>The trail rows: one per live trail of TrailSystem.RunSource, in the shape of an area row. The outline is the trail
         /// ring (RunSourceRules.TrailRing) with its terrain heights: the node estimates, the rating keys and the top node come from it
         /// (RunSourceRules.RingFacts, the RingMetrics arithmetic), and RateOne rates it like an area ring. The ring arrays are the source's
         /// objects, new only when the trail changed. Kind = RunSourceRules.KindOf; area = spine x width (TrailRules.AreaM2, the fee
@@ -1477,7 +1477,7 @@ namespace SkiResortMod.Systems
             int n = 0;
             if (row.IsTrail)
             {
-                // A trail rates on its outline ring (T2c call 1: the area rater, so a converted run keeps its band). The ring heights are
+                // A trail rates on its outline ring (the area rater, so a converted run keeps its band). The ring heights are
                 // the terrain now (an area ring carries its nodes' snapped heights).
                 float2[] ring = row.OutlineXZ;
                 n = ring == null ? 0 : ring.Length;
@@ -1524,7 +1524,7 @@ namespace SkiResortMod.Systems
                 case RateStatus.Rated:
                     rating.State = RateRated;
                     rating.Band = (sbyte)res.Band;
-                    // W21 (T5): a converted trail keeps its old run's band until its first geometry edit clears the pin. The grades and
+                    // A converted trail keeps its old run's band until its first geometry edit clears the pin. The grades and
                     // heights stay the geometry's (the hub's facts), only the band is the pinned one.
                     if (row.IsTrail && EntityManager.HasComponent<SkiTrail>(entry.Run) &&
                         TrailEditRules.PinnedBand(EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Flags,
@@ -1765,7 +1765,7 @@ namespace SkiResortMod.Systems
             return DefaultName(group, row.Ordinal);
         }
 
-        /// <summary>T355a: the fallback default name of a piste with N = the trail's saved number ("Trail 2" is number 2), so a name and its
+        /// <summary>The fallback default name of a piste with N = the trail's saved number ("Trail 2" is number 2), so a name and its
         /// number never show two different numbers. Main thread.</summary>
         internal string OrdinalNameOf(int number)
         {

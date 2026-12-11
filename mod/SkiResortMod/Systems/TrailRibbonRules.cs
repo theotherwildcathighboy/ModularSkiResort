@@ -1,56 +1,11 @@
-// The trail ribbon's layout and textures (1.1, PLAN-1.1 T3, the T1 S3 fix list). Pure: no Unity engine types beyond Unity.Mathematics,
-// so tests/TrailBatch lays ribbons and writes the texture previews headless (TB-R*). TrailRibbonSystem samples the terrain under the
-// plan (a Burst job) and turns it into a mesh with one submesh per surface.
-//
-// Geometry: rows every RowStepM of arc along the spine, columns evenly across the full width at most MaxColumnSpacingM apart. Each vertex
-// is lifted straight up over the terrain (r19: was along the terrain normal, see the drape section): EdgeLiftM at the drawn outline and outside it, up to BaseLiftM plus a depth term (plus the
-// trail's OverlapBias) in the middle, the taper over FeatherM inside the outline's wall and thin-snow terms and EndTaperM inside the
-// ends, and down to EdgeLiftM near a keep-clear point (a lift station, a gun or mast base: no buried pedestal, no bright sliver at the
-// station; r17: not 0, which flickered against the ground). The terrain's world normal is the vertex normal (no faceting on banks).
-// Cells: each quad between two rows and two columns gets one surface from the segment under it: Groomed (corduroy), Packed (worn or
-// never groomed), Icy (or T354e's Debris). Opaque surfaces only: no sorting, no transparency overdraw, no alpha fringe (T1 S3 found the
-// transparent ribbon's edge fringe and its cost).
-// Outline (1.1 r17, test slot 11: "the trail snow edge is a saw-tooth of squares"): the old feather dropped whole 2 x 2.5 m cells by a
-// hash, and patchy snow and keep-clear circles dropped whole cells too, so every edge was a staircase. Now one smooth field per vertex,
-// in meters, positive where snow draws: the minimum of the wall (the distance inside the wall less a wobbling inset of WallInsetMinM to
-// WallInsetMaxM, two octaves of 1-D value noise along the spine), the ends (the same across), the snow (thin snow: a 2-D value noise
-// against the cover by depth, so patches are smooth blobs and a bare stretch ends on a wavy line) and the keep-clear circles (distance
-// less the radius); wall, end and keep-clear meet through a smooth minimum (CornerRoundM), so corners are round. Each cell's two
-// triangles are clipped at the field's zero (marching triangles: exact for the linear field on a triangle, no saddle case), so the
-// drawn outline is a polyline with a point on every grid edge it crosses (about every 1-2 m), never a step. Every outline segment folds
-// down SkirtDepthM under its lift (a skirt in the same surface, same normal), so the terrain never bites into the edge (T3 lifted the
-// wall only 0.03 m; the slot 11 close-ups show slivers where the ground pokes through, unverified as the cause). Host gates: TB-R13.
-// UVs: meters along and across the trail over TileM (two groomer passes), so the corduroy keeps its scale at any width and runs down the
-// fall line (the spine is the fall line of a trail).
-// Textures (procedural, RGBA32, linear): the corduroy albedo (snow albedo 0.88 with the vanilla snow's cool tint, a +-3 % stripe per
-// groomer pass that reads at 250 m, groove bottoms a touch darker), its normal map (strong grooves every GroovePitchM across), the packed
-// normal (low chopped bumps) and the icy albedo (gray-blue, never darker than 0.78).
-// r21 (the slide look, AvalancheLookRules.cs): the fourth surface now draws a slide's scoured bed and track, flat at BedLiftM, split on
-// AvalancheLookRules.Distance's zero (crown, flanks, track, deposit, toe; Lay takes a SlideLook). The crown step and the debris itself are
-// separate relief objects (AvalancheLookRules.Curb / Pile). What follows describes T354e-r19, whose blob and toe the deposit still uses
-// (DebrisSide, DebrisSpan); its lift, jitter, lumps and gaps are no longer laid (DebrisGapDistance, DebrisAlbedo / DebrisNormal remain for
-// the tests of the r19 blob and the "before" previews).
-// 1.1 T354e (T354-DESIGN 2.6, critique H4): a fifth look, Debris, for the stretch a slide buried (SkiTrailHazard's span along the spine,
-// passed to Lay as <debris>). Opaque and procedural like the others. Geometry: the span's vertices lift DebrisLiftMinM..DebrisLiftMaxM
-// (0.2-1.2 m) over the packed lift by a lumpy field (value noise + a hash per vertex, the lump part growing toward the downhill toe), the
-// vertices of the span jittered (r17: DebrisJitter, 0.15 of a cell; a third could fold a triangle) so no lattice shows; the span ends wobble across the trail (a tongue: the toe runs 1-3
-// rows further in the middle than at the walls, the head is ragged inward at the walls), a few gaps are left empty. The lift ramps over
-// DebrisRampRows rows at each end and tapers at the walls and the ends as the snow does. The span ignores the bare-ground and
-// thin-snow holes (a slide buries what lay there) but keeps the ragged walls and the keep-clear circles. Textures: jittered, rotated blocks of
-// two sizes (a Worley-style field, not a lattice), dirt streaks along the fall line, albedo mean about 0.72. A trail without a slide lays
-// exactly as before.
-// Debris outline (1.1 r17 follow-up, "we need to smooth that out": the debris met the snow in cell squares and its gaps were square
-// holes): a second field per vertex, the debris distance (DebrisDistance: m inside the span, smooth ends across the trail), splits each
-// clipped triangle on its zero into a debris part and a snow part (one shared line, no step); the gaps are smooth blobs of a 2-D noise
-// in the outline field (DebrisGapShare of the span: one wobbly circle at most per DebrisGapCellM square, wholly DebrisGapMarginM inside
-// the span and off the walls, so no gap is ever a sliver), and the lift tapers into them as at a wall. Every field
-// is read at the jittered vertex position, so the jitter never shows in an edge. Host gates: TB-R12g.
-// r19 (test slot 12): the debris filled the trail wall to wall, so it was cut straight under a neighbor ribbon and read as a pasted
-// patch. Its sides now wave DebrisSideMinM..DebrisSideMaxInsetM inside the walls (DebrisSide: two seeded waves, never a straight run)
-// and meet the head and toe through a smooth minimum (DebrisRoundM): an irregular round blob; the head stays ragged. The toe pulls
-// back toward the walls (DebrisToeBackShare), so a slide wider than it is long ends on a lobe. Ends: each end of
-// a trail is a half circle of the end's half width (EndCapRadius, EndCap), drawn inside the trail's square end so no unfelled tree
-// stands in it (the felling footprint, RunSourceRules.TrailRing, keeps square ends). Host gates: TB-R12h, TB-R14, TB-R15.
+// The trail ribbon's layout and textures. Pure (Unity.Mathematics only), so tests/TrailBatch lays ribbons and writes the texture previews
+// headless (TB-R*). TrailRibbonSystem samples the terrain under the plan (a Burst job) and turns it into a mesh with one submesh per surface.
+// Geometry: rows every RowStepM along the spine, columns across the full width; each vertex is lifted straight up over the terrain. Each cell
+// has one opaque surface (Groomed, Packed, Icy, Debris). The drawn outline is a smooth field clipped per cell, never a cell staircase.
+// A slide's scoured bed is the fourth surface (the Debris slot; AvalancheLookRules, SkiTrailHazard's span passed to Lay as <debris>).
+// The crown and the debris pile are separate relief objects.
+// DebrisJitter, DebrisLiftMinM / DebrisLiftMaxM and DebrisGapDistance are from an earlier debris look and have no caller.
+// Engine notes: EngineNotes/TrailRibbonRules.md
 
 using System;
 using System.Collections.Generic;
@@ -98,18 +53,18 @@ namespace SkiResortMod.Systems
         public const byte SurfaceGroomed = 0, SurfacePacked = 1, SurfaceIcy = 2, SurfaceDebris = 3, Hole = 255;
         public const int Surfaces = 4;
 
-        // ---- tuning (made over the weekend, owner to review; the Fable critique and the phone verdict decide the look)
+        // ---- tuning
         public const float RowStepM = 2f;
         public const float MaxColumnSpacingM = 2.5f;
         public const int MinColumns = 5, MaxColumns = 41;
         public const int MaxRows = 8192;               // 16 km at 2 m: a guard
-        public const float EdgeLiftM = 0.05f;          // at the drawn outline (r17: was 0.03 at the wall; the skirt hides the step)
+        public const float EdgeLiftM = 0.05f;          // at the drawn outline (the skirt hides the step to the wall)
         public const float BaseLiftM = 0.10f;          // the middle of a trail with no snow depth
         public const float DepthLiftPerM = 0.12f, MaxDepthLiftM = 0.15f;
         public const float FeatherM = 2.5f;            // the lift rises from EdgeLiftM over this inside the outline
         public const float EndTaperM = 6f;             // the lift tapers to EdgeLiftM over this at each end
         public const float KeepClearPadM = 2f;         // the lift falls to EdgeLiftM within the radius plus this; nothing draws inside the radius
-        // ---- the outline (1.1 r17: smooth, wobbling, never a cell staircase)
+        // ---- the outline (smooth, wobbling, never a cell staircase)
         public const float WallInsetMinM = 0.15f, WallInsetMaxM = 1.35f;   // the drawn edge's distance inside the trail wall
         public const float WallWobbleLongM = 23f, WallWobbleShortM = 8.5f; // the inset's two noise wavelengths along the spine
         public const float WallWobbleShortShare = 0.3f;
@@ -120,7 +75,7 @@ namespace SkiResortMod.Systems
         public const int PatchQuantileSteps = 32;      // the patch noise is made uniform through this quantile table
         public const float SkirtDepthM = 0.35f;        // every outline segment folds down this far under its own lift
         public const float OverlapBiasM = 0.015f;      // up to this much more lift inside a trail, by its seed: two trails on one path do not z-fight
-        public const float DiagonalErrorM = 0.25f;     // r17: a cell takes its other diagonal when the default misses a round hole's center by more
+        public const float DiagonalErrorM = 0.25f;     // a cell takes its other diagonal when the default misses a round hole's center by more
         public const float CornerRoundM = 3f;          // where a wall meets an end the outline rounds over about this
         private const float FarM = 1e6f, FieldSnapM = 1e-4f, DebrisSnapM = 0.02f;
         public const float PatchyFullM = 0.30f;        // the 1.0.x keep bar: full cover from here
@@ -129,25 +84,24 @@ namespace SkiResortMod.Systems
         public const float TileM = 11.2f;              // two groomer passes of 5.6 m
         public const float GroovePitchM = 0.35f;
         public const float SnowAlbedo = 0.88f;
-        public const float DebrisAlbedoMean = 0.72f;   // T354e (design 0.80, critique H4: dirt)
-        public const float DebrisLiftMinM = 0.2f, DebrisLiftMaxM = 1.2f;   // T354e: over the packed lift, a lumpy field
-        public const int DebrisRampRows = 2;           // T354e: rows at each end of a column's span that ramp the lift (2 m a row)
-        public const float DebrisTongueRows = 3f;      // T354e: the toe runs up to this many rows further in the middle of the trail
-        public const float DebrisGapShare = 0.04f;     // T354e: a share of the span left empty (r17: smooth blobs, not cells)
-        public const float DebrisGapCellM = 16f;       // r17: at most one gap per square this size (its center in the middle half)
-        public const float DebrisGapRadiusMinM = 2.2f, DebrisGapRadiusMaxM = 3f;   // r17: a gap's radius (it wobbles +-DebrisGapWobble; under 2.2 m the 2 x 2.5 m grid draws it as a chord polygon)
+        public const float DebrisAlbedoMean = 0.72f;   // dirt
+        public const float DebrisLiftMinM = 0.2f, DebrisLiftMaxM = 1.2f;   // over the packed lift, a lumpy field
+        public const int DebrisRampRows = 2;           // rows at each end of a column's span that ramp the lift (2 m a row)
+        public const float DebrisTongueRows = 3f;      // the toe runs up to this many rows further in the middle of the trail
+        public const float DebrisGapShare = 0.04f;     // a share of the span left empty (smooth blobs, not cells)
+        public const float DebrisGapCellM = 16f;       // at most one gap per square this size (its center in the middle half)
+        public const float DebrisGapRadiusMinM = 2.2f, DebrisGapRadiusMaxM = 3f;   // a gap's radius (wobbles +-DebrisGapWobble; under 2.2 m the grid draws it as a chord polygon)
         public const float DebrisGapWobble = 0.15f;
-        public const float DebrisGapMarginM = 2.5f;    // r17: a gap lies wholly this far inside the span and the drawn wall
-        public const float DebrisEdgeWobbleM = 8f;     // r17: the span ends' noise wavelength across the trail (was a hash per column)
-        public const float DebrisJitter = 0.15f;       // r17: a debris vertex moves at most this share of a cell each way (was a third,
-                                                       // which could fold a triangle: no fold needs under 1/6)
-        public const float DebrisSpillM = 0.5f;        // r17: on bare ground the drawn debris stops this far inside its line (no sliver)
-        public const int DebrisBlocksLarge = 5, DebrisBlocksSmall = 13;   // T354e: block cells per tile (2.2 m and 0.86 m across)
-        public const float DebrisSideMinM = 1.5f, DebrisSideMaxInsetM = 4.5f;  // r19: the debris sides stay this far inside the walls (DebrisSide)
-        public const float DebrisSideWobbleM = 22f;    // r19: the sides' long wave along the spine (the short one is 0.55 of it)
-        public const float DebrisSideHalfShare = 0.3f; // r19: a side inset never takes more than this share of the half width
-        public const float DebrisToeBackShare = 0.25f, DebrisToeBackSpanShare = 0.35f;   // r19: the toe's pull-back at the walls (DebrisSpan)
-        public const float DebrisRoundM = 5f;          // r19: where the toe or the head meets a side the outline rounds over about this
+        public const float DebrisGapMarginM = 2.5f;    // a gap lies wholly this far inside the span and the drawn wall
+        public const float DebrisEdgeWobbleM = 8f;     // the span ends' noise wavelength across the trail
+        public const float DebrisJitter = 0.15f;       // a vertex moves at most this share of a cell each way (a third could fold a triangle; no fold needs under 1/6)
+        public const float DebrisSpillM = 0.5f;        // on bare ground the drawn debris stops this far inside its line (no sliver)
+        public const int DebrisBlocksLarge = 5, DebrisBlocksSmall = 13;   // block cells per tile (2.2 m and 0.86 m across)
+        public const float DebrisSideMinM = 1.5f, DebrisSideMaxInsetM = 4.5f;  // the debris sides stay this far inside the walls (DebrisSide)
+        public const float DebrisSideWobbleM = 22f;    // the sides' long wave along the spine (the short one is 0.55 of it)
+        public const float DebrisSideHalfShare = 0.3f; // a side inset never takes more than this share of the half width
+        public const float DebrisToeBackShare = 0.25f, DebrisToeBackSpanShare = 0.35f;   // the toe's pull-back at the walls (DebrisSpan)
+        public const float DebrisRoundM = 5f;          // where the toe or the head meets a side the outline rounds over about this
 
         /// <summary>The column count for a trail whose widest point is <paramref name="maxWidthM"/>.</summary>
         public static int Columns(float maxWidthM) =>
@@ -158,12 +112,12 @@ namespace SkiResortMod.Systems
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed) =>
             Lay(s, segment, keepClear, seed, true, default(SlideLook));
 
-        /// <summary>Lay with a slide's debris span (1.1 T354e): <paramref name="debris"/> = (from, to) in m along the spine; to at or under
+        /// <summary>Lay with a slide's debris span: <paramref name="debris"/> = (from, to) in m along the spine; to at or under
         /// from = none.</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, float2 debris) =>
             Lay(s, segment, keepClear, seed, true, SlideLook.Of(debris.x, debris.y));
 
-        /// <summary>Lay with a slide (r21: AvalancheLookRules; the motion's ShownToM, the kind and the dirt accent ride in it).</summary>
+        /// <summary>Lay with a slide (AvalancheLookRules; the motion's ShownToM, the kind and the dirt accent ride in it).</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, SlideLook slide) =>
             Lay(s, segment, keepClear, seed, true, slide);
 
@@ -175,8 +129,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Lay with the keep-clear points tested per row only when they can reach it (<paramref name="prefilter"/>, the build) or
         /// against every vertex and cell (false: the reference the host compares with, TB-R9). Both give the same plan: a point farther from
-        /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row. The
-        /// critic's 117 ms build (1,222 m x 36 columns, 39 points: vertices x points) was the full test.</summary>
+        /// a row's center than the row's half width + RowStepM + its radius + KeepClearPadM touches no vertex or cell of that row.</summary>
         public static RibbonPlan Lay(TrailShape s, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide)
         {
             var p = new RibbonPlan();
@@ -232,7 +185,7 @@ namespace SkiResortMod.Systems
             float[] dField = hasDebris ? new float[grid] : null;
             var hole = new float[grid];                                   // the round-hole terms (keep-clear, debris gaps) per vertex
             float bias = OverlapBias(seed);
-            // r19: each end is a half circle of the end's half width (the trail tool's brush is round): its center that far inside the end
+            // each end is a half circle of the end's half width (the trail tool's brush is round): its center that far inside the end
             float cap0 = EndCapRadius(half[0], len), cap1 = EndCapRadius(half[rows - 1], len);
             bool tube0 = cap0 < half[0] - 1e-3f, tube1 = cap1 < half[rows - 1] - 1e-3f;   // a short wide trail: a stadium of the cap's width
             for (int k = 0; k < rows; k++)
@@ -250,8 +203,8 @@ namespace SkiResortMod.Systems
                     float fDeb = -FarM, bed = 0f;
                     if (hasDebris)
                     {
-                        // r21: the slid area (start zone, track, deposit) is one flat bed in the ribbon; the crown, the flanks and the
-                        // debris itself are relief over it (AvalancheLookRules). No jitter, no lumps and no gaps here any more.
+                        // the slid area (start zone, track, deposit) is one flat bed in the ribbon; the crown, the flanks and the
+                        // debris itself are relief over it (AvalancheLookRules). No jitter, no lumps and no gaps here.
                         fDeb = AvalancheLookRules.Distance(atV, offV, half[k], slide, seed);
                         bed = Smooth(math.saturate(0.5f + fDeb / AvalancheLookRules.BedBlendM));
                     }
@@ -277,7 +230,7 @@ namespace SkiResortMod.Systems
                     hole[vi] = fKeep;
                     if (hasDebris)
                     {
-                        // r19: pushed DebrisSnapM off the zero, keeping its side: a crossing within a hair of a grid point made two split
+                        // pushed DebrisSnapM off the zero, keeping its side: a crossing within a hair of a grid point made two split
                         // points on two edges of that point, and the sliver between them (under 1e-6 m2) dropped out and left a crack
                         dField[vi] = fDeb >= 0f ? math.max(fDeb, DebrisSnapM) : math.min(fDeb, -DebrisSnapM);
                     }
@@ -309,7 +262,7 @@ namespace SkiResortMod.Systems
                     if (surface != Hole)
                     {
                         // near a round hole (a keep-clear circle) cut the cell along the diagonal that best matches the hole
-                        // field at its center: the other one can run a chord through a small circle and dent it (r17 follow-up)
+                        // field at its center: the other one can run a chord through a small circle and dent it
                         bool other2 = false;
                         if (math.min(math.min(hole[a], hole[b]), math.min(hole[e], hole[f])) < CornerRoundM)
                         {
@@ -339,13 +292,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>A slide's span ends at offset <paramref name="offM"/> across a trail of half width <paramref name="halfM"/> (m along
         /// the spine): a tongue (the toe runs 1 to DebrisTongueRows rows past debris.y in the middle, a round lobe), the head ragged
-        /// inward at the walls (0.5-2 rows past debris.x); both wobble by smooth noise across the trail (DebrisEdgeWobbleM). r19: the toe also
+        /// inward at the walls (0.5-2 rows past debris.x); both wobble by smooth noise across the trail (DebrisEdgeWobbleM). The toe also
         /// pulls back toward the walls by up to DebrisToeBackShare of the half width (at most DebrisToeBackSpanShare of the span), so a wide
         /// short slide ends on a lobe, not on a straight line across the trail.</summary>
         public static void DebrisSpan(float offM, float halfM, float2 debris, uint seed, out float from, out float to)
         {
             float x = math.clamp(offM / math.max(halfM, 1e-3f), -1f, 1f);
-            float tongue = 1f - x * x;   // r17: a round lobe (was 1 - |x|, a pointed tip)
+            float tongue = 1f - x * x;   // a round lobe, not a pointed tip
             float nTo = Noise1(offM / DebrisEdgeWobbleM + 17.3f, seed ^ 0xD3B15u), nFrom = Noise1(offM / DebrisEdgeWobbleM + 41.7f, seed ^ 0xD3B16u);
             float back = math.min(DebrisToeBackShare * halfM, DebrisToeBackSpanShare * math.max(0f, debris.y - debris.x));
             to = debris.y + tongue * (1f + (DebrisTongueRows - 1f) * nTo) * RowStepM - (1f - tongue) * back * (0.6f + 0.4f * nTo);
@@ -355,7 +308,7 @@ namespace SkiResortMod.Systems
         /// <summary>The debris gaps' field at (arc, offset): the distance to the nearest gap's rim (negative inside), FarM for none near.
         /// A gap per DebrisGapCellM square by a hash (chance set so the gaps cover about DebrisGapShare), its center in the middle half of the
         /// square (two gaps never touch), radius DebrisGapRadiusMinM..MaxM wobbling +-DebrisGapWobble over two lobes; a gap that would reach within
-        /// DebrisGapMarginM of the span's ends or the debris line (r19: DebrisDistance, the sides included) is dropped whole.</summary>
+        /// DebrisGapMarginM of the span's ends or the debris line (DebrisDistance, the sides included) is dropped whole.</summary>
         public static float DebrisGapDistance(float atM, float offM, float2 debris, uint seed, float[] half, float lenM)
         {
             float cell = DebrisGapCellM;
@@ -376,7 +329,7 @@ namespace SkiResortMod.Systems
                     int k = math.clamp((int)math.round(c.x / math.max(1e-3f, lenM) * (half.Length - 1)), 0, half.Length - 1);
                     if (c.x - reach < debris.x + 2f * RowStepM || c.x + reach > debris.y ||
                         DebrisBlob(c.x, c.y, half[k], debris, seed) < reach + 0.5f)
-                        continue;   // wholly inside the span (the head is at most 2 rows ragged) and inside the debris line (r19: its sides too)
+                        continue;   // wholly inside the span (the head is at most 2 rows ragged) and inside the debris line (its sides too)
                     float2 d = new float2(atM, offM) - c;
                     float len = math.length(d);
                     if (len - reach > best + DebrisGapMarginM)
@@ -389,14 +342,13 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The debris field at (arc, offset): m inside the slide's debris (negative outside). Its zero is the debris line: the
-        /// ragged head, the toe lobe and (r19, test slot 12 "a straight cut where the debris overlaps another trail ... reads like a pasted
-        /// patch") two sides that stay DebrisSideMinM..DebrisSideMaxInsetM inside the trail's walls, wobbling by two octaves of smooth noise along
-        /// the spine; the toe and the head meet the sides through a smooth minimum (DebrisRoundM), so the outline is one irregular round
-        /// blob with no straight stretch along a wall (the old span ran wall to wall: under a neighbor's ribbon its edge followed that wall).</summary>
+        /// ragged head, the toe lobe and two sides that stay DebrisSideMinM..DebrisSideMaxInsetM inside the trail's walls, wobbling by two octaves of smooth noise
+        /// along the spine; the toe and the head meet the sides through a smooth minimum (DebrisRoundM), so the outline is one irregular round
+        /// blob with no straight stretch along a wall (a span that ran wall to wall would follow the wall under a neighbor's ribbon).</summary>
         public static float DebrisDistance(float atM, float offM, float halfM, float2 debris, uint seed) =>
-            AvalancheLookRules.Distance(atM, offM, halfM, SlideLook.Of(debris.x, debris.y), seed);   // r21: crown to toe
+            AvalancheLookRules.Distance(atM, offM, halfM, SlideLook.Of(debris.x, debris.y), seed);   // crown to toe
 
-        /// <summary>The r19 debris blob alone (the saved span, wall to wall less the side insets): what the gaps' margin read.</summary>
+        /// <summary>The debris blob alone (the saved span, wall to wall less the side insets): what the gaps' margin read.</summary>
         public static float DebrisBlob(float atM, float offM, float halfM, float2 debris, uint seed)
         {
             DebrisSpan(offM, halfM, debris, seed, out float from, out float to);
@@ -404,10 +356,12 @@ namespace SkiResortMod.Systems
             return SmoothMin(math.min(atM - from, to - atM), side, DebrisRoundM);
         }
 
-        /// <summary>The debris side's distance inside wall <paramref name="side"/> at arc <paramref name="atM"/> (r19): DebrisSideMinM to
-        /// DebrisSideMaxInsetM by two waves of seeded phase and length (about DebrisSideWobbleM and 0.55 of it, the short one weak: the line turns little between 2 m rows), the range scaled down on a
-        /// narrow trail (DebrisSideScale: at most DebrisSideHalfShare of the half width, the wobble kept). Waves, not value noise: value
-        /// noise runs nearly straight between two lattice values that happen to be close, and a straight side reads as a pasted patch.</summary>
+        /// <summary>The debris side's distance inside wall <paramref name="side"/> at arc <paramref name="atM"/>: DebrisSideMinM to
+        /// DebrisSideMaxInsetM by two waves of seeded phase and length (about DebrisSideWobbleM and 0.55 of it, the short one weak: the line turns little between 2 m
+        /// rows),
+        /// the range scaled down on a narrow trail (DebrisSideScale: at most DebrisSideHalfShare of the half width, the wobble kept).
+        /// Waves, not value noise: value noise runs nearly
+        /// straight between two lattice values that happen to be close, and a straight side reads as a pasted patch.</summary>
         public static float DebrisSide(float atM, int side, uint seed, float halfM)
         {
             uint s = seed ^ (side == 0 ? 0x5D1Eu : 0x5D2Eu);
@@ -708,11 +662,11 @@ namespace SkiResortMod.Systems
         public static float EndInset(float offM, int end, uint seed, float lenM) =>
             math.min(math.lerp(EndInsetMinM, EndInsetMaxM, Noise1(offM / EndWobbleM, seed ^ (end == 0 ? 0xE11Du : 0xE22Du))), 0.2f * math.max(0f, lenM));
 
-        /// <summary>The radius of a trail's round end (r19): the half width at that end, at most half the length (a short wide trail
+        /// <summary>The radius of a trail's round end: the half width at that end, at most half the length (a short wide trail
         /// draws as a round-ended blob).</summary>
         public static float EndCapRadius(float halfM, float lenM) => math.max(0.5f, math.min(halfM, 0.5f * lenM));
 
-        /// <summary>The round end's field (r19, test slot 12 "a squared corner at one trail end"): m inside the half circle of radius
+        /// <summary>The round end's field: m inside the half circle of radius
         /// <paramref name="r"/> whose center lies r inside the end, less an inset that turns from EndInset at the tip to the wall's inset
         /// <paramref name="wallInset"/> where the circle meets the wall (by the angle from the spine), so the drawn edge has no step. FarM
         /// farther than r from the end, or with <paramref name="tube"/> (r under the end's half width: a trail shorter than its width) the
@@ -866,7 +820,7 @@ namespace SkiResortMod.Systems
                 candStart[k] = list.Count;
                 int kn = math.min(k + 1, rows - 1);
                 float step = math.distance(center[k], center[kn]);
-                float reach = math.max(half[k], half[kn]) + step + KeepClearPadM + 0.5f + CornerRoundM;   // r17: + the smooth minimum's blend
+                float reach = math.max(half[k], half[kn]) + step + KeepClearPadM + 0.5f + CornerRoundM;   // + the smooth minimum's blend
                 for (int i = 0; i < keep.Length; i++)
                 {
                     float r = reach + math.max(0f, keep[i].z);
@@ -903,18 +857,17 @@ namespace SkiResortMod.Systems
             return f;
         }
 
-        // ---- the drape (r19, test slot 12 "V-notches on a curved stroke wall", "thin dark slivers just inside the wall")
+        // ---- the drape
         //
         // TerrainUtils.SampleHeight(ref data, pos, out normal) (1.7.0f1 TerrainUtils.cs:139-157) returns the normal of the HEIGHTMAP space:
         // normalizesafe(float3(h00 - h10, 1, ...)) with raw 16-bit height steps over one texel. With the default height scale (4,096 m;
         // TerrainSystem.cs:2422) a step is 1/16 m and a texel 3.5 m (4,096 texels over 14,336 m, TerrainSystem.cs:2749-2750), so its slope
-        // reads 56 times steeper than the world's: on a 30 % slope it tilts 86.6 degrees. T3 lifted every vertex along it: the lift went
-        // almost sideways (downhill) and the ribbon kept 0.27-0.38 of its lift above the ground on 5-50 % slopes (the 5 cm edge: about
-        // 1.5 cm), and the mesh normals lay almost flat. Now the lift is vertical (no vertex moves in plan, so no triangle can turn over)
-        // and the shading normal is the world normal (WorldNormal). The ribbon's triangles are planar over vertices up to 3.2 m apart, and
-        // the terrain is bilinear over 3.5 m texels (kinks at every texel line): where it bulges over a triangle's chord by more than the
-        // lift it still shows through, so SagNeed raises each top triangle's corners until the triangle clears the terrain by
-        // SagClearanceM at SagProbes points (edge quarters and the centroid), at most SagMaxM. Host gates: TB-R14.
+        // reads 56 times steeper than the world's: on a 30 % slope it tilts 86.6 degrees. A lift along it would go almost sideways. So the
+        // lift is vertical (no vertex moves in plan, so no triangle can turn over) and the shading normal is the world normal (WorldNormal).
+        // The ribbon's triangles are planar over vertices up to 3.2 m apart, and the terrain is bilinear over 3.5 m texels (kinks at every
+        // texel line): where it bulges over a triangle's chord by more than the lift it still shows through, so SagNeed raises each top
+        // triangle's corners until the triangle clears the terrain by SagClearanceM at SagProbes points (edge quarters and the centroid), at
+        // most SagMaxM. Host gates: TB-R14.
 
         /// <summary>The clearance (m) the sag check keeps between the ribbon and the terrain at its probe points.</summary>
         public const float SagClearanceM = 0.02f;
@@ -935,7 +888,7 @@ namespace SkiResortMod.Systems
             return n.y > 0f ? n : new float3(0f, 1f, 0f);
         }
 
-        /// <summary>r21: the draped height of a relief vertex <paramref name="offset"/> (plan m) from its anchor: the terrain's height at
+        /// <summary>The draped height of a relief vertex <paramref name="offset"/> (plan m) from its anchor: the terrain's height at
         /// the anchor, the terrain's plane there (its world normal; at most 3 m of rise per m), plus the vertex's lift. A vertex that is
         /// its own anchor (offset 0) is the plain drape. Here (not in AvalancheLookRules) because the Burst drape job calls it.</summary>
         public static float DrapedHeight(float anchorHeight, float3 terrainNormal, float2 offset, float lift)
@@ -945,7 +898,7 @@ namespace SkiResortMod.Systems
             return anchorHeight - math.dot(slope, offset) + lift;
         }
 
-        /// <summary>r21: the draped normal of a relief vertex: the terrain's slope (its world normal) plus the relief's own slope (rel, the
+        /// <summary>The draped normal of a relief vertex: the terrain's slope (its world normal) plus the relief's own slope (rel, the
         /// normal over flat ground). Exact for a vertical lift over the terrain's tangent plane.</summary>
         public static float3 DrapedNormal(float3 terrainNormal, float3 rel)
         {
@@ -953,10 +906,9 @@ namespace SkiResortMod.Systems
             return math.normalize(new float3(terrainNormal.x / ty + rel.x / ry, 1f, terrainNormal.z / ty + rel.z / ry));
         }
 
-        // ---- r21: tangents and bounds without Mesh.RecalculateTangents / RecalculateBounds (test slot 14: those two calls were the ribbon's
-        // slowest main-thread stage, 5.2 ms on Corwen's cold load for 48,822 triangles). The same math as the engine's (per triangle the
-        // direction of +u and +v, summed per vertex, made square to the normal), run by a Burst job behind the drape (TrailRibbonSystem's
-        // MeshFrameJob) and by Tangents below in the test host.
+        // ---- tangents and bounds without Mesh.RecalculateTangents / RecalculateBounds (the two calls are the slowest main-thread stage of the
+        // ribbon build). The same math as the engine's (per triangle the direction of +u and +v, summed per vertex, made square to the normal),
+        // run by a Burst job behind the drape (TrailRibbonSystem's MeshFrameJob) and by Tangents below in the test host.
 
         /// <summary>One triangle's tangent directions from its positions and UVs: <paramref name="s"/> along +u, <paramref name="t"/>
         /// along +v (not normalized: a larger triangle weighs more). Zero for a triangle with no UV area.</summary>
@@ -1072,7 +1024,7 @@ namespace SkiResortMod.Systems
             return raise;
         }
 
-        // ---- when the ribbon is built again (critic 2026-12-04 item 1)
+        // ---- when the ribbon is built again
 
         /// <summary>Plan points sampled for the terrain signature: along the spine every SignatureStepM, at the center and at
         /// +-SignatureAcross of the half width. A terraform under the trail moves at least one of them.</summary>
@@ -1294,7 +1246,7 @@ namespace SkiResortMod.Systems
             return px;
         }
 
-        // ---- 1.1 T354e: debris textures
+        // ---- debris textures
 
         /// <summary>The height of the debris block field at (u, v) in 0..1 (tile coordinates, wraps): two Worley-style fields of jittered,
         /// rotated, stretched blocks (DebrisBlocksLarge and DebrisBlocksSmall cells per tile, a block may be tiny or missing), the larger
@@ -1385,7 +1337,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The smoothness per surface (HDRP _Smoothness): groomed 0.25, packed 0.2, icy 0.7, debris 0.15.</summary>
         public static float Smoothness(byte surface) =>
-            surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : surface == SurfaceDebris ? AvalancheLookRules.ScourSmoothness : 0.25f;   // r21: the slide surface is the scoured bed
+            surface == SurfaceIcy ? 0.7f : surface == SurfacePacked ? 0.2f : surface == SurfaceDebris ? AvalancheLookRules.ScourSmoothness : 0.25f;   // the scoured bed
 
         private static void Put(byte[] px, int x, int y, int size, float3 rgb, float a)
         {

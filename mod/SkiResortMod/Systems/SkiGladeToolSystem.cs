@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
             /// <summary>Sapling, Young, Mature, Elderly. Never Elderly (it would age to Dead if Decoration were ever disabled). The planner
             /// maps these to the vanilla GetRandomAge constants (ToolUtils.cs:148-170).</summary>
             public static readonly float4 AgeWeights = new float4(0f, 0.25f, 0.75f, 0f);
-            /// <summary>Provisional cap: the field run needs 3,717 plants + 495 fells in one apply. The frame cost of ~4,000-8,000 Temps
+            /// <summary>Provisional cap: a large run needs thousands of plants and fells in one apply. The frame cost of ~4,000-8,000 Temps
             /// under Mono is unmeasured. Drop to 2,000 if the apply frame hitches > 100 ms.</summary>
             public const int MaxPlantPerApply = 4000;
             /// <summary>As MaxPlantPerApply</summary>
@@ -258,7 +258,7 @@ namespace SkiResortMod.Systems
         private const byte ReasonForeignOwner = 2;  // Unbound: a live non-sign Owner (LeaveForeign)
         /// <summary>Foreign: the surface under the cursor is a cat track with no ski run under the point. The tool plans ski runs only.
         /// The cat track tool clears a cat track's flat top of trees when it builds the track (CatTrackGradeToolSystem TreeMarginM).
-        /// So planting there would fight it (DECISIONS 601, owner note 23: the tool did nothing over a cat track and did not say so).</summary>
+        /// So planting there would fight it.</summary>
         private const byte ReasonCatTrack = 3;
 
 
@@ -1415,7 +1415,7 @@ namespace SkiResortMod.Systems
         private bool RunContainsPoint(Entity run, float2 p)
         {
             if (IsTrailEntity(run))
-                return TrailContainsPoint(run, p);   // T2c
+                return TrailContainsPoint(run, p);
             if (!EntityManager.TryGetComponent(run, out Geometry geometry) ||
                 !MathUtils.Intersect(geometry.m_Bounds.xz, p) ||
                 !EntityManager.HasBuffer<Node>(run) || !EntityManager.HasBuffer<Triangle>(run))
@@ -1494,7 +1494,7 @@ namespace SkiResortMod.Systems
                 }
             }
             if (!boundIsPlanned)
-                PointScanTrails(p, ref bound, ref boundIsPlanned, ref catTrack);   // T2c: trails are never a raycast hit
+                PointScanTrails(p, ref bound, ref boundIsPlanned, ref catTrack);   // trails are never a raycast hit
             float us = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000000.0 /
                                System.Diagnostics.Stopwatch.Frequency);
             m_PointScans++;
@@ -1718,7 +1718,7 @@ namespace SkiResortMod.Systems
             count = 0;
             nearest = Entity.Null;
             distance = float.PositiveInfinity;
-            NearestBoundTrail(p, ref count, ref nearest, ref distance);   // T2c
+            NearestBoundTrail(p, ref count, ref nearest, ref distance);
             if (m_RunQuery.IsEmptyIgnoreFilter)
                 return;
             m_RunQuery.CompleteDependency();
@@ -1761,7 +1761,7 @@ namespace SkiResortMod.Systems
             runBounds = default;
             why = null;
             if (IsOurTrail(run))
-                return TryTrailGeometry(run, out ring, out triangles, out runBounds, out why);   // T2c
+                return TryTrailGeometry(run, out ring, out triangles, out runBounds, out why);
             if (!EntityManager.Exists(run) || !EntityManager.HasBuffer<Node>(run) ||
                 !EntityManager.HasBuffer<Triangle>(run) || !EntityManager.HasComponent<Geometry>(run))
             {
@@ -2343,7 +2343,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Census split: this run's usable members -> Own. Quick runs filler trees (LayerFiller) count as wild trees
-        /// (DECISIONS 415: a run drawn later over the filler can clear it). Everything else tagged -> Existing, never thinnable</summary>
+        /// (a run drawn later over the filler can clear it). Everything else tagged -> Existing, never thinnable</summary>
         private void AddMember(Entity e, float3 position, SkiRunTreeMember member, Entity run, bool inside)
         {
             if (member.m_Layer == SkiRunTreeMember.LayerFiller)
@@ -2395,18 +2395,18 @@ namespace SkiResortMod.Systems
             if (EntityManager.HasComponent<Game.Events.OnFire>(e))
                 return false;
             if (EntityManager.TryGetComponent(e, out SkiRunTreeMember member) && member.m_Layer != SkiRunTreeMember.LayerFiller)
-                return false;   // filler trees are wild (DECISIONS 415)
+                return false;   // filler trees are wild
             return EntityManager.TryGetComponent(e, out PrefabRef pr) &&
                    EntityManager.HasComponent<TreeData>(pr.m_Prefab);
         }
 
-        /// <summary>Rings of every other bound run (ownership.IsBound) and every cat track, bound or not (DECISIONS 601), whose
+        /// <summary>Rings of every other bound run (ownership.IsBound) and every cat track, bound or not, whose
         /// Geometry.m_Bounds intersects ours expanded by BeltDepth. Null when none.</summary>
         private float3[][] CollectExclusionRings(Entity run, Bounds3 runBounds)
         {
             Bounds2 near = new Bounds2(runBounds.min.xz - Tuning.BeltDepth, runBounds.max.xz + Tuning.BeltDepth);
             var rings = new List<float3[]>();
-            AddTrailExclusionRings(run, near, rings);   // T2c
+            AddTrailExclusionRings(run, near, rings);
             if (m_RunQuery.IsEmptyIgnoreFilter)
                 return rings.Count > 0 ? rings.ToArray() : null;
             m_RunQuery.CompleteDependency();
@@ -3149,7 +3149,7 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            AddTrailCandidates(ref runs, ref points, ref bound);   // T2c
+            AddTrailCandidates(ref runs, ref points, ref bound);
             // The dashed pieces of every candidate ring (cut along the whole perimeter, not per edge)
             m_CandidateDashA.Clear();
             m_CandidateDashB.Clear();

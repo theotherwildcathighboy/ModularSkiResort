@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
             public List<float3[]> P = new List<float3[]>();
             public List<int>[] Next, Delivers;       // Delivers: lift bottoms passed, and gondola / tram tops ended at (ride down)
             public List<int>[] AtBottom;             // lift bottoms passed only
-            public bool[] IsRun;                     // as scorecard v3 reads it: plan runs, and graded tracks steeper than the blue line
+            public bool[] IsRun;                     // as the scorecard reads it: plan runs, and graded tracks steeper than the blue line
             public SlopeBand[] Band;                 // runs by the ground under them, graded tracks by their grade along the path
             public HashSet<int>[] Skied, Reaches;    // per lift: elements skied from its top, lift bottoms reached
             public bool[] Returns, Reached;

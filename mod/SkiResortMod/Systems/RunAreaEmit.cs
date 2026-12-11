@@ -1,6 +1,6 @@
 // The run-area emission idioms shared by the tools that build runs (CatTrackGradeToolSystem: one run, QuickRunsToolSystem: a batch).
-// Extracted from the cat track tool unchanged (2026-10-25, Quick runs package D): the area creation definition, the terrain y of a ring
-// node, and the bulldozer-shape delete. No state: the tools keep their own phases, queries and logs.
+// The area creation definition, the terrain y of a ring node, and the bulldozer-shape delete. No state: the tools keep their own phases,
+// queries and logs.
 // Engine notes: EngineNotes/QuickRunsToolSystem.md ("Shared emit")
 
 using Colossal.Mathematics;
