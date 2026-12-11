@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 m_State.Arm();
-                Mod.Log.Info($"Grade [keys]: ARMED — {SkiResortSettings.ActToggleCatTrackGrade} toggles the cat track tool, " +
+                SkiLog.Armed("Grade [keys]", $"Grade [keys]: ARMED — {SkiResortSettings.ActToggleCatTrackGrade} toggles the cat track tool, " +
                              $"{SkiResortSettings.ActBuildLiftLine} (shared with the lift tool) grades and builds while it is open, " +
                              $"{m_DeleteMode.Name} toggles its delete mode ({(m_DeleteMode.Action != null ? "registered" : "NOT registered")}), " +
                              $"{m_SkiWay.Name} its Ski way profile ({(m_SkiWay.Action != null ? "registered" : "NOT registered")}); " +

@@ -100,7 +100,7 @@ namespace SkiResortMod.Systems
                     if (m_Effects[i] != Entity.Null)
                         found++;
                 }
-                Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
+                SkiLog.Armed("DarkSignal", string.Format(CultureInfo.InvariantCulture,
                     "DarkSignal: ARMED, dark below brightness {0:0.00}, light again from {1:0.00} (vanilla street lights: 0.20-0.30 per light); " +
                     "clock fallback {2:0}:00-{3:0}:00 when the day/night visual cycle is off; {4} of {5} light effects follow it",
                     DarkSignalRules.DarkBelow, DarkSignalRules.LightFrom, DarkSignalRules.ClockDarkFromHour, DarkSignalRules.ClockDarkToHour,

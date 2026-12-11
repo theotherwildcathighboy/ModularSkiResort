@@ -20,7 +20,7 @@ our write is read the same frame. PreCulling runs every frame, paused included.
 ## State machine (Step())
 
 ```
-want = setting && armed && activeTool == areaTool && areaTool.prefab is one of our runs
+want = armed && activeTool == areaTool && areaTool.prefab is one of our runs
 g    = uvs.globalContourLinesOn
 if (m_Active) { if (g != m_Written) { m_Active = false; m_Latched = want; }  // someone else wrote it: theirs, never restore
                 else if (!want)     { g := false; m_Active = false; } }

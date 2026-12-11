@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
                 return;
             bool cloud = AvalancheCloudAsset.Carrier(m_Prefabs) != Entity.Null;
             bool rumble = AvalancheCloudAsset.RumbleCarrier(m_Prefabs) != Entity.Null;
-            Mod.Log.Info(cloud
+            SkiLog.Armed("Hazard [cloud]", cloud
                 ? $"Hazard [cloud] ARMED: cloud {AvalancheCloudRules.Graph} (scale {AvalancheCloudRules.BaseScale:F2}) registered, rumble " +
                   $"{(rumble ? "on" : "missing")}; a slide shows {AvalancheCloudRules.MinPoints}-" +
                   $"{AvalancheCloudRules.MaxPoints} points over {AvalancheCloudRules.StaggerMinS:F0}-{AvalancheCloudRules.StaggerMaxS:F0} s, " +

@@ -464,7 +464,7 @@ namespace SkiResortMod.Systems
             int band = SkiOutingRules.HourBand(hour);
             if (band != m_OutingTargets.Band)
             {
-                if (m_OutingTargets.Band >= 0)
+                if (m_OutingTargets.Band >= 0 && SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)   // the band line: Measurement diagnostics only
                 {
                     if (m_OutingTargetName == null)
                         m_OutingTargetName = OutingTargetName;

@@ -216,7 +216,7 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"Towers [numbers]: OFF — no tile prefab set is loaded ({missing.Count} of {nc * TowerNumberTiles.GlyphsPerClass} " +
                              $"missing, e.g. {missing[0]}; import pending): the towers show their baked plates, nothing is written");
             else
-                Mod.Log.Info($"Towers [numbers]: ARMED — classes {string.Join(", ", ready1)} (tiles 1..{TowerNumberTiles.MaxNumber}, wrap)" +
+                SkiLog.Armed("Towers [numbers]", $"Towers [numbers]: ARMED — classes {string.Join(", ", ready1)} (tiles 1..{TowerNumberTiles.MaxNumber}, wrap)" +
                              (missing.Count > 0 ? $"; {missing.Count} prefab(s) missing, e.g. {missing[0]}: that class keeps its baked plates" : string.Empty));
         }
 

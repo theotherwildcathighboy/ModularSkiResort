@@ -222,11 +222,6 @@ namespace SkiResortMod.Systems
         private bool m_HeightsLogged;
         private int m_WarmupQueued, m_WarmupDone, m_WarmupStartFrame;
         private float m_WarmupTotalMs, m_WarmupMaxMs;
-        // T251 (1.0.2 rating relaxation): warm-up runs whose band the 1.0.1 rule rated differently (SkiSlopeClassifier.LegacyBand101, a lower
-        // bound), and the first names, for the one "[rate-warmup]" line. The old-save check of the 1.0.2 test pass reads it.
-        private int m_WarmupT251Changed;
-        private readonly System.Text.StringBuilder m_WarmupT251Names = new System.Text.StringBuilder();
-        private const int WarmupT251NamesMax = 8;
         private float m_NextBackgroundStart;
         private float m_NextBackstop;
         private float m_RateLineWindowStart;
@@ -685,8 +680,6 @@ namespace SkiResortMod.Systems
             m_WarmupStartFrame = 0;
             m_WarmupTotalMs = 0f;
             m_WarmupMaxMs = 0f;
-            m_WarmupT251Changed = 0;
-            m_WarmupT251Names.Clear();
             m_NextBackgroundStart = 0f;
             m_NextBackstop = 0f;
             m_RateLineWindowStart = 0f;
@@ -728,39 +721,18 @@ namespace SkiResortMod.Systems
             m_ArmedAt = UnityEngine.Time.realtimeSinceStartup;
             m_RebuildRequest = "load";   // the first rebuild writes one "Catalog [rebuild] (load)" line, hub or no hub
             RatingRevision++;
-            Mod.Log.Info("Catalog [arm] — run list, resort links and built-run ratings, ALWAYS ON (Round E1, D12: the " +
-                         "simulation scores runs by these ratings). Panel open: rebuild at once when it opens, then on " +
-                         "one of our bound runs Created/Updated/Deleted (coalesced to " +
-                         $"{Tuning.ClosedMinRebuildIntervalS:0.##} s), BindGeneration, a language change, a " +
-                         $"{Tuning.HeartbeatS:0.##} s heartbeat (wall clock; Round M2: no building, surface-area or area-edit " +
-                         "trigger). Panel closed: rebuild when one of our bound runs is " +
-                         "Created/Updated/Deleted or BindGeneration moves (at most every " +
-                         $"ClosedMinRebuildIntervalS={Tuning.ClosedMinRebuildIntervalS:0.##} s) or every " +
-                         $"ClosedHeartbeatS={Tuning.ClosedHeartbeatS:0.##} s; no sign count, no language trigger. Changed " +
-                         $"signature rebuilds logged at most RebuildLinesPerWindow={Tuning.RebuildLinesPerWindow} per " +
-                         $"RebuildLineWindowS={Tuning.RebuildLineWindowS:0.##} s (the rest counted). Per run: " +
-                         "area = Geometry.m_SurfaceArea (plan), U1 estimates length = (P + sqrt(max(0, P² − 16A))) / 4 over the " +
-                         "node ring and drop = max − min node height until rated; Gate = TryGetBoundGate; kinds " +
-                         $"[{string.Join(", ", KindNames)}]; default names: a piste's trail name (SkiRunName, {SkiRunNameRules.Count} names), else " +
-                         $"[{string.Join(", ", DefaultNameEnglish)}] numbered per (resort, piste / cat track) by top height (OD-3), custom names from NameSystem win; rows sent linked first, " +
-                         "unlinked last. RATING CACHE (hub-u2-spec §3.5): SkiRunRater on the built node ring, stepCurrent 0, " +
-                         "no height reuse; key = FNV-1a of node x/z + count (edit → front), y-key = node y + count (re-snap → " +
-                         "background 'terrain'); warm-up entries never promoted by 'bind'; band -1 pending, -2 cannot be rated; " +
-                         $"WarmupFrames={Tuning.WarmupFrames} (+ heights ready, MinHeightmapResolution=" +
-                         $"{SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution}); one rating per UIUpdate frame, paused " +
-                         "included; bind/edit at once; warm-up/terrain/backstop duty factor " +
-                         $"DutyFactorOpen={SkiRunRatingRules.DutyFactorOpen:0.##} open, " +
-                         $"DutyFactorClosed={SkiRunRatingRules.DutyFactorClosed:0.##} and " +
-                         $"ClosedMinGapS={SkiRunRatingRules.ClosedMinGapS:0.##} s closed; backstop " +
-                         $"BackstopS={Tuning.BackstopS:0.##} s open, ClosedBackstopS={Tuning.ClosedBackstopS:0.##} s closed; " +
-                         $"warm-up deadline WarmupDeadlineS={SkiRunRatingRules.WarmupDeadlineS:0.##} s; RatingRevision moves " +
-                         "when a run fact the simulation reads changes (gate, kind, area, rate state, band, length, drop, top, " +
-                         "bottom, top node); terrain epoch on leaving the terrain tool + " +
-                         $"TerrainEpochDelayFrames={Tuning.TerrainEpochDelayFrames}; ShrinkCells={Tuning.ShrinkCells}; [rate] " +
-                         $"lines for bind / edit, at most RateLinesPerWindow={Tuning.RateLinesPerWindow} per " +
-                         $"RateLineWindowS={Tuning.RateLineWindowS:0.##} s; one slow-rating WARN per load above the drawing " +
-                         $"tooltip's SlowRecomputeWarnMs={SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs:0.##} ms; " +
-                         $"DumpRowsMax={Tuning.DumpRowsMax}");
+            SkiLog.Armed("Catalog [arm]", "Catalog [arm] — run list, resort links and built-run ratings, always on; kinds " +
+                         $"[{string.Join(", ", KindNames)}]; {SkiRunNameRules.Count} trail names, default names [{string.Join(", ", DefaultNameEnglish)}]; " +
+                         $"ClosedMinRebuildIntervalS={Tuning.ClosedMinRebuildIntervalS:0.##} HeartbeatS={Tuning.HeartbeatS:0.##} " +
+                         $"ClosedHeartbeatS={Tuning.ClosedHeartbeatS:0.##} RebuildLinesPerWindow={Tuning.RebuildLinesPerWindow} " +
+                         $"RebuildLineWindowS={Tuning.RebuildLineWindowS:0.##} WarmupFrames={Tuning.WarmupFrames} " +
+                         $"MinHeightmapResolution={SkiRunDrawFeedbackSystem.Tuning.MinHeightmapResolution} " +
+                         $"DutyFactorOpen={SkiRunRatingRules.DutyFactorOpen:0.##} DutyFactorClosed={SkiRunRatingRules.DutyFactorClosed:0.##} " +
+                         $"ClosedMinGapS={SkiRunRatingRules.ClosedMinGapS:0.##} BackstopS={Tuning.BackstopS:0.##} " +
+                         $"ClosedBackstopS={Tuning.ClosedBackstopS:0.##} WarmupDeadlineS={SkiRunRatingRules.WarmupDeadlineS:0.##} " +
+                         $"TerrainEpochDelayFrames={Tuning.TerrainEpochDelayFrames} ShrinkCells={Tuning.ShrinkCells} " +
+                         $"RateLinesPerWindow={Tuning.RateLinesPerWindow} RateLineWindowS={Tuning.RateLineWindowS:0.##} " +
+                         $"SlowRecomputeWarnMs={SkiRunDrawFeedbackSystem.Tuning.SlowRecomputeWarnMs:0.##} DumpRowsMax={Tuning.DumpRowsMax}");
         }
 
         protected override void OnUpdate()
@@ -1080,30 +1052,30 @@ namespace SkiResortMod.Systems
         {
             rated = 0;
             ulong hash = 14695981039346656037UL;
-            hash = Mix(hash, (uint)signs);
+            hash = SkiRunRatingRules.Mix(hash, (uint)signs);
             for (int r = 0; r < rows.Count; r++)
             {
                 RunRow row = rows[r];
                 if (row.RateState == RateRated)
                     rated++;
-                hash = Mix(hash, (uint)row.Entity.Index);
-                hash = Mix(hash, (uint)row.Entity.Version);
-                hash = Mix(hash, (uint)row.Kind);
-                hash = Mix(hash, row.Bound ? 1u : 0u);
-                hash = Mix(hash, math.asuint(row.LengthM));
-                hash = Mix(hash, math.asuint(row.DropM));
-                hash = Mix(hash, math.asuint(row.AreaM2));
-                hash = Mix(hash, (uint)(row.Name == null ? 0 : row.Name.GetHashCode()));
-                hash = Mix(hash, (uint)row.Gate.Index);
-                hash = Mix(hash, (uint)row.Gate.Version);
-                hash = Mix(hash, (uint)row.Ordinal);
-                hash = Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
-                hash = Mix(hash, math.asuint(row.GradePct));
-                hash = Mix(hash, math.asuint(row.SteepestPct));
-                hash = Mix(hash, math.asuint(row.TopM));
-                hash = Mix(hash, math.asuint(row.BottomM));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Entity.Index);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Entity.Version);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Kind);
+                hash = SkiRunRatingRules.Mix(hash, row.Bound ? 1u : 0u);
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.LengthM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.DropM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.AreaM2));
+                hash = SkiRunRatingRules.Mix(hash, (uint)(row.Name == null ? 0 : row.Name.GetHashCode()));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Index);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Version);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Ordinal);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.GradePct));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.SteepestPct));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.TopM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.BottomM));
             }
-            return Mix(hash, (uint)rows.Count);
+            return SkiRunRatingRules.Mix(hash, (uint)rows.Count);
         }
 
         /// <summary>Live Welcome Signs: a chunk walk of every building, PrefabRef checked against the ownership system's sign set (the
@@ -1283,18 +1255,6 @@ namespace SkiResortMod.Systems
             public NodePoints(DynamicBuffer<Game.Areas.Node> nodes) { m_Nodes = nodes; }
             public float3 At(int k) => m_Nodes[k].m_Position;
         }
-
-
-        private static ulong Mix(ulong hash, uint value)
-        {
-            for (int b = 0; b < 4; b++)
-            {
-                hash ^= (value >> (8 * b)) & 0xFFu;
-                hash *= 1099511628211UL;
-            }
-            return hash;
-        }
-
 
         /// <summary>Copies the cached rating into a row when it belongs to the row's current outline (same x/z Key). Otherwise the row
         /// is pending and shows the node estimates. A rating from an older terrain epoch or older node heights (YKey) is still shown
@@ -1570,8 +1530,6 @@ namespace SkiResortMod.Systems
                         TrailEditRules.PinnedBand(EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Flags,
                             EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Rating, out SlopeBand pinned))
                         rating.Band = (sbyte)pinned;
-                    if (entry.Reason == ReasonWarmup)
-                        CountT251(row.Name, res);
                     rating.RatingGrade = res.RatingGrade;
                     rating.SteepestGrade = res.SteepestGrade;   // = RatingGrade in polyline mode (Classify)
                     rating.MeanGrade = res.MeanGrade;
@@ -1657,21 +1615,6 @@ namespace SkiResortMod.Systems
                 WarmupProgress(ms);
         }
 
-        /// <summary>Warm-up only: counts a run whose rated band differs from the band the 1.0.1 rule gave (SkiSlopeClassifier.LegacyBand101,
-        /// a lower bound) and keeps the first names with both bands. Allocates only for the first WarmupT251NamesMax changes.</summary>
-        private void CountT251(string name, SlopeResult res)
-        {
-            SlopeBand old = SkiSlopeClassifier.LegacyBand101(res);
-            if (old == res.Band)
-                return;
-            m_WarmupT251Changed++;
-            if (m_WarmupT251Changed > WarmupT251NamesMax)
-                return;
-            if (m_WarmupT251Names.Length > 0)
-                m_WarmupT251Names.Append(", ");
-            m_WarmupT251Names.Append('\'').Append(name).Append("' ").Append(BandNames[(int)old]).Append(" -> ").Append(BandNames[(int)res.Band]);
-        }
-
         private static string RateText(string name, Entity run, RunRating r, RateDetail detail, string reason)
         {
             string head = $"run '{name}' {run.Index}:{run.Version}: ";
@@ -1724,8 +1667,7 @@ namespace SkiResortMod.Systems
             float factor = m_WasDemanded ? SkiRunRatingRules.DutyFactorOpen : SkiRunRatingRules.DutyFactorClosed;
             Mod.Log.Info($"Catalog [rate-warmup] {m_WarmupQueued} run(s) in {m_Frame - m_WarmupStartFrame} frames, total " +
                          $"{m_WarmupTotalMs:F1} ms, max {m_WarmupMaxMs:F1} ms (background duty cycle ×{factor:0.##}; " +
-                         $"{RatedCount} of {m_Rows.Count} row(s) rated; T251: {m_WarmupT251Changed} run(s) rated a band easier than the 1.0.1 rule " +
-                         $"(lower bound{(m_WarmupT251Changed > 0 ? ": " + m_WarmupT251Names + (m_WarmupT251Changed > WarmupT251NamesMax ? ", ..." : "") : "")}))" +
+                         $"{RatedCount} of {m_Rows.Count} row(s) rated)" +
                          (m_WarmupDeadlineHit ? " — warm-up finished after the deadline" : " — rating service ready"));
         }
 

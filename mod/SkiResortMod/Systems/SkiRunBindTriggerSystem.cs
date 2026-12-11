@@ -1,7 +1,6 @@
 // Binds a ski run on the frame the player draws it. Also binds waiting runs (unbound runs and paid orphans) on the frame the player
 // places a Ski Area Welcome Sign, paused or not. The system has no binding logic of its own: on a qualifying frame it calls
-// SkiRunOwnershipSystem.SweepNow, the same idempotent sweep (SkiRunBindingRules table) the 64-sim-frame cadence runs. Setting off =
-// cadence-only behavior. Runs at ModificationEnd (Mod.cs registration), after every vanilla ModificationEnd system, so
+// SkiRunOwnershipSystem.SweepNow, the same idempotent sweep (SkiRunBindingRules table) the 64-sim-frame cadence runs. Runs at ModificationEnd (Mod.cs registration), after every vanilla ModificationEnd system, so
 // Geometry.m_CenterPosition (the sweep's tether test) is final. SkiRunBinding raises no tag, so vanilla sees nothing. SweepNow runs on
 // the main thread. There is no double charge: the system adds the binding right before the one Charge call. Both queries also match
 // vanilla entities, so the system filters results in managed code. It also names new signs "Ski area N" (queued here, written at
@@ -19,7 +18,6 @@ using Game.Prefabs;
 using Game.SceneFlow;
 using Game.Tools;
 using Game.UI;
-using SkiResortMod.Settings;
 using Unity.Collections;
 using Unity.Entities;
 
@@ -165,21 +163,10 @@ namespace SkiResortMod.Systems
             m_Armed = true;
             // Ownership's own ARMED line follows or precedes this one (OnGameLoadingComplete
             // order between systems is not ours to rely on). The system re-reads IsArmed every frame.
-            Mod.Log.Info("Ownership: bind-on-draw trigger ARMED — ModificationEnd every frame " +
-                         "(paused included); fires SweepNow on a Created run of ours (no Owner, " +
-                         "no SkiRunBinding) or a placed (Created) Ski Area Welcome Sign — a " +
-                         "RELOCATED sign is not a trigger (its runs stay bound; unbound runs it " +
-                         "brings into tether bind on the next unpaused 64-frame sweep); reasons " +
-                         $"'{ReasonRun}' / '{ReasonGate}' / '{ReasonBoth}'; gated per frame on the " +
-                         $"'{nameof(SkiResortSettings.EnableBindOnDraw)}' setting " +
-                         $"(now {(BindOnDrawEnabled() ? "on" : "off")}) and ownership armed; the " +
-                         "64-frame sweep stays the backstop; after a FAILED load pass one immediate " +
-                         $"'{ReasonLoadPassRetry}' sweep (migrate / re-link only, no charge) on the first " +
-                         "frame, whatever the setting. U2: a placed (Created) Welcome Sign with no custom name is " +
-                         $"named '{ResortDefaultEnglish}' (key {ResortDefaultKey}, active dictionary) with the smallest " +
-                         "N no live sign's name uses, whatever the bind setting — picked here, written through " +
-                         "NameSystem.SetCustomName by SkiSignNameSystem at UIUpdate (EndFrameBarrier is not allowed at " +
-                         $"ModificationEnd); not within AutoNameLoadGuardFrames={AutoNameLoadGuardFrames} update(s) of a load; " +
+            SkiLog.Armed("Ownership bind-on-draw", "Ownership: bind-on-draw trigger ARMED — SweepNow on a created run of ours or a placed " +
+                         $"Welcome Sign; reasons '{ReasonRun}' / '{ReasonGate}' / '{ReasonBoth}' / '{ReasonLoadPassRetry}'; " +
+                         "new signs named " +
+                         $"'{ResortDefaultEnglish}' N (key {ResortDefaultKey}), AutoNameLoadGuardFrames={AutoNameLoadGuardFrames} " +
                          $"AutoNameMaxN={AutoNameMaxN}");
         }
 
@@ -232,9 +219,6 @@ namespace SkiResortMod.Systems
                 // steps are in it), whether or not bind-on-draw is on.
                 if (!m_NewRuns.IsEmptyIgnoreFilter && m_Hub.TryGetDrawSeed(out int seedGunM, out int seedLightM))
                     SeedDrawnRuns(seedGunM, seedLightM);
-
-                if (!BindOnDrawEnabled())
-                    return;
 
                 // Cheapest first: IsEmptyIgnoreFilter syncs nothing. m_NewRuns is rarely non-empty: only new areas with neither Owner nor
                 // SkiRunBinding match, and building lots carry Owner. m_ChangedGates is non-empty on frames where any building is created, because
@@ -464,14 +448,6 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>Null-tolerant read: Mod.Settings is
-        /// assigned before registration, so null means "not loaded" → the default (on).</summary>
-        private static bool BindOnDrawEnabled()
-        {
-            var settings = Mod.Settings;
-            return settings == null || settings.EnableBindOnDraw;
-        }
-
         /// <summary>Managed PrefabRef scan of a small result. ToComponentDataArray&lt;PrefabRef&gt;
         /// completes PrefabRef's write dependency itself (Unity.Entities
         /// EntityQueryImpl.ToComponentDataArray → DependencyManager.CompleteWriteDependency(typeIndex)).
@@ -551,7 +527,7 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_ErrorLogged = false;
             if (m_Armed)
-                Mod.Log.Info("SignName: ARMED — writes the Welcome Sign auto-names queued by SkiRunBindTriggerSystem " +
+                SkiLog.Armed("SignName", "SignName: ARMED — writes the Welcome Sign auto-names queued by SkiRunBindTriggerSystem " +
                              "(ModificationEnd) through NameSystem.SetCustomName at UIUpdate, where EndFrameBarrier is allowed");
         }
 

@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
                 {
                     Entity e = Target(t.Length > 1 ? t[1] : "last");
                     m_Trails.RequestDelete(e, "dev");
-                    return "delete " + TrailSystem.Id(e) + " queued";
+                    return "delete " + SkiLog.Ent(e) + " queued";
                 }
                 case "undo":
                     m_Trails.RequestUndo("dev");
@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
                         return "name <target> <text>";
                     Entity e = Target(t[1]);
                     m_Trails.RequestRename(e, string.Join(" ", t, 2, t.Length - 2), "dev");
-                    return "rename " + TrailSystem.Id(e) + " queued";
+                    return "rename " + SkiLog.Ent(e) + " queued";
                 }
                 case "report":
                     return Report();
@@ -195,7 +195,7 @@ namespace SkiResortMod.Systems
                 return t[0] + " <target> ...";
             Entity e = Target(t[1]);
             if (!m_Trails.IsLiveTrail(e))
-                return TrailSystem.Id(e) + " is not a live trail";
+                return SkiLog.Ent(e) + " is not a live trail";
             TrailShape s = m_Trails.ShapeOf(e);
             switch (t[0])
             {
@@ -242,7 +242,7 @@ namespace SkiResortMod.Systems
                         return "join <a> <b>";
                     Entity b = Target(t[2]);
                     m_Trails.RequestJoin(e, b, "dev");
-                    return $"join {TrailSystem.Id(e)} + {TrailSystem.Id(b)} queued";
+                    return $"join {SkiLog.Ent(e)} + {SkiLog.Ent(b)} queued";
                 }
                 case "cut":
                     if (t.Length < 4)
@@ -295,17 +295,17 @@ namespace SkiResortMod.Systems
                 EntityManager.TryGetComponent(en.Entity, out SkiRunBinding b);
                 EntityManager.TryGetComponent(en.Entity, out SkiRunName n);
                 m_Names.TryGetCustomName(en.Entity, out string custom);
-                sb.Append($"\n  #{i} {TrailSystem.Id(en.Entity)} kind {en.Trail.m_Kind} flags 0x{en.Trail.m_Flags:X} step {en.Trail.m_StepCm} cm, " +
+                sb.Append($"\n  #{i} {SkiLog.Ent(en.Entity)} kind {en.Trail.m_Kind} flags 0x{en.Trail.m_Flags:X} step {en.Trail.m_StepCm} cm, " +
                           $"{en.Shape.Count} points, {p.LengthM:F0} m, {p.AreaM2:F0} m2, drop {p.DropM:F0} m, steepest {p.MaxGrade:P0} at " +
                           $"{p.SteepFromM:F0}-{p.SteepToM:F0} m = {p.Band}; paid {en.Trail.m_Paid} (fee now {TrailRules.Fee(en.Trail.m_Kind, en.Trail.m_Flags, p.AreaM2)}), " +
                           $"rating {en.Trail.m_Rating}{((en.Trail.m_Flags & TrailRules.FlagBandPinned) != 0 ? " (pinned)" : "")}, " +
-                          $"bind gate {TrailSystem.Id(b.m_Gate)} flags 0x{b.m_Flags:X2} paidAmount {b.m_PaidAmount}; name {n.m_Index}/{n.m_Form}" +
+                          $"bind gate {SkiLog.Ent(b.m_Gate)} flags 0x{b.m_Flags:X2} paidAmount {b.m_PaidAmount}; name {n.m_Index}/{n.m_Form}" +
                           (custom != null ? $" \"{custom}\"" : "") + $"; day {en.Trail.m_Created}");
             }
             long money = m_City.City != Entity.Null && EntityManager.TryGetComponent(m_City.City, out PlayerMoney pm) ? pm.money : -1;
             return $"{trails.Count} trail(s), paid total {paid}, city money {money}, undo stack {m_Trails.UndoCount}, this load created " +
                    $"{m_Trails.Created} / deleted {m_Trails.DeletedCount} / undone {m_Trails.Undone}, version {m_Trails.Version}, junctions {m_Trails.Junctions().Count}, last " +
-                   $"{TrailSystem.Id(m_Trails.LastCreated)}; tool {(m_Tool.Active ? "open" : "closed")}, strokes {m_Tool.Strokes}" + sb;
+                   $"{SkiLog.Ent(m_Trails.LastCreated)}; tool {(m_Tool.Active ? "open" : "closed")}, strokes {m_Tool.Strokes}" + sb;
         }
 
         private string ToolCmd(string[] t)
@@ -326,7 +326,7 @@ namespace SkiResortMod.Systems
                 default:
                     TrailStrokeToolSystem.Live live = m_Tool.Current;
                     return $"active {m_Tool.Active}, drawing {m_Tool.Drawing}, width {m_Tool.WidthM:F1} m, kind {m_Tool.Kind} flags 0x{m_Tool.Flags:X}, " +
-                           $"strokes {m_Tool.Strokes}, hover {TrailSystem.Id(m_Tool.Hover)}" +
+                           $"strokes {m_Tool.Strokes}, hover {SkiLog.Ent(m_Tool.Hover)}" +
                            (live != null ? $", live {live.Profile.LengthM:F0} m fee {live.Fee} skiers {live.SkiersPerDay} snow {live.NaturalShare:P0}/{live.GunsShare:P0}" : "");
             }
         }
@@ -356,7 +356,7 @@ namespace SkiResortMod.Systems
         {
             TrailSnowModel m = snow.ModelOf(e);
             if (m == null)
-                return TrailSystem.Id(e) + ": no model (not a live trail, or a bowl)";
+                return SkiLog.Ent(e) + ": no model (not a live trail, or a bowl)";
             float made = 0f, nat = 0f, minD = float.MaxValue;
             int making = 0, icy = 0, bare = 0;
             for (int i = 0; i < m.Count; i++)
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
             return string.Format(CultureInfo.InvariantCulture,
                 "{0}: {1} seg, {2:F0} m, state {3}, share {4:P0}, worst band {5:P0}{6}, mean made {7:F2} m, natural {8:F2} m, min depth {9:F2} m, " +
                 "gun {10}, making {11}, icy {12}, bare {13}, {14}",
-                TrailSystem.Id(e), m.Count, m.LengthM, m.State, m.Share, m.WorstBand, m.WorstIsBottom ? " (bottom)" : "", made / m.Count, nat / m.Count,
+                SkiLog.Ent(e), m.Count, m.LengthM, m.State, m.Share, m.WorstBand, m.WorstIsBottom ? " (bottom)" : "", made / m.Count, nat / m.Count,
                 minD, m.TrailGun, making, icy, bare, bill);
         }
 

@@ -597,7 +597,8 @@ namespace SkiResortMod.Systems
         private float m_LastInputMove = float.NegativeInfinity, m_PendingSince = float.NegativeInfinity;
         private ulong m_HashResorts, m_HashResortLive, m_HashRuns, m_HashRunLive, m_HashLifts, m_HashProblems;
         // The rebuild log (LogRebuild). Change lines through m_ChangeLog. The rest counted into one quiet summary per QuietSummaryS.
-        private readonly LogWindow m_ChangeLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_ChangeLog = new FoldedLog("Stats [rebuild] ", "count or problem change(s)", Tuning.LogWindowS,
+            w => $"{w.Range(0, "F2")} ms");
         private ulong m_LoggedKey;
         private bool m_KeyLogged;
         private int m_QuietRebuilds;
@@ -775,8 +776,8 @@ namespace SkiResortMod.Systems
                 float now = UnityEngine.Time.realtimeSinceStartup;
                 if (!Mod.Disposed)
                     FlushRebuildLog(now);
-                else if (m_ChangeLog.Count > 0)
-                    WriteChangeSummary(now);
+                else
+                    m_ChangeLog.Flush();
             }
             catch (Exception)
             {
@@ -871,35 +872,13 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             int providers = m_ProviderQuery.CalculateEntityCount();
-            Mod.Log.Info("Stats [arm] — the Ski Resort hub's rows (contract 6; econ-round spec ch5, ski-days spec ch4, code-round-2 " +
-                         "§6.4: lift rows typed — capacity riding × the type's seats × speed × 3600 / loop for a Loop type; ride " +
-                         "time half the loop at the type's speed; code-round-3 §6.2: a Shuttle row (tram) reads TramShuttleSystem " +
-                         "— capacity cabins on the path × seats × 3600 / (2 × (trip + dwell)), ride time the dock-to-dock trip " +
-                         "(dwell " + (HubRules.ShuttleRideIncludesDwell ? "included" : "excluded") + "), chairs = the cabins its " +
-                         "base hosts, state 0 with a path and a cabin on it, else 1; tram mover: " +
-                         (m_Tram != null ? "registered" : "NOT registered (Shuttle rows: state 1, capacity and ride −1, chairs 0)") +
-                         "; problems 23 mixed lift types, 24 summit " +
-                         "lodges not lift-served, 25 school without a counted green run; LodgeNoRoad counts lodges with no road and " +
-                         "no cat track chain whose row needs one; IfLodgesOn = the ladder with every lodge on; lodge spend in the net): ski areas = live Welcome " +
-                         "Signs in (Index, Version) order + a Not linked row; runs by their bound sign (catalog Gate), lodges " +
-                         "by their published link (else free-standing → Not linked), lifts and stations by the " +
-                         $"nearest live sign within TetherMeters={SkiRunOwnershipSystem.TetherMeters:F0} m of the base station " +
-                         "(else top station, else the line's first node); score, run parts, lift parts and efficiency factors " +
-                         "read from SkiResortAttractivenessSystem's last recompute (never recomputed here); per-run snow from " +
-                         "SkiSnowInjectionSystem.GetRunSnow; guests and tickets from SkiGuestCounterSystem's ledger; lift " +
-                         "charges from SkiLiftChargeSystem; buildings and wages = CityServiceBudgetSystem's formula at the " +
-                         "current service budget × daysPerYear / 12; served lift and runs served from LiftServedRule.Assign " +
-                         "over every run; share = S_res / S_all over every AttractivenessProvider; rebuilds only while the hub " +
-                         "observes a panel binding (or on a request: dev tab, DUMP, a hub rename) — at once when the panel " +
-                         "opens, on a catalog / lift census / chair loop / attractiveness / snow texel / snow state / guests / " +
-                         $"lift charge change at most every MinRebuildIntervalS={Tuning.MinRebuildIntervalS} s (after QuietS=" +
-                         $"{Tuning.QuietS} s without a catalog / census move, at most MaxDeferS={Tuning.MaxDeferS} s late), and every " +
-                         $"HeartbeatS={Tuning.HeartbeatS} s wall clock; LogWindowS={Tuning.LogWindowS}; " +
-                         $"StubTipLocalZ={StationAlign.StubTipLocalZ} (fixed-grip; per station row since Catalog Phase B); daysPerYear {m_TimeSystem.daysPerYear} (TimeSettingsData, " +
-                         "copied by TimeSystem's first sim update — 1 before it; a later line reports the value once it is > " +
-                         $"1); {providers} attractiveness provider(s) at load; contract 3: resorts/resortLive and runs/runLive " +
-                         "split, problems built in C#; ski days from SkiDaySystem " + (m_SkiDays != null ? "(present)" : "(absent)") +
-                         "; a lift that does not carry (unpowered) shows capacity – (Phase D)");
+            SkiLog.Armed("Stats [arm]", "Stats [arm] — the hub's rows: tram mover " + (m_Tram != null ? "registered" : "NOT registered (Shuttle rows: state 1, capacity and ride −1, chairs 0)") +
+                         ", Shuttle ride " + (HubRules.ShuttleRideIncludesDwell ? "includes" : "excludes") + " dwell; ski days " +
+                         (m_SkiDays != null ? "present" : "absent") + $"; TetherMeters={SkiRunOwnershipSystem.TetherMeters:F0} " +
+                         $"MinRebuildIntervalS={Tuning.MinRebuildIntervalS} QuietS={Tuning.QuietS} MaxDeferS={Tuning.MaxDeferS} " +
+                         $"HeartbeatS={Tuning.HeartbeatS} LogWindowS={Tuning.LogWindowS} (one folded line per window) QuietSummaryS={Tuning.QuietSummaryS} StubTipLocalZ={StationAlign.StubTipLocalZ}; " +
+                         $"daysPerYear {m_TimeSystem.daysPerYear} (1 until TimeSystem's first sim update; a later line reports it); {providers} " +
+                         "attractiveness provider(s) at load; rebuilds only while a panel binding is observed");
         }
 
         protected override void OnUpdate()
@@ -1181,15 +1160,7 @@ namespace SkiResortMod.Systems
                 m_KeyLogged = true;
                 m_LoggedKey = key;
                 string body = RebuildBody(why, ms, ready);
-                switch (m_ChangeLog.Offer(now, force, body, ms))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info("Stats [rebuild] " + body);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WriteChangeSummary(now);
-                        break;
-                }
+                m_ChangeLog.Offer(body, force, ms);
             }
             else
             {
@@ -1213,8 +1184,7 @@ namespace SkiResortMod.Systems
                 if (liftsMoved) m_QuietMoved[4]++;
                 if (problemsMoved) m_QuietMoved[5]++;
             }
-            if (m_ChangeLog.TrailingDue(now))
-                WriteChangeSummary(now);
+            m_ChangeLog.Tick();
             if (m_QuietRebuilds > 0 && !(now - m_QuietStart < Tuning.QuietSummaryS))
                 WriteQuietSummary(now);
         }
@@ -1239,7 +1209,7 @@ namespace SkiResortMod.Systems
                 band++;
                 if (!anyArea || p.Sign != area)
                 {
-                    codes.Append(anyArea ? "; " : "").Append(p.Sign == Entity.Null ? "not linked" : "area " + Ent(p.Sign)).Append(": ");
+                    codes.Append(anyArea ? "; " : "").Append(p.Sign == Entity.Null ? "not linked" : "area " + SkiLog.Ent(p.Sign)).Append(": ");
                     area = p.Sign;
                     anyArea = true;
                 }
@@ -1290,14 +1260,6 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        private void WriteChangeSummary(float now)
-        {
-            LogWindow w = m_ChangeLog;
-            Mod.Log.Info($"Stats [rebuild] {w.Count} more count or problem change(s) in {w.SpanS(now):F0} s, folded (one line per " +
-                         $"LogWindowS={Tuning.LogWindowS:0} s; {w.Range(0, "F2")} ms) — last: {w.LastText}");
-            w.Wrote(now);
-        }
-
         /// <summary>One line for the rebuilds that changed no count and no band problem since the last summary.</summary>
         private void WriteQuietSummary(float now)
         {
@@ -1325,8 +1287,7 @@ namespace SkiResortMod.Systems
             if (!any)
                 sb.Append(" none");
             sb.Append("; ").Append((m_QuietSumMs / m_QuietRebuilds).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms mean, ")
-              .Append(m_QuietMaxMs.ToString("F2", CultureInfo.InvariantCulture)).Append(" ms max (one summary per QuietSummaryS=")
-              .Append(Tuning.QuietSummaryS.ToString("F0", CultureInfo.InvariantCulture)).Append(" s; problems = factor rows or numbers)");
+              .Append(m_QuietMaxMs.ToString("F2", CultureInfo.InvariantCulture)).Append(" ms max");
             Mod.Log.Info(sb.ToString());
             m_QuietRebuilds = 0;
         }
@@ -1334,13 +1295,13 @@ namespace SkiResortMod.Systems
         /// <summary>Writes what the rebuild log holds: the hub closed, a load, quit.</summary>
         private void FlushRebuildLog(float now)
         {
-            if (m_ChangeLog.Count > 0)
-                WriteChangeSummary(now);
+            m_ChangeLog.Flush();
             if (m_QuietRebuilds > 0)
                 WriteQuietSummary(now);
         }
 
-        /// <summary>The `Stats [cost]` line after the 32nd rebuild of a load and one WARN per load above SlowRebuildWarnMs. Field
+        /// <summary>The `Stats [cost]` lines (Measurement diagnostics only) after the 32nd rebuild of a load and at the first rebuild
+        /// with an area, and one WARN per load above SlowRebuildWarnMs (always). Field
         /// arithmetic per rebuild. Only rebuilds with at least one area, run or lift row count, so the line does not measure an empty
         /// city. The WARN likewise only for a rebuild with at least one area.</summary>
         private void LogCost(string why, float ms, int resorts)
@@ -1357,18 +1318,20 @@ namespace SkiResortMod.Systems
                 {
                     m_CostLogged = true;
                     double n = m_CostRebuilds;
-                    Mod.Log.Info($"Stats [cost] first {m_CostRebuilds} rebuilds with an area, run or lift this load: mean {m_CostSumMs / n:F2} ms, max " +
-                                 $"{m_CostMaxMs:F2} ms (serve lifts + assign mean {m_ServeSumMs / n:F3} ms, problems mean " +
-                                 $"{m_ProblemsSumMs / n:F3} ms; run-link graph built {m_RunLinks.Rebuilds}x, kept {m_RunLinks.Reuses}x); " +
-                                 $"last: {resorts} area(s), {m_Runs.Count} run(s), " +
-                                 $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
+                    if (SkiResortSettings.DiagnosticsOn)
+                        Mod.Log.Info($"Stats [cost] first {m_CostRebuilds} rebuilds with an area, run or lift this load: mean {m_CostSumMs / n:F2} ms, max " +
+                                     $"{m_CostMaxMs:F2} ms (serve lifts + assign mean {m_ServeSumMs / n:F3} ms, problems mean " +
+                                     $"{m_ProblemsSumMs / n:F3} ms; run-link graph built {m_RunLinks.Rebuilds}x, kept {m_RunLinks.Reuses}x); " +
+                                     $"last: {resorts} area(s), {m_Runs.Count} run(s), " +
+                                     $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
                 }
             }
             if (!m_FirstCostLogged && resorts > 0)
             {
                 // T349: the first rebuild with an area of each load, by section (TEST-SLOT-2-REPORT FAIL 2: 44.85 ms first load, 8.84 ms next)
                 m_FirstCostLogged = true;
-                Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}");
+                if (SkiResortSettings.DiagnosticsOn)
+                    Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}");
             }
             if (ms > Tuning.SlowRebuildWarnMs && !m_SlowLogged && resorts > 0)
             {
@@ -3928,11 +3891,6 @@ namespace SkiResortMod.Systems
             return v > int.MaxValue ? int.MaxValue : v < int.MinValue ? int.MinValue : (int)v;
         }
 
-        private static string Ent(Entity e)
-        {
-            return e == Entity.Null ? "null" : e.Index + ":" + e.Version;
-        }
-
         private static string F(float v, string format)
         {
             return v.ToString(format, CultureInfo.InvariantCulture);
@@ -3967,7 +3925,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < m_Lifts.Count; i++)
                 {
                     LiftStats l = m_Lifts[i];
-                    sb.Append("    lift '").Append(l.Name).Append("' ").Append(Ent(l.Entity))
+                    sb.Append("    lift '").Append(l.Name).Append("' ").Append(SkiLog.Ent(l.Entity))
                       .Append(" [").Append(string.IsNullOrEmpty(l.Type) ? "untyped" : l.Type).Append(", ").Append(l.Seats)
                       .Append(" seats, ").Append(F(l.SpeedMps, "0.#")).Append(" m/s").Append(l.Mixed ? ", MIXES lift types" : "");
                     // A Shuttle row names the mover's view of it (DUMP time only). l.Entity is the census row id = the base station when the row has
@@ -3990,7 +3948,7 @@ namespace SkiResortMod.Systems
                       .Append(" (capacity ").Append(l.CapacityPerHour >= 0f ? F(l.CapacityPerHour, "F0") + "/h" : "–").Append(')')
                       .Append(", ride ").Append(F(l.RideTimeS, "F0")).Append(" s, runs in reach ").Append(l.RunsServed)
                       .Append(", cost ").Append(l.CostMonth).Append("/month").Append(l.BilledReduced ? " (at 25 %)" : "")
-                      .Append(", sign ").Append(Ent(l.Sign)).Append('\n');
+                      .Append(", sign ").Append(SkiLog.Ent(l.Sign)).Append('\n');
                 }
             }
             catch (Exception e)
@@ -4038,7 +3996,7 @@ namespace SkiResortMod.Systems
                 if (lift.Sign == r.Sign && (lift.State == 0 || lift.State == 1))
                     completeLifts++;
             }
-            sb.Append("    resort ").Append(i + 1).Append(" '").Append(r.Name).Append("' ").Append(notLinked ? "(not linked)" : Ent(r.Sign))
+            sb.Append("    resort ").Append(i + 1).Append(" '").Append(r.Name).Append("' ").Append(notLinked ? "(not linked)" : SkiLog.Ent(r.Sign))
               .Append(": runs ").Append(r.Runs).Append(" (rated ").Append(r.Rated).Append(": ")
               .Append(r.Flat).Append('/').Append(r.Green).Append('/').Append(r.Blue).Append('/').Append(r.Black).Append('/').Append(r.DoubleBlack)
               .Append(", unrateable ").Append(unrateable).Append(", being rated ").Append(Math.Max(0, r.Runs - r.Rated - unrateable))
@@ -4170,7 +4128,7 @@ namespace SkiResortMod.Systems
         /// Log only.</summary>
         private void AppendSignDetail(StringBuilder sb, Entity sign)
         {
-            sb.Append("      sign ").Append(Ent(sign)).Append(": own provider ");
+            sb.Append("      sign ").Append(SkiLog.Ent(sign)).Append(": own provider ");
             bool exists = EntityManager.Exists(sign);
             if (exists && EntityManager.TryGetComponent(sign, out AttractivenessProvider provider))
                 sb.Append(provider.m_Attractiveness).Append(" now");
@@ -4182,7 +4140,7 @@ namespace SkiResortMod.Systems
             if (road == Entity.Null)
                 sb.Append("none");
             else
-                sb.Append(Ent(road)).Append(" '").Append(PrefabNameOf(road)).Append('\'');
+                sb.Append(SkiLog.Ent(road)).Append(" '").Append(PrefabNameOf(road)).Append('\'');
             if (!exists || !EntityManager.HasBuffer<Efficiency>(sign))
             {
                 sb.Append(", efficiency n/a (no Efficiency buffer)\n");
@@ -4231,7 +4189,7 @@ namespace SkiResortMod.Systems
         /// line settles which names the game raises on our sign.</summary>
         private void AppendSignNotifications(StringBuilder sb, Entity sign)
         {
-            sb.Append("      sign ").Append(Ent(sign)).Append(" notifications: ");
+            sb.Append("      sign ").Append(SkiLog.Ent(sign)).Append(" notifications: ");
             if (!EntityManager.Exists(sign))
             {
                 sb.Append("none (sign gone)\n");
@@ -4269,7 +4227,7 @@ namespace SkiResortMod.Systems
                 if (!string.IsNullOrEmpty(p.Name))
                     Key(sb, ref first, "lift='" + p.Name + "'");
                 if (p.Code == (int)HubProblemCode.LodgeNoRoad)
-                    Key(sb, ref first, "lodge=" + Ent(p.Subject)); // the row's subject
+                    Key(sb, ref first, "lodge=" + SkiLog.Ent(p.Subject)); // the row's subject
                 if (p.Count != -1)
                     Key(sb, ref first, "count=" + p.Count.ToString(CultureInfo.InvariantCulture));
                 if (p.Pct != -1)

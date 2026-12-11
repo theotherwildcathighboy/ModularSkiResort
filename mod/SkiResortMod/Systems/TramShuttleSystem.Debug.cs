@@ -45,8 +45,8 @@ namespace SkiResortMod.Systems
                 m_Runs.Count == 0 ? "-" : Inv($"{m_Runs[0].TripS:F1} / {m_Runs[0].CycleS:F1} / {m_Runs[0].Power}")));
             foldout.children.Add(TramVal("First shuttle: cabins (A / B) / rule", () =>
                 m_Runs.Count == 0 ? "-"
-                    : $"{(m_Runs[0].Cabin[0] == Unity.Entities.Entity.Null ? "none" : Ent(m_Runs[0].Cabin[0]))} / " +
-                      $"{(m_Runs[0].Cabin[1] == Unity.Entities.Entity.Null ? "none" : Ent(m_Runs[0].Cabin[1]))} / {m_Runs[0].AssignRule}"));
+                    : $"{(m_Runs[0].Cabin[0] == Unity.Entities.Entity.Null ? "none" : SkiLog.Ent(m_Runs[0].Cabin[0]))} / " +
+                      $"{(m_Runs[0].Cabin[1] == Unity.Entities.Entity.Null ? "none" : SkiLog.Ent(m_Runs[0].Cabin[1]))} / {m_Runs[0].AssignRule}"));
             foldout.children.Add(TramVal("Rebuilds / last reason / frame", () =>
                 $"{m_DiagRebuilds} / {m_DiagLastRebuildWhy} / {(m_DiagLastRebuildFrame < 0 ? "-" : m_DiagLastRebuildFrame.ToString())}"));
             foldout.children.Add(TramVal("Probe hits last / total; power reads; paused skips", () =>

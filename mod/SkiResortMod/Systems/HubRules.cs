@@ -299,9 +299,6 @@ namespace SkiResortMod.Systems
             { HubProblemCode.LiftUnfinished, HubProblemCode.LiftNoPower, HubProblemCode.LiftSectionMissing };
 
         public static bool IsFolded(HubProblemCode code) => System.Array.IndexOf(FoldedCodes, code) >= 0;
-        // An alias of the documented hand copy in SkiCatalog.FixedGrip.LinePerKm (60 per 8 m piece × 125 pieces per km, ground
-        // level) (CG-1).
-        public const int LiftLinePerKm = SkiCatalog.FixedGrip.LinePerKm;
         public const int TicksPerDay = 262144;          // TimeSystem.kTicksPerDay (TimeSystem.cs:18)
         public const float FollowMinIntervalS = 2f;  // at most one follow per 2 s of real time
         public const float FollowQuietAfterUserS = 2f;  // no follow within 2 s of the player's own switch

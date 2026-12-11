@@ -32,6 +32,5 @@ For the "[cost] chair mover" line: p50 / p95 / max of a sample (nearest-rank, on
 
 ## 4. Lane scope
 The cable lanes of the lifts hang off the lift-line edges and their end nodes (SubLane buffers). The owners to visit are the census's line
-edges plus each edge's two nodes, each once (`OwnersOf`). The load-time watchdog compares the full city-wide scan with the scoped harvest
-(`CompareHarvests`). If the scan kept a lane and the scoped harvest missed it, that is a WARN. The watchdog then switches that system
-back to the full scan for the rest of the load.
+edges plus each edge's two nodes, each once (`OwnersOf`). `CompareHarvests` lists the lanes one harvest kept and the other did not
+(LiftBatch compares the scoped harvest with the full scan on a model). The full city-wide scan is the fallback while the census is not built.

@@ -8,7 +8,7 @@
 // PC-1 the lean rule: LiftAlignMath.LeanDeg = clamp(|pitch| - LeanFreeDeg, 0, max lean) (HeadFirst, DQ / GD 20 / 20, FG 12 / 25 since
 //      600 a call d, tram 30 / 25). Also: the leaned anchor (foot pivot, downhill). LeanRotation leans the top downhill. MastPitch
 //      reads the signed lean back.
-// PC-2 head relative to the mast: up to the hard cap, |pitch| - lean stays within MaxRelMeanDeg (DQ / GD head 20, FG trains 13, tram
+// PC-2 head relative to the mast: up to the hard cap, |pitch| - lean stays within max(free, cap - max lean) (DQ / GD head 20, FG trains 13, tram
 //      30). The headed clamp is HeadRelMax (20) on mast-relative pitches. 594's DQ 42 / GD 50.2 are gone.
 // PC-3 the cap repair: every crest-end FG line over the cap as placed without it is under it with the cap, with no added tower. The
 //      repair is a shift, a member or, since 600 c, a longer span. The station-exit pair that the pitch took before passes the carrier
@@ -320,7 +320,7 @@ namespace LiftBatch
             quaternion r = LiftAlignMath.LeanRotation(yaw, 30f, 10f);
             float3 top = math.mul(math.inverse(yaw), math.mul(r, new float3(0f, 1f, 0f)));
             Check(top.z < -0.17f && top.z > -0.18f && math.abs(top.x) < 1e-5f, W, "top of a +z-rising lean at " + top);
-            Check(math.abs(math.degrees(LiftAlignMath.MastPitch(r)) - 10f) < 1e-3f && math.abs(LiftAlignMath.SignedLean(30f, 10f) - a) < 1e-6f, W,
+            Check(math.abs(math.degrees(LiftAlignMath.MastPitch(r)) - 10f) < 1e-3f, W,
                   "mast pitch " + F(math.degrees(LiftAlignMath.MastPitch(r)), "F3"));
             Check(math.abs(math.degrees(LiftAlignMath.MastPitch(LiftAlignMath.LeanRotation(yaw, -30f, 10f))) + 10f) < 1e-3f &&
                   math.abs(LiftAlignMath.MastPitch(yaw)) < 1e-6f, W, "mast pitch sign / plumb");
@@ -346,7 +346,7 @@ namespace LiftBatch
                     float mast = LiftAlignMath.MastPitch(LiftAlignMath.LeanRotation(quaternion.identity, p, lean));
                     worst = math.max(worst, math.degrees(p * d - mast));
                 }
-                float bound = LiftAlignMath.MaxRelMeanDeg(id);
+                float bound = math.max(LiftAlignMath.LeanFreeDeg(id), LiftAlignMath.PitchCapDeg(id) - LiftAlignMath.MaxLeanDegOf(id));
                 Check(worst <= bound + 1e-3f && bound == (id == "fixedGrip" ? 13f : id == "tram" ? 30f : 20f), W + " " + id,
                       "relative pitch " + F(worst, "F2") + " up to the cap " + F(cap, "F0") + " (bound " + F(bound) + ")");
                 s_Report.Add("PC-2 " + id + ": up to the cap " + F(cap, "F0") + " deg the rope's mean pitch relative to the mast stays within " +
@@ -880,7 +880,7 @@ namespace LiftBatch
         }
 
         /// <summary>TrainPitchSystem's pose of plan tower <paramref name="i"/> (LiftAlignMath.PoseTrain). The tower's +z runs along the line
-        /// toward B. The front half is on the leaving rope, and the back half is on the arriving one. The mast is at SignedLean. DQ / GD are
+        /// toward B. The front half is on the leaving rope, and the back half is on the arriving one. The mast is at the signed lean. DQ / GD are
         /// headed (letter T). The limits are as the game reads them. <paramref name="worldPosed"/> = the steeper posed half's world pitch,
         /// degrees.</summary>
         private static void Pose(LiftTowerPlan p, int i, string typeId, out float worldPosed, out bool worldClamped, bool clamp = true)
@@ -888,7 +888,7 @@ namespace LiftBatch
             LiftPlanNode a = p.Nodes[i - 1], t = p.Nodes[i], b = p.Nodes[i + 1];
             LiftAlignMath.RopeAngles(new float3(0f, a.RopeM, a.AlongM), new float3(0f, t.RopeM, t.AlongM), new float3(0f, b.RopeM, b.AlongM),
                 p.Constants.SagRatio, out float inA, out float outA);
-            float mast = LiftAlignMath.SignedLean(t.PitchDeg, t.LeanDeg);
+            float mast = math.radians(t.LeanDeg) * math.sign(t.PitchDeg);
             LiftAlignMath.TrainLimits(SkiCatalog.LiftById(typeId).Envelope.SlopeMax, false, out float maxPitch, out float maxHalfBreak);
             float worldMax = clamp ? math.radians(LiftAlignMath.WorldHalfMaxDeg(typeId, LiftTowerPlanConstants.WorldHalfKind(t.Head))) : float.PositiveInfinity;
             LiftAlignMath.PoseTrain(outA - mast, 1, inA - mast, 1, mast, typeId != "fixedGrip", LiftAlignMath.HeadRelMax, maxPitch, maxHalfBreak,

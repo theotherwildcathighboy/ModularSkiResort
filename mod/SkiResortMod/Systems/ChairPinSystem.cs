@@ -200,7 +200,6 @@ namespace SkiResortMod.Systems
         private int m_DiagPausedSkips;             // mover passes skipped (phase unchanged)
         private int m_DiagRebuilds;                // loop-cache rebuilds this load
         private long m_DiagLastRebuildFrame = -1;
-        private int m_DiagLaneTotal;               // m_LaneQuery entity count at the last rebuild
         private int m_DiagLanesMatched;            // lanes owned by the chairlift net, HV
         private int m_DiagStations;                // station buildings found
         private int m_DiagChairsMatched;           // chair-prefab entities found by the rebuild
@@ -274,7 +273,9 @@ namespace SkiResortMod.Systems
         // stood, false = the entity-index grid.
         private readonly Dictionary<(Entity, Entity), bool> m_RebuildUncarried = new Dictionary<(Entity, Entity), bool>();
         private readonly HashSet<(Entity, Entity)> m_HoldFailOpenLogged = new HashSet<(Entity, Entity)>();   // per load
-        private readonly LogWindow m_HoldLog = new LogWindow(10f);   // the [state] lines (slot 0 to held, 1 to running)
+        // the [state] lines (slot 0 to held, 1 to running, 2 re-frozen)
+        private readonly FoldedLog m_HoldLog = new FoldedLog("ChairPinSystem [state] ", "change(s)", 10f,
+            w => HoldInv($"{w.Sum(0):F0} to held, {w.Sum(1):F0} to running") + (w.Sum(2) > 0.0 ? HoldInv($", {w.Sum(2):F0} re-frozen") : string.Empty));
         private LiftCensusSystem m_HoldCensus;                       // resolved lazily (GetExistingSystemManaged, never created)
         private int m_HoldRowsRevision = int.MinValue;
         private uint m_HoldPollFrame = uint.MaxValue;
@@ -392,7 +393,7 @@ namespace SkiResortMod.Systems
             // its clock to the serialized SimulationSystem.frameIndex). The loops of the previous session carry that session's chair
             // entities and offsets. Clear them so no reader sees them between this load and the first rebuild. LoopGeneration moves so that
             // generation-keyed readers (hub stats) drop what they derived from them. The HV-lane prefab cache is hygiene.
-            MoverReset();      // the last job completed, flat arrays dirty, cost window and harvest watchdog re-armed
+            MoverReset();      // the last job completed, flat arrays dirty, cost window and lane-harvest diagnostics reset
             m_LoopCache.Clear();
             LoopGeneration++;
             m_LoopFingerprint = 0;
@@ -429,7 +430,7 @@ namespace SkiResortMod.Systems
             m_DiagPausedSkips = 0;
             m_DiagRebuilds = 0;
             m_DiagLastRebuildFrame = -1;
-            m_DiagLaneTotal = m_DiagLanesMatched = m_DiagStations = m_DiagChairsMatched = m_DiagEnrolled = 0;
+            m_DiagLanesMatched = m_DiagStations = m_DiagChairsMatched = m_DiagEnrolled = 0;
 
             // the immediate-rebuild latch and its counters are per load.
             m_ImmediateRebuild = false;
@@ -470,8 +471,7 @@ namespace SkiResortMod.Systems
             MoverCompleteJob();   // never leave the mover job running into a load (it never throws)
             try
             {
-                if (m_HoldLog.Count > 0)
-                    WriteHoldSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_HoldLog.Flush();
             }
             catch (Exception e)
             {
@@ -494,8 +494,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_HoldLog.Count > 0)
-                    WriteHoldSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_HoldLog.Flush();
             }
             catch (Exception)
             {
@@ -517,12 +516,7 @@ namespace SkiResortMod.Systems
 
                 // The end of a "[state]" burst is written at most 10 s after the last line, whatever path this update takes (the census's
                 // precedent). Per frame: one int compare while nothing is folded.
-                if (m_HoldLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_HoldLog.TrailingDue(now))
-                        WriteHoldSummary(now);
-                }
+                m_HoldLog.Tick();
 
                 // The catalog's views, validated by the first catalog call of the frame. Before the first game / editor load both are empty: the
                 // startup main menu exits here.
@@ -1210,8 +1204,7 @@ namespace SkiResortMod.Systems
             //    catalog's lift-line set is an explicit whitelist, fetched once before the chunk loop. The line -> type view makes a lane
             //    count when its owner's line type moves as a Loop (Shuttle lines, the tram, are not harvested). The lanes come from the
             //    census's line edges and their end nodes (HarvestCableLanes, ChairPinSystem.Harvest.cs), not from every utility lane of the
-            //    city. The city-wide scan stays as the once-per-load watchdog and as the fallback while the census is not armed (the
-            //    Editor).
+            //    city. The city-wide scan stays as the fallback while the census is not armed (the Editor).
             List<LiftLoopCache.CableLane> lanes = HarvestCableLanes();
             m_LastBuildHadLanes = lanes.Count > 0;
 
@@ -1273,7 +1266,6 @@ namespace SkiResortMod.Systems
             m_DiagLastRebuildFrame = m_RenderingSystem.frameIndex;
             m_DiagStations = stations.Count;
             m_DiagLanesMatched = lanes.Count;
-            // m_DiagLaneTotal: set by HarvestCableLanes (the city-wide count when the full scan ran).
 
             // 3. Roster: every live chair joins its loop (by owner edge) or is static-pinned instead. Riding chairs are enrolled once
             //    with vanilla InterpolatedTransform (+ one Updated so batches/culling re-evaluate).
@@ -1952,7 +1944,7 @@ namespace SkiResortMod.Systems
             if (ready && !m_HoldArmLogged)
             {
                 m_HoldArmLogged = true;
-                Mod.Log.Info($"{nameof(ChairPinSystem)} [hold] power gate armed: a complete lift without power stops its chairs " +
+                SkiLog.Armed("ChairPinSystem [hold]", $"{nameof(ChairPinSystem)} [hold] power gate armed: a complete lift without power stops its chairs " +
                              $"where they stand and resumes from there (poll every {HoldPollFrames} frames and at each rebuild; " +
                              $"LiftServedRule.Carries; PowerGatesService={(LiftServedRule.PowerGatesService ? "true" : "false")}; " +
                              "closed: its ski area has no open run, held one game hour — T13)");
@@ -2119,7 +2111,7 @@ namespace SkiResortMod.Systems
                 for (int d = 0; d < m_HoldDropScratch.Count; d++)
                 {
                     if (m_Holds.TryGetValue(m_HoldDropScratch[d], out LoopHold gone) && gone.Held)
-                        m_HoldLastChange = HoldInv($"base {EntInv(gone.Base)} → top {EntInv(gone.Top)}: Held → dropped (no loop) at clock {timeS:F1} s");
+                        m_HoldLastChange = HoldInv($"base {SkiLog.Ent(gone.Base)} → top {SkiLog.Ent(gone.Top)}: Held → dropped (no loop) at clock {timeS:F1} s");
                     m_Holds.Remove(m_HoldDropScratch[d]);
                     m_DiagHoldDropped++;
                 }
@@ -2205,7 +2197,7 @@ namespace SkiResortMod.Systems
         private static string DescribeHoldLoop(LiftLoopCache.Loop loop)
         {
             LiftTypeDef def = SkiCatalog.LiftByIndex(loop.m_TypeIndex);
-            return HoldInv($"base {EntInv(loop.m_BaseStation)} → top {EntInv(loop.m_TopStation)} ({(def != null ? def.Id : "mixed lift types")}, ") +
+            return HoldInv($"base {SkiLog.Ent(loop.m_BaseStation)} → top {SkiLog.Ent(loop.m_TopStation)} ({(def != null ? def.Id : "mixed lift types")}, ") +
                    HoldInv($"{loop.m_Length:F0} m loop, {loop.m_Chairs.Count} chair(s))");
         }
 
@@ -2215,29 +2207,9 @@ namespace SkiResortMod.Systems
         {
             string text = DescribeHoldLoop(loop) + ": " + change;
             m_HoldLastChange = text + HoldInv($" (clock {timeS:F1} s)");
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_HoldLog.Offer(now, false, text, slot == 0 ? 1.0 : 0.0, slot == 1 ? 1.0 : 0.0, slot == 2 ? 1.0 : 0.0))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info($"{nameof(ChairPinSystem)} [state] " + text);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteHoldSummary(now);
-                    break;
-            }
+            m_HoldLog.Offer(text, false, slot == 0 ? 1.0 : 0.0, slot == 1 ? 1.0 : 0.0, slot == 2 ? 1.0 : 0.0);
         }
 
-        /// <summary>The fold line of m_HoldLog. It restarts its window.</summary>
-        private void WriteHoldSummary(float now)
-        {
-            Mod.Log.Info(HoldInv($"{nameof(ChairPinSystem)} [state] {m_HoldLog.Count} more change(s) in {m_HoldLog.SpanS(now):F0} s, ") +
-                         HoldInv($"folded (one line per {m_HoldLog.WindowS:0} s): {m_HoldLog.Sum(0):F0} to held, {m_HoldLog.Sum(1):F0} to running") +
-                         (m_HoldLog.Sum(2) > 0.0 ? HoldInv($", {m_HoldLog.Sum(2):F0} re-frozen") : string.Empty) +
-                         " — last: " + m_HoldLog.LastText);
-            m_HoldLog.Wrote(now);
-        }
-
-        private static string EntInv(Entity e) => HoldInv($"{e.Index}:{e.Version}");
         private static string HoldInv(FormattableString text) => FormattableString.Invariant(text);
     }
 }

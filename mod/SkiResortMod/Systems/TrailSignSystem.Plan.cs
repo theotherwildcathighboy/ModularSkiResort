@@ -393,16 +393,22 @@ namespace SkiResortMod.Systems
                     blades += g.Front.Count + g.Back.Count;
                     back += g.Back.Count;
                 }
-                Mod.Log.Info($"TrailSigns [junction]: {r.Decisions.Count} decision point(s) -> {j.Gantries.Count} gantr(ies) " +
+                // Written when signs are queued or removed, or the plan's text changed (the obstacle census only with diagnostics on).
+                string census = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn
+                    ? $" ({o.Buildings} building(s), {o.Props} prop(s), {o.Trees} tree(s), {o.Nets} net piece(s), {job.Overhead} overhead skipped)"
+                    : "";
+                string text = $"TrailSigns [junction]: {r.Decisions.Count} decision point(s) -> {j.Gantries.Count} gantr(ies) " +
                              $"({blades} blade(s), {back} on back faces, {j.Paired} paired, {j.RowsMerged} row(s) merged), {j.FewRows} with under 2 rows, " +
                              $"{j.NoSpot} with no clear spot (signpost kept), {j.NearTrees} beside trees (no tree-free spot), {j.Relaxed} by the relaxed " +
                              $"clearances, {j.RowsDropped} row(s) over {JunctionSignRules.MaxRows} dropped; {j.Boards.Count} board(s) of {m_Lifts.Count} " +
                              $"lift(s) ({j.BoardNoSpot} with no clear spot); names {(input.Names ? "on" : "off")}; lift lines {m_PlanLines}: " +
-                             $"{r.MovedForLifts} T7 sign(s) moved off, {r.DroppedForLifts} dropped; stations: {r.MovedForStations} moved off, " +
-                             $"{r.DroppedForStations} dropped; obstacles {o.Buildings} building(s), {o.Props} prop(s), {o.Trees} tree(s), {o.Nets} net " +
-                             $"piece(s) ({job.Overhead} overhead skipped): {r.MovedForObstacles} T7 sign(s) moved off, {r.DroppedForObstacles} dropped, " +
+                             $"{r.MovedForLifts} sign(s) moved off, {r.DroppedForLifts} dropped; stations: {r.MovedForStations} moved off, " +
+                             $"{r.DroppedForStations} dropped; obstacles{census}: {r.MovedForObstacles} sign(s) moved off, {r.DroppedForObstacles} dropped, " +
                              $"{r.Relaxed} by the relaxed clearances; {j.Unsigned.Count} decision point(s) with no sign" +
-                             (j.Unsigned.Count > 0 ? $" ({string.Join(" | ", j.UnsignedWhy)})" : "") + $"; {jQueued} queued, {jGone} removed");
+                             (j.Unsigned.Count > 0 ? $" ({string.Join(" | ", j.UnsignedWhy)})" : "");
+                bool changedText = SkiLog.Changed("TrailSigns [junction]", text);
+                if (changedText || jQueued > 0 || jGone > 0)
+                    Mod.Log.Info(text + $"; {jQueued} queued, {jGone} removed");
             }
             if (changed > 0 || gone > 0)
                 Mod.Log.Info($"TrailSigns [plan]: {m_PlanTrails.Count} trail(s), {m_Spots.Count} spot(s) ({input.Scheme}), {changed} trail(s) re-stood, {gone} gone, " +

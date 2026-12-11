@@ -40,12 +40,6 @@ namespace SkiResortMod.Systems
         private bool m_ColdWritten;       // the singleton holds our value now (cleared by a restore). Survives a load on purpose.
         private bool m_ColdMissingLogged, m_ColdLoggedOnce;
 
-        /// <summary>Open ski areas at the last recompute (the hub and the bridge may read it).</summary>
-        internal int OpenAreas => m_OpenAreas;
-
-        /// <summary>True while the singleton holds the lowered cold threshold.</summary>
-        internal bool ColdThresholdLowered => m_ColdWritten;
-
         private void CreateCold()
         {
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();

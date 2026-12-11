@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
             m_Armed = mode == GameMode.Game;
             if (!m_Armed)
                 return;
-            Mod.Log.Info($"RunToolAssist: ARMED. Esc with a started outline restarts it (window {EscWindowFrames} frames); money icon " +
+            SkiLog.Armed("RunToolAssist", $"RunToolAssist: ARMED. Esc with a started outline restarts it (window {EscWindowFrames} frames); money icon " +
                          $"{(m_MoneyIcon != Entity.Null ? "found" : "MISSING (no icon on an unaffordable run)")}");
         }
 

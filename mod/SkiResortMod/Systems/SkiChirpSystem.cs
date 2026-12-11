@@ -128,7 +128,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed)
                 return;
             ResolvePrefabs();
-            Mod.Log.Info($"Chirp [armed] {m_KindsReady} of {SkiChirpRules.Kinds.Length} chirp kinds, accounts " +
+            SkiLog.Armed("Chirp [armed]", $"Chirp [armed] {m_KindsReady} of {SkiChirpRules.Kinds.Length} chirp kinds, accounts " +
                          $"{(m_Mountain != Entity.Null ? "Mountain Report" : "-")} / {(m_Patrol != Entity.Null ? "Ski Patrol" : "-")}; " +
                          $"chirps {(On ? "on" : "off (Options)")}; the rate memory starts empty (opening days are guarded by the saved history)");
         }

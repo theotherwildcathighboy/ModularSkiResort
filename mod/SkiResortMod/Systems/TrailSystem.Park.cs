@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             ParkContext c = ParkOf(e);
             if (c == null)
             {
-                Refuse("NOTHING", 0, $"[{what}] {Id(e)} is not a live trail", r.Source);
+                Refuse("NOTHING", 0, $"[{what}] {SkiLog.Ent(e)} is not a live trail", r.Source);
                 return;
             }
             SkiTrail t = c.Value;
@@ -152,7 +152,7 @@ namespace SkiResortMod.Systems
                 {
                     if (!TerrainParkRules.ParkKind(t.m_Kind))
                     {
-                        Refuse("REFUSE_PARK_NOT_GROOMED", 0, $"[{what}] {Id(e)}: kind {t.m_Kind} is not groomed", r.Source);
+                        Refuse("REFUSE_PARK_NOT_GROOMED", 0, $"[{what}] {SkiLog.Ent(e)}: kind {t.m_Kind} is not groomed", r.Source);
                         return;
                     }
                     if ((t.m_Flags & TrailRules.FlagPark) != 0)
@@ -207,13 +207,13 @@ namespace SkiResortMod.Systems
                     if (why != ParkRefusal.None)
                     {
                         Refuse("REFUSE_PARK_" + TerrainParkRules.RefusalKey(why), 0,
-                            $"[{what}] {Id(e)} {spec?.Key ?? "kind " + cand.Kind} at {cand.AtM:F0} m ({cand.LateralM:+0;-0;0} m): {why}", r.Source);
+                            $"[{what}] {SkiLog.Ent(e)} {spec?.Key ?? "kind " + cand.Kind} at {cand.AtM:F0} m ({cand.LateralM:+0;-0;0} m): {why}", r.Source);
                         return;
                     }
                     cand.Paid = spec.Price;
                     if (!TryPay(spec.Price, out long money))
                     {
-                        Refuse("REFUSE_MONEY", spec.Price, $"[{what}] {Id(e)} {spec.Key}: costs {spec.Price}, the city has {money}", r.Source);
+                        Refuse("REFUSE_MONEY", spec.Price, $"[{what}] {SkiLog.Ent(e)} {spec.Key}: costs {spec.Price}, the city has {money}", r.Source);
                         return;
                     }
                     Snapshot snap = Take(e);
@@ -229,7 +229,7 @@ namespace SkiResortMod.Systems
                 {
                     if (r.Index < 0 || r.Index >= c.Saved.Length)
                     {
-                        Refuse("NOTHING", 0, $"[{what}] {Id(e)}: no feature {r.Index} of {c.Saved.Length}", r.Source);
+                        Refuse("NOTHING", 0, $"[{what}] {SkiLog.Ent(e)}: no feature {r.Index} of {c.Saved.Length}", r.Source);
                         return;
                     }
                     SkiTrailFeature f = c.Saved[r.Index];
@@ -247,13 +247,13 @@ namespace SkiResortMod.Systems
                 {
                     if (!TerrainParkRules.ParkKind(t.m_Kind))
                     {
-                        Refuse("REFUSE_PARK_NOT_GROOMED", 0, $"[{what}] {Id(e)}: kind {t.m_Kind} is not groomed", r.Source);
+                        Refuse("REFUSE_PARK_NOT_GROOMED", 0, $"[{what}] {SkiLog.Ent(e)}: kind {t.m_Kind} is not groomed", r.Source);
                         return;
                     }
                     List<ParkItem> auto = AutoLineOf(c);
                     if (auto.Count == 0)
                     {
-                        Refuse("REFUSE_PARK_AUTO_NONE", 0, $"[{what}] {Id(e)}: no feature fits ({c.Saved.Length} there)", r.Source);
+                        Refuse("REFUSE_PARK_AUTO_NONE", 0, $"[{what}] {SkiLog.Ent(e)}: no feature fits ({c.Saved.Length} there)", r.Source);
                         return;
                     }
                     int cost = 0;
@@ -261,7 +261,7 @@ namespace SkiResortMod.Systems
                         cost += it.Paid;
                     if (!TryPay(cost, out long money))
                     {
-                        Refuse("REFUSE_MONEY", cost, $"[{what}] {Id(e)}: {auto.Count} feature(s) cost {cost}, the city has {money}", r.Source);
+                        Refuse("REFUSE_MONEY", cost, $"[{what}] {SkiLog.Ent(e)}: {auto.Count} feature(s) cost {cost}, the city has {money}", r.Source);
                         return;
                     }
                     Snapshot snap = Take(e);
@@ -283,7 +283,7 @@ namespace SkiResortMod.Systems
             PushUndo(step);
             Version++;
             Notice(notice, charge > 0 ? charge : refund);
-            Mod.Log.Info($"{Tag} [{what}] {Id(e)}: {line}");
+            Mod.Log.Info($"{Tag} [{what}] {SkiLog.Ent(e)}: {line}");
         }
 
         /// <summary>Writes the feature buffer (null or empty: an empty buffer when the trail has one; none is added for nothing).</summary>

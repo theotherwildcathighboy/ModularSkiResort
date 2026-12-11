@@ -52,8 +52,8 @@ namespace SkiResortMod.Systems
             m_HandSheetRev = m_HandCensusRev = -1;
             m_Armed = mode == GameMode.Game;
             Mod.Log.Info(m_Armed
-                ? "ResortLifts [sheet]: ARMED — the plan sheet is empty; a published Resort Planner plan fills it, a new plan replaces it; " +
-                  $"station height rule {StationHeight} (dev trigger \"height vanilla|lowest|fit\")"
+                ? SkiLog.ArmedLine("ResortLifts [sheet]", "ResortLifts [sheet]: ARMED — the plan sheet is empty; a published Resort Planner plan fills it, a new plan replaces it; " +
+                  $"station height rule {StationHeight} (dev trigger \"height vanilla|lowest|fit\")")
                 : $"ResortLifts [sheet]: NOT ARMED (mode {mode})");
         }
 
@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
                 m_Sheet.SetState(r.Key, SheetLiftState.Built, null);
                 DropWatch(r.Key);
                 Mod.Log.Info($"ResortLifts [sheet]: {r.Name} BUILT by hand — a complete lift of its type stands between its two stations " +
-                             $"(base {Fmt(Alive(r.BaseStation))}, top {Fmt(Alive(r.TopStation))})");
+                             $"(base {SkiLog.Ent(Alive(r.BaseStation))}, top {SkiLog.Ent(Alive(r.TopStation))})");
             }
         }
 

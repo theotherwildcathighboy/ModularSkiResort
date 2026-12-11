@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
             m_Waited.Clear();
             Named = Unnamed = 0;
             if (m_Armed)
-                Mod.Log.Info($"Run names: ARMED, {SkiRunNameRules.Count} trail names, an unused one that fits each new run once it is rated " +
+                SkiLog.Armed("Run names", $"Run names: ARMED, {SkiRunNameRules.Count} trail names, an unused one that fits each new run once it is rated " +
                              $"(steep, gentle, glade, cat track; Upper / Lower over {SkiRunNameRules.FormMinRangeM:0} m of area height), " +
                              $"stored (SkiRunName); \"Run N\" once all are taken");
         }

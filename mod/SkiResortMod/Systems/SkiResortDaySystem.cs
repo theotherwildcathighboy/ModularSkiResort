@@ -927,8 +927,6 @@ namespace SkiResortMod.Systems
                           $"no day numbers; skiers, lifts and lessons are not affected; nothing is saved):\n{e}");
         }
 
-        private static string Ent(Entity e) => $"{e.Index}:{e.Version}";
-
         private void PassPercentiles(out double p99, out double max)
         {
             int n = Math.Min(m_PassCount, CostRing);

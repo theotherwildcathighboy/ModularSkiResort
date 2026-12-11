@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
                 else
                 {
                     m_Armed = true;
-                    Mod.Log.Info($"Props: ARMED — bridging the seed, Game.Objects.Surface and the runtime SubObject buffer onto run " +
+                    SkiLog.Armed("Props", $"Props: ARMED — bridging the seed, Game.Objects.Surface and the runtime SubObject buffer onto run " +
                                  $"surfaces whose prefab declares AreaSubObjects ({m_RunPrefabs.Count} " +
                                  "prefab(s) watched); vanilla's per-node border props are stopped, the placer stands the props");
                 }

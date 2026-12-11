@@ -194,12 +194,6 @@ export function monthBuckets(area: HistoryArea, firstKey: number, lastKey: numbe
   return out;
 }
 
-export function seasonBuckets(area: HistoryArea, firstSeason: number, lastSeason: number): HistoryBucket[] {
-  const out: HistoryBucket[] = [];
-  for (let s = firstSeason; s <= lastSeason; s++) out.push(sumRange(area, "season", s, seasonFirstKey(s), seasonFirstKey(s) + 11));
-  return out;
-}
-
 /** One July-June season as the monthly average of its whole months with data. It leaves out the month in progress and GAP
  *  months. Flows, costs and the net are the season's sums over those months, divided by their count (perMonth). Ski
  *  days are their sum divided by the number of months that know them. Attraction and snow are the mean. totalGuests / totalNet keep
@@ -267,13 +261,6 @@ export function linePoints(buckets: readonly HistoryBucket[], pick: (b: HistoryB
     const v = pick(b);
     return typeof v === "number" && Number.isFinite(v) ? v : null;
   });
-}
-
-/** The buckets drawn as a hatched "no data" band: recorded nothing inside the area's range */
-export function gapSlots(buckets: readonly HistoryBucket[]): number[] {
-  const out: number[] = [];
-  buckets.forEach((b, i) => { if (b.gap) out.push(i); });
-  return out;
 }
 
 /** Whole city: the areas summed month by month over the union of their ranges (null without data). Flags: the OR of the

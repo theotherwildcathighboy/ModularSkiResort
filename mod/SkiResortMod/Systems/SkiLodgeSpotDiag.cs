@@ -155,6 +155,9 @@ namespace SkiResortMod.Systems
                         signs.Add(entities[i]);
                 }
             }
+            // By Index: the query order follows the chunks, which reorder without any count change (a false "changed" line)
+            lodges.Sort((x, y) => x.Index != y.Index ? x.Index.CompareTo(y.Index) : x.Version.CompareTo(y.Version));
+            signs.Sort((x, y) => x.Index != y.Index ? x.Index.CompareTo(y.Index) : x.Version.CompareTo(y.Version));
         }
 
         /// <summary>The registered entries of the building's buffer by type (the engine's own list).</summary>
@@ -205,7 +208,7 @@ namespace SkiResortMod.Systems
             {
                 Entity lodge = lodges[i];
                 Counts c = CountSpots(lodge);
-                sb.Append("; ").Append(PrefabNameOf(lodge)).Append(' ').Append(Ent(lodge)).Append(": ");
+                sb.Append("; ").Append(PrefabNameOf(lodge)).Append(' ').Append(SkiLog.Ent(lodge)).Append(": ");
                 AppendCounts(sb, c);
                 sig.Append(lodge.Index).Append(':').Append(lodge.Version).Append(':').Append(c.Spawn).Append('/').Append(c.Hangaround)
                    .Append('/').Append(c.Parking).Append('/').Append(c.Seats).Append('/').Append(c.Linked).Append('|');
@@ -213,7 +216,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < signs.Count; i++)
             {
                 Counts c = CountSpots(signs[i]);
-                sb.Append("; sign ").Append(Ent(signs[i])).Append(" holds ");
+                sb.Append("; sign ").Append(SkiLog.Ent(signs[i])).Append(" holds ");
                 AppendCounts(sb, c);
                 sig.Append('s').Append(signs[i].Index).Append(':').Append(c.Spawn).Append('/').Append(c.Hangaround).Append('/')
                    .Append(c.Parking).Append('|');
@@ -261,7 +264,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < signs.Count; i++)
                 {
                     Counts c = CountSpots(signs[i]);
-                    sb.Append("\n  sign ").Append(Ent(signs[i])).Append(": ");
+                    sb.Append("\n  sign ").Append(SkiLog.Ent(signs[i])).Append(": ");
                     AppendCounts(sb, c);
                     sb.Append(" (every owned upgrade's spots are copied up the owner chain, ReferencesSystem.cs:51-117)");
                 }
@@ -280,7 +283,7 @@ namespace SkiResortMod.Systems
             Entity sign = EntityManager.TryGetComponent(lodge, out Owner owner) ? owner.m_Owner : Entity.Null;
             if (sign == Entity.Null)
                 m_Attractiveness.TryGetTopLevelLink(lodge, out sign);   // published top-level link (Null = not linked)
-            sb.Append("  lodge ").Append(Ent(lodge)).Append(" '").Append(PrefabNameOf(lodge)).Append("' (sign ").Append(Ent(sign)).Append(") at ")
+            sb.Append("  lodge ").Append(SkiLog.Ent(lodge)).Append(" '").Append(PrefabNameOf(lodge)).Append("' (sign ").Append(SkiLog.Ent(sign)).Append(") at ")
               .Append(hasT ? Fmt(lodgeT.m_Position) : "?").Append(": registered ");
             AppendCounts(sb, c);
 
@@ -339,11 +342,11 @@ namespace SkiResortMod.Systems
         private string DescribeRegistered(Entity e, SpawnLocationType type, Entity lodge, bool hasT, ObjTransform lodgeT)
         {
             if (!EntityManager.Exists(e))
-                return "registered " + type + " " + Ent(e) + ": STALE (entity gone)";
+                return "registered " + type + " " + SkiLog.Ent(e) + ": STALE (entity gone)";
             if (type == SpawnLocationType.HangaroundLocation)
                 return DescribeArea(e, true, hasT, lodgeT);
             if (type == SpawnLocationType.ParkingLane)
-                return "parking lane " + Ent(e) + " '" + PrefabNameOf(e) + "': registered yes";
+                return "parking lane " + SkiLog.Ent(e) + " '" + PrefabNameOf(e) + "': registered yes";
             return DescribeSpawn(e, true, lodge, hasT, lodgeT);
         }
 
@@ -351,7 +354,7 @@ namespace SkiResortMod.Systems
         {
             var sb = new StringBuilder(160);
             bool seat = EntityManager.HasComponent<ObjActivityLocation>(e);
-            sb.Append(seat ? "seat " : "spawn ").Append(Ent(e)).Append(" '").Append(PrefabNameOf(e)).Append("' at ")
+            sb.Append(seat ? "seat " : "spawn ").Append(SkiLog.Ent(e)).Append(" '").Append(PrefabNameOf(e)).Append("' at ")
               .Append(LocalOf(e, hasT, lodgeT)).Append(" depth ").Append(OwnerDepth(e, lodge));
             Entity prefab = EntityManager.TryGetComponent(e, out PrefabRef pr) ? pr.m_Prefab : Entity.Null;
             if (prefab != Entity.Null && EntityManager.TryGetComponent(prefab, out SpawnLocationData d))
@@ -378,7 +381,7 @@ namespace SkiResortMod.Systems
         {
             var sb = new StringBuilder(160);
             bool hang = EntityManager.HasComponent<Game.Areas.HangaroundLocation>(area);
-            sb.Append(hang ? "hangaround area " : "area ").Append(Ent(area)).Append(" '").Append(PrefabNameOf(area)).Append('\'');
+            sb.Append(hang ? "hangaround area " : "area ").Append(SkiLog.Ent(area)).Append(" '").Append(PrefabNameOf(area)).Append('\'');
             if (EntityManager.TryGetComponent(area, out Game.Areas.Geometry g))
                 sb.Append(" center ").Append(hasT ? Fmt(ToLocal(g.m_CenterPosition, lodgeT)) : Fmt(g.m_CenterPosition)).Append(", surface ")
                   .Append(g.m_SurfaceArea.ToString("F0", Ic)).Append(" m2");
@@ -424,7 +427,7 @@ namespace SkiResortMod.Systems
                     AddLine(lines, ref extra, DescribeSpawn(e, false, lodge, hasT, lodgeT));
                 else if (EntityManager.TryGetComponent(e, out Game.Routes.TakeoffLocation take))
                 {
-                    AddLine(lines, ref extra, "access marker " + Ent(e) + " '" + PrefabNameOf(e) + "' at " + LocalOf(e, hasT, lodgeT) +
+                    AddLine(lines, ref extra, "access marker " + SkiLog.Ent(e) + " '" + PrefabNameOf(e) + "' at " + LocalOf(e, hasT, lodgeT) +
                                               " depth " + OwnerDepth(e, lodge) + ": TakeoffLocation flags " + take.m_Flags +
                                               " (not a spawn spot: never in the buffer)");
                 }
@@ -493,9 +496,5 @@ namespace SkiResortMod.Systems
             return "(" + p.x.ToString("F1", Ic) + ", " + p.y.ToString("F1", Ic) + ", " + p.z.ToString("F1", Ic) + ")";
         }
 
-        private static string Ent(Entity e)
-        {
-            return e == Entity.Null ? "null" : e.Index + ":" + e.Version;
-        }
     }
 }

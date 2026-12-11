@@ -172,7 +172,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed)
                 return;
             SkiResortMod.Settings.SkiResortSettings s = Mod.Settings;
-            Mod.Log.Info("RunLabels: ARMED — writes each run's name on the ground along the run at its center (Geometry.m_CenterPosition, the " +
+            SkiLog.Armed("RunLabels", "RunLabels: ARMED — writes each run's name on the ground along the run at its center (Geometry.m_CenterPosition, the " +
                          "district-label anchor), in the piste-map color of its band, with the game's own TextMeshPro text mesh and overlay " +
                          $"text material (option ShowRunNamesOnTheHill, now {(s == null ? "default on" : s.ShowRunNamesOnTheHill ? "on" : "off")}); " +
                          $"visible between camera zoom {RunLabelRules.ZoomHideBelowM:0} and {RunLabelRules.ZoomHideAboveM:0} m (full " +

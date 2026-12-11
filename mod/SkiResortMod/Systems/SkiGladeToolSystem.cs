@@ -549,17 +549,14 @@ namespace SkiResortMod.Systems
                 bool separation = SkiGladeCompose.SeparationHolds(Tuning.InnerMargin, Tuning.BeltGap,
                     Tuning.GladeMinSpacing, Tuning.BeltMinSpacing);
                 m_Armed = true;
-                Mod.Log.Info(
-                    $"Glade: ARMED — tool '{toolID}', {m_RunPrefabs.Count} run prefab(s) (bound test: " +
-                    $"SkiRunOwnershipSystem.IsBound), species pool [{m_SpeciesPoolText}]; " +
-                    $"dial (Round G3): Levels={SkiGladeCompose.Levels} DefaultLevel={SkiGladeCompose.DefaultLevel} " +
+                SkiLog.Armed("Glade", 
+                    $"Glade: ARMED — tool '{toolID}', {m_RunPrefabs.Count} run prefab(s), species pool [{m_SpeciesPoolText}]; " +
+                    $"Levels={SkiGladeCompose.Levels} DefaultLevel={SkiGladeCompose.DefaultLevel} " +
                     $"InteriorDensity per ha [{DensityTableText()}] BeltFactor [{BeltFactorTableText()}] " +
                     $"LevelNames [{string.Join(", ", Tuning.LevelNames)}] " +
                     $"NewPlantingVariant={NewPlantingVariant} planner stream density StreamDensityPerM2=" +
                     $"{StreamDensity():F5}/m² ({StreamDensity() * 10000f:0.#}/ha, level {SkiGladeCompose.Levels} = " +
                     $"{SkiGladeCompose.InteriorDensity(SkiGladeCompose.Levels) * 10000f:0.#}/ha + headroom for blocked spots); " +
-                    "misplaced own trees (outside their layer's region after a run edit) removed first; " +
-                    "Apply only for the current level and target; census counts Overridden trees (§8.1 defect); " +
                     $"CheckSpotRadiusM={Tuning.CheckSpotRadiusM} CheckFelledRadiusM={Tuning.CheckFelledRadiusM}; " +
                     $"GladeMinSpacing={Tuning.GladeMinSpacing} " +
                     $"InnerMargin={Tuning.InnerMargin} BeltGap={Tuning.BeltGap} " +

@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.RidersOpen:
                     m_RidersOpen = r.Entity;
                     m_RidersDirty = true;
-                    LastTriggerText = $"ridersOpen {Ent(r.Entity)}";
+                    LastTriggerText = $"ridersOpen {SkiLog.Ent(r.Entity)}";
                     break;
                 case RequestKind.SelectRider:
                     ApplySelectRider(r.Entity, r.Source);
@@ -147,14 +147,14 @@ namespace SkiResortMod.Systems
                     Entity station = r.Entity;
                     if (!IsBaseStationRow(station))
                     {
-                        LastTriggerText = $"setLiftClosed {Ent(station)}: refused, not a lift's base station";
-                        Mod.Log.Info($"Hub [riders] Close lift refused for {Ent(station)}: not the base station of a lift{SourceSuffix(r.Source)}");
+                        LastTriggerText = $"setLiftClosed {SkiLog.Ent(station)}: refused, not a lift's base station";
+                        Mod.Log.Info($"Hub [riders] Close lift refused for {SkiLog.Ent(station)}: not the base station of a lift{SourceSuffix(r.Source)}");
                         break;
                     }
                     string what = SetLiftCloseRequested(station, r.Bool);
                     m_RidersDirty = true;
-                    LastTriggerText = $"setLiftClosed {Ent(station)} {r.Bool}: {what}";
-                    Mod.Log.Info($"Hub [riders] Close lift {(r.Bool ? "on" : "off")} at base station {Ent(station)}: {what}{SourceSuffix(r.Source)}");
+                    LastTriggerText = $"setLiftClosed {SkiLog.Ent(station)} {r.Bool}: {what}";
+                    Mod.Log.Info($"Hub [riders] Close lift {(r.Bool ? "on" : "off")} at base station {SkiLog.Ent(station)}: {what}{SourceSuffix(r.Source)}");
                     break;
                 }
             }
@@ -181,13 +181,13 @@ namespace SkiResortMod.Systems
         {
             if (!EntityManager.Exists(body) || EntityManager.HasComponent<Deleted>(body))
             {
-                LastTriggerText = $"selectRider {Ent(body)}: refused, gone";
-                Mod.Log.Info($"Hub [riders] select refused: {Ent(body)} is gone{SourceSuffix(source)}");
+                LastTriggerText = $"selectRider {SkiLog.Ent(body)}: refused, gone";
+                Mod.Log.Info($"Hub [riders] select refused: {SkiLog.Ent(body)} is gone{SourceSuffix(source)}");
                 return;
             }
             m_SelectedInfo.SetSelection(body);
-            LastTriggerText = $"selectRider {Ent(body)}: selected";
-            Mod.Log.Info($"Hub [riders] selected rider {Ent(body)}{SourceSuffix(source)}");
+            LastTriggerText = $"selectRider {SkiLog.Ent(body)}: selected";
+            Mod.Log.Info($"Hub [riders] selected rider {SkiLog.Ent(body)}{SourceSuffix(source)}");
         }
 
         /// <summary>"Follow a skier" of the picked lift: a random visible rider of that lift (on a chair when any, else held or standing in
@@ -207,8 +207,8 @@ namespace SkiResortMod.Systems
             }
             if (!IsBaseStationRow(lift))
             {
-                LastTriggerText = $"followSkier {Ent(lift)}: refused, not a lift base station";
-                Mod.Log.Info($"Hub [riders] follow refused for {Ent(lift)}: not the base station of a lift{SourceSuffix(source)}");
+                LastTriggerText = $"followSkier {SkiLog.Ent(lift)}: refused, not a lift base station";
+                Mod.Log.Info($"Hub [riders] follow refused for {SkiLog.Ent(lift)}: not the base station of a lift{SourceSuffix(source)}");
                 return;
             }
             var chair = new List<Entity>(32);
@@ -219,16 +219,16 @@ namespace SkiResortMod.Systems
             int k = LiftRiderRules.PickIndex(chair.Count, line.Count, m_FollowRandom.Next(), out bool fromChairs);
             if (k < 0)
             {
-                LastTriggerText = $"followSkier {Ent(lift)}: no rider";
-                Mod.Log.Info($"Hub [riders] follow: no rider on lift {Ent(lift)}{SourceSuffix(source)}");
+                LastTriggerText = $"followSkier {SkiLog.Ent(lift)}: no rider";
+                Mod.Log.Info($"Hub [riders] follow: no rider on lift {SkiLog.Ent(lift)}{SourceSuffix(source)}");
                 return;
             }
             Entity body = fromChairs ? chair[k] : line[k];
             m_SelectedInfo.SetSelection(body);
             m_SelectedInfo.Focus(body);
-            LastTriggerText = $"followSkier {Ent(lift)}: {Ent(body)}";
-            Mod.Log.Info($"Hub [riders] follow {Ent(body)} ({(fromChairs ? "on a chair" : "in line")}; {chair.Count} on chairs, {line.Count} in line " +
-                         $"on lift {Ent(lift)}){SourceSuffix(source)}");
+            LastTriggerText = $"followSkier {SkiLog.Ent(lift)}: {SkiLog.Ent(body)}";
+            Mod.Log.Info($"Hub [riders] follow {SkiLog.Ent(body)} ({(fromChairs ? "on a chair" : "in line")}; {chair.Count} on chairs, {line.Count} in line " +
+                         $"on lift {SkiLog.Ent(lift)}){SourceSuffix(source)}");
         }
 
         /// <summary>Drops a creature that is gone or Deleted (L1 drops a vanished rider at its next sweep; until then it may still list).</summary>

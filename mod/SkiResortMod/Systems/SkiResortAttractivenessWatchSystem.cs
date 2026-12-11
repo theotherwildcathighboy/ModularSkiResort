@@ -136,7 +136,7 @@ namespace SkiResortMod.Systems
             Triggers = 0;
             m_TrailVersion = m_Trails.Version;
             if (m_Armed)
-                Mod.Log.Info("Attractiveness [watch]: ARMED — ModificationEnd every frame (paused included): a lodge, ski school, " +
+                SkiLog.Armed("Attractiveness [watch]", "Attractiveness [watch]: ARMED — ModificationEnd every frame (paused included): a lodge, ski school, " +
                              "patrol hut, lift station, Welcome Sign or ski run of ours Created, Updated or Deleted asks the attractiveness system to recompute " +
                              "the ski area scores on its next 16-frame tick (GameSimulation: not while paused); bindings, the lift " +
                              "census, ratings, run open states, settings, sign efficiency, lodge on/off and lift power are compared on " +

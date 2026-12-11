@@ -45,7 +45,7 @@ namespace SkiResortMod.Systems
             list.Add(Val("Chairlift net prefab", () =>
             {
                 Entity line = ChairliftPrefab;
-                return line != Entity.Null ? Ent(line) + " (" + SkiCatalog.Lifts[0].LinePrefab + ")"
+                return line != Entity.Null ? SkiLog.Ent(line) + " (" + SkiCatalog.Lifts[0].LinePrefab + ")"
                     : m_PrefabCatalog.Loads > 0 ? "NOT FOUND — moving mode inactive"
                     : "unresolved (no game loaded yet)";
             }));
@@ -68,8 +68,8 @@ namespace SkiResortMod.Systems
                 $"{m_DiagLastTimeS:F2} / {m_DiagLastTimeS * SkiCatalog.FixedGrip.SpeedMps:F2}"));
             moving.children.Add(Val("Loops mixing lift types / shuttle carriers skipped / carriers on another type's loop", () =>
                 $"{m_DiagMixedLoops} / {m_DiagShuttleCarriers} / {m_DiagTypeMismatch}"));
-            moving.children.Add(Val("Loops / lanes matched / lanes total", () =>
-                $"{m_LoopCache.m_Loops.Count} / {m_DiagLanesMatched} / {m_DiagLaneTotal}"));
+            moving.children.Add(Val("Loops / lanes matched", () =>
+                $"{m_LoopCache.m_Loops.Count} / {m_DiagLanesMatched}"));
             moving.children.Add(Val("Chains / unclosed", () =>
                 $"{m_LoopCache.m_ChainCount} / {m_LoopCache.m_UnclosedChainCount}"));
             moving.children.Add(Val("Stations found", () => m_DiagStations));
@@ -111,8 +111,8 @@ namespace SkiResortMod.Systems
                 float seconds = m_TagWindowStart >= 0f ? UnityEngine.Time.realtimeSinceStartup - m_TagWindowStart : 0f;
                 return seconds > 0f ? $"{m_TagTotal / seconds:F0} ({m_TagTotal} in {seconds:F1} s)" : "-";
             }));
-            scale.children.Add(Val("Lane harvest: mode / owners / SubLane entries / ms / city utility lanes", () =>
-                $"{m_DiagHarvestMode} / {m_DiagHarvestOwners} / {m_DiagHarvestVisited} / {m_DiagHarvestMs:F3} / {m_DiagLaneTotal}"));
+            scale.children.Add(Val("Lane harvest: mode / owners / SubLane entries (full scan: city utility lanes) / ms", () =>
+                $"{m_DiagHarvestMode} / {m_DiagHarvestOwners} / {m_DiagHarvestVisited} / {m_DiagHarvestMs:F3}"));
             scale.children.Add(new DebugUI.Button
             {
                 displayName = s_MoverUseJob ? "Mover: switch to the MANAGED path (A/B)" : "Mover: switch to the BURST job",
@@ -203,7 +203,7 @@ namespace SkiResortMod.Systems
             census.children.Add(Val("Last moved station / frame", () =>
             {
                 var c = World.GetExistingSystemManaged<LiftCensusSystem>();
-                return c == null ? "-" : $"{Ent(c.LastMovedStation)} / {c.LastMovedFrame}";
+                return c == null ? "-" : $"{SkiLog.Ent(c.LastMovedStation)} / {c.LastMovedFrame}";
             }));
             census.children.Add(Val("Reconnect episodes open / lines", () =>
             {
@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
                 var a = World.GetExistingSystemManaged<SkiStationAlignSystem>();
                 if (a == null) return "not registered";
                 var m = a.Last;
-                return $"{a.Active} / {(a.HasPartner ? Ent(a.Partner) : "-")} / {m.Aligned} / {m.LateralM:F2} / {m.YawDeg:F2}";
+                return $"{a.Active} / {(a.HasPartner ? SkiLog.Ent(a.Partner) : "-")} / {m.Aligned} / {m.LateralM:F2} / {m.YawDeg:F2}";
             }));
             census.children.Add(Val("Align: frames drawn / placements / moves logged", () =>
             {
@@ -246,7 +246,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < sample.Count; i++)
             {
                 var slot = sample[i];
-                rows.children.Add(Val(Ent(slot.m_Chair), () => DescribeChair(slot)));
+                rows.children.Add(Val(SkiLog.Ent(slot.m_Chair), () => DescribeChair(slot)));
             }
             list.Add(rows);
 
@@ -401,7 +401,7 @@ namespace SkiResortMod.Systems
                 // The catalog's views. catalogLoad / catalogGeneration say which load's resolution these are
                 Entity chairlift = ChairliftPrefab;
                 sb.AppendLine($"  mode={(MovingChairs ? "moving" : "static")} enabled={Enabled} disabled={m_Disabled} " +
-                              $"chairPrefabs={m_PrefabCatalog.CarrierGripTops.Count} chairliftPrefab={(chairlift == Entity.Null ? "NULL" : Ent(chairlift))} " +
+                              $"chairPrefabs={m_PrefabCatalog.CarrierGripTops.Count} chairliftPrefab={(chairlift == Entity.Null ? "NULL" : SkiLog.Ent(chairlift))} " +
                               $"catalogLoad={m_PrefabCatalog.Loads} catalogGeneration={m_PrefabCatalog.Generation}");
                 sb.AppendLine("  " + m_PrefabCatalog.Describe());
                 sb.AppendLine($"  onUpdateCalls={m_DiagUpdateCalls} lastUpdateFrame={m_DiagLastUpdateFrame} " +
@@ -417,7 +417,7 @@ namespace SkiResortMod.Systems
                               $"lastPass moved={m_DiagLastMoved} inPlace={m_DiagLastInPlace} missing={m_DiagLastMissing} riding={m_DiagLastRiding}");
                 sb.AppendLine($"  cache dirty={m_LoopCacheDirty} cooldown={m_RebuildCooldown} retries={m_EmptyRosterRetries} " +
                               $"rebuilds={m_DiagRebuilds} lastRebuildFrame={m_DiagLastRebuildFrame} " +
-                              $"lanesMatched={m_DiagLanesMatched} lanesTotal={m_DiagLaneTotal} stations={m_DiagStations} " +
+                              $"lanesMatched={m_DiagLanesMatched} stations={m_DiagStations} " +
                               $"chairsMatched={m_DiagChairsMatched} enrolled={m_DiagEnrolled} gripsPaired={m_DiagGripsPaired} gripsUnpaired={m_DiagGripsUnpaired} staticFallback={m_StaticFallbackChairs} " +
                               $"hadLanes={m_LastBuildHadLanes}");
                 sb.AppendLine($"  chains={m_LoopCache.m_ChainCount} unclosed={m_LoopCache.m_UnclosedChainCount} loops={m_LoopCache.m_Loops.Count} " +
@@ -432,7 +432,7 @@ namespace SkiResortMod.Systems
                     LiftLoopCache.Loop loop = m_LoopCache.m_Loops[l];
                     // The loop's type, speed and phase, and the up-lane rule's verdict
                     LiftTypeDef loopDef = SkiCatalog.LiftByIndex(loop.m_TypeIndex);
-                    sb.AppendLine($"  loop {l} stations: {Ent(loop.m_BaseStation)} ↔ {Ent(loop.m_TopStation)}; type " +
+                    sb.AppendLine($"  loop {l} stations: {SkiLog.Ent(loop.m_BaseStation)} ↔ {SkiLog.Ent(loop.m_TopStation)}; type " +
                                   $"{(loopDef != null ? loopDef.Id : "mixed (not moving)")}, {loop.m_SpeedMps:F2} m/s, phase " +
                                   $"{PhaseOf(loop, m_LastMoveTimeS):F2} m; up lane right looking uphill " +
                                   $"({(loop.m_UpLaneDecided ? loop.m_UpLaneSwapped ? "swapped" : "as found" : "undecided")})");
@@ -448,9 +448,9 @@ namespace SkiResortMod.Systems
                 foreach (KeyValuePair<(Entity, Entity), LoopHold> kv in m_Holds)
                 {
                     LoopHold h = kv.Value;
-                    sb.AppendLine($"    pair {Ent(kv.Key.Item1)} ↔ {Ent(kv.Key.Item2)} (loop base {Ent(h.Base)} → top {Ent(h.Top)}): " +
+                    sb.AppendLine($"    pair {SkiLog.Ent(kv.Key.Item1)} ↔ {SkiLog.Ent(kv.Key.Item2)} (loop base {SkiLog.Ent(h.Base)} → top {SkiLog.Ent(h.Top)}): " +
                                   $"{(h.Held ? $"Held since {h.HeldSinceS:F1} s, frozen at {h.FrozenTimeS:F1} s" : "Running")}; " +
-                                  $"census row {(h.RowKnown ? h.RowState.ToString() : "none")}, base read {(h.RowBase == Entity.Null ? "-" : Ent(h.RowBase))}, " +
+                                  $"census row {(h.RowKnown ? h.RowState.ToString() : "none")}, base read {(h.RowBase == Entity.Null ? "-" : SkiLog.Ent(h.RowBase))}, " +
                                   $"power {h.Power}; in the cache {YN(h.Seen)}");
                 }
                 if (m_LastError != null)
@@ -501,7 +501,7 @@ namespace SkiResortMod.Systems
                             m_Offset = i < loop.m_Offsets.Count ? loop.m_Offsets[i] : 0.0,
                             m_Drop = loop.m_Drops[i],
                         };
-                        sb.AppendLine($"    chair {Ent(slot.m_Chair)}: {DescribeChair(slot)}");
+                        sb.AppendLine($"    chair {SkiLog.Ent(slot.m_Chair)}: {DescribeChair(slot)}");
                     }
                 }
                 if (written >= DebugDumpChairCap)
@@ -534,7 +534,6 @@ namespace SkiResortMod.Systems
             };
         }
 
-        private static string Ent(Entity e) => $"{e.Index}:{e.Version}";
         private static string YN(bool b) => b ? "Y" : "N";
         private static string Vec(float3 v) => $"({v.x:F1},{v.y:F1},{v.z:F1})";
 

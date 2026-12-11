@@ -118,7 +118,7 @@ namespace SkiResortMod.Systems
             LastDrawn = 0;
             m_Armed = mode == GameMode.Game;
             if (m_Armed)
-                Mod.Log.Info($"PlanLabels: ARMED - names each proposed lift and pod of a Resort plan on the ground while the quick runs " +
+                SkiLog.Armed("PlanLabels", $"PlanLabels: ARMED - names each proposed lift and pod of a Resort plan on the ground while the quick runs " +
                              $"tool previews it (at most {Tuning.MaxLabels}, rebuilt once per published plan)");
         }
 

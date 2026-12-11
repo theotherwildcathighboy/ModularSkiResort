@@ -703,15 +703,6 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>1.1 T354e (the ribbon's Debris look): the trail's debris span in m along the spine, while "Mountain hazards" is live
-        /// (HZ-OFF reads no debris, as the debris close). Main thread. False without debris or after its until frame.</summary>
-        internal static bool TryDebrisSpan(Entity trail, out float fromM, out float toM)
-        {
-            fromM = toM = 0f;
-            SkiHazardSystem s = Current;
-            return s != null && Live && trail != Entity.Null && s.EntityManager.Exists(trail) && s.TryGetDebris(trail, out fromM, out toM, out _);
-        }
-
         /// <summary>The slide counters for the "Hazard [cost]" line.</summary>
         private string SlideCounters() =>
             $"slides: rolls {m_SlideRolls}, waits {m_SlideWaits}, days skipped {m_SlideSkips}, slides {m_Slides}, lifts closed {m_LiftsClosed}, " +

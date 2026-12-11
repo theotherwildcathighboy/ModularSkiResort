@@ -137,9 +137,12 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_SlotOf = new Dictionary<Entity, int>();
         private readonly Dictionary<Entity, SkiMoneyRules.TicketGate> m_LastGate = new Dictionary<Entity, SkiMoneyRules.TicketGate>();
         private readonly HashSet<Entity> m_FirstPaid = new HashSet<Entity>();
-        private readonly LogWindow m_GateLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_PassLog = new LogWindow(Tuning.LogWindowS);   // `Passes [sold]`
-        private readonly LogWindow m_LessonLog = new LogWindow(Tuning.LogWindowS); // `Lessons [sold]`
+        private readonly FoldedLog m_GateLog = new FoldedLog("Tickets [gate] ", "gate change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_PassLog = new FoldedLog("Passes [sold] ", "batch(es)", Tuning.LogWindowS,
+            w => $"{w.Sum(0):F0} pass(es) sold +{w.Sum(1):F0}, {w.Sum(2):F0} household(s) not buying");
+        private readonly FoldedLog m_LessonLog = new FoldedLog("Lessons [sold] ", "batch(es)", Tuning.LogWindowS,
+            w => $"{w.Sum(0):F0} lesson(s) +{w.Sum(1):F0}");
+        private FoldedLog[] m_Logs;   // the four streams (OnCreate)
 
         // The gate watch (engine notes "Gate watch"). All reset at load.
         private readonly List<Entity> m_WatchSigns = new List<Entity>(4);
@@ -167,7 +170,8 @@ namespace SkiResortMod.Systems
         // T258, this load (DUMP, `Tickets [turned away] first`): people and parties of game-sent outings that walked away at the price.
         private long m_PriceTurnedTotal, m_PriceTurnedParties;
         private bool m_PriceTurnedLogged, m_CoveredLogged;
-        private readonly LogWindow m_DestLog = new LogWindow(Tuning.LogWindowS);   // `Passes [destination]`
+        private readonly FoldedLog m_DestLog = new FoldedLog("Passes [destination] ", "batch(es)", Tuning.LogWindowS,
+            w => $"{w.Sum(0):F0} tourist(s) on a pass paid +{w.Sum(1):F0}, {w.Sum(2):F0} could not pay");
         private int m_LargestBatch, m_MaxLagTicks, m_LastLagTicks;
         private int m_CostTicks, m_CostLargestBatch;
         private double m_CostSumMs, m_CostMaxMs;
@@ -180,6 +184,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_Logs = new[] { m_GateLog, m_PassLog, m_LessonLog, m_DestLog };
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_TimeSystem = World.GetOrCreateSystemManaged<TimeSystem>();
             m_ClimateSystem = World.GetOrCreateSystemManaged<ClimateSystem>();
@@ -222,12 +227,7 @@ namespace SkiResortMod.Systems
                 if (m_JobInFlight)
                     ApplyResults(quiet: true);
                 m_Handle.Complete();
-                if (m_GateLog.Count > 0)
-                    WriteGateSummary(UnityEngine.Time.realtimeSinceStartup);
-                if (m_PassLog.Count > 0)
-                    WritePassSummary(UnityEngine.Time.realtimeSinceStartup);
-                if (m_LessonLog.Count > 0)
-                    WriteLessonSummary(UnityEngine.Time.realtimeSinceStartup);
+                FoldedLog.FlushAll(m_Logs);
             }
             catch (Exception)
             {
@@ -271,14 +271,7 @@ namespace SkiResortMod.Systems
                     ApplyResults(quiet: false);
                 if (m_SaleInFlight)
                     ApplySale(quiet: false);   // money already moved must reach the ledger and the households
-                if (m_GateLog.Count > 0)
-                    WriteGateSummary(UnityEngine.Time.realtimeSinceStartup);
-                if (m_PassLog.Count > 0)
-                    WritePassSummary(UnityEngine.Time.realtimeSinceStartup);
-                if (m_LessonLog.Count > 0)
-                    WriteLessonSummary(UnityEngine.Time.realtimeSinceStartup);
-                if (m_DestLog.Count > 0)
-                    WriteDestSummary(UnityEngine.Time.realtimeSinceStartup);
+                FoldedLog.FlushAll(m_Logs);
                 FlushSaleDay();
             }
             catch (Exception e)
@@ -354,58 +347,28 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info($"Tickets: ARMED — price {Price} (setting LiftTicketPrice, 0 = off; read live); each counted guest " +
-                         "pays once on arrival, taken from the guest's household; " + BookingText +
-                         "; a household pays for as many " +
-                         "members as its money covers, never below 0; gate = Welcome Sign efficiency above 0 and a counted run " +
-                         "(open or patchy; a running lift alone does not open it), not known while the ski area's first score " +
-                         "after a load is held; one job per 16-frame tick with arrivals; " +
-                         $"lodge spend {LodgeSpend} per paying guest at a lodge (setting LodgeSpendPerGuest, 0 = off; read live; " +
-                         "× the lodge tier's multiplier, A-frame / hut 1, mid 1.5, luxury 3, × sqrt(the day ticket price / "+SkiMoneyRules.TicketPriceDefault+") (the setting is the spend at the default ticket); after the ticket and the lesson, open gate only, " +
-                         $"r44: {SkiMoneyRules.LunchSpendPercent} % of it is the lunch, booked at the tier of the lodge where the guest sits down for lunch on the hill, " +
-                         "else at the arrival lodge once no lunch can start (after 13:45, or the lunch break off: then all of it on arrival), " +
-                         "never below 0; booked like the ticket: a fee each); " + PassArmedText() + "; " +
-                         LessonArmedText());
+            SkiLog.Armed("Tickets", $"Tickets: ARMED — price {Price} (LiftTicketPrice, 0 = off), paid once per counted guest on arrival " +
+                         $"from the household (never below 0), booked as fees; lodge spend {LodgeSpend} per paying guest " +
+                         $"(LodgeSpendPerGuest), {SkiMoneyRules.LunchSpendPercent} % of it at lunch; " + PassArmedText() + "; " +
+                         LessonArmedText() + $"; settings read live; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)");
             WarnRwhOnce();
         }
 
         private string LessonArmedText()
         {
             return LessonShare > 0
-                ? $"lessons: {LessonShare} % of the people counted at an open gate of a ski area with an ACTIVE ski school (installed, not " +
-                  $"switched off) take one (setting LessonShare, 0 = off; read live; a stateless hash of household, day and person), price " +
-                  $"{LessonMultiplier:0.0#} × the lift ticket now = {SkiMoneyRules.LessonPrice(LessonMultiplier, Price)} (setting LessonMultiplier; read live); " +
-                  "taken from what the household has left after the ticket or pass (never below 0), booked like the ticket"
-                : "lessons: off (setting LessonShare 0; read live)";
+                ? $"lessons: {LessonShare} % at an active ski school (LessonShare), price {LessonMultiplier:0.0#} × the ticket = " +
+                  $"{SkiMoneyRules.LessonPrice(LessonMultiplier, Price)} (LessonMultiplier)"
+                : "lessons: off (LessonShare 0)";
         }
 
         private string PassArmedText()
         {
             return PassShare > 0
-                ? $"season passes: {PassShare} % of a resident household's first arrivals of the season buy one (setting SeasonPassShare, " +
-                  $"0 = off; read live), PER AREA (1.0.4): each ski area's own day ticket and pass plan (the hub), else the Options defaults " +
-                  $"(ticket {Price}, early price {PassPriceSetting}, +" + SkiPassRules.StepPct + " % from season month 3, on sale in season months 1-4); " +
-                  "a season's plan locks when its sale starts (no cuts; an edit applies from the next season); the price is locked at the sale, sales × " +
-                  $"the pass demand factor (full up to {SkiMoneyRules.PassFullAt} × the area's lift ticket, then fewer; in the winter judged against the " +
-                  "share of the winter still ahead and × that share: SkiPassPlanRules.Demand); " +
-                  "taken from the household (never below 0), booked like a ticket; the pass holder pays 0 at the gate for the season " +
-                  "(July to June) at the area that sold it (a pass of an area on the default plan: at every area on the default plan; a 1.0.3 pass: " +
-                  "everywhere) and gets the full price factor there in the ski-day chance; a household that does not buy pays lift tickets all season; " +
-                  "SALE RUN: the area's months on sale (one unbroken run) at its price of the month; each resident household is in the pool of " +
-                  "its nearest area within reach and has its own " +
-                  "buy hour in the run (front-loaded, a stateless hash) and the hourly sale (once per ski area per game hour, nothing open " +
-                  "needed: the area rated as if fully open) rolls it once against the share × its ski-day chance as a pass holder (Bought or " +
-                  "Declined); first arrivals decide only households whose hour has come and that no sale pool held; DESTINATION PASS (1.0.3): " +
-                  "tourist parties roll once a season (stateless) against share × pass demand × the price factor of the fee; one on a pass pays " +
-                  "a quarter of the area's early pass price per person and day (never above its ticket) instead of the ticket, booked as pass income, and " +
-                  "the ticket price does not deter it in the send"
-                : "season passes: off (setting SeasonPassShare 0; read live); holders keep what they bought";
+                ? $"season passes: {PassShare} % (SeasonPassShare), per area plan; defaults ticket {Price}, early price {PassPriceSetting}, +" +
+                  SkiPassRules.StepPct + $" % from season month 3, on sale in months 1-4, full demand up to {SkiMoneyRules.PassFullAt} × the ticket"
+                : "season passes: off (SeasonPassShare 0; holders keep what they bought)";
         }
-
-        private const string BookingText =
-            "booked as public transportation fees: one FeeEvent per paid lift ticket, pass, lesson and lodge spend like the vanilla bus fare " +
-            "(ResidentAISystem.cs:3922-3935), credited to the city by the budget (BudgetApplySystem), shown in the " +
-            "Economy panel, NOT added to the balance directly (that would pay twice)";
 
         /// <summary>One WARN per load when Realistic Workplaces And Households (assembly "RWH", by name only,
         /// SkiOtherMods) is loaded (income is always booked as fees). RWH replaces BudgetApplySystem with its own copy, so
@@ -473,30 +436,7 @@ namespace SkiResortMod.Systems
                     LessonMultiplier = lessonMult;
                     Mod.Log.Info("Lessons [settings] " + LessonArmedText());
                 }
-                if (m_GateLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_GateLog.TrailingDue(now))
-                        WriteGateSummary(now);
-                }
-                if (m_LessonLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_LessonLog.TrailingDue(now))
-                        WriteLessonSummary(now);
-                }
-                if (m_PassLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_PassLog.TrailingDue(now))
-                        WritePassSummary(now);
-                }
-                if (m_DestLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_DestLog.TrailingDue(now))
-                        WriteDestSummary(now);
-                }
+                FoldedLog.TickAll(m_Logs);
 
                 // 2a''''. T284: every area's prices (own or the Options defaults), the season lock, the cache the jobs and the hub read.
                 RefreshAreaPrices();
@@ -785,7 +725,7 @@ namespace SkiResortMod.Systems
                         m_PriceTurnedLogged = true;
                         int tol = m_Slots[q.Slot].PriceTolerance;
                         int areaTicket = m_Slots[q.Slot].Ticket;
-                        Mod.Log.Info($"Tickets [turned away] first: ski area {Fmt(sign)}: a tourist party of {q.People} walked away at the lift ticket {areaTicket} " +
+                        Mod.Log.Info($"Tickets [turned away] first: ski area {SkiLog.Ent(sign)}: a tourist party of {q.People} walked away at the lift ticket {areaTicket} " +
                                      $"(party price factor {SkiDayRules.PartyPriceFactor(areaTicket, tol):0.00}: 1 up to {SkiDayRules.PartyPriceFullAt - SkiDayRules.PriceSpan + tol}, " +
                                      "a stateless roll per party and day); no ticket, lesson or lodge spend");
                     }
@@ -811,7 +751,7 @@ namespace SkiResortMod.Systems
                     if (!quiet && !m_CoveredLogged)
                     {
                         m_CoveredLogged = true;
-                        Mod.Log.Info($"Tickets [park district] first: ski area {Fmt(sign)}: a party of {q.People} already paid the park district's " +
+                        Mod.Log.Info($"Tickets [park district] first: ski area {SkiLog.Ent(sign)}: a party of {q.People} already paid the park district's " +
                                      "entry fee (the game booked it as a Leisure fee): no lift ticket, pass, lesson or lodge spend from us, so nobody pays twice");
                     }
                 }
@@ -899,23 +839,14 @@ namespace SkiResortMod.Systems
                     ? EntityManager.GetComponentData<PlayerMoney>(city).money.ToString()
                     : "n/a";
                 AreaPrice ap = AreaPriceOf(firstSign);
-                Mod.Log.Info($"Passes [first] resident household {Fmt(firstBuyer)} bought the season-{season} pass of ski area {Fmt(firstSign)} for {firstPrice} " +
+                Mod.Log.Info($"Passes [first] resident household {SkiLog.Ent(firstBuyer)} bought the season-{season} pass of ski area {SkiLog.Ent(firstSign)} for {firstPrice} " +
                              $"(demand x{ap.Demand:0.###} at the lift ticket {ap.R.Ticket}, value left {ap.ValueLeft:P0}; share {PassShare} %): it pays 0 at the gate " +
                              (ap.R.OnDefault != 0 ? "at every area on the default plan" : "at that area") + " until the season ends and skis " +
                              $"with the full price factor there; booked as a public transportation fee (balance {balance})");
             }
             string body = $"{sold} pass(es) sold +{income} (first-arrival sales at each area's own price), {declined} household(s) rolled out, " +
                           $"{cannotPay} could not afford the pass; season {season}";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_PassLog.Offer(now, false, body, sold, income, declined + cannotPay))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Passes [sold] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WritePassSummary(now);
-                    break;
-            }
+            m_PassLog.Offer(body, false, sold, income, declined + cannotPay);
         }
 
         /// <summary>Step 1, main thread: counts the batch's lessons and writes `Lessons [first]` (once per load) and
@@ -933,21 +864,14 @@ namespace SkiResortMod.Systems
             if (!m_LessonFirstLogged && firstSign != Entity.Null)
             {
                 m_LessonFirstLogged = true;
-                Mod.Log.Info($"Lessons [first] ski area {Fmt(firstSign)}: a party of {firstPeople} took {firstCount} lesson(s) at the ski school " +
+                Mod.Log.Info($"Lessons [first] ski area {SkiLog.Ent(firstSign)}: a party of {firstPeople} took {firstCount} lesson(s) at the ski school " +
                              $"for {unit} each ({LessonMultiplier:0.0#} × the area's lift ticket {lap.R.Ticket}; share {LessonShare} %), taken after the ticket or pass " +
                              "and booked as a public transportation fee each");
             }
-            string body = $"{lessons} lesson(s) +{income} ({LessonMultiplier:0.0#} × each area's lift ticket; first area {unit} each; share {LessonShare} %)";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_LessonLog.Offer(now, false, body, lessons, income))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Lessons [sold] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteLessonSummary(now);
-                    break;
-            }
+            // The stream only with diagnostics on: Guests [month] carries the totals.
+            if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                m_LessonLog.Offer($"{lessons} lesson(s) +{income} ({LessonMultiplier:0.0#} × each area's lift ticket; first area {unit} each; share {LessonShare} %)",
+                                  false, lessons, income);
         }
 
         private readonly List<int> m_DestBatch = new List<int>(8);
@@ -987,29 +911,14 @@ namespace SkiResortMod.Systems
             if (!m_DestFirstLogged && paid > 0)
             {
                 m_DestFirstLogged = true;
-                Mod.Log.Info($"Passes [destination] first: ski area {Fmt(firstSign)}: {paid} tourist(s) on a destination pass paid the fee {fee} instead of the " +
+                Mod.Log.Info($"Passes [destination] first: ski area {SkiLog.Ent(firstSign)}: {paid} tourist(s) on a destination pass paid the fee {fee} instead of the " +
                              $"lift ticket {destTicket} (a quarter of the area's early pass price, never above the ticket; {shareText} of the tourist parties " +
                              "are on a pass this season, a stateless roll per party); booked as pass income, a public transportation fee each");
             }
-            string body = $"{paid} tourist(s) on a destination pass paid +{income} (fee {fee}, lift ticket {destTicket}, share {shareText}), {unpaid} could not pay";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_DestLog.Offer(now, false, body, paid, income, unpaid))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Passes [destination] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteDestSummary(now);
-                    break;
-            }
-        }
-
-        private void WriteDestSummary(float now)
-        {
-            Mod.Log.Info($"Passes [destination] {m_DestLog.Count} more batch(es) in {m_DestLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): {m_DestLog.Sum(0):F0} tourist(s) on a pass paid +{m_DestLog.Sum(1):F0}, " +
-                         $"{m_DestLog.Sum(2):F0} could not pay — last: {m_DestLog.LastText}");
-            m_DestLog.Wrote(now);
+            // The stream only with diagnostics on: Guests [month] carries the totals.
+            if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                m_DestLog.Offer($"{paid} tourist(s) on a destination pass paid +{income} (fee {fee}, lift ticket {destTicket}, share {shareText}), " +
+                                $"{unpaid} could not pay", false, paid, income, unpaid);
         }
 
         /// <summary>1.0.3: the share of tourist parties on a destination pass at this sign (SkiPassRules.DestShare, the area's tolerance from the
@@ -1039,20 +948,6 @@ namespace SkiResortMod.Systems
             EntityManager.SetComponentData(w.Household, new SkiSeasonPassArea(w.Sign, w.Pool));
         }
 
-        private void WriteLessonSummary(float now)
-        {
-            Mod.Log.Info($"Lessons [sold] {m_LessonLog.Count} more batch(es) in {m_LessonLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): {m_LessonLog.Sum(0):F0} lesson(s) +{m_LessonLog.Sum(1):F0} — last: {m_LessonLog.LastText}");
-            m_LessonLog.Wrote(now);
-        }
-
-        private void WritePassSummary(float now)
-        {
-            Mod.Log.Info($"Passes [sold] {m_PassLog.Count} more batch(es) in {m_PassLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): {m_PassLog.Sum(0):F0} pass(es) sold +{m_PassLog.Sum(1):F0}, " +
-                         $"{m_PassLog.Sum(2):F0} household(s) not buying — last: {m_PassLog.LastText}");
-            m_PassLog.Wrote(now);
-        }
 
 
         /// <summary>The gate the job charged under (silent). A charged gate that differs from the watch's gate for that sign is counted
@@ -1144,24 +1039,8 @@ namespace SkiResortMod.Systems
             }
             string eff = float.IsNaN(efficiency) ? "n/a" : efficiency.ToString("P0", CultureInfo.InvariantCulture);
             string runs = runStateKnown ? openRuns.ToString() : "?";
-            string body = $"ski area {Fmt(sign)}: {state} (efficiency {eff}, open runs {runs}, operating lifts {operatingLifts})";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_GateLog.Offer(now, false, body))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Tickets [gate] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteGateSummary(now);
-                    break;
-            }
-        }
-
-        private void WriteGateSummary(float now)
-        {
-            Mod.Log.Info($"Tickets [gate] {m_GateLog.Count} more gate change(s) in {m_GateLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s) — last: {m_GateLog.LastText}");
-            m_GateLog.Wrote(now);
+            string body = $"ski area {SkiLog.Ent(sign)}: {state} (efficiency {eff}, open runs {runs}, operating lifts {operatingLifts})";
+            m_GateLog.Offer(body);
         }
 
         /// <summary>The first paid ticket per ski area per load (names the batch's lodge spend when there was one).</summary>
@@ -1172,7 +1051,7 @@ namespace SkiResortMod.Systems
                 ? EntityManager.GetComponentData<PlayerMoney>(city).money.ToString()
                 : "n/a";
             string spend = spends > 0 ? $", lodge spend {spends} +{spendIncome}" : "";
-            Mod.Log.Info($"Tickets [first] ski area {Fmt(sign)}: {people} guest(s), {paid} paid +{income}{spend} (balance {balance})");
+            Mod.Log.Info($"Tickets [first] ski area {SkiLog.Ent(sign)}: {people} guest(s), {paid} paid +{income}{spend} (balance {balance})");
         }
 
         /// <summary>Once the last `Tickets [cost]` line was written, the first tick at or after 12:00 of a new game day (SkiDayRules.DayKey)
@@ -1278,20 +1157,20 @@ namespace SkiResortMod.Systems
                 if (m_LastGate.Count == 0)
                     sb.Append(" none yet;");
                 foreach (var pair in m_LastGate)
-                    sb.Append(' ').Append(Fmt(pair.Key)).Append(' ').Append(pair.Value).Append(';');
+                    sb.Append(' ').Append(SkiLog.Ent(pair.Key)).Append(' ').Append(pair.Value).Append(';');
                 // The watch's gates and the disagreements.
                 sb.Append(" watch:");
                 if (m_WatchGate.Count == 0)
                     sb.Append(" none yet;");
                 foreach (var pair in m_WatchGate)
-                    sb.Append(' ').Append(Fmt(pair.Key)).Append(' ').Append(pair.Value).Append(';');
+                    sb.Append(' ').Append(SkiLog.Ent(pair.Key)).Append(' ').Append(pair.Value).Append(';');
                 sb.Append(" charged gate differed from the watch ").Append(m_GateMismatches).Append(" time(s); area prices (revision ").Append(PriceRevision).Append("):");
                 if (m_AreaPrices.Count == 0)
                     sb.Append(" none yet;");
                 foreach (var pair in m_AreaPrices)
                 {
                     AreaPrice ap = pair.Value;
-                    sb.Append(' ').Append(Fmt(pair.Key)).Append(" ticket ").Append(ap.R.Ticket).Append(ap.R.OwnTicket != 0 ? " own" : " default")
+                    sb.Append(' ').Append(SkiLog.Ent(pair.Key)).Append(" ticket ").Append(ap.R.Ticket).Append(ap.R.OwnTicket != 0 ? " own" : " default")
                       .Append(", pass ").Append(PlanText(ap.R.Plan)).Append(ap.R.OnDefault != 0 ? " (default" : " (own").Append(ap.R.Locked != 0 ? ", locked)" : ")")
                       .Append(", now ").Append(ap.SalePrice).Append(" ").Append(ap.Phase).Append(", demand x").Append(ap.Demand.ToString("0.###", CultureInfo.InvariantCulture))
                       .Append(", value left ").Append(ap.ValueLeft.ToString("P0", CultureInfo.InvariantCulture)).Append(';');
@@ -1305,7 +1184,6 @@ namespace SkiResortMod.Systems
         }
 
         private static EntityRef Ref(Entity e) => new EntityRef(e.Index, e.Version);
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
 
 
         /// <summary>Per slot: the sign's efficiency (inline BuildingUtils.cs:121-133) and the gate. Per request: a closed gate (or a City

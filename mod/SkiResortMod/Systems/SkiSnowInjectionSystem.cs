@@ -1350,17 +1350,21 @@ namespace SkiResortMod.Systems
         private string m_LastIdleReason;
 
         // Folds the top-up lines. Reset per load, flushed before a load.
-        private readonly LogWindow m_TopupLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_TopupLog = new FoldedLog("Snow [topup] ", "top-up line(s)", Tuning.LogWindowS,
+            w => $"raised {w.Range(0, "F0")}, warm {w.Range(1, "F0")} texel(s), pass {w.Range(2, "F1")} ms");
         // The run state changes (slots: city open count, closed count, 1), the skip episodes (dry or packed) and the measure-only episodes
         // each fold through their own window. FlushWindows covers all four (before an idle line, on a load, at quit, and TrailingDue after every
         // evaluated pass).
-        private readonly LogWindow m_OpenLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_SkipLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_MeasureLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_OpenLog = new FoldedLog("Snow [open] ", "run state change(s)", Tuning.LogWindowS,
+            w => $"open {w.Range(0, "F0")}, closed {w.Range(1, "F0")}");
+        private readonly FoldedLog m_SkipLog = new FoldedLog("Snow [skip] ", "skip line(s)", Tuning.LogWindowS);   // either kind
+        private readonly FoldedLog m_MeasureLog = new FoldedLog("Snow [measure] ", "measure-only line(s)", Tuning.LogWindowS);
+        private FoldedLog[] m_Logs;   // the four (OnCreate)
 
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_Logs = new[] { m_TopupLog, m_OpenLog, m_SkipLog, m_MeasureLog };
             m_SnowSystem = World.GetOrCreateSystemManaged<SnowSystem>();
             m_TerrainSystem = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_SimulationSystem = World.GetOrCreateSystemManaged<SimulationSystem>();
@@ -1412,7 +1416,7 @@ namespace SkiResortMod.Systems
                 if (m_InSkip)
                     EndSkip("quit", now, force: true);
                 WriteDayLine("quit");
-                FlushWindows(now, all: true);
+                FlushWindows(all: true);
             }
             catch (Exception)
             {
@@ -1490,7 +1494,7 @@ namespace SkiResortMod.Systems
                     EndMeasureOnly("a load", now, force: true);
                 if (!m_CostLogged && m_CostPasses >= CostMinPassesAtPreload)
                     WriteCostLine();
-                FlushWindows(now, all: true);
+                FlushWindows(all: true);
             }
             catch (Exception e)
             {
@@ -1658,49 +1662,23 @@ namespace SkiResortMod.Systems
 
                 m_Armed = true;
                 m_InitialTopupPending = true; // first sim tick after load tops up immediately
-                Mod.Log.Info("Snow: ARMED — PER-TEXEL thermal line: snowmaking " +
-                             $"{Tuning.SnowmakingTargetDepthM:F2} m where T_local(texel elev) <= " +
-                             $"freezing+{m_LastMarginC:F1} C (Options: Snowmaking margin), groomed " +
-                             $"{Tuning.GroomedTargetDepthM:F2} m where <= " +
-                             $"freezing+{Tuning.GroomedMarginC:F1} C; ramp " +
-                             $"+{Tuning.RampPerTopupM:F3} m/top-up x{Tuning.RampRateMin:F2}-" +
-                             $"{Tuning.RampRateMin + Tuning.RampRateSpan:F2} noisy (no pop-in; a bare gun texel above freezing first seeds to the depth that outgrows the melt, T269); " +
-                             $"too-warm texels melt at the game's rate (no hold, no managed melt, T222); top-up every " +
-                             $"{Tuning.TopupIntervalFrames} sim frames + once on first sim tick, at most one per " +
-                             $"{RunSnowRules.MinPassIntervalS:F2} s wall clock (ramp and decay scaled by elapsed " +
-                             $"frames / {Tuning.TopupIntervalFrames}, cap x{RunSnowRules.MaxStepScale:F0} = {RunSnowRules.MaxPackStepHours:F0} game hours); dry skip " +
-                             "when no run texel is cold and the footprint was bare at the last real pass; packed skip " +
-                             "when no run texel is cold, the runs held >= " +
-                             $"{RunSnowRules.PackedSkipMinRunDepthM:F2} m and every measured run's snow share was >= " +
-                             $"{RunSnowRules.CalmOpenShare * 100:F0} % or < {RunSnowRules.CalmClosedShare * 100:F0} % at the " +
-                             "last real pass; either way a real pass every " +
-                             $"{RunSnowRules.ForcedRealPassFrames} sim frames; per-run snow measured " +
-                             "from the last snow-map snapshot (skiable >= " +
-                             $"{RunSnowRules.SkiableDepthM:F2} m ({RunSnowRules.ExpertNaturalSkiableDepthM:F2} m on a natural run rated black or double black) or the texel's own fringe target; open >= " +
-                             $"{RunSnowRules.OpenAtShare * 100f:F0} %, closed < {RunSnowRules.CloseBelowShare * 100f:F0} %, " +
-                             "multiplier ramps between); measure-only async readback every " +
-                             $"{RunSnowRules.MeasureIntervalFrames} sim frames when no write pass is due; " +
-                             $"mask supersample {Tuning.SupersampleGrid}x{Tuning.SupersampleGrid}, " +
-                             "fringe contained to run footprints; top-up lines at most one per " +
-                             $"LogWindowS={Tuning.LogWindowS:0} s wall clock (a burst is folded into one summary; " +
-                             $"a gate change is written at once; unchanged, a heartbeat every HeartbeatS={Tuning.HeartbeatS:0} s); " +
-                             $"snow & season gating {(m_LastGating ? "on" : "off")}; " +
-                             $"{m_SnowmakingPrefabs.Count} snowmaking + {m_GroomedPrefabs.Count} " +
-                             $"groomed + {m_NightPrefabs.Count} night + {m_NaturalPrefabs.Count} natural run " +
-                             "prefab(s) watched (natural: measured only); " +
-                             // The numbers of the rules, every one a named constant in RunSnowRules.
-                             $"T09: gun gate margin default {RunSnowRules.DefaultSnowmakingMarginC:F1} C (now {m_LastMarginC:F1}), gun target " +
-                             $"{RunSnowRules.GunTargetDepthM:F2} m / groomed {RunSnowRules.GroomedTargetDepthM:F2} m (open bar " +
-                             $"{RunSnowRules.SkiableDepthM:F2} m), slowest texel reaches the gun target in " +
+                SkiLog.Armed("Snow", "Snow: ARMED — per-texel thermal line: snowmaking " +
+                             $"{Tuning.SnowmakingTargetDepthM:F2} m at <= freezing+{m_LastMarginC:F1} C (default {RunSnowRules.DefaultSnowmakingMarginC:F1}), " +
+                             $"groomed {Tuning.GroomedTargetDepthM:F2} m at <= freezing+{Tuning.GroomedMarginC:F1} C; ramp " +
+                             $"+{Tuning.RampPerTopupM:F3} m/top-up x{Tuning.RampRateMin:F2}-{Tuning.RampRateMin + Tuning.RampRateSpan:F2}; top-up every " +
+                             $"{Tuning.TopupIntervalFrames} sim frames, >= {RunSnowRules.MinPassIntervalS:F2} s apart, cap x{RunSnowRules.MaxStepScale:F0}; " +
+                             $"packed skip >= {RunSnowRules.PackedSkipMinRunDepthM:F2} m, calm >= {RunSnowRules.CalmOpenShare * 100:F0} % / < " +
+                             $"{RunSnowRules.CalmClosedShare * 100:F0} %, real pass every {RunSnowRules.ForcedRealPassFrames} frames; skiable >= " +
+                             $"{RunSnowRules.SkiableDepthM:F2} m ({RunSnowRules.ExpertNaturalSkiableDepthM:F2} m natural expert); open >= " +
+                             $"{RunSnowRules.OpenAtShare * 100f:F0} %, closed < {RunSnowRules.CloseBelowShare * 100f:F0} %; measure every " +
+                             $"{RunSnowRules.MeasureIntervalFrames} frames; supersample {Tuning.SupersampleGrid}x{Tuning.SupersampleGrid}; " +
+                             $"LogWindowS={Tuning.LogWindowS:0} (one folded line per window) HeartbeatS={Tuning.HeartbeatS:0}; " +
+                             $"gating {(m_LastGating ? "on" : "off")}; {m_SnowmakingPrefabs.Count} snowmaking + {m_GroomedPrefabs.Count} " +
+                             $"groomed + {m_NightPrefabs.Count} night + {m_NaturalPrefabs.Count} natural run prefab(s); gun target " +
+                             $"{RunSnowRules.GunTargetDepthM:F2} m, reached in " +
                              $"{RunSnowRules.WindowsToGameHours(RunSnowRules.GunWindowsToReach(RunSnowRules.GunTargetDepthM, -3f, RunSnowRules.DefaultSnowmakingMarginC, RunSnowRules.RampRateMin)):F1} " +
-                             "game h at -3 C; made snow melts at the game's rate, " +
-                             $"max({RunSnowRules.MeltFloorPerHourM:F3} m, {RunSnowRules.MeltDepthCoef:F4} x C above freezing / depth) per game hour " +
-                             "(measured; cat tracks melt by it; T222, no hold); " +
-                             "snow made ledger per run (Snow [made] once per game day, catalog DUMP row; not saved); " +
-                             // the guns stop and restart (SnowGunPlumeRules).
-                             $"T46: the guns of a snowmaking or night run or a cat track build to {RunSnowRules.GunStopDepthM:F2} m and STOP there " +
-                             $"(natural snow that deep included), restart below {SnowGunPlumeRules.RestartBelowM:F2} m; only " +
-                             "running guns raise, bill and plume; a run's guns wait for the first measurement of the load");
+                             $"game h at -3 C; melt max({RunSnowRules.MeltFloorPerHourM:F3} m, {RunSnowRules.MeltDepthCoef:F4} x C / depth) per game hour; " +
+                             $"guns stop at {RunSnowRules.GunStopDepthM:F2} m, restart below {SnowGunPlumeRules.RestartBelowM:F2} m");
             }
             catch (Exception e)
             {
@@ -1759,7 +1737,7 @@ namespace SkiResortMod.Systems
                     WriteCostLine();
                 // the end of a burst is written at most LogWindowS after the last line, on every
                 // evaluated pass that offered nothing (never silent).
-                FlushWindows(now, all: false);
+                FlushWindows(all: false);
             }
             catch (Exception e)
             {
@@ -2058,7 +2036,7 @@ namespace SkiResortMod.Systems
             bool log = m_ForceNextTopupLog || gateChanged ||
                        injected != m_LastInjectedTexels ||
                        stats.MaskTexels != m_LastMaskTexels ||
-                       m_TopupLog.QuietFor(now, Tuning.HeartbeatS);   // unchanged: wall-clock heartbeat
+                       m_TopupLog.Window.QuietFor(now, Tuning.HeartbeatS);   // unchanged: wall-clock heartbeat
             if (log)
             {
                 bool force = m_ForceNextTopupLog;
@@ -2107,19 +2085,11 @@ namespace SkiResortMod.Systems
                               $"({m_Summary.Estimated} estimated); by multiplier (the hub's marks): " +
                               $"{m_MultFull} at 100 %, {m_MultPartly} partly, {m_MultZero} at 0 %";
                 // The first line after a quiet window (or after a load or an idle spell: force) is written as before. The rest of a burst is folded.
-                switch (m_TopupLog.Offer(now, force, body, injected, stats.WarmTexels, passMs))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info("Snow [topup] " + body);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WriteTopupSummary(now);
-                        break;
-                }
+                m_TopupLog.Offer(body, force, injected, stats.WarmTexels, passMs);
             }
-            else if (m_TopupLog.TrailingDue(now))
+            else
             {
-                WriteTopupSummary(now);   // the end of a burst: never silent
+                m_TopupLog.Tick();   // the end of a burst: never silent
             }
             m_LastInjectedTexels = injected;
             m_LastMaskTexels = stats.MaskTexels;
@@ -2134,69 +2104,25 @@ namespace SkiResortMod.Systems
             m_LastIdleReason = reason;
             m_ForceNextTopupLog = true;
             // The folded top-ups before the idle spell come first, so the log reads in order (and the folded open / skip / measure lines).
-            FlushWindows(UnityEngine.Time.realtimeSinceStartup, all: true);
+            FlushWindows(all: true);
             Mod.Log.Info($"Snow [idle]: {reason} — nothing injected; re-evaluated every " +
                          $"{Tuning.TopupIntervalFrames} sim frames");
         }
 
         /// <summary>Writes the folded lines of the four windows: every window with folded events when <paramref name="all"/> (before an idle
         /// line, on a load, at quit), else only those whose window has passed (TrailingDue, after every evaluated pass).</summary>
-        private void FlushWindows(float now, bool all)
+        private void FlushWindows(bool all)
         {
-            if (m_TopupLog.Count > 0 && (all || m_TopupLog.TrailingDue(now)))
-                WriteTopupSummary(now);
-            if (m_OpenLog.Count > 0 && (all || m_OpenLog.TrailingDue(now)))
-                WriteOpenSummary(now);
-            if (m_SkipLog.Count > 0 && (all || m_SkipLog.TrailingDue(now)))
-                WriteEpisodeSummary(m_SkipLog, "Snow [skip]", "skip", now);   // either kind
-            if (m_MeasureLog.Count > 0 && (all || m_MeasureLog.TrailingDue(now)))
-                WriteEpisodeSummary(m_MeasureLog, "Snow [measure]", "measure-only", now);
+            if (all)
+                FoldedLog.FlushAll(m_Logs);
+            else
+                FoldedLog.TickAll(m_Logs);
         }
 
-        /// <summary>The folded run state changes: how many, over how long, the city's open and closed counts (min-max), then the last folded
-        /// line.</summary>
-        private void WriteOpenSummary(float now)
+        /// <summary>Offers one episode line to its window: written at once after a quiet window (or when forced: a load), else folded.</summary>
+        private static void OfferEpisodeLine(FoldedLog window, string body, bool force)
         {
-            Mod.Log.Info($"Snow [open] {m_OpenLog.Count} more run state change(s) in {m_OpenLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): open {m_OpenLog.Range(0, "F0")}, " +
-                         $"closed {m_OpenLog.Range(1, "F0")} — last: " + m_OpenLog.LastText);
-            m_OpenLog.Wrote(now);
-        }
-
-        /// <summary>The fold summary of the skip and measure-only episode lines, in the open summary's pattern: count, span, then the last
-        /// folded line.</summary>
-        private static void WriteEpisodeSummary(LogWindow window, string prefix, string what, float now)
-        {
-            Mod.Log.Info($"{prefix} {window.Count} more {what} line(s) in {window.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s) — last: " + window.LastText);
-            window.Wrote(now);
-        }
-
-        /// <summary>Offers one episode line to its window: written at once after a quiet window (or when forced: a load), else folded. A
-        /// passed window writes the summary.</summary>
-        private static void OfferEpisodeLine(LogWindow window, string prefix, string what, string body, bool force,
-            float now)
-        {
-            switch (window.Offer(now, force, body, 1.0))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info(prefix + " " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteEpisodeSummary(window, prefix, what, now);
-                    break;
-            }
-        }
-
-        /// <summary>One line for the folded top-ups: how many, over how long, the raised / warm / pass-ms ranges, then the last folded
-        /// pass's full line.</summary>
-        private void WriteTopupSummary(float now)
-        {
-            Mod.Log.Info($"Snow [topup] {m_TopupLog.Count} more top-up line(s) in {m_TopupLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): raised {m_TopupLog.Range(0, "F0")}, " +
-                         $"warm {m_TopupLog.Range(1, "F0")} texel(s), pass {m_TopupLog.Range(2, "F1")} ms — last: " +
-                         m_TopupLog.LastText);
-            m_TopupLog.Wrote(now);
+            window.Offer(body, force, 1.0);
         }
 
         /// <summary>The sim frame of the snapshot TrySampleDepthM reads now (the newest usable one). False with none: every sample fails.
@@ -2328,9 +2254,9 @@ namespace SkiResortMod.Systems
                 m_MeasureEpisodeFailed = 0;
                 m_MeasureEpisodeLatMin = int.MaxValue;
                 m_MeasureEpisodeLatMax = -1;
-                OfferEpisodeLine(m_MeasureLog, "Snow [measure]", "measure-only",
+                OfferEpisodeLine(m_MeasureLog,
                     $"measure-only ({reason}): async snow-map readback every {RunSnowRules.MeasureIntervalFrames} " +
-                    $"sim frames for {runs} run(s), no main-thread wait", force: false, now);
+                    $"sim frames for {runs} run(s), no main-thread wait", force: false);
             }
         }
 
@@ -2720,15 +2646,7 @@ namespace SkiResortMod.Systems
                 if (ch.Now.Source != RunSnowSource.Measured && float.IsNaN(dayMean))
                     dayMean = m_SnowLineSystem.GetDayMeanTemperature();
                 string line = OpenLine(ch, frame, dayMean, open, runs);
-                switch (m_OpenLog.Offer(now, false, line, open, closed, 1.0))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info("Snow [open] " + line);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WriteOpenSummary(now);
-                        break;
-                }
+                m_OpenLog.Offer(line, false, open, closed, 1.0);
             }
             m_OpenChanges.Clear();
         }
@@ -2993,7 +2911,7 @@ namespace SkiResortMod.Systems
                 m_SkipKind = kind;
                 m_SkipEpisodeCount = 0;
                 m_SkipEpisodeStartAt = now;
-                OfferEpisodeLine(m_SkipLog, "Snow [skip]", "skip", kind == TopupSkip.Dry
+                OfferEpisodeLine(m_SkipLog, kind == TopupSkip.Dry
                     ? $"dry: no run texel is cold enough (ambient {ambient:F1} C) and the {stats.ContainedTexels} footprint " +
                       "texel(s) were bare at the last real pass — readback, merge and upload skipped; a real pass still " +
                       $"runs every {RunSnowRules.ForcedRealPassFrames} sim frames"
@@ -3003,7 +2921,7 @@ namespace SkiResortMod.Systems
                       "melts the snow on its own) — readback, merge " +
                       $"and upload skipped; a real pass still runs every {RunSnowRules.ForcedRealPassFrames} sim frames, " +
                       "so run snow, open states and the dress follow the snow map up to " +
-                      $"{RunSnowRules.ForcedRealPassFrames} sim frames late", force: false, now);
+                      $"{RunSnowRules.ForcedRealPassFrames} sim frames late", force: false);
             }
             m_SkipEpisodeCount++;
             if (kind == TopupSkip.Dry)
@@ -3028,9 +2946,9 @@ namespace SkiResortMod.Systems
             m_InSkip = false;
             string kind = KindWord(m_SkipKind);
             m_SkipKind = TopupSkip.None;
-            OfferEpisodeLine(m_SkipLog, "Snow [skip]", "skip",
+            OfferEpisodeLine(m_SkipLog,
                 $"{kind} ended after {m_SkipEpisodeCount} skipped pass(es) over {now - m_SkipEpisodeStartAt:F0} s: {reason}",
-                force, now);
+                force);
         }
 
         private void EndSkipIfOpen(MaskStats stats, float now)
@@ -3142,10 +3060,10 @@ namespace SkiResortMod.Systems
             m_InMeasureOnly = false;
             string latency = m_MeasureEpisodeReadbacks > 0
                 ? $"{m_MeasureEpisodeLatMin}-{m_MeasureEpisodeLatMax}" : "n/a";
-            OfferEpisodeLine(m_MeasureLog, "Snow [measure]", "measure-only",
+            OfferEpisodeLine(m_MeasureLog,
                 $"measure-only ended ({reason}) after {m_MeasureEpisodeReadbacks} readback(s), latency {latency} " +
                 $"rendered frame(s), {m_MeasureEpisodeFailed} failed" +
-                (m_MeasureRetry.BackedOff ? " (backed off at the end)" : ""), force, now);
+                (m_MeasureRetry.BackedOff ? " (backed off at the end)" : ""), force);
         }
 
         /// <summary>The disable path (OnUpdate's catch, ValidateBuffer failure). The table is cleared (every run is then an on-the-spot

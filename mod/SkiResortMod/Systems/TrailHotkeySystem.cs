@@ -37,9 +37,9 @@ namespace SkiResortMod.Systems
             if (m_Toggle != null)
                 m_Toggle.shouldBeEnabled = m_Game;
             if (m_Game)
-                Mod.Log.Info($"{Tag} [keys]: " + (m_Toggle == null
-                    ? $"NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)"
-                    : $"ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)"));
+                Mod.Log.Info(m_Toggle == null
+                    ? $"{Tag} [keys]: NOT REGISTERED ({SkiResortSettings.ActToggleTrailTool}; RegisterKeyBindings missing or failed)"
+                    : SkiLog.ArmedLine(Tag + " [keys]", $"{Tag} [keys]: ARMED, {SkiResortSettings.ActToggleTrailTool} cycles the trail tool: open, bowl brush, closed (default Ctrl+Shift+T)"));
         }
 
         protected override void OnUpdate()

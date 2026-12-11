@@ -423,7 +423,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                 "ResortLifts [queue]: {0} START — {1}, cost about {2} (city {3}); spots {4:F1} m apart, stub tips {5:F1} m; stations already " +
                 "there: base {6}, top {7}; station height rule {8}", r.Name, type.Id, need, money, pose.SpotDistanceM, pose.TipDistanceM,
-                Fmt(baseSt), Fmt(topSt), StationHeight));
+                SkiLog.Ent(baseSt), SkiLog.Ent(topSt), StationHeight));
             // The base first. The top is asked only after the base stands (StepPlacing, ResortPlanSheet.NextStationStep): a refused base
             // places nothing and charges nothing.
             if (baseSt == Entity.Null && !QueueStation(job, baseDef, pose.BasePosition, pose.BaseRotation, job.BaseTag, out job.BaseSerial))
@@ -509,10 +509,10 @@ namespace SkiResortMod.Systems
                     if (!QueueStation(job, job.TopDef, job.TopPosition, job.TopRotation, job.TopTag, out job.TopSerial))
                     {
                         EndJob(job, r, SheetLiftState.Refused, "PREFAB",
-                               $"the top station {job.TopDef.Prefab} could not be queued (see the line above); the base {Fmt(job.Base)} stays");
+                               $"the top station {job.TopDef.Prefab} could not be queued (see the line above); the base {SkiLog.Ent(job.Base)} stays");
                         return;
                     }
-                    Mod.Log.Info($"ResortLifts [queue]: {job.Name} the base {Fmt(job.Base)} stands — top station requested (#{job.TopSerial})");
+                    Mod.Log.Info($"ResortLifts [queue]: {job.Name} the base {SkiLog.Ent(job.Base)} stands — top station requested (#{job.TopSerial})");
                     return;
                 case ResortPlanSheet.StationStep.Settle:
                     if (r != null)
@@ -531,8 +531,8 @@ namespace SkiResortMod.Systems
                     string error = o?.FirstError ?? (o == null ? "LOST" : "GAME");
                     EndJob(job, r, SheetLiftState.Refused, (baseRefused ? "BASE[" : "TOP[") + error + "]",
                            $"the game refused the {(baseRefused ? "base" : "top")} station: {o?.Summary ?? "no outcome"}" +
-                           (baseRefused ? (job.Top != Entity.Null ? $"; the top {Fmt(job.Top)} stays" : "; nothing placed, nothing charged")
-                                        : $"; the base {Fmt(job.Base)} stays"));
+                           (baseRefused ? (job.Top != Entity.Null ? $"; the top {SkiLog.Ent(job.Top)} stays" : "; nothing placed, nothing charged")
+                                        : $"; the base {SkiLog.Ent(job.Base)} stays"));
                     return;
             }
         }
@@ -545,7 +545,7 @@ namespace SkiResortMod.Systems
             job.LastBaseY = job.LastTopY = float.NaN;
             if (r != null)
                 m_Sheet.SetState(job.Key, SheetLiftState.StationsPlaced, null);
-            Mod.Log.Info($"ResortLifts [queue]: {job.Name} STATIONS PLACED — base {Fmt(job.Base)}, top {Fmt(job.Top)}; waiting for the ground " +
+            Mod.Log.Info($"ResortLifts [queue]: {job.Name} STATIONS PLACED — base {SkiLog.Ent(job.Base)}, top {SkiLog.Ent(job.Top)}; waiting for the ground " +
                          $"under the stubs to settle (every {SettleEveryFrames} frames, {SettleToleranceM} m, at most {SettleMaxFrames} frames)");
         }
 
@@ -778,8 +778,6 @@ namespace SkiResortMod.Systems
             e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e) ? e : Entity.Null;
 
         private static EntityRef Ref(Entity e) => e == Entity.Null ? EntityRef.Null : new EntityRef(e.Index, e.Version);
-
-        private static string Fmt(Entity e) => e == Entity.Null ? "-" : e.Index + ":" + e.Version;
 
         private long CityMoney()
         {

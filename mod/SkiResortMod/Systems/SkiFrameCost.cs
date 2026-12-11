@@ -64,18 +64,32 @@ namespace SkiResortMod.Systems
             Array.Clear(LaneSearchByKind, 0, LaneSearchByKind.Length);
         }
 
-        public static string Text() =>
-            FormattableString.Invariant($"decides {Decides} ({DecideMs:F2} ms), finishes {Finishes} ({FinishMs:F2} ms), ") +
-            FormattableString.Invariant($"releases {Releases} ({ReleaseMs:F2} ms: compose {ComposeMs:F2}, writes {StructMs:F2}, first write {FirstWriteMs:F2}), ") +
-            FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), of them station {LaneSearchByKind[(int)LaneSearchKind.Station]}, ") +
-            FormattableString.Invariant($"near {LaneSearchByKind[(int)LaneSearchKind.Near]}, base ring {LaneSearchByKind[(int)LaneSearchKind.BaseRing]}, ") +
-            FormattableString.Invariant($"check {LaneSearchByKind[(int)LaneSearchKind.Check]}, tree waits {TreeWaits} ({TreeWaitMs:F2} ms), ") +
-            FormattableString.Invariant($"boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame) in {RouteSteps} build step(s) ") +
-            FormattableString.Invariant($"(collect {RouteCollectMs:F2} ms with waits {RouteWaitMs:F2} ms, plan {RoutePlanMs:F2} ms), ") +
-            FormattableString.Invariant($"boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms), ") +
-            FormattableString.Invariant($"intercept {InterceptCandidates} candidate(s): {InterceptSolos} solo take(s) ({InterceptSoloMs:F2} ms, slowest {InterceptSoloMaxMs:F2}), ") +
-            FormattableString.Invariant($"{InterceptGroups} family take(s) ({InterceptGroupMs:F2} ms, slowest {InterceptGroupMaxMs:F2}), boardings {Boards} ({BoardMs:F2} ms), ") +
-            FormattableString.Invariant($"{(InterceptCarried > 0 ? "the rest carried to the next frame" : "none carried")}");
+        /// <summary>The wait points of the frame, each group only when it counted anything ("no wait point" when none did).</summary>
+        public static string Text()
+        {
+            var sb = new StringBuilder(256);
+            void Group(bool any, string text)
+            {
+                if (any)
+                    sb.Append(sb.Length > 0 ? ", " : "").Append(text);
+            }
+            Group(Decides > 0, FormattableString.Invariant($"decides {Decides} ({DecideMs:F2} ms)"));
+            Group(Finishes > 0, FormattableString.Invariant($"finishes {Finishes} ({FinishMs:F2} ms)"));
+            Group(Releases > 0, FormattableString.Invariant($"releases {Releases} ({ReleaseMs:F2} ms: compose {ComposeMs:F2}, writes {StructMs:F2}, first write {FirstWriteMs:F2})"));
+            Group(LaneSearches > 0, FormattableString.Invariant($"lane searches {LaneSearches} ({LaneSearchMs:F2} ms), of them station {LaneSearchByKind[(int)LaneSearchKind.Station]}, ") +
+                  FormattableString.Invariant($"near {LaneSearchByKind[(int)LaneSearchKind.Near]}, base ring {LaneSearchByKind[(int)LaneSearchKind.BaseRing]}, ") +
+                  FormattableString.Invariant($"check {LaneSearchByKind[(int)LaneSearchKind.Check]}"));
+            Group(TreeWaits > 0, FormattableString.Invariant($"tree waits {TreeWaits} ({TreeWaitMs:F2} ms)"));
+            Group(Routes > 0 || RoutesDeferred > 0 || RouteSteps > 0,
+                  FormattableString.Invariant($"boot routes built {Routes} ({RouteMs:F2} ms, {RoutesDeferred} asks left to a later frame) in {RouteSteps} build step(s) ") +
+                  FormattableString.Invariant($"(collect {RouteCollectMs:F2} ms with waits {RouteWaitMs:F2} ms, plan {RoutePlanMs:F2} ms)"));
+            Group(WalkStartAsks > 0, FormattableString.Invariant($"boot walk starts {WalkStarts} of {WalkStartAsks} asks ({WalkStartMs:F2} ms, of it the carrier job wait {CarrierJobWaitMs:F2} ms)"));
+            Group(InterceptCandidates > 0 || InterceptSolos > 0 || InterceptGroups > 0 || Boards > 0 || InterceptCarried > 0,
+                  FormattableString.Invariant($"intercept {InterceptCandidates} candidate(s): {InterceptSolos} solo take(s) ({InterceptSoloMs:F2} ms, slowest {InterceptSoloMaxMs:F2}), ") +
+                  FormattableString.Invariant($"{InterceptGroups} family take(s) ({InterceptGroupMs:F2} ms, slowest {InterceptGroupMaxMs:F2}), boardings {Boards} ({BoardMs:F2} ms), ") +
+                  (InterceptCarried > 0 ? "the rest carried to the next frame" : "none carried"));
+            return sb.Length > 0 ? sb.ToString() : "no wait point";
+        }
 
         public static double Ms(long fromTicks) => SkiFrameCost.Ms(fromTicks);
     }

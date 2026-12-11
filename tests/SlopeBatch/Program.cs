@@ -447,18 +447,6 @@ namespace SlopeBatch
                 for (int i = 0; i < s_FlipFirst.Count; i++)
                     Console.WriteLine("INFO  T44 flip " + (i + 1) + ": " + s_FlipFirst[i]);
             }
-            {
-                System.Text.StringBuilder t = new System.Text.StringBuilder();
-                foreach (KeyValuePair<string, long[]> kv in s_T251BySection)
-                    if (kv.Value[1] > 0)
-                        t.Append(' ').Append(kv.Key).Append('=').Append(kv.Value[1]).Append('/').Append(kv.Value[0]);
-                Console.WriteLine("INFO  T251 band changes, 1.0.1 rule -> T251 rule: " + s_T251Changed + " of " + s_DiffChecks +
-                                  " ring classifications (" + s_T251Rated + " with a layer verdict either way); changed/with-verdict by section:" + t);
-                Console.WriteLine("INFO  T251 LegacyBand101 (the catalog's per-load estimate) misses " + s_T251EstimateMissed + " of the " + s_T251Changed +
-                                  " changes (1.0.1 weighted-share keeps; it is a lower bound)");
-                for (int i = 0; i < s_T251First.Count; i++)
-                    Console.WriteLine("INFO  T251 change " + (i + 1) + ": " + s_T251First[i]);
-            }
             total.Stop();
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  SlopeBatch R2b+T44 bands 6/25/40/60 SteepShareForBlack={13} DoubleBlackShare={14} CruxLengthForBlack={15}{16} CapMaxOverFloor={17}{18} WideRunM={19} WideEase={20} GreenMeanKeepsBlueMax={21} EndZoneShare={0} EndZoneDepthM={10} EndZoneMinMeanGrade={11} EndZoneMinCoherence={12} EndZoneMaxM2={1} " +
@@ -1371,30 +1359,6 @@ namespace SlopeBatch
 
         private static long s_DiffChecks, s_DiffMoved, s_DiffCapped, s_DiffGreenMean, s_DiffWide, s_DiffLongKept;
 
-        // The 1.0.1 difficulty layer (T251 retired both): only for the band-change count below.
-        private const float OldPitchBlurM = 20f, OldNarrowWidthM = 20f;
-        // T251 old-vs-new: classifications whose rated band differs between the 1.0.1 rule and the T251 rule, by section (the label up to the
-        // first "/" or space), and the first lines.
-        private static long s_T251Rated, s_T251Changed, s_T251EstimateMissed;
-        private static readonly SortedDictionary<string, long[]> s_T251BySection = new SortedDictionary<string, long[]>();
-        private static readonly List<string> s_T251First = new List<string>();
-
-        private static void CountT251(string w, SlopeBand crux, SlopeBand oldBand, SlopeBand newBand)
-        {
-            s_T251Rated++;
-            int cut = w.IndexOfAny(new[] { '/', ' ' });
-            string sec = cut > 0 ? w.Substring(0, cut) : w;
-            if (!s_T251BySection.TryGetValue(sec, out long[] c))
-                s_T251BySection[sec] = c = new long[2];
-            c[0]++;
-            if (oldBand == newBand)
-                return;
-            s_T251Changed++;
-            c[1]++;
-            if (s_T251First.Count < 12)
-                s_T251First.Add(w + ": crux " + Ab(crux) + ", 1.0.1 " + Ab(oldBand) + " -> T251 " + Ab(newBand));
-        }
-
         private static float DFloor(SlopeBand b)
         {
             switch (b)
@@ -1426,8 +1390,7 @@ namespace SlopeBatch
 
         /// <summary>The difficulty layer re-derived from the published numbers (CellGrade, the Mask, the recorded easiest
         /// line, FallLine, MeanGrade, RatingGrade) with its own loops, asserted EXACTLY equal on every ring classification:
-        /// Band, CruxBand, Note, BandGrade's band, SteepShare, CruxPitchM, CruxWidthM. It also re-derives the 1.0.1 layer (PitchBlurM 20 m added
-        /// to the pitch, NarrowKept at NarrowWidthM 20 m) and counts the classifications whose band T251 changed (CountT251).</summary>
+        /// Band, CruxBand, Note, BandGrade's band, SteepShare, CruxPitchM, CruxWidthM.</summary>
         private static void DifficultyOracle(string w, SlopeGrid g, SlopeResult r)
         {
             s_DiffChecks++;
@@ -1443,8 +1406,7 @@ namespace SlopeBatch
                 Check(!moved && r.Note == SlopeNote.None && r.CruxWidthM == -1f, w, "no easiest line, but Band " + r.Band + " note " + r.Note);
                 return;
             }
-            bool weightedOnly = false;        // 1.0.1 kept the band by the width-weighted share alone (LegacyBand101 cannot see it)
-            SlopeBand exp = cb, expOld = cb;   // expOld = the band the 1.0.1 layer gave (blur allowance + NarrowKept): the T251 change count
+            SlopeBand exp = cb;
             SlopeNote expNote = SlopeNote.None;
             float mean = r.MeanGrade, rating = r.RatingGrade, s = g.Step, floor = DFloor(cb);
             bool axis = r.ZoneByFallLine && (r.FallLine.x != 0f || r.FallLine.y != 0f);
@@ -1478,7 +1440,6 @@ namespace SlopeBatch
                 if (lo == 0) stretch += SkiSlopeClassifier.EndZoneDepthM;
                 if (hi == pl - 1) stretch += SkiSlopeClassifier.EndZoneDepthM;
                 int wideSide = (int)Math.Ceiling(SkiSlopeClassifier.WideRunM / s) + 1;
-                int narrowSide = (int)Math.Ceiling(OldNarrowWidthM / s) + 1;   // the 1.0.1 rule, for the T251 band-change count only
                 Func<float> stretchWidth = () =>
                 {
                     double sum = 0;
@@ -1490,7 +1451,6 @@ namespace SlopeBatch
                     return (float)(sum / (hi - lo + 1));
                 };
                 float pitch = (float)stretch;                         // T251: the own steep stretch, no blur allowance
-                float oldPitch = (float)stretch + OldPitchBlurM;        // the 1.0.1 rule
                 bool evidence = false;
                 if (cb == SlopeBand.Blue)
                 {
@@ -1498,7 +1458,7 @@ namespace SlopeBatch
                     {
                         float wd = stretchWidth();
                         Check(r.CruxWidthM == wd, w, "wide-ease width " + F(r.CruxWidthM) + " vs oracle " + F(wd));
-                        if (wd > SkiSlopeClassifier.WideRunM) { exp = expOld = SlopeBand.Green; expNote = SlopeNote.WideEase; }   // T251 left wide ease alone
+                        if (wd > SkiSlopeClassifier.WideRunM) { exp = SlopeBand.Green; expNote = SlopeNote.WideEase; }
                     }
                     else
                         Check(r.CruxWidthM == -1f, w, "width evaluated outside the wide-ease condition: " + F(r.CruxWidthM));
@@ -1510,14 +1470,13 @@ namespace SlopeBatch
                         Check(r.CruxWidthM == stretchWidth(), w, "green-mean width " + F(r.CruxWidthM));
                     if (pitch >= SkiSlopeClassifier.CruxLengthForBlack) expNote = SlopeNote.LongKept;
                     else { exp = SlopeBand.Blue; expNote = SlopeNote.GreenMean; }
-                    expOld = oldPitch >= SkiSlopeClassifier.CruxLengthForBlack ? cb : SlopeBand.Blue;
                 }
                 else if (rating - floor < SkiSlopeClassifier.CapMaxOverFloor && mean < floor)
                 {
                     evidence = true;
                     bool black = cb == SlopeBand.Black;
                     float limit = black ? SkiSlopeClassifier.SteepShareForBlack : SkiSlopeClassifier.DoubleBlackShare;
-                    long cells = 0, steep = 0, steepNarrow = 0;
+                    long cells = 0, steep = 0;
                     for (int j = 0; j < g.Nz; j++)
                         for (int i = 0; i < g.Nx; i++)
                         {
@@ -1526,9 +1485,8 @@ namespace SlopeBatch
                             cells++;
                             if (v[q] < floor) continue;
                             steep++;
-                            if (axis && DExtent(g, i, j, px, pz, narrowSide) < OldNarrowWidthM) steepNarrow++;
                         }
-                    float share = (float)((double)steep / cells), weighted = (float)((double)(steep + steepNarrow) / cells);
+                    float share = (float)((double)steep / cells);
                     Check(r.SteepShare == share, w, "steep share " + F(r.SteepShare) + " vs oracle " + F(share));
                     Check(Math.Abs(r.CruxPitchM - pitch) <= 1e-3, w, "pitch " + F(r.CruxPitchM) + " vs oracle " + F(pitch));
                     float wd = axis ? stretchWidth() : -1f;
@@ -1538,9 +1496,6 @@ namespace SlopeBatch
                         // T251: a short pitch is capped whatever the width (NarrowKept retired).
                         if (pitch >= SkiSlopeClassifier.CruxLengthForBlack) expNote = SlopeNote.LongKept;
                         else { exp = black ? SlopeBand.Blue : SlopeBand.Black; expNote = SlopeNote.Capped; }
-                        bool oldKept = oldPitch >= SkiSlopeClassifier.CruxLengthForBlack || weighted >= limit || (axis && wd < OldNarrowWidthM);
-                        weightedOnly = oldKept && !(oldPitch >= SkiSlopeClassifier.CruxLengthForBlack) && !(axis && wd < OldNarrowWidthM);
-                        expOld = oldKept ? cb : (black ? SlopeBand.Blue : SlopeBand.Black);
                     }
                 }
                 if (!evidence && cb != SlopeBand.Blue && mean >= SkiSlopeClassifier.GreenMeanKeepsBlueMax)
@@ -1549,16 +1504,6 @@ namespace SlopeBatch
             else
             {
                 Check(r.Note == SlopeNote.None && r.SteepShare == 0f && r.CruxPitchM == 0f && r.CruxWidthM == -1f, w, "layer touched a " + cb + " crux");
-            }
-            if (exp != cb || expOld != cb)
-                CountT251(w, cb, expOld, exp);
-            if (r.Band == exp && r.Note == expNote)
-            {
-                // The catalog's per-load estimate (LegacyBand101) equals the exact 1.0.1 band, except a weighted-share keep, where it gives the new band.
-                SlopeBand est = SkiSlopeClassifier.LegacyBand101(r);
-                Check(weightedOnly ? est == exp : est == expOld, w, "LegacyBand101 " + est + ", 1.0.1 oracle " + expOld + ", new " + exp + (weightedOnly ? " (weighted-share keep)" : ""));
-                if (weightedOnly && expOld != exp)
-                    s_T251EstimateMissed++;
             }
             Check(r.Band == exp && r.Note == expNote, w, "Band " + r.Band + " note " + r.Note + ", oracle " + exp + " note " + expNote +
                   " (crux " + P(rating) + ", mean " + P(mean) + ")");

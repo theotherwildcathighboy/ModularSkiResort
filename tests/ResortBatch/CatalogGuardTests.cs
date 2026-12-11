@@ -117,7 +117,6 @@ namespace ResortBatch
                 Same(SkiMoneyRules.LiftFixedPerMonth, r.FixedPerMonth, SkiCatalog.FixedGrip.FixedPerMonth, W, "SkiMoneyRules.LiftFixedPerMonth");
                 Same(SkiMoneyRules.LiftPerKmPerMonth, r.PerKmPerMonth, SkiCatalog.FixedGrip.PerKmPerMonth, W, "SkiMoneyRules.LiftPerKmPerMonth");
                 Same(HubRules.ChairSpeedMps, r.SpeedMps, SkiCatalog.FixedGrip.SpeedMps, W, "HubRules.ChairSpeedMps");
-                Same(HubRules.LiftLinePerKm, r.LinePerKm, SkiCatalog.FixedGrip.LinePerKm, W, "HubRules.LiftLinePerKm");
                 Same(LiftServedRule.ServeRadiusM, r.ServeRadiusM, SkiCatalog.FixedGrip.ServeRadiusM, W, "LiftServedRule.ServeRadiusM");
                 Same(LiftServedRule.TopMarginM, r.TopMarginM, SkiCatalog.FixedGrip.TopMarginM, W, "LiftServedRule.TopMarginM");
             }

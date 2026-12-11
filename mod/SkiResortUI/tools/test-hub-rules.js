@@ -177,14 +177,9 @@ function run(srcDir) {
   eq("T5.9 line1 cost", R.line1Variant("lodge", item({ cost: 40000 })), "cost");
   eq("T5.10 line1 cost zero", R.line1Variant("sign", item({ cost: 0 })), "cost");
   eq("T5.11 line1 name", R.line1Variant("station", item({})), "name");
-  eq("T5.12 footer priority (no hover state since the 2026-11-07 redesign: one status line)", [
-    R.footerState(false, true, true, true), R.footerState(true, true, true, true),
-    R.footerState(true, false, true, true), R.footerState(true, false, false, true), R.footerState(true, false, false, false)],
-    ["empty", "follow", "active", "locked", "idle"]);
   eq("T5.12b merge gate (contract 39): merged / geometry / near", [[true, false, false], [true, true, false], [false, false, false], [false, false, true], [false, true, false], [false, true, true]].map(([m, g, n]) => R.mergeGate(m, g, n)),
     ["open", "open", "noGeometry", "noGeometry", "far", "open"]);
   eq("T5.12c merge afford (contract 53): mask 0b0011", [0, 1, 2, 3, -1, 31].map((t) => R.mergeAffordable(3, t)), [true, true, false, false, false, false]);
-  eq("T5.13 run kinds", ["runNatural", "runGroomed", "runSnowmaking", "runNight", "lift"].map(R.runKindOfItem), [3, 0, 1, 2, undefined]);
   // Every kind (a line of any lift type reads "about per km", and an unknown kind reads its cost).
   const full = item({ cost: 125000, costPerKm: 15000, price: 500, pricePerHa: 250 });
   eq("T5.14 line1 every kind", ["sign", "lodge", "school", "patrol", "station", "line", "run", undefined, "bogus"].map((k) => R.line1Variant(k, full)),
@@ -196,7 +191,6 @@ function run(srcDir) {
   eq("T6.3 ticketsRow est", R.ticketsRow(lv(2, false, { ticketIncomeEstimated: true }), 40), "est");
   eq("T6.4 ticketsRow unknown", R.ticketsRow(lv(2, false, { ticketIncomeMonth: -1, ticketIncomeEstimated: true }), 40), "unknown");
   eq("T6.5 ticketsRow off", R.ticketsRow(lv(2), 0), "off");
-  eq("T6.6 incomeNote", [R.incomeNote(lv(2), 40), R.incomeNote(lv(2, false, { ticketIncomeEstimated: true }), 40), R.incomeNote(lv(2, false, { ticketIncomeMonth: -1 }), 40)], [null, "est", "unknown"]);
   eq("T6.7 buildingsAndWages", [R.buildingsAndWages(lv(2)), R.buildingsAndWages(lv(2, false, { wagesMonth: -1 }))], [21000, -1]);
   eq("T6.8 hectares", [R.hectares(160000), R.hectares(-5), R.hectares(NaN)], [16, 0, 0]);
   // A since-load last month is "partial", never "–".
@@ -324,7 +318,7 @@ function run(srcDir) {
   eq("T12.20 unknown ids and junk are ignored", sorted(R.visibleIds([null, { id: 7 }, item({ id: "runPowder" })].concat(FG_ONLY), META)), sorted(R.visibleIds(FG_ONLY, META)));
   // r25: the family rules (hubRules familyOfKind ... dotFamily)
   // r28 families (DECISIONS 820, 821; OOUX object map 4.1): ONE labeled row of 5, one Lifts family with a Type row, Safety (was Hazards)
-  eq("T12.21 the five families, one row in this order", [R.BUILD_FAMILIES, R.FAMILY_COLUMNS], [["lifts", "trails", "lodges", "services", "safety"], 5]);
+  eq("T12.21 the five families, one row in this order", R.BUILD_FAMILIES, ["lifts", "trails", "lodges", "services", "safety"]);
   eq("T12.22 familyOfKind: runs -> trails, lodges -> lodges, depot / school -> services, patrol / shed / fence -> safety, the sign -> none (no tile)",
     ["run", "fence", "sign", "lodge", "depot", "school", "patrol", "shed", "weird", undefined].map((k) => R.familyOfKind(k)),
     ["trails", "safety", null, "lodges", "services", "services", "safety", "safety", null, null]);
@@ -506,17 +500,16 @@ function run(srcDir) {
           'shed: ["SkiResort.Hub.BUILD_LABEL[Shed]", "Snow shed"]'].every((x) => textS.includes(x))],
       [true, true, true, true]);
   }
-  eq("T17.2b the cat track is a run item of kind 4 in Trails", [kindFams.runCatTrack, R.runKindOfItem("runCatTrack"), R.RUN_ITEMS.has("runCatTrack")], ["trails", 4, true]);
+  eq("T17.2b the cat track is a run item in Trails", [kindFams.runCatTrack, R.RUN_ITEMS.has("runCatTrack")], ["trails", true]);
   eq("T17.3a the bus depot: kind depot, Services, in the lodges' build group", [META.find((m) => m.id === "busDepot").kind, kindFams.busDepot, R.familyOfKind("depot"),
     ITEMS.BUILD_GROUPS[0].includes("busDepot")], ["depot", "services", "services", true]);
   eq("T17.3 spot rows", [kindFams.sign, kindFams.lodgeGrand, kindFams.school, kindFams.patrolHQ, kindFams.liftTram, kindFams.topStationGondola, kindFams.runNight],
     [null, "lodges", "services", "safety", "lifts", "lifts", "trails"]);
   // The safety net fence (a net prefab drawn like a path) is a Safety tile of its own kind (r28, DECISIONS 821). It is not a run item.
   eq("T17.3b the safety fence: kind fence, Safety, not a run item, its own group, its own style-E icon (SkiSafetyFenceCard.png: the hub card set since T210)",
-    [META.find((m) => m.id === "safetyFence").kind, kindFams.safetyFence, R.RUN_ITEMS.has("safetyFence"), R.runKindOfItem("safetyFence"), R.familyOfKind("fence"),
-      ITEMS.BUILD_GROUPS.filter((g) => g.includes("safetyFence")).map((g) => g.length), ITEMS.BUILD_ITEM_ICON.safetyFence === "assetdb://global/0e897d5b08f9709ec85c012e572319b5",
-      R.runToolActive([{ id: "safetyFence", active: true, locked: false, reason: "" }], false)],
-    ["fence", "safety", false, undefined, "safety", [1], true, false]);
+    [META.find((m) => m.id === "safetyFence").kind, kindFams.safetyFence, R.RUN_ITEMS.has("safetyFence"), R.familyOfKind("fence"),
+      ITEMS.BUILD_GROUPS.filter((g) => g.includes("safetyFence")).map((g) => g.length), ITEMS.BUILD_ITEM_ICON.safetyFence === "assetdb://global/0e897d5b08f9709ec85c012e572319b5"],
+    ["fence", "safety", false, "safety", [1], true]);
   eq("T17.4 familyOfItem of an unknown id / null", [R.familyOfItem("nope", META), R.familyOfItem(null, META)], [null, null]);
   eq("T17.5 the Trails order (r28): Trail, Cat track, Trees, Planner; no Bowl tile (a Mode chip of the trail tool); the tool tiles Trees, Planner, Merge",
     [ITEMS.TRAILS_ORDER, Object.keys(ITEMS.TOOL_TILE_GLYPH)], [["runGroomed", "runCatTrack", "trees", "planner"], ["trees", "planner", "merge"]]);
@@ -545,12 +538,7 @@ function run(srcDir) {
   }
   eq("T14.9 BUILD_ITEMS covers every id once, table order = BUILD_ITEM_IDS", META.map((m) => m.id), BIND.BUILD_ITEM_IDS);
 
-  // The Runs-tab follow: a run-making tool (a Build run item, the cat track included, or Quick runs) becoming active selects Runs once.
   const bi = (id, active) => ({ id, active, locked: false, reason: "" });
-  eq("T17.5 runToolActive: run items, cat track and Quick runs count; lifts, buildings and none do not",
-    [R.runToolActive([bi("runGroomed", true)], false), R.runToolActive([bi("runCatTrack", true)], false), R.runToolActive([], true),
-      R.runToolActive([bi("lift", true), bi("lodge", true)], false), R.runToolActive([bi("runNight", false)], false), R.runToolActive(null, undefined),
-      R.runToolActive([bi("nope", true)], false)], [true, true, true, false, false, false, false]);
   // Field test 3: the follow is keyed on WHICH tool is active (quick > lift tool > active Build item id), not on "a run tool is on".
   eq("T17.6a activeToolKey: Quick runs, then the lift tool, then the active Build item, else none",
     [R.activeToolKey([bi("runGroomed", true)], true, true), R.activeToolKey([bi("runGroomed", true)], false, true), R.activeToolKey([bi("runCatTrack", true)], false, false),
@@ -887,7 +875,7 @@ function run(srcDir) {
   // their area's month in progress in History.
   const N8 = { ticketsThisMonth: 1000, lodgeIncomeMonth: 200, lessonIncomeMonth: 50, passIncomeMonth: 3000, liftChargedMonth: 300, runCostMonth: 100,
     buildingsSoFar: 400, wagesSoFar: 600, busChargedMonth: 0 };
-  eq("T22.1 netRows: the nine rows in the column's order, income +, costs -", [R.NET_ROW_IDS, R.netRows(lv(3, false, N8)).map((r) => r.sign)],
+  eq("T22.1 netRows: the nine rows in the column's order, income +, costs -", [R.netRows(lv(3, false, N8)).map((r) => r.id), R.netRows(lv(3, false, N8)).map((r) => r.sign)],
     [["tickets", "lodge", "lessons", "passes", "lifts", "runs", "bus", "buildings", "wages"], [1, 1, 1, 1, -1, -1, -1, -1, -1]]);
   eq("T22.1b the coach bill is in the Net; the Ski bus row shows with a depot or with money, never otherwise",
     [R.netRowsTotal(lv(3, false, Object.assign({}, N8, { busChargedMonth: 150 }))),
@@ -1994,8 +1982,8 @@ function run(srcDir) {
     eq("T60.4 areaHa / speed / depth: metric and US customary",
       [U.areaHa(3.24, false), U.areaHa(1, true), U.speed(5, false), U.speed(5, true), U.speed(2.3, true), U.depth(254, true), U.depth(100, true), U.depth(80, false)],
       [3.2, 2.5, 5, 984, 453, 100, 39, 80]);
-    eq("T60.5 the factors equal DisplayUnits.cs", [U.FEET_PER_METER, U.ACRES_PER_HECTARE, U.CM_PER_INCH, U.FEET_PER_MINUTE_PER_MPS, U.EU_SUFFIX],
-      [3.28084, 2.471054, 2.54, 196.8504, "@EU"]);
+    eq("T60.5 the factors equal DisplayUnits.cs", [U.ACRES_PER_HECTARE, U.CM_PER_INCH, U.FEET_PER_MINUTE_PER_MPS, U.EU_SUFFIX],
+      [2.471054, 2.54, 196.8504, "@EU"]);
     const EU = { "K[a]@EU": "eu a" };
     eq("T60.6 schemeEntry: the @EU variant only while European and only when the table has it",
       [U.schemeEntry(["K[a]", "a"], 0, EU), U.schemeEntry(["K[a]", "a"], 1, EU), U.schemeEntry(["K[b]", "b"], 1, EU), U.schemeEntry(["K[a]", "a"], 7, EU)],
@@ -2240,16 +2228,8 @@ function run(srcDir) {
       { phase: "opening", open: 7, stepAt: 8, last: 10, price: 320, stepped: 360 });
     eq("R3B.9 sale window, January season in December", R.saleWindow(11, 1, 400),
       { phase: "closed", open: 1, stepAt: 2, last: 4, price: 400, stepped: 460 });
-    // T265: the price a resident pays now = the stepped price in the stepped phase (C# SkiPassRules.SalePrice), else the slider price
-    eq("T265.1 paid now: opening, stepped, closed, unknown season", [R.saleWindow(7, 7, 320), R.saleWindow(9, 7, 320), R.saleWindow(11, 7, 320), null]
-      .map((w) => R.passNowPrice(w, 320)), [320, 360, 320, 320]);
-    eq("T265.2 the demand word follows the price paid now (ticket 40: full to 160, 8 x = 320 is half)", [R.saleWindow(7, 7, 400), R.saleWindow(9, 7, 400)]
-      .map((w) => R.passFactorPct(R.passNowPrice(w, 400), 40)), [R.passFactorPct(400, 40), R.passFactorPct(460, 40)]);
     eq("T265.3 the step is 15 %", R.SALE_STEP_PCT, 15);
     eq("T265.4 the rise shown is the real one (20 step snap, 2,000 cap)", [320, 100, 80, 2000, 20].map((p) => R.stepRisePct(R.saleWindow(7, 7, p))), [13, 20, 25, 0, 0]);
-    // 1.0.3 T258: the party price check (C# tests/ResortBatch/PartyPriceTests.cs T258.1, same literals).
-    eq("T258.1 party price factor %", [[0, 0], [80, 0], [100, 0], [120, 0], [150, 0], [200, 0], [260, 0], [120, 20], [200, 20], [140, 40], [200, 40], [200, -5]]
-      .map(([p, t]) => Math.round(R.partyPriceFactor(p, t) * 100)), [100, 100, 100, 90, 75, 50, 50, 100, 60, 100, 70, 50]);
     eq("T258.3 full-demand price = default ticket + tolerance", [R.partyPriceFullWith(0), R.partyPriceFullWith(40), R.partyPriceFullWith(-1)], [100, 140, 100]);
     eq("T258.6 turned-away row shown", [R.priceTurnedShown(null), R.priceTurnedShown({ priceTurnedThisMonth: 0, priceTurnedLastMonth: 0 }),
       R.priceTurnedShown({ priceTurnedThisMonth: 3, priceTurnedLastMonth: -1 }), R.priceTurnedShown({ priceTurnedThisMonth: -1, priceTurnedLastMonth: 2 })],
@@ -2275,7 +2255,7 @@ function run(srcDir) {
         for (let m = 0; m < 12; m++) {
           const p = R.defaultPlan(early), ph = R.salePhaseOf(m);
           same = same && R.planPhaseAt(p, m) === ph;
-          if (ph === "opening" || ph === "stepped") same = same && R.priceInMonth(p, m) === R.passNowPrice(R.saleWindow((6 + m) % 12, 7, early), early);
+          if (ph === "opening" || ph === "stepped") { const w = R.saleWindow((6 + m) % 12, 7, early); same = same && R.priceInMonth(p, m) === (w && w.phase === "stepped" ? R.steppedPassPrice(early) : R.clampPassPrice(early)); }
         }
       }
       eq("T284.3 default plan == the 1.0.3 calendar (phase and price paid)", same, true);
@@ -3597,12 +3577,15 @@ function run(srcDir) {
       [mapT.includes("const noteOn = false;"), /<ExportNote t=\{t\}/.test(mapT), mapT.includes("panoLabels(panoLines,") && mapT.includes("panoPlaces)"), mapT.includes("planBadges(planPlaces, boxes, lines)"), mapT.includes("pictoShown(panoView ? panoBadges : planBadgeRows)")],
       [true, true, true, true, true]);
     const s = TM.PICTO_PLAN_U, csPaint = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
-    eq("T-picto.10 badgeLeader: a near row gets no leader, a far row does, and a near row with a line between it and its place does (C# LineBetween twin)",
-      [TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s) === null, TM.badgeLeader(500, 500, 500, 500 - s * 2.5, s, s, s) !== null,
-        TM.badgeLeader(500, 500, 500, 500 - s * 1.1, s, s, s, [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]]) !== null,
-        // r11 batch 3: the poster tests the line between the row and its place's painted body (PB-side), not the anchor
-        /bool across = LineBetween\(body, eb\);/.test(csPaint) && /> Pictos\.LeaderShare \* s \|\| across;/.test(csPaint)],
-      [true, true, true, true]);
+    // r11 batch 3: the poster tests the line between the row and its place's painted body (PB-side), not the anchor
+    // r98: lineBetween (C# PosterPaint.LineBetween twin) directly: a line between the row and its place, none, one short of the line
+    const crossLine = [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]];
+    eq("T-picto.10a lineBetween: crossed, no lines, short of the line, parallel to it",
+      [TM.lineBetween(500, 500, 500, 500 - s * 1.1, crossLine), TM.lineBetween(500, 500, 500, 500 - s * 1.1, []),
+        TM.lineBetween(500, 500, 500, 500 - s * 0.2, crossLine), TM.lineBetween(0, 500, 1000, 500, crossLine)],
+      [true, false, false, false]);
+    eq("T-picto.10 the poster's leader: a row far from its place's body, or with a line between, gets one (C# PosterPaint)",
+      /bool across = LineBetween\(body, eb\);/.test(csPaint) && /> Pictos\.LeaderShare \* s \|\| across;/.test(csPaint), true);
     // r11 batch 3 (PB-side twin): a line just above the anchor; the "above" spots are across it, so the row takes a spot on the anchor's side
     // (left or right, no leader). With every same-side spot taken, it falls back to a spot across the line, with a leader.
     const sideLine = [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]], sideRow = [{ x: 500, y: 500, facts: 2, spaces: 0, members: 1, kind: 0, rank: 0 }];

@@ -110,7 +110,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`SkiRunContourSystem.md`](SkiRunContourSystem.md) -> SkiRunContourSystem: how the vanilla contour lines are switched on for the area tool, and handed back
 - [`SkiRunDecalSystem.md`](SkiRunDecalSystem.md) -> SkiRunDecalSystem: how the live decal material of our ski-run surfaces is upgraded at runtime
 - [`SkiRunDrawFeedbackSystem.Debug.md`](SkiRunDrawFeedbackSystem.Debug.md) -> SkiRunDrawFeedbackSystem.Debug: how the "Ski Runs" developer-menu tab is registered and why its rows are cheap
-- [`SkiRunDrawFeedbackSystem.md`](SkiRunDrawFeedbackSystem.md) -> SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job and the validation watch
+- [`SkiRunDrawFeedbackSystem.md`](SkiRunDrawFeedbackSystem.md) -> SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job
 - [`SkiRunGateCascadeSystem.md`](SkiRunGateCascadeSystem.md) -> SkiRunGateCascadeSystem: why a deleted Welcome Sign takes its runs with it, and why at Modification2
 - [`SkiRunLabelSystem.md`](SkiRunLabelSystem.md) -> SkiRunLabelSystem: how run names are drawn flat on the ground, reusing the district-label machinery (Game.dll 1.6.0f1 baseline)
 - [`SkiRunOutlineSystem.md`](SkiRunOutlineSystem.md) -> SkiRunOutlineSystem: how the thick run outline reuses the game's area border pass, and why it never touches m_SnapDistance

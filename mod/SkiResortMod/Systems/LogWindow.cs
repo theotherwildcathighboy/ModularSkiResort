@@ -6,6 +6,8 @@
 //   * TrailingDue: callers ask on every pass that offered nothing, so a burst's end is written within WindowS. A paused sim holds
 //     the fold until the next pass. Callers also flush in OnGamePreload and OnDestroy (quit to desktop raises no onGamePreload:
 //     the world's OnDestroy runs while the logger is alive, GameManager.cs:792-793 vs LogManager.ReleaseResources :805; 1.6.2 :802-815).
+// FoldedLog (below, not pure) writes one stream through a window: Offer, Tick (a due summary), Flush (OnGamePreload, OnDestroy), Reset.
+// A summary names the count and the totals, or for a state stream the last state.
 
 using System;
 using System.Globalization;
@@ -133,6 +135,84 @@ namespace SkiResortMod.Systems
                 m_Sum[slot] += v;
             }
             m_Last[slot] = v;
+        }
+    }
+
+    /// <summary>One folded log stream: a LogWindow plus its writer. Main thread (Mod.Log, UnityEngine.Time).</summary>
+    internal sealed class FoldedLog
+    {
+        public readonly LogWindow Window;
+        private readonly string m_Prefix;
+        private readonly string m_What;
+        private readonly Func<LogWindow, string> m_Totals;
+
+        /// <param name="prefix">The line's start with its trailing space ("Tickets [gate] "): a plain line is prefix + body, a summary
+        /// starts with the prefix without its trailing ": ".</param>
+        /// <param name="what">What a summary counts ("gate change(s)").</param>
+        /// <param name="totals">The summary's totals from the window's slots. Null for a state stream: the summary names the last state.</param>
+        public FoldedLog(string prefix, string what, float windowS, Func<LogWindow, string> totals = null)
+        {
+            Window = new LogWindow(windowS);
+            m_Prefix = prefix;
+            m_What = what;
+            m_Totals = totals;
+        }
+
+        /// <summary>Events folded since the last line.</summary>
+        public int Count => Window.Count;
+
+        /// <summary>One event: the plain line now, nothing (folded), or the summary once the window passed.</summary>
+        public void Offer(string body, bool force = false, double v0 = 0.0, double v1 = 0.0, double v2 = 0.0)
+        {
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            LogWindow.Verdict verdict = Window.Offer(now, force, body, v0, v1, v2);
+            if (verdict == LogWindow.Verdict.Plain)
+                Mod.Log.Info(m_Prefix + body);
+            else if (verdict == LogWindow.Verdict.Summary)
+                WriteSummary(now);
+        }
+
+        /// <summary>The summary of a burst whose window has passed (call it on every pass).</summary>
+        public void Tick()
+        {
+            if (Window.Count == 0)
+                return;   // per frame: one int compare while nothing is folded
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            if (Window.TrailingDue(now))
+                WriteSummary(now);
+        }
+
+        /// <summary>The summary of anything folded, now (OnGamePreload, OnDestroy).</summary>
+        public void Flush()
+        {
+            if (Window.Count > 0)
+                WriteSummary(UnityEngine.Time.realtimeSinceStartup);
+        }
+
+        /// <summary>A new load: the next event is written plain.</summary>
+        public void Reset()
+        {
+            Window.Reset();
+        }
+
+        public static void TickAll(FoldedLog[] logs)
+        {
+            for (int i = 0; logs != null && i < logs.Length; i++)
+                logs[i].Tick();
+        }
+
+        public static void FlushAll(FoldedLog[] logs)
+        {
+            for (int i = 0; logs != null && i < logs.Length; i++)
+                logs[i].Flush();
+        }
+
+        private void WriteSummary(float now)
+        {
+            Mod.Log.Info(string.Format(CultureInfo.InvariantCulture, "{0} {1} more {2} in {3:F0} s, folded", m_Prefix.TrimEnd(' ', ':'), Window.Count, m_What,
+                                       Window.SpanS(now)) +
+                         (m_Totals != null ? ": " + m_Totals(Window) : " — last: " + Window.LastText));
+            Window.Wrote(now);
         }
     }
 }

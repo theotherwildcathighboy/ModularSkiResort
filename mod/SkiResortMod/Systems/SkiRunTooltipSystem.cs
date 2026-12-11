@@ -168,21 +168,8 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info("RunTooltip: ARMED — while the area tool holds an eligible run Temp " +
-                         "(SkiRunDrawFeedbackSystem readout) and ShowRunGradeWhileDrawing is on: " +
-                         "band, hardest unavoidable pitch (%, crux of the easiest line; a Warning " +
-                         "'typical steep pitch, approximate' line instead when the run outline is " +
-                         "broken and the rating is the P90 fallback), run length (R3: horizontal m, " +
-                         "max of equivalent rectangle and fall-line extent; arc for a line), " +
-                         "vertical drop (m), the average / steepest slope line (T35 / T44: degrees and percent, path skiRunSlope), steepest " +
-                         "avoidable patch (%) only when SkiSlopeClassifier.SteepestPatchShown " +
-                         "(connected, >= rating + DisplayHysteresis, a different rounded %, a higher " +
-                         "band than the shown band), and a warning on NEW runs with " +
-                         "no Ski Area Welcome Sign in range; paths skiRunGrade/skiRunPitch/" +
-                         "skiRunPitchApprox/skiRunLength/skiRunDrop/skiRunSlope/skiRunSteepest/skiRunNoGate; " +
-                         "UITooltip after AreaToolTooltipSystem" +
-                         ", the one-time run fee (new runs only, SkiRunFees.Fee by plan area, red when the city " +
-                         "cannot pay) on path skiRunFee");
+            SkiLog.Armed("RunTooltip", "RunTooltip: ARMED — while the area tool holds an eligible run; " +
+                         "paths skiRunGrade/skiRunPitch/skiRunPitchApprox/skiRunLength/skiRunDrop/skiRunSlope/skiRunSteepest/skiRunNoGate/skiRunFee");
         }
 
         protected override void OnUpdate()
@@ -192,9 +179,6 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
 
-                var settings = Mod.Settings;
-                if (settings != null && !settings.ShowRunGradeWhileDrawing)
-                    return;
                 if (m_ToolSystem.activeTool != m_AreaTool) // ToolSystem.cs:84-99
                     return;
                 // The fee row shows for a new run even when the rating failed (too large, no terrain). An edited run never shows a fee (no

@@ -83,7 +83,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             m_Icons = m_ElectricityConfigQuery.GetSingleton<ElectricityParameterData>();
-            Mod.Log.Info("LiftPowerCue: ARMED — strips from base and top stations the transformer, not-enough-production, bottleneck, " +
+            SkiLog.Armed("LiftPowerCue", "LiftPowerCue: ARMED — strips from base and top stations the transformer, not-enough-production, bottleneck, " +
                          "no-electricity and building-bottleneck warnings, from lift lines the bottleneck warning, on the frames " +
                          $"DispatchElectricitySystem ({DispatchOffset}) and ElectricityStatusSystem ({StatusOffset}) of {VanillaInterval} " +
                          "write them; the base station keeps only its low-voltage icon");

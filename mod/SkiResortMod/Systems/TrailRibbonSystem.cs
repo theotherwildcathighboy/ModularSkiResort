@@ -690,7 +690,7 @@ namespace SkiResortMod.Systems
             {
                 m_Pending = null;
                 Exception inner = p.Work.Exception?.GetBaseException() ?? new InvalidOperationException("ribbon layout failed");
-                throw new InvalidOperationException($"ribbon layout of {TrailSystem.Id(p.Trail)} failed on the worker thread", inner);
+                throw new InvalidOperationException($"ribbon layout of {SkiLog.Ent(p.Trail)} failed on the worker thread", inner);
             }
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             LaidOut lo = p.Work.Result;
@@ -761,7 +761,7 @@ namespace SkiResortMod.Systems
                 r.SigPoints = p.SigPoints;
                 // T339: a NEW mesh, filled straight from the job's arrays (no managed copy); stage 4 attaches it next frame, so the
                 // ribbon never shows a half-written mesh
-                var mesh = new Mesh { name = "SkiTrailRibbon " + TrailSystem.Id(e) };
+                var mesh = new Mesh { name = "SkiTrailRibbon " + SkiLog.Ent(e) };
                 mesh.indexFormat = n > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 mesh.SetVertices(p.Pos, 0, n);
                 mesh.SetNormals(p.Nrm, 0, n);
@@ -808,7 +808,7 @@ namespace SkiResortMod.Systems
             EnsureMaterials();   // ready since the first build (MaterialsReady); the synchronous setup only as a fallback
             if (r.Go == null)
             {
-                r.Go = new GameObject("SkiTrailRibbon " + TrailSystem.Id(e));
+                r.Go = new GameObject("SkiTrailRibbon " + SkiLog.Ent(e));
                 UnityEngine.Object.DontDestroyOnLoad(r.Go);
                 r.Go.AddComponent<MeshFilter>();
                 MeshRenderer mr = r.Go.AddComponent<MeshRenderer>();
@@ -831,7 +831,7 @@ namespace SkiResortMod.Systems
             if (stage > m_StageMsMax)
             {
                 m_StageMsMax = stage;
-                Mod.Log.Info($"{Tag} [build] {TrailSystem.Id(e)}: {plan.LengthM:F0} m, {plan.Rows} x {plan.Cols} vertices, {r.Triangles} triangles, " +
+                Mod.Log.Info($"{Tag} [build] {SkiLog.Ent(e)}: {plan.LengthM:F0} m, {plan.Rows} x {plan.Cols} vertices, {r.Triangles} triangles, " +
                              $"{plan.Holes} hole cell(s), {plan.Clipped} clipped cell(s), {plan.OutlineSegments} outline segment(s), {pm.KeepCount} keep-clear point(s); main thread: inputs {pm.PrepMs:F1} ms, height job " +
                              $"{pm.ScheduleMs:F1} ms, mesh upload {pm.UploadMs:F1} ms, attach {ms:F1} ms (one stage per frame; tangents and bounds on a worker); " +
                              $"layout {pm.LayMs:F1} ms on a worker thread (slowest stage so far)");

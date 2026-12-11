@@ -26,7 +26,7 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftReconnectSystem : GameSystemBase
     {
         private PrefabSystem m_PrefabSystem;
-        private PowerBridgeSystem m_PowerBridgeSystem;
+        private SkiPrefabCatalogSystem m_PrefabCatalog;
         private ChairPinSystem m_ChairPinSystem;
 
         private EntityQuery m_UpdatedStationQuery;
@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
-            m_PowerBridgeSystem = World.GetOrCreateSystemManaged<PowerBridgeSystem>();
+            m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPinSystem = World.GetOrCreateSystemManaged<ChairPinSystem>();
 
             // Same trigger family as PowerBridgeSystem. No Transformer requirement: the prefab set is the real gate, and
@@ -121,7 +121,7 @@ namespace SkiResortMod.Systems
 
             // Re-arm per load. No load pass by design: saved lifts already have their lanes, and this system fires on station events
             // only, never per-frame.
-            Mod.Log.Info($"LiftReconnect: ARMED — per-station episodes: first change pokes at once (+ full chair pass " +
+            SkiLog.Armed("LiftReconnect", $"LiftReconnect: ARMED — per-station episodes: first change pokes at once (+ full chair pass " +
                          $"when a line attaches), then at most one poke per {LiftReconnectEpisodes.PokeIntervalFrames} " +
                          $"frames while the station keeps changing, and after {LiftReconnectEpisodes.SettleFrames} stable " +
                          "frames one trailing poke + full chair pass + ONE log line; Modification4 before LaneSystem");
@@ -135,7 +135,7 @@ namespace SkiResortMod.Systems
                     return;
                 m_Frame++;
 
-                HashSet<Entity> stationPrefabs = m_PowerBridgeSystem.GetResolvedStationPrefabs();
+                HashSet<Entity> stationPrefabs = m_PrefabCatalog.StationPrefabSet;
                 if (stationPrefabs.Count > 0)
                 {
                     if (!m_DeletedStationQuery.IsEmptyIgnoreFilter)

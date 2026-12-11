@@ -544,7 +544,7 @@ namespace SkiResortMod.Systems
             string ours = RunOutlineRules.IsOn(size)
                 ? $"our outline at size {size}: line {RunOutlineRules.LineWidth(size):0.0#} m, dots {RunOutlineRules.DotDiameter(size):0.0#} m white with a {RunOutlineRules.NodeRimWidth(size):0.0#} m dark rim"
                 : "our outline off at size 0 (the game's thin outline only)";
-            Mod.Log.Info($"RunOutline: ARMED — {ours}; run prefabs keep the game's snap distance {snap} (snapping {snap} m, " +
+            SkiLog.Armed("RunOutline", $"RunOutline: ARMED — {ours}; run prefabs keep the game's snap distance {snap} (snapping {snap} m, " +
                          $"corners {halfSnap} m apart); {m_RunCount} of {RunSurfaceNames.Length} run prefab(s); the game's " +
                          "outline set (Temp Create/Delete/Select/Modify/Replace/Parent, or Error / Warning), its colors, " +
                          "its dropped shared sides and one dot per corner, projected on the terrain, Rendering before " +

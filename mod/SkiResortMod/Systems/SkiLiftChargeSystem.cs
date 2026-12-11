@@ -187,8 +187,9 @@ namespace SkiResortMod.Systems
         private bool m_CostLogged;
 
         // The charge lines and the per-lift state lines are folded separately.
-        private readonly LogWindow m_ChargeLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_StateLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_ChargeLog = new FoldedLog("Lifts [charge] ", "charge line(s)", Tuning.LogWindowS,
+            w => $"debit {w.Range(0, "F0")} per pass, rate {w.Range(1, "F0")}/month");
+        private readonly FoldedLog m_StateLog = new FoldedLog("Lifts [state] ", "lift change(s)", Tuning.LogWindowS);
 
         protected override void OnCreate()
         {
@@ -229,7 +230,7 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             try
             {
-                FlushFolds(UnityEngine.Time.realtimeSinceStartup, all: true);
+                FlushFolds(all: true);
             }
             catch (Exception e)
             {
@@ -244,7 +245,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                FlushFolds(UnityEngine.Time.realtimeSinceStartup, all: true);
+                FlushFolds(all: true);
             }
             catch (Exception)
             {
@@ -292,17 +293,11 @@ namespace SkiResortMod.Systems
             if (s_GameTicksPerDay != SkiMoneyRules.TicksPerDay)
                 Mod.Log.Warn($"Lifts [charge]: TimeSystem.kTicksPerDay is {s_GameTicksPerDay}, SkiMoneyRules.TicksPerDay " +
                              $"{SkiMoneyRules.TicksPerDay} — the month length of the lift charge and the ledger is off (rebuild the mod)");
-            Mod.Log.Info($"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
-                         $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line (complete, with or without power; by lift type since Catalog Phase B: " +
-                         $"{TypeRatesText()}), " +
-                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while its ski area (a tram {SkiMoneyRules.ShuttleNoOpenRunShare * 100f:F0} %, T137 S1) " +
-                         "has no counted run (kept maintained; full until the area's first score after a load is released; " +
-                         "power does not change the bill, Phase D); " +
-                         "lift = a lift census row (lone stations included); ski area = nearest Welcome Sign within " +
-                         $"{SkiRunOwnershipSystem.TetherMeters:F0} m of the base station (else top station, else first node); " +
-                         $"charge pass every {Tuning.ChargeIntervalFrames} sim frames, elapsed-frame accrual with fractional " +
-                         $"carry; charge lines at most one per LogWindowS={Tuning.LogWindowS:0} s wall clock (a burst is " +
-                         "folded into one summary)");
+            SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
+                         $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line ({TypeRatesText()}); reduced to " +
+                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while its ski area has no counted run (a tram " +
+                         $"{SkiMoneyRules.ShuttleNoOpenRunShare * 100f:F0} %); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
+                         $"{Tuning.ChargeIntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
         }
 
         protected override void OnUpdate()
@@ -366,7 +361,7 @@ namespace SkiResortMod.Systems
                 }
 
                 if (m_StateLog.Count > 0 || m_ChargeLog.Count > 0)
-                    FlushFolds(UnityEngine.Time.realtimeSinceStartup, all: false);
+                    FlushFolds(all: false);
             }
             catch (Exception e)
             {
@@ -537,7 +532,6 @@ namespace SkiResortMod.Systems
                 return;
             }
 
-            float now = float.NaN;
             for (int i = 0; i < m_LiftListNext.Count; i++)
             {
                 LiftCharge next = m_LiftListNext[i];
@@ -545,18 +539,8 @@ namespace SkiResortMod.Systems
                     old.State == next.State && old.Powered == next.Powered && old.Billing == next.Billing && old.Closed == next.Closed &&
                     old.Sign == next.Sign && math.round(old.RatePerMonth) == math.round(next.RatePerMonth))
                     continue;
-                if (float.IsNaN(now))
-                    now = UnityEngine.Time.realtimeSinceStartup;
                 string body = StateBody(next, m_LiftBasesNext[i]);
-                switch (m_StateLog.Offer(now, false, body))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info("Lifts [state] " + body);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WriteStateSummary(now);
-                        break;
-                }
+                m_StateLog.Offer(body);
             }
         }
 
@@ -585,18 +569,11 @@ namespace SkiResortMod.Systems
             string power = c.State != LiftCensus.State.Complete ? "power not read" : c.Powered ? "powered" : "no power";
             // The lift's type names the rate it bills.
             LiftTypeDef def = SkiCatalog.LiftByIndex(c.Type);
-            return $"lift base {Fmt(baseStation)} top {Fmt(c.Top)} ({LiftName(baseStation, c.Top)}, {(def != null ? def.Id : "fixedGrip")}) " +
-                   $"→ ski area {(c.Sign == Entity.Null ? "not linked" : Fmt(c.Sign))}: {state}, {power}, " +
+            return $"lift base {SkiLog.Ent(baseStation)} top {SkiLog.Ent(c.Top)} ({LiftName(baseStation, c.Top)}, {(def != null ? def.Id : "fixedGrip")}) " +
+                   $"→ ski area {(c.Sign == Entity.Null ? "not linked" : SkiLog.Ent(c.Sign))}: {state}, {power}, " +
                    $"{c.LengthM:F0} m — billed {billed} {c.RatePerMonth:F2}/month" +
                    // the chairs / cabins stand while the area has no open run (held one game hour, LiftClosedRule)
-                   (c.Closed ? $" — closed: no open run in {Fmt(c.Sign)}" : string.Empty);
-        }
-
-        private void WriteStateSummary(float now)
-        {
-            Mod.Log.Info($"Lifts [state] {m_StateLog.Count} more lift change(s) in {m_StateLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s) — last: {m_StateLog.LastText}");
-            m_StateLog.Wrote(now);
+                   (c.Closed ? $" — closed: no open run in {SkiLog.Ent(c.Sign)}" : string.Empty);
         }
 
         private static bool Same(LiftCharge a, LiftCharge b)
@@ -816,7 +793,6 @@ namespace SkiResortMod.Systems
             bool log = rateBucket != m_LastLoggedMonthlyRate || m_ChargeCounter % Tuning.LogEveryNthCharge == 1;
             if (!log)
                 return; // the trailing fold is flushed by OnUpdate
-            float now = UnityEngine.Time.realtimeSinceStartup;
             // -1 = after a load or an idle spell: the billing (re)start is forced (the upkeep's rule).
             bool force = m_LastLoggedMonthlyRate < 0;
             m_LastLoggedMonthlyRate = rateBucket;
@@ -827,16 +803,8 @@ namespace SkiResortMod.Systems
             // The reduced part names how many are reduced for no open run.
             string body = $"-{debit} this pass (carry {m_CarryFraction:F2}) — rate {rateBucket}/month = {m_TotalFull} lift(s) " +
                           $"full ({m_TotalFullKm:F1} km) + {m_TotalReduced} reduced ({m_TotalReducedKm:F1} km; {m_TotalNoOpenRun} " +
-                          $"for no open run: 25 %, a tram 50 %; unfinished 25 %); by type: {ByType()}; by ski area: {ByArea()}; balance {balance}";
-            switch (m_ChargeLog.Offer(now, force, body, debit, rateBucket))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Lifts [charge] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteChargeSummary(now);
-                    break;
-            }
+                          $"for no open run); by type: {ByType()}; by ski area: {ByArea()}; balance {balance}";
+            m_ChargeLog.Offer(body, force, debit, rateBucket);
         }
 
         /// <summary>"fixedGrip 2 full + 1 at 25 % = 6000" per lift type present in the last snapshot (log only: allocates when a charge
@@ -898,27 +866,25 @@ namespace SkiResortMod.Systems
                     notLinked = rc.RatePerMonth;
                     continue;
                 }
-                sb.Append(Fmt(sign)).Append(' ').Append(math.round(rc.RatePerMonth).ToString("F0")).Append(", ");
+                sb.Append(SkiLog.Ent(sign)).Append(' ').Append(math.round(rc.RatePerMonth).ToString("F0")).Append(", ");
             }
             sb.Append("not linked ").Append(math.round(notLinked).ToString("F0"));
             return sb.ToString();
         }
 
-        private void WriteChargeSummary(float now)
-        {
-            Mod.Log.Info($"Lifts [charge] {m_ChargeLog.Count} more charge line(s) in {m_ChargeLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): debit {m_ChargeLog.Range(0, "F0")} per pass, " +
-                         $"rate {m_ChargeLog.Range(1, "F0")}/month — last: " + m_ChargeLog.LastText);
-            m_ChargeLog.Wrote(now);
-        }
-
         /// <summary>Folded lines whose window has passed (or all of them before a load / at quit).</summary>
-        private void FlushFolds(float now, bool all)
+        private void FlushFolds(bool all)
         {
-            if (m_ChargeLog.Count > 0 && (all || m_ChargeLog.TrailingDue(now)))
-                WriteChargeSummary(now);
-            if (m_StateLog.Count > 0 && (all || m_StateLog.TrailingDue(now)))
-                WriteStateSummary(now);
+            if (all)
+            {
+                m_ChargeLog.Flush();
+                m_StateLog.Flush();
+            }
+            else
+            {
+                m_ChargeLog.Tick();
+                m_StateLog.Tick();
+            }
         }
 
         /// <summary>Idle states log once per reason transition (the upkeep's rule).</summary>
@@ -930,8 +896,7 @@ namespace SkiResortMod.Systems
                 return;
             m_LastIdleReason = reason;
             m_LastLoggedMonthlyRate = -1; // next billable pass logs unconditionally
-            if (m_ChargeLog.Count > 0)
-                WriteChargeSummary(UnityEngine.Time.realtimeSinceStartup);
+            m_ChargeLog.Flush();
             Mod.Log.Info($"Lifts [idle]: {reason} — nothing billed; re-evaluated every {Tuning.ChargeIntervalFrames} sim frames");
         }
 
@@ -971,8 +936,6 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private static string Fmt(Entity e) => e == Entity.Null ? "none" : e.Index + ":" + e.Version;
-
         /// <summary>DUMP lines (appends only, never throws).</summary>
         internal void AppendDump(StringBuilder sb)
         {
@@ -995,7 +958,7 @@ namespace SkiResortMod.Systems
                     Entity sign = m_ResortOrder[i];
                     if (!m_Resorts.TryGetValue(sign, out ResortLiftCharge rc))
                         continue;
-                    sb.Append("    ski area ").Append(sign == Entity.Null ? "not linked" : Fmt(sign)).Append(": ")
+                    sb.Append("    ski area ").Append(sign == Entity.Null ? "not linked" : SkiLog.Ent(sign)).Append(": ")
                       .Append(rc.Lifts).Append(" lift(s), ").Append(rc.Complete).Append(" complete, ")
                       .Append(rc.Operating).Append(" operating, ").Append(rc.Full).Append(" full (")
                       .Append(rc.FullKm.ToString("F1")).Append(" km) + ").Append(rc.Reduced).Append(" reduced (")

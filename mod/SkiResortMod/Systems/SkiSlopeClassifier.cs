@@ -1679,23 +1679,6 @@ namespace SkiResortMod.Systems
             result.Note = SlopeNote.Capped;
         }
 
-        /// <summary>The band the 1.0.1 difficulty layer gave this result (before T251), re-derived from the evidence fields, for the
-        /// catalog's per-load band-change count only. 1.0.1 added 20 m of blur to the crux pitch and kept a capped band when the crux stretch
-        /// was narrower than 20 m. It also kept one when the width-weighted steep share reached the limit; that share is no longer computed, so
-        /// this is a LOWER bound on the changes (SlopeBatch counts the gap). Pure.</summary>
-        public static SlopeBand LegacyBand101(SlopeResult r)
-        {
-            const float oldBlurM = 20f, oldNarrowM = 20f;
-            if (r == null)
-                return SlopeBand.Flat;
-            bool longOld = r.CruxPitchM + oldBlurM >= CruxLengthForBlack;
-            if (r.Note == SlopeNote.GreenMean && longOld)
-                return r.CruxBand;
-            if (r.Note == SlopeNote.Capped && (longOld || (r.CruxWidthM >= 0f && r.CruxWidthM < oldNarrowM)))
-                return r.CruxBand;
-            return r.Band;
-        }
-
         /// <summary>Mean perpendicular extent (m) over the easiest-line cells path[lo..hi].</summary>
         private static float StretchWidth(byte[] mask, int nx, int nz, int[] path, int lo, int hi, float px, float pz, float step, int maxSide)
         {

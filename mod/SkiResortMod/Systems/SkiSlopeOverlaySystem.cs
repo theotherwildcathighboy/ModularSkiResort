@@ -226,7 +226,7 @@ namespace SkiResortMod.Systems
             m_Armed = true;
             m_KeyProbe = 120;
             m_WasOn = IsOn;
-            Mod.Log.Info($"SlopeOverlay: ARMED — option ShowSlopeOverlay {(m_WasOn ? "ON" : "off")}; the ground within {Tuning.RadiusM:F0} m of the " +
+            SkiLog.Armed("SlopeOverlay", $"SlopeOverlay: ARMED — option ShowSlopeOverlay {(m_WasOn ? "ON" : "off")}; the ground within {Tuning.RadiusM:F0} m of the " +
                          $"cursor in the run colors (SkiSlopeClassifier.CellValue, {SkiSlopeOverlayTiles.TileCells}x{SkiSlopeOverlayTiles.TileCells}-cell tiles, " +
                          $"budget {Tuning.BudgetMs} ms/frame, verify {Tuning.VerifyNodesPerFrame} heights/frame, outlines over a fainter fill, built off the main thread over {Tuning.RadiusM + Tuning.BuildMarginM:F0} m (caps {Tuning.MaxFill} strips, {Tuning.MaxCurves} curves), " +
                          $"{Tuning.FadeM:F0} m edge fade); key {SkiResortSettings.ActToggleSlopeOverlay}" +

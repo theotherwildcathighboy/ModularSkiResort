@@ -117,14 +117,6 @@ namespace SkiResortMod.Systems
             return ResolveArea(sign, season, pos, firstMonth, ws, we, lockNow: false);
         }
 
-        /// <summary>The Options defaults as an area without its own prices reads them (the clamped settings, live).</summary>
-        internal AreaPrice DefaultAreaPrice()
-        {
-            SeasonClock(out int season, out double pos, out int firstMonth, out double ws, out double we);
-            return Compose(SkiPassPlanRules.Resolve(false, 0, 0, default, SkiPassPlanRules.NoLock, default, season, ReadPrice(), ReadPassPrice()),
-                           season, pos, firstMonth, ws, we);
-        }
-
         private AreaPrice ResolveArea(Entity sign, int season, double pos, int firstMonth, double ws, double we, bool lockNow)
         {
             bool has = sign != Entity.Null && EntityManager.Exists(sign) && EntityManager.HasComponent<SkiPassPlan>(sign);
@@ -144,7 +136,7 @@ namespace SkiResortMod.Systems
                     EntityManager.AddComponentData(sign, c);   // structural: once per sign
                 has = true;
                 r = SkiPassPlanRules.Resolve(true, c.m_Flags, c.m_TicketPrice, c.Own, c.m_LockSeason, c.LockedPlan, season, optTicket, optPass);
-                Mod.Log.Info($"Passes [plan] ski area {Fmt(sign)} season {season}: the sale started, plan locked for the season: {PlanText(r.Plan)}" +
+                Mod.Log.Info($"Passes [plan] ski area {SkiLog.Ent(sign)} season {season}: the sale started, plan locked for the season: {PlanText(r.Plan)}" +
                              (r.OnDefault != 0 ? " (the Options default: pool passes, good at every area on the default plan)" : " (the area's own plan: its passes are good here only)") +
                              "; a later edit applies from the next season");
             }
@@ -245,7 +237,7 @@ namespace SkiResortMod.Systems
             string when = now.Locked != 0 && edit != AreaEdit.Ticket && edit != AreaEdit.TicketDefault
                 ? $"; this season keeps {PlanText(now.Plan)} (its sale started), the edit applies from the next season"
                 : "";
-            return $"ski area {Fmt(sign)}: {what}{locked}{when}";
+            return $"ski area {SkiLog.Ent(sign)}: {what}{locked}{when}";
         }
 
         /// <summary>"early 400, +15 % in season month(s) 3, on sale in season months 1-4".</summary>

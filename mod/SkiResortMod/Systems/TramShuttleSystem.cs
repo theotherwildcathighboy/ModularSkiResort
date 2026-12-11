@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
             public double BoundsU = double.NaN;
             public bool PoseDirty = true;
             public string AssignRule = "-";
-            public LogWindow StateLog;
+            public FoldedLog StateLog;
             public bool Seen;
             public bool ReturnedFromVanish;                        // a new Run of a pair whose earlier Run vanished (logs "Parked → <state>")
         }
@@ -240,7 +240,7 @@ namespace SkiResortMod.Systems
                     LiftLoopCache.Shuttle sh = run.Sh;
                     string latch = run.HasLatch ? Inv($" (held at {run.HoldU:F0})") : "";
                     string row = run.RowFound ? run.RowState + (run.RowMixed ? " mixed" : "") : m_CensusBuilt ? "none" : "unknown (census not built)";
-                    sb.Append(Inv($"    shuttle {r}: base {Ent(run.Base)} → top {Ent(run.Top)} ({(run.Def != null ? run.Def.Id : "not a Shuttle type")}): "))
+                    sb.Append(Inv($"    shuttle {r}: base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)} ({(run.Def != null ? run.Def.Id : "not a Shuttle type")}): "))
                       .Append(Inv($"{run.State}{run.StateWhy}, leg {run.Leg}, u {run.U:F4}{latch}; "))
                       .Append(Inv($"L_A {run.LA:F2} / L_B {run.LB:F2} / profile {run.L:F2} m; trip {run.TripS:F2} s, cycle {run.CycleS:F2} s; "))
                       .Append(Inv($"docks base {DockName(sh.m_A.m_BaseDock)} {sh.m_A.m_BaseRunM:F2} / {DockName(sh.m_B.m_BaseDock)} {sh.m_B.m_BaseRunM:F2} m, "))
@@ -258,14 +258,14 @@ namespace SkiResortMod.Systems
                             ? Vec(t.m_Position) : "gone";
                         bool interp = EntityManager.Exists(cabin) && EntityManager.HasComponent<InterpolatedTransform>(cabin);
                         string parkedPose = run.ParkKnown[c] ? Vec(run.Park[c].m_Position) : "unknown";
-                        sb.Append(Inv($"      cabin {(c == 0 ? "A" : "B")}: {Ent(cabin)} bay {(c == 0 ? run.BayOfA : 1 - run.BayOfA)} "))
+                        sb.Append(Inv($"      cabin {(c == 0 ? "A" : "B")}: {SkiLog.Ent(cabin)} bay {(c == 0 ? run.BayOfA : 1 - run.BayOfA)} "))
                           .AppendLine(Inv($"s {run.S[c]:F2} m, drop {run.Drop[c]:F2} m, at {pos}, parked pose {parkedPose}, interpolated {(interp ? "Y" : "N")}"));
                     }
                 }
                 for (int p = 0; p < m_ParkedCabins.Count; p++)
                 {
                     ParkedCabin parked = m_ParkedCabins[p];
-                    sb.AppendLine($"    parked cabin {Ent(parked.Cabin)} (owner {Ent(parked.Owner)}): " +
+                    sb.AppendLine($"    parked cabin {SkiLog.Ent(parked.Cabin)} (owner {SkiLog.Ent(parked.Owner)}): " +
                                   (parked.PoseKnown ? "hosted pose " + Vec(parked.Pose.m_Position) : "no hosted pose (left untouched)"));
                 }
                 for (int n = 0; n < m_Cache.m_BuildNotes.Count; n++)
@@ -391,7 +391,6 @@ namespace SkiResortMod.Systems
             m_LastError = null;
             m_ArmLogged = false;
             m_LaneScanLogged = false;
-            m_HarvestVerified = m_HarvestFullThisLoad = false;  // the lane-harvest watchdog re-arms per load
             m_IdleLogged = false;
             m_CensusWarned = false;
             m_CensusBuilt = false;
@@ -441,7 +440,7 @@ namespace SkiResortMod.Systems
             if (m_InEditor)
             {
                 m_ArmLogged = true;
-                Mod.Log.Info("TramShuttle [arm]: Editor — inactive, cabins keep their hosted pose");
+                SkiLog.Armed("TramShuttle [arm]", "TramShuttle [arm]: Editor — inactive, cabins keep their hosted pose");
             }
         }
 
@@ -1015,24 +1014,8 @@ namespace SkiResortMod.Systems
 
         private void LogState(Run run, ShuttleState from, ShuttleState to, string why)
         {
-            string body = $"base {Ent(run.Base)} → top {Ent(run.Top)}: {from} → {to}{why}";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (run.StateLog.Offer(now, false, body))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("TramShuttle [state] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteStateSummary(run, now);
-                    break;
-            }
-        }
-
-        private static void WriteStateSummary(Run run, float now)
-        {
-            Mod.Log.Info(Inv($"TramShuttle [state] {run.StateLog.Count} more change(s) in {run.StateLog.SpanS(now):F0} s, folded (one line per ") +
-                         Inv($"{run.StateLog.WindowS:0} s) — last: {run.StateLog.LastText}"));
-            run.StateLog.Wrote(now);
+            string body = $"base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)}: {from} → {to}{why}";
+            run.StateLog.Offer(body);
         }
 
         /// <summary>The end of a [state] burst is written at most StateLogWindowS after the last line (LogWindow header).
@@ -1041,12 +1024,7 @@ namespace SkiResortMod.Systems
         {
             for (int r = 0; r < m_Runs.Count; r++)
             {
-                LogWindow log = m_Runs[r].StateLog;
-                if (log == null || log.Count == 0)
-                    continue;
-                float now = UnityEngine.Time.realtimeSinceStartup;
-                if (log.TrailingDue(now))
-                    WriteStateSummary(m_Runs[r], now);
+                m_Runs[r].StateLog?.Tick();
             }
         }
 
@@ -1055,8 +1033,7 @@ namespace SkiResortMod.Systems
             foreach (var kv in m_RunsByPair)
             {
                 Run run = kv.Value;
-                if (run.StateLog != null && run.StateLog.Count > 0)
-                    WriteStateSummary(run, UnityEngine.Time.realtimeSinceStartup);
+                run.StateLog?.Flush();
             }
         }
 
@@ -1220,20 +1197,16 @@ namespace SkiResortMod.Systems
         // Scoped harvest (ChairPinSystem.Harvest.cs is the twin). The census's
         // line edges + their end nodes are the owners (LiftCensusSystem.CopyLineOwners). Their SubLane buffers are the lanes
         // (LiftLaneHarvest.Scoped, Shuttle movers). The cost is O(lift edges) instead of every utility lane of the city.
-        // The full scan (FullLaneScan) runs when the census is not built, and once per load next to the first scoped harvest as the watchdog.
-        // A difference is a WARN and keeps the full scan for the rest of the load.
+        // The full scan (FullLaneScan) runs when the census is not built.
         private readonly List<Entity> m_HarvestOwners = new List<Entity>();
         private readonly HashSet<Entity> m_HarvestSeen = new HashSet<Entity>();
-        private readonly List<Entity> m_HarvestMissed = new List<Entity>();
-        private readonly List<Entity> m_HarvestExtra = new List<Entity>();
-        private bool m_HarvestVerified, m_HarvestFullThisLoad;   // per load (OnGameLoadingComplete)
 
         private void HarvestLanes()
         {
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
             m_Lanes.Clear();
             double msPerTick = 1000.0 / Stopwatch.Frequency;
-            int owners = m_CensusBuilt && m_Census != null && !m_HarvestFullThisLoad ? m_Census.CopyLineOwners(m_HarvestOwners) : -1;
+            int owners = m_CensusBuilt && m_Census != null ? m_Census.CopyLineOwners(m_HarvestOwners) : -1;
             if (owners < 0)
             {
                 long f0 = Stopwatch.GetTimestamp();
@@ -1241,8 +1214,7 @@ namespace SkiResortMod.Systems
                 if (!m_LaneScanLogged)
                 {
                     m_LaneScanLogged = true;
-                    Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): full scan " +
-                                 $"({(m_HarvestFullThisLoad ? "the watchdog found a difference this load" : "census not built")}): {seen} " +
+                    Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): full scan (census not built): {seen} " +
                                  $"utility lane(s) in the city, {hv} of an HV lane prefab, {m_Lanes.Count} kept as tram cable lane(s), " +
                                  $"{(Stopwatch.GetTimestamp() - f0) * msPerTick:F2} ms");
                 }
@@ -1253,36 +1225,11 @@ namespace SkiResortMod.Systems
             int visited = LiftLaneHarvest.Scoped(EntityManager, m_HarvestOwners, lineTypes, MoverKind.Shuttle, m_Lanes, m_HarvestSeen);
             LiftLaneHarvest.SortByLane(m_Lanes);
             double scopedMs = (Stopwatch.GetTimestamp() - s0) * msPerTick;
-            if (m_HarvestVerified)
+            if (m_LaneScanLogged)
                 return;
-
-            m_HarvestVerified = true;
-            var check = new List<LiftLoopCache.CableLane>();
-            long w0 = Stopwatch.GetTimestamp();
-            FullLaneScan(check, out int citySeen, out int cityHv);
-            double watchdogMs = (Stopwatch.GetTimestamp() - w0) * msPerTick;
-            LiftLaneHarvest.Compare(check, m_Lanes, m_HarvestMissed, m_HarvestExtra);
-            bool same = m_HarvestMissed.Count == 0 && m_HarvestExtra.Count == 0;
             m_LaneScanLogged = true;
-            Mod.Log.Info($"TramShuttle [cost] lane harvest (first scoped harvest of the load): scoped {m_Lanes.Count} tram cable lane(s) " +
-                         $"from {owners} line edge/node owner(s) ({visited} SubLane entries) in {scopedMs:F3} ms; watchdog full scan " +
-                         $"{citySeen} utility lane(s) in the city, {cityHv} of an HV lane prefab, {check.Count} kept, {watchdogMs:F2} ms — " +
-                         (same ? "identical sets; the rest of this load harvests scoped"
-                               : $"{m_HarvestMissed.Count} missed / {m_HarvestExtra.Count} extra; this harvest and the rest of the load " +
-                                 "use the full scan (WARN below)"));
-            if (same)
-                return;
-            m_HarvestFullThisLoad = true;
-            if (m_HarvestMissed.Count > 0)
-                Mod.Log.Warn($"TramShuttle [harvest] the city-wide lane scan found {m_HarvestMissed.Count} tram cable lane(s) the " +
-                             $"census-scoped harvest missed ({LiftLaneHarvest.Describe(EntityManager, m_HarvestMissed, 5)}) — using the " +
-                             "full scan for the rest of this load; please report this line (R-4 watchdog)");
-            if (m_HarvestExtra.Count > 0)
-                Mod.Log.Warn($"TramShuttle [harvest] the census-scoped harvest kept {m_HarvestExtra.Count} lane(s) the city-wide scan did " +
-                             $"not ({LiftLaneHarvest.Describe(EntityManager, m_HarvestExtra, 5)}) — the two filters drifted; using the " +
-                             "full scan for the rest of this load; please report this line (R-4 watchdog)");
-            m_Lanes.Clear();
-            m_Lanes.AddRange(check);
+            Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): scoped {m_Lanes.Count} tram cable lane(s) " +
+                         $"from {owners} line edge/node owner(s) ({visited} SubLane entries) in {scopedMs:F3} ms");
         }
 
         private void FullLaneScan(List<LiftLoopCache.CableLane> lanes, out int lanesSeen, out int lanesHv)
@@ -1407,7 +1354,7 @@ namespace SkiResortMod.Systems
                 var key = (sh.m_BaseStation, sh.m_TopStation);
                 if (!m_RunsByPair.TryGetValue(key, out Run run))
                 {
-                    run = new Run { StateLog = new LogWindow(StateLogWindowS) };
+                    run = new Run { StateLog = new FoldedLog("TramShuttle [state] ", "change(s)", StateLogWindowS) };
                     run.ReturnedFromVanish = m_VanishedPairs.Remove(key);  // "Parked → <state>" at its first gate
                     m_RunsByPair[key] = run;
                 }
@@ -1432,8 +1379,7 @@ namespace SkiResortMod.Systems
                     LogState(gone, gone.State, ShuttleState.Parked, " (no shuttle path)");
                     m_VanishedPairs.Add(m_PairScratch[i]);
                 }
-                if (gone.StateLog != null && gone.StateLog.Count > 0)
-                    WriteStateSummary(gone, UnityEngine.Time.realtimeSinceStartup);
+                gone.StateLog?.Flush();
                 m_RunsByPair.Remove(m_PairScratch[i]);
             }
 
@@ -1452,10 +1398,10 @@ namespace SkiResortMod.Systems
                     def = def ?? SkiCatalog.LiftByIndex(shuttles[s].m_TypeIndex);
                     if (tops.Length > 0)
                         tops.Append(" and ");
-                    tops.Append(Ent(shuttles[s].m_TopStation));
+                    tops.Append(SkiLog.Ent(shuttles[s].m_TopStation));
                 }
-                Mod.Log.Warn($"TramShuttle: base station {Ent(kv.Key)} starts {kv.Value} {(def != null ? def.Id : "shuttle")} lines " +
-                             $"(to {tops}) — its cabins ride the line to {Ent(winner)}, the other{(kv.Value > 2 ? "s stay" : " stays")} parked");
+                Mod.Log.Warn($"TramShuttle: base station {SkiLog.Ent(kv.Key)} starts {kv.Value} {(def != null ? def.Id : "shuttle")} lines " +
+                             $"(to {tops}) — its cabins ride the line to {SkiLog.Ent(winner)}, the other{(kv.Value > 2 ? "s stay" : " stays")} parked");
             }
         }
 
@@ -1742,12 +1688,12 @@ namespace SkiResortMod.Systems
             m_CabinWarned.Add(run.Base);
             string names = run.Def != null ? "'" + string.Join("' / '", run.Def.CarrierPrefabs) + "'" : "Shuttle carrier(s)";
             if (hosted == 0)
-                Mod.Log.Warn($"TramShuttle: base station {Ent(run.Base)} hosts 0 {names} — nothing to move (its prefab lacks the " +
+                Mod.Log.Warn($"TramShuttle: base station {SkiLog.Ent(run.Base)} hosts 0 {names} — nothing to move (its prefab lacks the " +
                              "two hosted cabins, R29, or it is still under construction)");
             else if (hosted == 1)
-                Mod.Log.Warn($"TramShuttle: base station {Ent(run.Base)} hosts 1 {names} — it rides alone (R29 hosts two)");
+                Mod.Log.Warn($"TramShuttle: base station {SkiLog.Ent(run.Base)} hosts 1 {names} — it rides alone (R29 hosts two)");
             else
-                Mod.Log.Warn($"TramShuttle: base station {Ent(run.Base)} hosts {hosted} {names} — the first 2 by entity ride, " +
+                Mod.Log.Warn($"TramShuttle: base station {SkiLog.Ent(run.Base)} hosts {hosted} {names} — the first 2 by entity ride, " +
                              $"{hosted - 2} stay(s) parked");
         }
 
@@ -1873,7 +1819,7 @@ namespace SkiResortMod.Systems
                     Entity b = LiftCensusSystem.Ent(row.Base), t = LiftCensusSystem.Ent(row.Top);
                     if (FindRun(b, t) != null)
                         continue;
-                    string text = $"TramShuttle [rebuild]: {def.Id} lift base {Ent(b)} → top {Ent(t)} is Complete in the census but " +
+                    string text = $"TramShuttle [rebuild]: {def.Id} lift base {SkiLog.Ent(b)} → top {SkiLog.Ent(t)} is Complete in the census but " +
                                   $"its track ropes give no shuttle path ({PairNotes(b, t)}{ChainTerminalNotes()}) — its cabins stay parked";
                     if (m_Warned.Add(text))
                         Mod.Log.Warn(text);
@@ -1902,7 +1848,7 @@ namespace SkiResortMod.Systems
                     string note = notes[n];
                     if (!note.StartsWith(prefix, StringComparison.Ordinal) || note.IndexOf(" dock run ", StringComparison.Ordinal) < 0)
                         continue;
-                    string text = $"TramShuttle [rebuild]: base {Ent(run.Base)} → top {Ent(run.Top)}: {note.Substring(prefix.Length)}";
+                    string text = $"TramShuttle [rebuild]: base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)}: {note.Substring(prefix.Length)}";
                     if (m_Warned.Add(text))
                         Mod.Log.Warn(text);
                 }
@@ -1978,10 +1924,10 @@ namespace SkiResortMod.Systems
                 Run run = m_Runs[r];
                 LiftLoopCache.Shuttle sh = run.Sh;
                 string upLane = sh.m_UpLaneDecided ? sh.m_UpLaneSwapped ? "chain order swapped" : "chain order kept" : "undecided — chain order kept";
-                string cabinA = run.Cabin[0] != Entity.Null ? Ent(run.Cabin[0]) : "none";
-                string cabinB = run.Cabin[1] != Entity.Null ? Ent(run.Cabin[1]) : "none";
+                string cabinA = run.Cabin[0] != Entity.Null ? SkiLog.Ent(run.Cabin[0]) : "none";
+                string cabinB = run.Cabin[1] != Entity.Null ? SkiLog.Ent(run.Cabin[1]) : "none";
                 string part =
-                    Inv($"base {Ent(run.Base)} → top {Ent(run.Top)} ({(run.Def != null ? run.Def.Id : "not a Shuttle type")}; ") +
+                    Inv($"base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)} ({(run.Def != null ? run.Def.Id : "not a Shuttle type")}; ") +
                     Inv($"base {(sh.m_BaseByRole ? "by role" : "by height")}; path A {sh.m_A.m_Length:F1} m / B {sh.m_B.m_Length:F1} m; ") +
                     Inv($"docks base {sh.m_A.m_BaseRunM:F1} / {sh.m_B.m_BaseRunM:F1} m, top {sh.m_A.m_TopRunM:F1} / {sh.m_B.m_TopRunM:F1} m; ") +
                     Inv($"up lane right looking uphill, {upLane}; cabin A {cabinA}, cabin B {cabinB}");
@@ -2094,7 +2040,7 @@ namespace SkiResortMod.Systems
                         continue;
                     m_Carriers[sub] = info;
                     (found ??= new StringBuilder()).Append(found.Length > 0 ? ", " : "")
-                        .Append('\'').Append(pb.name).Append("' ").Append(Ent(sub)).Append(" on '").Append(stations[s].Prefab).Append('\'');
+                        .Append('\'').Append(pb.name).Append("' ").Append(SkiLog.Ent(sub)).Append(" on '").Append(stations[s].Prefab).Append('\'');
                 }
             }
             if (found != null)
@@ -2260,7 +2206,7 @@ namespace SkiResortMod.Systems
                 }
                 else
                 {
-                    Mod.Log.Info(sb.ToString());
+                    SkiLog.Armed("TramShuttle [arm] " + def.Id, sb.ToString());
                 }
             }
         }
@@ -2301,7 +2247,6 @@ namespace SkiResortMod.Systems
         /// <summary>Invariant-culture formatting for log lines. C# 9 converts only a single interpolated string to
         /// FormattableString, so long lines are concatenations of several Inv(...) calls.</summary>
         private static string Inv(FormattableString text) => FormattableString.Invariant(text);
-        private static string Ent(Entity e) => FormattableString.Invariant($"{e.Index}:{e.Version}");
         private static string Vec(float3 v) => FormattableString.Invariant($"({v.x:F1},{v.y:F1},{v.z:F1})");
         private static string Vec2(float3 v) => FormattableString.Invariant($"({v.x:F2}, {v.y:F2}, {v.z:F2})");
         private static string DockName(sbyte dock) => dock == 0 ? "A" : dock == 1 ? "B" : "-";

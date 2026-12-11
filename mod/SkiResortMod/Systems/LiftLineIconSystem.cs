@@ -159,7 +159,7 @@ namespace SkiResortMod.Systems
                               $"vanilla HV icon {(m_HvIcon != Entity.Null ? "found" : "missing")}) — the vanilla high-voltage icon stays on lifts");
                 return;
             }
-            Mod.Log.Info($"LiftIcon: ARMED — {LiftLineIconAsset.PrefabName} replaces the vanilla high-voltage icon on stations with no lift " +
+            SkiLog.Armed("LiftIcon", $"LiftIcon: ARMED — {LiftLineIconAsset.PrefabName} replaces the vanilla high-voltage icon on stations with no lift " +
                          "line and on loose lift ends; runs after ConnectionWarningSystem on its frames, a full pass now, a check every " +
                          $"{PollFrames} frames; LogLinesMax={LogLinesMax}");
         }
@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
                 m_Cleared++;
             }
             if (action != LineIconAction.None && (!m_LastNeed.TryGetValue(owner, out bool last) || last != need))
-                Line($"LiftIcon [{LiftLineIconRule.Describe(action)}] {what} {Id(owner)}: {facts} — " +
+                Line($"LiftIcon [{LiftLineIconRule.Describe(action)}] {what} {SkiLog.Ent(owner)}: {facts} — " +
                      (need ? "needs a lift line" : "has its lift line"));
             m_LastNeed[owner] = need;
         }
@@ -385,6 +385,5 @@ namespace SkiResortMod.Systems
               .Append("; owners judged ").Append(m_LastNeed.Count).Append(", needing a line ").Append(needing).Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

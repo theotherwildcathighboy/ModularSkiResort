@@ -11,7 +11,7 @@ import {
   TICKET_GATE, TRIP_PLANNER_UNKNOWN, entityId, sameEntity,
 } from "../bindings";
 import type {
-  BuildItem, BuildItemId, CityStats, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunKind, RunLive, RunRow, SkiDayArea, SkiDayState,
+  BuildItem, BuildItemId, CityStats, LiftRow, LodgeSeatRow, ProblemRow, ResortLive, ResortRow, RunLive, RunRow, SkiDayArea, SkiDayState,
 } from "../bindings";
 
 
@@ -384,14 +384,6 @@ export function rejectSummary(rejects: readonly number[] | null | undefined): { 
   return { total, top: rows.slice(0, 3) };
 }
 
-/** A run-making tool is the active tool. That is the run drawing tool, the cat track tool (a Build run item with active set) or the
- *  Quick runs tool. Their info (run rows, Quick runs controls) lives on the Runs view. */
-export function runToolActive(items: readonly BuildItem[] | null | undefined, quickActive: boolean | null | undefined): boolean {
-  if (quickActive === true) return true;
-  for (const it of items ?? []) if (it && it.active === true && isBuildItemId(it.id) && RUN_ITEMS.has(it.id)) return true;
-  return false;
-}
-
 /** T167 (post-release round 1): the Resort Planner's steps in order. Trees come before Lifts: a lift line fells the trees in its corridor
  *  when it builds (LiftLineToolSystem.Trees.cs), and the tree filler leaves only runs free, so trees planted after the lifts grow back
  *  into the lift lines. */
@@ -492,8 +484,6 @@ function isLiftKind(kind: string): boolean {
  *  the patrol huts, the snow shed and the fence. The Welcome Sign has no tile (the area list's "New ski area" row and the Start card). */
 export type BuildFamily = "lifts" | "trails" | "lodges" | "services" | "safety";
 export const BUILD_FAMILIES: readonly BuildFamily[] = ["lifts", "trails", "lodges", "services", "safety"];
-/** The grid's columns (one row of 5). */
-export const FAMILY_COLUMNS = 5;
 
 /** The family of an item KIND (and lift type for stations and lines): stations and lines of a known lift type -> lifts, runs -> trails, the
  *  lodge tiers -> lodges, the bus depot and the school -> services, the patrol huts, the snow sheds and the fence -> safety. Null for the
@@ -807,18 +797,6 @@ export function mergeAffordable(affordMask: number, tier: number): boolean {
   return tier >= 0 && tier < 31 && (affordMask & (1 << tier)) !== 0;
 }
 
-export type FooterState = "follow" | "active" | "locked" | "empty" | "idle";
-
-/** Footer status line priority: follow notice > active tool > locked click > idle. A hovered tile changes nothing: its tooltip
- *  names it, prices it and gives its hint (2026-11-07, DECISIONS 613: the line used to repeat the tooltip). */
-export function footerState(hasItems: boolean, followOn: boolean, active: boolean, lockedClick: boolean): FooterState {
-  if (!hasItems) return "empty";
-  if (followOn) return "follow";
-  if (active) return "active";
-  if (lockedClick) return "locked";
-  return "idle";
-}
-
 /** T299 (1.1): the open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
  *  never close each other. */
 export function toggledFolds(current: string, id: string): string {
@@ -826,17 +804,6 @@ export function toggledFolds(current: string, id: string): string {
   const at = ids.indexOf(id);
   if (at >= 0) ids.splice(at, 1); else ids.push(id);
   return ids.join(",");
-}
-
-export function runKindOfItem(id: BuildItemId): RunKind | undefined {
-  switch (id) {
-    case "runNatural": return RUN_KIND.Natural;
-    case "runGroomed": return RUN_KIND.Groomed;
-    case "runSnowmaking": return RUN_KIND.Snowmaking;
-    case "runNight": return RUN_KIND.Night;
-    case "runCatTrack": return RUN_KIND.CatTrack;
-    default: return undefined;
-  }
 }
 
 
@@ -858,13 +825,6 @@ export function ticketsRow(live: ResortLive, price: number): TicketsRow {
   if (!(price > 0) || live.ticketGate === TICKET_GATE.Off) return "off";
   if (live.ticketIncomeMonth < 0) return "unknown";
   return live.ticketIncomeEstimated ? "est" : "last";
-}
-
-export type IncomeNote = "est" | "unknown" | null;
-
-export function incomeNote(live: ResortLive, price: number): IncomeNote {
-  const r = ticketsRow(live, price);
-  return r === "est" ? "est" : r === "unknown" ? "unknown" : null;
 }
 
 
@@ -935,12 +895,6 @@ export const PASS_PRICE_STEP = 20;
 export const PASS_PRICE_DEFAULT = 400;
 export const PASS_PRICE_STOPS: readonly number[] =
   Array.from({ length: (PASS_PRICE_MAX - PASS_PRICE_MIN) / PASS_PRICE_STEP + 1 }, (_, i) => PASS_PRICE_MIN + i * PASS_PRICE_STEP);
-
-/** r3/sliders: the Money view's season pass row is drawn while passes are on (share above 0) and a ticket has a price (a pass is judged
- *  against day tickets: C# SkiMoneyRules.SalePassPrice is 0 without one). A control with nothing to act on is not drawn. */
-export function passSliderShown(city: CityStats): boolean {
-  return city.passShare > 0 && city.ticketPrice > 0;
-}
 
 /** r3/sliders (DECISIONS 677): the hub's one word for a demand factor (a whole percent: priceFactorPct, passFactorPct). The exact numbers
  *  live in the docs. Bands, lowest percent of each: unaffected 100, high 85, fair 60, low 40, very low below. ("unaffected", not "full":
@@ -1070,13 +1024,6 @@ export function stepRisePct(win: SaleWindow): number {
   return win.price > 0 && win.stepped > win.price ? Math.round(((win.stepped - win.price) * 100) / win.price) : 0;
 }
 
-/** T265: the pass price a resident pays NOW for a slider (early) price: the stepped price while the sale is in its stepped phase (C#
- *  SkiPassRules.SalePrice), else the slider price itself (opening, and before / after the window, where the next sale opens at it). The
- *  Demand word judges this price (the sale's own demand uses it: SkiLiftTicketSystem.TryStartSale). `win` null (season unknown) = the slider price. */
-export function passNowPrice(win: SaleWindow | null, price: number): number {
-  return win && win.phase === "stepped" ? steppedPassPrice(price) : clampPassPrice(price);
-}
-
 // ---- T284 (contract 62): per-area prices. Mirror of C# SkiPassPlanRules (gate test-hub-rules T284). ----
 
 /** A pass plan: the early price, the rise per step, the season months on sale (one unbroken run) and the months a rise starts (bits 0..11,
@@ -1125,9 +1072,6 @@ export function sanitizePlan(p: PassPlan): PassPlan {
     if (rise & (1 << m)) { kept |= 1 << m; count++; }
   }
   return { early: clampPassPrice(p.early), risePct: clampRisePct(p.risePct), saleMask: run, riseMask: kept };
-}
-export function samePlan(a: PassPlan, b: PassPlan): boolean {
-  return a.early === b.early && a.risePct === b.risePct && a.saleMask === b.saleMask && a.riseMask === b.riseMask;
 }
 /** The Options default plan (C# DefaultPlan). */
 export function defaultPlan(optionsPassPrice: number): PassPlan {
@@ -1305,12 +1249,6 @@ export function partyPriceFullWith(tolerance: number): number {
   return PARTY_PRICE_FULL_AT - PRICE_SPAN + Math.max(0, tolerance);
 }
 
-/** 1.0.3 T258: the share of game-sent parties that pay instead of walking away, 0..1 (C# SkiDayRules.PartyPriceFactor). */
-export function partyPriceFactor(price: number, tolerance = 0): number {
-  if (!(price >= 0)) return -1;
-  return Math.min(1, Math.max(0, (PARTY_PRICE_FULL_AT + Math.max(0, tolerance) - Math.min(PRICE_MAX, price)) / PRICE_SPAN));
-}
-
 /** The "sold before the season" pass row is drawn under the season's pass row once the pre-season sale sold a pass. */
 export function presaleShown(l: ResortLive | null): boolean {
   return !!l && l.passesPreSeason > 0;
@@ -1361,7 +1299,6 @@ export function bonusParts(l: ResortLive | null): { base: number; lifts: number;
  *  Finances column's order, with their sign. C#'s invariant: Σ sign × max(0, value) over the eight = netMonth (an unknown row, -1, reads 0).
  *  The view draws them as sent. netRowsTotal is that sum for the tests (the UI never shows it: the Net row is netMonth as sent). */
 export type NetRowId = "tickets" | "lodge" | "lessons" | "passes" | "lifts" | "runs" | "bus" | "buildings" | "wages";
-export const NET_ROW_IDS: readonly NetRowId[] = ["tickets", "lodge", "lessons", "passes", "lifts", "runs", "bus", "buildings", "wages"];
 
 export function netRows(l: ResortLive): Array<{ id: NetRowId; value: number; sign: 1 | -1 }> {
   return [

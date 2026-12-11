@@ -36,7 +36,6 @@ export interface RunLineProps {
   focused: boolean;
   renaming: boolean;
   gating: boolean;
-  backcountryPct: number;
   onPick: (row: RunRow) => void;
   /** Toggle the rename field of this row (id = entityId(row.entity)). */
   onPen: (row: RunRow) => void;

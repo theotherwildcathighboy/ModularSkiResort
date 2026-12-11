@@ -4,7 +4,7 @@
 
 ## CG-1: every alias equals its row equals its const
 
-- `SkiResortScore.LiftValue`, `SkiMoneyRules.LiftFixedPerMonth` / `LiftPerKmPerMonth`, `HubRules.ChairSpeedMps` / `LiftLinePerKm` and
+- `SkiResortScore.LiftValue`, `SkiMoneyRules.LiftFixedPerMonth` / `LiftPerKmPerMonth`, `HubRules.ChairSpeedMps` and
   `LiftServedRule.ServeRadiusM` / `TopMarginM` against `Lifts[0]` and `SkiCatalog.FixedGrip`.
 - `SkiDayRules.LodgeSkiersPerDay` against `Lodges[0].Capacity` and `SkiCatalog.AFrameLodge`.
 - `Lifts.Count == 4` and `Lifts[0].Id == "fixedGrip"`: the aliases stay the fixed-grip row's, because per-row numbers reach Burst jobs as

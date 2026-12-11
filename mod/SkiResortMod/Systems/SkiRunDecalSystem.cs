@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
                 m_WinterLook = EvaluateWinterLook();
                 Mod.Log.Info($"Decal [season]: initial dress {(m_WinterLook ? "WINTER (wear/corduroy)" : "SUMMER (green mowed-grass)")}" +
                              DressSourceText());
-                Mod.Log.Info($"Decal: armed — watching for {resolved} live batch material(s) " +
+                SkiLog.Armed("Decal", $"Decal: armed — watching for {resolved} live batch material(s) " +
                              $"(retry every {Tuning.FindRetryIntervalFrames} frames, deadline " +
                              $"~{Tuning.BatchFindDeadlineFrames} frames; probe dump on first find)");
             }
@@ -462,8 +462,7 @@ namespace SkiResortMod.Systems
 
             Shader shader = material.shader;
             var sb = new StringBuilder(4096);
-            sb.AppendLine($"Decal [probe] material '{material.name}' (instance {instanceId}) — " +
-                          "T1 deliverable, values are PRE-mutation:");
+            string head = $"Decal [probe] material '{material.name}' (instance {instanceId}) — T1 deliverable, values are PRE-mutation:";
             sb.AppendLine($"  shader '{shader.name}' | material renderQueue {material.renderQueue} | " +
                           $"shader renderQueue {shader.renderQueue} | passCount {material.passCount}");
 
@@ -505,7 +504,12 @@ namespace SkiResortMod.Systems
                 sb.Append($" {keyword.name}{(material.IsKeywordEnabled(keyword.name) ? "[ON]" : "")}");
             sb.AppendLine();
             sb.Append($"  Keywords enabled list: [{string.Join(", ", material.shaderKeywords)}]");
-            Mod.Log.Info(sb.ToString());
+            // The values in full at the first load and when they changed; a later load with the same values names the load it matches
+            string body = sb.ToString();
+            string armed = SkiLog.ArmedLine("Decal [probe] " + material.name, body);
+            Mod.Log.Info(ReferenceEquals(armed, body)
+                ? head + Environment.NewLine + body
+                : head + " values " + armed.Substring("Decal [probe] ".Length + material.name.Length + 2));
         }
 
         /// <summary>Applies the full safe set to one live clone. Idempotent: the re-assert path calls it again verbatim. The code logs every

@@ -365,7 +365,7 @@ namespace SkiResortMod.Systems
         private void LogArmed(string problem)
         {
             var ci = CultureInfo.InvariantCulture;
-            Mod.Log.Info("SnowLine: ARMED — while the area tool holds one of our run prefabs or the object tool places the Ski Area " +
+            SkiLog.Armed("SnowLine", "SnowLine: ARMED — while the area tool holds one of our run prefabs or the object tool places the Ski Area " +
                          "Welcome Sign (option ShowSnowLineWhilePlacing), draws the winter snow line and the snowmaking line on the " +
                          $"terrain (OverlayRenderSystem, Projected); climate '{m_ClimateName}': winter window {m_WinterStart.ToString("F4", ci)}-" +
                          $"{m_WinterEnd.ToString("F4", ci)} of the year ({m_WinterSource}, {m_WinterSamples} hourly samples of " +

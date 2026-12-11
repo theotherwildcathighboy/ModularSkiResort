@@ -229,7 +229,7 @@ namespace SkiResortMod.Systems
                 if (!m_Armed)
                 {
                     m_Armed = true;
-                    Mod.Log.Info($"{Tag}: ARMED (portals at real ends and roof snow strips, checked every {CheckEveryFrames} frames when an " +
+                    SkiLog.Armed(Tag, $"{Tag}: ARMED (portals at real ends and roof snow strips, checked every {CheckEveryFrames} frames when an " +
                                  $"edge changed; snow every {SnowCheckS:F0} s)");
                 }
                 int order = EntityManager.GetComponentOrderVersion<Edge>();

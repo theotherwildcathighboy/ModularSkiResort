@@ -362,7 +362,7 @@ namespace SkiResortMod.Systems
                     m_TouristsHeadingLast.TryGetValue(sign, out int touristsHeading);
                     m_LocalsPaidThis.TryGetValue(sign, out int localsPaid);
                     m_LocalsPaidLast.TryGetValue(sign, out int localsPaidLast);
-                    sb.Append("    ski area ").Append(Fmt(e.Sign)).Append(NameSuffix(sign))
+                    sb.Append("    ski area ").Append(SkiLog.Ent(e.Sign)).Append(NameSuffix(sign))
                       .Append(": this month ").Append(MonthBody(e.This))
                       .Append(" (locals paid ").Append(localsPaid).Append(')')
                       .Append(" | last month ").Append(m_Ledger.LastMonthKnown ? MonthBody(e.Last) + " (locals paid " + localsPaidLast + ")" : "unknown")
@@ -616,7 +616,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             int dpy = m_TimeSystem.daysPerYear;
-            Mod.Log.Info("Guests: ARMED — tourist parties counted when their meeting is Attending at a Welcome Sign or lodge " +
+            SkiLog.Armed("Guests", "Guests: ARMED — tourist parties counted when their meeting is Attending at a Welcome Sign or lodge " +
                          "(scan every 16 sim frames after MeetingSystem); residents counted when they first stand in a lodge " +
                          "they chose for leisure, tourists the same way at most once a game day per ski area and not when their " +
                          $"group already came there that day (scan every {16 * Tuning.LeisureEveryNthTick} sim frames, set " +
@@ -862,7 +862,7 @@ namespace SkiResortMod.Systems
                 bus += m.BusCharged;
                 Entity sign = Ent(e.Sign);
                 // T258: the people of game-sent parties that walked away at the price (the ledger entry, not the saved Month).
-                Mod.Log.Info($"Guests [month] {month} ski area {Fmt(e.Sign)}{NameSuffix(sign)}: {MonthBody(m)}; " +
+                Mod.Log.Info($"Guests [month] {month} ski area {SkiLog.Ent(e.Sign)}{NameSuffix(sign)}: {MonthBody(m)}; " +
                              $"{(last ? e.PriceTurnedLast : e.PriceTurnedThis)} turned away by price");
             }
             int parties = 0, locals = 0, tourists = 0;
@@ -902,7 +902,7 @@ namespace SkiResortMod.Systems
                 if (pair.Value <= Tuning.LocalTicketsNotePerMonth || m_O1Noted.Contains(pair.Key))
                     continue;
                 m_O1Noted.Add(pair.Key);
-                Mod.Log.Info($"Guests [month] ski area {Fmt(pair.Key)}: {pair.Value} local guest(s) paid tickets this month — " +
+                Mod.Log.Info($"Guests [month] ski area {SkiLog.Ent(pair.Key)}: {pair.Value} local guest(s) paid tickets this month — " +
                              $"above LocalTicketsNotePerMonth={Tuning.LocalTicketsNotePerMonth} (the lodge break-even); see econ-round O1");
             }
         }
@@ -1051,7 +1051,7 @@ namespace SkiResortMod.Systems
                 LodgeOccupancy o = pair.Value;
                 if (o.Scans == 0)
                     continue;
-                line.Append(' ').Append(o.Name).Append(' ').Append(Fmt(pair.Key)).Append(": peak ").Append(o.PeakTotal)
+                line.Append(' ').Append(o.Name).Append(' ').Append(SkiLog.Ent(pair.Key)).Append(": peak ").Append(o.PeakTotal)
                     .Append(" (").Append(o.PeakTotalClaimed).Append(" claimed), peak claimed ").Append(o.PeakClaimed)
                     .Append(", peak vanilla ").Append(o.PeakVanilla)
                     .Append(", mean claimed/vanilla ").Append(((double)o.SumClaimed / o.Scans).ToString("0.0"))
@@ -1087,7 +1087,7 @@ namespace SkiResortMod.Systems
             {
                 // Its own first line per ski area per load.
                 if (m_FirstTouristLeisure.Add(a.Sign))
-                    Mod.Log.Info($"Guests [first] ski area {Fmt(a.Sign)}{NameSuffix(a.Sign)}: first tourist on leisure this load at lodge {Fmt(a.Building)}");
+                    Mod.Log.Info($"Guests [first] ski area {SkiLog.Ent(a.Sign)}{NameSuffix(a.Sign)}: first tourist on leisure this load at lodge {SkiLog.Ent(a.Building)}");
                 return;
             }
             HashSet<Entity> seen = a.Tourist ? m_FirstTourist : m_FirstLocal;
@@ -1095,7 +1095,7 @@ namespace SkiResortMod.Systems
                 return;
             string who = a.Tourist ? $"tourist party of {a.People}" : "local guest";
             string where = a.Building == a.Sign ? "sign" : "lodge";
-            Mod.Log.Info($"Guests [first] ski area {Fmt(a.Sign)}{NameSuffix(a.Sign)}: first {who} this load at {where} {Fmt(a.Building)}");
+            Mod.Log.Info($"Guests [first] ski area {SkiLog.Ent(a.Sign)}{NameSuffix(a.Sign)}: first {who} this load at {where} {SkiLog.Ent(a.Building)}");
         }
 
 
@@ -1447,8 +1447,6 @@ namespace SkiResortMod.Systems
 
         private static EntityRef Ref(Entity e) => new EntityRef(e.Index, e.Version);
         private static Entity Ent(EntityRef r) => new Entity { Index = r.Index, Version = r.Version };
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
-        private static string Fmt(EntityRef r) => r.Index + ":" + r.Version;
 
 
         /// <summary>Tourist parties: a meeting at one of our targets, with the first attendee's household a tourist household. A party that

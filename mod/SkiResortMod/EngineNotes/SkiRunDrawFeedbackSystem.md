@@ -1,4 +1,4 @@
-# SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job and the validation watch
+# SkiRunDrawFeedbackSystem: slope feedback while a run is drawn, the terrain read, the overlay job
 
 This system gives slope feedback while the player draws or edits a ski run with the vanilla area tool. It draws a translucent heat-map of per-cell slope bands inside the Temp polygon. It also draws a white ring on the crux cell (the pitch that sets the rating). It publishes a Readout (band, crux
 grade, steepest avoidable patch, mean grade, drop, length, connected, new/edit, gate in range, fee inputs) that `SkiRunTooltipSystem` shows at the mouse.
@@ -127,7 +127,7 @@ every strip keeps the vanilla box.
   the black side. The edges are appended after the fills, so they draw on top if the overlay keeps the order (unverified). They use
   the strip budget left after the fills, and they stop at `MaxStrips`. Polyline mode has no edge. `BlackEdgeStrips` (dev tab) counts them.
 
-## Validation verdict (`RunFeedback [validation]` log)
+## Validation verdict (engine facts)
 
 The game attaches errors to the Temp in two ways:
 
@@ -135,19 +135,10 @@ The game attaches errors to the Temp in two ways:
   ToolErrorData of the ErrorType, priority Warning or Error).
 - (b) The Error tag (:1657-1664). A Warning tags only the other area.
 
-Both are in place by Rendering. The system reads the type as IconElement -> icon PrefabRef ->
-`ToolErrorData.m_Error`, and the severity from `Icon.m_Priority` (>= Error blocks the click, ToolBaseSystem.cs:533-540). `WatchValidation`
-reads it on recompute frames only. It logs once per change of the (error types, warning types, tags) set ("clear" on a return to clean,
-a clean start says nothing). A cursor sliding along a neighbor can flip it every recompute. So lines go through a LogWindow
-(`ValidationLogWindowS`), and a burst folds into one summary with the union of the types seen. The system writes the summary when the window passes,
-also on hold frames, when the run leaves the cursor, and in OnDestroy. A throw logs one `!!!` and switches only the watch off.
-
-Elsewhere: the click is refused when ANY entity carries Error (ToolBaseSystem.cs:313). A corner shared with a neighbor run gives that
-neighbor its own Modify Temp (AreaToolSystem.cs:1542-1560), whose InvalidShape names only the neighbor (ValidationHelpers.cs:887-943). So the
-eligible Temp can read clear while the click is refused. The watch therefore also reads every other Error carrier (`m_ErrorQuery`):
-their error types, count and the lowest-index one's prefab join the change key and the line. A carrier with no error type of its own
-carries the Error tag for the eligible Temp's error (ValidationSystem.cs:1657-1664, the icon stays on the Temp :1749-1752). The line then
-names it ("the run it overlaps" when the Temp's own errors include OverlapExisting, else "the run the game marks with this error").
+The click is refused when ANY entity carries Error (ToolBaseSystem.cs:313). A corner shared with a neighbor run gives that neighbor its
+own Modify Temp (AreaToolSystem.cs:1542-1560), whose InvalidShape names only the neighbor (ValidationHelpers.cs:887-943). So the eligible
+Temp can read clear while the click is refused. The system no longer reads these: the per-change `RunFeedback [validation]` watch was
+retired once its investigation finished.
 
 ## Dump and capture
 

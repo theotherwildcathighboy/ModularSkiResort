@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
             m_LastEnabled = EnabledSetting;
             m_LastCloseEnabled = CloseSetting;
             if (m_Armed)
-                Mod.Log.Info($"OffSeason: ARMED — setting {(m_LastEnabled ? "on" : "off")}; an area is off-season after " +
+                SkiLog.Armed("OffSeason", $"OffSeason: ARMED — setting {(m_LastEnabled ? "on" : "off")}; an area is off-season after " +
                              $"{OffSeasonRules.HoldToOffFrames} sim frames (12 game hours) with no open run, in season after " +
                              $"{OffSeasonRules.HoldToOnFrames} (one game hour) with one; off-season the A-frame, chalet, grand lodge and " +
                              "school keep half their workplaces (rounded up) and the hut / summit jobs on the sign halve; patrol stays full; " +
@@ -248,11 +248,11 @@ namespace SkiResortMod.Systems
                         wp.m_EfficiencyCooldown = (short)(-grace);
                     EntityManager.SetComponentData(b, wp);
                     m_Writes++;
-                    Mod.Log.Info($"OffSeason [staff] {name} {Id(b)} workplaces {before} -> {target} (prefab {wd.m_MaxWorkers}, staff now {staff}; " +
+                    Mod.Log.Info($"OffSeason [staff] {name} {SkiLog.Ent(b)} workplaces {before} -> {target} (prefab {wd.m_MaxWorkers}, staff now {staff}; " +
                                  (raise ? $"hiring, vanilla grace {grace}" : "the game's tick lays the surplus off") +
                                  (moved ? "; own jobs moved to the carrier (off-road on a cat track chain)" : string.Empty) +
                                  (carried > 0 ? $"; carries {carried} for its ski area" : string.Empty) +
-                                 $"; ski area {(m_Signs[i] == Entity.Null ? "not linked" : Id(m_Signs[i]))} {(off ? "off-season" : "in season")}" +
+                                 $"; ski area {(m_Signs[i] == Entity.Null ? "not linked" : SkiLog.Ent(m_Signs[i]))} {(off ? "off-season" : "in season")}" +
                                  (enabled ? string.Empty : ", setting off") + ")");
                 }
                 if (MountainJobsRules.CanDropProvider(moved, wp.m_MaxWorkers, staff))
@@ -299,10 +299,10 @@ namespace SkiResortMod.Systems
                     m_Closes++;
                 else
                     m_Opens++;
-                Mod.Log.Info($"OffSeason [close] {name} {Id(b)} " +
+                Mod.Log.Info($"OffSeason [close] {name} {SkiLog.Ent(b)} " +
                              (close
-                                 ? $"deactivated: ski area {Id(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
-                                 : "activated again: " + (!enabled ? "closing turned off" : !linked ? "not linked to a ski area" : $"ski area {Id(sign)} in season")));
+                                 ? $"deactivated: ski area {SkiLog.Ent(sign)} off-season (vanilla Inactive: upkeep x0.1, no wages)"
+                                 : "activated again: " + (!enabled ? "closing turned off" : !linked ? "not linked to a ski area" : $"ski area {SkiLog.Ent(sign)} in season")));
             }
         }
 
@@ -347,7 +347,7 @@ namespace SkiResortMod.Systems
             {
                 m_PolicyLogged = true;
                 Mod.Log.Info(m_InactivePolicy != Entity.Null
-                    ? $"OffSeason: closing uses the building policy {Id(m_InactivePolicy)} (option Inactive)"
+                    ? $"OffSeason: closing uses the building policy {SkiLog.Ent(m_InactivePolicy)} (option Inactive)"
                     : "OffSeason: no building policy with the Inactive option found — closing lodges off-season does nothing this load");
             }
             return m_InactivePolicy != Entity.Null;
@@ -365,7 +365,7 @@ namespace SkiResortMod.Systems
             short grace = StaffWriter.GracePeriod(m_EfficiencyParamQuery);
             StaffWriter.AddProvider(EntityManager, b, target, grace);
             m_Writes++;
-            Mod.Log.Info($"OffSeason [staff] {name} {Id(b)} WorkProvider back, workplaces {target} (prefab {prefabMax}" +
+            Mod.Log.Info($"OffSeason [staff] {name} {SkiLog.Ent(b)} WorkProvider back, workplaces {target} (prefab {prefabMax}" +
                          (carried > 0 ? $", carries {carried}" : string.Empty) + $"; at a road or off the cat track chain; vanilla grace {grace})");
         }
 
@@ -390,7 +390,7 @@ namespace SkiResortMod.Systems
             if (EntityManager.HasComponent<FreeWorkplaces>(b))
                 EntityManager.RemoveComponent<FreeWorkplaces>(b);
             m_Writes++;
-            Mod.Log.Info($"OffSeason [staff] {name} {Id(b)} WorkProvider removed (0 workplaces, no staff listed; its jobs ride on the carrier)");
+            Mod.Log.Info($"OffSeason [staff] {name} {SkiLog.Ent(b)} WorkProvider removed (0 workplaces, no staff listed; its jobs ride on the carrier)");
         }
 
         private void StepArea(Entity sign, uint now, bool enabled)
@@ -407,7 +407,7 @@ namespace SkiResortMod.Systems
                 m_CloseDue.Add(sign);   // the off-season edge (or the first observation after a load reads off-season)
             if (wasKnown && wasOff == st.Off)
                 return;
-            Mod.Log.Info($"OffSeason [area] Welcome Sign {Id(sign)}: " +
+            Mod.Log.Info($"OffSeason [area] Welcome Sign {SkiLog.Ent(sign)}: " +
                          (st.Off
                              ? $"off-season (no open run{(wasKnown ? " for 12 game hours" : " at load")}) — " +
                                (enabled ? "lodges and the school at half staff" : "setting off: staff stay full")
@@ -440,7 +440,7 @@ namespace SkiResortMod.Systems
             if (m_Areas.Count == 0)
                 sb.Append(" no area observed");
             foreach (KeyValuePair<Entity, OffSeasonState> kv in m_Areas)
-                sb.Append(" sign ").Append(Id(kv.Key)).Append(kv.Value.Off ? " off-season" : " in season")
+                sb.Append(" sign ").Append(SkiLog.Ent(kv.Key)).Append(kv.Value.Off ? " off-season" : " in season")
                   .Append(kv.Value.Pending ? " (changing)" : string.Empty).Append(';');
             for (int i = 0; i < m_Buildings.Count; i++)
             {
@@ -453,11 +453,11 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.TryGetComponent(b, out WorkProvider wp))
                 {
                     if (moved)
-                        sb.Append(' ').Append(name).Append(' ').Append(Id(b)).Append(": no WorkProvider, own jobs on the carrier;");
+                        sb.Append(' ').Append(name).Append(' ').Append(SkiLog.Ent(b)).Append(": no WorkProvider, own jobs on the carrier;");
                     continue;
                 }
                 int staff = EntityManager.HasBuffer<Employee>(b) ? EntityManager.GetBuffer<Employee>(b, isReadOnly: true).Length : 0;
-                sb.Append(' ').Append(name).Append(' ').Append(Id(b)).Append(": workplaces ").Append(wp.m_MaxWorkers)
+                sb.Append(' ').Append(name).Append(' ').Append(SkiLog.Ent(b)).Append(": workplaces ").Append(wp.m_MaxWorkers)
                   .Append(" of ").Append(full).Append(", staff ").Append(staff)
                   .Append(carried > 0 ? ", carries " + carried.ToString(CultureInfo.InvariantCulture) : string.Empty)
                   .Append(moved ? ", own jobs on the carrier" : string.Empty).Append(';');
@@ -465,6 +465,5 @@ namespace SkiResortMod.Systems
             sb.Append('\n');
         }
 
-        private static string Id(Entity e) => e.Index.ToString(CultureInfo.InvariantCulture) + ":" + e.Version.ToString(CultureInfo.InvariantCulture);
     }
 }

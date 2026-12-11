@@ -115,9 +115,6 @@ namespace SkiResortMod.Systems
         /// <summary>Signs standing now (dev / bridge).</summary>
         public int StandingCount { get; private set; }
 
-        /// <summary>Signs still queued to stand (dev / bridge).</summary>
-        public int QueuedCount => m_Queue.Count;
-
         /// <summary>Re-plans this load (dev / bridge).</summary>
         public int Plans { get; private set; }
 
@@ -169,7 +166,7 @@ namespace SkiResortMod.Systems
             if (m_Armed)
                 StartWarm();   // T338: the first-use compile on a worker thread, once per process (T349: started at the preload already)
             if (m_Armed)
-                Mod.Log.Info("TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
+                SkiLog.Armed("TrailSigns", "TrailSigns ARMED: signposts, boards, difficulty markers and edge poles derived from the trails, never saved " +
                              $"(re-plan check every {CheckEveryFrames} frames, at most {MaxCreatesPerFrame} stood per frame)");
         }
 

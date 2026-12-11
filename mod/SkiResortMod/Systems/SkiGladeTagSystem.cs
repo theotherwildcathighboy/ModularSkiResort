@@ -120,7 +120,7 @@ namespace SkiResortMod.Systems
                 return;
 
             m_Armed = true;
-            Mod.Log.Info("Glade: tag ARMED — on the glade tool's Apply frame (ApplyTool phase, " +
+            SkiLog.Armed("Glade tag", "Glade: tag ARMED — on the glade tool's Apply frame (ApplyTool phase, " +
                          "before ApplyObjectsSystem) every Temp tree on ApplyObjectsSystem's CREATE path " +
                          "(its own order: Cancel → not created, Delete → original deleted, original with " +
                          "PrefabRef → update, else create; ApplyObjectsSystem.cs:337-432; Round G3) gets " +

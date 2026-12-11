@@ -69,9 +69,6 @@ namespace SkiResortMod.Systems
         /// <summary>The last evaluation refused a station preview (the tooltip reads it). Cleared when no Temp station is left.</summary>
         internal bool RefusingNow { get; private set; }
 
-        /// <summary>Evaluations that refused since the load (dev / field aid).</summary>
-        public long RefusingEvaluations;
-
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -102,10 +99,9 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_Episode.Reset();
             RefusingNow = false;
-            RefusingEvaluations = 0;
             Mod.Log.Info(m_Armed
-                ? "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
-                  "its stub gets the game's Error (red preview, cannot be placed)"
+                ? SkiLog.ArmedLine("StationFacing", "StationFacing: ARMED — a lift station preview snapped onto a built line's end node (either stub node) with the line behind " +
+                  "its stub gets the game's Error (red preview, cannot be placed)")
                 : $"StationFacing: NOT ARMED (mode {mode})");
         }
 
@@ -230,8 +226,6 @@ namespace SkiResortMod.Systems
         private void Settle(int refused, string what)
         {
             RefusingNow = refused > 0;
-            if (refused > 0)
-                RefusingEvaluations++;
             if (TempRefusal.Step(ref m_Episode, refused > 0, "StationFacing"))
                 Mod.Log.Info($"StationFacing: REFUSED — {what}; shown red, " +
                              "cannot be placed (the station faces away from the line)");

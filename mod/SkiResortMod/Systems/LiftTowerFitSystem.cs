@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
             m_LoadKept = m_LoadFitted = 0;
             LoadTwins();
             if (m_Armed)
-                Mod.Log.Info($"Towers [fit]: ARMED — fits new / changed lift lines {SettleFrames} quiet census updates after the edit " +
+                SkiLog.Armed("Towers [fit]", $"Towers [fit]: ARMED — fits new / changed lift lines {SettleFrames} quiet census updates after the edit " +
                              $"(heights by node elevation, positions along straight lines, the engine's node count); setting Plan lift towers = " +
                              $"{(Mod.Settings?.LiftTowerPlanner ?? true ? "on" : "OFF")}");
             else
@@ -233,7 +233,7 @@ namespace SkiResortMod.Systems
             LiftTypeDef typeDef = SkiCatalog.LiftByIndex(comp[0].Type);
             string typeName = typeDef != null ? typeDef.Id : "untyped";
             Entity firstEdge = LiftCensusSystem.Ent(comp[0].Id);
-            string head = "line " + typeName + " edge " + Fmt(firstEdge);
+            string head = "line " + typeName + " edge " + SkiLog.Ent(firstEdge);
             LiftTowerPlanConstants c = LiftTowerPlanConstants.For(typeDef);
             if (c == null)
             {
@@ -268,7 +268,7 @@ namespace SkiResortMod.Systems
                              EntityManager.TryGetBuffer(node, true, out DynamicBuffer<Game.Net.ConnectedEdge> ce) && ce.Length == 2;
                 if (!plain)
                 {
-                    Mod.Log.Info($"Towers [fit]: {head} — node {Fmt(node)} (n{i + 1}) is not a plain line node (station sub-net, junction " +
+                    Mod.Log.Info($"Towers [fit]: {head} — node {SkiLog.Ent(node)} (n{i + 1}) is not a plain line node (station sub-net, junction " +
                                  "or another prefab): not fitted");
                     return;
                 }
@@ -520,13 +520,13 @@ namespace SkiResortMod.Systems
                 LiftPlanNode pn = plan.Nodes[i];
                 if (i == 0 || i == n - 1)
                 {
-                    sb.Append("  t").Append(i + 1).Append(' ').Append(Fmt(path[i].Node)).Append(" at ").Append(F(pn.AlongM, "F0"))
+                    sb.Append("  t").Append(i + 1).Append(' ').Append(SkiLog.Ent(path[i].Node)).Append(" at ").Append(F(pn.AlongM, "F0"))
                       .Append(" m: station end, rope y ").Append(F(pn.RopeM, "F2")).Append('\n');
                 }
                 else
                 {
                     Target t = targets[i - 1];
-                    sb.Append("  t").Append(i + 1).Append(' ').Append(Fmt(t.Node)).Append(" at ").Append(F(before.Nodes[i].AlongM, "F0"))
+                    sb.Append("  t").Append(i + 1).Append(' ').Append(SkiLog.Ent(t.Node)).Append(" at ").Append(F(before.Nodes[i].AlongM, "F0"))
                       .Append(" -> ").Append(F(pn.AlongM, "F0")).Append(" m: ").Append(Short(c.NameOf(t.OldMember, t.OldHead))).Append(" -> ")
                       .Append(Short(c.NameOf(t.NewMember, t.NewHead))).Append(", elevation ").Append(F(t.Elevation, "F2"))
                       .Append(", node y ").Append(F(t.Old.y, "F2")).Append(" -> ").Append(F(t.New.y, "F2")).Append(" (ground ").Append(F(pn.GroundM, "F2"))
@@ -844,6 +844,5 @@ namespace SkiResortMod.Systems
         private static string Short(string member) => member.Replace("SkiLiftTower", string.Empty).Replace("SkiTramTower", "T");
         private static string F(float v, string format) => v.ToString(format, CultureInfo.InvariantCulture);
         private static string Sg(float v) => (v >= 0f ? "+" : string.Empty) + v.ToString("F1", CultureInfo.InvariantCulture);
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
     }
 }

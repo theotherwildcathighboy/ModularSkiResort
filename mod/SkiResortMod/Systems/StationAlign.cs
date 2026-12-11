@@ -3,7 +3,7 @@
 // StationFacingRefusalSystem (AttachesBackward / LineEnds, FIX-LIST 54(b)), tests/LiftBatch.
 // StubTipLocalZ aliases the pure SkiCatalog.cs, so SkiCatalog.cs is linked wherever this file is. The stub tip is per station row:
 // StubTip(position, rotation, StationDef.StubTipLocalZ) (-16 detachable / gondola, -12 fixed-grip and tram). The 2-argument overload is -12.
-// Also the pure up-lane rule of the loop cache: SideLookingUphill / UpLaneIsSecond (chain A = the cable on the RIGHT looking uphill).
+// Also the pure up-lane rule of the loop cache: UpLaneIsSecond (chain A = the cable on the RIGHT looking uphill).
 // Left-handed world: lateral > 0 = the subject's tip is LEFT of the partner's axis. Yaw > 0 = its stub is turned COUNTER-CLOCKWISE.
 // Pure file: System, System.Collections.Generic, Unity.Mathematics only (tests/SlopeBatch host rule) plus the shared pure EntityRef.
 // Engine notes: EngineNotes/StationAlign.md
@@ -103,21 +103,6 @@ namespace SkiResortMod.Systems
             float z = float.IsNaN(stubTipLocalZ) || float.IsInfinity(stubTipLocalZ) ? StubTipLocalZ : stubTipLocalZ;
             float x = float.IsNaN(stubTipLocalX) || float.IsInfinity(stubTipLocalX) ? 0f : stubTipLocalX;
             return position + math.mul(rotation, new float3(x, 0f, z));
-        }
-
-        /// <summary>Which side of the lift a point lies on, LOOKING UPHILL (from the base toward the top), in the horizontal plane. +1 =
-        /// right, -1 = left. 0 = on the axis (within 1 mm) or a degenerate axis (base and top within 1 mm in xz). Left-handed CS2 world
-        /// (see engine notes, Sign convention): looking along d = top - base, the right-hand normal is (d.z, -d.x).</summary>
-        public static int SideLookingUphill(float2 baseXz, float2 topXz, float2 pointXz)
-        {
-            float2 d = topXz - baseXz;
-            float len = math.length(d);
-            if (!(len > 1e-3f))
-                return 0;
-            float side = math.dot(pointXz - baseXz, new float2(d.y, -d.x) / len);
-            if (!(math.abs(side) > 1e-3f))
-                return 0;
-            return side > 0f ? 1 : -1;
         }
 
         /// <summary>The up lane of a loop is the cable on the RIGHT looking uphill. Therefore a carrier that faces its travel direction,

@@ -530,7 +530,7 @@ namespace SkiResortMod.Systems
             m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // T335: a family's way home keeps each member's practice day
             ArmBootWalk(m_Armed);   // r18: the boot walk hooks (SkiCarrierSystem.BootWalk.cs)
             if (m_Armed)
-                Mod.Log.Info("Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
+                SkiLog.Armed("Skiers", "Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
                              $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
                              $"lean caps {SkiCarrierRules.LeanCapDeg[0]}/{SkiCarrierRules.LeanCapDeg[1]}/{SkiCarrierRules.LeanCapDeg[2]}/{SkiCarrierRules.LeanCapDeg[3]} deg");
         }
@@ -676,9 +676,9 @@ namespace SkiResortMod.Systems
                 SlopeShare = SkiStance.SlopeShare,
                 BoardYawDeg = SkiStance.BoardYawDeg,
                 BoardFlip = SkiStance.BoardFlip,
-                SkisCarry = BootWalkRules.CarryOffset(false, m_CarryHand),   // r20: the hand carry is a dev A/B (bridge op skier walk "carry")
+                SkisCarry = BootWalkRules.CarryOffset(false),
                 BoardCarry = BootWalkRules.CarryOffset(true),
-                SkisCarryRot = BootWalkRules.CarryRotation(false, 0f, m_CarryHand),
+                SkisCarryRot = BootWalkRules.CarryRotation(false, 0f),
                 RegularCarryRot = BootWalkRules.CarryRotation(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardRegular, SkiStance.BoardFlip)),
                 GoofyCarryRot = BootWalkRules.CarryRotation(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, SkiStance.BoardFlip)),
             };

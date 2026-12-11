@@ -17,12 +17,9 @@ AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompil
 - `TrainPitch(prev, node, next, h, max)` = the bisector of the arriving and leaving rope ANGLES, clamped to the `m_MaxSlopeSteepness`
   angle of the line prefab. On a uniform slope with no sag it is the slope exactly. With sag it is within 0.3 deg of the slope at
   h 0.03 (atan is not linear). The outer sheaves are off the rope by only `xo * tan(break-over / 2)` (what real rockers absorb).
-- `StationTrainPitch(station, line, h, max)`: the rope angle of the first span where it leaves the station anchor.
-- `PitchedRotation(yaw, prev, next, pitch)`: the rotation of a node is yaw only (`NodeAlignSystem.cs:209 / :212`, the bisector of the
+- The rotation of a node is yaw only (`NodeAlignSystem.cs:209 / :212`, the bisector of the
   two line directions in plan). The node may face either way along the line. So the sign of the pitch about local x follows
   `dot(forward, next - prev)`. Unity's `RotateX(+a)` turns +z toward -y (nose down). Nose up along +z is `RotateX(-a)`.
-- `AboutPin(pivot, rotation, local)`: a point fixed on the pitched object, relative to the pin it turns about. With the rope anchors on
-  the train and the pin on the rope line, the pitch is exact (no crown drift).
 
 ## Rope angles, train kinds and caps (breakover / hold-down phase B1, 2026-11-03)
 - `RopeAngles(prev, node, next, h, out in, out out)`: in = atan(ArriveSlope(prev, node)), out = atan(LeaveSlope(node, next)), radians.
@@ -63,10 +60,10 @@ AL-12..AL-14). Engine citations are `File.cs:line` against the Game.dll decompil
   `FgMaxLeanDeg` 25, `TramMaxLeanDeg` 25.
 - `LeanedAnchor`: the mast turns about its foot, so the anchor h above it moves h sin(lean) downhill and h (1 - cos) down.
   `LeanRotation(yaw, pitchAlongZ, lean)` = yaw x RotateX(-a), a = sign(pitchAlongZ) x lean: a rope rising toward +z leans the top
-  toward -z. `MastPitch(rotation)` reads the signed lean back from a Transform (0 on a plumb tower). `SignedLean` is the same number.
+  toward -z. `MastPitch(rotation)` reads the signed lean back from a Transform (0 on a plumb tower).
 - **Head relative to the mast**: TrainPitchSystem subtracts MastPitch from the absolute lane-end pitches. The headed clamp is
   `HeadRelMax` (radians(20)) on those relative pitches (the MaxTrainPitch head limits of 594, DQ 42 / GD 50.2, are gone). Up to the hard
-  cap, the mean relative pitch stays within `MaxRelMeanDeg` (PC-2): FG 13, DQ / GD 20, tram 30.
+  cap, the mean relative pitch stays within max(free, cap - max lean) (PC-2): FG 13, DQ / GD 20, tram 30.
 
 ## Plan bends
 - `PlanBendDeg(prev, node, next)`: the turn angle in plan, 0 = straight. The train of the tower sits on the bisector, so the rope meets
@@ -81,7 +78,7 @@ over the grip top (F5, reverses round-2 contract D8). Every pose of a carrier us
 ## 600 a: FG lean rule, tram saddle cap, tram pedestals
 - `FgLeanFreeDeg` 12, `FgMaxLeanDeg` 25: the FG leans from 12 deg of pitch. The call said about 10. 10 leaves 1-2 deg leans that break
   LP-10 / LP-30 by a 2 cm floor shortfall that LeanPass cannot raise. The result at the 38 cap is the same: mean 13 relative to the
-  mast. `MaxRelMeanDeg(type)` = max(free, cap - max lean): FG 13, DQ / GD 20, tram 30 (PC-2).
+  mast. The bound is max(free, cap - max lean): FG 13, DQ / GD 20, tram 30 (PC-2).
 - `TramBendHalfCapDeg` 20: the planner's tram saddle cap, per half (whole bend 40). A look rule, under D's reach
   (`TramHalfBreakMaxDeg` 30).
 - `TramFloatM(baseHalf, lean, groundDown, out floor, out ceiling)` = max(0, min(floor, ceiling)). Tower frame, x downhill: the steel

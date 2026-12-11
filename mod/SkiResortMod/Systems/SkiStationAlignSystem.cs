@@ -119,7 +119,7 @@ namespace SkiResortMod.Systems
             FramesDrawn = PlacementsLogged = MovesLogged = 0;
             if (!m_Armed)
                 return;
-            Mod.Log.Info($"Align: ARMED (Lift building aids {(AidsOn ? "on" : "OFF")}) — subject: the station preview " +
+            SkiLog.Armed("Align", $"Align: ARMED (Lift building aids {(AidsOn ? "on" : "OFF")}) — subject: the station preview " +
                          $"of the object tool (Create/Move), else a station moved within {MovedWindowS} s, else the selected " +
                          $"station; partner (Catalog Phase B: of the subject's lift type; stub tips per station row): its lift's " +
                          $"other station, else the opposite kind within {PartnerRadiusM} m in " +

@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
                     if (!m_SaleFirstLogged)
                     {
                         m_SaleFirstLogged = true;
-                        Mod.Log.Info($"Passes [sale] ski area {Fmt(sign)} season {season}: no sale this hour — the area has no lodge with a road " +
+                        Mod.Log.Info($"Passes [sale] ski area {SkiLog.Ent(sign)} season {season}: no sale this hour — the area has no lodge with a road " +
                                      "near the runs, open or closed; first arrivals buy passes as before (logged once per load)");
                     }
                     continue;
@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
                 return;
             m_SaleFirstLogged = true;
             string meanP = r.Pool > 0 ? (r.ChanceSum / r.Pool).ToString("P1", System.Globalization.CultureInfo.InvariantCulture) : "n/a";
-            Mod.Log.Info($"Passes [sale] ski area {Fmt(m_SaleSign)} season {m_SaleSeasonKey} ({m_SalePhase}, window {m_SaleWindowPos:P0}): pool {r.Pool} resident " +
+            Mod.Log.Info($"Passes [sale] ski area {SkiLog.Ent(m_SaleSign)} season {m_SaleSeasonKey} ({m_SalePhase}, window {m_SaleWindowPos:P0}): pool {r.Pool} resident " +
                          $"household(s) within reach with no standing whose buy hour has come, offered {r.Offered} (rolled in at {PassShare} % × their " +
                          $"ski-day chance as pass holders, mean p {meanP}), bought {r.Bought} +{r.Income} ({m_SalePassPrice} each at the area's lift ticket {AreaPriceOf(m_SaleSign).R.Ticket}, " +
                          $"demand x{AreaPriceOf(m_SaleSign).Demand:0.###}, " + (m_SalePool != 0 ? "pool passes of the default plan" : "the area's own plan, good there only") +

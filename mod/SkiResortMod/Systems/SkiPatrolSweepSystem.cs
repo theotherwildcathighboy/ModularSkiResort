@@ -349,24 +349,15 @@ namespace SkiResortMod.Systems
             m_TripMemory = new PatrolSweepRules.TripMemory();   // r57: another city's trips say nothing about this one
             m_WalkMemory = new PatrolSweepRules.WalkMemory();   // r86: nor do its walks
             if (m_Armed)
-                Mod.Log.Info("Patrol [armed]: the sweep calls the on-duty patrol staff " +
-                             $"{PatrolSweepRules.CallLeadHours:0.##} h before each area's first patrol boarding (at most " +
-                             $"{PatrolSweepRules.MaxCallLeadHours:0.##} h before its closing), earlier when a called-in patroller needs it " +
-                             $"(in line {PatrolSweepRules.ReadySlackHours:0.##} h before the last useful boarding after the trip and the move at " +
-                             $"{PatrolSweepRules.PatrolMoveMps * 3.6f:0} km/h, at most {PatrolSweepRules.MaxWalkCallLeadHours:0.##} h before the closing); r57: a called-in " +
-                             $"trip gets this city's own allowance ({PatrolSweepRules.TripMargin:0.##} x the ski-day guests' mean door-to-arrival time or the patrol's slowest " +
-                             $"own trip, {PatrolSweepRules.TripFloorHours:0.##}-{PatrolSweepRules.TripCapHours:0.##} h, {PatrolSweepRules.TripCapHours:0.##} h before any is measured; memory " +
-                             $"only), an area that closes after the day shift ends calls its roster {PatrolSweepRules.ShiftEndMarginHours:0.##} h before " +
-                             $"the day shift's earliest end, an on-duty pick leaves for its line before its shift ends instead of going home, a dropped, stuck or late " +
-                             $"pick is replaced once by the next free staff member; r64: every pick from home gets a standby from home, the first " +
-                             $"arrivals take the lifts at their target and the rest stand down, staff on duty at a send from home go instead, only a " +
-                             $"trip in line by the plan's ready time is a trip sample; staff called in from home: nearest home first, vanilla's car " +
-                             $"reservation before the trip; r71: a caller without a household car is planned on foot ({PatrolSweepRules.WalkDetour:0.0} x the " +
-                             $"straight distance at the vanilla walk) and called that much earlier, one predicted late is not picked (its slot is " +
-                             $"filled at its call), a trail only one top's patrollers can reach goes first; patrollers board ahead of the line; one [patroller] line each; r86: a walk is called for " +
-                             $"this city's slowest measured on-foot trip against its forecast (x {PatrolSweepRules.WalkFactorDefault:0.00} before {PatrolSweepRules.WalkMinSamples} are measured, " +
-                             $"{PatrolSweepRules.WalkFactorMin:0.0}-{PatrolSweepRules.WalkFactorCap:0.0}, memory only); the day state is memory " +
-                             $"only and resets at {PatrolSweepRules.ResetHour:00}:00");
+                SkiLog.Armed("Patrol [armed]", "Patrol [armed]: call lead " +
+                             $"{PatrolSweepRules.CallLeadHours:0.##} h (max {PatrolSweepRules.MaxCallLeadHours:0.##} h, walk max " +
+                             $"{PatrolSweepRules.MaxWalkCallLeadHours:0.##} h), ready slack {PatrolSweepRules.ReadySlackHours:0.##} h, move " +
+                             $"{PatrolSweepRules.PatrolMoveMps * 3.6f:0} km/h; trip allowance {PatrolSweepRules.TripMargin:0.##} x the measured mean, " +
+                             $"{PatrolSweepRules.TripFloorHours:0.##}-{PatrolSweepRules.TripCapHours:0.##} h; shift end margin " +
+                             $"{PatrolSweepRules.ShiftEndMarginHours:0.##} h; walk detour {PatrolSweepRules.WalkDetour:0.0} x, walk factor " +
+                             $"{PatrolSweepRules.WalkFactorDefault:0.00} before {PatrolSweepRules.WalkMinSamples} samples, " +
+                             $"{PatrolSweepRules.WalkFactorMin:0.0}-{PatrolSweepRules.WalkFactorCap:0.0}; day state resets at " +
+                             $"{PatrolSweepRules.ResetHour:00}:00");
         }
 
         private void Forget()
@@ -2571,9 +2562,6 @@ namespace SkiResortMod.Systems
                 m_Riders.EndPatrol(creature);   // home at the bottom: no priority left
             return again;
         }
-
-        /// <summary>The trail was swept today (memory only; false after a load or for an unknown trail).</summary>
-        internal bool IsSwept(Entity run) => m_Trails.TryGetValue(run, out TrailDay t) && t.State == PatrolTrailState.Swept;
 
         // ================================================================ text
 

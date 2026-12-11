@@ -53,7 +53,6 @@ namespace SkiResortMod.Systems
         public float DistanceM;
 
         public bool Snapped => Kind != SnapKind.None;
-        public bool OnTrail => Kind == SnapKind.TrailSpine || Kind == SnapKind.TrailStart || Kind == SnapKind.TrailEnd;
         public bool OnLift => Kind == SnapKind.LiftTop || Kind == SnapKind.LiftBottom;
 
         public static SnapPoint None(float2 p) => new SnapPoint { Kind = SnapKind.None, Pos = p, Target = -1, DistanceM = float.MaxValue };

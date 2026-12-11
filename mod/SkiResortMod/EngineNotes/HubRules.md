@@ -13,7 +13,7 @@ The literal oracles for these rules are tests/ResortBatch `HubRulesTests` sectio
 Callers:
 
 - `SkiResortStatsSystem` (every rule of a rebuild, `HubProblems.Build` per area).
-- `SkiResortHubUISystem` (`LiftNoPair` for `build[lift].hint`, `FollowCheck` for rule 7, `LiftLinePerKm` for the Build strip).
+- `SkiResortHubUISystem` (`LiftNoPair` for `build[lift].hint` and `FollowCheck` for rule 7).
 
 Never the UI. The UI receives the results as numbers and enum values and never recomputes the score. (`AttractionWithLodges` is the one
 "what if", and it uses the model's own `LodgeBaseOf` / `RoundToEven` / `MaxAttraction`.)

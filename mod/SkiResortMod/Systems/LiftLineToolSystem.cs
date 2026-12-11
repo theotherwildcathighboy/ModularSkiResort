@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
                 PatchSpans();
                 SetTypeLayers();
                 m_Armed = true;
-                Mod.Log.Info($"LiftLine [tool]: ARMED — '{toolID}' (T125: THE lift tool, opened by the hub's line tiles): click one end " +
+                SkiLog.Armed("LiftLine [tool]", $"LiftLine [tool]: ARMED — '{toolID}' (T125: THE lift tool, opened by the hub's line tiles): click one end " +
                              "(station stub, loose line end, or open ground once the type is known), then the other; left click on the " +
                              "line adds a tower, drag moves one (released off the line: removed), right click steps back one action " +
                              "(closes the tool when nothing is left), Build key builds, Esc closes. Objective: fewest towers (spans up " +
@@ -428,7 +428,7 @@ namespace SkiResortMod.Systems
                     pnd.m_PlacementFlags |= Game.Net.PlacementFlags.ShoreLine;
                     EntityManager.SetComponentData(line, pnd);
                     m_GateAdded.Add(line);
-                    sb.Append(m_Catalog.LiftLineTypes.TryGetValue(line, out LiftTypeDef d) ? d.Id : Fmt(line)).Append(' ');
+                    sb.Append(m_Catalog.LiftLineTypes.TryGetValue(line, out LiftTypeDef d) ? d.Id : SkiLog.Ent(line)).Append(' ');
                 }
             }
             else
@@ -439,7 +439,7 @@ namespace SkiResortMod.Systems
                         continue;
                     pnd.m_PlacementFlags &= ~Game.Net.PlacementFlags.ShoreLine;
                     EntityManager.SetComponentData(line, pnd);
-                    sb.Append(m_Catalog.LiftLineTypes.TryGetValue(line, out LiftTypeDef d) ? d.Id : Fmt(line)).Append(' ');
+                    sb.Append(m_Catalog.LiftLineTypes.TryGetValue(line, out LiftTypeDef d) ? d.Id : SkiLog.Ent(line)).Append(' ');
                 }
                 m_GateAdded.Clear();
             }
@@ -665,7 +665,7 @@ namespace SkiResortMod.Systems
                 Serial = ++m_ScriptSerial, Why = why, Type = type, AutoBuild = autoBuild, StationA = baseStation, StationB = topStation,
                 PointA = new float3(float.NaN), PointB = new float3(float.NaN),
             };
-            return StartScript(t, $"station {Fmt(baseStation)} -> station {Fmt(topStation)}");
+            return StartScript(t, $"station {SkiLog.Ent(baseStation)} -> station {SkiLog.Ent(topStation)}");
         }
 
         /// <summary>The ground-end variant: both ends are open ground at two world points (y NaN = the terrain there), the line-first path
@@ -795,12 +795,12 @@ namespace SkiResortMod.Systems
             if (station == Entity.Null || !EntityManager.Exists(station) || EntityManager.HasComponent<Deleted>(station) ||
                 !EntityManager.TryGetComponent(station, out PrefabRef pr) || !EntityManager.TryGetComponent(station, out Game.Objects.Transform tr))
             {
-                Say($"LiftLine [script]: station {Fmt(station)} does not exist (bulldozed?)");
+                Say($"LiftLine [script]: station {SkiLog.Ent(station)} does not exist (bulldozed?)");
                 return false;
             }
             if (!m_Census.TryGetStationDef(pr.m_Prefab, out StationDef sd))
             {
-                Say($"LiftLine [script]: {Fmt(station)} is not one of our lift stations");
+                Say($"LiftLine [script]: {SkiLog.Ent(station)} is not one of our lift stations");
                 return false;
             }
             def = SkiCatalog.LiftByIndex(sd.LiftTypeIndex);
@@ -1232,7 +1232,7 @@ namespace SkiResortMod.Systems
                 bool station = EntityManager.HasComponent<Owner>(far);
                 rope = EndRope(new LineEnd { Kind = station ? LiftLineEndKind.Station : LiftLineEndKind.LooseEnd, Node = far, Pos = farNode.m_Position },
                                farNode.m_Position, endPos, out string src);
-                return $"; junction at {Describe(end)}: built neighbor {Fmt(far)} {dist:F0} m beyond, rope {rope:F2} ({src})";
+                return $"; junction at {Describe(end)}: built neighbor {SkiLog.Ent(far)} {dist:F0} m beyond, rope {rope:F2} ({src})";
             }
             return string.Empty;
         }
@@ -1293,7 +1293,7 @@ namespace SkiResortMod.Systems
             Entity line = def != null ? m_Catalog.LineEntity(def) : Entity.Null;
             if (def == null || line == Entity.Null)
             {
-                Say($"LiftLine [pick]: station {Fmt(station)} has no lift type with a line prefab — not usable", T("STATION_UNUSABLE"));
+                Say($"LiftLine [pick]: station {SkiLog.Ent(station)} has no lift type with a line prefab — not usable", T("STATION_UNUSABLE"));
                 return false;
             }
             if (!TryStubNode(station, stubTip, out Entity node))
@@ -1301,7 +1301,7 @@ namespace SkiResortMod.Systems
             int lines = LineEdgesAt(node);
             if (lines > 0)
             {
-                Say($"LiftLine [pick]: station {Fmt(station)} already has its line ({lines} line edge(s) on stub node {Fmt(node)}) — refused; " +
+                Say($"LiftLine [pick]: station {SkiLog.Ent(station)} already has its line ({lines} line edge(s) on stub node {SkiLog.Ent(node)}) — refused; " +
                     "to rework a placed line, click a section's rope to remove it, then click its two loose ends",
                     T("STATION_HAS_LINE"));
                 return false;
@@ -1337,7 +1337,7 @@ namespace SkiResortMod.Systems
                 }
             }
             if (node == Entity.Null && !quiet)
-                Say($"LiftLine [pick]: station {Fmt(station)} has no own net node within {StubNodeSearchM:F0} m of its stub tip " +
+                Say($"LiftLine [pick]: station {SkiLog.Ent(station)} has no own net node within {StubNodeSearchM:F0} m of its stub tip " +
                     $"({stubTip.x:F1}, {stubTip.z:F1}) — not usable (is the station's stub missing?)", T("NO_STUB"));
             return node != Entity.Null;
         }
@@ -1477,8 +1477,8 @@ namespace SkiResortMod.Systems
         {
             switch (e.Kind)
             {
-                case LiftLineEndKind.Station: return "station " + Fmt(e.Station) + " (stub " + Fmt(e.Node) + ")";
-                case LiftLineEndKind.LooseEnd: return "loose end " + Fmt(e.Node);
+                case LiftLineEndKind.Station: return "station " + SkiLog.Ent(e.Station) + " (stub " + SkiLog.Ent(e.Node) + ")";
+                case LiftLineEndKind.LooseEnd: return "loose end " + SkiLog.Ent(e.Node);
                 default: return "ground (" + e.Pos.x.ToString("F0") + ", " + e.Pos.z.ToString("F0") + ")";
             }
         }
@@ -2173,9 +2173,9 @@ namespace SkiResortMod.Systems
                     Entity e = flagged[i];
                     string kind = EntityManager.HasComponent<Game.Net.Edge>(e) ? "edge" : EntityManager.HasComponent<Game.Net.Node>(e) ? "node"
                         : EntityManager.HasComponent<Game.Objects.Object>(e) ? "object" : "other";
-                    sb.Append("\n  ").Append(kind).Append(' ').Append(Fmt(e)).Append(' ').Append(PrefabName(e));
+                    sb.Append("\n  ").Append(kind).Append(' ').Append(SkiLog.Ent(e)).Append(' ').Append(PrefabName(e));
                     if (EntityManager.TryGetComponent<Temp>(e, out var temp))
-                        sb.Append(" Temp ").Append(temp.m_Flags).Append(temp.m_Original != Entity.Null ? " of " + Fmt(temp.m_Original) : string.Empty);
+                        sb.Append(" Temp ").Append(temp.m_Flags).Append(temp.m_Original != Entity.Null ? " of " + SkiLog.Ent(temp.m_Original) : string.Empty);
                     if (m_Edit != null && TryPosition(e, out float3 p))
                     {
                         float along = m_Edit.Project(p, out float lat);
@@ -2199,7 +2199,7 @@ namespace SkiResortMod.Systems
                         Count(counts, type);
                         sb.Append(' ').Append(type);
                         if (EntityManager.TryGetComponent<Game.Common.Target>(icon, out var target) && target.m_Target != Entity.Null)
-                            sb.Append(" (with ").Append(Fmt(target.m_Target)).Append(' ').Append(PrefabName(target.m_Target)).Append(')');
+                            sb.Append(" (with ").Append(SkiLog.Ent(target.m_Target)).Append(' ').Append(PrefabName(target.m_Target)).Append(')');
                     }
                 }
                 if (flagged.Length > 40)
@@ -2484,6 +2484,5 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static string Fmt(Entity e) => e.Index + ":" + e.Version;
     }
 }

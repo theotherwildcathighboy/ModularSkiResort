@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
         /// <summary>Frames to wait for the station prefab set after a load before giving up for this load.</summary>
         private const int MaxWaitFrames = 600;
 
-        private PowerBridgeSystem m_PowerBridgeSystem;
+        private SkiPrefabCatalogSystem m_PrefabCatalog;
         private EntityQuery m_StationQuery;
         private bool m_Pending;
         private int m_WaitFrames;
@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
-            m_PowerBridgeSystem = World.GetOrCreateSystemManaged<PowerBridgeSystem>();
+            m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_StationQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[]
@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
-                HashSet<Entity> stationPrefabs = m_PowerBridgeSystem.GetResolvedStationPrefabs();
+                HashSet<Entity> stationPrefabs = m_PrefabCatalog.StationPrefabSet;
                 if (stationPrefabs.Count == 0)
                 {
                     if (++m_WaitFrames >= MaxWaitFrames)

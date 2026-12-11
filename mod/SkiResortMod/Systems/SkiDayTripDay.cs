@@ -161,6 +161,14 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hourly line, written at the first pass of the next hour (Measurement diagnostics). <paramref name="day"/> is the day
         /// text, <paramref name="hour"/> the finished hour.</summary>
+        /// <summary>True when the hour counted nothing (no send, decision, arrival or outing arrival): its [hour] line is skipped.</summary>
+        public bool HourEmpty(int hour)
+        {
+            int h = Math.Max(0, Math.Min(Hours - 1, hour));
+            return Sent[h] == 0 && SentTourists[h] == 0 && Fresh[h] == 0 && FreshWithCar[h] == 0 && Arrived[h] == 0 && OutingPeople[h] == 0 &&
+                   OutingParties[h] == 0 && OutingAtLodge[h] == 0;
+        }
+
         public string HourLine(string day, int hour)
         {
             int h = Math.Max(0, Math.Min(Hours - 1, hour));

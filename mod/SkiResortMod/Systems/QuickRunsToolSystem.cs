@@ -76,7 +76,6 @@ namespace SkiResortMod.Systems
         internal string Notice => m_Notice != null && m_Frame - m_NoticeFrame < NoticeFrames ? m_Notice : null;
         internal bool CanUndoBatch => m_Batch.Count > 0;
         internal int BatchRuns => m_Batch.Count;
-        internal long BatchPaid => m_BatchPaidSeen;
         internal AutoPlanKnobs Knobs => m_Knobs;
         internal bool HasPreview => m_Phase == ToolPhase.Preview && m_Published.Status == AutoPlanStatus.Ok;
         internal QuickTotals Totals => m_Totals;
@@ -193,7 +192,7 @@ namespace SkiResortMod.Systems
             }
             m_Armed = true;
             int missing = ResolveRunPrefabs();
-            Mod.Log.Info($"QuickRuns [tool]: ARMED — '{toolID}' (experimental, DECISIONS 404; setting {(OptionOn ? "ON" : "OFF: the tool cannot open")}): " +
+            SkiLog.Armed("QuickRuns [tool]", $"QuickRuns [tool]: ARMED — '{toolID}' (experimental, DECISIONS 404; setting {(OptionOn ? "ON" : "OFF: the tool cannot open")}): " +
                          "click the corners of a region (drag one to move it, right click steps back), Enter scans it " +
                          $"(cap {PlanGeometry.V1MaxAreaM2 / 1e6f:F0} km2), a click leaves a run out, Enter builds the enabled runs in one batch " +
                          $"({(TrailOutput ? "as spine trails, 1.1 T7" : "as run areas (dev output)")}; refused when the city cannot pay the total), the hub's Undo (not right click) removes the " +
