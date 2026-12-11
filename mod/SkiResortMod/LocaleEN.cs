@@ -2147,6 +2147,9 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GAIN[Efficiency]", "To raise the attraction to {FULL}, raise efficiency to 100 %." },
                 { "SkiResort.Hub.PROBLEM_GAIN[Lodge]", "To raise the attraction to {A}, build a lodge." },
                 { "SkiResort.Hub.PROBLEM_GAIN[LodgesOn]", "To raise the attraction to {A}, activate them." },
+                { "SkiResort.Hub.PROBLEM_GAIN[SummitServed]", "To raise the attraction to {A}, reach them all." },
+                { "SkiResort.Hub.PROBLEM_GAIN[LiftPower]", "To raise the attraction to {A}, power its base station." },
+                { "SkiResort.Hub.PROBLEM_GAIN[LiftsPower]", "To raise the attraction to {A}, power their base stations." },
                 { "SkiResort.Hub.STAFF_LINE", "Staff: {FILLED} of {JOBS}" },
                 // 1.1 hub life (H-B skier levels, H-C Today card, the Welcome Sign fold); mirrored in hubText.ts (gate R4)
                 { "SkiResort.Hub.PAGE_NAME[Guests.Skiers]", "Skiers today" },

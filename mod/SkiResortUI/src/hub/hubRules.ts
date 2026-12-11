@@ -228,6 +228,13 @@ export function foldBandRows(rows: readonly ProblemRow[]): BandRow[] {
   return out;
 }
 
+/** B5b: a problem row's "if fixed" attraction is shown as a gain only when it is above the attraction now (C# HubRules.GainOrNone,
+ *  the same bar). A row never reads "raise the attraction to" a number that is not higher. An unknown attraction (null or below 0)
+ *  leaves the bar to C#. */
+export function gainShown(ifFixed: number, attraction: number | null): boolean {
+  return ifFixed > 0 && (attraction === null || attraction < 0 || ifFixed > attraction);
+}
+
 /** The names of a folded row as one list. It reads "Lift 3, 4, 5" when every name is one shared prefix plus a number (the default
  *  names). Otherwise it joins the names ("Meadow Quad, Lift 4"). An empty name reads "–". */
 export function liftNameList(names: readonly string[]): string {

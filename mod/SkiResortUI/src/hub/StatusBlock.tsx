@@ -21,7 +21,7 @@ import type { BuildItemId, CityStats, ProblemRow, ResortLive, ResortRow } from "
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import {
-  BAND_SLOTS, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
+  BAND_SLOTS, bandRowsOf, bandSlots, closedRuns, factorRowsOf, foldBandRows, gainShown, liftNameList, liveOf, problemClick, problemIcon, problemVariant,
   RULE_DIST_M, SLOPESIDE_M, statusHint, statusVariant, statusWord, todayAvailable,
 } from "./hubRules";
 import type { BandRow, ProblemClick, ProblemVariant } from "./hubRules";
@@ -231,11 +231,15 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
     const v = problemVariant(b.row);
     return v !== null && TITLE_ONLY_TIP.has(v) ? null : problemTip(b.row, factors, live, t);
   }
+  // B5b: folded no-power rows carry the area's "all powered" attraction (C# SkiResortStatsSystem: the same number on every row)
+  const all = b.row.code === PROBLEM.LiftNoPower && gainShown(b.row.ifFixed, live ? live.attraction : null)
+    ? <LocText key="g" entry={HUB_FMT.problemGainLiftsPower} args={{ A: numArg(b.row.ifFixed, Unit.Integer) }} /> : null;
   return (
     <TipLines
       lines={[
         <BandText key="h" b={b} t={t} />,
         ...b.group.map((p, i) => <ProblemText key={i} p={p} t={t} />),
+        all,
       ]}
     />
   );
@@ -299,11 +303,13 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     default: body = null;
   }
   const isEff = p.code === PROBLEM.Efficiency;
-  const gain = p.ifFixed >= 0
+  const gain = gainShown(p.ifFixed, live ? live.attraction : null)
     ? (isEff ? <LocText key="g" entry={HUB_FMT.problemGainEfficiency} args={{ FULL: numArg(p.ifFixed, Unit.Integer) }} />
       : p.code === PROBLEM.NoLodge ? <LocText key="g" entry={HUB_FMT.problemGainLodge} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
         : p.code === PROBLEM.LodgesAllOff ? <LocText key="g" entry={HUB_FMT.problemGainLodgesOn} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
-          : null)
+          : p.code === PROBLEM.SummitLodgeNotLiftServed ? <LocText key="g" entry={HUB_FMT.problemGainSummitServed} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
+            : p.code === PROBLEM.LiftNoPower ? <LocText key="g" entry={HUB_FMT.problemGainLiftPower} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
+              : null)
     : null;
   return (
     <TipLines

@@ -103,6 +103,7 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> ServedVia = new List<Entity>(16);  // parallel to Runs. The run this one is served through (Entity.Null = directly served, or unserved)
             public readonly List<SkiResortScore.RunPart> Parts = new List<SkiResortScore.RunPart>(16);
             public readonly List<SkiResortScore.LiftInput> Lifts = new List<SkiResortScore.LiftInput>(8);
+            public readonly List<int> LiftServe = new List<int>(8);   // parallel to Lifts: the row's m_ServeLifts index, -1 when not aligned (B5b what-if)
             public readonly List<Entity> Active = new List<Entity>(4);
             public readonly List<Entity> Inactive = new List<Entity>(2);
             public readonly List<Efficiency> Factors = new List<Efficiency>(8);   // < 1, worst first
@@ -160,6 +161,7 @@ namespace SkiResortMod.Systems
                 ServedVia.Clear();
                 Parts.Clear();
                 Lifts.Clear();
+                LiftServe.Clear();
                 Active.Clear();
                 Inactive.Clear();
                 Factors.Clear();
@@ -996,6 +998,7 @@ namespace SkiResortMod.Systems
             m_DampedTicks.Clear();
             m_DampedLogged.Clear();
             ResetMerged();
+            ResetWhatIf();   // B5b: the what-if cache and its cost counters are per load
             m_CensusOpenLogged = false;
             m_HeldCount = 0;
             m_StructuralPending = m_SoftPending = false;
@@ -1277,6 +1280,7 @@ namespace SkiResortMod.Systems
             m_LastRecomputeTick = m_Tick;
 
             ReadSettings(out int k, out int backcountry, out bool gating);
+            m_WhatIfReady = false;   // B5b: the served-rule inputs below are rebuilt; the what-if waits for the swap
             Snapshot next = m_Next;
             next.Clear();
             m_DropProvider.Clear();
@@ -1385,6 +1389,8 @@ namespace SkiResortMod.Systems
                 m_Generation++;
             Prune();
             m_StateHash = stateHash;
+            m_WhatIfCensusArmed = censusArmed;
+            m_WhatIfReady = true;   // B5b: m_RunRefs / m_RunTops / m_ServeLifts now describe m_Cur
 
             // 8. Cost. The first recompute of a load pays one-off costs (Mono JIT of this call tree on the
             // session's first load, the first sync on the park query after the load, the first-call log lines
@@ -2361,6 +2367,7 @@ namespace SkiResortMod.Systems
                 // The row's lift type (SkiCatalog.Lifts index). Mixed rows
                 // are Unfinished and skipped above. A NoType 255 reads the fixed-grip row in the score.
                 slot.Lifts.Add(new SkiResortScore.LiftInput { Complete = complete, Powered = powered, TypeIndex = row.Type });
+                slot.LiftServe.Add(aligned && m_ServeLifts[k].Id == row.Id && m_ServeLifts[k].Top == row.Top ? k : -1);
                 Entity id = LiftCensusSystem.Ent(row.Id);
                 next.Lifts[new LiftKey(id, topStation)] = new LiftScoreView
                 {
@@ -2385,6 +2392,7 @@ namespace SkiResortMod.Systems
         private void ScoreAreas(Snapshot next, int k, int backcountry, bool gating, string reason)
         {
             var settings = new SkiResortScore.ScoreSettings { K = k, BackcountryPercent = backcountry, SnowGating = gating };
+            m_WhatIfSettings = settings;   // B5b: the what-if re-runs Compute with the same settings
             bool ratingFailed = m_Catalog.ServiceState == SkiRunCatalogSystem.RatingServiceState.Failed;
             bool snowSettled = m_Injection.SnowSettled;
             m_HeldCount = 0;
@@ -3081,6 +3089,7 @@ namespace SkiResortMod.Systems
                   .Append(" ms, positions read ").Append(m_PositionReads).Append(" time(s) (structural or backstop; ")
                   .Append(m_PositionFallbacks).Append(" fallback read(s) on a soft recompute)")
                   .Append(", efficiency-only area lines skipped ").Append(m_EfficiencyLinesSkipped).Append('\n');
+                sb.Append("  B5b no-power gains: ").Append(WhatIfCostText()).Append('\n');
                 // The top-level resort buildings (lodges, the school, patrol huts) and their published links.
                 sb.Append("  top-level buildings (T100 / T113): ").Append(m_TopLinks.Count);
                 foreach (KeyValuePair<EntityRef, SchoolLinkRules.Link> pair in m_TopLinks)

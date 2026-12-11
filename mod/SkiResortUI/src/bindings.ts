@@ -762,11 +762,11 @@ export interface QuickRunsPod {
   /** Pistes in the group (cat tracks not counted), and how many are switched on (the group, its lift and single runs count). */
   runs: number;
   enabledRuns: number;
-  /** Cat tracks in the group (switched on or not; contract 42). */
+  /** Cat tracks in the group that are switched on (contract 42; T147: the meaning of the group count, which counts them green). */
   tracks: number;
-  /** Enabled pistes by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). */
+  /** Enabled trails by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). A switched-on cat track counts as Green (T147: the green way home, as the built list rates it). */
   count: number[];
-  /** Of count[1]: the pistes European grading shows green (crux under 15 %, units.ts euCounts; contract 47). */
+  /** Of count[1]: the trails European grading shows green (crux under 15 %, units.ts euCounts; contract 47). */
   euGreen: number;
   skiers: number;
   fee: number;
@@ -918,9 +918,9 @@ export interface QuickRunsState {
   enabled: number;
   /** Cat tracks switched on (contract 42). */
   tracks: number;
-  /** Enabled pistes by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). */
+  /** Enabled trails by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). A switched-on cat track counts as Green (T147: the green way home, as the built list rates it). */
   count: number[];
-  /** Of count[1]: the pistes European grading shows green (crux under 15 %, units.ts euCounts; contract 47). */
+  /** Of count[1]: the trails European grading shows green (crux under 15 %, units.ts euCounts; contract 47). */
   euGreen: number;
   /** The mix target by SlopeBand. All zeros with the runs-first planner: the hub then prints the counts alone. */
   target: number[];

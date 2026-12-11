@@ -223,14 +223,15 @@ namespace SkiResortMod.Systems
                 m_Tracks.value = sh.TracksOn;
                 AddMouseTooltip(m_Tracks);
             }
-            // The runs-first planner gives no target mix (all zeros): the line then shows the counts alone
+            // The runs-first planner gives no target mix (all zeros): the line then shows the counts alone. The counts are QuickRunsShown's,
+            // so a switched-on cat track counts green here as in the hub (T147: one rule, HubRules.PlanCountBand)
             bool targets = t.Target[1] + t.Target[2] + t.Target[3] + t.Target[4] > 0;
             string mix = Template(P + (targets ? "MIX" : "MIX_COUNTS"))
                 .Replace("{G}", sh.Count[1].ToString()).Replace("{B}", sh.Count[2].ToString())
                 .Replace("{K}", sh.Count[3].ToString()).Replace("{D}", sh.Count[4].ToString())
                 .Replace("{TG}", t.Target[1].ToString()).Replace("{TB}", t.Target[2].ToString())
                 .Replace("{TK}", t.Target[3].ToString()).Replace("{TD}", t.Target[4].ToString())
-                // European grading (T162 rev. 2): the Green band as green and blue pistes (QuickRunsShown.EuGreen)
+                // European grading (T162 rev. 2): the Green band as green and blue trails (QuickRunsShown.EuGreen)
                 .Replace("{EG}", sh.EuGreen.ToString()).Replace("{EB}", Math.Max(0, sh.Count[1] - sh.EuGreen).ToString());
             m_Mix.color = sh.Variety ? TooltipColor.Success : TooltipColor.Info;
             ShowValue(m_Mix, ref m_LastMix, mix);
