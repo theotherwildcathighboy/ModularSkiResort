@@ -1,11 +1,12 @@
 // r104 (DECISIONS 846 / 865): the walker roster at 13:00.
-// - PS104-ROSTER the rule (PatrolSweepRules.WalkerRosterHourOf, RosterHour): 13:00 for a 21:00 and a 16:30 closing, an earlier trips'
-//                call kept, never later than the r57 roster, never before the walk cap, never after the latest call
-// - PS104-DUE    what moves with it: a caller's walk call (CallerCallHour) from 13:00 (a car caller too: r83), the pick's PredictedLate
-//                from 13:00; what stays: an on-duty pick's DutyDueHour with a known shift end, the plain forecast for the pick and rank
-// - PS104-NIGHT  three logged nights replayed at the 14:45 and the 13:00 roster (r86 rules, walk factor 1.25): r85 01-03, r100 A 01-04,
-//                r100 B 01-03; each pick keeps the trip it had on the night; a walker that never reached its target is read four ways
-// - PS104-SRC    the wiring: the roster, the [roster] line after the pass's timer, the [call] line names the walker roster
+// - PS104-ROSTER the rule (PatrolSweepRules.WalkerRosterHourOf, RosterHour): 13:00 for a 21:00 and a 16:30 closing, an earlier r57
+//                roster kept, never later than the r57 roster
+// - PS104-DUE    what moves: a caller's walk call (CallerCallHour) from 13:00 (a car caller too: r83); what stays: the pick (PredictedLate
+//                from the r57 roster, the plain forecast), the on-duty sends (DutyDueHour from the r57 roster), an open slot's call
+// - PS104-NIGHT  three logged nights replayed with the r57 roster's calls and with the 13:00 calls (r86 rules, walk factor 1.25): r85
+//                01-03, r100 A 01-04, r100 B 01-03; the same picks, each with the trip it had on the night; a walker that never reached
+//                its target is read four ways; the swept counts are pinned per reading
+// - PS104-SRC    the wiring: the roster hour, the pick and the on-duty sends on the r57 roster, the [armed] and [call] text
 // Where-tags `patrol/PS104-*`.
 
 using System;
@@ -34,6 +35,10 @@ namespace LiftBatch
 
         private static double H(int h, int m) => h + m / 60.0;
 
+        /// <summary>The roster hour the plan computes: RosterHour over the r57 roster (RosterCallHour).</summary>
+        private static double RH(double close, double tripCall, double dayEnd) =>
+            PatrolSweepRules.RosterHour(close, PatrolSweepRules.RosterCallHour(close, tripCall, dayEnd));
+
         // PS104-ROSTER
         private static void Roster(Func<bool, string, string, bool> check)
         {
@@ -45,15 +50,19 @@ namespace LiftBatch
                   PatrolSweepRules.WalkerRosterHourOf(23.5) == 23.5 - PatrolSweepRules.MaxWalkCallLeadHours &&
                   PatrolSweepRules.WalkerRosterHourOf(14.0) == 14.0 - PatrolSweepRules.CallLeadHours &&
                   double.IsNaN(PatrolSweepRules.WalkerRosterHourOf(double.NaN)) && double.IsNaN(PatrolSweepRules.WalkerRosterHourOf(0.0)), W,
-                  "13:00 for 21:00 and 16:30, never before the walk cap (23:30: 15:30), never after the latest call (14:00: 12:30), NaN for a bad closing");
+                  "13:00 for 21:00 and 16:30; guards on closings the mod does not have (23:30, 14:00): never before the walk cap, never after " +
+                  "the latest call; NaN for a bad closing");
+            check(PatrolSweepRules.RosterHour(21.0, Old) == New && PatrolSweepRules.RosterHour(16.5, 12.0) == 12.0 &&
+                  PatrolSweepRules.RosterHour(21.0, double.NaN) == New && PatrolSweepRules.RosterHour(double.NaN, Old) == Old, W,
+                  "RosterHour over the r57 roster: the earlier of the two; a bad r57 roster: the walker roster; a bad closing: the r57 roster");
             // the r100 / r85 nights: the trips called at 16:35 / 17:36 / 17:36, the r57 roster 14:45, now 13:00
-            check(PatrolSweepRules.RosterCallHour(21.0, H(16, 35), dayEnd) == Old && PatrolSweepRules.RosterHour(21.0, H(16, 35), dayEnd) == New &&
-                  PatrolSweepRules.RosterHour(21.0, 17.6, dayEnd) == New && PatrolSweepRules.RosterHour(21.0, 17.6, double.NaN) == New, W,
+            check(PatrolSweepRules.RosterCallHour(21.0, H(16, 35), dayEnd) == Old && RH(21.0, H(16, 35), dayEnd) == New &&
+                  RH(21.0, 17.6, dayEnd) == New && RH(21.0, 17.6, double.NaN) == New, W,
                   "a 21:00 closing: the roster at 13:00 (r57: 14:45), with or without a known shift end");
-            check(PatrolSweepRules.RosterHour(16.5, 15.0, dayEnd) == New && PatrolSweepRules.RosterHour(16.5, 12.0, dayEnd) == 12.0 &&
-                  PatrolSweepRules.RosterHour(16.5, 8.5, dayEnd) == 8.5 && PatrolSweepRules.RosterHour(23.5, 18.0, dayEnd) == 15.5, W,
-                  "a 16:30 closing: 13:00, an earlier trips' call kept (12:00, the walk cap 08:30); 23:30: the walk cap");
-            check(PatrolSweepRules.RosterHour(21.0, double.NaN, dayEnd) == New && PatrolSweepRules.RosterHour(double.NaN, 17.6, dayEnd) == 17.6, W,
+            check(RH(16.5, 15.0, dayEnd) == New && RH(16.5, 12.0, dayEnd) == 12.0 &&
+                  RH(16.5, 8.5, dayEnd) == 8.5 && RH(23.5, 18.0, dayEnd) == 15.5, W,
+                  "a 16:30 closing: 13:00, an earlier trips' call kept (12:00, the walk cap 08:30); 23:30 (a guard): the walk cap");
+            check(RH(21.0, double.NaN, dayEnd) == New && RH(double.NaN, 17.6, dayEnd) == 17.6, W,
                   "a bad trips' call: the walker roster; a bad closing: the r57 roster");
             bool never = true;
             for (int c = 0; c < 2; c++)
@@ -61,13 +70,13 @@ namespace LiftBatch
                 {
                     double close = c == 0 ? 16.5 : 21.0;
                     double tripCall = PatrolSweepRules.CallHourFor(close, 1.0, trip);
-                    double r = PatrolSweepRules.RosterHour(close, tripCall, dayEnd), r57 = PatrolSweepRules.RosterCallHour(close, tripCall, dayEnd);
+                    double r57 = PatrolSweepRules.RosterCallHour(close, tripCall, dayEnd), r = PatrolSweepRules.RosterHour(close, r57);
                     never &= r <= r57 + 1e-12 && r <= New + 1e-12 && r >= close - PatrolSweepRules.MaxWalkCallLeadHours - 1e-12 &&
                              r <= close - PatrolSweepRules.CallLeadHours + 1e-12;
                 }
             check(never, W, "over the trips' calls of both closings: never later than the r57 roster or 13:00, within the walk cap and the latest call");
-            Report.Add($"PS104-ROSTER the roster at {PatrolSweepRules.RosterHour(21.0, 17.6, dayEnd):0.00} h for 21:00 (r57 {Old:0.00} h), " +
-                       $"{PatrolSweepRules.RosterHour(16.5, 15.0, dayEnd):0.00} h for 16:30 (r57 {PatrolSweepRules.RosterCallHour(16.5, 15.0, dayEnd):0.00} h)");
+            Report.Add($"PS104-ROSTER the roster at {RH(21.0, 17.6, dayEnd):0.00} h for 21:00 (r57 {Old:0.00} h), " +
+                       $"{RH(16.5, 15.0, dayEnd):0.00} h for 16:30 (r57 {PatrolSweepRules.RosterCallHour(16.5, 15.0, dayEnd):0.00} h)");
         }
 
         // PS104-DUE
@@ -88,23 +97,20 @@ namespace LiftBatch
             double shortWalk = PatrolSweepRules.CallerCallHour(New, 21.0, ride, lb, 1173f, 400f, 3.42, f);
             check(shortWalk == PatrolSweepRules.CallerCallHour(Old, 21.0, ride, lb, 1173f, 400f, 3.42, f) && shortWalk > Old, W,
                   $"a short walk keeps its own later call ({shortWalk:0.00} h): the roster only stops holding the long walks");
-            // on-duty picks: DutyDueHour with their own shift end (r100 A: 15:45 for 16:00, 16:44 for 16:59), unchanged
+            // on-duty picks: DutyDueHour from the r57 roster (the system passes it, not the walker roster): r100 A 15:45 for a 16:00 shift
+            // end, 16:44 for 16:59, 14:45 for an unknown one, as before
             double dutyNeed = PatrolSweepRules.CallHourFor(21.0, ride, PatrolSweepRules.NeedHourOf(lb, 1173f, PatrolSweepRules.TripAllowanceHours));
-            check(PatrolSweepRules.DutyDueHour(New, dutyNeed, 16.0) == PatrolSweepRules.DutyDueHour(Old, dutyNeed, 16.0) &&
-                  PatrolSweepRules.DutyDueHour(New, dutyNeed, 16.0) == 15.75 && PatrolSweepRules.DutyDueHour(New, dutyNeed, H(16, 59)) == H(16, 59) - 0.25 &&
-                  PatrolSweepRules.DutyDueHour(New, dutyNeed, DayEnd) == DayEnd - 0.25, W,
-                  "an on-duty pick with a known shift end leaves as before (just before its shift ends: 14:45 / 15:45 / 16:44)");
-            check(PatrolSweepRules.DutyDueHour(New, dutyNeed, double.NaN) == New && PatrolSweepRules.DutyDueHour(Old, dutyNeed, double.NaN) == Old, W,
-                  "an on-duty pick with an unknown shift end goes at the roster: 13:00 (was 14:45), the one on-duty send that moves earlier");
-            // the pick: PredictedLate reads from the roster with the plain forecast. r100 B Lift 892715 (LastBoard 21:06, 102 m): a 1,345 m
-            // walker was predicted late at 14:45 (3 slots left open, filled at 17:37); from 13:00 it is picked
+            check(PatrolSweepRules.DutyDueHour(Old, dutyNeed, 16.0) == 15.75 && PatrolSweepRules.DutyDueHour(Old, dutyNeed, H(16, 59)) == H(16, 59) - 0.25 &&
+                  PatrolSweepRules.DutyDueHour(Old, dutyNeed, DayEnd) == DayEnd - 0.25 && PatrolSweepRules.DutyDueHour(Old, dutyNeed, double.NaN) == Old, W,
+                  "an on-duty pick leaves as before: just before its shift ends (14:45 / 15:45 / 16:44), the r57 roster when its shift end is unknown");
+            // the pick: PredictedLate from the r57 roster with the plain forecast. r100 B Lift 892715 (LastBoard 21:06, 102 m): a 1,345 m
+            // walker is predicted late from 14:45, so its slot stays open and is filled at the lift's own call (17:37 on the night), as before.
+            // From 13:00 it would be picked: the pick does not read the walker roster
             double plain = PatrolSweepRules.CallerTripHours(false, 1345f, 1.85);
             check(PatrolSweepRules.PredictedLate(Old, H(21, 6), 102f, plain) && !PatrolSweepRules.PredictedLate(New, H(21, 6), 102f, plain), W,
-                  $"a 1,345 m walker for Lift 892715 ({plain:0.00} h plain): predicted late from 14:45, not from 13:00");
-            check(PatrolSweepRules.PredictedLate(New, lb, 1173f, PatrolSweepRules.CallerTripHours(false, 1900f, 3.42)), W,
-                  "a walk too long even from 13:00 is still not picked (the pick keeps the plain forecast)");
-            Report.Add($"PS104-DUE 561815:1 called {before:0.00} -> {after:0.00} h; 486165:1 {nearBefore:0.00} -> {nearAfter:0.00} h; on-duty picks unchanged " +
-                       "(their shift end), an unknown shift end 14:45 -> 13:00");
+                  $"a 1,345 m walker for Lift 892715 ({plain:0.00} h plain): predicted late from the r57 roster (not picked, as before); it would not be from 13:00");
+            Report.Add($"PS104-DUE 561815:1 called {before:0.00} -> {after:0.00} h; 486165:1 {nearBefore:0.00} -> {nearAfter:0.00} h; the pick, the open slots " +
+                       "and the on-duty sends unchanged (r57 roster)");
         }
 
         // ---------------------------------------------------------------- PS104-NIGHT
@@ -134,14 +140,15 @@ namespace LiftBatch
         private sealed class Night
         {
             public string Name;
-            public double Allowance, R47Call, Factor;
+            public double Allowance, R47Call, Factor, LoggedFactor;
             public Lift[] Lifts;
             public Pick[] Picks;
             public int LoggedSwept;
         }
 
-        /// <summary>How a walker that never reached its target is read: lost again; at its lower bound (out that long, then there); at the
-        /// walk factor's default (1.25 x the forecast, at least the lower bound); at the walk factor's cap (1.6 x).</summary>
+        /// <summary>How a walker that never reached its target is read. Lost: lost again (the pessimistic edge). LowerBound: there the moment
+        /// it was lost on the night (the optimistic edge: its trip took at least that). Default: the walk factor the call plans with (1.25 x
+        /// the forecast, at least the lower bound). Cap: the walk factor's cap (1.6 x).</summary>
         private enum Reading { Lost, LowerBound, Default, Cap }
 
         private static double Ride(double r47Call) =>
@@ -168,17 +175,22 @@ namespace LiftBatch
             switch (p.Kind)
             {
                 case Kind.Caller:
-                    return PatrolSweepRules.CallerCallHour(roster, 21.0, ride, l.LastBoard, l.WalkM, p.HomeM, n.Allowance, n.Factor);
+                    // its own walk call from the roster, plus the send's logged lag behind its rule call (passes, a car ask first: 0-5 min)
+                    double rule = PatrolSweepRules.CallerCallHour(Old, 21.0, ride, l.LastBoard, l.WalkM, p.HomeM, n.Allowance, n.LoggedFactor);
+                    double lag = Math.Max(0.0, Math.Min(0.1, p.Logged - rule));
+                    return PatrolSweepRules.CallerCallHour(roster, 21.0, ride, l.LastBoard, l.WalkM, p.HomeM, n.Allowance, n.Factor) + lag;
                 case Kind.Duty:
+                    // the system passes the r57 roster to DutyDueHour whatever the walker roster
                     double need = PatrolSweepRules.CallHourFor(21.0, ride, PatrolSweepRules.NeedHourOf(l.LastBoard, l.WalkM, PatrolSweepRules.TripAllowanceHours));
-                    return PatrolSweepRules.DutyDueHour(roster, need, p.At);
+                    return PatrolSweepRules.DutyDueHour(Old, need, p.At);
                 default:
                     return p.At;
             }
         }
 
-        /// <summary>One night at <paramref name="roster"/>: each pick sent at its due (a roster caller at CallerCallHour, an on-duty pick at
-        /// DutyDueHour, a replacement or an open-slot fill at its logged send), at its target after the trip it had (a walker that never got
+        /// <summary>One night with the callers' calls from <paramref name="roster"/> (14:45: the r57 roster; 13:00: the walker roster). The
+        /// picks are the night's own (r104 keeps the pick on the r57 roster). Each pick sent at its due (a roster caller at CallerCallHour
+        /// plus its logged lag, an on-duty pick at DutyDueHour from the r57 roster, a replacement or an open-slot fill at its logged send), at its target after the trip it had (a walker that never got
         /// there: <paramref name="r"/>), in line after the move. In arrival order a pick takes its lift while the lift still needs one and it
         /// stands in line before the last boarding. Swept: the lifts' slots taken (one trail each, as the nights swept them). Walkers in line:
         /// those from home in line before their last boarding (taken or spare).</summary>
@@ -223,7 +235,7 @@ namespace LiftBatch
         {
             return new Night
             {
-                Name = "r85 01-03", Allowance = 1.50, R47Call = 17.6, Factor = PatrolSweepRules.WalkFactorDefault, LoggedSwept = 4,
+                Name = "r85 01-03", Allowance = 1.50, R47Call = 17.6, Factor = PatrolSweepRules.WalkFactorDefault, LoggedFactor = 1.0, LoggedSwept = 4,
                 Lifts = new[]
                 {
                     new Lift { Name = "881246", Planned = 4, LastBoard = H(21, 6), WalkM = 102f },   // 2 of its 4 slots open all night (0 on duty)
@@ -247,7 +259,7 @@ namespace LiftBatch
         {
             return new Night
             {
-                Name = "r100 A 01-04", Allowance = 3.42, R47Call = 17.6, Factor = PatrolSweepRules.WalkFactorDefault, LoggedSwept = 5,
+                Name = "r100 A 01-04", Allowance = 3.42, R47Call = 17.6, Factor = PatrolSweepRules.WalkFactorDefault, LoggedFactor = PatrolSweepRules.WalkFactorDefault, LoggedSwept = 5,
                 Lifts = new[]
                 {
                     new Lift { Name = "523860", Planned = 2, LastBoard = H(22, 16), WalkM = 152f },
@@ -273,7 +285,7 @@ namespace LiftBatch
         {
             return new Night
             {
-                Name = "r100 B 01-03", Allowance = 1.85, R47Call = 17.6, Factor = PatrolSweepRules.WalkFactorDefault, LoggedSwept = 6,
+                Name = "r100 B 01-03", Allowance = 1.85, R47Call = 17.6, Factor = PatrolSweepRules.WalkFactorDefault, LoggedFactor = PatrolSweepRules.WalkFactorDefault, LoggedSwept = 6,
                 Lifts = new[]
                 {
                     new Lift { Name = "892715", Planned = 4, LastBoard = H(21, 6), WalkM = 102f },
@@ -332,11 +344,13 @@ namespace LiftBatch
                 {
                     int b = Replay(n, Old, r, out int wb, out int w, out int rb, out _);
                     int a = Replay(n, New, r, out int wa, out _, out int ra, out string ta);
-                    check(a >= b && wa >= wb && ra >= rb, W, $"{n.Name}, {r}: the 13:00 roster never sweeps less, never brings fewer walkers in line: " +
-                                                            $"{b} -> {a} of 6, walkers {wb} -> {wa} of {w}, by the ready time {rb} -> {ra}");
+                    string got = $"{b}>{a} w{wb}>{wa} r{rb}>{ra}";
+                    string want = Pinned(n.Name, r);
+                    check(got == want, W, $"{n.Name}, {r}: swept {b} -> {a} of 6, walkers in line {wb} -> {wa} of {w}, by the ready time {rb} -> {ra} " +
+                                          $"(pinned {want})");
                     rows.Append($"{n.Name} {r}: swept {b} -> {a} of 6, walkers in line {wb} -> {wa} of {w}, by the ready time {rb} -> {ra}; ");
                     if (r == Reading.LowerBound)
-                        Report.Add($"PS104-NIGHT {n.Name} at 13:00 ({r}): {ta}");
+                        Report.Add($"PS104-NIGHT {n.Name} 13:00 calls ({r}): {ta}");
                 }
                 // the slowest walk each lost roster walker could have had and still stood in line: from its logged call and from 13:00
                 var even = new StringBuilder();
@@ -355,6 +369,28 @@ namespace LiftBatch
             Report.Add("PS104-NIGHT " + rows);
         }
 
+        /// <summary>The replay's numbers per night and reading: "swept before>after w(walkers in line) before>after r(by the ready time)
+        /// before>after". A change of the rules or the replay that moves one fails here.</summary>
+        private static string Pinned(string night, Reading r)
+        {
+            switch (night + "|" + r)
+            {
+                case "r85 01-03|Lost": return "4>4 w3>3 r3>3";
+                case "r85 01-03|LowerBound": return "4>6 w3>5 r3>5";
+                case "r85 01-03|Default": return "4>6 w3>5 r3>3";
+                case "r85 01-03|Cap": return "4>4 w3>3 r3>3";
+                case "r100 A 01-04|Lost": return "5>5 w1>1 r5>5";
+                case "r100 A 01-04|LowerBound": return "5>6 w1>4 r5>5";
+                case "r100 A 01-04|Default": return "5>6 w1>4 r5>5";
+                case "r100 A 01-04|Cap": return "5>5 w1>1 r5>5";
+                case "r100 B 01-03|Lost": return "6>6 w3>3 r5>6";
+                case "r100 B 01-03|LowerBound": return "6>6 w3>4 r5>6";
+                case "r100 B 01-03|Default": return "6>6 w3>4 r5>6";
+                case "r100 B 01-03|Cap": return "6>6 w3>3 r5>6";
+                default: return "?";
+            }
+        }
+
         // PS104-SRC
         private static void Sources(Func<bool, string, string, bool> check)
         {
@@ -362,25 +398,23 @@ namespace LiftBatch
             string s = File.ReadAllText(Path.Combine(Dir, "SkiPatrolSweepSystem.cs"));
             string plan = Body(s, "private double PlanCallHour(");
             check(plan.Contains("area.ShiftRosterHour = PatrolSweepRules.RosterCallHour(close, area.TripCallHour, area.DayShiftEndHour);") &&
-                  plan.Contains("area.CallHour = PatrolSweepRules.RosterHour(close, area.TripCallHour, area.DayShiftEndHour);") &&
-                  !Regex.IsMatch(s, @"area\.CallHour = PatrolSweepRules\.RosterCallHour\("), W,
-                  "the plan rosters at RosterHour; the r57 roster is kept for the [call] line only");
-            check(plan.Contains("LogAfterPass(\"Patrol [roster]\", $\"Patrol [roster]: walker roster {HourText(PatrolSweepRules.WalkerRosterHourOf(close))} ") &&
-                  !plan.Contains("Mod.Log.") && !plan.Contains("SkiLog.OnChange("), W,
-                  "the [roster] line is queued in the plan (inside the timed pass), not written there");
-            string update = Body(s, "protected override void OnUpdate()");
-            int timer = update.IndexOf("double ms = SkiFrameCost.Ms(t0);", StringComparison.Ordinal), flush = update.IndexOf("FlushPassLines();", StringComparison.Ordinal);
-            string flushBody = Body(s, "private void FlushPassLines()");
-            check(timer >= 0 && flush > timer && flushBody.Contains("SkiLog.OnChange(line.Key, line.Value);") && flushBody.Contains("m_PassLines.Clear();"), W,
-                  "the queued lines are written after the pass's timer, each once per load unless its text changes (SkiLog.OnChange)");
+                  plan.Contains("area.CallHour = PatrolSweepRules.RosterHour(close, area.ShiftRosterHour);") &&
+                  Regex.Matches(s, @"PatrolSweepRules\.RosterCallHour\(").Count == 1 && !Regex.IsMatch(s, @"area\.CallHour = PatrolSweepRules\.RosterCallHour\("), W,
+                  "the plan computes the r57 roster once and runs the roster at RosterHour over it");
             string staff = Body(s, "private void CallStaff(");
-            check(staff.Contains("double earliest = Math.Max(hour, area.CallHour);") &&
-                  staff.Contains("PatrolSweepRules.CallerCallHour(area.CallHour, area.CloseHour, area.LongestRideHours, lastBoardHour, walkM,") &&
-                  staff.Contains("PatrolSweepRules.DutyDueHour(area.CallHour, dutyNeed, shiftEnd)") &&
+            check(staff.Contains("double pickRoster = double.IsNaN(area.ShiftRosterHour) ? area.CallHour : area.ShiftRosterHour;") &&
+                  staff.Contains("double earliest = Math.Max(hour, pickRoster);") && staff.Contains("double due = Math.Max(pickRoster, ") &&
+                  staff.Contains("PatrolSweepRules.DutyDueHour(pickRoster, dutyNeed, shiftEnd)") &&
                   staff.Contains("PatrolSweepRules.CallerRank(PatrolSweepRules.CallerTripHours(car, toCarrier, area.TripHours), toCarrier)"), W,
-                  "the pick (PredictedLate from the roster, plain forecast), the callers' walk call and the on-duty due all read the one roster");
+                  "the pick (PredictedLate, plain forecast), the open slots' call and the on-duty sends read the r57 roster, as before");
+            check(Regex.Matches(staff, @"area\.CallHour").Count == 2 &&
+                  staff.Contains("PatrolSweepRules.CallerCallHour(area.CallHour, area.CloseHour, area.LongestRideHours, lastBoardHour, walkM,"), W,
+                  "only the callers' walk call reads the roster hour (the walker roster); the other read is pickRoster's NaN fallback");
+            check(!s.Contains("LogAfterPass") && !s.Contains("Patrol [roster]") &&
+                  Body(s, "protected override void OnGameLoadingComplete(").Contains("walker roster \" +"), W,
+                  "no [roster] line of its own: the [armed] text names the walker roster");
             string finish = Body(s, "private void FinishCall(");
-            check(finish.Contains("area.CallHour < area.ShiftRosterHour - 1e-6") && finish.Contains("the walker roster, so a caller from home can walk from then"), W,
+            check(finish.Contains("area.CallHour < area.ShiftRosterHour - 1e-6") && finish.Contains("the walker roster: callers from home are called for their walk from then (the pick and the on-duty sends keep r57"), W,
                   "the [call] line names the walker roster and r57's roster when the walker roster set it");
         }
 

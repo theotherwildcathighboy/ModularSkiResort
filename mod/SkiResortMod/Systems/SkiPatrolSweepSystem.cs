@@ -24,8 +24,8 @@
 //            vehicle is done.
 //   roster   (r47) the staff on duty first, then patrol staff called in from home (PatrolSweepRules.CalledIn): a night close calls after
 //            every day shift's end. A called-in patroller gets the same one trip; it has no TravelPurpose to remove. r104: the roster
-//            comes no later than the walker roster (PatrolSweepRules.RosterHour, 13:00), so each caller's walk call is its own; one
-//            `Patrol [roster]` line per load names it (SkiLog.OnChange, written after the pass's timer: LogAfterPass).
+//            runs no later than the walker roster (PatrolSweepRules.RosterHour, 13:00), so each caller's walk call is its own; the pick
+//            (PredictedLate), the on-duty sends and the open slots keep the r57 roster (Area.ShiftRosterHour). The [armed] line names it.
 //   reach    (r54, r49 check: 0 of 6 swept on nights 1-2, a hidden walk of 5.2 game hours from the Welcome Sign to Lift 4's line) the call
 //            also comes early enough for the longest walk from a planned lift's target to its loading point (PatrolSweepRules.CallHourFor,
 //            planned from MaxWalkCallLeadHours before the closing; each lift's picks go at its own call, read again then); called-in staff nearest home first (HomeRank) and vanilla's car
@@ -212,7 +212,7 @@ namespace SkiResortMod.Systems
             public readonly List<LiftPlan> LiftPlans = new List<LiftPlan>(8);   // r64: the planned lifts (CallStaff)
             public double TripCallHour = double.NaN;     // r57: the call the trips need (CallHourFor with the allowance)
             public double DayShiftEndHour = double.NaN;  // r57: the day shift's earliest end (RosterCallHour)
-            public double ShiftRosterHour = double.NaN;  // r104: the r57 roster (RosterCallHour), for the [call] line; CallHour is RosterHour
+            public double ShiftRosterHour = double.NaN;  // r104: the r57 roster (RosterCallHour): the pick rules; CallHour (RosterHour): the calls
             public bool CallLogged;                // r57: the [call] line is written; a later send is a replacement
             public bool ClosedAtCall;              // r79: the hill read closed at the call (a tram-only area): no "closed since the call"
             public uint HillClosedAt;              // r79: the frame the hill was first read closed since the call (0: open)
@@ -273,7 +273,6 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_OthersScratch = new List<int>(16), m_TopKeys = new List<int>(8), m_TopComing = new List<int>(8);   // r71
         private readonly List<IReadOnlyList<int>> m_TopTrails = new List<IReadOnlyList<int>>(8);                                     // r71
         private readonly List<int> m_SpareScratch = new List<int>(8);                                                                // r71
-        private readonly List<KeyValuePair<string, string>> m_PassLines = new List<KeyValuePair<string, string>>(2);               // r104: LogAfterPass
 
         protected override void OnCreate()
         {
@@ -360,7 +359,9 @@ namespace SkiResortMod.Systems
                              $"{PatrolSweepRules.TripFloorHours:0.##}-{PatrolSweepRules.TripCapHours:0.##} h; shift end margin " +
                              $"{PatrolSweepRules.ShiftEndMarginHours:0.##} h; walk detour {PatrolSweepRules.WalkDetour:0.0} x, walk factor " +
                              $"{PatrolSweepRules.WalkFactorDefault:0.00} before {PatrolSweepRules.WalkMinSamples} samples, " +
-                             $"{PatrolSweepRules.WalkFactorMin:0.0}-{PatrolSweepRules.WalkFactorCap:0.0}; day state resets at " +
+                             $"{PatrolSweepRules.WalkFactorMin:0.0}-{PatrolSweepRules.WalkFactorCap:0.0}; walker roster " +
+                             $"{PatrolSweepRules.WalkerRosterHour:00}:00 (the roster runs no later; callers from home are called for their walk from " +
+                             "it, the pick and the on-duty sends keep the roster before the day shift's end); day state resets at " +
                              $"{PatrolSweepRules.ResetHour:00}:00");
         }
 
@@ -399,20 +400,6 @@ namespace SkiResortMod.Systems
                 m_OverBudget++;
             if (ms > m_CostMaxMs)
                 m_CostMaxMs = ms;
-            FlushPassLines();   // r104: after the pass's timer
-        }
-
-        /// <summary>(r104, PIPELINE "a log line costs ~0.5 ms") A line of the timed pass that prints only on a change (SkiLog.OnChange
-        /// <paramref name="key"/>): queued, written after the pass's timer (FlushPassLines).</summary>
-        private void LogAfterPass(string key, string text) => m_PassLines.Add(new KeyValuePair<string, string>(key, text));
-
-        private void FlushPassLines()
-        {
-            if (m_PassLines.Count == 0)
-                return;
-            foreach (KeyValuePair<string, string> line in m_PassLines)
-                SkiLog.OnChange(line.Key, line.Value);
-            m_PassLines.Clear();
         }
 
         // ================================================================ the pass
@@ -524,12 +511,9 @@ namespace SkiResortMod.Systems
             area.DayShiftEndHour = m_EconomyQuery.CalculateEntityCount() == 1
                 ? PatrolSweepRules.EarliestDayShiftEndHour(m_EconomyQuery.GetSingleton<EconomyParameterData>().m_WorkDayEnd) : double.NaN;
             area.ShiftRosterHour = PatrolSweepRules.RosterCallHour(close, area.TripCallHour, area.DayShiftEndHour);
-            // r104: no later than the walker roster (13:00), so a caller from home can walk from then
-            area.CallHour = PatrolSweepRules.RosterHour(close, area.TripCallHour, area.DayShiftEndHour);
-            LogAfterPass("Patrol [roster]", $"Patrol [roster]: walker roster {HourText(PatrolSweepRules.WalkerRosterHourOf(close))} " +
-                         $"(at most {HourText(PatrolSweepRules.WalkerRosterHour)}, never before the walk cap {PatrolSweepRules.MaxWalkCallLeadHours:0.##} h " +
-                         "before the closing): the staff are picked then, each caller from home is called at its own walk call from then on, " +
-                         "each on-duty pick leaves at its lift's call or just before its own shift ends");
+            // r104: the roster runs no later than the walker roster (13:00), so a caller from home can walk from then; the pick rules keep
+            // the r57 roster (CallStaff)
+            area.CallHour = PatrolSweepRules.RosterHour(close, area.ShiftRosterHour);
             return area.CallHour;
         }
 
@@ -799,7 +783,9 @@ namespace SkiResortMod.Systems
             var homePool = new List<int>();   // indices into the called-in lists, CallerRank order
             PatrolSweepRules.Pick(homeRanks, homeIds, home.Count, homePool);
             var used = new bool[home.Count];
-            double earliest = Math.Max(hour, area.CallHour);
+            // r104: the pick reads from the r57 roster (the same callers, standbys and open slots as before); only the calls move
+            double pickRoster = double.IsNaN(area.ShiftRosterHour) ? area.CallHour : area.ShiftRosterHour;
+            double earliest = Math.Max(hour, pickRoster);
             // r71: the next candidate at home who can still stand in line for this lift (-1: none); its distance and trip
             int DrawCaller(float3 targetAt, double lastBoardHour, float walkM, out float homeM, out double trip, out bool car)
             {
@@ -857,7 +843,7 @@ namespace SkiResortMod.Systems
                 // called-in pick's trip at the day's allowance (this city's own); an on-duty pick's at r54's allowance from the carrier, but
                 // it leaves before its own shift ends (DutyDueHour: it never goes home first)
                 double lastBoardHour = area.CloseHour + PatrolSweepRules.LapEndHours - ride / SkiDayRules.FramesPerHour;
-                double due = Math.Max(area.CallHour, PatrolSweepRules.CallHourFor(area.CloseHour, area.LongestRideHours,
+                double due = Math.Max(pickRoster, PatrolSweepRules.CallHourFor(area.CloseHour, area.LongestRideHours,
                     PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, area.TripHours)));
                 double dutyNeed = PatrolSweepRules.CallHourFor(area.CloseHour, area.LongestRideHours,
                     PatrolSweepRules.NeedHourOf(lastBoardHour, walkM, PatrolSweepRules.TripAllowanceHours));
@@ -869,6 +855,7 @@ namespace SkiResortMod.Systems
                 void AddCaller(int h, float homeM, double trip, bool car, bool isStandby)
                 {
                     bool foot = PatrolSweepRules.PlannedOnFoot(car, homeM, area.TripHours);
+                    // r104: from the roster (the walker roster), not the r57 roster: the one hour that moves
                     double callerDue = PatrolSweepRules.CallerCallHour(area.CallHour, area.CloseHour, area.LongestRideHours, lastBoardHour, walkM,
                         homeM, area.TripHours, area.WalkFactor);   // r86: the walk scaled for the call (WalkMemory)
                     if (car)
@@ -927,7 +914,7 @@ namespace SkiResortMod.Systems
                     }
                     float dutyM = em.TryGetComponent(area.Carrier, out Transform ft) ? math.distance(ft.m_Position.xz, targetAt.xz) : float.NaN;
                     double shiftEnd = ShiftEndHourOf(staff[idx], hour);
-                    double pickDue = PatrolSweepRules.DutyDueHour(area.CallHour, dutyNeed, shiftEnd);
+                    double pickDue = PatrolSweepRules.DutyDueHour(pickRoster, dutyNeed, shiftEnd);
                     area.Sends.Add(new Send
                     {
                         Citizen = staff[idx], Base = b, Target = target, BoardAt = boardAt, LastBoard = lastBoard, CalledIn = false,
@@ -1360,7 +1347,7 @@ namespace SkiResortMod.Systems
                     $"needs a call by {HourText(area.NeedHour)}") +
                 $" (the r47 lead alone: {HourText(area.BaseCallHour)}); the trips call at {HourText(area.TripCallHour)}" +
                 (area.CallHour < area.ShiftRosterHour - 1e-6
-                    ? $", the roster at {HourText(area.CallHour)}: the walker roster, so a caller from home can walk from then (r57's roster " +
+                    ? $", the roster at {HourText(area.CallHour)}: the walker roster: callers from home are called for their walk from then (the pick and the on-duty sends keep r57's roster " +
                       $"{HourText(area.ShiftRosterHour)}, the day shift's earliest end {HourText(area.DayShiftEndHour)}; its on-duty staff stay for the sweep);"
                     : area.CallHour < area.TripCallHour - 1e-6
                     ? $", the roster at {HourText(area.CallHour)}: before the day shift's earliest end {HourText(area.DayShiftEndHour)} (its on-duty staff stay for the sweep);"
