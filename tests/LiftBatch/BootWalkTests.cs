@@ -16,8 +16,7 @@
 // - BW-9 pose: PoseAt follows the path (start, end, a corner), the lane offset is 0 at both ends and full mid-leg (r22: grown over
 //        LaneTaperInM after the start), the heading never
 //        turns more than the corner per CornerBlendM step; the carry is above the hips for skis and below the shoulder for a board;
-//        the corral point stands behind the 4th lane (z below every slot of the first ApproachLanes lanes); r20: the hand carry holds
-//        the skis at the hanging hand (below the hips' top, outside the thigh).
+//        the corral point stands behind the 4th lane (z below every slot of the first ApproachLanes lanes).
 // - BW-10 r20 Corwen (test slot 13, bridgeTS8we): the Grand Lodge -> chair corral pair from the bridge's transforms and the prefabs'
 //        mesh bounds. The old lot doors are reproduced (the frame check); with buildings as obstacles the route is Straight or Detour,
 //        crosses no building, tower or water, is gently curved and within DetourCapM; it stays walkable even when the A-Frame's whole lot
@@ -393,9 +392,6 @@ namespace LiftBatch
             check(worst < 5f, "bootwalk/BW-9", $"heading step {worst:F2} deg per 0.1 m at the corner (no snap)");
             check(BootWalkRules.SkisCarryOffset.y > 1.2f && BootWalkRules.BoardCarryOffset.y < 1.2f && BootWalkRules.CarryScale(0) < BootWalkRules.CarryScale(2),
                   "bootwalk/BW-9", "carry heights: skis on the shoulder, a board under the arm, a child lower");
-            float3 hand = BootWalkRules.CarryOffset(false, true);
-            check(hand.y > 0.6f && hand.y < 1.0f && hand.x > 0.2f && math.abs(hand.z) < 0.2f && BootWalkRules.CarryOffset(true, true).Equals(BootWalkRules.BoardCarryOffset),
-                  "bootwalk/BW-9", $"r20 hand carry {hand}: at the hanging hand, outside the thigh; a board unchanged");
             // the corral point is behind the first ApproachLanes lanes
             foreach (float depth in new[] { 0f, 14f, 16f })
             {
@@ -787,11 +783,11 @@ namespace LiftBatch
         {
             // the top sheet (mesh +y: the worn color, the bindings) faces outward (+x, away from the body) in every carry; the base (fixed
             // black) faces the body
-            float3 sh = BootWalkRules.CarryTopNormal(false, 0f), hand = BootWalkRules.CarryTopNormal(false, 0f, true);
+            float3 sh = BootWalkRules.CarryTopNormal(false, 0f);
             float3 reg = BootWalkRules.CarryTopNormal(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardRegular, false));
             float3 goofy = BootWalkRules.CarryTopNormal(true, SkiCarrierRules.BoardMeshYawRad(SkiCarrierRules.BoardGoofy, false));
-            check(sh.x > 0.95f && hand.x > 0.95f && reg.x > 0.95f && goofy.x > 0.95f, "bootwalk/BW-14",
-                  $"top sheet outward: shoulder {sh}, hand {hand}, board {reg} / {goofy}");
+            check(sh.x > 0.95f && reg.x > 0.95f && goofy.x > 0.95f, "bootwalk/BW-14",
+                  $"top sheet outward: shoulder {sh}, board {reg} / {goofy}");
 
             // r23 (BW-14b): the carry bundle. Ski 1's top sheet (mesh +y) faces outward, ski 2's (mesh -y) the body, and the gap between the two
             // skis is within the limit; the code constant equals the builder's (assets/blender/skier_gear.py, read when the file is there).

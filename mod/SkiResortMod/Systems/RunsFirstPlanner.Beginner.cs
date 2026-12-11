@@ -261,28 +261,6 @@ namespace SkiResortMod.Systems
             return added;
         }
 
-        /// <summary>Lift index -> cluster root (lift bottoms within 400 m chain together, as the scorecard's bases). Bases = the
-        /// roots of clusters with a bottom under lowCut.</summary>
-        private static Dictionary<int, int> BaseClusters(Grid g, List<Lift> lifts, float lowCut, out HashSet<int> bases)
-        {
-            var p = new int[lifts.Count];
-            for (int i = 0; i < p.Length; i++)
-                p[i] = i;
-            for (int a = 0; a < lifts.Count; a++)
-                for (int b = 0; b < a; b++)
-                    if (math.distance(lifts[a].Bottom.xz, lifts[b].Bottom.xz) < 400f)
-                        p[Root(p, a)] = Root(p, b);
-            var o = new Dictionary<int, int>();
-            bases = new HashSet<int>();
-            for (int L = 0; L < lifts.Count; L++)
-            {
-                o[L] = Root(p, L);
-                if (RawH(g, lifts[L].Bottom.xz) <= lowCut)
-                    bases.Add(o[L]);
-            }
-            return o;
-        }
-
         /// <summary>Where an easy run may end at a base: its lift stations, pads beside them, and flat spots on the last 400 m of the
         /// served runs that come home to it (a green run ending there flows on with that run).</summary>
         private static List<int> BaseOrigins(Grid g, PlanDraft plan, List<Lift> lifts, List<int> members, SkiGraph sg)

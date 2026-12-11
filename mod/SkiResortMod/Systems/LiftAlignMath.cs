@@ -171,11 +171,6 @@ namespace SkiResortMod.Systems
         public static float MaxLeanDegOf(string typeId) =>
             typeId == "tram" ? TramMaxLeanDeg : typeId == "fixedGrip" ? FgMaxLeanDeg : MaxLeanDeg;
 
-        /// <summary>The largest mean rope pitch relative to the mast up to the type's hard pitch cap, degrees: max(LeanFreeDeg, cap -
-        /// max lean) (FG 13, DQ / GD 20, tram 30).</summary>
-        public static float MaxRelMeanDeg(string typeId) =>
-            math.max(LeanFreeDeg(typeId), PitchCapDeg(typeId) - MaxLeanDegOf(typeId));
-
         /// <summary>How the lean follows the pitch (THE lean rule: the owner judges the look from previews, so it is one switch). HeadFirst
         /// (default): lean = clamp(|pitch| - LeanFreeDeg, 0, max lean). A mast leans only where the head alone cannot follow the rope.
         /// Proportional: lean = |pitch| x LeanShare, at most the max lean. Every pitched tower leans a little.</summary>
@@ -216,18 +211,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The leaned tower's rotation. It is the node yaw <paramref name="yaw"/> pitched about its local x so the mast top leans
         /// by <paramref name="leanDeg"/> downhill. <paramref name="pitchAlongZ"/> is the rope's pitch (degrees, nose up along the tower's
-        /// +z). A rope rising toward +z leans the top toward -z. The mast is turned nose up along +z by the lean (PitchedRotation's
-        /// convention, RotateX(-a) = nose up along +z).</summary>
+        /// +z). A rope rising toward +z leans the top toward -z. The mast is turned nose up along +z by the lean
+        /// (RotateX(-a) = nose up along +z).</summary>
         public static quaternion LeanRotation(quaternion yaw, float pitchAlongZ, float leanDeg)
         {
             float a = math.radians(leanDeg) * (pitchAlongZ > 0f ? 1f : pitchAlongZ < 0f ? -1f : 0f);
             return math.mul(yaw, quaternion.RotateX(-a));
         }
-
-        /// <summary>The lean, radians nose up along the tower's +z, that LeanRotation applied (the signed mast pitch the bones are
-        /// relative to).</summary>
-        public static float SignedLean(float pitchAlongZ, float leanDeg) =>
-            math.radians(leanDeg) * (pitchAlongZ > 0f ? 1f : pitchAlongZ < 0f ? -1f : 0f);
 
         // ── The padded face uphill (DECISIONS 600 e) ──────────────────────────────────────────────────────────────────────────────
         // Every lift tower mesh has its crash pad (padded face, warning triangle) and its TrainFront half on local +z. The ladder, the
@@ -354,24 +344,6 @@ namespace SkiResortMod.Systems
         /// <summary>One letter for the logs: S support, H hold-down, P push-pull, - none.</summary>
         public static char KindLetter(LiftTrainKind k) =>
             k == LiftTrainKind.Support ? 'S' : k == LiftTrainKind.HoldDown ? 'H' : k == LiftTrainKind.PushPull ? 'P' : '-';
-
-        /// <summary>Pitch, radians, nose up toward the line, of a station's line-side train. It is the angle of the first span's rope where
-        /// it meets the station anchor <paramref name="station"/>, coming from (or going to) the first line rope point
-        /// <paramref name="line"/>.</summary>
-        public static float StationTrainPitch(float3 station, float3 line, float hanging, float maxPitch)
-        {
-            return math.clamp(math.atan(LeaveSlope(station, line, hanging)), -maxPitch, maxPitch);
-        }
-
-        /// <summary>The rotation about local x that pitches a node-yawed object nose up by <paramref name="pitchTowardNext"/> toward
-        /// <paramref name="next"/>. The sign flips when the object's +z faces <paramref name="prev"/>. Unity's RotateX(+a) turns +z toward
-        /// -y (nose down), so nose up along +z is RotateX(-a).</summary>
-        public static quaternion PitchedRotation(quaternion yaw, float3 prev, float3 next, float pitchTowardNext)
-        {
-            float3 forward = math.mul(yaw, new float3(0f, 0f, 1f));
-            float sign = math.dot(forward.xz, next.xz - prev.xz) >= 0f ? 1f : -1f;
-            return math.mul(yaw, quaternion.RotateX(-sign * pitchTowardNext));
-        }
 
         /// <summary>Pitch, radians, nose up along a tower's +z (<paramref name="forward"/>), that one rope lane end shows. The lane leaves
         /// its anchor <paramref name="end"/> toward its next control point <paramref name="inner"/> (b for end a, c for end d). The
@@ -800,17 +772,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A train bone's local rotation for a pitch nose up along the tower's +z: its rest rotation turned about the bone's own
-        /// x (nose up along +z is RotateX(-a), see PitchedRotation). The bone's origin is its rope's anchor, so the rope points stay.</summary>
+        /// x (nose up along +z is RotateX(-a)). The bone's origin is its rope's anchor, so the rope points stay.</summary>
         public static quaternion TrainBoneRotation(quaternion rest, float pitch)
         {
             return math.mul(rest, quaternion.RotateX(-pitch));
-        }
-
-        /// <summary>Where a point fixed on a pitched object lands: <paramref name="pivotWorld"/> is the pin the object turns about (world),
-        /// <paramref name="local"/> the point in the object's frame relative to that pin.</summary>
-        public static float3 AboutPin(float3 pivotWorld, quaternion rotation, float3 local)
-        {
-            return pivotWorld + math.mul(rotation, local);
         }
     }
 }

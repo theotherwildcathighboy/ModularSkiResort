@@ -61,8 +61,6 @@ namespace SkiResortMod.Systems
         /// <summary>RefreshEnabled's extra test: the run's pod or lift is switched off.</summary>
         private bool PlanLeftOut(AutoPlanResult r, int run) => QuickRunsPlanRules.LeftOut(r.Resort, run, m_OffPods, m_OffLifts);
 
-        internal bool IsLiftOff(uint key) => m_OffLifts.Contains(key);
-
         /// <summary>The hub's lift row: on only when the lift and its pod are both on.</summary>
         internal bool IsLiftOn(int lift) => QuickRunsPlanRules.LiftOn(Plan, lift, m_OffPods, m_OffLifts);
 

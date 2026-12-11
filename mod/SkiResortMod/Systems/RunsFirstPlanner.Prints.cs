@@ -24,9 +24,6 @@ namespace SkiResortMod.Systems
         private ulong m_PrGridH, m_PrFlowH;
         private bool m_PrGridDone, m_PrFlowDone;
 
-        /// <summary>The per-pass prints of the last plan, in pass order (one per Tick).</summary>
-        public IReadOnlyList<RunsFirstPrint> PassPrints => m_Prints;
-
         private void PrintPass(string what)
         {
             var parts = new ulong[7];

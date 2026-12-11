@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
 
             m_Armed = true;
             Mod.Log.Info("RunTooltip: ARMED — while the area tool holds an eligible run Temp " +
-                         "(SkiRunDrawFeedbackSystem readout) and ShowRunGradeWhileDrawing is on: " +
+                         "(SkiRunDrawFeedbackSystem readout): " +
                          "band, hardest unavoidable pitch (%, crux of the easiest line; a Warning " +
                          "'typical steep pitch, approximate' line instead when the run outline is " +
                          "broken and the rating is the P90 fallback), run length (R3: horizontal m, " +
@@ -192,9 +192,6 @@ namespace SkiResortMod.Systems
                 if (m_Disabled || !m_Armed)
                     return;
 
-                var settings = Mod.Settings;
-                if (settings != null && !settings.ShowRunGradeWhileDrawing)
-                    return;
                 if (m_ToolSystem.activeTool != m_AreaTool) // ToolSystem.cs:84-99
                     return;
                 // The fee row shows for a new run even when the rating failed (too large, no terrain). An edited run never shows a fee (no

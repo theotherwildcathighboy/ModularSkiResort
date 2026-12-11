@@ -389,13 +389,12 @@ need a usable fall line (`ZoneByFallLine`). Without one (cones, craters, flat gr
 rule fires. Polyline mode, a broken Mask (the rating is the P90 fallback, no easiest line) and `ShortRun` results with no valid crux
 keep `Band` = `BandOf(RatingGrade)`.
 
-## T251 (1.0.2): blue runs easier, and the old-save count
+## T251 (1.0.2): blue runs easier
 
 The rule changed in two places (DECISIONS 672). The pitch length test uses the own steep stretch (no `PitchBlurM`). Width never keeps
 the band (no `NarrowKept`). The crux outputs did not change: the SlopeBatch rating fingerprint is the same before and after
 (0xF8EF9FD4CDD3AD80). Only `Band`, `Note`, `BandGrade` and `CruxPitchM` move.
 
-Old saves re-rate on load (the catalog rating cache is not saved), so a run may change band on load. `LegacyBand101` re-derives the 1.0.1 band
-from the evidence fields. The catalog counts the warm-up runs whose band changed, and the one `Catalog [rate-warmup]` line per load names
-them ("T251: N run(s) rated a band easier than the 1.0.1 rule"). It is a lower bound: the 1.0.1 width-weighted share is no longer computed.
-SlopeBatch asserts the estimate against an exact 1.0.1 oracle on every ring classification (0 misses on the 2026-11-17 corpus).
+Old saves re-rate on load (the catalog rating cache is not saved), so a run may change band on load. The per-load count of such runs
+(`LegacyBand101`, the `T251:` part of the `Catalog [rate-warmup]` line) and its SlopeBatch oracle were retired once the 1.0.2 old-save
+check passed.

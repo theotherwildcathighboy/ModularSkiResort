@@ -5,8 +5,6 @@
 // - The plan bend is the turn angle.
 // - A train on a uniform slope pitches to exactly that slope.
 // - At a bend or a sag break, a train takes the bisector of the arriving and leaving rope, clamped.
-// - The pitch sign follows the node's facing, so the train is nose up toward the higher neighbor either way.
-// - Re-running on the result changes nothing.
 
 using System;
 using System.Collections.Generic;
@@ -28,9 +26,6 @@ namespace LiftBatch
             Al3UniformSlope();
             Al4BreakOver();
             Al5Clamp();
-            Al6FacingSign();
-            Al7Idempotent();
-            Al8Station();
             Al9LaneEnds();
             Al10Halves();
             Al11TrainOver();
@@ -187,46 +182,6 @@ namespace LiftBatch
             float3 p = new float3(0f, 0f, 0f), q = new float3(0f, 60f, 60f), r = new float3(0f, 120f, 120f);
             Check(math.abs(LiftAlignMath.TrainPitch(p, q, r, 0f, max) - max) < 1e-6f, "align/AL-5", "45 deg not clamped to 38.66");
             Check(math.abs(LiftAlignMath.TrainPitch(r, q, p, 0f, max) + max) < 1e-6f, "align/AL-5", "-45 deg not clamped to -38.66");
-        }
-
-        // ── AL-6: a node facing either way ends nose up toward the higher neighbor ───────────────────────────────────────────
-        private static void Al6FacingSign()
-        {
-            float3 p = new float3(0f, 0f, 0f), q = new float3(0f, 20f, 60f), r = new float3(0f, 40f, 120f);
-            float th = LiftAlignMath.TrainPitch(p, q, r, 0f, 1.4f);
-            foreach (float yawDeg in new[] { 0f, 180f, 7f, 187f })
-            {
-                quaternion rot = LiftAlignMath.PitchedRotation(quaternion.RotateY(math.radians(yawDeg)), p, r, th);
-                float3 fwd = math.mul(rot, new float3(0f, 0f, 1f));
-                // the end of the train toward r must be the higher one: +z end up when +z faces r, down when it faces p
-                float facing = math.sign(math.dot(fwd.xz, (r - p).xz));
-                Check(facing * fwd.y > 0f && math.abs(math.abs(fwd.y) - math.sin(th)) < 1e-4f, "align/AL-6 yaw " + yawDeg,
-                      "forward " + fwd + " for pitch " + F(math.degrees(th)));
-                // the rope point stays where it is when the pin is the rope point
-                float3 at = LiftAlignMath.AboutPin(q, rot, float3.zero);
-                Check(math.distance(at, q) < 1e-6f, "align/AL-6 yaw " + yawDeg, "pin moved");
-            }
-        }
-
-        // ── AL-7: idempotent (a re-run on the same nodes gives the same rotation) ────────────────────────────────────────────
-        private static void Al7Idempotent()
-        {
-            float3 p = new float3(3f, 1f, -2f), q = new float3(40f, 17f, 50f), r = new float3(70f, 25f, 110f);
-            quaternion yaw = quaternion.RotateY(0.4f);
-            quaternion a = LiftAlignMath.PitchedRotation(yaw, p, r, LiftAlignMath.TrainPitch(p, q, r, 0.004f, 1f));
-            quaternion b = LiftAlignMath.PitchedRotation(yaw, p, r, LiftAlignMath.TrainPitch(p, q, r, 0.004f, 1f));
-            Check(math.abs(math.dot(a, b)) > 0.999999f, "align/AL-7", "same input, different rotation");
-        }
-
-        // ── AL-8: station end: the first span's rope angle at the anchor ─────────────────────────────────────────────────────
-        private static void Al8Station()
-        {
-            float3 s = new float3(0f, 5f, 0f), l = new float3(0f, 5f + 60f * math.tan(math.radians(20f)), 60f);
-            float th = math.degrees(LiftAlignMath.StationTrainPitch(s, l, 0f, 1.4f));
-            Check(math.abs(th - 20f) < 0.01f, "align/AL-8", "station pitch " + F(th) + " on a 20 deg first span, no sag");
-            float sag = math.degrees(LiftAlignMath.StationTrainPitch(s, l, 0.004f, 1.4f));
-            Check(sag < th && math.abs(math.tan(math.radians(sag)) - (math.tan(math.radians(20f)) - 0.016f)) < 1e-4f, "align/AL-8",
-                  "station pitch with sag " + F(sag) + " is not the leaving slope (chord - 4h)");
         }
 
         // ── AL-9: Phase 2 trains: the mean of a tower's four rope lane ends is the bisector, either facing, the bone noses up ──

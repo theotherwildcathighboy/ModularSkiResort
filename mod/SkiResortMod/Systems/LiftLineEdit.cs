@@ -320,7 +320,7 @@ namespace SkiResortMod.Systems
 
 
         // Every edit that returns Done first saves the pins and removed spots it changed. Undo restores the last save (the caller
-        // re-plans). ClearPins saves too, so it can be undone.
+        // re-plans).
 
         private readonly List<float[][]> m_Undo = new List<float[][]>();
 
@@ -433,15 +433,6 @@ namespace SkiResortMod.Systems
             }
             m_Removed.Add(alongM);   // no new tower back here unless the line has no other way (LiftTowerPlanner.Forbidden)
             return LiftLineEditResult.Done;
-        }
-
-        /// <summary>Back to the planner's own line: no pins, no removed spots.</summary>
-        public void ClearPins()
-        {
-            if (m_Pins.Count > 0 || m_Removed.Count > 0)
-                m_Undo.Add(Snapshot());
-            m_Pins.Clear();
-            m_Removed.Clear();
         }
 
         private void RemovePinAt(float alongM)
@@ -844,19 +835,6 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>The player name of a lift type id (SkiCatalog LiftTypeDef.Id). "Lift" when unknown.</summary>
-        public static string TypeName(string typeId)
-        {
-            switch (typeId)
-            {
-                case "fixedGrip": return "Fixed-grip";
-                case "detachable": return "Detachable";
-                case "gondola": return "Gondola";
-                case "tram": return "Tram";
-                default: return "Lift";
-            }
-        }
-
         /// <summary>The step hint's LocaleEN key (SkiResort.LiftTool.*, with {TYPE} = the lift type): what the next click does.</summary>
         public static string PromptKey(LiftLineStep step, string typeId, bool dragging, bool dragOff)
         {
@@ -958,28 +936,6 @@ namespace SkiResortMod.Systems
         /// <summary>One end of SunkKey: a station end (not a loose end) whose carriers leave more than SunkWarnM below the ground.</summary>
         public static bool SunkEnd(bool stationEnd, LiftLineEndKind kind, float endCarrierM) =>
             stationEnd && kind != LiftLineEndKind.LooseEnd && endCarrierM < -SunkWarnM;
-
-        /// <summary>The step hint in English for the log (the tooltip shows PromptKey's LocaleEN text).</summary>
-        public static string Prompt(LiftLineStep step, string typeId, bool dragging)
-        {
-            string type = string.IsNullOrEmpty(typeId) ? "Lift" : TypeName(typeId);
-            switch (step)
-            {
-                case LiftLineStep.PickBase:
-                    return string.IsNullOrEmpty(typeId)
-                        ? "Lift line: click a lift station or a loose line end to start · right click: close"
-                        : type + " line: click a station, a loose line end or open ground to start · right click: close";
-                case LiftLineStep.PickTop:
-                    return type + " line: click the other end (a station, a loose line end or open ground) · right click: back";
-                case LiftLineStep.Edit:
-                    return dragging
-                        ? "Release: place the tower here · release off the line: remove it · right click: cancel the move"
-                        : "Click the line: add a tower · drag a tower: move it (off the line: remove it) · right click: undo · " +
-                          "Enter: build · Esc: close";
-                default:
-                    return type + " line: building…";
-            }
-        }
     }
 
     /// <summary>A tool line found in a built path that the engine split into more nodes than the tool emitted

@@ -33,8 +33,6 @@ namespace SkiResortMod.Systems
                     : $"{RunDebugEnt(EligibleTemp)}, {EligibleNodes} nodes, " +
                       $"{(EligibleIsNew ? "new" : "edit")}, {(EligibleComplete ? "complete" : "open")}"));
             list.Add(Val("Temp candidates (ours, >= 2 nodes)", () => TempCandidates));
-            // The game's error / warning types on that Temp at the last recompute (a field read).
-            list.Add(Val("Game validation (last recompute), changes", () => $"{ValidationText ?? "-"}, {ValidationChanges}"));
             list.Add(Val("Note", () => LastNote ?? "-"));
             list.Add(Val("Status", () => LastStatus.ToString()));
             list.Add(Val("Band (shown / raw)", () => $"{CurrentReadout.Band} / {RawBand}"));

@@ -495,13 +495,6 @@ namespace SkiResortMod.Systems
         public static readonly float3 BoardCarryOffset = new float3(0.3f, 0.95f, 0.05f);
         public const float BoardCarryPitchDeg = 12f, BoardCarryRollDeg = -90f;
 
-        /// <summary>r20 option (test slot 13: on the shoulder the skis float beside the head, the vanilla walk clip lets the arm hang): the
-        /// skis in the right hand at the side, the "suitcase" carry. The pair on edge, the bindings (the mesh origin) at the hanging hand
-        /// (outside the thigh, at an adult's wrist height), tips forward and a little up. The clip's arm swings about the hand's mean place:
-        /// the slot judges whether that reads. Dev switch only (bridge op skier walk "carry"), shoulder stays the default.</summary>
-        public static readonly float3 SkisHandOffset = new float3(0.27f, 0.78f, 0.02f);
-        public const float SkisHandPitchDeg = -8f, SkisHandRollDeg = -90f;   // r22: top sheet outward (see SkisCarryRollDeg)
-
         /// <summary>r23: the carry bundle (prefab SkiSkierSkisCarry, the pair clamped base to base). The gap between the two bases in the mesh
         /// (assets/blender/skier_gear.py SKI_BUNDLE_GAP, LiftBatch BW-14b reads it), and the owner's limit for "skis together". Roll and pitch
         /// are the shoulder carry's: the bundle's thickness is the mesh y axis, so the roll puts one top sheet outward (+x) and the other
@@ -510,20 +503,19 @@ namespace SkiResortMod.Systems
 
         /// <summary>r22: the gear's top-sheet normal (mesh +y) in the body frame under the carry: outward (+x, away from the body) for every
         /// carry. LiftBatch BW-14 pins it.</summary>
-        public static float3 CarryTopNormal(bool board, float meshYawRad, bool hand = false) =>
-            math.mul(CarryRotation(board, meshYawRad, hand), new float3(0f, 1f, 0f));
+        public static float3 CarryTopNormal(bool board, float meshYawRad) =>
+            math.mul(CarryRotation(board, meshYawRad), new float3(0f, 1f, 0f));
 
         /// <summary>The gear's rotation in the body frame: rolled on edge, then pitched nose-down (quaternion.RotateX: +z goes down).
-        /// <paramref name="meshYawRad"/>: the board mesh's own yaw against the ski frame (SkiCarrierRules.BoardMeshYawRad), 0 for skis.
-        /// <paramref name="hand"/>: the r20 hand carry for skis (a board stays under the arm).</summary>
-        public static quaternion CarryRotation(bool board, float meshYawRad, bool hand = false)
+        /// <paramref name="meshYawRad"/>: the board mesh's own yaw against the ski frame (SkiCarrierRules.BoardMeshYawRad), 0 for skis.</summary>
+        public static quaternion CarryRotation(bool board, float meshYawRad)
         {
-            float pitch = math.radians(board ? BoardCarryPitchDeg : hand ? SkisHandPitchDeg : SkisCarryPitchDeg);
-            float roll = math.radians(board ? BoardCarryRollDeg : hand ? SkisHandRollDeg : SkisCarryRollDeg);
+            float pitch = math.radians(board ? BoardCarryPitchDeg : SkisCarryPitchDeg);
+            float roll = math.radians(board ? BoardCarryRollDeg : SkisCarryRollDeg);
             return math.mul(quaternion.RotateX(pitch), math.mul(quaternion.RotateZ(roll), quaternion.RotateY(meshYawRad)));
         }
 
-        public static float3 CarryOffset(bool board, bool hand = false) => board ? BoardCarryOffset : hand ? SkisHandOffset : SkisCarryOffset;
+        public static float3 CarryOffset(bool board) => board ? BoardCarryOffset : SkisCarryOffset;
 
         /// <summary>The carry height by the citizen's age (vanilla CitizenAge: 0 child, 1 teen, 2 adult, 3 elderly): a child's shoulder is
         /// lower. An estimate from the vanilla body sizes; the slot judges it.</summary>

@@ -520,7 +520,6 @@ for (const f of mdFiles) {
 // CS_LITERAL_ALLOW: literals that are British ON PURPOSE (a test's own fixture list of the words it forbids, or a JSON key the data file
 // spells that way): file -> exact literal texts. Add an entry only with a reason beside it.
 const CS_LITERAL_ALLOW = {
-  "tests/LiftBatch/LiftToolInputTests.cs": ["colour", "metre", "centre", "grey", "behaviour", "cancelled"], // TI-4 forbidden-word list
   "tests/GradeBatch/Program.cs": ["colour", "metre", "centre", "grey"], // GR-15 forbidden-word list
   "tests/LiftBatch/TowerNumberTests.cs": ["centre"], // JSON key of tests/LiftBatch/data/tower-number-plates.json
 };

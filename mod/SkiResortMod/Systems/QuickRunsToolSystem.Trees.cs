@@ -135,7 +135,6 @@ namespace SkiResortMod.Systems
         internal int TreeGroupIndex => m_TreeGroup;
         internal int SpeciesPick => m_SpeciesPick;
         internal IReadOnlyList<SpeciesEntry> Species => m_Species;
-        internal int TreePlant => m_TreePlant;
         /// <summary>Trees still to plant for the target (the whole slope, not one slice). This is the hub's and the tooltip's count. It is
         /// 0 once a finished plan has nothing to do: spots the game refused leave the region short of the target for good.</summary>
         internal int TreeToPlant => !m_Planting && m_TreeJobStage == 0 && m_TreePlant + m_TreeRemove == 0 ? 0 : math.max(m_TreePlant, m_TreeTarget - m_TreeNow);
@@ -148,12 +147,7 @@ namespace SkiResortMod.Systems
         internal int PlantDone => math.clamp(m_PlantPlanted, 0, math.max(m_PlantTotal, m_PlantPlanted));
         internal int PlantTotal => math.max(m_PlantTotal, m_PlantPlanted);
         internal int TreeRemove => m_TreeRemove;
-        internal int TreeTarget => m_TreeTarget;
-        internal int TreeNow => m_TreeNow;
         internal int TreeBatchCount => m_TreeBatch.Count;
-        internal bool TreesReady => m_TreesPreviewReady;
-        /// <summary>A compose job is in flight (census or worker): the preview on screen is the previous plan.</summary>
-        internal bool TreesComposing => m_TreeJobStage != 0;
         /// <summary>Plant was pressed and waits for the fresh plan (right click cancels it).</summary>
         internal bool PlantPending => m_PlantAfterCompose && !m_Planting;
         /// <summary>What Plant is about to cost: the ready preview's Temp cost per planted tree times the trees to plant (exact when the
@@ -161,7 +155,6 @@ namespace SkiResortMod.Systems
         internal int TreeCost => m_TreeCostPlants <= 0 ? 0
             : m_TreeCostPlants >= TreeToPlant ? m_TreeCostPreview
             : (int)math.min(int.MaxValue, math.round((double)m_TreeCostPreview / m_TreeCostPlants * TreeToPlant));
-        internal GladeStatus TreeStatus => m_TreeStatus;
 
         // IGladeTagSource (explicit: the tag system reads it in the ApplyTool phase of our Apply frame)
         bool IGladeTagSource.ApplyingNow => m_ApplyingTrees;

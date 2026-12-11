@@ -40,7 +40,7 @@ click removes the last control point.)
   again. It is removed when the fee becomes affordable.
 * ModificationEnd, not Rendering: in Rendering the command would play back one frame later, after the tool rebuilt the Temp, and
   `IconCommandSystem` skips a dead owner.
-* The fee comes from the overlay readout, so the icon follows the `ShowRunGradeWhileDrawing` setting like the fee row.
+* The fee comes from the overlay readout, so the icon shows exactly when the fee row does.
 
 It does not block the creation. An icon adds no `Game.Tools.Error` component, so the area still applies. Blocking options (owner
 ruling pending):

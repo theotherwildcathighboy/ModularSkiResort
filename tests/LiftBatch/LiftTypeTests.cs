@@ -693,11 +693,6 @@ namespace LiftBatch
             float2 b = new float2(0f, 0f), t = new float2(0f, 600f);   // uphill = +z
             float2 right = new float2(2.6f, 300f), left = new float2(-2.6f, 300f);
 
-            Eq(1, StationAlign.SideLookingUphill(b, t, right), W, "+x is right looking along +z (left-handed world)");
-            Eq(-1, StationAlign.SideLookingUphill(b, t, left), W, "−x is left looking along +z");
-            Eq(0, StationAlign.SideLookingUphill(b, t, new float2(0f, 300f)), W, "on the axis");
-            Eq(0, StationAlign.SideLookingUphill(b, b, right), W, "degenerate axis");
-
             Check(StationAlign.UpLaneIsSecond(b, t, left, right), W, "first = left, second = right → swap");
             Check(!StationAlign.UpLaneIsSecond(b, t, right, left), W, "first = right → keep");
             // The mirrored lift (uphill −z): the right looking uphill is −x now.
@@ -719,9 +714,7 @@ namespace LiftBatch
             float3 up3 = new float3(0f, 0f, 1f), y = new float3(0f, 1f, 0f);
             float3 hangerUp = math.mul(quaternion.LookRotationSafe(up3, y), new float3(1f, 0f, 0f));
             float3 hangerDown = math.mul(quaternion.LookRotationSafe(-up3, y), new float3(1f, 0f, 0f));
-            Eq(1, StationAlign.SideLookingUphill(b, t, right + hangerUp.xz * 1.5f), W, "up chain (right lane): hanger to the right");
             Check(math.abs((right + hangerUp.xz * 1.5f).x) > math.abs(right.x), W, "up chain: the hanger is outboard");
-            Eq(-1, StationAlign.SideLookingUphill(b, t, left + hangerDown.xz * 1.5f), W, "down chain (left lane): hanger to the left");
             Check(math.abs((left + hangerDown.xz * 1.5f).x) > math.abs(left.x), W, "down chain: the hanger is outboard");
         }
     }

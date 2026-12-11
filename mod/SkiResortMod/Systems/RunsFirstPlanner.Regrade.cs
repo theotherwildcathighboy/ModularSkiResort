@@ -20,7 +20,6 @@ namespace SkiResortMod.Systems
     public sealed partial class RunsFirstPlanner
     {
         private float RegradeStretch => O.RegradeStretch;   // a bench at most this many times the piece's length (plus 100 m)
-        private const float RegradeShare = 0.33f;    // connector km kept under this share of the run km (the scorecard's 0.35, less a margin)
 
         /// <summary>The planner's read of the economy term: connector km (green cat tracks, graded greens) and run km (runs and
         /// diagonal runs, all taken as served).</summary>

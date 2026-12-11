@@ -2,7 +2,6 @@
 // The tests pin these facts:
 // - The right-click table (step x dragging x undo depth -> the one action, as vanilla "Undo Net Control Point").
 // - Undo restores the exact pins / removed spots, and refusals push nothing.
-// - The step hint is never empty, differs per step and names its keys.
 // - A drag off the line removes, and a drag on the line moves.
 // - The minimum line length (station to station 2 x MinSpanM, a loose or ground end 2 x StepM).
 // - Enter on the default plan emits the planner's own line (stations first / last, every tower Free).
@@ -26,11 +25,9 @@ namespace LiftBatch
             RightClickTable();
             WalkBack();
             UndoRestores();
-            Prompts();
             DragOff();
             MinLength();
             DefaultPlan();
-            TypeNames();
             SplitReplayDq();
             SplitReplayGondola();
             SplitOrdinaryLines();
@@ -591,9 +588,6 @@ namespace LiftBatch
                 Check(e.RemoveTower(free) == LiftLineEditResult.Done, W, "remove free");
                 Check(e.Removed.Count == 1, W, "remove free did not record the spot");
                 e.Replan(FlatGround);
-                e.ClearPins();
-                Check(e.Pins.Count == 0 && e.Removed.Count == 0, W, "clear");
-                Check(e.Undo() && State(e) != s2 && e.Removed.Count == 1, W, "undo of clear did not restore the pins and the removed spot");
                 Check(e.Undo() && State(e) == s2, W, "undo of the free-tower remove: " + State(e) + " vs " + s2);
             }
             Check(e.Undo() && State(e) == s1, W, "undo of the move: " + State(e) + " vs " + s1);
@@ -605,34 +599,6 @@ namespace LiftBatch
             e.Replan(FlatGround);
             Check(e.RemoveTower(600f) == LiftLineEditResult.Done && e.Pins.Count == 0, W, "unpin");
             Check(e.Undo() && e.IsPinned(600f), W, "undo of the unpin");
-        }
-
-        // TI-4
-        private static void Prompts()
-        {
-            const string W = "tool/TI-4";
-            string[] types = { "", "fixedGrip", "detachable", "gondola", "tram" };
-            string[] british = { "colour", "metre", "centre", "grey", "behaviour", "cancelled" };
-            foreach (string t in types)
-            {
-                string pb = LiftLineInput.Prompt(LiftLineStep.PickBase, t, false);
-                string pt = LiftLineInput.Prompt(LiftLineStep.PickTop, t, false);
-                string ed = LiftLineInput.Prompt(LiftLineStep.Edit, t, false);
-                string dr = LiftLineInput.Prompt(LiftLineStep.Edit, t, true);
-                string bu = LiftLineInput.Prompt(LiftLineStep.Building, t, false);
-                foreach (string p in new[] { pb, pt, ed, dr, bu })
-                {
-                    Check(!string.IsNullOrWhiteSpace(p), W, $"type '{t}': an empty hint");
-                    foreach (string b in british)
-                        Check(p.IndexOf(b, StringComparison.OrdinalIgnoreCase) < 0, W, $"British spelling '{b}' in \"{p}\"");
-                }
-                Check(new HashSet<string> { pb, pt, ed, dr, bu }.Count == 5, W, $"type '{t}': two steps share a hint");
-                Check(pb.Contains("right click: close"), W, "PickBase hint must say right click closes: " + pb);
-                Check(pt.Contains("right click: back"), W, "PickTop hint must say right click steps back: " + pt);
-                Check(ed.Contains("right click: undo") && ed.Contains("Enter: build") && ed.Contains("Esc"), W, "Edit hint: " + ed);
-                Check(dr.Contains("right click"), W, "drag hint must say how to cancel: " + dr);
-                Check(pb.Contains("open ground") == (t.Length > 0), W, $"open ground offered only with a type ('{t}'): {pb}");
-            }
         }
 
         // TI-5
@@ -679,15 +645,6 @@ namespace LiftBatch
                 for (int s = 0; s < e.Plan.Spans.Length; s++)
                     Check(e.Plan.Spans[s].LengthM <= e.C.MaxSpanM + 1e-3f, W, $"{t}: span {s} {e.Plan.Spans[s].LengthM:F0} m over the max");
             }
-        }
-
-        // TI-8
-        private static void TypeNames()
-        {
-            const string W = "tool/TI-8";
-            Check(LiftLineInput.TypeName("fixedGrip") == "Fixed-grip" && LiftLineInput.TypeName("detachable") == "Detachable" &&
-                  LiftLineInput.TypeName("gondola") == "Gondola" && LiftLineInput.TypeName("tram") == "Tram", W, "type names");
-            Check(LiftLineInput.TypeName("nope") == "Lift" && LiftLineInput.TypeName(null) == "Lift", W, "unknown type name");
         }
     }
 }

@@ -17,7 +17,6 @@ import { BAND, GRADE_SCHEME, UNITS } from "../bindings";
 import type { LocEntry } from "../l10n";
 
 /** Imperial factors (vanilla's feet / yards: installed index.js 3.28084 ft per m, 0.9144 m per yd). */
-export const FEET_PER_METER = 3.28084;
 export const ACRES_PER_HECTARE = 2.471054;
 export const CM_PER_INCH = 2.54;
 export const FEET_PER_MINUTE_PER_MPS = 196.8504;

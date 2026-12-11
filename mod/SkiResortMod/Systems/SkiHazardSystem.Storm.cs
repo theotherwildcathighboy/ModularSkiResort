@@ -47,9 +47,6 @@ namespace SkiResortMod.Systems
             return s != null && Live && s.m_StormHeld.Count > 0 && s.m_StormHeld.Contains(baseStation);
         }
 
-        /// <summary>The storm level now (0 none .. 3 all) for the hub or a log; 0 with the holds off.</summary>
-        internal int StormLevel => Live && SkiResortSettings.StormHoldsOn ? m_StormLevel : 0;
-
         private void ResetStorm()
         {
             m_StormHeld.Clear();

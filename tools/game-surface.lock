@@ -235,7 +235,6 @@ type Game.Input.InputBarrier class 38458ffb06
 type Game.Input.InputConflictResolution class dc0f6de3c8
 type Game.Input.InputManager class 34241faca5
 type Game.Input.ProxyAction class 8dda5f1383
-type Game.Input.ProxyActionMap class 43c96dd6b7
 type Game.Input.ProxyBinding struct 5cbbd5f6f7 m_MapName:string m_ActionName:string m_Component:ActionComponent m_Name:string m_Device:InputManager.DeviceType m_Path:string m_Modifiers:ProxyModifier[] m_OriginalPath:string m_OriginalModifiers:ProxyModifier[] m_Source:CompositeInstance m_Alies:UIBaseInputAction m_HasConflictVersion:int m_HasConflicts:ConflictType m_ConflictVersion:int m_Conflicts:IList<ProxyBinding>
 type Game.Input.ProxyModifier struct 0268646996 m_Component:ActionComponent m_Name:string m_Path:string
 type Game.Input.UIBaseInputAction class e198818f3b
@@ -302,7 +301,6 @@ type Game.Net.UtilityLane struct 00fdbff831 m_Flags:UtilityLaneFlags
 type Game.Net.UtilityLaneFlags enum a2fa7f6254 SecondaryStartAnchor=1 SecondaryEndAnchor=2 PipelineConnection=4 CutForTraffic=8 VerticalConnection=16
 type Game.Net.UtilityTypes enum b4a5277d58 None=0 WaterPipe=1 SewagePipe=2 StormwaterPipe=4 LowVoltageLine=8 Fence=16 Catenary=32 HighVoltageLine=64 Resource=128
 type Game.Net.ValidationHelpers class 66579471a1
-type Game.Notifications.Icon struct 4df464724c m_Location:float3 m_Priority:IconPriority m_ClusterLayer:IconClusterLayer m_Flags:IconFlags m_ClusterIndex:int
 type Game.Notifications.IconClusterLayer enum 0c8fd77e90 Default=0 Marker=1 Transaction=2
 type Game.Notifications.IconCommandBuffer struct 2627b9d57c m_BufferIndex:int
 type Game.Notifications.IconCommandSystem class 4e099faeef
@@ -658,7 +656,6 @@ type Game.Routes.WaitingPassengers struct f391506c5a burst:r:SkiDaySystem m_Coun
 type Game.SafeCommandBufferSystem class 06f3efeef7
 type Game.SceneFlow.AsyncHelpers class b5aa18ef13
 type Game.SceneFlow.GameManager class 1eecd4ac82
-type Game.SceneFlow.UserInterface class 1616cc85c1
 type Game.Serialization.ClearSystem class a188a4d32a
 type Game.Serialization.FilterLoadedSystem class 4e1d36fd13
 type Game.Serialization.GroupCreatureSystem class 460edefea3
@@ -867,7 +864,6 @@ type Game.UI.Localization.ILocElement interface bd7efc1963
 type Game.UI.Localization.LocalizedNumber struct 7c2a9a7d3f m_ValueWriter:IWriter<T> value:T unit:string signed:bool
 type Game.UI.Localization.LocalizedString struct b6d71ca8dd id:string value:string args:IReadOnlyDictionary<string,ILocElement>
 type Game.UI.Menu.AutomaticSettings class d198c2258f
-type Game.UI.Menu.InputRebindingUISystem class 185cf385ca
 type Game.UI.Menu.MenuHelpers class 792d7213ae
 type Game.UI.Menu.MenuUISystem class c6b307863b
 type Game.UI.NameSystem class 92ea1a3dcd

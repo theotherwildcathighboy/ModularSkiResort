@@ -391,7 +391,6 @@ namespace SkiResortMod.Systems
             m_LastError = null;
             m_ArmLogged = false;
             m_LaneScanLogged = false;
-            m_HarvestVerified = m_HarvestFullThisLoad = false;  // the lane-harvest watchdog re-arms per load
             m_IdleLogged = false;
             m_CensusWarned = false;
             m_CensusBuilt = false;
@@ -1220,20 +1219,16 @@ namespace SkiResortMod.Systems
         // Scoped harvest (ChairPinSystem.Harvest.cs is the twin). The census's
         // line edges + their end nodes are the owners (LiftCensusSystem.CopyLineOwners). Their SubLane buffers are the lanes
         // (LiftLaneHarvest.Scoped, Shuttle movers). The cost is O(lift edges) instead of every utility lane of the city.
-        // The full scan (FullLaneScan) runs when the census is not built, and once per load next to the first scoped harvest as the watchdog.
-        // A difference is a WARN and keeps the full scan for the rest of the load.
+        // The full scan (FullLaneScan) runs when the census is not built.
         private readonly List<Entity> m_HarvestOwners = new List<Entity>();
         private readonly HashSet<Entity> m_HarvestSeen = new HashSet<Entity>();
-        private readonly List<Entity> m_HarvestMissed = new List<Entity>();
-        private readonly List<Entity> m_HarvestExtra = new List<Entity>();
-        private bool m_HarvestVerified, m_HarvestFullThisLoad;   // per load (OnGameLoadingComplete)
 
         private void HarvestLanes()
         {
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
             m_Lanes.Clear();
             double msPerTick = 1000.0 / Stopwatch.Frequency;
-            int owners = m_CensusBuilt && m_Census != null && !m_HarvestFullThisLoad ? m_Census.CopyLineOwners(m_HarvestOwners) : -1;
+            int owners = m_CensusBuilt && m_Census != null ? m_Census.CopyLineOwners(m_HarvestOwners) : -1;
             if (owners < 0)
             {
                 long f0 = Stopwatch.GetTimestamp();
@@ -1241,8 +1236,7 @@ namespace SkiResortMod.Systems
                 if (!m_LaneScanLogged)
                 {
                     m_LaneScanLogged = true;
-                    Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): full scan " +
-                                 $"({(m_HarvestFullThisLoad ? "the watchdog found a difference this load" : "census not built")}): {seen} " +
+                    Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): full scan (census not built): {seen} " +
                                  $"utility lane(s) in the city, {hv} of an HV lane prefab, {m_Lanes.Count} kept as tram cable lane(s), " +
                                  $"{(Stopwatch.GetTimestamp() - f0) * msPerTick:F2} ms");
                 }
@@ -1253,36 +1247,11 @@ namespace SkiResortMod.Systems
             int visited = LiftLaneHarvest.Scoped(EntityManager, m_HarvestOwners, lineTypes, MoverKind.Shuttle, m_Lanes, m_HarvestSeen);
             LiftLaneHarvest.SortByLane(m_Lanes);
             double scopedMs = (Stopwatch.GetTimestamp() - s0) * msPerTick;
-            if (m_HarvestVerified)
+            if (m_LaneScanLogged)
                 return;
-
-            m_HarvestVerified = true;
-            var check = new List<LiftLoopCache.CableLane>();
-            long w0 = Stopwatch.GetTimestamp();
-            FullLaneScan(check, out int citySeen, out int cityHv);
-            double watchdogMs = (Stopwatch.GetTimestamp() - w0) * msPerTick;
-            LiftLaneHarvest.Compare(check, m_Lanes, m_HarvestMissed, m_HarvestExtra);
-            bool same = m_HarvestMissed.Count == 0 && m_HarvestExtra.Count == 0;
             m_LaneScanLogged = true;
-            Mod.Log.Info($"TramShuttle [cost] lane harvest (first scoped harvest of the load): scoped {m_Lanes.Count} tram cable lane(s) " +
-                         $"from {owners} line edge/node owner(s) ({visited} SubLane entries) in {scopedMs:F3} ms; watchdog full scan " +
-                         $"{citySeen} utility lane(s) in the city, {cityHv} of an HV lane prefab, {check.Count} kept, {watchdogMs:F2} ms — " +
-                         (same ? "identical sets; the rest of this load harvests scoped"
-                               : $"{m_HarvestMissed.Count} missed / {m_HarvestExtra.Count} extra; this harvest and the rest of the load " +
-                                 "use the full scan (WARN below)"));
-            if (same)
-                return;
-            m_HarvestFullThisLoad = true;
-            if (m_HarvestMissed.Count > 0)
-                Mod.Log.Warn($"TramShuttle [harvest] the city-wide lane scan found {m_HarvestMissed.Count} tram cable lane(s) the " +
-                             $"census-scoped harvest missed ({LiftLaneHarvest.Describe(EntityManager, m_HarvestMissed, 5)}) — using the " +
-                             "full scan for the rest of this load; please report this line (R-4 watchdog)");
-            if (m_HarvestExtra.Count > 0)
-                Mod.Log.Warn($"TramShuttle [harvest] the census-scoped harvest kept {m_HarvestExtra.Count} lane(s) the city-wide scan did " +
-                             $"not ({LiftLaneHarvest.Describe(EntityManager, m_HarvestExtra, 5)}) — the two filters drifted; using the " +
-                             "full scan for the rest of this load; please report this line (R-4 watchdog)");
-            m_Lanes.Clear();
-            m_Lanes.AddRange(check);
+            Mod.Log.Info($"TramShuttle [cost] lane harvest (first harvest of the load): scoped {m_Lanes.Count} tram cable lane(s) " +
+                         $"from {owners} line edge/node owner(s) ({visited} SubLane entries) in {scopedMs:F3} ms");
         }
 
         private void FullLaneScan(List<LiftLoopCache.CableLane> lanes, out int lanesSeen, out int lanesHv)

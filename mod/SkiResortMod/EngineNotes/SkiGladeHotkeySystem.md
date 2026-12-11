@@ -47,32 +47,12 @@ source action's `enabled` (`ProxyAction.cs:303-307`). The game also masks keyboa
 is up (`InputManager.GetMaskForControlScheme`, `InputManager.cs:644-652`, feeding the pre-resolved mask in `ProxyAction.UpdateState`,
 `ProxyAction.cs:524-575`). The game never resolves two mods on the same key against each other, so both fire.
 
-## Probe and watcher
+## Probe
 
-The one-shot probe `ProbeDelayFrames` after arming WARNs keyed on `!action.enabled` (the runtime truth). It also logs, as INFO, each
-binding's options marker. `ProxyBinding.hasConflicts` / `.conflicts` (`ProxyBinding.cs:414-456`, 458-501) test every action sharing
-the key path with `ConflictsWith(checkUsage: TRUE)` whether or not that action is enabled (that is what draws the options row's
-triangle). The runtime pass uses `checkUsage` FALSE against ENABLED actions only. The two can disagree, so the log labels each
-"options marker" or "runtime". The probe runs under whatever tool is active 120 frames after the load (normally the default tool). So a
-per-frame watcher (four bool reads) logs when an armed action turns non-live, with the active tool's id
-(`ToolBaseSystem.toolID`, `ToolBaseSystem.cs:142`), and the matching return to live.
-
-The watcher re-arms. Any text-field focus masks every keyboard mod action. The chain is:
-- `UserInterface.cs:170` sets `InputManager.hasInputFieldFocus`.
-- `RefreshActiveControl` runs at the end of each input update (`InputManager.cs:1395`) and sets the mask to Mouse only (:644-652).
-- The mask setter pushes it to every map (:441-446) -> `ProxyActionMap.mask` -> `ProxyAction.UpdateState`
-  (`ProxyActionMap.cs:52-70`, `ProxyAction.cs:524-575`).
-- The next conflict pass disables the source action (`InputConflictResolution.cs:14-24`, 37-40, 187-190).
-
-The first save-name box would use up a once-per-load latch. Then a later real conflict in another tool would go unlogged while the
-key was dead. So the watcher logs every drop with a cause label read at that moment:
-- "text field / overlay mask" when `InputManager.hasInputFieldFocus` (:325) or `.overlayActive` (:341) is true (public getters).
-- Else "probable key conflict in tool X - or a mask this mod cannot read".
-
-The key-rebinding capture sets the internal `blockedControlTypes` (`InputRebindingUISystem.cs:155-158` / `InputManager.cs:450`, 651), and
-UI input barriers are not queryable. Reflection is banned, so these are labels, never filters. Each drop line arms one matching
-"live again" line. Lines are capped per action AND per cause label at `WatcherLinesPerAction` per load, then ONE "further drops not logged"
-line. The dev-tab `StatusLine` is refreshed on "live again" too.
+The one-shot probe `ProbeDelayFrames` (120) after arming WARNs when an armed action is not live (`!action.enabled`, the runtime
+truth), as QuickRunsHotkeySystem does. It runs under whatever tool is active then (normally the default tool) and refreshes the dev-tab
+`StatusLine` with each action's state. A text field with focus or an overlay masks every keyboard mod action while it lasts
+(`InputManager.cs:644-652`). So a WARN can also mean a masked keyboard at probe time.
 
 Whether vanilla binds Ctrl/Shift/Alt+G anywhere is input-asset data: unverified (every live probe so far showed the G family live).
 

@@ -96,9 +96,6 @@ namespace SkiResortMod.Systems
             public const float CruxRingStepFactor = 3f;
             /// <summary>Crux ring outline width passed to DrawCircle (meters assumed, unverified, see OVERLAY).</summary>
             public const float CruxRingOutlineM = 1f;
-            /// <summary>At most one `RunFeedback [validation]` line per this many wall-clock seconds. The code folds a burst of changes into one
-            /// summary (the LogWindow rule).</summary>
-            public const float ValidationLogWindowS = 10f;
         }
 
         /// <summary>Band colors, index = (int)SlopeBand = the North American strip key. Alpha Tuning.KeyAlpha (black: the lighter
@@ -158,8 +155,7 @@ namespace SkiResortMod.Systems
         {
             readout = m_Readout;
             var settings = Mod.Settings;
-            if (!m_ReadoutLive || m_Disabled || !m_Armed || settings == null ||
-                !settings.ShowRunGradeWhileDrawing)
+            if (!m_ReadoutLive || m_Disabled || !m_Armed || settings == null)
             {
                 readout.Valid = false;
                 return false;
@@ -182,7 +178,7 @@ namespace SkiResortMod.Systems
             areaM2 = m_Readout.AreaM2;
             isNewRun = m_Readout.IsNewRun;
             var settings = Mod.Settings;
-            return m_ReadoutLive && !m_Disabled && m_Armed && settings != null && settings.ShowRunGradeWhileDrawing &&
+            return m_ReadoutLive && !m_Disabled && m_Armed && settings != null &&
                    UnityEngine.Time.frameCount - m_ReadoutFrame <= 1 && kind >= 0;
         }
 
@@ -257,11 +253,6 @@ namespace SkiResortMod.Systems
         /// <summary>True between this load and its first rated recompute (DUMP: "rating: none
         /// since load").</summary>
         public bool NoRatingSinceLoad => m_GoodGrid == null;
-        /// <summary>The game's verdict on the run being drawn, as of the last recompute ("-" while no run is on the cursor or none was
-        /// read, "clear" = nothing reported). Also the changes logged (offered to the LogWindow) since the load. Written on a change only
-        /// (event-time text).</summary>
-        public string ValidationText = "-";
-        public long ValidationChanges;
         public bool IsArmed => m_Armed;
         public bool IsDisabled => m_Disabled;
         /// <summary>The current readout regardless of liveness (dev tab only).</summary>
@@ -440,25 +431,6 @@ namespace SkiResortMod.Systems
         private float m_CapRating, m_CapSteepest, m_CapMean, m_CapDrop;
         private SlopeBand m_CapBand;
 
-        // The eligible Temp's validation state at the last recompute. Masks = bit (int)Game.Tools.ErrorType of each icon by priority.
-        // Tags = ValTag*. m_ValSession = a state was read since the last Invalidate (a run is on the cursor). m_ValOff = the watch threw
-        // this load.
-        private const byte ValTagError = 1;     // the Temp carries Game.Tools.Error
-        private const byte ValTagWarning = 2;   // the Temp carries Game.Tools.Warning (another Temp's error names it)
-        private const byte ValTagOther = 4;     // an icon without a readable ToolErrorData type
-        private bool m_ValSession;
-        private bool m_ValOff;
-        private uint m_ValErrors, m_ValWarnings, m_ValInfos;
-        private byte m_ValTags;
-        private uint m_ValFoldErrors, m_ValFoldWarnings, m_ValFoldInfos;   // union over the folded changes
-        private readonly LogWindow m_ValLog = new LogWindow(Tuning.ValidationLogWindowS);
-        // The other Error carriers' state (engine notes, Validation verdict).
-        private EntityQuery m_ErrorQuery;
-        private uint m_ValElseErrors;
-        private int m_ValElseCount;
-        private Entity m_ValElsePrefab;
-        private uint m_ValFoldElse;
-
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -500,9 +472,6 @@ namespace SkiResortMod.Systems
             // Entities behavior (type handles add reader dependencies). Unverified in Game.dll.
             // EntityManager.GetComponentData completes writers anyway.
             GetComponentTypeHandle<Game.Areas.Geometry>(isReadOnly: true);
-            // The tool's own refusal set (ToolBaseSystem.cs:313, m_ErrorQuery). Read on recompute frames only (WatchValidation): one
-            // IsEmptyIgnoreFilter, an entity array only when something carries Error.
-            m_ErrorQuery = GetEntityQuery(ComponentType.ReadOnly<Game.Tools.Error>());
 
             Mod.Log.Info($"{nameof(SkiRunDrawFeedbackSystem)} created");
         }
@@ -545,10 +514,7 @@ namespace SkiResortMod.Systems
             PrewarmMs = 0f;
             CruxValid = false;
             m_CruxDraw = false;
-            Invalidate("-"); // also writes a pending validation fold and ends the session
-            m_ValOff = false;
-            ValidationChanges = 0;
-            m_ValLog.Reset();
+            Invalidate("-");
 
             // HARD GATE: Game only (the run prefabs are only bound in game mode).
             if (mode != GameMode.Game)
@@ -584,8 +550,7 @@ namespace SkiResortMod.Systems
                     $"CruxRingMinDiameterM={Tuning.CruxRingMinDiameterM} " +
                     $"CruxRingStepFactor={Tuning.CruxRingStepFactor} " +
                     $"CruxRingOutlineM={Tuning.CruxRingOutlineM} " +
-                    $"ValidationLogWindowS={Tuning.ValidationLogWindowS} (F7: the game's error / warning types on the " +
-                    "run being drawn, read on recompute frames, logged once per change); classifier " +
+                    "classifier " +
                     $"Green>={SkiSlopeClassifier.GradeGreen} Blue>={SkiSlopeClassifier.GradeBlue} " +
                     $"Black>={SkiSlopeClassifier.GradeBlack} DoubleBlack>={SkiSlopeClassifier.GradeDoubleBlack} " +
                     $"EndZoneShare={SkiSlopeClassifier.EndZoneShare} EndZoneDepthM={SkiSlopeClassifier.EndZoneDepthM} " +
@@ -596,7 +561,7 @@ namespace SkiResortMod.Systems
                     $"WindowLength={SkiSlopeClassifier.WindowLength} RatingAreaM2={SkiSlopeClassifier.RatingAreaM2} " +
                     $"MinRatingCells={SkiSlopeClassifier.MinRatingCells} CellBudget={SkiSlopeClassifier.CellBudget} " +
                     $"Dilation={SkiSlopeClassifier.Dilation} DisplayHysteresis={SkiSlopeClassifier.DisplayHysteresis}; " +
-                    "gated on Settings.ShowRunGradeWhileDrawing and the ownership prefab sets being ready " +
+                    "gated on the ownership prefab sets being ready " +
                     "(not on binding being armed: a binding exception no longer switches the feedback off; a " +
                     "new run then reads 'gate in range' false while binding is off for new runs)");
 
@@ -708,16 +673,6 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {nameof(SkiRunDrawFeedbackSystem)} EXCEPTION completing the draw " +
                               $"job in OnDestroy:\n{e}");
             }
-            try
-            {
-                // quit to desktop raises no load, but the logger still lives here (LogWindow.cs header)
-                if (m_ValLog.Count > 0)
-                    WriteValidationSummary(UnityEngine.Time.realtimeSinceStartup);
-            }
-            catch (Exception)
-            {
-                // teardown must never throw: a folded validation line is dropped
-            }
             if (m_Strips.IsCreated)
                 m_Strips.Dispose();
             if (m_CFill.IsCreated)
@@ -818,11 +773,11 @@ namespace SkiResortMod.Systems
             // binding-independent helpers (IsBound, TryNearestGate). The system reports separately whether NEW runs can bind this load
             // (UpdateGateInRange, ownership.BindsNewRuns).
             var settings = Mod.Settings;
-            if (!m_Armed || settings == null || !settings.ShowRunGradeWhileDrawing ||
+            if (!m_Armed || settings == null ||
                 m_Ownership == null || !m_Ownership.PrefabSetsReady)
             {
                 AreaToolActive = false;
-                Invalidate("off (setting, not armed, or ownership prefab sets not ready)");
+                Invalidate("off (no settings, not armed, or ownership prefab sets not ready)");
                 return;
             }
 
@@ -890,12 +845,10 @@ namespace SkiResortMod.Systems
             if (NeedsRecompute(temp, nodeCount, complete))
             {
                 Recompute(temp, nodeCount, complete, tempData);
-                WatchValidation(temp, nodeCount, complete, EligibleIsNew); // recompute frames only
             }
             else
             {
                 VerifyStep();
-                FlushValidationFold(); // a fold waiting while the cursor rests (one int test when none)
             }
 
             // Readout is live for this frame (Valid says whether the rating is usable).
@@ -1426,302 +1379,6 @@ namespace SkiResortMod.Systems
                 PeakVerifyMs = LastVerifyMs;
         }
 
-        /// <summary>Called on a recompute frame with the eligible Temp (after CompleteDependency). Reads the verdict, and on a change of
-        /// the (errors, warnings, infos, tags) set offers one line to the LogWindow. A session that starts clean says nothing. Allocates
-        /// only on a change (the line). Never throws: a failure logs one `!!!` and disables only this watch until the next
-        /// load.</summary>
-        private void WatchValidation(Entity temp, int nodeCount, bool complete, bool isNew)
-        {
-            if (m_ValOff)
-                return;
-            try
-            {
-                ReadValidation(temp, out uint errors, out uint warnings, out uint infos, out byte tags);
-                ReadElsewhere(temp, out uint elseErrors, out int elseCount, out Entity elsePrefab);
-                float now = UnityEngine.Time.realtimeSinceStartup;
-                bool had = m_ValSession;
-                if (had && errors == m_ValErrors && warnings == m_ValWarnings && infos == m_ValInfos && tags == m_ValTags &&
-                    elseErrors == m_ValElseErrors && elseCount == m_ValElseCount && elsePrefab == m_ValElsePrefab)
-                {
-                    if (m_ValLog.TrailingDue(now))
-                        WriteValidationSummary(now);
-                    return;
-                }
-                bool wasClear = !had || (m_ValErrors == 0 && m_ValWarnings == 0 && m_ValInfos == 0 && m_ValTags == 0 &&
-                                         m_ValElseCount == 0);
-                bool isClear = errors == 0 && warnings == 0 && infos == 0 && tags == 0 && elseCount == 0;
-                string was = wasClear ? "clear"
-                    : FullValidationState(m_ValErrors, m_ValWarnings, m_ValInfos, m_ValTags, m_ValElseErrors, m_ValElseCount,
-                        m_ValElsePrefab);
-                m_ValSession = true;
-                m_ValErrors = errors;
-                m_ValWarnings = warnings;
-                m_ValInfos = infos;
-                m_ValTags = tags;
-                m_ValElseErrors = elseErrors;
-                m_ValElseCount = elseCount;
-                m_ValElsePrefab = elsePrefab;
-                if (isClear)
-                {
-                    ValidationText = "clear";
-                    if (wasClear)
-                        return;   // a session that starts clean says nothing
-                }
-                string state = isClear ? "clear"
-                    : FullValidationState(errors, warnings, infos, tags, elseErrors, elseCount, elsePrefab);
-                ValidationText = state;
-                ValidationChanges++;
-                string body = $"{(isNew ? "new" : "edit")} run, {nodeCount} nodes, {(complete ? "complete" : "open")}: " +
-                              $"the game reports {state} (was {was})";
-                LogWindow.Verdict verdict = m_ValLog.Offer(now, false, body, nodeCount);
-                if (verdict == LogWindow.Verdict.Plain)
-                {
-                    Mod.Log.Info("RunFeedback [validation] " + body);
-                    return;
-                }
-                m_ValFoldErrors |= errors;
-                m_ValFoldWarnings |= warnings;
-                m_ValFoldInfos |= infos;
-                m_ValFoldElse |= elseErrors;
-                if (verdict == LogWindow.Verdict.Summary)
-                    WriteValidationSummary(now);
-            }
-            catch (Exception e)
-            {
-                ValidationWatchFailed(e);
-            }
-        }
-
-        private void ValidationWatchFailed(Exception e)
-        {
-            m_ValOff = true;
-            Mod.Log.Error($"!!! {nameof(SkiRunDrawFeedbackSystem)} EXCEPTION in the validation watch — the game's " +
-                          $"error types are no longer logged until the next game load (the heat-map keeps working):\n{e}");
-        }
-
-        /// <summary>Called on hold frames (eligible Temp, no recompute): with nothing folded it is one int test. Otherwise it runs the window
-        /// test, and writes the summary once the window passed, so a fold does not wait for the cursor to move.</summary>
-        private void FlushValidationFold()
-        {
-            if (m_ValLog.Count == 0 || m_ValOff)
-                return;
-            try
-            {
-                float now = UnityEngine.Time.realtimeSinceStartup;
-                if (m_ValLog.TrailingDue(now))
-                    WriteValidationSummary(now);
-            }
-            catch (Exception e)
-            {
-                ValidationWatchFailed(e);
-            }
-        }
-
-        /// <summary>The Game.Tools.Error carriers other than the eligible Temp: the union of their error types (ReadValidation's
-        /// errors), their count and the prefab of the lowest-index one (stable across chunk order). Recompute frames only. When nothing
-        /// carries Error: one IsEmptyIgnoreFilter, no allocation.</summary>
-        private void ReadElsewhere(Entity temp, out uint errors, out int count, out Entity firstPrefab)
-        {
-            errors = 0u;
-            count = 0;
-            firstPrefab = Entity.Null;
-            if (m_ErrorQuery.IsEmptyIgnoreFilter)
-                return;
-            NativeArray<Entity> carriers = m_ErrorQuery.ToEntityArray(Allocator.Temp);
-            try
-            {
-                int lowest = int.MaxValue;
-                for (int k = 0; k < carriers.Length; k++)
-                {
-                    Entity e = carriers[k];
-                    if (e == temp)
-                        continue;
-                    count++;
-                    ReadValidation(e, out uint other, out uint _, out uint _, out byte _);
-                    errors |= other;
-                    if (e.Index < lowest)
-                    {
-                        lowest = e.Index;
-                        firstPrefab = EntityManager.HasComponent<PrefabRef>(e)
-                            ? EntityManager.GetComponentData<PrefabRef>(e).m_Prefab
-                            : Entity.Null;
-                    }
-                }
-            }
-            finally
-            {
-                carriers.Dispose();
-            }
-        }
-
-        /// <summary>The eligible Temp's state (ValidationState), then the other carriers': "elsewhere: error (blocks the click)
-        /// InvalidShape on 1 other entity (SkiRunNaturalA)". When the other carriers have no error type of their own (elseErrors == 0),
-        /// they carry the game's Error tag for the eligible Temp's error. ValidationSystem.cs:1657-1664 tags the permanent entity an
-        /// error names, for ANY error at Override or above. :1749-1752 gives the icon to the Temp only. So the line names that: "the
-        /// run it overlaps" when the Temp's own errors include OverlapExisting, else "the run the game marks with this error" ("object"
-        /// when the carrier is not one of our run prefabs).</summary>
-        private string FullValidationState(uint errors, uint warnings, uint infos, byte tags, uint elseErrors, int elseCount,
-            Entity elsePrefab)
-        {
-            string own = ValidationState(errors, warnings, infos, tags);
-            if (elseCount == 0)
-                return own;
-            string name = elsePrefab != Entity.Null ? m_PrefabSystem.GetPrefabName(elsePrefab) : null;
-            if (elseErrors == 0u)
-            {
-                var tagged = new StringBuilder(160);
-                tagged.Append(own == "clear" ? "this run clear" : own).Append("; elsewhere: ");
-                string what = m_Ownership.IsRunPrefab(elsePrefab) ? "run" : "object";
-                bool overlap = (errors & (1u << (int)ErrorType.OverlapExisting)) != 0u;   // the eligible Temp's own errors
-                if (overlap)
-                    tagged.Append(elseCount == 1 ? "the " + what + " it overlaps" : elseCount + " objects it overlaps");
-                else   // ValidationSystem.cs:1661-1664 tags the partner for ANY error at Override or above
-                    tagged.Append(elseCount == 1 ? "the " + what + " the game marks with this error"
-                                                 : elseCount + " objects the game marks with this error");
-                if (!string.IsNullOrEmpty(name))
-                    tagged.Append(", ").Append(name).Append(elseCount > 1 ? " and others" : "");
-                tagged.Append(elseCount == 1 ? " (the game tags it too, no icon of its own)"
-                                             : " (the game tags them too, no icons of their own)");
-                return tagged.ToString();
-            }
-            var types = new StringBuilder(64);
-            AppendTypes(types, "", elseErrors);   // an empty builder: no separator, just the names
-            var sb = new StringBuilder(160);
-            sb.Append(own == "clear" ? "this run clear" : own).Append("; elsewhere: error (blocks the click) ")
-              .Append(types.ToString()) // elseErrors != 0 here (the untyped case is handled above)
-              .Append(" on ").Append(elseCount).Append(elseCount == 1 ? " other entity" : " other entities");
-            if (!string.IsNullOrEmpty(name))
-                sb.Append(" (").Append(name).Append(elseCount > 1 ? " and others)" : ")");
-            return sb.ToString();
-        }
-
-        /// <summary>The eligible Temp's verdict: the Error / Warning tags, then each icon of its IconElement buffer → PrefabRef →
-        /// ToolErrorData.m_Error, sorted by Icon.m_Priority (&gt;= Error, &gt;= Warning, below). Core EntityManager reads only. The icon
-        /// reads may complete the icon jobs of this frame (a recompute frame only).</summary>
-        private void ReadValidation(Entity temp, out uint errors, out uint warnings, out uint infos, out byte tags)
-        {
-            errors = warnings = infos = 0u;
-            tags = 0;
-            if (EntityManager.HasComponent<Game.Tools.Error>(temp))
-                tags |= ValTagError;
-            if (EntityManager.HasComponent<Game.Tools.Warning>(temp))
-                tags |= ValTagWarning;
-            if (!EntityManager.HasBuffer<Game.Notifications.IconElement>(temp))
-                return;
-            DynamicBuffer<Game.Notifications.IconElement> icons =
-                EntityManager.GetBuffer<Game.Notifications.IconElement>(temp, isReadOnly: true);
-            for (int i = 0; i < icons.Length; i++)
-            {
-                Entity icon = icons[i].m_Icon;
-                if (!EntityManager.Exists(icon) || !EntityManager.HasComponent<PrefabRef>(icon))
-                {
-                    tags |= ValTagOther;
-                    continue;
-                }
-                Entity prefab = EntityManager.GetComponentData<PrefabRef>(icon).m_Prefab;
-                if (prefab == Entity.Null || !EntityManager.HasComponent<ToolErrorData>(prefab))
-                {
-                    tags |= ValTagOther;
-                    continue;
-                }
-                int type = (int)EntityManager.GetComponentData<ToolErrorData>(prefab).m_Error;
-                if (type < 0 || type > 31)
-                {
-                    tags |= ValTagOther;
-                    continue;
-                }
-                var priority = EntityManager.HasComponent<Game.Notifications.Icon>(icon)
-                    ? EntityManager.GetComponentData<Game.Notifications.Icon>(icon).m_Priority
-                    : Game.Notifications.IconPriority.Error;
-                uint bit = 1u << type;
-                if (priority >= Game.Notifications.IconPriority.Error)
-                    errors |= bit;
-                else if (priority >= Game.Notifications.IconPriority.Warning)
-                    warnings |= bit;
-                else
-                    infos |= bit;
-            }
-        }
-
-        /// <summary>"error (blocks the click) InvalidShape; warning OverlapExisting" — the ErrorType names
-        /// (Game.Tools/ErrorType.cs) per severity, then the tags not explained by a type.</summary>
-        private static string ValidationState(uint errors, uint warnings, uint infos, byte tags)
-        {
-            var sb = new StringBuilder(96);
-            AppendTypes(sb, "error (blocks the click) ", errors);
-            AppendTypes(sb, "warning (does not block) ", warnings);
-            AppendTypes(sb, "info ", infos);
-            if ((tags & ValTagError) != 0 && errors == 0)
-                Separate(sb).Append("error (blocks the click), no type attached");
-            if ((tags & ValTagWarning) != 0)
-                Separate(sb).Append("warning tag (another area being drawn reports this run)");
-            if ((tags & ValTagOther) != 0)
-                Separate(sb).Append("an icon without a tool error type");
-            return sb.Length == 0 ? "clear" : sb.ToString();
-        }
-
-        private static void AppendTypes(StringBuilder sb, string label, uint mask)
-        {
-            if (mask == 0u)
-                return;
-            Separate(sb).Append(label);
-            bool first = true;
-            for (int b = 0; b < 32; b++)
-            {
-                if ((mask & (1u << b)) == 0u)
-                    continue;
-                if (!first)
-                    sb.Append(", ");
-                sb.Append(((ErrorType)b).ToString());
-                first = false;
-            }
-        }
-
-        private static StringBuilder Separate(StringBuilder sb)
-        {
-            return sb.Length == 0 ? sb : sb.Append("; ");
-        }
-
-        /// <summary>One summary line for the folded changes (LogWindow rule), with the union of the types seen.</summary>
-        private void WriteValidationSummary(float now)
-        {
-            string seen = ValidationState(m_ValFoldErrors, m_ValFoldWarnings, m_ValFoldInfos, 0);
-            if (m_ValFoldElse != 0u)
-            {
-                // the other carriers' error types seen in the fold (FullValidationState's "elsewhere")
-                var sb = new StringBuilder(seen == "clear" ? "" : seen);
-                AppendTypes(sb, "elsewhere error ", m_ValFoldElse);
-                seen = sb.ToString();
-            }
-            Mod.Log.Info($"RunFeedback [validation] {m_ValLog.Count} more change(s) in {m_ValLog.SpanS(now):F0} s, folded " +
-                         $"(one line per ValidationLogWindowS={Tuning.ValidationLogWindowS:0} s): nodes {m_ValLog.Range(0, "F0")}, " +
-                         $"types seen {seen} — last: {m_ValLog.LastText}");
-            m_ValLog.Wrote(now);
-            m_ValFoldErrors = m_ValFoldWarnings = m_ValFoldInfos = m_ValFoldElse = 0u;
-        }
-
-        /// <summary>The run left the cursor (Invalidate): write a pending fold now and forget the state, so the next
-        /// run starts clean. Never throws (Invalidate runs on the exception path too).</summary>
-        private void EndValidationSession()
-        {
-            m_ValSession = false;
-            m_ValErrors = m_ValWarnings = m_ValInfos = 0u;
-            m_ValTags = 0;
-            m_ValElseErrors = 0u;
-            m_ValElseCount = 0;
-            m_ValElsePrefab = Entity.Null;
-            ValidationText = "-";
-            try
-            {
-                if (m_ValLog.Count > 0)
-                    WriteValidationSummary(UnityEngine.Time.realtimeSinceStartup);
-            }
-            catch (Exception)
-            {
-                // a lost summary line must not take the frame down. The next change logs again
-            }
-        }
-
         /// <summary>Builds the strips of (grid, r) into the managed stage m_StripStage (never into the NativeArray the draw job reads:
         /// PublishStrips copies them). Called with the CURRENT grid after the ping-pong (m_Grid == target) or with the pre-warm's scratch
         /// objects.</summary>
@@ -2014,11 +1671,6 @@ namespace SkiResortMod.Systems
                   .Append(EligibleComplete ? " complete" : " open")
                   .Append(", candidates ").Append(TempCandidates)
                   .Append(", live ").Append(m_ReadoutLive).Append('\n');
-                // the game's verdict on that Temp at the last recompute
-                sb.Append("  game validation (last recompute): ").Append(ValidationText ?? "-")
-                  .Append(", changes since load ").Append(ValidationChanges)
-                  .Append(m_ValOff ? ", watch OFF after an exception" : "")
-                  .Append(", folded and not yet written ").Append(m_ValLog.Count).Append('\n');
                 sb.Append("  note: ").Append(LastNote)
                   .Append("; status ").Append(LastStatus)
                   .Append(", raw band ").Append(RawBand)
@@ -2268,8 +1920,6 @@ namespace SkiResortMod.Systems
         /// tool is closed.</summary>
         private void Invalidate(string note)
         {
-            if (m_ValSession)
-                EndValidationSession(); // once, when the run leaves the cursor (one bool test idle)
             m_ReadoutLive = false;
             m_Readout.Valid = false;
             m_Readout.Kind = -1; // no stale fee after the tool leaves a Temp

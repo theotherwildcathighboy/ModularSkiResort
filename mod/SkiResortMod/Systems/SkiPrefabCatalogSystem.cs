@@ -242,8 +242,7 @@ namespace SkiResortMod.Systems
             return m_Stations.Contains(prefab);
         }
 
-        /// <summary>LIVE VIEW: every FOUND station prefab entity. PowerBridgeSystem.GetResolvedStationPrefabs returns this
-        /// instance (LiftReconnectSystem.cs:222 reads it each frame).</summary>
+        /// <summary>LIVE VIEW: every FOUND station prefab entity (LiftReconnectSystem reads it each frame).</summary>
         internal HashSet<Entity> StationPrefabSet
         {
             get { EnsureFresh(); return m_Stations; }

@@ -44,10 +44,6 @@ namespace SkiResortMod.Systems
         /// <summary>The last evaluation refused at least one edge (the tooltip reads it). Cleared when no Temp edge is left.</summary>
         internal bool RefusingNow { get; private set; }
 
-        /// <summary>Refused edges in the last evaluation, and evaluations that refused since the load (dev / field aid).</summary>
-        public int LastRefusedCount;
-        public long RefusingEvaluations;
-
         protected override void OnCreate()
         {
             base.OnCreate();
@@ -69,8 +65,6 @@ namespace SkiResortMod.Systems
             m_Disabled = false;
             m_Episode.Reset();
             RefusingNow = false;
-            LastRefusedCount = 0;
-            RefusingEvaluations = 0;
             Mod.Log.Info(m_Armed
                 ? "PowerJoin: ARMED — a vanilla high-voltage line that joins a lift tower, stub or section (or replaces one) gets the " +
                   "game's Error (red preview, cannot be built); vanilla lines elsewhere, low-voltage wires and our lift tool are untouched"
@@ -200,10 +194,7 @@ namespace SkiResortMod.Systems
 
         private void Settle(int refused, string what = null)
         {
-            LastRefusedCount = refused;
             RefusingNow = refused > 0;
-            if (refused > 0)
-                RefusingEvaluations++;
             switch (m_Episode.Step(refused > 0))
             {
                 case PowerJoinEpisode.Event.Started:

@@ -200,7 +200,6 @@ namespace SkiResortMod.Systems
         private int m_DiagPausedSkips;             // mover passes skipped (phase unchanged)
         private int m_DiagRebuilds;                // loop-cache rebuilds this load
         private long m_DiagLastRebuildFrame = -1;
-        private int m_DiagLaneTotal;               // m_LaneQuery entity count at the last rebuild
         private int m_DiagLanesMatched;            // lanes owned by the chairlift net, HV
         private int m_DiagStations;                // station buildings found
         private int m_DiagChairsMatched;           // chair-prefab entities found by the rebuild
@@ -392,7 +391,7 @@ namespace SkiResortMod.Systems
             // its clock to the serialized SimulationSystem.frameIndex). The loops of the previous session carry that session's chair
             // entities and offsets. Clear them so no reader sees them between this load and the first rebuild. LoopGeneration moves so that
             // generation-keyed readers (hub stats) drop what they derived from them. The HV-lane prefab cache is hygiene.
-            MoverReset();      // the last job completed, flat arrays dirty, cost window and harvest watchdog re-armed
+            MoverReset();      // the last job completed, flat arrays dirty, cost window and lane-harvest diagnostics reset
             m_LoopCache.Clear();
             LoopGeneration++;
             m_LoopFingerprint = 0;
@@ -429,7 +428,7 @@ namespace SkiResortMod.Systems
             m_DiagPausedSkips = 0;
             m_DiagRebuilds = 0;
             m_DiagLastRebuildFrame = -1;
-            m_DiagLaneTotal = m_DiagLanesMatched = m_DiagStations = m_DiagChairsMatched = m_DiagEnrolled = 0;
+            m_DiagLanesMatched = m_DiagStations = m_DiagChairsMatched = m_DiagEnrolled = 0;
 
             // the immediate-rebuild latch and its counters are per load.
             m_ImmediateRebuild = false;
@@ -1210,8 +1209,7 @@ namespace SkiResortMod.Systems
             //    catalog's lift-line set is an explicit whitelist, fetched once before the chunk loop. The line -> type view makes a lane
             //    count when its owner's line type moves as a Loop (Shuttle lines, the tram, are not harvested). The lanes come from the
             //    census's line edges and their end nodes (HarvestCableLanes, ChairPinSystem.Harvest.cs), not from every utility lane of the
-            //    city. The city-wide scan stays as the once-per-load watchdog and as the fallback while the census is not armed (the
-            //    Editor).
+            //    city. The city-wide scan stays as the fallback while the census is not armed (the Editor).
             List<LiftLoopCache.CableLane> lanes = HarvestCableLanes();
             m_LastBuildHadLanes = lanes.Count > 0;
 
@@ -1273,7 +1271,6 @@ namespace SkiResortMod.Systems
             m_DiagLastRebuildFrame = m_RenderingSystem.frameIndex;
             m_DiagStations = stations.Count;
             m_DiagLanesMatched = lanes.Count;
-            // m_DiagLaneTotal: set by HarvestCableLanes (the city-wide count when the full scan ran).
 
             // 3. Roster: every live chair joins its loop (by owner edge) or is static-pinned instead. Riding chairs are enrolled once
             //    with vanilla InterpolatedTransform (+ one Updated so batches/culling re-evaluate).

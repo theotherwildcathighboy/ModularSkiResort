@@ -261,14 +261,6 @@ namespace SkiResortMod.Systems
             return created;
         }
 
-        /// <summary>The station prefab set of the lift system family (LiftReconnectSystem reads it each frame): the prefab catalog's live
-        /// set (SkiPrefabCatalogSystem.StationPrefabSet), revalidated by the first catalog call of a frame and resolved per load. Empty
-        /// before the first game / editor load. Read-only by convention. Main thread.</summary>
-        internal HashSet<Entity> GetResolvedStationPrefabs()
-        {
-            return m_PrefabCatalog.StationPrefabSet;
-        }
-
         // Per-load lines of this system. SkiPrefabCatalogSystem resolves the names (its "PrefabCatalog [arm]" line lists every prefab FOUND
         // or MISSING). The station set is the catalog's (every lift type's terminals; a transformer-less station is skipped in
         // BridgeStations). The per-station "not found" WARN fires for expected rows only (StationDef.Expected). Pending stations (designed,

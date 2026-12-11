@@ -59,8 +59,8 @@ and it is idempotent.
 ## Near station prefab resolution
 
 Station names live in the pure `SkiCatalog.cs` (Stations). `SkiPrefabCatalogSystem` resolves them per load and revalidates them at
-the first catalog call of each frame. `GetResolvedStationPrefabs` returns the catalog's live set (`LiftReconnectSystem` reads it each
-frame). On each Game / Editor load, `OnGameLoadingComplete` writes this system's own lines:
+the first catalog call of each frame. `LiftReconnectSystem` reads the catalog's live set (`StationPrefabSet`) each
+frame. On each Game / Editor load, `OnGameLoadingComplete` writes this system's own lines:
 
 - a WARN per station prefab not found
 - a WARN when none resolved (bridging inactive this load)

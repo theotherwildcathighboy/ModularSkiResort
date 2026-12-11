@@ -2572,9 +2572,6 @@ namespace SkiResortMod.Systems
             return again;
         }
 
-        /// <summary>The trail was swept today (memory only; false after a load or for an unknown trail).</summary>
-        internal bool IsSwept(Entity run) => m_Trails.TryGetValue(run, out TrailDay t) && t.State == PatrolTrailState.Swept;
-
         // ================================================================ text
 
         private string Name(Entity e)

@@ -1778,7 +1778,6 @@ export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: nu
 /** The game's text sizes for the map panel (index.css, modern interface): --fontSizeXS = 12rem * s + (s - 1) * 1.15 * 12rem, --fontSizeM =
  *  14rem * s + 2rem + (s - 1) * 1.05 * 14rem (s = --fontScale, 1.0 to 1.5 in the options: InterfaceSettings.textScale 100 to 150 percent). */
 export function xsFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 12 * s + (s - 1) * 1.15 * 12; }
-export function mFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 14 * s + 2 + (s - 1) * 1.05 * 14; }
 
 /** r9 slot3-map (lead review of 7bd8c80c): the panel's parts at a large text scale. The stack is ONE fixed-height box (PIPELINE "second
  *  cs2/ui Panel holds ONE fixed-height box"), so every part's height is a formula of the text scale and of what the panel shows, never a
@@ -1865,7 +1864,6 @@ export function mapSideRem(viewRem: number, fs: number, lay: MapLayout): number 
 //    the right. The picture keeps its full 520 rem. The stack is as tall as the taller column. The facts column spreads its blocks over any
 //    extra height (space-between), so neither column leaves an empty band.
 export const MAP_COL_REM = 400;
-export const MAP_COL_GAP_REM = 12;
 export const MAP_COL_INNER_REM = MAP_COL_REM - 20;   // the legend's text width in the column (a narrow column cuts a word sooner than the estimate says)
 export const MAP_COL_STAT_COLS = 2;
 /** The panel is side by side when the stacked layout would shrink the picture AND the side-by-side one fits the screen (with a note). stackedLay is the
@@ -1923,8 +1921,6 @@ export function mapSbsPlace(fs: number, lay: MapLayout): MapSbsPlace {
   }
   return best;
 }
-/** True when the Save as picture block goes under the facts. */
-export function mapSbsExportRight(fs: number, lay: MapLayout): boolean { return mapSbsPlace(fs, lay).exportRight; }
 /** The taller column's parts: the stack's height. */
 export function mapSbsParts(fs: number, lay: MapLayout, note: boolean): MapParts {
   const c = sbsColumns(fs, lay, note, mapSbsPlace(fs, lay));
@@ -2237,13 +2233,6 @@ export function lineBetween(ax: number, ay: number, bx: number, by: number, segs
   return segs.some((q) => segsCross(ax, ay, bx, by, q[0], q[1], q[2], q[3]));
 }
 
-/** The leader of a row box: from the anchor to the nearest point of the box, or null when the box is near enough (PICTO_LEADER_SHARE) and no
- *  line in `segs` runs between them (a line between reads as a border: the row gets a leader however near it sits). */
-export function badgeLeader(ax: number, ay: number, cx: number, cy: number, w: number, h: number, s: number, segs: readonly (readonly number[])[] = []): [number, number] | null {
-  const ex = Math.max(cx - w / 2, Math.min(ax, cx + w / 2)), ey = Math.max(cy - h / 2, Math.min(ay, cy + h / 2));
-  return Math.hypot(ex - ax, ey - ay) > s * PICTO_LEADER_SHARE || lineBetween(ax, ay, ex, ey, segs) ? [ex, ey] : null;
-}
-
 /** A placed row of badges: the row's index, its glyphs, its box (center, size) and the leader's end on the box (from the row's anchor). */
 export interface BadgePlaced { i: number; ids: number[]; x: number; y: number; w: number; h: number; ax: number; ay: number; lead: [number, number] | null }
 
@@ -2367,9 +2356,8 @@ export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[],
 /* ---- 1.1 T355c (contract 90): the terrain park badge (T355-DESIGN 2.7, owner call 13). NA maps mark freestyle terrain with an orange oval;
  * both gradings use it here, with the size letter (TrailMapTrail.park: 1 S, 2 M, 3 L). It sits at the trail's middle point. */
 
-/** The badge's orange and its letter per park size (index = TrailMapTrail.park). */
+/** The badge's orange. */
 export const PARK_ORANGE = "#ef7d1a";
-export const PARK_LETTER: readonly string[] = ["", "S", "M", "L"];
 /** The oval's half axes in map units (the lift top disc is r 7). */
 export const PARK_BADGE_RX = 15, PARK_BADGE_RY = 10;
 

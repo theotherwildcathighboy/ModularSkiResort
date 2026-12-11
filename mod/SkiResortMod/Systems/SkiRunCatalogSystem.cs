@@ -222,11 +222,6 @@ namespace SkiResortMod.Systems
         private bool m_HeightsLogged;
         private int m_WarmupQueued, m_WarmupDone, m_WarmupStartFrame;
         private float m_WarmupTotalMs, m_WarmupMaxMs;
-        // T251 (1.0.2 rating relaxation): warm-up runs whose band the 1.0.1 rule rated differently (SkiSlopeClassifier.LegacyBand101, a lower
-        // bound), and the first names, for the one "[rate-warmup]" line. The old-save check of the 1.0.2 test pass reads it.
-        private int m_WarmupT251Changed;
-        private readonly System.Text.StringBuilder m_WarmupT251Names = new System.Text.StringBuilder();
-        private const int WarmupT251NamesMax = 8;
         private float m_NextBackgroundStart;
         private float m_NextBackstop;
         private float m_RateLineWindowStart;
@@ -685,8 +680,6 @@ namespace SkiResortMod.Systems
             m_WarmupStartFrame = 0;
             m_WarmupTotalMs = 0f;
             m_WarmupMaxMs = 0f;
-            m_WarmupT251Changed = 0;
-            m_WarmupT251Names.Clear();
             m_NextBackgroundStart = 0f;
             m_NextBackstop = 0f;
             m_RateLineWindowStart = 0f;
@@ -1080,30 +1073,30 @@ namespace SkiResortMod.Systems
         {
             rated = 0;
             ulong hash = 14695981039346656037UL;
-            hash = Mix(hash, (uint)signs);
+            hash = SkiRunRatingRules.Mix(hash, (uint)signs);
             for (int r = 0; r < rows.Count; r++)
             {
                 RunRow row = rows[r];
                 if (row.RateState == RateRated)
                     rated++;
-                hash = Mix(hash, (uint)row.Entity.Index);
-                hash = Mix(hash, (uint)row.Entity.Version);
-                hash = Mix(hash, (uint)row.Kind);
-                hash = Mix(hash, row.Bound ? 1u : 0u);
-                hash = Mix(hash, math.asuint(row.LengthM));
-                hash = Mix(hash, math.asuint(row.DropM));
-                hash = Mix(hash, math.asuint(row.AreaM2));
-                hash = Mix(hash, (uint)(row.Name == null ? 0 : row.Name.GetHashCode()));
-                hash = Mix(hash, (uint)row.Gate.Index);
-                hash = Mix(hash, (uint)row.Gate.Version);
-                hash = Mix(hash, (uint)row.Ordinal);
-                hash = Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
-                hash = Mix(hash, math.asuint(row.GradePct));
-                hash = Mix(hash, math.asuint(row.SteepestPct));
-                hash = Mix(hash, math.asuint(row.TopM));
-                hash = Mix(hash, math.asuint(row.BottomM));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Entity.Index);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Entity.Version);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Kind);
+                hash = SkiRunRatingRules.Mix(hash, row.Bound ? 1u : 0u);
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.LengthM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.DropM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.AreaM2));
+                hash = SkiRunRatingRules.Mix(hash, (uint)(row.Name == null ? 0 : row.Name.GetHashCode()));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Index);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Version);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Ordinal);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.GradePct));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.SteepestPct));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.TopM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.BottomM));
             }
-            return Mix(hash, (uint)rows.Count);
+            return SkiRunRatingRules.Mix(hash, (uint)rows.Count);
         }
 
         /// <summary>Live Welcome Signs: a chunk walk of every building, PrefabRef checked against the ownership system's sign set (the
@@ -1325,16 +1318,6 @@ namespace SkiResortMod.Systems
         private static float Finite(float v)
         {
             return float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
-        }
-
-        private static ulong Mix(ulong hash, uint value)
-        {
-            for (int b = 0; b < 4; b++)
-            {
-                hash ^= (value >> (8 * b)) & 0xFFu;
-                hash *= 1099511628211UL;
-            }
-            return hash;
         }
 
 
@@ -1612,8 +1595,6 @@ namespace SkiResortMod.Systems
                         TrailEditRules.PinnedBand(EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Flags,
                             EntityManager.GetComponentData<SkiTrail>(entry.Run).m_Rating, out SlopeBand pinned))
                         rating.Band = (sbyte)pinned;
-                    if (entry.Reason == ReasonWarmup)
-                        CountT251(row.Name, res);
                     rating.RatingGrade = res.RatingGrade;
                     rating.SteepestGrade = res.SteepestGrade;   // = RatingGrade in polyline mode (Classify)
                     rating.MeanGrade = res.MeanGrade;
@@ -1699,21 +1680,6 @@ namespace SkiResortMod.Systems
                 WarmupProgress(ms);
         }
 
-        /// <summary>Warm-up only: counts a run whose rated band differs from the band the 1.0.1 rule gave (SkiSlopeClassifier.LegacyBand101,
-        /// a lower bound) and keeps the first names with both bands. Allocates only for the first WarmupT251NamesMax changes.</summary>
-        private void CountT251(string name, SlopeResult res)
-        {
-            SlopeBand old = SkiSlopeClassifier.LegacyBand101(res);
-            if (old == res.Band)
-                return;
-            m_WarmupT251Changed++;
-            if (m_WarmupT251Changed > WarmupT251NamesMax)
-                return;
-            if (m_WarmupT251Names.Length > 0)
-                m_WarmupT251Names.Append(", ");
-            m_WarmupT251Names.Append('\'').Append(name).Append("' ").Append(BandNames[(int)old]).Append(" -> ").Append(BandNames[(int)res.Band]);
-        }
-
         private static string RateText(string name, Entity run, RunRating r, RateDetail detail, string reason)
         {
             string head = $"run '{name}' {run.Index}:{run.Version}: ";
@@ -1766,8 +1732,7 @@ namespace SkiResortMod.Systems
             float factor = m_WasDemanded ? SkiRunRatingRules.DutyFactorOpen : SkiRunRatingRules.DutyFactorClosed;
             Mod.Log.Info($"Catalog [rate-warmup] {m_WarmupQueued} run(s) in {m_Frame - m_WarmupStartFrame} frames, total " +
                          $"{m_WarmupTotalMs:F1} ms, max {m_WarmupMaxMs:F1} ms (background duty cycle ×{factor:0.##}; " +
-                         $"{RatedCount} of {m_Rows.Count} row(s) rated; T251: {m_WarmupT251Changed} run(s) rated a band easier than the 1.0.1 rule " +
-                         $"(lower bound{(m_WarmupT251Changed > 0 ? ": " + m_WarmupT251Names + (m_WarmupT251Changed > WarmupT251NamesMax ? ", ..." : "") : "")}))" +
+                         $"{RatedCount} of {m_Rows.Count} row(s) rated)" +
                          (m_WarmupDeadlineHit ? " — warm-up finished after the deadline" : " — rating service ready"));
         }
 
