@@ -176,7 +176,7 @@ namespace ResortBatch
             Check(tick > 0 && o.IndexOf("OutingTargetsTick();", tick, StringComparison.Ordinal) > tick &&
                   o.IndexOf("OutingTargetsTick();", tick, StringComparison.Ordinal) < o.IndexOf("uint day = EntryDayNow();", tick, StringComparison.Ordinal), W,
                   "the band roll runs before the day roll on every intercept tick");
-            Check(o.Contains("Mod.Log.Info($\"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}\");") &&
+            Check(o.Contains("LogAfterFrame($\"Riders [outings] targets {SkiOutingTargets.HourOf(m_OutingTargets.Band)}: {m_OutingTargets.Line(m_OutingTargetName)}\");") &&
                   o.Contains("m_OutingTargets.Reset(band, SkiOutingTargets.StartsPartial(band, hour));") &&
                   o.Contains("if (band == m_OutingTargets.Band && m_OutingBandHeading.Add(row.Citizen))") &&
                   o.Contains("m_OutingTargets.NoteRead(SkiOutingTargets.KeyOf(p.Lodge.Index, p.Lodge.Version), p.Merged != 0, p.Written, p.Read, p.RoadEdge);"), W,
@@ -547,7 +547,7 @@ namespace ResortBatch
                   d.Contains("if (!AdoptsOuting(r.Citizen, r.Lodge))"), "OT-SRC", "AdoptDay falls back to the outing adoption");
             Check(d.Contains("OutingTick(now);") && d.IndexOf("OutingTick(now);", StringComparison.Ordinal) < d.IndexOf("if (!hours)", StringComparison.Ordinal),
                   "OT-SRC", "the day roll runs before the hours gate (the line is logged at midnight; silence is impossible)");
-            Check(o.Contains("Mod.Log.Info($\"Riders [outings] {m_OutingDay.Day}:"), "OT-SRC", "the day line");
+            Check(o.Contains("LogAfterFrame($\"Riders [outings] {m_OutingDay.Day}:"), "OT-SRC", "the day line (r101: after the frame's timer)");
             // the follow-up's risk 1: no main-thread wait on MeetingSystem's jobs (the snapshot is read in a job on the Dependency)
             string snap = Path.Combine(SystemsDir, "SkiOutingSnapSystem.cs");
             if (Check(File.Exists(snap), "OT-SRC", snap + " missing"))

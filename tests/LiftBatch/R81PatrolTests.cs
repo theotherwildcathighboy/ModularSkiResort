@@ -5,7 +5,7 @@
 //          PatrolSweepRules.ReplaceSkipOf and ReplaceSkipText
 // - LF81-1..4 the load frames (the loops section 8.99 ms on the first load, 8.68 ms at the noon reload): SkiCustodyRules.AdoptWaitsAFrame
 //          and WarmNow give the loop build, the adoption and the release warm a frame each
-// - SRC81 the wiring in SkiPatrolSweepSystem.cs, SkiRiderSystem.cs, SkiMergeOverlaySystem.cs and SkiCarrierSystem.RouteWarm.cs
+// - SRC81 the wiring in SkiPatrolSweepSystem.cs, SkiRiderSystem.cs, SkiMergeOverlaySystem.cs and SkiCarrierSystem.cs
 // Where-tags `patrol/PM81-*`, `patrol/PR81-*`, `custody/LF81-*`, `r81/SRC81`.
 
 using System;
@@ -83,12 +83,12 @@ namespace LiftBatch
         {
             const string W = "r81/SRC81";
             string patrol = Path.Combine(Dir, "SkiPatrolSweepSystem.cs"), rider = Path.Combine(Dir, "SkiRiderSystem.cs"),
-                   overlay = Path.Combine(Dir, "SkiMergeOverlaySystem.cs"), warm = Path.Combine(Dir, "SkiCarrierSystem.RouteWarm.cs"),
-                   carrier = Path.Combine(Dir, "SkiCarrierSystem.cs");
-            foreach (string f in new[] { patrol, rider, overlay, warm, carrier })
+                   overlay = Path.Combine(Dir, "SkiMergeOverlaySystem.cs"), carrier = Path.Combine(Dir, "SkiCarrierSystem.cs"),
+                   walk = Path.Combine(Dir, "SkiCarrierSystem.BootWalk.cs");
+            foreach (string f in new[] { patrol, rider, overlay, carrier, walk })
                 if (!check(File.Exists(f), W, f + " missing (run from the repo root)"))
                     return;
-            string p = File.ReadAllText(patrol), r = File.ReadAllText(rider), o = File.ReadAllText(overlay), w = File.ReadAllText(warm),
+            string p = File.ReadAllText(patrol), r = File.ReadAllText(rider), o = File.ReadAllText(overlay), w = File.ReadAllText(walk),
                    c = File.ReadAllText(carrier);
             check(p.Contains("RecheckMode(p, body, now);") && p.Contains("PatrolSweepRules.ModeOnTheWay(") && p.Contains("PatrolSweepRules.ReplanOnTheWay(") &&
                   p.Contains("owner.m_ElementIndex"), W, "the mode is read again each pass from the vehicle and the path ahead (PathOwner.m_ElementIndex)");
@@ -97,8 +97,8 @@ namespace LiftBatch
             check(r.Contains("SkiCustodyRules.AdoptWaitsAFrame(") && r.Contains("SkiCustodyRules.WarmNow(") && r.Contains("UpdateAfterLoops();"), W,
                   "the rider system gives the loop build, the adoption and the warm a frame each");
             check(o.Contains("MergeRules.GrayNamesText(m_GrayNames, tooSmall)"), W, "the overlay's [cost] line names the first gray lots");
-            check(w.Contains("SkiWarmUp.Run(") && c.Contains("StartRouteWarm();") && c.Contains("FlushRouteWarmLine();"), W,
-                  "the route path is compiled on a worker at the first Game preload, its line after the frame's timer");
+            check(w.Contains("s_Warm.Note(\"boot walk route build\");") && c.Contains("s_Warm.Start();") && c.Contains("s_Warm.Flush();"), W,
+                  "the route path is compiled on a worker at the first Game preload (r101: the carrier system's WarmWalk), its line after the frame's timer");
         }
     }
 }

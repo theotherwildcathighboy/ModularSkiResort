@@ -1151,7 +1151,7 @@ namespace SkiResortMod.Systems
             bool outings = OutingScanDue();   // r69: any sightseeing outing on its way to one of our lodges (a cheap query check)
             if (!claims && !outings)
                 return false;
-            NoteDayWarmAtIntercept();   // r84: was the call tree compiled (SkiRiderSystem.DayWarm.cs)
+            s_Warm.Note("intercept pass");
             m_LodgeLift.Clear();
             m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)
             m_OutingAttractionMemo.Clear();   // r90: per pass (IsAttractionTarget)

@@ -8,8 +8,8 @@
 //          and the adoption reads, the full scan against the pruned one (host .NET 8; Mono in game is slower by a similar factor)
 // - AD84-1..3 the adoption's step rules (AdoptHolds, AdoptStepGoesOn) and the gear archetype's type swap (SwapTypes)
 // - SRC84 the wiring: SkiCarrierSystem (bounds built with the spine, every nearest-arc read pruned, the early out in StartsAtTop, the
-//          adoption hold and steps, the line after the timer, the gear archetype), the warm walks (PlayWarm, DayWarm: every root declared,
-//          started at the Game-mode preload, noted at first use) and the Riders "intercept" section
+//          adoption hold and steps, the line after the timer, the gear archetype), the warm walks (r101: one WarmWalk per system, whole-type
+//          roots, started at the Game-mode preload, noted at first use) and the Riders "intercept" section
 // Where-tags `spine/SN84-*`, `adopt/AD84-*`, `r84/SRC84`.
 
 using System;
@@ -216,29 +216,6 @@ namespace LiftBatch
 
         private static string Read(string file) => File.ReadAllText(Path.Combine(Dir, file));
 
-        /// <summary>Method names declared in the partial files of a system (8-space members with an access modifier).</summary>
-        private static HashSet<string> Declared(string prefix)
-        {
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            var rx = new Regex(@"^        (?:private|internal|public|protected)\b[^=;(\r\n]*?\b([A-Za-z_][A-Za-z0-9_]*)\s*\(", RegexOptions.Multiline);
-            foreach (string f in Directory.GetFiles(Dir, prefix + "*.cs"))
-                foreach (Match m in rx.Matches(File.ReadAllText(f)))
-                    names.Add(m.Groups[1].Value);
-            return names;
-        }
-
-        private static HashSet<string> Listed(string text, string field)
-        {
-            int at = text.IndexOf(field + " =", StringComparison.Ordinal);
-            if (at < 0)
-                return new HashSet<string>();
-            int open = text.IndexOf('{', at), close = text.IndexOf("};", open, StringComparison.Ordinal);
-            var set = new HashSet<string>(StringComparer.Ordinal);
-            foreach (Match m in Regex.Matches(text.Substring(open, close - open), "\"([A-Za-z_][A-Za-z0-9_]*)\""))
-                set.Add(m.Groups[1].Value);
-            return set;
-        }
-
         private static void Sources()
         {
             if (!Check(Directory.Exists(Dir), "r84/SRC84", "the sources are found from " + Directory.GetCurrentDirectory()))
@@ -259,23 +236,16 @@ namespace LiftBatch
             Check(sys.Contains("bool live = kind.Live.Valid;") && sys.Contains("Live = LiveGearArchetype(a)"), "r84/SRC84",
                   "a gear entity is created from the swapped archetype when it was made, else the old four changes");
 
-            // the warm walks
-            HashSet<string> carrier = Declared("SkiCarrierSystem"), rider = Declared("SkiRiderSystem");
-            HashSet<string> play = Listed(Read("SkiCarrierSystem.PlayWarm.cs"), "PlayWarmMethods"), day = Listed(Read("SkiRiderSystem.DayWarm.cs"), "DayWarmMethods");
-            var stalePlay = play.Where(n => !carrier.Contains(n)).ToList();
-            var staleDay = day.Where(n => !rider.Contains(n)).ToList();
-            Check(play.Count > 40 && stalePlay.Count == 0, "r84/SRC84", $"every play warm root is declared in SkiCarrierSystem ({play.Count}); stale: {string.Join(", ", stalePlay)}");
-            Check(day.Count > 15 && staleDay.Count == 0, "r84/SRC84", $"every day warm root is declared in SkiRiderSystem ({day.Count}); stale: {string.Join(", ", staleDay)}");
-            string[] hotPlay = { "OnTopHandoff", "Adopt", "AdoptOne", "UpdateGraph", "OpenPass", "BuildGeometry", "SyncSpines", "BuildOneRun", "CreateCarrier" };
-            string[] hotDay = { "Intercept", "TakeSolo", "OutingScan", "InterceptGroup", "Proximity", "UnloadAtTop", "BoardFrom", "LinePass" };
-            Check(hotPlay.All(play.Contains) && hotDay.All(day.Contains), "r84/SRC84",
-                  "the top handoff, the adoption, the graph, the intercept, the outing scan and the proximity pass are warmed");
-            string rs = Read("SkiRiderSystem.cs"), rday = Read("SkiRiderSystem.Day.cs");
-            Check(Regex.IsMatch(sys, @"if \(mode == GameMode\.Game\)\s*\{\s*StartRouteWarm\(\);[^\n]*\n\s*StartPlayWarm\(\);") &&
-                  Regex.IsMatch(rs, @"if \(mode == GameMode\.Game\)\s*\{\s*StartLunchWarm\(\);[^\n]*\n\s*StartDayWarm\(\);"), "r84/SRC84",
+            // the warm walks (r101: whole-type roots, one WarmWalk per system)
+            string rs = Read("SkiRiderSystem.cs"), rday = Read("SkiRiderSystem.Day.cs"), rwarm = Read("SkiRiderSystem.Warm.cs");
+            Check(sys.Contains("new WarmWalk(\"Skiers [warm]") && sys.Contains("typeof(SkiCarrierSystem), typeof(SkiRunGraphRules)") &&
+                  rwarm.Contains("new WarmWalk(\"Riders [warm]") && rwarm.Contains("typeof(SkiRiderSystem)"), "r84/SRC84",
+                  "the carrier and rider walks root on the whole system (no hand-kept method list)");
+            Check(Regex.IsMatch(sys, @"if \(mode == GameMode\.Game\)\s*s_Warm\.Start\(\);") &&
+                  Regex.IsMatch(rs, @"if \(mode == GameMode\.Game\)\s*s_Warm\.Start\(\);"), "r84/SRC84",
                   "both walks start at the Game-mode preload");
-            Check(sys.Contains("NotePlayWarmAtHandoff();") && sys.Contains("NotePlayWarmAtAdopt();") && sys.IndexOf("FlushPlayWarmLine();", StringComparison.Ordinal) > end &&
-                  rday.Contains("NoteDayWarmAtIntercept();") && rs.Contains("FlushDayWarmLine();"), "r84/SRC84",
+            Check(sys.Contains("s_Warm.Note(\"top handoff\");") && sys.Contains("s_Warm.Note(\"adoption\");") && sys.IndexOf("s_Warm.Flush();", StringComparison.Ordinal) > end &&
+                  rday.Contains("s_Warm.Note(\"intercept pass\");") && rs.IndexOf("s_Warm.Flush();", StringComparison.Ordinal) > rs.IndexOf("m_Sections.End(", StringComparison.Ordinal), "r84/SRC84",
                   "each walk notes whether it was ready at its first use and logs after the frame's timer");
             Check(rs.Contains("\"retire\", \"intercept\")") && rs.Contains("SecIntercept = 7") &&
                   Regex.IsMatch(rday, @"m_Sections\.Lap\(SecDay\);[^\n]*\n\s*Intercept\((passFrame)?\);\s*m_Sections\.Lap\(SecIntercept\);"), "r84/SRC84",

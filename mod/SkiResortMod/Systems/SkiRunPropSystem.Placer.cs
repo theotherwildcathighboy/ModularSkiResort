@@ -222,9 +222,10 @@ namespace SkiResortMod.Systems
                              $"{RunPropPlacerRules.SpacingMinM}..{RunPropPlacerRules.SpacingMaxM} m step {RunPropPlacerRules.SpacingStepM}; defaults guns " +
                              $"snowmaking {RunPropPlacerRules.GunSpacingSnowmakingM} m, night {RunPropPlacerRules.GunSpacingNightM} m, cat track " +
                              $"{RunPropPlacerRules.GunSpacingCatTrackM} m, lights night {RunPropPlacerRules.LightSpacingNightM} m, cat track off; " +
-                             $"{m_CornerEntries.Count} vanilla corner entr(ies) at chance 0 ({stopped} changed); re-places {RunPropDensityRules.SettleFrames} " +
+                             $"{m_CornerEntries.Count} vanilla corner entr(ies) at chance 0; re-places {RunPropDensityRules.SettleFrames} " +
                              $"frames after a change, at most {MaxOpsPerFrame} objects and {MaxPlansPerFrame} plans per frame (the sliders are the Snowmaking " +
                              "and Lights features: snow and upkeep read them through FeaturesOf)");
+                Mod.Log.Info($"Props [corners]: {stopped} vanilla corner entr(ies) set to chance 0 at this load");
             }
             catch (Exception e)
             {

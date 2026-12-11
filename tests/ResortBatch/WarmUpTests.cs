@@ -1,13 +1,14 @@
 // WU-1..WU-8 (T349): SkiWarmUp's call-tree walk (mod/SkiResortMod/Systems/SkiWarmUp.cs) over fixture types. The walk runs in the game on
 // Mono; here on .NET 8, so the tests check WHAT is compiled (the walk), not how long Mono takes. The fixture mirrors the T338 gap: a
 // private callee in another class, a lambda in a non-root class, the private methods of a Dictionary closed over a struct key (the
-// sign system's Dictionary<Entity, X>), a call chain for the depth cap.
+// sign system's Dictionary<Entity, X>), a call chain for the depth cap. WU-9 (r101): WarmWalk, the one way a system uses the walk.
 
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using SkiResortMod.Systems;
 
 namespace ResortBatch
@@ -27,7 +28,36 @@ namespace ResortBatch
             Refused();
             RealCompile();
             Scope();
+            Walks();
             s_Check = null;
+        }
+
+        /// <summary>WU-9: WarmWalk. The line waits for the walk and a first use, names each first use once with its state, and is taken
+        /// once; State reads pending, late (a use came first) or ready; Start runs the walk on a worker.</summary>
+        private static void Walks()
+        {
+            var w = new WarmWalk("Fix [warm]: the fixture's call tree", typeof(WarmFixRoot));
+            Check(w.State == "pending" && !w.Done && w.TakeLine() == null, "WU-9", "before the walk: pending, no line");
+            w.Note("pass");
+            Check(w.TakeLine() == null && w.State == "pending", "WU-9", "a use before the walk is done: still no line");
+            w.Walk();
+            w.Note("pass");
+            w.Note("end");
+            string line = w.TakeLine() ?? "";
+            Check(line.StartsWith("Fix [warm]: the fixture's call tree: ", StringComparison.Ordinal) && line.Contains(" method(s) compiled (") &&
+                  line.EndsWith("; NOT ready at the first pass (it paid part of the first-use compile); ready at the first end", StringComparison.Ordinal),
+                  "WU-9", "one line: the walk's numbers and each first use once: " + line);
+            Check(w.Done && w.State == "late" && w.Text != null && line.Contains(w.Text), "WU-9", $"a use before the walk reads late ({w.State})");
+            w.Note("later");
+            Check(w.TakeLine() == null, "WU-9", "the line is taken once; a later first use writes nothing (the walk was done)");
+            var s = new WarmWalk("Fix [warm]: started", typeof(WarmFixRoot));
+            s.Start();
+            s.Start();
+            Check(SpinWait.SpinUntil(() => s.Done, 10000), "WU-9", "Start runs the walk on a worker (done within 10 s)");
+            s.Note("pass");
+            string ready = s.TakeLine() ?? "";
+            Check(s.State == "ready" && ready.EndsWith("; ready at the first pass", StringComparison.Ordinal) && !ready.Contains("stopped"), "WU-9",
+                  "a use after the walk reads ready: " + ready);
         }
 
         /// <summary>WU-8: outside our assembly, only generic instantiations of the listed assemblies are compiled (Mono can run a class
