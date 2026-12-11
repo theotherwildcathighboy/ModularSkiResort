@@ -15,18 +15,19 @@ LU-17).
 - The `Transform` of the lodge is compared when a seat is asked or checked. The prop `Transform` of the seat is compared when it is taken or
   checked. A change caches the lodge again, re-poses its seated lunchers (and the kind-7 anchor when the lodge moved) or stands them up.
 - One `Lunch [seats]` line per lodge and load, on change only (through `LogAfterFrame`: the rebuild can run in the timed pass).
-- Vanilla makes the sub-objects of a building again when its snow flag flips (`WetnessSystem.cs:62-95` 1.7.0f1: the accumulated
-  snow of the `Surface` crosses 15 of 255, a `SubObjectsUpdated` event for an owner whose prefab's sub-object mask has `Snow`;
-  `SubObjectSystem.cs:3384` sets the `Snow` requirement). The deck chairs, outdoor sofas and parasols forbid snow (`WeatherObject`,
-  docs/research/art/prop-weathering.md 4.2). So a midday melt adds deck seats, a snowfall takes them, and the placeholders roll their
-  variants again. Seen on Corwen in spring: Grand 20 -> 31 seat props at about 11:55, Hut 5 -> 7 and Summit 10 -> 16 at about 13:00.
-  Before this rule the cache kept the gone props until its next rebuild.
-- A seated check or a pick compares the direct sub-object list of the lodge (`DeckSubChanged`, at most once per `DeckSigFrames` per
-  lodge) and caches the lodge again at once. The bridge read and the lunch link rebuild compare it too.
-- A luncher whose prop was replaced moves to the nearest open seat of the successor prop (`SkiLunchRules.ReseatPick`: a prop within
-  `ReseatPropM` of the old one). With none, it stands up hidden.
-- The hourly phrase counts the seats a town visitor held at the last seat check of each lodge. The load's seat finds are a sum over every
-  check, so they climb all day (236 of 268 seats in the field read); the phrase names them as finds.
+- Vanilla makes the sub-objects of a building again when its snow flag flips. The trigger is `WetnessSystem.cs:62-95` (1.7.0f1): the
+  accumulated snow of the `Surface` crosses 15 of 255. It sends a `SubObjectsUpdated` event when the sub-object mask of the prefab has
+  `Snow`. `SubObjectSystem.cs:3384` sets the `Snow` requirement.
+- The deck chairs, outdoor sofas and parasols forbid snow (`WeatherObject`, docs/research/art/prop-weathering.md 4.2). So a midday melt
+  adds deck seats and a snowfall takes them. The placeholders roll their variants again.
+- Seen on Corwen in spring: Grand 20 -> 31 seat props at about 11:55, Hut 5 -> 7 and Summit 10 -> 16 at about 13:00. Before this rule
+  the cache kept the gone props until its next rebuild.
+- A seated check or a pick compares the direct sub-object list of the lodge (`DeckSubChanged`). It reads the list at most once per
+  `DeckSigFrames` per lodge. A change caches the lodge again at once. The bridge read and the lunch link rebuild compare it too.
+- A luncher whose prop was replaced moves to the nearest open seat of the successor prop (`SkiLunchRules.ReseatPick`). The successor
+  stands within `ReseatPropM` of the old prop. With none, the luncher stands up hidden.
+- The hourly phrase counts the seats a town visitor held at the last seat check of each lodge. The seat finds of the load are a sum over
+  every check. They climb all day (236 of 268 seats in the field read). The phrase names them as finds.
 
 ## Sit
 

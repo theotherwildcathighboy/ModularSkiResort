@@ -113,19 +113,20 @@
   SkiDays `[area]` line "waiting for its first score"). A held or missing score reads "no night run" (`NightRunOpen` = known and
   `NightRunsCounted` > 0).
 - Before this rule a plan made in that time took the 16:30 closing on a night-run day. With nothing measured the allowance was the cap
-  (6 h), so the call hour of the trips was 09:30, before the load. The phase read Call at once, and `CallPlan` froze the 16:30 closing
-  for the day. Seen on Corwen: a load at 12:36 called at 12:37 with "closing 16:30" and "trip allowance 6.00 h", and picked 1 of 6 (the
-  other 5 "from home could not with 6.00 h"). The same area closed at 21:00 before the save. The code before the walker roster did the
-  same: its call was the shift roster, also 09:30 (`LiftBatch` PS106-LOAD replays both).
-- `PlanHeld`: no plan and no call until the area's night-run state is known since the load (`SkiDaySystem.TryNightRunKnown`: a
-  ski-day pass on a known, released score). An area already called keeps its closing.
-- `PlanAllowance`: a plan from nothing measured uses `TripFloorHours`, not `TripCapHours`. The memory is forgotten at a load and
-  refills slowly after a midday load (15 ski-day trips sent and 1 arrived from 12:35 to 14:07; most sends of a day go before 11:00).
-  The floor gives the latest call of any allowance, so a load never calls early. A caller from home is called for its walk x the walk
-  factor whenever that is longer (`CallerCallTripHours`), and a night close's roster is 13:00 whatever the allowance.
+  (6 h). So the call hour of the trips was 09:30, before the load. The phase read Call at once. `CallPlan` froze the 16:30 closing for
+  the day.
+- Seen on Corwen: a load at 12:36 called at 12:37 with "closing 16:30" and "trip allowance 6.00 h". It picked 1 of 6. The other 5 read
+  "from home could not with 6.00 h". The same area closed at 21:00 before the save.
+- The code before the walker roster did the same. Its call was the shift roster, also 09:30 (`LiftBatch` PS106-LOAD replays both).
+- `PlanHeld`: no plan and no call until the night-run state of the area is known since the load. `SkiDaySystem.TryNightRunKnown` tells
+  it: a ski-day pass on a known, released score. An area already called keeps its closing.
+- `PlanAllowance`: a plan from nothing measured uses `TripFloorHours`, not `TripCapHours`. The memory is forgotten at a load. After a
+  midday load it refills slowly: 15 ski-day trips sent and 1 arrived from 12:35 to 14:07. Most sends of a day go before 11:00.
+- The floor gives the latest call of any allowance, so a load never calls early. A caller from home is called for its walk x the walk
+  factor when that is longer (`CallerCallTripHours`). The roster of a night close is 13:00 whatever the allowance.
 - `PlanAgain`: a plan from nothing measured is made again at the first measurement before the call.
-- The `[call]` line names the waits (`CallWaitText`): the passes without the night-run state (from, to), the passes held while the
-  load settled, and a plan made again.
+- The `[call]` line names the waits (`CallWaitText`). These are the passes without the night-run state (from, to), the passes held while
+  the load settled, and a plan made again.
 - A day-close area planned with nothing measured (for example the first day of a session) now calls at 13:00, not at 09:30.
 
 ## Spread and share
