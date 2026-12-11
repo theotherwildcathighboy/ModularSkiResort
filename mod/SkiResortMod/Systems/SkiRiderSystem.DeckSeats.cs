@@ -1,4 +1,4 @@
-// SkiRiderSystem.DeckSeats (r102, docs/research/1.1/deck-lunch/RESEARCH.md option 1): visible lunch on the lodge's own seats.
+// SkiRiderSystem.DeckSeats: visible lunch on the lodge's own seats.
 // A luncher on the hidden kind-7 lunch seat (SkiRiderSystem.Lunch.cs) sits visibly on a free vanilla seat of its lodge from the end of its
 // walk in (ArriveAt) to its LunchEnd. The pure picker is SkiLunchRules.PickDeckSeat / DeckHolds / SitPoseOf (LiftBatch LU-17).
 //   cache    per lunch lodge, the BenchSitting ActivityLocationElements of its sub-object props (TableSetCommercial, GardenBench,
@@ -101,10 +101,10 @@ namespace SkiResortMod.Systems
         private readonly List<Rider> m_DeckMoved = new List<Rider>();
         private readonly List<Entity> m_DeckProps = new List<Entity>();
         private readonly HashSet<Entity> m_DeckSeen = new HashSet<Entity>();
-        // r102 counters (item 2): the taker keys asked inside the window today, and the takers that came after it (not "missed")
+        // counters (item 2): the taker keys asked inside the window today, and the takers that came after it (not "missed")
         private readonly HashSet<int> m_LunchAskedIn = new HashSet<int>();
         private readonly HashSet<int> m_LunchAfter = new HashSet<int>();
-        // r102 deck counters, this load
+        // deck counters, this load
         private int m_DeckAsked, m_DeckSat, m_DeckBench, m_DeckJoyRide, m_DeckFull, m_DeckNoSeats, m_DeckNoPose, m_DeckTogether, m_DeckApart,
             m_DeckStood, m_DeckLostSeat, m_DeckBusySeen, m_DeckTreeReads, m_DeckBuilds, m_DeckStale, m_DeckReposed, m_DeckAnchorMoves,
             m_DeckForcedHides;
@@ -758,8 +758,8 @@ namespace SkiResortMod.Systems
         private bool DeckSitting(Rider r) =>
             r.DeckSlot >= 0 && m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.Seats.Count && d.Seats[r.DeckSlot].TakenBy == r.Body;
 
-        /// <summary>r102: the claimed day skiers on ski carriers (runs and boot walks; the rider table holds the rest), for the lunch
-        /// window's denominator (LunchWindowTally.CustodyDaySkiers).</summary>
+        /// <summary>The claimed day skiers on ski carriers (runs and boot walks; the rider table holds the rest), for the lunch window's
+        /// denominator (LunchWindowTally.CustodyDaySkiers).</summary>
         private int ClaimedOnCarriers()
         {
             int n = 0;

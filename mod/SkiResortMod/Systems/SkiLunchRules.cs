@@ -6,29 +6,29 @@
 //   link     Links: an own lodge (known tier, not a depot, not merged) within LinkM (xz) of a lift station of the same ski area, at most
 //            ClimbM above it (skiers do not climb in boots; a lodge below is fine).
 //   timing   IsTaker (775 permille of the custody day skiers, r14; 600 for the clock outside custody; stable per citizen or party and day), HungryMinute (a triangular draw 11:15-13:15,
-//            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes; r14: shorter when late), MayLunch (the day guard: the lunch and one ride
-//            end by the deadline), once a day. r12: HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
+//            mode 12:15), LastStartMinute 13:45, StayFrames (30-50 game minutes; shorter when late), MayLunch (the day guard: the lunch and
+//            one ride end by the deadline), once a day. HungryAt / LeadMinutes start a lunch at the decision point nearest the hungry
 //            minute (half the gap to the rider's next decision point early at most), not the first one after it (LiftBatch LT-1..LT-4).
-//            r12/lunch2: HoldForAsk: a ready rider in a base's line boards only after its decision ran (LU-14, LT-6).
-//            r14/lunch3: NotTooLate / LateStayMinutes: a lunch starts at most LateMinutes after the hungry minute, and a late lunch ends
-//            when its own slot (the hungry minute + the stay) ends, at least LateStayMinMinutes (LU-15, LT-7). TakerPermille 600 -> 775
-//            brings the lunches a day back to main's count (LT-7).
+//            r12/lunch2: HoldForAsk: a ready rider in a base's line boards only after its decision ran (LU-14, LT-6). r14/lunch3:
+//            NotTooLate / LateStayMinutes: a lunch starts at most LateMinutes after the hungry minute, and a late lunch ends when its own
+//            slot (the hungry minute + the stay) ends, at least LateStayMinMinutes (LU-15, LT-7). TakerPermille 600 -> 775 brings the
+//            lunches a day back to main's count (LT-7).
 //   seats    HasRoom: a lunch starts only when the lodge has a seat for the whole party (the others inside at the last job pass + our
-//            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index. r12:
-//            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half
-//            the draws, else one weighted by free seats; stable per skier or party and day (PickDraw); one in reach = PickLodge (LU-13, LT-5).
+//            lunchers + the seats a party memo still holds). PickLodge: the nearest linked lodge with room, ties by entity index.
+//            PickLodgeBySeats: among the lodges with room in reach (at most ReachExtraM farther than the nearest), the nearest on half the
+//            draws, else one weighted by free seats; stable per skier or party and day (PickDraw); one in reach = PickLodge (LU-13, LT-5).
 //   party    one decision per party (its key's hash); the memo holds MemoFrames; a member joins with the same end (JoinMemo).
 //   end      EndRoute: ski off the top, back into the base's line, another lift's line, home, or a release (not a day rider).
 //   off      Gate: off (the Options switch, or an exception) ends every lunch, holds no memo and decides nothing (T350-OFF pattern).
 //   buffer   LunchBufferRule.Classify: one rule per LocationVisitor entry of our lodges (design section 5.1).
 //   tally    r52 LunchWindowTally (diagnostics only): the day skiers in custody while lunch could start, the lunch rate's denominator
-//            in the hourly "Riders [day]" line and the rider read (LiftBatch LU-16). r102: CustodyDaySkiers counts the day skiers on runs
-//            too; MissKindAfterWindow splits "missed" (asked inside the window) from "arrived after lunch" and "too late" (LU-18).
+//            in the hourly "Riders [day]" line and the rider read (LiftBatch LU-16). CustodyDaySkiers counts the day skiers on runs too;
+//            MissKindAfterWindow splits "missed" (asked inside the window) from "arrived after lunch" and "too late" (LU-18).
 //   deck     r102 PickDeckSeat / DeckHolds / SitPoseOf: a luncher sits visibly on a free seat of the lodge's own seat props, a family at
 //            one table where its seats allow, seats no vanilla visitor can reach first; a full deck leaves it inside (LU-17).
 // Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
-// r102 (the r101 warm review): the list parameters are List<>, not IReadOnlyList<>: the warm walk follows direct call tokens only, so
-// get_Count / get_Item reached through the interface compiled at the first lunch decision (~0.5 ms); on List<> they are warmed.
+// the list parameters are List<>, not IReadOnlyList<>: the warm walk follows direct call tokens only, so get_Count / get_Item reached
+// through the interface compiled at the first lunch decision (~0.5 ms); on List<> they are warmed.
 
 using System.Collections.Generic;
 using Unity.Mathematics;
@@ -162,7 +162,7 @@ namespace SkiResortMod.Systems
         /// <summary>No lunch starts after 13:45: a skier that found no seat by then skips lunch.</summary>
         public const int LastStartMinute = 13 * 60 + 45;
 
-        /// <summary>r44 lunch spend: a lunch on the hill can still start today (minute of the day at most LastStartMinute). While it is open an
+        /// <summary>Lunch spend: a lunch on the hill can still start today (minute of the day at most LastStartMinute). While it is open an
         /// arriving guest owes the lunch part of the lodge spend; once it closes the owed lunches book at the arrival lodge.</summary>
         public static bool LunchWindowOpen(int minuteOfDay) => minuteOfDay <= LastStartMinute;
 
@@ -238,20 +238,20 @@ namespace SkiResortMod.Systems
         /// <summary>A stay in simulation frames (30 min = 5,461, 50 min = 9,102).</summary>
         public static uint StayFrames(int stayMinutes) => (uint)math.round(stayMinutes * FramesPerMinute);
 
-        /// <summary>r12 (test slot 6 finding 1): the most a lunch may start before the hungry minute (game minutes). Half of a 3-hour ride.</summary>
+        /// <summary>The most a lunch may start before the hungry minute (game minutes). Half of a 3-hour ride.</summary>
         public const int MaxLeadMinutes = 90;
 
-        /// <summary>r12: how early a decision point may start a lunch: half the time until this rider's next decision point
-        /// (<paramref name="gapFrames"/>: at a base line arrival the ride up, at a top unload the run down), at most MaxLeadMinutes.
-        /// Why: a lift ride takes game hours on a big mountain (Gully, 1,284 m of fixed grip: 2.8 game hours), so the next decision point
-        /// can be hours away. "The first decision point after the hungry minute" then starts lunches late and skips takers whose next point
-        /// falls after LastStartMinute (LiftBatch LT-1). The point nearest the hungry minute keeps the draw's peak (LT-2). A short lift
-        /// gives a lead of a few minutes, so a compact resort is unchanged (LT-3).</summary>
+        /// <summary>How early a decision point may start a lunch: half the time until this rider's next decision point (<paramref
+        /// name="gapFrames"/>: at a base line arrival the ride up, at a top unload the run down), at most MaxLeadMinutes. Why: a lift ride
+        /// takes game hours on a big mountain (Gully, 1,284 m of fixed grip: 2.8 game hours), so the next decision point can be hours away.
+        /// "The first decision point after the hungry minute" then starts lunches late and skips takers whose next point falls after
+        /// LastStartMinute (LiftBatch LT-1). The point nearest the hungry minute keeps the draw's peak (LT-2). A short lift gives a lead of
+        /// a few minutes, so a compact resort is unchanged (LT-3).</summary>
         public static int LeadMinutes(uint gapFrames) =>
             (int)math.min(MaxLeadMinutes, math.floor(gapFrames / FramesPerMinute / 2.0));
 
         /// <summary>The lunch window at a decision point: not before HungryFromMinute, not after LastStartMinute, and the hungry minute at
-        /// most <paramref name="leadMinutes"/> ahead (r12: the decision point nearest the hungry minute; lead 0 = the hungry minute passed).</summary>
+        /// most <paramref name="leadMinutes"/> ahead.</summary>
         public static bool HungryAt(int minuteOfDay, int hungryMinute, int leadMinutes) =>
             minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute && minuteOfDay + math.max(0, leadMinutes) >= hungryMinute;
 
@@ -261,7 +261,7 @@ namespace SkiResortMod.Systems
         /// <summary>r14/lunch3: the shortest stay of a late lunch (game minutes). See LateStayMinutes.</summary>
         public const int LateStayMinMinutes = 15;
 
-        /// <summary>r14/lunch3 (test slot 8: the busiest lunch hour was 13:30-14:30, the bar 11:45-13:15): a lunch starts at most
+        /// <summary>r14/lunch3: a lunch starts at most
         /// <paramref name="lateMinutes"/> after the hungry minute; a taker that reaches no lodge by then skips lunch (it had a snack on the
         /// chair). Why: on a big lift most riders are on a chair or a long run at their hungry minute (the Gully ride is 2.9 game hours, the
         /// runs off its top 1-2 game hours), so the first point they reach can be hours late: after a load the chairs' riders come off at
@@ -282,13 +282,13 @@ namespace SkiResortMod.Systems
         /// 17 s at 1x). The line pass runs every 16 render frames, so the wait is one pass; the cap only bounds a pass that ran out of budget.</summary>
         public const uint AskHoldFrames = 1024u;
 
-        /// <summary>r12/lunch2 (test slot 7: all 9 lunches at the Mid lodge, none at the base lodges in reach of every base station): a day
-        /// rider ready in a base's line boards only after the line pass asked its lunch decision for this arrival. Why: the board pass
-        /// (every 8 render frames, first in the frame) boards a ready rider whenever a carrier with a free seat is in the 14 m station
-        /// circle, and the line pass that asks (every 16 render frames, after it) then finds the rider on the chair. A fixed grip (9.5 m
-        /// chair spacing) always has one there, so a base arrival was almost never a decision point and every lunch went to a top's lodge
-        /// (LiftBatch LT-6). Held: <paramref name="mayAsk"/> (the lunch break on and the line pass running), the lunch window (11:15-13:45),
-        /// a taker that has not lunched today and was not asked at this arrival, for at most AskHoldFrames after it was ready.</summary>
+        /// <summary>r12/lunch2: a day rider ready in a base's line boards only after the line pass asked its lunch decision for this
+        /// arrival. Why: the board pass (every 8 render frames, first in the frame) boards a ready rider whenever a carrier with a free
+        /// seat is in the 14 m station circle, and the line pass that asks (every 16 render frames, after it) then finds the rider on the
+        /// chair. A fixed grip (9.5 m chair spacing) always has one there, so a base arrival was almost never a decision point and every
+        /// lunch went to a top's lodge (LiftBatch LT-6). Held: <paramref name="mayAsk"/> (the lunch break on and the line pass running),
+        /// the lunch window (11:15-13:45), a taker that has not lunched today and was not asked at this arrival, for at most AskHoldFrames
+        /// after it was ready.</summary>
         public static bool HoldForAsk(bool mayAsk, int minuteOfDay, bool askedThisArrival, bool lunchedToday, bool taker, uint now, uint readyAt) =>
             mayAsk && taker && !askedThisArrival && !lunchedToday && minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute &&
             (int)(now - readyAt) >= 0 && (int)(now - readyAt) < (int)AskHoldFrames;
@@ -360,12 +360,13 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>r12: a lodge is in reach when it is at most this much farther from the station than the nearest lodge with room (meters).
+        /// <summary>A lodge is in reach when it is at most this much farther from the station than the nearest lodge with room (meters).
         /// The link (LinkM, 200 m from the station) already keeps every candidate near the lift, so this cap binds only when the nearest
-        /// lodge stands at the lift (under 50 m): there a lodge at the link's edge would cost a skier 4x the walk. 150 m is 90 s on foot.</summary>
+        /// lodge stands at the lift (under 50 m): there a lodge at the link's edge would cost a skier 4x the walk. 150 m is 90 s on
+        /// foot.</summary>
         public const float ReachExtraM = 150f;
 
-        /// <summary>r12: the stable draw of one skier (citizen index and version) or one party (its key, version -1) on one day for
+        /// <summary>The stable draw of one skier (citizen index and version) or one party (its key, version -1) on one day for
         /// PickLodgeBySeats.</summary>
         public static uint PickDraw(int index, int version, int day) => Hash(index, version, day, SaltPick);
 
@@ -373,11 +374,11 @@ namespace SkiResortMod.Systems
         public static int FreeSeats(in LunchCandidate c) =>
             c.Seats - math.max(0, c.Others) - math.max(0, c.Ours) - math.max(0, c.Reserved);
 
-        /// <summary>r12 (slot 6: a 300-seat lodge that is no station's nearest never got a luncher): among the candidates with room for the
-        /// party within ReachExtraM of the nearest one with room (PickLodge), one drawn by <paramref name="draw"/>: the nearest on half the
-        /// draws, else weighted by free seats (so the nearest takes at least half, and a big lodge in reach its share). The draw walks the
-        /// candidates in entity-index order (the link list's order is not stable across loads), so one skier on one day with the same
-        /// seats picks the same lodge. One lodge in reach: PickLodge's pick. -1 when no lodge has room.</summary>
+        /// <summary>Among the candidates with room for the party within ReachExtraM of the nearest one with room (PickLodge), one drawn by
+        /// <paramref name="draw"/>: the nearest on half the draws, else weighted by free seats (so the nearest takes at least half, and a
+        /// big lodge in reach its share). The draw walks the candidates in entity-index order (the link list's order is not stable across
+        /// loads), so one skier on one day with the same seats picks the same lodge. One lodge in reach: PickLodge's pick. -1 when no lodge
+        /// has room.</summary>
         public static int PickLodgeBySeats(List<LunchCandidate> candidates, int party, uint draw)
         {
             int nearest = PickLodge(candidates, party);
@@ -425,9 +426,9 @@ namespace SkiResortMod.Systems
         /// <summary>A party's lunch decision made at <paramref name="decidedAt"/> still holds (wrap-safe, MemoFrames).</summary>
         public static bool MemoHolds(uint decidedAt, uint now) => (int)(now - decidedAt) >= 0 && (int)(now - decidedAt) < (int)MemoFrames;
 
-        /// <summary>The seats a party lunch needs (critique H1): the members that still need lunch (in custody, not lunched today, not going
-        /// home) and can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together
-        /// (critique M1: a family lunches as one or not at all, so lunch splits no family). At least 1 (the decider).</summary>
+        /// <summary>The seats a party lunch needs: the members that still need lunch (in custody, not lunched today, not going home) and
+        /// can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together. At least 1
+        /// (the decider).</summary>
         public static int PartySeats(List<LunchMemberIn> members, out bool together)
         {
             int n = 0;
@@ -446,7 +447,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A member may join its party's lunch only when the party's end, its walk back and one ride end at or before its own
-        /// deadline (critique M4: the day guard of a joiner).</summary>
+        /// deadline.</summary>
         public static bool JoinGuard(uint end, uint walkBackFrames, uint rideFrames, uint deadline) =>
             AtOrAfter(deadline, end + walkBackFrames + rideFrames);
 
@@ -488,26 +489,26 @@ namespace SkiResortMod.Systems
         /// <summary>A new lunch may start: the feature is on and has not failed this load.</summary>
         public static bool MayDecide(bool on, bool failed) => on && !failed;
 
-        /// <summary>A lunch in custody ends now: the feature is off or failed (the drain), it was adopted from a save (lunch over at a load),
-        /// its end frame passed, the watchdog (LunchMaxFrames since it sat down), or (critique M4) its own deadline passed.</summary>
+        /// <summary>A lunch in custody ends now: the feature is off or failed (the drain), it was adopted from a save (lunch over at a
+        /// load), its end frame passed, the watchdog (LunchMaxFrames since it sat down), or its own deadline passed.</summary>
         public static bool MustEnd(bool on, bool failed, bool adopted, uint now, uint end, uint seatedAt, bool pastDeadline = false) =>
             !MayDecide(on, failed) || adopted || pastDeadline || AtOrAfter(now, end) || (int)(now - seatedAt) >= (int)LunchMaxFrames;
 
         /// <summary>A party memo is kept only while the feature is on.</summary>
         public static bool KeepMemo(bool on, bool failed) => MayDecide(on, failed);
 
-        /// <summary>r52: a lunch decision can be asked at this minute of the day (HungryFromMinute to LastStartMinute, 11:15-13:45).</summary>
+        /// <summary>A lunch decision can be asked at this minute of the day (HungryFromMinute to LastStartMinute, 11:15-13:45).</summary>
         public static bool InAskWindow(int minuteOfDay) => minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute;
 
-        // ------------------------------------------------------------ the lunch counters (r102, diagnostics only)
+        // ------------------------------------------------------------ the lunch counters
 
-        /// <summary>r102: a taker that is not lunched at a decision point after 13:45. Too late (counted in the late set) stays late;
-        /// a taker that was asked inside the window missed lunch; a taker never asked inside the window arrived after lunch (it pays
-        /// lunch at its arrival lodge by design, r44). Before r102 all three counted as "missed".</summary>
+        /// <summary>A taker that is not lunched at a decision point after 13:45. Too late (counted in the late set) stays late; a taker
+        /// that was asked inside the window missed lunch; a taker never asked inside the window arrived after lunch (it pays lunch at its
+        /// arrival lodge by design, r44). Before r102 all three counted as "missed".</summary>
         public static LunchMissKind MissKindAfterWindow(bool askedInWindow, bool tooLate) =>
             tooLate ? LunchMissKind.Late : askedInWindow ? LunchMissKind.Missed : LunchMissKind.AfterLunch;
 
-        // ------------------------------------------------------------ deck seats (r102, visible lunch on the lodge's own seats)
+        // ------------------------------------------------------------ deck seats
 
         /// <summary>The bit of BenchSitting (Game.Prefabs.ActivityType 4) and JoyRideSitting (27) in an ActivityMask
         /// (ActivityMask(type) = 1 &lt;&lt; (type - 1), Game.Prefabs/ActivityMask.cs, 1.7.0f1). Mirrored so this file stays pure; LiftBatch
@@ -536,7 +537,7 @@ namespace SkiResortMod.Systems
         public static bool DeckSeatOpen(in LunchDeckSeatIn s, bool allowReachable) =>
             !s.Taken && !s.HeldOther && !s.VanillaBusy && (!s.Reachable || allowReachable);
 
-        /// <summary>r102: the deck seat for one luncher (-1 = the deck is full: it stays inside). <paramref name="seats"/> lists the lodge's
+        /// <summary>The deck seat for one luncher (-1 = the deck is full: it stays inside). <paramref name="seats"/> lists the lodge's
         /// seats with the seats of one group (one prop: a table set or a bench) next to each other, in a fixed order. In this order:
         /// 1. a seat held for its family; 2. a free seat at the table where a member of its family sits (<paramref name="partyGroup"/>);
         /// 3. a table: one with room for the whole family (<paramref name="want"/> seats) first, then one no vanilla visitor can reach,
@@ -609,7 +610,7 @@ namespace SkiResortMod.Systems
             return fits ? free < bestFree : free > bestFree;
         }
 
-        /// <summary>r102: the seats the family's first member holds at its table after it sat at <paramref name="picked"/>: the open seats of
+        /// <summary>The seats the family's first member holds at its table after it sat at <paramref name="picked"/>: the open seats of
         /// that table in order, at most <paramref name="want"/> - 1 and DeckHoldMax. Appended to <paramref name="into"/>.</summary>
         public static void DeckHolds(List<LunchDeckSeatIn> seats, int picked, int want, bool allowReachable, List<int> into)
         {
@@ -627,7 +628,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r102: a taker not lunched at a decision point after 13:45 (SkiLunchRules.MissKindAfterWindow).</summary>
+    /// <summary>A taker not lunched at a decision point after 13:45 (SkiLunchRules.MissKindAfterWindow).</summary>
     public enum LunchMissKind : byte
     {
         Missed = 0,       // asked inside the window and not too late: a real loss (no seat, no link, the day's end, a family apart)
@@ -635,7 +636,7 @@ namespace SkiResortMod.Systems
         AfterLunch = 2,   // never asked inside the window: it came after 13:45 (it pays lunch at its arrival lodge, r44)
     }
 
-    /// <summary>r102: how a luncher sits on a deck seat (SkiLunchRules.SitPoseOf).</summary>
+    /// <summary>How a luncher sits on a deck seat (SkiLunchRules.SitPoseOf).</summary>
     public enum LunchSitPose : byte
     {
         Inside = 0,    // no sitting clip for its styles: it stays hidden inside
@@ -643,7 +644,7 @@ namespace SkiResortMod.Systems
         JoyRide = 2,   // JoyRideSitting (the chair rider's pose), when a style lacks BenchSitting
     }
 
-    /// <summary>r102: one deck seat of a lodge as the seat picker sees it.</summary>
+    /// <summary>One deck seat of a lodge as the seat picker sees it.</summary>
     public struct LunchDeckSeatIn
     {
         public int Group;          // the prop (a table set or a bench): its seats sit together
@@ -664,11 +665,11 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r52 (diagnostics only): the day skiers that were in custody while lunch could start today, the denominator of the lunch
-    /// rate. The r45 check read 28 lunches on the hill against 737 lodge spenders (3.8 %), but most of those guests were tourist outings
-    /// that never ski in custody, and two thirds of the custody skiers came after 13:45 (night skiing). The skiers in custody at the
-    /// first pass inside the window (11:15-13:45) plus the skiers taken in until the window closes are the skiers that could lunch.
-    /// The caller passes its load's intercept counter (it starts at 0 at a load, and so does a new tally).</summary>
+    /// <summary>(diagnostics only): the day skiers that were in custody while lunch could start today, the denominator of the lunch rate.
+    /// The r45 check read 28 lunches on the hill against 737 lodge spenders (3.8 %), but most of those guests were tourist outings that
+    /// never ski in custody, and two thirds of the custody skiers came after 13:45 (night skiing). The skiers in custody at the first pass
+    /// inside the window (11:15-13:45) plus the skiers taken in until the window closes are the skiers that could lunch. The caller passes
+    /// its load's intercept counter (it starts at 0 at a load, and so does a new tally).</summary>
     public struct LunchWindowTally
     {
         public int Day;         // the hash day of the tally
@@ -683,9 +684,9 @@ namespace SkiResortMod.Systems
         /// <summary>The day skiers in custody while lunch could start today.</summary>
         public int Skiers => AtOpen + Taken;
 
-        /// <summary>r102: the claimed day skiers in custody at the open: the rider table's day riders and the day skiers on runs and boot
-        /// walks (on a ski carrier, in no table), sightseeing outings left out (they never lunch, r69). Before r102 the runs were left
-        /// out, so lunches + misses could exceed the denominator (r100: 75 + 21 + 7 = 103 of 91).</summary>
+        /// <summary>The claimed day skiers in custody at the open: the rider table's day riders and the day skiers on runs and boot walks
+        /// (on a ski carrier, in no table), sightseeing outings left out (they never lunch, r69). Before r102 the runs were left out, so
+        /// lunches + misses could exceed the denominator.</summary>
         public static int CustodyDaySkiers(int tableDay, int tableOuting, int runsDay, int runsOuting) =>
             math.max(0, tableDay - tableOuting) + math.max(0, runsDay - runsOuting);
 
@@ -771,12 +772,12 @@ namespace SkiResortMod.Systems
         /// <summary>The custody sweep runs: while on, or (off) inside LoadSweepFrames after the riders came back at a load.</summary>
         public static bool Sweeps(bool on, bool armed, uint since, uint now) => on || (armed && (int)(now - since) < (int)LoadSweepFrames);
 
-        /// <summary>The entry is the mod's own (Classify's <paramref name="lunchingHere"/> wins): added here this load
-        /// (<paramref name="addedHere"/>), handed over as ended or adopted here (<paramref name="endedHere"/>), or (fix check item 3) its
-        /// citizen is a custody rider off every lunch seat with no CurrentBuilding (<paramref name="custodyOutside"/>, the sweep). Vanilla
-        /// lists a citizen only at its arrival in a building, and a custody rider is in no building. So such an entry can only be a lunch
-        /// entry whose end the job did not see: a lunch that ended within one job interval (64 frames) before a save. The save keeps the
-        /// entry, the load forgets the maps.</summary>
+        /// <summary>The entry is the mod's own (Classify's <paramref name="lunchingHere"/> wins): added here this load (<paramref
+        /// name="addedHere"/>), handed over as ended or adopted here (<paramref name="endedHere"/>), or its citizen is a custody rider off
+        /// every lunch seat with no CurrentBuilding (<paramref name="custodyOutside"/>, the sweep). Vanilla lists a citizen only at its
+        /// arrival in a building, and a custody rider is in no building. So such an entry can only be a lunch entry whose end the job did
+        /// not see: a lunch that ended within one job interval (64 frames) before a save. The save keeps the entry, the load forgets the
+        /// maps.</summary>
         public static bool Ours(bool lunchingHere, bool addedHere, bool endedHere, bool custodyOutside) =>
             !lunchingHere && (addedHere || endedHere || custodyOutside);
     }

@@ -22,21 +22,21 @@
 // Custody rules (PIPELINE "custody", never broken here): the seat is L1's vanilla boarding; a carrier is never deleted while a creature
 // sits in it; every exit goes through L1 (EngagedInActivity removed); Exists and not Deleted before every touch; every carrier carries
 // SkiCustodyVehicle with m_Host set; positions of off-screen riders are composed (parent Transform x Relative), never their own Transform.
-// The matrix row (SkiCustodyRules.DecideSki): a carrier Deleted while its run stands -> a new carrier at the same arc, one Set (Hold);
-// with Delete all -> release. The run removed -> into the bottom lift's line (Hold), released with Delete all. A run edit -> the skier
-// is re-projected on the new spine. A lift removed, closed or out of power -> nothing on the run; at the end the lift takes no riders and
-// the skier goes home. Save / load: vanilla saves carrier + rider; adoption rebuilds the state from the carrier's Transform and m_Host.
-// Stance (decompile 1.7.0f1): a ride passenger with RidePassengerAnimation Standing plays the clip whose prop ID is the parent prefab's
-// ActivityLocationElement[0].m_PropID (ObjectInterpolateSystem.GetPropID :4807, RelativeObjectSystem :307-370). At load this system writes
-// the e-scooter prop ID (found by clip name, "ElectricScooter") on the SkiSkierCarrierA prefab: skiers stand like an e-scooter rider
-// (DECISIONS 708). Side effect: L1's holding-anchor riders (Standing) take the same stance; line riders (WaitingAccess) do not.
-// Stance (DECISIONS 718): every rider activity write goes through SkiStance.ActivityFor(line.Board): skiers Squats (pinned + blended by
-// SkiRiderComposeSystem), boarders the relabeled glide clip (relabeled in SetUpPrefab, once per load). The e-scooter prop ID above stays on
-// the prefab for L1's Standing anchor riders. The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs).
-// Body frame (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it:
-// heading + roll (the lean plus the cross slope, at most 32 deg: StackRoll), then BodySlopeShare of the slope pitch + ForwardTiltDeg about
-// the side axis, then a boarder's side-on yaw. The stack (skis or board and their rider) is lifted by BoardLift (at most 0.03 m) when
-// the gear is edged (the skis since the wave-1 merge, DECISIONS 724).
+// The matrix row (SkiCustodyRules.DecideSki): a carrier Deleted while its run stands -> a new carrier at the same arc, one Set (Hold); with
+// Delete all -> release. The run removed -> into the bottom lift's line (Hold), released with Delete all. A run edit -> the skier is
+// re-projected on the new spine. A lift removed, closed or out of power -> nothing on the run; at the end the lift takes no riders and the
+// skier goes home. Save / load: vanilla saves carrier + rider; adoption rebuilds the state from the carrier's Transform and m_Host. Stance
+// (decompile 1.7.0f1): a ride passenger with RidePassengerAnimation Standing plays the clip whose prop ID is the parent prefab's
+// ActivityLocationElement[0].m_PropID (ObjectInterpolateSystem.GetPropID:4807, RelativeObjectSystem:307-370). At load this system writes
+// the e-scooter prop ID (found by clip name, "ElectricScooter") on the SkiSkierCarrierA prefab: skiers stand like an e-scooter rider. Side
+// effect: L1's holding-anchor riders (Standing) take the same stance; line riders (WaitingAccess) do not. Stance: every rider activity
+// write goes through SkiStance.ActivityFor(line.Board): skiers Squats (pinned + blended by SkiRiderComposeSystem), boarders the relabeled
+// glide clip (relabeled in SetUpPrefab, once per load). The e-scooter prop ID above stays on the prefab for L1's Standing anchor riders.
+// The bridge op `skier pose` overrides the values until the next load (SkiCarrierSystem.Stance.cs). Body frame
+// (SkiCarrierRules.BodyRotation): the carrier origin is the boot midpoint on the snow. The carrier (so the rider) turns about it: heading +
+// roll (the lean plus the cross slope, at most 32 deg: StackRoll), then BodySlopeShare of the slope pitch + ForwardTiltDeg about the side
+// axis, then a boarder's side-on yaw. The stack (skis or board and their rider) is lifted by BoardLift (at most 0.03 m) when the gear is
+// edged (the skis since the wave-1 merge, DECISIONS 724).
 // BoarderShare of the riders board (SkiCarrierRules.BoardOf, from the citizen hash: nothing saved), GoofyShare of those goofy.
 // Gear: SkiSkierSkis (skiers) or SkiSkierBoard (boarders), when loaded, one never-saved entity per carrier (LivePath) posed in the ski
 // frame (SkiCarrierRules.GearAxes: on the terrain normal from four probes, edged by the lean the cross slope leaves; the board yawed per
@@ -94,7 +94,8 @@ namespace SkiResortMod.Systems
         {
             public Entity Prefab;
             public EntityArchetype Archetype;
-            /// <summary>r84: Archetype without Static, with Stopped and LivePath: the gear entity in one structural change (CreateGearOf).</summary>
+            /// <summary>Archetype without Static, with Stopped and LivePath: the gear entity in one structural change
+            /// (CreateGearOf).</summary>
             public EntityArchetype Live;
         }
 
@@ -136,8 +137,8 @@ namespace SkiResortMod.Systems
             public byte Flags, Phase, Decided;
             public float3 LastPos, LastUp;
             public float2 Prev1, Prev2;  // the two positions written before LastPos (dev lean check)
-            // r18 PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line or home, the frame a home
-            // walker is released at its lodge (From) and the carry height scale (a child's shoulder)
+            // PhaseWalk (SkiCarrierSystem.BootWalk.cs): the walk path (S = meters walked), to the line or home, the frame a home walker is
+            // released at its lodge (From) and the carry height scale (a child's shoulder)
             public WalkPath Walk;
             public byte WalkKind;
             public uint HomeAt;
@@ -191,7 +192,7 @@ namespace SkiResortMod.Systems
             public float NearEnd;
             public float TiltRad, SlopeShare, BoardYawDeg;
             public bool BoardFlip;
-            // r18 the boot walk's carry (body frame): skis, a regular board, a goofy board
+            // the boot walk's carry (body frame): skis, a regular board, a goofy board
             public float3 SkisCarry, BoardCarry;
             public quaternion SkisCarryRot, RegularCarryRot, GoofyCarryRot;
 
@@ -288,7 +289,7 @@ namespace SkiResortMod.Systems
                 States[index] = c;
             }
 
-            /// <summary>r18 PhaseWalk: walking pace along the walk path, upright on the terrain; the gear in the carry pose.</summary>
+            /// <summary>PhaseWalk: walking pace along the walk path, upright on the terrain; the gear in the carry pose.</summary>
             private void Walk(ref CarrierState c)
             {
                 float s = c.S + DtS * c.Pace;
@@ -408,7 +409,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<int, Spine> m_SpineById = new Dictionary<int, Spine>();
         private int m_NextSpineId = 1;
         private readonly Dictionary<Entity, List<Candidate>> m_TopCache = new Dictionary<Entity, List<Candidate>>();   // open runs only
-        // r14 (perf): every spine that starts at a top station, open or not (StartsAtTop). A closure or an opening only refilters it
+        // (perf): every spine that starts at a top station, open or not (StartsAtTop). A closure or an opening only refilters it
         // (m_TopCache); only a spine, lift or terrain change (a geometry build) clears it.
         private readonly Dictionary<Entity, List<Candidate>> m_TopReach = new Dictionary<Entity, List<Candidate>>();
         private readonly List<RideLoop> m_Lifts = new List<RideLoop>();
@@ -494,9 +495,8 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
-        /// <summary>r81 / r84 (the r80 and r82 checks: the first boot walk route build 12.14 ms, the first top handoff 9.85 ms, the first graph
-        /// build 4.1 ms with nothing to build, once per process): the system's call tree and its pure rules, compiled on a worker
-        /// (SkiWarmUp) at the first Game-mode preload.</summary>
+        /// <summary>/ r84: the system's call tree and its pure rules, compiled on a worker (SkiWarmUp) at the first Game-mode
+        /// preload.</summary>
         private static readonly WarmWalk s_Warm = new WarmWalk("Skiers [warm]: the ski carrier system's call tree",
             typeof(SkiCarrierSystem), typeof(SkiRunGraphRules), typeof(SkiCarrierRules), typeof(SpineNearest), typeof(SkiAbilityRules), typeof(UniformSpine),
             typeof(BootWalkRules), typeof(LegMemo), typeof(LegKey));
@@ -727,7 +727,7 @@ namespace SkiResortMod.Systems
                 m_StanceLine = $"e-scooter stance (prop {pid.index}, from clip {clip})";
             }
             Mod.Log.Info($"Skiers [stance]: {m_StanceLine}");
-            // The boarders' carrier clip (DECISIONS 718 / 734): relabeled once per load (OnGamePreload put the last load's relabel back).
+            // The boarders' carrier clip: relabeled once per load (OnGamePreload put the last load's relabel back).
             var relabel = new System.Text.StringBuilder();
             SkiStance.Relabel(em, m_Prefabs, SkiStance.HumanStyles(em, HumanStylesQuery()), SkiStance.GlideClip, relabel);
             Mod.Log.Info($"Skiers [stance]: {SkiStance.Describe()}; boarders {SkiCarrierRules.BoarderShare:P0} of riders ({relabel})");
@@ -833,9 +833,9 @@ namespace SkiResortMod.Systems
             return null;
         }
 
-        /// <summary>r84 (the r82 noon load: 125 skiers adopted in 28.58 ms, two gear entities each): the archetype CreateGearOf used to reach
-        /// in four structural changes (create, Static off, Stopped on, LivePath on), made once per load, so a gear entity is one create. The
-        /// component set is SkiCarrierRules.SwapTypes of the prefab's. Default (not Valid) on any failure: CreateGearOf takes the old way.</summary>
+        /// <summary>The archetype CreateGearOf used to reach in four structural changes (create, Static off, Stopped on, LivePath on), made
+        /// once per load, so a gear entity is one create. The component set is SkiCarrierRules.SwapTypes of the prefab's. Default (not
+        /// Valid) on any failure: CreateGearOf takes the old way.</summary>
         private EntityArchetype LiveGearArchetype(EntityArchetype prefab)
         {
             try
@@ -873,7 +873,7 @@ namespace SkiResortMod.Systems
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
                 if (SkiHazardSystem.Version != m_SyncedHazards)
                 {
-                    // 1.1 T354b (critique L3): a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
+                    // 1.1 T354b: a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
                     m_SyncedHazards = SkiHazardSystem.Version;
                     m_TopCache.Clear();
                     OweOpenPass($"hazard version {m_SyncedHazards}");   // r14: no geometry change
@@ -1346,8 +1346,8 @@ namespace SkiResortMod.Systems
             return list;
         }
 
-        /// <summary>r14 (perf): every spine that starts a run at this top station, open or not (StartsAtTop), in spine order. Cached until
-        /// a spine, a lift or the terrain changes (a graph geometry build, RelistSpines). Empty for a station that is gone.</summary>
+        /// <summary>(perf): every spine that starts a run at this top station, open or not (StartsAtTop), in spine order. Cached until a
+        /// spine, a lift or the terrain changes (a graph geometry build, RelistSpines). Empty for a station that is gone.</summary>
         private List<Candidate> TopReachAt(Entity topStation)
         {
             if (m_TopReach.TryGetValue(topStation, out List<Candidate> list))
@@ -1364,14 +1364,14 @@ namespace SkiResortMod.Systems
             return list;
         }
 
-        /// <summary>The one reach test of CandidatesAt and CountAtTop (critique L8: a drift between them would block or free a lift
-        /// silently): the spine starts a run from a top station at <paramref name="top"/>, open or not. <paramref name="s"/> = the entry arc.</summary>
+        /// <summary>The one reach test of CandidatesAt and CountAtTop: the spine starts a run from a top station at <paramref name="top"/>,
+        /// open or not. <paramref name="s"/> = the entry arc.</summary>
         private bool StartsAtTop(Spine sp, float3 top, ref TerrainHeightData heights, out float s)
         {
             s = 0f;
             if (sp.U.Pos == null || sp.Slice < 0)
                 return false;
-            // r84: a spine whose box lies beyond GlideMaxM is out without a scan (the same false the scan gives: SpineNearest.Beyond)
+            // a spine whose box lies beyond GlideMaxM is out without a scan (the same false the scan gives: SpineNearest.Beyond)
             if (SpineNearest.Beyond(sp.Bounds, top.xz, SkiCarrierRules.GlideMaxM))
                 return false;
             s = SpineNearest.NearestArc(ref sp.U, sp.Bounds, top.xz, out float d);
@@ -1398,15 +1398,15 @@ namespace SkiResortMod.Systems
                 return;
             foreach (Candidate k in TopReachAt(topStation))   // r14: the cached reach, no NearestArc per closure
             {
-                // r33: the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
+                // the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
                 // 1.1 T354b (fix-check N1): closed only by a timed morning Control: it opens by itself (read only for a closed run).
                 bool runOpen = k.Spine.Owner.Open;
                 HazardRules.TallyTopRun(runOpen, !runOpen && TrailRunSource.ClosedOnlyTimed(EntityManager, k.Spine.Owner.Run), ref all, ref open, ref timed);
             }
         }
 
-        /// <summary>1.1 T354b: ski carriers on <paramref name="run"/> now (any phase: skiing, gliding in, chaining on). The slide gate waits
-        /// while any is there (T354-DESIGN 2.3: a slide happens only on an empty trail). Main thread; completes the move job.</summary>
+        /// <summary>1.1 T354b: ski carriers on <paramref name="run"/> now (any phase: skiing, gliding in, chaining on). The slide gate
+        /// waits while any is there. Main thread; completes the move job.</summary>
         internal int CarriersOn(Entity run)
         {
             m_Job.Complete();
@@ -1461,7 +1461,7 @@ namespace SkiResortMod.Systems
         private Entity CreateGear(Transform pose, SkiLine line) =>
             CreateGearOf(line.Board == SkiCarrierRules.BoardNone ? m_Skis : m_Board, pose, line.GearSeed);
 
-        /// <summary>r23: the gear of a WALKER. A skier on foot carries the pair clamped base to base (SkiSkierSkisCarry, one bundle) when that
+        /// <summary>The gear of a WALKER. A skier on foot carries the pair clamped base to base (SkiSkierSkisCarry, one bundle) when that
         /// prefab is loaded, else the worn pair as before. A boarder's board is the same prefab in every phase.</summary>
         private Entity CreateWalkGear(Transform pose, SkiLine line) =>
             line.Board == SkiCarrierRules.BoardNone && m_SkisCarry.Prefab != Entity.Null
@@ -1536,7 +1536,7 @@ namespace SkiResortMod.Systems
                 }
                 if (c.Phase == PhaseWalk)
                 {
-                    // r18: no run under a boot walk; its station or lodge is checked every frame (SkiCarrierSystem.BootWalk.cs)
+                    // no run under a boot walk; its station or lodge is checked every frame (SkiCarrierSystem.BootWalk.cs)
                     if (WalkEvents(ref c, deleteAll))
                         m_States[i] = c;
                     else
@@ -1623,7 +1623,7 @@ namespace SkiResortMod.Systems
             bool seated = SeatedOn(c.Body, c.Carrier);   // a carrier already destroyed still names the rider's CurrentVehicle: release it
             if (!seated)
                 return false;   // the rider went with it (citizen gone) or was taken: nothing to hold
-            // T317: a transfer's carrier is hosted by the target base; r18: a boot walk's by its base (to the line) or its lodge (home)
+            // T317: a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line) or its lodge (home)
             Entity host = c.Phase == PhaseTransfer ? c.Base : c.Phase == PhaseWalk ? (c.WalkKind == WalkHome ? c.From : c.Base) : c.Run;
             bool walk = c.Phase == PhaseWalk;
             CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, Live(host), deleteAll);
@@ -1827,14 +1827,14 @@ namespace SkiResortMod.Systems
         /// <summary>Rebuilds the state from the save: every kind-6 carrier with a resident seated in it, its run from m_Host, its arc from the
         /// carrier's Transform. Waits for the spines (AdoptWaitFrames at most). Empty kind-6 carriers are deleted; a skier whose run has no
         /// spine is released.
-        /// r84 (the r82 noon load: one frame of 38.40 ms = spines 9.79 + adopt 28.58 for 125 skiers; r80 40.60): the r81 hold pattern and
-        /// steps. A frame that built a run's spines or the run graph does not start the adoption (SkiCarrierRules.AdoptHolds, MaxAdoptHolds
-        /// frames at most). The first adoption frame takes a snapshot of the save's ski carriers and their seated bodies (BeginAdopt); every
-        /// adoption frame then adopts carriers until its step passes AdoptStepMs (AdoptStepGoesOn, one carrier at least), the rest on the next
-        /// frames. A carrier not adopted yet keeps its skier seated where the save put it (the heal keeps a kind-6 rider whose m_Host stands,
-        /// SkiCustodyHeal.Keeps), as before the first adoption frame; each step checks it again (gone: skipped; nobody seated: deleted).
-        /// New skiers handed over meanwhile are in m_States and never in the snapshot. A run edit pauses the steps (m_AnyOwed) as it held the
-        /// start. The "Skiers [load]" line names the frames and the steps' ms, written after the frame's timer.</summary>
+        /// the r81 hold pattern and steps. A frame that built a run's spines or the run graph does not start the adoption
+        /// (SkiCarrierRules.AdoptHolds, MaxAdoptHolds frames at most). The first adoption frame takes a snapshot of the save's ski carriers
+        /// and their seated bodies (BeginAdopt); every adoption frame then adopts carriers until its step passes AdoptStepMs
+        /// (AdoptStepGoesOn, one carrier at least), the rest on the next frames. A carrier not adopted yet keeps its skier seated where the
+        /// save put it (the heal keeps a kind-6 rider whose m_Host stands, SkiCustodyHeal.Keeps), as before the first adoption frame; each
+        /// step checks it again (gone: skipped; nobody seated: deleted). New skiers handed over meanwhile are in m_States and never in the
+        /// snapshot. A run edit pauses the steps (m_AnyOwed) as it held the start. The "Skiers [load]" line names the frames and the steps'
+        /// ms, written after the frame's timer.</summary>
         private void Adopt()
         {
             m_AdoptFrames++;
@@ -1854,7 +1854,8 @@ namespace SkiResortMod.Systems
             AdoptStep();
         }
 
-        /// <summary>r84: the snapshot of the load's adoption: every kind-6 carrier of ours (no placeholder) and the creature seated in each.</summary>
+        /// <summary>The snapshot of the load's adoption: every kind-6 carrier of ours (no placeholder) and the creature seated in
+        /// each.</summary>
         private void BeginAdopt()
         {
             EntityManager em = EntityManager;
@@ -1877,7 +1878,7 @@ namespace SkiResortMod.Systems
             s_Warm.Note("adoption");
         }
 
-        /// <summary>r84: one adoption step (Adopt's summary). The last step ends the adoption and leaves the "Skiers [load]" line.</summary>
+        /// <summary>One adoption step (Adopt's summary). The last step ends the adoption and leaves the "Skiers [load]" line.</summary>
         private void AdoptStep()
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1909,7 +1910,7 @@ namespace SkiResortMod.Systems
             m_AdoptBodyOf = null;
         }
 
-        /// <summary>r84: the adoption of one carrier of the snapshot (the pre-r84 loop body, plus the checks a later frame needs).</summary>
+        /// <summary>The adoption of one carrier of the snapshot (the pre-r84 loop body, plus the checks a later frame needs).</summary>
         private void AdoptOne(Entity v)
         {
             EntityManager em = EntityManager;
@@ -1974,7 +1975,7 @@ namespace SkiResortMod.Systems
             m_AdoptCount++;
         }
 
-        // r84: the adoption in steps (Adopt). Reset per load (ForgetAdopt).
+        // the adoption in steps (Adopt). Reset per load (ForgetAdopt).
         private List<Entity> m_AdoptQueue;
         private Dictionary<Entity, Entity> m_AdoptBodyOf;
         private int m_AdoptNext, m_AdoptHolds, m_AdoptSteps, m_AdoptCount, m_AdoptEmptied, m_AdoptReleasedNow, m_AdoptGone;

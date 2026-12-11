@@ -1,10 +1,10 @@
 // SkiCarrierSystem, the ability side (1.1 S2, PLAN-1.1 "S2 Ability, lines, snowboarders, Ski School"). The pure rules are SkiAbilityRules.cs
 // (tests/LiftBatch SA-1..SA-12).
 //   Skill     SkillOf: the citizen hash (SkiCarrierRules.SkierHash, as S1a) -> SkiAbilityRules.StartSkill with the age group
-//             (Citizen.GetAge(), saved by vanilla) and the origin (T331: CitizenFlags.Tourist, or SkiAbility.FlagLocal for a resident who
-//             grew up here), plus the lesson progress SkiAbility.m_Skill when the resident has one (row 22, written by SkiLiftTicketSystem).
-//             A creature without a citizen reads as an adult who moved here, with its entity hash (S1a's fallback).
-//   Practice  T332 (DECISIONS 770): a resident whose day on the hill ends (Finish releases it) gains one practice day, at most once per
+//             (Citizen.GetAge(), saved by vanilla) and the origin, plus the lesson progress SkiAbility.m_Skill when the resident has one
+//             (row 22, written by SkiLiftTicketSystem). A creature without a citizen reads as an adult who moved here, with its entity hash
+//             (S1a's fallback).
+//   Practice T332: a resident whose day on the hill ends (Finish releases it) gains one practice day, at most once per
 //             citizen per game day (memory guard), applied after HandleEvents (ApplyPractice): SkiAbilityRules.AfterPractice, capped per
 //             season, slowing to 0 at the middle of black, x1.5 for children and teens. Written into SkiAbility (row 22, m_Skill and the
 //             packed season practice in m_Spare). Tourists keep nothing. One write per skier per day, never per frame.
@@ -79,9 +79,10 @@ namespace SkiResortMod.Systems
             return SkiAbilityRules.SkillOf(hash, age, SkiAbilityRules.OriginOf(tourist, local), progress);
         }
 
-        /// <summary>Hub contract 76 (T342): a lift rider's level (0..3) by the handoff's rule, and its RiderRow flags (bit 0 snowboard, bit 1
-        /// grew up here). -1 for a body that is no resident creature. A rider on a ski carrier skis with its frozen skill; this reads the
-        /// skill now (the same until its next top handoff unless a lesson or birthday came between). Main thread, a few component reads.</summary>
+        /// <summary>Hub contract 76: a lift rider's level (0..3) by the handoff's rule, and its RiderRow flags (bit 0 snowboard, bit 1 grew
+        /// up here). -1 for a body that is no resident creature. A rider on a ski carrier skis with its frozen skill; this reads the skill
+        /// now (the same until its next top handoff unless a lesson or birthday came between). Main thread, a few component
+        /// reads.</summary>
         internal int LevelOf(Entity creature, out int flags)
         {
             flags = 0;
@@ -112,7 +113,7 @@ namespace SkiResortMod.Systems
             day.NoteRunDone(c.Body, sp.Run, HeightAt(from) - HeightAt(to));
         }
 
-        // ================================================================ practice (T332, DECISIONS 770)
+        // ================================================================ practice
 
         /// <summary>A game day in sim frames (TimeSystem: 262,144 frames a day). The once-a-day guard buckets frames by it.</summary>
         private const uint PracticeDayFrames = 262144u;

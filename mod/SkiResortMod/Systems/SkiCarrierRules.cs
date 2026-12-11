@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
             };
         }
 
-        // ================================================================ the top transfer (T317)
+        // ================================================================ the top transfer
 
         /// <summary>A transfer on the flat or a little uphill: a relaxed skate, m/s (about 12.6 km/h; est).</summary>
         public const float SkateMps = 3.5f;
@@ -542,7 +542,7 @@ namespace SkiResortMod.Systems
             return left >= (long)lapFrames + HomeMarginFrames ? BottomChoice.AnotherLap : BottomChoice.GoHome;
         }
 
-        // ================================================================ snowboarders and the body frame (DECISIONS 718)
+        // ================================================================ snowboarders and the body frame
 
         public const byte BoardNone = 0, BoardRegular = 1, BoardGoofy = 2;
         /// <summary>The share of riders on a snowboard (PLAN-1.1 W10: 25 %, est; S2 decides the real mix).</summary>
@@ -550,7 +550,7 @@ namespace SkiResortMod.Systems
         /// <summary>The goofy share among boarders (left foot back). ESTIMATE, unverified: roughly a third of riders are goofy.</summary>
         public const float GoofyShare = 0.35f;
 
-        /// <summary>The forward body tilt of a skier about the boot midpoint, deg (DECISIONS 718: 5-10, 7 picked).</summary>
+        /// <summary>The forward body tilt of a skier about the boot midpoint, deg.</summary>
         public const float ForwardTiltDeg = 7f;
         /// <summary>How much of the slope pitch the body follows (0 = plumb, 1 = square to the slope). With the 7 deg tilt the boot soles
         /// then pitch at most 7 deg off the skis from flat to 35 deg (0.6 = 1 - 2 x 7 / 35): SC-12 keeps them within 0.03 m. A dev override
@@ -561,8 +561,8 @@ namespace SkiResortMod.Systems
         /// <summary>A boarder's body yaw from the travel direction, deg, regular (goofy = minus this). +90 = facing the right of the
         /// travel, the regular rider's toe side. UNVERIFIED for the glide clip's own facing: checked in the slot, a dev override.</summary>
         public const float BoardBodyYawDeg = 90f;
-        /// <summary>The board mesh yawed 180 deg more (DECISIONS 719 slot, 2026-12-04): without it the highbacks stood on the toe side
-        /// (SkiSkierBoardA has them at the mesh +x, bounds x -0.147..0.176, the side a regular rider faces).</summary>
+        /// <summary>The board mesh yawed 180 deg more: without it the highbacks stood on the toe side (SkiSkierBoardA has them at the mesh
+        /// +x, bounds x -0.147..0.176, the side a regular rider faces).</summary>
         public const bool BoardMeshFlip = true;
         /// <summary>The half length of the terrain probe for the slope pitch, m (the skis' 1.5 m).</summary>
         public const float SlopeProbeM = 1.5f;
@@ -629,7 +629,7 @@ namespace SkiResortMod.Systems
         /// <summary>The board's widest half width, m (cs2_bldg BOARD_STATIONS: 0.146 at s 0.11 and 0.89): the edge that sinks first.</summary>
         public const float BoardEdgeHalfM = 0.146f;
         /// <summary>The most a board or the skis (and the rider) are lifted off the foot point along the terrain normal, m. The lift is
-        /// BoardEdgeHalfM x sin(the gear's roll against the terrain), so a flat glide gets none. The skis get the same lift (DECISIONS 724).</summary>
+        /// BoardEdgeHalfM x sin(the gear's roll against the terrain), so a flat glide gets none. The skis get the same lift.</summary>
         public const float BoardLiftMaxM = 0.03f;
 
         /// <summary>The terrain normal from the four probes around the foot point (behind / ahead along the heading, left / right across it).
@@ -700,12 +700,12 @@ namespace SkiResortMod.Systems
             return pick;
         }
 
-        // ================================================================ the load's adoption (r84, the r82 noon load: adopt 28.58 ms)
+        // ================================================================ the load's adoption
 
         /// <summary>The adoption of a load runs in steps of at most this much main-thread time (ms) per frame; one carrier at least.</summary>
         public const double AdoptStepMs = 2.5;
 
-        /// <summary>Frames the adoption may wait for a frame without spine or graph work (the r81 hold pattern, SkiCustodyRules.MaxAdoptHolds).</summary>
+        /// <summary>Frames the adoption may wait for a frame without spine or graph work.</summary>
         public const int MaxAdoptHolds = 4;
 
         /// <summary>The adoption waits one frame when this frame built a run's spines or the run graph (that work had the frame), until
@@ -715,13 +715,12 @@ namespace SkiResortMod.Systems
         /// <summary>One more carrier in this frame's adoption step: always the first, then while the step's time is under AdoptStepMs.</summary>
         public static bool AdoptStepGoesOn(double stepMs, int doneThisStep) => doneThisStep == 0 || stepMs < AdoptStepMs;
 
-        /// <summary>r88 (the r87 check: the first family take of the process 6.52 ms, boardings 3 in 1.52 ms; no family take of a later
-        /// load spiked): the component sets a walker of <paramref name="walker"/>'s set passes through when the intercept takes it, in the
-        /// order the take writes them. A follower leaves its group first (DissolveGroup removes <paramref name="groupMember"/>; a leader
-        /// keeps its own set), then Board removes <paramref name="grounded"/> (one change) and adds <paramref name="seat"/> (one change),
-        /// then Hide adds <paramref name="hidden"/>; <paramref name="cleared"/> are the update tags the frame's cleanup takes off again.
-        /// Each set a world never had is a new archetype, made on the take's frame and matched against every entity query of the world;
-        /// the set made once at load costs the take nothing. Distinct sets (by <paramref name="key"/>), the walker's own set left out.</summary>
+        /// <summary>The component sets a walker of <paramref name="walker"/>'s set passes through when the intercept takes it, in the order
+        /// the take writes them. A follower leaves its group first (DissolveGroup removes <paramref name="groupMember"/>; a leader keeps
+        /// its own set), then Board removes <paramref name="grounded"/> (one change) and adds <paramref name="seat"/> (one change), then
+        /// Hide adds <paramref name="hidden"/>; <paramref name="cleared"/> are the update tags the frame's cleanup takes off again. Each
+        /// set a world never had is a new archetype, made on the take's frame and matched against every entity query of the world; the set
+        /// made once at load costs the take nothing. Distinct sets (by <paramref name="key"/>), the walker's own set left out.</summary>
         public static List<List<T>> TakeArchetypeChain<T, TKey>(IList<T> walker, Func<T, TKey> key, T groupMember, T[] grounded, T[] seat,
                                                               T hidden, T[] cleared)
         {

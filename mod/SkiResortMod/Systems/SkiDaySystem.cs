@@ -282,11 +282,11 @@ namespace SkiResortMod.Systems
         private bool m_RingValid;
         private float m_BaseHeight, m_Lapse, m_Freezing;
         private uint m_PassFrame, m_LastPassFrame, m_CensusFrame, m_CensusAppliedFrame;
-        // r53: the clock, day and tilt option of the pass in flight (Schedule), read by ClaimJob (TiltOn) and the trip day (TripDayPass).
+        // the clock, day and tilt option of the pass in flight (Schedule), read by ClaimJob (TiltOn) and the trip day (TripDayPass).
         private float m_PassClock;
         private int m_PassDay = SkiDayRules.NoMonth;
         private bool m_PassTiltOn = SkiResortSettings.DefaultMorningTilt;
-        // r53 L3: the trip measure of the game day in progress (SkiDayTripDay), its hour (-1 none) and the outing totals booked so far.
+        // the trip measure of the game day in progress (SkiDayTripDay), its hour (-1 none) and the outing totals booked so far.
         private readonly SkiDayTripDay m_TripDay = new SkiDayTripDay();
         private int m_TripHour = -1;
         private long m_OutingPeopleSeen, m_OutingPartiesSeen, m_OutingAtLodgeSeen;
@@ -299,12 +299,13 @@ namespace SkiResortMod.Systems
                      m_LoadExpired, m_LoadLeft, m_LoadArrivedNoLeisure, m_LoadOrphaned;
         private int m_CostPasses, m_CostWait, m_CostMeasurements, m_CostArmDay = int.MinValue;
         private double m_CostSumMs, m_CostMaxMs, m_RebuildSumMs, m_RebuildMaxMs, m_CostWaitMs;
-        // r88 (the r87 check: max 9.363 ms at the first measurement of the game run, no step named): the step clock of the pass under way
-        // (after apply, month, census and scan, climate, snapshot, schedule) and the steps of the slowest measured pass (ms)
+        // the step clock of the pass under way (after apply, month, census and scan, climate, snapshot, schedule) and the steps of the
+        // slowest measured pass (ms)
         private readonly long[] m_StepAt = new long[6];
         private readonly double[] m_CostMaxSteps = new double[6];
 
-        /// <summary>r88: this pass is the slowest measured so far: its steps from the step clock (<paramref name=t0/> the pass's start).</summary>
+        /// <summary>This pass is the slowest measured so far: its steps from the step clock (<paramref name=t0/> the pass's
+        /// start).</summary>
         private void NoteSlowestSteps(long t0)
         {
             long prev = t0;
@@ -316,7 +317,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r88: the slowest measured pass's steps for the [cost] line.</summary>
+        /// <summary>The slowest measured pass's steps for the [cost] line.</summary>
         private string SlowestStepsText() =>
             Invariant($"slowest pass: apply {m_CostMaxSteps[0]:F3} ms, month and day {m_CostMaxSteps[1]:F3} ms, census and walker scan ") +
             Invariant($"{m_CostMaxSteps[2]:F3} ms, climate and hour {m_CostMaxSteps[3]:F3} ms, snapshot and powder {m_CostMaxSteps[4]:F3} ms, ") +
@@ -398,7 +399,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>r69: whether the area of <paramref name="lodge"/> had its night run open at its last pass (its lifts close at 21:00, else
+        /// <summary>Whether the area of <paramref name="lodge"/> had its night run open at its last pass (its lifts close at 21:00, else
         /// 16:30): SkiRiderSystem's outing stay never passes it. False for a lodge in no armed area. Main thread; completes the pass first
         /// (as CopyClaimedCitizens).</summary>
         internal bool TryLodgeNightRun(Entity lodge, out bool nightRunOpen)
@@ -408,7 +409,7 @@ namespace SkiResortMod.Systems
             return sign != Entity.Null && TryNightRunOpen(sign, out nightRunOpen);
         }
 
-        /// <summary>r69: the sign of the area <paramref name="lodge"/> belongs to (Null for none or an unarmed system). Main thread; completes
+        /// <summary>The sign of the area <paramref name="lodge"/> belongs to (Null for none or an unarmed system). Main thread; completes
         /// the pass first (as CopyClaimedCitizens).</summary>
         internal Entity SignOfLodge(Entity lodge)
         {
@@ -553,7 +554,7 @@ namespace SkiResortMod.Systems
                     continue;
                 int li = lj.LodgeIndex;
                 bool known = li >= 0 && li < SkiCatalog.Lodges.Count;
-                // T351a: a known tier, not merged (T345 call 5), may link for lunch. 1.1 T354a: never a destroyed lodge (DestroyedRules)
+                // T351a: a known tier, not merged, may link for lunch. 1.1 T354a: never a destroyed lodge (DestroyedRules)
                 bool destroyed = EntityManager.HasComponent<Destroyed>(lj.Lodge);
                 m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged",
                                  DestroyedRules.LunchEligible(known && lj.Merged == 0, destroyed));
@@ -946,7 +947,7 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
-        /// <summary>r88 (the r87 check: a first-use pass of 9.4 ms per process): the pass's call tree, compiled on a worker (SkiWarmUp).</summary>
+        /// <summary>The pass's call tree, compiled on a worker (SkiWarmUp).</summary>
         private static readonly WarmWalk s_Warm =
             new WarmWalk("SkiDays [warm]: the ski-day pass's call tree", typeof(SkiDaySystem), typeof(SkiDayRules), typeof(SkiDayTiming));
 
@@ -1671,10 +1672,11 @@ namespace SkiResortMod.Systems
                 mem.CThis[k] += cm[b + k];
         }
 
-        /// <summary>r53 L3: the trip day at each applied pass, by the clock the pass ran at (Schedule). A new day writes the finished day's
+        /// <summary>The trip day at each applied pass, by the clock the pass ran at (Schedule). A new day writes the finished day's
         /// `SkiDays [trips]` line (its last `[hour]` line first) and starts over. A new hour writes the finished hour's `SkiDays [hour]`
         /// line (Options > Diagnostics > Measurement diagnostics only). Then the pass's counts: sent, fresh decisions, on-time arrivals,
-        /// the outing arrivals the guest counter booked since the last pass, and the trip cells of every measure row (areas and orphans).</summary>
+        /// the outing arrivals the guest counter booked since the last pass, and the trip cells of every measure row (areas and
+        /// orphans).</summary>
         private void TripDayPass(int sent, int sentTourists, int arrived)
         {
             int minute = SkiDayTiming.MinuteOfDay(m_PassClock);
@@ -1725,16 +1727,16 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r53 L3: the finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours, an hour that
-        /// counted anything).</summary>
+        /// <summary>The finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours, an hour that counted
+        /// anything).</summary>
         private void TripHourLine(int hour)
         {
             if (m_TripDay.HasData && SkiResortSettings.DiagnosticsOn && ResortPresence.EverSeen && !m_TripDay.HourEmpty(hour))
                 Mod.Log.Info(m_TripDay.HourLine(TripDayText(m_TripDay.DayKey), hour));
         }
 
-        /// <summary>r53 L3: the day's last `[hour]` line and its `SkiDays [trips]` line, when the day has counts. <paramref name="label"/>
-        /// follows the day text ("" at a day change, " (until the load)" before a load).</summary>
+        /// <summary>The day's last `[hour]` line and its `SkiDays [trips]` line, when the day has counts. <paramref name="label"/> follows
+        /// the day text ("" at a day change, " (until the load)" before a load).</summary>
         private void WriteTripLines(string label)
         {
             if (!m_TripDay.HasData || m_TripDay.DayKey == SkiDayTripDay.NoDay || !ResortPresence.EverSeen)
@@ -1748,7 +1750,7 @@ namespace SkiResortMod.Systems
         private string TripDayText(int dayKey)
             => m_Time != null && m_Time.daysPerYear == 12 ? MonthText(dayKey) : "day key " + dayKey.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>r53 L3: the parking census of the snapshot's target road lodges (no depot, no roadless or merged lodge), summed.</summary>
+        /// <summary>The parking census of the snapshot's target road lodges (no depot, no roadless or merged lodge), summed.</summary>
         private ParkingFees TripParking()
         {
             ParkingFees f = ParkingFees.None;
@@ -3264,16 +3266,16 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>1.1 T354e: the year table's cloudiness per hour (the storm holds read it with the precipitation of TryHazardClimate:
-        /// same index, same refill). Fog is not read (critique M5). The array is this system's own: read, never write or keep past the call.</summary>
+        /// same index, same refill). Fog is not read. The array is this system's own: read, never write or keep past the call.</summary>
         internal bool TryStormClimate(out float[] cloud)
         {
             cloud = m_YearCloud;
             return m_YearValid && cloud != null && m_YearPrecip != null && cloud.Length == m_YearPrecip.Length;
         }
 
-        /// <summary>1.1 T354e (critique H2): the LIVE precipitation of this hour (the climate ring's newest sample, overrides included),
-        /// NaN until the ring is valid. A storm hold needs it with the year table's plan, so a weather pinned after the table was sampled
-        /// cannot hold lifts all year.</summary>
+        /// <summary>1.1 T354e: the LIVE precipitation of this hour (the climate ring's newest sample, overrides included), NaN until the
+        /// ring is valid. A storm hold needs it with the year table's plan, so a weather pinned after the table was sampled cannot hold
+        /// lifts all year.</summary>
         internal float LivePrecipitation => m_RingValid ? m_Precip[0] : float.NaN;
 
         /// <summary>1.1 T354a: moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard
@@ -3337,10 +3339,10 @@ namespace SkiResortMod.Systems
                 m_RebuildMaxMs = ms;
         }
 
-        /// <summary>r14 (T354d): today's rush measure per area. The ClaimOut sums of this pass add up per day; at the first apply from
-        /// RushEndHour (10:00) a day with rushed decisions writes "SkiDays [rush]" once: the decisions, the claims, the mean chance without
-        /// and with the rush, and the claims the rush added (SkiDayRules.RushExtraClaims). The design's morning chance factor made
-        /// visible (T354-DESIGN section 4, check 8).</summary>
+        /// <summary>Today's rush measure per area. The ClaimOut sums of this pass add up per day; at the first apply from RushEndHour
+        /// (10:00) a day with rushed decisions writes "SkiDays [rush]" once: the decisions, the claims, the mean chance without and with
+        /// the rush, and the claims the rush added (SkiDayRules.RushExtraClaims). The design's morning chance factor made
+        /// visible.</summary>
         private void RushMeasure(AreaMemory mem, Entity sign, in ClaimOut co, double rushPowder)
         {
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
@@ -3588,7 +3590,7 @@ namespace SkiResortMod.Systems
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
                     LiftPeople = LiftPeopleOf(stationStart),
-                    // 1.1 T354d (NaN = unknown = no rush); r14: the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
+                    // 1.1 T354d (NaN = unknown = no rush); the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
                     CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // r21/avaworld: debris on its road
                 });
@@ -5061,8 +5063,8 @@ namespace SkiResortMod.Systems
             public int NotLeft, Riding, Leaving, Watching; // per-pass snapshots
             public int AtDoor, Following; // per-pass snapshots
             public double OpenShare, Powder = double.NaN, RunsCapacity, TopM;
-            // r14 (T354d): the rush's latched powder (memory only) and today's rush measure (ClaimOut.Rush*, summed per day; SkiDays [rush]
-            // once at the first apply from RushEndHour)
+            // the rush's latched powder (memory only) and today's rush measure (ClaimOut.Rush*, summed per day; SkiDays [rush] once at the
+            // first apply from RushEndHour)
             public double RushLatch, RushChanceSum, RushBaseSum;
             public int RushDay = int.MinValue, RushDecisions, RushClaims;
             public bool RushLogged;

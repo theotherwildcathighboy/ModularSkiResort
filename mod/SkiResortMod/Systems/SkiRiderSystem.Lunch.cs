@@ -6,15 +6,15 @@
 //            Main thread, lodges x stations distance checks; never per frame.
 //   decide   TryLunch at two decision points: a day rider's top unload with a lap ahead (UnloadAtTop), and a day rider's arrival in a base's
 //            line (the line pass, once per arrival). Hungry by the hash of the citizen or its party, not lunched today, a linked lodge with
-//            room for the members that come (SkiLunchRules.PartySeats, PickLodgeBySeats on the lunch job's seats), the day guard (MayLunch).
-//            r12: "hungry" at the decision point nearest the hungry minute (HungryAt with LeadMinutes of the ride up or the run down to
-//            the next point, LunchGapFrames): a big lift's ride takes game hours, so "the first point after it" started lunches late.
+//            room for the members that come (SkiLunchRules.PartySeats, PickLodgeBySeats on the lunch job's seats), the day guard
+//            (MayLunch). "hungry" at the decision point nearest the hungry minute (HungryAt with LeadMinutes of the ride up or the run down
+//            to the next point, LunchGapFrames): a big lift's ride takes game hours, so "the first point after it" started lunches late.
 //            r12/lunch2: the board pass holds a ready taker in a base's line until the line pass asked it (HoldForLunchAsk,
-//            SkiLunchRules.HoldForAsk): the board pass ran first and boarded it before the ask, so base lodges got no lunch (test slot 7).
+//            SkiLunchRules.HoldForAsk): the board pass ran first and boarded it before the ask, so base lodges got no lunch.
 //   seat     Hand (one Set) onto the lodge's lunch seat: a SkiSkierCarrierA anchor marked SkiCustodyVehicle kind 7 (KindDeckSeat), m_Host = the
 //            lodge, made on first use like the line anchors (AnchorAt). Hidden. State DeckSeat, Host = the lodge. m_LunchBodies holds them.
-//            r102: at ArriveAt the luncher sits visibly on a free seat of the lodge's own seat props (SkiRiderSystem.DeckSeats.cs); a full
-//            deck, a lodge with no seats or a creature with no sitting clip stays hidden inside. LunchEnd hides it again (EndLunch).
+//            at ArriveAt the luncher sits visibly on a free seat of the lodge's own seat props (SkiRiderSystem.DeckSeats.cs); a full deck,
+//            a lodge with no seats or a creature with no sitting clip stays hidden inside. LunchEnd hides it again (EndLunch).
 //   present  from ArriveAt (the end of the hidden walk) CopyLunching hands the citizen to the lunch job, which lists it in the lodge's
 //            LocationVisitor buffer once per stay and removes the entry after the lunch (SkiDayLunchShareSystem, the only writer). An ended
 //            lunch is handed over as "ended" for LunchEndedFrames, so the job removes the mod's own entry (also after a load or with the
@@ -26,10 +26,10 @@
 //   party    one decision per party (its key's hash), only when every member that needs lunch can come (critique M1: a family lunches as
 //            one). The memo holds MemoFrames and the seats of the members still to come (Pending): members in the same base line go along
 //            in the same pass, members that unload at the top or reach a linked station join with the same end (JoinMemo, JoinGuard). A
-//            pending member that does not come (refused, or the memo ran out) leaves its party at that point (LunchSplit: lunchSplits),
-//            so the lunchers' return gate never drops it as regroupUnreachable. A pending member that can no longer come for a reason
-//            that is not lunch (going home, its top exit is not a lap, out of custody) leaves Pending in the next pass, with no split
-//            (lunchPendingGone): its seat is free at once (fix check item 1).
+//            pending member that does not come (refused, or the memo ran out) leaves its party at that point (LunchSplit: lunchSplits), so
+//            the lunchers' return gate never drops it as regroupUnreachable. A pending member that can no longer come for a reason that is
+//            not lunch (going home, its top exit is not a lap, out of custody) leaves Pending in the next pass, with no split
+//            (lunchPendingGone): its seat is free at once.
 //   off      the Options switch Lunch break (read every line pass) or an exception here: every lunch ends in the next passes, no memo, no new
 //            decision, empty lunch seats retire (SkiLunchRules.MayDecide / MustEnd / KeepMemo; the T350-OFF pattern).
 //   events   the seat deleted (OnCarriersDeleted), the lodge removed (LunchHostCheck every frame while a seat exists, so before the heal's
@@ -38,8 +38,8 @@
 //            all custody stays on). A rider whose fallback release throws too is left to the heal (SkiCustodyHeal.NoteLunchOff). The bridge
 //            seam DevLunchThrow throws once at a named site.
 // Memory only: a load adopts a rider on a lunch seat with its lunch over (AdoptLunch); empty seats are adopted too (no new seat per load).
-// Log discipline: no line in a decision or an end (they run inside timed sections); the hourly "Riders [day]" line carries the lunch phrase;
-// an exception logs one "!!!" line and turns the lunch break off for the load. r12: a lodge removed with lunchers on its seat gives one
+// Log discipline: no line in a decision or an end (they run inside timed sections); the hourly "Riders [day]" line carries the lunch
+// phrase; an exception logs one "!!!" line and turns the lunch break off for the load. a lodge removed with lunchers on its seat gives one
 // "Riders [lunch]: N lunches ended: lodge gone" line after the frame's timer (FlushLunchLines). Warm: the rider system's WarmWalk
 // (SkiRiderSystem.cs; the first lunch end of a game process paid Mono's first-use compile, 4.0 ms).
 
@@ -139,20 +139,20 @@ namespace SkiResortMod.Systems
         private bool m_SweepArmed;     // fix check item 3: the rider table held riders since the load (the off sweep window starts)
         private uint m_SweepFrom;
         private long m_LunchPassTicks, m_LunchPassMaxTicks, m_LunchPasses;
-        // r12 (slot 6 finding 2): what the slowest pass did, the first pass of the load, passes over 1 ms, the slowest end, and the first
-        // end of the game process (-1: none in this load). Memory only, reset per load.
+        // what the slowest pass did, the first pass of the load, passes over 1 ms, the slowest end, and the first end of the game process
+        // (-1: none in this load). Memory only, reset per load.
         private long m_LunchPassFirstTicks, m_LunchEndMaxTicks, m_LunchFirstEndTicks = -1;
         private int m_PassEnds, m_LunchPassMaxEnds, m_LunchPassOver1, m_LunchEarly;
         private int m_LunchStarted, m_LunchJoined, m_LunchEnded, m_LunchSkipNoSeat, m_LunchSkipGuard, m_LunchSkipNoLink, m_LunchSkipApart,
             m_LunchEndSkiOff, m_LunchEndBase, m_LunchEndOther, m_LunchEndHome, m_LunchEndRelease, m_LunchForced, m_LunchAdopted,
             m_LunchWatchdogs, m_LunchDrained, m_LunchSplits, m_LunchJoinRefused, m_LunchStuck, m_LunchPendingGone;
-        // r12/lunch2 (slot 7): the decisions asked and the lunches started at a base line arrival and at a top unload, and the board
-        // passes that held a ready rider for its ask (one rider can be held in two passes). Memory only, reset per load.
+        // r12/lunch2: the decisions asked and the lunches started at a base line arrival and at a top unload, and the board passes that
+        // held a ready rider for its ask (one rider can be held in two passes). Memory only, reset per load.
         private int m_LunchAskBase, m_LunchAskTop, m_LunchStartBase, m_LunchStartTop, m_LunchAskHolds;
-        // r52: the day skiers in custody while lunch could start today (the lunch rate's denominator). Memory only, reset per load.
+        // the day skiers in custody while lunch could start today (the lunch rate's denominator). Memory only, reset per load.
         private LunchWindowTally m_LunchWindow = LunchWindowTally.None;
 
-        /// <summary>r12 (slot 6 finding 3): a lodge with lunchers was removed; its Info line is written after the frame's timer.</summary>
+        /// <summary>A lodge with lunchers was removed; its Info line is written after the frame's timer.</summary>
         private struct LunchGoneNote
         {
             public Entity Lodge;
@@ -210,11 +210,11 @@ namespace SkiResortMod.Systems
         /// <summary>T351b: the Options switch itself (or the bridge's override), whatever custody is doing: the hub's "off in Options" line.</summary>
         internal bool LunchSwitchOn => LunchOption();
 
-        /// <summary>The bridge's lunch mode (0 = the Option, 1 = forced on, 2 = forced off), for the lunch job's ARMED line (critique L7).</summary>
+        /// <summary>The bridge's lunch mode (0 = the Option, 1 = forced on, 2 = forced off), for the lunch job's ARMED line.</summary>
         internal int DevLunchMode => m_DevLunch;
 
-        /// <summary>The hash day (SkiDayRules.DayKey) and the minute of the day; rolls the once-a-day sets. False before the clock is known.
-        /// The line pass calls it too (critique L2: "lunches today" rolls at the day change, not at the first decision).</summary>
+        /// <summary>The hash day (SkiDayRules.DayKey) and the minute of the day; rolls the once-a-day sets. False before the clock is
+        /// known. The line pass calls it too.</summary>
         private bool LunchClock(out int day, out int minute)
         {
             day = minute = 0;
@@ -249,7 +249,7 @@ namespace SkiResortMod.Systems
                           $"next line passes:\n{e}");
         }
 
-        /// <summary>The bridge seam (critique H2): throws once at <paramref name="site"/> when DevLunchThrow named it.</summary>
+        /// <summary>The bridge seam: throws once at <paramref name="site"/> when DevLunchThrow named it.</summary>
         private void LunchThrowAt(string site)
         {
             if (m_DevThrow == null)
@@ -425,8 +425,8 @@ namespace SkiResortMod.Systems
             int hungry = SkiLunchRules.HungryMinute(key, version, day);
             if (minute > SkiLunchRules.LastStartMinute)
             {
-                // r12: a taker that found no lunch by 13:45 (one per citizen or party a day). r102: "missed" only when it was asked inside
-                // the window and not too late; a taker first asked after 13:45 arrived after lunch (r44: it pays lunch at its arrival lodge)
+                // a taker that found no lunch by 13:45 (one per citizen or party a day). "missed" only when it was asked inside the window
+                // and not too late; a taker first asked after 13:45 arrived after lunch
                 LunchMissKind miss = SkiLunchRules.MissKindAfterWindow(m_LunchAskedIn.Contains(key), m_LunchLate.Contains(key));
                 if (miss == LunchMissKind.Missed)
                     m_LunchMissed.Add(key);
@@ -436,12 +436,12 @@ namespace SkiResortMod.Systems
             }
             if (SkiLunchRules.InAskWindow(minute))
                 m_LunchAskedIn.Add(key);   // r102: a taker asked inside the window today
-            // r12 (slot 6 finding 1): the decision point nearest the hungry minute, not the first one after it. The next point is the ride
-            // up away (a base arrival) or the run down (a top unload): on a big mountain that is game hours (LiftBatch LT-1..LT-4).
+            // the decision point nearest the hungry minute, not the first one after it. The next point is the ride up away (a base arrival)
+            // or the run down (a top unload): on a big mountain that is game hours (LiftBatch LT-1..LT-4).
             int lead = SkiLunchRules.LeadMinutes(LunchGapFrames(top, baseStation));
             if (!SkiLunchRules.HungryAt(minute, hungry, lead))
                 return false;
-            // r14/lunch3 (slot 8: the busiest hour 13:30-14:30): no lunch that starts over LateMinutes after the hungry minute
+            // r14/lunch3: no lunch that starts over LateMinutes after the hungry minute
             if (!SkiLunchRules.NotTooLate(minute, hungry))
             {
                 m_LunchLate.Add(key);
@@ -474,7 +474,7 @@ namespace SkiResortMod.Systems
                 m_LunchCands.Add(new LunchCandidate(k.Lodge.Index, k.DistM, seats, others, ours, ReservedAt(k.Lodge, now)));
                 m_LunchCandLodges.Add(k.Lodge);
             }
-            // r12: a draw weighted by free seats among the lodges in reach (a big lodge next to a nearer small one gets its share)
+            // a draw weighted by free seats among the lodges in reach (a big lodge next to a nearer small one gets its share)
             int pick = SkiLunchRules.PickLodgeBySeats(m_LunchCands, party, SkiLunchRules.PickDraw(key, version, day));
             if (pick < 0)
             {
@@ -550,8 +550,9 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r12: the frames until this rider's next decision point (SkiLunchRules.LeadMinutes): at a top unload the run down of this
-        /// lift (then a base line arrival), at a base line arrival the ride up (then the top unload). 0 for an unknown lift (no lead).</summary>
+        /// <summary>The frames until this rider's next decision point (SkiLunchRules.LeadMinutes): at a top unload the run down of this
+        /// lift (then a base line arrival), at a base line arrival the ride up (then the top unload). 0 for an unknown lift (no
+        /// lead).</summary>
         private uint LunchGapFrames(bool top, Entity baseStation)
         {
             if (!m_BaseLoop.TryGetValue(baseStation, out int l))
@@ -602,7 +603,7 @@ namespace SkiResortMod.Systems
             return SkiLunchRules.PartySeats(m_LunchMemberIn, out together);
         }
 
-        /// <summary>The seats the party memos still hold at <paramref name="lodge"/>: their members still to come (critique H1).</summary>
+        /// <summary>The seats the party memos still hold at <paramref name="lodge"/>: their members still to come.</summary>
         private int ReservedAt(Entity lodge, uint now)
         {
             int n = 0;
@@ -612,9 +613,9 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>The members of <paramref name="p"/> ready in the same base's line go to lunch with <paramref name="first"/> in this pass.
-        /// One the pass's visibility budget cannot take asks again in the next pass (the memo holds). One still on its way into the line
-        /// (not ready) joins at its arrival (critique L1).</summary>
+        /// <summary>The members of <paramref name="p"/> ready in the same base's line go to lunch with <paramref name="first"/> in this
+        /// pass. One the pass's visibility budget cannot take asks again in the next pass (the memo holds). One still on its way into the
+        /// line (not ready) joins at its arrival.</summary>
         private void PartyLunchFromLine(Party p, Rider first, LunchMemo memo, List<LunchLinkTo> links, uint now)
         {
             m_LunchMembers.Clear();
@@ -635,9 +636,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A member joins its party's lunch (the memo): the party's lodge must be linked to its station, it sits at least
-        /// MinJoinFrames before the party's end, and the end, its walk back and one ride fit its own deadline (critique M4, JoinGuard). It
-        /// keeps its own station, top flag and base; the memo gives the lodge and the end. A pending member that is refused is a lunch split
-        /// (its seat is freed at once, critique H1).</summary>
+        /// MinJoinFrames before the party's end, and the end, its walk back and one ride fit its own deadline. It keeps its own station,
+        /// top flag and base; the memo gives the lodge and the end. A pending member that is refused is a lunch split (its seat is freed at
+        /// once, critique H1).</summary>
         private bool JoinLunch(Rider r, LunchMemo memo, List<LunchLinkTo> links, Entity station, bool top, Entity baseStation, uint now)
         {
             if (m_LunchedToday.Contains(r.Citizen) || !Live(memo.Lodge))
@@ -770,8 +771,8 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the pass, the end
 
-        /// <summary>In the line pass (its visibility budget, its own end budget): the day roll, the memo prune, the hide check, the ends due
-        /// (SkiLunchRules.MustEnd), the Off drain. Timed (critique M5: lunchPassMeanMs / lunchPassMaxMs in rider read).</summary>
+        /// <summary>In the line pass (its visibility budget, its own end budget): the day roll, the memo prune, the hide check, the ends
+        /// due (SkiLunchRules.MustEnd), the Off drain. Timed.</summary>
         private void LunchPass(uint now)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -801,9 +802,9 @@ namespace SkiResortMod.Systems
 
         private void LunchPassCore(uint now)
         {
-            // critique L2: the day roll of "lunches today"; r52: the lunch window's skiers (one CountDay a day)
-            // r69: the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch): as before r69 with it off
-            // r102: the day skiers on runs and boot walks count too (they are in custody, on a ski carrier, in no table)
+            // critique L2: the day roll of "lunches today"; the lunch window's skiers (one CountDay a day)
+            // the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch): as before r69 with it off r102:
+            // the day skiers on runs and boot walks count too (they are in custody, on a ski carrier, in no table)
             if (LunchClock(out int day, out int minute) && m_LunchWindow.Tick(day, minute, ClaimedIntercepted))
                 m_LunchWindow.Open(LunchWindowTally.CustodyDaySkiers(CountDay(), CountOuting(), ClaimedOnCarriers(), 0), ClaimedIntercepted);
             bool option = LunchOption();
@@ -818,7 +819,7 @@ namespace SkiResortMod.Systems
                         m_MemoScratch.Add(kv.Key);
                 foreach (int id in m_MemoScratch)
                 {
-                    // members that never came to the family's lunch: split here (critique item 3), before the lunchers come back
+                    // members that never came to the family's lunch: split here, before the lunchers come back
                     LunchMemo gone = m_LunchMemo[id];
                     m_LunchMemo.Remove(id);
                     m_Parties.TryGetValue(id, out Party gp);
@@ -868,7 +869,7 @@ namespace SkiResortMod.Systems
                     DeckPass(r, now, arrive);   // r102: an arrival takes a free deck seat (else inside); a seated one is checked
                     continue;
                 }
-                // r102: a seated luncher's end hides it first (DeckStand): one more unit of the visibility budget
+                // a seated luncher's end hides it first (DeckStand): one more unit of the visibility budget
                 if (ends >= LunchEndsPerPass || m_VisBudget < (r.LunchTop ? 2 : 1) + (r.DeckSlot >= 0 ? 1 : 0))
                 {
                     m_LineBacklog = true;   // an end hands and hides (or shows, or releases): whole or not at all in this pass
@@ -886,8 +887,8 @@ namespace SkiResortMod.Systems
                 RetireIdleLunchSeats();
         }
 
-        /// <summary>Off: every lunch seat with nobody on it retires (RetireAnchors deletes it). Sweep calls it too (no line pass runs without
-        /// riders). Never throws (critique H2).</summary>
+        /// <summary>Off: every lunch seat with nobody on it retires (RetireAnchors deletes it). Sweep calls it too (no line pass runs
+        /// without riders). Never throws.</summary>
         private void RetireIdleLunchSeats()
         {
             try
@@ -920,10 +921,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A lunch rider's release that never throws out of the lunch code (critique H2). If the release throws, the rider stays in
-        /// the table (its seat keeps a load, so the seat is never deleted under it), is marked LunchStuck (no lunch code touches it again)
-        /// and the heal no longer keeps this rider (SkiCustodyHeal.NoteLunchOff, only this one): its next pass releases it, then RiderLive
-        /// drops it from the table. True when released here.</summary>
+        /// <summary>A lunch rider's release that never throws out of the lunch code. If the release throws, the rider stays in the table
+        /// (its seat keeps a load, so the seat is never deleted under it), is marked LunchStuck (no lunch code touches it again) and the
+        /// heal no longer keeps this rider (SkiCustodyHeal.NoteLunchOff, only this one): its next pass releases it, then RiderLive drops it
+        /// from the table. True when released here.</summary>
         private bool ReleaseLunchRider(Rider r, string site)
         {
             try
@@ -1016,7 +1017,7 @@ namespace SkiResortMod.Systems
                         hidden = HiddenFrames(lodgeLive ? PosOf(lodge) : PosOf(r.Vehicle), to);
                     if (LunchToLine(r, to, now, hidden))
                     {
-                        // r18: from a lodge within a walk of the line (HiddenFramesOf's walk), the walk back is visible (BootWalk.cs)
+                        // from a lodge within a walk of the line (HiddenFramesOf's walk), the walk back is visible (BootWalk.cs)
                         if (lodgeLive && !(route == LunchEndRoute.BaseLine && r.LunchTop && baseKnown) &&
                             math.distance(PosOf(lodge).xz, LoadPointOf(to).xz) <= 2f * SkiLunchRules.LinkM)
                             PlanBootWalk(r, lodge, now, hidden, PartyIndexOf(r.Body), true);
@@ -1114,8 +1115,8 @@ namespace SkiResortMod.Systems
             em.SetComponentData(r.Body, new Relative { m_Position = local, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
         }
 
-        /// <summary>The lunch seat's pose: the lodge's position on the terrain. r102: a seated luncher's Relative is its deck seat in this
-        /// frame (SkiRiderSystem.DeckSeats.cs, TrySeatOnDeck reads the anchor's own Transform).</summary>
+        /// <summary>The lunch seat's pose: the lodge's position on the terrain. a seated luncher's Relative is its deck seat in this frame
+        /// (SkiRiderSystem.DeckSeats.cs, TrySeatOnDeck reads the anchor's own Transform).</summary>
         private Transform LunchSeatPose(Entity lodge)
         {
             float3 p = EntityManager.GetComponentData<Transform>(lodge).m_Position;
@@ -1132,8 +1133,8 @@ namespace SkiResortMod.Systems
 
         // ================================================================ events, adoption
 
-        /// <summary>A custody event on a lunch rider (SkiCustodyRules.Decide's DeckSeat row): Release = the vanilla release at the lift base
-        /// (Delete all), anything else ends the lunch now (forced). True when released. Never throws (critique H2).</summary>
+        /// <summary>A custody event on a lunch rider (SkiCustodyRules.Decide's DeckSeat row): Release = the vanilla release at the lift
+        /// base (Delete all), anything else ends the lunch now (forced). True when released. Never throws.</summary>
         private bool LunchEvent(Rider r, CustodyOutcome o)
         {
             if (r.LunchStuck)
@@ -1149,9 +1150,9 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>Every frame while a lunch seat exists: a seat whose lodge is gone (bulldozed, Delete all) ends its lunches in this frame
-        /// and retires. The heal releases riders of an anchor whose host is gone at its own pass: this comes first. Never throws (critique
-        /// H2): an exception turns the lunch break off, and the heal then releases what is left on the seat.</summary>
+        /// <summary>Every frame while a lunch seat exists: a seat whose lodge is gone (bulldozed, Delete all) ends its lunches in this
+        /// frame and retires. The heal releases riders of an anchor whose host is gone at its own pass: this comes first. Never throws: an
+        /// exception turns the lunch break off, and the heal then releases what is left on the seat.</summary>
         private void LunchHostCheck()
         {
             try
@@ -1210,7 +1211,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A rider adopted on a lunch seat (a save made at lunch): its lunch is over (the first line pass ends it). The station it
-        /// came from is not saved: the end takes the nearest open lift's line, else the way home. Never throws (critique H2).</summary>
+        /// came from is not saved: the end takes the nearest open lift's line, else the way home. Never throws.</summary>
         private void AdoptLunch(Rider r)
         {
             m_LunchBodies.Add(r.Body);
@@ -1221,8 +1222,8 @@ namespace SkiResortMod.Systems
             r.ArriveAt = r.LunchEnd = now;
             r.LunchSeatedAt = now == 0u ? 1u : now;
             m_LunchAdopted++;
-            // r102: a luncher saved while seated on a deck loads visible (Unspawned is saved, and it had none): hidden now, so no seated
-            // pose outlives the load; the first line pass ends the lunch (its lunch is over)
+            // a luncher saved while seated on a deck loads visible (Unspawned is saved, and it had none): hidden now, so no seated pose
+            // outlives the load; the first line pass ends the lunch (its lunch is over)
             if (Live(r.Body) && !EntityManager.HasComponent<Unspawned>(r.Body))
                 Hide(r);
             try
@@ -1242,10 +1243,11 @@ namespace SkiResortMod.Systems
 
         // ================================================================ reads (the lunch job, T351b, the bridge)
 
-        /// <summary>For the lunch job: <paramref name="present"/> the lunch skiers present now (the hidden walk in is over), citizen -> lodge
-        /// and stay, only while the lunch break is on; <paramref name="ended"/> the lunches that ended in the last LunchEndedFrames (and the
-        /// adopted ones), citizen -> lodge, in both modes: the job removes the mod's own entries. Plus the custody sweep (fix check item 3):
-        /// custody riders off a lunch seat with lodge Null. Main thread, O(riders) every 64 frames while the sweep runs, else O(lunchers).</summary>
+        /// <summary>For the lunch job: <paramref name="present"/> the lunch skiers present now (the hidden walk in is over), citizen ->
+        /// lodge and stay, only while the lunch break is on; <paramref name="ended"/> the lunches that ended in the last LunchEndedFrames
+        /// (and the adopted ones), citizen -> lodge, in both modes: the job removes the mod's own entries. Plus the custody sweep: custody
+        /// riders off a lunch seat with lodge Null. Main thread, O(riders) every 64 frames while the sweep runs, else
+        /// O(lunchers).</summary>
         internal void CopyLunching(NativeParallelHashMap<Entity, LunchPresent> present, NativeParallelHashMap<Entity, Entity> ended)
         {
             present.Clear();
@@ -1332,7 +1334,7 @@ namespace SkiResortMod.Systems
 
         private static bool s_LunchEndSeen;   // the game process's first lunch end was timed
 
-        /// <summary>r12: one lunch end's cost (EndLunchSafe): the slowest of the load, and the first end of the game process.</summary>
+        /// <summary>One lunch end's cost (EndLunchSafe): the slowest of the load, and the first end of the game process.</summary>
         private void NoteEndCost(long ticks)
         {
             m_PassEnds++;
@@ -1345,8 +1347,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r12: after the frame's timer (OnUpdate): one Info line per lodge removed with lunchers on its seat (slot 6 finding 3;
-        /// T351A section 6 step 5 reads "lunches ended").</summary>
+        /// <summary>After the frame's timer (OnUpdate): one Info line per lodge removed with lunchers on its seat.</summary>
         private void FlushLunchLines()
         {
             if (m_LunchGoneNotes.Count == 0)
@@ -1399,9 +1400,9 @@ namespace SkiResortMod.Systems
             return DevLunchRead();
         }
 
-        /// <summary>Dev seam (bridge rider lunchthrow, critique H2): the next pass through <paramref name="site"/> throws once. Sites: decide,
-        /// end, release (the fallback release after an end threw: use with end), event (a Delete all release), hostcheck, retire, adopt,
-        /// hold (r12/lunch2: the board pass's hold for the ask, in 11:15-13:45 with a taker ready in a base's line).
+        /// <summary>Dev seam (bridge rider lunchthrow, critique H2): the next pass through <paramref name="site"/> throws once. Sites:
+        /// decide, end, release (the fallback release after an end threw: use with end), event (a Delete all release), hostcheck, retire,
+        /// adopt, hold.
         /// The slot then reads disabled:false (custody on) and lunchFailed:true. Returns the read.</summary>
         public string DevLunchThrow(string site)
         {

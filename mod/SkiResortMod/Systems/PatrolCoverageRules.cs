@@ -7,8 +7,8 @@
 //              the nearest building in radius with capacity left (ties: x, z, then the building id), then the next nearest, until its area is
 //              met or no building in radius has capacity. Fractional shares.
 //   Covered    a run with at least CoveredShare (half) of its area assigned. Coverage = assigned area / need.
-// The score's PatrolRule (any active building within 1 km, x1.15 on experts) stays as it is (owner call 8): no balance change for
-// released saves. Cost O(runs x buildings) per call, main thread, on change only (SkiHazardSystem).
+// The score's PatrolRule (any active building within 1 km, x1.15 on experts) stays as it is: no balance change for released saves. Cost
+// O(runs x buildings) per call, main thread, on change only (SkiHazardSystem).
 
 using System;
 using System.Collections.Generic;
@@ -120,8 +120,8 @@ namespace SkiResortMod.Systems
             return math.saturate(got / need);
         }
 
-        /// <summary>The tie-break after T and exposure on facts that survive a save and load (critique M6; the entity index does not):
-        /// grade descending, area descending, top x ascending, top z ascending. 0 = the same facts.</summary>
+        /// <summary>The tie-break after T and exposure on facts that survive a save and load: grade descending, area descending, top x
+        /// ascending, top z ascending. 0 = the same facts.</summary>
         public static int StableOrder(in Run a, in Run b)
         {
             int c = b.Grade.CompareTo(a.Grade);

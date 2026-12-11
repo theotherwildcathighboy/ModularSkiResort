@@ -2,13 +2,13 @@
 // 1.7's LeisureSystem ends an ordinary stay early by a leave roll per 30 s round (LeisureUtils.GetLeaveChancePerRound, 1.7.0f1
 // LeisureUtils.cs:551-554): lerp(base, 1, shortfall x counter / 15). Base follows the venue value / m_ReferenceLeisurePoints (30) on
 // LeisureConfigPrefab m_LeaveChancePerRoundCurve (0.5: 0.3, 1: 0.1, 1.5: 0.05, 2: 0.03). Shortfall = (the citizen's leisure quality - the
-// venue's visit grade) / quality, grade = 10 x points / 34 (m_LeisureQualityCurve, m_LeisureQualityReferencePoints), quality 0-15.
-// Our lodge prefabs carry no LeisureProfile, so they score m_DefaultLeisurePoints. The field initializers say 30 / 34; the shipped
-// LeisureConfig asset differs: the running game logs default 17 and needs 160 points for grade 15 (1.7.0f1, first load 2026-12-02).
-// A 1.7 soak saw mean stays of 0.3-0.8 h against 1.0.4's 2-4 h by car. 1.0.4 behavior needs a lodge that no visitor finds below their
-// own standard. 1.0.5 capacity round (DECISIONS 704): lodges now have a real capacity (their lunch seats, ResortParkRulesSystem), and the
-// venue value falls with occupancy (m_OccupancyValueCurve, LeisureSystem.cs:754-763). So at each game load this system gives each lodge
-// prefab a LeisureProfileData of the smallest points whose visit grade reaches the top quality (15) at a FULL lodge (occupancy 1.0):
+// venue's visit grade) / quality, grade = 10 x points / 34 (m_LeisureQualityCurve, m_LeisureQualityReferencePoints), quality 0-15. Our
+// lodge prefabs carry no LeisureProfile, so they score m_DefaultLeisurePoints. The field initializers say 30 / 34; the shipped
+// LeisureConfig asset differs: the running game logs default 17 and needs 160 points for grade 15 (1.7.0f1, first load 2026-12-02). A 1.7
+// soak saw mean stays of 0.3-0.8 h against 1.0.4's 2-4 h by car. 1.0.4 behavior needs a lodge that no visitor finds below their own
+// standard. 1.0.5 capacity round: lodges now have a real capacity (their lunch seats, ResortParkRulesSystem), and the venue value falls
+// with occupancy (m_OccupancyValueCurve, LeisureSystem.cs:754-763). So at each game load this system gives each lodge prefab a
+// LeisureProfileData of the smallest points whose visit grade reaches the top quality (15) at a FULL lodge (occupancy 1.0):
 // SkiDayRules.LodgePointsForFullGrade. The prefab-script defaults give 85 (the spec's value); the shipped asset needs more and may pass the
 // byte cap (255), then 255 is used and the line says how far grade 15 holds. Read from the running config, never hard-coded; the load line
 // prints the config values it used.

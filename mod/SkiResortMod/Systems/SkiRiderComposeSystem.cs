@@ -12,10 +12,10 @@
 // the job chains on Dependency. Diagnostics: the largest correction of the last measured frame (DevRead "composeMax"), so a field test
 // can tell a real draw-time lag (> 0) from a measuring artifact (0).
 //
-// The stance (DECISIONS 718; SkiStance.cs has the citations): a second job over the drawn skiers. A skier whose RidePassengerAnimation
-// activity is the skier activity (Squats) and whose Body0 is its Idle clip gets the clip time pinned (m_MovementSpeed.x = 1, m_Time.x =
-// t x length: the passenger path then adds 0 to the time) and the Body0I blend. A boarder (the relabeled glide activity) gets the pin only.
-// The write shapes the next frame: RelativeObjectSystem queued this frame already (RelativeObjectSystem.cs:373, decompile 1.7.0f1).
+// The stance: a second job over the drawn skiers. A skier whose RidePassengerAnimation activity is the skier activity (Squats) and whose
+// Body0 is its Idle clip gets the clip time pinned (m_MovementSpeed.x = 1, m_Time.x = t x length: the passenger path then adds 0 to the
+// time) and the Body0I blend. A boarder (the relabeled glide activity) gets the pin only. The write shapes the next frame:
+// RelativeObjectSystem queued this frame already (RelativeObjectSystem.cs:373, decompile 1.7.0f1).
 
 using System;
 using System.Collections.Generic;
@@ -48,9 +48,9 @@ namespace SkiResortMod.Systems
         private NativeParallelHashMap<Entity, SkiStance.StyleClips> m_StyleMap;
         private int m_StyleVersion = -1;
         private NativeArray<int> m_PoseDiag;    // [0] Animated entries pinned in the last job, [1] skiers + boarders of the stance drawn,
-                                                // [2] walk entries set, [3] boot walkers drawn (r18)
+                                                // [2] walk entries set, [3] boot walkers drawn
 
-        // r18 the boot walk
+        // the boot walk
         private NativeList<Entity> m_WalkBodies;
         private NativeList<float> m_Walked;
         private NativeParallelHashMap<Entity, WalkClip> m_WalkClips;
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
                             continue;
                         if (board)
                         {
-                            // the carrier clip pinned, the look from the blend clip (DECISIONS 734: Vehicle_Scooter01Stopped at w 1)
+                            // the carrier clip pinned, the look from the blend clip
                             if (BoardPinT >= 0f)
                             {
                                 a.m_MovementSpeed.x = 1f;
@@ -136,17 +136,18 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r18: a style's walk clip (Body, Move, Walking, no prop, the first variation) and its stride speed (m/s of root motion).</summary>
+        /// <summary>A style's walk clip (Body, Move, Walking, no prop, the first variation) and its stride speed (m/s of root
+        /// motion).</summary>
         internal struct WalkClip
         {
             public short Clip;
             public float Stride;
         }
 
-        /// <summary>r18 the boot walk (SkiCarrierSystem.BootWalk.cs): a drawn walker stands on its carrier (Standing, the carrier prop's
-        /// idle clip as Body0); once vanilla settled that clip (no transition in flight) Body0I becomes the style's walk clip at w 1 (route
-        /// 1b of SkiStance: the boarders' look slot) and the time is pinned to the walked distance over the clip's stride speed, so the
-        /// steps match the ground. instantReset (a near-camera transition) clears Body0I for one frame, as for the skiers.</summary>
+        /// <summary>The boot walk (SkiCarrierSystem.BootWalk.cs): a drawn walker stands on its carrier (Standing, the carrier prop's idle
+        /// clip as Body0); once vanilla settled that clip (no transition in flight) Body0I becomes the style's walk clip at w 1 (route 1b
+        /// of SkiStance: the boarders' look slot) and the time is pinned to the walked distance over the clip's stride speed, so the steps
+        /// match the ground. instantReset (a near-camera transition) clears Body0I for one frame, as for the skiers.</summary>
         private struct WalkJob : IJob
         {
             [ReadOnly] public NativeArray<Entity> Bodies;
@@ -353,8 +354,8 @@ namespace SkiResortMod.Systems
             Dependency = m_Last;
         }
 
-        /// <summary>r18: per style, the walk clip vanilla gives a walker without a prop (Body, Move, Walking, AnimatedPropID.None, variation
-        /// 0 of a varied group, the fewest conditions) and its stride speed: the root motion over the clip as
+        /// <summary>Per style, the walk clip vanilla gives a walker without a prop (Body, Move, Walking, AnimatedPropID.None, variation 0
+        /// of a varied group, the fewest conditions) and its stride speed: the root motion over the clip as
         /// ObjectInterpolateSystem.GetMovementSpeed reads it (motions[range.x], end - start, x frameRate / (frames - 1); without the
         /// body-shape offsets), else the clip's m_MovementSpeed, else 1.4 m/s.</summary>
         private void BuildWalkClips(List<Entity> styles)

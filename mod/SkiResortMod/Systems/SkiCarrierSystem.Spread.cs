@@ -1,5 +1,4 @@
-// SkiCarrierSystem, the lift spread (r62; the pure rules are SkiLiftSpreadRules.cs, tests/LiftBatch LS-*). Skiers explore the mountain, avoid
-// long lines and still lap the lift they just rode.
+// SkiCarrierSystem, the lift spread. Skiers explore the mountain, avoid long lines and still lap the lift they just rode.
 //   Memory     per skier (creature) and game day: the lifts ridden (a 64-bit mask by base station) and the last one, noted at each top
 //              handoff (NoteRide). Memory only: a load starts every skier fresh; nothing is saved.
 //   Top        OnTopHandoff multiplies the S2 route weights by the lift factor of the lift each run leads to (SkiLiftSpreadRules.LeadLift) and
@@ -89,7 +88,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<Entity, LiftFeed> m_FeedByBase = new Dictionary<Entity, LiftFeed>();
 
-        /// <summary>r65: why the lift at this base station gets riders or not, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED). Unknown
+        /// <summary>Why the lift at this base station gets riders or not, for the hub's lift row (LiftRiderCount.feed, LIFT_FEED). Unknown
         /// with no graph, the skiers off, or before the first skier reached a lodge this load (the feed would be a guess then).</summary>
         public byte FeedOf(Entity baseStation)
         {
@@ -109,8 +108,8 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
-        /// <summary>The game calendar day (r65), so the day rolls at midnight like Riders [day] and the SkiDays lines; the frame day until
-        /// the TimeSystem is there.</summary>
+        /// <summary>The game calendar day, so the day rolls at midnight like Riders [day] and the SkiDays lines; the frame day until the
+        /// TimeSystem is there.</summary>
         private uint SpreadDayNow(uint now)
         {
             if (m_SpreadTime == null)

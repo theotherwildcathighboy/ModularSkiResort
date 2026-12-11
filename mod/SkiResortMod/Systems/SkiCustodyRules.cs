@@ -12,8 +12,8 @@
 //   Drop       the game removed the creature or the citizen: forget it, free its seat, never touch the entity again (SPIKE problem 5).
 //   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
 //   Later      a cell owned by a later round; none is left (LiftBatch CR-1). S1a decided the ski carrier row, L2 filled its
-//              closing-time and lodge-removed cells at the wave-1 merge (DECISIONS 722), T351a the deck seat row (the lunch seat).
-//              On a deck seat, Reroute means the lunch's end path (DecideLunch).
+//              closing-time and lodge-removed cells at the wave-1 merge, T351a the deck seat row (the lunch seat). On a deck seat, Reroute
+//              means the lunch's end path (DecideLunch).
 //   Reroute    (L2) the rider leaves this lift's line for the line of another lift in reach of its lodge that takes riders; with none it
 //              leaves for the day (a hidden walk to its lodge, released there, the leisure visit ends). Close lift on a line or a holding
 //              anchor. SkiLiftDayRules has the day's rules.
@@ -64,8 +64,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>The load adoption's wait for the lift loops (SkiRiderSystem.Adopt): adopt once a loop is known, or after MaxFrames frames
     /// of THIS load (ten seconds). T350: the wait used the session-long frame counter, so every load after the first of a session adopted
-    /// on its first frame with no loop known (slot 2: "0 lifts known"; chair riders without a lift until the next loop refresh, and the
-    /// party rebuild without lifts). OnLoad restarts it. tests/LiftBatch T350-ADOPT.</summary>
+    /// on its first frame with no loop known. OnLoad restarts it. tests/LiftBatch T350-ADOPT.</summary>
     public struct AdoptWait
     {
         public const int MaxFrames = 600;
@@ -82,17 +81,16 @@ namespace SkiResortMod.Systems
 
     public static class SkiCustodyRules
     {
-        /// <summary>r81 (the r80 check: the load frame's "loops" section 8.99 ms on the first load of the process, 8.68 ms at the noon
-        /// reload with 176 riders adopted, each the loop build, the adoption and the release warm on one frame): with the adoption pending,
-        /// a frame that built the loops does nothing else; the adoption runs on the next frame. Without loops (AdoptWait's cap) nothing waits, and
-        /// after MaxAdoptHolds such frames in one load (the movers rebuilding frame after frame) the adoption waits no more.</summary>
+        /// <summary>With the adoption pending, a frame that built the loops does nothing else; the adoption runs on the next frame. Without
+        /// loops (AdoptWait's cap) nothing waits, and after MaxAdoptHolds such frames in one load (the movers rebuilding frame after frame)
+        /// the adoption waits no more.</summary>
         public static bool AdoptWaitsAFrame(bool loopsBuiltThisFrame, int loopsKnown, int holdsSoFar) =>
             loopsBuiltThisFrame && loopsKnown > 0 && holdsSoFar < MaxAdoptHolds;
 
         public const int MaxAdoptHolds = 4;
 
-        /// <summary>r81: the release warm (SkiRiderSystem.Warm.cs) runs on a frame of its own after the adoption: pending, the adoption done
-        /// on an earlier frame, no loop build this frame, a base station known.</summary>
+        /// <summary>The release warm (SkiRiderSystem.Warm.cs) runs on a frame of its own after the adoption: pending, the adoption done on
+        /// an earlier frame, no loop build this frame, a base station known.</summary>
         public static bool WarmNow(bool warmPending, bool adoptPending, bool adoptedThisFrame, bool loopsBuiltThisFrame, int basesKnown) =>
             warmPending && !adoptPending && !adoptedThisFrame && !loopsBuiltThisFrame && basesKnown > 0;
 
@@ -208,13 +206,13 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The vehicle kinds whose riders SkiRiderSystem adopts at a load: chairs, cabins, carriages, line and holding anchors, and
-        /// (T351a) the lunch seat. A ski carrier (6) is SkiCarrierSystem's; 0 and the reserved kinds are left alone (the heal's).</summary>
+        /// <summary>The vehicle kinds whose riders SkiRiderSystem adopts at a load: chairs, cabins, carriages, line and holding anchors,
+        /// and the lunch seat. A ski carrier (6) is SkiCarrierSystem's; 0 and the reserved kinds are left alone (the heal's).</summary>
         public static bool AdoptsKind(byte kind) => (kind >= KindChair && kind <= KindHoldingAnchor) || kind == KindDeckSeat;
 
-        /// <summary>r78: why the load's adoption (SkiRiderSystem.Adopt) leaves a seated rider alone. None: it adopts it (AdoptsKind).
-        /// SkiCarrier: a skier on a run or a boot walker on a ski carrier, adopted by SkiCarrierSystem (the r77 check's "100 on vehicles
-        /// of other rounds' kinds" were these: the same load's `Skiers [load]` adopted 101). Unknown: a kind this build does not know.</summary>
+        /// <summary>Why the load's adoption (SkiRiderSystem.Adopt) leaves a seated rider alone. None: it adopts it (AdoptsKind).
+        /// SkiCarrier: a skier on a run or a boot walker on a ski carrier, adopted by SkiCarrierSystem. Unknown: a kind this build does not
+        /// know.</summary>
         public enum LoadSkip : byte { None = 0, SkiCarrier = 1, Unknown = 2 }
 
         public static LoadSkip LoadSkipOf(byte kind) =>
@@ -370,13 +368,12 @@ namespace SkiResortMod.Systems
         /// before the release falls back to the drawn pose.</summary>
         public static readonly float[] BaseLaneRangesM = { 200f, 400f, 800f, 1600f };
 
-        /// <summary>r90: how long a host's found station lanes are kept (sim frames, about one game hour, 262,144 frames a day / 24). A walk
+        /// <summary>How long a host's found station lanes are kept (sim frames, about one game hour, 262,144 frames a day / 24). A walk
         /// lane built nearer meanwhile is found at the next search: the kept pick stays valid (PickSpot checks it), only perhaps not the
         /// nearest.</summary>
         public const uint StationLanesKeepFrames = 262144u / 24u;
 
-        /// <summary>r90 (the r89 check: two 100 m station lane searches, 4.26 ms, in one frame; before r90 every frame with a release
-        /// searched each host again): whether a host's station lane list made at <paramref name="madeAt"/> is still used at
+        /// <summary>Whether a host's station lane list made at <paramref name="madeAt"/> is still used at
         /// <paramref name="now"/>. Always in its own frame; never once the host's live / gone state changed (Delete all, a bulldozer: its
         /// remembered position is searched instead); an empty list only in its own frame (a station whose path is built a moment later
         /// must find it); a found list up to StationLanesKeepFrames (uint arithmetic, wrap-safe).</summary>
@@ -396,10 +393,10 @@ namespace SkiResortMod.Systems
         public static bool IsReleaseLane(bool unsafeLane, bool crosswalk, bool onWater, bool onHighway) =>
             !(unsafeLane || crosswalk || onWater || onHighway);
 
-        /// <summary>r78: the base-lane ladder as the game runs it: <paramref name="addWithin"/>(range, list) adds the release lanes within
-        /// range (xz) of the base (SkiRiderSystem.AddLanesAround), called once per ring of BaseLaneRangesM, nearest first, until a ring
-        /// holds any. <paramref name="into"/> ends with that ring's lanes. Returns its index, or -1 (empty) with none within the last
-        /// ring. The same lanes and ring as one search out to the last ring cut by WidenToWalkLanes (LiftBatch CR-13).
+        /// <summary>The base-lane ladder as the game runs it: <paramref name="addWithin"/>(range, list) adds the release lanes within range
+        /// (xz) of the base (SkiRiderSystem.AddLanesAround), called once per ring of BaseLaneRangesM, nearest first, until a ring holds
+        /// any. <paramref name="into"/> ends with that ring's lanes. Returns its index, or -1 (empty) with none within the last ring. The
+        /// same lanes and ring as one search out to the last ring cut by WidenToWalkLanes (LiftBatch CR-13).
         /// <paramref name="searches"/>: the tree searches it ran.</summary>
         public static int SearchRings(System.Action<float, List<WalkLane>> addWithin, List<WalkLane> into, out int searches)
         {
@@ -419,8 +416,8 @@ namespace SkiResortMod.Systems
         /// <summary>The base-lane ladder: the lanes of <paramref name="releasable"/> within the first ring of BaseLaneRangesM (xz, nearest
         /// point of each lane to <paramref name="at"/>) that holds any, added to <paramref name="into"/>. Returns that ring's index, or -1
         /// with no releasable lane within the last ring (the release then falls back to the drawn pose). The caller passes only lanes that
-        /// pass IsReleaseLane, so the ladder ends at the walk network, never at a highway shoulder. r78: the game runs SearchRings; this
-        /// form over lanes already found is its reference in the tests.</summary>
+        /// pass IsReleaseLane, so the ladder ends at the walk network, never at a highway shoulder. the game runs SearchRings; this form
+        /// over lanes already found is its reference in the tests.</summary>
         public static int WidenToWalkLanes(float3 at, IReadOnlyList<WalkLane> releasable, List<WalkLane> into)
         {
             if (releasable == null || releasable.Count == 0)

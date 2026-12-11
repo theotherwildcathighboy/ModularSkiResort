@@ -4,9 +4,9 @@
 //              hidden) within SkiLiftDayRules.InterceptRadiusM of its lodge (the creature's Target, = its Leisure target) is seated on the
 //              line anchor of the nearest base station in reach whose lift takes riders, hidden (Unspawned, the vanilla passenger
 //              precedent), ReadyAt = now + the walk to the load point. Custody starts at the lodge's door: the ticket counts there
-//              (SkiGuestCounterSystem reads CopyDayCustody as "on site"). r62: the lodge feeds its nearest open lift AND every open lift
-//              whose base lies at most SkiLiftSpreadRules.EntryExtraM (150 m) farther, one seeded draw per arrival (a family: per party) by
-//              the extra walk and the line (EntryLift); a farther lift that fails MayBoard falls back to the nearest.
+//              (SkiGuestCounterSystem reads CopyDayCustody as "on site"). the lodge feeds its nearest open lift AND every open lift whose
+//              base lies at most SkiLiftSpreadRules.EntryExtraM (150 m) farther, one seeded draw per arrival (a family: per party) by the
+//              extra walk and the line (EntryLift); a farther lift that fails MayBoard falls back to the nearest.
 //   line       every DayEvery frames each line is laid out again: ready riders in SkiLiftDayRules.LineOrder on the corral slots
 //              (SkiLiftDayRules.CorralSlot, terrain height per slot), visible up to VisibleSlots, the rest hidden. Standing idle (the
 //              spike: WaitingAccess has no clip). Budgeted (critic 2026-12-04 item 7): at most LinePassReleases releases and
@@ -113,20 +113,20 @@ namespace SkiResortMod.Systems
 
         /// <summary>1.1 T354a: no new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
         /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), a destroyed base or top
-        /// station (DestroyedRules, call 1 = B), or (T354b) a slide's debris close on the base (HazardRules.LiftDebrisClosed). BOARDING
-        /// readers only (the proximity pass, the reroute, the board lamp); the loop gate reads IsLiftClosedForLoop, the ski day's capacity
-        /// CountsForSkiDay and the hub's Close button keeps IsPlayerClosed (critique M4). <paramref name="top"/> may be Null. The Destroyed
-        /// reads run only while the city has a destroyed building (critique L9).</summary>
+        /// station (DestroyedRules, call 1 = B), or a slide's debris close on the base (HazardRules.LiftDebrisClosed). BOARDING readers
+        /// only (the proximity pass, the reroute, the board lamp); the loop gate reads IsLiftClosedForLoop, the ski day's capacity
+        /// CountsForSkiDay and the hub's Close button keeps IsPlayerClosed. <paramref name="top"/> may be Null. The Destroyed reads run
+        /// only while the city has a destroyed building.</summary>
         public bool IsLiftClosedForRiders(Entity baseStation, Entity top)
         {
             ReadClose(baseStation, top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed);
             return HazardRules.IsClosedForRiders(player, m_TopBlocked.Contains(baseStation), baseDestroyed, topDestroyed, debris || storm);
         }
 
-        /// <summary>1.1 T354a (critique M4): the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate):
-        /// the player's Close at either station (HazardRules.IsClosedForLoop), as before T354a, and (T354b) a slide's debris close: both
-        /// run until empty, then hold. A top-blocked lift keeps its carriers moving, empty; a destroyed station stops them through the power
-        /// read (DestroyedRules.LiftPowerOf).</summary>
+        /// <summary>1.1 T354a: the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate): the player's
+        /// Close at either station (HazardRules.IsClosedForLoop), as before T354a, and a slide's debris close: both run until empty, then
+        /// hold. A top-blocked lift keeps its carriers moving, empty; a destroyed station stops them through the power read
+        /// (DestroyedRules.LiftPowerOf).</summary>
         public bool IsLiftClosedForLoop(Entity baseStation, Entity top)
         {
             bool player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
@@ -150,8 +150,8 @@ namespace SkiResortMod.Systems
         public bool CountsForSkiDay(Entity baseStation, Entity top) =>
             HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
 
-        /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base (T354b)
-        /// and a storm hold (T354e: SkiHazardSystem.StormHeld, memory only, its own output),
+        /// <summary>The close inputs of one lift, read once: the player's Close at either station, the debris close on the base and a storm
+        /// hold,
         /// the destroyed stations (only while the city has a destroyed building, critique L9).</summary>
         private void ReadClose(Entity baseStation, Entity top, out bool player, out bool debris, out bool storm, out bool baseDestroyed, out bool topDestroyed)
         {
@@ -193,7 +193,7 @@ namespace SkiResortMod.Systems
             m_TopWaits.Clear();
             if (waits != null)
                 m_TopWaits.UnionWith(waits);
-            // r15 (FAIL 6): the frame each block began, for the download (HazardRules.DownloadsRiders, TopBlockPass)
+            // (FAIL 6): the frame each block began, for the download (HazardRules.DownloadsRiders, TopBlockPass)
             uint now = m_Simulation.frameIndex;
             m_TopBlockGone.Clear();
             foreach (Entity b in m_TopBlockedSince.Keys)
@@ -248,8 +248,8 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>1.1 T354b (critique M1): riders of ours on the carriers of the lift at this base station now (the update's count or a
-        /// fresh one from the rider table, the larger). A slide closes a lift with its debris close only when this is 0. Read only.</summary>
+        /// <summary>1.1 T354b: riders of ours on the carriers of the lift at this base station now (the update's count or a fresh one from
+        /// the rider table, the larger). A slide closes a lift with its debris close only when this is 0. Read only.</summary>
         internal int RidersOnCarriers(Entity baseStation)
         {
             if (baseStation == Entity.Null)
@@ -261,19 +261,20 @@ namespace SkiResortMod.Systems
             return Math.Max(now, CarrierRiders(baseStation));
         }
 
-        /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the carriers)
-        /// or Closed. 1.1 T354a (critique M4): it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
-        /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state with
-        /// no hub contract change; the words "no open trail at the top" are T354c's).</summary>
+        /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the
+        /// carriers) or Closed. 1.1 T354a: it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
+        /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state
+        /// with no hub contract change; the words "no open trail at the top" are T354c's).</summary>
         public LiftServiceState ServiceOf(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
             return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top), CarrierRiders(baseStation));
         }
 
-        /// <summary>1.1 T354c (contract 88): why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy, bindings
-        /// LIFT_CLOSED_WHY). None while it takes riders. The order, a ruin first (HubRules.LiftClosedWhyOf): destroyed station, a slide's
-        /// debris close, a storm hold (T354e, ReadClose's storm: SkiHazardSystem.StormHeld; r13 batch 5), the player's Close, a timed morning control (the line waits), every trail at the top closed. Read only.</summary>
+        /// <summary>1.1 T354c (contract 88): why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy,
+        /// bindings LIFT_CLOSED_WHY). None while it takes riders. The order, a ruin first (HubRules.LiftClosedWhyOf): destroyed station, a
+        /// slide's debris close, a storm hold, the player's Close, a timed morning control (the line waits), every trail at the top closed.
+        /// Read only.</summary>
         public LiftClosedWhy ClosedWhyOf(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
@@ -668,9 +669,8 @@ namespace SkiResortMod.Systems
 
         private uint m_LastDayLog;
 
-        // r96 (the r95 check: one "Riders [cost] spike 6.97 ms ... day 6.16" on the frame of the hourly Riders [day] line; PIPELINE: a log
-        // line costs ~0.5 ms and more when the write stalls): the day pass and the intercept only queue their lines; OnUpdate writes them
-        // after the frame's timer, so the [cost] line times our work, not the log write.
+        // the day pass and the intercept only queue their lines; OnUpdate writes them after the frame's timer, so the [cost] line times our
+        // work, not the log write.
         private readonly System.Collections.Generic.List<string> m_FrameLines = new System.Collections.Generic.List<string>();
 
         private void LogAfterFrame(string line) => m_FrameLines.Add(line);
@@ -759,7 +759,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ top, leave, reroute
 
-        /// <summary>The lap bookkeeping at the top, before any ski carrier (DECISIONS 722, SkiLiftDayRules.DayTop).</summary>
+        /// <summary>The lap bookkeeping at the top, before any ski carrier.</summary>
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
             SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), LodgeStands(r.Lodge));   // 1.1 T354a
 
@@ -788,16 +788,15 @@ namespace SkiResortMod.Systems
                 // T339: the way home after closing is capped (HomeReadyAt), so the lift empties within the closing's grace
                 r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge)), r.Deadline);
                 m_Leaving++;
-                // r22 (test slot 14: 0 home walks; about 84 of 182 leavers took this exit): at the base after the hidden run down, the
-                // visible way home (TryPlannedHomeWalk); refused, the hidden way home as before
+                // at the base after the hidden run down, the visible way home (TryPlannedHomeWalk); refused, the hidden way home as before
                 PlanHomeWalk(r, SkiLiftDayRules.AtOrAfter(now + run, r.ReadyAt) ? r.ReadyAt : now + run, HomeExit.Top);
             }
             m_DirtyLines.Add(loop.Base);
             return true;
         }
 
-        /// <summary>The way home from the line: hidden, released at the lodge after the walk. r18: a rider standing visible in its own
-        /// corral walks the way to its lodge door visibly when the route allows (TryHomeWalk, SkiRiderSystem.BootWalk.cs).</summary>
+        /// <summary>The way home from the line: hidden, released at the lodge after the walk. a rider standing visible in its own corral
+        /// walks the way to its lodge door visibly when the route allows (TryHomeWalk, SkiRiderSystem.BootWalk.cs).</summary>
         private void StartLeaving(Rider r, uint now, Entity from)
         {
             bool standing = r.State == CustodyState.Line && !r.Leaving && from == r.Host && SkiLiftDayRules.AtOrAfter(now, r.ReadyAt);
@@ -904,13 +903,14 @@ namespace SkiResortMod.Systems
         private uint m_EntryDay = uint.MaxValue;
         private int m_EntrySpread;   // this load: skiers sent to a lodge's lift other than its nearest
 
-        /// <summary>r62: bumped when a lodge or a lodge-fed base is seen for the first time this load (SkiCarrierSystem's "Skiers [lifts]").</summary>
+        /// <summary>Bumped when a lodge or a lodge-fed base is seen for the first time this load (SkiCarrierSystem's "Skiers
+        /// [lifts]").</summary>
         internal int LodgeFeedRevision { get; private set; }
 
-        /// <summary>r62: a lodge fed this base this load (one of its entry lifts).</summary>
+        /// <summary>A lodge fed this base this load (one of its entry lifts).</summary>
         internal bool LodgeFeeds(Entity baseStation) => m_LodgeFedBases.Contains(baseStation);
 
-        /// <summary>r62: the plan spots of the lodges seen this load.</summary>
+        /// <summary>The plan spots of the lodges seen this load.</summary>
         internal void CopyLodgeSpots(List<float2> into)
         {
             into.Clear();
@@ -918,11 +918,11 @@ namespace SkiResortMod.Systems
                 into.Add(p);
         }
 
-        /// <summary>r62: skiers a lodge sent into this base's line today (the intercept and the family intercept), 0 for none.</summary>
+        /// <summary>Skiers a lodge sent into this base's line today (the intercept and the family intercept), 0 for none.</summary>
         internal int EntriesToday(Entity baseStation) => EntriesOn(baseStation, EntryDayNow());
 
-        /// <summary>r65: skiers a lodge sent into this base's line on a game day (a SkiLiftSpreadRules.DayStamp): today or the day before,
-        /// so the day-ended line still reads the day that ended after the next day's first entry rolled the count.</summary>
+        /// <summary>Skiers a lodge sent into this base's line on a game day (a SkiLiftSpreadRules.DayStamp): today or the day before, so
+        /// the day-ended line still reads the day that ended after the next day's first entry rolled the count.</summary>
         internal int EntriesOn(Entity baseStation, uint day)
         {
             if (m_EntryDay == day)
@@ -938,7 +938,7 @@ namespace SkiResortMod.Systems
             m_Time != null ? SkiLiftSpreadRules.DayStamp(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear)
                            : SkiLiftSpreadRules.DayOf(m_Simulation.frameIndex);
 
-        /// <summary>r62: this load's skiers sent to a lodge's lift other than its nearest.</summary>
+        /// <summary>This load's skiers sent to a lodge's lift other than its nearest.</summary>
         internal int EntrySpreadCount => m_EntrySpread;
 
         private void ForgetEntry()
@@ -1028,8 +1028,8 @@ namespace SkiResortMod.Systems
             return SkiCarrierRules.LineWaitS(n, seats, speed, spacing);
         }
 
-        /// <summary>r62: the lift this arrival walks to: one seeded draw over the lodge's entry set by SkiLiftSpreadRules.EntryWeight (the
-        /// extra walk and the line). <paramref name="nearest"/> when the set holds only it. Counts the pick in the pass's line memo.</summary>
+        /// <summary>The lift this arrival walks to: one seeded draw over the lodge's entry set by SkiLiftSpreadRules.EntryWeight (the extra
+        /// walk and the line). <paramref name="nearest"/> when the set holds only it. Counts the pick in the pass's line memo.</summary>
         private Entity EntryLift(Entity lodge, Entity nearest, uint skierHash, uint now)
         {
             if (nearest == Entity.Null || !Live(lodge) || !EntityManager.HasComponent<Transform>(lodge))
@@ -1046,7 +1046,8 @@ namespace SkiResortMod.Systems
             return pick;
         }
 
-        /// <summary>r62: an arrival taken into a base's line (the day's entries per lift; a spread when it is not the lodge's nearest).</summary>
+        /// <summary>An arrival taken into a base's line (the day's entries per lift; a spread when it is not the lodge's
+        /// nearest).</summary>
         private void NoteEntry(Entity baseStation, Entity nearest)
         {
             uint day = EntryDayNow();
@@ -1100,23 +1101,22 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the arrival intercept
 
-        // r86 (the r85 check: the first intercept pass of the process took 9.38 ms, of it 1.73 ms the boot route; later passes 0.1-2.1 ms,
-        // a reload's first pass no spike). The pass runs under a frame budget (SkiLiftDayRules.InterceptBudgetMs, InterceptGoesOn): before
-        // each take it checks the frame's time and the last measured cost of that kind of take, and past the budget it stops and goes on
-        // in the next frame from the same walker. The walkers are the pass's snapshot (the claimed citizens and the outing rows at its
-        // start), in the same order as one frame took them; each is judged by the same rules when its turn comes. A new pass starts only
-        // when the last one ended. The take itself writes less: Board moves a walker in two archetype changes, not nine.
+        // r86. The pass runs under a frame budget (SkiLiftDayRules.InterceptBudgetMs, InterceptGoesOn): before each take it checks the
+        // frame's time and the last measured cost of that kind of take, and past the budget it stops and goes on in the next frame from the
+        // same walker. The walkers are the pass's snapshot (the claimed citizens and the outing rows at its start), in the same order as
+        // one frame took them; each is judged by the same rules when its turn comes. A new pass starts only when the last one ended. The
+        // take itself writes less: Board moves a walker in two archetype changes, not nine.
         private readonly List<Entity> m_PassClaims = new List<Entity>(256);
         private readonly List<OutingMeetingRow> m_PassRows = new List<OutingMeetingRow>(64);
         private int m_PassNextClaim, m_PassNextRow, m_PassTaken, m_PassOutingsBefore, m_PassFrames;
         private bool m_PassOpen, m_PassClaimsLogged;
 
         // the last measured take of each kind (NaN: none yet). Kept across loads: the system lives as long as the process, and so do the
-        // entity archetypes a first take makes (the r85 reloads showed no first-pass spike)
+        // entity archetypes a first take makes
         private double m_SoloTakeMs = double.NaN, m_GroupTakeMs = double.NaN;
 
-        /// <summary>The arrival intercept: at a pass frame (every InterceptEvery) a new pass starts when none is under way; in any frame the
-        /// pass under way goes on (r86).</summary>
+        /// <summary>The arrival intercept: at a pass frame (every InterceptEvery) a new pass starts when none is under way; in any frame
+        /// the pass under way goes on.</summary>
         private void Intercept(bool passFrame)
         {
             if (m_Time == null)
@@ -1141,8 +1141,8 @@ namespace SkiResortMod.Systems
             RunInterceptPass(now);
         }
 
-        /// <summary>(r86) The pass's start: the claimed citizens and the outing rows heading to our lodges as they are now (the snapshot the
-        /// pass works through), the per-pass memos cleared. False when nobody is claimed and no outing heads here.</summary>
+        /// <summary>The pass's start: the claimed citizens and the outing rows heading to our lodges as they are now (the snapshot the pass
+        /// works through), the per-pass memos cleared. False when nobody is claimed and no outing heads here.</summary>
         private bool BeginInterceptPass(uint now)
         {
             if (!m_Claimed.IsCreated)
@@ -1178,10 +1178,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>(r86) The last measured cost of a take of that kind (ms; NaN: never measured in this process).</summary>
+        /// <summary>The last measured cost of a take of that kind (ms; NaN: never measured in this process).</summary>
         private double TakeEstimate(bool group) => group ? m_GroupTakeMs : m_SoloTakeMs;
 
-        /// <summary>(r86) A take's cost, kept for the next estimate of its kind and summed into the frame's [cost] probe.</summary>
+        /// <summary>A take's cost, kept for the next estimate of its kind and summed into the frame's [cost] probe.</summary>
         private void NoteTake(bool group, double ms)
         {
             if (group)
@@ -1200,8 +1200,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>(r86) The pass under way in this frame: the claimed walkers from the cursor on, then the outing rows, until the end or
-        /// the frame's budget (SkiLiftDayRules.InterceptGoesOn; the frame's first step always runs).</summary>
+        /// <summary>The pass under way in this frame: the claimed walkers from the cursor on, then the outing rows, until the end or the
+        /// frame's budget (SkiLiftDayRules.InterceptGoesOn; the frame's first step always runs).</summary>
         private void RunInterceptPass(uint now)
         {
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -1307,13 +1307,13 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>(r86) The frame's budget is spent: the pass goes on in the next frame.</summary>
+        /// <summary>The frame's budget is spent: the pass goes on in the next frame.</summary>
         private void CarryPass()
         {
             SkiWaitProbe.InterceptCarried = 1;
         }
 
-        /// <summary>(r86) The pass ended: the first outing line (as OutingScan wrote it before r86, with the frames the pass took).</summary>
+        /// <summary>The pass ended: the first outing line (as OutingScan wrote it before r86, with the frames the pass took).</summary>
         private void EndPass(uint now)
         {
             m_PassOpen = false;
@@ -1321,9 +1321,10 @@ namespace SkiResortMod.Systems
                 LogAfterFrame($"Riders [outings]: first sightseeing tourists taken into the lift lines ({m_OutingIntercepted} this pass, over {m_PassFrames} frame(s)) at frame {now}");
         }
 
-        /// <summary>The solo intercept of a walker <paramref name="toLodge"/> meters from its lodge (inside InterceptRadiusM): to the lodge's
-        /// entry lift's line as a day rider with <paramref name="deadline"/>, hidden while it walks there. A claimed ski day and (r69) a
-        /// sightseeing tourist (<paramref name="outing"/>) take the same way. OutingSkip.None = taken; else the reason it walks on.</summary>
+        /// <summary>The solo intercept of a walker <paramref name="toLodge"/> meters from its lodge (inside InterceptRadiusM): to the
+        /// lodge's entry lift's line as a day rider with <paramref name="deadline"/>, hidden while it walks there. A claimed ski day and a
+        /// sightseeing tourist (<paramref name="outing"/>) take the same way. OutingSkip.None = taken; else the reason it walks
+        /// on.</summary>
         private OutingSkip TakeSolo(Entity creature, Entity citizen, Entity lodge, float3 at, float toLodge, uint deadline, bool outing, uint now)
         {
             EntityManager em = EntityManager;
@@ -1331,10 +1332,10 @@ namespace SkiResortMod.Systems
                 m_LodgeLift[lodge] = nearest = NearestOpenLift(lodge, Entity.Null);
             if (!SkiLiftDayRules.Intercept(toLodge, nearest != Entity.Null, true, now, deadline))
                 return SkiOutingRules.SoloSkip(true, nearest != Entity.Null, false, true, false);
-            // r62: the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
+            // the lodge feeds its nearest lift and the open lifts a short walk farther (SkiLiftSpreadRules.EntryWeight)
             Entity lift = EntryLift(lodge, nearest, CitizenHash(citizen), now);
-            // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride
-            // ending within deadline + grace; vanilla keeps the visit). r62: a farther entry lift that fails it falls back to the nearest.
+            // T-L2 on long lifts: no walk to a line where the rider could not board in time (MayBoard: by the deadline, the ride ending
+            // within deadline + grace; vanilla keeps the visit). a farther entry lift that fails it falls back to the nearest.
             uint walk = SkiLiftDayRules.WalkFrames(math.distance(at.xz, LoadPointOf(lift).xz));
             if (lift != nearest && !SkiLiftDayRules.MayBoard(now + walk, deadline, RideFramesAt(lift)))
             {
@@ -1367,10 +1368,10 @@ namespace SkiResortMod.Systems
             return OutingSkip.None;
         }
 
-        /// <summary>Adoption at load (L1's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline is
-        /// the Leisure's; else (r69) one whose outing meeting still heads to its lodge is an outing skier again (AdoptsOuting, a fresh
-        /// stay); a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's first scan
-        /// after the load takes these riders as its baseline, so nobody pays twice).</summary>
+        /// <summary>Adoption at load (L1's rebuild): a rider whose citizen's Leisure aims at its lodge is a day skier again; its deadline
+        /// is the Leisure's; else one whose outing meeting still heads to its lodge is an outing skier again (AdoptsOuting, a fresh stay);
+        /// a hidden rider stays hidden until the next line pass lays it out (claims are memory-only: the guest counter's first scan after
+        /// the load takes these riders as its baseline, so nobody pays twice).</summary>
         private void AdoptDay(Rider r)
         {
             EntityManager em = EntityManager;
@@ -1382,8 +1383,8 @@ namespace SkiResortMod.Systems
                 r.Deadline = DayDeadline(l.m_LastPossibleFrame);
                 return;
             }
-            // r69: a sightseeing tourist whose outing still heads to its lodge (nothing saved: the meeting tells), a fresh stay from now
-            // that never passes the area's closing (SkiOutingRules.Deadline)
+            // a sightseeing tourist whose outing still heads to its lodge (nothing saved: the meeting tells), a fresh stay from now that
+            // never passes the area's closing (SkiOutingRules.Deadline)
             if (!AdoptsOuting(r.Citizen, r.Lodge))
                 return;
             r.Day = true;
@@ -1392,7 +1393,7 @@ namespace SkiResortMod.Systems
             NoteOutingAdopted(r.Citizen);   // r75: and taken today (never taken again at the door that day)
         }
 
-        /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and (r69) outing.</summary>
+        /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and outing.</summary>
         private static void TakeDayNote(Rider r, CarrierDay d)
         {
             r.Day = true;

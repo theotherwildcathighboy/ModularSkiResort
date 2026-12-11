@@ -1,24 +1,23 @@
-// r69 (travel-scope R-b, lever L4): sightseeing tourists ski. The pure rules are SkiOutingRules.cs; this partial applies them on top of
-// the lift day (SkiRiderSystem.Day.cs).
+// (travel-scope R-b, lever L4): sightseeing tourists ski. The pure rules are SkiOutingRules.cs; this partial applies them on top of the
+// lift day (SkiRiderSystem.Day.cs).
 //   scan       every intercept pass (InterceptEvery, 05:00-21:00), after the claimed ski days: each vanilla CoordinatedMeeting on its way
 //              (Waiting / Traveling) to one of our lodges (a lodge prefab, not a depot) with a tourist household; each attendee whose
-//              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken like
-//              a day skier (TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline).
-//              With it off nobody is taken (exactly the ski day before r69) and the line still shows how many came by. A party the
-//              ticket price turns away (T258: SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs) rides no lift; it visits
-//              the lodge as vanilla and the gate turns it away again there (the same roll).
+//              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken like a
+//              day skier (TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline). With it
+//              off nobody is taken (exactly the ski day before r69) and the line still shows how many came by. A party the ticket price
+//              turns away rides no lift; it visits the lodge as vanilla and the gate turns it away again there (the same roll).
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
-//              a Leisure (SkiOutingRules.EndsLeisure). Its creature keeps its Target (the lodge) and walks in; the meeting then attends
-//              and ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended,
-//              and counts the overdue ones. r78: an arrival by vanilla's rule while the creature stands outside (a hangaround spot)
-//              ends the watch (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot
-//              (SkiOutingRules.OverdueFrames): the r77 check's 41 overdue outings were these two cases under a flat 2 game hours.
+//              a Leisure (SkiOutingRules.EndsLeisure). Its creature keeps its Target (the lodge) and walks in; the meeting then attends and
+//              ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended, and counts
+//              the overdue ones. an arrival by vanilla's rule while the creature stands outside (a hangaround spot) ends the watch
+//              (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot (SkiOutingRules.OverdueFrames): the r77
+//              check's 41 overdue outings were these two cases under a flat 2 game hours.
 //   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
 //   targets    r92: `Riders [outings] targets HH ...` once per hour band at the band's end (SkiOutingTargets.Line): our written lodges' values
 //              read back (the snapshot's probe rows, folded at every intercept tick) and the band's top targets of the outing tourists
 //              heading out (value, tourists, mean straight distance), all from the snapshot job's rows: no main-thread component read but
-//              the PrefabRef of the 8 named targets once per band. r94: each target's tourists split by why they head there (vanilla's preset
+//              the PrefabRef of the 8 named targets once per band. each target's tourists split by why they head there (vanilla's preset
 //              from the party's own target, the party's lodging, the meeting's purpose), our merged building named "(our merged)", each
 //              lodge's road edge; the day line's attraction-choice share counts only the outings that chose their target.
 // Main thread only. The meetings come from SkiOutingSnapSystem's snapshot (a Burst job on its Dependency): nothing here reads
@@ -131,8 +130,9 @@ namespace SkiResortMod.Systems
             return yes;
         }
 
-        /// <summary>(r90) Whether a meeting's target is a building vanilla's attraction choice ranks (it has an AttractivenessProvider:
-        /// CitizenPathfindSetup.SetupAttractionJob, 1.7.0f1 CitizenPathfindSetup.cs:912). A structural test (no job sync). Memoized per pass.</summary>
+        /// <summary>Whether a meeting's target is a building vanilla's attraction choice ranks (it has an AttractivenessProvider:
+        /// CitizenPathfindSetup.SetupAttractionJob, 1.7.0f1 CitizenPathfindSetup.cs:912). A structural test (no job sync). Memoized per
+        /// pass.</summary>
         private bool IsAttractionTarget(Entity target)
         {
             if (target == Entity.Null)
@@ -145,8 +145,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The intercept pass's outing part: every attendee of a meeting on its way to one of our lodges (the snapshot's Heading
-        /// rows), walking at its door. r86: the rows are the pass's snapshot (SkiRiderSystem.Day.cs BeginInterceptPass), worked from the
-        /// pass's cursor under the frame's budget (SkiLiftDayRules.InterceptGoesOn, <paramref name="t0"/> the frame's start of the pass,
+        /// rows), walking at its door. the rows are the pass's snapshot (SkiRiderSystem.Day.cs BeginInterceptPass), worked from the pass's
+        /// cursor under the frame's budget (SkiLiftDayRules.InterceptGoesOn, <paramref name="t0"/> the frame's start of the pass,
         /// <paramref name="moved"/> a step already ran in this frame). False when the budget stopped it (the rest goes on in the next
         /// frame from the same row); true at the end of the rows.</summary>
         private bool OutingScan(uint now, ref int taken, long t0, ref bool moved)
@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
                 SkiWaitProbe.InterceptCandidates++;
                 bool first = !moved;   // r86: the frame's first step runs whatever it costs
                 moved = true;
-                // r90: every tourist on an outing on its way, by target (the day line's 'any target' and 'attraction value' counts)
+                // every tourist on an outing on its way, by target (the day line's 'any target' and 'attraction value' counts)
                 if (row.Tourist != 0 && band >= 0 && SkiOutingRules.HeadsTo(row.Status, row.Target != Entity.Null))
                 {
                     if (m_OutingAnyHeading.Add(row.Citizen))
@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
                     bool attraction = IsAttractionTarget(row.Target);
                     if (attraction && m_OutingAttractionHeading.Add(row.Citizen))
                         m_OutingDay.HeadingAttraction[band]++;
-                    // r94: the metric fix: a target vanilla preset from the party's own household Target is no attraction choice
+                    // the metric fix: a target vanilla preset from the party's own household Target is no attraction choice
                     bool preset = row.Preset != 0;
                     if (preset && m_OutingPresetHeading.Add(row.Citizen))
                         m_OutingDay.HeadingPreset[band]++;
@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
                         if (IsOutingLodge(row.Target))
                             m_OutingDay.HeadingOursChosen[band]++;
                     }
-                    // r92: the band's targets (distinct tourists per band; a pass that runs over the band's end counts in the next band only)
+                    // the band's targets (distinct tourists per band; a pass that runs over the band's end counts in the next band only)
                     if (band == m_OutingTargets.Band && m_OutingBandHeading.Add(row.Citizen))
                         m_OutingTargets.NoteTourist(SkiOutingTargets.KeyOf(row.Target.Index, row.Target.Version), row.TargetValue, row.TargetDistM,
                                                     row.NearLodgeM, IsOutingLodge(row.Target), row.Purpose, row.Lodging, preset, row.TargetHotel != 0);
@@ -193,7 +193,7 @@ namespace SkiResortMod.Systems
                 bool atDoor = AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge, out DoorMiss miss);
                 if (band >= 0)
                 {
-                    // r88: every tourist heading here in lift hours, with its last door miss (the day line's split of who never reached a door)
+                    // every tourist heading here in lift hours, with its last door miss (the day line's split of who never reached a door)
                     if (!m_OutingHeading.ContainsKey(citizen))
                         m_OutingDay.Heading[band]++;
                     m_OutingHeading[citizen] = miss;
@@ -202,8 +202,8 @@ namespace SkiResortMod.Systems
                     continue;
                 if (m_OutingSeen.Add(citizen) && band >= 0)
                     m_OutingDay.Seen[band]++;
-                // off: the scan only counts. r75: a citizen taken once today (or adopted from a save today) walks in: never a second ride
-                // (the re-take loop). The price (T258): the party visits the lodge as vanilla, the gate turns it away there
+                // off: the scan only counts. a citizen taken once today (or adopted from a save today) walks in: never a second ride (the
+                // re-take loop). The price: the party visits the lodge as vanilla, the gate turns it away there
                 bool takenToday = m_OutingTaken.Contains(citizen);
                 OutingSkip why = SkiOutingRules.DoorSkip(m_OutingPassOn, takenToday, m_OutingPassOn && !takenToday && OutingTurnedAway(citizen, lodge));
                 if (why == OutingSkip.Again)
@@ -217,8 +217,8 @@ namespace SkiResortMod.Systems
                     if (taken >= InterceptCap)
                         continue;   // the next pass (a burst of arrivals spreads over passes)
                     bool group = m_GroupGuard && InWalkingGroup(em, creature);
-                    // r86: a take only when it still fits the frame's budget; else this row again in the next frame (Seen and Again are
-                    // sets: a row read twice counts once)
+                    // a take only when it still fits the frame's budget; else this row again in the next frame (Seen and Again are sets: a
+                    // row read twice counts once)
                     if (!SkiLiftDayRules.InterceptGoesOn(!first, SkiWaitProbe.Ms(t0), TakeEstimate(group)))
                         return false;
                     long u0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -289,7 +289,7 @@ namespace SkiResortMod.Systems
                 at = em.GetComponentData<Transform>(creature).m_Position;
                 toLodge = math.distance(at.xz, lodgePos.xz);
             }
-            // r88: the same test as before, its outcome named (SkiOutingRules.DoorMissOf, OT-16)
+            // the same test as before, its outcome named (SkiOutingRules.DoorMissOf, OT-16)
             miss = SkiOutingRules.DoorMissOf(walker, inVehicle, hidden, targetHere, ours, toLodge, SkiLiftDayRules.InterceptRadiusM);
             return miss == DoorMiss.None;
         }
@@ -377,7 +377,7 @@ namespace SkiResortMod.Systems
             m_OutingSkip.Remove(citizen);
         }
 
-        /// <summary>An outing rider adopted from a save (AdoptDay, NoteAdoptedSkier). r75: it counts as taken today (the door never takes it
+        /// <summary>An outing rider adopted from a save (AdoptDay, NoteAdoptedSkier). it counts as taken today (the door never takes it
         /// again that day), and the guest counter only joins its party to the day sets (its arrival was counted at the intake before the
         /// save: CopyOutingAdopted, SkiOutingRules.PartyArrival).</summary>
         private void NoteOutingAdopted(Entity citizen)
@@ -389,7 +389,8 @@ namespace SkiResortMod.Systems
             m_OutingAdoptedToday.Add(citizen);
         }
 
-        /// <summary>r75: today's outing riders adopted from a save (SkiGuestCounterSystem's meeting scan: no second arrival). Main thread.</summary>
+        /// <summary>Today's outing riders adopted from a save (SkiGuestCounterSystem's meeting scan: no second arrival). Main
+        /// thread.</summary>
         internal void CopyOutingAdopted(NativeParallelHashSet<Entity> into)
         {
             into.Clear();
@@ -397,8 +398,8 @@ namespace SkiResortMod.Systems
                 into.Add(c);
         }
 
-        /// <summary>ReleaseRider of an outing skier: counted by band and place, then watched until its meeting moves on. <paramref name="at"/>:
-        /// the release spot (r78: its distance to the lodge sets the overdue walk allowance, SkiOutingRules.OverdueFrames).</summary>
+        /// <summary>ReleaseRider of an outing skier: counted by band and place, then watched until its meeting moves on. <paramref
+        /// name="at"/>: the release spot.</summary>
         private void NoteOutingRelease(Rider r, Entity spotHost, float3 at)
         {
             m_OutingReleased++;
@@ -440,8 +441,9 @@ namespace SkiResortMod.Systems
         /// <summary>The claimed ski days taken in this load (the lunch window tally's input: outing skiers never lunch).</summary>
         private int ClaimedIntercepted => m_Intercepted - m_OutingIntercepted;
 
-        /// <summary>r69: an outing skier on a ski carrier: its day note's deadline (stay / closing) stands in for the citizen's Leisure (a
-        /// sightseeing tourist's Leisure, if any, runs until sleep). False for every other skier: SkiCarrierSystem reads the Leisure as before.</summary>
+        /// <summary>An outing skier on a ski carrier: its day note's deadline (stay / closing) stands in for the citizen's Leisure (a
+        /// sightseeing tourist's Leisure, if any, runs until sleep). False for every other skier: SkiCarrierSystem reads the Leisure as
+        /// before.</summary>
         internal bool OutingSkierDeadline(Entity creature, out uint deadline)
         {
             if (m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day && d.Outing)
@@ -455,8 +457,8 @@ namespace SkiResortMod.Systems
 
         // ================================================================ r92: the targets line
 
-        /// <summary>r92, every intercept tick: folds the snapshot's newest probe rows (our written lodges read back) into the band, and at a band
-        /// change writes the finished band's `Riders [outings] targets HH` line and starts the next band. A band started late (a load
+        /// <summary>Every intercept tick: folds the snapshot's newest probe rows (our written lodges read back) into the band, and at a
+        /// band change writes the finished band's `Riders [outings] targets HH` line and starts the next band. A band started late (a load
         /// mid-band) is partial. Main thread: a handful of probe rows, one line per band.</summary>
         private void OutingTargetsTick()
         {
@@ -484,7 +486,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r92: a target's prefab name for the targets line ("?" when it is gone). Main thread, once per named target and band.</summary>
+        /// <summary>A target's prefab name for the targets line ("?" when it is gone). Main thread, once per named target and
+        /// band.</summary>
         private string OutingTargetName(long key)
         {
             var e = new Entity { Index = SkiOutingTargets.IndexOf(key), Version = SkiOutingTargets.VersionOf(key) };
@@ -514,8 +517,7 @@ namespace SkiResortMod.Systems
                     if (!m_OutingSeen.Contains(kv.Key))
                         m_OutingDay.NeverAtDoor[(int)kv.Value]++;   // r88: heading here, never at a door today (its last miss)
                 int inCustody = CountOuting() + OutingSkiing();
-                // r101 (the r100 check: "Riders [cost] spike 11.39 ms: ... intercept 11.10" on this line's frame): every outings line of the
-                // intercept waits for the frame's timer (LogAfterFrame, the r96 idiom)
+                // every outings line of the intercept waits for the frame's timer (LogAfterFrame, the r96 idiom)
                 LogAfterFrame($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
                 if (inCustody > 0)
                     LogOutingsAtMidnight(now, inCustody);   // r75: the r73 reload left 1 at midnight; the next check names each one
@@ -566,8 +568,8 @@ namespace SkiResortMod.Systems
                 }
                 if (m_OutingInCustody.Contains(citizen))
                     continue;
-                // r75: the citizen's own place. Inside its lodge, on a new vanilla trip or gone from the city: its lodge part is over
-                // (the meeting waits for the others or for MeetingSystem); never overdue (the r73 false alarms)
+                // the citizen's own place. Inside its lodge, on a new vanilla trip or gone from the city: its lodge part is over (the
+                // meeting waits for the others or for MeetingSystem); never overdue
                 OutingPlace place = OutingPlaceOf(citizen, w.Lodge);
                 if (SkiOutingRules.PlaceEnds(place))
                 {
@@ -579,7 +581,7 @@ namespace SkiResortMod.Systems
                     m_OutingWatch.Remove(citizen);
                     continue;
                 }
-                // r78: the allowance grows with the walk from the release spot (a run's end or a far base is hours away at vanilla's pace)
+                // the allowance grows with the walk from the release spot (a run's end or a far base is hours away at vanilla's pace)
                 if (!SkiOutingRules.Overdue(now, w.ReleasedAt, w.DistM) || PartyInCustody(w.Meeting))
                     continue;
                 m_OutingDay.Overdue++;
@@ -594,8 +596,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r75: at the day roll, the outing skiers still in custody (0 expected: the closing sends everyone home), up to 5 with
-        /// their state, deadline and vehicle, so a leftover has a name in the log.</summary>
+        /// <summary>At the day roll, the outing skiers still in custody (0 expected: the closing sends everyone home), up to 5 with their
+        /// state, deadline and vehicle, so a leftover has a name in the log.</summary>
         private void LogOutingsAtMidnight(uint now, int inCustody)
         {
             int n = 0;
@@ -620,8 +622,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r75: where a released outing's citizen is now (SkiOutingRules.PlaceOf): its creature first (a citizen on its way can
-        /// still carry the building it left), else its building. Main thread.</summary>
+        /// <summary>Where a released outing's citizen is now (SkiOutingRules.PlaceOf): its creature first (a citizen on its way can still
+        /// carry the building it left), else its building. Main thread.</summary>
         private OutingPlace OutingPlaceOf(Entity citizen, Entity lodge)
         {
             EntityManager em = EntityManager;
@@ -631,7 +633,7 @@ namespace SkiResortMod.Systems
             if (em.TryGetComponent(citizen, out CurrentTransport ct) && Live(ct.m_CurrentTransport))
             {
                 bool toLodge = em.TryGetComponent(ct.m_CurrentTransport, out Target t) && t.m_Target == lodge;
-                // r78: arrived by vanilla's rule (ReachTarget set Arrived, TripResetSystem added CurrentBuilding) and standing outside
+                // arrived by vanilla's rule (ReachTarget set Arrived, TripResetSystem added CurrentBuilding) and standing outside
                 bool arrived = toLodge && em.TryGetComponent(ct.m_CurrentTransport, out Game.Creatures.Resident res) &&
                     (res.m_Flags & ResidentFlags.Arrived) != 0 && em.TryGetComponent(citizen, out CurrentBuilding at) && at.m_CurrentBuilding == lodge;
                 return SkiOutingRules.PlaceOf(true, false, false, true, toLodge, arrived);
@@ -649,7 +651,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>r78: the straight distance (xz, m) from <paramref name="at"/> to the lodge; -1 when the lodge has no position.</summary>
+        /// <summary>The straight distance (xz, m) from <paramref name="at"/> to the lodge; -1 when the lodge has no position.</summary>
         private float LodgeDistance(Entity lodge, float3 at)
         {
             if (!Live(lodge) || !EntityManager.TryGetComponent(lodge, out Transform t))
@@ -657,8 +659,9 @@ namespace SkiResortMod.Systems
             return math.distance(t.m_Position.xz, at.xz);
         }
 
-        /// <summary>r78: the overdue WARN's view of the walk: the creature's resident flags (arrived, hanging around, waiting for transport,
-        /// in a vehicle), its path state (pending, failed, stuck, obsolete), the citizen's building and the distance to the lodge now.</summary>
+        /// <summary>The overdue WARN's view of the walk: the creature's resident flags (arrived, hanging around, waiting for transport, in
+        /// a vehicle), its path state (pending, failed, stuck, obsolete), the citizen's building and the distance to the lodge
+        /// now.</summary>
         private string WalkText(Entity citizen, OutingWatch w)
         {
             EntityManager em = EntityManager;
@@ -685,8 +688,9 @@ namespace SkiResortMod.Systems
             return $"{flags}, {path}, {building}, {now}";
         }
 
-        /// <summary>r78: the overdue WARN's view of the party: the citizen's household members in the same meeting, how many of them vanilla
-        /// counts at the lodge (CurrentBuilding, MeetingSystem.cs:139-160: the meeting attends when every one is), and how many are ours.</summary>
+        /// <summary>The overdue WARN's view of the party: the citizen's household members in the same meeting, how many of them vanilla
+        /// counts at the lodge (CurrentBuilding, MeetingSystem.cs:139-160: the meeting attends when every one is), and how many are
+        /// ours.</summary>
         private string PartyText(Entity citizen, OutingWatch w)
         {
             EntityManager em = EntityManager;

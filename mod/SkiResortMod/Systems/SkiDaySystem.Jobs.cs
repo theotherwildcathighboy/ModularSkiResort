@@ -63,10 +63,10 @@ namespace SkiResortMod.Systems
                         FollowKinds /*Kind… bits while followed*/, FollowFlags /*SkiDayTiming.FollowFlag…*/;
             public byte FollowResult /*SkiDayTiming.FollowResult when the follow ended*/, StillOutState /*SkiDayTiming.StillOut at the last look*/;
             public byte ArrivalCounter /*1.0.5: the leisure counter (0-15) at the arrival pass, the counter hold's value (SkiDayTiming.HoldCounter)*/;
-            // r53 L3 (the trip measure, SkiDayTripDay). Memory only. The claim sets FirstStopM NaN and Fare -1 (not seen).
+            // (the trip measure, SkiDayTripDay). Memory only. The claim sets FirstStopM NaN and Fare -1 (not seen).
             public uint WaitFirstFrame;   // first pass the walker waited at a stop on the way (state 0) before any ride, 0 = never
             public ushort OutWaitPasses;  // passes the walker waited at a stop on the way (state 0, every leg), saturating
-            // r58 (memory only): of OutWaitPasses, the passes before any ride, and the passes since the last ride (0 at each ride pass).
+            // (memory only): of OutWaitPasses, the passes before any ride, and the passes since the last ride (0 at each ride pass).
             // SkiDayTiming.TripPhasesOf books them as waits, not walks.
             public ushort WaitPassesBeforeRide, WaitPassesSinceRide;
             public float FirstStopM;     // straight line from the origin to the first stop (first wait) or to the first vehicle (first ride)
@@ -147,7 +147,7 @@ namespace SkiResortMod.Systems
                 n[countIndex]++;
             }
 
-            /// <summary>r53 L3: adds <paramref name="v"/> at <paramref name="i"/> (no count). Nothing when the index is out of range.</summary>
+            /// <summary>Adds <paramref name="v"/> at <paramref name="i"/> (no count). Nothing when the index is out of range.</summary>
             public static void Add(NativeArray<double> h, int i, double v)
             {
                 if ((uint)i < (uint)h.Length)
@@ -201,7 +201,7 @@ namespace SkiResortMod.Systems
             public const int FollowFailSeen = 687;   // 1: followed guests with a failed-path sample
             public const int FollowSkipped = 688;    // 1: not followed: the FollowCap was reached
             public const int SpeedLearn = 689;       // 15: cls × 5 + SpeedKind (0 arrival, 1 late arrival, 2 bound lowered it, 3 bound already met, 4 no information)
-            // r53 L3, the trip measure (on-time arrivals; cell = cls × 5 + MainMode, SkiDayTiming.TripCellOf; hours in RH.Trip*):
+            // the trip measure (on-time arrivals; cell = cls × 5 + MainMode, SkiDayTiming.TripCellOf; hours in RH.Trip*):
             public const int TripN = 704;            // 15: arrivals of the cell
             public const int TripStopN = 719;        // 15: of them, with a first-stop distance
             public const int TripHeld = 734;         // 15: of them, Car class with a car held (parked at the claim, or reserved later)
@@ -221,7 +221,7 @@ namespace SkiResortMod.Systems
             public const int FollowHomeH = 64;       // 1: hours from the exit to home, not placed (count RM.FollowHomeN)
             public const int FollowWaitH = 65;       // 1: hours queued at a stop while followed (count RM.FollowWaitN)
             public const int FollowWaitNearH = 66;   // 1: of those hours, the ones within NearLodgeM of the lodge (count RM.FollowWaitNearN)
-            // r53 L3, the trip measure (15 cells each, counts in RM.Trip*): SkiDayTiming.TripPhasesOf, the waits of every leg, meters, fares
+            // the trip measure (15 cells each, counts in RM.Trip*): SkiDayTiming.TripPhasesOf, the waits of every leg, meters, fares
             public const int TripWalkTo = 67;        // 15: r58, walking before the first ride, all walking with no ride (count RM.TripN)
             public const int TripWait = 82;          // 15: r58, stop waits before the first ride and after the last ride (count RM.TripN)
             public const int TripRide = 97;          // 15: first ride to the last ride, transfers included (count RM.TripN)
@@ -309,8 +309,8 @@ namespace SkiResortMod.Systems
             public int CapacityCarless, ParkingPeople, ParkingRedirected, ParkingRefused;
             public int LiftPeople;   // 1.1 L2: the lift term (-1 = ungated), the hub's limit row reads it with Limit == Lifts
             public byte ParkingFull;   // 1.0.5: every gated pool of the area's target lodges had no room at this pass (measure)
-            // r14 (T354d measure): the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as
-            // the pool), the claims among them, and their chances with the rush and without it (the rush's share of the claims: SkiDays [rush]).
+            // the rolled decisions whose best area had a rush factor above 1 (a miss counted at its last sighting, as the pool), the claims
+            // among them, and their chances with the rush and without it (the rush's share of the claims: SkiDays [rush]).
             public int RushDecisions, RushClaims;
             public double RushChanceSum, RushBaseSum;
         }
@@ -576,7 +576,7 @@ namespace SkiResortMod.Systems
             public float TimeOfDay;                              // TimeSystem.normalizedTime (as ClaimJob gets it)
             public byte ScanKnown;                               // the guest counter is armed and has scanned this load
             public uint ScanFrame, ScanInterval, PassInterval;   // its last leisure scan, its scan interval, ours
-            // Vanilla structs held by value go last: a game patch that resizes one shifts only these two (DECISIONS 581 e).
+            // Vanilla structs held by value go last: a game patch that resizes one shifts only these two.
             public Game.Prefabs.EconomyParameterData Economy;
             public TimeData TimeData;
 
@@ -937,9 +937,9 @@ namespace SkiResortMod.Systems
                     c.MoveFrame = Now == 0u ? 1u : Now;   // 0 means "not seen"
                 if (PathOwners.TryGetComponent(walker, out Game.Pathfind.PathOwner walkerPath) && PathBad(walkerPath))
                     c.Flags2 |= ClaimFlag2.WalkerPathFailed;
-                // r53 L3: the waits at a stop on the way (Resident WaitingTransport, set at 1.7.0f1 ResidentAISystem.cs:1616-1618, as FollowWalker reads
-                // it), the first one before any ride, and the walk to it.
-                // r58: the waits before any ride and since the last ride (SkiDayTiming.TripPhasesOf), and the game's give-up mark.
+                // the waits at a stop on the way (Resident WaitingTransport, set at 1.7.0f1 ResidentAISystem.cs:1616-1618, as FollowWalker
+                // reads it), the first one before any ride, and the walk to it.
+                // the waits before any ride and since the last ride (SkiDayTiming.TripPhasesOf), and the game's give-up mark.
                 uint walkerFlags = Residents.TryGetComponent(walker, out Game.Creatures.Resident walkerRes) ? (uint)walkerRes.m_Flags : 0u;
                 if (c.State == 0 && (walkerFlags & SkiDayTiming.ResidentWaitingTransport) != 0u)
                 {
@@ -965,9 +965,9 @@ namespace SkiResortMod.Systems
 
                 Entity seen = walker;
                 bool riding = false;
-                // r58: a seat in our own lift chair or ski carrier (lift custody, Custody) is no trip leg. Such a seat makes the claim
-                // arrive (the "at" test above), so the trip measure booked it as a ride at the arrival pass. The r56 field days logged
-                // "car class by foot 6 (held a car 6): 6.56 / 4.52 / 0.00 / 0.00 h": an Other leg, first ride = last ride = arrival.
+                // a seat in our own lift chair or ski carrier (lift custody, Custody) is no trip leg. Such a seat makes the claim arrive
+                // (the "at" test above), so the trip measure booked it as a ride at the arrival pass. The r56 field days logged "car class
+                // by foot 6 (held a car 6): 6.56 / 4.52 / 0.00 / 0.00 h": an Other leg, first ride = last ride = arrival.
                 if (!Custody.ContainsKey(c.Citizen) &&
                     CurrentVehicles.TryGetComponent(walker, out Game.Creatures.CurrentVehicle cv) && cv.m_Vehicle != Entity.Null &&
                     (cv.m_Flags & Game.Creatures.CreatureVehicleFlags.Ready) != 0)
@@ -1010,17 +1010,17 @@ namespace SkiResortMod.Systems
                 return riding;
             }
 
-            /// <summary>r53 L3: the straight line (xz) from the claim's origin building to <paramref name="at"/> (the waiting walker, or the
-            /// first vehicle), once (FirstStopM stays NaN when either position is missing).</summary>
+            /// <summary>The straight line (xz) from the claim's origin building to <paramref name="at"/> (the waiting walker, or the first
+            /// vehicle), once (FirstStopM stays NaN when either position is missing).</summary>
             private void FirstStop(ref SkiDayClaim c, Entity at)
             {
                 if (Transforms.TryGetComponent(c.Origin, out Game.Objects.Transform o) && Transforms.TryGetComponent(at, out Game.Objects.Transform t))
                     c.FirstStopM = math.distance(o.m_Position.xz, t.m_Position.xz);
             }
 
-            /// <summary>r53 L3: a transit vehicle's ticket price as the game charges it: CurrentRoute of the vehicle to its TransportLine's
-            /// m_TicketPrice (ResidentAISystem.GetTicketPrice, 1.7.0f1 ResidentAISystem.cs:3225-3236, called with the boarded car at :3185). The boarded car first, then the lead. -1 = none
-            /// (no route or no line: the fare is not known).</summary>
+            /// <summary>A transit vehicle's ticket price as the game charges it: CurrentRoute of the vehicle to its TransportLine's
+            /// m_TicketPrice (ResidentAISystem.GetTicketPrice, 1.7.0f1 ResidentAISystem.cs:3225-3236, called with the boarded car at:3185).
+            /// The boarded car first, then the lead. -1 = none (no route or no line: the fare is not known).</summary>
             private int FareOf(Entity vehicle, Entity lead)
             {
                 if (CurrentRoutes.TryGetComponent(vehicle, out Game.Routes.CurrentRoute r) &&
@@ -1193,9 +1193,9 @@ namespace SkiResortMod.Systems
                     Notes.Add(new ResidentNote { Citizen = c.Citizen, ArrivalFrame = Now, Kind = 0, Verdict = 255 });
             }
 
-            /// <summary>r53 L3, the trip measure of one on-time arrival (MoveFrame is set by Arrival before this call): its cell (class x main
-            /// mode, SkiDayTiming.TripCellOf), the four phases (SkiDayTiming.TripPhasesOf: they add up to moved off -> arrival), the waits of
-            /// every leg, the walk to the first stop or vehicle, a held car (Car class: a parked car at the claim, CarEnqueued 0, or a
+            /// <summary>The trip measure of one on-time arrival (MoveFrame is set by Arrival before this call): its cell (class x main
+            /// mode, SkiDayTiming.TripCellOf), the four phases (SkiDayTiming.TripPhasesOf: they add up to moved off -> arrival), the waits
+            /// of every leg, the walk to the first stop or vehicle, a held car (Car class: a parked car at the claim, CarEnqueued 0, or a
             /// reserved car seen later, HeldEver) and the first fare.</summary>
             private void TripMeasure(in SkiDayClaim c, int mb, int hb, int cls)
             {
@@ -1738,7 +1738,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.City.Population> Populations;
             public Entity PopulationEntity;
             public byte LiveKnown;
-            // Vanilla structs held by value go last: a game patch that resizes one shifts only these two (DECISIONS 581 e).
+            // Vanilla structs held by value go last: a game patch that resizes one shifts only these two.
             public Game.Prefabs.EconomyParameterData Economy;
             public TimeData TimeData;
 
@@ -2336,7 +2336,7 @@ namespace SkiResortMod.Systems
             private double RushOf(SkiDayRules.GuestKind who, in AreaJob aj)
                 => SkiDayRules.RushFactor(who, aj.RushPowder, TimeOfDay * 24.0, RushOn != 0);
 
-            /// <summary>r53 L1: the morning tilt of this pass for the area (1 = none: off, a tourist, or outside the claim window).</summary>
+            /// <summary>The morning tilt of this pass for the area (1 = none: off, a tourist, or outside the claim window).</summary>
             private double TiltOf(SkiDayRules.GuestKind who, in AreaJob aj)
                 => SkiDayRules.MorningTilt(who, TimeOfDay * 24.0, aj.NightRunOpen != 0, TiltOn != 0);
 

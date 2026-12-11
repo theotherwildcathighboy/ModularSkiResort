@@ -1,6 +1,6 @@
-// SkiCarrierSystem, the stance's dev override (DECISIONS 718): the bridge op `skier pose` changes the stance values until the next load.
-// The rules and the decompile citations are in SkiStance.cs; the pin runs in SkiRiderComposeSystem, the body frame in the MoveJob.
-// Player code never calls DevStance; a load puts the production values back (OnGamePreload -> SkiStance.ResetForLoad).
+// SkiCarrierSystem, the stance's dev override: the bridge op `skier pose` changes the stance values until the next load. The rules and the
+// decompile citations are in SkiStance.cs; the pin runs in SkiRiderComposeSystem, the body frame in the MoveJob. Player code never calls
+// DevStance; a load puts the production values back (OnGamePreload -> SkiStance.ResetForLoad).
 
 using System;
 using System.Globalization;
