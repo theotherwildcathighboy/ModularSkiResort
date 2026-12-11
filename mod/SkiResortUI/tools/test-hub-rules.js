@@ -1546,8 +1546,9 @@ function run(srcDir) {
     const used = new Set();
     for (const f of fs.readdirSync(hubDir).filter((n) => n.endsWith(".tsx"))) {
       const s = fs.readFileSync(path.join(hubDir, f), "utf8");
-      for (let i = s.indexOf("<Button"); i >= 0; i = s.indexOf("<Button", i + 1)) {
-        let j = i + 7, depth = 0;   // the opening tag ends at the first ">" outside braces that is not an arrow
+      // r99: a RowShell's flyClass is its fly Button's class (parts.tsx RowShell)
+      for (const tag of ["<Button", "<RowShell"]) for (let i = s.indexOf(tag); i >= 0; i = s.indexOf(tag, i + 1)) {
+        let j = i + tag.length, depth = 0;   // the opening tag ends at the first ">" outside braces that is not an arrow
         for (; j < s.length; j++) {
           const c = s[j];
           if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0 && s[j - 1] !== "=") break;
@@ -3313,7 +3314,7 @@ function run(srcDir) {
       [true, false, false, false]);
     const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
     const between = (from, to) => { const i = lv.indexOf(from); const j = i < 0 ? -1 : lv.indexOf(to, i); return i < 0 || j < 0 ? "" : lv.slice(i, j); };
-    const pick = between("const onPick = useCallback(", "const onPen = useCallback(");
+    const pick = between("const onPick = useCallback(", "useFalling(liftTool.active");
     const unmount = between("useEffect(() => () => {", "}, []);");
     const at = (s, x) => s.indexOf(x);
     eq("T-r47.2 LiftsView: onPick folds through pickFolds (NO_FOCUS, return) before it picks and flies; the unmount clears a lift focus",

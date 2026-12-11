@@ -13,8 +13,6 @@
  * the game's key focus. (FIX-LIST 58 suspected a focused row re-firing. That was a false positive of a test helper. The row itself is fine.)
  */
 import { memo } from "react";
-import { Button } from "cs2/ui";
-import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { LocalizedFraction } from "../cs2shim";
 import { LIFT_FEED, LIFT_STATE, LIFT_STATUS } from "../bindings";
@@ -24,7 +22,7 @@ import { liftCostReason, liftKey, liftLine2, liftMark, liftRowShown, sameFields 
 import type { LiftCostReason } from "./hubRules";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_TYPE, liftStatusEntry } from "./hubText";
 import { clockText } from "./trailMapRules";
-import { HalfDot, LocText, Num, StableWidth, Tip, TipLines, cx, keepFocus, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
+import { HalfDot, LocText, Num, RowShell, StableWidth, TipLines, cx, numArg, speedArg, useTwelveHour, useUnits } from "./parts";
 import { RenameField } from "./RenameField";
 import styles from "./hub.module.scss";
 
@@ -183,26 +181,10 @@ function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, 
   return (
     <div className={cx(styles.liftRow2, focused && styles.runRowFocused)}>
       <div className={styles.liftLine1}>
-        {renaming ? (
-          <div className={styles.liftFly}>{inner}</div>
-        ) : (
-          <Tip tip={liftTip(row, partner, feed, t)}>
-            <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.liftFly }} onSelect={() => onPick(row)}>
-              {inner}
-            </Button>
-          </Tip>
-        )}
-        <Tip tip={<TipLines lines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} />}>
-          <Button
-            focusKey={FOCUS_DISABLED}
-            variant="icon"
-            src="Media/Glyphs/Pen.svg"
-            tinted
-            className={styles.rowPen}
-            onMouseDown={keepFocus}
-            onSelect={() => onPen(row)}
-          />
-        </Tip>
+        <RowShell renaming={renaming} flyClass={styles.liftFly} tip={renaming ? null : liftTip(row, partner, feed, t)} onPick={() => onPick(row)}
+          penLines={[t(HUB_LOC.rename), t(HUB_LOC.liftNameTip), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
+          {inner}
+        </RowShell>
       </div>
       <div className={styles.liftLine2}>
         <div className={styles.liftLine2Main}><Line2Text row={row} partner={partner} feed={feed} t={t} /></div>

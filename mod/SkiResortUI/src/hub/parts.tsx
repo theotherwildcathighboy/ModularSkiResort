@@ -9,15 +9,16 @@
  * - Glyphs are masked.
  * Engine notes: EngineNotes/parts.tsx.md
  */
-import { isValidElement, useEffect, useMemo, useRef, useState } from "react";
+import { isValidElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { useValue } from "cs2/api";
+import type { Entity } from "cs2/utils";
 import { Button, Tooltip } from "cs2/ui";
 import { FOCUS_DISABLED } from "cs2/input";
 import { Unit, useLocalization } from "cs2/l10n";
 import type { LocStringRenderer, Localization, LocalizedNumberProps, LocalizedStringProps, PropsAreEqual } from "cs2/l10n";
 import { LocalizedNumber, LocalizedString } from "../cs2shim";
-import { displayUnits$, gradeScheme$ } from "../bindings";
+import { displayUnits$, gradeScheme$, hubTriggers } from "../bindings";
 import type { LocEntry } from "../l10n";
 import { GLYPH_INFO, moneyShort, moneySign, unitNbsp } from "./hubRules";
 import { EU_TEXT, HUB_FMT } from "./hubText";
@@ -593,6 +594,55 @@ export function CheckBox({ on }: { on: boolean }): JSX.Element {
 export function keepFocus(e: MouseEvent): void {
   e.preventDefault();
   e.stopPropagation();
+}
+
+/** A list row's two click targets (the lift and run rows): the fly part, a Button in its Tip that calls onPick, and the pen beside it,
+ *  never nested. While the row renames, the fly part is a plain div (an <input> is never inside a <button>) and `tip` is not read. */
+export function RowShell({ renaming, flyClass, tip, onPick, penLines, onPen, children }: {
+  renaming: boolean; flyClass: string; tip: ReactNode; onPick: () => void; penLines: ReadonlyArray<TipLine>; onPen: () => void; children: ReactNode;
+}): JSX.Element {
+  return (
+    <>
+      {renaming ? (
+        <div className={flyClass}>{children}</div>
+      ) : (
+        <Tip tip={tip}>
+          <Button focusKey={FOCUS_DISABLED} theme={{ button: flyClass }} onSelect={onPick}>
+            {children}
+          </Button>
+        </Tip>
+      )}
+      <Tip tip={<TipLines lines={penLines} />}>
+        <Button
+          focusKey={FOCUS_DISABLED}
+          variant="icon"
+          src="Media/Glyphs/Pen.svg"
+          tinted
+          className={styles.rowPen}
+          onMouseDown={keepFocus}
+          onSelect={onPen}
+        />
+      </Tip>
+    </>
+  );
+}
+
+/** A list's rename state: the id (idOf) of the row whose name field is open, and its rows' stable callbacks. The pen toggles the field,
+ *  a commit closes it and sends rename(row.entity, text). `idOf` must be stable (a module function). */
+export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => string): {
+  renaming: string | null; onPen: (row: R) => void; onRename: (row: R, text: string) => void; onRenameClose: () => void;
+} {
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const onPen = useCallback((row: R) => {
+    const id = idOf(row);
+    setRenaming((r) => (r === id ? null : id));
+  }, []);
+  const onRename = useCallback((row: R, text: string) => {
+    setRenaming(null);
+    hubTriggers.rename(row.entity, text);
+  }, []);
+  const onRenameClose = useCallback(() => setRenaming(null), []);
+  return { renaming, onPen, onRename, onRenameClose };
 }
 
 /** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (1.1 T6, deleteTrail).

@@ -11,7 +11,7 @@
  * rows that moved. Panel file: subscribes selectedResort$, runs$, runLive$, lifts$, pisteMap$, city$, quickRuns$ and drawRun$, and the
  * locals focused$ and reshapeRun$. 1.1 T6: while the trail tool is on for the picked trail's Edit, the area keeps that trail's rows. The prop rows (RunPropRows) act on the focused run: a click on its row picks it.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Button } from "cs2/ui";
@@ -22,12 +22,15 @@ import { useT } from "../l10n";
 import { parkUncounted, runLiveMap } from "./hubRules";
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
-import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples } from "./parts";
+import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
 import { RunHeader, RunLine } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
 import { runsOf } from "./resortData";
 import styles from "./hub.module.scss";
+
+/** A run row's rename id. */
+const runId = (row: RunRow): string => entityId(row.entity);
 
 export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
   const t = useT();
@@ -42,7 +45,7 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
   const quick = useValue(quickRuns$);
   const draw = useValue(drawRun$);
   const reshape = useValue(reshapeRun$);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const { renaming, onPen, onRename, onRenameClose } = useRowRename(runId);
 
   const liveMap = useMemo(() => runLiveMap(runLive), [runLive]);
   const liftNames = useMemo(() => {
@@ -62,15 +65,6 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
     focused$.update({ kind: "run", entity: row.entity, top: NULL_ENTITY });
     hubTriggers.focusRun(row.entity);
   }, []);
-  const onPen = useCallback((row: RunRow) => {
-    const id = entityId(row.entity);
-    setRenaming((r) => (r === id ? null : id));
-  }, []);
-  const onRename = useCallback((row: RunRow, text: string) => {
-    setRenaming(null);
-    hubTriggers.rename(row.entity, text);
-  }, []);
-  const onRenameClose = useCallback(() => setRenaming(null), []);
 
   const rows = runsOf(runs, selected);
   const focusedId = focused.kind === "run" ? entityId(focused.entity) : "";

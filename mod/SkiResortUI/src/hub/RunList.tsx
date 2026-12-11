@@ -10,8 +10,6 @@
  * Width (Overpass advances): name room 167 / 201 / 224 rem at 100 / 130 / 150 % text. The ellipsis is the net. The full name is tooltip line 1.
  */
 import { memo } from "react";
-import { Button } from "cs2/ui";
-import { FOCUS_DISABLED } from "cs2/input";
 import { Unit } from "cs2/l10n";
 import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, gradeScheme$ } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
@@ -21,7 +19,7 @@ import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sa
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
-import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, keepFocus, numArg, slopeArg, useTwelveHour, useUnits } from "./parts";
+import { BandMarker, HalfDot, KindStripe, LocText, Num, NumCell, Tip, TipLines, areaArg, cx, depthValue, numArg, RowShell, slopeArg, useTwelveHour, useUnits } from "./parts";
 import type { DisplayUnits } from "./units";
 import type { NumberSamples } from "./parts";
 import { RenameField } from "./RenameField";
@@ -210,26 +208,10 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
         (state === OPEN_STATE.Closed || hazard !== RUN_HAZARD.None) && !renaming && styles.runRowClosed, state === OPEN_STATE.Partly && styles.runRowPatchy)}
       onMouseEnter={() => sendHoverRun(row.entity)}
     >
-      {renaming ? (
-        <div className={styles.runFly}>{inner}</div>
-      ) : (
-        <Tip tip={runTip(p, name, typeName, units, twelve)}>
-          <Button focusKey={FOCUS_DISABLED} theme={{ button: styles.runFly }} onSelect={() => onPick(row)}>
-            {inner}
-          </Button>
-        </Tip>
-      )}
-      <Tip tip={<TipLines lines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} />}>
-        <Button
-          focusKey={FOCUS_DISABLED}
-          variant="icon"
-          src="Media/Glyphs/Pen.svg"
-          tinted
-          className={styles.rowPen}
-          onMouseDown={keepFocus}
-          onSelect={() => onPen(row)}
-        />
-      </Tip>
+      <RowShell renaming={renaming} flyClass={styles.runFly} tip={renaming ? null : runTip(p, name, typeName, units, twelve)} onPick={() => onPick(row)}
+        penLines={[t(HUB_LOC.rename), t(HUB_LOC.renameTip)]} onPen={() => onPen(row)}>
+        {inner}
+      </RowShell>
     </div>
   );
 }
