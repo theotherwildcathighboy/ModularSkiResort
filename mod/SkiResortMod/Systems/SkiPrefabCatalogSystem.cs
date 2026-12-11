@@ -595,14 +595,17 @@ namespace SkiResortMod.Systems
 
             if (why == null)
             {
-                sb.Insert(0, "PrefabCatalog [arm] load " + I(m_Loads) + ", generation " + I(m_Generation) + ": ");
+                string head = "PrefabCatalog [arm] load " + I(m_Loads) + ", generation " + I(m_Generation) + ": ";
                 AppendLiftTypes(sb);
-                sb.Append("; ").Append(ResolverText).Append(timing);
-                m_LastText = sb.ToString();
+                sb.Append("; ").Append(ResolverText);
+                string slotsText = sb.ToString();
+                m_LastText = head + slotsText + timing;
+                // The slot list in full at the first load and when it changed; later loads name the load it matches (the DUMP keeps it all)
+                string armed = SkiLog.ArmedLine("PrefabCatalog [arm]", slotsText);
                 if (warn)
                     Mod.Log.Warn(m_LastText);
                 else
-                    Mod.Log.Info(m_LastText);
+                    Mod.Log.Info(ReferenceEquals(armed, slotsText) ? m_LastText : head + armed.Substring("PrefabCatalog [arm]: ".Length) + timing);
                 LogPendingFound();
                 return;
             }
