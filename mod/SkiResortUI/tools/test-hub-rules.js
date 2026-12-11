@@ -3565,6 +3565,12 @@ function run(srcDir) {
       [true, true, true, true, true]);
     const s = TM.PICTO_PLAN_U, csPaint = fs.readFileSync(path.join(csDir, "Systems", "PosterPaint.cs"), "utf8");
     // r11 batch 3: the poster tests the line between the row and its place's painted body (PB-side), not the anchor
+    // r98: lineBetween (C# PosterPaint.LineBetween twin) directly: a line between the row and its place, none, one short of the line
+    const crossLine = [[0, 500 - s * 0.3, 1000, 500 - s * 0.3]];
+    eq("T-picto.10a lineBetween: crossed, no lines, short of the line, parallel to it",
+      [TM.lineBetween(500, 500, 500, 500 - s * 1.1, crossLine), TM.lineBetween(500, 500, 500, 500 - s * 1.1, []),
+        TM.lineBetween(500, 500, 500, 500 - s * 0.2, crossLine), TM.lineBetween(0, 500, 1000, 500, crossLine)],
+      [true, false, false, false]);
     eq("T-picto.10 the poster's leader: a row far from its place's body, or with a line between, gets one (C# PosterPaint)",
       /bool across = LineBetween\(body, eb\);/.test(csPaint) && /> Pictos\.LeaderShare \* s \|\| across;/.test(csPaint), true);
     // r11 batch 3 (PB-side twin): a line just above the anchor; the "above" spots are across it, so the row takes a spot on the anchor's side

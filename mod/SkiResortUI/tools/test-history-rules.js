@@ -121,6 +121,15 @@ function run(srcDir) {
     [11, 230, 2530, 20, 1523, 1750, 1750, 48, 80, true, true]);
   eq("TH2.13 a season holding only the month in progress has no whole month: empty, current", [R.seasonAverage(E, 2026).none, R.seasonAverage(E, 2026).current, R.seasonAverage(E, 2026).perMonth], [true, true, 0]);
 
+  // r98: seasonBuckets is gone; these call sumRange over a July-June season directly (the multi-month sums and averages, staff -1).
+  const seasonSum = (area, s) => R.sumRange(area, "season", s, R.seasonFirstKey(s), R.seasonFirstKey(s) + 11);
+  const sA = seasonSum(A, 2024), sB = seasonSum(A, 2025);
+  eq("TH3.1 season 2024/25 of A: two months with data (Apr, May; Jun GAP) of 3 in range -> partial; flows summed, points averaged",
+    [sA.months, sA.partial, sA.tourists, sA.skiDays, sA.attraction, sA.snowPct, sA.firstKey, sA.lastKey], [2, true, 210, 20, 40.5, 80, 24294, 24305]);
+  eq("TH3.2 season 2025/26 of A: 12 months, holds the month in progress", [sB.months, sB.current, sB.partial, sB.tourists, sB.skiDays, sB.income, sB.staffCost, sB.costs, sB.net, sB.attraction, sB.snowPct],
+    [12, true, true, 2220, 120, 18000, 11600, 16400, 1600, 48.5, 80]);
+  eq("TH3.3 a season of B: snapshot unknown -> staff -1, attraction averaged", [seasonSum(B, 2025).staffCost, seasonSum(B, 2025).attraction, seasonSum(B, 2025).income], [-1, 20, 500]);
+
   eq("TH4.1 rangeEnabled: A all three; B (one season of data) only 12 months", [R.HISTORY_RANGES.map((r) => R.rangeEnabled(A, r)), R.HISTORY_RANGES.map((r) => R.rangeEnabled(B, r))],
     [[true, true, true], [true, false, false]]);
   eq("TH4.2 effectiveRange falls back to 12 months; null area", [R.effectiveRange(B, "bySeason"), R.effectiveRange(A, "seasonVs"), R.effectiveRange(null, "bySeason"), R.windowOf(null, "bySeason").length, R.effectiveRange(E, "seasonVs")], ["months12", "seasonVs", "months12", 0, "months12"]);
@@ -158,12 +167,13 @@ function run(srcDir) {
   const F = area(24303, 3, (i) => ({ tourists: 1, snowPct: 80, snowDepthCm: [100, -1, 40][i] }));
   const F2 = area(24303, 3, (i) => ({ tourists: 2, snowPct: 60, snowDepthCm: [200, 50, -1][i] }));
   const fM = R.windowOf(F, "months12").filter((b) => !b.none).map((b) => b.snowDepthCm);
-  eq("TH10.1 depth: a month bucket keeps its value (-1 unknown)", fM, [100, -1, 40]);
+  const fS = seasonSum(F, 2024);
+  eq("TH10.1 depth: a month bucket keeps its value (-1 unknown), a season averages the months that know it", [fM, fS.snowDepthCm, fS.snowPct], [[100, -1, 40], 70, 80]);
   const G = Object.assign({}, F); delete G.snowDepthCm;
   const H = Object.assign({}, F, { snowDepthCm: [100] });
-  eq("TH10.2 no / short depth array: lengthOf unchanged, depth unknown where absent",
-    [R.lengthOf(G), R.lengthOf(H), R.depthAt(H, 2)],
-    [3, 3, -1]);
+  eq("TH10.2 no / short depth array: lengthOf unchanged, depth unknown where absent, flows intact",
+    [R.lengthOf(G), seasonSum(G, 2024).snowDepthCm, seasonSum(G, 2024).tourists, R.lengthOf(H), seasonSum(H, 2024).snowDepthCm, R.depthAt(H, 2)],
+    [3, -1, 3, 3, 100, -1]);
   const cityF = R.sumAreas([F, F2]);
   eq("TH10.3 Whole city: depth is the mean of the areas that know it, like the coverage", [cityF.snowDepthCm, cityF.snowPct], [[150, 50, 40], [70, 70, 70]]);
   // TH11 (T245): This season so far. Fixture S: Jul 2024 (24294) .. Oct 2025 (24309, the month in progress), 16 months. Season 2025
