@@ -155,6 +155,9 @@ namespace SkiResortMod.Systems
                         signs.Add(entities[i]);
                 }
             }
+            // By Index: the query order follows the chunks, which reorder without any count change (a false "changed" line)
+            lodges.Sort((x, y) => x.Index != y.Index ? x.Index.CompareTo(y.Index) : x.Version.CompareTo(y.Version));
+            signs.Sort((x, y) => x.Index != y.Index ? x.Index.CompareTo(y.Index) : x.Version.CompareTo(y.Version));
         }
 
         /// <summary>The registered entries of the building's buffer by type (the engine's own list).</summary>
