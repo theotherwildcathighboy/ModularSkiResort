@@ -1,17 +1,16 @@
-// The hub's low-span warning (LiftLowSpan, 2026-11-03). It measures how high the carriers pass over the ground between two towers, on the
+// The hub's low-span warning (LiftLowSpan). It measures how high the carriers pass over the ground between two towers, on the
 // line as it stands. The planner keeps carriers FloorM above the ground (LiftTowerPlanConstants: 3 m, the tram 5 m). A line can stand lower
 // than that later. Two cases: a line fitted at a deeper rope sag than it was planned for (LiftTowerFitSystem raises and slides towers,
-// never adds one, DECISIONS 587 d2), or terrain raised under a finished line.
+// never adds one), or terrain raised under a finished line.
 // This pass measures the real rope. It samples every HV cable lane of a lift edge (the lanes the carriers ride, ChairPinSystem.TryPinChair)
 // every StepM. The Curve of a lane already carries its sag. The carrier's lowest point is the rope point minus the type's CarrierDropM
 // (catalog HangM). The ground is the terrain under it. Samples within StationClearM of a station end are skipped (the carriers come down to
 // loading height there, and the planner's floor ramps to 0 the same way, LiftTowerPlanConstants.ApproachFloor). An edge whose lowest
-// carrier passes more than TolM under the floor enters Low (r55: TolM = LiftTowerPlanner.LowSpanTolM, the fit's keep tolerance).
+// carrier passes more than TolM under the floor enters Low (TolM = LiftTowerPlanner.LowSpanTolM, the fit's keep tolerance).
 // When that set changes, the pass asks LiftCensusSystem for a coalesced build. The build reads the set into LiftCensus.Edge.Low*.
 // When: after each census build (its edge list), when a lift edge is Updated (a tower moved: its lanes are rebuilt this frame), and every
 // RemeasureFrames (terrain raised under a line updates no lift entity). A pass measures whole edges until SliceSamples terrain samples per
-// frame. Field test 2026-11-03: about 0.9 us a sample, 62 rope lanes / 1,682 samples took 1.2 ms in one frame, 16 edges a frame still 1.34
-// ms. So a big resort never stalls one frame. A new trigger mid-pass starts it over.
+// frame (a sample costs about 1 us), so a big resort never stalls one frame. A new trigger mid-pass starts it over.
 // Never: Temp or Deleted edges and lanes, the Editor. Warn only: the line, its towers and the lift state are unchanged.
 // Log discipline: one line when the set changes (with the worst span), a one-shot "!!!" catch.
 // Mod.cs: UpdateAfter<LiftClearanceSystem, LiftCensusSystem>(Modification4B).
@@ -37,9 +36,9 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class LiftClearanceSystem : GameSystemBase
     {
-        /// <summary>A span warns when its lowest carrier passes more than this under the floor (LiftTowerPlanner.LowSpan). r55: was 0.1 m.
-        /// The planner plans spans to exactly the floor and the fit keeps a line within KeepTolM of it, so 0.1 m flagged lines the planner
-        /// had accepted (field r49, Corwen: "Gully Express" 2.5 m live, shown as 3 m).</summary>
+        /// <summary>A span warns when its lowest carrier passes more than this under the floor (LiftTowerPlanner.LowSpan).
+        /// The planner plans spans to exactly the floor and the fit keeps a line within KeepTolM of it, so a tighter tolerance would flag
+        /// lines the planner had accepted.</summary>
         internal const float TolM = LiftTowerPlanner.LowSpanTolM;
 
         /// <summary>Re-measure period, frames (about 10 s at 60 fps): terrain raised under a line updates no lift entity.</summary>
@@ -57,10 +56,10 @@ namespace SkiResortMod.Systems
         {
             public float ClearM;
             public float3 At;
-            // r58: the worst sample's inputs (LiftTowerPlanner.LowSpanDetailText): rope y, the lane's end heights, the ground, and where
+            // The worst sample's inputs (LiftTowerPlanner.LowSpanDetailText): rope y, the lane's end heights, the ground, and where
             // the sample lies (xz meters from the edge's start / end node, offset from the node chord).
             public float RopeY, LaneStartY, LaneEndY, GroundY, FromStartM, FromEndM, OffChordM;
-            // r61: the lane's xz length anchor to anchor, and the node chord's. A station end anchors the lane inside the station, past
+            // The lane's xz length anchor to anchor, and the node chord's. A station end anchors the lane inside the station, past
             // its stub node (DQ top 3.875 m), so the lane runs longer than the chord and sags more (LiftTowerPlanner.EndAnchorRunA / B).
             public float LaneXzM, ChordXzM;
         }
@@ -251,7 +250,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r58: the worst sample of a low edge in words ("none" when the edge is not low). The fit's disagreement line reads it too.</summary>
+        /// <summary>The worst sample of a low edge in words ("none" when the edge is not low). The fit's disagreement line reads it too.</summary>
         internal string DetailText(Entity edge)
         {
             if (!m_Low.TryGetValue(edge, out Low w))

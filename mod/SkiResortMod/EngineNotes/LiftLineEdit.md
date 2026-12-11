@@ -65,7 +65,7 @@ points are placed (:5482), where our tool closes instead.
 owner of the node, the station (order 2). The fit takes the lowest rope-lane end within AnchorSearchM (30 m) of the
 node. The lower order wins when it has any within reach. None gives the fallback (stub node + the rope of the shortest member).
 
-## Ground ends (FIX-LIST 48)
+## Ground ends
 A ground end is where a station goes. The Eishain pass drew every line ground to ground and attached the stations line-first (their stub
 course reuses the end node). It plans as a station end (StationA / B true, approach floor) with `LiftLineInput.GroundEndRope` =
 `LiftTowerPlanConstants.StationEndRope`. That value is the lowest of three values:
@@ -78,7 +78,7 @@ course reuses the end node). It plans as a station end (StationA / B true, appro
 The lower end gets the type's base station, the higher its top station. Before this change, a ground end planned node + the tower rope,
 1.4-10.3 m above any station anchor. For example, tram 2 planned +0.4 m and read -6.58 m once its stations stood. Tests: LiftBatch EI-48.
 
-A ground end just past a crest plans honestly low (FIX-LIST 55). The 2 km DQ of the eishain-fixes check planned its top end at node +
+A ground end just past a crest plans honestly low. The 2 km DQ of the eishain-fixes check planned its top end at node +
 -8.68 (the lot front 32 m out stood 12.38 m below the node). So its carriers start below the ground ahead (`EndCarrierB` -12). The
 last tower, 8 m from the end, bent the rope +103 deg with no repair possible. Nothing said so: the plan read "clear" (spans only).
 Now `LiftLineInput.SunkKey` / `SunkEnd` (pure, `SunkWarnM` 0.25 m) judge ground ends too:

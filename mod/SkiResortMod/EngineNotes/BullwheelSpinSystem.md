@@ -1,4 +1,4 @@
-# BullwheelSpinSystem: a station's bullwheel turns with its lift's rope (T256)
+# BullwheelSpinSystem: a station's bullwheel turns with its lift's rope
 
 Files:
 - `BullwheelMath.cs`: the pure math. tests/LiftBatch links it (`WheelTests`).

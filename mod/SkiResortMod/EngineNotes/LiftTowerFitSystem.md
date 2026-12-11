@@ -13,7 +13,7 @@ placeholder ladder always spawns the shortest tower. The node count stays the en
   then scores the planned member exactly 1 (SubObjectSystem.cs:980, :2189-2199). It stands the tower on the ground, top-anchored
   (:2464-2469, :2477-2482). The rope lane rides node y + lane y (LaneSystem.cs:4112-4115) until FindAnchor swaps its end for the tower
   sub-lane (pivot + member lane y). An end without an anchor falls back to node y + `RopeAboveNode` (head-aware: a twin node sits lower
-  than RopeAboveBase(0), DECISIONS 592 u). E = 0 removes the component (the engine adds it only for a non-zero elevation,
+  than RopeAboveBase(0)). E = 0 removes the component (the engine adds it only for a non-zero elevation,
   GenerateNodesSystem.cs:1497-1499).
 - Each touched edge's Curve = `NetUtils.StraightCurve(start, end, net m_Hanging)`, the engine's own power-line curve (NetUtils.cs:178-191,
   CourseSplitSystem.cs:1702-1704). m_Length = `MathUtils.Length` (as `Curve.Deserialize` does).
@@ -39,22 +39,22 @@ whose key is new (`LiftTowerDiagSystem.Signature`: edge ids + node positions, XO
 It fits the component once the census has been quiet for SettleFrames updates (a drag keeps resetting the timer). The fit is a fixed point
 (LiftBatch LP-13): the build it causes queues the line again, and the re-fit writes nothing ("already fitted"). Guard: a line written
 MaxWrites times within GuardFrames is left alone with a WARN.
-Pacing and load (opt pass 2026-11-14, lifts-02 a + b): the queue is fitted ONE line per update.
+Pacing and load: the queue is fitted ONE line per update.
 A load queues every line at once. Before, all were planned in one frame. On the load (baseline) build, a line that stands as a fit built it is kept as saved.
 `Built` means every inner node exactly at a member / head elevation, one raised. It gets no planner run, so a save made by an older planner keeps its towers.
 An engine-drawn or never-fitted line still takes the fit at load. One "Towers [fit]: load" line counts kept and fitted lines.
 The station ends are in the key. A station attached line-first (its stub course reuses the line's unowned end node,
 LiftReconnectSystem.md) changes no edge and no node position. Without them the line was fitted in session as ground-ended. The line was
-re-fitted only after the next load, against the station's lower rope anchor (FIX-LIST 52).
+re-fitted only after the next load, against the station's lower rope anchor.
 
 ## Ground
 The terrain sampler is `LiftTowerEdit.UncutSampler`. A sample at this line's own cut ceiling (edge y + composition height range min +
 terrain offset, `TerrainSystem.AddSegment`) is our trench. So the plane through the uncut ground beside it stands in. Otherwise towers
 stand in the trenches of a vanilla line drawn on the ground and keep round pits around them.
 
-## A built tower's ground is its foot (FIX-LIST 57)
+## A built tower's ground is its foot
 Our own cut sinks the ground under a line's towers AFTER the fit that placed them. The load re-fit (every line: `m_Seen` is in
-memory only) reads the sunk ground. Field (handtest-tower-lean run 2, 717be77, `bridgeleanpad`): the tram x -1700 was fitted 0.3 s
+memory only) reads the sunk ground. Field: the tram x -1700 was fitted 0.3 s
 after its build. The T60 520719 stood at ground 1290.82 (node 1320.82 = ground + E 30, float 0). The fit wrote Elevation only, so the key did
 not change and nothing re-fitted in session. At load the same spot read 1289.77. EVERY tram tower of the city stood 0.3-1.0 m over
 its ground (chairs 0.0-0.3, one GD12 0.7). The high side beside the T60 read +6.4 for +11.4 (5 m lower). The fit re-grounded the T60
@@ -89,10 +89,10 @@ An end is a station end (approach floor, `LiftTowerPlanner.StationA/B`) when eit
   line-first, a station-owned stub edge is in its ConnectedEdge buffer).
 - The node is any owned node.
 
-Owner alone (before FIX-LIST 52) read a line-first end as a ground end in session and as a station after a load. The end rope is the
+Owner alone would read a line-first end as a ground end in session and as a station after a load. The end rope is the
 lowest end point of the end edge's HV sub-lanes (`StationRope`), which with a station attached is the station's own anchor.
 
-## Never worse over a built line (FIX-LIST 52)
+## Never worse over a built line
 A line is BUILT when both of these hold:
 - Every inner node's Elevation is exactly (E, E) of the member and head `MemberOf` reads from it.
 - There is evidence: a node raised above E 0, or every node classified this session.

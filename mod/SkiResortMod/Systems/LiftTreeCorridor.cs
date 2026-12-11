@@ -1,11 +1,11 @@
-// The lift tree corridor (DECISIONS 601 e, owner hand-test note 8): a built lift line section fells the trees in its corridor, as real
+// The lift tree corridor: a built lift line section fells the trees in its corridor, as real
 // lifts cut one. Before, the lines felled nothing. Vanilla only hides an Overridable tree under the net itself
 // (ValidationHelpers.cs:691-715), and the moving carriers re-ran that every 2 m (ChairPinSystem Updated), so trees beside the rope popped
 // in and out as chairs passed. The rule, in plan (xz): a tree falls when its trunk stands within HalfWidthM of the rope line (GaugeHalfM,
 // the haul-rope lanes at +-x, + CarrierHalfWidthM + MarginM), or when its crown reaches into the carrier envelope (trunk distance - crown
 // radius <= GaugeHalfM + CarrierHalfWidthM + CrownClearM). The line = the planned nodes (ground ends, towers, station stub nodes) plus the
 // station's own stub edges. The distance is to the nearest segment, so the ends are round.
-// Height (DECISIONS 601, T2b): a tree whose top stays HeightClearM under the carrier floor stands, whatever its plan distance. The rope
+// Height: a tree whose top stays HeightClearM under the carrier floor stands, whatever its plan distance. The rope
 // height comes from the segment ends (the net nodes: conservative, the rope lanes sit on or above them), less a mid-span sag allowance
 // of SagShare x span; the carrier floor is HangM under the rope. A segment without heights (NaN) keeps the plan-only rule.
 // Pure file: System.Collections.Generic, Unity.Mathematics, SkiCatalog (LiftTypeDef). Linked into tests/LiftBatch (TreeCorridorTests).
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
             return distanceM - crown <= envelopeHalfM + CrownClearM;
         }
 
-        /// <summary>T184: the tree filler's hole for one segment of a built lift line, so the filler never plants into the cut corridor.
+        /// <summary>The tree filler's hole for one segment of a built lift line, so the filler never plants into the cut corridor.
         /// A rectangle around a → b, <paramref name="halfM"/> to each side and past each end (the rule's round ends fit inside it). y = 0:
         /// the glade planner reads x and z only. A zero-length segment gives the square around its point. Null for a non-finite input
         /// or a half width that is not positive.</summary>

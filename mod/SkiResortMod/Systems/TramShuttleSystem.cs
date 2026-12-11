@@ -50,10 +50,10 @@ namespace SkiResortMod.Systems
         private LiftCensusSystem m_Census;                    // resolved lazily (GetExistingSystemManaged: never created here)
         private readonly LiftLoopCache m_Cache = new LiftLoopCache();   // our own instance, never ChairPin's
 
-        private EntityQuery m_AllCabinQuery;                  // = ChairPin's m_AllChairQuery shape (ChairPinSystem.cs:479-485)
-        private EntityQuery m_ChangedCabinQuery;              // = ChairPin's m_UpdatedChairQuery shape (:458-477)
-        private EntityQuery m_LaneQuery;                      // = ChairPin's (:513-520)
-        private EntityQuery m_StationQuery;                   // = ChairPin's (:522-527)
+        private EntityQuery m_AllCabinQuery;                  // = ChairPin's m_AllChairQuery shape
+        private EntityQuery m_ChangedCabinQuery;              // = ChairPin's m_UpdatedChairQuery shape
+        private EntityQuery m_LaneQuery;                      // = ChairPin's lane query
+        private EntityQuery m_StationQuery;                   // = ChairPin's station query
 
         // The Shuttle carrier prefabs of this load (by catalog Generation)
         private struct CarrierInfo
@@ -74,7 +74,7 @@ namespace SkiResortMod.Systems
             public Entity Base, Top;
             public int BayOfA;                                     // hosted bay of chain A's cabin. Chain B's is 1 − BayOfA
             public readonly Entity[] Cabin = new Entity[2];        // [0] rides chain A, [1] chain B. Entity.Null = none
-            public readonly Entity[] Carriage = new Entity[2];     // the carrier grip round: each cabin's carriage (CarriagesOf), Entity.Null = none
+            public readonly Entity[] Carriage = new Entity[2];     // the carrier grip: each cabin's carriage (CarriagesOf), Entity.Null = none
             public readonly float[] Drop = new float[2];
             public readonly Transform[] Park = new Transform[2];   // world hosted pose of the bay of chain A / chain B
             public readonly bool[] ParkKnown = new bool[2];
@@ -430,7 +430,7 @@ namespace SkiResortMod.Systems
             m_DiagRebuilds = 0;
             m_DiagLastRebuildFrame = -1;
             m_DiagLastRebuildWhy = "-";
-            ResetRideView();   // r14: the rider revision (TramShuttleSystem.Riders.cs)
+            ResetRideView();   // The rider revision (TramShuttleSystem.Riders.cs)
             m_DiagProbeHits = m_DiagProbeHitsLast = 0;
             m_DiagLanes = m_DiagCabinsFound = m_DiagEnrolled = 0;
             m_DiagLastMoved = m_DiagLastInPlace = m_DiagLastMissing = 0;
@@ -690,7 +690,7 @@ namespace SkiResortMod.Systems
 
         private void MovePass(double timeS)
         {
-            PollTramWind(timeS);   // the carrier grip round: the cabins' wind (every 512 render frames)
+            PollTramWind(timeS);   // the carrier grip: the cabins' wind (every 512 render frames)
             int moved = 0, inPlace = 0, missing = 0, running = 0, cabinsRunning = 0;
             for (int r = 0; r < m_Runs.Count; r++)
             {
@@ -740,7 +740,7 @@ namespace SkiResortMod.Systems
 
                 // Bounds refresh: Updated on both cabins every BoundsRefreshMeters of travel (and on a jump).
                 bool tag = run.PoseDirty || double.IsNaN(run.BoundsU) || Math.Abs(u - run.BoundsU) * run.L >= BoundsRefreshMeters;
-                // The carrier grip round: a cabin with a paired carriage is posed with it (TramShuttleSystem.Carriages.cs).
+                // The carrier grip: a cabin with a paired carriage is posed with it (TramShuttleSystem.Carriages.cs).
                 for (int c = 0; c < 2; c++)
                 {
                     Entity cabin = run.Cabin[c];
@@ -806,7 +806,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>HOW A CABIN IS PLACED (engine notes, ChairPinSystem.MoveChair, ChairPinSystem.cs:1152-1187).</summary>
+        /// <summary>HOW A CABIN IS PLACED (engine notes, ChairPinSystem.MoveChair).</summary>
         private MoveResult PlaceOnPath(Entity cabin, LiftLoopCache.Path path, double s, float drop, quaternion fallback)
         {
             if (!EntityManager.Exists(cabin) || EntityManager.HasComponent<Deleted>(cabin) ||
@@ -834,7 +834,7 @@ namespace SkiResortMod.Systems
 
         private MoveResult Write(Entity cabin, Transform transform, float3 position, quaternion rotation)
         {
-            // Idempotence (ChairPinSystem.cs:1168-1171).
+            // Idempotence (as ChairPinSystem.MoveChair).
             if (math.distancesq(position, transform.m_Position) < 1e-6f &&
                 math.abs(math.dot(rotation, transform.m_Rotation)) > 0.99999f)
                 return MoveResult.InPlace;
@@ -908,7 +908,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The shuttle's lift is closed when its ski area
-        /// has no open run or the player closed it (1.1 L2), and no rider of ours is aboard (run until empty). The signal is SkiLiftChargeSystem.IsLiftClosed, the one per-lift signal the chairs read too (LiftClosedRule: the
+        /// has no open run or the player closed it, and no rider of ours is aboard (run until empty). The signal is
+        /// SkiLiftChargeSystem.IsLiftClosed, the one per-lift signal the chairs read too (LiftClosedRule: the
         /// state the 25 % billing reads, held one game hour before it flips). No census row, or no ski area: never closed.</summary>
         private bool IsClosed(Run run)
         {
@@ -918,9 +919,9 @@ namespace SkiResortMod.Systems
                 m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
             if (m_Riders == null)
                 m_Riders = World.GetExistingSystemManaged<SkiRiderSystem>();
-            // 1.1 L2: the player's Close lift closes it too, and a closed tram runs until no rider of ours is in a cabin
+            // The player's Close lift closes it too, and a closed tram runs until no rider of ours is in a cabin
             bool area = m_Charge != null && m_Charge.IsLiftClosed(run.Base, run.Top);
-            bool player = m_Riders != null && m_Riders.IsLiftClosedForLoop(run.Base, run.Top);   // 1.1 T354a: the player's Close only (critique M4)
+            bool player = m_Riders != null && m_Riders.IsLiftClosedForLoop(run.Base, run.Top);   // The player's Close only
             bool occupied = m_Riders != null && m_Riders.CarrierRiders(run.Base) > 0;
             return LiftLoopHold.ClosedForGate(area, player, occupied);
         }
@@ -1078,7 +1079,7 @@ namespace SkiResortMod.Systems
             m_PowerPollFrame = m_RenderingSystem.frameIndex;  // the rebuild read the power
             ParkTheRest();
             WarnRefusals();
-            NoteRideView();   // r14: RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
+            NoteRideView();   // RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
 
             double ms = SkiFrameCost.Ms(t0);
             m_DiagRebuildMs = ms;
@@ -1133,7 +1134,7 @@ namespace SkiResortMod.Systems
             // sort moves no run or pairing, only the numbers in the text.
             SortStationsByEntity();
 
-            // Station ownership map for the chain walk (ChairPinSystem.cs:1359-1370 verbatim): a station's anchors may be
+            // Station ownership map for the chain walk (as ChairPinSystem.BuildLoopCache): a station's anchors may be
             // stamped with the station itself OR one of its children (sub-objects, sub-net nodes / edges).
             for (int i = 0; i < m_StationList.Count; i++)
             {
@@ -1190,8 +1191,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The HV lanes owned by a Shuttle line's edges and nodes (ChairPinSystem.cs:1307-1351 with the
-        /// Mover test inverted). R28: the track ropes are the only HV lanes. The haul ropes (LV, 8) fail the flag.</summary>
         private bool m_LaneScanLogged;  // one cost line per load
 
         // Scoped harvest (ChairPinSystem.Harvest.cs is the twin). The census's
@@ -1201,6 +1200,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_HarvestOwners = new List<Entity>();
         private readonly HashSet<Entity> m_HarvestSeen = new HashSet<Entity>();
 
+        /// <summary>The HV lanes owned by a Shuttle line's edges and nodes (as ChairPinSystem.HarvestCableLanes with the
+        /// Mover test inverted): the track ropes are the only HV lanes. The haul ropes (LV, 8) fail the flag.</summary>
         private void HarvestLanes()
         {
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
@@ -1327,7 +1328,7 @@ namespace SkiResortMod.Systems
                 kv.Value.Sort(s_ByEntity);
                 m_HostedCount[kv.Key] = kv.Value.Count;
             }
-            HarvestCarriages();   // the carrier grip round: the carriages and their cabin pairing (TramShuttleSystem.Carriages.cs)
+            HarvestCarriages();   // the carrier grip: the carriages and their cabin pairing (TramShuttleSystem.Carriages.cs)
         }
 
         private void BuildRuns(double timeS)
@@ -1470,7 +1471,7 @@ namespace SkiResortMod.Systems
             run.PoseDirty = true;
             run.BoundsU = double.NaN;
 
-            // Enroll every cabin of a shuttle that has a path (ChairPinSystem.cs:1494-1504 verbatim).
+            // Enroll every cabin of a shuttle that has a path (as ChairPinSystem.BuildLoopCache).
             for (int c = 0; c < 2; c++)
             {
                 Entity cabin = run.Cabin[c];
@@ -1485,7 +1486,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.HasComponent<Updated>(cabin) && !EntityManager.HasComponent<Created>(cabin))
                     EntityManager.AddComponent<Updated>(cabin);
             }
-            EnrollCarriages(run);   // the carrier grip round: the carriages ride with their cabins
+            EnrollCarriages(run);   // the carrier grip: the carriages ride with their cabins
         }
 
         /// <summary>(engine notes CABIN A / B IDENTITY) The shuttle's riders (the first two Shuttle carriers its
@@ -1746,7 +1747,7 @@ namespace SkiResortMod.Systems
                             m_CabinBay[cabin] = bay;
                             parked.Pose = m_HostedScratch[bay];
                             Park(cabin, parked.Pose);
-                            ParkCarriageOf(cabin, parked.Pose);   // else it stays mid-span and blocks the redraw (field test C)
+                            ParkCarriageOf(cabin, parked.Pose);   // else it stays mid-span and blocks the redraw
                         }
                         m_ParkedCabins.Add(parked);
                     }
@@ -2007,9 +2008,9 @@ namespace SkiResortMod.Systems
             MarkDirty("prefab catalog resolved", immediate: true);
         }
 
-        /// <summary>T185: a game that loads our prefabs twice (a local ImportedData copy beside the published package) has two
+        /// <summary>A game that loads our prefabs twice (a local ImportedData copy beside the published package) has two
         /// 'SkiTramCabin' prefab entities. The catalog's name scan keeps one. The station's CID sub-object can resolve to the other, and
-        /// then the base hosts "0 cabins" and the tram never moves (the 2026-11-14 log: catalog 46419:1, station hosts 0). So every
+        /// then the base hosts "0 cabins" and the tram never moves. So every
         /// Shuttle station's sub-object whose prefab has a carrier's NAME counts as that carrier. One buffer walk per catalog generation,
         /// logged once when an alias is found. With one copy (a player's game) nothing is added.</summary>
         private void AddHostedAliases()

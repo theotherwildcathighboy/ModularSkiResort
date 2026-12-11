@@ -80,7 +80,7 @@ namespace SkiResortMod.Systems
         internal bool Dragging => !float.IsNaN(m_DragFrom);
         internal bool DragOff => Dragging && m_DragOff;
         internal string LastMessage { get; private set; } = string.Empty;
-        internal string PendingTypeName => LiftLineTypeRule.ShownTypeId(m_Type, m_Preset);   // the prompt and the hub (liftLine.type, r31)
+        internal string PendingTypeName => LiftLineTypeRule.ShownTypeId(m_Type, m_Preset);   // the prompt and the hub (liftLine.type)
         internal LiftTypeDef PresetType => m_Preset;
         /// <summary>The notice line of the tooltip (a LocaleEN SkiResort.LiftTool.* key), else null. A refusal shows for NoticeSeconds and
         /// wins while live. Under it, the STANDING notices show for as long as the plan has the condition. The notices are: the line runs
@@ -165,14 +165,14 @@ namespace SkiResortMod.Systems
         private StationDef m_PadStationA, m_PadStationB;   // a GROUND end's coming station (LiftLineInput.PadSampler), else null
         private float m_PadYA = float.NaN, m_PadYB = float.NaN;   // and the plane it will stand at (GroundEndStationY)
         private bool m_BackwardStanding;   // a station end faces away from the line (WarnBackward sets it per plan, Reset clears it)
-        // Crossings (FIX-LIST 60 a): CollectCrossings fills them before each plan. WarnCrossing reads the plan's verdict. Reset clears
+        // Crossings: CollectCrossings fills them before each plan. WarnCrossing reads the plan's verdict. Reset clears
         // them.
         private bool m_SameTypeCrossing;   // the line crosses a lift of its own type (the game joins the two there)
         private string m_CrossKey;         // LiftLineInput.CrossKey of the current plan, else null
         private bool m_CrossRefused;       // a crossing with another type cannot be built: Build is refused
         private float m_CrossNeedM;        // the separation that crossing needs (CROSS_CLEARANCE's {M})
         private readonly List<LiftPlanCrossing> m_Crossings = new List<LiftPlanCrossing>();
-        // Road keep-outs (FIX-LIST 62): CollectKeepouts fills them before each plan. WarnKeepouts logs a tower the planner still put there.
+        // Road keep-outs: CollectKeepouts fills them before each plan. WarnKeepouts logs a tower the planner still put there.
         private readonly List<float2> m_Keepouts = new List<float2>();
         private readonly HashSet<string> m_CompositionChecked = new HashSet<string>();
         private bool m_AlongStanding;   // the current line runs along another lift: Build is refused (WarnAlong sets it per plan, Reset clears it)
@@ -253,7 +253,7 @@ namespace SkiResortMod.Systems
         /// <summary>A station on the object tool: placing or relocating it makes a Temp copy of the line's end span. Vanilla's 1.1 x max
         /// check refuses the copy ("Distance too long") on any tool-built span over that max, so the raise holds for that tool
         /// too. The vanilla Rebuild of a destroyed station makes the same Temp copies (the station, its stubs, the end spans with their
-        /// chairs, the next tower), so LiftLineHotkeySystem opens this window for it as well (r15, slot 9 FAIL 5).</summary>
+        /// chairs, the next tower), so LiftLineHotkeySystem opens this window for it as well.</summary>
         internal void SetStationPlacing(bool placing)
         {
             if (m_StationPlacing == placing)
@@ -274,13 +274,13 @@ namespace SkiResortMod.Systems
         /// extension from a loose end) gives the touched edges, their end nodes and those towers Temp copies. ValidationHelpers checks
         /// these against the permanent chairs. Moving chairs ride through every tower, and a broken line parks them where they stand. So a
         /// chair inside a tower's bounds is a non-overridable object of another top-level owner (its edge), and OverlapExisting refuses the
-        /// build (field/2026-11-02/lifticon, DECISIONS 582).
+        /// build.
         /// GeometryFlags.Marker gives a carrier an empty collision mask in game (ObjectUtils.GetCollisionMask,
         /// ValidationHelpers.CheckOverlap and ValidateObject both read it). The flag is set only while one of those tools is open, since it
         /// also lets GroundHeightSystem and the raycast treat the object as a marker.
-        /// The grips of a split carrier (the carrier grip round: SkiLiftChair4Grip, SkiTramCarriage, ...) are separate objects on the same
+        /// The grips of a split carrier (the carrier grips: SkiLiftChair4Grip, SkiTramCarriage, ...) are separate objects on the same
         /// rope and are not carriers (CarrierGripTops leaves them out). So they are marked too. Without that mark, a section delete or redo
-        /// next to a riding chair was refused: OverlapExisting on the grip (bridge, 2026-11-03, F1).</summary>
+        /// next to a riding chair was refused: OverlapExisting on the grip.</summary>
         private void SetCarriersPassable(bool passable)
         {
             if (passable)
@@ -315,11 +315,11 @@ namespace SkiResortMod.Systems
         /// <summary>First unused Game.Net.Layer bit for the per-type lift layers (the enum ends at NetFence 0x40000).</summary>
         private const int TypeLayerFirstBit = 24;
 
-        /// <summary>Lifts of different types cross without joining (FIX-LIST 60 a). CourseSplitSystem.MergePositions joins a course to a
+        /// <summary>Lifts of different types cross without joining. CourseSplitSystem.MergePositions joins a course to a
         /// net it crosses only when NetUtils.CanConnect returns true (CourseSplitSystem.cs:2310-2312, NetUtils.cs:499-506: one side's
         /// RequiredLayers inside the other's ConnectLayers). Every lift line is high voltage (PowerlineHigh in both masks), so every
         /// crossing joined.
-        /// Each type gets its own bit in both masks, PowerlineHigh kept. Two types no longer connect. The same type, the station stub
+        /// Each type gets its own bit in both masks, PowerlineHigh kept. Two types do not connect. The same type, the station stub
         /// marker and city power lines still connect (their RequiredLayers is PowerlineHigh alone). The change is permanent while the game
         /// runs: the vanilla tool and the fit's edits must not join either. Readers of the masks that test only PowerlineHigh (connection
         /// warnings, the voltage UI, raycasts) are unaffected (EngineNotes/LiftLineToolSystem.md, Type layers).</summary>
@@ -506,7 +506,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             // The stopping tool updates BEFORE the ToolUpdate phase has allowed the barrier (ToolSystem.cs:312-317), and ToolClearSystem
-            // creates its command buffer from it. It threw "not allowed" on every stop with a ghost standing (field test 3, 2026-10-26).
+            // creates its command buffer from it. It threw "not allowed" on every stop with a ghost standing.
             // AllowUsage is public (SafeCommandBufferSystem.cs:11). The barrier shuts itself again at its next update.
             World.GetExistingSystemManaged<ToolOutputBarrier>()?.AllowUsage();
             clear.Update();
@@ -635,7 +635,7 @@ namespace SkiResortMod.Systems
             public int Towers;
             public float LengthM;
             public LiftToolLines.Line Line;
-            /// <summary>The plan's towers past their sheave-train limit (LiftTowerPlan.OverLimitTowers, task R2-l). A line with exactly
+            /// <summary>The plan's towers past their sheave-train limit (LiftTowerPlan.OverLimitTowers). A line with exactly
             /// one and no other defect builds (LiftTowerPlan.QueueRule BuildFlagged). Set at the picks and again at the apply (the plan
             /// built).</summary>
             public int OverLimitTowers;
@@ -766,7 +766,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Null when the plan may be built without the player: LiftTowerPlan.QueueRule says Build (Sound) or BuildFlagged (every
-        /// span clear, exactly one tower over its sheave-train limit, no other tower fault; task R2-l), and no ALONG, CROSS or BACKWARD
+        /// span clear, exactly one tower over its sheave-train limit, no other tower fault), and no ALONG, CROSS or BACKWARD
         /// notice stands. Otherwise the reason key (LiftTowerPlan.QueueWaitKey: a plan key, or PLAN_TRAINS for two or more towers over
         /// their sheave-train limit).</summary>
         private string AutoBuildBlocker()
@@ -925,7 +925,7 @@ namespace SkiResortMod.Systems
 
             if (cancelAction.WasPressedThisFrame())
             {
-                // T233: a right click on a hovered tower removes it. Esc and a gamepad back keep stepping back. The Cancel action carries
+                // A right click on a hovered tower removes it. Esc and a gamepad back keep stepping back. The Cancel action carries
                 // the right button, Esc and the pad back together (the binding lives in the input asset, not the decompile), so the keys
                 // are read directly, as SkiMergeOverlaySystem does.
                 if (LiftLineInput.CancelRemovesTower(Step, Dragging, m_HoverTower, BackKeyPressed()))
@@ -1045,7 +1045,7 @@ namespace SkiResortMod.Systems
             return (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
         }
 
-        /// <summary>T233: remove the hovered line tower (right click). Same edit as dragging it off the line: a pin is unpinned, a free
+        /// <summary>Remove the hovered line tower (right click). Same edit as dragging it off the line: a pin is unpinned, a free
         /// tower is removed (the others pinned, a forbidden radius around the spot), then the planner re-plans with the longer span.
         /// A refused remove is said and leaves the line as it was.</summary>
         private void RemoveHoveredTower()
@@ -1196,9 +1196,9 @@ namespace SkiResortMod.Systems
             // end is a tower node at ground + E(member, head). Its rope is ground + TopM[member] - RopeBelowTopM = node y +
             // LiftTowerEdit.RopeAboveNodeM (RopeAboveBase(0) for a Line head, the twin gap lower for Hold / Combo / Break). A ground end is
             // where a station goes (line-first). It plans as a station end with that station's own, lower anchor
-            // (LiftLineInput.GroundEndRope, FIX-LIST 48: tram 2 of the Eishain pass planned +0.4 with node + 26.25 and read -6.58 once its
-            // stations stood).
-            // r61: a station end's span hangs from the station's rope anchor past the stub node (runA / runB, LiftLineEdit.AnchorRunA / B).
+            // (LiftLineInput.GroundEndRope): planned with the node's rope, the line would read several meters
+            // off once its stations stood.
+            // A station end's span hangs from the station's rope anchor past the stub node (runA / runB, LiftLineEdit.AnchorRunA / B).
             float ropeA = EndRope(m_Base, a, b, out string srcA, out m_PadStationA, out m_PadYA, out float runA),
                   ropeB = EndRope(end, b, a, out string srcB, out m_PadStationB, out m_PadYB, out float runB);
             m_Edit = new LiftLineEdit(m_C, a, b, ropeA, ropeB, m_Base.Kind != LiftLineEndKind.LooseEnd, end.Kind != LiftLineEndKind.LooseEnd);
@@ -1313,7 +1313,7 @@ namespace SkiResortMod.Systems
         /// <summary>The station's own net node nearest its stub tip (the node the vanilla net tool snaps a line to: the station-owned
         /// stub node, LiftCensusSystem.StationOfNode), from its SubNet buffer. Only power nodes count (the net prefab carries
         /// ElectricityConnectionData, as LiftReconnect, LvServiceBackfill, PowerBridge and LiftLineIcon filter): a walk-path sub-net node
-        /// near the stub tip is never taken for the stub (docs/research/1.1/PEDLANES-RESEARCH.md C5; stations carry no walk lanes, gate
+        /// near the stub tip is never taken for the stub (stations carry no walk lanes, gate
         /// STATIONLANES).</summary>
         private bool TryStubNode(Entity station, float3 stubTip, out Entity node, bool quiet = false)
         {
@@ -1394,7 +1394,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The end's rope. A GROUND end also gives the station that will stand there and its plane (<paramref name="padStation"/>,
         /// <paramref name="padY"/>: the ground-end pad model, LiftLineInput.PadSampler); any other end gives null / NaN.
-        /// <paramref name="anchorRun"/> (r61): how far past the node the end's rope lane is anchored (a built station's sub-lane anchor,
+        /// <paramref name="anchorRun"/>: how far past the node the end's rope lane is anchored (a built station's sub-lane anchor,
         /// LiftLineInput.AnchorRunM; a ground end's coming station, StationDef.RopeAnchorRunM; 0 for a loose end, a tower).</summary>
         private float EndRope(LineEnd e, float3 pos, float3 other, out string source, out StationDef padStation, out float padY,
                               out float anchorRun)
@@ -1581,7 +1581,7 @@ namespace SkiResortMod.Systems
                 case nameof(ErrorType.ShortDistance):
                 case nameof(ErrorType.InWater):
                 case nameof(ErrorType.ExceedsCityLimits):
-                case nameof(ErrorType.NotEnoughMoney):   // T243a: ValidationSystem flags every costed Temp edge when the city cannot pay (:1437-1468, :1598-1621)
+                case nameof(ErrorType.NotEnoughMoney):   // ValidationSystem flags every costed Temp edge when the city cannot pay (:1437-1468, :1598-1621)
                     return T("REFUSED[" + type + "]");
                 default:
                     return T("REFUSED[Other]");
@@ -1594,20 +1594,20 @@ namespace SkiResortMod.Systems
         internal static LocalizedString T(string key, params (string, ILocElement)[] args) => LocalizedString.Id(LocPrefix + key, args);
 
         /// <summary>A bend for a player text: one decimal, rounded up like the hub's LiftBend row (LiftCensus.BendWarnTenths), with the
-        /// degree sign (vanilla "angle", T160).</summary>
+        /// degree sign (vanilla "angle").</summary>
         internal static ILocElement Deg(float deg) =>
             new LocalizedNumber<float>(math.max(LiftCensus.BendWarnTenths(deg), 0) / 10f, "angle");
 
         /// <summary>A whole number for a player text (counts), rounded.</summary>
         internal static ILocElement N(float v) => new LocalizedNumber<int>((int)math.round(v), "integer");
 
-        /// <summary>A distance along the ground in meters, in the game's unit setting (T161).</summary>
+        /// <summary>A distance along the ground in meters, in the game's unit setting.</summary>
         internal static ILocElement M(float m) => DisplayText.Length(m);
 
-        /// <summary>A height or clearance in meters, in the game's unit setting (T161).</summary>
+        /// <summary>A height or clearance in meters, in the game's unit setting.</summary>
         internal static ILocElement H(float m) => DisplayText.Height(m);
 
-        /// <summary>An angle limit in degrees, one decimal (T160).</summary>
+        /// <summary>An angle limit in degrees, one decimal.</summary>
         internal static ILocElement A(float deg) => DisplayText.Angle(deg);
 
         private string Reason(LiftLineEditResult r)
@@ -1633,14 +1633,14 @@ namespace SkiResortMod.Systems
             }
             LiftLineEdit edit = m_Edit;
             LiftTerrainSampler sampler = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointAt(s, l));
-            // A ground end plans with the pad its coming station will cut (banks-pass 2026-11-09). A built station's cut is in the terrain.
+            // A ground end plans with the pad its coming station will cut. A built station's cut is in the terrain.
             sampler = LiftLineInput.PadSampler(sampler, edit.LengthM, false, m_PadStationA, m_PadYA, m_PadStationB, m_PadYB);
             // The planner works from the end with the lower rope (LiftLineEdit.FromB). From B it reads this sampler, the exact ground
             // points a line drawn from that end first reads. So the plan does not depend on which end was clicked first.
             LiftTerrainSampler fromB = (s, l) => TerrainUtils.SampleHeight(ref hd, edit.PointFromB(s, l));
             fromB = LiftLineInput.PadSampler(fromB, edit.LengthM, true, m_PadStationA, m_PadYA, m_PadStationB, m_PadYB);
-            CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type (FIX-LIST 60 a)
-            CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line (FIX-LIST 62)
+            CollectCrossings(edit);   // the planner keeps the box clearance at each crossing with another lift type
+            CollectKeepouts(edit);    // and new towers off the roads, tracks and paths under the line
             var sw = System.Diagnostics.Stopwatch.StartNew();
             LiftTowerPlan plan = edit.Replan(sampler, fromB);
             sw.Stop();
@@ -1681,7 +1681,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The line is straight, so the only plan bend the tool makes is where it joins a built line at a loose end. The bend runs
         /// over these points: the built edge's far node, the loose end and this line's other end (LiftLineInput.JoinBendWarnDeg). Over
-        /// LiftAlignMath.BendWarnDeg the tooltip keeps the BEND notice standing. Building stays allowed (DECISIONS 600: warn,
+        /// LiftAlignMath.BendWarnDeg the tooltip keeps the BEND notice standing. Building stays allowed (warn,
         /// never refuse). The hub's LiftBend row reports bends on built lines (LiftCensus.MeasureBends). Logged on every plan that has
         /// one.</summary>
         private void WarnBend()
@@ -1710,8 +1710,8 @@ namespace SkiResortMod.Systems
             return worst;
         }
 
-        /// <summary>A station whose stub points away from the other end: the line runs back through the building and the game builds it
-        /// (field test 2026-10-31). Logged on every plan. The tooltip keeps the notice standing while the plan has it.</summary>
+        /// <summary>A station whose stub points away from the other end: the line runs back through the building and the game builds it.
+        /// Logged on every plan. The tooltip keeps the notice standing while the plan has it.</summary>
         private void WarnBackward()
         {
             bool a = EndFacesAway(m_Base, m_Top), b = EndFacesAway(m_Top, m_Base);
@@ -1727,7 +1727,7 @@ namespace SkiResortMod.Systems
             return StationAlign.LineLeavesBackward(StationAlign.Axis(transform.m_Rotation), end.Pos.xz, other.Pos.xz);
         }
 
-        /// <summary>A line drawn along a built lift (FIX-LIST 60 b, field 2026-11-05): the game merges the two, so the build replaced the
+        /// <summary>A line drawn along a built lift: the game merges the two, so the build replaced the
         /// other lift's edges with this line's (a gondola over an FG line took the FG's upper span). Every lift type on both sides, the
         /// tram included. Logged on every plan. While the plan has it, the tooltip keeps the notice standing and RequestBuild
         /// refuses.</summary>
@@ -1755,9 +1755,9 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The line's crossings with built lift lines, before each plan (they depend on the two ends only). Every crossing, of any
-        /// type, goes to the planner (since the 2026-11-05 collision box round). m_SameTypeCrossing stays false, and the CROSSES join
-        /// notice is no longer shown. The same type is refused before planning (LiftCrossRefusal.SameType). Another type never joins
-        /// (12d5ff6, one layer bit per type) and is planned so the two edge boxes clear each other. The game validates the two edge boxes
+        /// type, goes to the planner. m_SameTypeCrossing stays false, and the CROSSES join
+        /// notice is not shown. The same type is refused before planning (LiftCrossRefusal.SameType). Another type never joins
+        /// (one layer bit per type) and is planned so the two edge boxes clear each other. The game validates the two edge boxes
         /// against each other (LiftPlanCrossing), so each crossing goes to the planner with the crossed edge as built. The values are: its
         /// curve height and slope at the crossing (the curve is straight in plan view, so the crossing's fraction of the edge is the
         /// curve's t), its composition's height range and width (NetCompositionData of Composition.m_Edge, checked against
@@ -1777,7 +1777,7 @@ namespace SkiResortMod.Systems
                     Game.Net.Curve curve = EntityManager.GetComponentData<Game.Net.Curve>(edges[i]);
                     if (!edit.CrossAt(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz, CrossEndMarginM, out float along, out float t))
                         continue;
-                    // The same type goes to the planner too (collision box round, 2026-11-05). CourseSplitSystem joins a crossing only
+                    // The same type goes to the planner too. CourseSplitSystem joins a crossing only
                     // while neither box is wholly over the other at the intersection (IsOver / IsUnder, CourseSplitSystem.cs:2119-2185,
                     // 2301-2312). With the tight box, a same-type line a few meters higher was "over" there (no join). The game's
                     // validation over the whole overlap still found the boxes touching: "Clearance too low" and no join. When planned over
@@ -1792,7 +1792,7 @@ namespace SkiResortMod.Systems
         /// <summary>The stretches of the line where a road, track, taxiway or path (prefab RoadData / TrackData / TaxiwayData /
         /// PathwayData, not in a tunnel) comes close to the line in plan view. Close means within its half width
         /// (NetCompositionData.m_Width / 2) + the tower head's half width + LiftLineEdit.KeepoutClearM. The tool treats each edge curve as
-        /// four chords. A tower standing there reads Overlapping items (vanilla object-vs-net validation, seen in the 2026-11-05 collision
+        /// four chords. A tower standing there reads Overlapping items (vanilla object-vs-net validation, seen in a collision
         /// box pass). So the planner keeps new towers out of them where the line has a clear plan without them (soft,
         /// LiftTowerPlanner.Keepouts).</summary>
         private void CollectKeepouts(LiftLineEdit edit)
@@ -1978,12 +1978,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A station end (or a ground end: the station that will stand there) whose carriers leave below the ground (the station
-        /// sits in the slope: the tram top and the fixed-grip top keep the terrain, and since 2026-11-09 the other chair and gondola stations cut a level pad but
+        /// sits in the slope: the tram top and the fixed-grip top keep the terrain, and the other chair and gondola stations cut a level pad but
         /// never fill, so the ground beyond their lot can still stand above the carriers). Logged on every
         /// plan. The tooltip keeps the notice standing while the plan has it (m_SunkStanding).</summary>
         private void WarnSunk(LiftTowerPlan plan)
         {
-            // FIX-LIST 55: a ground end counts too. It plans with the station that will stand there (GroundEndRope). Past a crest vanilla
+            // A ground end counts too. It plans with the station that will stand there (GroundEndRope). Past a crest vanilla
             // stands it on the lower lot front, so its carriers start below the ground ahead (SUNK_END).
             string sunk = null;
             if (LiftLineInput.SunkEnd(plan.StationA, m_Base.Kind, plan.EndCarrierA))
@@ -2094,7 +2094,7 @@ namespace SkiResortMod.Systems
         private void UpdateEmitted()
         {
             // Count the Temp edges this emission CREATES. A loose end or station stub also gives the existing edge at that node a Temp
-            // copy (Temp.m_Original set, no TempFlags.Create: GenerateEdgesSystem.cs:1371-1414): field test 2 counted it as planned 8 / Temp 9.
+            // copy (Temp.m_Original set, no TempFlags.Create: GenerateEdgesSystem.cs:1371-1414), so the Temp count can exceed the planned count.
             int temps = 0, touched = 0;
             using (var edges = m_TempEdgeQuery.ToEntityArray(Unity.Collections.Allocator.Temp))
             {
@@ -2160,8 +2160,8 @@ namespace SkiResortMod.Systems
         /// <summary>Every entity the game flagged (the Error query of ToolBaseSystem.GetAllowApply, ToolBaseSystem.cs:313, 533-540), one
         /// line each: kind, prefab, Temp flags, along / lateral on the line, and the error types of its icons, with the Target the icon
         /// names. The error type comes from the chain IconElement → icon PrefabRef → ToolErrorData.m_Error
-        /// (ValidationSystem.AddIcon, ValidationSystem.cs:1747-1752). <paramref name="summary"/> counts per type. <paramref name="player"/>
-        /// is the same in plain words. Always logged on a refusal (the 2026-10-26 field test had five errors and no type).</summary>
+        /// (ValidationSystem.AddIcon, ValidationSystem.cs:1747-1752). <paramref name="summary"/> counts per type, in plain words too.
+        /// <paramref name="top"/> is the most frequent type. Always logged on a refusal.</summary>
         private string DescribeErrors(out string summary, out string top)
         {
             var counts = new SortedDictionary<string, int>();
@@ -2397,7 +2397,7 @@ namespace SkiResortMod.Systems
                     else if (plan.Spans[s].HeightViolated && status == 0)
                         status = 2;
                 }
-                if (plan.IsOverCap(i) || plan.IsTooSteep(i) || plan.IsOverClearance(i))   // red: past its sheave train's cap (FIX-LIST 55), its pitch cap (600) or its carrier clearance (600 c)
+                if (plan.IsOverCap(i) || plan.IsTooSteep(i) || plan.IsOverClearance(i))   // red: past its sheave train's cap, its pitch cap or its carrier clearance
                     status = 1;
                 bool hover = i == m_HoverTower && !Dragging;
                 UnityEngine.Color tc = hover ? HoverColor : TowerColors[status];

@@ -1,4 +1,4 @@
-// The lift-line tool's section delete (DECISIONS 591, F1). In the first pick step (nothing drawn yet) the tool aims at the rope lanes, the
+// The lift-line tool's section delete. In the first pick step (nothing drawn yet) the tool aims at the rope lanes, the
 // curves the player sees. It removes the section under the cursor through the vanilla delete definition (the one
 // BulldozeToolSystem.AddEntity writes for an edge, BulldozeToolSystem.cs:731-780). So validation, refund and apply are the game's.
 // The pure ray-vs-rope pick is LiftRopePick (LiftBatch RP-1..RP-9). This file holds:

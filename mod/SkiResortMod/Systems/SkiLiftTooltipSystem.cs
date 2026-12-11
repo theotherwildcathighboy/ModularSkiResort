@@ -129,7 +129,7 @@ namespace SkiResortMod.Systems
             {
                 path = "skiLiftAlignRise",
                 label = LocalizedString.Id(KeyAlignRise),
-                unit = "height",   // a height difference: m or ft (T161)
+                unit = "height",   // a height difference: m or ft
                 signed = true,
             };
             m_AlignGroup = new TooltipGroup
@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             };
             m_NoPartner = new StringTooltip
             {
-                path = "skiLiftAlignNoPartner",   // r34: its value carries the search radius in the player's length unit (NoPartnerText)
+                path = "skiLiftAlignNoPartner",   // its value carries the search radius in the player's length unit (NoPartnerText)
                 color = TooltipColor.Warning,
             };
 
@@ -320,7 +320,7 @@ namespace SkiResortMod.Systems
             AlignFramesShown++;
         }
 
-        /// <summary>r34: ALIGN_NO_PARTNER with {DIST} = the partner search radius (SkiStationAlignSystem.PartnerRadiusM) in the player's
+        /// <summary>ALIGN_NO_PARTNER with {DIST} = the partner search radius (SkiStationAlignSystem.PartnerRadiusM) in the player's
         /// length unit (DisplayText.Length: vanilla "length" or the SkiResort.Unit.* keys, Options > Lengths and elevation). Built at show
         /// time, so a unit change mid-game shows at once.</summary>
         internal static LocalizedString NoPartnerText() =>

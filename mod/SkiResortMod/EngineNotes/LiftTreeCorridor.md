@@ -1,6 +1,6 @@
 # LiftTreeCorridor: the lift line's tree corridor
 
-A built lift line section fells the trees in its corridor, as real lifts cut one (DECISIONS 601 e, owner hand-test note 8). Pure
+A built lift line section fells the trees in its corridor, as real lifts cut one. Pure
 rule: `LiftTreeCorridor.cs` (LiftBatch TC-1..TC-6). Tool side: `LiftLineToolSystem.Trees.cs`.
 
 ## Why
@@ -60,7 +60,7 @@ The tool writes these lines:
   frame after the apply (originals gone or Deleted). It writes a WARN when a marked tree still stands (a canceled delete) or the cap
   was hit.
 
-## The tree filler keeps out of the corridor (T184, post-release round 1)
+## The tree filler keeps out of the corridor
 
 The Resort Planner's tree filler (QuickRunsToolSystem.Trees.cs, `AddLiftCorridorHoles`) adds one hole per chord of every census lift
 row near its region. Each hole is `LiftTreeCorridor.HoleRing`, a rectangle of half width `EnvelopeHalfM` around the chord. The filler's own hole margin

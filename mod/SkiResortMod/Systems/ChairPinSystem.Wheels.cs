@@ -1,4 +1,4 @@
-// What BullwheelSpinSystem needs from the loop cache (T256): per loop and station, the wheel the rope rounds (its radius and turn
+// What BullwheelSpinSystem needs from the loop cache: per loop and station, the wheel the rope rounds (its radius and turn
 // sense, from the loop's own arc), and the rope's speed now (0 while the loop is held). Read on the main thread, right after this
 // system in Modification4B. Nothing here writes: the wheels follow the carriers, never the other way round.
 // Engine notes: EngineNotes/BullwheelSpinSystem.md

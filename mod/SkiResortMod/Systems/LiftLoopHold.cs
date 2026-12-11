@@ -24,13 +24,13 @@ namespace SkiResortMod.Systems
             return !rowKnown || !complete || LiftServedRule.Carries(complete, power, closed) ? LoopGate.Run : LoopGate.Hold;
         }
 
-        /// <summary>(1.1 L2) The closed input of GateOf: the area has no open run (<paramref name="areaClosed"/>, SkiLiftChargeSystem.IsLiftClosed)
+        /// <summary>The closed input of GateOf: the area has no open run (<paramref name="areaClosed"/>, SkiLiftChargeSystem.IsLiftClosed)
         /// or the player closed the lift (<paramref name="playerClosed"/>, SkiLiftService bit 0), and no rider of ours is on a carrier: a lift
         /// runs until it is empty, then holds. A power cut is not this input (GateOf holds an unpowered lift whatever rides it).</summary>
         public static bool ClosedForGate(bool areaClosed, bool playerClosed, bool occupied) => (areaClosed || playerClosed) && !occupied;
 
-        /// <summary>The phase a held loop stands at: speed x frozenTimeS, ChairPinSystem.PhaseOf's product at the frozen clock
-        /// (ChairPinSystem.cs:1381-1384), bit for bit.</summary>
+        /// <summary>The phase a held loop stands at: speed x frozenTimeS, the product ChairPinSystem.PhaseOf computes at the frozen
+        /// clock, bit for bit.</summary>
         public static double FrozenPhase(double speedMps, double frozenTimeS)
         {
             return speedMps * frozenTimeS;

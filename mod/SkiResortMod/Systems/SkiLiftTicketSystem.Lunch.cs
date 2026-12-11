@@ -1,21 +1,21 @@
-// r44 lunch spend: the lodge spend books where it happens. SkiMoneyRules.LunchSpendPercent (40 %) of a guest's lodge spend is the lunch.
+// Lunch spend: the lodge spend books where it happens. SkiMoneyRules.LunchSpendPercent (40 %) of a guest's lodge spend is the lunch.
 //   arrival  while the lunch break is on and the lunch window is open (SkiLunchRules.LastStartMinute), an arriving paying guest pays only
 //            the arrival part (SkiMoneyRules.ArrivalSpendOf: rentals, shops, breakfast) at the arrival lodge's tier, and owes the lunch:
 //            m_LunchOwed[household] += the guests who spent (with the area, the arrival tier and the ticket of the arrival). Outside the
-//            window, or with the lunch break off, the whole spend books at arrival as before r44 (nothing owed).
+//            window, or with the lunch break off, the whole spend books at arrival, as without the lunch rule (nothing owed).
 //   lunch    SkiRiderSystem.SeatLunch (a custody skier sits down at a lodge on the hill) calls NoteLunch. The next tick turns the note into a
 //            lunch request: one owed guest of the citizen's household pays SkiMoneyRules.LunchSpendOf at the LUNCH lodge's tier.
 //   base     when the window closes (the first tick after LastStartMinute, a new day, or the lunch break switched off) every guest still
 //            owed eats at the arrival lodge: one request per household at the arrival tier. So a one-lodge resort earns exactly what it
-//            did before r44; only the tier that sells the lunch moves.
+//            earns without the lunch rule; only the tier that sells the lunch moves.
 // Every request runs in the ticket job (Lunch != 0): money from what the household has now (never below 0, SpendPaid), the area's gate
 // open, booked like the ticket (FeeEvent, Leisure fee line) and into the area's ledger as lodge spend income (count 0: LodgeSpends stays
 // "guests who spent", counted at arrival). Memory only, nothing saved: a load forgets the owed lunches of the guests who arrived before it
 // (they paid the arrival part only), and a note whose household owes nothing (arrived before the load, or did not pay) books nothing.
-// r52 (diagnostics only, no money change): the owed list also counts the guests of tourist outings (Outing: a CoordinatedMeeting party,
+// Diagnostics only (no money change): the owed list also counts the guests of tourist outings (Outing: a CoordinatedMeeting party,
 // never a claimed ski day, so never in lift custody and never at lunch on the hill). A hill lunch takes a non-outing guest first
 // (SkiMoneyRules.OutingsOwedAfterHillLunch). The DUMP splits the guests swept at the window's close into outings and the others, so the
-// hill share reads against the guests that could lunch on the hill (the r45 check read 28 of 737 spenders and took it for a lunch rate).
+// hill share reads against the guests that could lunch on the hill.
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
             public Entity Sign;
             public float Multiplier;
             public int Ticket, Count;
-            public int Outings;   // r52: of Count, the guests of tourist outings (never in lift custody; diagnostics only)
+            public int Outings;   // of Count, the guests of tourist outings (never in lift custody; diagnostics only)
         }
 
         private readonly List<LunchNote> m_LunchNotes = new List<LunchNote>(16);
@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
         private SkiRiderSystem m_Riders;
         // this load (DUMP): lunches on the hill and lunches at the arrival lodge as booked (guests, income); notes with nothing owed
         private long m_LunchHill, m_LunchHillIncome, m_LunchBase, m_LunchBaseIncome, m_LunchNoteNoOwed, m_LunchNotesDropped;
-        // r52: the guests still owed when the window closed (asked at the arrival lodge, before money), and of them the tourists on an outing
+        // The guests still owed when the window closed (asked at the arrival lodge, before money), and of them the tourists on an outing
         private long m_LunchSwept, m_LunchSweptOutings;
         private bool m_LunchFirstLogged;
 
@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
             else
                 o = new LunchOwed { Sign = sign, Multiplier = q.SpendMultiplier, Ticket = ticket, Count = spends };
             if (q.Outing != 0)
-                o.Outings += spends;   // r52: a tourist outing never skis in custody, so it never lunches on the hill
+                o.Outings += spends;   // a tourist outing never skis in custody, so it never lunches on the hill
             m_LunchOwed[q.Household] = o;
         }
 
@@ -158,7 +158,7 @@ namespace SkiResortMod.Systems
                     LodgeDef lodge = null;
                     if (lodgeDefs != null && !lodgeDefs.TryGetValue(em.GetComponentData<Game.Prefabs.PrefabRef>(n.Lodge).m_Prefab, out lodge))
                         continue;
-                    o.Outings = SkiMoneyRules.OutingsOwedAfterHillLunch(o.Count, o.Outings);   // r52: the luncher is not on an outing
+                    o.Outings = SkiMoneyRules.OutingsOwedAfterHillLunch(o.Count, o.Outings);   // the luncher is not on an outing
                     o.Count--;
                     m_LunchOwed[household] = o;
                     int spend = lodge != null ? SkiMoneyRules.LunchSpendOf(spendSetting, lodge.SpendMultiplier, o.Ticket) : 0;

@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
 
         private SimulationSystem m_Simulation;
         private SkiPrefabCatalogSystem m_Catalog;
-        private LiftCensusSystem m_Census;            // the station list (lifts-03); resolved lazily, never created
+        private LiftCensusSystem m_Census;            // the station list; resolved lazily, never created
         private IconCommandSystem m_IconCommandSystem;
         private EntityQuery m_StationQuery;
         private EntityQuery m_EdgeQuery;

@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
 
         private PrefabSystem m_PrefabSystem;
         private SkiPrefabCatalogSystem m_Catalog;
-        private LiftCensusSystem m_Census;         // the station list (lifts-03); resolved lazily, never created
+        private LiftCensusSystem m_Census;         // the station list; resolved lazily, never created
         private IconCommandSystem m_IconCommandSystem;
         private Game.Areas.UpdateCollectSystem m_AreaUpdateCollect;
 

@@ -96,7 +96,7 @@ split, a tram redrawn onto the gondola would read "mixes lift types" and leave B
   - SplitNotes (the note text with the node position). DUMP only.
   - NewSplits (the splits not yet announced since Reset). The system logs one "[census] split at node N: types A|B" INFO line each.
 
-## Plan bends at towers (2026-11-02, owner verdict: warn, never refuse)
+## Plan bends at towers (warn, never refuse)
 The lift tool draws straight lines. Bends come from the vanilla net tool or a moved node (docs: lift-alignment-2026-11-02 C6 / F6).
 `MeasureBends` runs per component inside `MakeRow` (so per build, event-driven, never per frame). It keeps the row's sharpest plan bend:
 - The census measures only at a non-station node with a tower and exactly two of the component's edges. It calls
@@ -109,7 +109,7 @@ The lift tool draws straight lines. Bends come from the vanilla net tool or a mo
   depends on a bend. `BendWarnTenths(deg)` is the hub's number: 0 at or under `LiftAlignMath.BendWarnDeg` (5), else tenths rounded up
   (never reads 5.0). Tests: LiftBatch BendTests BT-1..BT-10.
 
-## Train limits at towers (2026-11-03, owner: a fact in the hub, never a refusal)
+## Train limits at towers (a fact in the hub, never a refusal)
 `MeasureBends` keeps, in the same tower walk, the tower whose rope asks most past what its sheave train follows. `Node.TrainOverDeg` is
 TrainPitchSystem's figure (`LiftAlignMath.TrainOverDeg`, kept only over `TrainWarnDeg` 0.5). LiftCensusSystem.AddNode reads it from
 `TrainPitchSystem.TrainOver`. Row fields `TrainOverDeg`, `TrainTower` (the plate number, like `BendTower`), `TrainNode`, `TrainAt` are
@@ -117,11 +117,11 @@ hashed. A station connection node never counts. The census reads the figure of t
 and calls `RequestBuild("train limits")` when its set changes, so the row follows within one coalesce window. The state never depends on
 it. Tests: LiftBatch BT-11 (and AL-11 for the figure).
 
-## Low spans (2026-11-03, owner: a fact in the hub, never a refusal)
+## Low spans (a fact in the hub, never a refusal)
 LiftClearanceSystem measures every lift edge's HV rope lanes (the carriers' lanes, whose Curve carries the sag) against the terrain:
 - carrier = rope point - `CarrierDropM`, every `StepM`, skipping `StationClearM` from a station end.
 - An edge whose lowest carrier passes more than `LiftTowerPlanner.LowSpanTolM` under `FloorM` (3 m, tram 5 m) is `Edge.Low` with
-  `LowClearM` / `LowAt`. `LowSpanTolM` is `KeepTolM` (0.5 m, r55. It was 0.1 m before). The planner plans to the floor. The fit keeps a
+  `LowClearM` / `LowAt`. `LowSpanTolM` is `KeepTolM` (0.5 m). The planner plans to the floor. The fit keeps a
   line within `KeepTolM` of it. So a line that the planner accepted does not warn. The hub shows whole meters or feet (vanilla
   Unit.Height), so a warned figure always reads below the floor.
 
