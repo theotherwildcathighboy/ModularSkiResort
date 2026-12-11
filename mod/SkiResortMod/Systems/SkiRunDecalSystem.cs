@@ -462,8 +462,7 @@ namespace SkiResortMod.Systems
 
             Shader shader = material.shader;
             var sb = new StringBuilder(4096);
-            sb.AppendLine($"Decal [probe] material '{material.name}' (instance {instanceId}) — " +
-                          "T1 deliverable, values are PRE-mutation:");
+            string head = $"Decal [probe] material '{material.name}' (instance {instanceId}) — T1 deliverable, values are PRE-mutation:";
             sb.AppendLine($"  shader '{shader.name}' | material renderQueue {material.renderQueue} | " +
                           $"shader renderQueue {shader.renderQueue} | passCount {material.passCount}");
 
@@ -505,7 +504,12 @@ namespace SkiResortMod.Systems
                 sb.Append($" {keyword.name}{(material.IsKeywordEnabled(keyword.name) ? "[ON]" : "")}");
             sb.AppendLine();
             sb.Append($"  Keywords enabled list: [{string.Join(", ", material.shaderKeywords)}]");
-            Mod.Log.Info(sb.ToString());
+            // The values in full at the first load and when they changed; a later load with the same values names the load it matches
+            string body = sb.ToString();
+            string armed = SkiLog.ArmedLine("Decal [probe] " + material.name, body);
+            Mod.Log.Info(ReferenceEquals(armed, body)
+                ? head + Environment.NewLine + body
+                : head + " the same values " + armed.Substring(armed.IndexOf("(as at load", StringComparison.Ordinal)));
         }
 
         /// <summary>Applies the full safe set to one live clone. Idempotent: the re-assert path calls it again verbatim. The code logs every
