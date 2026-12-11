@@ -52,7 +52,7 @@ is up (`InputManager.GetMaskForControlScheme`, `InputManager.cs:644-652`, feedin
 The one-shot probe `ProbeDelayFrames` (120) after arming WARNs when an armed action is not live (`!action.enabled`, the runtime
 truth), as QuickRunsHotkeySystem does. It runs under whatever tool is active then (normally the default tool) and refreshes the dev-tab
 `StatusLine` with each action's state. A text field with focus or an overlay masks every keyboard mod action while it lasts
-(`InputManager.cs:644-652`), so a WARN can also mean a masked keyboard at probe time.
+(`InputManager.cs:644-652`). So a WARN can also mean a masked keyboard at probe time.
 
 Whether vanilla binds Ctrl/Shift/Alt+G anywhere is input-asset data: unverified (every live probe so far showed the G family live).
 
