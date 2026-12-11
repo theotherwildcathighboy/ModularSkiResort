@@ -49,18 +49,25 @@ rule R17 of mod/SkiResortUI/tools/check-bundle.js compares each name and value w
   lodges all switched on (`SkiResortScore.LodgeBase`).
 - **B5b gains (r103).** Two more problem rows carry an "if fixed" attraction. The UI shows it as a gain line in the row's tooltip.
   - `GainOrNone(ifFixed, attraction)` returns the what-if only when it is above the attraction now, else -1 (no line). A row never
-    reads "raise the attraction to" a number that is not higher.
+    reads "raise the attraction to" a number that is not higher. `HubProblems.Build` applies it once, to the raw what-ifs
+    (`HubProblemLift.IfPowered`, `HubProblemInput.IfSummitServed`) against `HubProblemInput.Attraction`. So a field left at its
+    struct default 0 reads "none" too. The UI applies the same bar to every gain line (hubRules.ts `gainShown`).
   - `AttractionWithLadder(r, lodges)`: the ladder over `lodges` in the Result's season, through `AttractionWithLodgeApplied`. The stats
     system marks the lodges of the SummitLodgeNotLiftServed row as summit-served. Mu is 1 in winter. So the number equals the attraction
     then, and GainOrNone gives no line. The row's tooltip says "while every trail is closed".
   - `AttractionIfLiftPowered(area, runs, servedIfPowered, lifts, powerLift, ...)`: `SkiResortScore.Compute` on copies of the area's
     inputs with the flagged lifts powered and the runs' Served replaced. -1 for null or mismatched lists, or no complete flagged lift.
     The attraction system (SkiResortAttractivenessSystem.WhatIf.cs) supplies the served list: the served rule on the newly powered lifts
-    alone, ORed with the runs served now. The served set is a union over the directly served runs, so this equals a full re-run
-    (ResortBatch HG-4b). Every NoPower lift on the same base station is powered together, because power comes from the base.
-  - `HubProblemLift.IfPowered` and `HubProblemInput.IfSummitServed`: 0 or less = no gain (`GainField`).
+    alone, ORed with the runs served now. The served set is a union over the directly served runs, so this equals a full re-run.
+    ResortBatch HG-4b checks it, and so does the HG-8 fuzz (heights, climbing cat tracks, trams, two bases). Every NoPower lift on the same base
+    station is powered together, because power comes from the base.
+  - One LiftNoPower row in the area: its own base station powered. Two or more rows fold in the UI. They all carry one "all powered"
+    number: every base station of the area's no-power lifts powered at once. No per-lift what-if is computed then.
+  - `ShowsNoPower(state, powered)`: the LiftNoPower row's condition, for Build and for the stats system's what-if requests.
+  - `PowerFixes(power, baseDestroyed, topDestroyed)`: NoPower and no destroyed station. A destroyed station also reads NoPower
+    (`DestroyedRules.LiftPowerOf`, T354a), but power does not fix a ruin. Such a lift gets no number, and "all powered" leaves it off.
   - Cost: one what-if is about 0.05 ms in ResortBatch HG-6 (.NET 8, 64 runs, 16 lifts, 48 links). It is cached per attraction
-    recompute, and only rows that show LiftNoPower ask. The game's number is in the stats DUMP and the "Stats [problems]" line.
+    recompute (per area and base station, or per area) and reset on load. Only the shown rows ask. The game's number is in the stats DUMP and the "Stats [problems]" line.
 - **PlanCountBand (T147).** The planner's band counts (`QuickRunsShown`) count a switched-on cat track as Green, the built list's meaning
   (`SkiRunRatingRules.CatTrackBand`). An unrated band (< 0) passes through. Variety stays on pistes only.
 - **LiftNoPair.** False in these cases:

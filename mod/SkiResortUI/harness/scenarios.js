@@ -637,9 +637,9 @@
     { sign: BIG, code: 7, severity: 2, subject: E(702), subjectTop: E(722), name: "Lift 3", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "liftGondola" },
     { sign: BIG, code: 4, severity: 2, subject: BIG, subjectTop: NULL, name: "", count: 1, pct: 62, factor: "ElectricitySupply", more: 2, detail: 0, ifFixed: 61, buildItem: "" },
     { sign: BIG, code: 7, severity: 2, subject: E(703), subjectTop: E(723), name: "Lift 4", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
-    { sign: BIG, code: 5, severity: 2, subject: E(707), subjectTop: E(727), name: "Lift 8", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 3, buildItem: "" },
+    { sign: BIG, code: 5, severity: 2, subject: E(707), subjectTop: E(727), name: "Lift 8", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 58, buildItem: "" },   // B5b: folded, all powered 44 -> 58
     { sign: BIG, code: 7, severity: 2, subject: E(704), subjectTop: E(724), name: "Lift 5", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: -1, buildItem: "" },
-    { sign: BIG, code: 5, severity: 2, subject: E(708), subjectTop: E(728), name: "Lift 9", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 3, buildItem: "" },
+    { sign: BIG, code: 5, severity: 2, subject: E(708), subjectTop: E(728), name: "Lift 9", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 58, buildItem: "" },   // the same area number on every folded row
     { sign: BIG, code: 12, severity: 1, subject: E(610), subjectTop: NULL, name: "", count: 4, pct: 50, factor: "served", more: 0, detail: 0, ifFixed: 6, buildItem: "lift" },
     { sign: BIG, code: 21, severity: 1, subject: E(401), subjectTop: NULL, name: "Day Lodge", count: 2, pct: 0, factor: "", more: 0, detail: 300, ifFixed: 0, buildItem: "" },
     { sign: BIG, code: 22, severity: 1, subject: E(402), subjectTop: NULL, name: "", count: 1, pct: 0, factor: "", more: 0, detail: 0, ifFixed: 0, buildItem: "" },

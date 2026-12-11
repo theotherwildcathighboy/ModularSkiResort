@@ -1232,6 +1232,9 @@ const R103 = [
   ["r103-03-tip-summit-gain-1080", 1080, { scenario: R103_CLOSED, view: 0, problems: 1, hover: "Summit lodges unreached" }],
   ["r103-04-tip-summit-gain-fs125-1080", 1080, { scenario: R103_CLOSED, view: 0, problems: 1, hover: "Summit lodges unreached", fs: 1.25 }],
   ["r103-05-tip-no-power-gain-2160", 2160, { scenario: ASH, view: 0, hover: "Lift 2: no power" }],
+  // r103 review: two or more no-power lifts fold; the folded row carries the area's "all powered" number
+  ["r103-06-tip-folded-no-power-gain-1080", 1080, { scenario: BIG, view: 0, problems: 1, hover: "No power: Lift 8, 9" }],
+  ["r103-07-tip-folded-no-power-gain-fs125-1080", 1080, { scenario: BIG, view: 0, problems: 1, hover: "No power: Lift 8, 9", fs: 1.25 }],
 ];
 const R47 = [
   ["r47-01-lift-picked-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad"] }],

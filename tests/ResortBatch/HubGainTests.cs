@@ -10,6 +10,10 @@
 // HG-6 cost: the what-if as the attraction system runs it (AssignLinked on the newly powered lifts alone, the union with the runs served
 //      now, Compute) on a 64-run, 16-lift linked city (report-only INFO line, budget 0.1 ms, guard 0.3 ms). HG-4b there: that union = a full re-run.
 // HG-7 T147 PlanCountBand: a cat track counts as a green trail, a piste keeps its band.
+// HG-8 fuzz (fixed seed): on random linked cities (node heights and caps, climbing cat tracks, several chords, shared tops, trams, a
+//      second area, unfinished lifts, several bases) the union (served now, or by the newly powered lifts alone) = a full re-run, for
+//      one base powered and for every no-power base at once (the folded rows' "all powered").
+// HG-9 the rows' rules: ShowsNoPower, and PowerFixes (a destroyed base or top station reads NoPower, but power does not fix it).
 
 using System;
 using System.Collections.Generic;
@@ -17,6 +21,7 @@ using System.Diagnostics;
 using System.Globalization;
 using SkiResortMod.Systems;
 using Unity.Mathematics;
+using Random = System.Random;
 
 namespace ResortBatch
 {
@@ -35,6 +40,8 @@ namespace ResortBatch
             Rows();
             Cost();
             PlanBands();
+            UnionFuzz();
+            RowRules();
             s_Check = null;
         }
 
@@ -193,13 +200,15 @@ namespace ResortBatch
             var o = new List<HubProblem>();
             var input = new HubProblemInput
             {
-                Lodges = 2, LodgesActive = 2, EfficiencyPct = 100, LiftRows = 2, Runs = 3, AttractionFull = -1, IfOneLodge = -1, IfLodgesOn = -1,
+                Lodges = 2, LodgesActive = 2, EfficiencyPct = 100, LiftRows = 3, Runs = 3, AttractionFull = -1, IfOneLodge = -1, IfLodgesOn = -1,
+                Attraction = 44,
                 Lifts = new List<HubProblemLift>
                 {
                     new HubProblemLift { State = 0, Powered = false, HasBase = true, HasTop = true, IfPowered = 51 },
                     new HubProblemLift { State = 1, Powered = false, HasBase = true, HasTop = true },   // IfPowered left at its default
+                    new HubProblemLift { State = 0, Powered = false, HasBase = true, HasTop = true, IfPowered = 44 },   // not above A
                 },
-                SummitLodgesNotServed = 1, IfSummitServed = 38,
+                SummitLodgesNotServed = 1, IfSummitServed = 50,
             };
             HubProblems.Build(in input, o);
             int noPower = 0, summit = 0;
@@ -215,13 +224,18 @@ namespace ResortBatch
                     noPower++;
                     Eq(p.IfFixed, -1, "HG-5 LiftNoPower row 1: the struct default reads no gain");
                 }
+                else if (p.Code == HubProblemCode.LiftNoPower && p.LiftIndex == 2)
+                {
+                    noPower++;
+                    Eq(p.IfFixed, -1, "HG-5 LiftNoPower row 2: a what-if equal to the attraction is no gain (Build's one GainOrNone)");
+                }
                 else if (p.Code == HubProblemCode.SummitLodgeNotLiftServed)
                 {
                     summit++;
-                    Eq(p.IfFixed, 38, "HG-5 SummitLodgeNotLiftServed carries IfSummitServed");
+                    Eq(p.IfFixed, 50, "HG-5 SummitLodgeNotLiftServed carries IfSummitServed");
                 }
             }
-            Eq(noPower, 2, "HG-5 two LiftNoPower rows");
+            Eq(noPower, 3, "HG-5 three LiftNoPower rows");
             Eq(summit, 1, "HG-5 one SummitLodgeNotLiftServed row");
             input.IfSummitServed = 0;
             HubProblems.Build(in input, o);
@@ -358,6 +372,187 @@ namespace ResortBatch
             Check(result > 0, "HG-6 the cost fixture gives a number");
             Check(links.LinkCount > 0, "HG-6 the cost fixture has run links");
             Check(ms < 0.3, $"HG-6 one what-if costs {ms:F4} ms (budget 0.1 ms; the guard is 3x so a busy machine does not fail it)");
+        }
+
+        private static float SlopeY(float z, Random rng, float noise) => 1500f - 0.35f * z + (float)(rng.NextDouble() * 2 - 1) * noise;
+
+        /// <summary>HG-8: ported from the r103 review's scratch fuzz (480k cities, 0 mismatches), at a size that runs in about a second.</summary>
+        private static void UnionFuzz()
+        {
+            const int iterations = 3000;
+            var rng = new Random(103);
+            int mismatches = 0, withGain = 0, linkGain = 0, trackCities = 0, allBases = 0;
+            string first = null;
+            var serving = new List<int>();
+            var dist = new List<float>();
+            var count = new List<int>();
+            var root = new List<int>();
+            var via = new List<int>();
+            for (int it = 0; it < iterations; it++)
+            {
+                int nRuns = 4 + rng.Next(14);
+                var outlines = new List<float2[]>();
+                var heights = new List<float[]>();
+                var areas = new List<int>();
+                var tracks = new List<bool>();
+                var tops = new List<float3>();
+                bool anyTrack = false, flat = rng.Next(12) == 0;
+                for (int r = 0; r < nRuns; r++)
+                {
+                    bool track = rng.Next(3) == 0;
+                    float2[] o;
+                    float[] h;
+                    if (!track)
+                    {
+                        float x0 = rng.Next(0, 500), z0 = rng.Next(0, 900), w = 30 + rng.Next(50), len = 100 + rng.Next(350), skew = rng.Next(-80, 80);
+                        o = new[] { new float2(x0, z0), new float2(x0 + w, z0), new float2(x0 + w + skew, z0 + len), new float2(x0 + skew, z0 + len) };
+                        h = new float[4];
+                        for (int k = 0; k < 4; k++)
+                            h[k] = SlopeY(o[k].y, rng, 6f);
+                    }
+                    else
+                    {
+                        // A traverse: a thin strip along x, several nodes per side, a profile that climbs and drops (the cap matters)
+                        int seg = 2 + rng.Next(6);
+                        float x0 = rng.Next(0, 300), z0 = rng.Next(0, 1100), step = 40 + rng.Next(80), dz = rng.Next(-30, 30);
+                        o = new float2[2 * (seg + 1)];
+                        h = new float[o.Length];
+                        float y = SlopeY(z0, rng, 4f);
+                        for (int k = 0; k <= seg; k++)
+                        {
+                            float x = x0 + k * step, z = z0 + k * dz;
+                            o[k] = new float2(x, z);
+                            o[o.Length - 1 - k] = new float2(x, z + 10f);
+                            h[k] = y;
+                            h[o.Length - 1 - k] = y + (float)(rng.NextDouble() - 0.5);
+                            y += rng.Next(-14, 15);
+                        }
+                        anyTrack = true;
+                    }
+                    outlines.Add(o);
+                    heights.Add(flat ? null : h);
+                    areas.Add(rng.Next(10) == 0 ? 1 : 0);
+                    tracks.Add(track);
+                    int top = 0;
+                    for (int k = 1; k < o.Length; k++)
+                    {
+                        if (h[k] > h[top])
+                            top = k;
+                    }
+                    tops.Add(new float3(o[top].x, flat ? 0f : h[top], o[top].y));
+                }
+                if (anyTrack)
+                    trackCities++;
+                var links = new LiftServedRule.RunLinks();
+                links.Build(outlines, heights, areas);
+                // Bases 0..2, every lift on a base has its power. Base 0 has none; base 1 may have none too.
+                int nLifts = 1 + rng.Next(5);
+                var basePower = new[] { LiftPower.NoPower, rng.Next(2) == 0 ? LiftPower.Powered : LiftPower.NoPower,
+                                        rng.Next(3) == 0 ? LiftPower.Pending : (rng.Next(2) == 0 ? LiftPower.Unknown : LiftPower.Powered) };
+                var lifts = new List<LiftServedRule.Lift>();
+                var chords = new List<LiftServedRule.Chord>();
+                float sharedX = rng.Next(0, 600), sharedZ = rng.Next(0, 300);
+                for (int l = 0; l < nLifts; l++)
+                {
+                    int b = l == 0 ? 0 : rng.Next(3);
+                    bool shareTop = rng.Next(3) == 0;
+                    float tx = shareTop ? sharedX : rng.Next(0, 600), tz = shareTop ? sharedZ : rng.Next(0, 600);
+                    float bx = tx + rng.Next(-150, 150), bz = tz + 200 + rng.Next(700);
+                    int nc = 1 + rng.Next(3), firstChord = chords.Count;
+                    for (int c = 0; c < nc; c++)
+                    {
+                        float a0 = c / (float)nc, a1 = (c + 1) / (float)nc;
+                        chords.Add(new LiftServedRule.Chord
+                        {
+                            A = math.lerp(new float2(bx, bz), new float2(tx, tz), a0), B = math.lerp(new float2(bx, bz), new float2(tx, tz), a1),
+                        });
+                    }
+                    bool tram = rng.Next(6) == 0;
+                    lifts.Add(new LiftServedRule.Lift
+                    {
+                        Id = new EntityRef(100 + l, 1), Base = new EntityRef(10 + b, 1), Top = new EntityRef(200 + l, 1),
+                        Complete = rng.Next(12) != 0, Power = basePower[b],
+                        TopY = flat ? 10f : SlopeY(tz, rng, 30f) + rng.Next(-20, 40), FirstChord = firstChord, ChordCount = nc,
+                        Rule = (byte)(tram ? 1 : 0), RadiusM = tram ? 150f : 0f, TopXZ = new float2(tx, tz),
+                    });
+                }
+                List<bool> mask = anyTrack ? tracks : null;
+                LiftServedRule.AssignLinked(tops, links, lifts, chords, serving, dist, count, root, via, mask);
+                var now = new bool[nRuns];
+                for (int r = 0; r < nRuns; r++)
+                    now[r] = root[r] >= 0;
+                // One base (the single row), then every no-power base (the folded rows)
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    var alone = new List<LiftServedRule.Lift>();
+                    var full = new List<LiftServedRule.Lift>();
+                    for (int l = 0; l < lifts.Count; l++)
+                    {
+                        LiftServedRule.Lift x = lifts[l];
+                        if (x.Power == LiftPower.NoPower && (pass == 1 || x.Base == new EntityRef(10, 1)))
+                        {
+                            x.Power = LiftPower.Powered;
+                            alone.Add(x);
+                        }
+                        full.Add(x);
+                    }
+                    if (pass == 1 && basePower[1] == LiftPower.NoPower)
+                        allBases++;
+                    LiftServedRule.AssignLinked(tops, links, alone, chords, serving, dist, count, root, via, tracks);   // as WhatIf.cs: the mask always
+                    var byNew = new bool[nRuns];
+                    var direct = new bool[nRuns];
+                    for (int r = 0; r < nRuns; r++)
+                    {
+                        byNew[r] = root[r] >= 0;
+                        direct[r] = serving[r] >= 0;
+                    }
+                    LiftServedRule.AssignLinked(tops, links, full, chords, serving, dist, count, root, via, mask);
+                    bool gain = false, viaLink = false, bad = false;
+                    for (int r = 0; r < nRuns; r++)
+                    {
+                        bool fullServed = root[r] >= 0;
+                        if (fullServed != (now[r] || byNew[r]))
+                            bad = true;
+                        if (fullServed && !now[r])
+                        {
+                            gain = true;
+                            if (!direct[r])
+                                viaLink = true;
+                        }
+                    }
+                    if (pass == 0 && gain)
+                        withGain++;
+                    if (pass == 0 && viaLink)
+                        linkGain++;
+                    if (bad)
+                    {
+                        mismatches++;
+                        first = first ?? $"iteration {it} pass {pass}: runs {nRuns}, lifts {nLifts}, links {links.LinkCount}, flat {flat}";
+                    }
+                }
+            }
+            Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "INFO  hub gains HG-8: {0} cities x 2 passes, mismatches {1}; power serves more in {2}, through a link in {3}; cat tracks in {4}; two no-power bases in {5}",
+                iterations, mismatches, withGain, linkGain, trackCities, allBases));
+            Check(mismatches == 0, "HG-8 the union = the full re-run in every city" + (first != null ? " (first mismatch: " + first + ")" : ""));
+            Check(withGain > iterations / 10 && linkGain > 0 && trackCities > iterations / 4 && allBases > iterations / 10,
+                  $"HG-8 the fuzz covers gains ({withGain}), gains through links ({linkGain}), cat tracks ({trackCities}) and two bases ({allBases})");
+        }
+
+        private static void RowRules()
+        {
+            Check(HubRules.ShowsNoPower(0, false) && HubRules.ShowsNoPower(1, false), "HG-9 a complete lift without power shows LiftNoPower");
+            Check(!HubRules.ShowsNoPower(0, true) && !HubRules.ShowsNoPower(2, false) && !HubRules.ShowsNoPower(3, false),
+                  "HG-9 a powered lift, or one with a missing section or unfinished, does not");
+            Check(HubRules.PowerFixes(LiftPower.NoPower, false, false), "HG-9 a power cut: power fixes it");
+            // T354a: a destroyed station reads NoPower (DestroyedRules.LiftPowerOf), but power is no fix: no number, left off in "all powered"
+            Check(DestroyedRules.LiftPowerOf(LiftPower.Powered, true, false) == LiftPower.NoPower, "HG-9 a destroyed base station reads NoPower");
+            Check(!HubRules.PowerFixes(DestroyedRules.LiftPowerOf(LiftPower.Powered, true, false), true, false),
+                  "HG-9 a destroyed base station: power does not fix it");
+            Check(!HubRules.PowerFixes(DestroyedRules.LiftPowerOf(LiftPower.NoPower, false, true), false, true),
+                  "HG-9 a destroyed top station on a cut base: power does not fix it");
+            Check(!HubRules.PowerFixes(LiftPower.Powered, false, false) && !HubRules.PowerFixes(LiftPower.Pending, false, false) &&
+                  !HubRules.PowerFixes(LiftPower.Unknown, false, false), "HG-9 only NoPower is a power cut");
         }
 
         private static void PlanBands()

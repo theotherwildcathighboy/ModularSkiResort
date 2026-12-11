@@ -33,6 +33,7 @@ namespace SkiResortMod.Systems
         public float TrackKm;                       // all cat tracks of the plan, in km
         public bool Variety;                        // green, blue and black or double black among the enabled pistes
         public int[] PodPistes = new int[0], PodPistesOn = new int[0], PodTracks = new int[0];
+        public int[] PodTracksOn = new int[0];      // T147: the group's switched-on tracks, the hub row's track count (the meaning of its band counts)
         public int[][] PodCount = new int[0][];     // per group: enabled trails by SlopeBand, a cat track as Green (T147)
         public int EuGreen;                         // of Count[Green]: shown green in European grading (crux under 15 %, T162 rev. 2)
         public int[] PodEuGreen = new int[0];       // the same per group
@@ -48,6 +49,7 @@ namespace SkiResortMod.Systems
             s.PodPistes = new int[pods];
             s.PodPistesOn = new int[pods];
             s.PodTracks = new int[pods];
+            s.PodTracksOn = new int[pods];
             s.PodCount = new int[pods][];
             s.PodEuGreen = new int[pods];
             for (int p = 0; p < pods; p++)
@@ -71,7 +73,9 @@ namespace SkiResortMod.Systems
                     if (on)
                         s.TracksOn++;
                     if (inPod)
-                        s.PodTracks[pod]++;   // all of the group's tracks, switched on or not (the row dims when the group is off)
+                        s.PodTracks[pod]++;     // all of the group's tracks, switched on or not (the tooltip's group line, with PodPistes)
+                    if (inPod && on)
+                        s.PodTracksOn[pod]++;   // the hub row: switched on, as its band counts
                 }
                 else
                 {
@@ -241,7 +245,8 @@ namespace SkiResortMod.Systems
             writer.Write((int)k.Density);
             writer.PropertyName("kinds");
             writer.Write((int)k.Kinds);
-            // Pistes only (QuickRunsShown): the cat tracks have their own count
+            // QuickRunsShown: runs / enabled count pistes and tracks counts the cat tracks. The band counts (count, euGreen) count a
+            // switched-on cat track as Green too (T147, HubRules.PlanCountBand)
             QuickRunsShown shown = preview ? QuickRunsShown.Of(t) : new QuickRunsShown();
             writer.PropertyName("runs");
             writer.Write(shown.Pistes);
@@ -370,7 +375,7 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("enabledRuns");
                 writer.Write(shown.PodPistesOn[i]);
                 writer.PropertyName("tracks");
-                writer.Write(shown.PodTracks[i]);
+                writer.Write(shown.PodTracksOn[i]);   // T147: switched on, the meaning of the row's band counts
                 writer.PropertyName("count");
                 WriteInts(writer, shown.PodCount[i], true);
                 writer.PropertyName("euGreen");

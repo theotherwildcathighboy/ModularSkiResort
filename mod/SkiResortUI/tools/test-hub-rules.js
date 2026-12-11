@@ -748,6 +748,9 @@ function run(srcDir) {
     eq("T26.2 foldBandRows: group names in C#'s order", folded[0].group.map((p) => p.name), ["Lift 3", "Lift 4", "Lift 5"]);
     eq("T26.3 foldBandRows: two no-power rows fold too; one row of a code never does",
       R.foldBandRows([L(5, "Lift 1"), L(5, "Lift 2"), L(6, "Lift 7")]).map((b) => [b.row.code, b.group.length]), [[5, 2], [6, 1]]);
+    eq("T26.3b gainShown (B5b, C# HubRules.GainOrNone's bar): above the attraction only; 0 never; unknown attraction leaves it to C#",
+      [R.gainShown(51, 44), R.gainShown(44, 44), R.gainShown(3, 44), R.gainShown(0, 0), R.gainShown(-1, 10), R.gainShown(7, null), R.gainShown(7, -1)],
+      [true, false, false, false, false, true, true]);
     eq("T26.4 liftNameList", [R.liftNameList(["Lift 3", "Lift 4", "Lift 5"]), R.liftNameList(["Meadow Quad", "Lift 4"]),
       R.liftNameList(["Lift 3"]), R.liftNameList(["Lift 3", "Gondola 4"]), R.liftNameList(["", "Lift 2"]), R.liftNameList([])],
       ["Lift 3, 4, 5", "Meadow Quad, Lift 4", "Lift 3", "Lift 3, Gondola 4", "–, Lift 2", "–"]);

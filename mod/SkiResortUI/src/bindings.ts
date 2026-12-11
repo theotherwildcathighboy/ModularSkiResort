@@ -762,7 +762,7 @@ export interface QuickRunsPod {
   /** Pistes in the group (cat tracks not counted), and how many are switched on (the group, its lift and single runs count). */
   runs: number;
   enabledRuns: number;
-  /** Cat tracks in the group (switched on or not; contract 42). */
+  /** Cat tracks in the group that are switched on (contract 42; T147: the meaning of the group count, which counts them green). */
   tracks: number;
   /** Enabled trails by SlopeBand (0 Flat, 1 Green, 2 Blue, 3 Black, 4 Double black). A switched-on cat track counts as Green (T147: the green way home, as the built list rates it). */
   count: number[];

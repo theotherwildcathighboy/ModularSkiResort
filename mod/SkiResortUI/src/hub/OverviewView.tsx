@@ -22,7 +22,7 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown,
 } from "./hubRules";
@@ -433,10 +433,10 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
         value={held ? "…" : numArg(attraction, Unit.Integer)}
         tip={<TipLines lines={[t(HUB_LOC.receiptTipResult), held && t(HUB_LOC.tileTipHeld)]} />}
       />
-      {noLodgeRow && noLodgeRow.ifFixed >= 0 && (
+      {noLodgeRow && gainShown(noLodgeRow.ifFixed, attraction) && (
         <SubLine><LocText entry={HUB_FMT.problemGainLodge} args={{ A: numArg(noLodgeRow.ifFixed, Unit.Integer) }} /></SubLine>
       )}
-      {allOffRow && allOffRow.ifFixed >= 0 && (
+      {allOffRow && gainShown(allOffRow.ifFixed, attraction) && (
         <SubLine><LocText entry={HUB_FMT.problemGainLodgesOn} args={{ A: numArg(allOffRow.ifFixed, Unit.Integer) }} /></SubLine>
       )}
       <InfoLine

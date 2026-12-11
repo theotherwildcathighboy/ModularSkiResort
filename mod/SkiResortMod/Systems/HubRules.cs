@@ -107,7 +107,8 @@ namespace SkiResortMod.Systems
     /// (LiftCensus.Row.TrainTower). 0 = every train follows its rope. LowSpan = a span's carriers pass under the floor
     /// (LiftCensus.Row.LowSpan). LowFrom / LowTo = its tower numbers (0 = a station). LowTenths = LiftCensus.LowTenths of their height
     /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs. IfPowered (B5b) = the area's attraction with this
-    /// lift's base station powered (HubRules.GainOrNone of the what-if). 0 or less = no gain (the struct default reads "none").</summary>
+    /// lift's base station powered (one row), or with every no-power lift of the area powered (folded rows), the raw what-if. −1 = none.
+    /// Build keeps it only above the attraction (GainOrNone), so the struct default 0 reads "none" too.</summary>
     public struct HubProblemLift
     {
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
@@ -125,6 +126,7 @@ namespace SkiResortMod.Systems
         public List<HubProblemLift> Lifts;        // the area's lift rows, `lifts` order. May be null = none
         public int LiftRows, Runs, RunsUnserved, RunsUnrateable, RunsRating, RunsFlat, BackcountryPct;
         public int AttractionFull;                // −1 = unknown
+        public int Attraction;                    // B5b: the attraction now (the bar the what-ifs must beat). −1 = unknown
         public int IfOneLodge, IfLodgesOn;        // AttractionWithLodges. −1 = unknown
         // Building.m_RoadEdge is Entity.Null on the sign / on this many of the area's lodges.
         public bool SignNoRoad;
@@ -148,8 +150,8 @@ namespace SkiResortMod.Systems
         // Next field (SchoolNoGreenRun): the school is active and runs count, but none of them is a counted green run or cat track (its +12
         // and its demand share need one, T211). SchoolRunClosed: such a run exists but none is open (T212: the row's Detail 1).
         public int SummitLodgesNotServed;
-        // B5b: the attraction with every one of those lodges summit-served (HubRules.AttractionWithLadder, then GainOrNone). 0 or less = no
-        // gain (the struct default reads "none").
+        // B5b: the attraction with every one of those lodges summit-served (HubRules.AttractionWithLadder), the raw what-if. −1 = none.
+        // Build keeps it only above Attraction (GainOrNone).
         public int IfSummitServed;
         public bool SchoolNoGreenRun;
         public bool SchoolRunClosed;
@@ -754,8 +756,19 @@ namespace SkiResortMod.Systems
         /// (not rated) passes through, as CatTrackBand does.</summary>
         public static int PlanCountBand(bool catTrack, int band) => catTrack && band >= 0 ? 1 : band;
 
+        /// <summary>B5b: a lift row shows LiftNoPower: complete (state 0 Running or 1 chairs stopped) and not powered. The stats system asks
+        /// the what-ifs for exactly these rows, and folds two or more into one "all powered" number (hubRules.ts foldBandRows).</summary>
+        public static bool ShowsNoPower(int state, bool powered) => (state == 0 || state == 1) && !powered;
+
+        /// <summary>B5b: power would make this lift run: it reads NoPower and neither station is destroyed. A destroyed base or top station
+        /// also reads NoPower (DestroyedRules.LiftPowerOf, T354a), but power does not fix a ruin, so its row gets no "power its base
+        /// station" number and an "all powered" what-if leaves it off.</summary>
+        public static bool PowerFixes(LiftPower power, bool baseDestroyed, bool topDestroyed) =>
+            power == LiftPower.NoPower && !baseDestroyed && !topDestroyed;
+
         /// <summary>B5b: a what-if attraction is a gain only when it is above the attraction now. Else −1 (the row carries no gain line).
-        /// A what-if of 0 is never a gain.</summary>
+        /// A what-if of 0 is never a gain. HubProblems.Build applies it once to the raw what-ifs (IfPowered, IfSummitServed); the UI
+        /// applies the same bar (hubRules.ts gainShown).</summary>
         public static int GainOrNone(int ifFixed, int attraction)
         {
             return ifFixed > 0 && ifFixed > attraction ? ifFixed : -1;
@@ -1068,8 +1081,8 @@ namespace SkiResortMod.Systems
                 {
                     case 0:
                     case 1:
-                        if (!l.Powered)
-                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: GainField(l.IfPowered)));
+                        if (HubRules.ShowsNoPower(l.State, l.Powered))
+                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: HubRules.GainOrNone(l.IfPowered, input.Attraction)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
                         break;
@@ -1184,7 +1197,7 @@ namespace SkiResortMod.Systems
             // 1).
             int summitNotServed = Math.Min(input.SummitLodgesNotServed, Math.Max(0, input.Lodges));
             if (summitNotServed > 0)
-                output.Add(Row(HubProblemCode.SummitLodgeNotLiftServed, 1, count: summitNotServed, ifFixed: GainField(input.IfSummitServed)));
+                output.Add(Row(HubProblemCode.SummitLodgeNotLiftServed, 1, count: summitNotServed, ifFixed: HubRules.GainOrNone(input.IfSummitServed, input.Attraction)));
             if (input.SchoolNoGreenRun)
                 output.Add(Row(HubProblemCode.SchoolNoGreenRun, 1, detail: input.SchoolRunClosed ? 1 : 0));
 
@@ -1273,10 +1286,6 @@ namespace SkiResortMod.Systems
             return SkiCatalog.StationItemOf(type, role) ?? SkiCatalog.StationItemOf(0, role) ??
                    (role == StationRole.Base ? "baseStation" : "topStation");
         }
-
-        /// <summary>B5b: a gain input of the newer rows (IfPowered, IfSummitServed) as the row's IfFixed: 0 or less reads −1 (none), so an
-        /// input left at its struct default never shows "the attraction would be 0".</summary>
-        private static int GainField(int v) => v > 0 ? v : -1;
 
         private static HubProblem Row(HubProblemCode code, byte severity, int liftIndex = -1, int count = -1, int pct = -1,
                                       int more = 0, int detail = 0, int ifFixed = -1, string factor = "", string buildItem = "")

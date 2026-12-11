@@ -998,6 +998,7 @@ namespace SkiResortMod.Systems
             m_DampedTicks.Clear();
             m_DampedLogged.Clear();
             ResetMerged();
+            ResetWhatIf();   // B5b: the what-if cache and its cost counters are per load
             m_CensusOpenLogged = false;
             m_HeldCount = 0;
             m_StructuralPending = m_SoftPending = false;
