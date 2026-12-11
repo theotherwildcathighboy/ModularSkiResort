@@ -1,5 +1,5 @@
-// TramLampBackfillSystem (r23) - tram stations placed before 1.1 keep 16 vanilla park lamps until SubObjectSystem rebuilds their
-// sub-objects (it reconciles only on Updated / Deleted, a load stamps nothing: R21-LOOKS-REPORT section 3, measured on an old save).
+// TramLampBackfillSystem - tram stations placed before 1.1 keep 16 vanilla park lamps until SubObjectSystem rebuilds their
+// sub-objects (it reconciles only on Updated / Deleted, a load stamps nothing).
 // Once per load this tags each of OUR tram stations Updated when it owns no SkiPisteFloodlightLow yet, a bounded batch per frame.
 // A tagged station gets the floodlights from its prefab rows, so the next load finds them and tags nothing: one-time without a saved
 // field. The rebuild is the one a player's move or an upgrade makes: the cabins are rebuilt as sub-objects too, TramShuttleSystem's

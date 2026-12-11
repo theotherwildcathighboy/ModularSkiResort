@@ -5,10 +5,9 @@
 // owned nodes are never touched.
 // Phase (Mod.cs): UpdateAt Modification1: every consumer of the Updated tag runs later in the frame, CleanUp wipes it at frame end.
 // Triggered by LiftCensusSystem.OnCensusBuilt after a quiet period, one line per update (a load's lines never all fit in one frame). On
-// the load build a line that stands as a fit built it (Built) is kept as saved, not re-fitted (opt pass 2026-11-14 lifts-02 a + b). It is a
-// fixed point, with a write guard. Tool lines (LiftToolLines) are
-// fitted heights-only. A BUILT line is judged at its towers' feet (node y - E), never on the ground our own cut sank under them (FIX-LIST
-// 57: a reload wrote a tram tower 1.05 m lower). Logs: silence is impossible. An exception disables the system until the next load.
+// the load build a line that stands as a fit built it (Built) is kept as saved, not re-fitted. It is a fixed point, with a write guard.
+// Tool lines (LiftToolLines) are fitted heights-only. A BUILT line is judged at its towers' feet (node y - E), never on the ground our own
+// cut sank under them (a reload would write a tram tower lower). Logs: silence is impossible. An exception disables the system until the next load.
 // Engine notes: EngineNotes/LiftTowerFitSystem.md
 
 using System;
@@ -41,7 +40,7 @@ namespace SkiResortMod.Systems
         private LiftLineToolSystem m_LineTool;
         private PrefabSystem m_PrefabSystem;
         private LiftCensusSystem m_Census;
-        private LiftClearanceSystem m_Clearance;   // r58: the problem check's low edges, for the disagreement line
+        private LiftClearanceSystem m_Clearance;   // The problem check's low edges, for the disagreement line
         private readonly LiftTowerPlanner m_Planner = new LiftTowerPlanner();
 
         private bool m_Armed, m_Disabled, m_ErrorLogged, m_OffLogged;
@@ -52,9 +51,8 @@ namespace SkiResortMod.Systems
         private readonly List<(List<LiftCensus.Edge> Comp, bool Load)> m_Pending = new List<(List<LiftCensus.Edge> Comp, bool Load)>();
         private int m_LoadKept, m_LoadFitted;   // this load's baseline lines: kept as saved / fitted (one summary line when the last is done)
         private readonly Dictionary<Entity, int2> m_Writes = new Dictionary<Entity, int2>();   // first inner node -> (count, first frame)
-        // Each line tower's train kind as last classified (breakover-holddown-plan-2026-11-03, phase B1: computed and logged only, no head
-        // change): the hysteresis input (LiftAlignMath.KindHystDeg) and the "Towers [angles]" change detector. In session only. Never
-        // saved. Cleared per load.
+        // Each line tower's train kind as last classified (computed and logged only): the hysteresis input (LiftAlignMath.KindHystDeg)
+        // and the "Towers [angles]" change detector. In session only. Never saved. Cleared per load.
         private readonly Dictionary<Entity, LiftTrainKind> m_Kinds = new Dictionary<Entity, LiftTrainKind>();
         private int m_Fitted, m_Written, m_Short;
 
@@ -119,7 +117,7 @@ namespace SkiResortMod.Systems
         /// <summary>Called by LiftCensusSystem after each build with its line edges and nodes (main thread, no ECS read here). The key of a
         /// line is its edges and node positions plus which of its nodes are station connections (LiftCensus.Node.Station). A station
         /// attached line-first to a built line changes no edge or node, but changes the line's ends. So the line is re-fitted in session as
-        /// after a load (FIX-LIST 52). <paramref name="baseline"/>: the load's census build (its built lines are kept as saved).</summary>
+        /// after a load. <paramref name="baseline"/>: the load's census build (its built lines are kept as saved).</summary>
         internal void OnCensusBuilt(List<LiftCensus.Edge> edges, List<LiftCensus.Node> nodes, bool baseline)
         {
             if (!m_Armed || m_Disabled)
@@ -297,7 +295,7 @@ namespace SkiResortMod.Systems
             LiftTerrainSampler sampler = LiftTowerEdit.UncutSampler(raw, pts, cum, netGeo.m_Hanging, CutOffsets(path, netGeo),
                 c.HalfWidthM + LiftTowerEdit.CutFarMarginM, along => cutAt.Add((int)math.round(along)));
 
-            // r61: and how far past the end node the end's rope lane is anchored (a station's HV sub-lane end, inside the station): the
+            // And how far past the end node the end's rope lane is anchored (a station's HV sub-lane end, inside the station): the
             // planner hangs the end span from there, as the engine does (LiftTowerPlanner.EndAnchorRunA / B)
             float ropeA = StationRope(EntityManager, path[0].Node, path[0].NextEdge, pts[0],
                 pts[0].y + LiftTowerDiagSystem.RopeAboveNode(EntityManager, path[0].Node, c), pts[1].xz, out bool laneA, out float runA);
@@ -316,13 +314,13 @@ namespace SkiResortMod.Systems
                 // the hysteresis input: the kind last classified this session, else the one the node's head implies (planner Previous)
                 oldKinds[i - 1] = m_Kinds.TryGetValue(path[i].Node, out LiftTrainKind k) ? k : LiftTrainKind.None;
             }
-            // Never a worse plan over a built line (FIX-LIST 52): a line whose every inner node carries a fit's exact elevation is the line
+            // Never a worse plan over a built line: a line whose every inner node carries a fit's exact elevation is the line
             // as built (before = its own members and heads, read back by MemberOf). An unsound fit worse on any axis is not written.
             bool built = Built(path, c, oldMembers, oldHeads);
             if (load)
             {
                 // The load keeps a line that stands as a fit built it: no planner run, and a save made by an older planner keeps its
-                // towers (opt pass lifts-02 b). An edit of the line later queues it again (new signature) and fits it as usual.
+                // towers. An edit of the line later queues it again (new signature) and fits it as usual.
                 if (built)
                 {
                     m_LoadKept++;
@@ -331,9 +329,9 @@ namespace SkiResortMod.Systems
                 m_LoadFitted++;
             }
             // A built tower's ground is its foot (node y - E: the ground the fit stood it on, plus a tram tower's pedestal float), unless
-            // the ground now under it is higher (FIX-LIST 57). The line's own cut sinks the ground under its towers after the fit that
-            // placed them. So the load re-fit read the T60 of a tram 1.05 m lower than its build, judged its rope that much low and
-            // re-grounded it. The fit now judges and writes a built line at the heights it really stands at.
+            // the ground now under it is higher. The line's own cut sinks the ground under its towers after the fit that placed them. Judged
+            // at the ground under it, a reload would read a tram tower's foot too low, judge its rope that much low and re-ground it. So the
+            // fit judges and writes a built line at the heights it really stands at.
             int sunk = 0;
             float sunkMax = 0f;
             if (built)
@@ -400,7 +398,7 @@ namespace SkiResortMod.Systems
             // Kinds and heads with hysteresis: every plan at the line's own node positions starts from the kinds and heads it carries.
             m_Planner.PreviousKinds = oldKinds;
             m_Planner.PreviousHeads = oldHeads;
-            m_Planner.FootAlong = built ? inner : null;   // their feet hold any pedestal float already (FIX-LIST 57)
+            m_Planner.FootAlong = built ? inner : null;   // their feet hold any pedestal float already
             m_Planner.EndAnchorRunA = runA;
             m_Planner.EndAnchorRunB = runB;
             LiftTowerPlan before;
@@ -440,7 +438,7 @@ namespace SkiResortMod.Systems
                              "not written");
                 return;
             }
-            LogCheckDisagreement(head, path, cum, sampler, c, before, plan, fit.Mode);   // r58, r61: the model at the check's worst sample
+            LogCheckDisagreement(head, path, cum, sampler, c, before, plan, fit.Mode);   // the model at the check's worst sample
             if (LiftTowerPlanner.ToWrite(before, fit, built, out string worse) == null)
             {
                 before.KindCounts(out _, out _, out _, out _, out int overB);
@@ -463,10 +461,10 @@ namespace SkiResortMod.Systems
                 if (!straight)
                     xz = new float3(pts[i].x, 0f, pts[i].z);   // bent line: positions are kept (the fit did not move them)
                 float elevation = LiftTowerEdit.ElevationM(c, pn.Member, pn.Head);
-                float3 np = new float3(xz.x, pn.GroundM + elevation + pn.FloatM, xz.z);   // + a tram tower's pedestal float (DECISIONS 600 a)
+                float3 np = new float3(xz.x, pn.GroundM + elevation + pn.FloatM, xz.z);   // + a tram tower's pedestal float
                 bool moved = math.distance(np.xz, pts[i].xz) > MoveEpsM;
                 bool reMembered = pn.Member != oldMembers[i - 1] || pn.Head != oldHeads[i - 1];
-                bool drift = LiftTowerEdit.HeightWrite(pts[i].y, np.y, built);   // built: never lowered onto our own cut (FIX-LIST 57)
+                bool drift = LiftTowerEdit.HeightWrite(pts[i].y, np.y, built);   // built: never lowered onto our own cut
                 // The node's Elevation must be exactly (E, E) (the ladder rule, LiftTowerEdit): an engine-derived value (the tool's fresh
                 // nodes, CourseSplitSystem.CalculateElevation, a one-sided (7.93, 0)) is rewritten once.
                 bool elevOff = ElevationOff(path[i].Node, elevation);
@@ -485,7 +483,7 @@ namespace SkiResortMod.Systems
                 : string.Empty;
             if (sunk > 0)
                 cutNote += $"; {sunk} built tower(s) stand up to {F(sunkMax, "F2")} m over the ground now under them (our own cut sank it): judged at their feet (FIX-LIST 57)";
-            string clearText = plan.Clear ? "every span clear" + plan.OverCapNote   // FIX-LIST 55: never "clear" alone with a tower over its cap
+            string clearText = plan.Clear ? "every span clear" + plan.OverCapNote   // Never "clear" alone with a tower over its cap
                 : fit.Mode == LiftFitMode.Kept ? $"within {LiftTowerPlanner.KeepTolM:F1} m of the floor, kept as it stands" + plan.OverCapNote
                 : "VIOLATED";
             if (writes == 0)
@@ -567,23 +565,17 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>The line towers' train kinds and heads (support / hold-down / push-pull from the two load cases with the kind each had
-        /// before as the hysteresis input, LiftTowerPlanner.PreviousKinds, and the head the planner placed for it,
-        /// LiftTowerPlanner.AssignHeads): one "Towers [angles]" line when any kind or head is new or changed. The heads are written with
-        /// the node heights (E of the twin). The tram's saddles get their deflections and the bare-rope breakover check (14.4.4), logged
-        /// only.</summary>
-        /// <summary>r58 (Lift 4, r56 field test): the problem check (LiftClearanceSystem) measured "worst 2.27 m above the ground" on a
-        /// line this fit kept with "min floor margin +0.1 m; every span clear". Both use the same rule (LiftTowerPlanner.LowSpan, the
+        /// <summary>The problem check (LiftClearanceSystem) can measure a lower span than this fit's model on a line the fit kept with
+        /// "every span clear". Both use the same rule (LiftTowerPlanner.LowSpan, the
         /// floor less LowSpanTolM = KeepTolM, the station approach of StationClearM), but the check measures the real HV lanes and the
         /// terrain under each carrier, while the fit measures its model of the rope (the anchors' rope heights, the engine's sag) over its
         /// sampled ground profile. Which input differs is unverified. When the check flags an edge of this line, this line logs both sides:
         /// the check's worst sample (rope y, lane ends, ground, where it lies) and the fit's model of the line as it stands, span by span.
         /// Log only: nothing is written.
-        /// r61 (field r59, "Highland Express"): the r58 line showed the check's rope 0.96 m under the fit's model at the same point, the
-        /// ground the same: the lane hung from the top station's anchor 3.875 m past the stub node. The fit now hangs a station end's span
-        /// from there too (EndAnchorRunA / B), and each flagged edge adds the fit's model at the check's worst sample: the rope, the
-        /// anchors it hangs from, the ground under the lane the check judged (its lateral offset) and the fit's high side (center, ±sides,
-        /// the side it took). A later log then shows which input still differs, if any.</summary>
+        /// A station end's lane hangs from the station's anchor past the stub node (EndAnchorRunA / B, 3.875 m on a DQ top), so the fit hangs a
+        /// station end's span from there too. Each flagged edge adds the fit's model at the check's worst sample: the rope, the anchors it
+        /// hangs from, the ground under the lane the check judged (its lateral offset) and the fit's high side (center, ±sides, the side it
+        /// took). The log then shows which input differs, if any.</summary>
         private void LogCheckDisagreement(string head, List<LiftTowerDiagSystem.Hop> path, float[] cum, LiftTerrainSampler sampler,
                                           LiftTowerPlanConstants c, LiftTowerPlan before, LiftTowerPlan plan, LiftFitMode mode)
         {
@@ -611,7 +603,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn(sb.ToString());
         }
 
-        /// <summary>r61: the fit's model at the check's worst sample of span <paramref name="i"/> (edge <paramref name="e"/>), in words.
+        /// <summary>The fit's model at the check's worst sample of span <paramref name="i"/> (edge <paramref name="e"/>), in words.
         /// The check measures from the EDGE's start node with the chord's left positive (LiftTowerPlanner.ChordOffsetM); the fit's
         /// sampler runs along the path with its right positive. An edge drawn against the path flips both.</summary>
         private string ModelAtCheck(List<LiftTowerDiagSystem.Hop> path, int i, Entity e, LiftClearanceSystem.Low low, float[] cum,
@@ -637,6 +629,11 @@ namespace SkiResortMod.Systems
                    " m over the high side, " + Sg(rope - c.CarrierDropM - gLane) + " m over the lane's ground]";
         }
 
+        /// <summary>The line towers' train kinds and heads (support / hold-down / push-pull from the two load cases with the kind each had
+        /// before as the hysteresis input, LiftTowerPlanner.PreviousKinds, and the head the planner placed for it,
+        /// LiftTowerPlanner.AssignHeads): one "Towers [angles]" line when any kind or head is new or changed. The heads are written with
+        /// the node heights (E of the twin). The tram's saddles get their deflections and the bare-rope breakover check (14.4.4), logged
+        /// only.</summary>
         private void LogKinds(string head, List<LiftTowerDiagSystem.Hop> path, LiftTowerPlan plan, LiftTowerPlanConstants c,
                               LiftTowerHead[] oldHeads)
         {
@@ -749,14 +746,14 @@ namespace SkiResortMod.Systems
             return worst <= StraightTolM;
         }
 
+        private static readonly List<Game.Net.Curve> s_RopeCurves = new List<Game.Net.Curve>();   // StationRope scratch (main thread)
+
         /// <summary>The rope height at a station end: the lowest end point (at the station) of the HV rope lanes of the end edge. This is
         /// the lane LaneSystem anchored to the station (FindAnchor, LaneSystem.cs:4116-4121). The result is <paramref name="fallback"/>
         /// (node y + the shortest tower's rope) when the edge has none. The HV test is CableLanePrefabs' (UtilityTypes.HighVoltageLine =
         /// 0x40: every carrier rope of the four lines). The tram's LV haul rope carries no cabin.
-        /// <paramref name="run"/> (r61): how far past the node, along the line away from <paramref name="otherXz"/> (the next node), that
+        /// <paramref name="run"/>: how far past the node, along the line away from <paramref name="otherXz"/> (the next node), that
         /// lane end lies (LiftLineInput.AnchorRunM; 0 without a lane). A station's anchor lies inside the station (DQ top 3.875 m).</summary>
-        private static readonly List<Game.Net.Curve> s_RopeCurves = new List<Game.Net.Curve>();   // StationRope scratch (main thread)
-
         internal static float StationRope(EntityManager em, Entity endNode, Entity edge, float3 nodePos, float fallback, float2 otherXz, out bool fromLane, out float run)
         {
             fromLane = false;
@@ -808,7 +805,7 @@ namespace SkiResortMod.Systems
             return off;
         }
 
-        /// <summary>The line as a fit built it (FIX-LIST 52): every inner node's Game.Net.Elevation is exactly (E, E) of the member and
+        /// <summary>The line as a fit built it: every inner node's Game.Net.Elevation is exactly (E, E) of the member and
         /// head MemberOf reads from it, and the evidence is not all zero (a node raised to a member or twin, or every node classified this
         /// session). An engine-drawn line on the ground (no Elevation) or the tool's fresh nodes (engine elevations such as (7.93, 0)) are
         /// not built and always take the fit.</summary>

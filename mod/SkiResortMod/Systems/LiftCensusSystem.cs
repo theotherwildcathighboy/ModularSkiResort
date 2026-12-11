@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_ServeCounts = new List<int>();                               // chords per row (reused)
         private readonly Dictionary<Entity, LiftPower> m_LastPower = new Dictionary<Entity, LiftPower>();   // per base station
         private EntityQuery m_DestroyedBuildings;
-        private readonly HashSet<Entity> m_DestroyedWarned = new HashSet<Entity>();               // T354a: once per station per load
+        private readonly HashSet<Entity> m_DestroyedWarned = new HashSet<Entity>();               // Once per station per load
         private readonly HashSet<Entity> m_NoConsumerWarned = new HashSet<Entity>();              // once per station per load
         private bool m_ServeLogged;                                                               // "LiftCensus [serve]" this load
         private readonly FoldedLog m_PowerLog = new FoldedLog("Lift [power]: ", "power change(s)", 10f,
@@ -143,10 +143,10 @@ namespace SkiResortMod.Systems
         internal Entity MarkerPrefab => m_PrefabCatalog.MarkerEntity;
         internal bool IsArmed => m_Armed && !m_Disabled;
 
-        /// <summary>Copies every row (row order) into <paramref name="into"/> (cleared first).</summary>
         /// <summary>The rows of the last build, read in place (main thread, no copy). ResortLiftBuildSystem's hand-built match reads it.</summary>
         internal IReadOnlyList<LiftCensus.Row> CensusRows => m_Census.Rows;
 
+        /// <summary>Copies every row (row order) into <paramref name="into"/> (cleared first).</summary>
         internal int CopyRows(List<LiftCensus.Row> into)
         {
             into.Clear();
@@ -174,7 +174,7 @@ namespace SkiResortMod.Systems
             return LiftLaneScope.OwnersOf(m_OwnerEdgeScratch, into, m_OwnerSeen);
         }
 
-        /// <summary>T324: every lift-line edge of the last build as a plan chord (StartPos.xz, EndPos.xz), edge order; the junction signs keep
+        /// <summary>Every lift-line edge of the last build as a plan chord (StartPos.xz, EndPos.xz), edge order; the junction signs keep
         /// clear of them. <paramref name="into"/> is cleared first. Returns the count (0 when the census is not armed or has not built).
         /// Main thread, no allocation once grown.</summary>
         internal int CopyLineChords(List<float4> into)
@@ -190,7 +190,7 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
-        /// <summary>1.1 T354b (avalanche slides): every lift-line edge of the last build with its row's base and top station, as a plan
+        /// <summary>Every lift-line edge of the last build (for avalanche slides) with its row's base and top station, as a plan
         /// chord (StartPos.xz, EndPos.xz). An edge whose row is unknown is left out. The three lists are cleared first and stay parallel.
         /// Returns the count (0 when the census is not armed or has not built). Main thread, at a slide only.</summary>
         internal int CopyLiftChords(List<Entity> bases, List<Entity> tops, List<float4> chords)
@@ -213,7 +213,7 @@ namespace SkiResortMod.Systems
             return chords.Count;
         }
 
-        /// <summary>1.1 T354e (storm holds): every Complete lift row with a base and a top station: the base station, its lift type id
+        /// <summary>Every Complete lift row with a base and a top station: the base station, its lift type id
         /// (SkiCatalog LiftTypeDef.Id, "" when unknown), the top station's stub-tip position (x, y, z) and the base's height. The lists are
         /// cleared first and stay parallel. Returns the count (0 when the census is not armed or has not built). Main thread, once per game
         /// hour at most (SkiHazardSystem.Storm.cs).</summary>
@@ -345,7 +345,7 @@ namespace SkiResortMod.Systems
             if (baseStation == Entity.Null || !EntityManager.Exists(baseStation) ||
                 EntityManager.HasComponent<Deleted>(baseStation))
                 return LiftPower.Unknown;
-            // 1.1 T354a (call 1 = B): a destroyed base or top station stops the lift. Vanilla strips the ruin's ElectricityConsumer
+            // A destroyed base or top station stops the lift. Vanilla strips the ruin's ElectricityConsumer
             // (DestroySystem.cs:200, 1.7.0f1), which read Unknown = powered below: the lift kept running at a ruin.
             if (!m_DestroyedBuildings.IsEmptyIgnoreFilter)
             {
@@ -654,7 +654,7 @@ namespace SkiResortMod.Systems
         /// for the pair it uses.</summary>
         internal int StationCount => m_StationEntities.Count;
 
-        /// <summary>The station entities and prefabs for a per-pass reader (opt pass lifts-03: the icon and power-cue passes scanned every
+        /// <summary>The station entities and prefabs for a per-pass reader (without it the icon and power-cue passes would scan every
         /// building). From the last build when it is current: armed, built this load, and no build pending (a station placed, moved or
         /// removed sets the pending flag in Modification4B, before the readers run). Otherwise from <paramref name="fallback"/>, the
         /// caller's building query. <paramref name="requireSubNet"/> keeps only stations with a Game.Net.SubNet buffer (the fallback
@@ -717,7 +717,6 @@ namespace SkiResortMod.Systems
         internal int ParkQueueCount => m_ParkQueue.Count;
         internal Entity ParkQueueAt(int i) => m_ParkQueue[i];
 
-        /// <summary>Called by LiftParkSystem (UIUpdate, same frame) after it created the events.</summary>
         /// <summary>A build within the coalesce window (TrainPitchSystem: the towers past their train's limits changed after the census
         /// that fed it, so the rows re-measure them).</summary>
         internal void RequestBuild(string why)
@@ -726,6 +725,7 @@ namespace SkiResortMod.Systems
             m_RequestedWhy = why;
         }
 
+        /// <summary>Called by LiftParkSystem (UIUpdate, same frame) after it created the events.</summary>
         internal void OnParkFlushed(int created)
         {
             if (created > 0)
@@ -749,7 +749,7 @@ namespace SkiResortMod.Systems
             base.OnCreate();
             m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPin = World.GetOrCreateSystemManaged<ChairPinSystem>();
-            // 1.1 T354a: any destroyed building in the city (vanilla disasters, T354b slides). Empty almost always: ReadLiftPower checks
+            // Any destroyed building in the city (vanilla disasters, avalanche slides). Empty almost always: ReadLiftPower checks
             // its stations only when it is not (IsEmptyIgnoreFilter, no sync).
             m_DestroyedBuildings = GetEntityQuery(ComponentType.ReadOnly<Game.Buildings.Building>(), ComponentType.ReadOnly<Destroyed>(),
                 ComponentType.Exclude<Deleted>());

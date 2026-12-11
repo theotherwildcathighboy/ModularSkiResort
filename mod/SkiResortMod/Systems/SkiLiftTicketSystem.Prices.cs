@@ -1,4 +1,4 @@
-// Per-area prices (T284, 1.0.4): the one resolver of every ski area's day ticket and season pass plan. Step 2 of the ticket system's tick
+// Per-area prices: the one resolver of every ski area's day ticket and season pass plan. Step 2 of the ticket system's tick
 // (main thread, before the gate watch and the sale) reads the SkiPassPlan of every live Welcome Sign (attractiveness CopySigns, Temp and
 // Deleted skipped), resolves it against the Options defaults (SkiPassPlanRules.Resolve), LOCKS the plan in force when the season's sale has
 // started (no price cuts within a season: a later edit or Options change is the next season's), and caches the area's numbers: ticket,

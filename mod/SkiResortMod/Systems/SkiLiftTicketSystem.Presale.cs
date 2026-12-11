@@ -1,7 +1,7 @@
-// T284 (1.0.4): per area. Each area sells at its own plan's price and run (SkiLiftTicketSystem.Prices.cs), its window position decides the
+// Per area: each area sells at its own plan's price and run (SkiLiftTicketSystem.Prices.cs), its window position decides the
 // buy hours, and each household is in exactly one area's pool: the area whose target lodge is nearest within reach (all areas' targets,
 // copied once per game hour). A standing records the deciding area (SkiSeasonPassArea, pool flag when that area was on the default plan).
-// Pre-season pass sale: the ticket system's second job. Since 1.0.3 (R3-B, SkiPassRules) it is the tapered sale: once per game hour per ski
+// Pre-season pass sale: the ticket system's second job. It is the tapered sale (SkiPassRules): once per game hour per ski
 // area while the sale window is open (season months 1-4, August to November for a December winter), one Burst job rates the resident
 // households of the area's pool whose own buy hour has come (SkiPassRules.BuyPosition, front-loaded) and that have no standing this season,
 // at the price of the window's phase (the slider price, then +15 % from month 3). Every rated household gets a standing (Bought or
@@ -45,14 +45,14 @@ namespace SkiResortMod.Systems
         private SkiDaySystem m_SkiDay;
         private NativeList<PassWrite> m_SaleWrites;   
         private NativeList<float2> m_SaleTargets;        // the area's target lodges (xz), filled by TryCopyPresaleInputs
-        // T284: every area's target lodges (xz) with the area's sign, for the nearest-area pool; copied once per game hour (m_AllTargetsHour).
+        // Every area's target lodges (xz) with the area's sign, for the nearest-area pool; copied once per game hour (m_AllTargetsHour).
         private NativeList<float2> m_AllTargets;
         private NativeList<Entity> m_AllTargetSigns;
         private long m_AllTargetsHour = long.MinValue;
         private double m_AllTargetsMs;
         private readonly System.Collections.Generic.List<Entity> m_AllTargetScratchSigns = new System.Collections.Generic.List<Entity>(4);
         private NativeList<float2> m_AllTargetScratch;
-        // T284: the window position (and season) of each area's last APPLIED hourly run, memory only. -1 none this season.
+        // The window position (and season) of each area's last APPLIED hourly run, memory only. -1 none this season.
         private readonly System.Collections.Generic.Dictionary<Entity, (int Season, double Pos)> m_SaleApplied =
             new System.Collections.Generic.Dictionary<Entity, (int Season, double Pos)>();
         private byte m_SalePool;   // the scheduled run's area sells pool passes (SkiPassPlanRules.AreaFlagPool)
@@ -62,11 +62,11 @@ namespace SkiResortMod.Systems
         private Entity m_SaleSign;
         private int m_SaleSeasonKey, m_SalePassPrice;
         private double m_SaleScheduleMs;
-        // 1.0.3 tapered sale: the game hour (SaleHourKey) each sign last ran in, memory only (a re-run after a load finds the standings).
+        // Tapered sale: the game hour (SaleHourKey) each sign last ran in, memory only (a re-run after a load finds the standings).
         private readonly System.Collections.Generic.Dictionary<Entity, long> m_SaleHourOf = new System.Collections.Generic.Dictionary<Entity, long>();
         private double m_SaleWindowPos = -1.0;      // the window position of the scheduled run (SkiPassRules.WindowPosition)
         private SkiPassRules.SalePhase m_SalePhase;  // the phase of the scheduled run
-        // The window position of the last APPLIED run is per area since T284 (m_SaleApplied, AppliedSalePos). The ticket job's first-arrival
+        // The window position of the last APPLIED run is per area (m_SaleApplied, AppliedSalePos). The ticket job's first-arrival
         // sale decides a household only once its buy hour is at or before it (a pool household is the hourly sale's).
         // The day's fold of the hourly runs (one `Passes [sale]` line per game day; the first run of a load writes its own line).
         private int m_SaleDayKey = int.MinValue, m_SaleDayRuns, m_SaleDayPool, m_SaleDayBought, m_SaleDayCannotPay, m_SaleDayDeclined;
@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
                 Entity sign = pair.Key;
                 if (m_SaleHourOf.TryGetValue(sign, out long done) && done == hour)
                     continue;
-                // T284: the area's own plan: its price now (0 = not on sale there, or its tickets off), phase and window.
+                // The area's own plan: its price now (0 = not on sale there, or its tickets off), phase and window.
                 AreaPrice ap = AreaPriceOf(sign);
                 int season = ap.Season;
                 if (ap.SalePrice <= 0)
@@ -175,7 +175,7 @@ namespace SkiResortMod.Systems
                 m_SaleHourOf[sign] = hour;   // this hour is done for the sign either way
                 if (copy == PresaleCopy.NoTarget)
                 {
-                    // T284 (critic C#4): no pool here, but the first-arrival sale must still reach the households whose hour has come.
+                    // No pool here, but the first-arrival sale must still reach the households whose hour has come.
                     m_SaleApplied[sign] = (season, ap.WindowPos);
                     if (!m_SaleFirstLogged)
                     {
@@ -195,12 +195,12 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T284: the applied window position of the area's last hourly run this season, -1 before its first (the first-arrival sale
+        /// <summary>The applied window position of the area's last hourly run this season, -1 before its first (the first-arrival sale
         /// then waits for it).</summary>
         private double AppliedSalePos(Entity sign, int season)
             => m_SaleApplied.TryGetValue(sign, out var a) && a.Season == season ? a.Pos : -1.0;
 
-        /// <summary>T284: every live area's target lodges with their sign, once per game hour (TryCopyPresaleInputs, a sync point per area).
+        /// <summary>Every live area's target lodges with their sign, once per game hour (TryCopyPresaleInputs, a sync point per area).
         /// An area that is not ready is left out this hour (its households then fall to the areas that are).</summary>
         private void CopyAllTargets(long hour)
         {
@@ -271,7 +271,7 @@ namespace SkiResortMod.Systems
                 Price = price,
                 PassPrice = passPrice,
                 PassShare = PassShare,
-                PassFactor = demand,   // T284: pass demand with value left (SkiPassPlanRules.Demand)
+                PassFactor = demand,   // pass demand with value left (SkiPassPlanRules.Demand)
                 WindowPos = m_SaleWindowPos,
             };
             JobHandle handle = job.Schedule(JobHandle.CombineDependencies(Dependency, chunksHandle, feeDeps));
@@ -321,7 +321,7 @@ namespace SkiResortMod.Systems
                 m_SaleWrites.Clear();
                 return;
             }
-            // T284: SkiSeasonPass and SkiSeasonPassArea in one archetype move for households with neither; a 1.0.3 household that holds
+            // SkiSeasonPass and SkiSeasonPassArea in one archetype move for households with neither; a 1.0.3 household that holds
             // SkiSeasonPass alone gets the area on its own.
             var addBoth = new NativeList<Entity>(m_SaleWrites.Length, Allocator.Temp);
             var addArea = new NativeList<Entity>(8, Allocator.Temp);
@@ -426,7 +426,7 @@ namespace SkiResortMod.Systems
             public NativeQueue<ServiceFeeSystem.FeeEvent> FeeQueue;
             public Entity City;
             [ReadOnly] public NativeArray<float2> Targets;
-            [ReadOnly] public NativeArray<float2> AllTargets;        // T284: every ready area's targets ...
+            [ReadOnly] public NativeArray<float2> AllTargets;        // every ready area's targets ...
             [ReadOnly] public NativeArray<Entity> AllTargetSigns;    // ... and their sign (aligned)
             public Entity Sign;                                      // the area of this run
             public byte Pool;                                        // SkiPassPlanRules.AreaFlagPool when the area is on the default plan
@@ -434,8 +434,8 @@ namespace SkiResortMod.Systems
             public NativeArray<SaleResult> Result;
             public SkiDayPresaleInputs Inputs;
             public int SeasonKey, Price, PassPrice, PassShare;
-            public double PassFactor;   // pass demand (1.0.2), with value left since T284 (SkiPassPlanRules.Demand)
-            public double WindowPos;    // 1.0.3: only households whose buy hour is at or before it (SkiPassRules.HourCome)
+            public double PassFactor;   // pass demand with value left (SkiPassPlanRules.Demand)
+            public double WindowPos;    // only households whose buy hour is at or before it (SkiPassRules.HourCome)
 
             public void Execute()
             {
@@ -465,7 +465,7 @@ namespace SkiResortMod.Systems
                             d = math.min(d, SkiDayRules.DistanceXZ(origin, Targets[k]));
                         if (!SkiDayRules.WithinReach(d, Inputs.Knobs.ReachKm))
                             continue;   // not in this area's pool
-                        // T284: in exactly one area's pool, the nearest one (a tie stays in both: the first run decides it).
+                        // In exactly one area's pool, the nearest one (a tie stays in both: the first run decides it).
                         float other = float.PositiveInfinity;
                         for (int k = 0; k < AllTargets.Length; k++)
                             if (AllTargetSigns[k] != Sign)

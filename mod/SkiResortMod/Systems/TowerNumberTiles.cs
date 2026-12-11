@@ -84,7 +84,7 @@ namespace SkiResortMod.Systems
             new TowerPlate("SkiTramTower45", 2, 44.850f, 1.6560f, -1.6560f),
             new TowerPlate("SkiTramTower60", 2, 59.850f, 1.6560f, -1.6560f),
             // The FG8 member (SkiLiftTowerFG2, its name frozen) and the B2 head twins: measured on their shipped Q / R meshes at the
-            // import (number_tiles.py --measure-plates --towers shipped-t1, 2026-11-04). The plate sits on the head (DQ / GD gantry
+            // import (number_tiles.py --measure-plates --towers shipped-t1). The plate sits on the head (DQ / GD gantry
             // beam, FG mast top), so a DQ / GD twin's row is its member's + the head raise (Hold 2 seats, Combo 1). FG twins keep the
             // member's.
             new TowerPlate("SkiLiftTowerFG2", 0, 8.000f, 0.1760f, -0.1760f),
@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
             new TowerPlate("SkiLiftTowerGD12ComboA", 0, 12.143f, 0.1560f, -0.1560f),
             new TowerPlate("SkiLiftTowerGD16HoldA", 0, 16.427f, 0.1560f, -0.1560f),
             new TowerPlate("SkiLiftTowerGD16ComboA", 0, 16.143f, 0.1560f, -0.1560f),
-            // art-601 taller twins (number_tiles.py --measure-plates on the exported meshes, 2026-11-05): as the rule above.
+            // The taller twins (number_tiles.py --measure-plates on the exported meshes): as the rule above.
             new TowerPlate("SkiLiftTowerFG16HoldA", 0, 16.000f, 0.1760f, -0.1760f),
             new TowerPlate("SkiLiftTowerFG16ComboA", 0, 16.000f, 0.1760f, -0.1760f),
             new TowerPlate("SkiLiftTowerDQ16HoldA", 0, 16.3258f, 0.1548f, -0.1573f),
@@ -112,9 +112,9 @@ namespace SkiResortMod.Systems
             new TowerPlate("SkiLiftTowerGD20HoldA", 0, 20.427f, 0.1560f, -0.1560f),
         };
 
-        /// <summary>The GD gantry beacon (our StaticObjectPrefab, a lit prop). On a headed tower (DECISIONS 594) the tile system places it,
-        /// posed through the head like the tiles. It does so once the prefab's ObjectSubObjects row for it is gone (the head round's import
-        /// surgery drops the row. While the row exists, the engine places it and the code writes nothing).</summary>
+        /// <summary>The GD gantry beacon (our StaticObjectPrefab, a lit prop). On a headed tower the tile system places it,
+        /// posed through the head like the tiles. It does so once the prefab's ObjectSubObjects row for it is gone (the prefab import
+        /// drops the row. While the row exists, the engine places it and the code writes nothing).</summary>
         public const string BeaconPrefab = "SkiBeaconRed";
 
         /// <summary>The beacon's key in the per-owner diff, after every tile key (Key(cls, glyph) &lt; Classes.Length * 11).</summary>
@@ -133,7 +133,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // The rows of the shipped GD prefabs (gamedata-mirror, 2026-11-04): on the gantry beam top, 1.692 m above the pivot. The twins
+        // The rows of the shipped GD prefabs (gamedata-mirror): on the gantry beam top, 1.692 m above the pivot. The twins
         // carry the head raise (Hold 2 seats, Combo 1).
         public static readonly HeadBeacon[] Beacons =
         {

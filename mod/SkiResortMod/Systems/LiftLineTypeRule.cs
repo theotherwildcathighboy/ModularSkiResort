@@ -1,4 +1,4 @@
-// LiftLineTypeRule - the lift type the lift tool uses, as the hub shows it (r31, contract 95: liftLine.type, the dock's Type row).
+// LiftLineTypeRule - the lift type the lift tool uses, as the hub shows it (liftLine.type, the dock's Type row).
 // The tool gets a preset type from a hub tile or a lift's Edit (LiftLineToolSystem.TryActivate). The tool opened by its key has no preset:
 // it takes the type of the first station the player picks. So the shown type is the line's type once a base is picked, else the preset,
 // else none ("": no chip lit, the tool takes any station).

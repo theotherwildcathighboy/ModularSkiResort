@@ -44,8 +44,7 @@ namespace SkiResortMod.Systems
         /// <summary>Chair speed along the loop, meters per second of the render clock.</summary>
         internal const float ChairSpeedMps = ChairSpeedMetersPerSecond;
         /// <summary>Moves when a rebuild changed what TryGetLoop answers (a loop's station pair, chair count or length), and at every load.
-        /// An identity rebuild (watchdog self-heal, reconnect no-op) leaves it alone (opt pass movers-18: it used to move on every rebuild,
-        /// and every move cost the hub a stats rebuild).</summary>
+        /// An identity rebuild (watchdog self-heal, reconnect no-op) leaves it alone (a move costs the hub a stats rebuild).</summary>
         internal int LoopGeneration { get; private set; }
 
         // The loop fingerprint of the last rebuild (LoopFingerprint); 0 after a load, so the first rebuild always moves the generation.
@@ -204,7 +203,7 @@ namespace SkiResortMod.Systems
         private int m_DiagStations;                // station buildings found
         private int m_DiagChairsMatched;           // chair-prefab entities found by the rebuild
         private int m_DiagEnrolled;                // InterpolatedTransform enrollments, last rebuild
-        // The rebuild's newly enrolled riders (chairs and grips): always bounds-tagged, in the one batched call (opt pass movers-03)
+        // The rebuild's newly enrolled riders (chairs and grips): always bounds-tagged, in the one batched call
         private readonly List<Entity> m_RebuildFresh = new List<Entity>();
         private readonly List<string> m_DiagStationLines = new List<string>(); // per-station census, last rebuild
 
@@ -251,7 +250,7 @@ namespace SkiResortMod.Systems
             public LiftPower Power = LiftPower.Unknown;    // the last power read for this pair (Unknown = not read)
             public bool PoseDirty;                         // write the frozen pose on the next move pass
             public bool TagBounds;                         // one Updated per chair after that write (bounds refresh)
-            public bool Swayed;                            // the job wrote a swinging held pose (DECISIONS 619): a stop of the swing rewrites the plain pose
+            public bool Swayed;                            // the job wrote a swinging held pose: a stop of the swing rewrites the plain pose
             public bool RowKnown;                          // a census row of this pair at the last poll
             public LiftCensus.State RowState;
             public Entity RowBase;                         // that row's Base (the Base-ROLE station: the one read)
@@ -397,7 +396,7 @@ namespace SkiResortMod.Systems
             m_LoopCache.Clear();
             LoopGeneration++;
             m_LoopFingerprint = 0;
-            ResetRideView();   // r14: the rider revision (ChairPinSystem.Riders.cs)
+            ResetRideView();   // The rider revision (ChairPinSystem.Riders.cs)
             CableLanePrefabs.Clear();
             m_LoopCacheDirty = true;
             m_RebuildCooldown = 0;
@@ -437,7 +436,7 @@ namespace SkiResortMod.Systems
             m_ImmediateWhy = "-";
             m_DiagImmediateRequests = m_DiagImmediateRebuilds = 0;
             m_DiagSeededLoops = m_DiagSeededChairs = m_DiagGridLoops = 0;
-            m_SeedLoadPass = true;   // F6 B4: the refusal line of the first rebuild says "expected"
+            m_SeedLoadPass = true;   // the refusal line of the first rebuild says "expected"
 
             // The hold is transient: every pair re-derives at this load's first rebuild (its poll reads the saved ElectricityConsumer through the
             // census). The fold was flushed in OnGamePreload.
@@ -863,7 +862,7 @@ namespace SkiResortMod.Systems
             if (math.dot(newForward.xz, oldForward.xz) < 0f)
                 newRotation = NetUtils.GetNodeRotation(-tangent, transform.m_Rotation);
 
-            // Rope point onto the curve: drop the pivot by LiftMoverMath.CarrierDrop (grip top minus the jaw's rope point, F5). No approach
+            // Rope point onto the curve: drop the pivot by LiftMoverMath.CarrierDrop (grip top minus the jaw's rope point). No approach
             // blend: chairs ride the rope on every span.
             float3 newPosition = lanePoint;
             newPosition.y -= drop;
@@ -933,7 +932,7 @@ namespace SkiResortMod.Systems
             // Change detection: any created/updated real chair this frame means vanilla touched the fleet (lift edit, respawn after
             // reconnect). In that case, rebuild the cache. Our own bounds-refresh Updated tags can never re-enter here: CleanUpSystem
             // strips tags added at Modification4B at the end of the same frame.
-            // A city without a lift skips the probe (opt pass movers-04): no loop, the last rebuild found no cable lane and the census
+            // A city without a lift skips the probe: no loop, the last rebuild found no cable lane and the census
             // (built this load) holds no lift line. The first lift line moves the census, whose "lift topology" call rebuilds at once.
             // The Editor keeps the probe (no census there).
             m_DiagProbeUpdatedChairs = NoLiftInCity() || m_UpdatedChairQuery.IsEmptyIgnoreFilter
@@ -968,7 +967,7 @@ namespace SkiResortMod.Systems
                 m_ImmediateRebuild = false;
                 m_RebuildCooldown = RebuildCooldownFrames;
                 BuildLoopCache();
-                NoteRideView();   // r14: RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
+                NoteRideView();   // RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
                 ulong fingerprint = LoopFingerprint();
                 if (fingerprint != m_LoopFingerprint)
                 {
@@ -1351,7 +1350,7 @@ namespace SkiResortMod.Systems
                         enrolled++;
                         m_RebuildFresh.Add(chair);
                     }
-                    // The bounds tag waits for the slot pass below: one batched call, and none for a carried loop (movers-03)
+                    // The bounds tag waits for the slot pass below: one batched call, and none for a carried loop
                 }
             }
             finally
@@ -1472,7 +1471,7 @@ namespace SkiResortMod.Systems
             }
 
             // The bounds tags: ONE structural change for the riders of every loop that did not carry its slots, plus every newly enrolled
-            // rider. A carried loop (identity rebuild: watchdog self-heal, reconnect no-op) moved nothing and gets no tag (opt pass movers-03).
+            // rider. A carried loop (identity rebuild: watchdog self-heal, reconnect no-op) moved nothing and gets no tag.
             int boundsTagged = 0;
             var tags = new NativeList<Entity>(Allocator.Temp);
             try
@@ -1951,7 +1950,7 @@ namespace SkiResortMod.Systems
             }
 
             // The census rows by station pair (either order), rebuilt on a census Revision change. A row's Base is the Base-role station
-            // (LiftCensus.cs:639-647), the one that carries the ElectricityConsumer. A pair named twice keeps its Complete row.
+            // (LiftCensus.Row.Base), the one that carries the ElectricityConsumer. A pair named twice keeps its Complete row.
             if (ready && census.Revision != m_HoldRowsRevision)
             {
                 m_HoldRowsRevision = census.Revision;
@@ -2133,7 +2132,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The loop's lift is closed when its ski area has no open run (SkiLiftChargeSystem.IsLiftClosed, LiftClosedRule: the
-        /// state the 25 % billing reads, held one game hour before it flips) or the player closed it (1.1 L2, SkiLiftService bit 0), and
+        /// state the 25 % billing reads, held one game hour before it flips) or the player closed it (SkiLiftService bit 0), and
         /// no rider of ours is on its carriers: it runs until empty, then holds (LiftLoopHold.ClosedForGate). A loop with no census row is
         /// never closed (fail open, like GateOf). Neither is a lift with no ski area. LiftLoopHold.GateOf and the [state] lines take it
         /// from here.</summary>
@@ -2146,7 +2145,7 @@ namespace SkiResortMod.Systems
             if (m_HoldRiders == null)
                 m_HoldRiders = World.GetExistingSystemManaged<SkiRiderSystem>();
             bool area = m_HoldCharge != null && m_HoldCharge.IsLiftClosed(hold.Base, hold.Top);
-            bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // 1.1 T354a: the player's Close only (critique M4)
+            bool player = m_HoldRiders != null && m_HoldRiders.IsLiftClosedForLoop(hold.Base, hold.Top);   // The player's Close only
             bool occupied = m_HoldRiders != null && m_HoldRiders.CarrierRiders(hold.Base) > 0;
             return LiftLoopHold.ClosedForGate(area, player, occupied);
         }

@@ -1,4 +1,4 @@
-// Pure geometry of the lift alignment fix (docs: lift-alignment-2026-11-02). It covers the plan bend at a tower and the rope slopes a
+// Pure geometry of the lift alignment. It covers the plan bend at a tower and the rope slopes a
 // hanging lane meets a node with. It also covers the pitch of a sheave train that follows them. It uses no Game or Entities type
 // (Unity.Mathematics only), so tests/LiftBatch links it (AlignTests.cs, AL-*).
 // The rope of a span is the engine's hanging lane. It is the chord a..d with b, c at 1/3 and 2/3 lowered by |a.xz - d.xz| * m_Hanging * 4/3
@@ -12,7 +12,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>The sheave train a line tower needs (breakover-holddown-plan-2026-11-03, section 2.2). None means no train was judged (a
+    /// <summary>The sheave train a line tower needs. None means no train was judged (a
     /// station end, a tram saddle, an end without a neighbor). Support means the rope presses down. HoldDown means the rope pulls up, and
     /// the train sits over the rope. PushPull means the load reverses between load cases: wheels on both sides.</summary>
     public enum LiftTrainKind : byte
@@ -25,7 +25,7 @@ namespace SkiResortMod.Systems
 
     internal static class LiftAlignMath
     {
-        /// <summary>Plan bend above which the lift tool and the hub warn (geometry limits warn, never refuse: DECISIONS 600). Real lines turn
+        /// <summary>Plan bend above which the lift tool and the hub warn (geometry limits warn, never refuse). Real lines turn
         /// with sheaves only by a few degrees. Larger turns are angle stations.</summary>
         public const float BendWarnDeg = 5f;
 
@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
             return math.clamp(0.5f * (inAngle + outAngle), -maxPitch, maxPitch);
         }
 
-        // ── Rope pitch at a tower (DECISIONS 600, docs research/steep-angles-real-lifts-2026-11-04.md sections 2, 5.1) ───────────
+        // ── Rope pitch at a tower ───────────────────────────────────────────────────────────────────────────
 
         /// <summary>The rope's pitch through a tower, degrees, up toward next = +. It is the mean of the two adjacent chords' angles (prev
         /// -> node and node -> next, (along, rope y) points). Unlike the bend (DeflectionDeg), a pair or a taller tower barely changes it.
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
             return math.degrees(0.5f * (a + b));
         }
 
-        /// <summary>The hard pitch cap per lift type, degrees. These are the steepest real line maxima (research steep-angles section 5.1):
+        /// <summary>The hard pitch cap per lift type, degrees. These are the steepest real line maxima:
         /// FG 38 (Pic des Tentes 72 %, Tete de Balme 77 %), DQ 40 and GD 40 (Lai Alv 79 %, Grand Massif 81 %), tram 55 (Loen 54, Schilthorn
         /// 57.9). Past it the planner repairs (shift, member, pair) and the lift tool warns "too steep". The value is +infinity for an
         /// unknown type.</summary>
@@ -118,7 +118,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The soft pitch cap per lift type, degrees (research section 5.1, the value the planner prefers): FG 36, DQ 38, GD 39,
+        /// <summary>The soft pitch cap per lift type, degrees (the value the planner prefers): FG 36, DQ 38, GD 39,
         /// tram 45. The value is +infinity for an unknown type.</summary>
         public static float PitchSoftDeg(string typeId)
         {
@@ -132,10 +132,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ── Mast lean (DECISIONS 600, spike tilted-towers-2026-11-04 option A, research steep-angles section 5.3) ─────────────────
+        // ── Mast lean ───────────────────────────────────────────────────────────────────────────────────────
 
         /// <summary>The head (DQ / GD Head bone) and the FG trains' mean pitch relative to the mast, at most, degrees. A visual choice
-        /// (research section 5.3: "do not exceed 25 deg head tilt relative to the mast"). The value 20 keeps the 594 trunnion inside its
+        /// (a head tilted more than 25 deg relative to the mast looks wrong). The value 20 keeps the head trunnion inside its
         /// swept wedge.</summary>
         public const float HeadRelMaxDeg = 20f;
 
@@ -155,7 +155,7 @@ namespace SkiResortMod.Systems
         /// 25 (Sandia 18, Loen "strongly overhanging"). A visual choice.</summary>
         public const float MaxLeanDeg = 20f, TramMaxLeanDeg = 25f;
 
-        /// <summary>The FG's own lean rule (DECISIONS 600 a, call d, critique SHOULD-3). The FG has no head, so its mast sets the crossarm
+        /// <summary>The FG's own lean rule. The FG has no head, so its mast sets the crossarm
         /// to the rope grade. The FG mast leans from FgLeanFreeDeg 12 deg of pitch, up to FgMaxLeanDeg 25. The call said about 10. At 10
         /// the 1-2 deg leans of 11-12 deg pitches left a 2 cm floor shortfall on two FG20s that LeanPass cannot raise (LP-10). They also
         /// left a needless 4 m raise beside a station (LP-30). At the 38 cap the trains' mean sits 13 off the mast either way. The halves
@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
         /// <summary>The rope anchor of a leaned tower in the line's (along, y) plane. The mast turns about its foot
         /// (<paramref name="along"/>, <paramref name="footY"/>). So the anchor (<paramref name="ropeY"/> - footY above the foot) moves downhill by
         /// that height x sin(lean) and drops by height x (1 - cos(lean)). Downhill is against the sign of <paramref name="pitchDeg"/> (up
-        /// toward +along = +). See spike tilted-towers-2026-11-04 section 1.2: the head shift yA sin(lean).</summary>
+        /// toward +along = +). The head shift is yA sin(lean).</summary>
         public static void LeanedAnchor(float along, float footY, float ropeY, float pitchDeg, float leanDeg, out float anchorAlong,
             out float anchorY)
         {
@@ -219,9 +219,9 @@ namespace SkiResortMod.Systems
             return math.mul(yaw, quaternion.RotateX(-a));
         }
 
-        // ── The padded face uphill (DECISIONS 600 e) ──────────────────────────────────────────────────────────────────────────────
+        // ── The padded face uphill ──────────────────────────────────────────────────────────────────────────────
         // Every lift tower mesh has its crash pad (padded face, warning triangle) and its TrainFront half on local +z. The ladder, the
-        // pad's opening and the Hold / Combo deck ends are on -z (art convention: research art/tower-lean-2026-11/build.md "Yaw fix").
+        // pad's opening and the Hold / Combo deck ends are on -z (art convention).
         // Vanilla yaws a node tower along the line's draw direction (Game.Net/NodeAlignSystem.cs:85-111 sums the edges' travel tangents,
         // and :209-212 flips the yaw to agree). So a line drawn top to bottom showed every pad downhill. TowerLeanSystem instead turns the
         // tower by 0 or 180 deg about vertical: +z toward the section's higher rope end. It makes one decision per section (station to
@@ -270,7 +270,7 @@ namespace SkiResortMod.Systems
             return math.normalize(math.mul(yaw, quaternion.RotateY(math.PI)));
         }
 
-        // ── Breakover / hold-down (docs/research/breakover-holddown-plan-2026-11-03.md, section 2.2) ─────────────────────────────
+        // ── Breakover / hold-down ───────────────────────────────────────────────────────────────────────────
 
         /// <summary>The largest rope deflection one roller may take, degrees: 0.07 rad (D.M. 8 March 1999, fixed-grip and detachable
         /// chairlifts, 3.18.3: support and hold-down rollers alike, worst steady load case). A train's cap is its wheels x this.</summary>
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
         /// rope's break at the tower over 2). The tower art clears it at any pitch (G6 joint sweep: inner wheels 0.06 m further out).</summary>
         public const float MaxHalfBreakDeg = 20f;
 
-        /// <summary>The two half-train pitches of an articulated tower (DECISIONS 570, option C: halves hinged on the main pin,
+        /// <summary>The two half-train pitches of an articulated tower (halves hinged on the main pin,
         /// the rope corners there). <paramref name="front"/> / <paramref name="back"/> are the mean lane-end pitches (LaneEndPitch, nose up
         /// along +z) of the ropes leaving toward +z / -z. <paramref name="nFront"/> / <paramref name="nBack"/> are how many. A side without
         /// a rope takes the other's pitch (a straight train). Each half clamps to ±<paramref name="maxPitch"/>. The half-break clamps to
@@ -433,7 +433,7 @@ namespace SkiResortMod.Systems
             return math.max(0f, math.degrees(math.max(pitch, halfBreak)));
         }
 
-        /// <summary>Tram saddle halves of art letter D or later (DECISIONS 597, docs research/art/tram-saddle-2026-11/build.md): each half
+        /// <summary>Tram saddle halves of art letter D or later: each half
         /// follows its rope to this many degrees. A saddle half is the end zone of a real tram saddle. Its shoe leaves the rope
         /// tangentially however steep the span (34 Pa. Code 7.428(e)(2): the rope never reaches the groove's end). So the tram is not held
         /// to TrainPitchLimitDeg's upright-train look. The value 60 is the static head's rope reach. The tram's steepest rope is 68.2 deg.
@@ -445,7 +445,7 @@ namespace SkiResortMod.Systems
         /// further out): 30 deg, against MaxHalfBreakDeg for every other train.</summary>
         public const float TramHalfBreakMaxDeg = 30f;
 
-        /// <summary>The planner's tram saddle cap, degrees per half (DECISIONS 600 a, call b, critique SHOULD-1). Half the rope's bend at a
+        /// <summary>The planner's tram saddle cap, degrees per half. Half the rope's bend at a
         /// tram tower (DeflectionDeg / 2, the drawn rope) is held to this for the LOOK, not for the art's reach (D clears
         /// TramHalfBreakMaxDeg 30). A 60 deg V on one saddle reads as a kink. A 15-20 deg half reads as a shoe. Past it the angle pass
         /// repairs the tower like a chair's (shift / member, a breakover pair, a longer span). Where a tower is still past it, the outcome
@@ -453,11 +453,10 @@ namespace SkiResortMod.Systems
         /// 20).</summary>
         public const float TramBendHalfCapDeg = 20f;
 
-        // ── Carrier clearance: the rope half's world pitch (DECISIONS 600 c, art test_grip_clearance.py ART_WORLD_HALF_MAX) ─────────
+        // ── Carrier clearance: the rope half's world pitch (art test_grip_clearance.py ART_WORLD_HALF_MAX) ─────────────────────────
         // The carrier hangs plumb in the WORLD. Past a world pitch of the rope half it rides (the drawn rope's arriving or leaving angle at
         // the tower), the body swings into its own sheave train or the head's deck end, whatever the mast's lean. The lean only makes such
-        // pitches reachable. The art measured the limit per family and kind (research art/tower-lean-2026-11/build.md "Pre-import checks"
-        // 1, passes to / fails from: FG support and Break 41.5 / 44, GD members 55 / 57.5, GD Hold 45 / 47.5, DQ Hold 57.5 / 60). DQ
+        // pitches reachable. The art measured the limit per family and kind (passes to / fails from: FG support and Break 41.5 / 44, GD members 55 / 57.5, GD Hold 45 / 47.5, DQ Hold 57.5 / 60). DQ
         // members, every Combo and the FG Hold clear the whole range. The planner repairs a tower past it like a bend (the angle pass:
         // shift / member, breakover pair, longer span). Where a tower is still past it, the outcome is: PAST CLEARANCE, the red tower,
         // TOWER_CLEARANCE (warn only). TrainPitchSystem never poses a half past it (PoseTrain).
@@ -515,7 +514,7 @@ namespace SkiResortMod.Systems
         /// (radians), whether the mesh has a Head bone (<paramref name="headMax"/> its clamp), the unheaded train limits
         /// (<paramref name="maxPitch"/>, <paramref name="maxHalfBreak"/>: TrainLimits) and the carrier-clearance limit <paramref name="worldMax"/>
         /// (radians in the world, +infinity = none). The head and halves follow HeadedHalfPitches or HalfPitches. Then each half is clamped
-        /// so its world pitch (half + mast) stays within worldMax (DECISIONS 600 c: the carrier hangs plumb, a steeper half would draw it
+        /// so its world pitch (half + mast) stays within worldMax (the carrier hangs plumb, a steeper half would draw it
         /// through the train). Returns the degrees the rope asks past what the train follows (TrainOverDeg / HeadedTrainOverDeg, or the
         /// world excess when larger: the hub's LiftTrainLimit row). <paramref name="clamped"/> = a half was clamped (either rule).
         /// <paramref name="worldClamped"/> = clamped by the world limit.</summary>
@@ -552,7 +551,7 @@ namespace SkiResortMod.Systems
             return over;
         }
 
-        /// <summary>Where the in-station rope from a rope anchor meets the bullwheel, in the station's frame (T256): the wheel's tangent
+        /// <summary>Where the in-station rope from a rope anchor meets the bullwheel, in the station's frame: the wheel's tangent
         /// point on the anchor's side. The wheel's rope radius is half the rope gauge, so the point has the anchor's x, at the wheel's
         /// rope height and z (<paramref name="wheelLocal"/> = the catalog's WheelLocal). The modeled station rope and the carriers' path
         /// (LiftLoopCache.AppendTerminalTurn) both run straight from the anchor to this point.</summary>
@@ -561,7 +560,7 @@ namespace SkiResortMod.Systems
             return new float3(anchorLocal.x, wheelLocal.y, wheelLocal.z);
         }
 
-        /// <summary>The outer half of a station's nose sheave train (T256): the half on the line side of the rope's corner at the station
+        /// <summary>The outer half of a station's nose sheave train: the half on the line side of the rope's corner at the station
         /// anchor. The inner half is part of the station and stays on the in-station rope, pitch <paramref name="fixedPitch"/> (nose
         /// up along the station's +z, as LaneEndPitch of the modeled rope from the anchor to the bullwheel's tangent point).
         /// <paramref name="meanLine"/> / <paramref name="nLine"/> are the line ropes' mean lane-end pitch on the station's anchors and
@@ -594,7 +593,7 @@ namespace SkiResortMod.Systems
             return math.degrees(math.abs(meanLine - line));
         }
 
-        // ── Tram pedestals (DECISIONS 600 a, call c, critique SHOULD-2, art tower_lean.py foundation table) ─────────────────────
+        // ── Tram pedestals (art tower_lean.py foundation table) ─────────────────────────────────────────────
         // The tram tower stands on four concrete columns at its base corners (tram_tower.build_footings: a 1.5 m pedestal over a 12 m pier,
         // 1.4 m square, at +-B/2, B = 10 / 11 / 12 m for the 30 / 45 / 60 m tower). A lean turns them about the foot (the Transform
         // origin), so on a level crest the downhill legs dig in and the uphill piers stand proud. The planner floats the tower (node y =
@@ -684,10 +683,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The head pitch of a headed tower (DQ / GD, DECISIONS 594, spike tilted-towers-2026-11-04 option B). The whole head
+        /// <summary>The head pitch of a headed tower (DQ / GD). The whole head
         /// (gantry, deck, trains) turns about the trains' pivot line to the bisector of its ropes. This is the mean of the front and back
         /// lane-end pitches (inputs as HalfPitches, relative to the mast, a side without a rope takes the other's pitch), clamped to
-        /// ±<paramref name="headMax"/> (HeadRelMax since DECISIONS 600: the mast leans for the rest, 594 used the type's steepest rope).
+        /// ±<paramref name="headMax"/> (the mast leans for the rest).
         /// The value is 0 when neither side has a rope.</summary>
         public static float HeadPitch(float front, int nFront, float back, int nBack, float headMax)
         {

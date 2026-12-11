@@ -1,6 +1,6 @@
-// TramLampBackfillRules - the pure part of TramLampBackfillSystem (r23). Tram stations placed before 1.1 keep their 16 vanilla park
+// TramLampBackfillRules - the pure part of TramLampBackfillSystem. Tram stations placed before 1.1 keep their 16 vanilla park
 // lamps until the game rebuilds their sub-objects (SubObjectSystem reconciles on Updated / Deleted only, Game.Objects/SubObjectSystem.cs
-// in the 1.7.0f1 decompile). New stations get SkiPisteFloodlightLow from their prefab rows (r21/looks). The backfill tags each old
+// in the 1.7.0f1 decompile). New stations get SkiPisteFloodlightLow from their prefab rows. The backfill tags each old
 // station Updated once per load. Host tests: BuildingBatch TB1-TB5. No saved field, no layout change.
 
 using System;
@@ -9,7 +9,7 @@ namespace SkiResortMod.Systems
 {
     internal static class TramLampBackfillRules
     {
-        /// <summary>The floodlight prefab the station rows carry since r21 (the shipped name, frozen).</summary>
+        /// <summary>The floodlight prefab the station rows carry (the shipped name, frozen).</summary>
         internal const string FloodlightName = "SkiPisteFloodlightLow";
 
         /// <summary>The two tram station prefabs (SkiCatalog.Names.StationTramBase / StationTramTop, shipped names, frozen).</summary>
