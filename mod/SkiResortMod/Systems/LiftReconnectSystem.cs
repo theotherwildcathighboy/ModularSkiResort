@@ -26,7 +26,7 @@ namespace SkiResortMod.Systems
     public sealed partial class LiftReconnectSystem : GameSystemBase
     {
         private PrefabSystem m_PrefabSystem;
-        private PowerBridgeSystem m_PowerBridgeSystem;
+        private SkiPrefabCatalogSystem m_PrefabCatalog;
         private ChairPinSystem m_ChairPinSystem;
 
         private EntityQuery m_UpdatedStationQuery;
@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         {
             base.OnCreate();
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
-            m_PowerBridgeSystem = World.GetOrCreateSystemManaged<PowerBridgeSystem>();
+            m_PrefabCatalog = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>();
             m_ChairPinSystem = World.GetOrCreateSystemManaged<ChairPinSystem>();
 
             // Same trigger family as PowerBridgeSystem. No Transformer requirement: the prefab set is the real gate, and
@@ -135,7 +135,7 @@ namespace SkiResortMod.Systems
                     return;
                 m_Frame++;
 
-                HashSet<Entity> stationPrefabs = m_PowerBridgeSystem.GetResolvedStationPrefabs();
+                HashSet<Entity> stationPrefabs = m_PrefabCatalog.StationPrefabSet;
                 if (stationPrefabs.Count > 0)
                 {
                     if (!m_DeletedStationQuery.IsEmptyIgnoreFilter)

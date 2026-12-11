@@ -201,7 +201,7 @@ Prefab data does not change in a session. The six numbers are:
 
 - pricePerHa (`SkiRunFees.PerHaFee`)
 - cost
-- costPerKm (`HubRules.LiftLinePerKm`)
+- costPerKm (the lift type row's `LinePerKm`)
 - monthly (`SkiMoneyRules` lift rates)
 - monthlyPerKm (`SkiMoneyRules` lift rates)
 - monthlyPerHa (`SkiRunUpkeepSystem.CostPerHaMonth`)

@@ -1268,7 +1268,7 @@ namespace ResortBatch
         {
             const string w = "hub E";
             Check(HubRules.ChairSpeedMps == 2.5f && HubRules.MinCountedFraction == 0.25f && HubRules.EfficiencyProblemPct == 90 &&
-                  HubRules.MaxBandRows == 8 && HubRules.LiftLinePerKm == 7500 && HubRules.TicksPerDay == 262144 &&
+                  HubRules.MaxBandRows == 8 && HubRules.TicksPerDay == 262144 &&
                   HubRules.FollowMinIntervalS == 2f && HubRules.FollowQuietAfterUserS == 2f &&
                   HubRules.EfficiencyClearPct == 95 && HubRules.FactorRowMinLossPct == 5,
                   w, "a HubRules constant moved: the oracles are literal for it");
