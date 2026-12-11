@@ -335,7 +335,7 @@ namespace SkiResortMod.Systems
             m_GraphBuilds++;
             m_OpenPasses++;
 
-            // Reach: the closure.: the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
+            // Reach: the closure and the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
             // (each can get riders: the lodge intercept, L2's reroute, the lift's own line) through its top's runs and its top transfers,
             // down the Run exits, and on through the lift at a reachable run's end (SkiRunGraphRules.Reachable).
             for (int i = 0; i < m_GraphSpines.Count; i++)

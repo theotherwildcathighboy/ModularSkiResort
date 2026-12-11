@@ -381,7 +381,7 @@ namespace SkiResortMod.Systems
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
         private double m_LastTimeS = -1.0;
         private readonly SkiCostRing m_CostRing = new SkiCostRing(CostSamples);
-        // r8 perf: the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
+        // the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
         private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6, SecRoutes = 7;
         private readonly SkiFrameCost m_Sections = new SkiFrameCost("Skiers", "prefab", "retire", "spines", "adopt", "events", "schedule", "log", "routes");
         private string m_StanceLine = "-";
@@ -733,7 +733,7 @@ namespace SkiResortMod.Systems
         {
             m_GearResolved = true;
             m_Skis = FindGear(SkisPrefabName);
-            m_SkisCarry = FindGear(SkisCarryPrefabName);   // the clamped pair for the carry; a missing one = the worn pair (r22 look)
+            m_SkisCarry = FindGear(SkisCarryPrefabName);   // the clamped pair for the carry; a missing one = the worn pair
             m_Board = FindGear(BoardPrefabName);
             m_PolesPrefab = FindGear(PolesPrefabName);
             Mod.Log.Info($"Skiers [gear]: {SkisPrefabName} {(m_Skis.Prefab != Entity.Null ? "found" : "not loaded")}, " +
@@ -789,9 +789,9 @@ namespace SkiResortMod.Systems
             return null;
         }
 
-        /// <summary>The archetype CreateGearOf used to reach in four structural changes (create, Static off, Stopped on, LivePath on), made
-        /// once per load, so a gear entity is one create. The component set is SkiCarrierRules.SwapTypes of the prefab's. Default (not
-        /// Valid) on any failure: CreateGearOf takes the old way.</summary>
+        /// <summary>The archetype of a gear entity (SkiCarrierRules.SwapTypes of the prefab's), made once per load, so a gear entity is one create
+        /// (not a create followed by the structural changes Static off, Stopped on, LivePath on). Default (not Valid) on any failure: CreateGearOf
+        /// builds the entity by those changes instead.</summary>
         private EntityArchetype LiveGearArchetype(EntityArchetype prefab)
         {
             try
@@ -1180,7 +1180,7 @@ namespace SkiResortMod.Systems
                 // S2: the skill is read here, once per carrier, and frozen on it (SkiCarrierSystem.Ability.cs)
                 int skill = SkillOf(creature, out uint hash);
                 SkiLine baseLine = SkiAbilityRules.LineOf(skill, hash);
-                byte ownTier = SkiAbilityRules.TierOf(skill);   // the day ledger counts the skier's own level, not the party's (T342 x T335)
+                byte ownTier = SkiAbilityRules.TierOf(skill);   // the day ledger counts the skier's own level, not the party's
                 // a family member picks at the party's skill (the weakest member's) and skis at the party's pace; its own line
                 // (lane, turns, skis or board) stays its own (SkiCarrierSystem.Party.cs)
                 int party = m_Riders.PartyOf(creature);
@@ -1676,7 +1676,7 @@ namespace SkiResortMod.Systems
             m_Riders.CopyLifts(m_Lifts);
         }
 
-        /// <summary>Critic 2026-12-04 item 4: skiers switched off for the load must not stay seated on their carriers (EngagedInActivity: no
+        /// <summary>Skiers switched off for the load must not stay seated on their carriers (EngagedInActivity: no
         /// work, no trips until a reload). Once, on the frame after the exception (the state list is consistent again, the job completed):
         /// every skier goes through L1's ReleaseFromCarrier (the vanilla release, works while L1 is off; a day skier's day ends as at a run's
         /// end), each in its own try so one bad skier cannot stop the rest; every carrier goes to the retire list. Then the heal stops keeping
@@ -1783,7 +1783,7 @@ namespace SkiResortMod.Systems
         /// <summary>Rebuilds the state from the save: every kind-6 carrier with a resident seated in it, its run from m_Host, its arc from the
         /// carrier's Transform. Waits for the spines (AdoptWaitFrames at most). Empty kind-6 carriers are deleted; a skier whose run has no
         /// spine is released.
-        /// the r81 hold pattern and steps. A frame that built a run's spines or the run graph does not start the adoption
+        /// The adoption holds and runs in steps. A frame that built a run's spines or the run graph does not start the adoption
         /// (SkiCarrierRules.AdoptHolds, MaxAdoptHolds frames at most). The first adoption frame takes a snapshot of the save's ski carriers
         /// and their seated bodies (BeginAdopt); every adoption frame then adopts carriers until its step passes AdoptStepMs
         /// (AdoptStepGoesOn, one carrier at least), the rest on the next frames. A carrier not adopted yet keeps its skier seated where the
@@ -1866,7 +1866,7 @@ namespace SkiResortMod.Systems
             m_AdoptBodyOf = null;
         }
 
-        /// <summary>The adoption of one carrier of the snapshot (the pre-r84 loop body, plus the checks a later frame needs).</summary>
+        /// <summary>The adoption of one carrier of the snapshot (the loop body of the adoption, plus the checks a later frame needs).</summary>
         private void AdoptOne(Entity v)
         {
             EntityManager em = EntityManager;

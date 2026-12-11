@@ -232,7 +232,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, int> m_PartyOf = new Dictionary<Entity, int>();   // creature -> party id
         private readonly List<Party> m_PartyScratch = new List<Party>();
         private int m_NextParty = 1;
-        private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on as before T335
+        private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on without family parties
         private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
         private string m_FirstPartyLine;   // the first family's line, written after the frame's timer (FlushTakeLines)
 
@@ -378,7 +378,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Dev (bridge op rider groupline, T335 step 6): takes the walking group of <paramref name="anyMember"/> into this base
+        /// <summary>Dev (bridge op rider groupline): takes the walking group of <paramref name="anyMember"/> into this base
         /// station's line as a party, as the intercept does (DissolveGroup, then CanSeat + Board each member, in line at once, visible),
         /// without the claim and reach checks: every member must already have a live Target (its lodge) and a Leisure. Returns the members
         /// seated (0 when the group is no group, the dissolve refused or the station has no lift). Main thread.</summary>

@@ -158,8 +158,8 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Game.Vehicles.Taxi> m_TaxiLookup;
         private ComponentLookup<Game.Vehicles.PublicTransport> m_PublicTransportLookup;
         private ComponentLookup<Game.Prefabs.PublicTransportVehicleData> m_TransportVehicleDataLookup;
-        private ComponentLookup<Game.Routes.CurrentRoute> m_CurrentRouteLookup;     // r53 L3: the fare (ResolveJob.FareOf)
-        private ComponentLookup<Game.Routes.TransportLine> m_TransportLineLookup;   // r53 L3: the fare (ResolveJob.FareOf)
+        private ComponentLookup<Game.Routes.CurrentRoute> m_CurrentRouteLookup;     // the fare (ResolveJob.FareOf)
+        private ComponentLookup<Game.Routes.TransportLine> m_TransportLineLookup;   // the fare (ResolveJob.FareOf)
         private ComponentLookup<HealthProblem> m_HealthProblemLookup;
         private ComponentLookup<HouseholdMember> m_HouseholdMemberLookup;
         private ComponentLookup<Game.Companies.ResourceBuyer> m_ResourceBuyerLookup;
@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
         private NativeParallelHashMap<Entity, Entity> m_Custody;
         private SkiRiderSystem m_RiderSys;
         private int m_SnapServiceRevision;
-        private int m_SnapCutOff = int.MinValue;   // r21/avaworld: SkiHazardSystem.CutOffRevision at the last snapshot
+        private int m_SnapCutOff = int.MinValue;   // SkiHazardSystem.CutOffRevision at the last snapshot
         private JobHandle m_PassHandle;
         private bool m_PassInFlight, m_CensusInFlight, m_NearInFlight;
 
@@ -273,7 +273,7 @@ namespace SkiResortMod.Systems
         private SkiDayRules.MonthFlags m_Month;
         private SkiDayCityMonth m_CityThis;
         private SkiDayRules.Knobs m_Knobs;
-        private int m_Price;           // the Options default ticket (lines only since T284)
+        private int m_Price;           // the Options default ticket (lines only)
         private int m_PriceRevision = int.MinValue;   // SkiLiftTicketSystem.PriceRevision at the last snapshot
         private bool m_KnobsKnown;
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
@@ -967,7 +967,7 @@ namespace SkiResortMod.Systems
                         ApplyPass();
                     if (m_Month.Key != SkiDayRules.NoMonth)
                         WriteDayLines(m_Month.Key, SinceText() + " (until the load)");
-                    WriteTripLines(" (until the load)");   // r53 L3: the partial trip day
+                    WriteTripLines(" (until the load)");   // the partial trip day
                     // A ledger check still waiting is lost with the load (also on a return to the menu, which comes through here too).
                     if (m_LedgerCheckDue)
                         Mod.Log.Info($"SkiDays [day] {MonthText(m_VisitsClosedKey)} ledger check lost (a load or a return to the menu came " +
@@ -997,7 +997,7 @@ namespace SkiResortMod.Systems
             m_Month = SkiDayRules.NewMonthFlags();
             m_CityThis = default;
             m_KnobsKnown = false;
-            m_TripDay.Reset(SkiDayTripDay.NoDay);   // r53 L3: a load starts a partial trip day
+            m_TripDay.Reset(SkiDayTripDay.NoDay);   // a load starts a partial trip day
             m_TripHour = -1;
             m_OutingPeopleSeen = m_OutingPartiesSeen = m_OutingAtLodgeSeen = 0;
             m_SnapshotValid = false;
@@ -1433,7 +1433,7 @@ namespace SkiResortMod.Systems
 
             int areas = m_Areas.Length;
             int onTheWay = 0, onSite = 0, leaving = 0, watching = 0, following = 0, followSkipped = 0, sent = 0;
-            int sentTourists = 0, arrivedPass = 0;   // r53 L3: the trip day's hourly counts
+            int sentTourists = 0, arrivedPass = 0;   // the trip day's hourly counts
             if (m_ResolveOut.Length > areas)
             {
                 ResolveOut orphan = m_ResolveOut[areas];
@@ -1645,7 +1645,7 @@ namespace SkiResortMod.Systems
             m_WatchingLast = watching;
             m_FollowingLast = following; // the next ResolveJob's FollowingLast (the cap's input)
             m_SentLast = sent; // the DUMP's "sent this pass" (tracked = the exact bucket sum)
-            TripDayPass(sent, sentTourists, arrivedPass);   // r53 L3
+            TripDayPass(sent, sentTourists, arrivedPass);
             if (followSkipped > 0 && !m_FollowWarned)
             {
                 m_FollowWarned = true;
@@ -3317,7 +3317,7 @@ namespace SkiResortMod.Systems
             if (m_RiderSys == null)
                 m_RiderSys = World.GetExistingSystemManaged<SkiRiderSystem>();
             int serviceRevision = m_RiderSys != null ? m_RiderSys.ServiceRevision : 0;
-            int cutOff = SkiHazardSystem.CutOffRevision;   // r21/avaworld: an area cut off or reachable again
+            int cutOff = SkiHazardSystem.CutOffRevision;   // an area cut off or reachable again
             if (m_SnapshotValid && !settingsChanged && generation == m_SnapGeneration && lodgeRevision == m_SnapLodgeRevision &&
                 liftRevision == m_SnapLiftRevision && serviceRevision == m_SnapServiceRevision && cutOff == m_SnapCutOff && m_HourKey == m_SnapHourKey && m_PassesSinceRebuild < Tuning.BackstopPasses)
                 return;
@@ -3590,9 +3590,9 @@ namespace SkiResortMod.Systems
                     PassEarly = areaPrice.R.Plan.Early,
                     OnDefault = areaPrice.R.OnDefault,
                     LiftPeople = LiftPeopleOf(stationStart),
-                    // 1.1 T354d (NaN = unknown = no rush); the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
+                    // the powder rush input (NaN = unknown = no rush): the morning's highest powder at the mark since 05:00 (SkiDayRules.RushLatch)
                     RushPowder = mem.RushLatch = SkiDayRules.RushLatch(mem.RushLatch, powder, m_Time.normalizedTime * 24.0),
-                    CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // r21/avaworld: debris on its road
+                    CutOff = (byte)(SkiHazardSystem.CutOffArea(sign) ? 1 : 0),   // debris on its road
                 });
                 for (int c = 0; c < 3; c++)
                     m_Tracks.Add(mem.Tracks[c]);
@@ -3979,7 +3979,7 @@ namespace SkiResortMod.Systems
                     DayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear),
                     Knobs = m_Knobs,
                     RushOn = (byte)(SkiResortSettings.PowderRushOn ? 1 : 0),
-                    TiltOn = (byte)(m_PassTiltOn ? 1 : 0),                      // r53 L1 (read once per pass, with the trip day's clock)
+                    TiltOn = (byte)(m_PassTiltOn ? 1 : 0),                      // read once per pass, with the trip day's clock
                     PassShare = m_Ticket.PassShare,          // 1.0.3 destination pass (read live by the ticket system); prices per area (AreaJob)
                     LeisureInterval = m_LeisureInterval,
                     BehaviorInterval = m_BehaviorInterval,

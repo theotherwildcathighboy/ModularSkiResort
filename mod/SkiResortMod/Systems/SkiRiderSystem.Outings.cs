@@ -4,17 +4,16 @@
 //              (Waiting / Traveling) to one of our lodges (a lodge prefab, not a depot) with a tourist household; each attendee whose
 //              creature walks toward that lodge within InterceptRadiusM is "seen" (the day measure). With the option on it is taken like a
 //              day skier (TakeSolo, or InterceptGroup for a walking family) with Rider.Outing and a stay (SkiOutingRules.Deadline). With it
-//              off nobody is taken (exactly the ski day before r69) and the line still shows how many came by. A party the ticket price
+//              off nobody is taken (exactly the ski day without outings) and the line still shows how many came by. A party the ticket price
 //              turns away rides no lift; it visits the lodge as vanilla and the gate turns it away again there (the same roll).
 //   release    an outing skier leaves custody like a day skier (at its lodge past its deadline, or by the closing); its release never ends
 //              a Leisure (SkiOutingRules.EndsLeisure). Its creature keeps its Target (the lodge) and walks in; the meeting then attends and
 //              ends the vanilla way (MeetingSystem). The watch follows each released outing until its meeting moved on or ended, and counts
 //              the overdue ones. an arrival by vanilla's rule while the creature stands outside (a hangaround spot) ends the watch
-//              (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot (SkiOutingRules.OverdueFrames): the r77
-//              check's 41 overdue outings were these two cases under a flat 2 game hours.
+//              (OutingPlace.AtLodge), and the overdue allowance adds the walk from the release spot (SkiOutingRules.OverdueFrames).
 //   load       nothing is saved: Adopt / NoteAdoptedSkier read an outing rider back from its meeting (SkiOutingRules.AdoptsAsOuting).
 //   log        `Riders [outings] DAY ...` once per game day at the day roll (SkiOutingDay.Line), with zeros and the option's state.
-//   targets    r92: `Riders [outings] targets HH ...` once per hour band at the band's end (SkiOutingTargets.Line): our written lodges' values
+//   targets    `Riders [outings] targets HH ...` once per hour band at the band's end (SkiOutingTargets.Line): our written lodges' values
 //              read back (the snapshot's probe rows, folded at every intercept tick) and the band's top targets of the outing tourists
 //              heading out (value, tourists, mean straight distance), all from the snapshot job's rows: no main-thread component read but
 //              the PrefabRef of the 8 named targets once per band. each target's tourists split by why they head there (vanilla's preset
@@ -248,7 +247,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T258 at the lodge door (SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs): the party walks away at
+        /// <summary>At the lodge door (SkiLiftTicketSystem.OutingWalksAway, the gate's own rule and inputs): the party walks away at
         /// the area's ticket price. The household is the snapshot's (the meeting's first attendee's, as the guest counter's arrival).
         /// Memoized per pass by household (one roll per party and day).</summary>
         private bool OutingTurnedAway(Entity citizen, Entity lodge)
@@ -517,10 +516,10 @@ namespace SkiResortMod.Systems
                     if (!m_OutingSeen.Contains(kv.Key))
                         m_OutingDay.NeverAtDoor[(int)kv.Value]++;   // heading here, never at a door today (its last miss)
                 int inCustody = CountOuting() + OutingSkiing();
-                // every outings line of the intercept waits for the frame's timer (LogAfterFrame, the r96 idiom)
+                // every outings line of the intercept waits for the frame's timer (LogAfterFrame)
                 LogAfterFrame($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
                 if (inCustody > 0)
-                    LogOutingsAtMidnight(now, inCustody);   // the r73 reload left 1 at midnight; the next check names each one
+                    LogOutingsAtMidnight(now, inCustody);   // the next check names each one
                 m_OutingDay.Reset(day, false);
                 m_OutingSeen.Clear();
                 m_OutingHeading.Clear();

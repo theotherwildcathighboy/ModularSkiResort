@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
         private uint m_FreshFrame = uint.MaxValue;
         private readonly List<Entity> m_FreshLodges = new List<Entity>(8);
 
-        /// <summary>r9. The job's count is the buffer at its pass; vanilla adds arrivals and removes departures between passes, and the
+        /// <summary>The job's count is the buffer at its pass; vanilla adds arrivals and removes departures between passes, and the
         /// fold showed a pass up to two intervals before the pause. While the simulation is paused (SeatRules.ReadFresh) the hub calls this
         /// once per frame it observes the fold: once per paused frame it reads every listed lodge with vanilla's own call
         /// (LeisureUtils.GetProviderVisitors, the info panel's Visitors row, ParkVisitorsSection.OnProcess) and the skiers as the job
@@ -221,7 +221,7 @@ namespace SkiResortMod.Systems
             m_ShownAt = m_Simulation != null ? m_Simulation.frameIndex : 0u;
         }
 
-        /// <summary>Dev read (bridge op lodgeSeats, r9 slot 3 H): per listed lodge the fold's numbers, and their age. seatAgeFrames: sim frames
+        /// <summary>Dev read (bridge op lodgeSeats): per listed lodge the fold's numbers, and their age. seatAgeFrames: sim frames
         /// since this system read them (a job pass, or the paused read when fresh). shownAgeFrames: sim frames since the numbers the hub
         /// fold shows were read (-1 before the fold was built). Main thread, reads only this system's memory.</summary>
         internal string DevRead()

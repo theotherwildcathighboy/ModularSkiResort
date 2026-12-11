@@ -181,8 +181,7 @@ namespace SkiResortMod.Systems
         private readonly List<SkiCustodyRules.WalkLane> m_NearLanes = new List<SkiCustodyRules.WalkLane>();
         private readonly Dictionary<Entity, List<SkiCustodyRules.WalkLane>> m_BaseLanes = new Dictionary<Entity, List<SkiCustodyRules.WalkLane>>();
         private uint m_BaseLanesFrame;
-        // r8 perf: was 4096 frames. The wide ring search (out to 1.6 km) cost ~15 ms plus ~6 ms to sort it into rings, and with every
-        // base ring dropped each 4096 frames (~9 s at 8x) it was the "28 ms" skier spike. Now kept one game day; PickSpot checks each
+        // The wide ring search (out to 1.6 km) is costly, so the base rings are kept one game day. PickSpot checks each
         // base pick against the live walk network (WalkLaneAt) and searches that base again when its lane is gone. A walk lane built
         // nearer to a base meanwhile is found at the next day's search: the pick stays valid, only perhaps not the nearest.
         private const uint BaseLanesKeepFrames = 262144;
@@ -222,7 +221,7 @@ namespace SkiResortMod.Systems
         private ComponentTypeSet m_SeatSet;   // Board's seat components and update tags, added in one change
         private ComponentType[] m_GroundedTypes, m_SeatTypes;   // the two sets' types (the take's archetypes made at load)
         private readonly SkiCostRing m_CostRing = new SkiCostRing(CostSamples);
-        // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
+        // the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
         private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6, SecIntercept = 7;
         private readonly SkiFrameCost m_Sections = new SkiFrameCost("Riders", "loops", "guard", "deleted", "proximity", "sweep", "day", "retire", "intercept");   // intercept split out of day
 
@@ -272,7 +271,7 @@ namespace SkiResortMod.Systems
                 ComponentType.ReadWrite<Updated>(), ComponentType.ReadWrite<BatchesUpdated>(),
             };
             m_SeatSet = new ComponentTypeSet(m_SeatTypes);
-            CreateTakeWarmQuery();   // r88 (SkiRiderSystem.TakeWarm.cs)
+            CreateTakeWarmQuery();   // (SkiRiderSystem.TakeWarm.cs)
             Mod.Log.Info($"{nameof(SkiRiderSystem)} created");
         }
 
@@ -341,7 +340,7 @@ namespace SkiResortMod.Systems
             m_TraceOn = false;
             ClearTrace();
             ForgetDay();
-            ForgetLunch();   // T351a (SkiRiderSystem.Lunch.cs)
+            ForgetLunch();   // (SkiRiderSystem.Lunch.cs)
             m_StationLanes.Clear();
             m_StationLanesMade.Clear();
             m_StationSearches = m_StationDropped = 0;
@@ -376,7 +375,7 @@ namespace SkiResortMod.Systems
                 if (m_AdoptPending)
                 {
                     // the loop build, the adoption and the warm each get a frame of their own (SkiCustodyRules.AdoptWaitsAFrame / WarmNow).
-                    // The frame that built the loops runs nothing else while the adoption is pending: before r81 the adoption ran ahead of
+                    // The frame that built the loops runs nothing else while the adoption is pending: the adoption ran ahead of
                     // the day pass on the same frame, so no custody pass ever saw the new loops with the save's riders not adopted yet;
                     // skipping that one frame keeps it so.
                     if (loopsBuilt && m_LoadLoopsFrame == 0)
@@ -801,7 +800,7 @@ namespace SkiResortMod.Systems
         private bool Adopt()
         {
             if (!m_AdoptWait.Tick(m_Loops.Count))
-                return false;   // the loop cache is not built yet (AdoptWait.MaxFrames at most; T350: counted per load, not per session)
+                return false;   // the loop cache is not built yet (AdoptWait.MaxFrames at most; counted per load, not per session)
             long a0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_AdoptPending = false;
             EntityManager em = EntityManager;
@@ -1011,7 +1010,7 @@ namespace SkiResortMod.Systems
             uint now = m_Simulation.frameIndex;
             m_Scratch.Clear();
             int waitingNotReady = 0;
-            // r12/lunch2: a base arrival is a lunch decision point, asked by the line pass. This pass runs first and twice as often, so a
+            // a base arrival is a lunch decision point, asked by the line pass. This pass runs first and twice as often, so a
             // ready taker waits in line until it was asked (HoldForLunchAsk: one line pass, at most AskHoldFrames)
             int lunchDay = 0, lunchMinute = 0;
             bool lunchAsk = dayOpen && LunchAskOpen(out lunchDay, out lunchMinute);
@@ -1130,7 +1129,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A lift whose top is really blocked (HazardRules.DownloadsRiders: every run from the top closed, no transfer,
         /// not a timed Control wait) for TopBlockDownloadFrames downloads its chair riders: each gets off at the base as on a carrier
-        /// coming down (OffAtBase). Before r15 they rode up to the blocked top and took the hidden lap there: on a 2.8-hour chair that kept
+        /// coming down (OffAtBase). Otherwise they would ride up to the blocked top and take the hidden lap there: on a 2.8-hour chair that keeps
         /// them seated for hours. The carriers keep running empty (LD-H-3).</summary>
         private void TopBlockPass(uint now)
         {
@@ -1552,7 +1551,7 @@ namespace SkiResortMod.Systems
             SkiCustodyRules.ReleaseSpot spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, null, out point);
             if (spot == SkiCustodyRules.ReleaseSpot.Composed)
                 spot = SkiCustodyRules.PickReleaseSpot(composed, m_NearLanes, BaseLanes(baseStation), out point);
-            // r8 perf: the wide base ring is kept up to BaseLanesKeepFrames (a game day), so its pick is checked against the live walk
+            // the wide base ring is kept up to BaseLanesKeepFrames (a game day), so its pick is checked against the live walk
             // network: a walk lane (AddWalkLane: not Deleted, no deleted owner, a release lane) must still lie at the point. Gone (a road
             // bulldozed, Delete all): that base's ring is searched again now and picked again.
             if (spot == SkiCustodyRules.ReleaseSpot.BaseLane && baseStation != Entity.Null && m_BaseLanes.ContainsKey(baseStation) && !WalkLaneAt(point))
@@ -1845,7 +1844,7 @@ namespace SkiResortMod.Systems
 
         private bool Live(Entity e) => EntityManager.Live(e);
 
-        /// <summary>1.1 T354a (call 1 = B): a day rider's or luncher's lodge stands: live and not destroyed (DestroyedRules.Stands). A ruin keeps
+        /// <summary>A day rider's or luncher's lodge stands: live and not destroyed (DestroyedRules.Stands). A ruin keeps
         /// its entity, so Live alone reads it as standing.</summary>
         private bool LodgeStands(Entity lodge)
         {

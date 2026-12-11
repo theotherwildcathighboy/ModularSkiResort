@@ -118,18 +118,18 @@ namespace SkiResortMod.Systems
 
     public static class SkiLunchRules
     {
-        /// <summary>A lodge links to a lift station within this flat distance (meters; about 2 minutes on foot; owner call 2).</summary>
+        /// <summary>A lodge links to a lift station within this flat distance (meters; about 2 minutes on foot).</summary>
         public const float LinkM = 200f;
 
-        /// <summary>A lodge links only when it stands at most this much above the station (meters; owner call 2).</summary>
+        /// <summary>A lodge links only when it stands at most this much above the station (meters).</summary>
         public const float ClimbM = 25f;
 
-        /// <summary>The share of custody day skiers that want lunch (permille; owner call 3: 600). r14/lunch3: 775. NotTooLate makes
+        /// <summary>The share of custody day skiers that want lunch (permille). NotTooLate makes
         /// about a quarter of the takers skip lunch on a big mountain; the larger share brings the lunches a day back to main's count
         /// (LiftBatch LT-7: the real Corwen table at 400 skiers, at least 95 %). ClockAtLunch keeps ClockTakerPermille.</summary>
         public const int TakerPermille = 775;
 
-        /// <summary>r14/lunch3: the taker share of the lunch clock of a claimed skier outside custody (ClockAtLunch): owner call 3's 600.
+        /// <summary>The taker share of the lunch clock of a claimed skier outside custody (ClockAtLunch): 600.
         /// The clock has no late start, so it loses no lunch to NotTooLate and keeps main's share. Its takers are a subset of the
         /// custody takers (the same hash, a lower bound).</summary>
         public const int ClockTakerPermille = 600;
@@ -233,13 +233,13 @@ namespace SkiResortMod.Systems
         public static bool HungryAt(int minuteOfDay, int hungryMinute, int leadMinutes) =>
             minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute && minuteOfDay + math.max(0, leadMinutes) >= hungryMinute;
 
-        /// <summary>r14/lunch3: the most a lunch may start after the hungry minute (game minutes). See NotTooLate.</summary>
+        /// <summary>The most a lunch may start after the hungry minute (game minutes). See NotTooLate.</summary>
         public const int LateMinutes = 45;
 
-        /// <summary>r14/lunch3: the shortest stay of a late lunch (game minutes). See LateStayMinutes.</summary>
+        /// <summary>The shortest stay of a late lunch (game minutes). See LateStayMinutes.</summary>
         public const int LateStayMinMinutes = 15;
 
-        /// <summary>r14/lunch3: a lunch starts at most
+        /// <summary>A lunch starts at most
         /// <paramref name="lateMinutes"/> after the hungry minute; a taker that reaches no lodge by then skips lunch (it had a snack on the
         /// chair). Why: on a big lift most riders are on a chair or a long run at their hungry minute (the Gully ride is 2.9 game hours, the
         /// runs off its top 1-2 game hours), so the first point they reach can be hours late: after a load the chairs' riders come off at
@@ -249,18 +249,18 @@ namespace SkiResortMod.Systems
         public static bool NotTooLate(int minuteOfDay, int hungryMinute, int lateMinutes = LateMinutes) =>
             minuteOfDay <= hungryMinute + math.max(0, lateMinutes);
 
-        /// <summary>r14/lunch3: the stay of a lunch that starts at <paramref name="minuteOfDay"/>. On time or early: the skier's own stay.
+        /// <summary>The stay of a lunch that starts at <paramref name="minuteOfDay"/>. On time or early: the skier's own stay.
         /// Late: the lunch ends when it would have ended had the skier sat down at its hungry minute (its own lunch slot), at least
         /// LateStayMinMinutes. Why: the late lunches that still start overlap the next skiers' lunches for their whole stay; ending them
         /// with their slot keeps the busiest hour on the hungry draw's peak and keeps every lunch (LiftBatch LT-7).</summary>
         public static int LateStayMinutes(int minuteOfDay, int hungryMinute, int stayMinutes) =>
             minuteOfDay <= hungryMinute ? stayMinutes : math.max(LateStayMinMinutes, math.min(stayMinutes, hungryMinute + stayMinutes - minuteOfDay));
 
-        /// <summary>r12/lunch2: the most a ready rider waits in a base's line for its lunch decision (simulation frames, 5.6 game minutes,
+        /// <summary>The most a ready rider waits in a base's line for its lunch decision (simulation frames, 5.6 game minutes,
         /// 17 s at 1x). The line pass runs every 16 render frames, so the wait is one pass; the cap only bounds a pass that ran out of budget.</summary>
         public const uint AskHoldFrames = 1024u;
 
-        /// <summary>r12/lunch2: a day rider ready in a base's line boards only after the line pass asked its lunch decision for this
+        /// <summary>A day rider ready in a base's line boards only after the line pass asked its lunch decision for this
         /// arrival. Why: the board pass (every 8 render frames, first in the frame) boards a ready rider whenever a carrier with a free
         /// seat is in the 14 m station circle, and the line pass that asks (every 16 render frames, after it) then finds the rider on the
         /// chair. A fixed grip (9.5 m chair spacing) always has one there, so a base arrival was almost never a decision point and every
@@ -283,7 +283,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A claimed skier outside custody (sitting in a road lodge) is at lunch now by the same clock as a custody skier: a taker,
-        /// from its hungry minute for its stay (design section 5.1, owner call 6).</summary>
+        /// from its hungry minute for its stay (design section 5.1).</summary>
         public static bool ClockAtLunch(int index, int version, int day, int minuteOfDay)
         {
             if (!IsTaker(index, version, day, ClockTakerPermille))
@@ -482,7 +482,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A taker that is not lunched at a decision point after 13:45. Too late (counted in the late set) stays late; a taker
         /// that was asked inside the window missed lunch; a taker never asked inside the window arrived after lunch (it pays lunch at its
-        /// arrival lodge by design, r44). Before r102 all three counted as "missed".</summary>
+        /// arrival lodge by design). They do not count as "missed".</summary>
         public static LunchMissKind MissKindAfterWindow(bool askedInWindow, bool tooLate) =>
             tooLate ? LunchMissKind.Late : askedInWindow ? LunchMissKind.Missed : LunchMissKind.AfterLunch;
 
@@ -611,7 +611,7 @@ namespace SkiResortMod.Systems
     {
         Missed = 0,       // asked inside the window and not too late: a real loss (no seat, no link, the day's end, a family apart)
         Late = 1,         // skipped as too late (LateMinutes after its hungry minute), already counted there
-        AfterLunch = 2,   // never asked inside the window: it came after 13:45 (it pays lunch at its arrival lodge, r44)
+        AfterLunch = 2,   // never asked inside the window: it came after 13:45 (it pays lunch at its arrival lodge)
     }
 
     /// <summary>How a luncher sits on a deck seat (SkiLunchRules.SitPoseOf).</summary>
@@ -644,7 +644,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>(diagnostics only): the day skiers that were in custody while lunch could start today, the denominator of the lunch rate.
-    /// The r45 check read 28 lunches on the hill against 737 lodge spenders (3.8 %), but most of those guests were tourist outings that
+    /// Most guests who spend at a lodge are tourist outings that
     /// never ski in custody, and two thirds of the custody skiers came after 13:45 (night skiing). The skiers in custody at the first pass
     /// inside the window (11:15-13:45) plus the skiers taken in until the window closes are the skiers that could lunch. The caller passes
     /// its load's intercept counter (it starts at 0 at a load, and so does a new tally).</summary>
@@ -663,7 +663,7 @@ namespace SkiResortMod.Systems
         public int Skiers => AtOpen + Taken;
 
         /// <summary>The claimed day skiers in custody at the open: the rider table's day riders and the day skiers on runs and boot walks
-        /// (on a ski carrier, in no table), sightseeing outings left out (they never lunch, r69). Before r102 the runs were left out, so
+        /// (on a ski carrier, in no table), sightseeing outings left out (they never lunch). The runs count, because without them
         /// lunches + misses could exceed the denominator.</summary>
         public static int CustodyDaySkiers(int tableDay, int tableOuting, int runsDay, int runsOuting) =>
             math.max(0, tableDay - tableOuting) + math.max(0, runsDay - runsOuting);

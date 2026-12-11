@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate): the player's
-        /// Close at either station (HazardRules.IsClosedForLoop), as before T354a, and a slide's debris close: both run until empty, then
+        /// Close at either station (HazardRules.IsClosedForLoop), and a slide's debris close: both run until empty, then
         /// hold. A top-blocked lift keeps its carriers moving, empty; a destroyed station stops them through the power read
         /// (DestroyedRules.LiftPowerOf).</summary>
         public bool IsLiftClosedForLoop(Entity baseStation, Entity top)
@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or
-        /// only waiting for a timed opening. A real close (the player's, a real top block, a ruin, debris) counts 0, as T354a.</summary>
+        /// only waiting for a timed opening. A real close (the player's, a real top block, a ruin, debris) counts 0.</summary>
         public bool CountsForSkiDay(Entity baseStation, Entity top) =>
             HazardRules.CountsForDay(IsLiftClosedForRiders(baseStation, top), WaitsForOpening(baseStation, top));
 
@@ -177,8 +177,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
-        /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change. T354b
-        /// <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures; (N5) a change bumps
+        /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change.
+        /// <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures. A change bumps
         /// ServiceRevision, so the hub word and the ski day's lift term follow at once, as for the player's Close.</summary>
         internal void SetTopBlocked(HashSet<Entity> bases, HashSet<Entity> waits)
         {
@@ -204,7 +204,7 @@ namespace SkiResortMod.Systems
             foreach (Entity b in m_TopBlocked)
                 if (!m_TopBlockedSince.ContainsKey(b))
                     m_TopBlockedSince[b] = now;
-            ServiceRevision++;   // fix-check N5
+            ServiceRevision++;
             foreach (Entity b in m_TopBlocked)
                 m_DirtyLines.Add(b);
             Mod.Log.Info($"Riders [top] {m_TopBlocked.Count} lift(s) take no riders: every run from the top is closed and no top transfer " +
@@ -212,7 +212,7 @@ namespace SkiResortMod.Systems
         }
 
         private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();
-        private readonly HashSet<Entity> m_TopWaits = new HashSet<Entity>();   // 1.1 T354b (N1): blocked only by timed Control closures
+        private readonly HashSet<Entity> m_TopWaits = new HashSet<Entity>();   // blocked only by timed Control closures
         private readonly Dictionary<Entity, uint> m_TopBlockedSince = new Dictionary<Entity, uint>();   // block start frame (memory only)
         private readonly List<Entity> m_TopBlockGone = new List<Entity>();
 
@@ -264,14 +264,14 @@ namespace SkiResortMod.Systems
         /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the
         /// carriers) or Closed. 1.1: it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
         /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state
-        /// with no hub contract change; the words "no open trail at the top" are T354c's).</summary>
+        /// with no hub contract change).</summary>
         public LiftServiceState ServiceOf(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
             return SkiLiftDayRules.ServiceOf(IsLiftClosedForRiders(baseStation, top), CarrierRiders(baseStation));
         }
 
-        /// <summary>1.1 T354c (contract 88): why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy,
+        /// <summary>Why the lift takes no new riders, for the hub's word next to Closing / Closed (LiftClosedWhy,
         /// bindings LIFT_CLOSED_WHY). None while it takes riders. The order, a ruin first (HubRules.LiftClosedWhyOf): destroyed station, a
         /// slide's debris close, a storm hold, the player's Close, a timed morning control (the line waits), every trail at the top closed.
         /// Read only.</summary>
@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
             bool passFrame = m_Frame % InterceptEvery == 0;
             if ((passFrame || m_PassOpen) && (m_DevDayOff & DayOffIntercept) == 0)   // a pass under way goes on in every frame
             {
-                m_Sections.Lap(SecDay);   // the intercept is its own [cost] section (the r82 check: day 11.71 ms on the first intercept)
+                m_Sections.Lap(SecDay);   // the intercept is its own [cost] section
                 Intercept(passFrame);
                 m_Sections.Lap(SecIntercept);
             }
@@ -506,7 +506,7 @@ namespace SkiResortMod.Systems
                             m_LineBacklog = true;
                             continue;
                         }
-                        HomeFromBase(r, now, HomeExit.Party);   // takes one unit of the release budget (r22: walks home when it can)
+                        HomeFromBase(r, now, HomeExit.Party);   // takes one unit of the release budget (it walks home when it can)
                     }
                     continue;
                 }
@@ -1101,7 +1101,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the arrival intercept
 
-        // r86. The pass runs under a frame budget (SkiLiftDayRules.InterceptBudgetMs, InterceptGoesOn): before each take it checks the
+        // The pass runs under a frame budget (SkiLiftDayRules.InterceptBudgetMs, InterceptGoesOn): before each take it checks the
         // frame's time and the last measured cost of that kind of take, and past the budget it stops and goes on in the next frame from the
         // same walker. The walkers are the pass's snapshot (the claimed citizens and the outing rows at its start), in the same order as
         // one frame took them; each is judged by the same rules when its turn comes. A new pass starts only when the last one ended. The
@@ -1313,7 +1313,7 @@ namespace SkiResortMod.Systems
             SkiWaitProbe.InterceptCarried = 1;
         }
 
-        /// <summary>The pass ended: the first outing line (as OutingScan wrote it before r86, with the frames the pass took).</summary>
+        /// <summary>The pass ended: the first outing line (as OutingScan writes it, with the frames the pass took).</summary>
         private void EndPass(uint now)
         {
             m_PassOpen = false;

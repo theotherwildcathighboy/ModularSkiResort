@@ -597,7 +597,7 @@ namespace SkiResortMod.Systems
         /// The stop waits are pass counts x the pass interval: <paramref name="waitBeforeRideH"/> before any ride,
         /// <paramref name="waitAfterRideH"/> since the last ride. Each wait is clamped to its time span.
         /// a wait that ended with no boarding (the game's give-up at its wait limit, StopWaitLimitHours) is no longer booked as walking.
-        /// The r56 field days logged "no car by foot 5: 12.45 / 0.00 / 0.00 / 0.00 h, waits 4.87 h".
+        /// A field day logged "no car by foot 5: 12.45 / 0.00 / 0.00 / 0.00 h, waits 4.87 h".
         /// With a ride, the first stop is the first wait if it came at or before the first ride. Else the first stop is the first ride
         /// (a car, or a vehicle boarded with no wait seen). After a give-up, the walk from the stop to the first ride (back to the car,
         /// or on to another line) counts as walking. Each step is 0 when the later frame is not after the earlier one. Frames wrap like
@@ -749,7 +749,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The game's wait limit at a stop in game hours. The queue timer grows by 1 or 2 (mean 1.5) per resident update
         /// (ResidentAISystem.TickQueue:1612), with one update every 16 frames (:4837), and the walker gives up at 5000:
-        /// 5000 / 1.5 x 16 frames = 4.88 h. The r56 field days logged mean stop waits of 4.87, 4.88, 4.89 and 4.95 h.</summary>
+        /// 5000 / 1.5 x 16 frames = 4.88 h. Field days logged mean stop waits of 4.87, 4.88, 4.89 and 4.95 h.</summary>
         public const double StopWaitLimitHours = 5000.0 / 1.5 * 16.0 / SkiDayRules.FramesPerHour;
 
         /// <summary>How a follow ended. Literal values: the measure rows index by them.</summary>

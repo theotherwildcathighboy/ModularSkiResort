@@ -18,7 +18,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Why an outing tourist at its lodge door was not taken into custody (the day measure's reasons). Append only.</summary>
-    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Again = 7, Count = 8 }   // Price: r69 follow-up; Again: r75
+    public enum OutingSkip : byte { None = 0, Off = 1, Group = 2, NoLift = 3, Late = 4, Other = 5, Price = 6, Again = 7, Count = 8 }   // Price: the ticket price turned the party away; Again: taken once today
 
     /// <summary>Where a released outing's citizen is (SkiOutingRules.PlaceOf). Append only. AtLodge: arrived at its lodge by vanilla's rule
     /// while its creature still stands outside (a hangaround spot, ResidentAISystem.ReachTarget).</summary>
@@ -80,7 +80,7 @@ namespace SkiResortMod.Systems
         public const double OverdueHours = 2.0;
 
         /// <summary>The walk path over the straight line from the release spot to the lodge (a design value for a walk network, not tuned
-        /// to a city). The r77 check: an outing released at a run's end or a far base walks at vanilla's pace (SkiLiftDayRules.WalkMps,
+        /// to a city). An outing released at a run's end or a far base walks at vanilla's pace (SkiLiftDayRules.WalkMps,
         /// about 300 m per game hour): 1.2 km of straight line is about 6 game hours with this factor, far past the old 2 hours.</summary>
         public const float WalkDetour = 1.5f;
 
@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
         /// meeting itself.</summary>
         public static bool MayLunch(bool day, bool outing) => day && !outing;
 
-        /// <summary>The ticket price turns the party away (1.0.3 T258), decided at the lodge door before it is taken to ski: the gate's own
+        /// <summary>The ticket price turns the party away, decided at the lodge door before it is taken to ski: the gate's own
         /// rule (SkiDayRules.PartyWalksAway for a game-sent party, outing = true) with the gate's inputs (SkiLiftTicketSystem.OutingWalksAway).
         /// A gate that charges nothing (tickets off, no efficiency, run state unknown, nothing open) turns nobody away: TicketJob books
         /// such an arrival Free before it reaches the price. The same household, area and day give the same answer as the gate later.</summary>
@@ -143,18 +143,18 @@ namespace SkiResortMod.Systems
         public static OutingSkip FirstSkip(bool optionOn, bool priceTurned) =>
             !optionOn ? OutingSkip.Off : priceTurned ? OutingSkip.Price : OutingSkip.None;
 
-        /// <summary>(the re-take loop of the r73 check: a tourist released at its lodge was taken again at the same door, about 1.8
+        /// <summary>(the re-take loop: a tourist released at its lodge was taken again at the same door, about 1.8
         /// releases per taken tourist): the lodge door's first reasons. A citizen taken once today, or adopted from a save today (an outing
         /// rider in custody at the load), is never taken again that day (Again); otherwise FirstSkip. The day roll clears the
         /// set.</summary>
         public static OutingSkip DoorSkip(bool optionOn, bool takenToday, bool priceTurned) =>
             !optionOn ? OutingSkip.Off : takenToday ? OutingSkip.Again : FirstSkip(true, priceTurned);
 
-        /// <summary>(revenue, the r73 check: ski income ON was less than half of OFF, outing arrivals 616 -> 146): what the guest counter's
+        /// <summary>(revenue: what the guest counter's
         /// meeting scan does with a tourist party's meeting at one of our lodges. PartyNone: nothing. PartyCount: one arrival, for the
         /// members not counted there today (the ticket and the guest count: SkiMoneyRules.OutingPeople). PartyMarkOnly: the members join
         /// the day set with no arrival.
-        ///   Attending (everyone inside the lodge): Count, as before r75.
+        ///   Attending (everyone inside the lodge): Count.
         ///   Traveling with a member in our custody at the meeting's target lodge: Count. The party arrived at the lodge door and rides our
         ///   lifts; the vanilla Attending can come hours later or never (the release, the walk in, a member still skiing), so the intake
         ///   is the arrival. DESIGN CHOICE, made overnight, owner to review: the intake counts the whole party, like a family arriving at
@@ -194,15 +194,15 @@ namespace SkiResortMod.Systems
         /// <summary>Where a released outing's citizen is, for the watch (SkiRiderSystem.OutingWatchPass). The meeting turns Attending only
         /// when EVERY attendee is inside (MeetingSystem.cs:136-160), so a released tourist that walked in still shows a Traveling meeting
         /// while a family member skis or never comes; and a tourist inside can start its next vanilla trip (a car or a taxi to its hotel)
-        /// before the meeting moves: the r73 WARN lines "creature targets X, in a vehicle". Gone: the citizen no longer exists (a tourist
-        /// household that left the city; the r73 "no creature" lines, still listed in the meeting).</summary>
+        /// before the meeting moves: the WARN lines "creature targets X, in a vehicle". Gone: the citizen no longer exists (a tourist
+        /// household that left the city; the "no creature" lines, still listed in the meeting).</summary>
         public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge) =>
             PlaceOf(citizenLive, inBuilding, buildingIsLodge, hasCreature, creatureTargetsLodge, false);
 
         /// <summary>PlaceOf with <paramref name="arrivedAtLodge"/>: the creature carries ResidentFlags.Arrived and the citizen's
         /// CurrentBuilding is the lodge. Vanilla's ReachTarget (ResidentAISystem.cs:2427-2433, 1.7.0f1) sets both at the first arrival
         /// (TripResetSystem.cs:179-184 adds CurrentBuilding), and on a hangaround lane (a lodge's hangaround spawn) it keeps the creature
-        /// standing outside (:2372-2418): it leaves only on a 1-in-2500 roll per update. The r77 watch read such a creature as on its way
+        /// standing outside (:2372-2418): it leaves only on a 1-in-2500 roll per update. A watch would read such a creature as on its way
         /// (it still targets the lodge); for MeetingSystem (:139-160) the citizen is at the lodge. AtLodge: finished.</summary>
         public static OutingPlace PlaceOf(bool citizenLive, bool inBuilding, bool buildingIsLodge, bool hasCreature, bool creatureTargetsLodge,
                                           bool arrivedAtLodge)
@@ -397,7 +397,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r92. One hour band of the outing tourists' targets for the `Riders [outings] targets HH` line. Vanilla ranks every building
+    /// <summary>One hour band of the outing tourists' targets for the `Riders [outings] targets HH` line. Vanilla ranks every building
     /// with an AttractivenessProvider by the path cost plus -100 x value x random (CitizenPathfindSetup.cs:912, SetupAttractionJob over the
     /// query of:1466, 1.7.0f1), so the line names the two inputs this mod can see: our lodges' values as read back after our write
     /// (SkiResortAttractivenessSystem.WriteProviders), and the band's top targets with their value, their tourists and the tourists' mean
@@ -519,7 +519,7 @@ namespace SkiResortMod.Systems
         public void NoteRead(long lodge, bool merged, int written, int read) => NoteRead(lodge, merged, written, read, -1);
 
         /// <summary>NoteRead with the lodge's <paramref name="roadEdge"/> at the read (1 = Building.m_RoadEdge set, 0 = none, -1 = not a
-        /// building): a building with no road edge has no lane for vanilla's pathfinder to reach (suspect b of the r93 check).</summary>
+        /// building): a building with no road edge has no lane for vanilla's pathfinder to reach.</summary>
         public void NoteRead(long lodge, bool merged, int written, int read, int roadEdge)
         {
             LodgeRead r = null;

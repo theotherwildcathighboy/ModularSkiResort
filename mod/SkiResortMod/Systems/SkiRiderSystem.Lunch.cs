@@ -112,7 +112,7 @@ namespace SkiResortMod.Systems
         private int m_LunchStarted, m_LunchJoined, m_LunchEnded, m_LunchSkipNoSeat, m_LunchSkipGuard, m_LunchSkipNoLink, m_LunchSkipApart,
             m_LunchEndSkiOff, m_LunchEndBase, m_LunchEndOther, m_LunchEndHome, m_LunchEndRelease, m_LunchForced, m_LunchAdopted,
             m_LunchWatchdogs, m_LunchDrained, m_LunchSplits, m_LunchJoinRefused, m_LunchStuck, m_LunchPendingGone;
-        // r12/lunch2: the decisions asked and the lunches started at a base line arrival and at a top unload, and the board passes that
+        // the decisions asked and the lunches started at a base line arrival and at a top unload, and the board passes that
         // held a ready rider for its ask (one rider can be held in two passes). Memory only, reset per load.
         private int m_LunchAskBase, m_LunchAskTop, m_LunchStartBase, m_LunchStartTop, m_LunchAskHolds;
         // the day skiers in custody while lunch could start today (the lunch rate's denominator). Memory only, reset per load.
@@ -161,7 +161,7 @@ namespace SkiResortMod.Systems
             m_LunchPendingGone = 0;
             m_LunchAskBase = m_LunchAskTop = m_LunchStartBase = m_LunchStartTop = m_LunchAskHolds = 0;
             m_LunchWindow = LunchWindowTally.None;
-            ForgetDeck();   // the deck seats and the r102 counters (SkiRiderSystem.DeckSeats.cs)
+            ForgetDeck();   // the deck seats and the counters (SkiRiderSystem.DeckSeats.cs)
         }
 
         // ================================================================ the switch, the clock, the guard
@@ -407,7 +407,7 @@ namespace SkiResortMod.Systems
             int lead = SkiLunchRules.LeadMinutes(LunchGapFrames(top, baseStation));
             if (!SkiLunchRules.HungryAt(minute, hungry, lead))
                 return false;
-            // r14/lunch3: no lunch that starts over LateMinutes after the hungry minute
+            // no lunch that starts over LateMinutes after the hungry minute
             if (!SkiLunchRules.NotTooLate(minute, hungry))
             {
                 m_LunchLate.Add(key);
@@ -449,7 +449,7 @@ namespace SkiResortMod.Systems
             }
             Entity lodge = m_LunchCandLodges[pick];
             uint walk = SkiLunchRules.WalkFrames(m_LunchCands[pick].DistM);
-            // r14/lunch3: a late lunch ends with its own slot (the hungry minute + the stay), at least LateStayMinMinutes
+            // a late lunch ends with its own slot (the hungry minute + the stay), at least LateStayMinMinutes
             uint stay = SkiLunchRules.StayFrames(SkiLunchRules.LateStayMinutes(minute, hungry, SkiLunchRules.StayMinutes(key, version, day)));
             if (!SkiLunchRules.MayLunch(now, minute, hungry, false, walk, stay, RideFramesAt(baseStation), r.Deadline, lead))
             {
@@ -473,7 +473,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>r12/lunch2: once per board pass of a lift: the line pass asks lunch decisions now (the lunch break on, the line pass
+        /// <summary>Once per board pass of a lift: the line pass asks lunch decisions now (the lunch break on, the line pass
         /// running, the clock in 11:15-13:45). Never throws (an exception turns the lunch break off; the board pass boards as before).</summary>
         private bool LunchAskOpen(out int day, out int minute)
         {
@@ -491,7 +491,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r12/lunch2 (SkiLunchRules.HoldForAsk): the board pass leaves day rider <paramref name="r"/>, ready in a base's line, in
+        /// <summary>(SkiLunchRules.HoldForAsk): the board pass leaves day rider <paramref name="r"/>, ready in a base's line, in
         /// the line until the line pass asked its lunch decision for this arrival (a taker by its party's or its own hash, not lunched today).
         /// Never throws (an exception turns the lunch break off and the rider boards).</summary>
         private bool HoldForLunchAsk(Rider r, int day, int minute, uint now)
@@ -769,7 +769,7 @@ namespace SkiResortMod.Systems
         private void LunchPassCore(uint now)
         {
             // the day roll of "lunches today"; the lunch window's skiers (one CountDay a day)
-            // the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch): as before r69 with it off:
+            // the lunch rate's denominator counts the claimed day skiers only (outing skiers never lunch):
             // the day skiers on runs and boot walks count too (they are in custody, on a ski carrier, in no table)
             if (LunchClock(out int day, out int minute) && m_LunchWindow.Tick(day, minute, ClaimedIntercepted))
                 m_LunchWindow.Open(LunchWindowTally.CustodyDaySkiers(CountDay(), CountOuting(), ClaimedOnCarriers(), 0), ClaimedIntercepted);
@@ -829,7 +829,7 @@ namespace SkiResortMod.Systems
                 if (!RiderLive(r))
                     continue;
                 if (r.DeckSlot < 0 && !em.HasComponent<Unspawned>(r.Body))
-                    Hide(r);   // a hide the budget refused when it sat down (r102: a luncher seated on the deck stays visible)
+                    Hide(r);   // a hide the budget refused when it sat down (a luncher seated on the deck stays visible)
                 if (!due)
                 {
                     DeckPass(r, now, arrive);   // an arrival takes a free deck seat (else inside); a seated one is checked
@@ -1207,7 +1207,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ================================================================ reads (the lunch job, T351b, the bridge)
+        // ================================================================ reads (the lunch job, the bridge)
 
         /// <summary>For the lunch job: <paramref name="present"/> the lunch skiers present now (the hidden walk in is over), citizen ->
         /// lodge and stay, only while the lunch break is on; <paramref name="ended"/> the lunches that ended in the last LunchEndedFrames

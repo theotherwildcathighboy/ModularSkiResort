@@ -14,7 +14,7 @@
 // heading tourist row also names why it heads there: its meeting phase's travel purpose (the prefab's HaveCoordinatedMeetingData), its
 // party's lodging (TouristHousehold.m_Hotel: a hotel, a hotel company gone, none) and whether vanilla preset the target from the party's
 // own household Target (AddMeetingSystem.cs:94-99, 1.7.0f1: a party with no hotel), and whether the target is a hotel; each probe row reads
-// the lodge's road edge. The r93 check's fresh-load pull to our merged hotel is decided by these (SkiOutingRules.PresetByVanilla). Phase:
+// the lodge's road edge. The fresh-load pull to our merged hotel is decided by these (SkiOutingRules.PresetByVanilla). Phase:
 // Modification4B, before SkiRiderSystem (Mod.cs). Memory only: nothing saved.
 
 using Colossal.Serialization.Entities;

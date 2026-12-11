@@ -5,7 +5,7 @@
 // (ownerless: no Owner(Entity.Null), the engine-contract Owner audit) and no LivePath. Uses: line anchors and holding anchors at a base
 // station (L1), ski carriers (S1a).
 // 1.0.6 does not know the name: a 1.1 save loaded there shows the carrier as a missing-prefab placeholder, and its SkiCustodyHeal releases
-// the riders and deletes the placeholder (R1).
+// the riders and deletes the placeholder.
 // Prefab ID: StaticObjectPrefab:SkiSkierCarrierA, name-only (no asset, so no hash). It comes from the name, so it is the same on every
 // load, and a saved carrier resolves by it. Released 1.0.x saves hold no carrier (the prefab is new in 1.1). The clone drops the grip's
 // ObsoleteIdentifiers: PrefabBase.Clone copies every component, and a pack grip (version 0) carries its own legacy ID

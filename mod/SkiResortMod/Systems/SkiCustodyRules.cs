@@ -11,9 +11,8 @@
 //              removed (PIPELINE "custody exit").
 //   Drop       the game removed the creature or the citizen: forget it, free its seat, never touch the entity again (SPIKE problem 5).
 //   EngineLimit an outcome we cannot change and accept (a mod-less load keeps riders seated in placeholders, gate G-U).
-//   Later      a cell owned by a later round; none is left (LiftBatch CR-1). S1a decided the ski carrier row, L2 filled its
-//              closing-time and lodge-removed cells at the wave-1 merge, T351a the deck seat row (the lunch seat). On a deck seat, Reroute
-//              means the lunch's end path (DecideLunch).
+//   Later      a cell owned by a later feature; none is left (LiftBatch CR-1). The ski carrier row, the closing-time and lodge-removed cells and the
+//              deck seat row (the lunch seat) are decided. On a deck seat, Reroute means the lunch's end path (DecideLunch).
 //   Reroute    (L2) the rider leaves this lift's line for the line of another lift in reach of its lodge that takes riders; with none it
 //              leaves for the day (a hidden walk to its lodge, released there, the leisure visit ends). Close lift on a line or a holding
 //              anchor. SkiLiftDayRules has the day's rules.
@@ -63,8 +62,8 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>The load adoption's wait for the lift loops (SkiRiderSystem.Adopt): adopt once a loop is known, or after MaxFrames frames
-    /// of THIS load (ten seconds).: the wait used the session-long frame counter, so every load after the first of a session adopted
-    /// on its first frame with no loop known. OnLoad restarts it. tests/LiftBatch T350-ADOPT.</summary>
+    /// of THIS load (ten seconds). The wait counts the frames of this load, not of the session, because a session-long counter would make every load
+    /// after the first adopt on its first frame with no loop known. OnLoad restarts it. tests/LiftBatch T350-ADOPT.</summary>
     public struct AdoptWait
     {
         public const int MaxFrames = 600;
@@ -114,7 +113,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The removal policy (PLAN-1.1 L1 "Removal policy", decided by the L1 hook proof). hostStands: the rider's base station
         /// exists and is not Deleted (for a ski carrier: its run). deleteAll: SkiDeleteAllSystem ran this frame. The L1 rows, the S1a
-        /// ski-carrier row (DecideSki) and the T351a deck-seat row (DecideLunch) decide.</summary>
+        /// ski-carrier row (DecideSki) and the deck-seat row (DecideLunch) decide.</summary>
         public static CustodyOutcome Decide(CustodyState state, CustodyEvent ev, bool hostStands, bool deleteAll)
         {
             if (state == CustodyState.DeckSeat)
@@ -181,7 +180,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The deck seat row (1.1 T351a, the lunch seat: SkiSkierCarrierA kind 7, m_Host = the lodge; T351-DESIGN section 6.1).
+        /// <summary>The deck seat row (the lunch seat: SkiSkierCarrierA kind 7, m_Host = the lodge).
         /// Reroute here means: the lunch ends now and the rider takes the lunch's end path (SkiLunchRules.EndRoute: its lift's line, another
         /// lift's line or the way home; never a release at the roadless lodge). The seat deleted or the lodge removed: the end path, Delete
         /// all releases at the linked lift's base walk lanes. A lift bulldozed, a trail edit, a power cut or Close lift: the lunch goes on and
@@ -219,7 +218,7 @@ namespace SkiResortMod.Systems
             AdoptsKind(kind) ? LoadSkip.None : kind == KindSkiCarrier ? LoadSkip.SkiCarrier : LoadSkip.Unknown;
 
         /// <summary>The matrix as the L1 report states it: every cell with its outcome and its proof. Rows SkiCarrier and DeckSeat belong to
-        /// S1a / T351a. CR-2 checks that every cell agrees with Decide (host stands, no Delete all; LiftRemoved row = Delete all).</summary>
+        /// the ski carrier and the lunch seat. CR-2 checks that every cell agrees with Decide (host stands, no Delete all; LiftRemoved row = Delete all).</summary>
         public static CustodyCell[] Matrix()
         {
             const string Hook = "bridge: hook proof (L1 step 1)";
@@ -279,7 +278,7 @@ namespace SkiResortMod.Systems
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.SaveLoad, CustodyOutcome.Untouched, Ski + ": save mid-run, carriers adopted from m_Host + Transform"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ModlessLoad, CustodyOutcome.EngineLimit, "engine limit: placeholders (G-U); 1.0.6 heals and deletes the marked carrier"));
             cells.Add(new CustodyCell(CustodyState.SkiCarrier, CustodyEvent.ForeignCart, CustodyOutcome.Untouched, Ski + ": ownerless carriers, no vanilla ride system reads them"));
-            // on a deck seat: the lunch seat (1.1 T351a, SkiRiderSystem.Lunch.cs; bridge proofs are the T351a slot, T351-DESIGN section 8.2)
+            // on a deck seat: the lunch seat (SkiRiderSystem.Lunch.cs)
             const string Lunch = "T351a slot";
             cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.CarrierDeleted, CustodyOutcome.Reroute, Lunch + ": the lunch seat deleted, the lunch ends now (its lift's line, another lift's line or home); host LU-6 EndRoute"));
             cells.Add(new CustodyCell(CustodyState.DeckSeat, CustodyEvent.HostRemoved, CustodyOutcome.Reroute, Lunch + " step 5: bulldoze a linked lodge at lunch, its lunchers ski on; the seat retires empty"));
@@ -388,8 +387,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>A pedestrian lane a released rider may be put on: not Unsafe (a jaywalk lane), not a Crosswalk, not OnWater, and not
         /// on a highway (an edge whose RoadData has UseHighwayRules). A highway carries "Highway Pedestrian Lane" shoulder walkways that are
-        /// not part of the walk network: W14 round 3 released hold-window riders onto one 80 m from a Corwen base, and every one got a
-        /// Failed path and was deleted (NoPathToHome) within ~80 frames. SkiRiderSystem.AddWalkLane asks this for every candidate.</summary>
+        /// not part of the walk network: a rider released onto one gets a Failed path and is deleted (NoPathToHome) within ~80 frames.
+        /// SkiRiderSystem.AddWalkLane asks this for every candidate.</summary>
         public static bool IsReleaseLane(bool unsafeLane, bool crosswalk, bool onWater, bool onHighway) =>
             !(unsafeLane || crosswalk || onWater || onHighway);
 
@@ -427,7 +426,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < releasable.Count; i++)
             {
                 WalkLane l = releasable[i];
-                float lb = LowerBoundXZ(l, at);   // past the last ring: in no ring, no curve walk (r8 perf)
+                float lb = LowerBoundXZ(l, at);   // past the last ring: in no ring, no curve walk
                 dist[i] = lb > last + BoundSlackM ? lb : math.distance(NearestOnCubic(l.A, l.B, l.C, l.D, at, out _).xz, at.xz);
             }
             for (int r = 0; r < BaseLaneRangesM.Length; r++)
@@ -471,7 +470,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < lanes.Count; i++)
                 {
                     WalkLane l = lanes[i];
-                    // r8 perf: a lane whose bound is past the best so far cannot win (strict <, so ties still keep the earlier lane)
+                    // a lane whose bound is past the best so far cannot win (strict <, so ties still keep the earlier lane)
                     float lb = LowerBoundXZ(l, composed);
                     if (l.Station ? lb > bestStation + BoundSlackM : lb > math.min(bestNear, NearLaneRangeM) + BoundSlackM)
                         continue;
@@ -505,7 +504,7 @@ namespace SkiResortMod.Systems
                 {
                     WalkLane l = baseLanes[i];
                     if (LowerBoundXZ(l, composed) > best + BoundSlackM)
-                        continue;   // r8 perf: a base ring holds ~1,000 lanes on Corwen; one curve walk each was ~7 ms per release
+                        continue;   // a base ring holds ~1,000 lanes: one curve walk each would be too slow for a release
                     float3 p = NearestOnCubic(l.A, l.B, l.C, l.D, composed, out _);
                     float d = math.distance(p.xz, composed.xz);
                     if (d < best) { best = d; point = p; }
@@ -520,7 +519,7 @@ namespace SkiResortMod.Systems
         public const float BoundSlackM = 0.01f;
 
         /// <summary>A lower bound of the xz distance from <paramref name="p"/> to the lane: the distance to the xz box of its four control
-        /// points (a Bezier lies in their convex hull). Cheap; NearestOnCubic is ~80 curve points. r8 perf: the release pick, the base ring
+        /// points (a Bezier lies in their convex hull). Cheap; NearestOnCubic is ~80 curve points. The release pick, the base ring
         /// and the lane search skip a lane whose bound already loses.</summary>
         public static float LowerBoundXZ(in WalkLane l, float3 p)
         {

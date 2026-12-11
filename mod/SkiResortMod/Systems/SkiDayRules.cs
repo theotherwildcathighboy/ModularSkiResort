@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         {
             Open = 0, NoScore = 1, Held = 2, NoEfficiency = 3, NoOpenRun = 4, NoLodge = 5,
             OutOfHours = 6, Full = 7,
-            CutOff = 8,                     // r21/avaworld: avalanche debris on the sign's or a base station's road (append only)
+            CutOff = 8,                     // avalanche debris on the sign's or a base station's road (append only)
         }
         public enum MonthStep : byte { None = 0, Started = 1, Rolled = 2, Jumped = 3 }   // = SkiResortLedger.AdvanceResult values
         /// <summary>SystemOff: the game's own LeisureSystem or CitizenBehaviorSystem is switched off (ArmCheck's 5-argument overload). This
@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
         {
             public bool ScoreKnown, WriteHeld; public double Efficiency; public int RunsCounted;
             public int SkiDayLodges;
-            public bool CutOff;                         // r21/avaworld: SkiHazardSystem.CutOffArea (debris on its road): no new ski days
+            public bool CutOff;                         // SkiHazardSystem.CutOffArea (debris on its road): no new ski days
         }
 
         public struct ClassTrack                        // per area x class, in memory
@@ -294,7 +294,7 @@ namespace SkiResortMod.Systems
             if (a.SkiDayLodges <= 0)
                 return AreaState.NoLodge;
             if (a.CutOff)
-                return AreaState.CutOff;   // r21/avaworld: no new ski days until a road crew clears the debris
+                return AreaState.CutOff;   // no new ski days until a road crew clears the debris
             if (!InClaimWindow(timeOfDay, nightRunOpen))
                 return AreaState.OutOfHours;
             return HasRoom(claimedActive, capacityPeople) ? AreaState.Open : AreaState.Full;

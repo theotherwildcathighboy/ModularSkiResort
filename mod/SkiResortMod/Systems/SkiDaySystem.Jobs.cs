@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         /// - 3 expired and watched for a late arrival (at most SkiDayTiming.LateWatchFrames)
         /// - 4 followed after leaving the lodge for home, the map exit or with no trip purpose (at most SkiDayTiming.FollowWatchFrames)
         /// States 2, 3 and 4 are measure only and entered only with Measurement diagnostics on (ResolveJob.Watch): never in OnTheWay, OnSite, ActiveNow or the hub view. A late arrival feeds only the
-        /// all-outcomes speed, never confidence. Sequential layout, field order as written (148 bytes by the field sizes since r58, 32,768 at the cap: 4.6 MiB).
+        /// all-outcomes speed, never confidence. Sequential layout, field order as written (148 bytes by the field sizes, 32,768 at the cap: 4.6 MiB).
         /// Measure fields are valid when Flags / FollowFlags say so (frames 0 otherwise). ClaimJob starts RemoveWhy, MoveReason, ExitAt at 255.</summary>
         internal struct SkiDayClaim
         {
@@ -96,7 +96,7 @@ namespace SkiResortMod.Systems
             // Not markers: HasMarker reads only 1, 2, 4, 8.
             // 16 and 32 (SkiDayTiming.Flag2NeedOpen / Flag2NeedOpenBefore) are the household need bits ShiftNeed writes
             public const byte DeadlinePulled = SkiDayTiming.Flag2DeadlinePulled;        // 64: the deadline was pulled in (PullDeadline)
-            public const byte GaveUpWait = SkiDayTiming.Flag2GaveUpWait;                // 128: r58, the walker gave up waiting at a stop (the game's mark)
+            public const byte GaveUpWait = SkiDayTiming.Flag2GaveUpWait;                // 128: the walker gave up waiting at a stop (the game's mark)
         }
 
         /// <summary>One ended ski day. ResolveJob writes it into the 40-slot ring m_Ring when its claim leaves the list. The timing depends
@@ -207,7 +207,7 @@ namespace SkiResortMod.Systems
             public const int TripHeld = 734;         // 15: of them, Car class with a car held (parked at the claim, or reserved later)
             public const int TripFareN = 749;        // 15: of them, a transit fare read
             public const int TripWaited = 764;       // 15: of them, seen waiting at a stop before the first ride (no ride: any stop wait)
-            public const int TripGaveUp = 779;       // 15: r58, of them, the walker gave up waiting at a stop (ClaimFlag2.GaveUpWait)
+            public const int TripGaveUp = 779;       // 15: of them, the walker gave up waiting at a stop (ClaimFlag2.GaveUpWait)
             public const int Count = 794;
         }
 
@@ -222,8 +222,8 @@ namespace SkiResortMod.Systems
             public const int FollowWaitH = 65;       // 1: hours queued at a stop while followed (count RM.FollowWaitN)
             public const int FollowWaitNearH = 66;   // 1: of those hours, the ones within NearLodgeM of the lodge (count RM.FollowWaitNearN)
             // the trip measure (15 cells each, counts in RM.Trip*): SkiDayTiming.TripPhasesOf, the waits of every leg, meters, fares
-            public const int TripWalkTo = 67;        // 15: r58, walking before the first ride, all walking with no ride (count RM.TripN)
-            public const int TripWait = 82;          // 15: r58, stop waits before the first ride and after the last ride (count RM.TripN)
+            public const int TripWalkTo = 67;        // 15: walking before the first ride, all walking with no ride (count RM.TripN)
+            public const int TripWait = 82;          // 15: stop waits before the first ride and after the last ride (count RM.TripN)
             public const int TripRide = 97;          // 15: first ride to the last ride, transfers included (count RM.TripN)
             public const int TripWalkFrom = 112;     // 15: last ride to the lodge, less the stop waits in it (count RM.TripN)
             public const int TripWaitAll = 127;      // 15: passes seen waiting at a stop on the way x the pass interval (count RM.TripN)
@@ -257,13 +257,13 @@ namespace SkiResortMod.Systems
             public byte ScoreKnown, WriteHeld, NightRunOpen;
             public double Efficiency, RunsCapacity, OpenShare, Powder;   // Powder NaN = unknown (0 in the formulas)
             public double SchoolFactor;   // SchoolRule.DemandFactorOf(Result.SchoolActive, SchoolRunCounted). 1 = none
-            // T284 (1.0.4): the area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
+            // The area's own prices (SkiLiftTicketSystem.AreaPriceOf): its day ticket, its early pass price in force (the
             // destination fee's base), and OnDefault = its plan in force is the Options default (it honors pool passes).
             public int Ticket, PassEarly;
             public byte OnDefault;
             public int LiftPeople;   // 1.1 L2: the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
             public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
-            public byte CutOff;         // r21/avaworld: 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
+            public byte CutOff;         // 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
         /// <summary>One active lodge of the snapshot (the sign itself excluded). Lodges of one area are contiguous.
@@ -528,8 +528,8 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Vehicles.Taxi> Taxis;
             [ReadOnly] public ComponentLookup<Game.Vehicles.PublicTransport> PublicTransports;
             [ReadOnly] public ComponentLookup<Game.Prefabs.PublicTransportVehicleData> TransportVehicleDatas;
-            [ReadOnly] public ComponentLookup<Game.Routes.CurrentRoute> CurrentRoutes;     // r53 L3: the fare (FareOf)
-            [ReadOnly] public ComponentLookup<Game.Routes.TransportLine> TransportLines;   // r53 L3: the fare (FareOf)
+            [ReadOnly] public ComponentLookup<Game.Routes.CurrentRoute> CurrentRoutes;     // the fare (FareOf)
+            [ReadOnly] public ComponentLookup<Game.Routes.TransportLine> TransportLines;   // the fare (FareOf)
             [ReadOnly] public ComponentLookup<HealthProblem> HealthProblems;
             [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
             [ReadOnly] public ComponentLookup<Game.Companies.ResourceBuyer> ResourceBuyers;
@@ -966,7 +966,7 @@ namespace SkiResortMod.Systems
                 Entity seen = walker;
                 bool riding = false;
                 // a seat in our own lift chair or ski carrier (lift custody, Custody) is no trip leg. Such a seat makes the claim arrive
-                // (the "at" test above), so the trip measure booked it as a ride at the arrival pass. The r56 field days logged "car class
+                // (the "at" test above), so the trip measure booked it as a ride at the arrival pass. A field day logged "car class
                 // by foot 6 (held a car 6): 6.56 / 4.52 / 0.00 / 0.00 h": an Other leg, first ride = last ride = arrival.
                 if (!Custody.ContainsKey(c.Citizen) &&
                     CurrentVehicles.TryGetComponent(walker, out Game.Creatures.CurrentVehicle cv) && cv.m_Vehicle != Entity.Null &&
@@ -982,7 +982,7 @@ namespace SkiResortMod.Systems
                         c.Flags |= ClaimFlag.Rode;
                         c.RideFirstFrame = Now;
                         if (c.State == 0 && math.isnan(c.FirstStopM))
-                            FirstStop(ref c, lead);   // r53 L3: no wait seen first: the walk ended at the vehicle (a car, or a ride boarded at once)
+                            FirstStop(ref c, lead);   // no wait seen first: the walk ended at the vehicle (a car, or a ride boarded at once)
                     }
                     c.RideLastFrame = Now;
                     if (c.RidePasses < ushort.MaxValue)
@@ -995,7 +995,7 @@ namespace SkiResortMod.Systems
                     {
                         c.Kinds |= SkiDayRules.KindBitOf(TransportTypeOf(v, lead));
                         if (c.Fare < 0)
-                            c.Fare = FareOf(v, lead);   // r53 L3: the first line's ticket price
+                            c.Fare = FareOf(v, lead);   // the first line's ticket price
                     }
                     if (PathOwners.TryGetComponent(lead, out Game.Pathfind.PathOwner vehiclePath) && PathBad(vehiclePath))
                         c.Flags2 |= ClaimFlag2.VehiclePathFailed;   // PersonalCarAISystem.cs:297-300 (1.6.2)
@@ -1187,7 +1187,7 @@ namespace SkiResortMod.Systems
                         MeasureWrite.Bump(Measure, mb + RM.TransitKind + bit);
                 }
                 MeasureWrite.Bump(Measure, mb + RM.ArrivedBand + cls * SkiDayRules.DistanceBands + SkiDayRules.DistanceBand(c.DistanceM));
-                TripMeasure(c, mb, hb, cls);   // r53 L3
+                TripMeasure(c, mb, hb, cls);
                 CarReserveAtEnd(c, mb);
                 if (c.Kind == (byte)SkiDayRules.GuestKind.Resident)
                     Notes.Add(new ResidentNote { Citizen = c.Citizen, ArrivalFrame = Now, Kind = 0, Verdict = 255 });
@@ -1729,7 +1729,7 @@ namespace SkiResortMod.Systems
             public int DayKey;
             public SkiDayRules.Knobs Knobs;
             public byte RushOn;   // the powder-day rush option (SkiResortSettings.PowderRushOn), read once per pass
-            public byte TiltOn;   // r53 L1: the morning tilt option (SkiResortSettings.MorningTiltOn), read once per pass
+            public byte TiltOn;   // the morning tilt option (SkiResortSettings.MorningTiltOn), read once per pass
             public int LeisureInterval, BehaviorInterval, BehaviorOffset;
             public SkiDayRules.TripKnobs TripKnobs;   // the fit check's speed (FitSpeed) and stay reserve
             // OwnDeadline's inputs, the same as ResolveJob's clock checks (LiveKnown 0: vanilla's deadline stands).
@@ -2052,7 +2052,7 @@ namespace SkiResortMod.Systems
                 // The best area: one roll against the best area's chance only.
                 int bestA = -1, bestLi = -1;
                 byte bestCls = 0;
-                double bestP = 0.0, bestD = double.PositiveInfinity, bestP0 = 0.0;   // bestP0: the winner's chance without the rush (r14)
+                double bestP = 0.0, bestD = double.PositiveInfinity, bestP0 = 0.0;   // bestP0: the winner's chance without the rush
                 EntityRef bestSign = default;
                 bool bestOffDayOnly = false;   // the winner fits only with the off-day deadline (the measure)
                 bool bestCarlessDepot = false;   // the winner is a depot picked by the carless rule (the measure)
@@ -2131,7 +2131,7 @@ namespace SkiResortMod.Systems
                     bool onPass = holderHere || (tourist && DestPassAt(hh, aj, co.PriceTolerance));
                     double p = SkiDayRules.Chance(who, aj.Attraction, d / 1000.0, aj.OpenShare, aj.Powder, aj.Ticket,
                                                   co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass);
-                    p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // r53 L1: exactly p with the tilt off (and for tourists)
+                    p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
                     p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
                     if (!SkiDayRules.IsBetter(p, d, aj.SignRef, bestP, bestD, bestSign))
@@ -2235,8 +2235,8 @@ namespace SkiResortMod.Systems
                     RemoveWhy = 255,
                     MoveReason = 255,
                     ExitAt = 255,
-                    FirstStopM = float.NaN,   // r53 L3: not seen
-                    Fare = -1,                // r53 L3: not read
+                    FirstStopM = float.NaN,   // not seen
+                    Fare = -1,                // not read
                 });
                 won.Pool++;
                 won.PoolChanceSum += bestP;
