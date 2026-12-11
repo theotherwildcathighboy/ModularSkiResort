@@ -21,8 +21,6 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class LiftLineHotkeySystem : GameSystemBase
     {
-        private const int ProbeDelayFrames = 120;
-
         private LiftLineToolSystem m_Tool;
         private CatTrackGradeToolSystem m_Grade;
         private QuickRunsToolSystem m_QuickRuns;
@@ -30,8 +28,7 @@ namespace SkiResortMod.Systems
         private ObjectToolSystem m_ObjectTool;
         private UpgradeToolSystem m_UpgradeTool;
         private ProxyAction m_Toggle, m_Build;
-        private bool m_Armed, m_Disabled, m_ErrorLogged;
-        private int m_Probe = -1;
+        private HotkeyState m_State;
 
         protected override void OnCreate()
         {
@@ -48,13 +45,11 @@ namespace SkiResortMod.Systems
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
         {
             base.OnGameLoadingComplete(purpose, mode);
-            m_Armed = m_Disabled = m_ErrorLogged = false;
-            m_Probe = -1;
+            m_State.Reset();
             try
             {
-                SkiResortSettings s = Mod.Settings;
-                m_Toggle = s != null ? TryGet(s, SkiResortSettings.ActToggleLiftLine) : null;
-                m_Build = s != null ? TryGet(s, SkiResortSettings.ActBuildLiftLine) : null;
+                m_Toggle = Hotkeys.TryGet(SkiResortSettings.ActToggleLiftLine);
+                m_Build = Hotkeys.TryGet(SkiResortSettings.ActBuildLiftLine);
                 bool inGame = mode.IsGame();
                 if (m_Toggle != null)
                     m_Toggle.shouldBeEnabled = inGame;
@@ -64,12 +59,10 @@ namespace SkiResortMod.Systems
                     return;
                 if (m_Toggle == null || m_Build == null)
                 {
-                    Mod.Log.Warn($"LiftLine [keys]: INERT — action(s) not registered ({(m_Toggle == null ? SkiResortSettings.ActToggleLiftLine + " " : string.Empty)}" +
-                                 $"{(m_Build == null ? SkiResortSettings.ActBuildLiftLine : string.Empty)}; RegisterKeyBindings missing or failed in Mod.OnLoad)");
+                    Hotkeys.WarnInert("LiftLine", m_Toggle, SkiResortSettings.ActToggleLiftLine, m_Build);
                     return;
                 }
-                m_Armed = true;
-                m_Probe = ProbeDelayFrames;
+                m_State.Arm();
                 SkiLog.Armed("LiftLine [keys]", $"LiftLine [keys]: ARMED — {SkiResortSettings.ActToggleLiftLine} toggles the lift-line tool, " +
                              $"{SkiResortSettings.ActBuildLiftLine} builds (live only while the tool is open); rebind in Options ▸ Modular Ski Resort ▸ Key bindings");
             }
@@ -81,7 +74,7 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            if (!m_Armed || m_Disabled)
+            if (!m_State.Armed || m_State.Disabled)
                 return;
             try
             {
@@ -102,9 +95,7 @@ namespace SkiResortMod.Systems
                 bool buildLive = active || m_Grade.IsActive || m_QuickRuns.IsActive;
                 if (m_Build.shouldBeEnabled != buildLive)
                     m_Build.shouldBeEnabled = buildLive;
-                if (m_Probe > 0 && --m_Probe == 0 && !m_Toggle.enabled)
-                    Mod.Log.Warn($"LiftLine [keys]: {SkiResortSettings.ActToggleLiftLine} is not live {ProbeDelayFrames} frames after the " +
-                                 "load (probable key conflict with a vanilla action, InputConflictResolution.cs:138-198) — rebind it");
+                m_State.Probe("LiftLine", m_Toggle, SkiResortSettings.ActToggleLiftLine);
                 if (m_Toggle.WasPressedThisFrame())
                 {
                     if (active)
@@ -121,26 +112,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        private static ProxyAction TryGet(SkiResortSettings settings, string name)
-        {
-            try
-            {
-                return settings.GetAction(name);   // ModSetting.cs:289-292
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
-
-        private void Fail(Exception e)
-        {
-            m_Disabled = true;
-            if (!m_ErrorLogged)
-            {
-                m_ErrorLogged = true;
-                Mod.Log.Error($"!!! {nameof(LiftLineHotkeySystem)} EXCEPTION — lift-line keys disabled until the next game load:\n{e}");
-            }
-        }
+        private void Fail(Exception e) =>
+            m_State.Fail($"!!! {nameof(LiftLineHotkeySystem)} EXCEPTION — lift-line keys disabled until the next game load:\n{e}");
     }
 }

@@ -186,17 +186,8 @@ namespace SkiResortMod.Systems
                 if (r.LightSpacingM > 0) lit++;
                 longest = math.max(longest, r.LengthM);
             }
-            bool hasRow = false;
-            ResortStats row = default;
-            int liftsComplete = -1;
-            for (int i = 0; i < m_Stats.ResortCount; i++)
-                if (m_Stats.GetResort(i).Sign == area)
-                {
-                    row = m_Stats.GetResort(i);
-                    hasRow = true;
-                    liftsComplete = i < m_Stats.ResortLiveCount ? m_Stats.GetResortLive(i).LiftsComplete : -1;
-                    break;
-                }
+            bool hasRow = m_Stats.TryGetResort(area, out ResortStats row, out int ri);
+            int liftsComplete = hasRow && ri < m_Stats.ResortLiveCount ? m_Stats.GetResortLive(ri).LiftsComplete : -1;
             // the hub's totals (hubRules.liftsTile: drawn = the larger of the census rows and the complete lifts)
             int trailsTotal = hasRow ? row.Runs : pistes;
             int liftsTotal = hasRow ? math.max(row.LiftRows, math.max(0, liftsComplete)) : 0;

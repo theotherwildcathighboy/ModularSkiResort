@@ -39,10 +39,9 @@ namespace SkiResortMod.Systems
         private EntityQuery m_UpdatedOwned;
         private EntityQuery m_TilePrefabScan;
 
-        private bool m_Armed, m_Disabled, m_Dirty;
+        private bool m_Armed, m_Disabled;
         private int m_Frame, m_DirtyFrame;
-        private string m_DirtyWhy = "load";
-        private readonly List<LiftCensus.Edge> m_Edges = new List<LiftCensus.Edge>();
+        private readonly CensusTrigger m_Trigger = new CensusTrigger();
 
         // Tile prefabs, resolved lazily once per load: [cls * 11 + glyph + 1] (TowerNumberTiles.Key).
         private bool m_Resolved;
@@ -81,10 +80,9 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_Dirty = false;
+            m_Trigger.Reset();
             m_Frame = 0;
             m_DirtyFrame = 0;
-            m_Edges.Clear();
             m_Resolved = false;
             m_KeyByTilePrefab.Clear();
             m_PlateByTowerPrefab.Clear();
@@ -101,9 +99,8 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
-            m_Edges.Clear();
-            m_Edges.AddRange(edges);
-            Arm("census");
+            m_Trigger.TakeCensus(edges);
+            m_DirtyFrame = m_Frame;
         }
 
         /// <summary>Called by TrainPitchSystem when a pass changed the head pitch of <paramref name="towers"/> headed tower(s): the tiles on
@@ -117,9 +114,7 @@ namespace SkiResortMod.Systems
 
         private void Arm(string why)
         {
-            if (!m_Dirty)
-                m_DirtyWhy = why;
-            m_Dirty = true;
+            m_Trigger.Arm(why);
             m_DirtyFrame = m_Frame;
         }
 
@@ -132,10 +127,10 @@ namespace SkiResortMod.Systems
             {
                 if (m_Resolved && m_KeyByTilePrefab.Count > 0 && !m_UpdatedOwned.IsEmptyIgnoreFilter && PlatedTowerUpdated())
                     Arm("tower updated");
-                if (!m_Dirty || m_Frame - m_DirtyFrame < SettleFrames)
+                if (!m_Trigger.Dirty || m_Frame - m_DirtyFrame < SettleFrames)
                     return;
-                m_Dirty = false;
-                Pass(m_DirtyWhy);
+                m_Trigger.Dirty = false;
+                Pass(m_Trigger.Why);
             }
             catch (Exception e)
             {
@@ -287,7 +282,7 @@ namespace SkiResortMod.Systems
             m_Passes++;
             int lines = 0, numbered = 0, created = 0, deleted = 0, skippedLines = 0, untiled = 0;
             var seen = new HashSet<Entity>();
-            List<List<LiftCensus.Edge>> comps = LiftTowerDiagSystem.Components(m_Edges);
+            List<List<LiftCensus.Edge>> comps = LiftTowerDiagSystem.Components(m_Trigger.Edges);
             for (int c = 0; c < comps.Count; c++)
             {
                 List<LiftCensus.Edge> comp = comps[c];
@@ -312,7 +307,7 @@ namespace SkiResortMod.Systems
                 if (any)
                     lines++;
             }
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             if (created + deleted > 0 || m_Passes == 1 || skippedLines > 0)
                 Mod.Log.Info($"Towers [numbers]: pass {m_Passes} ({why}): {lines} line(s), {numbered} tower(s) numbered, tiles +{created} / -{deleted}" +
                              (untiled > 0 ? $", {untiled} tower(s) without a plate row (not tiled)" : string.Empty) +

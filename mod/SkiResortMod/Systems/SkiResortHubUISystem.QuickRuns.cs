@@ -217,15 +217,15 @@ namespace SkiResortMod.Systems
             writer.PropertyName("canPlanAround");
             writer.Write(t.CanPlanAround);
             writer.PropertyName("areaM2");
-            writer.Write(Finite(ro.AreaM2));
+            writer.Write(SkiMath.Fin(ro.AreaM2));
             writer.PropertyName("maxAreaM2");
             writer.Write(t.MaxAreaM2);
             writer.PropertyName("verticalM");
-            writer.Write(Finite(ro.VerticalM));
+            writer.Write(SkiMath.Fin(ro.VerticalM));
             writer.PropertyName("regionState");
             writer.Write(s_QuickRegionNames[(int)ro.State]);
             writer.PropertyName("progress");
-            writer.Write(Finite(t.ScanProgress));
+            writer.Write(SkiMath.Fin(t.ScanProgress));
             writer.PropertyName("density");
             writer.Write((int)k.Density);
             writer.PropertyName("kinds");
@@ -287,9 +287,9 @@ namespace SkiResortMod.Systems
             float line = t.TreeLine;
             writer.Write(float.IsInfinity(line) || float.IsNaN(line) ? -1 : (int)System.Math.Round(line));
             writer.PropertyName("groundMin");
-            writer.Write((int)System.Math.Floor(Finite(t.GroundMin)));
+            writer.Write((int)System.Math.Floor(SkiMath.Fin(t.GroundMin)));
             writer.PropertyName("groundMax");
-            writer.Write((int)System.Math.Ceiling(Finite(t.GroundMax)));
+            writer.Write((int)System.Math.Ceiling(SkiMath.Fin(t.GroundMax)));
             writer.PropertyName("group");
             writer.Write(t.TreeGroupIndex);
             writer.PropertyName("species");
@@ -398,9 +398,9 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("pod");
                 writer.Write(lift.Pod);
                 writer.PropertyName("lengthM");
-                writer.Write(Finite(lift.LengthM));
+                writer.Write(SkiMath.Fin(lift.LengthM));
                 writer.PropertyName("riseM");
-                writer.Write(Finite(lift.RiseM));
+                writer.Write(SkiMath.Fin(lift.RiseM));
                 writer.PropertyName("cost");
                 writer.Write((int)System.Math.Min(System.Math.Max(lift.Cost, 0L), int.MaxValue));
                 writer.PropertyName("serves");
@@ -433,11 +433,11 @@ namespace SkiResortMod.Systems
             writer.PropertyName("liftsPinned");
             writer.Write(pinned);
             writer.PropertyName("runKm");
-            writer.Write(plan != null ? Finite(plan.RunKm) : 0f);
+            writer.Write(plan != null ? SkiMath.Fin(plan.RunKm) : 0f);
             writer.PropertyName("trackKm");
-            writer.Write(plan != null ? Finite(shown.TrackKm) : 0f);
+            writer.Write(plan != null ? SkiMath.Fin(shown.TrackKm) : 0f);
             writer.PropertyName("runKmPerKm2");
-            writer.Write(plan != null ? Finite(plan.RunKmPerKm2) : 0f);
+            writer.Write(plan != null ? SkiMath.Fin(plan.RunKmPerKm2) : 0f);
             writer.PropertyName("deadEnds");
             writer.Write(plan != null ? plan.DeadEnds : 0);
             // The terrain's honest mix as whole percents: [Flat, green, blue, black and double black together, 0]. The three shown shares
@@ -447,7 +447,7 @@ namespace SkiResortMod.Systems
                 QuickRunsPlanRules.MixPercents(plan.MountainMix, out mixG, out mixB, out mixK);
             writer.PropertyName("mountainMix");
             writer.ArrayBegin(5u);
-            writer.Write(plan != null ? (int)System.Math.Round(Finite(plan.MountainMix[0]) * 100f) : 0);
+            writer.Write(plan != null ? (int)System.Math.Round(SkiMath.Fin(plan.MountainMix[0]) * 100f) : 0);
             writer.Write(mixG);
             writer.Write(mixB);
             writer.Write(mixK);
@@ -460,7 +460,7 @@ namespace SkiResortMod.Systems
             writer.PropertyName("siteGreenHome");
             writer.Write(plan != null ? plan.Site.PodsWithGreenHome : 0);
             writer.PropertyName("siteBenchHa");
-            writer.Write(plan != null ? (float)System.Math.Round(Finite(plan.Site.LargestBenchHa), 1) : 0f);
+            writer.Write(plan != null ? (float)System.Math.Round(SkiMath.Fin(plan.Site.LargestBenchHa), 1) : 0f);
             writer.TypeEnd();
             // Contract 41: the plan sheet and the lift queue (the rows come from the sheet, not from the preview; same function as the state, rule R2)
             ResortLiftBuildSystem lb = LiftBuildSys();
@@ -498,9 +498,9 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("typeKey");
                 writer.Write(row.TypeIndex < SkiCatalog.Lifts.Count ? SkiCatalog.Lifts[row.TypeIndex].Id : "");
                 writer.PropertyName("lengthM");
-                writer.Write(Finite(Unity.Mathematics.math.distance(row.Bottom.xz, row.Top.xz)));
+                writer.Write(SkiMath.Fin(Unity.Mathematics.math.distance(row.Bottom.xz, row.Top.xz)));
                 writer.PropertyName("riseM");
-                writer.Write(Finite(row.Top.y - row.Bottom.y));
+                writer.Write(SkiMath.Fin(row.Top.y - row.Bottom.y));
                 writer.PropertyName("cost");
                 writer.Write((int)System.Math.Min(System.Math.Max(row.Cost, 0L), int.MaxValue));
                 writer.PropertyName("on");
@@ -523,11 +523,11 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("overLimitTower");
                 writer.Write(planOver ? pl.OverLimitTower : row.OverLimitTower);
                 writer.PropertyName("overLimitAlongM");
-                writer.Write(Finite(planOver ? pl.OverLimitAlongM : row.OverLimitAlongM));
+                writer.Write(SkiMath.Fin(planOver ? pl.OverLimitAlongM : row.OverLimitAlongM));
                 writer.PropertyName("overLimitBendDeg");
-                writer.Write(Finite(planOver ? pl.OverLimitBendDeg : row.OverLimitBendDeg));
+                writer.Write(SkiMath.Fin(planOver ? pl.OverLimitBendDeg : row.OverLimitBendDeg));
                 writer.PropertyName("overLimitCapDeg");
-                writer.Write(Finite(planOver ? pl.OverLimitCapDeg : row.OverLimitCapDeg));
+                writer.Write(SkiMath.Fin(planOver ? pl.OverLimitCapDeg : row.OverLimitCapDeg));
                 writer.TypeEnd();
             }
             writer.ArrayEnd();
@@ -610,8 +610,6 @@ namespace SkiResortMod.Systems
                 writer.Write(show ? values[i] : 0);
             writer.ArrayEnd();
         }
-
-        private static float Finite(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
 
 #if SKI_DEV
         /// <summary>The DUMP line (dev builds only, SKI_DEV).</summary>

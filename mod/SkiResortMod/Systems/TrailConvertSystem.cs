@@ -1049,20 +1049,11 @@ namespace SkiResortMod.Systems
                 RetagMembersTo(kv.Value, kv.Key);
         }
 
-        /// <summary>The vanilla delete of a top-level object (SkiDeleteAllSystem's pattern): Applied / Created / Updated off, Deleted on.</summary>
+        /// <summary>The vanilla delete of a top-level object, one entity at a time (RunAreaEmit.DeleteLikeBulldozer).</summary>
         private void DeleteAreas(NativeList<Entity> areas)
         {
             for (int i = 0; i < areas.Length; i++)
-            {
-                Entity e = areas[i];
-                if (EntityManager.HasComponent<Applied>(e))
-                    EntityManager.RemoveComponent<Applied>(e);
-                if (EntityManager.HasComponent<Created>(e))
-                    EntityManager.RemoveComponent<Created>(e);
-                if (EntityManager.HasComponent<Updated>(e))
-                    EntityManager.RemoveComponent<Updated>(e);
-                EntityManager.AddComponent<Deleted>(e);
-            }
+                RunAreaEmit.DeleteLikeBulldozer(EntityManager, areas[i]);
         }
 
         // ------------------------------------------------------------------------------------------------------------ reads for the card

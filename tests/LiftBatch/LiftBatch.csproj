@@ -30,6 +30,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\EntityRef.cs" Link="EntityRef.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftCensus.cs" Link="LiftCensus.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\StationAlign.cs" Link="StationAlign.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftReconnectEpisodes.cs" Link="LiftReconnectEpisodes.cs" />
     <!-- The served rule and the power predicate. -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\LiftServedRule.cs" Link="LiftServedRule.cs" />
@@ -87,6 +88,7 @@
     <!-- 1.1 T354a critique M5: LD-H-6, the destroyed lift's one rule (pure: System and the LiftPower enum). -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\DestroyedRules.cs" Link="DestroyedRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunBindingRules.cs" Link="SkiRunBindingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiResortScore.cs" Link="SkiResortScore.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SchoolRule.cs" Link="SchoolRule.cs" />

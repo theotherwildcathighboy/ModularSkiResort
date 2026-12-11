@@ -655,7 +655,7 @@ namespace SkiResortMod.Systems
                 bool scheduled = Schedule(leisureTick);
                 m_Ticks++;
 
-                double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                double ms = SkiFrameCost.Ms(t0);
                 RecordCost(ms, scheduled, leisureTick && scheduled);
             }
             catch (Exception e)
@@ -1419,7 +1419,7 @@ namespace SkiResortMod.Systems
             // other tick (nothing counted twice).
             long t0 = Stopwatch.GetTimestamp();
             m_ScanHandle.Complete();
-            double w = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double w = SkiFrameCost.Ms(t0);
             m_CostLogged = true;
             m_CostMeasurements++;
             if (m_TimeSystem.normalizedTime >= 0.5f)   // a line written at or after 12:00 is today's (as SkiDaySystem)

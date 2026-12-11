@@ -732,7 +732,7 @@ namespace SkiResortMod.Systems
                 RunInline(ctx, ctx.Why + ", no snapshot", engine: true);
                 return;
             }
-            m_FullSnapMs = MsSince(t0);
+            m_FullSnapMs = SkiFrameCost.Ms(t0);
             m_FullCancel = new GradeCancel();
             input.Cancel = m_FullCancel;
             m_FullCtx = ctx;
@@ -764,7 +764,7 @@ namespace SkiResortMod.Systems
                 RunInline(ctx, ctx.Why + ", snapshot missed", engine: true);
                 return;
             }
-            ApplyFull(ctx, res, "worker", m_FullSnapMs, probe, MsSince(ctx.EditTicks));
+            ApplyFull(ctx, res, "worker", m_FullSnapMs, probe, SkiFrameCost.Ms(ctx.EditTicks));
         }
 
         /// <summary>The full solve on the main thread: Enter's path, and the fallback. It takes the snapshot first (same function, same
@@ -778,11 +778,11 @@ namespace SkiResortMod.Systems
             string mode = "inline";
             if (!engine && TryBuildInput(ctx, snapshot: true, out GradeSolveInput input, out probe))
             {
-                double snapMs = MsSince(t0);
+                double snapMs = SkiFrameCost.Ms(t0);
                 res = GradeSolver.Run(input);
                 if (probe.Misses == 0)
                 {
-                    ApplyFull(ctx, res, mode, snapMs, probe, MsSince(ctx.EditTicks), why);
+                    ApplyFull(ctx, res, mode, snapMs, probe, SkiFrameCost.Ms(ctx.EditTicks), why);
                     return;
                 }
                 Mod.Log.Info($"Grade [cost] #{ctx.Revision}: the snapshot was read outside its rect {probe.Misses} time(s) — solving again on the engine's sampler");
@@ -794,7 +794,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             res = GradeSolver.Run(eng);
-            ApplyFull(ctx, res, mode, 0d, null, MsSince(ctx.EditTicks), why);
+            ApplyFull(ctx, res, mode, 0d, null, SkiFrameCost.Ms(ctx.EditTicks), why);
         }
 
         /// <summary>Enter: the plan on screen must be fully solved. Enter waits for the job of this revision (it is already out). Otherwise
@@ -809,8 +809,6 @@ namespace SkiResortMod.Systems
             if (m_Checking && m_Ctx != null)
                 RunInline(m_Ctx, "before apply", engine: false);
         }
-
-        private static double MsSince(long ticks) => (System.Diagnostics.Stopwatch.GetTimestamp() - ticks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>The inputs of the full solve. snapshot: heights and water of the rect copied now (main thread, false = the rect plus
         /// the crossed runs is over MaxSnapshotTexels). Otherwise the engine's own samplers, to be used on the main thread only.</summary>
@@ -882,13 +880,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        private int[] m_WetA0 = new int[0], m_WetA1 = new int[0], m_WetB0 = new int[0], m_WetB1 = new int[0];
-        private bool[] m_WetNode = new bool[0];
+        private readonly WetMask m_WetMask = new WetMask();
 
-        /// <summary>The wet layer of the rect: WaterUtils.SampleDepth over WetDepthM at each texel center, as the guard always read it, but
-        /// sampled only where one of the four water nodes the bilinear sample reads is deeper than WetDepthM less a margin. A bilinear
-        /// sample never exceeds its largest node, so every skipped texel is dry. This is the Resort Planner's FillWet, here per GradeMap
-        /// texel. False when there is no water layer.</summary>
+        /// <summary>The wet layer of the rect (WetMask over WetDepthM at each GradeMap texel center). False
+        /// when there is no water layer.</summary>
         private bool FillWet(GradeMap map, int4 rect, out byte[] wet)
         {
             wet = null;
@@ -896,57 +891,9 @@ namespace SkiResortMod.Systems
             wdeps.Complete();
             if (!water.depths.IsCreated)
                 return false;
-            int w = rect.z, d = rect.w;
-            wet = new byte[w * d];
-            int3 res = water.resolution;
-            float3 sc = water.scale, of = water.offset;
-            if (m_WetA0.Length < w)
-            {
-                m_WetA0 = new int[w];
-                m_WetA1 = new int[w];
-            }
-            if (m_WetB0.Length < d)
-            {
-                m_WetB0 = new int[d];
-                m_WetB1 = new int[d];
-            }
-            int a0 = int.MaxValue, a1 = int.MinValue, b0 = int.MaxValue, b1 = int.MinValue;
-            for (int k = 0; k < w; k++)
-            {
-                int f = (int)math.floor((map.TexelCenter(rect.x + k, rect.y).x + of.x) * sc.x);
-                m_WetA0[k] = math.clamp(f, 0, res.x - 1);
-                m_WetA1[k] = math.clamp(f + 1, 0, res.x - 1);
-                a0 = Math.Min(a0, m_WetA0[k]);
-                a1 = Math.Max(a1, m_WetA1[k]);
-            }
-            for (int l = 0; l < d; l++)
-            {
-                int f = (int)math.floor((map.TexelCenter(rect.x, rect.y + l).y + of.z) * sc.z);
-                m_WetB0[l] = math.clamp(f, 0, res.z - 1);
-                m_WetB1[l] = math.clamp(f + 1, 0, res.z - 1);
-                b0 = Math.Min(b0, m_WetB0[l]);
-                b1 = Math.Max(b1, m_WetB1[l]);
-            }
-            int nw = a1 - a0 + 1, nd = b1 - b0 + 1;
-            if (m_WetNode.Length < nw * nd)
-                m_WetNode = new bool[nw * nd];
-            NativeArray<SurfaceWater> depths = water.depths;
-            for (int j = 0; j < nd; j++)
-                for (int i = 0; i < nw; i++)
-                    m_WetNode[j * nw + i] = WaterUtils.ToWorldSpace(ref water, depths[(b0 + j) * res.x + a0 + i].m_Depth) > WetDepthM - 0.01f;
-            for (int l = 0; l < d; l++)
-            {
-                int r0 = (m_WetB0[l] - b0) * nw - a0, r1 = (m_WetB1[l] - b0) * nw - a0;
-                for (int k = 0; k < w; k++)
-                {
-                    int i0 = m_WetA0[k], i1 = m_WetA1[k];
-                    if (!m_WetNode[r0 + i0] && !m_WetNode[r0 + i1] && !m_WetNode[r1 + i0] && !m_WetNode[r1 + i1])
-                        continue;
-                    float2 c = map.TexelCenter(rect.x + k, rect.y + l);
-                    if (WaterUtils.SampleDepth(ref water, new float3(c.x, 0f, c.y)) > WetDepthM)
-                        wet[l * w + k] = 1;
-                }
-            }
+            wet = new byte[rect.z * rect.w];
+            m_WetMask.Fill(ref water, rect.z, rect.w, k => map.TexelCenter(rect.x + k, rect.y).x, l => map.TexelCenter(rect.x, rect.y + l).y,
+                WetDepthM, wet);
             return true;
         }
 
@@ -973,7 +920,7 @@ namespace SkiResortMod.Systems
                 Say(string.Format(CultureInfo.InvariantCulture, "Grade [crossing] #{0}: inside allowance {1} (of {2:F1} m); {3}; steps: {4}",
                     ctx.Revision, res.Allowance < 0f ? "none keeps the bands" : res.Allowance.ToString("F1", CultureInfo.InvariantCulture) + " m",
                     p.InsideMaxM, res.BandText ?? "bands not rated", res.StepText.Length > 0 ? res.StepText : "none"));
-            double applyMs = MsSince(a0);
+            double applyMs = SkiFrameCost.Ms(a0);
             double mainMs = ctx.QuickMs + snapMs + applyMs;
             string reason = why ?? ctx.Why;
             Say(string.Format(CultureInfo.InvariantCulture,

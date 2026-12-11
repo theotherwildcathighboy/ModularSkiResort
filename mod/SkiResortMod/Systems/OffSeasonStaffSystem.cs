@@ -242,7 +242,7 @@ namespace SkiResortMod.Systems
                 {
                     int before = wp.m_MaxWorkers;
                     bool raise = target > before;
-                    short grace = raise ? GracePeriod() : (short)0;
+                    short grace = raise ? StaffWriter.GracePeriod(m_EfficiencyParamQuery) : (short)0;
                     wp.m_MaxWorkers = target;
                     if (raise && grace > 0)
                         wp.m_EfficiencyCooldown = (short)(-grace);
@@ -362,10 +362,8 @@ namespace SkiResortMod.Systems
         /// (CityServiceWorkplaceInitializeSystem.cs:103-121 adds them only then), with vanilla's grace, as MountainJobsSystem does for a sign.</summary>
         private void AddProvider(Entity b, string name, int target, int prefabMax, int carried)
         {
-            short grace = GracePeriod();
-            EntityManager.AddComponentData(b, new WorkProvider { m_MaxWorkers = target, m_EfficiencyCooldown = (short)(-grace) });
-            if (!EntityManager.HasBuffer<Employee>(b))
-                EntityManager.AddBuffer<Employee>(b);
+            short grace = StaffWriter.GracePeriod(m_EfficiencyParamQuery);
+            StaffWriter.AddProvider(EntityManager, b, target, grace);
             m_Writes++;
             Mod.Log.Info($"OffSeason [staff] {name} {SkiLog.Ent(b)} WorkProvider back, workplaces {target} (prefab {prefabMax}" +
                          (carried > 0 ? $", carries {carried}" : string.Empty) + $"; at a road or off the cat track chain; vanilla grace {grace})");
@@ -430,13 +428,6 @@ namespace SkiResortMod.Systems
                 return OffSeasonRules.IsSeasonal(false, true);
             }
             return false;
-        }
-
-        private short GracePeriod()
-        {
-            if (m_EfficiencyParamQuery.IsEmptyIgnoreFilter)
-                return 0;
-            return m_EfficiencyParamQuery.GetSingleton<BuildingEfficiencyParameterData>().m_ServiceBuildingEfficiencyGracePeriod;
         }
 
         /// <summary>The setting, each area's state and every seasonal building's workplaces vs its prefab.</summary>

@@ -3200,7 +3200,7 @@ namespace SkiResortMod.Systems
                     m_YearAmbient[h] = s.temperature;
                     m_YearCloud[h] = s.cloudiness;
                 }
-                m_YearSampleMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                m_YearSampleMs = SkiFrameCost.Ms(t0);
                 m_YearValid = true;
                 m_YearClimate = m_Climate.currentClimate;
                 m_YearDays = days;
@@ -3326,7 +3326,7 @@ namespace SkiResortMod.Systems
 
             long t0 = Stopwatch.GetTimestamp();
             RebuildSnapshot();
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_Rebuilds++;
             m_RebuildSumMs += ms;
             if (ms > m_RebuildMaxMs)
@@ -3698,7 +3698,7 @@ namespace SkiResortMod.Systems
             if (!timed)
                 return -1.0;
             m_PassHandle.Complete();
-            return (Stopwatch.GetTimestamp() - tJobs) * 1000.0 / Stopwatch.Frequency;
+            return SkiFrameCost.Ms(tJobs);
         }
 
         /// <summary>Schedule's body. <paramref name="all"/> comes in as Dependency and holds the newest job's handle

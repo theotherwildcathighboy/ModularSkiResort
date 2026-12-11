@@ -327,7 +327,7 @@ namespace SkiResortMod.Systems
                     if (frame - m_LastSnapshotFrame >= (uint)Tuning.SnapshotMinFrames)
                         Snapshot(frame, WhyPass);
                     Charge(elapsed);
-                    RecordPassCost((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                    RecordPassCost(SkiFrameCost.Ms(t0));
                 }
                 else
                 {
@@ -342,7 +342,7 @@ namespace SkiResortMod.Systems
                             if (m_Rows.Count > 0)
                             {
                                 // the cost line times only polls with a lift to read
-                                m_PollSumMs += (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                                m_PollSumMs += SkiFrameCost.Ms(t0);
                                 m_CostPolls++;
                             }
                             m_Polls++;

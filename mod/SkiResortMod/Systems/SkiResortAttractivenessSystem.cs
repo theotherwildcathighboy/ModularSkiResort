@@ -1241,7 +1241,7 @@ namespace SkiResortMod.Systems
             LinkTopLevel(null, ref hash);  // the top-level buildings' on/off bits and lodge efficiency (the last walk's list)
             hash = SkiRunRatingRules.Mix(hash, unchecked((uint)m_Census.ComputePowerSignature()));
             m_PollCount++;
-            m_PollSumMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_PollSumMs += SkiFrameCost.Ms(t0);
             if (hash != m_StateHash)
             {
                 m_StateHash = hash;
@@ -1390,7 +1390,7 @@ namespace SkiResortMod.Systems
             // session's first load, the first sync on the park query after the load, the first-call log lines
             // written inside the timed span). So it is kept apart. It is not in the mean or max, and not tested for the
             // WARN. The [cost] line and the DUMP print it on its own.
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             if (m_Recomputes == 1)
             {
                 m_FirstRecomputeMs = ms;
@@ -2291,7 +2291,7 @@ namespace SkiResortMod.Systems
             {
                 input.State = SkiResortScore.BandState.Rated;
                 input.Band = (byte)band;
-                if (IsFinite(topM) && IsFinite(bottomM))
+                if (SkiMath.IsFinite(topM) && SkiMath.IsFinite(bottomM))
                 {
                     input.TopM = topM;
                     input.BottomM = bottomM;
@@ -2306,11 +2306,6 @@ namespace SkiResortMod.Systems
             {
                 input.State = SkiResortScore.BandState.Pending;
             }
-        }
-
-        private static bool IsFinite(float x)
-        {
-            return !float.IsNaN(x) && !float.IsInfinity(x);
         }
 
         /// <summary>The lift rule: census rows whose two stations are live, Complete or Open. The area comes from the

@@ -415,7 +415,7 @@ namespace SkiResortMod.Systems
                 m_Memo[kv.Key] = m;
             }
             m_ScaleRefreshes++;
-            m_ScaleMaxMs = Math.Max(m_ScaleMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            m_ScaleMaxMs = Math.Max(m_ScaleMaxMs, SkiFrameCost.Ms(t0));
         }
 
         /// <summary>"Hazard [replay]": per ski area, at its highest trail start zone, the city's own year table through the rules
@@ -463,7 +463,7 @@ namespace SkiResortMod.Systems
                              $"against the closing fresh {AvalancheRules.CloseFresh:F1}), " +
                              $"{first.SnowHours} snow-hours, frequency {frequency} %: {sb}");
             }
-            m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            m_ReplayMaxMs = Math.Max(m_ReplayMaxMs, SkiFrameCost.Ms(t0));
             return true;
         }
 
@@ -589,7 +589,7 @@ namespace SkiResortMod.Systems
                 m_Memo[kv.Key] = m;
             }
             m_CoverageBuilds++;
-            m_CoverMaxMs = Math.Max(m_CoverMaxMs, (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            m_CoverMaxMs = Math.Max(m_CoverMaxMs, SkiFrameCost.Ms(t0));
             return changed;
         }
 
@@ -671,7 +671,7 @@ namespace SkiResortMod.Systems
                 Published();
             NoteHubFacts();   // 1.1 T354c
             m_Passes++;
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_PassMaxMs = Math.Max(m_PassMaxMs, ms);
             if (m_PassMs.Count < CostReportPasses)
                 m_PassMs.Add(ms);

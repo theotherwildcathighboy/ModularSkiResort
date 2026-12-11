@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
             if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                     "PlanLabels [cost] rebuild: {0:F3} ms for {1} label(s) ({2} mesh build(s) so far), {3} dropped by the cap of {4}",
-                    (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency,
+                    SkiFrameCost.Ms(t0),
                     m_Labels.Count, MeshBuilds, m_Dropped, Tuning.MaxLabels));
         }
 
@@ -293,65 +293,13 @@ namespace SkiResortMod.Systems
                 m_Labels.Add(label);
         }
 
-        /// <summary>The game's TextMeshPro text mesh -> one Mesh per atlas page (SkiRunLabelSystem.BuildMeshes).</summary>
+        /// <summary>The game's TextMeshPro text mesh -> one Mesh per atlas page (TextLabelMesh).</summary>
         private void BuildMeshes(Label label, Color32 color)
         {
-            TextMeshPro tmp = m_Overlay.GetTextMesh();
-            Color keepColour = tmp.color;
-            bool keepRich = tmp.richText;
-            try
-            {
-                tmp.richText = false;
-                tmp.color = color;
-                tmp.rectTransform.sizeDelta = new Vector2(Tuning.SizeW, Tuning.SizeH);
-                tmp.fontSize = Tuning.FontSize;
-                tmp.alignment = TextAlignmentOptions.Center;
-                TMP_TextInfo info = tmp.GetTextInfo(label.Text);
-                float minX = float.PositiveInfinity, maxX = float.NegativeInfinity, minY = float.PositiveInfinity, maxY = float.NegativeInfinity;
-                for (int i = 0; i < info.meshInfo.Length; i++)
-                {
-                    TMP_MeshInfo mi = info.meshInfo[i];
-                    int vc = mi.vertexCount;
-                    if (vc <= 0)
-                        continue;
-                    Material material = MaterialFor(mi.material);
-                    if (material == null)
-                        continue;
-                    var vertices = new Vector3[vc];
-                    var uv0 = new Vector2[vc];
-                    var uv2 = new Vector2[vc];
-                    var colours = new Color32[vc];
-                    var triangles = new int[(vc >> 2) * 6];
-                    Array.Copy(mi.vertices, 0, vertices, 0, vc);
-                    Array.Copy(mi.uvs0, 0, uv0, 0, vc);
-                    Array.Copy(mi.uvs2, 0, uv2, 0, vc);
-                    Array.Copy(mi.colors32, 0, colours, 0, vc);
-                    Array.Copy(mi.triangles, 0, triangles, 0, triangles.Length);
-                    for (int k = 0; k < vc; k++)
-                    {
-                        if (vertices[k].x < minX) minX = vertices[k].x;
-                        if (vertices[k].x > maxX) maxX = vertices[k].x;
-                        if (vertices[k].y < minY) minY = vertices[k].y;
-                        if (vertices[k].y > maxY) maxY = vertices[k].y;
-                    }
-                    var mesh = new Mesh { name = "ResortPlanLabel " + label.Text };
-                    mesh.vertices = vertices;
-                    mesh.uv = uv0;
-                    mesh.uv2 = uv2;
-                    mesh.colors32 = colours;
-                    mesh.triangles = triangles;
-                    mesh.RecalculateBounds();
-                    label.Parts.Add(new Part { Mesh = mesh, Material = material });
-                }
-                label.TextWidth = maxX > minX ? maxX - minX : 0f;
-                label.TextHeight = maxY > minY ? maxY - minY : 0f;
-                MeshBuilds++;
-            }
-            finally
-            {
-                tmp.color = keepColour;                                   // the shared mesh also draws the water-source names
-                tmp.richText = keepRich;
-            }
+            TextLabelMesh.Build(m_Overlay.GetTextMesh(), label.Text, color, new Vector2(Tuning.SizeW, Tuning.SizeH), Tuning.FontSize,
+                "ResortPlanLabel " + label.Text, MaterialFor, (mesh, material, _) => label.Parts.Add(new Part { Mesh = mesh, Material = material }),
+                out label.TextWidth, out label.TextHeight);
+            MeshBuilds++;
         }
 
         private Material MaterialFor(Material tmpMaterial)

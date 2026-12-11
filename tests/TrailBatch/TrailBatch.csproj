@@ -65,6 +65,7 @@
     <Compile Include="..\TrailSpikes\S1Fit.cs" Link="TrailSpikes\S1Fit.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\GroomerCenterline.cs" Link="GroomerCenterline.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\RunSourceRules.cs" Link="RunSourceRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunNameRules.cs" Link="SkiRunNameRules.cs" />
@@ -100,6 +101,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\TerrainParkRules.cs" Link="TerrainParkRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiTrailFeature.cs" Link="SkiTrailFeature.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PlannerTrailRules.cs" Link="PlannerTrailRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.cs" Link="TrailSignRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailSignRules.Derived.cs" Link="TrailSignRules.Derived.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\HazardRules.cs" Link="HazardRules.cs" />

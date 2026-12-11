@@ -1043,7 +1043,7 @@ function run(srcDir) {
     eq("SL.1 the cap outlasts the slowest paused echo seen (5 s)", R.PENDING_ECHO_MS > 5000 && R.PENDING_ECHO_MS <= 10000, true);
     {
       const sl = fs.readFileSync(path.join(srcDir, "hub", "Slider.tsx"), "utf8");
-      eq("SL.1 Slider.tsx uses the rule (no fixed 3 s)", [/pendingHolds\(pend\.v, pend\.from, value\)/.test(sl), /PENDING_ECHO_MS\)/.test(sl), /PENDING_MS = 3000/.test(sl)], [true, true, false]);
+      eq("SL.1 Slider.tsx uses the rule (no fixed 3 s)", [/pendingHolds\(pend\.v, pend\.from, value\)/.test(sl), /setPend\(null\), PENDING_ECHO_MS/.test(sl), /PENDING_MS = 3000/.test(sl)], [true, true, false]);
     }
     // PG.2: margin-box tops (see above)
     eq("PG.2 fit.tsx measures margin-box tops", /getBoundingClientRect\(\)\.top - mt\[i\]/.test(fs.readFileSync(path.join(srcDir, "hub", "fit.tsx"), "utf8")), true);
@@ -1067,10 +1067,14 @@ function run(srcDir) {
   eq("T31.1 the trash is the picked cat track's or trail's only (RunPropRows), no list row draws one",
     [/\{catTrack && \(\s*<TrashButton [^]*?onDelete=\{\(\) => hubTriggers\.deleteCatTrack\(row\.entity\)\} \/>/.test(propRowsSrc),
       propRowsSrc.includes("onDelete={() => hubTriggers.deleteTrail(row.entity)}"), runList.includes("<TrashButton")], [true, true, false]);
+  // r99: TrashButton lives in parts.tsx (the shared widgets)
+  const partsTsx = read(path.join("hub", "parts.tsx"));
+  const trashAt = partsTsx.indexOf("export function TrashButton(");
+  const trashSrc = trashAt < 0 ? "" : partsTsx.slice(trashAt, partsTsx.indexOf("\n}\n", trashAt));
   eq("T31.2 two clicks: the first arms (setArmed(true); return), the second calls onDelete",
-    [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(runList), /setArmed\(false\);\s*onDelete\(\);/.test(runList)], [true, true]);
+    [/if \(!armed\) \{\s*setArmed\(true\);\s*return;/.test(trashSrc), /setArmed\(false\);\s*onDelete\(\);/.test(trashSrc)], [true, true]);
   eq("T31.3 the arm times out (4 s) and picking another run disarms (RunPropRows keyed by the focused run)",
-    [runList.includes("setTimeout(() => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
+    [trashSrc.includes("useResetAfter(armed, () => setArmed(false), 4000)"), read(path.join("hub", "RunsView.tsx")).includes("<RunPropRows key={focusedId} row={focusedRow} editing={false} draw={draw} parkWhy={parkWhy} />")], [true, true]);
   // T32 (contract 19, field test 2026-10-26b) the Runs tab's Delete cat tracks chip: the catTrackDeleteMode value (off by default, C#
   // owns it and follows the tool) and the setCatTrackDeleteMode(bool) trigger. The chip flips the C# value and is drawn on the ok panel
   // only, beside the Quick runs chip, always (nothing moves under the mouse).
@@ -1371,7 +1375,7 @@ function run(srcDir) {
   // has no Reshape any more (no hub path paints an area run), and nothing launches the Run tile from a row.
   eq("T35.4 Edit (T6, was Reshape T170)", [propRows.includes("hubTriggers.editTrail(row.entity)") && !propRows.includes('hubTriggers.launch("runGroomed")'),
     propRows.includes("reshapeRun$.update(editing ? NULL_ENTITY : row.entity)"),
-    runsView.includes("if (drawWas.current && !draw.active) reshapeRun$.update(NULL_ENTITY);"),
+    runsView.includes("useFalling(draw.active, () => reshapeRun$.update(NULL_ENTITY));"),
     /const onPick = useCallback\(\(row: RunRow\) => \{\s*reshapeRun\$\.update\(NULL_ENTITY\);/.test(runsView)], [true, true, true, true]);
   eq("T35.3 a cat track row shows its running cost (billed by plan area while its guns can run)",
     [read(path.join("hub", "RunList.tsx")).includes("row.kind !== RUN_KIND.Natural && row.bound && {\n          label: t(HUB_LOC.runCost)")], [true]);
@@ -1530,8 +1534,9 @@ function run(srcDir) {
     const used = new Set();
     for (const f of fs.readdirSync(hubDir).filter((n) => n.endsWith(".tsx"))) {
       const s = fs.readFileSync(path.join(hubDir, f), "utf8");
-      for (let i = s.indexOf("<Button"); i >= 0; i = s.indexOf("<Button", i + 1)) {
-        let j = i + 7, depth = 0;   // the opening tag ends at the first ">" outside braces that is not an arrow
+      // r99: a RowShell's flyClass is its fly Button's class (parts.tsx RowShell)
+      for (const tag of ["<Button", "<RowShell"]) for (let i = s.indexOf(tag); i >= 0; i = s.indexOf(tag, i + 1)) {
+        let j = i + tag.length, depth = 0;   // the opening tag ends at the first ">" outside braces that is not an arrow
         for (; j < s.length; j++) {
           const c = s[j];
           if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0 && s[j - 1] !== "=") break;
@@ -3261,7 +3266,7 @@ function run(srcDir) {
     eq("T-r29.2 Closed: a check box (ToggleAct) that sends !row.closed",
       [/<ToggleAct label=\{t\(HUB_LOC\.trailClosed\)\}[^]*?setTrailClosed\(row\.entity, !row\.closed\)/.test(propsTsx)], [true]);
     eq("T-r29.3 a closed trail reads Closed: the row state, the tooltip line, the memo, the map's openState from C#",
-      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!row.closed && t(HUB_LOC.trailClosed)"), listTsx.includes("a.closed === b.closed"),
+      [listTsx.includes("const state = row.closed ? OPEN_STATE.Closed"), listTsx.includes("!!row.closed && t(HUB_LOC.trailClosed)"), listTsx.includes("sameFields(a, b, [\"row\", \"live\"])"),
         /mt\.OpenState = r\.Closed \? \(int\)RunOpenState\.Closed/.test(mapCs)],
       [true, true, true, true]);
     const rsc = harnessWin.SkiScenarios;
@@ -3276,12 +3281,20 @@ function run(srcDir) {
   // view switch folds a picked lift (the Lifts view clears focused$ when it unmounts, as the Overview closes its Sync card). The harness
   // walk is `node tools/test-hub-layout.js --shots=<dir> --list=r47` (it prints the open block after each click).
   {
+    // r99: the rows memoize on every field (sameFields: entities by index / version, the named props one level down); liftKey is the row id
+    eq("T-r99.1 sameFields: every key, entities by value, nested props by field, a missing or extra key differs",
+      [R.sameFields({ a: 1, e: E(3) }, { a: 1, e: E(3) }), R.sameFields({ a: 1, e: E(3) }, { a: 1, e: E(3, 2) }), R.sameFields({ a: 1 }, { a: 1, b: 2 }),
+        R.sameFields({ a: 1, b: undefined }, { a: 1, c: undefined }), R.sameFields({ r: { x: 1, e: E(4) } }, { r: { x: 1, e: E(4) } }),
+        R.sameFields({ r: { x: 1 } }, { r: { x: 1 } }, ["r"]), R.sameFields({ r: { x: 1 } }, { r: { x: 2 } }, ["r"]), R.sameFields({ r: undefined }, { r: undefined }, ["r"]),
+        R.sameFields({ r: undefined }, { r: { x: 1 } }, ["r"]), R.sameFields(undefined, undefined), R.sameFields({ w: [1] }, { w: [1] })],
+      [true, false, false, false, false, true, false, true, false, true, false]);
+    eq("T-r99.2 liftKey: entity / top as index:version, Null for a missing top", [R.liftKey(E(3), E(5, 2)), R.liftKey(E(3), undefined)], ["3:1/5:2", "3:1/0:0"]);
     eq("T-r47.1 pickFolds: the open row folds, another row or no open row picks",
       [R.pickFolds("1:0/2:0", "1:0/2:0"), R.pickFolds("1:0/2:0", "3:0/4:0"), R.pickFolds("", "1:0/2:0"), R.pickFolds("", "")],
       [true, false, false, false]);
     const lv = fs.readFileSync(path.join(srcDir, "hub", "LiftsView.tsx"), "utf8");
     const between = (from, to) => { const i = lv.indexOf(from); const j = i < 0 ? -1 : lv.indexOf(to, i); return i < 0 || j < 0 ? "" : lv.slice(i, j); };
-    const pick = between("const onPick = useCallback(", "const onPen = useCallback(");
+    const pick = between("const onPick = useCallback(", "useFalling(liftTool.active");
     const unmount = between("useEffect(() => () => {", "}, []);");
     const at = (s, x) => s.indexOf(x);
     eq("T-r47.2 LiftsView: onPick folds through pickFolds (NO_FOCUS, return) before it picks and flies; the unmount clears a lift focus",

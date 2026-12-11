@@ -421,17 +421,10 @@ namespace SkiResortMod.Systems
             // panorama's Summit / Base labels and the poster. The markers sit where the values are measured: the highest and lowest point
             // of the area's piste trails (cat tracks are left out of the hub's vertical, so of these too).
             m_MapTopM = m_MapLowM = float.NaN;
-            for (int i = 0; i < m_Stats.ResortCount; i++)
+            if (m_Stats.TryGetResort(area, out ResortStats rs) && rs.VerticalM >= 0f && !float.IsNaN(rs.SummitM) && !float.IsNaN(rs.BaseM))
             {
-                ResortStats rs = m_Stats.GetResort(i);
-                if (rs.Sign != area)
-                    continue;
-                if (rs.VerticalM >= 0f && !float.IsNaN(rs.SummitM) && !float.IsNaN(rs.BaseM))
-                {
-                    m_MapTopM = rs.SummitM;
-                    m_MapLowM = rs.BaseM;
-                }
-                break;
+                m_MapTopM = rs.SummitM;
+                m_MapLowM = rs.BaseM;
             }
             float[] th = trails != null && m_MapScratchPts.Count > 0 ? trails.HeightsAt(m_MapScratchPts.ToArray()) : null;
             if (!float.IsNaN(m_MapTopM) && th != null)

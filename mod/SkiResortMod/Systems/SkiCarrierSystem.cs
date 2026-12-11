@@ -423,8 +423,7 @@ namespace SkiResortMod.Systems
         private long m_SyncedRebuilds = -1;
         private int m_LiftsRev = int.MinValue, m_Frame, m_AdoptFrames;
         private double m_LastTimeS = -1.0;
-        private readonly double[] m_Cost = new double[CostSamples];
-        private int m_CostCount, m_CostNext;
+        private readonly SkiCostRing m_CostRing = new SkiCostRing(CostSamples);
         // r8 perf: the OnUpdate sections of the "Skiers [cost] spike" line and the "sections" of skier read (SkiFrameCost)
         private const int SecPrefab = 0, SecRetire = 1, SecSpines = 2, SecAdopt = 3, SecEvents = 4, SecSchedule = 5, SecLog = 6, SecRoutes = 7;
         private readonly SkiFrameCost m_Sections = new SkiFrameCost("Skiers", "prefab", "retire", "spines", "adopt", "events", "schedule", "log", "routes");
@@ -563,7 +562,7 @@ namespace SkiResortMod.Systems
             m_LiftsRev = int.MinValue;
             m_Frame = m_AdoptFrames = 0;
             m_LastTimeS = -1.0;
-            m_CostCount = m_CostNext = 0;
+            m_CostRing.Reset();
             m_Sections.Reset();
             m_DevEndless = m_DevSyncTiming = false;
             m_JobMs = 0;
@@ -643,11 +642,8 @@ namespace SkiResortMod.Systems
                               $"next frame:\n{e}");
             }
             m_Sections.Lap(SecLog);
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            m_Cost[m_CostNext] = ms;
-            m_CostNext = (m_CostNext + 1) % CostSamples;
-            if (m_CostCount < CostSamples)
-                m_CostCount++;
+            double ms = SkiFrameCost.Ms(t0);
+            m_CostRing.Add(ms);
             m_Sections.End(ms, m_Simulation.frameIndex);
             FlushLoadLine();        // r84: the adoption line, after the timer (PIPELINE: no log line in a timed region)
             FlushRouteWarmLine();   // r81: once per process, after the timer
@@ -693,7 +689,7 @@ namespace SkiResortMod.Systems
             if (m_DevSyncTiming)
             {
                 m_Job.Complete();
-                m_JobMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                m_JobMs = SkiFrameCost.Ms(t0);
             }
         }
 
@@ -1452,9 +1448,9 @@ namespace SkiResortMod.Systems
             em.AddComponent<AmusementRideCart>(carrier);
             // SPARE-OK: a new carrier, a new marker
             em.AddComponentData(carrier, new SkiCustodyVehicle(SkiCustodyRules.KindSkiCarrier, run).WithAux(math.clamp(skill, 0, SkiAbilityRules.SkillMax) + 1));
-            Set(carrier, new PrefabRef(m_CarrierPrefab));
-            Set(carrier, pose);
-            Set(carrier, new InterpolatedTransform(pose));
+            EntityManager.Set(carrier, new PrefabRef(m_CarrierPrefab));
+            EntityManager.Set(carrier, pose);
+            EntityManager.Set(carrier, new InterpolatedTransform(pose));
             return carrier;
         }
 
@@ -1494,10 +1490,10 @@ namespace SkiResortMod.Systems
                 em.AddComponent<Stopped>(gear);
                 em.AddComponent<LivePath>(gear);
             }
-            Set(gear, new PrefabRef(kind.Prefab));
-            Set(gear, pose);
-            Set(gear, new InterpolatedTransform(pose));
-            Set(gear, new PseudoRandomSeed(seed));
+            EntityManager.Set(gear, new PrefabRef(kind.Prefab));
+            EntityManager.Set(gear, pose);
+            EntityManager.Set(gear, new InterpolatedTransform(pose));
+            EntityManager.Set(gear, new PseudoRandomSeed(seed));
             return gear;
         }
 
@@ -1870,7 +1866,7 @@ namespace SkiResortMod.Systems
             using (NativeArray<Entity> marked = m_Marked.ToEntityArray(Allocator.Temp))
             using (NativeArray<SkiCustodyVehicle> marks = m_Marked.ToComponentDataArray<SkiCustodyVehicle>(Allocator.Temp))
                 for (int i = 0; i < marked.Length; i++)
-                    if (marks[i].m_Kind == SkiCustodyRules.KindSkiCarrier && !IsPlaceholder(marked[i]))
+                    if (marks[i].m_Kind == SkiCustodyRules.KindSkiCarrier && !EntityManager.IsPlaceholder(marked[i]))
                         m_AdoptQueue.Add(marked[i]);
             m_AdoptNext = 0;
             m_AdoptStartFrame = m_Simulation.frameIndex;
@@ -2099,7 +2095,7 @@ namespace SkiResortMod.Systems
                 else if (c.S < c.Path.SStart) glide++;
                 else ski++;
             }
-            CostPercentiles(out double p50, out double p95, out double max);
+            m_CostRing.Percentiles(out double p50, out double p95, out double max);
             var sb = new StringBuilder();
             sb.Append("{\"skiers\":").Append(m_States.Length).Append(",\"skiing\":").Append(ski).Append(",\"gliding\":").Append(glide)
               .Append(",\"leadOut\":").Append(lead).Append(",\"goingHome\":").Append(home).Append(",\"chaining\":").Append(chain)
@@ -2123,7 +2119,7 @@ namespace SkiResortMod.Systems
               .Append(",\"stance\":\"").Append(m_StanceLine.Replace("\"", "'")).Append('"')
               .Append(AbilityJson())
               .Append(PartyJson())
-              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},\"jobMs\":{m_JobMs:F4},")).Append(m_Sections.Json()).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
+              .Append(FormattableString.Invariant($",\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostRing.Count},\"jobMs\":{m_JobMs:F4},")).Append(m_Sections.Json()).Append('}');   // not "F4}}}": inside a format item "}}" joins the format string (invalid JSON)
             return sb.ToString();
         }
 
@@ -2179,38 +2175,6 @@ namespace SkiResortMod.Systems
             return c != Entity.Null && em.Exists(c) ? c : Entity.Null;
         }
 
-        private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
-
-        private bool IsPlaceholder(Entity v)
-        {
-            EntityManager em = EntityManager;
-            if (!em.HasComponent<PrefabRef>(v))
-                return true;
-            Entity p = em.GetComponentData<PrefabRef>(v).m_Prefab;
-            return !em.HasComponent<PrefabData>(p) || !em.IsComponentEnabled<PrefabData>(p);
-        }
-
-        private void Set<T>(Entity e, T value) where T : unmanaged, IComponentData
-        {
-            if (EntityManager.HasComponent<T>(e))
-                EntityManager.SetComponentData(e, value);
-            else
-                EntityManager.AddComponentData(e, value);
-        }
-
-        private void CostPercentiles(out double p50, out double p95, out double max)
-        {
-            if (m_CostCount == 0)
-            {
-                p50 = p95 = max = 0;
-                return;
-            }
-            var s = new double[m_CostCount];
-            Array.Copy(m_Cost, s, m_CostCount);
-            Array.Sort(s);
-            p50 = s[m_CostCount / 2];
-            p95 = s[math.min(m_CostCount - 1, (int)(m_CostCount * 0.95))];
-            max = s[m_CostCount - 1];
-        }
+        private bool Live(Entity e) => EntityManager.Live(e);
     }
 }

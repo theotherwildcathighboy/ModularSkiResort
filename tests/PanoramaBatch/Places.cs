@@ -115,9 +115,9 @@ namespace PanoramaBatch
                     { bad++; why.Add($"{at}: over a placed label (kind {kq})"); }
                 }
                 foreach (float4 sg in trailAll)
-                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, h.x, h.y)) { bad++; why.Add($"{at}: on a trail line"); break; }
+                    if (PosterRules.SegmentInBox(sg.xy - c, sg.zw - c, h.x, h.y)) { bad++; why.Add($"{at}: on a trail line"); break; }
                 foreach (float4 sg in lifts)
-                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.xy - c, sg.zw - c, h.x, h.y)) { bad++; why.Add($"{at}: on a lift line"); break; }
+                    if (PosterRules.SegmentInBox(sg.xy - c, sg.zw - c, h.x, h.y)) { bad++; why.Add($"{at}: on a lift line"); break; }
                 // T356 fix round (M2): a P / P$ row may sit on its own lot (the painted lot under its anchor)
                 int ri0 = (int)p.Get(k + 1);
                 bool lotRow0 = (ri0 + 1) * Pictos.RowStride <= W.Rows.Count && (int)W.Rows.Get(ri0 * Pictos.RowStride + 5) == Pictos.KindParking;

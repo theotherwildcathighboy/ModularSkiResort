@@ -1643,6 +1643,35 @@ export function pickFolds(pickedKey: string, rowKey: string): boolean {
   return pickedKey !== "" && pickedKey === rowKey;
 }
 
+/** A lift row's id: (entity, top) as "index:version/index:version", the key focusLift sends and the Lifts view's React key. */
+export function liftKey(entity: Entity | null | undefined, top: Entity | null | undefined): string {
+  return `${entityId(entity)}/${entityId(top)}`;
+}
+
+function isEntityValue(v: unknown): v is Entity {
+  return !!v && typeof v === "object" && typeof (v as Entity).index === "number" && typeof (v as Entity).version === "number";
+}
+
+/** The memo comparator of a row: the same keys with the same values (===), an entity ({ index, version }) by index and version. The keys
+ *  in `nested` hold an object (or undefined) that is compared the same way, one level down (a row's RunRow / RunLive). Every field counts,
+ *  so a new field can never be missed (a hand list missed one twice). */
+export function sameFields<T extends object>(a: T | null | undefined, b: T | null | undefined, nested: readonly string[] = []): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const k of keys) {
+    if (!(k in b)) return false;
+    const x = (a as Record<string, unknown>)[k], y = (b as Record<string, unknown>)[k];
+    if (x === y) continue;
+    if (nested.includes(k)) {
+      if (sameFields(x as object | undefined, y as object | undefined)) continue;
+    } else if (isEntityValue(x) && isEntityValue(y) && x.index === y.index && x.version === y.version) continue;
+    return false;
+  }
+  return true;
+}
+
 /** Lone stations of an area's lift rows: a row of state Unfinished or StationsOnly with
  *  exactly one of hasBase / hasTop. The C# LiftNoPair / HubProblems pairing reads the same rows. */
 export function loneStations(rows: readonly LiftRow[] | null | undefined): { base: boolean; top: boolean } {

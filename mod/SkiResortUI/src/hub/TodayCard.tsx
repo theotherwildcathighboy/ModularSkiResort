@@ -24,7 +24,7 @@ import type { LocEntry, Translate } from "../l10n";
 import { DANGER_WORDS, closedLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, skiDayOf, sweepLine, todayEvents, todayLastRide, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
 import { todayOpen$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
-import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, useUnits } from "./parts";
+import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import { rowName } from "./LodgeSeats";
 import { clockText } from "./trailMapRules";
@@ -161,7 +161,7 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
 export function TodayCard(): JSX.Element {
   const t = useT();
   const loc = useLocalization();
-  const twelve = !!loc && !!loc.unitSettings && loc.unitSettings.timeFormat === 1;   // TimeFormat.TwelveHours (LiftTable's rule)
+  const twelve = twelveHour(loc);
   const inches = useUnits().depthImperial;
   const resorts = useValue(resorts$);
   const selected = useValue(selectedResort$);

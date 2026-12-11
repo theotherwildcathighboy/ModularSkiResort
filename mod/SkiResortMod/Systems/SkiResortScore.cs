@@ -231,12 +231,6 @@ namespace SkiResortMod.Systems
             return x < lo ? lo : (x > hi ? hi : x);
         }
 
-        /// <summary>net48 has no double.IsFinite.</summary>
-        private static bool IsFinite(double x)
-        {
-            return !double.IsNaN(x) && !double.IsInfinity(x);
-        }
-
         /// <summary>1.1 T355c (T355-DESIGN 2.4, owner call 4): the terrain park term. Best = 8 / 12 / 16 for the largest counted park's size
         /// S / M / L, plus 4 for each other counted park, at most 8 more (24 in all). 0 without a counted park.</summary>
         public const double ParkBestS = 8.0, ParkBestM = 12.0, ParkBestL = 16.0, ParkEachOther = 4.0, ParkOthersMax = 8.0;
@@ -388,7 +382,7 @@ namespace SkiResortMod.Systems
                     catCounted++;
                     continue;   // no height range, no band flag (see CatTrackFactor). It still serves the school (SchoolRunCounted)
                 }
-                if (IsFinite(run.TopM) && IsFinite(run.BottomM))
+                if (SkiMath.IsFinite(run.TopM) && SkiMath.IsFinite(run.BottomM))
                 {
                     if (run.TopM > top)
                         top = run.TopM;

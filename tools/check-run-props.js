@@ -60,9 +60,11 @@ need(!/\bSecondary\b/.test(code(read(systems, "SkiRunPropSystem.cs"))), "R1 SkiR
   // The gate walks every piste surface that can carry a feature slider, and takes its kind from the catalog. A groomed run re-emitted by the
   // Groomed toggle keeps its guns and lights. In game 2026-11-02, the placer had no kind for SkiRunGroomedA and placed nothing on it.
   const ps = code(read(systems, "SkiRunPropSystem.cs"));
+  // SkiCatalog.RunSurfaces always holds groomed, snowmaking and night; catTrack: true adds the cat track.
+  const shared = /RunSurfaceNames\s*=\s*SkiCatalog\.RunSurfaces\(natural:\s*(?:true|false),\s*catTrack:\s*true\)/.test(ps);
   const names = (ps.match(/RunSurfaceNames\s*=\s*\{([^}]*)\}/) || [, ""])[1];
   for (const n of ["RunGroomed", "RunSnowmaking", "RunNight", "RunCatTrack"])
-    need(names.includes(`SkiCatalog.Names.${n}`), `R2 SkiRunPropSystem.cs: RunSurfaceNames lacks SkiCatalog.Names.${n}`);
+    need(shared || names.includes(`SkiCatalog.Names.${n}`), `R2 SkiRunPropSystem.cs: RunSurfaceNames lacks SkiCatalog.Names.${n}`);
   need(/m_RunKindOf\[prefabEntity\]\s*=\s*\(int\)SkiCatalog\.RunByPrefab\(name\)\.Kind/.test(ps),
     "R2 SkiRunPropSystem.cs: the placer's kinds come from SkiCatalog.RunByPrefab for every run surface");
 }
@@ -173,7 +175,7 @@ need(!/Names\.RunCatTrack/.test(injection), "R7 SkiSnowInjectionSystem.cs names 
 {
   const arrays = [...injection.matchAll(/string\[\]\s+(\w+)\s*=\s*\{([^}]*)\}/g)].filter((m) => m[2].includes("SkiRunCatTrackA")).map((m) => m[1]);
   need(arrays.length === 1 && arrays[0] === "CatTrackMeasureNames" && injection.split("CatTrackMeasureNames").length === 3 &&
-       injection.includes("ResolvePrefabSet(CatTrackMeasureNames, m_TrackMeasurePrefabs);"),
+       /PrefabLookup\.ResolveInto\([^;]*\bCatTrackMeasureNames, m_TrackMeasurePrefabs,[^;]*\);/.test(injection),
        `R7 SkiSnowInjectionSystem.cs: the cat track name must be in CatTrackMeasureNames alone, resolved into m_TrackMeasurePrefabs (found in ${arrays.join(", ") || "none"})`);
 }
 // One estimate rule for runs and cat tracks (DECISIONS 571). The table's unmeasured run and GetRunSnow's estimate (every cat track) both

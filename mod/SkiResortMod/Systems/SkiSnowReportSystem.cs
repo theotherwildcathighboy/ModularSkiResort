@@ -45,15 +45,15 @@ namespace SkiResortMod.Systems
             writer.PropertyName("known");
             writer.Write(Known);
             writer.PropertyName("baseM");
-            writer.Write(Fin(BaseM));
+            writer.Write(SkiMath.Fin(BaseM));
             writer.PropertyName("summitM");
-            writer.Write(Fin(SummitM));
+            writer.Write(SkiMath.Fin(SummitM));
             writer.PropertyName("tempKnown");
             writer.Write(TempKnown);
             writer.PropertyName("baseTempC");
-            writer.Write(Fin(BaseTempC));
+            writer.Write(SkiMath.Fin(BaseTempC));
             writer.PropertyName("summitTempC");
-            writer.Write(Fin(SummitTempC));
+            writer.Write(SkiMath.Fin(SummitTempC));
             writer.PropertyName("baseDepthCm");
             writer.Write(BaseDepthCm);
             writer.PropertyName("summitDepthCm");
@@ -70,8 +70,6 @@ namespace SkiResortMod.Systems
             writer.Write(SeasonFirstMonth);
             writer.TypeEnd();
         }
-
-        private static float Fin(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
 
         public bool Equals(SnowReport o) =>
             Known == o.Known && BaseM.Equals(o.BaseM) && SummitM.Equals(o.SummitM) && TempKnown == o.TempKnown &&
@@ -247,7 +245,7 @@ namespace SkiResortMod.Systems
                 m_Precip[h] = s.precipitation;
                 m_Ambient[h] = s.temperature;
             }
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             string why = !m_YearValid ? (m_YearLogged ? "a climate change" : "first read this load")
                 : m_YearYear != year ? "the year roll" : m_YearClimate != climate ? "a climate change" : "a new day count";
             m_YearValid = true;

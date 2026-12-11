@@ -290,8 +290,8 @@ namespace SkiResortMod.Systems
         public static LiftPose PoseLift(float2 bottomXz, float2 topXz, float baseStubZ, float baseStubX, float topStubZ, float topStubX)
         {
             var p = new LiftPose();
-            float bz = math.abs(Finite(baseStubZ) ? baseStubZ : StubTipLocalZ), tz = math.abs(Finite(topStubZ) ? topStubZ : StubTipLocalZ);
-            float bx = Finite(baseStubX) ? baseStubX : 0f, tx = Finite(topStubX) ? topStubX : 0f;
+            float bz = math.abs(SkiMath.IsFinite(baseStubZ) ? baseStubZ : StubTipLocalZ), tz = math.abs(SkiMath.IsFinite(topStubZ) ? topStubZ : StubTipLocalZ);
+            float bx = SkiMath.IsFinite(baseStubX) ? baseStubX : 0f, tx = SkiMath.IsFinite(topStubX) ? topStubX : 0f;
             float2 d = topXz - bottomXz;
             p.SpotDistanceM = math.length(d);
             if (!math.all(math.isfinite(bottomXz)) || !math.all(math.isfinite(topXz)) || !(p.SpotDistanceM > bz + tz + MinTipGapM))
@@ -354,19 +354,17 @@ namespace SkiResortMod.Systems
         public static float StationY(StationHeightRule rule, StationTerrainKind kind, float frontGround, float originGround, float lineSideGround,
                                      float placementOffsetY)
         {
-            float offset = Finite(placementOffsetY) ? placementOffsetY : 0f;
+            float offset = SkiMath.IsFinite(placementOffsetY) ? placementOffsetY : 0f;
             if (rule == StationHeightRule.VanillaFront)
-                return Finite(frontGround) ? frontGround + offset : float.NaN;
-            if (rule == StationHeightRule.Fit && kind == StationTerrainKind.Slope && Finite(originGround))
+                return SkiMath.IsFinite(frontGround) ? frontGround + offset : float.NaN;
+            if (rule == StationHeightRule.Fit && kind == StationTerrainKind.Slope && SkiMath.IsFinite(originGround))
                 return originGround + offset;
             float y = float.PositiveInfinity;
-            if (Finite(frontGround)) y = math.min(y, frontGround);
-            if (Finite(originGround)) y = math.min(y, originGround);
-            if (Finite(lineSideGround)) y = math.min(y, lineSideGround);
+            if (SkiMath.IsFinite(frontGround)) y = math.min(y, frontGround);
+            if (SkiMath.IsFinite(originGround)) y = math.min(y, originGround);
+            if (SkiMath.IsFinite(lineSideGround)) y = math.min(y, lineSideGround);
             return float.IsPositiveInfinity(y) ? float.NaN : y + offset;
         }
-
-        private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         /// <summary>One station as the build queue places it (PlaceStation): the three terrain heights the placer reads, the station's
         /// y, the stub tip, the stub node's y once the lot has cut its pad, and the rope the line tool reads there.</summary>
@@ -389,7 +387,7 @@ namespace SkiResortMod.Systems
         /// top and the tram top), else Pad. In game the placer reads the prefab's BuildingTerraformData (TerrainKindOf); the two agree on
         /// every catalog row (field r2g round 2: FG tops slope, every other station pad).</summary>
         public static StationTerrainKind CatalogKindOf(StationDef station) =>
-            station != null && !Finite(station.PadBackLocalZ) ? StationTerrainKind.Slope : StationTerrainKind.Pad;
+            station != null && !SkiMath.IsFinite(station.PadBackLocalZ) ? StationTerrainKind.Slope : StationTerrainKind.Pad;
 
         /// <summary>THE station height rule of the build queue, one pure function for the placer in game (StationPlaceToolSystem.ResolveY)
         /// and for the planner's and the realizer's tower checks (LiftLineInput.PlanQueueLine). The station stands at
@@ -407,24 +405,24 @@ namespace SkiResortMod.Systems
             float3 o = new float3(origin.x, 0f, origin.z);
             s.OriginGround = ground(o);
             s.FrontGround = s.LineSideGround = s.OriginGround;
-            if (Finite(lotDepthM))
+            if (SkiMath.IsFinite(lotDepthM))
             {
                 s.FrontGround = ground(o + math.mul(rotation, new float3(0f, 0f, lotDepthM)));
                 s.LineSideGround = ground(o + math.mul(rotation, new float3(0f, 0f, -lotDepthM)));
             }
-            float offset = Finite(placementOffsetY) ? placementOffsetY : 0f;
+            float offset = SkiMath.IsFinite(placementOffsetY) ? placementOffsetY : 0f;
             float y = StationY(rule, kind, s.FrontGround, s.OriginGround, s.LineSideGround, offset);
-            if (!Finite(y))
+            if (!SkiMath.IsFinite(y))
             {
                 float vanilla = StationY(StationHeightRule.VanillaFront, kind, s.FrontGround, s.OriginGround, s.LineSideGround, offset);
-                y = Finite(vanilla) ? vanilla : s.OriginGround + offset;
+                y = SkiMath.IsFinite(vanilla) ? vanilla : s.OriginGround + offset;
             }
             s.StationY = y;
             float3 tip = StubTip(o, rotation, stubTipLocalZ, stubTipLocalX);
             float g = ground(new float3(tip.x, 0f, tip.z));
-            s.NodeY = !Finite(g) ? y : kind == StationTerrainKind.Pad && Finite(y) ? math.min(g, y) : g;
+            s.NodeY = !SkiMath.IsFinite(g) ? y : kind == StationTerrainKind.Pad && SkiMath.IsFinite(y) ? math.min(g, y) : g;
             s.Tip = new float3(tip.x, s.NodeY, tip.z);
-            s.RopeY = Finite(ropeAnchorLocalY) && Finite(y) ? y + ropeAnchorLocalY : float.NaN;
+            s.RopeY = SkiMath.IsFinite(ropeAnchorLocalY) && SkiMath.IsFinite(y) ? y + ropeAnchorLocalY : float.NaN;
             return s;
         }
 

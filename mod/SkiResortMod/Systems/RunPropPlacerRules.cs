@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             var pz = new List<float>(n);
             for (int i = 0; i < n; i++)
             {
-                if (!Finite(x[i]) || !Finite(y[i]) || !Finite(z[i]))
+                if (!SkiMath.IsFinite(x[i]) || !SkiMath.IsFinite(y[i]) || !SkiMath.IsFinite(z[i]))
                     return;
                 int c = px.Count;
                 if (c > 0 && Close(px[c - 1], pz[c - 1], x[i], z[i]))
@@ -159,8 +159,6 @@ namespace SkiResortMod.Systems
             y = (float)(Y[lo] + (Y[j] - Y[lo]) * f);
             z = (float)(Z[lo] + (Z[j] - Z[lo]) * f);
         }
-
-        private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         private static bool Close(float ax, float az, float bx, float bz)
         {

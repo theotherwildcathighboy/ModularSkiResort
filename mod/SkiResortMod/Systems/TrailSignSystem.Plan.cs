@@ -276,7 +276,7 @@ namespace SkiResortMod.Systems
             {
                 job.RawObstacles = m_ObstacleOut.AsArray().ToArray();
                 job.Overhead = m_ObstacleStats[0];
-                job.ObstacleMs = (Stopwatch.GetTimestamp() - job.ScheduledAt) * 1000.0 / Stopwatch.Frequency;
+                job.ObstacleMs = SkiFrameCost.Ms(job.ScheduledAt);
             }
             DisposeObstacleJob();
             if (job != null)
@@ -326,7 +326,7 @@ namespace SkiResortMod.Systems
             {
                 job.Error = e;
             }
-            job.WorkMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            job.WorkMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>T355b: Write Everywhere freezes a trailhead's name per entity, so with names on a renamed trail with a trailhead stands again
@@ -378,7 +378,7 @@ namespace SkiResortMod.Systems
             m_Junctions = result.Junctions;
             m_PlanLines = input.Lines.Count;
             Restand(job, out int changed, out int gone, out int queued, out int jQueued, out int jGone);
-            double applyMs = (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
+            double applyMs = SkiFrameCost.Ms(start);
             Plans++;
             LogWarm();
             SignPlanOut r = m_PlanOut;

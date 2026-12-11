@@ -716,10 +716,9 @@ namespace SkiResortMod
             updateSystem.UpdateAfter<SkiLiftTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(
                 SystemUpdatePhase.UITooltip);
 
-            // Power-line join refusal line. Anchor is load-bearing like the lift tooltip's: after TempCostTooltipSystem (SystemOrder.cs:911).
-            updateSystem.UpdateAfter<PowerJoinTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
-            // Reversed-station refusal line (FIX-LIST 54(b)). Anchor is load-bearing like the power-line join line's.
-            updateSystem.UpdateAfter<StationFacingTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
+            // Power-line join and reversed-station (FIX-LIST 54(b)) refusal lines. Anchor is load-bearing like the lift tooltip's: after
+            // TempCostTooltipSystem (SystemOrder.cs:911).
+            updateSystem.UpdateAfter<RefusalTooltipSystem, Game.UI.Tooltip.TempCostTooltipSystem>(SystemUpdatePhase.UITooltip);
 
             // Lodge parking ring line (T263): says what the blue ring around a lodge being placed is. Anchor is load-bearing like the other
             // placement lines: after TempCostTooltipSystem. It reads SkiAreaRingOverlaySystem.ParkingMode (Rendering, one frame of lag).

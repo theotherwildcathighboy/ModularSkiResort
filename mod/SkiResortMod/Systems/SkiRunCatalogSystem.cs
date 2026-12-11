@@ -1138,10 +1138,10 @@ namespace SkiResortMod.Systems
                             Entity = entities[i],
                             Kind = kind,
                             Features = m_RunProps.FeaturesOf(entities[i], kind),
-                            AreaM2 = Finite(g.m_SurfaceArea),
-                            TopY = Finite(g.m_Bounds.max.y),
-                            CenterX = Finite(g.m_CenterPosition.x),
-                            CenterZ = Finite(g.m_CenterPosition.z),
+                            AreaM2 = SkiMath.Fin(g.m_SurfaceArea),
+                            TopY = SkiMath.Fin(g.m_Bounds.max.y),
+                            CenterX = SkiMath.Fin(g.m_CenterPosition.x),
+                            CenterZ = SkiMath.Fin(g.m_CenterPosition.z),
                             Open = true,
                         });
                     }
@@ -1220,9 +1220,9 @@ namespace SkiResortMod.Systems
                     IsTrail = true,
                     Kind = v.Kind,
                     Features = v.Features,
-                    AreaM2 = Finite(v.AreaM2),
-                    CenterX = Finite(v.Center.x),
-                    CenterZ = Finite(v.Center.y),
+                    AreaM2 = SkiMath.Fin(v.AreaM2),
+                    CenterX = SkiMath.Fin(v.Center.x),
+                    CenterZ = SkiMath.Fin(v.Center.y),
                     Open = v.Open,
                     OutlineXZ = v.Outline,
                     OutlineY = v.OutlineY,
@@ -1239,66 +1239,22 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Computes LengthRect (SkiSlopeClassifier.EquivalentRectLength, the same arithmetic in double), the node height span and
-        /// extremes over an area's Node ring, and the rating cache keys. Key = FNV-1a over every node's x and z float bits, YKey over
-        /// the y bits, each closed with the node count (SkiRunRatingRules: the same bytes in the same order as KeyOf). The ring is
-        /// implicitly closed (the last node connects to the first). A duplicated vertex adds nothing to P or A. Non-finite results
-        /// read 0. <paramref name="topNode"/> = the node whose y set the maximum (the first one on a tie), x/y/z as stored: the
-        /// lift-served test point (RunFacts.TopNode). float3.zero for an empty ring.</summary>
+        /// <summary>The ring's LengthRect, height span and extremes, rating keys and top node (RunSourceRules.RingFacts over the area's
+        /// Node ring, the node positions as stored).</summary>
         private static void RingMetrics(DynamicBuffer<Game.Areas.Node> nodes, out float length, out float drop,
             out float top, out float bottom, out ulong key, out ulong yKey, out float3 topNode)
         {
-            length = 0f;
-            drop = 0f;
-            top = 0f;
-            bottom = 0f;
-            topNode = float3.zero;
-            SkiRunRatingRules.Begin(out key, out yKey);
-            int m = nodes.Length;
-            if (m < 1)
-            {
-                SkiRunRatingRules.Finish(ref key, ref yKey, 0);
-                return;
-            }
-            float minY = nodes[0].m_Position.y, maxY = minY;
-            int topIndex = 0;
-            double x0 = nodes[0].m_Position.x, z0 = nodes[0].m_Position.z;
-            double per = 0.0, s2 = 0.0;
-            for (int k = 0; k < m; k++)
-            {
-                float3 pk = nodes[k].m_Position;
-                float3 pl = nodes[k + 1 < m ? k + 1 : 0].m_Position;
-                SkiRunRatingRules.AddNode(ref key, ref yKey, pk);
-                if (pk.y < minY) minY = pk.y;
-                if (pk.y > maxY)
-                {
-                    maxY = pk.y;
-                    topIndex = k;
-                }
-                double ax = pk.x - x0, az = pk.z - z0, bx = pl.x - x0, bz = pl.z - z0;
-                double dx = bx - ax, dz = bz - az;
-                per += Math.Sqrt(dx * dx + dz * dz);
-                s2 += ax * bz - bx * az;
-            }
-            SkiRunRatingRules.Finish(ref key, ref yKey, m);
-            double area = Math.Abs(0.5 * s2);
-            double disc = per * per - 16.0 * area;
-            if (!(disc > 0.0))
-                disc = 0.0;
-            double len = (per + Math.Sqrt(disc)) * 0.25;
-            length = Finite((float)len);
-            drop = Finite(maxY - minY);
-            top = Finite(maxY);
-            bottom = Finite(minY);
-            topNode = nodes[topIndex].m_Position;
+            var at = new NodePoints(nodes);
+            RunSourceRules.RingFacts(nodes.Length, ref at, out length, out drop, out top, out bottom, out key, out yKey, out topNode);
         }
 
-
-        private static float Finite(float v)
+        /// <summary>An area's Node buffer as a ring (positions as stored).</summary>
+        private struct NodePoints : IRingPoints
         {
-            return float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
+            private readonly DynamicBuffer<Game.Areas.Node> m_Nodes;
+            public NodePoints(DynamicBuffer<Game.Areas.Node> nodes) { m_Nodes = nodes; }
+            public float3 At(int k) => m_Nodes[k].m_Position;
         }
-
 
         /// <summary>Copies the cached rating into a row when it belongs to the row's current outline (same x/z Key). Otherwise the row
         /// is pending and shows the node estimates. A rating from an older terrain epoch or older node heights (YKey) is still shown

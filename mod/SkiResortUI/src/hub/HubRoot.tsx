@@ -13,6 +13,7 @@ import { LOC, useT } from "../l10n";
 import base from "../base.module.scss";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { HubPanel } from "./HubPanel";
+import { useResetAfter } from "./parts";
 import { closeHub, setRootMounted, useHubConnectedRoot, useHubOpen } from "./hubState";
 import { flushRegistrarErrors } from "./report";
 
@@ -48,11 +49,7 @@ export function HubRoot(): JSX.Element | null {
     flushRegistrarErrors();
   }, [connected]);
 
-  useEffect(() => {
-    if (!crashed || open) return undefined;
-    const id = setTimeout(() => setCrashed(false), CRASH_NOTICE_MS);
-    return () => clearTimeout(id);
-  }, [crashed, open]);
+  useResetAfter(crashed && !open, () => setCrashed(false), CRASH_NOTICE_MS);
 
   const onPanelError = useCallback(() => {
     setCrashed(true);

@@ -172,7 +172,7 @@ namespace PanoramaBatch
                     peaksLabeled++;
                 // PT-18 for the elevations: no other trail's painted line crosses the label's box
                 foreach (var sg in segs)
-                    if (PosterWork<HItems<byte>, HItems<int>, HFloats, HItems<uint>>.SegmentInBox(sg.Seg.xy - new float2(cx, cy), sg.Seg.zw - new float2(cx, cy), w * 0.5f, h * 0.5f))
+                    if (PosterRules.SegmentInBox(sg.Seg.xy - new float2(cx, cy), sg.Seg.zw - new float2(cx, cy), w * 0.5f, h * 0.5f))
                     {
                         onTrail = true;
                         why += $" kind {kind} label at {cx:F0},{cy:F0} covers trail #{sg.Index}";

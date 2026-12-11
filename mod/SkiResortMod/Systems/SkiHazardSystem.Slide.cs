@@ -392,7 +392,7 @@ namespace SkiResortMod.Systems
             m_Scans++;
             m_ScanRead += read;
             m_ScanAll = m_AllBuildings.Count;
-            m_ScanMaxMs = Math.Max(m_ScanMaxMs, (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            m_ScanMaxMs = Math.Max(m_ScanMaxMs, SkiFrameCost.Ms(t0));
         }
 
         /// <summary>Vanilla's structural integrity of a building prefab (EventHelpers.GetStructuralIntegrity, 1.7.0f1 :136-159):

@@ -90,7 +90,7 @@ namespace SkiResortMod.Systems
                 results.Dispose();
             }
             m_AnchorScans += scanned;
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             if (ms > m_AnchorMaxMs)
                 m_AnchorMaxMs = ms;
         }

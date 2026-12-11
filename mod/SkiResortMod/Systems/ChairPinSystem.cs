@@ -1541,7 +1541,7 @@ namespace SkiResortMod.Systems
             if (signature != m_LastBuildSignature)
             {
                 m_LastBuildSignature = signature;
-                double rebuildMs = (System.Diagnostics.Stopwatch.GetTimestamp() - rebuildT0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                double rebuildMs = SkiFrameCost.Ms(rebuildT0);
                 Mod.Log.Info($"{nameof(ChairPinSystem)} [moving] cache rebuilt: {signature}" +
                              (enrolled > 0 ? $" ({enrolled} newly enrolled)" : string.Empty) +
                              $"; {rebuildMs:F1} ms, {boundsTagged} bounds tag(s), {carriedLoops.Count} loop(s) carried" +
@@ -2126,7 +2126,7 @@ namespace SkiResortMod.Systems
                     : string.Empty;
             m_HeldChairCount = heldChairs;
             m_HeldChairsForPower = heldChairsForPower;
-            m_DiagHoldPollMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_DiagHoldPollMs = SkiFrameCost.Ms(t0);
             if (changed)
                 m_DiagHoldChanges++;
             return changed;

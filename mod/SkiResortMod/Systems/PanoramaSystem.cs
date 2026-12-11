@@ -238,20 +238,6 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Collects the static objects in the box (the static tree holds no Temp, SearchSystem.cs:344-358).</summary>
-        private struct BoxCollector : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 Box;
-            public NativeList<Entity> Out;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Box);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (MathUtils.Intersect(bounds.m_Bounds.xz, Box))
-                    Out.Add(entity);
-            }
-        }
-
         [BurstCompile]
         private struct SnapshotJob : IJob
         {
@@ -283,7 +269,7 @@ namespace SkiResortMod.Systems
                 OutTrees.Clear();
                 OutBuildings.Clear();
                 var found = new NativeList<Entity>(1024, Allocator.Temp);
-                var it = new BoxCollector { Box = new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), Out = found };
+                var it = new XzBoxCollector(new Bounds2(new float2(Main.MinX, Main.MinZ), new float2(Main.MaxX, Main.MaxZ)), found);
                 Search.Iterate(ref it);
                 for (int i = 0; i < found.Length; i++)
                 {

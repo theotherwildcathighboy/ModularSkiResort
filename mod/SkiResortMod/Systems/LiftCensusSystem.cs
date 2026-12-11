@@ -324,7 +324,7 @@ namespace SkiResortMod.Systems
             if (!m_ServeLogged && lifts.Count > 0)
             {
                 m_ServeLogged = true;
-                double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                double ms = SkiFrameCost.Ms(t0);
                 Mod.Log.Info($"LiftCensus [serve] first CopyServeLifts with lifts this load: {lifts.Count} row(s), {chords.Count} " +
                              $"chord(s), {reads} power read(s), {ms:F2} ms");
             }
@@ -1225,7 +1225,7 @@ namespace SkiResortMod.Systems
             m_CoalescePending = false;
             m_RequestedWhy = null;
             Builds++;
-            LastBuildMs = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            LastBuildMs = (float)SkiFrameCost.Ms(t0);
             bool newMax = LastBuildMs > MaxBuildMs;
             if (newMax)
                 MaxBuildMs = LastBuildMs;

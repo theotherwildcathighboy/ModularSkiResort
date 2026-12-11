@@ -208,17 +208,17 @@ namespace SkiResortMod.Systems
                 int passes = m_Passes.CalculateEntityCount();
 
                 // 2. Delete, the vanilla owner-cascade shape (SubElementDeleteSystem.cs:78-79)
-                DeleteLikeOwnerCascade(edges);
-                DeleteLikeOwnerCascade(nodes);
-                DeleteLikeOwnerCascade(buildings);
-                DeleteLikeOwnerCascade(areas);
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, edges);
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, nodes);
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, buildings);
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, areas);
                 if (trees > 0)
                 {
                     using (var treeArray = m_Trees.ToEntityArray(Allocator.Temp))
                     {
                         var list = new NativeList<Entity>(treeArray.Length, Allocator.Temp);
                         list.AddRange(treeArray);
-                        DeleteLikeOwnerCascade(list);
+                        RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, list);
                         list.Dispose();
                     }
                 }
@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
                     {
                         var list = new NativeList<Entity>(propArray.Length, Allocator.Temp);
                         list.AddRange(propArray);
-                        DeleteLikeOwnerCascade(list);
+                        RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, list);
                         list.Dispose();
                     }
                 }
@@ -396,43 +396,6 @@ namespace SkiResortMod.Systems
                     }
                     output.Add(entities[i]);
                 }
-            }
-        }
-
-        /// <summary>SkiRunGateCascadeSystem.DeleteLikeOwnerCascade's shape: remove Applied / Created / Updated where present, add
-        /// Deleted, through the EntityManager array overloads. Every entity here was collected from a query that excludes Deleted.</summary>
-        private void DeleteLikeOwnerCascade(NativeList<Entity> entities)
-        {
-            if (entities.Length == 0)
-                return;
-            var applied = new NativeList<Entity>(4, Allocator.Temp);
-            var created = new NativeList<Entity>(4, Allocator.Temp);
-            var updated = new NativeList<Entity>(4, Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < entities.Length; i++)
-                {
-                    Entity e = entities[i];
-                    if (EntityManager.HasComponent<Applied>(e))
-                        applied.Add(e);
-                    if (EntityManager.HasComponent<Created>(e))
-                        created.Add(e);
-                    if (EntityManager.HasComponent<Updated>(e))
-                        updated.Add(e);
-                }
-                if (applied.Length > 0)
-                    EntityManager.RemoveComponent<Applied>(applied.AsArray());
-                if (created.Length > 0)
-                    EntityManager.RemoveComponent<Created>(created.AsArray());
-                if (updated.Length > 0)
-                    EntityManager.RemoveComponent<Updated>(updated.AsArray());
-                EntityManager.AddComponent<Deleted>(entities.AsArray());
-            }
-            finally
-            {
-                applied.Dispose();
-                created.Dispose();
-                updated.Dispose();
             }
         }
     }

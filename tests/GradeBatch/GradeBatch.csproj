@@ -22,6 +22,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="SplitSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGrade.cs" Link="CatTrackGrade.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <!-- GR-31: the full solve as one pure function (worker-safe), and the snapshot sampler it reads on the worker -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\CatTrackGradeSolve.cs" Link="CatTrackGradeSolve.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunAutoPlanner.Snapshot.cs" Link="SkiRunAutoPlanner.Snapshot.cs" />
@@ -29,6 +30,7 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRatingRules.cs" Link="SkiRunRatingRules.cs" />
     <!-- GR-20: the game's rater on graded terrain (the cat track's own band, a crossed run's band before / after) -->
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiSlopeClassifier.cs" Link="SkiSlopeClassifier.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiMath.cs" Link="SkiMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiRunRater.cs" Link="SkiRunRater.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\DisplayUnits.cs" Link="DisplayUnits.cs" />
     <!-- GR-30: the groomer's centerline over the outlines the tool really generates -->

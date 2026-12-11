@@ -68,15 +68,14 @@ namespace SkiResortMod.Systems
         private TerrainSystem m_TerrainSystem;
         private LiftCensusSystem m_Census;
         private EntityQuery m_UpdatedEdges;
-        private bool m_Armed, m_Disabled, m_Dirty;
-        private string m_DirtyWhy = "load";
+        private bool m_Armed, m_Disabled;
+        private readonly CensusTrigger m_Trigger = new CensusTrigger();
         private int m_Frame, m_LastPassFrame, m_Passes;
         // The pass in progress: m_Cursor = the next edge (-1 = none), its trigger, counters and time (Stopwatch ticks, all frames / the
         // largest one).
         private int m_Cursor = -1, m_PassLanes, m_PassSamples, m_PassFrames;
         private long m_PassTicks, m_PassMaxTicks;
         private string m_PassWhy;
-        private readonly List<LiftCensus.Edge> m_Edges = new List<LiftCensus.Edge>();
         private readonly Dictionary<byte, LiftTowerPlanConstants> m_Constants = new Dictionary<byte, LiftTowerPlanConstants>();
         private Dictionary<Entity, Low> m_Low = new Dictionary<Entity, Low>();
         private Dictionary<Entity, Low> m_LowNext = new Dictionary<Entity, Low>();
@@ -102,8 +101,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_Dirty = false;
-            m_Edges.Clear();
+            m_Trigger.Reset();
             m_Low.Clear();
             m_Passes = 0;
             m_Cursor = -1;
@@ -116,16 +114,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
-            m_Edges.Clear();
-            m_Edges.AddRange(edges);
-            Arm("census");
-        }
-
-        private void Arm(string why)
-        {
-            if (!m_Dirty)
-                m_DirtyWhy = why;
-            m_Dirty = true;
+            m_Trigger.TakeCensus(edges);
         }
 
         protected override void OnUpdate()
@@ -135,21 +124,21 @@ namespace SkiResortMod.Systems
             m_Frame++;
             try
             {
-                if (!m_Dirty && m_Edges.Count > 0 && !m_UpdatedEdges.IsEmptyIgnoreFilter && LiftEdgeUpdated())
-                    Arm("edge updated");
-                if (!m_Dirty && m_Cursor < 0 && m_Edges.Count > 0 && m_Frame - m_LastPassFrame >= RemeasureFrames)
-                    Arm("remeasure");
-                if (!m_Dirty && m_Cursor < 0)
+                if (m_Trigger.LiftEdgeUpdated(World, m_UpdatedEdges))
+                    m_Trigger.Arm("edge updated");
+                if (!m_Trigger.Dirty && m_Cursor < 0 && m_Trigger.Edges.Count > 0 && m_Frame - m_LastPassFrame >= RemeasureFrames)
+                    m_Trigger.Arm("remeasure");
+                if (!m_Trigger.Dirty && m_Cursor < 0)
                     return;
                 TerrainHeightData hd = m_TerrainSystem.GetHeightData();
                 if (!hd.isCreated)
                     return;   // stay armed. The heightmap comes with the first frames of a load
-                if (m_Dirty)
+                if (m_Trigger.Dirty)
                 {
                     // A new trigger (re)starts the pass on the current edge list.
-                    m_Dirty = false;
+                    m_Trigger.Dirty = false;
                     m_Passes++;
-                    m_PassWhy = m_DirtyWhy;
+                    m_PassWhy = m_Trigger.Why;
                     m_Cursor = 0;
                     m_PassLanes = m_PassSamples = m_PassFrames = 0;
                     m_PassTicks = m_PassMaxTicks = 0;
@@ -157,13 +146,13 @@ namespace SkiResortMod.Systems
                 }
                 long t0 = Stopwatch.GetTimestamp();
                 int budget = m_PassSamples + SliceSamples;
-                while (m_Cursor < m_Edges.Count && m_PassSamples < budget)
-                    MeasureEdge(m_Edges[m_Cursor++], ref hd);
+                while (m_Cursor < m_Trigger.Edges.Count && m_PassSamples < budget)
+                    MeasureEdge(m_Trigger.Edges[m_Cursor++], ref hd);
                 long dt = Stopwatch.GetTimestamp() - t0;
                 m_PassTicks += dt;
                 m_PassMaxTicks = math.max(m_PassMaxTicks, dt);
                 m_PassFrames++;
-                if (m_Cursor >= m_Edges.Count)
+                if (m_Cursor >= m_Trigger.Edges.Count)
                 {
                     m_Cursor = -1;
                     m_LastPassFrame = m_Frame;
@@ -175,23 +164,6 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 Mod.Log.Error($"!!! Towers [clearance]: {e.GetType().Name}: {e.Message} — disabled for this load (the hub keeps its last " +
                               $"low-span rows)\n{e}");
-            }
-        }
-
-        private bool LiftEdgeUpdated()
-        {
-            IReadOnlyDictionary<Entity, LiftTypeDef> lines = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>().LiftLineTypes;
-            NativeArray<Entity> upd = m_UpdatedEdges.ToEntityArray(Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < upd.Length; i++)
-                    if (lines.ContainsKey(EntityManager.GetComponentData<PrefabRef>(upd[i]).m_Prefab))
-                        return true;
-                return false;
-            }
-            finally
-            {
-                upd.Dispose();
             }
         }
 
@@ -224,8 +196,7 @@ namespace SkiResortMod.Systems
                 Entity lane = subLanes[l].m_SubLane;
                 if (EntityManager.HasComponent<Deleted>(lane) || !EntityManager.TryGetComponent(lane, out Curve curve) ||
                     !EntityManager.TryGetComponent(lane, out PrefabRef lanePrefab) ||
-                    !EntityManager.TryGetComponent(lanePrefab.m_Prefab, out UtilityLaneData laneData) ||
-                    (laneData.m_UtilityTypes & UtilityTypes.HighVoltageLine) == 0)
+                    !CableLanePrefabs.IsHighVoltage(EntityManager, lanePrefab.m_Prefab))
                     continue;
                 m_PassLanes++;
                 int n = math.clamp((int)math.ceil(curve.m_Length / c.StepM), 4, MaxSamples);

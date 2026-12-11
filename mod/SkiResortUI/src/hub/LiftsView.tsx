@@ -18,23 +18,35 @@
  * r47 (r45 check: an unfolded lift row would not collapse): a click on the open row's header folds it (hubRules.pickFolds; no camera
  * fly), and a view switch (this view unmounts) folds a picked lift, as the Overview closes its Sync card.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { RefObject } from "react";
 import { useValue } from "cs2/api";
 import { Unit } from "cs2/l10n";
 import { LIFT_FEED, NULL_ENTITY, entityId, hubTriggers, liftLine$, liftRiders$, lifts$, resorts$, selectedResort$ } from "../bindings";
-import type { LiftRow } from "../bindings";
+import type { LiftRiderCount, LiftRidersState, LiftRow } from "../bindings";
 import { useT } from "../l10n";
-import { liftTypesOf, loneStations, partnerPlaced, pickFolds } from "./hubRules";
+import { liftKey, liftTypesOf, loneStations, partnerPlaced, pickFolds } from "./hubRules";
 import { NO_FOCUS, editLift$, focused$ } from "./hubState";
 import { HUB_FMT, HUB_LOC, LIFT_ROW_DEBRIS, LIFT_ROW_STORM, LIFT_STATUS_TEXT, LIFT_TYPE } from "./hubText";
 import { LiftLine2, liftId } from "./LiftTable";
 import { LiftEditRow, LiftRiderRows, riderCountOf } from "./LiftRiders";
 import type { LiftEdit } from "./LiftRiders";
-import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg } from "./parts";
+import { Divider, InfoLine, LocText, Num, TipLines, cx, numArg, useFalling, useRowRename } from "./parts";
 import { LiftSheetAside } from "./QuickRunsControls";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
 import styles from "./hub.module.scss";
+
+/** A rider count's value by base station (entityId), for the counts whose value is not 0. */
+function byBase(riders: LiftRidersState | null | undefined, pick: (c: LiftRiderCount) => number): Map<string, number> {
+  const m = new Map<string, number>();
+  if (riders && riders.ready) {
+    for (const c of riders.lifts ?? []) {
+      const v = c ? pick(c) : 0;
+      if (v !== 0) m.set(entityId(c.entity), v);
+    }
+  }
+  return m;
+}
 
 export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): JSX.Element {
   const t = useT();
@@ -45,55 +57,34 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const riders = useValue(liftRiders$);
   const liftTool = useValue(liftLine$);
   const editing = useValue(editLift$);
-  const [renaming, setRenaming] = useState<string | null>(null);
+  const { renaming, onPen, onRename, onRenameClose } = useRowRename(liftId);
 
   // The status words plus r15's Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
   const words = useMemo(() => [...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS].map((e) => t(e)), [t]);
   // r15 (slot 9 note): why each lift takes no riders now (LiftRiderCount.closedWhy), by base station: a Running row reads closed
-  const whyOf = useMemo(() => {
-    const m = new Map<string, number>();
-    if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && c.closedWhy > 0) m.set(entityId(c.entity), c.closedWhy);
-    return m;
-  }, [riders]);
+  const whyOf = useMemo(() => byBase(riders, (c) => (c.closedWhy > 0 ? c.closedWhy : 0)), [riders]);
   // r65 (contract 96): why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
-  const feedOf = useMemo(() => {
-    const m = new Map<string, number>();
-    if (riders && riders.ready) for (const c of riders.lifts ?? []) if (c && (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed)) m.set(entityId(c.entity), c.feed);
-    return m;
-  }, [riders]);
+  const feedOf = useMemo(() => byBase(riders, (c) => (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed ? c.feed : 0)), [riders]);
   // StableWidth samples for the type words: every known type, so a row's cell never changes width
   const allTypeWords = useMemo(() => Object.keys(LIFT_TYPE).map((k) => t(LIFT_TYPE[k])), [t]);
   const onPick = useCallback((row: LiftRow) => {
     const f = focused$.value;
-    if (pickFolds(f.kind === "lift" ? `${entityId(f.entity)}/${entityId(f.top)}` : "", liftId(row))) {
+    if (pickFolds(f.kind === "lift" ? liftKey(f.entity, f.top) : "", liftId(row))) {
       focused$.update(NO_FOCUS);   // r47: a second click on the open row folds it
       return;
     }
     focused$.update({ kind: "lift", entity: row.entity, top: row.top });
     hubTriggers.focusLift(row.entity, row.top);
   }, []);
-  const onPen = useCallback((row: LiftRow) => {
-    const id = liftId(row);
-    setRenaming((r) => (r === id ? null : id));
-  }, []);
-  const onRename = useCallback((row: LiftRow, text: string) => {
-    setRenaming(null);
-    hubTriggers.rename(row.entity, text);
-  }, []);
-  const onRenameClose = useCallback(() => setRenaming(null), []);
   // r29: the tool closed (on -> off) by any path: no lift's Edit is lit any more
-  const toolWas = useRef(liftTool.active);
-  useEffect(() => {
-    if (toolWas.current && !liftTool.active) editLift$.update("");
-    toolWas.current = liftTool.active;
-  }, [liftTool.active]);
+  useFalling(liftTool.active, () => editLift$.update(""));
 
   const row = currentResort(resortEntries(resorts), selected).row;
   const lifts = liftsOf(liftRows, selected);
   // Lone stations pair across rows (the census never puts both on one row)
   const lone = loneStations(lifts);
   const typeWords = liftTypesOf(lifts).length >= 2 ? allTypeWords : null;
-  const focusedId = focused.kind === "lift" ? `${entityId(focused.entity)}/${entityId(focused.top)}` : "";
+  const focusedId = focused.kind === "lift" ? liftKey(focused.entity, focused.top) : "";
   const keyCount = new Map<string, number>();
   // Contract 64: the picked lift of this area (a row with a base station lists riders)
   const focusedRow = focusedId ? lifts.find((l) => liftId(l) === focusedId) : undefined;

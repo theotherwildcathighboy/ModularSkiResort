@@ -1638,6 +1638,18 @@ namespace SkiResortMod.Systems
             return !string.IsNullOrEmpty(name) && s_Runs.TryGetValue(name, out RunDef def) ? def : null;
         }
 
+        /// <summary>The run SurfacePrefab names a system works on: groomed, snowmaking, night, then the natural run and the cat track
+        /// when asked. A new array per call.</summary>
+        public static string[] RunSurfaces(bool natural, bool catTrack)
+        {
+            var names = new List<string> { Names.RunGroomed, Names.RunSnowmaking, Names.RunNight };
+            if (natural)
+                names.Add(Names.RunNatural);
+            if (catTrack)
+                names.Add(Names.RunCatTrack);
+            return names.ToArray();
+        }
+
         /// <summary>Any NAMES entry by prefab name (its type, kind, item and Expected flag).</summary>
         public static bool TryGetName(string name, out CatalogName entry)
         {

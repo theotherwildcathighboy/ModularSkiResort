@@ -106,7 +106,7 @@ namespace SkiResortMod.Systems
             if (level > 0)
                 PickStormLifts(level);
             ApplyStorm();
-            m_StormMaxMs = Math.Max(m_StormMaxMs, (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+            m_StormMaxMs = Math.Max(m_StormMaxMs, SkiFrameCost.Ms(t0));
         }
 
         /// <summary>The lifts a storm of this level holds, into m_StormNext.</summary>

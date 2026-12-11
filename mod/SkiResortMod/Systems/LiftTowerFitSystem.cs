@@ -755,21 +755,19 @@ namespace SkiResortMod.Systems
         /// 0x40: every carrier rope of the four lines). The tram's LV haul rope carries no cabin.
         /// <paramref name="run"/> (r61): how far past the node, along the line away from <paramref name="otherXz"/> (the next node), that
         /// lane end lies (LiftLineInput.AnchorRunM; 0 without a lane). A station's anchor lies inside the station (DQ top 3.875 m).</summary>
+        private static readonly List<Game.Net.Curve> s_RopeCurves = new List<Game.Net.Curve>();   // StationRope scratch (main thread)
+
         internal static float StationRope(EntityManager em, Entity endNode, Entity edge, float3 nodePos, float fallback, float2 otherXz, out bool fromLane, out float run)
         {
             fromLane = false;
             run = 0f;
             float3 at = default;
-            if (edge == Entity.Null || !em.TryGetBuffer(edge, true, out DynamicBuffer<Game.Net.SubLane> lanes))
+            if (!LiftRopeLanes.Curves(em, edge, s_RopeCurves, utilityLaneOnly: true))
                 return fallback;
             float best = float.PositiveInfinity;
-            for (int i = 0; i < lanes.Length; i++)
+            for (int i = 0; i < s_RopeCurves.Count; i++)
             {
-                Entity lane = lanes[i].m_SubLane;
-                if (!em.HasComponent<Game.Net.UtilityLane>(lane) || !em.TryGetComponent<PrefabRef>(lane, out var lp) ||
-                    !CableLanePrefabs.IsHighVoltage(em, lp.m_Prefab) ||
-                    !em.TryGetComponent<Game.Net.Curve>(lane, out var lc))
-                    continue;
+                Game.Net.Curve lc = s_RopeCurves[i];
                 float3 p = math.distancesq(lc.m_Bezier.a.xz, nodePos.xz) <= math.distancesq(lc.m_Bezier.d.xz, nodePos.xz) ? lc.m_Bezier.a : lc.m_Bezier.d;
                 if (math.distance(p.xz, nodePos.xz) > 30f)
                     continue;   // not this end

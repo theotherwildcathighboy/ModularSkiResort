@@ -558,7 +558,7 @@ namespace SkiResortMod.Systems
             {
                 Fail(e, nameof(OnUpdate));
             }
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_PassCost[m_PassCount % CostRing] = ms;
             m_PassCount++;
         }
@@ -907,7 +907,7 @@ namespace SkiResortMod.Systems
 
         private void Hook(long t0, string where)
         {
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_HookCalls++;
             m_HookMs += ms;
             if (ms > m_HookMaxMs)

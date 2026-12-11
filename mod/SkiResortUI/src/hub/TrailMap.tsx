@@ -51,8 +51,7 @@ import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
 import { BAND_NAME, HUB_FMT, HUB_LOC, LIFT_TYPE, euClassEntry } from "./hubText";
 import { liveOf, mountainFacts, rootFontPx } from "./hubRules";
-import { BandMarker, LocText, Num, Tip, TipLines, cx, numArg } from "./parts";
-import { ToggleAct } from "./QuickRunsControls";
+import { BandMarker, LocText, Num, Tip, TipLines, ToggleAct, cx, numArg, useResetAfter } from "./parts";
 import { currentResort, liftsOf, resortEntries, runsOf } from "./resortData";
 import {
   MAP_COLOR, MARK_KEEP_U, PANO_BASE_CHARS, PANO_PEAK_CHARS, PANO_REM_PER_U, PANO_ROAD_LARGE_PX, PANO_ROAD_NAMES, PANO_ROAD_NAMES_LARGE, PANO_SUMMIT_CHARS, RELIEF_LOAD_MS, compassTurn, exportNote, MAP_SIDE_REM, frameFacts, LEGEND_EU_MARK_EXTRA_REM, legendRows, mapFrame, mapSideRem, mapStackParts, mapStatCols, mapSideBySide, mapSbsParts, mapSbsPlace, mapStackHeightCss, mapInitialX, mapInitialY, mapPanelHeightRem, MAP_PANEL_REM, MAP_PANEL_SBS_REM, xsFontRem, MAP_COL_INNER_REM, MAP_COL_STAT_COLS, panoCompassZone, panoLabels, dashPattern,
@@ -410,11 +409,7 @@ function ExportNote({ t, state, file, fail, can }: { t: Translate; state: number
   const note = exportNote(state, fail, file);
   const key = `${state}|${fail}|${file}`;
   const [oldKey, setOldKey] = useState("");
-  useEffect(() => {
-    if (note === "" || note === "saving") return undefined;
-    const timer = setTimeout(() => setOldKey(key), EXPORT_NOTE_MS);
-    return () => clearTimeout(timer);
-  }, [key, note]);
+  useResetAfter(note !== "" && note !== "saving", () => setOldKey(key), EXPORT_NOTE_MS, [key]);
   if (!can || !exportNoteVisible(note, oldKey === key ? EXPORT_NOTE_MS : 0)) return null;
   return (
     <div className={styles.mapExportNote}>

@@ -180,7 +180,7 @@ namespace SkiResortMod.Systems
                         float shade = math.max(0f, math.dot(nrm, math.normalize(new float3(-1f, 0.8f, 1f))));
                         float grade = math.sqrt(dzdx * dzdx + dzdz * dzdz);
                         float2 wp = new float2((float)(s.Origin.x + (s.X0 + i) * t), (float)(s.Origin.y + (s.Z0 + j) * t));
-                        bool inside = Inside(ring, wp);
+                        bool inside = RingMath.Inside(ring, wp);
                         int v = (int)(60 + 170 * shade);
                         (int, int, int) col = (v, v, v);
                         if (grade > 0.70f)

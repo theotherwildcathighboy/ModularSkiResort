@@ -117,7 +117,7 @@ namespace SkiResortMod.Systems
                 m_First = false;
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 Pass(frame, dtHours);
-                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                double ms = SkiFrameCost.Ms(t0);
                 m_PassMsSum += ms;
                 m_PassMsMax = Math.Max(m_PassMsMax, ms);
                 if (++m_Passes % LogPasses == 0 && m_Models.Count > 0)

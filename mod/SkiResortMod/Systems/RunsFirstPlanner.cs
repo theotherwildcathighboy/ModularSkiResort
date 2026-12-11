@@ -53,14 +53,14 @@ namespace SkiResortMod.Systems
                 for (float x = minX + 50f; x - 50f < maxX; x += 100f)
                 {
                     var p = new float2(x, z);
-                    if (!Inside(ring, p))
+                    if (!RingMath.Inside(ring, p))
                         continue;
                     gs.Clear();
                     for (float dz = -40f; dz < 50f; dz += 20f)
                         for (float dx = -40f; dx < 50f; dx += 20f)
                         {
                             var q = p + new float2(dx, dz);
-                            float gq = Inside(ring, q) ? RawGrade(g, q) : float.NaN;
+                            float gq = RingMath.Inside(ring, q) ? RawGrade(g, q) : float.NaN;
                             if (!float.IsNaN(gq))
                                 gs.Add(gq);
                         }
@@ -411,7 +411,7 @@ namespace SkiResortMod.Systems
             {
                 if ((c & 32767) == 32767)
                     Poll();
-                g.In[c] = Inside(ring, g.World(c));
+                g.In[c] = RingMath.Inside(ring, g.World(c));
                 g.Hr[c] = RawH(g, g.World(c));
             }
             ApplyInputs(g);   // the game's blocked ground leaves the mask (RunsFirstPlanner.Inputs.cs). No input: no change
@@ -439,16 +439,6 @@ namespace SkiResortMod.Systems
                     o[z * w + x] = s / k;
                 }
             return o;
-        }
-
-        [MethodImpl(Hot)]
-        private static bool Inside(float2[] r, float2 p)
-        {
-            bool inside = false;
-            for (int i = 0, j = r.Length - 1; i < r.Length; j = i++)
-                if ((r[i].y > p.y) != (r[j].y > p.y) && p.x < (r[j].x - r[i].x) * (p.y - r[i].y) / (r[j].y - r[i].y) + r[i].x)
-                    inside = !inside;
-            return inside;
         }
 
         private static readonly int[] DX = { 1, 1, 0, -1, -1, -1, 0, 1 }, DZ = { 0, 1, 1, 1, 0, -1, -1, -1 };

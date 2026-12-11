@@ -34,6 +34,7 @@
     <Compile Include="OrphanTests.cs" />
     <Compile Include="GladeTrailTreeTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailTreeRules.cs" Link="TrailTreeRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\RingMath.cs" Link="RingMath.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladePlanner.cs" Link="SkiGladePlanner.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladeCompose.cs" Link="SkiGladeCompose.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiGladeHover.cs" Link="SkiGladeHover.cs" />

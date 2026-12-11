@@ -116,21 +116,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>Even-odd point in polygon (GradeRaster.Inside and RunSourceRules.Inside, the same formula). False for a ring under
-        /// 3 points or null.</summary>
-        public static bool Inside(float2[] ring, float2 p)
-        {
-            int n = ring == null ? 0 : ring.Length;
-            if (n < 3)
-                return false;
-            bool inside = false;
-            for (int i = 0, j = n - 1; i < n; j = i++)
-            {
-                float2 a = ring[i], b = ring[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    inside = !inside;
-            }
-            return inside;
-        }
+        /// <summary>Even-odd point in polygon (RingMath.Inside). False for a ring under 3 points or null.</summary>
+        public static bool Inside(float2[] ring, float2 p) => RingMath.Inside(ring, p);
     }
 }

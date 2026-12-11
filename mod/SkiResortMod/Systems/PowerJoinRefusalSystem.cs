@@ -169,42 +169,16 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            if (m_Refused.Count > 0)
-            {
-                // ProcessValidationResultsJob writes the map. It must be done before the main thread touches it.
-                m_ValidationComponents.m_ErrorMapDeps.Complete();
-                NativeHashMap<Entity, ErrorSeverity> map = m_ValidationComponents.m_ErrorMap;
-                for (int i = 0; i < m_Refused.Count; i++)
-                {
-                    Entity e = m_Refused[i];
-                    // AddError's rule (ValidationSystem.cs:1787-1798): keep a stronger severity (Cancel / CancelError).
-                    if (map.TryGetValue(e, out ErrorSeverity have))
-                    {
-                        if (have < ErrorSeverity.Error)
-                            map[e] = ErrorSeverity.Error;
-                    }
-                    else
-                    {
-                        map.Add(e, ErrorSeverity.Error);
-                    }
-                }
-            }
+            TempRefusal.MarkErrors(m_ValidationComponents, m_Refused);
             Settle(m_Refused.Count, firstWhat);
         }
 
         private void Settle(int refused, string what = null)
         {
             RefusingNow = refused > 0;
-            switch (m_Episode.Step(refused > 0))
-            {
-                case PowerJoinEpisode.Event.Started:
-                    Mod.Log.Info($"PowerJoin: REFUSED — {refused} vanilla high-voltage edge(s) in the preview ({what}); shown red, cannot " +
-                                 "be built (A power line cannot connect to a ski lift)");
-                    break;
-                case PowerJoinEpisode.Event.Ended:
-                    Mod.Log.Info($"PowerJoin: refusal episode ended after {m_Episode.Evaluations} refusing evaluation(s)");
-                    break;
-            }
+            if (TempRefusal.Step(ref m_Episode, refused > 0, "PowerJoin"))
+                Mod.Log.Info($"PowerJoin: REFUSED — {refused} vanilla high-voltage edge(s) in the preview ({what}); shown red, cannot " +
+                             "be built (A power line cannot connect to a ski lift)");
         }
 
         private static bool IsLiftSide(Entity prefab, HashSet<Entity> lines, Entity marker)

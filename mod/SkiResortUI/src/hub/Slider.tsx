@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { StableWidth, Tip, cx } from "./parts";
+import { StableWidth, Tip, cx, useResetAfter } from "./parts";
 import { PENDING_ECHO_MS, pendingHolds, sliderPos, sliderStopAt } from "./hubRules";
 import styles from "./hub.module.scss";
 
@@ -54,11 +54,7 @@ export function Slider({ stops, value, format, samples, onCommit, onShown, disab
   const valueRef = useRef(value);
   valueRef.current = value;
   useEffect(() => { if (pend && !pendingHolds(pend.v, pend.from, value)) setPend(null); }, [value, pend]);
-  useEffect(() => {
-    if (pend === null) return undefined;
-    const id = window.setTimeout(() => setPend(null), PENDING_ECHO_MS);
-    return () => window.clearTimeout(id);
-  }, [pend]);
+  useResetAfter(pend !== null, () => setPend(null), PENDING_ECHO_MS, [pend]);
 
   const shown = drag !== null ? drag : pending !== null ? pending : value;
   useEffect(() => { if (onShown) onShown(shown); }, [shown, onShown]);

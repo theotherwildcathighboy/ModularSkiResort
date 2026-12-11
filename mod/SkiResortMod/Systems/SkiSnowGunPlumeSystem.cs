@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiSnowGunPlumeSystem : GameSystemBase
     {
         // The run surfaces whose placed props can be guns (every groomed run with its guns on, DECISIONS 577).
-        private static readonly string[] RunSurfaceNames = { SkiCatalog.Names.RunGroomed, "SkiRunSnowmakingA", "SkiRunNightA", SkiCatalog.Names.RunCatTrack };
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: false, catTrack: true);
 
         // The gun object prefabs that carry the plume entry (FanIdle, hydrants and SkiSnowGunLanceDown do not).
         private static readonly string[] GunNames =
@@ -388,9 +388,11 @@ namespace SkiResortMod.Systems
             if (m_Resolved)
                 return;
             m_Resolved = true;
-            foreach (string name in RunSurfaceNames)
+            Entity[] runs = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames);
+            for (int n = 0; n < RunSurfaceNames.Length; n++)
             {
-                Entity e = ResolvePrefab("SurfacePrefab", name);
+                string name = RunSurfaceNames[n];
+                Entity e = runs[n];
                 if (e == Entity.Null)
                 {
                     Mod.Log.Info($"Plume: run surface prefab '{name}' not found (tolerated)");
@@ -400,38 +402,8 @@ namespace SkiResortMod.Systems
                 if (name == SkiCatalog.Names.RunCatTrack)
                     m_CatTrackPrefab = e;
             }
-            foreach (string name in GunNames)
-            {
-                Entity e = ResolvePrefab("StaticObjectPrefab", name);
-                if (e == Entity.Null)
-                    Mod.Log.Info($"Plume: gun prefab '{name}' not found (tolerated)");
-                else
-                    m_GunPrefabs.Add(e);
-            }
-            m_PlumeEffect = ResolvePrefab("EffectPrefab", PlumeEffectName);
-        }
-
-        private Entity ResolvePrefab(string prefabType, string name)
-        {
-            Entity prefabEntity = Entity.Null;
-            if (m_PrefabSystem.TryGetPrefab(new PrefabID(prefabType, name), out PrefabBase prefabBase))
-                m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-            if (prefabEntity != Entity.Null)
-                return prefabEntity;
-            var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < candidates.Length; i++)
-                {
-                    if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                        return candidates[i];
-                }
-            }
-            finally
-            {
-                candidates.Dispose();
-            }
-            return Entity.Null;
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "StaticObjectPrefab", GunNames, m_GunPrefabs, "Plume: gun prefab");
+            m_PlumeEffect = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "EffectPrefab", PlumeEffectName);
         }
 
         private void Fail(Exception e, string where)

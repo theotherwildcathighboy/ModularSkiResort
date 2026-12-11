@@ -314,30 +314,6 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Does a segment (box frame: a, b) cross the box [-hw, hw] x [-hh, hh]? Liang-Barsky clipping.</summary>
-        public static bool SegmentInBox(float2 a, float2 b, float hw, float hh)
-        {
-            float t0 = 0f, t1 = 1f;
-            float2 d = b - a;
-            for (int e = 0; e < 4; e++)
-            {
-                float pv = e == 0 ? -d.x : e == 1 ? d.x : e == 2 ? -d.y : d.y;
-                float qv = e == 0 ? a.x + hw : e == 1 ? hw - a.x : e == 2 ? a.y + hh : hh - a.y;
-                if (math.abs(pv) < 1e-6f)
-                {
-                    if (qv < 0f)
-                        return false;
-                    continue;
-                }
-                float t = qv / pv;
-                if (pv < 0f) t0 = math.max(t0, t);
-                else t1 = math.min(t1, t);
-                if (t0 > t1)
-                    return false;
-            }
-            return true;
-        }
-
         /// <summary>Does the box (center, w x h, turned by angle degrees) cross a visible lift line?</summary>
         private bool BoxOnLift(float cx, float cy, float w, float h, float angle)
         {
@@ -346,7 +322,7 @@ namespace SkiResortMod.Systems
             for (int k = 0; k + 3 < LiftSegs.Count; k += 4)
             {
                 float2 p = new float2(LiftSegs.Get(k), LiftSegs.Get(k + 1)) - c, q = new float2(LiftSegs.Get(k + 2), LiftSegs.Get(k + 3)) - c;
-                if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
+                if (PosterRules.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
                     return true;
             }
             return false;
@@ -382,7 +358,7 @@ namespace SkiResortMod.Systems
                         continue;
                     }
                     float2 p = p0 - c, q = p1 - c;
-                    if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
+                    if (PosterRules.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), w * 0.5f, h * 0.5f))
                         return false;
                     if (markRule)
                         other = math.min(other, SegDist(mark, p0, p1));
@@ -664,7 +640,7 @@ namespace SkiResortMod.Systems
                 float2 c = new float2(Placed.Get(k + 2), Placed.Get(k + 3));
                 float an = math.radians(Placed.Get(k + 6));
                 float2 u = new float2(math.cos(an), math.sin(an)), v = new float2(-u.y, u.x), p = a - c, q = b - c;
-                if (SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), Placed.Get(k + 4) * 0.5f, Placed.Get(k + 5) * 0.5f))
+                if (PosterRules.SegmentInBox(new float2(math.dot(p, u), math.dot(p, v)), new float2(math.dot(q, u), math.dot(q, v)), Placed.Get(k + 4) * 0.5f, Placed.Get(k + 5) * 0.5f))
                     return false;
             }
             return true;
@@ -790,7 +766,7 @@ namespace SkiResortMod.Systems
                 int n = (int)Lines.Get(at + 2);
                 for (int i = 0; i + 1 < n; i++)
                     if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, i + 1) & PanoramaPasses.FlagVisible) != 0
-                        && SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
+                        && PosterRules.SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
                         return true;
             }
             return false;
@@ -808,7 +784,7 @@ namespace SkiResortMod.Systems
                 int n = (int)Lines.Get(at + 2);
                 for (int i = 0; i + 1 < n; i++)
                     if ((LineFlags(at, i) & PanoramaPasses.FlagVisible) != 0 && (LineFlags(at, i + 1) & PanoramaPasses.FlagVisible) != 0
-                        && SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
+                        && PosterRules.SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
                         return true;
             }
             return false;
@@ -1387,7 +1363,7 @@ namespace SkiResortMod.Systems
                 int n = (int)Lines.Get(at + 2);
                 for (int i = 0; i + 1 < n; i++)
                     if ((LineFlags(at, i) & Shown) == Shown && (LineFlags(at, i + 1) & Shown) == Shown
-                        && SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
+                        && PosterRules.SegmentInBox(LinePt(at, i) - c, LinePt(at, i + 1) - c, w * 0.5f, h * 0.5f))
                         return true;
             }
             return false;

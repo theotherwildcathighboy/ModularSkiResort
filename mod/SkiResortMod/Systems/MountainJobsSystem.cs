@@ -167,16 +167,10 @@ namespace SkiResortMod.Systems
                 if (!MountainJobsRules.NeedsWrite(has, current, target))
                     continue;
                 bool grace = MountainJobsRules.StartsGrace(has, current, target);
-                short graceValue = GracePeriod();
+                short graceValue = StaffWriter.GracePeriod(m_EfficiencyParamQuery);
                 if (!has)
                 {
-                    EntityManager.AddComponentData(sign, new WorkProvider
-                    {
-                        m_MaxWorkers = target,
-                        m_EfficiencyCooldown = (short)(-graceValue),
-                    });
-                    if (!EntityManager.HasBuffer<Employee>(sign))
-                        EntityManager.AddBuffer<Employee>(sign);
+                    StaffWriter.AddProvider(EntityManager, sign, target, graceValue);
                 }
                 else
                 {
@@ -298,13 +292,6 @@ namespace SkiResortMod.Systems
                 jobs.Add(j);
             }
             return MountainJobsRules.Breakdown(names, jobs);
-        }
-
-        private short GracePeriod()
-        {
-            if (m_EfficiencyParamQuery.IsEmptyIgnoreFilter)
-                return 0;
-            return m_EfficiencyParamQuery.GetSingleton<BuildingEfficiencyParameterData>().m_ServiceBuildingEfficiencyGracePeriod;
         }
 
         /// <summary>DUMP: per carrier sign its WorkProvider and staff vs the target and the breakdown.</summary>

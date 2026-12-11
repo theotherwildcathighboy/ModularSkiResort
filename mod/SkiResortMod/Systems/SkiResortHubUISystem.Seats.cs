@@ -187,11 +187,10 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_LodgeSeatRows.Count; i++)
             {
                 LodgeSeatRowData r = m_LodgeSeatRows[i];
-                string raw = m_NameSystem.TryGetCustomName(r.Lodge, out string custom) ? custom : null;
-                if (ReferenceEquals(raw, r.RawName) || string.Equals(raw, r.RawName, StringComparison.Ordinal))
+                if (!NameMoved(r.Lodge, r.RawName, out string raw, out string shown))
                     continue;
                 r.RawName = raw;
-                r.Name = LodgeNumberRule.DisplayName(raw);
+                r.Name = shown;
                 m_LodgeSeatRows[i] = r;
                 changed = true;
             }

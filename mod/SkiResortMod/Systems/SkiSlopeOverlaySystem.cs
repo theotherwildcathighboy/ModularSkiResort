@@ -276,7 +276,7 @@ namespace SkiResortMod.Systems
                 }
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 bool drew = Frame();
-                float ms = (float)((System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+                float ms = (float)SkiFrameCost.Ms(t0);
                 Visible = drew;
                 LastFrameMs = ms;
                 if (ms > PeakFrameMs)

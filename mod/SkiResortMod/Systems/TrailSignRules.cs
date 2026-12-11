@@ -1233,13 +1233,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Plan distance from <paramref name="p"/> to the segment a-b.</summary>
-        public static float SegmentDistance(float2 p, float2 a, float2 b)
-        {
-            float2 ab = b - a;
-            float len2 = math.lengthsq(ab);
-            float t = len2 > 1e-8f ? math.saturate(math.dot(p - a, ab) / len2) : 0f;
-            return math.distance(p, a + ab * t);
-        }
+        public static float SegmentDistance(float2 p, float2 a, float2 b) => RingMath.SegDistance(p, a, b);
 
         /// <summary>A lift line (chord xz A, xz B) passes closer than <paramref name="r"/> in plan.</summary>
         public static bool NearLine(float2 p, IReadOnlyList<float4> lines, float r)

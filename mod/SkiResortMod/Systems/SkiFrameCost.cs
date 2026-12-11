@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
             return sb.Length > 0 ? sb.ToString() : "no wait point";
         }
 
-        public static double Ms(long fromTicks) => (Stopwatch.GetTimestamp() - fromTicks) * 1000.0 / Stopwatch.Frequency;
+        public static double Ms(long fromTicks) => SkiFrameCost.Ms(fromTicks);
     }
 
     internal sealed class SkiFrameCost
@@ -107,6 +107,9 @@ namespace SkiResortMod.Systems
         private long m_Last;
         private int m_Spikes;
         private double m_Probe, m_ProbeMax;   // SkiWaitProbe.TreeWaitMs of the frame, the largest seen
+
+        /// <summary>Main-thread milliseconds since a Stopwatch.GetTimestamp() reading: the one conversion for the systems' timers.</summary>
+        public static double Ms(long fromTicks) => (Stopwatch.GetTimestamp() - fromTicks) * 1000.0 / Stopwatch.Frequency;
 
         public SkiFrameCost(string prefix, params string[] names)
         {
@@ -172,6 +175,50 @@ namespace SkiResortMod.Systems
             sb.Append("},\"treeWaitMax\":").Append(m_ProbeMax.ToString("F4", System.Globalization.CultureInfo.InvariantCulture))
               .Append(",\"spikes\":").Append(m_Spikes);
             return sb.ToString();
+        }
+    }
+
+    /// <summary>The last samples of a system's frame cost (ms) and their percentiles, for the bridge reads (costP50, costP95, costMax,
+    /// costSamples). The two custody systems kept the same ring and the same percentile pick.</summary>
+    internal sealed class SkiCostRing
+    {
+        private readonly double[] m_Ms;
+        private int m_Next;
+
+        public SkiCostRing(int capacity)
+        {
+            m_Ms = new double[capacity];
+        }
+
+        /// <summary>Samples held (at most the capacity).</summary>
+        public int Count { get; private set; }
+
+        public void Reset() => Count = m_Next = 0;
+
+        public void Add(double ms)
+        {
+            m_Ms[m_Next] = ms;
+            m_Next = (m_Next + 1) % m_Ms.Length;
+            if (Count < m_Ms.Length)
+                Count++;
+        }
+
+        /// <summary>The median, the 95th percentile (index min(n - 1, (int)(n * 0.95)) of the sorted samples) and the largest; 0 with no
+        /// sample.</summary>
+        public void Percentiles(out double p50, out double p95, out double max)
+        {
+            int n = Count;
+            if (n == 0)
+            {
+                p50 = p95 = max = 0;
+                return;
+            }
+            var s = new double[n];
+            Array.Copy(m_Ms, s, n);
+            Array.Sort(s);
+            p50 = s[n / 2];
+            p95 = s[Math.Min(n - 1, (int)(n * 0.95))];
+            max = s[n - 1];
         }
     }
 }

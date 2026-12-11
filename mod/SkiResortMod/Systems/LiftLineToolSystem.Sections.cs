@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
                 float length = EntityManager.TryGetComponent<Curve>(edge, out var curve) ? math.distance(curve.m_Bezier.a.xz, curve.m_Bezier.d.xz) : 0f;
                 m_RopeSections.Add(new RopeSection { Edge = edge, Start = ed.m_Start, End = ed.m_End, Type = def, LengthM = length });
             }
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             string sig = $"{m_RopeSections.Count} section(s), {lanes} rope(s), {m_RopePoints.Count} point(s)";
             if (sig != m_RopeCacheLog)
             {

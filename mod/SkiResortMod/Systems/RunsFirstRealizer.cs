@@ -231,38 +231,38 @@ namespace SkiResortMod.Systems
                         res.Warnings |= AutoPlanWarning.PartlyBlocked;
                 }
             }
-            rep.LatticeMs = Ms(t0);
+            rep.LatticeMs = QuickRunsRules.MsSince(t0);
             Stage("lattice");
             if (s != AutoPlanStatus.Running || plan == null)
             {
                 res.Status = s == AutoPlanStatus.Running ? AutoPlanStatus.BadInput : s;
-                rep.Ms = Ms(t0);
+                rep.Ms = QuickRunsRules.MsSince(t0);
                 return res;
             }
             Classify();
             Stage("classify");
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             RealizeLifts();
-            rep.LiftMs = Ms(t1);
+            rep.LiftMs = QuickRunsRules.MsSince(t1);
             Stage("lifts");
             t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             RealizePistes();
-            rep.PisteMs = Ms(t1);
+            rep.PisteMs = QuickRunsRules.MsSince(t1);
             Stage("pistes");
             if (Canceled)
                 return CanceledResult(t0);
             t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             RealizeTracks();
-            rep.TrackMs = Ms(t1);
+            rep.TrackMs = QuickRunsRules.MsSince(t1);
             Stage("tracks");
             if (Canceled)
                 return CanceledResult(t0);
             t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             Assemble();
-            rep.GraphMs = Ms(t1);
+            rep.GraphMs = QuickRunsRules.MsSince(t1);
             Stage("assemble");
             res.Fingerprint = Hash(res);
-            rep.Ms = Ms(t0);
+            rep.Ms = QuickRunsRules.MsSince(t0);
             return res;
         }
 
@@ -322,11 +322,9 @@ namespace SkiResortMod.Systems
         private AutoPlanResult CanceledResult(long t0)
         {
             m_Res.Canceled = true;
-            m_Rep.Ms = Ms(t0);
+            m_Rep.Ms = QuickRunsRules.MsSince(t0);
             return m_Res;
         }
-
-        private static double Ms(long t0) => (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>The first rungs of the v1 refusal ladder (copied from Begin / Validate): bad input, area.</summary>
         private AutoPlanStatus Validate()

@@ -31,10 +31,8 @@ namespace SkiResortMod.Systems
             public const int LogRunLabelsMax = 4;
         }
 
-        // Same tolerant name resolution as the sibling run-aware systems (the table is duplicated per system, as in
-        // SkiRunOwnershipSystem's *SurfaceNames). The table includes SkiRunNaturalA: trees planted on a natural run go with it
-        private static readonly string[] RunSurfaceNames =
-            { "SkiRunGroomedA", "SkiRunSnowmakingA", "SkiRunNightA", "SkiRunNaturalA" };
+        // The table includes SkiRunNaturalA: trees planted on a natural run go with it
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: true, catTrack: false);
 
         private PrefabSystem m_PrefabSystem;
 
@@ -264,7 +262,7 @@ namespace SkiResortMod.Systems
                     }
                 }
 
-                DeleteLikeOwnerCascade(toDelete);
+                RunAreaEmit.DeleteLikeOwnerCascade(EntityManager, toDelete);
                 StripTags(orphans);
 
                 TreesDeletedThisLoad += toDelete.Length;
@@ -374,47 +372,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The vanilla owner-cascade shape (SubObjectSystem.cs:1241-1242): remove Applied/Created/Updated where present,
-        /// add Deleted. The code batches the calls through the EntityManager array overloads. Vanilla precedents: AddComponent&lt;Deleted&gt;
-        /// over a NativeList (Game.Debug/DebugSystem.cs:2900 [2908]) and RemoveComponent over an array (Game.Areas/MapTileSystem.cs:142).
-        /// Each remove batch holds only entities that have the component. So no call depends on how the batch API treats a missing
-        /// component (unverified).</summary>
-        private void DeleteLikeOwnerCascade(NativeList<Entity> entities)
-        {
-            if (entities.Length == 0)
-                return;
-            var applied = new NativeList<Entity>(4, Allocator.Temp);
-            var created = new NativeList<Entity>(4, Allocator.Temp);
-            var updated = new NativeList<Entity>(4, Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < entities.Length; i++)
-                {
-                    Entity e = entities[i];
-                    if (EntityManager.HasComponent<Applied>(e))
-                        applied.Add(e);
-                    if (EntityManager.HasComponent<Created>(e))
-                        created.Add(e);
-                    if (EntityManager.HasComponent<Updated>(e))
-                        updated.Add(e);
-                }
-                if (applied.Length > 0)
-                    EntityManager.RemoveComponent<Applied>(applied.AsArray());
-                if (created.Length > 0)
-                    EntityManager.RemoveComponent<Created>(created.AsArray());
-                if (updated.Length > 0)
-                    EntityManager.RemoveComponent<Updated>(updated.AsArray());
-                // Query excluded Deleted, so no entity here has it yet.
-                EntityManager.AddComponent<Deleted>(entities.AsArray());
-            }
-            finally
-            {
-                applied.Dispose();
-                created.Dispose();
-                updated.Dispose();
-            }
-        }
-
         private void StripTags(NativeList<Entity> orphans)
         {
             if (orphans.Length > 0)
@@ -453,47 +410,9 @@ namespace SkiResortMod.Systems
             // Session cache, but only once something resolved: a pre-import session retries on the next load
             if (m_PrefabsResolved)
                 return;
-            ResolveSet(RunSurfaceNames, "SurfacePrefab", m_RunPrefabs);
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames, m_RunPrefabs,
+                "Glade: cleanup — prefab");
             m_PrefabsResolved = m_RunPrefabs.Count > 0;
-        }
-
-        /// <summary>Fast PrefabID path with a name-scan fallback (as SkiRunOwnershipSystem.ResolveSet). The code tolerates a missing prefab.</summary>
-        private void ResolveSet(string[] names, string typeName, HashSet<Entity> set)
-        {
-            foreach (string name in names)
-            {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID(typeName, name),
-                        out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
-                if (prefabEntity == Entity.Null)
-                {
-                    Mod.Log.Info($"Glade: cleanup — prefab '{name}' not found (tolerated)");
-                    continue;
-                }
-                set.Add(prefabEntity);
-            }
         }
     }
 }

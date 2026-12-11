@@ -217,7 +217,7 @@ namespace SkiResortMod.Systems
             long t0 = Stopwatch.GetTimestamp();
             bool tended = Tick();
             if (tended)
-                RecordCost((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                RecordCost(SkiFrameCost.Ms(t0));
         }
 
         /// <summary>False when there was nothing to tend.</summary>
@@ -593,7 +593,7 @@ namespace SkiResortMod.Systems
             var found = new NativeList<Entity>(64, Allocator.Temp);
             try
             {
-                var it = new RoadIterator { m_Bounds = area, m_Results = found };
+                var it = new XzBoxCollector(area, found);
                 tree.Iterate(ref it);
                 for (int k = 0; k < found.Length; k++)
                 {
@@ -633,20 +633,6 @@ namespace SkiResortMod.Systems
                     return true;
             }
             return false;
-        }
-
-        private struct RoadIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Bounds;
-            public NativeList<Entity> m_Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (Intersect(bounds))
-                    m_Results.Add(entity);
-            }
         }
 
         /// <summary>By name over the car prefabs: a lookup by PrefabID can miss a prefab that exists (SkiNightLightSystem.ResolvePrefab has the same scan).</summary>

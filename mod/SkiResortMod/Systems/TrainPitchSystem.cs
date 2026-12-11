@@ -147,9 +147,8 @@ namespace SkiResortMod.Systems
 
         private PrefabSystem m_PrefabSystem;
         private EntityQuery m_UpdatedEdges;
-        private bool m_Armed, m_Disabled, m_Dirty;
-        private string m_DirtyWhy = "load";
-        private readonly List<LiftCensus.Edge> m_Edges = new List<LiftCensus.Edge>();
+        private bool m_Armed, m_Disabled;
+        private readonly CensusTrigger m_Trigger = new CensusTrigger();
         private readonly Dictionary<Entity, List<RigBone>> m_Rigs = new Dictionary<Entity, List<RigBone>>();   // null: no train bone
         private readonly List<string> m_RigNotes = new List<string>();   // prefabs rigged since the last pass line (one line per pass)
         private readonly HashSet<Entity> m_WideTram = new HashSet<Entity>();   // rigged prefabs with a wide tram saddle mesh (RigOf)
@@ -162,6 +161,7 @@ namespace SkiResortMod.Systems
         // towers with train bones) posed by this and by the last pass (one that lost its line goes back to rest).
         private readonly HashSet<Entity> m_SeenStations = new HashSet<Entity>();
         private readonly List<RopeEnd> m_Ends = new List<RopeEnd>(8);
+        private readonly List<Curve> m_RopeCurves = new List<Curve>(8);
         private readonly List<RopeEnd> m_Fixed = new List<RopeEnd>(4);
         private HashSet<Entity> m_StationSide = new HashSet<Entity>();
         private HashSet<Entity> m_StationSideNext = new HashSet<Entity>();
@@ -193,8 +193,7 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Armed = mode == GameMode.Game;
             m_Disabled = false;
-            m_Dirty = false;
-            m_Edges.Clear();
+            m_Trigger.Reset();
             m_Rigs.Clear();
             m_RigNotes.Clear();
             m_WideTram.Clear();
@@ -211,16 +210,7 @@ namespace SkiResortMod.Systems
         {
             if (!m_Armed || m_Disabled)
                 return;
-            m_Edges.Clear();
-            m_Edges.AddRange(edges);
-            Arm("census");
-        }
-
-        private void Arm(string why)
-        {
-            if (!m_Dirty)
-                m_DirtyWhy = why;
-            m_Dirty = true;
+            m_Trigger.TakeCensus(edges);
         }
 
         protected override void OnUpdate()
@@ -231,34 +221,17 @@ namespace SkiResortMod.Systems
             {
                 // A tower move or a span edit updates the lift edges (their lanes are rebuilt this frame at Modification4). The census
                 // only rebuilds on Created / Deleted edges.
-                if (!m_Dirty && m_Edges.Count > 0 && !m_UpdatedEdges.IsEmptyIgnoreFilter && LiftEdgeUpdated())
-                    Arm("edge updated");
-                if (!m_Dirty)
+                if (m_Trigger.LiftEdgeUpdated(World, m_UpdatedEdges))
+                    m_Trigger.Arm("edge updated");
+                if (!m_Trigger.Dirty)
                     return;
-                m_Dirty = false;
-                Pass(m_DirtyWhy);
+                m_Trigger.Dirty = false;
+                Pass(m_Trigger.Why);
             }
             catch (Exception e)
             {
                 m_Disabled = true;
                 Mod.Log.Error($"!!! Towers [trains]: {e.GetType().Name}: {e.Message} — disabled for this load (trains keep their last pose)\n{e}");
-            }
-        }
-
-        private bool LiftEdgeUpdated()
-        {
-            IReadOnlyDictionary<Entity, LiftTypeDef> lines = World.GetOrCreateSystemManaged<SkiPrefabCatalogSystem>().LiftLineTypes;
-            NativeArray<Entity> upd = m_UpdatedEdges.ToEntityArray(Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < upd.Length; i++)
-                    if (lines.ContainsKey(EntityManager.GetComponentData<PrefabRef>(upd[i]).m_Prefab))
-                        return true;
-                return false;
-            }
-            finally
-            {
-                upd.Dispose();
             }
         }
 
@@ -273,9 +246,9 @@ namespace SkiResortMod.Systems
             m_OverNext.Clear();
             var st = default(PassStats);
             // Read everything first: the component adds below are structural changes, which would invalidate the node buffers read here.
-            for (int i = 0; i < m_Edges.Count; i++)
+            for (int i = 0; i < m_Trigger.Edges.Count; i++)
             {
-                LiftCensus.Edge ce = m_Edges[i];
+                LiftCensus.Edge ce = m_Trigger.Edges[i];
                 Entity edge = LiftCensusSystem.Ent(ce.Id);
                 if (ce.Type == LiftCensus.NoType || ce.Type >= SkiCatalog.Lifts.Count || !EntityManager.Exists(edge) ||
                     EntityManager.HasComponent<Deleted>(edge) || !EntityManager.TryGetComponent(edge, out Edge e))
@@ -357,7 +330,7 @@ namespace SkiResortMod.Systems
             // A census rebuild re-runs the pass about every 40 s. A pass that posed nothing logs only when the rope-less count changed.
             if (m_Pending.Count > 0 || noRope != m_LastNoRope)
             {
-                double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                double ms = SkiFrameCost.Ms(t0);
                 Mod.Log.Info($"Towers [trains]: pass {m_Passes} ({why}) rigged towers {towers}, posed {m_Pending.Count} (new {added}), max |pitch| " +
                              $"{maxDeg:F1} deg (relative to the mast), max half-break {maxHalfBreakDeg:F1} deg" +
                              (maxLeanDeg > 0.05f ? $", max mast lean {maxLeanDeg:F1} deg" : string.Empty) +
@@ -621,14 +594,11 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < edges.Length; i++)
             {
-                if (!EntityManager.TryGetBuffer(edges[i].m_Edge, true, out DynamicBuffer<SubLane> lanes))
+                if (!LiftRopeLanes.Curves(EntityManager, edges[i].m_Edge, m_RopeCurves))
                     continue;
-                for (int l = 0; l < lanes.Length; l++)
+                for (int l = 0; l < m_RopeCurves.Count; l++)
                 {
-                    Entity lane = lanes[l].m_SubLane;
-                    if (!EntityManager.TryGetComponent(lane, out PrefabRef lp) || !CableLanePrefabs.IsHighVoltage(EntityManager, lp.m_Prefab) ||
-                        !EntityManager.TryGetComponent(lane, out Curve c))
-                        continue;
+                    Curve c = m_RopeCurves[l];
                     if (OnAnchor(c.m_Bezier.a))
                         m_Ends.Add(new RopeEnd { End = c.m_Bezier.a, Inner = c.m_Bezier.b });
                     if (OnAnchor(c.m_Bezier.d))

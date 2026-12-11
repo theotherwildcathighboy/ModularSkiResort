@@ -337,20 +337,6 @@ namespace SkiResortMod.Systems
             return HazardWorldRules.IsTunnel(hasElevation, hasElevation ? el.m_Elevation : float2.zero, tunnelFlag);
         }
 
-        private struct ShedIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Bounds;
-            public NativeList<Entity> m_Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (Intersect(bounds))
-                    m_Results.Add(entity);
-            }
-        }
-
         /// <summary>r24: the snow shed edges over a road edge (P0c "debris query", reverse direction): the net search tree around the road
         /// edge's curve (widened by ShedReachM, wider than the widest shed's half width), kept when the edge's prefab carries the shed layer
         /// bit (SnowShedSystem.IsShedPrefab). Each becomes a band: its curve sampled every SnowShedRules.SpineStepM, half its composition
@@ -365,7 +351,7 @@ namespace SkiResortMod.Systems
             var found = new NativeList<Entity>(16, Allocator.Temp);
             try
             {
-                var it = new ShedIterator { m_Bounds = area, m_Results = found };
+                var it = new XzBoxCollector(area, found);
                 tree.Iterate(ref it);
                 for (int k = 0; k < found.Length; k++)
                 {

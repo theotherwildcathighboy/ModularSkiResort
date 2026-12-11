@@ -840,6 +840,28 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>A ring's plan points in double and their box (min x, min z, max x, max z). False for null, fewer than 3 points or a
+        /// non-finite point.</summary>
+        private static bool TryRing(float3[] src, out double2[] v, out double4 b)
+        {
+            v = null;
+            b = new double4(double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            if (src == null || src.Length < 3)
+                return false;
+            v = new double2[src.Length];
+            for (int i = 0; i < src.Length; i++)
+            {
+                if (!math.isfinite(src[i].x) || !math.isfinite(src[i].z))
+                    return false;
+                v[i] = new double2(src[i].x, src[i].z);
+                b.x = math.min(b.x, v[i].x);
+                b.y = math.min(b.y, v[i].y);
+                b.z = math.max(b.z, v[i].x);
+                b.w = math.max(b.w, v[i].y);
+            }
+            return true;
+        }
+
         private sealed class ExclusionSet
         {
             private readonly List<double2[]> m_Rings = new List<double2[]>();
@@ -851,26 +873,7 @@ namespace SkiResortMod.Systems
                     return;
                 for (int r = 0; r < rings.Length; r++)
                 {
-                    float3[] src = rings[r];
-                    if (src == null || src.Length < 3)
-                        continue;
-                    bool ok = true;
-                    double2[] v = new double2[src.Length];
-                    double4 b = new double4(double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
-                    for (int i = 0; i < src.Length; i++)
-                    {
-                        if (!math.isfinite(src[i].x) || !math.isfinite(src[i].z))
-                        {
-                            ok = false;
-                            break;
-                        }
-                        v[i] = new double2(src[i].x, src[i].z);
-                        b.x = math.min(b.x, v[i].x);
-                        b.y = math.min(b.y, v[i].y);
-                        b.z = math.max(b.z, v[i].x);
-                        b.w = math.max(b.w, v[i].y);
-                    }
-                    if (!ok)
+                    if (!TryRing(rings[r], out double2[] v, out double4 b))
                         continue; // a broken neighbor never blocks the plan
                     m_Rings.Add(v);
                     m_Bounds.Add(b);
@@ -957,26 +960,7 @@ namespace SkiResortMod.Systems
                     return;
                 for (int r = 0; r < rings.Length; r++)
                 {
-                    float3[] src = rings[r];
-                    if (src == null || src.Length < 3)
-                        continue;
-                    bool ok = true;
-                    double2[] v = new double2[src.Length];
-                    double4 b = new double4(double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
-                    for (int i = 0; i < src.Length; i++)
-                    {
-                        if (!math.isfinite(src[i].x) || !math.isfinite(src[i].z))
-                        {
-                            ok = false;
-                            break;
-                        }
-                        v[i] = new double2(src[i].x, src[i].z);
-                        b.x = math.min(b.x, v[i].x);
-                        b.y = math.min(b.y, v[i].y);
-                        b.z = math.max(b.z, v[i].x);
-                        b.w = math.max(b.w, v[i].y);
-                    }
-                    if (!ok)
+                    if (!TryRing(rings[r], out double2[] v, out double4 b))
                         continue; // a broken run outline never blocks the fill
                     m_Holes.Add(v);
                     m_Bounds.Add(new double4(b.x - m_Margin, b.y - m_Margin, b.z + m_Margin, b.w + m_Margin));

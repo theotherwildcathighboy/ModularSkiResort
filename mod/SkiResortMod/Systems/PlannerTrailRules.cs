@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
                 {
                     float2 t = math.normalizesafe(line[Math.Min(i + 1, n - 1)] - line[Math.Max(i - 1, 0)], new float2(1f, 0f));
                     float2 nl = new float2(-t.y, t.x);
-                    float l = Math.Max(0f, Finite(hl[i])), r = Math.Max(0f, Finite(hr[i]));
+                    float l = Math.Max(0f, SkiMath.Fin(hl[i])), r = Math.Max(0f, SkiMath.Fin(hr[i]));
                     p = line[i] + nl * (0.5f * (l - r));
                     w = l + r;
                 }
@@ -190,7 +190,5 @@ namespace SkiResortMod.Systems
             float f = seg > 1e-6f ? math.saturate((d - arc[k]) / seg) : 0f;
             return math.lerp(wid[k], wid[k + 1], f);
         }
-
-        private static float Finite(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
     }
 }

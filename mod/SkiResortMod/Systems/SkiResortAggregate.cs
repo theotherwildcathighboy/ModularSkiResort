@@ -115,21 +115,21 @@ namespace SkiResortMod.Systems
                     {
                         a.Unrateable++;            // final: no terrain / too large / failed
                     }
-                    a.RunLengthM += Finite(r.LengthM);
-                    a.AreaM2 += Finite(r.AreaM2);
-                    a.RunCostMonth += Finite(r.CostMonth);
-                    a.SnowHa += Finite(r.SnowHa);
+                    a.RunLengthM += SkiMath.Fin(r.LengthM);
+                    a.AreaM2 += SkiMath.Fin(r.AreaM2);
+                    a.RunCostMonth += SkiMath.Fin(r.CostMonth);
+                    a.SnowHa += SkiMath.Fin(r.SnowHa);
                     Extend(ref a, r.TopM, r.BottomM);
                     ExtendRun(ref a, r.TopM, r.BottomM);
-                    if (IsFinite(r.Cover))
+                    if (SkiMath.IsFinite(r.Cover))
                     {
-                        double area = Finite(r.AreaM2);
+                        double area = SkiMath.Fin(r.AreaM2);
                         a.CoverRuns++;
                         a.CoverArea += area;
                         a.CoverWeighted += area * math.saturate(r.Cover);
                         if (r.Cover > 0f)
                             a.AnySnow = true;
-                        if (IsFinite(r.NaturalCover) && r.NaturalCover > 0f)
+                        if (SkiMath.IsFinite(r.NaturalCover) && r.NaturalCover > 0f)
                             a.AnyNatural = true;
                     }
                 }
@@ -148,12 +148,12 @@ namespace SkiResortMod.Systems
                     else if (l.State == 2)
                         a.LiftsOpen++;
                     a.Chairs += l.Chairs > 0 ? l.Chairs : 0;
-                    a.LiftLengthM += Finite(l.LengthM);
-                    a.LiftRiseM += Finite(l.RiseM);
+                    a.LiftLengthM += SkiMath.Fin(l.LengthM);
+                    a.LiftRiseM += SkiMath.Fin(l.RiseM);
                     // Stations: the top tip raises the top, the base tip lowers the bottom.
-                    if (IsFinite(l.TopTipY) && l.TopTipY > a.Hi)
+                    if (SkiMath.IsFinite(l.TopTipY) && l.TopTipY > a.Hi)
                         a.Hi = l.TopTipY;
-                    if (IsFinite(l.BaseTipY) && l.BaseTipY < a.Lo)
+                    if (SkiMath.IsFinite(l.BaseTipY) && l.BaseTipY < a.Lo)
                         a.Lo = l.BaseTipY;
                 }
             }
@@ -175,10 +175,10 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < rows; i++)
             {
                 ref Agg a = ref result[i];
-                a.VerticalM = IsFinite(a.Hi) && IsFinite(a.Lo) && a.Hi >= a.Lo ? a.Hi - a.Lo : -1f;
+                a.VerticalM = SkiMath.IsFinite(a.Hi) && SkiMath.IsFinite(a.Lo) && a.Hi >= a.Lo ? a.Hi - a.Lo : -1f;
                 if (a.VerticalM < 0f)
                     a.VerticalApprox = false;
-                a.RunVerticalM = IsFinite(a.RunHi) && IsFinite(a.RunLo) && a.RunHi >= a.RunLo ? a.RunHi - a.RunLo : -1f;
+                a.RunVerticalM = SkiMath.IsFinite(a.RunHi) && SkiMath.IsFinite(a.RunLo) && a.RunHi >= a.RunLo ? a.RunHi - a.RunLo : -1f;
                 if (a.CoverRuns == 0)
                 {
                     a.SnowPct = -1f;
@@ -281,7 +281,7 @@ namespace SkiResortMod.Systems
         {
             if (a.Resort != b.Resort)
                 return a.Resort < b.Resort ? -1 : 1;
-            bool ha = IsFinite(a.TopTipY), hb = IsFinite(b.TopTipY);
+            bool ha = SkiMath.IsFinite(a.TopTipY), hb = SkiMath.IsFinite(b.TopTipY);
             if (ha != hb)
                 return ha ? -1 : 1;
             if (ha && a.TopTipY != b.TopTipY)
@@ -296,12 +296,12 @@ namespace SkiResortMod.Systems
 
         private static void Extend(ref Agg a, float top, float bottom)
         {
-            if (IsFinite(top))
+            if (SkiMath.IsFinite(top))
             {
                 if (top > a.Hi) a.Hi = top;
                 if (top < a.Lo) a.Lo = top;
             }
-            if (IsFinite(bottom))
+            if (SkiMath.IsFinite(bottom))
             {
                 if (bottom > a.Hi) a.Hi = bottom;
                 if (bottom < a.Lo) a.Lo = bottom;
@@ -312,26 +312,16 @@ namespace SkiResortMod.Systems
         /// bottom widens both ends.</summary>
         private static void ExtendRun(ref Agg a, float top, float bottom)
         {
-            if (IsFinite(top))
+            if (SkiMath.IsFinite(top))
             {
                 if (top > a.RunHi) a.RunHi = top;
                 if (top < a.RunLo) a.RunLo = top;
             }
-            if (IsFinite(bottom))
+            if (SkiMath.IsFinite(bottom))
             {
                 if (bottom > a.RunHi) a.RunHi = bottom;
                 if (bottom < a.RunLo) a.RunLo = bottom;
             }
-        }
-
-        private static bool IsFinite(float v)
-        {
-            return !float.IsNaN(v) && !float.IsInfinity(v);
-        }
-
-        private static float Finite(float v)
-        {
-            return IsFinite(v) ? v : 0f;
         }
     }
 }

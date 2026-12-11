@@ -631,6 +631,21 @@ namespace SkiResortMod.Systems
         /// always present once a rebuild ran). The live rows have the same order and count.</summary>
         public int ResortCount => m_Resorts.Count;
         public ResortStats GetResort(int i) => m_Resorts[i];
+        /// <summary>The first row of the sign (Entity.Null finds the Not linked row) and its index; false and -1 when there is none.</summary>
+        public bool TryGetResort(Entity sign, out ResortStats row, out int index)
+        {
+            for (int i = 0; i < m_Resorts.Count; i++)
+                if (m_Resorts[i].Sign == sign)
+                {
+                    row = m_Resorts[i];
+                    index = i;
+                    return true;
+                }
+            row = default;
+            index = -1;
+            return false;
+        }
+        public bool TryGetResort(Entity sign, out ResortStats row) => TryGetResort(sign, out row, out _);
         public int ResortLiveCount => m_ResortLive.Count;
         public ResortLiveStats GetResortLive(int i) => m_ResortLive[i];
         public int RunCount => m_Runs.Count;
@@ -1673,7 +1688,7 @@ namespace SkiResortMod.Systems
                     if (!row.Features.Groomed)
                     {
                         // Natural runs bill nothing: their plan area is reported apart.
-                        if (IsFinite(row.AreaM2) && row.AreaM2 > 0f)
+                        if (SkiMath.IsFinite(row.AreaM2) && row.AreaM2 > 0f)
                             work.HaNatural += row.AreaM2 / 10000f;
                     }
                     else
@@ -1693,7 +1708,7 @@ namespace SkiResortMod.Systems
                         work.CostSnowmaking += u.Snowmaking;
                         work.CostLights += u.Lights;
                     }
-                    if (IsFinite(row.TopM) && row.TopM > work.TopM)
+                    if (SkiMath.IsFinite(row.TopM) && row.TopM > work.TopM)
                         work.TopM = row.TopM;
                     if (row.Features.Snowmaking)
                         work.AnyGunRun = true;
@@ -1903,7 +1918,7 @@ namespace SkiResortMod.Systems
                     r.ServedBy = ToEntity(m_ServeLifts[l].Id);
                 m_RunsNext[i] = r;
             }
-            m_LastServeMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_LastServeMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Lift rows from the census, resolved to a resort and named, plus stations, power, status, ride time, runs served and the
@@ -1938,9 +1953,9 @@ namespace SkiResortMod.Systems
                 float baseTipY = StubTip(baseStation, out float2 baseXz);
                 float topTipY = StubTip(topStation, out float2 topXz);
                 float2 at;
-                if (!c.Base.IsNull && IsFinite(baseTipY))
+                if (!c.Base.IsNull && SkiMath.IsFinite(baseTipY))
                     at = baseXz;
-                else if (!c.Top.IsNull && IsFinite(topTipY))
+                else if (!c.Top.IsNull && SkiMath.IsFinite(topTipY))
                     at = topXz;
                 else
                     at = AnchorEdgeStart(id);
@@ -2247,7 +2262,7 @@ namespace SkiResortMod.Systems
             if (l.Sign == Entity.Null || !l.HasBase || l.State >= 3 || m_SkiDays == null || !m_SkiDays.TryNightRunOpen(l.Sign, out bool night))
                 return -1;
             uint ride = Riders != null && IsLive(baseStation) ? Riders.RideFramesAtBase(baseStation) : 0u;
-            if (ride == 0u && l.RideTimeS > 0f && IsFinite(l.RideTimeS))
+            if (ride == 0u && l.RideTimeS > 0f && SkiMath.IsFinite(l.RideTimeS))
                 ride = (uint)math.ceil(l.RideTimeS * SkiLiftDayRules.FramesPerSecond);
             if (ride == 0u)
                 return -1;
@@ -2536,7 +2551,7 @@ namespace SkiResortMod.Systems
                 live.SnowPct = work.Snow.SnowPct();
                 live.SnowDepthCm = work.Snow.DepthCm();
                 live.SnowEstimated = work.Snow.AnyEstimated;
-                float topTemp = IsFinite(work.TopM) ? HubRules.TopTempC(dayMean, work.TopM, baseHeight, lapse) : float.NaN;
+                float topTemp = SkiMath.IsFinite(work.TopM) ? HubRules.TopTempC(dayMean, work.TopM, baseHeight, lapse) : float.NaN;
                 live.TopTempKnown = !float.IsNaN(topTemp);
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;
                 live.Snow = m_SnowReport.GetReport(sign);
@@ -2732,7 +2747,7 @@ namespace SkiResortMod.Systems
                 float liftRate = 0f;
                 if (m_LiftCharge.TryGetResort(sign, out SkiLiftChargeSystem.ResortLiftCharge charge))
                 {
-                    liftRate = Finite0(charge.RatePerMonth);
+                    liftRate = SkiMath.Fin(charge.RatePerMonth);
                     live.LiftCostMonth = RoundToInt(liftRate);
                     live.LiftsBilled = charge.Lifts;
                     live.LiftsBilledReduced = charge.Reduced;
@@ -2740,7 +2755,7 @@ namespace SkiResortMod.Systems
                 // The bus depots: the ski days' view when it has one. Else the attraction snapshot's active depots.
                 live.Depots = has ? d.Depots : m_Attractiveness.CopyActiveDepots(sign, m_DepotScratch);
                 live.BusGuestsMonth = has ? d.DepotArrivedThisMonth : -1;
-                live.BusBillMonth = RoundToInt(Finite0(m_BusCharge.MonthlyRateOf(sign)));
+                live.BusBillMonth = RoundToInt(SkiMath.Fin(m_BusCharge.MonthlyRateOf(sign)));
                 bool gateKnown = hasResult && !v.WriteHeld;
                 live.TicketGate = (int)SkiMoneyRules.TicketGateOf(price, hasResult ? (float)r.Efficiency : 1f, gateKnown,
                     gateKnown ? r.RunsCounted : 0);
@@ -2853,7 +2868,7 @@ namespace SkiResortMod.Systems
             };
             if (m_LiftCharge.TryGetResort(Entity.Null, out SkiLiftChargeSystem.ResortLiftCharge charge))
             {
-                live.LiftCostMonth = RoundToInt(Finite0(charge.RatePerMonth));
+                live.LiftCostMonth = RoundToInt(SkiMath.Fin(charge.RatePerMonth));
                 live.LiftsBilled = charge.Lifts;
                 live.LiftsBilledReduced = charge.Reduced;
             }
@@ -3337,7 +3352,7 @@ namespace SkiResortMod.Systems
             foreach (Entity e in m_EffRowOnNext)
                 m_EffRowOn.Add(e);
             m_EffRowOnNext.Clear();
-            m_LastProblemsMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_LastProblemsMs = SkiFrameCost.Ms(t0);
             if (!m_ProblemsLogged)
             {
                 m_ProblemsLogged = true;
@@ -3862,20 +3877,10 @@ namespace SkiResortMod.Systems
             return new Entity { Index = r.Index, Version = r.Version };
         }
 
-        private static bool IsFinite(float v)
-        {
-            return !float.IsNaN(v) && !float.IsInfinity(v);
-        }
-
-        private static float Finite0(float v)
-        {
-            return IsFinite(v) ? v : 0f;
-        }
-
         /// <summary>Round half away from zero, clamped to int. Non-finite gives 0.</summary>
         private static int RoundToInt(float v)
         {
-            if (!IsFinite(v))
+            if (!SkiMath.IsFinite(v))
                 return 0;
             double r = Math.Round((double)v, MidpointRounding.AwayFromZero);
             return r >= int.MaxValue ? int.MaxValue : r <= int.MinValue ? int.MinValue : (int)r;

@@ -672,14 +672,14 @@ namespace SkiResortMod.Systems
                         tris = TrailRibbonRules.Triangles(plan, !TrailRibbonRules.UpWinding(fwd, right));   // the winding that faces up
                         top = TrailRibbonRules.TopTriangles(plan);
                     }
-                    double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - w0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    double ms = SkiFrameCost.Ms(w0);
                     var lo = new LaidOut { Plan = plan, Tris = tris, Top = top, All = Flat(tris), Ms = ms };
                     if (tris != null && look.Any)
                         LayRelief(lo, shape, look, seed);   // r21: the curb and the pile, on this worker too
                     return lo;
                 }),
             };
-            m_Pending.PrepMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_Pending.PrepMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Stage 2: the layout is done; the height job (vertices + signature points) is scheduled as a CPU height reader.</summary>
@@ -734,7 +734,7 @@ namespace SkiResortMod.Systems
             p.Relief = ScheduleRelief(p, lo, hd, ref readers);   // r21: the curb and the pile drape on the same terrain read
             m_Terrain.AddCPUHeightReader(readers);
             p.Heights = true;
-            p.ScheduleMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            p.ScheduleMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Stage 3: the heights are in (TerrainSystem completes its readers before it writes, so the job is done or finishes
@@ -779,7 +779,7 @@ namespace SkiResortMod.Systems
                 {
                     Trail = e, R = r, Mesh = mesh, Plan = plan, Triangles = triCount, KeepCount = p.KeepCount, Relief = p.Relief,
                     PrepMs = p.PrepMs, LayMs = p.LayMs, ScheduleMs = p.ScheduleMs,
-                    UploadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency,
+                    UploadMs = SkiFrameCost.Ms(t0),
                 };
                 p.Relief = null;   // the mesh stage owns it now
             }
@@ -825,7 +825,7 @@ namespace SkiResortMod.Systems
             r.Mesh = mesh;
             r.Triangles = pm.Triangles;
             AfterAttach(e, r, pm.Relief);   // r21: the relief stages next, or the parts of a slide that ended go now
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_Built++;
             double stage = Math.Max(Math.Max(ms, pm.UploadMs), Math.Max(pm.PrepMs, pm.ScheduleMs));
             if (stage > m_StageMsMax)
@@ -946,7 +946,7 @@ namespace SkiResortMod.Systems
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     byte[][] px = TexturePixels();
-                    m_PixelsMs = (System.Diagnostics.Stopwatch.GetTimestamp() - w0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    m_PixelsMs = SkiFrameCost.Ms(w0);
                     return px;
                 });
                 return false;
@@ -979,7 +979,7 @@ namespace SkiResortMod.Systems
                                   AvalancheLookRules.BlockSmoothness);   // r21: the pile's two
                 step = "material " + s;
             }
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_MaterialSteps.Add($"{step} {ms:F1}");
             if (m_MaterialsBuilding == null || m_MaterialsMade < m_MaterialsBuilding.Length)
                 return false;

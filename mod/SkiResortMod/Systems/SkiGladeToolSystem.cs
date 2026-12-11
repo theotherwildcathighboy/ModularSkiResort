@@ -234,8 +234,7 @@ namespace SkiResortMod.Systems
 
 
         // Includes SkiRunNaturalA: the tree tool works on natural runs (else the hover reads Foreign and the tool refuses) and outlines them
-        private static readonly string[] RunSurfaceNames =
-            { "SkiRunGroomedA", "SkiRunSnowmakingA", "SkiRunNightA", "SkiRunNaturalA" };
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: true, catTrack: false);
         /// <summary>Pool order matters: index 0 is dominant (planner DominantShare)</summary>
         private static readonly string[] SpeciesNames = { "SpruceTree01", "PineTree01", "BirchTree01" };
 
@@ -2320,7 +2319,7 @@ namespace SkiResortMod.Systems
                             continue;
                         if (!EntityManager.TryGetComponent(e, out Game.Objects.Transform tr))
                             continue;
-                        if (DistanceToSegment(tr.m_Position.xz, a, b) > bandMargin)
+                        if (RingMath.SegDistance(tr.m_Position.xz, a, b) > bandMargin)
                             continue;
                         m_Processed.Add(e);
                         if (EntityManager.HasComponent<Deleted>(e))
@@ -2399,14 +2398,6 @@ namespace SkiResortMod.Systems
                 return false;   // filler trees are wild (DECISIONS 415)
             return EntityManager.TryGetComponent(e, out PrefabRef pr) &&
                    EntityManager.HasComponent<TreeData>(pr.m_Prefab);
-        }
-
-        private static float DistanceToSegment(float2 p, float2 a, float2 b)
-        {
-            float2 ab = b - a;
-            float len2 = math.dot(ab, ab);
-            float t = len2 > 1e-8f ? math.clamp(math.dot(p - a, ab) / len2, 0f, 1f) : 0f;
-            return math.distance(p, a + ab * t);
         }
 
         /// <summary>Rings of every other bound run (ownership.IsBound) and every cat track, bound or not (DECISIONS 601), whose
@@ -3319,46 +3310,9 @@ namespace SkiResortMod.Systems
                 return;
             m_PrefabsResolved = true;
             // The sign set is not resolved here: every bound / legacy test goes through SkiRunOwnershipSystem
-            ResolveSet(RunSurfaceNames, "SurfacePrefab", m_RunPrefabs);
-            ResolveSet(new[] { SkiCatalog.Names.RunCatTrack }, "SurfacePrefab", m_CatTrackPrefabs);
-        }
-
-        /// <summary>Fast PrefabID path + name-scan fallback, tolerating missing prefabs (pre-import states must not throw)</summary>
-        private void ResolveSet(string[] names, string typeName, HashSet<Entity> set)
-        {
-            foreach (string name in names)
-            {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID(typeName, name), out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
-                if (prefabEntity == Entity.Null)
-                {
-                    Mod.Log.Info($"Glade: prefab '{name}' not found (tolerated)");
-                    continue;
-                }
-                set.Add(prefabEntity);
-            }
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames, m_RunPrefabs, "Glade: prefab");
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", new[] { SkiCatalog.Names.RunCatTrack },
+                m_CatTrackPrefabs, "Glade: prefab");
         }
 
         /// <summary>Species pool: PrefabID("StaticObjectPrefab", name), kept only if prefab.isBuiltin (PrefabBase.cs:36-46, never a

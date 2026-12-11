@@ -32,8 +32,7 @@ import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { HUB_FMT, HUB_LOC, RIDER_STATE_TEXT, SKIER_LEVEL, riderStateEntry } from "./hubText";
 import { LIFT_WHY_WORDS, liftWhyIndex } from "./hubRules";
-import { BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, cx, numArg } from "./parts";
-import { Act, ToggleAct } from "./QuickRunsControls";
+import { Act, BandMarker, InfoLine, LocText, Num, StableWidth, Tip, TipLines, ToggleAct, cx, numArg } from "./parts";
 import styles from "./hub.module.scss";
 
 /** The count row of a lift (LiftRow.entity = its base station), or undefined while C# lists none for it. */

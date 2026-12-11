@@ -611,7 +611,7 @@ namespace SkiResortMod.Systems
             var found = new NativeList<Entity>(256, Allocator.Temp);
             try
             {
-                var it = new NetBoundsIterator { m_Bounds = box, m_Results = found };
+                var it = new XzBoxCollector(box, found);
                 tree.Iterate(ref it);
                 for (int i = 0; i < found.Length; i++)
                 {
@@ -654,20 +654,6 @@ namespace SkiResortMod.Systems
                     points[m++] = points[i];
             points.RemoveRange(m, points.Count - m);
             return points.ToArray();
-        }
-
-        private struct NetBoundsIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Bounds;
-            public NativeList<Entity> m_Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (Intersect(bounds))
-                    m_Results.Add(entity);
-            }
         }
     }
 }

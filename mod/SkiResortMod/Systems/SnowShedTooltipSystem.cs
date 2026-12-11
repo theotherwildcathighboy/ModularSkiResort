@@ -176,7 +176,7 @@ namespace SkiResortMod.Systems
             var found = new NativeList<Entity>(16, Allocator.Temp);
             try
             {
-                var it = new HostIterator { m_Bounds = area, m_Results = found };
+                var it = new XzBoxCollector(area, found);
                 tree.Iterate(ref it);
                 for (int k = 0; k < found.Length; k++)
                 {
@@ -216,20 +216,6 @@ namespace SkiResortMod.Systems
             if (EntityManager.HasComponent<PathwayComposition>(comp.m_Edge))
                 return SnowShedRules.HostPath;
             return -1;
-        }
-
-        private struct HostIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Bounds;
-            public NativeList<Entity> m_Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (Intersect(bounds))
-                    m_Results.Add(entity);
-            }
         }
     }
 }

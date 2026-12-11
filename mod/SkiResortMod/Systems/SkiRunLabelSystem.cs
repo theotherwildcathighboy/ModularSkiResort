@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < n; i++)
             {
                 SkiRunCatalogSystem.RunRow row = m_Catalog.GetRow(i);
-                if (row.Entity == Entity.Null || !IsFinite(row.CenterX) || !IsFinite(row.CenterZ))
+                if (row.Entity == Entity.Null || !SkiMath.IsFinite(row.CenterX) || !SkiMath.IsFinite(row.CenterZ))
                     continue;
                 string text = RunLabelRules.CleanText(row.Name);
                 if (text.Length == 0)
@@ -349,68 +349,16 @@ namespace SkiResortMod.Systems
                 m_Draw.Add(kv.Value);
         }
 
-        /// <summary>The game's TextMeshPro text mesh -> one Mesh per atlas page, vertex colors = the band color. Mirrors
-        /// OverlayRenderSystem.GetTextRenderItems / FillMeshFromTMPMeshInfo (:706-735, :674-698).</summary>
+        /// <summary>The game's TextMeshPro text mesh -> one Mesh per atlas page, vertex colors = the band color (TextLabelMesh).</summary>
         private void BuildMeshes(Label label)
         {
             DisposeParts(label);
-            TextMeshPro tmp = m_Overlay.GetTextMesh();                    // OverlayRenderSystem.cs:641
-            Color keepColour = tmp.color;
-            bool keepRich = tmp.richText;
-            try
-            {
-                RunLabelRules.BandRgb(label.Band, m_BuiltScheme, label.GradePct, out byte r, out byte g, out byte b);
-                tmp.richText = false;
-                tmp.color = new Color32(r, g, b, 255);
-                tmp.rectTransform.sizeDelta = new Vector2(Tuning.SizeW, Tuning.SizeH);
-                tmp.fontSize = Tuning.FontSize;
-                tmp.alignment = TextAlignmentOptions.Center;
-                TMP_TextInfo info = tmp.GetTextInfo(label.Text);
-                float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
-                for (int i = 0; i < info.meshInfo.Length; i++)
-                {
-                    TMP_MeshInfo mi = info.meshInfo[i];
-                    int vc = mi.vertexCount;
-                    if (vc <= 0)
-                        continue;
-                    Material material = MaterialFor(mi.material);
-                    if (material == null)
-                        continue;
-                    var vertices = new Vector3[vc];
-                    var uv0 = new Vector2[vc];
-                    var uv2 = new Vector2[vc];
-                    var colours = new Color32[vc];
-                    var triangles = new int[(vc >> 2) * 6];
-                    Array.Copy(mi.vertices, 0, vertices, 0, vc);
-                    Array.Copy(mi.uvs0, 0, uv0, 0, vc);
-                    Array.Copy(mi.uvs2, 0, uv2, 0, vc);
-                    Array.Copy(mi.colors32, 0, colours, 0, vc);
-                    Array.Copy(mi.triangles, 0, triangles, 0, triangles.Length);
-                    for (int k = 0; k < vc; k++)
-                    {
-                        if (vertices[k].x < minX) minX = vertices[k].x;
-                        if (vertices[k].x > maxX) maxX = vertices[k].x;
-                        if (vertices[k].y < minY) minY = vertices[k].y;
-                        if (vertices[k].y > maxY) maxY = vertices[k].y;
-                    }
-                    var mesh = new Mesh { name = "SkiRunLabel " + label.Text };
-                    mesh.vertices = vertices;
-                    mesh.uv = uv0;
-                    mesh.uv2 = uv2;
-                    mesh.colors32 = colours;
-                    mesh.triangles = triangles;
-                    mesh.RecalculateBounds();
-                    label.Parts.Add(new Part { Mesh = mesh, Material = material, Colours = colours, Scratch = new Color32[vc] });
-                }
-                label.TextWidth = maxX > minX ? maxX - minX : 0f;
-                label.TextHeight = maxY > minY ? maxY - minY : 0f;
-                MeshBuilds++;
-            }
-            finally
-            {
-                tmp.color = keepColour;                                   // the shared mesh also draws the water-source names
-                tmp.richText = keepRich;
-            }
+            RunLabelRules.BandRgb(label.Band, m_BuiltScheme, label.GradePct, out byte r, out byte g, out byte b);
+            TextLabelMesh.Build(m_Overlay.GetTextMesh(), label.Text, new Color32(r, g, b, 255), new Vector2(Tuning.SizeW, Tuning.SizeH),
+                Tuning.FontSize, "SkiRunLabel " + label.Text, MaterialFor,
+                (mesh, material, colours) => label.Parts.Add(new Part { Mesh = mesh, Material = material, Colours = colours, Scratch = new Color32[colours.Length] }),
+                out label.TextWidth, out label.TextHeight);
+            MeshBuilds++;
         }
 
         /// <summary>A material per font atlas texture: the game's overlay text material with the atlas parameters copied from TMP's.</summary>
@@ -597,8 +545,6 @@ namespace SkiResortMod.Systems
             }
         }
 
-
-        private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         private static void DisposeParts(Label label)
         {

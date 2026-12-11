@@ -156,24 +156,36 @@ namespace SkiResortMod.Systems
         public static void RingFacts(float2[] xz, float[] y, out float length, out float drop, out float top, out float bottom,
             out ulong key, out ulong yKey, out float3 topNode)
         {
+            var at = new PlanPoints(xz, y);
+            RingFacts(xz == null ? 0 : xz.Length, ref at, out length, out drop, out top, out bottom, out key, out yKey, out topNode);
+        }
+
+        /// <summary>A plan ring with its heights: point k = (xz[k].x, y[k], xz[k].y); a missing height reads 0.</summary>
+        private struct PlanPoints : IRingPoints
+        {
+            private readonly float2[] m_Xz;
+            private readonly float[] m_Y;
+            public PlanPoints(float2[] xz, float[] y) { m_Xz = xz; m_Y = y; }
+            public float3 At(int k) => new float3(m_Xz[k].x, m_Y != null && k < m_Y.Length ? m_Y[k] : 0f, m_Xz[k].y);
+        }
+
+        /// <summary>RingFacts over m points read through at (SkiRunCatalogSystem passes its Node buffer).</summary>
+        public static void RingFacts<T>(int m, ref T at, out float length, out float drop, out float top, out float bottom,
+            out ulong key, out ulong yKey, out float3 topNode) where T : struct, IRingPoints
+        {
             length = drop = top = bottom = 0f;
             topNode = float3.zero;
             SkiRunRatingRules.Begin(out key, out yKey);
-            int m = xz == null ? 0 : xz.Length;
             if (m < 1)
             {
                 SkiRunRatingRules.Finish(ref key, ref yKey, 0);
                 return;
             }
-            float3 P(int k) => new float3(xz[k].x, y != null && k < y.Length ? y[k] : 0f, xz[k].y);
-            float minY = P(0).y, maxY = minY;
+            float minY = at.At(0).y, maxY = minY;
             int topIndex = 0;
-            double x0 = xz[0].x, z0 = xz[0].y;
-            double per = 0.0, s2 = 0.0;
             for (int k = 0; k < m; k++)
             {
-                float3 pk = P(k);
-                float3 pl = P(k + 1 < m ? k + 1 : 0);
+                float3 pk = at.At(k);
                 SkiRunRatingRules.AddNode(ref key, ref yKey, pk);
                 if (pk.y < minY) minY = pk.y;
                 if (pk.y > maxY)
@@ -181,21 +193,13 @@ namespace SkiResortMod.Systems
                     maxY = pk.y;
                     topIndex = k;
                 }
-                double ax = pk.x - x0, az = pk.z - z0, bx = pl.x - x0, bz = pl.z - z0;
-                double dx = bx - ax, dz = bz - az;
-                per += Math.Sqrt(dx * dx + dz * dz);
-                s2 += ax * bz - bx * az;
             }
             SkiRunRatingRules.Finish(ref key, ref yKey, m);
-            double area = Math.Abs(0.5 * s2);
-            double disc = per * per - 16.0 * area;
-            if (!(disc > 0.0))
-                disc = 0.0;
-            length = Finite((float)((per + Math.Sqrt(disc)) * 0.25));
-            drop = Finite(maxY - minY);
-            top = Finite(maxY);
-            bottom = Finite(minY);
-            topNode = P(topIndex);
+            length = SkiMath.Fin((float)RingMath.RectLength(m, ref at));
+            drop = SkiMath.Fin(maxY - minY);
+            top = SkiMath.Fin(maxY);
+            bottom = SkiMath.Fin(minY);
+            topNode = at.At(topIndex);
         }
 
         /// <summary>Is an old run area invisible to the run consumers? It carries SkiConverted (T5's saved mark) or a live trail names it as
@@ -204,18 +208,7 @@ namespace SkiResortMod.Systems
         public static bool Shadowed(bool converted, bool sourceOfLiveTrail) => converted || sourceOfLiveTrail;
 
         /// <summary>Even-odd point in ring (plan).</summary>
-        public static bool Inside(float2[] ring, float2 p)
-        {
-            int n = ring == null ? 0 : ring.Length;
-            bool inside = false;
-            for (int i = 0, j = n - 1; i < n; j = i++)
-            {
-                float2 a = ring[i], b = ring[j];
-                if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
-                    inside = !inside;
-            }
-            return inside;
-        }
+        public static bool Inside(float2[] ring, float2 p) => RingMath.Inside(ring, p);
 
         /// <summary>Plan distance from p to the ring: 0 inside, else the nearest edge (float.PositiveInfinity for fewer than 2 points).</summary>
         public static float DistanceToRing(float2[] ring, float2 p)
@@ -235,7 +228,5 @@ namespace SkiResortMod.Systems
             }
             return best;
         }
-
-        private static float Finite(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
     }
 }
