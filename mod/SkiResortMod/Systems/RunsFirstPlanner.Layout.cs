@@ -1,4 +1,4 @@
-// RunsFirstPlanner layout (round v4): what a designer sees on the trail map, and what scorecard v4's layout term reads. Each lift has
+// RunsFirstPlanner layout: what a designer sees on the trail map, and what the scorecard's layout term reads. Each lift has
 // its own terminal. Two bottoms (or two tops) on one spot are one shared station, which no real lift has. A top beside the next
 // lift's bottom is a transfer and is fine. A hub does not crowd: more than 4 terminals within 300 m (6 at a base) read as a
 // knot of ropes. Lift lines do not climb side by side up one valley (same direction within 20 degrees, under 250 m apart,
@@ -13,17 +13,18 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class RunsFirstPlanner
     {
-        // scorecard v4's layout rules
+        // the scorecard's layout rules
         private const float LaySameSpotM = 40f, LayHubM = 300f, LayParallelDeg = 20f, LayParallelM = 250f, LayParallelShare = 0.4f;
         // a station that shares its spot moves to a pad of its own this far away, the nearest first
         private const float SpreadMinM = 46f, SpreadMaxM = 130f;
-        private const float LotMoveMinM = 18f;   // a station that only leaves another lot starts looking this near (T171)
+        private const float LotMoveMinM = 18f;   // a station that only leaves another lot starts looking this near
         private readonly List<string> EarlyLog = new List<string>();   // what the lift placement did, for the plan's log
 
-        // Station lots (post-release round 1, T171). A station is a building on a lot (16 x 24 to 48 x 24 m by lift type). The layout
+        // Station lots. A station is a building on a lot (16 x 24 to 48 x 24 m by lift type). The layout
         // rules above read stations as points: two bottoms (or two tops) keep SpreadMinM, but a top beside another lift's bottom (a
-        // transfer) had no distance at all, and a station the game already has was only a blocked disc of its own size around its
-        // stub tip. So a planned top could sit on a bottom station. The rule: the discs that hold two lots (PlanGeometry.
+        // transfer) would have no distance at all, and a station the game already has is a blocked disc of its own size. The disc is centered on the lot
+        // (QuickRunsScanJob.StationSpot: the stub tip moved back along the line, or the tip with the disc grown by the stub).
+        // So a planned top could sit on a bottom station. The rule: the discs that hold two lots (PlanGeometry.
         // StationHalfDiagonalOf) do not overlap, whatever the ends, and a station that moves or is placed keeps LotGapM more.
         private const float LotGapM = 4f;
         private const float LotMaxR = 26.8f;   // the largest lot's half diagonal (the tram's): a station spot picked before its lift has a type
@@ -31,7 +32,7 @@ namespace SkiResortMod.Systems
         /// <summary>The half diagonal of a lift type's station lot.</summary>
         private static float LotR(string type) => PlanGeometry.StationHalfDiagonalOf(TowerTypeOf(type));
 
-        /// <summary>A station lot of half diagonal r at p keeps LotGapM from every station the game already has, and (r41)
+        /// <summary>A station lot of half diagonal r at p keeps LotGapM from every station the game already has, and
         /// RailClearanceM from every at-grade rail track (PlanGeometry.LotClearOfRail).</summary>
         private static bool PadFree(Grid g, float2 p, float r)
         {
@@ -56,7 +57,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The station lots that overlap: each pair of stations of two lifts (any ends), each planned station on a station
-        /// the game already has, and (r41) each planned station lot on or beside a rail track.</summary>
+        /// the game already has, and each planned station lot on or beside a rail track.</summary>
         private static int LotClashes(Grid g, List<Lift> lifts)
         {
             int n = 0;
@@ -80,7 +81,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>The last word on station lots, after the passes that add, retype and shift lifts (T171): a station whose lot still
+        /// <summary>The last word on station lots, after the passes that add, retype and shift lifts: a station whose lot still
         /// overlaps another lot moves to a pad of its own (SpreadTerminals, lots only: its tower plan gets no worse). What cannot move
         /// stays and is named in the log.</summary>
         private void ClearLots(Grid g, PlanDraft plan, List<Lift> lifts)
@@ -150,8 +151,8 @@ namespace SkiResortMod.Systems
         }
 
         private const float BaseTopM2 = 160f, BaseAreaM2 = 290f;
-        // off by default (RF_LONEBASE=1): rejecting lone-base cover lifts and bridges took 24 -> 15 lone bases. It cost coverage and
-        // grade mix where those lifts open terrain (ft5-r3 94.7 -> 92.8). Visible 82.59 -> 82.06
+        // off by default (RF_LONEBASE=1): rejecting lone-base cover lifts and bridges cost coverage and
+        // grade mix where those lifts open terrain.
         private bool NoLoneBase => O.NoLoneBase;
 
         private float StackDegM => O.StackDegM;
@@ -161,7 +162,7 @@ namespace SkiResortMod.Systems
         private float StackBottomMm => O.StackBottomMm;
         private bool NoStacked => O.NoStacked;
 
-        // scorecard v5's fall line: no cost to 30 degrees off the ground's mean downhill direction, full cost at 60
+        // the scorecard's fall line: no cost to 30 degrees off the ground's mean downhill direction, full cost at 60
         private const float FallFreeDeg = 30f, FallFullDeg = 60f;
 
         /// <summary>Scorecard v5's fall-line angle of a lift line: the chord against the mean uphill gradient of the raw ground under it
@@ -188,7 +189,7 @@ namespace SkiResortMod.Systems
         private static float FallCost(Grid g, float2 b, float2 t, float step = 10f) =>
             math.saturate((FallDeg(g, b, t, step) - FallFreeDeg) / (FallFullDeg - FallFreeDeg));
 
-        /// <summary>The lift pairs that run parallel as scorecard v4 reads them, with lift lf at stations b and t.</summary>
+        /// <summary>The lift pairs that run parallel as the scorecard reads them, with lift lf at stations b and t.</summary>
         private static int ParallelsOf(List<Lift> lifts, Lift lf, float2 b, float2 t) =>
             lifts.Count(o => o != lf && ParallelLines(b, t, o.Bottom.xz, o.Top.xz));
 
@@ -266,7 +267,7 @@ namespace SkiResortMod.Systems
             int moved = 0;
             SkiRead before = null;
             var els = plan != null ? ChordEls(g, plan) : null;
-            // lot: the station moves off another lot (T171). A short move is enough, so the spots start nearer
+            // lot: the station moves off another lot. A short move is enough, so the spots start nearer
             bool TryMove(Lift lf, int end, bool lot)
             {
                 float2 at = end == 0 ? lf.Bottom.xz : lf.Top.xz;
@@ -413,7 +414,7 @@ namespace SkiResortMod.Systems
                             TryMove(lifts[o], end, false);
                         continue;
                     }
-                    // T171: the lot on the lot of an earlier lift's station (either end), or on a station the game already has
+                    // the lot on the lot of an earlier lift's station (either end), or on a station the game already has
                     int oEnd = -1;
                     float r = LotR(lifts[L].Type);
                     for (int M = 0; M < L && o < 0; M++)

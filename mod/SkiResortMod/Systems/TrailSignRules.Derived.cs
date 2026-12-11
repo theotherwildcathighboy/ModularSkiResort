@@ -1,13 +1,13 @@
-// T355b (T355-DESIGN section 3.2-3.4, owner calls 11 and 12 = DECISIONS 807): the derived piste sign kinds. Like every T7 sign they are
+// The derived piste sign kinds. Like every base sign they are
 // planned from the trails on each re-plan and never saved; TrailSignSystem stands them as LivePath props (TrailSignSystem.Closures.cs
-// keeps the live closed layer). PlanDerived runs in JunctionSignRules.PlanAll after the T7 plan, the gantries and DropReplaced.
-//   * PREFABS FIRST. The art (round A2) is not built yet: input.Derived (KindsLoaded) holds the kinds whose prefabs are loaded, and a kind
-//     that is not loaded plans nothing. With none loaded the plan is the plan of before T355b, spot for spot (TB-SD1, MB-JS derived off).
-//     One [prefab] line names what is missing (TrailSignSystem.Resolve), as T7 did.
+// keeps the live closed layer). PlanDerived runs in JunctionSignRules.PlanAll after the base plan, the gantries and DropReplaced.
+//   * PREFABS FIRST. input.Derived (KindsLoaded) holds the kinds whose prefabs are loaded, and a kind
+//     that is not loaded plans nothing. With none loaded the plan has no derived spots at all (TB-SD1, MB-JS derived off).
+//     One [prefab] line names what is missing (TrailSignSystem.Resolve), as for the base kinds.
 //   * TRAILHEAD (DerivedKinds.Trailhead): at each piste top (SignPlanOut.TopTrails: no branch or chain start; a shared start or a lift top is
 //     a top), DifficultyInM in on the right wall facing uphill, with the difficulty plate (JunctionSignRules.PlateOf) and the trail's number
-//     in a T5 digit window (TrailheadWindow, black glyphs, no Blank). With Write Everywhere loaded and the trail named, the header also
-//     carries the code-placed name strip (TrailheadNameStrip); without WE the header stands alone. It REPLACES the T7 marker there (MarkersReplaced);
+//     in a digit window (TrailheadWindow, T5 tiles, black glyphs, no Blank). With Write Everywhere loaded and the trail named, the header also
+//     carries the code-placed name strip (TrailheadNameStrip); without WE the header stands alone. It REPLACES the base marker there (MarkersReplaced);
 //     when it cannot stand (the cap, no clear spot) the marker stays.
 //   * CLOSURE rope set (DerivedKinds.Closure): across every entrance of a piste (its top, each decision exit into it), ClosureInM inside,
 //     slid down in ClosureStepM steps (to ClosureSearchM) until its poles and center stand in no other trail, by no station and no tower.
@@ -22,18 +22,18 @@
 //     the merge point, on the wall the joining trail comes from.
 //   * CAUTION cross (DerivedKinds.Caution): (a) a cat track crossing a piste's spine: CautionCrossAboveM above the crossing on the piste's
 //     right wall; (b) a lift tower (a chord end, not a station) inside a piste: CautionTowerAboveM above it on the piste's center line.
-//   * PARK GATE (DerivedKinds.ParkGate): the slots T355c fills (SignPlanInput.ParkGates, ParkFeatureSystem): on the right wall at the slot, facing uphill;
+//   * PARK GATE (DerivedKinds.ParkGate): the slots ParkFeatureSystem fills (SignPlanInput.ParkGates): on the right wall at the slot, facing uphill;
 //     the size letter S / M / L picks the prefab (ParkGateOf, carried in SignSpot.Number); the kind is on with all three gates loaded.
 //   * DENSITY CAP: per ski area (SignTrail.Area) at most one derived sign per DensityPerM of trail (at least one), in priority order:
-//     Closure, Trailhead, ParkGate, Caution, Merge, Slow (DerivedCapped). The T7 kinds keep their own rules.
-//   * PLACEMENT: a wall sign takes the T7 keep-clear rules (SpotClear: lift lines, towers, stations, every trail, obstacles), keeps
-//     DerivedSpacingM from every other derived sign, gantry and board and DerivedPostClearM from the T7 signposts, boards and markers; a
+//     Closure, Trailhead, ParkGate, Caution, Merge, Slow (DerivedCapped). The base kinds keep their own rules.
+//   * PLACEMENT: a wall sign takes the base keep-clear rules (SpotClear: lift lines, towers, stations, every trail, obstacles), keeps
+//     DerivedSpacingM from every other derived sign, gantry and board and DerivedPostClearM from the base signposts, boards and markers; a
 //     blocked one is nudged (RelocateDerived: along its facing, sideways, rings), then once more with the relaxed clearances, else dropped
-//     (DerivedBlocked). The in-trail kinds (the rope, the tower cross) keep only their own rules. A T7 edge pole within DerivedPoleClearM of a
+//     (DerivedBlocked). The in-trail kinds (the rope, the tower cross) keep only their own rules. A base edge pole within DerivedPoleClearM of a
 //     derived wall sign (RopePoleClearM of a rope pole) goes.
 //   * EUROPEAN DISCS (DerivedKinds.DiscDigits): under the European grading every disc marker of a numbered trail carries the number (T4
-//     tiles, white, no Blank; DiscWindow on the disc's front face). North American markers carry none (T355-DESIGN 3.4).
-//   * WORDS: "SLOW" and "CLOSED" are baked in English on the A2 plates (owner call 12); merge, caution and park gate are pictograms.
+//     tiles, white, no Blank; DiscWindow on the disc's front face). North American markers carry none.
+//   * WORDS: "SLOW" and "CLOSED" are baked in English on the plates; merge, caution and park gate are pictograms.
 // Determinism: trails in the canonical order (PlanAll), candidates by priority then generation order; the same input gives the same spots.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-SD*) and tests/MigrationBatch (MB-JS).
 
@@ -43,7 +43,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>T355b: the derived kinds whose art is loaded (a kind that is not loaded plans nothing). Never saved.</summary>
+    /// <summary>the derived kinds whose art is loaded (a kind that is not loaded plans nothing). Never saved.</summary>
     [Flags]
     public enum DerivedKinds : int
     {
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         All = (1 << 9) - 1,
     }
 
-    /// <summary>T355b: a merge as the T7 plan found it: From joins To's spine at To's arc AtM.</summary>
+    /// <summary>a merge as the base plan found it: From joins To's spine at To's arc AtM.</summary>
     public struct SignMerge
     {
         public int From, To;
@@ -71,12 +71,12 @@ namespace SkiResortMod.Systems
         public float2 Pos;
     }
 
-    /// <summary>T355b: a terrain park's entrance gate slot (T355c fills SignPlanInput.ParkGates): the trail and the arc.</summary>
+    /// <summary>a terrain park's entrance gate slot (SignPlanInput.ParkGates is filled by the park feature system): the trail and the arc.</summary>
     public struct ParkGateSlot
     {
         public int Trail;
         public float AtM;
-        /// <summary>T355c: the park size (1 S, 2 M, 3 L): the gate's letter plate (carried in SignSpot.Number, part of the key).</summary>
+        /// <summary>the park size (1 S, 2 M, 3 L): the gate's letter plate (carried in SignSpot.Number, part of the key).</summary>
         public int Size;
     }
 
@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
         public const float DensityPerM = 100f;          // per area: one derived sign per this much trail (at least one)
 
         // ---- trailhead
-        public const float SameSpotM = 2f;              // the T7 marker a trailhead replaces lies this close to its first spot
+        public const float SameSpotM = 2f;              // the base marker a trailhead replaces lies this close to its first spot
 
         // ---- closure ropes
         public const float ClosureInM = 8f;             // the rope this far inside the entrance
@@ -117,26 +117,26 @@ namespace SkiResortMod.Systems
 
         // ---- placement
         public const float DerivedSpacingM = 6f;        // from another derived sign, a gantry or a board
-        public const float DerivedPostClearM = 3f;      // from a T7 signpost, board or marker
-        public const float DerivedPoleClearM = 6f;      // a T7 edge pole this close to a derived wall sign goes
+        public const float DerivedPostClearM = 3f;      // from a base signpost, board or marker
+        public const float DerivedPoleClearM = 6f;      // a base edge pole this close to a derived wall sign goes
         public const float RopePoleClearM = 3f;         // ... this close to a rope pole
 
-        // ---- the art contract (round A2; prefab frame: origin at the post foot or the rope's middle on the ground, +Z readable, y up)
-        public const string TrailheadPrefab = "SkiTrailheadSign";   // post + header: a plate socket, a white number window (A2 art C)
+        // ---- the art contract (prefab frame: origin at the post foot or the rope's middle on the ground, +Z readable, y up)
+        public const string TrailheadPrefab = "SkiTrailheadSign";   // post + header: a plate socket, a white number window
         public const string TrailheadNameStrip = "SkiTrailheadNameStrip";   // the WE name strip, at the header's origin; stands only with WE names
-        public const string SignAnchorTrail = "SkiSignAnchorTrail";         // T355e: the placeable object prefab on SkiTrailheadSignC (not placed here)
+        public const string SignAnchorTrail = "SkiSignAnchorTrail";         // the placeable object prefab on SkiTrailheadSignC (not placed here)
         public const string Rope12 = "SkiClosureRope12";             // two bamboo poles at x = -6 / +6 and a sagging rope
         public const string Rope20 = "SkiClosureRope20";
         public const string Rope30 = "SkiClosureRope30";
-        public const string ClosedPlateNa = "SkiClosedPlate";        // "CLOSED" (English, call 12), hung at the rope's middle
+        public const string ClosedPlateNa = "SkiClosedPlate";        // "CLOSED" (English), hung at the rope's middle
         public const string ClosedPlateEu = "SkiClosedPlateEu";      // the orange X plate
         public const string SlowPrefab = "SkiSlowBanner";            // orange A-frame banner "SLOW"
         public const string MergePrefab = "SkiMergeSign";            // yellow diamond, merging-lines pictogram
         public const string CautionPrefab = "SkiCautionCross";       // two SkiTrailPole meshes crossed in an X
-        // T355c / A1: timber posts, orange oval plate with the size letter (TerrainParkRules.GatePrefab)
+        // timber posts, orange oval plate with the size letter (TerrainParkRules.GatePrefab)
         public const string ParkGateS = "SkiParkGateS", ParkGateM = "SkiParkGateM", ParkGateL = "SkiParkGateL";   // = TerrainParkRules.GatePrefab* (TB-PK)
-        /// <summary>The trailhead's symbol plate (JunctionSignRules.TrailheadPlateOf, 0.40 m) and number window centers, prefab frame (A2 art C:
-        /// header 1.20 x 0.50 at 2.50 m). The window takes the T5 tiles (SkiNumTileT5*, black glyphs, cell 0.14, no Blank).</summary>
+        /// <summary>The trailhead's symbol plate (JunctionSignRules.TrailheadPlateOf, 0.40 m) and number window centers, prefab frame (header
+        /// 1.20 x 0.50 at 2.50 m). The window takes the T5 tiles (SkiNumTileT5*, black glyphs, cell 0.14, no Blank).</summary>
         public static readonly float3 TrailheadPlate = new float3(0.29f, 2.50f, 0.035f);
         public static readonly float3 TrailheadWindow = new float3(-0.27f, 2.50f, 0.035f);
         public const float T5CellM = 0.14f;
@@ -150,7 +150,7 @@ namespace SkiResortMod.Systems
             "SkiNumTile" + cls + (glyph < 0 ? "Blank" : "N" + glyph.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         /// <summary>Every prefab the derived kinds, the lodge rows, the sashes, the trailhead plates and the digits can use (resolved with the
-        /// T7 and junction sets).</summary>
+        /// base and junction sets).</summary>
         public static readonly string[] DerivedPrefabs = BuildDerived();
 
         private static string[] BuildDerived()
@@ -205,10 +205,10 @@ namespace SkiResortMod.Systems
             return k;
         }
 
-        /// <summary>T355c: the gate of a park size (1 S, 2 M, 3 L; anything else reads M).</summary>
+        /// <summary>the gate of a park size (1 S, 2 M, 3 L; anything else reads M).</summary>
         public static string ParkGateOf(int size) => size == 1 ? ParkGateS : size == 3 ? ParkGateL : ParkGateM;
 
-        /// <summary>The single prefab of a derived kind (a rope set: by its width in PartsOf); null for a T7 kind.</summary>
+        /// <summary>The single prefab of a derived kind (a rope set: by its width in PartsOf); null for a base kind.</summary>
         private static string DerivedPrefabOf(SignKind kind)
         {
             switch (kind)
@@ -226,8 +226,8 @@ namespace SkiResortMod.Systems
         /// <summary>A derived kind (Trailhead and up).</summary>
         public static bool IsDerived(SignKind kind) => kind >= SignKind.Trailhead;
 
-        /// <summary>The closed layer (T355-DESIGN 3.3): the trail shows closed (ropes, sashes, the "(Closed)" blade text) when the player closed
-        /// it, it is not open by its snow, or a hazard closes it (<paramref name="hazardClosed"/>, T354), but only during the ski season while
+        /// <summary>The closed layer: the trail shows closed (ropes, sashes, the "(Closed)" blade text) when the player closed
+        /// it, it is not open by its snow, or a hazard closes it (<paramref name="hazardClosed"/>), but only during the ski season while
         /// its area has at least one trail open by snow (<paramref name="areaInSeason"/>): a summer resort grows no ropes.</summary>
         public static bool ShowsClosed(int flags, bool hazardClosed, bool areaInSeason) =>
             areaInSeason && ((flags & TrailRules.FlagClosed) != 0 || (flags & TrailRules.FlagOpen) == 0 || hazardClosed);
@@ -247,7 +247,7 @@ namespace SkiResortMod.Systems
                 }
         }
 
-        /// <summary>The spans of a rope set on the real ground (T355b2, A2 M7): the width's own layout (RopeLayout), unless a span longer than
+        /// <summary>The spans of a rope set on the real ground: the width's own layout (RopeLayout), unless a span longer than
         /// 12 m has a chord that misses the ground by more than RopeFitM at its inner poles (sampled every RopeFitSampleM); then 12 m spans.
         /// <paramref name="height"/> null = the nominal layout (a flat plan).</summary>
         public static void RopeSpansFor(SignSpot s, Func<float2, float> height, out int spans, out float classM)
@@ -287,7 +287,7 @@ namespace SkiResortMod.Systems
             public int Order;
             /// <summary>An in-trail kind (the rope, the tower cross): placed as planned or not at all.</summary>
             public bool Fixed;
-            /// <summary>A trailhead's first spot (the T7 marker it replaces lies there).</summary>
+            /// <summary>A trailhead's first spot (the base marker it replaces lies there).</summary>
             public float2 Replace;
         }
 
@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The derived kinds (file header) into <paramref name="spots"/>, after the T7 plan, the gantries and DropReplaced. Counts go
+        /// <summary>The derived kinds (file header) into <paramref name="spots"/>, after the base plan, the gantries and DropReplaced. Counts go
         /// to <paramref name="report"/> (Derived, DerivedCapped, DerivedBlocked, MarkersReplaced, PolesDropped, DiscNumbers). Nothing when
         /// input.Derived is None.</summary>
         public static void PlanDerived(SignPlanInput input, List<SignSpot> spots, SignPlanOut report, JunctionPlanOut junctions)
@@ -351,7 +351,7 @@ namespace SkiResortMod.Systems
                         continue;
                     SignStyle style = DifficultyStyle(scheme, trails[i].Band, trails[i].GradePct);
                     if (style == SignStyle.None)
-                        continue;   // unrated: no plate yet (as the T7 marker)
+                        continue;   // unrated: no plate yet (as the base marker)
                     float2 p = RightWall(i, Math.Min(lens[i], DifficultyInM), out float yaw);
                     int number = trails[i].SignNumber >= 1 && trails[i].SignNumber <= 999 ? trails[i].SignNumber : 0;
                     Add(new SignSpot { Kind = SignKind.Trailhead, Style = style, Pos = p, Yaw = yaw, Trail = i, Number = number }, false, p);
@@ -388,7 +388,7 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            // ---- park gates (T355c fills the slots)
+            // ---- park gates
             if ((on & DerivedKinds.ParkGate) != 0)
                 foreach (ParkGateSlot g in input.ParkGates)
                 {
@@ -541,7 +541,7 @@ namespace SkiResortMod.Systems
                     areaLen[trails[i].Area] = (areaLen.TryGetValue(trails[i].Area, out float v) ? v : 0f) + lens[i];
             var used = new Dictionary<int, int>();
             var placed = new List<float2>();
-            var blockers = new List<float2>();   // T7 signposts, boards, markers
+            var blockers = new List<float2>();   // base signposts, boards, markers
             foreach (SignSpot s in spots)
                 if (s.Kind == SignKind.Signpost || s.Kind == SignKind.Board || s.Kind == SignKind.Difficulty)
                     blockers.Add(s.Pos);
@@ -607,12 +607,12 @@ namespace SkiResortMod.Systems
                 placed.Add(s.Pos);
                 if (s.Kind == SignKind.Trailhead)
                 {
-                    // the T7 marker at the trailhead's first spot goes (the trailhead carries the plate)
+                    // the base marker at the trailhead's first spot goes (the trailhead carries the plate)
                     int removed = spots.RemoveAll(x => x.Kind == SignKind.Difficulty && x.Trail == s.Trail && math.distance(x.Pos, c.Replace) <= SameSpotM);
                     report.MarkersReplaced += removed;
                 }
             }
-            // T7 edge poles by a derived sign go
+            // base edge poles by a derived sign go
             float pr2 = DerivedPoleClearM * DerivedPoleClearM, rr2 = RopePoleClearM * RopePoleClearM;
             report.PolesDropped += spots.RemoveAll(x =>
             {
@@ -699,7 +699,7 @@ namespace SkiResortMod.Systems
             SpotClear(p, k) && Spaced(p, placed, fixedSigns, blockers, ignore);
 
         /// <summary>A blocked derived wall sign: LiftNudgeM steps along its facing (+-12 m), sideways (+-8 m), then rings of 6, 10 and 14 m
-        /// (the T324 nudges of Relocate, without the signpost's approach and exit walks).</summary>
+        /// (the nudges of Relocate, without the signpost's approach and exit walks).</summary>
         private static bool RelocateDerived(ref SignSpot s, Keep k, List<float2> placed, List<float2> fixedSigns, List<float2> blockers, float2? ignore)
         {
             float2 face = new float2(math.sin(s.Yaw), math.cos(s.Yaw));
@@ -789,7 +789,7 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------- parts
 
-        /// <summary>Every prop of one spot (world space; y from <paramref name="height"/>, null = 0): the T7 kinds their one prefab (an EU disc
+        /// <summary>Every prop of one spot (world space; y from <paramref name="height"/>, null = 0): the base kinds their one prefab (an EU disc
         /// with a number adds its T4 digits), a trailhead its header, plate and T5 digits (and the Write Everywhere name strip when
         /// <paramref name="nameStrip"/>), a rope set its spans (rolled to the cross slope, 12 m where the ground needs it: RopeSpansFor) and its
         /// plate (the middle span's roll and height), the other derived kinds their one prefab. Part 0 is the spot's main prop.
@@ -822,7 +822,7 @@ namespace SkiResortMod.Systems
                             Rot = math.mul(rot, quaternion.RotateZ(roll)), Role = SignPartRole.Sign, Row = k,
                         });
                     }
-                    // the plate hangs at the rope's middle with the middle span's roll and height (T355b2, A2 call 4); an even count: the mean of the two
+                    // the plate hangs at the rope's middle with the middle span's roll and height; an even count: the mean of the two
                     // spans that meet there (the middle is their joint)
                     int mid = spans / 2;
                     bool joint = (spans & 1) == 0;
@@ -838,7 +838,7 @@ namespace SkiResortMod.Systems
                 case SignKind.Trailhead:
                 {
                     into.Add(new SignPart { Prefab = TrailheadPrefab, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.Sign, Row = -1 });
-                    // the name strip (Write Everywhere text) only with names: the header alone is a finished sign (T355b2, A2 H1)
+                    // the name strip (Write Everywhere text) only with names: the header alone is a finished sign
                     if (nameStrip)
                         into.Add(new SignPart { Prefab = TrailheadNameStrip, Variation = -1, Pos = origin, Rot = rot, Role = SignPartRole.NameStrip, Row = -1 });
                     string plate = JunctionSignRules.TrailheadPlateOf(s.Style, out int v, out int vs);

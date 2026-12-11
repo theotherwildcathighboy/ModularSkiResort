@@ -1,18 +1,18 @@
-// Resort Planner: every plan type, written once for the v2 planner (stage A, task A0). The v2 planner was deleted in port round R2-d.
-// The runs-first realizer now fills these types, and the tool, the hub, the overlay and the host metrics read them. The file keeps its
-// old name because many files cite it. It also holds the last piece of the SkiRunAutoPlanner class (the end of the file). Pure and Entities-free like the rest of the planner (usings System and Unity.Mathematics).
+// Resort Planner: every plan type. The runs-first realizer fills these types, and the tool, the hub, the overlay and the host metrics read
+// them. The file also holds the last piece of the SkiRunAutoPlanner class (a forwarder, at the end of the file). Pure and Entities-free
+// like the rest of the planner (usings System and Unity.Mathematics).
 // The worker creates all plan objects, and nothing mutates them after the scan finishes. They are plain arrays and structs (the host
 // prints and fingerprints them). World xz is in meters. Heights are in meters (snapshot heights).
 // Ids are stable for the same (snapshot, region, obstacles, pinned lifts, knobs) and survive a Reselect that does not restart before
 // their stage.
-// Spec: docs/research/quickruns-v2/spec/stage-a-spec.md section 2. Engine notes: EngineNotes/ResortPlanner.md.
+// Engine notes: EngineNotes/ResortPlanner.md.
 
 using System;
 using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>Runs = the v1 planner exactly (the default, test host only: it keeps v1's fingerprints as regression data).
+    /// <summary>Runs = the v1 planner exactly (the default, test host only).
     /// Resort = v2 (the tool always runs it).</summary>
     public enum AutoPlanMode : byte { Runs, Resort }
 
@@ -25,8 +25,8 @@ namespace SkiResortMod.Systems
 
     public enum HomeVerdict : byte { None, Green, Blue, Black, DoubleBlack, Download }
 
-    /// <summary>The Home knob. Auto = Green for lifts whose bottom pad touches the base band, Blue above (Q4). It sets Wanted (the
-    /// color and the warning), never the verdict (DECISIONS 451 b).</summary>
+    /// <summary>The Home knob. Auto = Green for lifts whose bottom pad touches the base band, Blue above. It sets Wanted (the
+    /// color and the warning), never the verdict.</summary>
     public enum HomeLevel : byte { Auto, Green, Blue }
 
     /// <summary>Pinned = an existing lift (census) or the "plan around this lift" pick.</summary>
@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
         public bool IsBench;              // not base, MinY above the base band top
         public bool TouchesBase;          // touches the v1 base band (IsBase without the lowest-pad fallback). Set by FinishResort (Flow.cs)
         public float AccessM;             // distance from Center to the nearest access point (road / sign). +inf when none
-        public float GradeM3, GradeMaxM;  // A3 (additive): balanced cut (= fill) to level the cheapest station lot at Center, deepest cut or fill
+        public float GradeM3, GradeMaxM;  // balanced cut (= fill) to level the cheapest station lot at Center, deepest cut or fill
     }
 
     public struct PlanPod
@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
         public int UpperPad;              // a pad in the upper third of the pod, -1 = none (top station on the summit cells)
         public float2 TopCenter;          // the highest usable spot (top station spot when UpperPad < 0)
         public float TopY, BottomY, VerticalM, ReachM, StraightGrade;
-        public float AreaM2, SkiableAreaM2, DevelopableShare;   // DevelopableShare per spec section 4.2
+        public float AreaM2, SkiableAreaM2, DevelopableShare;   // DevelopableShare
         public TerrainBand PrimaryClass;  // band of the 80th percentile of the skiable cells' 20 m window grade (Ecosign class)
         public float[] BandShare;         // [7] share of skiable cells per TerrainBand (allocated per pod by the planner: a struct field
                                           // cannot have an initializer in C# 9, the host LangVersion)
@@ -75,22 +75,22 @@ namespace SkiResortMod.Systems
         public int Towers;                // LiftTowerPlanner count. -1 = not planned (pinned lifts keep their own, TowersUnchecked)
         public bool TowersUnchecked;      // a proposal selected without a tower plan (the main-thread fallback: AutoPlanInput.MainThread)
         public bool HandFit;              // the tower plan is not Sound (LiftTowerPlan.Sound): the lift tool does not build it alone, the player fits it
-        public int OverLimitTowers;       // towers past their sheave-train limit (LiftTowerPlan.OverLimitTowers, task R2-l). 0 when not planned
+        public int OverLimitTowers;       // towers past their sheave-train limit (LiftTowerPlan.OverLimitTowers). 0 when not planned
         public bool BuildsFlagged;        // HandFit, yet the build queue builds it: exactly one tower over its sheave-train limit and no other
                                           // defect (LiftTowerPlan.QueueRule BuildFlagged). The sheet row is flagged. HandFit and not this = waits
-        public string PlanWhy;            // task 2c-l: the reason key the queue would give a HandFit lift (PLAN_*, LiftLineInput.PlanKey), else null
+        public string PlanWhy;            // the reason key the queue would give a HandFit lift (PLAN_*, LiftLineInput.PlanKey), else null
         public int OverLimitTower;        // the first over-limit tower (node index, 1 = first tower from the base), -1 with none; then along,
         public float OverLimitAlongM, OverLimitBendDeg, OverLimitCapDeg;   // its bend and its train's limit (as ResortPlanSheet.SetOverLimit)
         public float2[] TowerXz;          // planned tower spots (overlay discs). Empty for pinned
         public int Pod, BottomPad, TopPad;   // TopPad -1 = summit cells
-        public bool TopSunk, BottomSunk;  // the station spot is steeper than 25 % (the station sinks, as today: C1 3b)
+        public bool TopSunk, BottomSunk;  // the station spot is steeper than 25 % (the station sinks)
         public long Cost;                 // stations + line (SkiCatalog), the overlay's "about N" figure
         public int Serves;                // runs whose top LiftServedRule.Reaches would accept (150 m corridor, top margin)
         public int StartsNearTop, EndsAtBottom;   // gate counters: run tops within 100 m of Top, run ends within 100 m of Bottom
-        public HomeVerdict Home;          // the easiest way down from Top through the plan graph (spec section 4.6)
+        public HomeVerdict Home;          // the easiest way down from Top through the plan graph
         public HomeLevel Wanted;          // the level the knob asked for at this lift
         public int HomeRun;               // first run of the easiest descent (-1 none). The hub highlights the chain
-        public double Score;              // selection score (spec section 4.4), logged
+        public double Score;              // selection score, logged
     }
 
     /// <summary>One plan graph edge. Kind 0 run, 1 lift, 2 cat track, 3 link.</summary>
@@ -98,9 +98,9 @@ namespace SkiResortMod.Systems
 
     public struct SiteVerdict
     {
-        public byte Kind;                 // the v1 enum value (spec section 6.2). v2 keeps the v1 meaning
+        public byte Kind;                 // the v1 enum value; the planner keeps the v1 meaning
         public float MeanGrade, SteepShare, LargestBenchHa, BaseBenchHa;   // the inputs the line quotes
-        public int PodsWithGreenHome;     // served pods whose lift's verdict meets its Wanted (Green or Blue at or under it, name kept, AR-13)
+        public int PodsWithGreenHome;     // served pods whose lift's verdict meets its Wanted (Green or Blue at or under it, name kept)
         public int PodsServed, Pods;      // pods with a lift (the line's denominator), all pods
     }
 
@@ -117,7 +117,7 @@ namespace SkiResortMod.Systems
         public int DeadEnds;              // run bottoms with no downhill path to a way out (Flow.cs: lift bottoms, their pads, base pads with access)
         public float RunKm, HullKm2, RunKmPerKm2;
         public readonly float[] MountainMix = new float[5];   // the terrain's honest mix (run-km share by rated band), Flat..DoubleBlack
-        public SiteVerdict Site;          // spec section 6.2
+        public SiteVerdict Site;          // the site verdict of the region
         public float TreeLineY = float.NaN;   // the value used (NaN = none known)
         public ulong Fingerprint;         // over pads, pods, lifts, verdicts (AutoPlanResult.Fingerprint folds it in when non-zero)
 
@@ -147,7 +147,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>Cancel token polled once per planner unit (GladeCancel's shape, SkiGladePlanner.cs:91-96). It is a separate type because
+    /// <summary>Cancel token polled once per planner unit (GladeCancel's shape in SkiGladePlanner). It is a separate type because
     /// AutoGenBatch does not link SkiGladePlanner.cs. A canceled scan only truncates: its result is dropped, never shown.</summary>
     public sealed class AutoPlanCancel
     {
@@ -164,7 +164,7 @@ namespace SkiResortMod.Systems
         public bool Complete;
     }
 
-    /// <summary>What is left of the v1 / v2 planner class after port round R2-d deleted its compute (plan 7.7): one forwarder. The frozen
+    /// <summary>What is left of the v1 / v2 planner class: one forwarder. The frozen
     /// scorecard probes (tests/AutoGenBatch/RunsFirstScoreTests.cs, never edited) call it. Other code calls PlanGeometry.SnapshotRect.</summary>
     public static class SkiRunAutoPlanner
     {

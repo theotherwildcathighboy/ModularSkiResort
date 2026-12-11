@@ -1,8 +1,8 @@
-// The trail tool's toggle key (1.1 T2a). TrailStrokeToolSystem is a ToolBaseSystem, and an inactive tool never ticks
+// The trail tool's toggle key. TrailStrokeToolSystem is a ToolBaseSystem, and an inactive tool never ticks
 // (ToolSystem.cs:312-327), so the key is polled here, the QuickRunsHotkeySystem pattern (EngineNotes/LiftLineHotkeySystem.md):
 //   * GetAction is null before RegisterKeyBindings (ModSetting.cs:289-292).
 //   * Mod actions start disabled (ProxyAction.cs:322-349): enabled here in a loaded city.
-// ToggleTrailTool (Options, no default key) cycles the trail tool: open, the bowl brush (T4), closed. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
+// ToggleTrailTool (Options, no default key) cycles the trail tool: open, the bowl brush, closed. UIUpdate (SystemOrder.cs:67), every frame, paused or not.
 // Logs: one ARMED line per load (or NOT REGISTERED), one line on the first press of a load.
 
 using System;

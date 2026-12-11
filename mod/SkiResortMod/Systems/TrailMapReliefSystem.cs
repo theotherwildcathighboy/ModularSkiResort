@@ -1,18 +1,18 @@
-// TrailMapReliefSystem.cs - the trail map's terrain as one smooth texture (T328: R3 + R4 of docs research 1.1 TRAILMAP-TERRAIN-RESEARCH,
-// DECISIONS 753 / 756). The hub asks for the box it shows (Request); two Burst jobs on worker threads build a ReliefPx x ReliefPx RGBA32
+// TrailMapReliefSystem.cs - the trail map's terrain as one smooth texture.
+// The hub asks for the box it shows (Request); two Burst jobs on worker threads build a ReliefPx x ReliefPx RGBA32
 // image per pixel with the cells' own rule (TrailMapRules.ReliefPixelOf: the three-light relief, the snow tint by height, the forest tint,
 // water); the main thread only schedules (once per box) and uploads (SetPixelData + Apply, once per build). The UI shows the texture as one
 // <img> under the trails through TrailMapLiveImage (live://). Never saved: nothing here reads or writes save data.
 //   ForestJob   the static search tree (BoundsMask.IsTree, the glade census idiom, SkiGladeToolSystem TreeBoundsIterator) over the box:
-//               trees per ~8 m cell, then TrailMapRules.ForestShares (T337: Gaussian blur, cover by density). AddStaticSearchTreeReader.
+//               trees per ~8 m cell, then TrailMapRules.ForestShares (Gaussian blur, cover by density). AddStaticSearchTreeReader.
 //   ReliefJob   one texture row per index: five TerrainUtils.SampleHeight reads per pixel (center, and the ground one span east, west,
 //               north, south: the span is at least one heightmap texel, so the bilinear facets do not show), the forest share bilinear,
 //               WaterUtils.SampleDepth. AddCPUHeightReader + AddSurfaceReader. Rows run south to north (Texture2D's row 0 is the bottom).
-// Frame budget (stated in T328-REPORT): main thread per box change = the schedule (two job structs, no wait) and, when the jobs are done,
+// Frame budget: main thread per box change = the schedule (two job structs, no wait) and, when the jobs are done,
 // one SetPixelData of 1 MB + Apply (a GPU upload); nothing per frame otherwise (one IsCompleted read while a build is in flight). The
 // jobs run off the main frame; a new box while one is in flight waits for it and then builds the newest box (the old result is dropped).
 // Fallback (never a blank map): any failure (no texture, no UI image manager, a job or upload exception, the UI's image error through
-// trailMapReliefFailed) logs ONE line and Url stays "": the map draws its cells (TrailMapRules.Shade) as before T328. The layout guard
+// trailMapReliefFailed) logs ONE line and Url stays "": the map draws its cells (TrailMapRules.Shade). The layout guard
 // (GameLayoutGuardSystem) switches this system off when a struct its jobs hold changed size: Url stays "" and the cells draw.
 // Registered at UIUpdate after the hub (Mod.cs); the order is not load-bearing (the hub reads Url / Revision one frame late at most).
 
@@ -31,7 +31,7 @@ using Unity.Entities;
 using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
-using UnityEngine.Experimental.Rendering;   // GraphicsFormat, TextureCreationFlags (the vanilla user image format, T337)
+using UnityEngine.Experimental.Rendering;   // GraphicsFormat, TextureCreationFlags (the vanilla user image format)
 
 namespace SkiResortMod.Systems
 {
@@ -81,7 +81,7 @@ namespace SkiResortMod.Systems
             public int Cells;
             public NativeArray<float> Counts;
             public NativeArray<float> Shares;
-            public NativeArray<int> Stats;   // [0] trees counted, [1] cells at least half forest (T337: the legend's Forest row)
+            public NativeArray<int> Stats;   // [0] trees counted, [1] cells at least half forest (the legend's Forest row)
 
             public void Execute()
             {
@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
             public float Size, Span, Lo, Hi;
             public int Px;
             [NativeDisableParallelForRestriction] [WriteOnly] public NativeArray<uint> Pixels;
-            [WriteOnly] public NativeArray<byte> RowWater;   // T337: 1 when the row draws water (the legend's Water row); one slot per index
+            [WriteOnly] public NativeArray<byte> RowWater;   // 1 when the row draws water (the legend's Water row); one slot per index
 
             public void Execute(int row)
             {
@@ -159,8 +159,8 @@ namespace SkiResortMod.Systems
         private bool m_Off;                // a failure this load: the cells draw until the next load
         private bool m_Bound;
 
-        /// <summary>The URL the map's image shows while the relief is on, "" once it is off for this load (the map draws its cells). T337:
-        /// the URL stays while a new box builds; ShownMin / ShownSize say which box the texture holds (size 0 before the first build), and the
+        /// <summary>The URL the map's image shows while the relief is on, "" once it is off for this load (the map draws its cells).
+        /// The URL stays while a new box builds; ShownMin / ShownSize say which box the texture holds (size 0 before the first build), and the
         /// UI places the image by that box, so a box change shows the old image in its true place until the new one lands (no cells flash).</summary>
         internal string Url => !m_Off && Enabled ? TrailMapLiveImage.Url : "";
 
@@ -276,7 +276,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T337: the hub calls this before it writes the map, so a finished build is uploaded and its box reaches the binding in the
+        /// <summary>The hub calls this before it writes the map, so a finished build is uploaded and its box reaches the binding in the
         /// same frame (the image and its placement change together). Never schedules; no wait.</summary>
         internal void Poll()
         {
@@ -394,10 +394,10 @@ namespace SkiResortMod.Systems
                 if (!m_Shares.IsCreated) m_Shares = new NativeArray<float>(n, Allocator.Persistent);
                 if (!m_Stats.IsCreated) m_Stats = new NativeArray<int>(2, Allocator.Persistent);
                 if (!m_RowWater.IsCreated) m_RowWater = new NativeArray<byte>(px, Allocator.Persistent);
-                // T337: UNorm, not sRGB. The bytes are display colors, as in every vanilla user image (GameUIResourceHandler.cs:239, decompile
+                // UNorm, not sRGB. The bytes are display colors, as in every vanilla user image (GameUIResourceHandler.cs:239, decompile
                 // 1.7.0f1: the avatar texture is GraphicsFormat.R8G8B8A8_UNorm; ScreenCaptureHelper.cs:84 the same for render targets).
                 // TextureFormat.RGBA32 with linear: false made an sRGB texture: Gameface sampled it decoded to linear and showed it as is,
-                // so the game drew every tone darker (import slot shot: the shadow hue 62/78/104 measured 11/18/31 = its sRGB decode).
+                // so the game drew every tone darker (the shadow hue 62/78/104 measured 11/18/31 = its sRGB decode).
                 if (m_Texture == null)
                     m_Texture = new Texture2D(px, px, GraphicsFormat.R8G8B8A8_UNorm, TextureCreationFlags.None)
                     {

@@ -1,5 +1,5 @@
-// Trail signs (1.1, PLAN-1.1 T7; critique W5, forum #29, V2-IDEAS A34 / A59, OPP #4): signposts at forks, a board at each trail bottom,
-// difficulty markers by the grading in use (A13: North American or European) and edge poles, all DERIVED from the trails. The plan is the
+// Trail signs: signposts at forks, a board at each trail bottom,
+// difficulty markers by the grading in use (North American or European) and edge poles, all DERIVED from the trails. The plan is the
 // pure TrailSignRules.Plan; this system stands it as props and keeps it current.
 //   * Never saved. Each sign is the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and LivePath (the groomer and gear
 //     idiom: SkiGroomerSystem.Spawn, SkiCarrierSystem.CreateGearOf). The saver skips LivePath (SerializerSystem.cs:200-211, 1.7.0f1) and
@@ -7,8 +7,8 @@
 //     load stands them again from the trails. No search tree: not clickable, no bulldoze, no overlap.
 //   * Input: TrailSystem.Trails() (shapes, kinds, flags: FlagSignsOff = none of the trail's own signs), the catalog's band and grade per
 //     trail, DisplayState.Scheme and the lift stations. Checked every CheckEveryFrames frames by a cheap input hash; a settled change
-//     re-plans every trail on a worker thread and re-stands only the trails whose spots moved (TrailSignRules.Key per trail). T336
-//     (TrailSignSystem.Plan.cs): the settle rule, the worker and the obstacles (buildings, props, trees).
+//     re-plans every trail on a worker thread and re-stands only the trails whose spots moved (TrailSignRules.Key per trail).
+//     TrailSignSystem.Plan.cs holds the settle rule, the worker and the obstacles (buildings, props, trees).
 //   * Work is spread: at most MaxCreatesPerFrame signs stood and MaxDeletesPerFrame removed per frame.
 //   * Terrain: a sign stands on the terrain height at its spot. Every HeightCheckS of real time the standing signs are compared with the
 //     terrain; a trail with a sign off by more than HeightDriftM is stood again.
@@ -18,12 +18,12 @@
 //     (SkiCarrierRules.GearColorIndex, MeshColorSystem's rule) is the wanted row.
 // Phase: Modification4B (Mod.cs): MainLoop, so it runs while paused; a Deleted tag still reaches vanilla's Modification5 systems before
 // CleanUpSystem; the new entities' Created / Updated give the first culling pass at PreCulling. Game mode only.
-// T324 (TrailSignSystem.Junctions.cs): junction sign gantries at the decision points (they replace the signpost there) and a status board
+// TrailSignSystem.Junctions.cs: junction sign gantries at the decision points (they replace the signpost there) and a status board
 // at each lift base with a live open / closed lamp; the lift lines feed the plan (signs keep clear of them).
-// T330: Options "Trail signs" (ShowTrailSigns) off removes every sign this system stands (T7 and T324) and plans nothing; on stands them
+// Options "Trail signs" (ShowTrailSigns) off removes every sign this system stands (base and junction signs) and plans nothing; on stands them
 // again from the trails (SignsWanted). One [option] line per switch.
-// T355b (TrailSignRules.Derived.cs, TrailSignSystem.Closures.cs): the derived kinds (trailheads, closure ropes, slow, merge, caution, park
-// gates), the lodge rows and the European disc digits plan only with their A2 art loaded (the [prefab] line names the kinds on); a spot may
+// TrailSignRules.Derived.cs and TrailSignSystem.Closures.cs: the derived kinds (trailheads, closure ropes, slow, merge, caution, park
+// gates), the lodge rows and the European disc digits plan only with their art loaded (the [prefab] line names the kinds on); a spot may
 // stand several props (TrailSignRules.PartsOf). The closure ropes stand only while their trail shows closed (the live layer, every 64
 // frames); a gantry naming a trail that changed state stands again ("(Closed)" text, the sashes). One [closed] line per minute at most.
 // Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-plan that changed anything (+ one [junction] line), one
@@ -66,11 +66,11 @@ namespace SkiResortMod.Systems
         {
             public ulong Key;
             public bool Seen;
-            /// <summary>Every prop stood for the trail's spots (a spot may stand several: T355b digits, plates) and one ground point per spot
+            /// <summary>Every prop stood for the trail's spots (a spot may stand several: digits, plates) and one ground point per spot
             /// (the height check).</summary>
             public readonly List<Entity> Signs = new List<Entity>();
             public readonly List<float3> At = new List<float3>();
-            /// <summary>T355b: the trail's closure rope sets (planned with the trail, stood only while it shows closed: the live layer), their
+            /// <summary>The trail's closure rope sets (planned with the trail, stood only while it shows closed: the live layer), their
             /// props and ground points, and whether they stand.</summary>
             public readonly List<SignSpot> Closures = new List<SignSpot>();
             public readonly List<Entity> ClosureSigns = new List<Entity>();
@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
         {
             public Entity Trail;
             public SignSpot Spot;
-            /// <summary>T355b: a closure rope set (stood into Standing.ClosureSigns).</summary>
+            /// <summary>A closure rope set (stood into Standing.ClosureSigns).</summary>
             public bool Closure;
         }
 
@@ -126,13 +126,13 @@ namespace SkiResortMod.Systems
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
             m_Clock.Start();
-            InitObstacleJob();   // T349: the obstacle job's reflection data before its first Schedule (the first gather paid it)
+            InitObstacleJob();   // The obstacle job's reflection data before its first Schedule (the first gather paid it)
             Current = this;
         }
 
         protected override void OnDestroy()
         {
-            DropPlan();   // T336: no worker may read the terrain arrays after this
+            DropPlan();   // No worker may read the terrain arrays after this
             if (ReferenceEquals(Current, this))
                 Current = null;
             base.OnDestroy();
@@ -142,14 +142,15 @@ namespace SkiResortMod.Systems
         /// OnCreate and after OnDestroy.</summary>
         internal static TrailSignSystem Current { get; private set; }
 
-        /// <summary>T338 / T349 (test slots 1 and 2: the first plan of a process cost 2.75-7.3 ms to gather and 3.0-9.1 ms to apply, every
-        /// later load 0.2 / 0.03 ms): the sign code's call tree, compiled on a worker (SkiWarmUp) at the first Game-mode preload.</summary>
+        /// <summary>The first plan of a process pays the JIT of the sign code
+        /// (gather and apply cost several ms, later loads far less): the sign code's call tree is compiled on a worker (SkiWarmUp) at the first
+        /// Game-mode preload.</summary>
         private static readonly WarmWalk s_Warm = new WarmWalk("TrailSigns [warm]: the sign plan's call tree",
             typeof(TrailSignSystem), typeof(TrailSignRules), typeof(JunctionSignRules), typeof(SignObstacles), typeof(SignObstacle),
             typeof(ObstacleClear), typeof(SignPlanInput), typeof(SignPlanResult), typeof(SignPlanOut), typeof(JunctionPlanOut));
 
         /// <summary>Never throws (GameSystemBase disables a system whose OnGamePreload throws). ClearSystem destroys every sign entity on a
-        /// load, so forgetting them here leaves nothing behind. T325: the first preload binds the optional Write Everywhere integration once
+        /// load, so forgetting them here leaves nothing behind. The first preload binds the optional Write Everywhere integration once
         /// per session (every mod's OnLoad has run by then; its result sets JunctionSignSeam.NamesAvailable before the first plan).</summary>
         protected override void OnGamePreload(Purpose purpose, GameMode mode)
         {
@@ -176,7 +177,7 @@ namespace SkiResortMod.Systems
 
         private void ResetState()
         {
-            DropPlan();   // T336: waits for a running worker (a load reallocates the terrain arrays it reads)
+            DropPlan();   // Waits for a running worker (a load reallocates the terrain arrays it reads)
             m_Standing.Clear();
             m_Queue.Clear();
             m_Deletes.Clear();
@@ -186,7 +187,7 @@ namespace SkiResortMod.Systems
             m_BurstOn = false;
             m_SignsOff = false;   // a load with the option off logs its one [option] line again
             ResetJunctions();
-            ResetDerived();   // T355b (TrailSignSystem.Closures.cs)
+            ResetDerived();   // TrailSignSystem.Closures.cs
         }
 
         protected override void OnUpdate()
@@ -200,13 +201,13 @@ namespace SkiResortMod.Systems
                 if (!SignsWanted())
                 {
                     if ((m_Task != null && m_Task.IsCompleted) || (m_ObstaclesPending && m_ObstacleHandle.IsCompleted))
-                        DropPlan();   // Trail signs off (T330): a finished plan is not applied; switching on re-plans from scratch
+                        DropPlan();   // Trail signs off: a finished plan is not applied; switching on re-plans from scratch
                     return;
                 }
                 if (m_ObstaclesPending)
-                    FinishObstacles();   // T338: the obstacle job done: the worker starts
+                    FinishObstacles();   // The obstacle job done: the worker starts
                 if (m_Task != null && m_Task.IsCompleted)
-                    ApplyPlan();   // T336: the worker's plan
+                    ApplyPlan();   // The worker's plan
                 if (++m_Frame % CheckEveryFrames == 0)
                     CheckInputs();
                 if (m_Deletes.Count == 0 && m_Queue.Count == 0 && !JunctionBusy)
@@ -214,7 +215,7 @@ namespace SkiResortMod.Systems
                     if (m_BurstOn)
                         EndBurst();
                     CheckLamps();
-                    CheckClosures();   // T355b: the live closed layer (TrailSignSystem.Closures.cs)
+                    CheckClosures();   // The live closed layer (TrailSignSystem.Closures.cs)
                     double now = m_Clock.Elapsed.TotalSeconds;
                     if (now >= m_NextHeightS)
                     {
@@ -243,7 +244,7 @@ namespace SkiResortMod.Systems
 
         private bool m_SignsOff;
 
-        /// <summary>T330, Options "Trail signs" (SkiResortSettings.ShowTrailSigns, read every frame). Off: once, every standing and queued
+        /// <summary>Options "Trail signs" (SkiResortSettings.ShowTrailSigns, read every frame). Off: once, every standing and queued
         /// sign (trails, gantries, boards) is dropped and queued for removal, then only the removals run (MaxDeletesPerFrame) and nothing
         /// is planned. On again: the next input check re-plans from nothing and stands every sign anew. The signs are never saved, so a
         /// load with the option off stands none. False while off.</summary>
@@ -255,7 +256,7 @@ namespace SkiResortMod.Systems
                 if (m_SignsOff)
                 {
                     m_SignsOff = false;
-                    m_Settle = default;   // the next settled check re-plans every trail, gantry and board (T336 settle rule)
+                    m_Settle = default;   // the next settled check re-plans every trail, gantry and board (the settle rule)
                     m_Frame = CheckEveryFrames - 1;
                     Mod.Log.Info("TrailSigns [option]: Trail signs on, standing the signs again from the trails");
                 }
@@ -295,7 +296,7 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- prefabs
 
-        /// <summary>The T7 set and the junction set (T324), resolved together once per load.</summary>
+        /// <summary>The base set and the junction set, resolved together once per load.</summary>
         private static readonly string[] AllSignPrefabs = Concat(Concat(TrailSignRules.AllPrefabs, JunctionSignRules.AllPrefabs), TrailSignRules.DerivedPrefabs);
 
         private static string[] Concat(string[] a, string[] b)
@@ -323,7 +324,7 @@ namespace SkiResortMod.Systems
                 else
                     missing.Add(names[n]);
             }
-            m_DerivedOn = TrailSignRules.KindsLoaded(m_PrefabByName.ContainsKey);   // T355b: a kind whose art is not loaded plans nothing
+            m_DerivedOn = TrailSignRules.KindsLoaded(m_PrefabByName.ContainsKey);   // A kind whose art is not loaded plans nothing
             Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (T7 {TrailSignRules.AllPrefabs.Length}, junction " +
                          $"{JunctionSignRules.AllPrefabs.Length}, derived {TrailSignRules.DerivedPrefabs.Length}); derived kinds on: {m_DerivedOn}" +
                          (missing.Count > 0 ? $"; not loaded (their signs are skipped): {string.Join(", ", missing)}" : ""));
@@ -355,18 +356,18 @@ namespace SkiResortMod.Systems
                     grade = row.GradePct;
                 }
                 U((uint)TrailSignRules.DifficultyStyle(GradeScheme.European, band, grade) | ((uint)(band + 1) << 8));
-                // T325: with names on, a rename re-plans (the blade's name is part of its gantry's key; WE's text on it is frozen)
+                // With names on, a rename re-plans (the blade's name is part of its gantry's key; WE's text on it is frozen)
                 if (names)
                     U(known && row.Name != null ? (uint)row.Name.GetHashCode() : 0u);
-                // T355a / T355b: a renumber re-plans (EU blades read "12 Name"; trailheads and EU discs carry the digits); a trail moved to
+                // A renumber re-plans (EU blades read "12 Name"; trailheads and EU discs carry the digits); a trail moved to
                 // another area too (the density cap counts per area)
                 U((uint)(TrailNumberSystem.Current?.ShownNumberOf(trails[i].Entity) ?? 0));
                 U((uint)trails[i].Gate.Index);
             }
             U((uint)m_DerivedOn);
-            U((uint)(ParkFeatureSystem.Current?.GateRevision ?? 0));   // T355c: a park gate came, went or changed size
+            U((uint)(ParkFeatureSystem.Current?.GateRevision ?? 0));   // A park gate came, went or changed size
             if ((m_DerivedOn & DerivedKinds.Lodge) != 0)
-                U((uint)LodgeRevision());   // T355b: the lodge rows
+                U((uint)LodgeRevision());   // The lodge rows
             m_Trails.LiftStations(m_Tops, m_Bottoms);
             U((uint)m_Tops.Count);
             U((uint)m_Bottoms.Count);
@@ -375,12 +376,12 @@ namespace SkiResortMod.Systems
             foreach (float2 p in m_Bottoms)
                 U((uint)math.hash(math.round(p)));
             U((uint)trails.Count);
-            HashJunctionInputs(U);   // T324: the lift census, the line chords, the names seam
+            HashJunctionInputs(U);   // The lift census, the line chords, the names seam
             return h == 0 ? 1 : h;
         }
 
         /// <summary>The applied plan (ApplyPlan) against what stands: a trail whose spots changed is re-stood, a trail gone loses its signs,
-        /// then the gantries and boards (RestandJunctions). T338: the per-trail spot lists and keys come from the worker (job.ByTrail,
+        /// then the gantries and boards (RestandJunctions). The per-trail spot lists and keys come from the worker (job.ByTrail,
         /// job.TrailKeys, the scheme salt included).</summary>
         private void Restand(PlanJob job, out int changed, out int goneCount, out int queued, out int jQueued, out int jGone)
         {
@@ -414,7 +415,7 @@ namespace SkiResortMod.Systems
                 {
                     if (s.Kind == SignKind.Closure)
                     {
-                        st.Closures.Add(s);   // T355b: the live layer stands them while the trail shows closed
+                        st.Closures.Add(s);   // The live layer stands them while the trail shows closed
                         continue;
                     }
                     m_Queue.Add(new Pending { Trail = trail, Spot = s });
@@ -492,22 +493,22 @@ namespace SkiResortMod.Systems
                 }
                 (p.Closure ? st.ClosureAt : st.At).Add(at);
                 if (m_StandStrip != Entity.Null)
-                    m_TrailheadOf[m_StandStrip] = p.Trail;   // T355b2: the Write Everywhere name (SkiSignWe.TrailheadName) reads the strip, not the header
+                    m_TrailheadOf[m_StandStrip] = p.Trail;   // The Write Everywhere name (SkiSignWe.TrailheadName) reads the strip, not the header
                 StandingCount += into.Count - before;
                 m_BurstCreated += into.Count - before;
             }
             m_Queue.RemoveRange(0, take);
         }
 
-        /// <summary>The frame's budget left after the T7 signs goes to the gantries and boards (T324).</summary>
+        /// <summary>The frame's budget left after the base signs goes to the gantries and boards.</summary>
         private void DrainJunctionsAfter(int t7Take, ref TerrainHeightData heights)
         {
             if (JunctionBusy && MaxCreatesPerFrame - t7Take > 0)
                 DrainJunctions(ref heights, MaxCreatesPerFrame - t7Take);
         }
 
-        /// <summary>One spot's never-saved props (the file header's archetype changes, Spawn): TrailSignRules.PartsOf (a T7 kind one prop as
-        /// before; T355b: an EU disc's digits, a trailhead's plate and digits, a rope set's spans and plate) into <paramref name="into"/>. False
+        /// <summary>One spot's never-saved props (the file header's archetype changes, Spawn): TrailSignRules.PartsOf (a base kind one prop;
+        /// an EU disc's digits, a trailhead's plate and digits, a rope set's spans and plate) into <paramref name="into"/>. False
         /// when the main prop's prefab is not loaded (nothing stands); a missing secondary prefab skips that prop only. <paramref name="at"/> =
         /// the spot's ground point (the height check).</summary>
         private bool Stand(SignSpot spot, ref TerrainHeightData heights, List<Entity> into, out float3 at)
@@ -528,7 +529,7 @@ namespace SkiResortMod.Systems
                     m_BurstSkipped++;
                     continue;
                 }
-                // part 0 keeps the T7 seed (SeedOf: the same color pick as before T355b); the others seed by their place
+                // part 0 keeps the base seed (SeedOf: the base kinds' color pick); the others seed by their place
                 ushort seed = k == 0 ? SeedOf(spot, p.Variation, p.Variations) : SeedAt(p.Pos, (int)p.Role, p.Variation, p.Variations);
                 Entity made = Spawn(info, p.Pos, p.Rot, seed);
                 into.Add(made);

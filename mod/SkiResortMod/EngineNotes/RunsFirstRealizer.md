@@ -1,7 +1,7 @@
 # RunsFirstRealizer: from a runs-first plan to outlines the game accepts
 
 The runs-first planner draws centerlines. The Quick runs tool needs areas. `RunsFirstRealizer.Realize(plan, input, report)` makes the
-areas. It returns an `AutoPlanResult` with a `ResortPlan`. The spec is `docs/research/quickruns-v2/port/REALIZER-SPEC.md` (local only).
+areas. It returns an `AutoPlanResult` with a `ResortPlan`.
 
 The realizer does no planning. It never moves a line to make it better. It can narrow a line, trim it, split it, extend a junction end
 by a few meters, or drop it. The `RealizeReport` records each loss. The tool does not read the report. The test host prints it.
@@ -87,7 +87,7 @@ The rule of the extended piste would call that an overlap, far from the extensio
 
 The passes above stop an end when the game links it. The game links two outlines that are 25 m apart (`LiftServedRule.LinkMeters`).
 So a piste ended as far as 20 m from the piste it joins. A track piece ended 7 m or more from the track that cuts it. A player
-saw runs that end before they connect, and cat tracks in pieces (post-release round 1, T172 and T176).
+saw runs that end before they connect, and cat tracks in pieces.
 
 `CloseEnds` runs after all pistes and tracks are accepted. It looks at each end of each area:
 
@@ -113,7 +113,7 @@ The report counts `PisteEndsClosed`, `TrackEndsClosed` and `CloseFailed`. The te
 
 A cell within 2 m of the edge of the region is blocked. The cells are 3.5 m. A line that runs 2 to 5 m inside the edge passed
 through blocked cells at some samples. Each such sample cut the run. The pieces were too short, and the realizer dropped them.
-The upper part of the run then ended in the middle of the slope (T172).
+The upper part of the run then ended in the middle of the slope.
 
 The free tests (`FreePiste`, `FreeTrack`) now use `RegionOpen`. For a cell near the edge, it tests the sample itself: the
 sample must be inside the region and clear of its edge. For each other cell, it reads the flag.
@@ -128,7 +128,7 @@ lines in `EdgeNudged`.
 
 The planner can ski a spur as the start of a run. The line goes out from the lift top, turns back, and passes its own start. One
 outline cannot hold both legs, so the ring crossed itself, and the whole run was dropped (`Crosses`). The runs that ended onto it
-then ended nowhere (T172).
+then ended nowhere.
 
 `BendSplit` cuts such a stretch at its sharpest bend (90 degrees or more). The cut widens until its two ends are 19 m apart
 (`BendOpenM`). If the line comes back within 60 m of its own start (`BendBackM`), the run starts there, and the way out is left

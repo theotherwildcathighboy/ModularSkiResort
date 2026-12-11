@@ -17,8 +17,7 @@ namespace SkiResortMod.Systems
     {
         private bool NoNewBase => !O.CoverNewBase;
         // a coverage lift opens at least this share of the region's skiable ground. 0.015 against 0.02, once lifts without a way home
-        // and lines left on runs could go (0fd4f15, 41163e9). Result: visible 97.62 -> 97.64, 80 % outlines 95.40 -> 95.50, 120 % 96.22 ->
-        // 96.88, squares 95.21 -> 95.30 (small pod chairs in side bowls). 0.01 put lifts that join nothing on a square (network 0.69)
+        // and lines left on runs could go (small pod chairs in side bowls). 0.01 put lifts that join nothing on a square (network 0.69)
         private float CoverLiftShare => O.CoverLiftShare;
         private int CoverLiftMinPts => O.CoverLiftMinPts;     // ... and at least this many 20 m lattice points (11 ha)
         private float CoverParallelM => O.CoverParallelM;       // ... and no closer than this alongside a placed lift

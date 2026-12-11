@@ -1,4 +1,4 @@
-// RunsFirstPlanner prints (port round 2b-f): a 64-bit print of the plan state at every pass boundary (Tick), for the cross-runtime
+// RunsFirstPlanner prints: a 64-bit print of the plan state at every pass boundary (Tick), for the cross-runtime
 // diagnosis. The game and the host plan the same dumped input; the first pass whose print differs is where the two runtimes split.
 // The state a pass can change: the grid (heights and mask, printed once), the flow (accumulations, printed once), the candidate lines,
 // the lifts and the plan draft (runs, connectors, links). The parts are known from the pass where they exist (PlanCore and BuildPlan

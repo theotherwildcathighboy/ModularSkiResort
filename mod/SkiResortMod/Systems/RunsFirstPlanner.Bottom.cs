@@ -1,4 +1,4 @@
-// RunsFirstPlanner way to the bottom (port round R2-c, plan sections 5.1 to 5.4): from the top of every lift with skiing, a trail of
+// RunsFirstPlanner way to the bottom: from the top of every lift with skiing, a trail of
 // any rating or a cat track goes all the way to the bottom of the region. The bottom is the base band: the lowest 15 % of the region's
 // relief, 10 to 60 m (the realizer's band). A skier reaches it on runs and cat tracks alone, with no lift ride (a download lift does
 // not count). The pass runs after the ways home:
@@ -252,7 +252,7 @@ namespace SkiResortMod.Systems
             return RunsFirstBottom.Edge;
         }
 
-        /// <summary>The bottom landing (plan 5.1): the cells of the first class with any. Returns the class (1 to 4, 0: none).</summary>
+        /// <summary>The bottom landing: the cells of the first class with any. Returns the class (1 to 4, 0: none).</summary>
         private int BottomLanding(Grid g, List<Lift> lifts, float bandTop, List<int> cells)
         {
             cells.Clear();

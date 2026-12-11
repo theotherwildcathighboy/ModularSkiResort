@@ -1,4 +1,4 @@
-// The conversion preview on the map (1.1, PLAN-1.1 T5; critique finding 5): while the conversion card is open in the Offer or Saving
+// The conversion preview on the map: while the conversion card is open in the Offer or Saving
 // phase, every planned trail is drawn as its two edges and its center line, projected on the terrain, and every run that cannot convert
 // as its outline. Colors: a corridor green, a network's trails blue, a bowl violet (its old outline, the cells it becomes), a lost run red.
 // Read-only: it draws from TrailConvertSystem.Plans and changes nothing. Buffer use is the main-thread pattern of

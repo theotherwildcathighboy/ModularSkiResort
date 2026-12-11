@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
             public string Kind;                  // main / beginner
             public float3 Bottom, Top;
             public bool RidesDown;               // a download lift (no ski-out)
-            public RunsFirstBottom ToBottom;     // the way to the bottom from its top (R2-c, in the hash)
+            public RunsFirstBottom ToBottom;     // the way to the bottom from its top (in the hash)
             public bool Base;                    // its bottom is in one of the planner's base clusters (not in the hash)
         }
 
@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
                 Str(r.Kind);
                 Long((long)r.Band);
                 Long(r.Graded ? 1 : 0);
-                Long((long)RunFeatures.Of(RunBase.Piste, r.Groomed, false, false).SnowKind);   // the value the port baseline hashed (0 groomed, 3 natural)
+                Long((long)RunFeatures.Of(RunBase.Piste, r.Groomed, false, false).SnowKind);   // the value the hash has always used (0 groomed, 3 natural)
                 Long(r.Lift);
                 Pts(r.Pts);
             }
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>A 64-bit print of the plan state after one planner pass or one realizer stage (port round 2b-f): the pass name, the
+    /// <summary>A 64-bit print of the plan state after one planner pass or one realizer stage: the pass name, the
     /// whole print, and one print and one count per part (planner: grid, flow, lines, lifts, runs, connectors, links; realizer: input,
     /// elements, lifts, pistes, tracks, result). The prints read the float bits (no quantizing), so the first pass whose print differs
     /// between two runtimes is the first pass whose state differs. A report only: no pass reads it.</summary>

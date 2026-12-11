@@ -1,4 +1,4 @@
-// The trail tool's park mode lines (1.1 T355c): the prompt with the picked feature, its price (red when the city cannot pay), why it does
+// The trail tool's park mode lines: the prompt with the picked feature, its price (red when the city cannot pay), why it does
 // not fit (the same REFUSE_PARK_* text as the click's notice), and the season rule. The notice line
 // carries the picked feature's numbers (W, MIN, MAX, N): a REFUSE_PARK_* notice names the same limit as the live warning.
 
@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(m_Prompt);
             if (live == null || !live.HasCursor)
                 return;
-            // A feature under the cursor gets no line: right click to go back is standard (DECISIONS 819).
+            // A feature under the cursor gets no line: right click to go back is standard.
             if (live.HoverFeature >= 0)
                 return;
             if (m_ParkFee == null)
@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
         private static LocalizedString ParkText(string key, ParkSpec spec, int money) =>
             LocalizedString.Id(Prefix + key,
                 ("MONEY", new LocalizedNumber<int>(money, "money")),
-                ("W", DisplayText.Length(math.ceil(spec.MinTrailWidthM * 10f) / 10f)),   // critique v1 L7: rounded up (10.23 m reads 10.3 m, not 10.2)
+                ("W", DisplayText.Length(math.ceil(spec.MinTrailWidthM * 10f) / 10f)),   // rounded up (10.23 m reads 10.3 m, not 10.2)
                 ("MIN", new LocalizedNumber<int>((int)spec.GradeMinPct, "percentage")),
                 ("MAX", new LocalizedNumber<int>((int)spec.GradeMaxPct, "percentage")),
                 ("N", new LocalizedNumber<int>(TerrainParkRules.MaxPerTrail, "integer")));

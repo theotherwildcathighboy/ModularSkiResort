@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
             public Lift By;                  // the lift whose traverse (or top) the run starts from
             public string Kind = "line";
             public bool Graded;              // cut with the grading tool: handed over as a connector (rated along its path, not by the ground)
-            public bool Groomed = true;   // false: natural (ungroomed: black or double black only, scorecard v5)
+            public bool Groomed = true;   // false: natural (ungroomed: black or double black only, the scorecard)
         }
 
         private sealed class PlanDraft
@@ -323,8 +323,7 @@ namespace SkiResortMod.Systems
                 links += BridgeLifts(g, plan, lifts, km2);
             Tick("bridge");
             // a learning pod on the green ground a base's runs leave alone, in the lift slots still free. Off by default (RF_LEARNPOD=1)
-            // because it cost more than it gave. Visible 97.84 -> 97.65: owner-1 gets a violation and loses cover and crowding.
-            // 80 % outlines 95.75 -> 95.97, 120 % 96.88 -> 96.62, squares unchanged.
+            // because it cost more than it gave.
             if (O.LearningPods)
                 AddLearningPods(g, plan, lifts, km2);
             Tick("learning pods");
@@ -417,7 +416,7 @@ namespace SkiResortMod.Systems
             if (O.Straight)
                 StraightenTracks(g, plan, lifts);
             Tick("straight tracks");
-            // merging runs end where they crowd the run they join least. Off by default, because scorecard v2 stopped counting junction
+            // merging runs end where they crowd the run they join least. Off by default, because the scorecard stopped counting junction
             // zones as crowding. It is score-neutral there, and a painted run should touch the trunk it joins. RF_JUNCTION=1 turns it on.
             if (O.Junctions)
                 TrimJunctions(g, plan, lifts);
@@ -428,7 +427,7 @@ namespace SkiResortMod.Systems
                 {
                 }
             Tick("heads");
-            // scorecard v5: a learning area (a beginner chair and green runs) at each base short of green runs
+            // the scorecard: a learning area (a beginner chair and green runs) at each base short of green runs
             if (O.LearningAreas)
                 AddLearningAreas(g, plan, lifts);
             Tick("learning areas");

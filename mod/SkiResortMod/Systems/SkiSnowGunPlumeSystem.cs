@@ -3,9 +3,9 @@
 // - The Options toggle is on.
 // - The run's guns ran in the injection's last pass. A cat track has no injection, so there the test is that its guns can run.
 // - The gun's own elevation is cold.
-// 1.1 T3: a trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt: making snow now), not one flag per run (T154: a
+// A trail's gun follows its own 10 m segment (TrailSnowSystem.GunsMakingAt: making snow now), not one flag per run (a
 // segment stops when ITS depth reaches the stop, so a deep top stops while a thin run-out keeps going).
-// T156: the effect shows at most PlumeMaxCount instances. When more guns want a plume, the ones nearest the camera keep it and the rest
+// The effect shows at most PlumeMaxCount instances. When more guns want a plume, the ones nearest the camera keep it and the rest
 // wait (re-chosen every pass), so the cap never drops the guns in view.
 // FanIdle, hydrants and the folded lance carry no plume entry. The system never touches them.
 // Scope: Game mode only. The system handles the guns the placer tagged with SkiRunPropMember (groomed runs with their guns
@@ -15,7 +15,7 @@
 // - An ARMED / inert line per load.
 // - Per-run start/stop lines.
 // - A census on change.
-// - A [cap] line once per load when guns exceed the effect's m_MaxCount (T156: the nearest keep their plume).
+// - A [cap] line once per load when guns exceed the effect's m_MaxCount (the nearest keep their plume).
 // - The house one-shot "!!!" catch.
 // Engine notes: EngineNotes/SkiSnowGunPlumeSystem.md
 
@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiSnowGunPlumeSystem : GameSystemBase
     {
-        // The run surfaces whose placed props can be guns (every groomed run with its guns on, DECISIONS 577).
+        // The run surfaces whose placed props can be guns (every groomed run with its guns on).
         private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: false, catTrack: true);
 
         // The gun object prefabs that carry the plume entry (FanIdle, hydrants and SkiSnowGunLanceDown do not).
@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
                     tally.Guns++;
                     Unity.Mathematics.float3 at = EntityManager.GetComponentData<Game.Objects.Transform>(gun).m_Position;
                     float gunC = lapseAmbient - (at.y - lapseBase) * lapseScale;
-                    // a trail gun runs with its own segment (T3); a run area's with the run
+                    // a trail gun runs with its own segment; a run area's with the run
                     bool running = tally.Running && (!tally.Trail || m_TrailSnow.GunsMakingAt(run, at.xz));
                     bool want = SnowGunPlumeRules.PlumeOn(setting, running, gunC, thresholdC);
                     bool has = EntityManager.HasComponent<Game.Buildings.EarlyDisasterWarningDuration>(gun);
@@ -249,7 +249,7 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            // T156: over the cap, only the nearest PlumeMaxCount keep their plume this pass.
+            // Over the cap, only the nearest PlumeMaxCount keep their plume this pass.
             int wanted = 0;
             m_WantDist.Clear();
             for (int i = 0; i < m_Candidates.Count; i++)
@@ -325,7 +325,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Whether this run's guns run now: the injection's flag, or on a cat track (no injection, no texels) its made-snow model
-        /// (CatTrackGunsMakingSnow: building by the air at the track now; T220), the day-mean can-run rule while the injection is off.</summary>
+        /// (CatTrackGunsMakingSnow: building by the air at the track now), the day-mean can-run rule while the injection is off.</summary>
         private bool RunGunsRunning(Entity run)
         {
             if (run == Entity.Null || !EntityManager.Exists(run) || !EntityManager.HasComponent<PrefabRef>(run))

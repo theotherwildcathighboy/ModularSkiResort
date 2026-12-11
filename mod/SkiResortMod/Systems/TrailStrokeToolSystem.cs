@@ -1,33 +1,12 @@
-// The trail tool (1.1, DECISIONS 691; PLAN-1.1 T2a, T2b): draw a trail with a brush stroke, then edit it section by section with handles.
+// The trail tool: draw a trail with a brush stroke, then edit it section by section with handles.
 // Our own prefab-less ToolBaseSystem (the skeleton of CatTrackGradeToolSystem / LiftLineToolSystem): a terrain raycast for the cursor,
 // our samples, our overlay. It never writes the terrain and nothing in its path can: no terrain tool, no terraforming prefab or data, no
-// brush entities, no creation definitions (preflight TRAILTERRAIN). History: the T2a build drove the vanilla terrain tool with a runtime
-// terraforming prefab whose target was meant to be None; in game 3 strokes raised the terrain by up to 92 m and the next save kept it
-// (T2a-REPORT 8). A guard on that path depends on vanilla defaults and initialization order, so the path itself was removed (weekend call,
-// T2a-REPORT 3).
-//   * Draw: while the left button is down, each frame's move of the terrain hit is sampled every width x 0.25 m (TrailRules.AddSegment,
-//     x, z, width). On release the samples become a shape (TrailRules.Smooth) and TrailSystem.RequestCreate gets it (fee, money, sign
-//     link, name: TrailSystem). Snapping (T2b, TrailEditRules): the start snaps to a lift top station, the end to a lift bottom station,
-//     either end to another trail (its spine: a junction; its start or end: a chain). The snap target shows as a ring while drawing.
-//   * Handles (T2b): on the hovered trail, a dot on each control node and on both walls at each node. Drag a node: it moves and the two
-//     sections next to it follow (an end node re-snaps). Drag a wall: the one-sided width (W16: width by the drag, the point by half, the
-//     other wall holds; at a snapped end only the width). Alt + drag on the trail adds a node there and drags it. The edit applies on
-//     release (TrailSystem.RequestEdit: the fee delta, the pinned band cleared).
-//   * Sections (T2b): Shift + click a node splits the trail there; Shift + click an end node that meets another trail's start or end joins
-//     the two; Shift + right click on a trail cuts the section under the cursor out (between its two nodes, its share refunded).
-//   * Width: Ctrl + mouse wheel scales it (TrailRules.MinWidthM-MaxWidthM), also mid-drag. While Ctrl is held a vanilla InputBarrier blocks
-//     "Camera / Zoom" (InputManager.CreateActionBarrier, InputBarrier.cs:27-40), so the wheel does not also zoom.
-//   * Delete: a right click (press and release within ClickPixels) on a trail deletes it with the refund of m_Paid (TrailSystem).
-//   * Undo: Ctrl+Z while the tool is open (raw keyboard like Ctrl + wheel; vanilla 1.7.0f1 has no undo action to clash with). Every
-//     create, delete and edit is one step.
-//   * Readout (TrailTooltipSystem): while drawing, the live shape every LiveEveryFrames (the steepest window and where it lies, length,
-//     drop, width, fee, skiers a day, winter snow shares, a missing sign, the snaps); on a hovered trail its rating by the ring rater (the
-//     hub's band, W17), refund and name; while dragging a handle, the new width and the fee delta.
-//   * Overlay: the cursor ring (the width), every trail (spine colored by the local grade band, two edge lines), the hovered one brighter
-//     with its handles, the junctions, the stroke or the dragged preview, the snap target, the steepest window.
-// Raw input (Shift, Alt, right click, Ctrl+Z) like T2a's Ctrl + wheel: no vanilla action covers them (weekend call, T2b-REPORT).
-// Entry: the ToggleTrailTool key (Options, no default key; TrailHotkeySystem, an inactive tool never ticks) and the dev trigger
-// (TrailDevUISystem). The build-strip tile comes with T5.
+// brush entities, no creation definitions (preflight TRAILTERRAIN). A guard around the vanilla terrain tool would depend on vanilla
+// defaults and initialization order, so that path does not exist.
+// Raw input (Shift, Alt, right click, Ctrl+Z, Ctrl + wheel): no vanilla action covers them.
+// Entry: the hub (SkiResortHubUISystem.DrawRun.cs opens the tool and sets Kind and Flags), the ToggleTrailTool key (Options, no default key;
+// TrailHotkeySystem, an inactive tool never ticks) and the dev trigger (TrailDevUISystem).
+// Engine notes: EngineNotes/TrailStrokeToolSystem.md (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 // Phase: ToolUpdate (Mod.cs; ToolSystem runs only the active tool). Game mode only. An exception disables the tool until the next load
 // (one "!!!" line).
 
@@ -75,7 +54,7 @@ namespace SkiResortMod.Systems
             public bool CanPay, HasGate;
             public float NaturalShare = float.NaN, GunsShare = float.NaN;
             public string Refusal;
-            /// <summary>r37: the kind and flags this readout was computed with (the fee, the skiers, the snow line). A dock change while
+            /// <summary>The kind and flags this readout was computed with (the fee, the skiers, the snow line). A dock change while
             /// drawing recomputes it (LiveStale).</summary>
             public byte Kind;
             public int Flags;
@@ -99,7 +78,7 @@ namespace SkiResortMod.Systems
         private Mode m_Mode;
         private readonly List<float3> m_Raw = new List<float3>();   // x, z, size
         private int m_RawAtLive = -1, m_Frame, m_DrawnVersion = -1, m_DrawnFrame, m_LiftsFrame = int.MinValue;
-        private bool m_DrawnEu;   // r37: the grading scheme m_Drawn was colored in
+        private bool m_DrawnEu;   // the grading scheme m_Drawn was colored in
         private float3 m_Hit;
         private bool m_HasCursor;
         private float2 m_Cursor;
@@ -120,7 +99,7 @@ namespace SkiResortMod.Systems
         private bool m_DragLeft, m_DragHeld;
         private int m_DragSelf = -1;
 
-        /// <summary>The kind and flags the next stroke draws (groomed, no features; the dev trigger sets others until the T6 picker).</summary>
+        /// <summary>The kind and flags the next stroke draws (groomed, no features; the hub and the dev trigger set others).</summary>
         internal byte Kind = TrailRules.TrailGroomed;
         internal int Flags;
 
@@ -135,7 +114,7 @@ namespace SkiResortMod.Systems
         internal SnapPoint StartSnap { get; private set; }
         internal SnapPoint EndSnap { get; private set; }
 
-        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater, W17), refund and name.</summary>
+        /// <summary>The trail under the cursor (not while drawing or dragging) and its rating (the ring rater), refund and name.</summary>
         internal Entity Hover { get; private set; } = Entity.Null;
         internal TrailProfile HoverProfile { get; private set; }
         internal SlopeBand HoverBand { get; private set; }
@@ -207,8 +186,8 @@ namespace SkiResortMod.Systems
         {
             base.OnStartRunning();
             applyMode = ApplyMode.None;
-            Entity park = m_ParkOnStart;   // r17: ActivatePark on a tool not yet running (FAIL 3 of test slot 11)
-            bool pick = m_ParkPickOnStart;   // r25: BeginParkPick on a tool not yet running, the same reason
+            Entity park = m_ParkOnStart;   // ActivatePark on a tool not yet running
+            bool pick = m_ParkPickOnStart;   // BeginParkPick on a tool not yet running, the same reason
             m_ParkOnStart = Entity.Null;
             Closed();
             ParkPicking = pick && park == Entity.Null;
@@ -254,7 +233,7 @@ namespace SkiResortMod.Systems
             return "trail tool: closed";
         }
 
-        /// <summary>The toggle key (TrailHotkeySystem): cycles closed -> trail tool -> bowl brush (T4, the area mode) -> closed.</summary>
+        /// <summary>The toggle key (TrailHotkeySystem): cycles closed -> trail tool -> bowl brush (the area mode) -> closed.</summary>
         internal void Toggle(string source)
         {
             if (!Active)
@@ -313,7 +292,7 @@ namespace SkiResortMod.Systems
             EndDrag();
             ClearHover();
             AreaClosed();
-            ParkClosed();   // T355c
+            ParkClosed();
         }
 
         /// <summary>The snap targets: lift stations (every LiftsEveryFrames) and the trail shapes (on TrailSystem.Version).</summary>
@@ -368,12 +347,12 @@ namespace SkiResortMod.Systems
             }
             if (ParkPicking)
             {
-                UpdateParkPick(pressed);   // r25: the dock's Park mode waits for a groomed trail (TrailStrokeToolSystem.ParkPick.cs)
+                UpdateParkPick(pressed);   // the dock's Park mode waits for a groomed trail (TrailStrokeToolSystem.ParkPick.cs)
                 return;
             }
             if (ParkMode)
             {
-                UpdatePark(alt, pressed, keyboard, mouse, overWorld);   // T355c: terrain park features (TrailStrokeToolSystem.Park.cs)
+                UpdatePark(alt, pressed, keyboard, mouse, overWorld);   // terrain park features (TrailStrokeToolSystem.Park.cs)
                 return;
             }
 
@@ -501,7 +480,7 @@ namespace SkiResortMod.Systems
             m_Trails.RequestCreate(shape, Kind, Flags, src);   // a null shape is refused there (REFUSE_SHORT)
         }
 
-        /// <summary>r37: the dock changed the kind or flags since the live readout.</summary>
+        /// <summary>The dock changed the kind or flags since the live readout.</summary>
         private bool LiveStale => Current != null && (Current.Kind != Kind || Current.Flags != Flags);
 
         /// <summary>The live readout of the stroke so far (the start snap applied, the end as drawn).</summary>
@@ -598,7 +577,7 @@ namespace SkiResortMod.Systems
             if (preview != null && m_Trails.IsLiveTrail(m_DragTrail))
             {
                 SkiTrail t = EntityManager.GetComponentData<SkiTrail>(m_DragTrail);
-                DragCharge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, m_Trails.FeaturesPaid(m_DragTrail)),   // T355c: geometry share
+                DragCharge = TrailRules.EditCharge(TerrainParkRules.GeometryPaid(t.m_Paid, m_Trails.FeaturesPaid(m_DragTrail)),   // geometry share
                     TrailRules.Fee(t.m_Kind, t.m_Flags, TrailRules.AreaM2(preview)), out int _);
             }
         }
@@ -671,7 +650,7 @@ namespace SkiResortMod.Systems
                     if (trails[i].Trail.m_Kind == TrailRules.TrailBowl)
                     {
                         if (bowl == Entity.Null && BowlHit(trails[i].Entity))
-                            bowl = trails[i].Entity;   // T4: a bowl by its mask, under any corridor that crosses it
+                            bowl = trails[i].Entity;   // a bowl by its mask, under any corridor that crosses it
                         continue;
                     }
                     // a handle on a wall lies on the edge: reach half the width + the pick distance
@@ -712,7 +691,7 @@ namespace SkiResortMod.Systems
             SkiTrail t = EntityManager.GetComponentData<SkiTrail>(best);
             HoverRefund = TrailRules.Refund(t.m_Paid);
             HoverProfile = m_Trails.ProfileOf(shape);
-            // W17: the hovered trail reads the ring rater's band (the hub's); a pinned band (W21, T5) is what the catalog shows until an edit
+            // the hovered trail reads the ring rater's band (the hub's); a pinned band is what the catalog shows until an edit
             if (TrailEditRules.PinnedBand(t.m_Flags, t.m_Rating, out SlopeBand pinned))
             {
                 HoverBand = pinned;
@@ -821,12 +800,12 @@ namespace SkiResortMod.Systems
             DrawBowls(buffer, ref hd);
             if (ParkPicking)
             {
-                DrawParkPick(buffer, ref hd);   // r25: the trail under the cursor, green when it can be a park
+                DrawParkPick(buffer, ref hd);   // the trail under the cursor, green when it can be a park
                 return;
             }
             if (ParkMode)
             {
-                DrawPark(buffer, ref hd);   // T355c: the park mode draws its trail, its features and the candidate only
+                DrawPark(buffer, ref hd);   // the park mode draws its trail, its features and the candidate only
                 return;
             }
             if (m_HasCursor && m_Mode != Mode.DragNode && m_Mode != Mode.DragEdge && HoverHandle != HandleKind.Node && HoverHandle != HandleKind.Edge)
@@ -919,7 +898,7 @@ namespace SkiResortMod.Systems
         {
             m_DrawnVersion = m_Trails.Version;
             m_DrawnFrame = m_Frame;
-            bool eu = m_DrawnEu = SkiRunDrawFeedbackSystem.EuNow;   // r37: the stretches in the shown grading scheme (SchemeColor)
+            bool eu = m_DrawnEu = SkiRunDrawFeedbackSystem.EuNow;   // the stretches in the shown grading scheme (SchemeColor)
             m_Drawn.Clear();
             BuildDrawnBowls(ref hd);
             IReadOnlyList<TrailSystem.Entry> trails = m_Trails.Trails();

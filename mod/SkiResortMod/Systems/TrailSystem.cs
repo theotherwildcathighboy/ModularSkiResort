@@ -1,6 +1,6 @@
-// The spine trails' life cycle (1.1, DECISIONS 691; PLAN-1.1 T2a): create, delete, undo, money, the sign link, the load census.
+// The spine trails' life cycle: create, delete, undo, money, the sign link, the load census.
 // A trail is a prefab-less entity: SkiTrail (row 17) + SkiTrailPoint[] (row 18) + the reused shipped SkiRunBinding, SkiRunName and
-// SkiRulesStamp (same layouts, LAYOUT-REVIEW 3.3). Shape and money rules: TrailRules (pure, tests/TrailBatch + SaveBatch SL-TR).
+// SkiRulesStamp (same layouts). Shape and money rules: TrailRules (pure, tests/TrailBatch + SaveBatch SL-TR).
 // Requests come from the trail tool (TrailStrokeToolSystem, ToolUpdate) and the dev trigger (UIUpdate); this system applies them at
 // PostTool BEFORE SubElementDeleteSystem (Mod.cs; load-bearing: a Deleted tag must stand before ModificationSystem, gate LATEDELETE, so
 // SkiGladeCleanupSystem at Modification2 sees it the same frame; PostTool runs paused or not, ToolSystem.cs:251-257).
@@ -8,28 +8,27 @@
 //     binding to the nearest Welcome Sign within the tether (SkiRunOwnershipSystem.TetherMeters; Null = a paid orphan, re-linked free by
 //     the sweep below), a trail name of the shared pool (SkiRunNameRules.Pick, traits by the rating band), the rules stamp. The fee goes to
 //     SkiTrail.m_Paid. SkiRunBinding.m_PaidAmount stays the bind fee: 0 for a drawn trail (FlagPaid: settled at draw), the old run's for a
-//     converted one (T5).
-//   * Delete: riders first (ReleaseRidersOn, the S1a seam; L1's removal policy), the refund of m_Paid, a snapshot for undo, then the
+//     converted one.
+//   * Delete: riders first (ReleaseRidersOn, the skier custody seam and its removal policy), the refund of m_Paid, a snapshot for undo, then the
 //     Deleted tag. NEVER DestroyEntity: the NameSystem drops a custom name only on Deleted (NameSystem.cs:176-197, 1.7.0f1); CleanUpSystem
 //     destroys the entity at the end of the frame (PrepareCleanUpSystem.cs:21-51). Preflight TRAILDEL.
 //   * Undo (this session, TrailRules.UndoDepth deep, cleared at load): one step per action; it books the step's money back, deletes what
 //     the step created, restores what it changed in place and re-creates what it deleted (every saved field as it was, spares included).
-//   * Edits (T2b, TrailSystem.Edit.cs): the handles' new shape, split at a node, join two chained trails, cut one section out, the kind and
+//   * Edits (TrailSystem.Edit.cs): the handles' new shape, split at a node, join two chained trails, cut one section out, the kind and
 //     feature flags. Section by section, like lifts: never a delete and redraw. Money through m_Paid; a geometry edit clears the pinned
-//     band (W21). Junctions are rebuilt from the end points (TrailEditRules.FindJunctions), never saved.
-//   * Bowls (T4, TrailSystem.Bowls.cs): a trail of kind TrailBowl that owns its coverage mask (SkiCoverageRow); create and brush edits.
-//   * Trees (r17, TrailSystem.Trees.cs, rule TrailTreeRules): a created trail (the stroke, the dev command) fells the trees inside its
+//     band. Junctions are rebuilt from the end points (TrailEditRules.FindJunctions), never saved.
+//   * Bowls (TrailSystem.Bowls.cs): a trail of kind TrailBowl that owns its coverage mask (SkiCoverageRow); create and brush edits.
+//   * Trees (TrailSystem.Trees.cs, rule TrailTreeRules): a created trail (the stroke, the dev command) fells the trees inside its
 //     ring as the planner's build does; a handle edit fells on the ground it gained; a glade trail keeps its trees. Bowls fell nothing.
 //   * Sweep (every SweepFrames): a trail whose sign is Null or gone re-links free to the nearest sign in the tether (the 1.0.x paid-orphan
-//     rule). What a deleted sign does to its trails (cascade or orphan) is T2c's consumer parity; until then they become orphans.
+//     rule). A deleted sign takes its trails with it (SkiRunGateCascadeSystem calls ReleaseRidersOn, then tags them Deleted).
 //   * Load: one census line (trails, points, paid, kinds, orphans, malformed buffers) and the 1.0.6 husk count (SkiRunBinding without Area
-//     and without SkiTrail: a 1.1 trail that went through 1.0.6; T5 removes them). Never deletes on an inferred event.
+//     and without SkiTrail: a 1.1 trail that went through 1.0.6). Never deletes on an inferred event.
 //   * Names: a typed rename and an undone delete's custom name are queued here and written at UIUpdate (TrailNameSystem): NameSystem's
 //     SetCustomName makes an EndFrameBarrier command buffer, refused at PostTool ("Trying to create EntityCommandBuffer when it's not
-//     allowed", wave 1 part 2), allowed at UIUpdate (SkiSignNameSystem's rule).
+//     allowed"), allowed at UIUpdate (SkiSignNameSystem's rule).
 // Game mode only. An exception is caught per request and per pass: logged ("!!!" with the stack the first time, one line after that),
-// the request is dropped and the system keeps running, so trails can still be built (wave 1 round 5: it used to switch the system off
-// until the next load).
+// the request is dropped and the system keeps running, so trails can still be built (an exception never switches the system off).
 
 using System;
 using System.Collections.Generic;
@@ -71,23 +70,23 @@ namespace SkiResortMod.Systems
             public SkiTrail Trail;
             public SkiTrailPoint[] Points;
             public bool HasBinding, HasName, HasStamp, HasNumber;
-            public SkiTrailNumber Number;   // T355a: the piste number, so an undone delete brings it back
+            public SkiTrailNumber Number;   // the piste number, so an undone delete brings it back
             public SkiRunBinding Binding;
             public SkiRunName Name;
             public SkiRulesStamp Stamp;
             public string CustomName;
             public int Refunded;
-            public MaskRow[] Coverage;   // a bowl's SkiCoverageRow buffer as read (T4); null for a corridor trail
-            public bool HasHazard;       // 1.1 T354b (fix-check L2): the hazard state as read, carried by an undo's re-create and a piece
+            public MaskRow[] Coverage;   // a bowl's SkiCoverageRow buffer as read; null for a corridor trail
+            public bool HasHazard;       // the hazard state as read, carried by an undo's re-create and a piece
             public SkiTrailHazard Hazard;
-            public uint Frame;           // 1.1 T354b (critique M3): when it was taken (an undo keeps a slide that came later)
-            public SkiTrailFeature[] Features;   // 1.1 T355c: the park features as read (null: no buffer)
+            public uint Frame;           // when it was taken (an undo keeps a slide that came later)
+            public SkiTrailFeature[] Features;   // the park features as read (null: no buffer)
         }
 
         /// <summary>One undo step: what it created, changed in place and deleted, and the money it took (Charged: > 0 a cost, < 0 a
         /// refund). Undo books +Charged (TrailRules.UndoMoney: a cost comes back, a refund is charged back; refused, and kept on the
-        /// stack, when the city cannot pay), then deletes what it created, restores what it changed and re-creates what it deleted (T2b:
-        /// one step per create, delete, edit, split, join, cut or feature change).</summary>
+        /// stack, when the city cannot pay), then deletes what it created, restores what it changed and re-creates what it deleted (one step per create,
+        /// delete, edit, split, join, cut or feature change).</summary>
         private sealed class UndoStep
         {
             public string What;
@@ -111,8 +110,8 @@ namespace SkiResortMod.Systems
             public string Text;
             public string Source;
             public CoverageMask Coverage;   // Op.Bowl / Op.BowlMask (TrailSystem.Bowls.cs)
-            public bool NoUndo;             // Op.Delete from the planner's batch Undo (T7): no trail-tool undo step
-            public bool Fell;               // Op.Create (r17): fell the trees inside the new trail (TrailSystem.Trees.cs)
+            public bool NoUndo;             // Op.Delete from the planner's batch Undo: no trail-tool undo step
+            public bool Fell;               // Op.Create: fell the trees inside the new trail (TrailSystem.Trees.cs)
             public ParkAction Park;         // Op.Park (TrailSystem.Park.cs): the action, At / Lateral the place (m)
             public float At, Lateral;
         }
@@ -143,15 +142,15 @@ namespace SkiResortMod.Systems
         }
         private int m_Frames;
 
-        /// <summary>Changes whenever a trail is created, deleted, re-linked or renamed (the tool's cache and T2c consumers watch it).</summary>
+        /// <summary>Changes whenever a trail is created, deleted, re-linked or renamed (the tool's cache and the run consumers watch it).</summary>
         public int Version { get; private set; }
 
         /// <summary>The last result for the tool's notice line: a LocaleEN key SkiResort.Trail.* and its money value, and the frame.</summary>
         public string NoticeKey { get; private set; }
         public int NoticeMoney { get; private set; }
-        /// <summary>The ring band of a built or edited trail (W17), Flat when the notice has none.</summary>
+        /// <summary>The ring band of a built or edited trail, Flat when the notice has none.</summary>
         public SlopeBand NoticeBand { get; private set; }
-        /// <summary>r39: the crux grade (a fraction) behind NoticeBand, NaN when unknown (the European class name needs it).</summary>
+        /// <summary>The crux grade (a fraction) behind NoticeBand, NaN when unknown (the European class name needs it).</summary>
         public float NoticeGrade { get; private set; } = float.NaN;
         public int NoticeFrame { get; private set; } = -100000;
 
@@ -196,7 +195,7 @@ namespace SkiResortMod.Systems
             m_Errors = 0;
             m_Requests.Clear();
             m_PendingNames.Clear();
-            m_PlannedOut.Clear();   // T7: a planner build never spans a load
+            m_PlannedOut.Clear();   // a planner build never spans a load
             m_Undo.Clear();   // undo never crosses a load
             m_Cache.Clear();
             m_CacheVersion = -1;
@@ -209,7 +208,7 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ requests
 
-        /// <summary>Queues a new trail (applied at the next PostTool). <paramref name="fellTrees"/> (r17): the trees inside the new trail
+        /// <summary>Queues a new trail (applied at the next PostTool). <paramref name="fellTrees"/>: the trees inside the new trail
         /// fall as in the planner's build (TrailTreeRules, TrailSystem.Trees.cs); false only for the cat track tool, whose grade already
         /// cleared its top.</summary>
         public void RequestCreate(TrailShape shape, byte kind, int flags, string source, bool fellTrees = true)
@@ -223,7 +222,7 @@ namespace SkiResortMod.Systems
             m_Requests.Add(new Request { Op = Op.Delete, Target = trail, Source = source });
         }
 
-        /// <summary>T7: the Resort Planner's batch Undo. The trail is deleted and refunded (m_Paid) like any delete, but without a trail-tool
+        /// <summary>The Resort Planner's batch Undo. The trail is deleted and refunded (m_Paid) like any delete, but without a trail-tool
         /// undo step (the planner's Undo is the batch's undo; 170 steps would flood the tool's UndoDepth).</summary>
         public void RequestDeleteNoUndo(Entity trail, string source)
         {
@@ -236,7 +235,7 @@ namespace SkiResortMod.Systems
             m_Requests.Add(new Request { Op = Op.Undo, Source = source });
         }
 
-        /// <summary>Queues a typed custom name (the vanilla NameSystem; T1 LQ3: it survives save, load and the entity remap).</summary>
+        /// <summary>Queues a typed custom name (the vanilla NameSystem: it survives save, load and the entity remap).</summary>
         public void RequestRename(Entity trail, string name, string source)
         {
             m_Requests.Add(new Request { Op = Op.Rename, Target = trail, Text = name, Source = source });
@@ -264,7 +263,7 @@ namespace SkiResortMod.Systems
                 Guard("the sign sweep", () =>
                 {
                     SweepGates();
-                    ResortPresence.SetTrails(Trails().Count);   // the resort bit counts trails (T2c: a trails-only resort is a resort)
+                    ResortPresence.SetTrails(Trails().Count);   // the resort bit counts trails (a trails-only resort is a resort)
                 });
             }
         }
@@ -323,7 +322,7 @@ namespace SkiResortMod.Systems
                 {
                     Entity made = Create(r.Shape, r.Kind, r.Flags, r.Source, true);
                     if (made != Entity.Null && r.Fell)
-                        FellTreesIn(made, r.Shape, null, "create " + r.Source);   // r17: as the planner's build (TrailSystem.Trees.cs)
+                        FellTreesIn(made, r.Shape, null, "create " + r.Source);   // as the planner's build (TrailSystem.Trees.cs)
                     break;
                 }
                 case Op.Delete:
@@ -361,7 +360,7 @@ namespace SkiResortMod.Systems
                     CreatePlanned(r);
                     break;
                 case Op.Park:
-                    ApplyPark(r);   // T355c, TrailSystem.Park.cs
+                    ApplyPark(r);   // TrailSystem.Park.cs
                     break;
             }
         }
@@ -392,11 +391,11 @@ namespace SkiResortMod.Systems
                 return Entity.Null;
             }
             TrailProfile profile = ProfileOf(shape);
-            // W17: the band of a new trail is the area rater's on its outline ring (the catalog's and the hub's), rated once per stroke
+            // The band of a new trail is the area rater's on its outline ring (the catalog's and the hub's), rated once per stroke
             // end; the steepest window stays the live readout while drawing. Without terrain heights the window band stands in.
             bool ringRated = RateRing(shape, out SlopeBand ringBand, out float ringGrade);
             SlopeBand band = ringRated ? ringBand : profile.Band;
-            float bandGrade = ringRated ? ringGrade : profile.MaxGrade;   // r39: the grade behind the band, for the European class name
+            float bandGrade = ringRated ? ringGrade : profile.MaxGrade;   // the grade behind the band, for the European class name
             int day = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             Entity e = EntityManager.CreateEntity();
             EntityManager.AddComponentData(e, SkiTrail.New(kind, flags, TrailRules.DefaultStepCm, fee, day));
@@ -475,8 +474,8 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>The seam for riders on a trail (S1a carriers, L1's removal policy), called BEFORE the trails' Deleted tag (delete, Delete
-        /// all, the sign cascade, Undo conversion, a cut or join). S1b: SkiCarrierSystem.NoteTrailsLeaving logs the skiers on them. A deleted
+        /// <summary>The seam for riders on a trail (the skier carriers and their removal policy), called BEFORE the trails' Deleted tag (delete, Delete
+        /// all, the sign cascade, Undo conversion, a cut or join). SkiCarrierSystem.NoteTrailsLeaving logs the skiers on them. A deleted
         /// trail's skiers move to the run they stand on, else into the bottom lift's line or home; a cut trail re-projects its skiers
         /// (SkiCustodyRules, SkiCarrier row, TrailEdit / HostRemoved). The carriers keep their riders: a trail's Deleted tag never touches a
         /// carrier.</summary>
@@ -520,7 +519,7 @@ namespace SkiResortMod.Systems
             if (m_Names.TryGetCustomName(trail, out string custom))
                 s.CustomName = custom;
             s.Coverage = TakeCoverage(trail);
-            s.Features = EntityManager.HasBuffer<SkiTrailFeature>(trail) ? FeaturesOf(trail) : null;   // T355c
+            s.Features = EntityManager.HasBuffer<SkiTrailFeature>(trail) ? FeaturesOf(trail) : null;
             return s;
         }
 
@@ -547,7 +546,7 @@ namespace SkiResortMod.Systems
             if (back > 0)
                 AddMoney(back);
             Entity keeper = step.Changed.Count > 0 ? step.Changed[0].Key : Entity.Null;
-            SlideCarry carry = TakeSlideCarry(step, keeper);   // fix check N2: read before the pieces go and the kept trail changes shape
+            SlideCarry carry = TakeSlideCarry(step, keeper);   // read before the pieces go and the kept trail changes shape
             // 1. What the step created goes (its glade trees back to the trail it was cut from first: the cleanup deletes a deleted trail's trees)
             int removed = 0;
             foreach (Entity c in step.Created)
@@ -596,7 +595,7 @@ namespace SkiResortMod.Systems
                 buf[i] = s.Points[i];
             PutCoverage(e, s.Coverage);
             if (s.Features != null)
-                WriteFeatures(e, s.Features.Length > 0 ? s.Features : null);   // T355c: an empty buffer stays a buffer (AddBuffer below)
+                WriteFeatures(e, s.Features.Length > 0 ? s.Features : null);   // an empty buffer stays a buffer (AddBuffer below)
             if (s.Features != null && !EntityManager.HasBuffer<SkiTrailFeature>(e))
                 EntityManager.AddBuffer<SkiTrailFeature>(e);
             if (s.HasBinding)
@@ -609,10 +608,10 @@ namespace SkiResortMod.Systems
             if (s.HasStamp)
                 EntityManager.AddComponentData(e, s.Stamp);
             if (s.HasNumber)
-                EntityManager.AddComponentData(e, s.Number);   // T355a: the number as it was (TrailNumberSystem renumbers it if it is taken)
+                EntityManager.AddComponentData(e, s.Number);   // the number as it was (TrailNumberSystem renumbers it if it is taken)
             if (s.HasHazard)
             {
-                EntityManager.AddComponentData(e, s.Hazard);   // 1.1 T354b (L2): as read; an undo never re-arms a trail at danger 0
+                EntityManager.AddComponentData(e, s.Hazard);   // as read; an undo never re-arms a trail at danger 0
                 SkiHazardSystem.Current?.RefreshReason(e);
             }
             if (s.HasName)
@@ -640,7 +639,7 @@ namespace SkiResortMod.Systems
             PutCoverage(e, s.Coverage);
             if (s.Features != null)
             {
-                WriteFeatures(e, s.Features);   // T355c: the park features as they were
+                WriteFeatures(e, s.Features);   // the park features as they were
                 if (!EntityManager.HasBuffer<SkiTrailFeature>(e))
                     EntityManager.AddBuffer<SkiTrailFeature>(e);
             }
@@ -655,7 +654,7 @@ namespace SkiResortMod.Systems
             RestoreDebris(e, s);
         }
 
-        /// <summary>1.1 T354b (fix-check L2, critique M3): an undone edit gives the entity its snapshot's debris back exactly (a split's clip,
+        /// <summary>An undone edit gives the entity its snapshot's debris back exactly (a split's clip,
         /// a join's merge, a reshape's clip are undone), unless a slide hit the trail after the snapshot (TrailHazardEditRules.Restored).
         /// Every other hazard field stays live. The reason follows at once (SkiHazardSystem.RefreshReason).</summary>
         private void RestoreDebris(Entity e, Snapshot s)
@@ -669,7 +668,7 @@ namespace SkiResortMod.Systems
             hazards?.RefreshReason(e);
         }
 
-        /// <summary>1.1 T354b (fix check N2): a slide that hit the kept trail or a piece of an undo step after its snapshot. Read before the
+        /// <summary>A slide that hit the kept trail or a piece of an undo step after its snapshot. Read before the
         /// undo deletes the pieces and gives the kept trail its old shape.</summary>
         private sealed class SlideCarry
         {
@@ -973,17 +972,17 @@ namespace SkiResortMod.Systems
         /// <summary>The ownership bound test (a live sign in SkiRunBinding.m_Gate).</summary>
         internal bool IsBound(Entity trail) => m_Ownership.IsBound(trail);
 
-        /// <summary>The trails as runs (T2c seam), one instance per system.</summary>
+        /// <summary>The trails as runs (the run seam), one instance per system.</summary>
         public TrailRunSource RunSource => m_RunSource ?? (m_RunSource = new TrailRunSource(this));
         private TrailRunSource m_RunSource;
 
-        /// <summary>Is this old run area invisible to the run consumers (RunSourceRules.Shadowed): it carries SkiConverted (T5, saved) or it
+        /// <summary>Is this old run area invisible to the run consumers (RunSourceRules.Shadowed): it carries SkiConverted (saved) or it
         /// is the m_Source of a live trail. Never Game.Tools.Hidden: vanilla tools add and strip that tag on any hover (GenerateAreasSystem.cs:176-178,
         /// ToolClearSystem.cs:93-106). Main thread.</summary>
         internal bool IsShadowedArea(Entity area) =>
             area != Entity.Null && RunSourceRules.Shadowed(EntityManager.HasComponent<SkiConverted>(area), RunSource.IsSourceOfLiveTrail(area));
 
-        /// <summary>Another system tagged trails Deleted (the gate cascade): the caches and the T2c consumers rebuild.</summary>
+        /// <summary>Another system tagged trails Deleted (the gate cascade): the caches and the run consumers rebuild.</summary>
         internal void NoteDeletedElsewhere(int count, string source)
         {
             if (count <= 0)
@@ -999,7 +998,7 @@ namespace SkiResortMod.Systems
         private void Notice(string key, int money, SlopeBand band = SlopeBand.Flat, float grade = float.NaN)
         {
             if (m_QuietNotices)
-                return;   // T7: a planner build sets no trail-tool notice per trail (the planner says what it built)
+                return;   // a planner build sets no trail-tool notice per trail (the planner says what it built)
             NoticeKey = key;
             NoticeMoney = money;
             NoticeBand = band;

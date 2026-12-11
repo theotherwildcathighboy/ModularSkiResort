@@ -1,7 +1,7 @@
-// The terrain parks' edits (1.1 T355c, T355-DESIGN section 2), the partial of TrailSystem that applies them at PostTool (same phase and
+// The terrain parks' edits, the partial of TrailSystem that applies them at PostTool (same phase and
 // rules as every trail edit: TrailSystem.cs header). A park is a groomed trail with TrailRules.FlagPark; its features are the saved
 // SkiTrailFeature buffer (what and where). Rules: TerrainParkRules (pure, tests/TrailBatch TB-PK*). Props: ParkFeatureSystem (derived, never saved).
-//   * Park on / off: the flag (groomed only). Off keeps the layout DORMANT (critique v1 M4): the buffer and its money stay, nothing stands or
+//   * Park on / off: the flag (groomed only). Off keeps the layout DORMANT: the buffer and its money stay, nothing stands or
 //     bills (TerrainParkRules.Stands needs the flag), On brings it back. Going natural does the same (TrailSystem.Edit.cs). Only Clear (the
 //     hub's Remove all) refunds every feature and empties the buffer; it keeps the flag.
 //   * Place: TerrainParkRules.Check (refusal = a REFUSE_PARK_* notice), the price, one element. Remove: the element's m_Paid back.
@@ -9,7 +9,7 @@
 //   * MONEY: every feature's m_Paid is summed into SkiTrail.m_Paid too, so the trail's refund, the tool's hover refund, a delete and the
 //     QuickRuns / conversion undo stay right with no change. A geometry edit charges its fee delta on the geometry share only
 //     (TerrainParkRules.GeometryPaid) and re-projects the features onto the new shape (TerrainParkRules.Distribute): a feature off the new corridor is
-//     dropped and refunded, and every kept one is checked again on its new shape (TerrainParkRules.Revalidate, critique v1 M1: narrowed,
+//     dropped and refunded, and every kept one is checked again on its new shape (TerrainParkRules.Revalidate: narrowed,
 //     reshaped, joined past the cap); those that no longer fit are dropped and refunded in the same step, with one PARK_EDIT_DROPPED notice
 //     (SpreadFeatures below; the edit paths in TrailSystem.Edit.cs call it).
 //   * Every action is one undo step; the snapshot carries the buffer (TrailSystem.Take / Restore / Recreate).
@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
                 }
                 case ParkAction.Off:
                 {
-                    // critique v1 M4: the layout stays (saved, paid, not stood, not billed) and comes back with On; only Clear wipes it
+                    // the layout stays (saved, paid, not stood, not billed) and comes back with On; only Clear wipes it
                     if ((t.m_Flags & TrailRules.FlagPark) == 0)
                     {
                         Notice("PARK_OFF", 0);
@@ -303,7 +303,7 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------------------ geometry edits
 
         /// <summary>The features of an edited trail spread over its new shapes (TerrainParkRules.Distribute). Null when the trail has none (the
-        /// edit's money is then exactly the 1.1 T2b rule).</summary>
+        /// edit's money is then exactly the plain trail rule).</summary>
         private sealed class FeatureSpread
         {
             public SkiTrailFeature[] Before;
@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Spreads <paramref name="before"/> over the edit's new <paramref name="shapes"/> (Distribute), then re-checks what each shape
-        /// keeps (Revalidate, critique v1 M1) with the trail's flags, the terrain and the lifts. Every dropped feature is refunded by the caller.</summary>
+        /// keeps (Revalidate) with the trail's flags, the terrain and the lifts. Every dropped feature is refunded by the caller.</summary>
         private FeatureSpread SpreadFeatures(SkiTrailFeature[] before, int trailFlags, params TrailShape[] shapes)
         {
             if (before == null || before.Length == 0)
@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
         /// that was not the kept entity loses FlagPark (a split's lower piece of a park with all features up top is a plain trail).</summary>
         private static SkiTrail PieceValue(SkiTrail v, int geometryPaid, FeatureSpread fs, int k, bool newPiece)
         {
-            if (fs == null)   // critique v1 L5: a new piece of a park without features is a plain trail too
+            if (fs == null)   // a new piece of a park without features is a plain trail too
                 return newPiece ? v.WithPaid(geometryPaid).WithFlags(TrailRules.FlagPark, 0) : v.WithPaid(geometryPaid);
             v = v.WithPaid(geometryPaid + fs.KeptPaid(k));
             if (newPiece && fs.Kept[k].Count == 0)
@@ -358,7 +358,7 @@ namespace SkiResortMod.Systems
             fs == null ? "" : $"; park: {fs.Before.Length} feature(s), {fs.Dropped.Count} dropped ({fs.Moved} off the corridor, " +
                               $"{fs.Dropped.Count - fs.Moved} no longer fit; refunded {fs.DroppedRefund})";
 
-        /// <summary>After an edit's own notice: when features were dropped, one notice says so with the refund (critique v1 M1).</summary>
+        /// <summary>After an edit's own notice: when features were dropped, one notice says so with the refund.</summary>
         private void DropNotice(FeatureSpread fs)
         {
             if (fs != null && fs.Dropped.Count > 0)

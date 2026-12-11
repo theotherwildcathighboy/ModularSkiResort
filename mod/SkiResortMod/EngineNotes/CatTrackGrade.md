@@ -21,18 +21,18 @@ One solve per change, never per frame.
 
    A fixed height gain over a fixed path length bounds the grade from below. |dh| / L > G is infeasible (`ShortfallM` more meters
    are needed: a longer line or a switchback). The profile is still produced, and its steep part shows red.
-3. `GradeRaster.Build`: the cross-section per heightmap texel. The flat top is `TopWidthM` wide (default 20 m since 2026-10-24, 2.5x the
-   first 8 m, settings 8-32 m) at the profile height. The side slopes are cut 1 : `CutRun` (h rises 1 m every `CutRun` m outward) and
+3. `GradeRaster.Build`: the cross-section per heightmap texel. The flat top is `TopWidthM` wide (default 20 m,
+   settings 8-32 m) at the profile height. The side slopes are cut 1 : `CutRun` (h rises 1 m every `CutRun` m outward) and
    fill 1 : `FillRun`. Each slope meets the ground where its line crosses it (so the edit blends into the base with no step). Every
    texel takes the template of its nearest centerline point (two switchback legs that pass close never stack). The code finds it by
    per-segment stamping (cost = sum of the segment boxes, not texels x segments).
-   - Crossings (2026-10-25, `keep`): inside the outline of another run (GradeObstacles.Runs), the texel keeps its ground (zone 0,
+   - Crossings (`keep`). This is the first rule. Inside grading below replaces it. Inside the outline of another run (GradeObstacles.Runs), the texel keeps its ground (zone 0,
      counted as KeptTexels). Within `CrossBlendM` 15 m outside it, the template fades into the ground (`KeepWeight`, linear).
    - Measured (GradeBatch GR-20b, 60 m run crossed by a 20 m top): graded straight through, a flat bench flips green 20-24 % runs to
      blue, blue 37 % to black, black 50 % to double black. Kept, the crux of the crossed run moves under 0.1 pp at 15-52 %.
    - `CrossingSteepSample`: inside a crossing the track rides the ground of the run, so a step there steeper than the max grade is the
      guard `CrossingSteep`.
-   - Review fixes (2026-10-25):
+   - Path rules:
      - The fade acts only for outlines the path ENTERS (`EnteredOutlines`). A run alongside keeps its own ground and never tilts the
        bench.
      - The profile is pinned to the ground at every sample inside an entered outline or its fade band (`PinMask`, FollowGround only).
@@ -46,7 +46,7 @@ One solve per change, never per frame.
      - A pitch 45 m before: 30.9 % unpinned, 18.4 % pinned (built).
      - 4 m hollow at the edge, 12 % constant grade: 33.4 % (now 24.7 %, inside the limit).
      - A track 18 m beside a run on a 30 % sidehill: 62 of 712 flat-top texels off the bench, worst 1.01 m (now 0).
-   - Inside grading (DECISIONS 420, 2026-10-26): a texel inside a crossed outline is no longer kept. It gets ground + clamp(profile -
+   - Inside grading (replaces the Crossings rule above for a crossed outline): a texel inside a crossed outline is not kept. It gets ground + clamp(profile -
      ground under the nearest centerline point, +-InsideMaxM 2 m) x inward fade (depth / InsideFadeM 10 m) x side fade (1 on the flat
      top, falling over InsideSideFadeM 10 m). There is no bench: the cross slope stays the run's. The hold of the profile becomes a
      tolerance band (`PinTolerance`: 0 in the fade band, InsideMaxM x the inward fade inside). `CrossingSteepSample` (ground inside
@@ -59,8 +59,7 @@ One solve per change, never per frame.
    - water (texels flagged wet)
 
    The first hit refuses the grade with its kind and place.
-5. (Removed in T194: `GradeUndo`, the pre-image stack. Only the dev-tab probe pushed to it. A built cat track is never un-graded.)
-6. `GradeRibbon.Build` (2026-10-24): the outline of the cat-track run = the flat top as one closed ring (left edge forward, right edge
+5. `GradeRibbon.Build`: the outline of the cat-track run = the flat top as one closed ring (left edge forward, right edge
    back). Each edge = the centerline offset by half the top width. The loop that an offset makes inside a bend tighter than the half
    width is cut at its crossing (`CutLoops`, window (4 hw + 20 m) / step samples). Then Douglas-Peucker 0.5 m and thinning to 2 m. The
    ring must keep 1.5 m between non-adjacent edges (`Clear`). This is above the InvalidShape distance that the engine uses, snap / 2 = 0.5 m
@@ -75,7 +74,7 @@ The base heightmap is R16_UNorm (`SetHeightmap` :3231-3250). World height = `hei
 `heightScaleOffset.y` :2512). The center of texel (i, j) = `playableOffset + (i + 0.5, j + 0.5) * playableArea / resolution` (the same
 :2620-2622 offset.xz -= 0.5 / scale.xz). `GradeMap` holds that mapping.
 
-## Ski way: the narrow full-cut profile (DECISIONS 443, a tool mode since T194)
+## Ski way: the narrow full-cut profile (a tool mode)
 
 `GradeParams.SkiWay(settings)` = `NarrowFullCut(settings.MaxGrade)` with the settings' profile mode: a 10 m top, cut bank 1:1, `NoFill`.
 `GradeInput.SolveGround` gives the solve the lowest ground across the top (`GradeProfile.LowEdgeGround`, centerline and +-0.5 / +-1 half

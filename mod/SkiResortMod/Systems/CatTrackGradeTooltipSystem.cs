@@ -1,7 +1,7 @@
 // Cat track tool mouse tooltip. The pattern is the same as LiftLineTooltipSystem. In Mod.cs, the system runs UpdateAfter
 // TempCostTooltipSystem at UITooltip.
 // Every line is a LocaleEN key SkiResort.CatTrack.* (GradeMsg) with its {ARG} values in display units (GradeMsg.UnitOf: lengths in the
-// game's unit setting, slopes in degrees, earthwork in m³ or yd³; T160 / T161). The lines are plain sentences for a
+// game's unit setting, slopes in degrees, earthwork in m³ or yd³). The lines are plain sentences for a
 // player, with no ids, decimals or log syntax. The log keeps the detail. GradeBatch GR-23 gates the texts.
 // The step hint always shows while the tool is open. A refusal (CatTrackGradeToolSystem.Notice) shows as a warning under it.
 // A "!!!" ERROR disables the system until the next load.
@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
                 }
                 if (promptKey != null)
                     Show(m_Prompt, ref m_LastPrompt, GradeMsg.Of(promptKey));
-                string modeKey = m_Tool.DeleteMode ? null : m_Tool.ModeKey;   // the Ski way names itself under the step hint (T194)
+                string modeKey = m_Tool.DeleteMode ? null : m_Tool.ModeKey;   // the Ski way names itself under the step hint
                 if (modeKey != null)
                     Show(m_Mode, ref m_LastMode, GradeMsg.Of(modeKey));
                 GradeMsg notice = m_Tool.Notice;
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
                 {
                     m_Plan.color = m_Tool.PlanOk ? TooltipColor.Success : TooltipColor.Warning;
                     Show(m_Plan, ref m_LastPlan, plan);
-                    GradeMsg check = m_Tool.CheckMsg;   // the guards of this plan are still being solved (DECISIONS 601 f)
+                    GradeMsg check = m_Tool.CheckMsg;   // the guards of this plan are still being solved
                     if (!check.IsEmpty)
                         Show(m_Check, ref m_LastCheck, check);
                     GradeMsg guard = m_Tool.GuardMsg;

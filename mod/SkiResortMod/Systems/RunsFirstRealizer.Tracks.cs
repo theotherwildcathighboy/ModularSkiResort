@@ -1,9 +1,8 @@
-// Runs-first realizer: cat tracks (spec section 6). The planner emits each lift's traverse tree cut at every node, down to 7 m pieces.
+// Runs-first realizer: cat tracks. The planner emits each lift's traverse tree cut at every node, down to 7 m pieces.
 // The realizer rebuilds each tree from its pieces (they share end points) and cuts it into chains: the trunk (the longest path from
 // the tree's top to a leaf), then repeatedly the longest remaining path from a fork to a leaf (its parent is the chain it forks from).
 // Links and graded runs under the blue line are chains by themselves. Each chain becomes 10 m ribbons (the bench round 3 grades), cut
 // where another accepted track is in the way (a butt joint), split at its sharpest bend when the ribbon crosses itself. Pure.
-// Spec: docs/research/quickruns-v2/port/REALIZER-SPEC.md section 6.
 
 using System;
 using System.Collections.Generic;
@@ -15,7 +14,7 @@ namespace SkiResortMod.Systems
     {
         private readonly List<Elem> m_TreeChains = new List<Elem>(), m_LinkChains = new List<Elem>();
 
-        // ---------------------------------------------------------------- trees to chains (6.1)
+        // ---------------------------------------------------------------- trees to chains
 
         private static ulong PolyKey(List<float2> p)
         {
@@ -212,7 +211,7 @@ namespace SkiResortMod.Systems
             return s;
         }
 
-        /// <summary>One tree as chains (6.1): the shortest-path tree from the top (ties by piece index), the trunk = the longest path from
+        /// <summary>One tree as chains: the shortest-path tree from the top (ties by piece index), the trunk = the longest path from
         /// the top to a leaf, then repeatedly the longest remaining path from a node on a chain to a leaf. A piece outside the spanning
         /// tree (a cycle) is a chain by itself.</summary>
         private void TreeChains(int tree, int top, int lift, List<int> pieces, int[] node, int[] treeOf, float2[] ends)
@@ -398,7 +397,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ---------------------------------------------------------------- tracks (6.2)
+        // ---------------------------------------------------------------- tracks
 
         private void RealizeTracks()
         {
@@ -427,8 +426,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Report only: the track whose gap holds a cell (FreeTrack's own). own indexes m_T, which also holds the existing cat
-        /// tracks of the obstacle list (Existing, Elem -1, no Line): a rescan of a built region has them (fix round 2b-x, the in-game
-        /// ArgumentOutOfRangeException of ReachToward).</summary>
+        /// tracks of the obstacle list (Existing, Elem -1, no Line): a rescan of a built region has them.</summary>
         private string GapOwner(int own) =>
             own < 0 || own >= m_T.Count ? "(none)" : m_T[own].Existing || m_T[own].Elem < 0 ? "(existing)" : m_E[m_T[own].Elem].Source.ToString();
 
@@ -499,8 +497,8 @@ namespace SkiResortMod.Systems
             public int SelfSplits;
         }
 
-        /// <summary>The free stretches of the samples lo..hi become pieces (6.2). A stretch in the gap of an accepted track is that track's
-        /// corridor (R2-r): two tracks in one corridor are one track in the game, so the accepted track carries the stretch, built once,
+        /// <summary>The free stretches of the samples lo..hi become pieces. A stretch in the gap of an accepted track is that track's
+        /// corridor: two tracks in one corridor are one track in the game, so the accepted track carries the stretch, built once,
         /// and the pieces on both sides butt onto it. orig0 / orig1: the range holds the chain's start / end. j0 / j1: the junction
         /// partners at lo / hi (a range after a self-split starts at the piece that holds the stretch before it).</summary>
         private void RealizeRange(Elem e, GradePath path, byte[] cause, int[] owner, int lo, int hi, bool orig0, bool orig1, List<int> j0, List<int> j1,
@@ -552,7 +550,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>R2-r: a piece whose ribbon still crosses itself after the bend split (switchback legs closer than the track width plus
+        /// <summary>A piece whose ribbon still crosses itself after the bend split (switchback legs closer than the track width plus
         /// the gap) is one track in its own corridor. Its longest clean prefix is accepted. The rest is tested against the lattice that now
         /// holds that prefix: the stretch beside the prefix is the prefix's corridor (carried by it), and the free stretches after it are
         /// pieces butted onto it (RealizeRange, again with this fallback). At most MaxSelfSplits per chain.</summary>
@@ -613,7 +611,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>R2-r (DECISIONS 637): a chain with no own piece that runs in the corridor of accepted tracks merges into them. The tracks
+        /// <summary>A chain with no own piece that runs in the corridor of accepted tracks merges into them. The tracks
         /// that hold its corridor (its hosts) carry the shared stretch, so the chain adds no area. Its element takes the hosts' areas as its
         /// own: a later track or piste that the planner relates to this chain reaches and links to the hosts, and the relation gate tests
         /// the chain's own relations on the hosts (RelationGate). A chain held only by existing tracks merges into them with no area.</summary>
@@ -641,7 +639,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>R2-r: after the track pass, every planner relation of a merged chain that its hosts do not link gets a spur: a short
+        /// <summary>After the track pass, every planner relation of a merged chain that its hosts do not link gets a spur: a short
         /// straight track that leaves the corridor it starts in and stops at the game link to the other side. Two kinds: (1) the merged
         /// chain's own end (it starts off or ends onto an element) toward that element's nearest kept area, (2) the source end of a kept
         /// track that starts off or ends onto the merged chain toward the nearest host. A spur is an area of the merged chain. Pistes
@@ -888,7 +886,7 @@ namespace SkiResortMod.Systems
             if (why != AutoReject.Kept && sub != plain)
             {
                 m_Rep.TrackReaches = reaches;
-                // R2-r: both ends reached and the piece fails: it keeps one reached end, its end first (a track mostly ends onto what
+                // Both ends reached and the piece fails: it keeps one reached end, its end first (a track mostly ends onto what
                 // it serves), then its start
                 for (int k = 0; k < 2 && pc.Orig0 && pc.Orig1; k++)
                 {
@@ -911,7 +909,7 @@ namespace SkiResortMod.Systems
                 why = BuildTrackRing(e, path, pc, plain, ref segment, out at);
                 if (why == AutoReject.Kept)
                 {
-                    // R2-r: each end that had a reach gets it as a spur, a separate area butted onto the piece (a straight extension
+                    // Each end that had a reach gets it as a spur, a separate area butted onto the piece (a straight extension
                     // joined to a bent end is what made the ribbon cross itself)
                     for (int s = 0; s < 2; s++)
                     {
@@ -1106,8 +1104,8 @@ namespace SkiResortMod.Systems
 
         private static bool Linked(float2 q, Area target) => GradeRaster.Inside(target.Ring, q) || PlanGeometry.PointRingDistance(target.Ring, q) <= TrackReachM;
 
-        /// <summary>6.2 checks: region, unowned tiles and rail (their clearance, PlanGeometry.BlocksTracks), and ExactGapShare x MergeGapM from every accepted and existing cat
-        /// track (self: the accepted track this ring replaces, skipped). Pistes never block a track.</summary>
+        /// <summary>Checks: region, unowned tiles and rail (their clearance, PlanGeometry.BlocksTracks), and ExactGapShare x MergeGapM from every accepted and
+        /// existing cat track (self: the accepted track this ring replaces, skipped). Pistes never block a track.</summary>
         private AutoReject CheckTrack(float2[] ring, int self = -1)
         {
             if (!RegionOk(ring))

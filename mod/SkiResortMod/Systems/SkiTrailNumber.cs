@@ -1,9 +1,9 @@
 // Serializable number of a piste among the pistes of its ski area ("12 Falcon Plunge"). A persisted component on the trail entity: its type
 // name and Serialize layout are a save-format contract (see SaveLayouts). TrailNumberSystem (TrailNumberRule) adds and replaces it. One saved
-// number per trail, shared by the hub rows, the Plan labels, the EU signs and the trail map pictures (T355-DESIGN section 4). It lives on
+// number per trail, shared by the hub rows, the Plan labels, the EU signs and the trail map pictures. It lives on
 // the trail, so a deleted trail frees its number with it. Cat tracks and bowls carry none.
 // Layout v1 (13 bytes): after the 1.1 freeze it never changes (no payload length is written). New fields go in a new type.
-// SPARE RULE (layout review P3): a later build gives m_Spare a meaning WITHOUT a version bump, so every writer reads the whole value and
+// SPARE RULE: a later build gives m_Spare a meaning WITHOUT a version bump, so every writer reads the whole value and
 // changes only its own field (WithNumber); never `new SkiTrailNumber(...)` over an existing value. Gate: SaveBatch SL-TN.
 // Never rename the type or move its namespace without [FormerlySerializedAs].
 

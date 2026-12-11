@@ -75,27 +75,27 @@ Cost:
 ## Logs
 
 * `SkiRunLabelSystem created`
-* ONE INFO line per load (ARMED), and one with the label and outline render queues (r48)
+* ONE INFO line per load (ARMED), and one with the label and outline render queues
 * one WARN if the overlay text material is missing
 * a one-shot `!!!` that switches the labels off until the next load
 
 Nothing logs per frame, per rebuild or per label.
 
-## r48: fit across the trail, over the outlines
+## Fit across the trail, over the outlines
 
-The 2026-11 and 2026-12 release critics saw names on narrow trails in wide views smear into the trail outlines. The zoom scale
+Without a fit, names on narrow trails in wide views would smear into the trail outlines. The zoom scale
 (`AreaUtils.CalculateLabelScale`, Game.Areas/AreaUtils.cs:127-132 at 1.7.0f1) grows with distance, so in a wide view a name grows wider
-than a narrow trail. Three changes:
+than a narrow trail. Three rules prevent it:
 
 * A rebuild measures the clear width across the trail at the label (`RunLabelRules.AcrossAt`, a chord square to the text). It
   moves the label to the middle of that chord. A label with no direction keeps its spot: twice the distance to the nearer side, least of 8 chords.
 * A draw fits the text height plus 0.25 of it on each side inside the outline. The outline's inner half is half of
   `PisteMapRules.OutlineBaseWidthM` x the zoom width scale. Under 0.5 of the zoom scale the label hides. It shows again from 0.6, so it
   does not blink at the limit. `StateText` names the count hidden as too narrow.
-* The label material takes the render queue after the overlay curves (`RunLabelRules.QueueAbove`, as `ResortPlanLabelSystem` since r41).
+* The label material takes the render queue after the overlay curves (`RunLabelRules.QueueAbove`, as `ResortPlanLabelSystem`).
   One more INFO line per load names both queues.
 
-## r50: the game 1.7 label curve
+## The game 1.7 label curve
 
 Game 1.7 changed `AreaUtils.CalculateLabelScale` (Game.Areas/AreaUtils.cs:127-132 at 1.7.0f1, :126-129 at 1.6.4f1):
 
@@ -115,13 +115,13 @@ At the old factor of 0.7, a run name at 1000 m would be 25 % larger than at 1.6.
 | vanilla 1.7 label scale (a large district) | 0.336 | 0.641 | 1.252 | 2.474 | 2.596 | 2.596 |
 | run name at 1.6 (0.7) | 0.350 | 0.495 | 0.700 | 0.990 | 1.400 | 1.715 |
 | run name, 1.7 curve at 0.7 | 0.235 | 0.449 | 0.876 | 1.732 | 1.817 | 1.817 |
-| run name from r50 (0.56) | 0.188 | 0.359 | 0.701 | 1.385 | 1.454 | 1.454 |
+| run name now (0.56) | 0.188 | 0.359 | 0.701 | 1.385 | 1.454 | 1.454 |
 
-The zoom fade (`FadeAlpha`) hides the names above a camera zoom of 4000 m (3000 m before the r50 follow-up). A 1.7 name keeps its size
+The zoom fade (`FadeAlpha`) hides the names above a camera zoom of 4000 m. A 1.7 name keeps its size
 on screen, so it is still readable there. The fade ends before vanilla starts to shrink district names.
 The system draws no label where the vanilla scale is 0 (6500 m or more from the camera). It does not count that label as too narrow
 (`InLabelDistance`). The outline clearance (`StrokeInside`) uses the 1.7 line width of the piste map at the distance of the label.
-The r48 fit rule is unchanged: a 0.25 gap, hidden under 0.5, back from 0.6. A 1.7 name keeps its size on screen, so in a wide view
+The fit rule: a 0.25 gap, hidden under 0.5, back from 0.6. A 1.7 name keeps its size on screen, so in a wide view
 a name needs a wider trail. Example: a text height of 20 local units. At 1000 m, the name hides on a trail under 13.8 m
 (14.5 m at 1.6). At 2000 m, the limit is 28.6 m (22.9 m at 1.6). At 4000 m, it is 36.2 m.
 

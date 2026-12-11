@@ -1,5 +1,5 @@
-// Mouse tooltip for a snow shed being drawn (1.1 r46, owner decision 2026-12-09 "option 2 now for 1.1": avalanche debris and snow sheds
-// use height honestly). A shed covers a road, track or path only within SnowShedRules.BandDyM of its own height (the debris test,
+// Mouse tooltip for a snow shed being drawn (avalanche debris and snow sheds use height honestly). A shed covers a road, track or path
+// only within SnowShedRules.BandDyM of its own height (the debris test,
 // SnowShedRules.UnderShed). The shed stands on the terrain (FencePrefab, OnGround), so a shed drawn along a road the net tool raised or cut
 // covers nothing there, and nothing said so. While the vanilla net tool previews shed edges (Temp edges of a SkiSnowShed* prefab), this
 // system finds the hosts near them (Game.Net.SearchSystem's net search tree, the debris test's own lookup) and SnowShedRules.HostOffset

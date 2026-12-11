@@ -21,7 +21,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>Outcome of a rating. Rated = the classifier returned Ok, ShortRun or Polyline. NoTerrain = the plan was
     /// fine but the heights were not usable (NonFinite or BadHeights). TooLarge = Plan refused the lattice (bbox &gt; 2^21
-    /// cells, SkiSlopeClassifier.cs:651). Failed = any other degenerate status.</summary>
+    /// cells, SkiSlopeClassifier.Plan). Failed = any other degenerate status.</summary>
     public enum RateStatus : byte
     {
         Rated,
@@ -187,7 +187,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Rates the polygon (n &gt;= 3) or line (n = 2) of the first n nodes on the world lattice (origin, m·texelM).
         /// m = SkiSlopeClassifier.StepMultiple(ShoelaceArea, texelM, stepCurrent), at least 1. stepCurrent &lt; 1 is
-        /// deterministic for a polygon (the smallest m within CellBudget, SkiSlopeClassifier.cs:729-741). stepCurrent &gt;= 1
+        /// deterministic for a polygon (the smallest m within CellBudget, SkiSlopeClassifier.StepMultiple). stepCurrent &gt;= 1
         /// applies the up/down hysteresis. Plans into <paramref name="target"/>. Reuses heights from
         /// <paramref name="reuseSource"/> only with the identical Step and Origin. Classifies into
         /// <paramref name="result"/> only when Plan produced a lattice. Never throws for null grids.</summary>
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
             return ToRateStatus(detail.PlanStatus, status);
         }
 
-        /// <summary>The drawing tooltip's "avg N° · steepest N°" numbers (degrees, one decimal: DisplayUnits.Deg1, T160). Average = the classifier's MeanGrade (the
+        /// <summary>The drawing tooltip's "avg N° · steepest N°" numbers (degrees, one decimal: DisplayUnits.Deg1). Average = the classifier's MeanGrade (the
         /// mean of |g| over the run's inside cells, polyline: the length-weighted mean segment grade). Steepest = the largest of
         /// SteepestGrade (the k-th largest 20 m window), RatingGrade (the crux) and the average itself. So the line never reads
         /// below the crux row or its own average (the window statistic can sit under the crux when the crux came from a shorter

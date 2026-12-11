@@ -1,15 +1,15 @@
-// Snow sheds (1.1 r24/snowshed, docs/research/1.1/R24-SNOWSHED-REPORT.md; probes R23-SHEDPROBE-REPORT.md P0b + P0c). Pure file (System +
+// Snow sheds. Pure file (System +
 // Unity.Mathematics), linked into tests/ResortBatch (SH-1..SH-9). SnowShedSystem applies it; SkiHazardSystem.Roads asks UnderShed.
 //
 //   The net     a shed is our own net on the FencePrefab class: one prefab per width class (never per placement), drawn with the vanilla
 //               net tool over a road, a track, a path or open ground. At every load SnowShedSystem forges each SkiSnowShed* net prefab:
 //               NetData.m_RequiredLayers = m_ConnectLayers = LayerMask (bit 30, our own), NetGeometryData.m_MergeLayers = None. No vanilla
 //               net lists bit 30, so NetUtils.CanConnect is false both ways (1.7.0f1 Game.Net/NetUtils.cs:499-503): a shed never splits a
-//               road, never shares a node, and traffic passes under it (P0c). Merge None keeps shed X nodes and joints placeable (P0c fact
-//               P3); then every shed node is DeadEnd, so the end portals are ours (below). The lift types own bits 24..29.
+//               road, never shares a node, and traffic passes under it. Merge None keeps shed X nodes and joints placeable;
+//               then every shed node is DeadEnd, so the end portals are ours (below). The lift types own bits 24..29.
 //   Wall side   the piece is asymmetric: its wall (the uphill side) sits at +x of the piece frame (the imported generation B piece lays
 //               it on the left, so the net's section carries m_Invert and the frame row is authored at 180 deg with m_FlipWhenInverted:
-//               slot r24, NetCompositionSystem.cs:484-499). The frame runs along the drawing
+//               NetCompositionSystem.cs:484-499). The frame runs along the drawing
 //               direction (start node to end node), except where the composition carries CompositionFlags.General.Invert (vanilla sets it
 //               for an InvertLefthandTraffic net in a left-hand-traffic city, Game.Net/CompositionSelectSystem.cs:481-495, and reverses the
 //               sections, Game.Prefabs/NetCompositionHelpers.cs:615-640): then the frame runs backward. Flip after placement: the vanilla
@@ -20,13 +20,13 @@
 //               gets one never-saved portal prop, facing out along the edge's end tangent. The portal mesh is authored looking out (+z
 //               outward) with the wall at +x ("R"); its mirror ("L") stands where the wall is on the left of the outward direction.
 //   Debris      a road (later track / path) edge sample is under a shed when a shed edge's spine (sampled every SpineStepM) passes within
-//               the shed's half width in plan and within BandDyM in height at the nearest spine point (P0c section "debris query"). The
-//               shed's own height only (r46 took back r42's widening by the host's Elevation): a shed on the terrain under a raised road
+//               the shed's half width in plan and within BandDyM in height at the nearest spine point. The
+//               shed's own height only (the host's Elevation does not widen the band): a shed on the terrain under a raised road
 //               does not cover it. A host sample more than HazardWorldRules.BridgeClearanceM over the terrain is a bridge (no debris).
-//   Tooltip     r46: while a shed is drawn, HostOffset finds a road, track or path that runs BandDyM or more above or below the shed along
+//   Tooltip     while a shed is drawn, HostOffset finds a road, track or path that runs BandDyM or more above or below the shed along
 //               OffShareMin of its length; SnowShedTooltipSystem states it as a fact (the height in the player's units).
 //   Roof snow   one strip per shed edge on the roof top (the class profile laid between the edge's left and right curves, as the piece is
-//               deformed), RoofSnowM thick from our snow depth at the edge (the r10 readback, altitude-correct). Never saved.
+//               deformed), RoofSnowM thick from our snow depth at the edge (the snow readback, altitude-correct). Never saved.
 
 using System;
 using System.Collections.Generic;
@@ -59,8 +59,8 @@ namespace SkiResortMod.Systems
         public const uint LayerMask = 1u << LayerBit;
         /// <summary>Lift line type layers start here (LiftLineToolSystem.TypeLayerFirstBit): the shed bit must stay above them.</summary>
         public const int LiftTypeFirstBit = 24;
-        public const float SpineStepM = 2f;          // the debris test's spine sampling (P0c: every 2 m)
-        public const float BandDyM = 3f;             // a host under the shed: |dy| at the nearest spine point (P0c)
+        public const float SpineStepM = 2f;          // the debris test's spine sampling (every 2 m)
+        public const float BandDyM = 3f;             // a host under the shed: |dy| at the nearest spine point
         /// <summary>The forged NetGeometryData.m_EdgeLengthRange.max (vanilla sets 200 m for every net, Game.Prefabs/NetInitializeSystem.cs:931).
         /// The piece is 64 m long and stretches over the whole edge, so a longer edge would stretch the art; it also keeps each validation
         /// sub-quad at 8 m or less (an edge is tested in 8 quads, Game.Net/ValidationHelpers.cs:3451-3500), which the band margin relies on.</summary>
@@ -69,9 +69,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>A frame row prefab (SkiSnowShed&lt;w&gt;Frame, the piece's NetPieceObjects every 6 m). Vanilla gives such a plain static
         /// object GeometryFlags.Overridable (Game.Prefabs/ObjectInitializeSystem.cs:624-627), and Game.Objects.OverrideSystem then hides
-        /// every frame whose footprint meets the host road or track under the shed (NetIterator, OverrideSystem.cs:1095-1150; slot r24: all
+        /// every frame whose footprint meets the host road or track under the shed (NetIterator, OverrideSystem.cs:1095-1150; all
         /// frames over a host carried Overridden). Without the flag the frames count in validation and refuse every shed over a host
-        /// ("Overlapping items", slot r24 run 3), so the forge also sets IgnoreSecondaryCollision, the vanilla utility pole flag
+        /// ("Overlapping items"), so the forge also sets IgnoreSecondaryCollision, the vanilla utility pole flag
         /// (ObjectInitializeSystem.cs:616-619): a secondary object with it is skipped by object and net validation
         /// (Game.Objects/ValidationHelpers.cs:1775, Game.Net/ValidationHelpers.cs:689).</summary>
         public static bool IsFrameName(string name) => IsShedName(name) && name.EndsWith(FrameSuffix, StringComparison.Ordinal);
@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
         /// falls to the valley (-x) from the wall (+x). Roof = the generator's manifest roof_profile (assets/blender/snow_shed_net.py,
         /// generation B: 0.1 m inside each roof edge, one tall class, clear 7.0 m); ResortBatch SH-8 checks the shape. NetWidthM = the manifest
         /// net_width_m: the game saturates every piece vertex to +-m_Width / 2 (Game.Rendering/BatchMeshHelpers.cs:884, 893), so the piece
-        /// width must hold the whole mesh, wedge included (r24 art pass); the composition is centered on the curve, so it is twice the wider side.</summary>
+        /// width must hold the whole mesh, wedge included; the composition is centered on the curve, so it is twice the wider side.</summary>
         public static readonly ShedClass[] Classes =
         {
             new ShedClass { Net = "SkiSnowShed08", PortalR = "SkiSnowShed08PortalR", PortalL = "SkiSnowShed08PortalL", WidthM = 8f, NetWidthM = 25.2f,
@@ -175,7 +175,7 @@ namespace SkiResortMod.Systems
         public const float EndSlackM = 0.25f;
 
         /// <summary>The point lies under one of the sheds: within its half width of its spine in plan (square ends) and within BandDyM in
-        /// height there (the shed's own height: r46 took back r42's widening by the host's Game.Net.Elevation, owner decision 2026-12-09;
+        /// height there (the shed's own height; the host's Game.Net.Elevation does not widen the band:
         /// a shed on the terrain under a raised road does not cover it, the shed tooltip says so while drawing, HostOffset).</summary>
         public static bool UnderShed(float3 p, IReadOnlyList<ShedBand> sheds)
         {
@@ -193,7 +193,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        // ---------------------------------------------------------------------------------------------------------------- the host offset (r46)
+        // ---------------------------------------------------------------------------------------------------------------- the host offset
 
         /// <summary>The share of a shed's spine points (of all of them) along which a host runs out of the band before the tooltip names it:
         /// a quarter of the shed's length. Under it the offset is a ramp or a crossing end, not a host the shed misses.</summary>

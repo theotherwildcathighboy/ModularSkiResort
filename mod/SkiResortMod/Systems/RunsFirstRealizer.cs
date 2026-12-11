@@ -2,13 +2,13 @@
 // (AutoPlanResult + ResortPlan): outlines the game accepts, the band the game will show, lift rows the lift queue can build. It adds no
 // planning and never moves a line to make it better. It narrows, trims, splits, extends a junction end by a few meters, or drops, and it
 // reports every loss in a RealizeReport.
-// Order (spec section 4): the lattice and the refusal ladder, the lifts, the pistes and graded pistes (the run that goes through a
+// Order: the lattice and the refusal ladder, the lifts, the pistes and graded pistes (the run that goes through a
 // contact first), the cat tracks (each lift's traverse tree as chains, then the graded tracks, then the links), then groups, the
 // graph and the verdicts.
 // Pure: System, System.Collections.Generic, Unity.Mathematics and the mod's pure planner files. No use of the SkiRunAutoPlanner class:
-// what the realizer needs from it is copied (spec section 9). Deterministic: no clock in any decision, no randomness, every order is
+// what the realizer needs from it is copied. Deterministic: no clock in any decision, no randomness, every order is
 // the list order, then the index. Runs on the scan worker after the core. Polls input.Cancel once per element.
-// Spec: docs/research/quickruns-v2/port/REALIZER-SPEC.md. Engine notes: EngineNotes/RunsFirstRealizer.md
+// Engine notes: EngineNotes/RunsFirstRealizer.md
 
 using System;
 using System.Collections.Generic;
@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
         public int TrackSources, TrackChains, TrackAreas, TrackPiecesLost, TrackPitches, TrackPitchesOver;
         public readonly int[] TrackDrops = new int[(int)AutoReject.Count];
         public double TrackKmPlanned, TrackKmKept;
-        // R2-r (DECISIONS 637): two chains in one corridor are one track. A chain with no own piece in the corridor of accepted tracks merges
+        // Two chains in one corridor are one track. A chain with no own piece in the corridor of accepted tracks merges
         // into them (TrackMerged chains, TrackKmMerged their length). TrackKmShared: every chain's stretches in the gap of an accepted
         // track, which that track carries (built once). MergedRelations / MergedLinks: the merged chains' own planner relations and how
         // many of them are game links on the hosts
@@ -47,7 +47,7 @@ namespace SkiResortMod.Systems
         public readonly double[,] KeepKm = new double[5, 4];
         public readonly double[] WidthM2 = new double[5], FullWidthM2 = new double[5], WidthLenM = new double[5];
         public double AgreeKmFull, AgreeKmKept, PlainKm;
-        // Post-release round 1 (T172, T176): ends whose cap was moved onto the outline they meet (RunsFirstRealizer.Close.cs), and the ends
+        // Ends whose cap was moved onto the outline they meet (RunsFirstRealizer.Close.cs), and the ends
         // whose closed outline failed a check (they keep the first outline)
         public int PisteEndsClosed, TrackEndsClosed, CloseFailed;
         public int PisteBendSplits;   // piste stretches whose outline crossed itself and went on as the pieces beside the bend (BendSplit)
@@ -64,9 +64,9 @@ namespace SkiResortMod.Systems
         // the first reason of each: a span not clear, a tower over its cap, too steep, past its clearance, an edge slope, a sampler miss
         public readonly int[] HandFitByType = new int[4];
         public int HandFitSpans, HandFitOverCap, HandFitSteep, HandFitClearance, HandFitEdge, HandFitMiss;
-        public int HandFitNear;   // task 2c-l: sound only with a tower inside the station clearance (LiftTowerPlan.LeansOnStationClearance)
+        public int HandFitNear;   // sound only with a tower inside the station clearance (LiftTowerPlan.LeansOnStationClearance)
         public bool NoWayToBottom;
-        // R2-y: the way to the bottom on the realized plan, per lift (the game's link graph, no lift ride). Skis: a skier leaving the top
+        // The way to the bottom on the realized plan, per lift (the game's link graph, no lift ride). Skis: a skier leaving the top
         // has an area under the served rule. Bottom: an area skied from the top ends in the base band. Planned: the planner's ToBottom.
         public bool[] LiftSkis = new bool[0], LiftBottom = new bool[0];
         public RunsFirstBottom[] LiftPlanned = new RunsFirstBottom[0];
@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
         // Time (ms, a report only) and memory
         public double Ms, LatticeMs, LiftMs, PisteMs, TrackMs, GraphMs;
         public long LayerBytes;
-        /// <summary>The print of the realizer state after each stage (port round 2b-f, RunsFirstPrint): lattice, classify, lifts, pistes,
+        /// <summary>The print of the realizer state after each stage (RunsFirstPrint): lattice, classify, lifts, pistes,
         /// tracks, assemble. Parts: region stats, elements, lifts, pistes, tracks, result runs.</summary>
         public readonly List<RunsFirstPrint> Stages = new List<RunsFirstPrint>();
         /// <summary>One line per drop, lost piece, unlinked end, unserved area, dead end and lift flag.</summary>
@@ -95,7 +95,7 @@ namespace SkiResortMod.Systems
 
     public sealed partial class RunsFirstRealizer
     {
-        // ---------------------------------------------------------------- constants (spec sections 2-8)
+        // ---------------------------------------------------------------- constants
         public const float SampleM = 4f;                     // GradePath step (v2's SampleM)
         public const float MinHalfWidthM = 7.5f;             // half the 15 m pinch width
         public const float MergeGapM = PlanGeometry.MergeGapM, MergeTaperM = 30f, JunctionReachM = 20f, ExtendMaxM = 40f;
@@ -115,18 +115,18 @@ namespace SkiResortMod.Systems
         public const float CliffGrade = 1.0f;
         public const float RelationM = 40f, RelationRiseM = 5f;   // the planner's contact (RF/.Graph.cs:66-70)
         public const float JoinM = 1f, TreeLiftM = 150f;          // connector pieces that share an end form a tree, owned by the nearest lift top
-        public const float MergeShare = 0.5f;   // R2-r: a chain with no own piece merges when at least this share of it lies in a corridor
-        public const int SpurSegment = 1000;    // R2-r: a merged chain's spurs are segments 1000, 1001, ... (their stable ids)
-        public const int MaxSelfSplits = 8;     // R2-r: a chain that crosses itself is split at most this often (SelfSplit)
+        public const float MergeShare = 0.5f;   // a chain with no own piece merges when at least this share of it lies in a corridor
+        public const int SpurSegment = 1000;    // a merged chain's spurs are segments 1000, 1001, ... (their stable ids)
+        public const int MaxSelfSplits = 8;     // a chain that crosses itself is split at most this often (SelfSplit)
         public const float DeliverM = 60f, DeliverDropM = 15f, RideDownM = 60f, NearTopM = 100f;
-        public const float BottomShare = 0.15f, BottomMinM = 10f, BottomMaxM = 60f;   // the bottom band (plan 5.1, the v1 base band)
+        public const float BottomShare = 0.15f, BottomMinM = 10f, BottomMaxM = 60f;   // the bottom band (the base band)
         public const float BlockedShare = 0.30f, PartlyBlockedShare = 0.60f;
         public const float SunkGrade = 0.25f, LiftEdgeSlopeShare = 0.97f;
         public const float PitchM = 30f, PitchGrade = 0.25f;
         public const float FairCrossM = 60f, FairCos = 0.70710678f;   // fair share: no crossing within 60 m, under 45 degrees
         /// <summary>The "other runs" group's toggle key (no lift to hash). Fixed, so the toggle survives a new scan.</summary>
         public const uint OtherGroupKey = 0x4F54524Eu;
-        /// <summary>The band's hard ceiling the piste march stops at (v1 PassHardCeiling), by SlopeBand Green..DoubleBlack.</summary>
+        /// <summary>The band's hard ceiling the piste march stops at, by SlopeBand Green..DoubleBlack.</summary>
         public static readonly float[] HardCeiling = { SkiSlopeClassifier.GradeBlack, SkiSlopeClassifier.GradeDoubleBlack, 0.80f, CliffGrade };
 
         // ---------------------------------------------------------------- types
@@ -147,8 +147,8 @@ namespace SkiResortMod.Systems
             public bool Groomed;
             public int Lift = -1;         // the group's lift (0-based), -1 = the last group
             public bool Link;             // a link or way home (no parent, last group)
-            public bool Merged;           // R2-r: a chain in the corridor of accepted tracks. Areas holds those tracks (its hosts), not its own
-            public int Spurs;             // R2-r: spurs built for a merged chain (MergedSpurs). They are its own areas
+            public bool Merged;           // a chain in the corridor of accepted tracks. Areas holds those tracks (its hosts), not its own
+            public int Spurs;             // spurs built for a merged chain (MergedSpurs). They are its own areas
             public int Parent = -1;       // a chain's parent chain (element id)
             public string Kind;
             public float LengthM;
@@ -168,7 +168,7 @@ namespace SkiResortMod.Systems
             public float2 Lo, Hi;
             public float GapM, LengthM, AreaM2, TopY, BottomY, DropM, RatingGrade, MeanGrade, SteepestGrade, EndY;
             public SlopeBand Band, Planned;
-            public bool CrossesTrack;          // OverWater never: a wet texel blocks every area (spec 2)
+            public bool CrossesTrack;          // OverWater never: a wet texel blocks every area
             public int Out = -1;          // index in AutoPlanResult.Runs
             public List<int> J0 = new List<int>(), J1 = new List<int>();   // junction partners at the start / end (same type)
             public bool Orig0, Orig1;     // this area holds the source's start / end
@@ -266,7 +266,7 @@ namespace SkiResortMod.Systems
             return res;
         }
 
-        /// <summary>The print of the realizer state after one stage (RealizeReport.Stages, port round 2b-f). Parts: the region stats, the
+        /// <summary>The print of the realizer state after one stage (RealizeReport.Stages). Parts: the region stats, the
         /// elements (type, band, samples), the lifts, the piste areas, the track areas, the result runs. One pass over the rings.</summary>
         private void Stage(string what)
         {
@@ -326,7 +326,7 @@ namespace SkiResortMod.Systems
             return m_Res;
         }
 
-        /// <summary>The first rungs of the v1 refusal ladder (copied from Begin / Validate): bad input, area.</summary>
+        /// <summary>The first rungs of the refusal ladder (copied from Begin / Validate): bad input, area.</summary>
         private AutoPlanStatus Validate()
         {
             AutoPlanInput input = m_In;
@@ -346,7 +346,7 @@ namespace SkiResortMod.Systems
             return AutoPlanStatus.Running;
         }
 
-        // ---------------------------------------------------------------- the elements (spec section 2)
+        // ---------------------------------------------------------------- the elements
 
         private void Classify()
         {
@@ -481,7 +481,7 @@ namespace SkiResortMod.Systems
 
         private bool Related(Elem a, Elem b) => EndsOnto(a, b) || StartsOff(a, b) || EndsOnto(b, a) || StartsOff(b, a);
 
-        /// <summary>Section 4: pistes in list order, except that the run that goes through a contact comes before the run that ends or starts
+        /// <summary>Pistes in list order, except that the run that goes through a contact comes before the run that ends or starts
         /// there (A ends onto B: B first; B branches off A: A first). A cycle is broken by list order.</summary>
         private List<Elem> PisteOrder()
         {
@@ -526,9 +526,9 @@ namespace SkiResortMod.Systems
             return order;
         }
 
-        // ---------------------------------------------------------------- the result (spec sections 5.5 kinds, 8.1-8.3)
+        // ---------------------------------------------------------------- the result
 
-        /// <summary>Kinds (spec 5.5): a natural run stays natural only when the rater says black or double black (and the knob allows
+        /// <summary>Kinds: a natural run stays natural only when the rater says black or double black (and the knob allows
         /// natural), else it is groomed. Groomed pistes get snowmaking (greens that end in the bottom band) and night (at most two base
         /// pistes, lowest tops first) by the Kinds knob, as v1's AssignKinds. A graded piste is groomed. A track is a cat track.</summary>
         private void AssignKinds()
@@ -574,8 +574,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The realizer decides features (grooming, guns, lights). RunFeatures names the kind the plan carries (run types,
-        /// DECISIONS 576: no kind is named here).</summary>
+        /// <summary>The realizer decides features (grooming, guns, lights). RunFeatures names the kind the plan carries (run types:
+        /// no kind is named here).</summary>
         private static RunKind PisteKind(bool groomed, bool guns, bool lights)
         {
             return RunFeatures.Of(RunBase.Piste, groomed, guns, lights).SnowKind;
@@ -594,7 +594,7 @@ namespace SkiResortMod.Systems
             };
         }
 
-        /// <summary>The stable id (spec 5.5): FNV of a kind tag, the source index, the segment, and the area's first and last centerline
+        /// <summary>The stable id: FNV of a kind tag, the source index, the segment, and the area's first and last centerline
         /// point quantized to 1 m.</summary>
         private static int IdOf(byte tag, int source, int segment, float2[] line)
         {

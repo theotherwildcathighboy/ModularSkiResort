@@ -1,5 +1,5 @@
-// The width-profile fit of the old-run conversion (1.1, PLAN-1.1 T5; T0-SPIKES.md S1): a run polygon -> one or more spines, each a center
-// polyline with one width per point (W16), joined at junctions (branches). It is the spike's TrailFit (tests/TrailSpikes/TrailFit.cs)
+// The width-profile fit of the old-run conversion: a run polygon -> one or more spines, each a center
+// polyline with one width per point, joined at junctions (branches). It is the spike's TrailFit (tests/TrailSpikes/TrailFit.cs)
 // without the reflection and without the two-half-widths variant, so the game and the host classify a run the same way. MigrationBatch
 // MB-F1 holds the two to the same class and area error on every corpus run.
 //   1. The chordal axis: GroomerCenterline's triangulation of the outline (Clean, Subdivide, EarClip, MakeDelaunay) and the longest walk
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The stored spines' ribbons against the old outline on one raster: area error, XOR share, Hausdorff (T0 S1's measure).
+        /// <summary>The stored spines' ribbons against the old outline on one raster: area error, XOR share, Hausdorff.
         /// The cell is the mean width / 12 within 0.5-2 m.</summary>
         public static ConvertMatch Compare(float2[] ring, ConvertFitResult fit)
         {

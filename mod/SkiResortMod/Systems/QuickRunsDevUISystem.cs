@@ -1,14 +1,14 @@
 #if SKI_DEV
 // Dev builds only (SKI_DEV, SkiResortMod.csproj): the published Release DLL does not contain this file.
-// Dev-only trigger of the Resort Planner tool (port round R2-a, the bridge sheet's cross-runtime gate). One TriggerBinding in the group
+// Dev-only trigger of the Resort Planner tool (the bridge sheet's cross-runtime gate). One TriggerBinding in the group
 // "skiResortDev" (not the hub's contract: bindings.ts never calls it, and tools/check-bundle.js reads only SkiResortHubUISystem.cs):
 //   engine.trigger("skiResortDev.quickRuns", "<command>"), commands:
-//     "scan <region> [bare]": opens the tool and scans that region. <region> is ft5-r1 .. ft5-r4 (the four field test 5 regions, the
-//       host's built-in set and its golden) or the corners "x,z x,z x,z ..." (invariant culture). "bare" plans with no planner input
+//     "scan <region> [bare]": opens the tool and scans that region. <region> is ft5-r1 .. ft5-r4 (the four built-in regions of the
+//       host and its golden) or the corners "x,z x,z x,z ..." (invariant culture). "bare" plans with no planner input
 //       (no blocked ground, as the host's golden plans), so its plan hash must equal the golden line of that region.
 //     "dump [stem]": writes the last published scan's exact input and hashes to <user data>\Logs\SkiResortMod.<stem>.rfscan (stem:
 //       letters, digits, dash, default "scan"). The test host replays it: dotnet run ... -- rf-replay <file>.
-//       Version 2 (port round 2b-f) also holds the game's per-pass prints and its own plan: rf-replay names the first planner pass
+//       Version 2 also holds the game's per-pass prints and its own plan: rf-replay names the first planner pass
 //       that differs from the host, rf-game-plans <dir> checks and scores the game's plans.
 // It acts only with Options > Diagnostics > Measurement diagnostics on. Otherwise every call is refused with a log line.
 // The trigger body only queues; OnUpdate (UIUpdate, main thread) parses and calls the tool (the hub's idiom: the tool acts in its own
@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
         private readonly List<string> m_Queue = new List<string>();
         private bool m_Disabled, m_ErrorLogged;
 
-        // The field test 5 regions, corners as the mod log printed them (the test host's RunsFirst.Regions, the golden's built-in set)
+        // The four built-in regions, corners as the mod log printed them (the test host's RunsFirst.Regions, the golden's set)
         private static readonly (string Id, float2[] Ring)[] Regions =
         {
             ("ft5-r1", new[] { P(3372, -1943), P(3462, -3193), P(6386, -2246), P(6244, -1083) }),

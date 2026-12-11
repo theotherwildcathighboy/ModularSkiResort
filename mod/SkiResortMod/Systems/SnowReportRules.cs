@@ -1,4 +1,4 @@
-// The ski area snow report (T200, docs/research/post-release-round2/T200-snow-report.md): the pure part. SkiSnowReportSystem reads the
+// The ski area snow report: the pure part. SkiSnowReportSystem reads the
 // game and calls these.
 //   Snowfall comes from the climate, not from depth changes. The weather is a pure function of the date and repeats every game year
 //   (ClimateSystem.cs:607-654, 1.6.2f1), so the snowfall of any past hour at any elevation follows from that hour's climate sample. An hour
@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
         /// <summary>Snow depth added by one game hour at precipitation 1, in cm: vanilla's add constant read off the kernel's C# call site
         /// (SnowSystem.cs:455-481, 1.6.2f1): _AddMultiplier 1e-5 x _Timestep 0.2 per dispatch, one dispatch per 4 sim frames
         /// (GetUpdateInterval :226-229, SnowSimSpeed 1), 10,922.7 frames per game hour, kSnowHeightScale 8 m. 1e-5 x 0.2 x 2,730.67 x
-        /// 800 cm = 4.37 cm. UNVERIFIED: the HLSL is compiled. The T200 in-game check measures it.</summary>
+        /// 800 cm = 4.37 cm. UNVERIFIED: the HLSL is compiled.</summary>
         public const float CmPerPrecipHour = 4.37f;
 
         public const int HoursInWindow = 24;   // "last 24 hours"

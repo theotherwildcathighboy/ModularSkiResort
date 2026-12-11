@@ -2,11 +2,11 @@
 // LocalizedString.Id (locale keys, root LocaleEN.cs "SkiResort.Tooltip.QUICK_*"). Numbers go in number widgets with a localized label (the
 // glade tooltip's IntTooltip idiom). The two lines that mix several numbers into a sentence (mix, cluster) fill the active dictionary's
 // template (the SkiDaySystem.ReachRowText precedent) and go by Value. The step prompt is always shown while the tool is open, then the
-// build's or the planting's progress line. Refusals, notices and warnings follow under it. Resort Planner v2 (stage A, task A7): with a
+// build's or the planting's progress line. Refusals, notices and warnings follow under it. With a
 // plan showing, the tooltip also shows the plan line, the terrain's honest mix and the site verdict's detail
-// line (the v1 site line itself is unchanged). The lift under the cursor gets its own line (its way-home verdict, and how its line builds:
+// line. The lift under the cursor gets its own line (its way-home verdict, and how its line builds:
 // flagged, or waiting in the lift tool), the lift group's ring too ("Runs from P2", the catch-all group is "Other runs"). The empty region
-// says a click on a lift station plans around it. Round R2-b (runs-first plans): the run and mix counts are pistes only and the cat tracks
+// says a click on a lift station plans around it. The run and mix counts are pistes only and the cat tracks
 // have their own line (QuickRunsShown), the mix line drops "of {target}" when the planner gives no target, and the Lifts / Mix / Way home
 // knobs are not mentioned anywhere. Zero allocation per frame except when a value changes. A "!!!" ERROR
 // disables the system until the next load.
@@ -68,9 +68,9 @@ namespace SkiResortMod.Systems
             m_Region = new IntTooltip { path = "skiQuickRegion", label = LocalizedString.Id(P + "REGION"), unit = "area" };
             m_RegionMax = new IntTooltip { path = "skiQuickRegionMax", label = LocalizedString.Id(P + "REGION_MAX"), unit = "area" };
             // IntTooltip unit "percentage" like the game's battery charge (RaycastElectricityTooltipSystem.cs:142-147). A ProgressTooltip printed
-            // "Scanning 93 / 100 <percentage>" for the same reason as the area above (T155, DECISIONS 650).
+            // "Scanning 93 / 100 <percentage>" for the same reason as the area above.
             m_Scan = new IntTooltip { path = "skiQuickScan", label = LocalizedString.Id(P + "SCANNING"), unit = "percentage" };
-            m_Vertical = new IntTooltip { path = "skiQuickVertical", label = LocalizedString.Id(P + "VERTICAL"), unit = "height" };   // m / ft (T161)
+            m_Vertical = new IntTooltip { path = "skiQuickVertical", label = LocalizedString.Id(P + "VERTICAL"), unit = "height" };   // m / ft
             m_Runs = new IntTooltip { path = "skiQuickRuns", label = LocalizedString.Id(P + "RUNS"), unit = "integer" };
             m_Tracks = new IntTooltip { path = "skiQuickTracks", label = LocalizedString.Id(P + "TRACKS"), unit = "integer" };
             m_Fee = new IntTooltip { path = "skiQuickFee", label = LocalizedString.Id(P + "FEE"), unit = "money" };
@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
             m_Plant = new IntTooltip { path = "skiQuickPlant", label = LocalizedString.Id(P + "TREES_PLANT"), unit = "integer" };
             m_Remove = new IntTooltip { path = "skiQuickRemove", label = LocalizedString.Id(P + "TREES_REMOVE"), unit = "integer" };
             m_TreeCost = new IntTooltip { path = "skiQuickTreeCost", label = LocalizedString.Id(P + "TREES_COST"), unit = "money" };
-            m_TreeLine = new IntTooltip { path = "skiQuickTreeLine", label = LocalizedString.Id(P + "TREE_LINE"), unit = "height" };   // an elevation (T161)
+            m_TreeLine = new IntTooltip { path = "skiQuickTreeLine", label = LocalizedString.Id(P + "TREE_LINE"), unit = "height" };   // an elevation
             m_RegionUnits = new UnitTooltipLine(m_Region.path, UnitTooltipLine.Kind.Area);
             m_RegionMaxUnits = new UnitTooltipLine(m_RegionMax.path, UnitTooltipLine.Kind.Area);
             m_VerticalUnits = new UnitTooltipLine(m_Vertical.path, UnitTooltipLine.Kind.Height);
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The step prompt key by phase (root LocaleEN QUICK_PROMPT[*]). Null while a corner is dragged (r27 tooltip sweep).</summary>
+        /// <summary>The step prompt key by phase (root LocaleEN QUICK_PROMPT[*]). Null while a corner is dragged.</summary>
         private string PromptKey()
         {
             if (m_Tool.Dragging)
@@ -224,14 +224,14 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_Tracks);
             }
             // The runs-first planner gives no target mix (all zeros): the line then shows the counts alone. The counts are QuickRunsShown's,
-            // so a switched-on cat track counts green here as in the hub (T147: one rule, HubRules.PlanCountBand)
+            // so a switched-on cat track counts green here as in the hub (one rule, HubRules.PlanCountBand)
             bool targets = t.Target[1] + t.Target[2] + t.Target[3] + t.Target[4] > 0;
             string mix = Template(P + (targets ? "MIX" : "MIX_COUNTS"))
                 .Replace("{G}", sh.Count[1].ToString()).Replace("{B}", sh.Count[2].ToString())
                 .Replace("{K}", sh.Count[3].ToString()).Replace("{D}", sh.Count[4].ToString())
                 .Replace("{TG}", t.Target[1].ToString()).Replace("{TB}", t.Target[2].ToString())
                 .Replace("{TK}", t.Target[3].ToString()).Replace("{TD}", t.Target[4].ToString())
-                // European grading (T162 rev. 2): the Green band as green and blue trails (QuickRunsShown.EuGreen)
+                // European grading: the Green band as green and blue trails (QuickRunsShown.EuGreen)
                 .Replace("{EG}", sh.EuGreen.ToString()).Replace("{EB}", Math.Max(0, sh.Count[1] - sh.EuGreen).ToString());
             m_Mix.color = sh.Variety ? TooltipColor.Success : TooltipColor.Info;
             ShowValue(m_Mix, ref m_LastMix, mix);
@@ -248,7 +248,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < plan.Lifts.Length; i++)
                 if (plan.Lifts[i].Origin == LiftOrigin.Proposed)
                     proposed++;
-            bool imperial = DisplayState.LengthImperial;   // the strings carry the units (T161); a setting change differs the text, so it re-sets
+            bool imperial = DisplayState.LengthImperial;   // the strings carry the units; a setting change differs the text, so it re-sets
             ShowValue(m_PlanLine, ref m_LastPlanLine, Template(P + "PLAN_LINE")
                 .Replace("{LIFTS}", proposed.ToString(CultureInfo.InvariantCulture))
                 .Replace("{KM}", DisplayUnits.LengthText(plan.RunKm * 1000f, imperial))
@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
             string line;
             if (p.Lift >= 0 && p.Lift < plan.Lifts.Length)
             {
-                // A lift's group: "Trails from P2: Intermediate, 5 trails, 1 cat track, Green way home" (r41: real plurals, CountKey)
+                // A lift's group: "Trails from P2: Intermediate, 5 trails, 1 cat track, Green way home" (real plurals, CountKey)
                 PlanLift l = plan.Lifts[p.Lift];
                 string id = l.Origin == LiftOrigin.Pinned ? Template(P + "LIFT_ID_PINNED") : "P" + QuickRunsPlanRules.Ordinal(plan, p.Lift).ToString(CultureInfo.InvariantCulture);
                 line = Template(P + "POD_LINE")
@@ -356,7 +356,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One line: "Steep slope, 18.3° average: ..." (QUICK_SITE[*]; the tier still reads the whole percent, the text shows
-        /// degrees since T160). Nothing while the grade is unknown.</summary>
+        /// degrees). Nothing while the grade is unknown.</summary>
         private void ShowSite(float meanGrade)
         {
             int pct = QuickRunsRules.SitePercent(meanGrade);
@@ -365,7 +365,7 @@ namespace SkiResortMod.Systems
                 ShowValue(m_Site, ref m_LastSite, Template(key).Replace("{N}", DisplayUnits.SlopeText(pct / 100f, DisplayState.SlopePercent)));
         }
 
-        /// <summary>The text of a key in the active dictionary, in the run grading's variant (DisplayText.Key, T162).</summary>
+        /// <summary>The text of a key in the active dictionary, in the run grading's variant (DisplayText.Key).</summary>
         private static string Template(string key)
         {
             key = DisplayText.Key(key);
@@ -386,7 +386,7 @@ namespace SkiResortMod.Systems
             AddMouseTooltip(tip);
         }
 
-        /// <summary>r36: QUICK_STATUS[TooLarge] names the scan cap's side (PlanGeometry.MaxScanSideM) in the player's length unit. It re-sets
+        /// <summary>QUICK_STATUS[TooLarge] names the scan cap's side (PlanGeometry.MaxScanSideM) in the player's length unit. It re-sets
         /// only on a change of the unit (the key and the number are fixed).</summary>
         private void ShowTooLarge()
         {

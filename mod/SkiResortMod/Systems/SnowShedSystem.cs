@@ -1,5 +1,4 @@
-// Snow sheds (1.1 r24/snowshed): the run-time half of our own shed net. The rules are SnowShedRules.cs (pure, ResortBatch SH-*); the
-// reports are docs/research/1.1/R23-SHEDPROBE-REPORT.md (P0b, P0c) and R24-SNOWSHED-REPORT.md.
+// Snow sheds: the run-time half of our own shed net. The rules are SnowShedRules.cs (pure, ResortBatch SH-*).
 //   * Forge, at EVERY load (OnGameLoadingComplete, Game and Editor; prefab entities outlive a city, so the forge is idempotent): each net
 //     prefab named SkiSnowShed* gets NetData.m_RequiredLayers = m_ConnectLayers = bit 30 (SnowShedRules.LayerMask) and
 //     NetGeometryData.m_MergeLayers = None, m_EdgeLengthRange.max = 64 m (SnowShedRules.EdgeLengthMaxM), plus PlacementFlags.AllowMirror
@@ -9,10 +8,10 @@
 //     FlattenTerrain keeps the hill out of the shed interior between the host's edge and the wall).
 //   * Portals: never-saved props (PIPELINE "never-saved props": the archetype minus Static, plus Stopped, InterpolatedTransform, LivePath)
 //     at every real end (a node with exactly 1 shed edge, SnowShedRules.RealEnd), facing out, R or L by SnowShedRules.PortalWallRight.
-//     ClearSystem destroys them at a load; they stand again at the first pass. No DeadEnd node piece (every shed node is DeadEnd, P0c P3).
+//     ClearSystem destroys them at a load; they stand again at the first pass. No DeadEnd node piece (every shed node is DeadEnd).
 //   * Roof snow: one GameObject + MeshRenderer per shed edge (the TrailRibbon idiom, nothing an entity, nothing saved), laid on the roof
 //     profile between the edge's left and right curves (EdgeGeometry), SnowShedRules.RoofSnowM thick from the ground snow at the edge
-//     middle (SkiSnowInjectionSystem.TrySampleDepthM: our r10 readback, altitude-correct; no snapshot = no strip). The material is the
+//     middle (SkiSnowInjectionSystem.TrySampleDepthM: our snow readback, altitude-correct; no snapshot = no strip). The material is the
 //     ribbon's packed snow (TrailRibbonSystem.RoofSnowMaterial).
 //   * Rescan: every CheckEveryFrames, only when the Edge order version moved (an edge added, removed or edited anywhere) or after a load.
 //     A shed set key (SnowShedRules.EdgeKey summed) decides whether portals and strips are rebuilt. The snow is re-read every SnowCheckS of

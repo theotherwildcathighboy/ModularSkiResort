@@ -1,17 +1,17 @@
-// Serializable per-segment trail snow, a buffer element on the trail entity (1.1, PLAN-1.1 T3; "New persisted types" row 19).
+// Serializable per-segment trail snow, a buffer element on the trail entity.
 // THE SAVE CONTRACT: one element per TrailRules segment of SkiTrail.m_StepCm along the spine (1000 cm = 10 m in 1.1), from the spine's
 // first point in skiing direction. A length mismatch at load (the spine was edited by a build that did not resample, or the step
 // changed) resamples by arc length (TrailSnowRules.Resample) and logs; it never errors. The open state is not here: SkiTrail.m_Flags
 // bit 7 (TrailRules.FlagOpen). Gun hysteresis and continuity bands are rebuilt at load (they are seconds of state).
 // Layout v1 (25 bytes per segment):
 //   m_DepthMm (i32, the MADE pack depth in whole mm; the live model keeps a float, natural snow is re-read from the grid at load),
-//   m_Wear (i32, traffic wear in permille of a full chop-up; grooming resets it; critique finding 7),
+//   m_Wear (i32, traffic wear in permille of a full chop-up; grooming resets it),
 //   m_GroomFrame (i32, the simulation frame of the last grooming pass, 0 = never; a frame stamp, never an age),
 //   m_IceFrame (i32, the frame the segment iced over, 0 = not icy; a frame stamp),
 //   m_Flags (i32, TrailSnowRules.Seg* bits: guns making, bare; higher bits reserved),
 //   m_Aux (i32, the natural depth in whole mm when the segment last froze; the "fresh snow covers the ice" test reads it).
-// SPARE RULE (layout review P3): keep unknown flag bits as read (WithFlags). Gate: SaveBatch SL-TS.
-// This layout never changes; a new field is a new type (a second, index-aligned buffer, P7). Never rename the type or move its
+// SPARE RULE: keep unknown flag bits as read (WithFlags). Gate: SaveBatch SL-TS.
+// This layout never changes; a new field is a new type (a second, index-aligned buffer). Never rename the type or move its
 // namespace without [FormerlySerializedAs].
 
 using Colossal.Serialization.Entities;

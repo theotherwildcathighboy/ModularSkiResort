@@ -1,8 +1,8 @@
-// Numbers the pistes per ski area (TrailNumberRule, T355-DESIGN section 4). The number lives in SkiTrailNumber on the trail (persisted), so
+// Numbers the pistes per ski area (TrailNumberRule). The number lives in SkiTrailNumber on the trail (persisted), so
 // it is the same across frames, saves and loads. The hub rows, the Plan labels, the EU blades and the picture overlays read ShownNumberOf.
 // A pass runs when TrailSystem.Version moves (a trail drawn, split, joined, cut, deleted, relinked or loaded) and every PollFrames frames as a
 // backstop. It writes only the trails whose number is missing, belongs to another area or clashes. An undone delete brings its number back
-// (TrailSystem.Recreate), an undone split deletes the new piece. Game mode only. Phase PostTool after TrailSystem (r16, test slot 10: it
+// (TrailSystem.Recreate), an undone split deletes the new piece. Game mode only. Phase PostTool after TrailSystem (it
 // runs paused too, so the first pass after a load numbers the trails on the first frame, before any sim tick: the Plan and the poster of a
 // paused fresh load show their numbers; the hub keys on Revision).
 // Logs: "created", ARMED once per load, one "TrailNumber [assign]" per number given, "!!!" once on a throw. DUMP: the numbers.

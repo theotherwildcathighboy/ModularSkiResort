@@ -1,7 +1,8 @@
 // Binds a ski run on the frame the player draws it. Also binds waiting runs (unbound runs and paid orphans) on the frame the player
 // places a Ski Area Welcome Sign, paused or not. The system has no binding logic of its own: on a qualifying frame it calls
-// SkiRunOwnershipSystem.SweepNow, the same idempotent sweep (SkiRunBindingRules table) the 64-sim-frame cadence runs. Runs at ModificationEnd (Mod.cs registration), after every vanilla ModificationEnd system, so
-// Geometry.m_CenterPosition (the sweep's tether test) is final. SkiRunBinding raises no tag, so vanilla sees nothing. SweepNow runs on
+// SkiRunOwnershipSystem.SweepNow, the same idempotent sweep (SkiRunBindingRules table) the 64-sim-frame cadence runs. Runs at ModificationEnd
+// (Mod.cs registration), after every vanilla ModificationEnd system, so Geometry.m_CenterPosition
+// (the sweep's tether test) is final. SkiRunBinding raises no tag, so vanilla sees nothing. SweepNow runs on
 // the main thread. There is no double charge: the system adds the binding right before the one Charge call. Both queries also match
 // vanilla entities, so the system filters results in managed code. It also names new signs "Ski area N" (queued here, written at
 // UIUpdate by SkiSignNameSystem). A one-shot "!!!" catch disables the trigger until the next load. Game mode only.
@@ -215,7 +216,7 @@ namespace SkiResortMod.Systems
                     return;
                 }
 
-                // Run types R3: a run drawn with the Run tile's option row starts with its sliders. This happens before any bind charges its fee (the
+                // A run drawn with the Run tile's option row starts with its sliders. This happens before any bind charges its fee (the
                 // steps are in it), whether or not bind-on-draw is on.
                 if (!m_NewRuns.IsEmptyIgnoreFilter && m_Hub.TryGetDrawSeed(out int seedGunM, out int seedLightM))
                     SeedDrawnRuns(seedGunM, seedLightM);
@@ -448,13 +449,6 @@ namespace SkiResortMod.Systems
         }
 
 
-        /// <summary>Managed PrefabRef scan of a small result. ToComponentDataArray&lt;PrefabRef&gt;
-        /// completes PrefabRef's write dependency itself (Unity.Entities
-        /// EntityQueryImpl.ToComponentDataArray → DependencyManager.CompleteWriteDependency(typeIndex)).
-        /// This comes from the Entities package source, which is not in Game.dll. Unverified against the shipped build.
-        /// EntityQuery.CompleteDependency would also wait on every in-flight writer of
-        /// Building/Transform/Area/Geometry/Created/Updated
-        /// (CompleteDependenciesNoChecks(ReaderTypes, WriterTypes)). Do not add it.</summary>
         /// <summary>The option row's sliders on every groomed piste drawn this frame (SkiRunPropSystem.SeedSpacing).</summary>
         private void SeedDrawnRuns(int gunM, int lightM)
         {
@@ -470,6 +464,13 @@ namespace SkiResortMod.Systems
             }
         }
 
+        /// <summary>Managed PrefabRef scan of a small result. ToComponentDataArray&lt;PrefabRef&gt;
+        /// completes PrefabRef's write dependency itself (Unity.Entities
+        /// EntityQueryImpl.ToComponentDataArray → DependencyManager.CompleteWriteDependency(typeIndex)).
+        /// This comes from the Entities package source, which is not in Game.dll. Unverified against the shipped build.
+        /// EntityQuery.CompleteDependency would also wait on every in-flight writer of
+        /// Building/Transform/Area/Geometry/Created/Updated
+        /// (CompleteDependenciesNoChecks(ReaderTypes, WriterTypes)). Do not add it.</summary>
         private bool AnyRunPrefab(EntityQuery query)
         {
             using (var prefabRefs = query.ToComponentDataArray<PrefabRef>(Allocator.Temp))

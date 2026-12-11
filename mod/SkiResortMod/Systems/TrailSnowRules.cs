@@ -1,4 +1,4 @@
-// The per-segment snow model of a spine trail (1.1, PLAN-1.1 T3, DECISIONS 691). Pure: no ECS, no Unity engine types beyond
+// The per-segment snow model of a spine trail. Pure: no ECS, no Unity engine types beyond
 // Unity.Mathematics, so tests/TrailBatch runs it headless (TB-S*) and TrailSnowSystem only feeds it the air, the natural snow and the clock.
 //
 // A trail is cut into segments of SkiTrail.m_StepCm (10 m) of arc, in skiing direction. Each segment keeps:
@@ -6,9 +6,9 @@
 //     the guns build it (PackStep) where the trail has them. Natural snow is not ours: the vanilla grid holds it, read per segment.
 //   - the effective depth = max(natural, made): the cat-track precedent (TrackMadeSnow). Made snow on top of natural snow is not added,
 //     so a grid read that already holds injected snow (a legacy run under the trail) is never counted twice.
-//   - the gun state per segment (T154: a segment whose natural pack reaches the stop depth stops its guns at once, its neighbors run on),
+//   - the gun state per segment (a segment whose natural pack reaches the stop depth stops its guns at once, its neighbors run on),
 //   - wear (traffic, permille), the groom and ice frame stamps, flags (making, bare, thawed, icy) and the natural depth when it iced.
-// The trail's open state is the 1.0.x rule (DECISIONS 574) on segment weights: area at the open bar (3 ft) for a closed trail, at the keep
+// The trail's open state is the 1.0.x rule on segment weights: area at the open bar (3 ft) for a closed trail, at the keep
 // bar (1 ft) for an open one (MeasuredShare), and the continuity walk over ContinuityBands bands of ARC (not elevation: a trail has a
 // skiing direction, so a bare run-out is a band at the end), the worst merged band mapped onto the run scale (OpenShare). Hysteresis:
 // NextState. Weights are areas in texel units (TexelAreaM2), so the band minimums (ContinuityMinBandTexels) mean what they mean on a run.
@@ -34,11 +34,11 @@ namespace SkiResortMod.Systems
         public bool GunSeason;         // the gun season (SnowGunPlumeRules.InGunSeason)
         public float DtHours;          // game hours since the last pass (0 on the first pass of a load)
         public uint Frame;             // the simulation frame (stamps)
-        public bool SnapshotKnown;     // r10: this pass has a usable snow-map snapshot (the natural read below is from it)
-        public uint SnapshotFrame;     // r10: its sim frame (the natural read's age)
+        public bool SnapshotKnown;     // this pass has a usable snow-map snapshot (the natural read below is from it)
+        public uint SnapshotFrame;     // its sim frame (the natural read's age)
         public bool Night;             // the grooming window
         public bool Day;               // the traffic and sun window
-        public float TrafficLoad;      // skiers on the trail per hour over its capacity per hour (the CCC estimate; S1a feeds a real value)
+        public float TrafficLoad;      // skiers on the trail per hour over its capacity per hour (the CCC estimate; the carriers' per-segment load replaces it when given)
         public bool Continuity;        // Options "Runs need snow top to bottom"
     }
 
@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
         public RunSnowRules.PackGun[] Gun;               // per segment: Running = the trail's guns run AND this segment is under the stop depth
         public RunSnowRules.PackGun TrailGun;            // the trail's one gun state (hysteresis on its mean pack), rebuilt at load
         public bool NaturalKnown;      // at least one grid read since the load
-        public uint NaturalFrame;      // r10: the snapshot frame of the last grid read (runtime only, never saved)
+        public uint NaturalFrame;      // the snapshot frame of the last grid read (runtime only, never saved)
         // the trail
         public RunSnowState State = RunSnowState.Unknown;
         public float Share, OpenShare = float.NaN, WorstBand = float.NaN, MeanDepthM, Published = float.NaN;
@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
         public const int SegIcy = 1 << 3;      // iced over (m_IceFrame holds when)
         public const int SegOwnMask = SegMaking | SegBare | SegThawed | SegIcy;   // the bits this build writes; others are kept as read
 
-        // ---- tuning (made over the weekend, owner to review; T3-REPORT "Decisions")
+        // ---- tuning
         public const float TexelAreaM2 = (14336f / 1024f) * (14336f / 1024f);   // one snow-map texel (196 m2): the weight unit of the band rules
         public const float BareDepthM = 0.10f;           // under this the ground shows (the ribbon draws it bare)
         public const float IceUngroomedHours = 12f;      // a groomed surface does not ice within this
@@ -105,15 +105,14 @@ namespace SkiResortMod.Systems
         public const float WearPerHourAtLoad1 = 1000f / 6f;   // permille: a trail at its capacity is chopped up in 6 open hours
         public const float WearSteepGain = 1.5f;         // wear x (1 + gain x grade): skidding on the steeps
         public const float GroomMinDepthM = 0.15f;       // a groomer needs this much snow
-        public const float EstimatedTrafficLoad = 0.6f;
-        /// <summary>The share of a piste trail's making area the snowmaking step bills (the G-B balance lever, T3-REPORT). 1.0.x billed
-        /// only the texels its guns raised, never a fringe texel, so on narrow runs the plan area bills more for the same snow (S0: +14-21 %;
-        /// G-B host at Polar: +19 % Corwen, +34 % torture per open run-hour). A faster build does not help: the bill is area x the time a
-        /// segment sits under the stop depth while the guns run, not the meters built (host sweep 1.0-2.0x: no change).</summary>
-        public const float SnowmakingBilledShare = 0.75f;  // the CCC estimate until S1a's skiers run (0.6 of capacity, an average day)
+        public const float EstimatedTrafficLoad = 0.6f;   // the CCC estimate when no per-segment load is given (0.6 of capacity, an average day)
+        /// <summary>The share of a piste trail's making area the snowmaking step bills (the balance lever). 1.0.x billed
+        /// only the texels its guns raised, never a fringe texel, so on narrow runs the plan area bills more for the same snow.
+        /// A faster build does not help: the bill is area x the time a segment sits under the stop depth while the guns run, not the meters built.</summary>
+        public const float SnowmakingBilledShare = 0.75f;
 
         /// <summary>The direction a sun-facing slope falls toward, in plan (x, z). UNVERIFIED: CS2's map north is taken as +z, so the sun
-        /// at noon stands in -z (northern hemisphere). The bridge's sun direction check (T3 test sheet) confirms or flips it.</summary>
+        /// at noon stands in -z (northern hemisphere). The bridge's sun direction check confirms or flips it.</summary>
         public static readonly float2 SunFacing = new float2(0f, -1f);
 
         /// <summary>Grooming interval in game days by plan (TrailRules.GroomingPlanMask >> 4): 0 nightly, 1 every second night, 2 every
@@ -304,7 +303,7 @@ namespace SkiResortMod.Systems
         public static float AirAt(TrailSnowModel m, int i, in TrailSnowEnv e) => e.AirAtBaseC - (m.Elev[i] - e.BaseHeight) * e.LapsePerM;
 
         /// <summary>ONE pass of the model (see the file header). <paramref name="natural"/>: the grid's depth per segment (m), NaN keeps
-        /// the last read; null = no read this pass. <paramref name="traffic"/>: S1a's per-segment load (skiers per hour over capacity),
+        /// the last read; null = no read this pass. <paramref name="traffic"/>: the carriers' per-segment load (skiers per hour over capacity),
         /// null = e.TrafficLoad everywhere. Order per segment: the made pack melts at its air, the natural read lands, the gun state steps
         /// on max(made, natural) (cold segments only), the guns build, then grooming, wear and ice; then the trail's open state.</summary>
         public static void Step(TrailSnowModel m, in TrailSnowEnv e, float[] natural, float[] traffic)
@@ -323,9 +322,9 @@ namespace SkiResortMod.Systems
             m.MakingAreaM2 = 0f;
             m.ColdAreaM2 = 0f;
             // Pass 1: the made pack melts at each segment's air, the natural read lands; the trail's gun state steps on the mean pack of
-            // its cold segments (min(max(made, natural), stop), area weighted), as a 1.0.x run's does (one state per run, S0). G-B decided
-            // it (T3-REPORT): per-segment restarts kept the guns running on every segment that dipped under the restart line and billed
-            // +19 % (Corwen) / +34 % (torture) per open run-hour at Polar; one state per trail bills like 1.0.x.
+            // its cold segments (min(max(made, natural), stop), area weighted), as a 1.0.x run's does (one state per run). Per-segment restarts kept
+            // the guns running on every segment that dipped under the restart line and billed 19-34 % more per open run-hour; one state per trail
+            // bills like 1.0.x.
             double packSum = 0.0, coldW = 0.0;
             bool stale = !NaturalFresh(m, e.Frame);   // before this pass's read lands
             bool landed = false;
@@ -341,7 +340,7 @@ namespace SkiResortMod.Systems
                 }
                 else if (stale)
                 {
-                    // r10: no snow-map read newer than MaxSnapshotAgeFrames (a failing readback, a disabled injection): the last natural
+                    // No snow-map read newer than MaxSnapshotAgeFrames (a failing readback, a disabled injection): the last natural
                     // snow is an estimate now and melts at the segment's air like the made pack. Never kept at full depth through a summer.
                     // A NaN segment of a fresh trail (off the playable area: trails are built inside it) keeps its value.
                     float nat = m.Natural[i] >= 0f ? m.Natural[i] : 0f;
@@ -360,14 +359,14 @@ namespace SkiResortMod.Systems
             }
             if (builds && coldW > 0.0)
                 m.TrailGun = gunKind ? RunSnowRules.NextPackGun(p, m.TrailGun, (float)(packSum / coldW))
-                                     : RunSnowRules.PackGun.Running;   // a groomed run has no gun state: the ramp runs while cold (S0, 1.0.x)
+                                     : RunSnowRules.PackGun.Running;   // a groomed run has no gun state: the ramp runs while cold (as in 1.0.x)
             for (int i = 0; i < m.Count; i++)
             {
                 float air = AirAt(m, i, e);
                 float made = m.Made[i];
                 int flags = m.Flags[i] & ~SegMaking;
                 bool cold = air <= threshold;
-                // T154: a segment whose own pack (natural snow included) is at the stop depth stops at once, whatever the trail's state
+                // A segment whose own pack (natural snow included) is at the stop depth stops at once, whatever the trail's state
                 m.Gun[i] = m.TrailGun == RunSnowRules.PackGun.Running && math.max(made, m.Natural[i]) < p.StopDepthM - RunSnowRules.HalfQuantum * RunSnowRules.SnowHeightScaleM
                     ? RunSnowRules.PackGun.Running : RunSnowRules.PackGun.Stopped;
                 if (available && cold)
@@ -421,7 +420,7 @@ namespace SkiResortMod.Systems
                 flags = hasSnow ? flags & ~SegBare : flags | SegBare;
                 m.Flags[i] = flags;
             }
-            Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (T268, 1.0.x)
+            Measure(m, e.Continuity && f.IsPiste);   // cat tracks keep the area rule (1.0.x)
             if (LookKey(m) != lookBefore)
                 m.LookVersion++;
         }
@@ -532,7 +531,7 @@ namespace SkiResortMod.Systems
             return u;
         }
 
-        /// <summary>r10: whether the trail's natural snow is measured now: a grid read this load from a snapshot at most MaxSnapshotAgeFrames
+        /// <summary>Whether the trail's natural snow is measured now: a grid read this load from a snapshot at most MaxSnapshotAgeFrames
         /// old (uint arithmetic, wrap-safe), the age cap a 1.0.x run's carried-over measurement has (RefreshRunSnow). Else the hub row reads
         /// Estimated and Step melts the last natural snow at the air.</summary>
         public static bool NaturalFresh(TrailSnowModel m, uint frame) =>

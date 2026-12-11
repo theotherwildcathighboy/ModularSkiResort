@@ -1,8 +1,7 @@
-// Runs-first realizer: lifts (spec section 7). Each planner lift becomes a PlanLift row: the catalog type by name, both ends at snapshot
-// heights, the tower plan (the line the build queue plans between the stations it places: LiftLineInput.PlanQueueLine, task 2b-l), the
+// Runs-first realizer: lifts. Each planner lift becomes a PlanLift row: the catalog type by name, both ends at snapshot
+// heights, the tower plan (the line the build queue plans between the stations it places: LiftLineInput.PlanQueueLine), the
 // cost, a key, its own group and pads. A lift whose towers do not clear stays in the plan, flagged TowersUnchecked: the planner's network
 // was built with it. Pure.
-// Spec: docs/research/quickruns-v2/port/REALIZER-SPEC.md section 7.
 
 using System;
 using System.Collections.Generic;
@@ -87,9 +86,9 @@ namespace SkiResortMod.Systems
                     : plan.ClearanceTowers > 0 ? $"{plan.ClearanceTowers} tower(s) past the clearance" : !clear ? "an edge slope"
                     : plan.LeansOnStationClearance ? "a tower inside the station clearance" : null;
                 clear = why == null;
-                // Task R2-l: the queue still builds a line with exactly one tower over its sheave-train limit and no other defect, and flags it.
+                // The queue still builds a line with exactly one tower over its sheave-train limit and no other defect, and flags it.
                 bool flagged = !clear && cs.Misses == 0 && plan != null && edgeClear && plan.PlanBuild == LiftQueueBuild.BuildFlagged;
-                // Task 2c-l: the row's reason before the build, in the queue's words (LiftLineInput.PlanKey; a plan leaning on the station
+                // The row's reason before the build, in the queue's words (LiftLineInput.PlanKey; a plan leaning on the station
                 // clearance: PLAN_TRAIN, what the queue met on those lines) and its first over-limit tower
                 string planWhy = clear ? null : cs.Misses > 0 || plan == null ? "GAME" : plan.Clear && plan.OverCapTowers == 0 && plan.LeansOnStationClearance
                     ? "PLAN_TRAIN" : LiftLineInput.PlanKey(plan, out _);

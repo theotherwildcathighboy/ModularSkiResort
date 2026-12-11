@@ -1,32 +1,8 @@
-// T336 (import slot 2026-12-04, docs/research/1.1/IMPORT-SLOT-REPORT.md findings 1-3): the re-plan of TrailSignSystem, off the main
-// thread, after the inputs settle, with the obstacles. T338 (test slot 1, TEST-SLOT-1-REPORT P1-P3): one plan per load, the obstacles
-// read in a Burst job over the trail corridors, one canonical plan per city.
-//   * SETTLE: after a load the catalog rates the trails one by one, so the input hash moved eight times in ~5 s and each move re-planned
-//     (34-44 ms on the main thread each, 8 re-stands). TrailSignRules.Settle waits until the hash held SettleChecks checks (or
-//     MaxWaitChecks after the first change): one plan per settled change.
-//   * LOAD HOLD (T338, P1: two plans after every load): the first plan of a load waits while the catalog's rate warm-up runs
-//     (SkiRunCatalogSystem.ServiceState WarmingUp: the first plan used to start 3 s before it finished and the warm-up's ratings re-planned
-//     10 trails) and, with names on, until the stats system rebuilt once (RequestRebuild at the first check: the hub's lift names and
-//     capacities; without them the boards read "Lift" and a blank wait until the hub opened, and the hub's names re-planned the boards).
-//     At most LoadHoldMaxChecks checks (~20 s); one [load] line says what it waited for.
-//   * WORKER: the main thread gathers the plan's inputs into a PlanJob (trails with their band, grade and name, lift rows, line chords,
-//     stations; StartPlan) and schedules the obstacle job; when that finished (FinishObstacles, a later frame), a thread-pool task runs the
-//     pure plan on that copy (JunctionSignRules.PlanAll: canonical order, T7, junctions, DropReplaced, Unsigned; then the per-trail,
-//     per-gantry and per-board keys and the per-trail spot lists; RunPlan), and the main thread applies the result in the first update
-//     after it finished (ApplyPlan: the diff, the re-stands, the log). One job at a time; a change during a job is planned after it. The
-//     worker reads only the job's own lists, the trail shapes (TrailSystem builds a new TrailShape per change and never writes one it
-//     handed out) and the terrain heights (TerrainHeightData: TerrainSystem's persistent CPU height arrays, reallocated only while a map
-//     loads; OnGamePreload and OnDestroy wait for a running job first, DropPlan). A worker exception reaches the main thread at apply and
-//     takes the usual "!!!" path.
-//   * OBSTACLES (ObstacleJob, Burst, T338): the static object search tree and the net search tree (AddStaticSearchTreeReader /
-//     AddNetSearchTreeReader / AddCPUHeightReader, the TrailMapReliefSystem idiom) within a cell mask: ObstacleBandM outside every trail
-//     wall along its whole length and ObstacleReachM around every lift station (T336 read only 60 m around trail ends: the field test's
-//     gantry 8 stood 115 m from one, its tree unread). Trees (BoundsMask.IsTree): the trunk at the tree's position and the crown radius from
-//     its bounds; buildings by their footprint (Transform + ObjectGeometryData bounds, an oriented rectangle); other visible objects
-//     (NormalLayers, at least 0.4 m tall: snow guns, masts, benches) by their bounds; objects whose bounds start more than OverheadM above
-//     the ground are skipped (lift chairs and cabins: they moved, so two loads read different props); net edges (fences, roads, paths; not
-//     the power-line class, so no lift line) as strips of their width along the curve (the field test's gantry 7 on a fence line).
-//     Overridden objects (hidden) and our own never-saved props (LivePath) are skipped.
+// The re-plan of TrailSignSystem: off the main thread, after the inputs settle, with the obstacles. One plan per load, the obstacles read in a
+// Burst job over the trail corridors, one canonical plan per city. SETTLE: TrailSignRules.Settle waits until the input hash held SettleChecks
+// checks. LOAD HOLD (HoldForLoad): the first plan of a load waits for the catalog warm-up. WORKER: the pure plan runs on a thread-pool task over
+// a copy of the inputs (StartPlan, ApplyPlan). OBSTACLES: ObstacleJob (Burst) reads the object and net search trees.
+// Engine notes: EngineNotes/TrailSignSystem.Plan.md
 
 using System;
 using System.Collections.Generic;
@@ -53,12 +29,12 @@ namespace SkiResortMod.Systems
     {
         private const float ObstacleMinHeightM = 0.4f;   // flatter objects (decals, surfaces) block no sign
         private const float PropMaxHalfM = 40f;          // a non-building object wider than 80 m is landscape, not a sign's obstacle
-        private const float OverheadM = 2.5f;            // T338: an object starting this high above the ground is overhead (a chair, a cabin)
-        private const float MaskCellM = 32f;             // T338: the obstacle mask's cell
+        private const float OverheadM = 2.5f;            // an object starting this high above the ground is overhead (a chair, a cabin)
+        private const float MaskCellM = 32f;             // the obstacle mask's cell
         private const int MaskMaxCells = 1 << 20;        // a guard: 32 km square at 32 m
-        private const float NetPieceM = 8f;              // T338: a net edge as strips of at most this length
-        private const float CrownShare = 0.9f;           // T338: the crown radius = this x the mean half extent of the tree's bounds
-        private const int LoadHoldMaxChecks = 40;        // T338: the first plan waits at most this many checks (~20 s at 60 fps)
+        private const float NetPieceM = 8f;              // a net edge as strips of at most this length
+        private const float CrownShare = 0.9f;           // the crown radius = this x the mean half extent of the tree's bounds
+        private const int LoadHoldMaxChecks = 40;        // the first plan waits at most this many checks (~20 s at 60 fps)
 
         /// <summary>One plan's inputs and results. Fresh per plan: the main thread never touches it while the worker runs.</summary>
         private sealed class PlanJob
@@ -68,16 +44,16 @@ namespace SkiResortMod.Systems
             public readonly SignPlanResult Result = new SignPlanResult();
             public readonly List<Entity> Entities = new List<Entity>();
             public readonly List<Entity> LiftBases = new List<Entity>(), LiftTops = new List<Entity>();
-            /// <summary>T355b: the lodges, index-aligned with Input.Lodges (permuted by Result.LodgeOrder on the worker).</summary>
+            /// <summary>The lodges, index-aligned with Input.Lodges (permuted by Result.LodgeOrder on the worker).</summary>
             public readonly List<Entity> LodgeEntities = new List<Entity>();
             public TerrainHeightData Heights;
             public SignObstacle[] RawObstacles;
             public readonly SignObstacles Obstacles = new SignObstacles();
-            // the worker's diff inputs (T338, P1: off the main thread)
+            // the worker's diff inputs (computed off the main thread)
             public List<SignSpot>[] ByTrail = new List<SignSpot>[0];
             public ulong[] TrailKeys = new ulong[0];
             public readonly List<ulong> GantryKeys = new List<ulong>(), BoardKeys = new List<ulong>();
-            public double GatherMs, ScheduleMs, ObstacleMs, WorkMs;   // ScheduleMs: the part of GatherMs that scheduled the obstacle job (T349)
+            public double GatherMs, ScheduleMs, ObstacleMs, WorkMs;   // ScheduleMs: the part of GatherMs that scheduled the obstacle job
             public long ScheduledAt;
             public int Overhead;
             public Exception Error;
@@ -89,14 +65,14 @@ namespace SkiResortMod.Systems
         private Game.Objects.SearchSystem m_ObjectSearch;
         private Game.Net.SearchSystem m_NetSearch;
         private int m_PlanLines;
-        // the obstacle job in flight (T338)
+        // the obstacle job in flight
         private bool m_ObstaclesPending;
         private JobHandle m_ObstacleHandle;
         private NativeList<SignObstacle> m_ObstacleOut;
         private NativeArray<float3> m_ObstacleMarks;
         private NativeArray<byte> m_ObstacleMask;
         private NativeArray<int> m_ObstacleStats;
-        // the load hold (T338)
+        // the load hold
         private int m_HoldChecks;
         private bool m_StatsAsked, m_HoldLogged, m_HeldForCatalog, m_HeldForNames;
         private long m_StatsRebuildsAt;
@@ -169,7 +145,7 @@ namespace SkiResortMod.Systems
             StartPlan(trails, heights, h);
         }
 
-        /// <summary>T338 (file header, LOAD HOLD): true while the load's first plan should wait for the catalog's warm-up or, with names
+        /// <summary>True while the load's first plan should wait for the catalog's warm-up or, with names
         /// on, for the stats system's first rebuild (requested here). Never more than LoadHoldMaxChecks checks.</summary>
         private bool HoldForLoad()
         {
@@ -224,16 +200,16 @@ namespace SkiResortMod.Systems
                     band = row.Band;
                     grade = row.GradePct;
                 }
-                // T355a: under the European grading a blade reads "12 Name", so the plan counts the number's digits
+                // under the European grading a blade reads "12 Name", so the plan counts the number's digits
                 int number = input.Names && DisplayState.Scheme == GradeScheme.European ? TrailNumberSystem.Current?.ShownNumberOf(e.Entity) ?? 0 : 0;
-                // T355b: the number in either grading (trailhead, EU disc digits) and the area (the density cap)
+                // the number in either grading (trailhead, EU disc digits) and the area (the density cap)
                 int signNumber = TrailNumberSystem.Current?.ShownNumberOf(e.Entity) ?? 0;
                 input.Trails.Add(new SignTrail
                 {
                     Shape = e.Shape, Kind = e.Trail.m_Kind, Flags = e.Trail.m_Flags, Band = band, GradePct = grade, Number = number,
                     SignNumber = signNumber, Area = AreaOf(e.Gate),
                 });
-                // T355c: a terrain park whose features stand gets its entrance gate (ParkFeatureSystem: the arc and the size letter)
+                // a terrain park whose features stand gets its entrance gate (ParkFeatureSystem: the arc and the size letter)
                 if (ParkFeatureSystem.Current != null && ParkFeatureSystem.Current.GateSlot(e.Entity, out float gateAt, out int gateSize))
                     input.ParkGates.Add(new ParkGateSlot { Trail = input.Trails.Count - 1, AtM = gateAt, Size = gateSize });
                 job.Entities.Add(e.Entity);
@@ -244,12 +220,12 @@ namespace SkiResortMod.Systems
             input.Tops.AddRange(m_Tops);
             input.Stations.AddRange(m_Tops);
             input.Stations.AddRange(m_Bottoms);
-            CollectLifts(job);   // T324: the lift rows and the line chords
-            // T325 (DECISIONS 770): no gantry without names; the T7 signposts keep the decision points
+            CollectLifts(job);   // the lift rows and the line chords
+            // no gantry without names; the signposts keep the decision points
             input.Gantries = JunctionSignRules.GantriesOn(input.Names,
                 m_PrefabByName.ContainsKey(JunctionSignRules.Gantry18) || m_PrefabByName.ContainsKey(JunctionSignRules.Gantry24));
             input.Boards = m_PrefabByName.ContainsKey(input.Names ? JunctionSignRules.Board : JunctionSignRules.BoardPlain);
-            // T355b: the derived kinds whose art is loaded, and the lodges for the Lodge rows
+            // the derived kinds whose art is loaded, and the lodges for the Lodge rows
             input.Derived = m_DerivedOn;
             if ((m_DerivedOn & DerivedKinds.Lodge) != 0)
                 GatherLodges(input.Names, input.Lodges, job.LodgeEntities);
@@ -299,8 +275,8 @@ namespace SkiResortMod.Systems
                 TerrainHeightData h = job.Heights;
                 if (h.isCreated)
                     input.Height = p => TerrainUtils.SampleHeight(ref h, new float3(p.x, 0f, p.y));
-                // wave 4: lift tops are decision points; T324: the lift lines push signposts and boards off them; T336: so do the obstacles;
-                // T338: in canonical order (the same city plans the same way on every load), the entities follow the order
+                // lift tops are decision points; the lift lines push signposts and boards off them; so do the obstacles;
+                // canonical order (the same city plans the same way on every load), the entities follow the order
                 JunctionSignRules.PlanAll(input, job.Result);
                 TrailSignRules.Permute(job.Entities, job.Result.TrailOrder);
                 TrailSignRules.Permute(job.LiftBases, job.Result.LiftOrder);
@@ -329,8 +305,8 @@ namespace SkiResortMod.Systems
             job.WorkMs = SkiFrameCost.Ms(t0);
         }
 
-        /// <summary>T355b: Write Everywhere freezes a trailhead's name per entity, so with names on a renamed trail with a trailhead stands again
-        /// (its name salts the key). 0 otherwise: the key of before T355b.</summary>
+        /// <summary>Write Everywhere freezes a trailhead's name per entity, so with names on a renamed trail with a trailhead stands again
+        /// (its name salts the key). 0 otherwise: no salt.</summary>
         private static ulong TrailheadNameSalt(SignPlanInput input, List<SignSpot> spots, int i)
         {
             if (!input.Names || i >= input.TrailNames.Count || input.TrailNames[i] == null)
@@ -342,7 +318,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The first update after the worker finished: the result becomes the system's plan and the changed trails, gantries and
-        /// boards are queued (the T324 diff).</summary>
+        /// boards are queued (the diff).</summary>
         private void ApplyPlan()
         {
             PlanJob job = m_Job;
@@ -393,8 +369,8 @@ namespace SkiResortMod.Systems
                     blades += g.Front.Count + g.Back.Count;
                     back += g.Back.Count;
                 }
-                // Written when signs are queued or removed, or the plan's result changed. r101: the obstacle census (diagnostics on) rides
-                // along but never decides: in r100 a census of 499 -> 500 props alone wrote 12 daytime pairs.
+                // Written when signs are queued or removed, or the plan's result changed. The obstacle census (diagnostics on) rides along but never decides:
+                // a census that changes by a prop or two alone would write a line pair every time.
                 string census = SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn
                     ? $"; obstacle census {o.Buildings} building(s), {o.Props} prop(s), {o.Trees} tree(s), {o.Nets} net piece(s), {job.Overhead} overhead skipped"
                     : "";
@@ -418,7 +394,7 @@ namespace SkiResortMod.Systems
                              $"{job.ScheduleMs:F2} ms scheduled the obstacle job)" + DerivedSummary(r, j));
         }
 
-        /// <summary>T355b: the [plan] line's derived part (empty while no derived art is loaded).</summary>
+        /// <summary>The [plan] line's derived part (empty while no derived art is loaded).</summary>
         private string DerivedSummary(SignPlanOut r, JunctionPlanOut j)
         {
             if (m_DerivedOn == DerivedKinds.None)
@@ -433,12 +409,12 @@ namespace SkiResortMod.Systems
 
         // ---------------------------------------------------------------------------------------------------------------- obstacles
 
-        /// <summary>T349 (test slot 2 FAIL 1): the obstacle job's reflection data at OnCreate (IJobExtensions.EarlyJobInit, the
+        /// <summary>The obstacle job's reflection data at OnCreate (IJobExtensions.EarlyJobInit, the
         /// PanoramaSystem / SkiCustodyHeal precedent), not at the first gather's Schedule on a game frame. Schedules nothing.</summary>
         private static void InitObstacleJob() => IJobExtensions.EarlyJobInit<ObstacleJob>();
 
-        /// <summary>T338: the trail corridors and the stations as a cell mask (marks: x, z, radius), then the static object and net trees
-        /// within it, as SignObstacle rows (file header).</summary>
+        /// <summary>The trail corridors and the stations as a cell mask (marks: x, z, radius), then the static object and net trees
+        /// within it, as SignObstacle rows (EngineNotes/TrailSignSystem.Plan.md).</summary>
         [BurstCompile]
         private struct ObstacleJob : IJob
         {
@@ -549,7 +525,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T338: a tree node or item whose bounds meet a marked cell (a node wider than 16 cells: descend).</summary>
+        /// <summary>A tree node or item whose bounds meet a marked cell (a node wider than 16 cells: descend).</summary>
         private struct MaskIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
         {
             [ReadOnly] public NativeArray<byte> Mask;
@@ -587,7 +563,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T338: the marks (every trail's spine at most MaskCellM / 2 apart, half its width + ObstacleBandM; every station,
+        /// <summary>The marks (every trail's spine at most MaskCellM / 2 apart, half its width + ObstacleBandM; every station,
         /// ObstacleReachM), the mask's extent, and the job scheduled. Nothing pending when there is nothing to read.</summary>
         private void ScheduleObstacles(PlanJob job)
         {
@@ -632,7 +608,7 @@ namespace SkiResortMod.Systems
                 return;
             int2 dim = (int2)math.ceil((hi - lo) / MaskCellM) + 1;
             if ((long)dim.x * dim.y > MaskMaxCells)
-                return;   // a guard: no obstacles beats a huge mask (the plan runs without them, as before T336)
+                return;   // a guard: no obstacles beats a huge mask (the plan runs without them)
             m_ObstacleMarks = new NativeArray<float3>(marks.Count, Allocator.Persistent);
             for (int i = 0; i < marks.Count; i++)
                 m_ObstacleMarks[i] = marks[i];

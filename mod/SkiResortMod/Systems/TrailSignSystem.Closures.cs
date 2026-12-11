@@ -1,12 +1,12 @@
-// T355b (T355-DESIGN 3.2-3.3): the live side of the derived signs. The plan (TrailSignRules.PlanDerived) is pure; this partial keeps:
+// The live side of the derived signs. The plan (TrailSignRules.PlanDerived) is pure; this partial keeps:
 //   * THE CLOSED LAYER. Every ClosureCheckFrames frames (no re-plan, no burst running, the lamp idiom of TrailSignSystem.Junctions.cs) each
 //     piste's flags are read straight from its SkiTrail and TrailSignRules.ShowsClosed decides: closed by the player, not open by its snow,
-//     or a hazard closure (HazardClosed, the T354 seam), only while the trail's area (its Welcome Sign) has a piste open by snow. On a change
+//     or a hazard closure (HazardClosed), only while the trail's area (its Welcome Sign) has a piste open by snow. On a change
 //     only that trail's rope sets stand or go (Standing.Closures: planned with the trail, stood only while closed) and every gantry with a
 //     blade naming it stands again (Write Everywhere freezes a blade's text per entity, so "(Closed)" needs a new blade; the A2 sash too).
 //     One [closed] line per ClosureLogS of real time at most.
-//   * HazardClosed is the one-function seam to T354 (r13 batch 4): HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf),
-//     the rule HazardRules.TakesSkiers reads, so the ropes stand exactly while a hazard keeps skiers out (TB-SD4f). With "Mountain hazards"
+//   * HazardClosed is the one-function seam to the hazard system: HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf),
+//     the rule HazardRules.TakesSkiers reads, so the ropes stand exactly while a hazard keeps skiers out. With "Mountain hazards"
 //     off, or before the first hazard pass, ReasonOf reads None: the layer follows the two flag bits alone. A hazard reason change moves
 //     SkiHazardSystem.Version; the layer needs no hook, it reads every ClosureCheckFrames frames.
 //   * THE TRAILHEAD NAME. Each standing trailhead name strip (SkiTrailheadNameStrip, stood only with WE names and a named trail: the header
@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
 
         private Func<float2, float> m_HeightFn => m_HeightFnCache ?? (m_HeightFnCache = p => TerrainUtils.SampleHeight(ref m_StandHeights, new float3(p.x, 0f, p.y)));
 
-        /// <summary>The T354 seam (file header): true when a hazard closes <paramref name="trail"/> to skiers (the rule TakesSkiers reads).</summary>
+        /// <summary>The hazard seam (file header): true when a hazard closes <paramref name="trail"/> to skiers (the rule TakesSkiers reads).</summary>
         private static bool HazardClosed(Entity trail) => HazardRules.ClosesTrail(SkiHazardSystem.On, SkiHazardSystem.ReasonOf(trail));
 
         private void ResetDerived()
@@ -208,7 +208,7 @@ namespace SkiResortMod.Systems
             (m_DerivedOn & DerivedKinds.Sash) == 0 ? null : m_RowClosedCache ?? (m_RowClosedCache = RowTrailClosed);
 
         /// <summary>A closed trail's blade text: "{NAME} (Closed)" from SkiResort.Sign.CLOSED_SUFFIX (the active language, cached per load).
-        /// With the A2 sashes loaded (DerivedKinds.Sash) the sash says closed and the text stays the plain label (T355b2, A2 call 1); the
+        /// With the A2 sashes loaded (DerivedKinds.Sash) the sash says closed and the text stays the plain label; the
         /// suffix is the fallback while the sash prefabs are missing.</summary>
         internal string ClosedText(string label)
         {
@@ -219,7 +219,7 @@ namespace SkiResortMod.Systems
             return m_ClosedFormat.Replace("{NAME}", label ?? "");
         }
 
-        /// <summary>T355b2 (A2 H1): the trailhead name strip stands only with Write Everywhere names and a named trail; without them the header
+        /// <summary>The trailhead name strip stands only with Write Everywhere names and a named trail; without them the header
         /// stands alone (plate and number, a finished sign).</summary>
         private bool NameStripFor(SignSpot spot) =>
             spot.Kind == SignKind.Trailhead && spot.Trail >= 0 && spot.Trail < m_PlanNamed.Count && m_PlanNamed[spot.Trail];

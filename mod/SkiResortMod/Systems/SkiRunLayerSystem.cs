@@ -1,4 +1,4 @@
-// SkiRunLayerSystem: the run draw order on game 1.7 (1.0.5 hotfix, AUDIT row 6; decompile 1.7.0f1).
+// SkiRunLayerSystem: the run draw order on game 1.7 (decompile 1.7.0f1).
 //
 // Why: 1.7 tiers the area renderer. AreaBatchSystem.GetRendererPriority (AreaBatchSystem.cs:2309-2336) clamps the authored
 // RenderedArea.m_RendererPriority to [-199, -1] and offsets it by the area's SurfaceLayer: Above +0, None (Default) -200, Below -400.
@@ -7,7 +7,7 @@
 // lost. The vanilla area tool stamps SurfaceLayer.Below (AreaToolSystem.cs:2866, :1584-1587); our emits and old saves get None
 // (SurfacePrefab archetype default, SurfacePrefab.cs:22; RequiredComponentSystem.cs:1348-1350 adds it to old saves). So runs mixed
 // tiers: a hand-drawn run went under older runs and under building lot surfaces.
-// 1.6.4 look: every run above every vanilla surface (vanilla authors -100..-95, the golf fairway 1), cat track over runs, snowmaking
+// Look: every run above every vanilla surface (vanilla authors -100..-95, the golf fairway 1), cat track over runs, snowmaking
 // over groomed, night over snowmaking.
 //
 // What:
@@ -22,8 +22,7 @@
 // 3. Old saves: SkiRunLayerMigrationSystem sets the layer once per load in Deserialize, right after RequiredComponentSystem has added
 //    SurfaceLayerData, before any culling. SurfaceLayerData is vanilla's own serialized component: no SaveLayouts entry, no new data.
 //    A save written with this build loads the same; a save loaded without the mod drops the runs with their prefabs anyway.
-// The vanilla area tool still shows its Above / Below toggle for our runs; the layer is forced to Above either way (1.0.4 had no
-// toggle and drew runs on top).
+// The vanilla area tool still shows its Above / Below toggle for our runs; the layer is forced to Above either way.
 // Log discipline: "RunLayer [priority]" once per load (or a WARN when the batch did not take the value), "RunLayer [migrate]" once per
 // load, "RunLayer [set]" first SetLogMax per load plus the per-load count in Describe(). An exception disables the system until the next
 // load with one "!!!" line.
@@ -47,12 +46,11 @@ namespace SkiResortMod.Systems
     /// <summary>The run prefabs and their draw order (pure data, shared by both systems).</summary>
     internal static class SkiRunLayerRules
     {
-        /// <summary>The layer every run and cat track area takes (the 1.6.4 look: over every vanilla surface).</summary>
+        /// <summary>The layer every run and cat track area takes (over every vanilla surface).</summary>
         public const SurfaceLayer RunLayer = SurfaceLayer.Above;
 
-        /// <summary>Authored priorities in the Above tier (clamped to [-199, -1] by AreaBatchSystem.cs:2329). Higher draws on top. The
-        /// 1.6.4 values were natural / groomed 10, snowmaking 11, cat track 11, night 12. The snowmaking / cat track tie becomes cat
-        /// track on top (the cat track crosses every run type, cat-track-run.md). -1 stays free for other surfaces.</summary>
+        /// <summary>Authored priorities in the Above tier (clamped to [-199, -1] by AreaBatchSystem.cs:2329). Higher draws on top. Rank order:
+        /// natural and groomed, snowmaking, night, cat track on top (it crosses every run type). -1 stays free for other surfaces.</summary>
         public static readonly (string Name, int Priority)[] Order =
         {
             (SkiCatalog.Names.RunNatural, -5),
@@ -64,9 +62,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Resolves the run prefabs (Entity.Null for a missing one). PrefabSystem only, valid in any phase after the prefabs load.
         /// The run surfaces are Editor-saved (version 1), so their ids carry an asset hash (PrefabID.cs:15-36) and the name-only key
-        /// misses them on the pack and on a dev world alike (PIPELINE.md "Code mod: finding our prefabs by name"); the scan over
-        /// surfacePrefabs (PrefabData + SurfaceData) by name finds them. In-game proof 2026-12-02: without the scan, 0 runs were found
-        /// on the 1.0.4 pack.</summary>
+        /// misses them on the pack and on a dev world alike; the scan over
+        /// surfacePrefabs (PrefabData + SurfaceData) by name finds them.</summary>
         public static Entity[] Resolve(PrefabSystem prefabs, EntityQuery surfacePrefabs, out SurfacePrefab[] bases)
         {
             var entities = new Entity[Order.Length];

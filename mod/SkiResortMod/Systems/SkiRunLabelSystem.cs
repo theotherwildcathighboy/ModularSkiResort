@@ -1,13 +1,13 @@
 // The run names on the hill. Each of our runs gets its name written on the ground at the run's center. The name lies along the run and
 // tilts with the slope like a road name, never upside down (RunLabelRules.LongAxis, ReadsFlipped, TextBasis). A curved run takes its
-// direction at the label (CurvedAnchor). A run with no clear direction faces the camera. r48: the name sits halfway across the trail and
-// fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. r55: the
+// direction at the label (CurvedAnchor). A run with no clear direction faces the camera. The name sits halfway across the trail and
+// fits between its sides with a gap (RunLabelRules.AcrossAt, FitLabel); a trail too narrow on screen for its name hides the name. The
 // fit holds along the whole text, and a spot off the run moves to the run's deepest point (RunLabelRules.Place). It draws
 // over the piste map outlines (RunLabelRules.QueueAbove, as the plan labels). The name uses the piste-map color of the
 // difficulty. It shows at the zoom range where the piste map reads, and fades in and out like the district names. Default on
 // (option ShowRunNamesOnTheHill). Built like the vanilla district labels (own TMP mesh per run, Graphics.DrawMesh), because
 // vanilla's label paths cannot target a Surface-area run.
-// r50 (game 1.7): the size follows vanilla's 1.7 label curve (a name keeps its size on screen, RunLabelRules.NameScaleK), no name is drawn
+// The size follows vanilla's 1.7 label curve (a name keeps its size on screen, RunLabelRules.NameScaleK), no name is drawn
 // where vanilla's label scale is 0 (6500 m and more from the camera), and the outline clearance uses the piste map's 1.7 line width there.
 // The player's district name scale (the district panel, VanillaNameScale) sizes the run names as it sizes the district names.
 // Phase: Rendering, NOT anchored to OverlayRenderSystem (nothing is written to its buffers). The system rebuilds the labels only when the catalog moved.
@@ -59,16 +59,16 @@ namespace SkiResortMod.Systems
             public Entity Run;
             public string Text;
             public sbyte Band;
-            public float GradePct;      // the crux, % (European grading reads its class from it, T162 rev. 2)
-            public GradeScheme Scheme;  // the grading the meshes were colored with (T216: a switch recolors them)
+            public float GradePct;      // the crux, % (European grading reads its class from it)
+            public GradeScheme Scheme;  // the grading the meshes were colored with (a switch recolors them)
             public float3 Pos;          // world (x, terrain + LiftM, z)
             public float TextWidth;     // local units of the mesh (before the scale)
             public float TextHeight;    // the same
             public float ExtentM;       // RunLabelRules.Extent of the outline
-            public float AcrossM;       // r48: RunLabelRules.AcrossAt, the clear width across the trail at the label (0 = unknown)
-            public RunLabelRules.ClearProfile Profile;   // r55: the room along the whole text (a label with a direction)
-            public bool OffRun;         // r55: no spot on the run (RunLabelRules.Place): hidden
-            public bool NarrowHidden;   // r48: hidden last frame because the trail is too narrow for the name (FitLabel hysteresis)
+            public float AcrossM;       // RunLabelRules.AcrossAt, the clear width across the trail at the label (0 = unknown)
+            public RunLabelRules.ClearProfile Profile;   // the room along the whole text (a label with a direction)
+            public bool OffRun;         // no spot on the run (RunLabelRules.Place): hidden
+            public bool NarrowHidden;   // hidden last frame because the trail is too narrow for the name (FitLabel hysteresis)
             public bool HasAxis;        // RunLabelRules.LongAxis found a direction
             public float2 Axis;
             public bool Flipped;        // RunLabelRules.ReadsFlipped, kept between frames
@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
         private CameraUpdateSystem m_Camera;
         private TerrainSystem m_Terrain;
         private RenderingSystem m_Rendering;
-        private CitySystem m_CitySystem;   // r50: the player's district name scale (VanillaNameScale)
+        private CitySystem m_CitySystem;   // the player's district name scale (VanillaNameScale)
         private EntityQuery m_OverlayConfigQuery, m_TempQuery, m_OutlineQuery;
 
         // The cache.
@@ -97,10 +97,10 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Gone = new List<Entity>(8);
         private readonly HashSet<Entity> m_Editing = new HashSet<Entity>();
         private Material m_TextMaterialSource;
-        private int m_LabelQueue;            // r48: the labels' render queue (RunLabelRules.QueueAbove: over the piste map outlines), 0 = the source's own
+        private int m_LabelQueue;            // the labels' render queue (RunLabelRules.QueueAbove: over the piste map outlines), 0 = the source's own
         private int m_BuiltRevision = int.MinValue;
         private long m_BuiltRebuilds = -1;
-        private GradeScheme m_BuiltScheme;   // the label color follows the run grading (T162): a change rebuilds
+        private GradeScheme m_BuiltScheme;   // the label color follows the run grading: a change rebuilds
         private int m_Step = -1;
 
         // tool prefab reference → "is one of our run prefabs" cache (re-resolved only when the reference changes).
@@ -113,10 +113,10 @@ namespace SkiResortMod.Systems
         /// <summary>Counters this load (dev tab, DUMP).</summary>
         public int Rebuilds, MeshBuilds, Draws;
         public int LastDrawn { get; private set; }
-        public int LastNarrow { get; private set; }   // r48: labels hidden last frame because their trail is too narrow on screen
-        public int LastBeyond { get; private set; }   // r50: labels not drawn last frame because the game's label scale is 0 there
-        public float LastStrokeM { get; private set; }  // r50: the outline clearance of the last label drawn or fitted (m)
-        public float LastNameScale { get; private set; } = 1f;   // r50: the player's district name scale last frame (VanillaNameScale)
+        public int LastNarrow { get; private set; }   // labels hidden last frame because their trail is too narrow on screen
+        public int LastBeyond { get; private set; }   // labels not drawn last frame because the game's label scale is 0 there
+        public float LastStrokeM { get; private set; }  // the outline clearance of the last label drawn or fitted (m)
+        public float LastNameScale { get; private set; } = 1f;   // the player's district name scale last frame (VanillaNameScale)
 
         public string StateText()
         {
@@ -142,7 +142,7 @@ namespace SkiResortMod.Systems
             m_CitySystem = World.GetOrCreateSystemManaged<CitySystem>();
             m_OverlayConfigQuery = GetEntityQuery(ComponentType.ReadOnly<OverlayConfigurationData>());
             m_TempQuery = GetEntityQuery(ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<Surface>());
-            m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());   // r50: the piste map's line width (VanillaOutline)
+            m_OutlineQuery = GetEntityQuery(ComponentType.ReadOnly<AreaOutlineSettingsData>());   // the piste map's line width (VanillaOutline)
             Mod.Log.Info($"{nameof(SkiRunLabelSystem)} created");
         }
 
@@ -311,7 +311,7 @@ namespace SkiResortMod.Systems
                     label = new Label { Run = row.Entity };
                     m_Labels[row.Entity] = label;
                 }
-                // r48 / r55: the spot halfway across the trail, its direction and the room along the whole text (RunLabelRules.Place)
+                // the spot halfway across the trail, its direction and the room along the whole text (RunLabelRules.Place)
                 RunLabelRules.LabelPlace place = RunLabelRules.Place(row.OutlineXZ, new float2(row.CenterX, row.CenterZ));
                 label.HasAxis = place.HasAxis;
                 label.Axis = place.Axis;
@@ -385,8 +385,8 @@ namespace SkiResortMod.Systems
                     return null;
                 }
                 m_TextMaterialSource = config.m_TextMaterial;
-                // r48: the piste map outlines (overlay curves, config.m_CurveMaterial) drew over the names. The labels take the queue after
-                // the curves when it stays in their HDRP band (RunLabelRules.QueueAbove), as the plan labels do since r41.
+                // The piste map outlines (overlay curves, config.m_CurveMaterial) would draw over the names. The labels take the queue after
+                // the curves when it stays in their HDRP band (RunLabelRules.QueueAbove), as the plan labels do.
                 int textQ = m_TextMaterialSource.renderQueue, curveQ = config.m_CurveMaterial != null ? config.m_CurveMaterial.renderQueue : -1;
                 m_LabelQueue = curveQ >= 0 ? RunLabelRules.QueueAbove(textQ, curveQ) : textQ;
                 Mod.Log.Info($"RunLabels: text queue {textQ}, outline queue {curveQ}, labels drawn at {m_LabelQueue}" +
@@ -432,7 +432,7 @@ namespace SkiResortMod.Systems
             float2 cameraRight = math.normalizesafe(right.xz, new float2(1f, 0f));
             TerrainHeightData hd = m_Terrain.GetHeightData();
             VanillaOutline outline = VanillaOutline.Read(m_OutlineQuery);
-            float nameScale = VanillaNameScale.Read(EntityManager, m_CitySystem.City);   // r50: the district panel's name size, as vanilla's names
+            float nameScale = VanillaNameScale.Read(EntityManager, m_CitySystem.City);   // the district panel's name size, as vanilla's names
             LastNameScale = nameScale;
             int drawn = 0, narrow = 0, beyond = 0;
             for (int i = 0; i < m_Draw.Count; i++)
@@ -447,13 +447,13 @@ namespace SkiResortMod.Systems
                 {
                     label.NarrowHidden = false;
                     beyond++;
-                    continue;                                       // r50: beyond vanilla's label distance (district names are hidden there too)
+                    continue;                                       // beyond vanilla's label distance (district names are hidden there too)
                 }
-                // r50: the outline's inner half at the label's distance, as the piste map sizes the segments around it
+                // the outline's inner half at the label's distance, as the piste map sizes the segments around it
                 float stroke = RunLabelRules.StrokeInside(outline.LineScaleAt(math.distance(camPos, label.Pos)));
                 LastStrokeM = stroke;
-                // r48: fitted along and across the trail; a trail too narrow on screen for its name hides the name
-                // r55: along the whole text where the label has a direction (its ends must stay inside a bending trail too)
+                // fitted along and across the trail; a trail too narrow on screen for its name hides the name,
+                // along the whole text where the label has a direction (its ends must stay inside a bending trail too)
                 float scale = 0f;
                 bool fits = !label.OffRun && (label.Profile.Known
                     ? RunLabelRules.FitLabel(natural, label.TextWidth, label.TextHeight, label.ExtentM, label.Profile, stroke, label.NarrowHidden, out scale)

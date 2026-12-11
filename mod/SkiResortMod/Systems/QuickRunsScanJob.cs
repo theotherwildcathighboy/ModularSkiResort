@@ -1,4 +1,4 @@
-// Quick runs tool: one scan as a pure job (port round R2-a, plan 7.4). The runs-first planner (RunsFirstPlanner) and the realizer
+// Quick runs tool: one scan as a pure job. The runs-first planner (RunsFirstPlanner) and the realizer
 // (RunsFirstRealizer) run in this one call, on the tool's worker thread (QuickRunsToolSystem.Worker.cs). The test host runs the same
 // class (WorkerTests, the rf-scan and rf-replay modes), so what the host measures is what the tool runs.
 // Order: the refusal ladder first (the realizer with no plan: area, relief, blocked share, a few hundred ms), so a refused region is
@@ -6,7 +6,7 @@
 // options, so a Kinds change or a density switched back only realizes again), then the realizer.
 // Progress (0 to 1) and cancel go through the planner's own: one cancel token for both, a canceled job has Canceled set and no result.
 // The job owns its result: no later job writes it, so the tool publishes it as it is.
-// Inputs from the game (InputsFrom, plan 7.5): other areas, unowned tiles and existing runs leave the planner's mask with the clearance
+// Inputs from the game (InputsFrom): other areas, unowned tiles and existing runs leave the planner's mask with the clearance
 // the realizer uses, water leaves it, each existing lift leaves its stations and a corridor along its line (the planner has no fixed
 // lift: it plans around them), existing cat tracks stay passable. "Bare" leaves every input out (the dev trigger's cross-runtime
 // check against the host's golden, which plans with no input).
@@ -172,14 +172,14 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
-        /// <summary>"planner [grid=89abcdef ...] realizer [lattice=...]": the low 32 bits of each pass print and stage print (port round
-        /// 2b-f), the scan's log line. rf-replay compares the full prints from a dump.</summary>
+        /// <summary>"planner [grid=89abcdef ...] realizer [lattice=...]": the low 32 bits of each pass print and stage print,
+        /// the scan's log line. rf-replay compares the full prints from a dump.</summary>
         public string PrintsText() =>
             "planner [" + RunsFirstPrint.Text(Plan?.Plan.Passes) + "] realizer [" + RunsFirstPrint.Text(Report.Stages) + "]";
 
         // ---------------------------------------------------------------- the planner's inputs from the tool's input
 
-        /// <summary>What the planner must leave alone (plan 7.5), from the tool's input. bare = no input (the host's golden plans with none).
+        /// <summary>What the planner must leave alone, from the tool's input. bare = no input (the host's golden plans with none).
         /// Obstacles: Surface areas with SurfaceClearanceM, unowned tiles with UnownedClearanceM, rail with RailClearanceM, existing runs with the density's gap
         /// (PlanGeometry.ClearanceOf, the realizer's clearances), cat tracks none (passable). Water: the snapshot's wet layer. Existing lifts:
         /// each station lot (StationSpot: its center and the disc that holds it, blocked ground and a RunsFirstInputs.Station) and each
@@ -196,7 +196,7 @@ namespace SkiResortMod.Systems
                         continue;
                     inp.Blocked.Add(new RunsFirstInputs.Shape { Pts = ob.Ring, ClearM = PlanGeometry.ClearanceOf(ob.Kind, input.Knobs.Density) });
                     if (ob.Kind == AutoObstacleKind.Rail)
-                        inp.Rail.Add(ob.Ring);   // r41: a planned station's whole lot keeps clear of it (PlanGeometry.LotClearOfRail)
+                        inp.Rail.Add(ob.Ring);   // a planned station's whole lot keeps clear of it (PlanGeometry.LotClearOfRail)
                 }
             if (input.Pinned != null)
                 foreach (PinnedLift lift in input.Pinned)
@@ -217,12 +217,11 @@ namespace SkiResortMod.Systems
             return inp;
         }
 
-        /// <summary>The lot of an existing lift's station (post-release round 1, T171). PinnedLift.Bottom / Top are the stations' stub
+        /// <summary>The lot of an existing lift's station. PinnedLift.Bottom / Top are the stations' stub
         /// tips, which lie on the line |StubTipLocalZ| (12 or 16 m) in from the lot's center (StationAlign.PoseLift). With both tips the
         /// line's direction is known: the center is the tip moved back out along it, and the disc is the lot's half diagonal. With one
         /// tip (a station with no line yet, or a line with one station) the lot may face any way: the disc around the tip grows by the
-        /// stub's length. Before this round the disc was the half diagonal around the tip, and only runs and lines read it: a planned
-        /// station's own lot could lie over half of the existing one.</summary>
+        /// stub's length.</summary>
         public static RunsFirstInputs.Station StationSpot(PinnedLift lift, bool top, bool both)
         {
             float r = PlanGeometry.StationHalfDiagonalOf(lift.TypeIndex);

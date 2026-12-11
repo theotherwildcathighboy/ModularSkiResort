@@ -1,6 +1,6 @@
-// Pure rules of the trail signs (1.1, PLAN-1.1 T7; critique W5, forum #29, V2-IDEAS A34 / A59, OPP #4). The signs are DERIVED from the
-// trails every time they are built (a load, a trail change, a grading change): nothing about a sign is saved (W8). A trail with
-// SkiTrail.m_Flags FlagSignsOff gets none of its own signs; there is no per-sign removal (W5: that needs a persisted list; the layout keeps
+// Pure rules of the trail signs. The signs are DERIVED from the
+// trails every time they are built (a load, a trail change, a grading change): nothing about a sign is saved. A trail with
+// SkiTrail.m_Flags FlagSignsOff gets none of its own signs; there is no per-sign removal (that needs a persisted list; the layout keeps
 // SkiTrailPoint bit 3 "no sign here" reserved for it).
 // What stands where (all positions in plan; the system puts them on the terrain):
 //   * SIGNPOST (vanilla ParkSignpost01) at each decision point: where two or more trails leave one spot downhill (a branch leaving a trail's
@@ -8,7 +8,7 @@
 //     stands SignpostSetbackM uphill of the fork beside the approach's wall, on the branch's side, facing uphill; without one (trails that
 //     start together, a lift top) SignpostAheadM down the mean exit direction, beside the first exit's wall. Owner: the approach, else the
 //     first exit.
-//   * DIFFICULTY marker (our small sign set, by the grading in use, A13): DifficultyInM down each trail from its top (a start on nothing
+//   * DIFFICULTY marker (our small sign set, by the grading in use): DifficultyInM down each trail from its top (a start on nothing
 //     but a lift or open snow), from each decision point it leaves (the branch, and the trail that goes on), then every DifficultyEveryM
 //     along a long trail. On the skier's right wall. A trail whose band is unknown (not rated yet) gets none until it is rated.
 //   * BOARD (vanilla ParkInfosign01) at each trail bottom: an end that runs into no other trail (two trails ending at one spot share one
@@ -18,9 +18,9 @@
 //     American grading: the orange pole; European: the pole in the trail's class color.
 //   * Natural trails get signposts, difficulty markers and boards but no poles. Bowls get no signs (their outline is a brushed mask, not a
 //     corridor with walls). Nothing stands within StationClearM of a lift station.
-// Decision points (wave 4, 2026-12-04 slot: converted Corwen planned 313 spots and 0 signposts): FindJunctions finds only ends within
+// Decision points: FindJunctions finds only ends within
 // TrailEditRules.HoldM (1 m) of another trail, the drawn and snapped case. Converted trails (and unsnapped strokes) meet loosely: an end
-// lies inside the other trail's corridor, not on its spine, so they had no junction at all. Two more sources now, each the skiers' own rule:
+// lies inside the other trail's corridor, not on its spine, so they have no exact junction at all. Two more sources, each the skiers' own rule:
 //   * LOOSE junctions: an end within half the other trail's width + LooseJoinM of its spine (the run graph's "Run" exit,
 //     where a skier really goes on): a start near the other's start = a shared start, near its middle = a branch (Split), near its end =
 //     a chain; an end near the other's start = a chain, near its middle = a merge (no board: the skier goes on). Ends already in an
@@ -28,20 +28,20 @@
 //   * LIFT TOPS: every trail a skier can start from a lift top (the nearest spine point within TopReachM, at least TopMinRunM left
 //     below it: SkiCarrierSystem.CandidatesAt) is an exit of one decision point at the top. Two or more: a
 //     signpost SignpostAheadM from the top station toward the exits, facing the station (the unloading skier reads it).
-// Lift lines (T324; wave-5 slot: a signpost stood by a gondola line and a tower): with the lift-line chords given, a signpost or a board
+// Lift lines (a signpost must not stand by a gondola line or a tower): with the lift-line chords given, a signpost or a board
 // within SignLineClearM of a line moves in LiftNudgeM steps (along its trail, then sideways; never into a trail or onto a station) or
 // goes; a marker or a pole within PoleTowerClearM of a chord end (a tower) goes. Decision points go out in SignPlanOut.Decisions for the
 // junction gantries (JunctionSignRules), and each signpost carries its decision (SignSpot.Decision) so a gantry can replace it.
-// Obstacles (T336, import slot 2026-12-04: gantries against snow guns and a lodge wall, two decision points with no sign at all): with the
+// Obstacles (gantries must not stand against snow guns or a lodge wall): with the
 // obstacles given (SignObstacles: building footprints, props, tree trunks from the static search tree), a signpost or a board in one
 // searches a clear spot the same way, and the search is wider (Relocate): a signpost walks its approach +-40 m on both walls before the
 // nudges and rings; a marker or a pole in a footprint goes. Settle is the system's re-plan debounce (one plan after the load's ratings
 // settle, not eight).
 // Determinism: trails in list order, junctions in TrailEditRules.FindJunctions order, then loose junctions in (trail, end, other trail)
-// order, then lift tops in list order; the same input gives the same spots. T338: the list order is the load's entity order, so the
+// order, then lift tops in list order; the same input gives the same spots. The list order is the load's entity order, so the
 // system sorts its inputs first (CanonicalOrder, JunctionSignRules.PlanAll): the same city gives the same plan on every load.
-// Stations (T338): a signpost or a board on a lift station searches a clear spot like one by a lift line (it was dropped before: one of
-// the field test's unsigned decision points); Relocate also walks the exits' walls and, last, runs once more with relaxed clearances.
+// Stations: a signpost or a board on a lift station searches a clear spot like one by a lift line;
+// Relocate also walks the exits' walls and, last, runs once more with relaxed clearances.
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-S*).
 
 using System;
@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         Board = 2,
         Difficulty = 3,
         Pole = 4,
-        // T355b (T355-DESIGN section 3.2): the derived kinds (TrailSignRules.Derived.cs)
+        // the derived kinds (TrailSignRules.Derived.cs)
         Trailhead = 5,
         Closure = 6,
         Slow = 7,
@@ -92,16 +92,16 @@ namespace SkiResortMod.Systems
         public int Band;
         /// <summary>The rating grade in percent (the European green / blue split).</summary>
         public float GradePct;
-        /// <summary>T355a: the trail's saved number, 1 and up, set only under the European grading (its blades read "12 Name"); 0 = none.</summary>
+        /// <summary>The trail's saved number, 1 and up, set only under the European grading (its blades read "12 Name"); 0 = none.</summary>
         public int Number;
-        /// <summary>T355b: the trail's saved number in either grading (the trailhead's number plate, the European discs' digits); 0 = none.</summary>
+        /// <summary>The trail's saved number in either grading (the trailhead's number plate, the European discs' digits); 0 = none.</summary>
         public int SignNumber;
-        /// <summary>T355b: the trail's ski area (a stable id of its Welcome Sign, 0 = none) for the density cap.</summary>
+        /// <summary>The trail's ski area (a stable id of its Welcome Sign, 0 = none) for the density cap.</summary>
         public int Area;
     }
 
     /// <summary>One sign to stand: kind, look, plan position, facing (yaw in radians about +Y, 0 = facing +Z) and the owner trail index.
-    /// Decision: a signpost's decision point, 1-based into SignPlanOut.Decisions (0 = none; T324 drops the signpost where a gantry
+    /// Decision: a signpost's decision point, 1-based into SignPlanOut.Decisions (0 = none; the signpost is dropped where a gantry
     /// stands). Not part of Key.</summary>
     public struct SignSpot
     {
@@ -111,13 +111,13 @@ namespace SkiResortMod.Systems
         public float Yaw;
         public int Trail;
         public int Decision;
-        /// <summary>T355b: the digits the sign shows (a trailhead's number plate, a European disc), 0 = none. Part of Key.</summary>
+        /// <summary>The digits the sign shows (a trailhead's number plate, a European disc), 0 = none. Part of Key.</summary>
         public int Number;
-        /// <summary>T355b: a closure rope set's span (the trail's width at the rope, m), 0 for every other kind. Part of Key.</summary>
+        /// <summary>A closure rope set's span (the trail's width at the rope, m), 0 for every other kind. Part of Key.</summary>
         public float Width;
     }
 
-    /// <summary>One decision point as the plan found it (never saved; T324 hangs a junction gantry there). Exits in plan order.</summary>
+    /// <summary>One decision point as the plan found it (never saved; a junction gantry hangs there). Exits in plan order.</summary>
     public sealed class SignDecision
     {
         /// <summary>The cluster point (a lift top: the station).</summary>
@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
         public float Approach2Arc;
         /// <summary>The reader's heading at the decision: the approach's direction at the fork, else the mean exit direction.</summary>
         public float2 ReadDir;
-        /// <summary>T7's owner of the signpost (the approach, else the first exit, a lift top: the first exit with signs on).</summary>
+        /// <summary>The owner of the signpost (the approach, else the first exit, a lift top: the first exit with signs on).</summary>
         public int Owner;
         public readonly List<int> Exits = new List<int>();
         public readonly List<float> ExitArcs = new List<float>();
@@ -143,20 +143,20 @@ namespace SkiResortMod.Systems
         public readonly List<SignDecision> Decisions = new List<SignDecision>();
         /// <summary>Signposts and boards moved off a lift line, and signs dropped there (no clear spot nearby).</summary>
         public int MovedForLifts, DroppedForLifts;
-        /// <summary>T336: signposts and boards moved off a building, a prop or a tree trunk; signs dropped there.</summary>
+        /// <summary>Signposts and boards moved off a building, a prop or a tree trunk; signs dropped there.</summary>
         public int MovedForObstacles, DroppedForObstacles;
-        /// <summary>T338: signposts and boards moved off a lift station (they were dropped there before), signs dropped there; signposts
+        /// <summary>Signposts and boards moved off a lift station, signs dropped there; signposts
         /// and boards that stand only by the relaxed clearances (Relocate's second pass).</summary>
         public int MovedForStations, DroppedForStations, Relaxed;
-        /// <summary>T338: why a decision point's signpost found no spot (1-based decision -> the rejected candidates by cause), for the
+        /// <summary>Why a decision point's signpost found no spot (1-based decision -> the rejected candidates by cause), for the
         /// [junction] line's unsigned list.</summary>
         public readonly Dictionary<int, string> DropReasons = new Dictionary<int, string>();
-        /// <summary>T355b: the trails whose start is a top (a lift top or open snow: no branch, chain or shared start) and every merge (a
+        /// <summary>The trails whose start is a top (a lift top or open snow: no branch, chain or shared start) and every merge (a
         /// trail joining another's middle, exact or loose), for the derived kinds (PlanDerived).</summary>
         public readonly List<int> TopTrails = new List<int>();
         public readonly List<SignMerge> Merges = new List<SignMerge>();
-        /// <summary>T355b: derived signs planned per SignKind (index = the kind), dropped by the density cap, dropped with no clear spot,
-        /// stood only by the relaxed clearances; European discs that carry digits; T7 markers a trailhead replaced; T7 poles dropped by a
+        /// <summary>Derived signs planned per SignKind (index = the kind), dropped by the density cap, dropped with no clear spot,
+        /// stood only by the relaxed clearances; European discs that carry digits; markers a trailhead replaced; poles dropped by a
         /// derived sign.</summary>
         public readonly int[] Derived = new int[16];
         public int DerivedCapped, DerivedBlocked, DerivedRelaxed, DiscNumbers, MarkersReplaced, PolesDropped;
@@ -173,14 +173,14 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>T336: what an obstacle is. Buildings and props block a sign by their footprint plus a margin; a tree blocks by its trunk
-    /// (a T7 sign may stand under branches) and, for a gantry or a board, by its crown (T338); a net (a fence, a road, a path) by its
+    /// <summary>What an obstacle is. Buildings and props block a sign by their footprint plus a margin; a tree blocks by its trunk
+    /// (a plain sign may stand under branches) and, for a gantry or a board, by its crown; a net (a fence, a road, a path) by its
     /// strip. The gantry search prefers spots with no tree near.</summary>
     public enum ObstacleKind : byte { Building = 0, Prop = 1, Tree = 2, Net = 3 }
 
-    /// <summary>T336: one thing a sign must not stand in (never saved; the system reads it from the static object and net search trees
+    /// <summary>One thing a sign must not stand in (never saved; the system reads it from the static object and net search trees
     /// before each plan). A building, a prop or a net piece: an oriented rectangle in plan (Center, unit Axis = its local x, Half extents).
-    /// A tree: its trunk point (Half zero) and its crown radius (Crown, T338: from the tree's bounds).</summary>
+    /// A tree: its trunk point (Half zero) and its crown radius (Crown, from the tree's bounds).</summary>
     public struct SignObstacle
     {
         public float2 Center;
@@ -198,7 +198,7 @@ namespace SkiResortMod.Systems
             return math.length(math.max(math.abs(local) - Half, 0f));
         }
 
-        /// <summary>T338: plan gap between the footprint (a tree: its trunk) and an oriented rectangle (center <paramref name="c"/>, unit
+        /// <summary>Plan gap between the footprint (a tree: its trunk) and an oriented rectangle (center <paramref name="c"/>, unit
         /// local x <paramref name="ax"/>, half extents <paramref name="h"/>): the largest separation over the four box axes (0 when they
         /// overlap). A lower bound of the true distance (at most 30 % short corner to corner), so a check with it errs toward blocked.</summary>
         public float GapToRect(float2 c, float2 ax, float2 h)
@@ -215,7 +215,7 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>T338: plan distance from the rectangle to the crown's edge (negative = the crown reaches over it; a tree only).</summary>
+        /// <summary>Plan distance from the rectangle to the crown's edge (negative = the crown reaches over it; a tree only).</summary>
         public float CrownGap(float2 c, float2 ax, float2 h)
         {
             float2 d = Center - c;
@@ -233,7 +233,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>T338: the clearances a sign keeps from each obstacle kind (plan meters from the footprint's edge; a tree: from the
+    /// <summary>The clearances a sign keeps from each obstacle kind (plan meters from the footprint's edge; a tree: from the
     /// trunk).</summary>
     public struct ObstacleClear
     {
@@ -252,8 +252,8 @@ namespace SkiResortMod.Systems
         public float Max => math.max(math.max(Building, Prop), math.max(Trunk, Net));
     }
 
-    /// <summary>T336: the obstacles near the signs, in a CellM grid for the queries of the plan (thousands of trees in a forest). The
-    /// answers do not depend on the order the obstacles were added (T338: the same city gives the same plan). One query at a time (the
+    /// <summary>The obstacles near the signs, in a CellM grid for the queries of the plan (thousands of trees in a forest). The
+    /// answers do not depend on the order the obstacles were added (the same city gives the same plan). One query at a time (the
     /// visit stamps): a plan runs on one thread.</summary>
     public sealed class SignObstacles
     {
@@ -338,7 +338,7 @@ namespace SkiResortMod.Systems
         public bool Blocked(float2 p, float building, float prop, float trunk, float net = 0f) =>
             BlockedRect(p, new float2(1f, 0f), float2.zero, new ObstacleClear(building, prop, trunk, net));
 
-        /// <summary>T338: an obstacle closer than its clearance to an oriented rectangle (a gantry's or a board's footprint: the beam's
+        /// <summary>An obstacle closer than its clearance to an oriented rectangle (a gantry's or a board's footprint: the beam's
         /// length between the posts and the posts' depth), the whole area, not a few points.</summary>
         public bool BlockedRect(float2 c, float2 ax, float2 half, ObstacleClear clear)
         {
@@ -354,8 +354,8 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T338: the trees whose crown reaches within <paramref name="margin"/> of the rectangle (a gantry's blades: a crown over
-        /// them hides the sign; the field test's gantry 4 under a crown 7 m from its trunk).</summary>
+        /// <summary>The trees whose crown reaches within <paramref name="margin"/> of the rectangle (a gantry's blades: a crown over
+        /// them hides the sign: a crown can reach 7 m from its trunk).</summary>
         public int CrownsOver(float2 c, float2 ax, float2 half, float margin)
         {
             float r = math.cmax(half) + margin + 20f;   // 20 m: the widest crown read
@@ -370,7 +370,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>T338: the tree trunks inside the rectangle (a reader's view corridor in front of a sign).</summary>
+        /// <summary>The tree trunks inside the rectangle (a reader's view corridor in front of a sign).</summary>
         public int TrunksIn(float2 c, float2 ax, float2 half)
         {
             float r = math.cmax(half);
@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>T336: the re-plan debounce state (TrailSignRules.Settle).</summary>
+    /// <summary>The re-plan debounce state (TrailSignRules.Settle).</summary>
     public struct PlanSettle
     {
         /// <summary>The input hash of the last plan started, the hash seen at the last check, checks it stayed the same, checks since the
@@ -426,29 +426,29 @@ namespace SkiResortMod.Systems
         public const float LooseJoinM = 12f;          // = SkiRunGraphRules.JoinMarginM (a run end joins a spine within half its width + this)
         public const float TopReachM = 150f;          // = SkiCarrierRules.GlideMaxM (a skier at a lift top starts a spine this close)
         public const float TopMinRunM = 60f;          // = SkiCarrierRules.MinRunM (with at least this much of it below the entry)
-        public const float SignLineClearM = 6f;       // T324 (wave-5 slot: a signpost by a gondola line and tower): a signpost or a board
+        public const float SignLineClearM = 6f;       // a signpost or a board
                                                       // stands this far (plan) from every lift line, else it moves (LiftNudgeM steps) or goes
         public const float LiftNudgeM = 4f;
-        public const int ApproachSearchSteps = 10;    // T336: a blocked signpost searches its approach +-ApproachSearchSteps x LiftNudgeM, both walls
-        public const float ObstacleClearM = 1.5f;     // T336: a signpost or a board from a building or a prop footprint
-        public const float TrunkClearM = 1f;          // T336: from a tree trunk
-        public const float SmallClearM = 0.5f;        // T336: a marker or a pole from a building or a prop footprint (it is dropped)
-        public const float ObstacleReachM = 60f;      // T336: the system reads obstacles this far around lift stations
-        public const float ObstacleBandM = 36f;       // T338: ... and this far outside every trail wall, its whole length (the field test's
-                                                      // gantry 8 stood 115 m from a trail end, its tree unread)
-        public const float NetClearM = 1f;            // T338: a signpost or a board from a net (a fence, a road, a path)
-        public const float ExitSearchM = 60f;         // T338: a blocked signpost walks each exit's walls this far down
-        public const float RelaxedLineClearM = 3f, RelaxedTowerClearM = 2.5f, RelaxedStationClearM = 11f;   // T338: Relocate's second pass
-        public const int SettleChecks = 2;            // T336: re-plan once the input hash held for this many checks (the load churn)
+        public const int ApproachSearchSteps = 10;    // a blocked signpost searches its approach +-ApproachSearchSteps x LiftNudgeM, both walls
+        public const float ObstacleClearM = 1.5f;     // a signpost or a board from a building or a prop footprint
+        public const float TrunkClearM = 1f;          // from a tree trunk
+        public const float SmallClearM = 0.5f;        // a marker or a pole from a building or a prop footprint (it is dropped)
+        public const float ObstacleReachM = 60f;      // the system reads obstacles this far around lift stations
+        public const float ObstacleBandM = 36f;       // ... and this far outside every trail wall, its whole length (a gantry can
+                                                      // stand far from a trail end, its tree must still be read)
+        public const float NetClearM = 1f;            // a signpost or a board from a net (a fence, a road, a path)
+        public const float ExitSearchM = 60f;         // a blocked signpost walks each exit's walls this far down
+        public const float RelaxedLineClearM = 3f, RelaxedTowerClearM = 2.5f, RelaxedStationClearM = 11f;   // Relocate's second pass
+        public const int SettleChecks = 2;            // re-plan once the input hash held for this many checks (the load churn)
         public const int MaxWaitChecks = 16;          // ... or this many checks after the first change (a long edit still gets signs)
         public const float PoleTowerClearM = 4f;      // a marker or a pole never stands this close to a lift tower or a line end
         public const int MaxSpotsPerTrail = 600;      // a guard: 600 spots = 14 km of poled trail
         public const int MaxSpots = 20000;            // a guard for the whole city
 
-        // ---- the prefabs (vanilla first; our small set only where no vanilla prop reads as a piste sign: T7 report, call 3)
+        // ---- the prefabs (vanilla first; our small set only where no vanilla prop reads as a piste sign)
         public const string SignpostPrefab = "ParkSignpost01";     // vanilla: a post with direction arms
         public const string BoardPrefab = "ParkInfosign01";        // vanilla: an information board
-        public const string MarkerCircle = "SkiTrailSignCircle";   // ours (meshes letter B, imported 2026-12-04): NA green circle plate on a post
+        public const string MarkerCircle = "SkiTrailSignCircle";   // ours: NA green circle plate on a post
         public const string MarkerSquare = "SkiTrailSignSquare";   // NA blue square
         public const string MarkerDiamond = "SkiTrailSignDiamond"; // NA black diamond
         public const string MarkerDouble = "SkiTrailSignDouble";   // NA double black diamond
@@ -488,7 +488,7 @@ namespace SkiResortMod.Systems
                     variations = PoleColors.Length;
                     return variation >= 0 ? PolePrefab : null;
             }
-            return DerivedPrefabOf(kind);   // T355b (TrailSignRules.Derived.cs); null for none
+            return DerivedPrefabOf(kind);   // TrailSignRules.Derived.cs; null for none
         }
 
         /// <summary>Every prefab name the signs can use (the system resolves them once per load).</summary>
@@ -550,7 +550,7 @@ namespace SkiResortMod.Systems
             List<SignSpot> into) =>
             Plan(trails, stations, tops, null, scheme, into, null);
 
-        /// <summary>Plan with the lift lines (T324): <paramref name="lines"/> = plan chords (xz of A, xz of B) of every lift-line section
+        /// <summary>Plan with the lift lines: <paramref name="lines"/> = plan chords (xz of A, xz of B) of every lift-line section
         /// (null = none). A signpost or a board closer than SignLineClearM to a line moves (LiftNudgeM steps along and across its facing,
         /// never into a trail or onto a station) or goes; a marker or a pole within PoleTowerClearM of a chord end (a tower) goes.
         /// <paramref name="report"/> (null = not wanted) gets the decision points and the lift counts.</summary>
@@ -558,7 +558,7 @@ namespace SkiResortMod.Systems
             IReadOnlyList<float4> lines, GradeScheme scheme, List<SignSpot> into, SignPlanOut report) =>
             Plan(trails, stations, tops, lines, scheme, into, report, null);
 
-        /// <summary>T336: the re-plan debounce. Call once per input check with the current input hash; true = plan now (Planned is then that
+        /// <summary>The re-plan debounce. Call once per input check with the current input hash; true = plan now (Planned is then that
         /// hash). A change plans once the hash held SettleChecks checks (the ratings that arrive one by one after a load make one plan, not
         /// eight), or MaxWaitChecks checks after the first change at the latest.</summary>
         public static bool Settle(ref PlanSettle s, ulong hash)
@@ -584,7 +584,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T338 (test slot 1: the unsigned decision points changed between loads of one city, (3, 4, 8) / (3, 4) / (4, 7)): the plan
+        /// <summary>The plan
         /// reads its trails in list order (junction order, cluster order, decision numbers, which gantry takes a spot first), and the list
         /// order is the entity order of the load. The canonical order sorts the trails by their geometry (CompareTrails), then by name, so
         /// one city plans one way whatever order its entities load in. Returns order[new index] = old index.</summary>
@@ -606,7 +606,7 @@ namespace SkiResortMod.Systems
             return order;
         }
 
-        /// <summary>T338: a total order on trails by geometry first (point count, every point and width in turn), then kind, flags, band and
+        /// <summary>A total order on trails by geometry first (point count, every point and width in turn), then kind, flags, band and
         /// grade. Exact float compares: the same city gives the same floats.</summary>
         public static int CompareTrails(SignTrail a, SignTrail b)
         {
@@ -636,14 +636,14 @@ namespace SkiResortMod.Systems
             return a.GradePct.CompareTo(b.GradePct);
         }
 
-        /// <summary>T338: x, then y.</summary>
+        /// <summary>X, then y.</summary>
         public static int ComparePoints(float2 a, float2 b)
         {
             int c = a.x.CompareTo(b.x);
             return c != 0 ? c : a.y.CompareTo(b.y);
         }
 
-        /// <summary>T338: a lift-line chord by its four numbers in turn.</summary>
+        /// <summary>A lift-line chord by its four numbers in turn.</summary>
         public static int CompareLines(float4 a, float4 b)
         {
             int c = a.x.CompareTo(b.x);
@@ -656,7 +656,7 @@ namespace SkiResortMod.Systems
             return a.w.CompareTo(b.w);
         }
 
-        /// <summary>T338: <paramref name="list"/> reordered so item i is the old item order[i].</summary>
+        /// <summary><paramref name="list"/> reordered so item i is the old item order[i].</summary>
         public static void Permute<T>(List<T> list, int[] order)
         {
             if (list == null || order == null || list.Count != order.Length)
@@ -666,7 +666,7 @@ namespace SkiResortMod.Systems
                 list[i] = copy[order[i]];
         }
 
-        /// <summary>Plan with the obstacles (T336, null = none): a signpost or a board within ObstacleClearM of a building or a prop footprint,
+        /// <summary>Plan with the obstacles (null = none): a signpost or a board within ObstacleClearM of a building or a prop footprint,
         /// or TrunkClearM of a tree trunk, searches a clear spot like a lift line (Relocate); a marker or a pole in a footprint goes.</summary>
         public static void Plan(IReadOnlyList<SignTrail> trails, IReadOnlyList<float2> stations, IReadOnlyList<float2> tops,
             IReadOnlyList<float4> lines, GradeScheme scheme, List<SignSpot> into, SignPlanOut report, SignObstacles obstacles)
@@ -696,7 +696,7 @@ namespace SkiResortMod.Systems
             // ---- what each end touches
             var startTaken = new bool[n];   // the start is a branch, a chain's next trail or a shared start: no "top"
             var endTouches = new bool[n];   // the end runs into another trail (merge or chain): no bottom
-            var entered = new bool[n];      // T355b: the start is a branch or a chain's next trail (a shared start is still a top)
+            var entered = new bool[n];      // the start is a branch or a chain's next trail (a shared start is still a top)
             foreach (TrailJunction j in js)
             {
                 switch (j.Kind)
@@ -765,7 +765,7 @@ namespace SkiResortMod.Systems
                 }
             }
             js.AddRange(loose);
-            if (report != null)   // T355b: the derived kinds read the tops (trailheads, closure ropes) and the merges (merge signs)
+            if (report != null)   // the derived kinds read the tops (trailheads, closure ropes) and the merges (merge signs)
             {
                 for (int i = 0; i < n; i++)
                     if (shapes[i] != null && !entered[i])
@@ -853,7 +853,7 @@ namespace SkiResortMod.Systems
                             owner = e;
                             break;
                         }
-                // the decision point (T324): every cluster with two or more ways on, whatever the owner's signs flag. T336: numbered
+                // the decision point: every cluster with two or more ways on, whatever the owner's signs flag. Numbered
                 // whether or not a report is wanted (the keep-clear search reads its approach).
                 var dp = new SignDecision { Pos = c.Pos, Top = c.Top, Owner = owner };
                 dp.Exits.AddRange(c.ExitTrails);
@@ -971,9 +971,10 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            // ---- stations, lift lines (T324) and obstacles (T336): a signpost on a lift station, a signpost or a board by a line or in a
-            // building, a prop, a tree trunk or a net searches a clear spot (a board at a station goes: the station is the landmark) (Relocate: along its approach on both walls first; T338: a station no
-            // longer drops it, and a second pass relaxes the clearances), a marker or a pole there goes
+            // ---- stations, lift lines and obstacles: a signpost on a lift station, a signpost or a board by a line or in a
+            // building, a prop, a tree trunk or a net searches a clear spot (a board at a station goes: the station is the landmark)
+            // (Relocate: along its approach on both walls first; a station does not drop it, and a second pass relaxes the clearances),
+            // a marker or a pole there goes
             var boxes = new float4[n];   // min x, min y, max x, max y, padded by half the widest width
             for (int i = 0; i < n; i++)
                 boxes[i] = BoxOf(shapes[i]);
@@ -1063,7 +1064,7 @@ namespace SkiResortMod.Systems
                         float2 p = c + Left(d) * (side == 0 ? 1f : -1f) * (0.5f * w + PoleOffsetM);
                         if (NearStation(p, stations, StationClearM) || NearAny(p, fixedSigns, PoleClearM) || InsideOther(p, shapes, boxes, i, 0.5f) ||
                             NearLineEnd(p, lines, PoleTowerClearM) ||
-                            (obstacles != null && obstacles.Blocked(p, SmallClearM, SmallClearM, 0f, SmallClearM)))   // T338: not in a fence or a prop
+                            (obstacles != null && obstacles.Blocked(p, SmallClearM, SmallClearM, 0f, SmallClearM)))   // not in a fence or a prop
                             continue;
                         Add(spots[i], SignKind.Pole, style, p, YawOf(-d), i);
                     }
@@ -1100,7 +1101,7 @@ namespace SkiResortMod.Systems
                 U((uint)(int)math.round(s.Pos.x * 100f));
                 U((uint)(int)math.round(s.Pos.y * 100f));
                 U((uint)(int)math.round(s.Yaw * 1000f));
-                if (s.Number != 0 || s.Width != 0f)   // T355b: a spot without them hashes as before
+                if (s.Number != 0 || s.Width != 0f)   // a spot without them hashes as before
                 {
                     U((uint)s.Number);
                     U((uint)(int)math.round(s.Width * 100f));
@@ -1258,7 +1259,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>What the keep-clear search reads (T324 lift lines, T336 obstacles) and, T338, how strict it is and why candidates
+        /// <summary>What the keep-clear search reads (lift lines, obstacles) and how strict it is and why candidates
         /// failed (for the unsigned decision's log reason).</summary>
         private sealed class Keep
         {
@@ -1269,7 +1270,7 @@ namespace SkiResortMod.Systems
             public float[] Lens;
             public float4[] Boxes;
             public SignObstacles Obstacles;
-            /// <summary>T338: the second pass (Relaxed* clearances).</summary>
+            /// <summary>The second pass (Relaxed* clearances).</summary>
             public bool Relax;
             public int Tried, ByLine, ByTower, ByStation, ByTrail, ByObstacle;
 
@@ -1280,11 +1281,10 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Finds a blocked signpost or board a clear spot (clear of every lift line, tower, station, trail and obstacle; SpotClear).
-        /// T336 (import slot: 2 of 10 decision points ended with no sign): a signpost with an approach first walks its approach
+        /// A signpost with an approach first walks its approach
         /// ApproachSearchSteps x LiftNudgeM up and down from the setback (never past the fork), its own wall first, then the other wall, at
         /// the approach's frame (facing uphill); a trail-bottom board walks its trail up from the end on both walls. Then, for every kind,
-        /// the T324 nudges: LiftNudgeM steps along its facing (+-12 m), sideways (+-8 m), then rings of 6, 10 and 14 m. T338 (test slot 1:
-        /// 2-3 decision points with no sign, a lift top's signpost dropped on its station): a signpost then walks each exit's walls
+        /// the nudges: LiftNudgeM steps along its facing (+-12 m), sideways (+-8 m), then rings of 6, 10 and 14 m. A signpost then walks each exit's walls
         /// ExitSearchM down from where the exit leaves (the lift-top case: every exit is a way the reader may take), at the wall and
         /// 3 m farther out, and last rings of 20, 26 and 32 m. The caller runs it twice: the strict clearances, then the relaxed ones
         /// (Keep.Relax). False when none is clear (the sign goes).</summary>
@@ -1344,7 +1344,7 @@ namespace SkiResortMod.Systems
                     if (TryAt(ref s, from + r * new float2(math.cos(ang), math.sin(ang)), yaw0, k))
                         return true;
                 }
-            // T338: each exit's walls, from where it leaves down ExitSearchM (facing back up the exit, toward the decision point)
+            // Each exit's walls, from where it leaves down ExitSearchM (facing back up the exit, toward the decision point)
             if (s.Kind == SignKind.Signpost && d != null)
                 for (int x = 0; x < d.Exits.Count; x++)
                 {
@@ -1383,7 +1383,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A signpost or board spot clear of the lift lines (SignLineClearM), the towers (PoleTowerClearM), the stations, every trail
-        /// and the obstacles (ObstacleClearM, TrunkClearM, NetClearM); T338: the Relaxed* values on the second pass. Counts the first
+        /// and the obstacles (ObstacleClearM, TrunkClearM, NetClearM); the Relaxed* values on the second pass. Counts the first
         /// cause of each rejection.</summary>
         private static bool SpotClear(float2 p, Keep k)
         {

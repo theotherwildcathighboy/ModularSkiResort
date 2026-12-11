@@ -1,4 +1,4 @@
-// Pure numbering of the pistes of one ski area (T355-DESIGN section 4): a trail keeps its saved number (SkiTrailNumber) while it exists and
+// Pure numbering of the pistes of one ski area: a trail keeps its saved number (SkiTrailNumber) while it exists and
 // stays in that area. A piste without one, or one that joined another area, takes the lowest free number of its area. Pistes seen together
 // (a converted 1.0 resort, an old save on its first load) take numbers in top-height order, highest top first, then the older trail
 // (m_Created), then entity order. A clash (two trails holding one number in one area, after a merge of areas) keeps the number on the older

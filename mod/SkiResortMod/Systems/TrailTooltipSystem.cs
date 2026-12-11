@@ -1,15 +1,15 @@
-// The trail tool's mouse tooltip (1.1, PLAN-1.1 T2a). The pattern is CatTrackGradeTooltipSystem's; in Mod.cs the system runs UpdateAfter
+// The trail tool's mouse tooltip. The pattern is CatTrackGradeTooltipSystem's; in Mod.cs the system runs UpdateAfter
 // TempCostTooltipSystem at UITooltip (load-bearing: TooltipUISystem clears the mouse group each frame, TooltipUISystem.cs:48-55).
 // Lines, all LocaleEN keys SkiResort.Trail.* in display units (DisplayText):
 //   * always: the prompt (drawing, a hovered trail, or idle) and the width;
 //   * while drawing (TrailStrokeToolSystem.Current): the rating band and the steepest window (marked on the trail), length and drop, the
-//     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares (r37: the snowmaking share only with
+//     fee (the vanilla money row; red when the city cannot pay), skiers a day, the winter snow shares (the snowmaking share only with
 //     the dock's Snow guns box on, TrailRules.SnowLineKey), no sign in range, too short;
-//   * on a hovered trail: its name, rating (the ring rater, the hub band, W17; a pinned band says so) and the refund a right click gives;
-//   * T2b: the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
+//   * on a hovered trail: its name, rating (the ring rater, the hub band; a pinned band says so) and the refund a right click gives;
+//   * the prompt names the handle under the cursor (node, wall, body); the snaps while drawing; while dragging a handle the
 //     new width and the fee of the edit;
 //   * a notice for NoticeSeconds after a create, delete, undo or refusal (TrailSystem.NoticeKey).
-//   * T4: in the tool's area mode (the bowl brush) the lines of TrailTooltipSystem.Bowls.cs instead.
+//   * in the tool's area mode (the bowl brush) the lines of TrailTooltipSystem.Bowls.cs instead.
 // A "!!!" ERROR disables the system until the next load.
 
 using System;
@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
             }
             if (m_Tool.ParkPicking)
             {
-                // r25: the dock's Park mode before a trail is picked. A hovered trail that cannot be a park says why at once.
+                // The dock's Park mode before a trail is picked. A hovered trail that cannot be a park says why at once.
                 bool other = m_Tool.PickHover != Entity.Null && !m_Tool.PickHoverGroomed;
                 m_Prompt.value = LocalizedString.Id(Prefix + (other ? "PROMPT_PARK_PICK_OTHER" : "PROMPT_PARK_PICK"));
                 AddMouseTooltip(m_Prompt);
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
             }
             if (m_Tool.ParkMode)
             {
-                ParkLines();   // T355c: terrain park features (TrailTooltipSystem.Park.cs)
+                ParkLines();   // terrain park features (TrailTooltipSystem.Park.cs)
                 ParkNoticeLine();
                 return;
             }
@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
                 m_Rating.value = LocalizedString.Id(Prefix + "RATING",
                     ("BAND", Band(p.Band, p.MaxGrade)), ("SD", DisplayText.Slope(p.MaxGrade)), ("WIN", DisplayText.Length(math.min(TrailRules.GradeWindowM, p.LengthM))));
                 AddMouseTooltip(m_Rating);
-                // r47: the drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m")
+                // The drop skied (a stroke drawn uphill is skied downhill; it read "drop -232 m")
                 m_Size.value = LocalizedString.Id(Prefix + "SIZE", ("L", DisplayText.Length(p.LengthM)), ("D", DisplayText.Height(p.SkiedDropM)));
                 AddMouseTooltip(m_Size);
                 m_Fee.value = live.Fee;
@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
                 AddMouseTooltip(m_Skiers);
                 if (!float.IsNaN(live.NaturalShare))
                 {
-                    m_Snow.value = LocalizedString.Id(Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags),   // r37: guns only with the box on
+                    m_Snow.value = LocalizedString.Id(Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags),   // guns only with the box on
                         ("NAT", new LocalizedNumber<int>((int)math.round(live.NaturalShare * 100f), "percentage")),
                         ("GUNS", new LocalizedNumber<int>((int)math.round(live.GunsShare * 100f), "percentage")));
                     AddMouseTooltip(m_Snow);
@@ -201,8 +201,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The prompt: what the left button does now (T2b: the handle under the cursor). Null = no prompt line (r27 tooltip sweep:
-        /// a drag in progress and an edge handle need none, the width and slope readouts show the state).</summary>
+        /// <summary>The prompt: what the left button does now (the handle under the cursor). Null = no prompt line (a drag in progress
+        ///  and an edge handle need none, the width and slope readouts show the state).</summary>
         private string PromptKey(TrailStrokeToolSystem.Mode mode, Entity hover)
         {
             switch (mode)
@@ -242,8 +242,8 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r39: a rating name in the grading scheme shown (DisplayUnits.RatingNameKey): European grading names the piste class at
-        /// the crux grade (a fraction; NaN = unknown, the hardest class the band can be). Before r39 it named the North American band in both.</summary>
+        /// <summary>A rating name in the grading scheme shown (DisplayUnits.RatingNameKey): European grading names the piste class at
+        /// the crux grade (a fraction; NaN = unknown, the hardest class the band can be). The North American scheme names the band.</summary>
         private static LocalizedString Band(SlopeBand band, float grade) =>
             LocalizedString.Id(DisplayUnits.RatingNameKey((int)band, grade, DisplayState.Scheme == GradeScheme.European));
 

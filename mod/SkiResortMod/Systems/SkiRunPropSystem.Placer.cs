@@ -4,7 +4,7 @@
 // same phase when the run carries Deleted. Bulldoze, hub trash, delete mode, the sign cascade and delete-all all mark the area before Modification4B.
 // Old saves: the load sweep deletes the run's vanilla corner props once (Secondary + Owner == run). This is idempotent, and they cannot come back
 // with the corner chances at 0. Game mode only. House contract: ARMED line, one-shot "!!!" catch, one [cost] line per rebuild burst.
-// 1.1 T3 (V2 A32, A29): trails take the same walk along their two walls (TrailPropRules): every live trail re-plans when any trail or the
+// Trails take the same walk along their two walls (TrailPropRules): every live trail re-plans when any trail or the
 // global density changes, the diff keeps what stands, and its props carry SkiRunPropMember.m_Run = the trail.
 // Engine notes: EngineNotes/SkiRunPropSystem.md, EngineNotes/SkiRunPropMember.md
 
@@ -82,14 +82,14 @@ namespace SkiResortMod.Systems
         private readonly List<int> m_ToCreate = new List<int>(128);
         private readonly List<int> m_ToRemove = new List<int>(128);
 
-        // Trails (1.1 T3): the version and density the last note saw, and a stamp per trail that moves when its props change (the ribbon's
+        // Trails: the version and density the last note saw, and a stamp per trail that moves when its props change (the ribbon's
         // keep-clear key).
         private TrailSystem m_Trails;
         private int m_SeenTrailVersion = int.MinValue;
         private int m_SeenDensity = -1;
         private readonly Dictionary<Entity, int> m_TrailPropStamp = new Dictionary<Entity, int>();
         private readonly List<float2> m_StationTops = new List<float2>();
-        private readonly List<float2> m_ParkMasts = new List<float2>();   // 1.1 T355c: a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
+        private readonly List<float2> m_ParkMasts = new List<float2>();   // a lit park's halfpipe masts (TerrainParkRules.PipeMastPoints)
         private readonly List<float2> m_StationBottoms = new List<float2>();
         private const float StationKeepOutM = TrailPropRules.StationKeepOutM;
 
@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         /// <summary>The trail's props stamp: equal values = the same standing props.</summary>
         internal int TrailPropStamp(Entity trail) => m_TrailPropStamp.TryGetValue(trail, out int v) ? v : 0;
 
-        /// <summary>The A29 density (percent), clamped to the slider's range.</summary>
+        /// <summary>The density (percent), clamped to the slider's range.</summary>
         internal static int TrailDensityPct()
         {
             int v = Mod.Settings?.TrailPropDensityPct ?? SkiResortMod.Settings.SkiResortSettings.DefaultTrailPropDensityPct;
@@ -132,8 +132,8 @@ namespace SkiResortMod.Systems
                 },
                 None = new[] { ComponentType.ReadOnly<Temp>() },
             });
-            // T2c: a deleted trail (TrailSystem at PostTool, the sign cascade at Modification2) takes its props too (T5 re-places a converted
-            // run's props along its trail; T3 places guns and lights along trail edges).
+            // A deleted trail (TrailSystem at PostTool, the sign cascade at Modification2) takes its props too (a converted run's props are
+            // re-placed along its trail; guns and lights go along trail edges).
             m_DeletedTrailQuery = GetEntityQuery(new EntityQueryDesc
             {
                 All = new[] { ComponentType.ReadOnly<SkiTrail>(), ComponentType.ReadOnly<Deleted>() },
@@ -289,10 +289,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>THE features of a built run (R2, DECISIONS 577). <paramref name="kind"/> is its prefab kind (the caller's own
+        /// <summary>THE features of a built run. <paramref name="kind"/> is its prefab kind (the caller's own
         /// classification: catalog row, injection set, ownership KindOf). The spacings are its saved SkiRunPropSettings, or the kind's defaults
         /// before the placer gave it settings. So a preset prefab answers its kind's features from the first frame. Every snow, bill, score
-        /// and prop decision that depends on a slider reads it through here or CatTrackGunsOn (tools/check-run-props.js R2). Main thread. One
+        /// and prop decision that depends on a slider reads it through here or CatTrackGunsOn (tools/check-run-props.js). Main thread. One
         /// component read.</summary>
         internal RunFeatures FeaturesOf(Entity run, int kind)
         {
@@ -306,7 +306,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Whether a cat track's snow guns are on (its gun value above Off, the kind's default 60 m before the placer gave it
         /// settings) = FeaturesOf(run, CatTrack).Snowmaking. SkiRunUpkeepSystem and the hub's cost row pass it to
-        /// SnowGunPlumeRules.TrackBilledHa, so a track set to Off bills nothing (DECISIONS 563). Main thread. One component read.</summary>
+        /// SnowGunPlumeRules.TrackBilledHa, so a track set to Off bills nothing. Main thread. One component read.</summary>
         internal bool CatTrackGunsOn(Entity run)
         {
             if (run == Entity.Null || !EntityManager.Exists(run) || !EntityManager.HasComponent<SkiRunPropSettings>(run))
@@ -335,7 +335,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>A new run's features chosen before it stood (Quick runs' snowmaking and lit runs, the draw row, run types R3): both
+        /// <summary>A new run's features chosen before it stood (Quick runs' snowmaking and lit runs, the draw row): both
         /// sliders at once, added when the placer has not given the run its defaults yet. The caller settles the steps
         /// (SkiRunOwnershipSystem.SettleFeatureSteps). An unbound run pays them when it binds. False for a run the placer does not walk.</summary>
         internal bool SeedSpacing(Entity run, int gunM, int lightM)
@@ -511,7 +511,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Trails (1.1 T3): when any trail or the density changed, every live trail is dirty. The plan is a few microseconds and the diff
+        /// <summary>Trails: when any trail or the density changed, every live trail is dirty. The plan is a few microseconds and the diff
         /// leaves an unchanged trail's props alone, so a full re-plan costs no entity work.</summary>
         private void NoteTrails()
         {
@@ -626,7 +626,7 @@ namespace SkiResortMod.Systems
             SkiRunPropSettings settings = EntityManager.GetComponentData<SkiRunPropSettings>(run);
             PlacerRing ring = ReadRing(run);
             RunPropPlacerRules.Plan(ring, kind, settings.m_GunSpacingM, settings.m_LightSpacingM, m_Plan);
-            // T5: a converted area (hidden until Keep trails, or the m_Source of live trails) stands for nothing: its props go, and the
+            // A converted area (hidden until Keep trails, or the m_Source of live trails) stands for nothing: its props go, and the
             // trails' own props stand along the trails. Undo conversion re-plans it (Replan), and the shadow key differs from the
             // normal key, so the full set comes back.
             if (m_Trails.IsShadowedArea(run))
@@ -660,7 +660,7 @@ namespace SkiResortMod.Systems
 
         private const int ShadowKeyMask = 0x5A17C0DE;
 
-        /// <summary>T5: the conversion marked or unmarked this area (SkiConverted; no Updated tag comes with it): re-place its props after the
+        /// <summary>The conversion marked or unmarked this area (SkiConverted; no Updated tag comes with it): re-place its props after the
         /// settle.</summary>
         internal void Replan(Entity run)
         {
@@ -674,8 +674,8 @@ namespace SkiResortMod.Systems
         private readonly List<float4> m_ParkLines = new List<float4>();
         private LiftCensusSystem m_LiftCensus;
 
-        /// <summary>True when the point lies on a trail other than <paramref name="self"/> (Entity.Null: any trail). A bowl (T4) is its coverage
-        /// mask, not the strip around its main fall line (wave-2 merge).</summary>
+        /// <summary>True when the point lies on a trail other than <paramref name="self"/> (Entity.Null: any trail). A bowl is its coverage
+        /// mask, not the strip around its main fall line.</summary>
         private bool TrailDressBlocked(IReadOnlyList<TrailSystem.Entry> all, Entity self, float2 p)
         {
             for (int i = 0; i < all.Count; i++)
@@ -710,11 +710,11 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_StationBottoms.Count; i++)
                 keep[m_StationTops.Count + i] = new float3(m_StationBottoms[i], StationKeepOutM);
             Func<float2, bool> blocked = p => TrailDressBlocked(all, Entity.Null, p);
-            // 1.1 T355c (critique v1 M3): a lit park's halfpipe masts replace the wall masts along the pipe (TerrainParkRules.PipeMastPoints)
+            // a lit park's halfpipe masts replace the wall masts along the pipe (TerrainParkRules.PipeMastPoints)
             TerrainParkRules.PipeMastPoints(shape, m_Trails.FeaturesOf(trail), t.m_Flags, m_ParkMasts);
             if (m_ParkMasts.Count > 0)
             {
-                // fix check M3: the pipe masts keep the dressing's clear rules (ParkFeatureSystem drops the same ones), so a dropped pipe
+                // the pipe masts keep the dressing's clear rules (ParkFeatureSystem drops the same ones), so a dropped pipe
                 // mast leaves the trail's own wall mast its place
                 m_ParkStations.Clear();
                 m_ParkStations.AddRange(m_StationTops);

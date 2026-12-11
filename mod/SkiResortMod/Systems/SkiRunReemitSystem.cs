@@ -1,5 +1,5 @@
-// The Groomed feature's toggle (DECISIONS 577): a run is re-emitted as the other surface prefab. The reason is that a placed area cannot change its
-// prefab in place (the R0 probe: the renderer and the area search keep the old prefab's batch). The hub's setRunGroomed trigger queues one
+// The Groomed feature's toggle: a run is re-emitted as the other surface prefab. The reason is that a placed area cannot change its
+// prefab in place (the renderer and the area search keep the old prefab's batch). The hub's setRunGroomed trigger queues one
 // request per run. This system does it on the main thread. It creates a new area entity from the target prefab's archetype with the old ring and Area flags
 // (GenerateAreasSystem.cs:259-345 for a permanent creation, Applied as ApplyAreasSystem.cs:272 adds it). Then it deletes the old one the
 // bulldozer's way. Everything else carries over:
@@ -87,7 +87,7 @@ namespace SkiResortMod.Systems
         /// (for the trigger's log line). The re-emit itself runs at the next Modification1.</summary>
         internal string Request(Entity run, bool groomed)
         {
-            // T2b: a spine trail has no area to re-emit; its kind switches in place through TrailSystem (an undoable edit).
+            // A spine trail has no area to re-emit; its kind switches in place through TrailSystem (an undoable edit).
             if (run != Entity.Null && EntityManager.Exists(run) && EntityManager.HasComponent<SkiTrail>(run))
                 return m_Trails.RequestGroomed(run, groomed, "hub");
             if (!m_Armed || m_Disabled)
@@ -203,7 +203,7 @@ namespace SkiResortMod.Systems
                 props.m_AppliedKey = 0;   // nothing stands on the new run yet: the placer re-places
                 EntityManager.AddComponentData(neu, props);
             }
-            SkiRulesStampSystem.CarryOver(EntityManager, run, neu);   // the rules level carries over, never Current (T229)
+            SkiRulesStampSystem.CarryOver(EntityManager, run, neu);   // the rules level carries over, never Current
             int trees = RetargetTrees(run, neu);
             // The old run goes before anything else can throw: one run stands whatever happens below.
             RunAreaEmit.DeleteLikeBulldozer(EntityManager, run);

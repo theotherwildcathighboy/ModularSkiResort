@@ -21,7 +21,7 @@ using Unity.Entities;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>A tool whose Apply frame plants trees this system tags (the second source of DECISIONS 415, so there is one tag system).
+    /// <summary>A tool whose Apply frame plants trees this system tags (the glade tool and the Quick runs filler share this one tag system).
     /// The glade tool: ApplyingNow = ApplyingRun != Null, a glade or belt layer. The Quick runs tool's filler: run Null, LayerFiller.</summary>
     internal interface IGladeTagSource
     {

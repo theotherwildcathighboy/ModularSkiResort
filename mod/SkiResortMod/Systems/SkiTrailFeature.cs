@@ -1,4 +1,4 @@
-// Serializable terrain park feature, a buffer element on a park trail (1.1 T355c, T355-DESIGN section 2.1, owner call 1 option B). One element
+// Serializable terrain park feature, a buffer element on a park trail. One element
 // per feature the player bought: what (m_Kind, m_Size) and where (the plan position of its takeoff, cm). THE SAVE CONTRACT: a feature
 // belongs to exactly the trail that holds it; its pose is derived (TerrainParkRules.Pose: it faces down the spine, its height is the terrain's), so
 // orientation and height are never stored. A load and every edit re-project the position onto the spine (TerrainParkRules.Distribute).
@@ -7,7 +7,7 @@
 // Layout v1 (23 bytes per feature): m_X, m_Z (i32 cm), m_Kind (u8, TerrainParkRules.Kind*), m_Size (u8, 0 S / 1 M / 2 L for kickers, 0 else), m_Flags
 // (i32: bit 0 lateral by hand (Alt), bit 1 mirrored; the rest reserved, kept as read), m_Paid (i32: what this feature paid, the refund; also
 // summed into SkiTrail.m_Paid as every edit is), m_Aux (i32, reserved, 0).
-// SPARE RULE (layout review P3): keep unknown kinds, flag bits and m_Aux as read (WithPlace). An unknown kind is kept and never stood.
+// SPARE RULE: keep unknown kinds, flag bits and m_Aux as read (WithPlace). An unknown kind is kept and never stood.
 // This layout never changes; a new field is a new type. Never rename the type or move its namespace without [FormerlySerializedAs].
 // Gate: SaveBatch SL-TF.
 
@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         /// <summary>What this feature paid (its refund). SkiTrail.m_Paid holds it too.</summary>
         public int m_Paid;
 
-        /// <summary>Reserved, 0 in 1.1. Keep as read.</summary>
+        /// <summary>Reserved, 0. Keep as read.</summary>
         public int m_Aux;
 
         /// <summary>Layout version this value was created with or loaded from (not written: Serialize writes CurrentVersion).</summary>

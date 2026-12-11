@@ -1,8 +1,8 @@
-// RunsFirstPlanner towers (port round 2, step R2-p2): lifts the lift tool can build. The realizer runs the mod's tower planner on every
+// RunsFirstPlanner towers: lifts the lift tool can build. The realizer runs the mod's tower planner on every
 // planned lift (RunsFirstRealizer.Lifts.cs RealizeLifts, TowerPlan) and the lift queue builds a line only when its plan is Sound, or with
 // exactly one tower over its sheave-train limit and nothing else wrong (flagged, LiftTowerPlan.QueueRule). Any other line waits for a hand
 // fit. This pass runs the same tower plan on each planned lift (LiftLineInput.PlanQueueLine: the stations where the queue places them, the
-// line the queue's lift tool plans, as the realizer's lift rows call it; task 2b-l) and, for a lift that is not Sound,
+// line the queue's lift tool plans, as the realizer's lift rows call it) and, for a lift that is not Sound,
 // tries in this order: a small shift of its stations, another lift type on the same line, then a flagged plan. A lift that still needs a
 // hand fit is kept and marked in the log. The plans are cached per line, and each new plan polls the cancel token. Pure C# 9, net48-clean.
 
@@ -21,11 +21,11 @@ namespace SkiResortMod.Systems
         private const float TowerShiftMaxM = 30f;          // the farthest a station moves
         private const float TowerShiftStepM = 10f;
         private const int TowerBatch = 8;   // the shift plans made at once (on ScanThreads threads)
-        // scorecard v5.1 pairs of lines: parallel within 20 degrees, 250 m apart, over 40 % of the shorter line; stacked within 30 degrees,
+        // the scorecard's pairs of lines: parallel within 20 degrees, 250 m apart, over 40 % of the shorter line; stacked within 30 degrees,
         // tops within 300 m, bottoms over 300 m apart
         private const float TowerParallelDeg = 20f, TowerParallelM = 250f, TowerParallelShare = 0.4f, TowerStackDeg = 30f, TowerStackM = 300f;
-        private const float TowerRopeM = 40f;   // scorecard v5 RopeM: a station this close to another lift's line is under its rope
-        private const float TowerAerialKm2 = 6f, TowerTrunkRiseM = 700f;   // scorecard v5 fleet: one more gondola or tram per 6 km2; a trunk line past 700 m of rise
+        private const float TowerRopeM = 40f;   // the scorecard RopeM: a station this close to another lift's line is under its rope
+        private const float TowerAerialKm2 = 6f, TowerTrunkRiseM = 700f;   // the scorecard fleet: one more gondola or tram per 6 km2; a trunk line past 700 m of rise
         private const float TowerDeliverM = 60f, TowerDeliverDropM = 15f;   // RunsFirstRealizer.DeliverM, DeliverDropM: a run comes home to a bottom
 
         /// <summary>The cache of tower plans by line (type and both ends) for one plan, and the workers that make them.</summary>
@@ -142,7 +142,7 @@ namespace SkiResortMod.Systems
                 return fit;
             over = plan.OverCapTowers;
             bool edgeClear = tc.Misses == 0 && plan.Clear && plan.MaxEdgeSlope <= TowerEdgeSlopeShare * k.MaxEdgeSlope;
-            LiftQueueBuild q = plan.PlanBuild;   // task 2c-l: the realizer's rule (a plan leaning on the station clearance waits)
+            LiftQueueBuild q = plan.PlanBuild;   // the realizer's rule (a plan leaning on the station clearance waits)
             if (edgeClear && q == LiftQueueBuild.Build)
                 fit = TowerFit.Sound;
             else if (edgeClear && q == LiftQueueBuild.BuildFlagged)
@@ -316,7 +316,7 @@ namespace SkiResortMod.Systems
                 if (how == null && lf.Kind == "main")
                     foreach (string alt in oType == "fixed-grip" ? new[] { "detachable", "gondola" } : oType == "detachable" ? new[] { "gondola" } : new string[0])
                     {
-                        // a gondola only within the scorecard v5 fleet allowance (1 + 1 per 6 km2 of gondolas and trams under 700 m of rise)
+                        // a gondola only within the scorecard fleet allowance (1 + 1 per 6 km2 of gondolas and trams under 700 m of rise)
                         if (Aerial(alt) && lf.Rise <= TowerTrunkRiseM && lifts.Count(o => Aerial(o.Type) && o.Rise <= TowerTrunkRiseM) >= 1 + (int)Math.Floor(km2 / TowerAerialKm2))
                             continue;
                         lf.Type = alt;
@@ -378,7 +378,7 @@ namespace SkiResortMod.Systems
             return changed;
         }
 
-        /// <summary>The stations under another lift's rope as scorecard v5 counts them (a station within 40 m of the line, between 10 % and
+        /// <summary>The stations under another lift's rope as the scorecard counts them (a station within 40 m of the line, between 10 % and
         /// 90 % of its length).</summary>
         private static int RopeFaults(List<Lift> lifts)
         {
@@ -404,7 +404,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The pairs of lines that ride one on the other (stacked, a violation) and that run side by side (parallel, a layout
-        /// cost), as scorecard v5.1 counts them: stacked first, then parallel by the overlap against the shorter line.</summary>
+        /// cost), as the scorecard counts them: stacked first, then parallel by the overlap against the shorter line.</summary>
         private static (int Stacked, int Parallel) PairFaults(List<Lift> lifts)
         {
             int stacked = 0, parallel = 0;

@@ -1,13 +1,13 @@
-// TrailSystem, the old-run conversion's entity side (1.1, PLAN-1.1 T5). TrailConvertSystem plans and decides; this file makes and
+// TrailSystem, the old-run conversion's entity side. TrailConvertSystem plans and decides; this file makes and
 // removes the trails, because the trail life cycle (entity layout, names, sign link, Version, rider seam) lives here.
 //   * CreateConverted: one trail of a plan, WITHOUT a charge and WITHOUT an undo step (the conversion has its own undo: "Undo
 //     conversion"). m_Paid and SkiRunBinding.m_PaidAmount both hold the old run's paid share; the binding flags (paid steps, restored)
 //     are the old run's; the first trail of a run takes the old name (index, form and the player's custom name), the others pick a free
-//     name of the pool; m_Source = the old area; the band pin (W21); the seeded snow (T3 call 8). A bowl goes through the bowl rules
+//     name of the pool; m_Source = the old area; the band pin; the seeded snow. A bowl goes through the bowl rules
 //     (JudgeBowl: other bowls clipped, the fall lines); a refusal there is returned and the run becomes lost.
-//   * DeleteConverted: Undo conversion's delete. Riders first (the S1a seam), then the Deleted tag only (preflight TRAILDEL). No
+//   * DeleteConverted: Undo conversion's delete. Riders first (the rider seam), then the Deleted tag only (preflight TRAILDEL). No
 //     refund here: the caller books the money once for the whole run.
-//   * The freeze (DECISIONS 712 Q4 (a), critique W6): old runs that wait for the player's choice score nothing and make no snow
+//   * The freeze: old runs that wait for the player's choice score nothing and make no snow
 //     (IsOutOfService), but stay in the catalog (their rating is the band the conversion pins).
 // No terrain write anywhere (check-trail-terrain scans this file): a converted cat track keeps the ground its area graded.
 
@@ -56,7 +56,7 @@ namespace SkiResortMod.Systems
         internal int FrozenCount => m_Frozen.Count;
 
         /// <summary>One planned trail as an entity (main thread). Null with <paramref name="refusal"/> when the trail or bowl rules refuse it.
-        /// <paramref name="ringBand"/> is the band its own outline rates now (W21's "the new shape reads X"), Flat when unknown.</summary>
+        /// <paramref name="ringBand"/> is the band its own outline rates now ("the new shape reads X"), Flat when unknown.</summary>
         internal Entity CreateConverted(ConvertTrail t, Entity source, bool first, in SkiRunBinding oldBinding, bool hasBinding, int day,
             System.Func<float2, int> depthMmAt, bool open, out string refusal, out SlopeBand ringBand)
         {
@@ -89,8 +89,8 @@ namespace SkiResortMod.Systems
 
             Entity e = EntityManager.CreateEntity();
             SkiTrail trail = SkiTrail.New(t.Kind, t.Flags | (open ? TrailRules.FlagOpen : 0), stepCm, t.Paid, day).WithSource(source)
-                .WithPropSpacing(t.GunSpacingM, t.LightSpacingM);   // T339: the old run's spacing (0 = the trail's default)
-            trail.m_Rating = t.Rating;   // W21: the old run's band (FlagBandPinned is in t.Flags when it had one)
+                .WithPropSpacing(t.GunSpacingM, t.LightSpacingM);   // the old run's spacing (0 = the trail's default)
+            trail.m_Rating = t.Rating;   // the old run's band (FlagBandPinned is in t.Flags when it had one)
             EntityManager.AddComponentData(e, trail);
             DynamicBuffer<SkiTrailPoint> buf = EntityManager.AddBuffer<SkiTrailPoint>(e);
             buf.ResizeUninitialized(spine.Count);
@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
             {
                 EntityManager.AddComponentData(e, oldName);
                 if (m_Names.TryGetCustomName(source, out string custom) && !string.IsNullOrEmpty(custom))
-                    QueueName(e, custom, "convert");   // written at UIUpdate (TrailNameSystem): SetCustomName throws at PostTool (wave 1 round 5)
+                    QueueName(e, custom, "convert");   // written at UIUpdate (TrailNameSystem): SetCustomName throws at PostTool
             }
             else
             {
@@ -121,7 +121,7 @@ namespace SkiResortMod.Systems
                 EntityManager.AddComponentData(e, new SkiRunName(nameIndex, form));
             }
 
-            // T3 call 8: the seeded made pack, one element per 10 m segment (the trail snow model reads it as its saved state)
+            // The seeded made pack, one element per 10 m segment (the trail snow model reads it as its saved state)
             SkiTrailSnow[] seed = TrailConvertRules.SnowSeed(spine, stepCm, depthMmAt);
             DynamicBuffer<SkiTrailSnow> snow = EntityManager.AddBuffer<SkiTrailSnow>(e);
             snow.ResizeUninitialized(seed.Length);
@@ -145,8 +145,8 @@ namespace SkiResortMod.Systems
             Version++;
         }
 
-        /// <summary>Keep trails: the trails are the player's now. m_Source is cleared (T2b: a hand-drawn trail), and the network group
-        /// moves to m_Link (the reserved "trail group" link), so W22 keeps scoring the network as one run until a geometry edit.</summary>
+        /// <summary>Keep trails: the trails are the player's now. m_Source is cleared (a hand-drawn trail), and the network group
+        /// moves to m_Link (the reserved "trail group" link), so the score keeps counting the network as one run until a geometry edit.</summary>
         internal void ReleaseSource(Entity trail, Entity group)
         {
             if (!IsLiveTrail(trail))

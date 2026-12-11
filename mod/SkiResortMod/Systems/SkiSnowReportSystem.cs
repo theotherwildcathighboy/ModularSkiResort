@@ -1,4 +1,4 @@
-// The ski area snow report (T200, docs/research/post-release-round2/T200-snow-report.md). Pull-based like SnowLineSystem: Enabled = false,
+// The ski area snow report. Pull-based like SnowLineSystem: Enabled = false,
 // no per-tick work. The stats rebuild (hub) and the Welcome Sign card (SkiResortHubUISystem) call TryGetReport for a sign.
 //   Elevations: the lowest and highest outline node of the sign's bound runs (cat tracks excluded, the hub's vertical rule), cached per
 //   catalog Revision.

@@ -1,4 +1,4 @@
-// TrailConvertSystem, the backup save before the conversion (critique finding 5). The AutoSaveSystem recipe (Game/AutoSaveSystem.cs
+// TrailConvertSystem, the backup save before the conversion. The AutoSaveSystem recipe (Game/AutoSaveSystem.cs
 // AutoSave, 1.7.0f1): a preview render target, the camera shot, MenuUISystem.GetSaveInfo, GameManager.Save into AssetDatabase.user, queued
 // on the "SaveLoadGame" task queue so it never runs beside another save or a load. Two differences: GetSaveInfo(autoSave: false), so the
 // auto-save pruning (PruneAutoSaves deletes old auto-saves beyond the player's count) never removes the backup, and a fixed name that says
@@ -8,7 +8,7 @@
 // "SaveLoadGame" queue holds nothing (AutoSaveSystem.cs:35's read): a save that waits behind another save or a load never times out.
 // Whether that count includes the task that runs now is unverified (Colossal.Core is not in the decompile); the timeout stands either way.
 // The name: the city name with every character a file name cannot hold replaced (TrailConvertRules.BackupNameOf).
-// Unverified in game until the G-M sheet's backup step: a failure leaves the old runs untouched and the card names it.
+// A failure leaves the old runs untouched and the card names it. Not checked in game: the backup step.
 
 using System;
 using System.Threading.Tasks;

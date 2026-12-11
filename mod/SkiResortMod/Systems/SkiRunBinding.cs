@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         /// <summary>Linked by the load pass without a charge (lost link).</summary>
         public const byte FlagRestored = 2;
 
-        /// <summary>The paid-once memory is set (DECISIONS 577): the bits SkiRunFees.PaidGroomed / PaidSnowmaking / PaidLights (4, 8, 16) are
+        /// <summary>The paid-once memory is set: the bits SkiRunFees.PaidGroomed / PaidSnowmaking / PaidLights (4, 8, 16) are
         /// the feature steps this run paid. A paid run without it was bound before the memory.
         /// SkiRunOwnershipSystem.CreditKnownSteps credits it with its features at the next load.</summary>
         public const byte FlagStepsKnown = 32;

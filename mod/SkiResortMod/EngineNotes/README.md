@@ -152,6 +152,11 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TowerLeanSystem.md`](TowerLeanSystem.md) -> TowerLeanSystem: where a line tower's mast lean and its padded-face-uphill turn are written (after AlignSystem, before LaneSystem) and what follows them
 - [`TowerNumberTiles.md`](TowerNumberTiles.md) -> TowerNumberTiles: the tower number rule, tile prefab layout and the plate frame the tiles are placed in
 - [`TowerNumberTileSystem.md`](TowerNumberTileSystem.md) -> TowerNumberTileSystem: how number tile objects are created under towers and swept again by the engine
+- [`TrailConvertSystem.md`](TrailConvertSystem.md) -> TrailConvertSystem: old-run conversion: phases, guard, load pass and apply rules
 - [`TrailMap.tsx.md`](TrailMap.tsx.md) -> TrailMap.tsx: what the map draws and how its labels are placed (Plan view, names, Panorama, panel layout)
+- [`TrailRibbonRules.md`](TrailRibbonRules.md) -> TrailRibbonRules: the trail ribbon layout, outline field, slide and debris looks, drape and tangents
+- [`TrailRibbonSystem.md`](TrailRibbonSystem.md) -> TrailRibbonSystem: the trail ribbon mesh, its Burst jobs and normal-space fact, the build stages, rebuild triggers and material staging
+- [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem.Plan: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
+- [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)
 - [`TrainPitchSystem.md`](TrainPitchSystem.md) -> TrainPitchSystem: how a tower's sheave trains follow the rope, where the bones are written and the lean / head / station rules
 - [`TramShuttleSystem.md`](TramShuttleSystem.md) -> TramShuttleSystem: how the aerial tram's two cabins are driven, gated, identified and placed against vanilla's sub-object system

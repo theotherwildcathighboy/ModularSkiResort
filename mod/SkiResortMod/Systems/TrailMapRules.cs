@@ -1,20 +1,20 @@
-// Pure rules of the hub's trail map and the run rows' snow marks (1.1 T6, PLAN-1.1 "T6 Trail map and hub trails").
+// Pure rules of the hub's trail map and the run rows' snow marks.
 // * Box: the square the map shows, around every trail and lift (a margin each side, never smaller than MinSizeM).
 // * ToMap: a plan coordinate in map units, 0..MapUnits (the SVG view box of TrailMap.tsx), x right, z down the page (north up).
 // * Simplify: Douglas-Peucker on a spine or an outline, with a point cap (the binding stays small).
-// * Shade (wave 4, R1 of docs research TRAILMAP-TERRAIN-RESEARCH section 5): the terrain under the trails, one base-36 character per
+// * Shade: the terrain under the trails, one base-36 character per
 //   cell = tone x ShadeBands + band. Tone (0 dark .. ShadeTones - 1 light) is the Relief of three lights from the northwest quadrant (315
 //   degrees weight 0.5, 270 and 0 degrees 0.25 each, all at 45 degrees up) minus a slope term (steep reads darker whatever its aspect,
 //   capped at ToneSlopeCapDeg so a cliff face does not go black), one 3 x 3 blur, then steps centered on flat ground (ShadeFlatTone, a
 //   dead band of half a step around it). Band (0 valley .. ShadeBands - 1 summit) is the cell's height in the box's height range.
 //   trailMapRules.ts shadeFill turns a code into a color (the shadow hue toward the band's snow tint). Relief is per cell here and per
-//   pixel in a later texture (R3): one pure rule.
-// * Peak / PickSpots (R2): the spot heights (the summit in the box, the lowest lift base, the lift tops), at most SpotCap, apart.
+//   pixel in the per-pixel texture: one pure rule.
+// * Peak / PickSpots: the spot heights (the summit in the box, the lowest lift base, the lift tops), at most SpotCap, apart.
 // * Stretches / SnowMarks: the runs of equal-length snow segments (TrailSnowModel.Flags) that carry one TrailSnowRules.Seg* bit: the thin
 //   stretches (SegBare while some of the trail still has snow) and the icy ones, for the run tooltip and the map's marks.
-// * ReliefColor / ReliefPixelOf / ForestShares / ForestAt (T328, R3 + R4): the same relief per pixel for one texture (no steps, the snow
-//   tint continuous through the band colors, T337: through the shadow floor ShadowCurve), the forest tint from tree counts (T337:
-//   a blurred density, soft-edged stands) and water. Burst-safe (TrailMapReliefSystem's jobs).
+// * ReliefColor / ReliefPixelOf / ForestShares / ForestAt: the same relief per pixel for one texture (no steps, the snow
+//   tint continuous through the band colors and through the shadow floor ShadowCurve), the forest tint from tree counts
+//   (a blurred density, soft-edged stands) and water. Burst-safe (TrailMapReliefSystem's jobs).
 // Pure: System, System.Collections.Generic, System.Text, Unity.Mathematics. Linked into tests/TrailBatch (TB-M).
 
 using System.Collections.Generic;
@@ -274,10 +274,10 @@ namespace SkiResortMod.Systems
             return sb.ToString();
         }
 
-        // ---- R3 + R4 (T328): the relief as one texture, per pixel ---------------------------------------------------------------------
+        // ---- the relief as one texture, per pixel ---------------------------------------------------------------------
         // The same Relief and the same colors as the cells above, without the steps: the tone is continuous, the snow tint runs through the
-        // three band colors by the height share (valley at 0, middle at 0.5, summit at 1, the bands' centers). Then the forest tint (R4,
-        // tree density from the static search tree) and water (WaterUtils depth). Burst-safe: constants and Unity.Mathematics only, no
+        // three band colors by the height share (valley at 0, middle at 0.5, summit at 1, the bands' centers). Then the forest tint (tree
+        // density from the static search tree) and water (WaterUtils depth). Burst-safe: constants and Unity.Mathematics only, no
         // static field, no managed object (TrailMapReliefSystem's job calls ReliefPixelOf per pixel; TrailBatch TB-M8 / TB-M9 call it too).
 
         /// <summary>The texture's side in pixels (RGBA32, 1 MB). The map box is 520 rem: about 1:1 at 1080, 2x at 2160.</summary>
@@ -286,11 +286,11 @@ namespace SkiResortMod.Systems
         /// <summary>Forest density cells per side at most (the tree count grid the pixels sample bilinearly; ForestCellsFor).</summary>
         public const int ForestCells = 512;
 
-        /// <summary>T337: forest is drawn as stands, the way a printed resort map draws it, from the tree density (trees per hectare after
+        /// <summary>Forest is drawn as stands, the way a printed resort map draws it, from the tree density (trees per hectare after
         /// a Gaussian blur of ForestBlurM): none under ForestEdgePerHa, full from ForestFullPerHa, a smoothstep between (a soft edge).
         /// Derived from the vanilla crown of the adult spruce, the snow map conifer (prefab dump, RenderPrefab "SpruceTreeAdult01 Mesh"
         /// m_Bounds 9.4 x 8.1 m, an ellipse of 60.2 m2 crown; the adult pine is 91.3 m2): full at 60 % crown cover (0.6 x 10,000 / 60.2 = 100 per
-        /// ha, a closed stand), none under 20 % (33 per ha, open woodland: scattered trees stay snow). T337-REPORT item 1.</summary>
+        /// ha, a closed stand), none under 20 % (33 per ha, open woodland: scattered trees stay snow).</summary>
         public const float ForestFullPerHa = 100f, ForestEdgePerHa = 33f;
 
         /// <summary>The blur radius (Gaussian sigma, m) of the tree density. A lone tree peaks at 1 / (2 pi sigma^2) = 11 trees per ha,
@@ -300,7 +300,7 @@ namespace SkiResortMod.Systems
         public const int ForestKernelMaxCells = 8;
 
         /// <summary>The shadow hue (trailMapRules.ts SHADE_SHADOW) and the three snow tints by height (SHADE_SNOW): valley, middle, summit.
-        /// T328 lightened the valley (WAVE4 open call 6: flat valley ground read darker than the paper strip). The middle is the valley-to-
+        /// The valley is light so flat valley ground does not read darker than the paper strip. The middle is the valley-to-
         /// summit mix at 0.5 ^ 0.8 (the research mock's height curve), rounded: test-hub-rules T-map.3 checks it, so the valley is the one
         /// tuned constant. TB-M8 holds the flat valley's color.</summary>
         public const int ShadowR = 62, ShadowG = 78, ShadowB = 104;
@@ -332,7 +332,7 @@ namespace SkiResortMod.Systems
         /// <summary>The forest cover (0..1) of a tree density in trees per hectare: smoothstep from ForestEdgePerHa to ForestFullPerHa.</summary>
         public static float ForestCover(float perHa) => math.smoothstep(ForestEdgePerHa, ForestFullPerHa, perHa);
 
-        /// <summary>T337, the shadow floor (T328 open call 2): tones under ToneKnee bend up toward ToneFloor, so the steepest shadow face is
+        /// <summary>The shadow floor: tones under ToneKnee bend up toward ToneFloor, so the steepest shadow face is
         /// a slate gray-blue (the shadow hue a quarter of the way to the snow), never the bare shadow hue; tones from the knee up are
         /// unchanged (flat ground, lit faces, the paper-light valley). floor + (knee - floor) x (t / knee)^p with p = knee / (knee - floor):
         /// continuous and with slope 1 at the knee (no visible step), rising everywhere. trailMapRules.ts shadeTone holds the same curve.</summary>
@@ -375,8 +375,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The forest grid's side in meters per cell: about ForestCellM whatever the box (a fixed world size keeps the count noise
         /// the same at every scale), between ForestMinCells and ForestCells per side. 8 m is fine enough for the ForestBlurM kernel (1.5
-        /// cells), so a 30 m trail corridor through a stand stays open (T337: the T328 3 x 3 pass over raw 8 m counts drew every lone tree
-        /// as a full square, the game slot's speckle).</summary>
+        /// cells), so a 30 m trail corridor through a stand stays open (a 3 x 3 pass over raw 8 m counts would draw every lone tree
+        /// as a full square).</summary>
         public const float ForestCellM = 8f;
         public const int ForestMinCells = 8;
 
@@ -409,7 +409,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Tree counts per cell (<paramref name="counts"/>, cells x cells, side <paramref name="cellM"/> m) to forest cover 0..1 in
-        /// <paramref name="shares"/> (T337): a separable Gaussian blur of ForestBlurM (the kernel renormalized at the grid edge, so the box
+        /// <paramref name="shares"/>: a separable Gaussian blur of ForestBlurM (the kernel renormalized at the grid edge, so the box
         /// edge does not thin the forest), the blurred count as trees per hectare, then ForestCover. <paramref name="counts"/> is the scratch
         /// of the second pass: it holds the blurred count afterward, not the raw one. Returns how many cells are at least half forest.</summary>
         public static int ForestShares<T>(ref T counts, ref T shares, int cells, float cellM) where T : struct, IFloatGrid
@@ -475,7 +475,7 @@ namespace SkiResortMod.Systems
             return r * cells + c;
         }
 
-        /// <summary>Spot heights shown at most (R2: they are the lowest-priority labels of a placer that already drops names).</summary>
+        /// <summary>Spot heights shown at most (they are the lowest-priority labels of a placer that already drops names).</summary>
         public const int SpotCap = 3;
 
         /// <summary>Spot heights closer than this (map units) to one already kept are left out (a lift top on the summit).</summary>
@@ -536,24 +536,24 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ---- T353a: the base area, the lowest-point mark and the secondary peaks ------------------------------------------------------
+        // ---- the base area, the lowest-point mark and the secondary peaks ------------------------------------------------------
 
-        /// <summary>T353a: lift bottoms within this distance (m, single linkage) of each other make one base cluster; a road lodge or the Welcome
+        /// <summary>Lift bottoms within this distance (m, single linkage) of each other make one base cluster; a road lodge or the Welcome
         /// Sign counts for a cluster when it lies within this of one of its bottoms.</summary>
         public const float BaseClusterM = 250f;
 
-        /// <summary>T353a: the lowest trail point gets its own quiet height mark when it lies at least this far (m; 100 ft) below the base.</summary>
+        /// <summary>The lowest trail point gets its own quiet height mark when it lies at least this far (m; 100 ft) below the base.</summary>
         public const float LowMarkM = 30.48f;
 
-        /// <summary>T353a: lift tops within PeakClusterM (m) of each other are one peak; a peak counts when it is at least PeakApartM from the
+        /// <summary>Lift tops within PeakClusterM (m) of each other are one peak; a peak counts when it is at least PeakApartM from the
         /// summit and its height is at least base + PeakMinShare of the summit's height over the base; at most PeakMax are shown.</summary>
         public const float PeakClusterM = 300f, PeakApartM = 400f, PeakMinShare = 0.6f;
         public const int PeakMax = 2;
 
-        /// <summary>Spot heights the Plan shows at most since T353a: the summit, the base, the lowest-point mark and the secondary peaks.</summary>
+        /// <summary>Spot heights the Plan shows at most: the summit, the base, the lowest-point mark and the secondary peaks.</summary>
         public const int SpotCapPlan = 5;
 
-        /// <summary>T353a (T353-DESIGN 1.3): the base area, the cluster where most lifts start. Candidates are the lift bottoms
+        /// <summary>The base area, the cluster where most lifts start. Candidates are the lift bottoms
         /// (<paramref name="bottoms"/> / <paramref name="bottomM"/>), linked at BaseClusterM (single linkage). A cluster scores 2 per lift bottom,
         /// +1 per entry of <paramref name="lodges"/> (the road lodges) and +1 for the Welcome Sign (<paramref name="sign"/>, when
         /// <paramref name="hasSign"/>) within BaseClusterM of one of its bottoms. The highest score wins, ties go to the lower cluster (its lowest
@@ -629,12 +629,12 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T353a (T353-DESIGN 1.3, call 2): does the lowest trail point get its own quiet height mark? Only when it lies LowMarkM or more
+        /// <summary>Does the lowest trail point get its own quiet height mark? Only when it lies LowMarkM or more
         /// below the base (the hub's Vertical stays summit to lowest trail point).</summary>
         public static bool ShowLowMark(float lowM, float baseM) =>
             !float.IsNaN(lowM) && !float.IsNaN(baseM) && baseM - lowM >= LowMarkM;
 
-        /// <summary>T353a (T353-DESIGN 4.2, call 10): the secondary peaks. Lift tops (<paramref name="tops"/> / <paramref name="topM"/>) are linked
+        /// <summary>The secondary peaks. Lift tops (<paramref name="tops"/> / <paramref name="topM"/>) are linked
         /// at PeakClusterM; each cluster is its highest top. A peak is kept when it lies at least PeakApartM from the summit point and stands at
         /// least baseM + PeakMinShare x (summitM - baseM). At most PeakMax, highest first (ties: lower index); <paramref name="keep"/> (cleared
         /// first) holds the top indices.</summary>

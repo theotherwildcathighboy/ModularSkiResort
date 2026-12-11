@@ -60,9 +60,9 @@ namespace SkiResortMod.Systems
             m_PrefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
 
             // Areas that could still need the bridge. The marker of a fully bridged area is PseudoRandomSeed (added last), not the SubObject
-            // buffer. So the system finds runs bridged by an earlier buffer-only version again and completes them. Only LotPrefab adds PseudoRandomSeed
+            // buffer. So the system finds runs bridged with the buffer only and completes them. Only LotPrefab adds PseudoRandomSeed
             // (Game.Prefabs/LotPrefab.cs:37), so Game.Areas.Surface (SurfacePrefab.cs:21-23) keeps map tiles and districts out.
-            // Every vanilla surface area stays in: 31,183 in a city of 355,000, 0.53 ms per scan measured. So this whole query is scanned once after a
+            // Every vanilla surface area stays in (tens of thousands in a big city). So this whole query is scanned once after a
             // load, and from then on only the areas of m_FreshAreaQuery.
             m_UnbridgedAreaQuery = GetEntityQuery(new EntityQueryDesc
             {
@@ -291,8 +291,8 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 m_RunPrefabs.Add(prefabEntity);
-                // The kinds the placer walks: every surface above, its kind from the catalog (since R2 a groomed run carries both feature
-                // sliders, DECISIONS 577). RunPropDensityRules.PropClassAllowed decides what each carries.
+                // The kinds the placer walks: every surface above, its kind from the catalog (a groomed run carries both feature
+                // sliders). RunPropDensityRules.PropClassAllowed decides what each carries.
                 m_RunKindOf[prefabEntity] = (int)SkiCatalog.RunByPrefab(name).Kind;
                 Mod.Log.Info($"Props: resolved run surface prefab '{name}'");
             }

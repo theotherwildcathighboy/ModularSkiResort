@@ -6,7 +6,7 @@ is a real decision.
 
 ## Billing
 
-The charge is per run and by feature (R3, DECISIONS 578). One rule serves the charge, its per-area booking and the hub's rows:
+The charge is per run and by feature. One rule serves the charge, its per-area booking and the hub's rows:
 `SkiSnowInjectionSystem.PisteUpkeep(run, features, planArea)` -> `SkiRunUpkeepRates.PisteUpkeep`. Its inputs are:
 - the run's active texels: the mask texels it claimed first this window (cold, gate on)
 - the run's stopped texels: a gun run's cold texels held off while its guns stopped at depth (`RunStoppedTexels`, first mark only)
@@ -23,9 +23,9 @@ can count for both runs, and each run's plan area caps its own count. This syste
 
 Cat tracks have no active texels (they stay out of injection, SkiSnowInjectionSystem.cs near the mask loop). They bill by plan area at the snowmaking rate while their guns can run
 and are on: `SnowGunPlumeRules.TrackBilledHa(area, CatTrackGunsCanRun(run, ...), SkiRunPropSystem.CatTrackGunsOn(run))`, per cataloged track. A track whose gun value is Off
-stands no gun and bills nothing (DECISIONS 563). The hub's cost row and gun line follow the same switch. A lit track adds the lights rate (300)
+stands no gun and bills nothing. The hub's cost row and gun line follow the same switch. A lit track adds the lights rate (300)
 on its plan area while `CatTrackGunsCanRun` is true (its season gate), whatever its gun switch: `SkiRunUpkeepRates.TrackLitHa`. This applies in the charge, the
-per-area split and the hub's Lights row (DECISIONS 579, gate check-run-props R10). Before that, cat track lights were look only and unbilled.
+per-area split and the hub's Lights row (gate check-run-props).
 No other prop slider counts. `HasMaskMeasurement` is set
 before the injection's idle exits, so a resort with only cat tracks reaches the charge.
 

@@ -1,8 +1,8 @@
-// Pure rules of the planner's trails (1.1, PLAN-1.1 T7): the Resort Planner (Quick runs, the runs-first realizer) builds spine trails,
+// Pure rules of the planner's trails: the Resort Planner (Quick runs, the runs-first realizer) builds spine trails,
 // not run areas. One realized element (AutoRun: its centerline top to bottom, and for a piste the half widths per centerline sample that
 // made its outline) becomes one trail shape:
 //   * The spine runs midway between the walls the realizer marched: point = centerline + left normal x (hl - hr) / 2, width = hl + hr
-//     (W16: one width per point, the spine centered). Without per-sample half widths (cat tracks: one ribbon width) the width is the
+//     (one width per point, the spine centered). Without per-sample half widths (cat tracks: one ribbon width) the width is the
 //     element's area / length.
 //   * Points every TrailRules.PointStepM of arc (both ends kept exactly), control nodes at both ends and about every ControlEveryM (the
 //     rule of TrailEditRules.FromLine, the grade tool's trail), widths clamped to the trail tool's range.
@@ -12,10 +12,10 @@
 //   * The ends are snapped the way the trail tool snaps a stroke's ends (TrailEditRules.SnapStart / SnapEnd: a lift station within
 //     SnapLiftM, a trail's end point within SnapEndM, a spine within half its width + SnapTrailMarginM), in result order, against the plan's
 //     other trails and the live ones. So the realizer's junctions (a piste end extended into another run's outline, the pieces of a split
-//     source) become trail junctions within TrailEditRules.HoldM (FindJunctions), which the run graph (S1b) and the signs (T7) read. A snapped
+//     source) become trail junctions within TrailEditRules.HoldM (FindJunctions), which the run graph and the signs read. A snapped
 //     end replaces the points behind its projection on the spine (no fold back), and the line is resampled. A snap that would leave a
 //     shape the trail rules refuse (too short) is not applied.
-// No terrain write and no grading anywhere: the realizer's graded elements are painted, as in 1.0.x round 2 (the grade tool grades).
+// No terrain write and no grading anywhere: the realizer's graded elements are painted (the grade tool grades).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch (TB-PL*) and tests/AutoGenBatch (realizer runs).
 
 using System;
