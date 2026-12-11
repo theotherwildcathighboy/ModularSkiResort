@@ -1,6 +1,7 @@
 // SkiLog: shared helpers that keep the mod's log short without hiding a fact.
-//   * Armed(tag, text): the full ARMED text at the first load of the process; a later load writes "<tag>: ARMED (as at load N)" when
-//     the text is the same as the last full one, the full text when it differs.
+//   * Armed(tag, text): the full ARMED text at the first load of the process; a later load writes "<tag>: same as at load N" when
+//     the text is the same as the last full one, the full text when it differs. A text that names a problem state (inert, inactive,
+//     MISSING, NOT FOUND, NOT registered, refused, "!!!") is always written in full, so a later load never hides it.
 //   * OnChange(key, text): writes the text only when it differs from the last one written under the key in this load.
 //   * Ent(entity): the one log rendering of an entity, "index:version", Entity.Null as "-".
 // The memory is process-wide. NewLoad (SkiPrefabCatalogSystem.OnGamePreload, Game or Editor) counts loads and clears the OnChange
@@ -27,12 +28,8 @@ namespace SkiResortMod.Systems
         private static readonly Dictionary<string, ArmedText> s_Armed = new Dictionary<string, ArmedText>(StringComparer.Ordinal);
         private static readonly Dictionary<string, string> s_Last = new Dictionary<string, string>(StringComparer.Ordinal);
         private static int s_Load;
-
-        /// <summary>Game or Editor loads in this process (0 before the first).</summary>
-        public static int Load
-        {
-            get { lock (s_Lock) return s_Load; }
-        }
+        // Problem states an ARMED text can carry: such a text is never shortened. "MISSING: none" (the catalog's empty list) is not one.
+        private static readonly string[] s_ProblemWords = { "inert", "inactive", "NOT FOUND", "NOT registered", "NOT REGISTERED", "refused", "!!!" };
 
         /// <summary>A Game or Editor load begins: counts it and clears the OnChange memory.</summary>
         public static void NewLoad()
@@ -44,14 +41,30 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The line Armed writes: <paramref name="text"/> when it is new or differs from the tag's last full text, else the
-        /// short "&lt;tag&gt;: ARMED (as at load N)".</summary>
+        /// <summary>True when <paramref name="text"/> names a problem state (s_ProblemWords, or MISSING other than "MISSING: none").</summary>
+        public static bool NamesProblem(string text)
+        {
+            for (int i = 0; i < s_ProblemWords.Length; i++)
+            {
+                if (text.IndexOf(s_ProblemWords[i], StringComparison.Ordinal) >= 0)
+                    return true;
+            }
+            for (int at = text.IndexOf("MISSING", StringComparison.Ordinal); at >= 0; at = text.IndexOf("MISSING", at + 7, StringComparison.Ordinal))
+            {
+                if (string.CompareOrdinal(text, at, "MISSING: none", 0, 13) != 0)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The line Armed writes: <paramref name="text"/> when it is new, differs from the tag's last full text or names a problem
+        /// state, else the short "&lt;tag&gt;: same as at load N".</summary>
         public static string ArmedLine(string tag, string text)
         {
             lock (s_Lock)
             {
-                if (s_Armed.TryGetValue(tag, out ArmedText last) && string.Equals(last.Text, text, StringComparison.Ordinal))
-                    return tag + ": ARMED (as at load " + last.Load.ToString(CultureInfo.InvariantCulture) + ")";
+                if (s_Armed.TryGetValue(tag, out ArmedText last) && string.Equals(last.Text, text, StringComparison.Ordinal) && !NamesProblem(text))
+                    return tag + ": same as at load " + last.Load.ToString(CultureInfo.InvariantCulture);
                 s_Armed[tag] = new ArmedText { Text = text, Load = s_Load };
                 return text;
             }

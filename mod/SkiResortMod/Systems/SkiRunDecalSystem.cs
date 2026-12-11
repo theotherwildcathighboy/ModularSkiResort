@@ -509,7 +509,7 @@ namespace SkiResortMod.Systems
             string armed = SkiLog.ArmedLine("Decal [probe] " + material.name, body);
             Mod.Log.Info(ReferenceEquals(armed, body)
                 ? head + Environment.NewLine + body
-                : head + " the same values " + armed.Substring(armed.IndexOf("(as at load", StringComparison.Ordinal)));
+                : head + " values " + armed.Substring("Decal [probe] ".Length + material.name.Length + 2));
         }
 
         /// <summary>Applies the full safe set to one live clone. Idempotent: the re-assert path calls it again verbatim. The code logs every
