@@ -113,7 +113,7 @@ Notes...
 - A run that cannot become a trail is removed at Keep trails, and everything it paid comes back.
 - Converted runs keep their names, ratings, paid fees, snow and glade trees. Cat tracks keep their graded ground.
 - Until you choose, the old runs earn nothing and draw no skiers.
-- Trails do not load in older versions. A save made before Keep trails still loads in 1.0.6 with its old runs. In 1.0.5, the glade trees of those runs lose their run.
+- Trails do not load in older versions. A save made before Keep trails still loads in 1.0.5 with its old runs, but the glade trees of those runs lose their run.
 - Runs painted in this version are never offered for conversion.
 - When a load in an older version removed trails, the hub says how many.
 
