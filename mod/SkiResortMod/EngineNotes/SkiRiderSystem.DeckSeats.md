@@ -26,6 +26,9 @@ LU-17).
   `DeckSigFrames` per lodge. A change caches the lodge again at once. The bridge read and the lunch link rebuild compare it too.
 - A luncher whose prop was replaced moves to the nearest open seat of the successor prop (`SkiLunchRules.ReseatPick`). The successor
   stands within `ReseatPropM` of the old prop. With none, the luncher stands up hidden.
+- An open seat has no luncher of ours, no live hold and no town visitor. The rebuild reads the town visitors first when the lodge has
+  reachable seats. A live family hold on a replaced prop moves to the successor too, so the next members of the family sit at that table.
+- Every rebuild whose sub-object list changed counts as a deck rebuild, whichever path asked for it.
 - The hourly phrase counts the seats a town visitor held at the last seat check of each lodge. The seat finds of the load are a sum over
   every check. They climb all day (236 of 268 seats in the field read). The phrase names them as finds.
 

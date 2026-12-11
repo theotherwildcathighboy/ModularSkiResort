@@ -397,12 +397,13 @@ namespace SkiResortMod.Systems
 
         /// <summary>The allowance of a called-in trip (h): the larger of TripMargin x the guests' mean door-to-arrival time (<paramref
         /// name="guestMeanHours"/>, NaN = too few trips) and the patrol's slowest own trip (<paramref name="patrolSlowHours"/>, NaN =
-        /// none), within [TripFloorHours, TripCapHours]; TripCapHours when neither is known.</summary>
-        public static double TripAllowance(double guestMeanHours, double patrolSlowHours)
+        /// none), within [TripFloorHours, TripCapHours]. When neither is known: <paramref name="unmeasuredHours"/> within the same bounds
+        /// (UnmeasuredAllowance at the plan; TripCapHours by default, NaN reads the cap).</summary>
+        public static double TripAllowance(double guestMeanHours, double patrolSlowHours, double unmeasuredHours = TripCapHours)
         {
             bool g = guestMeanHours >= 0.0 && !double.IsInfinity(guestMeanHours), p = patrolSlowHours >= 0.0 && !double.IsInfinity(patrolSlowHours);
             if (!g && !p)
-                return TripCapHours;
+                return double.IsNaN(unmeasuredHours) ? TripCapHours : Math.Max(TripFloorHours, Math.Min(TripCapHours, unmeasuredHours));
             double a = Math.Max(g ? TripMargin * guestMeanHours : 0.0, p ? patrolSlowHours : 0.0);
             return Math.Max(TripFloorHours, Math.Min(TripCapHours, a));
         }
@@ -568,39 +569,30 @@ namespace SkiResortMod.Systems
                 }
             }
 
-            /// <summary>TripAllowance from the memory.</summary>
+            /// <summary>TripAllowance from the memory (the cap while nothing is measured).</summary>
             public double AllowanceHours => TripAllowance(GuestMeanHours, PatrolSlowestHours);
 
-            /// <summary>The allowance and where it came from, for the [call] line.</summary>
-            public string Text()
+            /// <summary>TripAllowance from the memory, <paramref name="unmeasuredHours"/> while nothing is measured (the plan's
+            /// UnmeasuredAllowance).</summary>
+            public double AllowanceFor(double unmeasuredHours) => TripAllowance(GuestMeanHours, PatrolSlowestHours, unmeasuredHours);
+
+            /// <summary>The allowance and where it came from, for the [call] line (nothing measured: the cap).</summary>
+            public string Text() => Text(TripCapHours);
+
+            /// <summary>Text with the plan's allowance while nothing is measured (<paramref name="unmeasuredHours"/>).</summary>
+            public string Text(double unmeasuredHours)
             {
-                double g = GuestMeanHours, p = PatrolSlowestHours, a = AllowanceHours;
+                double g = GuestMeanHours, p = PatrolSlowestHours, a = AllowanceFor(unmeasuredHours);
                 string gs = double.IsNaN(g) ? $"guests {GuestTrips} trips (under {MinTripsMeasured})" : $"guests {g.ToString("0.00", Inv)} h x {TripMargin.ToString("0.##", Inv)} over {GuestTrips} trips";
                 string ps = double.IsNaN(p) ? "patrol none in time" : $"patrol slowest in time {p.ToString("0.00", Inv)} h of {PatrolTrips}";
                 if (m_PatrolLate > 0 || m_PatrolLost > 0)
                     ps += $", {m_PatrolLate} late, {m_PatrolLost} lost (not counted)";
-                string why = double.IsNaN(g) && double.IsNaN(p) ? "nothing measured: the cap" : a <= TripFloorHours ? "the floor" : a >= TripCapHours ? "the cap" : "measured";
+                string why = double.IsNaN(g) && double.IsNaN(p)
+                    ? (a >= TripCapHours ? "nothing measured: the cap"
+                       : a <= TripFloorHours ? "nothing measured, the call at any larger allowance already past: the floor"
+                       : "nothing measured, the cap's call already past: the largest allowance whose call is still ahead")
+                    : a <= TripFloorHours ? "the floor" : a >= TripCapHours ? "the cap" : "measured";
                 return $"trip allowance {a.ToString("0.00", Inv)} h ({why}; {gs}; {ps}; floor {TripFloorHours.ToString("0.##", Inv)}, cap {TripCapHours.ToString("0.##", Inv)})";
-            }
-
-            /// <summary>Something of this city is measured: the guests' mean (MinTripsMeasured trips or more) or a patrol trip in
-            /// time. The memory is forgotten at a load, so false means "nothing measured since the load".</summary>
-            public bool Measured => !double.IsNaN(GuestMeanHours) || !double.IsNaN(PatrolSlowestHours);
-
-            /// <summary>The allowance the call plans with: PlanAllowance (AllowanceHours once measured, else the floor).</summary>
-            public double PlanHours => PlanAllowance(Measured, AllowanceHours);
-
-            /// <summary>The [call] line's allowance text: Text() once measured; else the floor and why it is not the cap.</summary>
-            public string PlanText()
-            {
-                if (Measured)
-                    return Text();
-                string t = Text();
-                int i = t.IndexOf("(nothing measured: the cap; ", StringComparison.Ordinal);
-                string rest = i >= 0 ? t.Substring(i + "(nothing measured: the cap; ".Length) : t;
-                return $"trip allowance {PlanHours.ToString("0.00", Inv)} h (nothing measured since the load: the floor, not the cap " +
-                       $"{TripCapHours.ToString("0.##", Inv)} h, which plans the call hours early; planned again at the first measurement before " +
-                       $"the call; {rest}";
             }
 
             private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -1240,23 +1232,58 @@ namespace SkiResortMod.Systems
         /// call freezes it for the day. An area already called keeps its closing.</summary>
         public static bool PlanHeld(bool called, bool nightKnown) => !called && !nightKnown;
 
-        /// <summary>The allowance the call plans with: the measured one (TripAllowance) once anything is measured, else TripFloorHours.
-        /// The memory is forgotten at a load and refills slowly after a midday load, so waiting for a measurement waits all day. The floor
-        /// gives the latest call of any allowance (CallHourFor, NeedHourOf), so a load never calls early; the cap planned the call hours
-        /// before the load and ruled every caller from home out. A caller from home is called for its walk x the walk factor whenever that
-        /// is longer (CallerCallTripHours), and a night close's roster is 13:00 whatever the allowance. EngineNotes/PatrolSweepRules.md
-        /// "The call after a load".</summary>
-        public static double PlanAllowance(bool measured, double measuredAllowance) => measured ? measuredAllowance : TripFloorHours;
+        /// <summary>The plan's call hour for an allowance (SkiPatrolSweepSystem.PlanCallHour): the trips' call (CallHourFor with the
+        /// earliest need, <paramref name="needAtZero"/> - <paramref name="allowance"/>; NeedHourOf is linear in the allowance), the shift
+        /// roster (RosterCallHour) and the walker roster (RosterHour). <paramref name="needAtZero"/>: the earliest NeedHourOf of the planned
+        /// lifts with a zero allowance (NaN: none).</summary>
+        public static double PlanCallHourOf(double closeHour, double longestRideHours, double needAtZero, double allowance, double dayShiftEndHour)
+        {
+            double need = double.IsNaN(needAtZero) ? double.NaN : needAtZero - allowance;
+            double trip = CallHourFor(closeHour, longestRideHours, need);
+            return RosterHour(closeHour, RosterCallHour(closeHour, trip, dayShiftEndHour));
+        }
 
-        /// <summary>A plan made from nothing measured is made again once something is measured, until the call: the day's first
-        /// measurement replaces the floor (a call it moves into the past goes at once).</summary>
-        public static bool PlanAgain(bool plannedUnmeasured, bool measuredNow, bool called) => plannedUnmeasured && measuredNow && !called;
+        /// <summary>A call due this long before the plan is not past for UnmeasuredAllowance (h, one game minute): the plan runs at the
+        /// first pass at or after its window opens (a pass is 64 frames, about 0.35 game minutes), so the night close's 13:00 call planned
+        /// at 13:00 and a few seconds still counts as ahead.</summary>
+        public const double PlanSlackHours = 1.0 / 60.0;
+
+        /// <summary>The allowance a plan uses while nothing is measured since the load: the largest in [TripFloorHours, TripCapHours] (one
+        /// game minute steps from the cap) whose call (PlanCallHourOf) is not before <paramref name="hourNow"/> less PlanSlackHours; the
+        /// floor when even the floor's call is past. A morning plan (a session's first day, a morning load) keeps the cap as before; a midday load gets as
+        /// much margin as still fits; a larger allowance never moves the call into the past. EngineNotes/PatrolSweepRules.md "The call
+        /// after a load".</summary>
+        public static double UnmeasuredAllowance(double hourNow, double closeHour, double longestRideHours, double needAtZero, double dayShiftEndHour)
+        {
+            const double step = 1.0 / 60.0;
+            double due = hourNow - PlanSlackHours;
+            int n = (int)Math.Round((TripCapHours - TripFloorHours) / step);
+            for (int k = 0; k < n; k++)
+            {
+                double a = TripCapHours - k * step;
+                if (PlanCallHourOf(closeHour, longestRideHours, needAtZero, a, dayShiftEndHour) >= due)
+                    return a;
+            }
+            return TripFloorHours;
+        }
+
+        /// <summary>The first held pass (hours in pass order, <paramref name="heldHours"/>) at or after the plan's call hour
+        /// (<paramref name="callHour"/>): from there the night-run wait delayed the call. -1: the wait delayed nothing (the call came later
+        /// anyway, or a bad hour).</summary>
+        public static int DelayedWaitFrom(List<double> heldHours, double callHour)
+        {
+            if (heldHours == null || double.IsNaN(callHour))
+                return -1;
+            for (int i = 0; i < heldHours.Count; i++)
+                if (heldHours[i] >= callHour)
+                    return i;
+            return -1;
+        }
 
         /// <summary>The [call] line's note on why the call waited after the load: <paramref name="settlePasses"/> passes of the
-        /// load settle (CallHeld) and <paramref name="nightPasses"/> passes without the night-run state, from <paramref name="from"/> to
-        /// <paramref name="to"/> (clock text). "" when it did not wait. <paramref name="replanAt"/>: the clock of a plan made again at the
-        /// first measurement ("" for none).</summary>
-        public static string CallWaitText(int settlePasses, int nightPasses, string from, string to, string replanAt)
+        /// load settle (CallHeld) and <paramref name="nightPasses"/> passes without the night-run state that delayed the call
+        /// (DelayedWaitFrom), from <paramref name="from"/> to <paramref name="to"/> (clock text). "" when it did not wait.</summary>
+        public static string CallWaitText(int settlePasses, int nightPasses, string from, string to)
         {
             string s = "";
             if (nightPasses > 0)
@@ -1264,8 +1291,6 @@ namespace SkiResortMod.Systems
                      "released score since the load, so its closing (16:30, or 21:00 with the night run) was not known;";
             if (settlePasses > 0)
                 s += $" {settlePasses} pass(es) held while the load settled;";
-            if (!string.IsNullOrEmpty(replanAt))
-                s += $" planned again at {replanAt} at the first measurement;";
             return s;
         }
 

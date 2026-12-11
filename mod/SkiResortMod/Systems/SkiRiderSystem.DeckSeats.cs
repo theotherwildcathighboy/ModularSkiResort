@@ -65,6 +65,7 @@ namespace SkiResortMod.Systems
             public bool BusyRead;
             public uint SubSig;        // the lodge's direct sub-object list when cached (DeckSubSig)
             public uint SigAt;         // the frame the list was last compared (DeckSubChanged; 0: never)
+            public bool SigSet;        // SubSig holds a built list (the first build counts no change)
         }
 
         private readonly Dictionary<Entity, DeckLodge> m_DeckLodges = new Dictionary<Entity, DeckLodge>();
@@ -83,9 +84,10 @@ namespace SkiResortMod.Systems
         private int m_DeckAsked, m_DeckSat, m_DeckBench, m_DeckJoyRide, m_DeckFull, m_DeckNoSeats, m_DeckNoPose, m_DeckTogether, m_DeckApart,
             m_DeckStood, m_DeckLostSeat, m_DeckBusySeen, m_DeckTreeReads, m_DeckBuilds, m_DeckStale, m_DeckReposed, m_DeckAnchorMoves,
             m_DeckForcedHides;
-        private int m_DeckSubChanges, m_DeckReseated;   // rebuilds after vanilla re-created the sub-objects; lunchers moved to a successor seat
+        private int m_DeckSubChanges, m_DeckReseated, m_DeckHoldsCarried;   // rebuilds after vanilla re-created the sub-objects; lunchers moved to a successor seat
         private readonly List<LunchReseatIn> m_ReseatIn = new List<LunchReseatIn>();
         private readonly List<int> m_DeckLost = new List<int>();   // indices into m_DeckOld of seated lunchers whose seat went
+        private readonly List<int> m_DeckLostHolds = new List<int>();   // indices into m_DeckOld of family holds whose seat went
         private double m_DeckTreeMs;
         private bool m_DeckFirstDone;
 
@@ -97,7 +99,7 @@ namespace SkiResortMod.Systems
             m_DeckAsked = m_DeckSat = m_DeckBench = m_DeckJoyRide = m_DeckFull = m_DeckNoSeats = m_DeckNoPose = m_DeckTogether = m_DeckApart = 0;
             m_DeckStood = m_DeckLostSeat = m_DeckBusySeen = m_DeckTreeReads = m_DeckBuilds = 0;
             m_DeckStale = m_DeckReposed = m_DeckAnchorMoves = m_DeckForcedHides = 0;
-            m_DeckSubChanges = m_DeckReseated = 0;
+            m_DeckSubChanges = m_DeckReseated = m_DeckHoldsCarried = 0;
             m_DeckTreeMs = 0.0;
             m_DeckFirstDone = false;
         }
@@ -182,10 +184,7 @@ namespace SkiResortMod.Systems
                 BuildDeckLodge(d);
             }
             else if (DeckSubChanged(d, false))
-            {
-                m_DeckSubChanges++;   // vanilla made the lodge's sub-objects again: the seats at once
-                BuildDeckLodge(d);
-            }
+                BuildDeckLodge(d);   // vanilla made the lodge's sub-objects again: the seats at once
             return d;
         }
 
@@ -248,7 +247,11 @@ namespace SkiResortMod.Systems
                 d.Name = DeckNameOf(d.Lodge);
             if (lodgeMoved)
                 DeckAnchorFollow(d.Lodge);
-            d.SubSig = DeckSubSig(d.Lodge);   // the list these seats come from (DeckSubChanged)
+            uint sig = DeckSubSig(d.Lodge);   // the list these seats come from (DeckSubChanged)
+            if (d.SigSet && sig != d.SubSig)
+                m_DeckSubChanges++;   // a rebuild after vanilla made the props again, whichever path asked for it
+            d.SubSig = sig;
+            d.SigSet = true;
             d.SigAt = m_Simulation.frameIndex == 0 ? 1u : m_Simulation.frameIndex;
             m_DeckProps.Clear();
             m_DeckSeen.Clear();
@@ -283,6 +286,7 @@ namespace SkiResortMod.Systems
             // carry the lunchers and holds by (prop, element)
             m_DeckMoved.Clear();
             m_DeckLost.Clear();
+            m_DeckLostHolds.Clear();
             for (int o = 0; o < m_DeckOld.Count; o++)
             {
                 DeckSeat old = m_DeckOld[o];
@@ -305,6 +309,8 @@ namespace SkiResortMod.Systems
                         r.DeckSlot = -1;   // its seat went: a successor seat or it stands up hidden below (after every slot is remapped)
                         m_DeckLost.Add(o);
                     }
+                    else if (old.TakenBy == Entity.Null && old.HeldFor >= 0)
+                        m_DeckLostHolds.Add(o);   // a family's hold on a replaced prop: carried to the successor below
                     continue;
                 }
                 DeckSeat s = d.Seats[n];
@@ -320,20 +326,15 @@ namespace SkiResortMod.Systems
                 d.Seats[n] = s;
             }
             // a luncher whose seat prop vanilla replaced moves to the successor prop's nearest open seat (SkiLunchRules.ReseatPick);
-            // none: it stands up hidden, as before
+            // none: it stands up hidden, as before. Open: nobody of ours, no live hold, no town visitor on it (read first).
             uint at = m_Simulation.frameIndex;
+            if (m_DeckLost.Count + m_DeckLostHolds.Count > 0 && d.Reachable > 0)
+                DeckBusyRead(d, at);
             foreach (int o in m_DeckLost)
             {
                 DeckSeat old = m_DeckOld[o];
                 Rider r = m_Riders[old.TakenBy];
-                m_ReseatIn.Clear();
-                for (int i = 0; i < d.Seats.Count; i++)
-                {
-                    DeckSeat s = d.Seats[i];
-                    bool heldOther = s.HeldFor >= 0 && s.HeldFor != old.HeldFor && DeckHeld(d, i, at);
-                    m_ReseatIn.Add(new LunchReseatIn(s.PropPos, s.Pos, s.TakenBy == Entity.Null && !heldOther && !s.Busy));
-                }
-                int pick = SkiLunchRules.ReseatPick(m_ReseatIn, old.PropPos, old.Pos);
+                int pick = DeckSuccessor(d, old, at);
                 if (pick >= 0)
                 {
                     DeckSeat s = d.Seats[pick];
@@ -346,6 +347,21 @@ namespace SkiResortMod.Systems
                 else
                     m_DeckLostSeat++;
                 m_DeckMoved.Add(r);
+            }
+            // a family's live hold on a replaced prop moves to the successor's nearest open seat, so its next members sit at that table
+            foreach (int o in m_DeckLostHolds)
+            {
+                DeckSeat old = m_DeckOld[o];
+                if (!m_Parties.ContainsKey(old.HeldFor) || SkiLunchRules.AtOrAfter(at, old.HeldUntil))
+                    continue;
+                int pick = DeckSuccessor(d, old, at);
+                if (pick < 0)
+                    continue;
+                DeckSeat s = d.Seats[pick];
+                s.HeldFor = old.HeldFor;
+                s.HeldUntil = old.HeldUntil;
+                d.Seats[pick] = s;
+                m_DeckHoldsCarried++;
             }
             foreach (Rider r in m_DeckMoved)
             {
@@ -424,6 +440,19 @@ namespace SkiResortMod.Systems
             s.TakenBy = Entity.Null;
             d.Seats[i] = s;
             return false;
+        }
+
+        /// <summary>The successor seat of <paramref name="old"/> in the lodge's new cache (SkiLunchRules.ReseatPick over the open seats:
+        /// nobody of ours, no live hold, no town visitor read on it); -1 for none.</summary>
+        private int DeckSuccessor(DeckLodge d, DeckSeat old, uint now)
+        {
+            m_ReseatIn.Clear();
+            for (int i = 0; i < d.Seats.Count; i++)
+            {
+                DeckSeat s = d.Seats[i];
+                m_ReseatIn.Add(new LunchReseatIn(s.PropPos, s.Pos, s.TakenBy == Entity.Null && !DeckHeld(d, i, now) && !s.Busy));
+            }
+            return SkiLunchRules.ReseatPick(m_ReseatIn, old.PropPos, old.Pos);
         }
 
         private bool DeckHeld(DeckLodge d, int i, uint now)
@@ -839,7 +868,7 @@ namespace SkiResortMod.Systems
                    $"{m_DeckJoyRide} chair pose; {m_DeckFull} found the deck full, {m_DeckNoSeats} at a lodge with no seats, {m_DeckNoPose} with no " +
                    $"sitting clip; families {m_DeckTogether} at one table, {m_DeckApart} apart; {DeckBusyNow()} seats held by town visitors at the " +
                    $"last seat checks ({m_DeckBusySeen} seat finds this load); {m_DeckSubChanges} deck rebuilds after vanilla made a lodge's " +
-                   $"props again, {m_DeckReseated} lunchers moved to a new prop's seat, {m_DeckLostSeat} stood up for a lost seat)";
+                   $"props again, {m_DeckReseated} lunchers moved to a new prop's seat ({m_DeckHoldsCarried} family holds with them), {m_DeckLostSeat} stood up for a lost seat)";
         }
 
         private string DeckJson()
@@ -851,7 +880,7 @@ namespace SkiResortMod.Systems
                    $"\"deckBusySeen\":{m_DeckBusySeen},\"deckTreeReads\":{m_DeckTreeReads},\"deckTreeMs\":{Ms4(m_DeckTreeMs)},\"deckBuilds\":{m_DeckBuilds}," +
                    $"\"deckStale\":{m_DeckStale},\"deckReposed\":{m_DeckReposed},\"deckAnchorMoves\":{m_DeckAnchorMoves}," +
                    $"\"deckForcedHides\":{m_DeckForcedHides},\"deckBusyNow\":{DeckBusyNow()},\"deckSubChanges\":{m_DeckSubChanges}," +
-                   $"\"deckReseated\":{m_DeckReseated},\"lunchAfter\":{m_LunchAfter.Count},";
+                   $"\"deckReseated\":{m_DeckReseated},\"deckHoldsCarried\":{m_DeckHoldsCarried},\"lunchAfter\":{m_LunchAfter.Count},";
         }
 
         private static string M3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
@@ -869,12 +898,16 @@ namespace SkiResortMod.Systems
             {
                 RefreshLunchLinks(now);
                 // a lodge whose sub-objects vanilla made again is cached again first (else the read shows its gone seats until a rebuild)
-                foreach (DeckLodge dl in new List<DeckLodge>(m_DeckLodges.Values))
-                    if (Live(dl.Lodge) && DeckSubChanged(dl, true))
-                    {
-                        m_DeckSubChanges++;
-                        BuildDeckLodge(dl);
-                    }
+                try
+                {
+                    foreach (DeckLodge dl in new List<DeckLodge>(m_DeckLodges.Values))
+                        if (Live(dl.Lodge) && DeckSubChanged(dl, true))
+                            BuildDeckLodge(dl);
+                }
+                catch (System.Exception e)
+                {
+                    LunchFail(e);   // as RefreshLunchLinks: the lunch break turns off, custody stays on
+                }
             }
             var lodges = new HashSet<Entity>(m_DeckLodges.Keys);
             foreach (Entity l in m_LunchSeats.Keys)

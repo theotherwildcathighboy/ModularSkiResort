@@ -639,7 +639,7 @@ namespace SkiResortMod.Systems
     {
         public float3 PropPos;   // its prop's position
         public float3 SeatPos;   // the seat's world position
-        public bool Open;        // nobody of ours on it, not held for another family, no vanilla visitor read on it
+        public bool Open;        // nobody of ours on it, no live hold, no town visitor read on it
 
         public LunchReseatIn(float3 propPos, float3 seatPos, bool open)
         {
