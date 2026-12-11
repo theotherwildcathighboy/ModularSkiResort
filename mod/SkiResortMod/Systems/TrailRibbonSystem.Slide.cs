@@ -158,7 +158,7 @@ namespace SkiResortMod.Systems
                 lo.Pile0Idx = Flat(lo.Pile0.Tri);
                 lo.Pile1Idx = Flat(lo.Pile1.Tri);
             }
-            lo.ReliefMs = (System.Diagnostics.Stopwatch.GetTimestamp() - w0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            lo.ReliefMs = SkiFrameCost.Ms(w0);
         }
 
         /// <summary>The slide look of a trail now and its key (0 = none), with the pile's share and whether the slide is in motion. The
@@ -296,7 +296,7 @@ namespace SkiResortMod.Systems
                         UnityEngine.Object.Destroy(s.CurbMesh);
                     s.CurbMesh = mesh;
                     b.Curb.Dispose();
-                    b.CurbMs = Ms(t0);
+                    b.CurbMs = SkiFrameCost.Ms(t0);
                     Note(b.CurbMs);
                     return;
                 }
@@ -311,7 +311,7 @@ namespace SkiResortMod.Systems
                     s.PileTopM = b.Pile0.Plan.TopM;
                     s.PileCenter = b.Pile0Mesh.bounds.center;
                     b.Pile0.Dispose();
-                    b.Pile0Ms = Ms(t0);
+                    b.Pile0Ms = SkiFrameCost.Ms(t0);
                     Note(b.Pile0Ms);
                     return;
                 }
@@ -336,7 +336,7 @@ namespace SkiResortMod.Systems
             }
             else
                 DestroyPile(s);
-            b.Pile1Ms = Ms(t0);
+            b.Pile1Ms = SkiFrameCost.Ms(t0);
             Note(b.Pile1Ms);
             m_SlideBuilds++;
             double worst = Math.Max(b.CurbMs, Math.Max(b.Pile0Ms, b.Pile1Ms));
@@ -352,8 +352,6 @@ namespace SkiResortMod.Systems
             b.Dispose();
             m_Relief = null;
         }
-
-        private static double Ms(long t0) => (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         private void Note(double ms)
         {

@@ -737,7 +737,7 @@ namespace SkiResortMod.Systems
                 RunInline(ctx, ctx.Why + ", no snapshot", engine: true);
                 return;
             }
-            m_FullSnapMs = MsSince(t0);
+            m_FullSnapMs = SkiFrameCost.Ms(t0);
             m_FullCancel = new GradeCancel();
             input.Cancel = m_FullCancel;
             m_FullCtx = ctx;
@@ -769,7 +769,7 @@ namespace SkiResortMod.Systems
                 RunInline(ctx, ctx.Why + ", snapshot missed", engine: true);
                 return;
             }
-            ApplyFull(ctx, res, "worker", m_FullSnapMs, probe, MsSince(ctx.EditTicks));
+            ApplyFull(ctx, res, "worker", m_FullSnapMs, probe, SkiFrameCost.Ms(ctx.EditTicks));
         }
 
         /// <summary>The full solve on the main thread: Enter's path, and the fallback. It takes the snapshot first (same function, same
@@ -783,11 +783,11 @@ namespace SkiResortMod.Systems
             string mode = "inline";
             if (!engine && TryBuildInput(ctx, snapshot: true, out GradeSolveInput input, out probe))
             {
-                double snapMs = MsSince(t0);
+                double snapMs = SkiFrameCost.Ms(t0);
                 res = GradeSolver.Run(input);
                 if (probe.Misses == 0)
                 {
-                    ApplyFull(ctx, res, mode, snapMs, probe, MsSince(ctx.EditTicks), why);
+                    ApplyFull(ctx, res, mode, snapMs, probe, SkiFrameCost.Ms(ctx.EditTicks), why);
                     return;
                 }
                 Mod.Log.Info($"Grade [cost] #{ctx.Revision}: the snapshot was read outside its rect {probe.Misses} time(s) — solving again on the engine's sampler");
@@ -799,7 +799,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             res = GradeSolver.Run(eng);
-            ApplyFull(ctx, res, mode, 0d, null, MsSince(ctx.EditTicks), why);
+            ApplyFull(ctx, res, mode, 0d, null, SkiFrameCost.Ms(ctx.EditTicks), why);
         }
 
         /// <summary>Enter: the plan on screen must be fully solved. Enter waits for the job of this revision (it is already out). Otherwise
@@ -814,8 +814,6 @@ namespace SkiResortMod.Systems
             if (m_Checking && m_Ctx != null)
                 RunInline(m_Ctx, "before apply", engine: false);
         }
-
-        private static double MsSince(long ticks) => (System.Diagnostics.Stopwatch.GetTimestamp() - ticks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>The inputs of the full solve. snapshot: heights and water of the rect copied now (main thread, false = the rect plus
         /// the crossed runs is over MaxSnapshotTexels). Otherwise the engine's own samplers, to be used on the main thread only.</summary>
@@ -927,7 +925,7 @@ namespace SkiResortMod.Systems
                 Say(string.Format(CultureInfo.InvariantCulture, "Grade [crossing] #{0}: inside allowance {1} (of {2:F1} m); {3}; steps: {4}",
                     ctx.Revision, res.Allowance < 0f ? "none keeps the bands" : res.Allowance.ToString("F1", CultureInfo.InvariantCulture) + " m",
                     p.InsideMaxM, res.BandText ?? "bands not rated", res.StepText.Length > 0 ? res.StepText : "none"));
-            double applyMs = MsSince(a0);
+            double applyMs = SkiFrameCost.Ms(a0);
             double mainMs = ctx.QuickMs + snapMs + applyMs;
             string reason = why ?? ctx.Why;
             Say(string.Format(CultureInfo.InvariantCulture,

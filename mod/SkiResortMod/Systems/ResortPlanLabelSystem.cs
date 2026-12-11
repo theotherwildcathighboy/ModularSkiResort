@@ -230,7 +230,7 @@ namespace SkiResortMod.Systems
             if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                 Mod.Log.Info(string.Format(CultureInfo.InvariantCulture,
                     "PlanLabels [cost] rebuild: {0:F3} ms for {1} label(s) ({2} mesh build(s) so far), {3} dropped by the cap of {4}",
-                    (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency,
+                    SkiFrameCost.Ms(t0),
                     m_Labels.Count, MeshBuilds, m_Dropped, Tuning.MaxLabels));
         }
 

@@ -526,7 +526,7 @@ namespace SkiResortMod.Systems
                 ScheduleJob();
 
                 if (drained > 0)
-                    RecordCost((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency, m_Arrivals.Count);
+                    RecordCost(SkiFrameCost.Ms(t0), m_Arrivals.Count);
             }
             catch (Exception e)
             {

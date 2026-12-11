@@ -326,7 +326,7 @@ namespace SkiResortMod.Systems
             // A census rebuild re-runs the pass about every 40 s. A pass that posed nothing logs only when the rope-less count changed.
             if (m_Pending.Count > 0 || noRope != m_LastNoRope)
             {
-                double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                double ms = SkiFrameCost.Ms(t0);
                 Mod.Log.Info($"Towers [trains]: pass {m_Passes} ({why}) rigged towers {towers}, posed {m_Pending.Count} (new {added}), max |pitch| " +
                              $"{maxDeg:F1} deg (relative to the mast), max half-break {maxHalfBreakDeg:F1} deg" +
                              (maxLeanDeg > 0.05f ? $", max mast lean {maxLeanDeg:F1} deg" : string.Empty) +

@@ -111,7 +111,7 @@ namespace SkiResortMod.Systems
                 BuildPieces(ref hd);
                 if (m_CostFrames > 0)
                 {
-                    double bms = (System.Diagnostics.Stopwatch.GetTimestamp() - tb) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    double bms = SkiFrameCost.Ms(tb);
                     m_CostBuildMs += bms;
                     m_CostBuildMaxMs = Math.Max(m_CostBuildMaxMs, bms);
                     m_CostBuilds++;
@@ -202,7 +202,7 @@ namespace SkiResortMod.Systems
         {
             if (m_CostFrames <= 0 || !SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
                 return;
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_CostMs += ms;
             m_CostMaxMs = Math.Max(m_CostMaxMs, ms);
             if (--m_CostFrames > 0)

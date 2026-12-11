@@ -631,20 +631,6 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        private struct RouteIterator : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 m_Bounds;
-            public NativeList<Entity> m_Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, m_Bounds);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (Intersect(bounds))
-                    m_Results.Add(entity);
-            }
-        }
-
         /// <summary>The obstacles around the straight line door -> corral point (its box grown by the largest detour): buildings
         /// (Building, Extension; r20: their meshes, BuildingOf, not their lots) and node-owned objects of TowerMinHeightM or taller (lift
         /// towers, poles), each grown by ObstacleMarginM. One that holds the door or the corral point is left out (never avoidable; the
@@ -830,7 +816,7 @@ namespace SkiResortMod.Systems
             {
                 NativeQuadTree<Entity, QuadTreeBoundsXZ> tree = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle deps);
                 deps.Complete();
-                var it = new RouteIterator { m_Bounds = area, m_Results = found };
+                var it = new XzBoxCollector(area, found);
                 tree.Iterate(ref it);
                 for (int k = 0; k < found.Length && nRoads < MaxRouteRoads; k++)
                 {

@@ -239,11 +239,10 @@ namespace SkiResortMod.Systems
         private ComponentTypeSet m_Grounded;
         private ComponentTypeSet m_SeatSet;   // r86: Board's seat components and update tags, added in one change
         private ComponentType[] m_GroundedTypes, m_SeatTypes;   // r88: the two sets' types (the take's archetypes made at load)
-        private readonly double[] m_Cost = new double[CostSamples];
+        private readonly SkiCostRing m_CostRing = new SkiCostRing(CostSamples);
         // r8 perf: the OnUpdate sections of the "Riders [cost] spike" line and the "sections" of rider read (SkiFrameCost)
         private const int SecLoops = 0, SecGuard = 1, SecDeleted = 2, SecProximity = 3, SecSweep = 4, SecDay = 5, SecRetire = 6, SecIntercept = 7;
         private readonly SkiFrameCost m_Sections = new SkiFrameCost("Riders", "loops", "guard", "deleted", "proximity", "sweep", "day", "retire", "intercept");   // r84: intercept split out of day
-        private int m_CostCount, m_CostNext;
 
         // Counters this load (bridge read, report).
         private int m_OffAtBase;   // T339: riders off a carrier coming down into the base (OffAtBase)
@@ -372,7 +371,7 @@ namespace SkiResortMod.Systems
             m_Bases.Clear();
             m_StationLanesFrame = uint.MaxValue;
             m_VanishedLogged = 0;
-            m_CostCount = m_CostNext = 0;
+            m_CostRing.Reset();
             m_Sections.Reset();
             m_LoadLoopsFrame = 0;   // r81
             m_LoadLoopsMs = 0.0;
@@ -425,11 +424,8 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {nameof(SkiRiderSystem)} EXCEPTION — custody off until the next load; every held rider is released now:\n{e}");
                 ReleaseAllOnDisable();
             }
-            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-            m_Cost[m_CostNext] = ms;
-            m_CostNext = (m_CostNext + 1) % CostSamples;
-            if (m_CostCount < CostSamples)
-                m_CostCount++;
+            double ms = SkiFrameCost.Ms(t0);
+            m_CostRing.Add(ms);
             m_Sections.End(ms, m_Simulation.frameIndex);
             FlushDayWarmLine();  // r84: once per process (SkiRiderSystem.DayWarm.cs)
             FlushTakeLines();    // r88: the first family's line (SkiRiderSystem.Party.cs)
@@ -635,7 +631,7 @@ namespace SkiResortMod.Systems
                 else if (r.State == CustodyState.Chair) chair++;
                 else if (r.State == CustodyState.Holding) hold++;
             }
-            CostPercentiles(out double p50, out double p95, out double max);
+            m_CostRing.Percentiles(out double p50, out double p95, out double max);
             float composeMax = 0f;
             int composeFrames = 0, composeCorrected = 0;
             World.GetExistingSystemManaged<SkiRiderComposeSystem>()?.DevDiag(out composeMax, out composeFrames, out composeCorrected);
@@ -647,7 +643,7 @@ namespace SkiResortMod.Systems
                 $"\"spotStation\":{m_SpotStation},\"spotNear\":{m_SpotNear},\"spotComposed\":{m_SpotComposed},\"spotBase\":{m_SpotBase},\"pathResets\":{m_PathResets},\"baseSearches\":{m_BaseSearches},\"baseDropped\":{m_BaseDropped},\"stationSearches\":{m_StationSearches},\"stationDropped\":{m_StationDropped},\"resetPath\":{(m_ResetPathOnRelease ? "true" : "false")}," +
                 DevDayJson() +
                 $"\"disabled\":{(m_Disabled ? "true" : "false")}," +
-                FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostCount},") + m_Sections.Json() + "}";
+                FormattableString.Invariant($"\"composeMax\":{composeMax:F3},\"composeFrames\":{composeFrames},\"composeCorrected\":{composeCorrected},\"costP50\":{p50:F4},\"costP95\":{p95:F4},\"costMax\":{max:F4},\"costSamples\":{m_CostRing.Count},") + m_Sections.Json() + "}";
         }
 
         /// <summary>Every rider of ours with its vehicle (chair, cabin, anchor), for SkiRiderComposeSystem's drawn-pose pass.</summary>
@@ -836,7 +832,7 @@ namespace SkiResortMod.Systems
                 foreach (Entity c in all)
                 {
                     Entity v = em.GetComponentData<CurrentVehicle>(c).m_Vehicle;
-                    if (!Live(v) || !em.HasComponent<SkiCustodyVehicle>(v) || IsPlaceholder(v))
+                    if (!Live(v) || !em.HasComponent<SkiCustodyVehicle>(v) || EntityManager.IsPlaceholder(v))
                         continue;
                     SkiCustodyVehicle mark = em.GetComponentData<SkiCustodyVehicle>(v);
                     if (!SkiCustodyRules.AdoptsKind(mark.m_Kind))
@@ -882,7 +878,7 @@ namespace SkiResortMod.Systems
                 {
                     SkiCustodyVehicle mark = em.GetComponentData<SkiCustodyVehicle>(v);
                     if ((mark.m_Kind == SkiCustodyRules.KindLineAnchor || mark.m_Kind == SkiCustodyRules.KindHoldingAnchor ||
-                         mark.m_Kind == SkiCustodyRules.KindDeckSeat) && !IsPlaceholder(v))
+                         mark.m_Kind == SkiCustodyRules.KindDeckSeat) && !EntityManager.IsPlaceholder(v))
                         AdoptAnchor(v, mark);
                 }
             m_Adopted += adopted;
@@ -1763,7 +1759,7 @@ namespace SkiResortMod.Systems
             SkiWaitProbe.LaneSearchByKind[(int)kind]++;   // r90: the cost line names which search ran
             long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
             EntityManager em = EntityManager;
-            var it = new LaneBox { Bounds = new Bounds2(center.xz - range, center.xz + range), Results = new NativeList<Entity>(64, Allocator.Temp) };
+            var it = new XzBoxCollector(new Bounds2(center.xz - range, center.xz + range), new NativeList<Entity>(64, Allocator.Temp));
             NativeQuadTree<Entity, QuadTreeBoundsXZ> nets = m_NetSearch.GetNetSearchTree(readOnly: true, out JobHandle d1);
             long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             d1.Complete();
@@ -1819,20 +1815,6 @@ namespace SkiResortMod.Systems
             into.Add(new SkiCustodyRules.WalkLane(b.a, b.b, b.c, b.d, station));
         }
 
-        private struct LaneBox : INativeQuadTreeIterator<Entity, QuadTreeBoundsXZ>, IUnsafeQuadTreeIterator<Entity, QuadTreeBoundsXZ>
-        {
-            public Bounds2 Bounds;
-            public NativeList<Entity> Results;
-
-            public bool Intersect(QuadTreeBoundsXZ bounds) => MathUtils.Intersect(bounds.m_Bounds.xz, Bounds);
-
-            public void Iterate(QuadTreeBoundsXZ bounds, Entity entity)
-            {
-                if (MathUtils.Intersect(bounds.m_Bounds.xz, Bounds))
-                    Results.Add(entity);
-            }
-        }
-
         /// <summary>Exists, not Deleted and still on the vehicle we put it on. Otherwise the rider is dropped (seat freed, never touched
         /// again) and the answer is false.</summary>
         private bool RiderLive(Rider r)
@@ -1879,7 +1861,7 @@ namespace SkiResortMod.Systems
         internal int LineCountAt(Entity baseStation)
             => (m_LineAnchors.TryGetValue(baseStation, out Anchor line) ? LoadOf(line.Entity) : 0) + WalkingTo(baseStation);   // r18: + the boot walkers
 
-        private bool Live(Entity e) => e != Entity.Null && EntityManager.Exists(e) && !EntityManager.HasComponent<Deleted>(e);
+        private bool Live(Entity e) => EntityManager.Live(e);
 
         /// <summary>1.1 T354a (call 1 = B): a day rider's or luncher's lodge stands: live and not destroyed (DestroyedRules.Stands). A ruin keeps
         /// its entity, so Live alone reads it as standing.</summary>
@@ -1887,23 +1869,6 @@ namespace SkiResortMod.Systems
         {
             bool live = Live(lodge);
             return DestroyedRules.Stands(live, live && EntityManager.HasComponent<Destroyed>(lodge));
-        }
-
-        private bool IsPlaceholder(Entity v)
-        {
-            EntityManager em = EntityManager;
-            if (!em.HasComponent<PrefabRef>(v))
-                return true;
-            Entity p = em.GetComponentData<PrefabRef>(v).m_Prefab;
-            return !em.HasComponent<PrefabData>(p) || !em.IsComponentEnabled<PrefabData>(p);
-        }
-
-        private void Set<T>(Entity e, T value) where T : unmanaged, IComponentData
-        {
-            if (EntityManager.HasComponent<T>(e))
-                EntityManager.SetComponentData(e, value);
-            else
-                EntityManager.AddComponentData(e, value);
         }
 
         // ================================================================ anchors
@@ -1943,9 +1908,9 @@ namespace SkiResortMod.Systems
             em.AddComponent<Unspawned>(e);
             em.AddComponent<AmusementRideCart>(e);
             em.AddComponentData(e, new SkiCustodyVehicle(kind, station));   // SPARE-OK: a new anchor, a new marker
-            Set(e, new PrefabRef(m_CarrierPrefab));
-            Set(e, pose);
-            Set(e, new InterpolatedTransform(pose));
+            EntityManager.Set(e, new PrefabRef(m_CarrierPrefab));
+            EntityManager.Set(e, pose);
+            EntityManager.Set(e, new InterpolatedTransform(pose));
             a = new Anchor { Entity = e, Host = station, Kind = kind };
             map[station] = a;
             m_Anchors[e] = a;
@@ -2023,21 +1988,6 @@ namespace SkiResortMod.Systems
                     if (cv.m_Vehicle == v)
                         return true;
             return false;
-        }
-
-        private void CostPercentiles(out double p50, out double p95, out double max)
-        {
-            if (m_CostCount == 0)
-            {
-                p50 = p95 = max = 0;
-                return;
-            }
-            var s = new double[m_CostCount];
-            Array.Copy(m_Cost, s, m_CostCount);
-            Array.Sort(s);
-            p50 = s[m_CostCount / 2];
-            p95 = s[math.min(m_CostCount - 1, (int)(m_CostCount * 0.95))];
-            max = s[m_CostCount - 1];
         }
     }
 }

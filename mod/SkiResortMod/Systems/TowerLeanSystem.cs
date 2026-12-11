@@ -225,7 +225,7 @@ namespace SkiResortMod.Systems
             m_Leaned += leaned;
             m_Restored += restored;
             m_Turned += turned;
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             Mod.Log.Info($"Towers [lean]: ({why}) {m_Nodes.Count} node(s) checked, {leaned} tower(s) leaned (max {maxLean:F1} deg), {restored} " +
                          $"plumb, {turned} of them turned 180 to face uphill, {m_Writes.Count - leaned - restored} sub-object(s) carried; " +
                          $"load totals leaned {m_Leaned}, plumb {m_Restored}, turned {m_Turned}; {ms:F2} ms");

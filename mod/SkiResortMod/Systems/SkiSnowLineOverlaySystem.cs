@@ -411,7 +411,7 @@ namespace SkiResortMod.Systems
             {
                 m_FloorLogged = true;
                 var ci = CultureInfo.InvariantCulture;
-                float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                float ms = (float)SkiFrameCost.Ms(t0);
                 Mod.Log.Info($"SnowLine [cost] floor: the map's lowest ground {m_FloorM.ToString("F1", ci)} m from {resX}x{resZ} texels (every " +
                              $"{Tuning.FloorStride}th) in {ms.ToString("F2", ci)} ms; snow line {m_SnowLineM.ToString("F0", ci)} m, guns line " +
                              $"{m_GunsLineM.ToString("F0", ci)} m → {SnowLineRules.Readout(m_SnowLineM, m_GunsLineM, m_FloorM)} (once per load)");
@@ -437,7 +437,7 @@ namespace SkiResortMod.Systems
             m_Dirty = false;
             m_BuiltX = pivot.x;
             m_BuiltZ = pivot.z;
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             Builds++;
             LastBuildMs = ms;
             if (ms > MaxBuildMs)
@@ -536,7 +536,7 @@ namespace SkiResortMod.Systems
             m_SurveyGuns = m_GunsLineM;
             m_SurveyFrame = frame;
 
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             Surveys++;
             LastSurveyMs = ms;
             if (ms > MaxSurveyMs)

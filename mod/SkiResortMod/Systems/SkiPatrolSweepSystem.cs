@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
                               $"finish as plain riders:\n{e}");
                 Forget();
             }
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_Passes++;
             if (ms > PassBudgetMs)
                 m_OverBudget++;
@@ -445,7 +445,7 @@ namespace SkiResortMod.Systems
                     int step = (int)area.Step;
                     CallSlice(area, close, night, now, hour);
                     heavy = true;
-                    double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                    double ms = SkiFrameCost.Ms(t0);
                     if (ms > m_CallMaxMs)
                         m_CallMaxMs = ms;
                     if (step < m_StepMaxMs.Length && ms > m_StepMaxMs[step])

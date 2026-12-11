@@ -307,7 +307,7 @@ namespace SkiResortMod.Systems
                 if (any)
                     lines++;
             }
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             if (created + deleted > 0 || m_Passes == 1 || skippedLines > 0)
                 Mod.Log.Info($"Towers [numbers]: pass {m_Passes} ({why}): {lines} line(s), {numbered} tower(s) numbered, tiles +{created} / -{deleted}" +
                              (untiled > 0 ? $", {untiled} tower(s) without a plate row (not tiled)" : string.Empty) +

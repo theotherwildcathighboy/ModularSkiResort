@@ -158,7 +158,7 @@ namespace SkiResortMod.Systems
                 FillCount = nf;
                 CurveCount = nc;
                 Error = null;
-                BuildMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                BuildMs = SkiFrameCost.Ms(t0);
             }
             catch (Exception e)
             {

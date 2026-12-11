@@ -204,7 +204,7 @@ namespace SkiResortMod.Systems
                 geoWhy = m_GeoWhy + (m_GeoWhyMore > 0 ? $" (+{m_GeoWhyMore} more)" : "");
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 BuildGeometry();
-                geoMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                geoMs = SkiFrameCost.Ms(t0);
                 m_GeoMaxMs = Math.Max(m_GeoMaxMs, geoMs);
             }
             if (!m_OpenOwed)
@@ -212,7 +212,7 @@ namespace SkiResortMod.Systems
             string openWhy = m_OpenWhy != null ? m_OpenWhy + (m_OpenWhyMore > 0 ? $" (+{m_OpenWhyMore} more)" : "") : null;
             long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
             OpenPass();
-            double openMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t1) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            double openMs = SkiFrameCost.Ms(t1);
             m_OpenMaxMs = Math.Max(m_OpenMaxMs, openMs);
             if (!SkiResortSettings.DiagnosticsOn)
                 return;
@@ -353,7 +353,7 @@ namespace SkiResortMod.Systems
             }
             m_LiftGraph = SkiRunGraphRules.BuildLifts(m_GraphLifts, m_TopRunScratch, m_Graph, m_GraphRuns);
             PublishTopBlocked();
-            m_LastTopMs = (System.Diagnostics.Stopwatch.GetTimestamp() - tTop) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            m_LastTopMs = SkiFrameCost.Ms(tTop);
             bool[] reachable = SkiRunGraphRules.Reachable(m_Graph, m_LiftGraph, null, out _);
             m_GraphReachable = 0;
             for (int i = 0; i < m_GraphSpines.Count; i++)

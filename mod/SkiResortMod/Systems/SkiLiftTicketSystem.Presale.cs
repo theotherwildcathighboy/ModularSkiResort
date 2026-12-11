@@ -224,7 +224,7 @@ namespace SkiResortMod.Systems
                     m_AllTargetSigns.Add(sign);
                 }
             }
-            m_AllTargetsMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_AllTargetsMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>The game hour as one key: SkiDayRules.DayKey × 24 + the hour of the day.</summary>
@@ -283,7 +283,7 @@ namespace SkiResortMod.Systems
             m_SaleSign = sign;
             m_SaleSeasonKey = season;
             m_SalePassPrice = passPrice;
-            m_SaleScheduleMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_SaleScheduleMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Step 1b (main thread): completes the sale job. Writes a standing on every pool household (batch AddComponent for the
@@ -293,7 +293,7 @@ namespace SkiResortMod.Systems
         {
             long tw = Stopwatch.GetTimestamp();
             m_SaleHandle.Complete();
-            double waitMs = (Stopwatch.GetTimestamp() - tw) * 1000.0 / Stopwatch.Frequency;
+            double waitMs = SkiFrameCost.Ms(tw);
             m_SaleInFlight = false;
             SaleResult r = m_SaleResult[0];
             long ta = Stopwatch.GetTimestamp();
@@ -359,7 +359,7 @@ namespace SkiResortMod.Systems
                 }
             }
             m_SaleWrites.Clear();
-            double applyMs = (Stopwatch.GetTimestamp() - ta) * 1000.0 / Stopwatch.Frequency;
+            double applyMs = SkiFrameCost.Ms(ta);
             m_SaleLastScheduleMs = m_SaleScheduleMs;
             m_SaleLastApplyMs = applyMs;
             m_SaleLastWaitMs = waitMs;

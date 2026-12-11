@@ -1940,7 +1940,7 @@ namespace SkiResortMod.Systems
                     r.ServedBy = ToEntity(m_ServeLifts[l].Id);
                 m_RunsNext[i] = r;
             }
-            m_LastServeMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_LastServeMs = SkiFrameCost.Ms(t0);
         }
 
         /// <summary>Lift rows from the census, resolved to a resort and named, plus stations, power, status, ride time, runs served and the
@@ -3374,7 +3374,7 @@ namespace SkiResortMod.Systems
             foreach (Entity e in m_EffRowOnNext)
                 m_EffRowOn.Add(e);
             m_EffRowOnNext.Clear();
-            m_LastProblemsMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            m_LastProblemsMs = SkiFrameCost.Ms(t0);
             if (!m_ProblemsLogged)
             {
                 m_ProblemsLogged = true;

@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
                 return;
             }
             AutoPlanResult pre = RunsFirstRealizer.Realize(null, Input, null);
-            PrecheckMs = Ms(t0);
+            PrecheckMs = QuickRunsRules.MsSince(t0);
             if (pre.Status != AutoPlanStatus.BadInput)
             {
                 Result = pre;
@@ -121,7 +121,7 @@ namespace SkiResortMod.Systems
                 m_Stage = 1;
                 long tp = System.Diagnostics.Stopwatch.GetTimestamp();
                 RunsFirstResult plan = planner.Plan(Input.Snapshot, Input.Region, Options, cancel);
-                double planMs = Ms(tp);
+                double planMs = QuickRunsRules.MsSince(tp);
                 if (plan == null)
                 {
                     Canceled = true;
@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             m_Stage = 2;
             long tr = System.Diagnostics.Stopwatch.GetTimestamp();
             AutoPlanResult res = RunsFirstRealizer.Realize(Plan.Plan, Input, Report);
-            RealizeMs = Ms(tr);
+            RealizeMs = QuickRunsRules.MsSince(tr);
             if (res.Canceled || (cancel != null && cancel.Requested))
                 Canceled = true;
             else
@@ -151,11 +151,9 @@ namespace SkiResortMod.Systems
 
         private void Finish(long t0)
         {
-            TotalMs = Ms(t0);
+            TotalMs = QuickRunsRules.MsSince(t0);
             m_Stage = 3;
         }
-
-        private static double Ms(long t0) => (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>"grid 120, flow 80, ..." of the plan's passes (ms each), or "cached".</summary>
         public string PassText()

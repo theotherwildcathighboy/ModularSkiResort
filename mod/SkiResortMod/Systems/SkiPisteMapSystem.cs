@@ -448,7 +448,7 @@ namespace SkiResortMod.Systems
             m_HoverSlot = m_LastHover != Entity.Null && m_SlotOfRun.TryGetValue(m_LastHover, out int s) ? s : -1;
             m_Truncated = dropped > 0;
 
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             Builds++;
             LastBuildMs = ms;
             if (ms > MaxBuildMs)
@@ -504,7 +504,7 @@ namespace SkiResortMod.Systems
             JobHandle handle = job.Schedule(deps);   // after every earlier overlay writer, ours included
             m_Overlay.AddBufferWriter(handle);       // :636-639. Completed at OverlayRenderSystem.OnUpdate :738-741
             m_DrawHandle = handle;
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             Draws++;
             LastDrawMs = ms;
             if (!s_FirstDrawDone)

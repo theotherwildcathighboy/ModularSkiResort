@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
                 if (!PanoramaPlaces.ScanBox(ref pl, ResortCount, BaseAt, out float4 box))
                     return;
                 var found = new NativeList<Entity>(256, Allocator.Temp);
-                var it = new BoxCollector { Box = new Bounds2(box.xy, box.zw), Out = found };
+                var it = new XzBoxCollector(new Bounds2(box.xy, box.zw), found);
                 Search.Iterate(ref it);
                 for (int i = 0; i < found.Length; i++)
                 {

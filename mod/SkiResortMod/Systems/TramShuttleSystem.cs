@@ -1103,7 +1103,7 @@ namespace SkiResortMod.Systems
             WarnRefusals();
             NoteRideView();   // r14: RiderRebuilds moves only when the ride view changed (a watchdog pass with nothing to repair moves nothing)
 
-            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            double ms = SkiFrameCost.Ms(t0);
             m_DiagRebuildMs = ms;
             if (ms > m_DiagRebuildMsMax)
                 m_DiagRebuildMsMax = ms;

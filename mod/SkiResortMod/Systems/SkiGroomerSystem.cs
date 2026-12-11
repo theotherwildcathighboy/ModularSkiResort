@@ -575,7 +575,7 @@ namespace SkiResortMod.Systems
                 GroomerPath path = track.IsTrail
                     ? GroomerCenterline.FromSpine(track.Spine, track.Widths, out GroomerPathFail fail)
                     : GroomerRules.SourceFor(track.Kind).Build(track.Outline, out fail);
-                float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+                float ms = (float)SkiFrameCost.Ms(t0);
                 m_PathBuilds++;
                 m_PathSlowestMs = math.max(m_PathSlowestMs, ms);
                 track.PathOwed = false;
@@ -869,7 +869,7 @@ namespace SkiResortMod.Systems
         {
             if (m_CostLogged)
                 return;
-            m_CostRing[m_CostCount++] = (float)((Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency);
+            m_CostRing[m_CostCount++] = (float)SkiFrameCost.Ms(start);
             if (m_CostCount < CostPasses)
                 return;
             m_CostLogged = true;

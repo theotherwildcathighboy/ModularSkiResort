@@ -657,7 +657,7 @@ namespace SkiResortMod.Systems
             Dependency = handle;
             m_DrawHandle = handle;
 
-            float ms = (float)((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency);
+            float ms = (float)SkiFrameCost.Ms(t0);
             Draws++;
             LastDrawMs = ms;
             if (RunOutlineRules.SizeChangeDue(m_DrawnSize, size, wouldDraw: true))
