@@ -1,4 +1,4 @@
-// The ride carrier prefab SkiSkierCarrierA (1.1 L1), made in code: a clone of a grip prefab of ours under a new name, registered by
+// The ride carrier prefab SkiSkierCarrierA, made in code: a clone of a grip prefab of ours under a new name, registered by
 // SkiRiderSystem in OnGamePreload (before the save's prefab list is resolved, the LiftLineIconAsset precedent, GameManager.cs:1021-1028),
 // so a saved carrier finds its prefab at load. A carrier entity is the clone's archetype minus Static, plus Stopped, Unspawned (never drawn),
 // AmusementRideCart (ResidentAISystem leaves its riders alone) and SkiCustodyVehicle (the kind and m_Host). It has no Owner component at all

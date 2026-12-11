@@ -1,4 +1,4 @@
-// 1.1 T319 (docs/research/1.1/R18-PATROL-REPORT.md): the ski patrol sweep's side of the custody core. Its own file so the sweep adds to
+// The ski patrol sweep's side of the custody core. Its own file so the sweep adds to
 // L1's class without editing the day code. SkiPatrolSweepSystem calls in here, main thread:
 //   TakePatroller    a patroller's creature that walks within SkiLiftDayRules.InterceptRadiusM of its trip target is seated on the line
 //                    anchor of its lift, hidden, like a day skier at the arrival intercept, but NOT as a day rider (Day false): the day's
@@ -10,8 +10,8 @@
 //                    vanilla trip goes on; no hours hidden in a line for nothing). The hidden move goes at the patrol pace
 //                    (PatrolSweepRules.MoveFrames, 20 km/h); guests keep the walk.
 //   ReleasePatroller the sweep's watchdog: a patroller still in line past its board window leaves: it is marked Leaving, and the
-//                    budgeted line pass releases it at its station (LeaveNow). the release ran in the sweep's pass before (ReleaseRider:
-//                    the walk-lane ring search, 20.6-23.1 ms in one pass); the sweep writes nothing now.
+//                    budgeted line pass releases it at its station (LeaveNow). The sweep itself writes nothing: the walk-lane ring search of ReleaseRider
+//                    is too slow for one pass.
 //   EndPatrol        the sweep let it go (its hard end, the board window): a plain non-day rider from now on (no priority).
 //   ShortestRideFramesAt the rope's length over its speed: the ride a patroller's BoardAt subtracts (a real ride is never shorter).
 //   PatrolInLine     whether the creature still stands in a line (hidden or not).
@@ -51,7 +51,7 @@ namespace SkiResortMod.Systems
                 return false;
             uint now = m_Simulation.frameIndex;
             float3 at = em.GetComponentData<Transform>(creature).m_Position;
-            uint walkEnd = now + PatrolSweepRules.MoveFrames(math.distance(at.xz, LoadPointOf(baseStation).xz));   // r54: the patrol pace
+            uint walkEnd = now + PatrolSweepRules.MoveFrames(math.distance(at.xz, LoadPointOf(baseStation).xz));   // the patrol pace
             uint inLine = SkiLiftDayRules.AtOrAfter(readyAt, walkEnd) ? readyAt : walkEnd;
             if (SkiLiftDayRules.AtOrAfter(inLine, lastBoard))
             {

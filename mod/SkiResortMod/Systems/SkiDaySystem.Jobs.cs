@@ -262,7 +262,7 @@ namespace SkiResortMod.Systems
             public int Ticket, PassEarly;
             public byte OnDefault;
             public int LiftPeople;   // 1.1 L2: the lift term in skiers a day (SkiDaySystem.LiftPeopleOf), -1 = ungated
-            public double RushPowder;   // 1.1 T354d: Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
+            public double RushPowder;   // Powder when it is at the powder mark, else 0 (RushFactor reads it: 0 = no rush)
             public byte CutOff;         // r21/avaworld: 1 = avalanche debris on the sign's or a base station's road (SkiHazardSystem.CutOffArea)
         }
 
@@ -544,7 +544,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Game.Citizens.Student> Students;   // qualified: Game.Buildings has Student too
             [ReadOnly] public ComponentLookup<HouseholdNeed> HouseholdNeeds;
             [ReadOnly] public ComponentLookup<Building> Buildings;
-            [ReadOnly] public ComponentLookup<Destroyed> Destroyeds;   // 1.1 T354a: a destroyed venue is off (DestroyedRules.VenueOff)
+            [ReadOnly] public ComponentLookup<Destroyed> Destroyeds;   // a destroyed venue is off (DestroyedRules.VenueOff)
             [ReadOnly] public ComponentLookup<Game.Objects.OutsideConnection> OutsideConnections;
             [ReadOnly] public ComponentLookup<Game.City.Population> Populations;
             [ReadOnly] public ComponentLookup<Game.Creatures.Resident> Residents;
@@ -857,7 +857,7 @@ namespace SkiResortMod.Systems
                         {
                             SkiDayRules.ClassTrack t = Tracks[ti];
                             SkiDayRules.RecordOutcome(ref t, false);
-                            // T249: the failure's cause, faded in the same window (the hub tip names the dominant one)
+                            // the failure's cause, faded in the same window (the hub tip names the dominant one)
                             SkiDayRules.RecordCause(ref t, SkiDayRules.ReachCauseOf(failO, (c.Flags & ClaimFlag.Departed) != 0, c.MoveFrame != 0u,
                                                                                     (c.Flags & ClaimFlag.PathFailedAtStart) != 0,
                                                                                     (c.Flags2 & ClaimFlag2.WalkerPathFailed) != 0,
@@ -1704,7 +1704,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<Deleted> Deleteds;
             [ReadOnly] public ComponentLookup<Game.Buildings.LeisureProvider> LeisureProviders;
             [ReadOnly] public ComponentLookup<SkiSeasonPass> SeasonPasses;   // a holder gets P = 1 (Candidate) where the pass is good
-            [ReadOnly] public ComponentLookup<SkiSeasonPassArea> SeasonPassAreas;   // T284: where the pass is good (absent = every area)
+            [ReadOnly] public ComponentLookup<SkiSeasonPassArea> SeasonPassAreas;   // where the pass is good (absent = every area)
             public int SeasonKey;                                           // SkiMoneyRules.SeasonKeyOfDate at the schedule
             public int PassShare;   // 1.0.3 destination pass (SkiPassRules): the clamped SeasonPassShare (the prices are per area: AreaJob)
 
@@ -1728,7 +1728,7 @@ namespace SkiResortMod.Systems
             public float TimeOfDay;
             public int DayKey;
             public SkiDayRules.Knobs Knobs;
-            public byte RushOn;   // 1.1 T354d: the powder-day rush option (SkiResortSettings.PowderRushOn), read once per pass
+            public byte RushOn;   // the powder-day rush option (SkiResortSettings.PowderRushOn), read once per pass
             public byte TiltOn;   // r53 L1: the morning tilt option (SkiResortSettings.MorningTiltOn), read once per pass
             public int LeisureInterval, BehaviorInterval, BehaviorOffset;
             public SkiDayRules.TripKnobs TripKnobs;   // the fit check's speed (FitSpeed) and stay reserve
@@ -2042,7 +2042,7 @@ namespace SkiResortMod.Systems
 
                 // A resident household that holds this season's pass is not deterred by the ticket price (P = 1 in the chance: the pass is
                 // sunk cost). Tourists never hold one. A Declined standing or a pass of an older season is a plain price-sensitive household.
-                // T284: the pass is good at its own area, at every default-plan area (a pool pass), or everywhere (a 1.0.3 standing).
+                // the pass is good at its own area, at every default-plan area (a pool pass), or everywhere (a 1.0.3 standing).
                 bool passHolder = who == SkiDayRules.GuestKind.Resident && SeasonPasses.TryGetComponent(hh, out SkiSeasonPass pass) &&
                                   SkiMoneyRules.PassStandingOf(true, pass.m_SeasonKey, pass.m_Flags, SeasonKey) == SkiMoneyRules.PassStanding.Holder;
                 bool passHasArea = SeasonPassAreas.TryGetComponent(hh, out SkiSeasonPassArea passArea);
@@ -2133,7 +2133,7 @@ namespace SkiResortMod.Systems
                                                   co.PriceTolerance, aj.SchoolFactor, SkiDayRules.Confidence(cls, t), Knobs, onPass);
                     p = SkiDayRules.WithTilt(p, TiltOf(who, aj));   // r53 L1: exactly p with the tilt off (and for tourists)
                     double p0 = p;   // the rush's base: the chance with the tilt, without the rush (SkiDays [rush] measures the rush alone)
-                    p = SkiDayRules.WithRush(p, RushOf(who, aj));   // 1.1 T354d: exactly p with the rush off
+                    p = SkiDayRules.WithRush(p, RushOf(who, aj));   // exactly p with the rush off
                     if (!SkiDayRules.IsBetter(p, d, aj.SignRef, bestP, bestD, bestSign))
                         continue;
                     bestP0 = p0;
@@ -2158,7 +2158,7 @@ namespace SkiResortMod.Systems
                     ? SkiDayRules.ResidentRoll(e.Index, e.Version, decisionFrame)
                     : SkiDayRules.TouristRoll(hh.Index, hh.Version, DayKey);
                 ClaimOut won = Out[bestA];
-                bool rushed = bestP != bestP0;   // r14: the rush moved this decision's chance (exactly equal with the rush off or outside it)
+                bool rushed = bestP != bestP0;   // the rush moved this decision's chance (exactly equal with the rush off or outside it)
                 if (!SkiDayRules.Hit(roll, bestP))
                 {
                     if (last)
@@ -2332,7 +2332,7 @@ namespace SkiResortMod.Systems
                 Out[a] = co;
             }
 
-            /// <summary>1.1 T354d: the rush factor of this pass for the area (1 = none). The clock is the pass's TimeOfDay in hours.</summary>
+            /// <summary>The rush factor of this pass for the area (1 = none). The clock is the pass's TimeOfDay in hours.</summary>
             private double RushOf(SkiDayRules.GuestKind who, in AreaJob aj)
                 => SkiDayRules.RushFactor(who, aj.RushPowder, TimeOfDay * 24.0, RushOn != 0);
 

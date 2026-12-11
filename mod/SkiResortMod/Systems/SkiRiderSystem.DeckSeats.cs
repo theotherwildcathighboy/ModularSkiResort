@@ -764,7 +764,7 @@ namespace SkiResortMod.Systems
 
         private static string M3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
 
-        /// <summary>Dev read (bridge rider lunchseats, r102): per lodge with deck seats or lunchers its seats, props, reachable seats, our
+        /// <summary>Dev read (bridge rider lunchseats): per lodge with deck seats or lunchers its seats, props, reachable seats, our
         /// lunchers seated now (drawn / not drawn by the renderer) / inside now / walking in, the seats held for families, and three gaps
         /// the game check reads: maxDrawnGapM (a drawn seated luncher's InterpolatedTransform, the pose RelativeObjectSystem drew, vs its
         /// seat; -1 = none drawn), anchorGapM / anchorBoundsGapM (the kind-7 anchor's InterpolatedTransform and its culling bounds' center vs

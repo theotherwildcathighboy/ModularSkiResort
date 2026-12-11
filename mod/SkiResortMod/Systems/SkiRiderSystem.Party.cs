@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
             bool pet = false, unclaimed = false, reach = false, other = m_GroupMembers.Count < 2;
             float farthest = 0f;
             bool anyDeadline = false;
-            m_GroupOuting.Clear();   // r69: the members taken as sightseeing tourists (TakeParty reads it)
+            m_GroupOuting.Clear();   // the members taken as sightseeing tourists (TakeParty reads it)
             float3 lodgePos = Live(lodge) && em.HasComponent<Transform>(lodge) ? em.GetComponentData<Transform>(lodge).m_Position : default;
             if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
                 other = true;
@@ -98,8 +98,8 @@ namespace SkiResortMod.Systems
                 bool claimedHere = citizen != Entity.Null && m_Claimed.IsCreated && m_Claimed.Contains(citizen) &&
                                    em.TryGetComponent(citizen, out Leisure leisure) && leisure.m_TargetAgent == lodge;
                 bool outingHere = !claimedHere && m_OutingPassOn && citizen != Entity.Null && OutingHeadsTo(citizen, lodge) &&
-                                  !m_OutingTaken.Contains(citizen) &&    // r75: a member taken (or adopted) today walks in, no second ride
-                                  !OutingTurnedAway(citizen, lodge);   // T258: a party the price turns away rides no lift
+                                  !m_OutingTaken.Contains(citizen) &&    // a member taken (or adopted) today walks in, no second ride
+                                  !OutingTurnedAway(citizen, lodge);   // a party the price turns away rides no lift
                 if (!claimedHere && !outingHere)
                 {
                     unclaimed = true;
@@ -214,18 +214,18 @@ namespace SkiResortMod.Systems
             public readonly List<Entity> Members = new List<Entity>();
             public bool Waiting;                // (step 3) regrouping in a line since WaitSince
             public uint WaitSince;
-            public Entity WaitAt;               // (r10) the base station of that wait: a wait at another station starts again (WaitStart)
+            public Entity WaitAt;               // the base station of that wait: a wait at another station starts again (WaitStart)
             public Entity BoardingAt;           // (step 3) boarding at this base since BoardingSince (a party larger than a carrier)
             public uint BoardingSince;
             public bool Leaving;                // (step 3) one member started home: the rest of the line follows in the same pass
             public bool HomeWait;               // (step 4) going home: members wait at HomeBase until complete or the regroup cap
             public uint HomeSince;
             public Entity HomeBase;
-            public bool Rerouted;               // (r9) Close lift rerouted a member from RerouteFrom to RerouteTo (NoteReroute)
-            public uint ReroutedAt;             // (r10) the arrival at RerouteTo (the reroute frame plus the walk): the hold counts from it
+            public bool Rerouted;               // Close lift rerouted a member from RerouteFrom to RerouteTo (NoteReroute)
+            public uint ReroutedAt;             // the arrival at RerouteTo (the reroute frame plus the walk): the hold counts from it
             public Entity RerouteFrom, RerouteTo;
-            public uint RerouteWalk;            // (r10) the walk between the two lines (frames)
-            public int RerouteHeldPeak;         // (r10) the most members held at once in this reroute (regroupRerouteHeld counts the rise)
+            public uint RerouteWalk;            // the walk between the two lines (frames)
+            public int RerouteHeldPeak;         // the most members held at once in this reroute (regroupRerouteHeld counts the rise)
         }
 
         private readonly Dictionary<int, Party> m_Parties = new Dictionary<int, Party>();
@@ -234,7 +234,7 @@ namespace SkiResortMod.Systems
         private int m_NextParty = 1;
         private bool m_PartiesOn = true;   // dev seam (bridge rider parties): off = groups walk on as before T335
         private int m_PartiesTaken, m_PartyMembersTaken, m_PartyRefused, m_PartyPartial, m_PartiesEnded;
-        private string m_FirstPartyLine;   // r88: the first family's line, written after the frame's timer (FlushTakeLines)
+        private string m_FirstPartyLine;   // the first family's line, written after the frame's timer (FlushTakeLines)
 
         /// <summary>The take's once-per-load line, after the frame's timer (the take's own cost no longer holds a log write).</summary>
         private void FlushTakeLines()
@@ -320,7 +320,7 @@ namespace SkiResortMod.Systems
             return hm.m_Household;
         }
 
-        /// <summary>T335 step 2: takes the classified group in m_GroupMembers (ClassifyGroup said None) as a party in ONE frame: the group is
+        /// <summary>Takes the classified group in m_GroupMembers (ClassifyGroup said None) as a party in ONE frame: the group is
         /// dissolved (DissolveGroup, all or nothing), then every member is seated hidden on the line anchor of <paramref name="lift"/> as a
         /// day rider with the party's deadline (the earliest) and ReadyAt (the longest walk). A member the seat refuses after the dissolve
         /// walks on as a solo walker (safe: it is in no group any more; counted). False when nothing was taken (the group walks on).</summary>
@@ -351,17 +351,17 @@ namespace SkiResortMod.Systems
                 {
                     Body = m, State = CustodyState.Line, Vehicle = a.Entity, Host = lift, HeldSince = now, Day = true, Deadline = deadline,
                     ReadyAt = now + walk,
-                    Outing = m_GroupOuting.Contains(m),   // r69
+                    Outing = m_GroupOuting.Contains(m),
                 };
                 Board(r, a.Entity, float3.zero, ActivityType.Standing);
                 Hide(r);
-                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // r18: side by side, one lane per member
+                PlanBootWalk(r, lodge, now, walk, p.Members.Count, false);   // side by side, one lane per member
                 JoinParty(p, m);
                 m_Intercepted++;
                 if (r.Outing)
-                    NoteOutingTaken(r.Citizen, !outingParty);   // r69: one party counted once
+                    NoteOutingTaken(r.Citizen, !outingParty);   // one party counted once
                 outingParty |= r.Outing;
-                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);   // r62
+                NoteEntry(lift, m_LodgeLift.TryGetValue(lodge, out Entity nearest) ? nearest : lift);
                 m_PartyMembersTaken++;
                 taken++;
             }
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
                 return true;
             }
             m_PartiesTaken++;
-            if (m_PartiesTaken == 1)   // r88: written after the frame's timer (FlushTakeLines; PIPELINE: no log line in a timed region)
+            if (m_PartiesTaken == 1)   // written after the frame's timer (FlushTakeLines; PIPELINE: no log line in a timed region)
                 m_FirstPartyLine = $"Riders [party]: first family taken into a lift line ({p.Members.Count} members, group of {leader.Index}:{leader.Version} " +
                                    $"dissolved) at frame {now}";
             return true;
@@ -389,7 +389,7 @@ namespace SkiResortMod.Systems
             if (!m_PartiesOn)
             {
                 Mod.Log.Info("Riders [dev]: groupline refused: families are switched off (rider parties {on:false})");
-                return 0;   // T350: no party exists while off
+                return 0;   // no party exists while off
             }
             EntityManager em = EntityManager;
             Entity leader = GroupLeaderOf(em, anyMember);
@@ -435,7 +435,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Dev seam (bridge rider parties): on = the intercept takes families, off = groups walk on (the A/B and the step 0
-        /// baseline on the same build). T350: off also ends every party in custody (its members ride on as solos: no regroup wait, no
+        /// baseline on the same build).: off also ends every party in custody (its members ride on as solos: no regroup wait, no
         /// timeout, a member waiting to go home goes now), and while off no party is rebuilt at a load or rejoined. Slot 2 S0 switched off
         /// after the load had rebuilt 8 parties; those kept regrouping (5 waits, 4 timeouts). Returns the new value.</summary>
         public bool DevParties(bool on)

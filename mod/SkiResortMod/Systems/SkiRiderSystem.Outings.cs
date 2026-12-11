@@ -52,24 +52,24 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, bool> m_OutingPriceMemo = new Dictionary<Entity, bool>();   // per scan: household -> turned away
         private SkiLiftTicketSystem m_Tickets;
         private readonly HashSet<Entity> m_OutingSeen = new HashSet<Entity>();               // today's citizens seen at a lodge door
-        private readonly Dictionary<Entity, DoorMiss> m_OutingHeading = new Dictionary<Entity, DoorMiss>();   // r88: today's tourists heading to
+        private readonly Dictionary<Entity, DoorMiss> m_OutingHeading = new Dictionary<Entity, DoorMiss>();   // today's tourists heading to
                                                                                                              // our lodges, their last door miss
         private readonly HashSet<Entity> m_OutingTaken = new HashSet<Entity>();              // today's citizens taken in
-        private readonly HashSet<Entity> m_OutingAnyHeading = new HashSet<Entity>();         // r90: today's tourists on an outing on their way anywhere
-        private readonly HashSet<Entity> m_OutingAttractionHeading = new HashSet<Entity>();  // r90: ... to a building with an attraction value
-        private readonly Dictionary<Entity, bool> m_OutingAttractionMemo = new Dictionary<Entity, bool>();   // r90: per pass: target -> attraction
-        private readonly HashSet<Entity> m_OutingPresetHeading = new HashSet<Entity>();      // r94: today's tourists sent to their party's own target
-        private readonly HashSet<Entity> m_OutingChosenHeading = new HashSet<Entity>();      // r94: ... to an attraction building they chose
-        private readonly HashSet<Entity> m_OutingAdoptedToday = new HashSet<Entity>();      // r75: today's outing riders adopted from a save
-        private readonly HashSet<Entity> m_OutingAgain = new HashSet<Entity>();             // r75: today's taken citizens back at a door, refused
+        private readonly HashSet<Entity> m_OutingAnyHeading = new HashSet<Entity>();         // today's tourists on an outing on their way anywhere
+        private readonly HashSet<Entity> m_OutingAttractionHeading = new HashSet<Entity>();  // ... to a building with an attraction value
+        private readonly Dictionary<Entity, bool> m_OutingAttractionMemo = new Dictionary<Entity, bool>();   // per pass: target -> attraction
+        private readonly HashSet<Entity> m_OutingPresetHeading = new HashSet<Entity>();      // today's tourists sent to their party's own target
+        private readonly HashSet<Entity> m_OutingChosenHeading = new HashSet<Entity>();      // ... to an attraction building they chose
+        private readonly HashSet<Entity> m_OutingAdoptedToday = new HashSet<Entity>();      // today's outing riders adopted from a save
+        private readonly HashSet<Entity> m_OutingAgain = new HashSet<Entity>();             // today's taken citizens back at a door, refused
         private readonly Dictionary<Entity, OutingSkip> m_OutingSkip = new Dictionary<Entity, OutingSkip>();   // today's never taken: last reason
         private readonly Dictionary<Entity, OutingWatch> m_OutingWatch = new Dictionary<Entity, OutingWatch>(); // citizen -> its release
         private readonly List<Entity> m_OutingScratch = new List<Entity>();
         private readonly HashSet<Entity> m_OutingInCustody = new HashSet<Entity>();          // watch pass: outing citizens still in custody
         private SkiOutingDay m_OutingDay = new SkiOutingDay();
-        private SkiOutingTargets m_OutingTargets = new SkiOutingTargets();                   // r92: this band's targets (the targets line)
-        private readonly HashSet<Entity> m_OutingBandHeading = new HashSet<Entity>();        // r92: this band's tourists counted there
-        private long m_OutingProbeSerial = -1;                                               // r92: the last snapshot whose probe rows were folded
+        private SkiOutingTargets m_OutingTargets = new SkiOutingTargets();                   // this band's targets (the targets line)
+        private readonly HashSet<Entity> m_OutingBandHeading = new HashSet<Entity>();        // this band's tourists counted there
+        private long m_OutingProbeSerial = -1;                                               // the last snapshot whose probe rows were folded
         private System.Func<long, string> m_OutingTargetName;
         private int m_OutingIntercepted, m_OutingReleased;   // this load (the Riders [day] split)
         private int m_OutingOverdueLogged;
@@ -79,8 +79,8 @@ namespace SkiResortMod.Systems
             public Entity Meeting, Lodge;
             public int Phase;
             public uint ReleasedAt;
-            public float DistM;   // r78: the release spot's straight distance (xz, m) to the lodge (-1 unknown): the overdue walk allowance
-            public float3 From;   // r78: the release spot (the WARN's distance now)
+            public float DistM;   // the release spot's straight distance (xz, m) to the lodge (-1 unknown): the overdue walk allowance
+            public float3 From;   // the release spot (the WARN's distance now)
         }
 
         private void ForgetOutings()
@@ -102,7 +102,7 @@ namespace SkiResortMod.Systems
             m_OutingWatch.Clear();
             m_OutingInCustody.Clear();
             m_OutingDay = new SkiOutingDay();
-            m_OutingTargets = new SkiOutingTargets();   // r92: a load starts no band (a band started mid-band is partial)
+            m_OutingTargets = new SkiOutingTargets();   // a load starts no band (a band started mid-band is partial)
             m_OutingBandHeading.Clear();
             m_OutingProbeSerial = -1;
             m_OutingIntercepted = m_OutingReleased = m_OutingOverdueLogged = 0;
@@ -159,7 +159,7 @@ namespace SkiResortMod.Systems
                     return false;
                 OutingMeetingRow row = m_PassRows[m_PassNextRow];
                 SkiWaitProbe.InterceptCandidates++;
-                bool first = !moved;   // r86: the frame's first step runs whatever it costs
+                bool first = !moved;   // the frame's first step runs whatever it costs
                 moved = true;
                 // every tourist on an outing on its way, by target (the day line's 'any target' and 'attraction value' counts)
                 if (row.Tourist != 0 && band >= 0 && SkiOutingRules.HeadsTo(row.Status, row.Target != Entity.Null))
@@ -188,7 +188,7 @@ namespace SkiResortMod.Systems
                     continue;   // the tourist / resident partition of SkiGuestCounterSystem's outing count
                 Entity lodge = row.Target, citizen = row.Citizen;
                 if (!Live(lodge) || !em.HasComponent<Transform>(lodge))
-                    continue;   // r86: a carried pass may meet a lodge gone since its start
+                    continue;   // a carried pass may meet a lodge gone since its start
                 float3 lodgePos = em.GetComponentData<Transform>(lodge).m_Position;
                 bool atDoor = AtLodgeDoor(citizen, lodge, lodgePos, out Entity creature, out float3 at, out float toLodge, out DoorMiss miss);
                 if (band >= 0)
@@ -333,8 +333,8 @@ namespace SkiResortMod.Systems
             {
                 Citizen = citizen, Meeting = meeting, Target = m.m_Target, Household = household, Status = (int)m.m_Status, Phase = m.m_Phase,
                 Tourist = (byte)(household != Entity.Null && em.HasComponent<TouristHousehold>(household) ? 1 : 0),
-                TargetValue = -1, TargetDistM = -1f, NearLodgeM = -1f,   // r92: the snapshot job's fields, unknown here
-                Purpose = SkiOutingRules.PurposeUnknown,                 // r94: likewise
+                TargetValue = -1, TargetDistM = -1f, NearLodgeM = -1f,   // the snapshot job's fields, unknown here
+                Purpose = SkiOutingRules.PurposeUnknown,                 // likewise
             };
             return true;
         }
@@ -455,7 +455,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        // ================================================================ r92: the targets line
+        // ================================================================ the targets line
 
         /// <summary>Every intercept tick: folds the snapshot's newest probe rows (our written lodges read back) into the band, and at a
         /// band change writes the finished band's `Riders [outings] targets HH` line and starts the next band. A band started late (a load
@@ -501,7 +501,7 @@ namespace SkiResortMod.Systems
         /// <summary>Every intercept tick, at any hour: the day roll (one `Riders [outings]` line per game day, also with zeros) and the watch.</summary>
         private void OutingTick(uint now)
         {
-            OutingTargetsTick();   // r92: the band roll first (21:00 ends the last band before the midnight day roll)
+            OutingTargetsTick();   // the band roll first (21:00 ends the last band before the midnight day roll)
             uint day = EntryDayNow();
             if (m_OutingDay.Day == uint.MaxValue)
             {
@@ -515,18 +515,18 @@ namespace SkiResortMod.Systems
                     m_OutingDay.Skips[(int)kv.Value]++;
                 foreach (KeyValuePair<Entity, DoorMiss> kv in m_OutingHeading)
                     if (!m_OutingSeen.Contains(kv.Key))
-                        m_OutingDay.NeverAtDoor[(int)kv.Value]++;   // r88: heading here, never at a door today (its last miss)
+                        m_OutingDay.NeverAtDoor[(int)kv.Value]++;   // heading here, never at a door today (its last miss)
                 int inCustody = CountOuting() + OutingSkiing();
                 // every outings line of the intercept waits for the frame's timer (LogAfterFrame, the r96 idiom)
                 LogAfterFrame($"Riders [outings] {m_OutingDay.Day}: {m_OutingDay.Line(SkiResortSettings.SightseeingSkiOn, inCustody, m_OutingWatch.Count)} at frame {now}");
                 if (inCustody > 0)
-                    LogOutingsAtMidnight(now, inCustody);   // r75: the r73 reload left 1 at midnight; the next check names each one
+                    LogOutingsAtMidnight(now, inCustody);   // the r73 reload left 1 at midnight; the next check names each one
                 m_OutingDay.Reset(day, false);
                 m_OutingSeen.Clear();
                 m_OutingHeading.Clear();
                 m_OutingAnyHeading.Clear();
                 m_OutingAttractionHeading.Clear();
-                m_OutingPresetHeading.Clear();   // r94
+                m_OutingPresetHeading.Clear();
                 m_OutingChosenHeading.Clear();
                 m_OutingTaken.Clear();
                 m_OutingAdoptedToday.Clear();

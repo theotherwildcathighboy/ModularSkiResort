@@ -4,7 +4,7 @@
 //             (Citizen.GetAge(), saved by vanilla) and the origin, plus the lesson progress SkiAbility.m_Skill when the resident has one
 //             (row 22, written by SkiLiftTicketSystem). A creature without a citizen reads as an adult who moved here, with its entity hash
 //             (S1a's fallback).
-//   Practice T332: a resident whose day on the hill ends (Finish releases it) gains one practice day, at most once per
+//   Practice: a resident whose day on the hill ends (Finish releases it) gains one practice day, at most once per
 //             citizen per game day (memory guard), applied after HandleEvents (ApplyPractice): SkiAbilityRules.AfterPractice, capped per
 //             season, slowing to 0 at the middle of black, x1.5 for children and teens. Written into SkiAbility (row 22, m_Skill and the
 //             packed season practice in m_Spare). Tourists keep nothing. One write per skier per day, never per frame.
@@ -97,11 +97,11 @@ namespace SkiResortMod.Systems
             return SkiAbilityRules.TierOf(skill);
         }
 
-        /// <summary>T342: a skier's first top handoff of the day for the day ledger (level, board, a trail at its level from this top).</summary>
+        /// <summary>A skier's first top handoff of the day for the day ledger (level, board, a trail at its level from this top).</summary>
         private static void NoteDaySkier(Entity creature, Entity topStation, byte tier, SkiLine line, bool hasLevel) =>
             SkiResortDaySystem.Current?.NoteSkier(creature, topStation, tier, line.Board != SkiCarrierRules.BoardNone, hasLevel);
 
-        /// <summary>T342: the run that just ended, for "vertical skied": the terrain drop between where the skier entered the spine (Path.SStart)
+        /// <summary>The run that just ended, for "vertical skied": the terrain drop between where the skier entered the spine (Path.SStart)
         /// and where it ended (Path.SEnd). A top transfer's glide is no run (0). Two terrain samples per finished run.</summary>
         private void NoteDayRun(in CarrierState c)
         {
@@ -187,7 +187,7 @@ namespace SkiResortMod.Systems
                 if (SkiAbilityRules.TierOf(now) > SkiAbilityRules.TierOf(was))
                 {
                     m_PracticeTierUps++;
-                    SkiResortDaySystem.Current?.NoteLevelUp(citizen, SkiAbilityRules.TierOf(was), SkiAbilityRules.TierOf(now), before.Local);   // T342
+                    SkiResortDaySystem.Current?.NoteLevelUp(citizen, SkiAbilityRules.TierOf(was), SkiAbilityRules.TierOf(now), before.Local);
                 }
                 if (!m_PracticeFirstLogged)
                 {
@@ -328,7 +328,7 @@ namespace SkiResortMod.Systems
             {
                 CarrierState c = m_States[i];
                 if (c.Phase == PhaseWalk)
-                    continue;   // r18: a boot walker is not on the hill yet
+                    continue;   // a boot walker is not on the hill yet
                 tiers[math.min((int)c.Line.Tier, tiers.Length - 1)]++;
                 if (c.Line.Board != SkiCarrierRules.BoardNone)
                     boarders++;

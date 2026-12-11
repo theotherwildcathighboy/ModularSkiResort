@@ -2,7 +2,7 @@
 //   Memory     per skier (creature) and game day: the lifts ridden (a 64-bit mask by base station) and the last one, noted at each top
 //              handoff (NoteRide). Memory only: a load starts every skier fresh; nothing is saved.
 //   Top        OnTopHandoff multiplies the S2 route weights by the lift factor of the lift each run leads to (SkiLiftSpreadRules.LeadLift) and
-//              the T317 transfer weights by their target's (TopLiftFactors). PickTop's classes are unchanged: the ability fit and a route
+//              the top-transfer weights by their target's (TopLiftFactors). PickTop's classes are unchanged: the ability fit and a route
 //              home first, so a beginner keeps to its grades.
 //   Run's end  DecideOwn asks TrySpread when the skier may lap (or its bottom lift refused it): the lap at the run's own base, another base
 //              of the base area (RunGraph.NearBases) or a run whose own end reaches another lift (one hop, the band fits), each within the

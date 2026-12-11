@@ -15,7 +15,7 @@
 // vehicle (the ski carriers' skiers are in no table) in the frame of the load and every SeatedScanEvery frames. The same scan asserts the
 // custody invariant (no Disembarking, Relative kept: `Riders [assert]`). Dev seam DevGroupGuard(false) turns the release off and logs the
 // trigger instead (the A/B of section 5.8).
-// T335 (families ride): the arrival intercept takes a whole family by dissolving its group first (DissolveGroup, all or nothing, the
+// Families ride: the arrival intercept takes a whole family by dissolving its group first (DissolveGroup, all or nothing, the
 // leader buffer cleared, never removed) and seating every member as a solo rider in the same frame. Custody still never holds a group
 // member: the family is a memory-only party of ours (SkiRiderSystem.Party.cs). Gate GROUPCUT (tools/check-custody.js): no other code
 // writes GroupMember / GroupCreature, and DissolveGroup is called only from a method that calls CanSeat and Board.
@@ -191,7 +191,7 @@ namespace SkiResortMod.Systems
         private readonly List<GroupMemberFacts> m_DissolveFacts = new List<GroupMemberFacts>();
         private readonly List<(int Member, DissolveOp Op)> m_DissolveOps = new List<(int, DissolveOp)>();
 
-        /// <summary>T335 (gate GROUPCUT: the only place that writes vanilla group state): dissolves the walking group whose members are
+        /// <summary>Gate GROUPCUT: the only place that writes vanilla group state. Dissolves the walking group whose members are
         /// <paramref name="members"/> (index 0 = <paramref name="leader"/>) the way GroupSystem.ComposeGroup dissolves a singleton, all or
         /// nothing (SkiPartyRules.PlanDissolve checks every member before any write: risk 1, a follower left with GroupMember next to a
         /// seated leader boards our vehicle). Each follower loses GroupMember and its path is reset like RemoveGroupMember
@@ -251,11 +251,11 @@ namespace SkiResortMod.Systems
         private int m_Dissolved;
         private readonly List<GroupCut> m_CutLive = new List<GroupCut>();
 
-        /// <summary>(gate GROUPCUT: the second writer of vanilla group state; the r73 crash, SkiGroupCutSystem.cs): each follower in
+        /// <summary>Gate GROUPCUT: the second writer of vanilla group state (SkiGroupCutSystem.cs). Each follower in
         /// <paramref name="cuts"/> leaves its group the way GroupSystem.RemoveGroupMember takes a member out (GroupSystem.cs:495-509,
         /// 1.7.0f1): GroupMember off, and a walking follower's path reset (element 0, Obsolete, elements cleared: it paths on its own). A
         /// seated follower keeps its path (custody owns it until the release resets the walker). The leader's GroupCreature buffer loses the
-        /// follower's entry; the buffer itself stays, empty or not (risk 2 of T335). Only removes: it never adds a group. A follower that is
+        /// follower's entry; the buffer itself stays, empty or not. Only removes: it never adds a group. A follower that is
         /// gone or follows another leader by now is skipped. Called from SkiGroupCutSystem in ModificationEnd. Returns the followers cut.</summary>
         internal int CutFromGroups(List<GroupCut> cuts)
         {

@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         public const double FreshStep = 0.5;                         // precipitation-hours per step
         public const int PowderStartSteps = 6, PowderFullSteps = 12; // 3.0 and 6.0 precipitation-hours
         public const double PowderMarkAt = 0.5;
-        // 1.1 T354d: the powder-day rush (RushFactor). The morning chance of a powder day rises by s x powder: residents s = 1.0, tourists
+        // the powder-day rush (RushFactor). The morning chance of a powder day rises by s x powder: residents s = 1.0, tourists
         // 0.5. Full from 05:00 to 09:00, linear down to 1 at 10:00. The event line (RushEventHour) needs RushLineMark in one line.
         public const double RushStartHour = 5.0, RushFullEndHour = 9.0, RushEndHour = 10.0;
         public const double ResidentRushShare = 1.0, TouristRushShare = 0.5;
@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         public const int PowderPctDefault = 100, PowderPctMin = 0, PowderPctMax = 200;
         public const ulong ResidentSalt = 0x534B494441595331UL;      // "SKIDAYS1"
         public const ulong TouristSalt = 0x534B494441595332UL;       // "SKIDAYS2"
-        // 1.0.3 T258: the price check of a game-sent tourist party at the gate (PartyPriceFactor). Its full-price threshold is the default
+        // 1.0.3: the price check of a game-sent tourist party at the gate (PartyPriceFactor). Its full-price threshold is the default
         // ticket (SkiMoneyRules.TicketPriceDefault = PartyPriceFullAt − PriceSpan): the resident curve moved 60 to the right, same span.
         public const int PartyPriceFullAt = 300;                     // (300 − price) / 200: 1 up to 100, 0.75 at 150, 0.5 at 200
         public const ulong PartyPriceSalt = 0x534B495052494345UL;    // "SKIPRICE"
@@ -142,14 +142,14 @@ namespace SkiResortMod.Systems
             /// <summary>The all-outcomes speed (arrivals, late arrivals, upper bounds from failures and expired claims). The fit check
             /// reads it only when TripKnobs.FitUsesAllOutcomes (FitSpeed).</summary>
             public double SpeedAllKmPerHour;
-            /// <summary>T249: failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
+            /// <summary>Failures by cause (ReachCause 1-4), faded with Arrived and Failed (TrackKeep per outcome). Memory only.</summary>
             public double CauseNoRoute, CauseStuck, CauseNeverLeft, CauseOutOfTime;
             /// <summary>1.0.5 parking gate: Car-class arrivals that drove (main mode Car) and that came another way (transit, taxi, bike),
             /// faded by TrackKeep per sample (RecordDrive). DriveShare reads them. Memory only.</summary>
             public double Drove, CameOtherWay;
         }
 
-        /// <summary>T249: why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
+        /// <summary>Why a ski-day trip failed, as far as the claim's markers tell (ReachCauseOf). None = no claim made.</summary>
         public enum ReachCause : byte { None = 0, NoRoute = 1, Stuck = 2, NeverLeft = 3, OutOfTime = 4 }
 
         /// <summary>The trip-model numbers that were constants. One struct serves both jobs. The defaults equal today's constants
@@ -575,7 +575,7 @@ namespace SkiResortMod.Systems
         public static double PriceFactor(int ticketPrice, int tolerance)
             => Unit01((PriceFullAt + math.clamp(tolerance, 0, PriceMax) - math.clamp(ticketPrice, 0, PriceMax)) / (double)PriceSpan);
 
-        /// <summary>1.0.3 T258: the share of game-sent tourist parties (vanilla attraction outings, not ski days) that pay the ticket instead of
+        /// <summary>1.0.3: the share of game-sent tourist parties (vanilla attraction outings, not ski days) that pay the ticket instead of
         /// walking away. P = clamp01((300 + max(0, tolerance) − clamp(price, 0, 200)) / 200): 1 up to the default ticket 100 (plus the area's
         /// best lodge's tolerance, as PriceFactor), 0.5 at the slider maximum 200 (0.7 with the luxury lodge's 40). It is the resident
         /// curve moved 60 to the right with the same slope, so its own-price elasticity just above 100 is −0.5 against −0.71 for
@@ -596,7 +596,7 @@ namespace SkiResortMod.Systems
             return f >= 1.0 || PartyPriceRoll(householdIndex, householdVersion, dayKey) < f;
         }
 
-        /// <summary>The gate decision of T258: true when an arrival walks away at the price. Only a game-sent party (outing) can; a party on
+        /// <summary>The gate decision of: true when an arrival walks away at the price. Only a game-sent party (outing) can; a party on
         /// a destination pass never does (it paid for the season), and neither does any arrival that PartyStays.</summary>
         public static bool PartyWalksAway(bool outing, bool onDestPass, int ticketPrice, int tolerance, int householdIndex, int householdVersion, int dayKey)
             => outing && !onDestPass && !PartyStays(ticketPrice, tolerance, householdIndex, householdVersion, dayKey);
@@ -619,7 +619,7 @@ namespace SkiResortMod.Systems
             return Unit01(openShare) * (1.0 + s * Unit01(powder) * pull / 100.0);
         }
 
-        /// <summary>1.1 T354d, the powder-day rush: the factor on Chance in the early hours of a powder day. 1 + s x powder from 05:00 to
+        /// <summary>The powder-day rush: the factor on Chance in the early hours of a powder day. 1 + s x powder from 05:00 to
         /// 09:00, linear to 1 at 10:00; s = 1.0 residents, 0.5 tourists. It is exactly 1 when the option is off, below the powder mark
         /// (NaN counts as none), or outside 05:00..10:00 (NaN hour too). <paramref name="hour"/> is the clock in hours (0..24).</summary>
         public static double RushFactor(GuestKind who, double powder, double hour, bool on)
@@ -841,7 +841,7 @@ namespace SkiResortMod.Systems
                 t.Resolved++;
         }
 
-        /// <summary>T249: adds 1 to a failure's cause. Call right after RecordOutcome(false), so it fades in the same window. None adds nothing.</summary>
+        /// <summary>Adds 1 to a failure's cause. Call right after RecordOutcome(false), so it fades in the same window. None adds nothing.</summary>
         public static void RecordCause(ref ClassTrack t, ReachCause cause)
         {
             switch (cause)
@@ -853,7 +853,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T249: the cause of one failed claim, first match.
+        /// <summary>The cause of one failed claim, first match.
         /// 1. NoRoute: the walker carried Divert{PathFailed} at the start. Vanilla sets that divert when the trip's pathfind returned an empty
         ///    path (TripNeededSystem.cs:1562, :683-686 in 1.6.4f1). So the pathfinder found no route from home to the lodge.
         /// 2. NeverLeft: never departed, or departed but the walker never moved off (MoveFrame 0).
@@ -873,11 +873,11 @@ namespace SkiResortMod.Systems
             return outcome == 2 ? ReachCause.OutOfTime : ReachCause.None;
         }
 
-        /// <summary>T249: a cause is named only when it holds at least this share of the faded failures, and at least ReachCauseMin of them.</summary>
+        /// <summary>A cause is named only when it holds at least this share of the faded failures, and at least ReachCauseMin of them.</summary>
         public const double ReachCauseShare = 0.5;
         public const double ReachCauseMin = 5.0;
 
-        /// <summary>T249: the dominant failure cause of a track, or None. The largest cause wins (ties: the lower number). It must hold at
+        /// <summary>The dominant failure cause of a track, or None. The largest cause wins (ties: the lower number). It must hold at
         /// least half of the faded failures (Failed also counts the failures with no cause), so the tip claims only what most failures show.</summary>
         public static ReachCause DominantCause(in ClassTrack t)
         {

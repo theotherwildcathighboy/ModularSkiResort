@@ -59,7 +59,7 @@ namespace SkiResortMod.Systems
         public int Written;     // the value our write puts there (a merged building: the share P)
         public byte Merged;
         public int Read;
-        public int RoadEdge;    // r94: 1 = Building.m_RoadEdge set, 0 = none, -1 = not a building (out)
+        public int RoadEdge;    // 1 = Building.m_RoadEdge set, 0 = none, -1 = not a building (out)
     }
 
     public sealed partial class SkiOutingSnapSystem : GameSystemBase
@@ -69,7 +69,7 @@ namespace SkiResortMod.Systems
         private EntityQuery m_Meetings;
         private NativeParallelHashMap<Entity, OutingMeetingRow> m_FrontByCitizen, m_BackByCitizen;
         private NativeList<OutingMeetingRow> m_FrontHeading, m_BackHeading;
-        private NativeList<OutingProbeRow> m_FrontProbe, m_BackProbe;   // r92
+        private NativeList<OutingProbeRow> m_FrontProbe, m_BackProbe;
         private SkiResortAttractivenessSystem m_Attract;
         private readonly List<Entity> m_ProbeLodges = new List<Entity>(8);
         private readonly List<int> m_ProbeValues = new List<int>(8);
@@ -141,7 +141,7 @@ namespace SkiResortMod.Systems
             m_FrontProbe.Clear();
             m_BackProbe.Clear();
             m_Frame = 0;
-            m_Snaps = 0;   // r75: the "first meeting snapshot of this load" line prints once per load (before, once per game run)
+            m_Snaps = 0;   // the "first meeting snapshot of this load" line prints once per load (before, once per game run)
         }
 
         protected override void OnUpdate()
@@ -237,20 +237,20 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<HouseholdMember> HouseholdMembers;
             [ReadOnly] public ComponentLookup<TouristHousehold> TouristHouseholds;
             [ReadOnly] public ComponentLookup<AttractivenessProvider> Providers;
-            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;                               // r94: the meeting's prefab
-            [ReadOnly] public BufferLookup<HaveCoordinatedMeetingData> MeetingDatas;            // r94: its phases' travel purposes
-            [ReadOnly] public ComponentLookup<PropertyRenter> PropertyRenters;                  // r94: m_Hotel's property (a hotel still there)
-            [ReadOnly] public ComponentLookup<Game.Common.Target> HouseholdTargets;             // r94: the household's own Target (the preset)
-            [ReadOnly] public BufferLookup<Renter> Renters;                                     // r94: the target's renters ...
+            [ReadOnly] public ComponentLookup<PrefabRef> Prefabs;                               // the meeting's prefab
+            [ReadOnly] public BufferLookup<HaveCoordinatedMeetingData> MeetingDatas;            // its phases' travel purposes
+            [ReadOnly] public ComponentLookup<PropertyRenter> PropertyRenters;                  // m_Hotel's property (a hotel still there)
+            [ReadOnly] public ComponentLookup<Game.Common.Target> HouseholdTargets;             // the household's own Target (the preset)
+            [ReadOnly] public BufferLookup<Renter> Renters;                                     // the target's renters ...
             [ReadOnly] public ComponentLookup<LodgingProvider> LodgingProviders;                // ... one a lodging company: a hotel
-            [ReadOnly] public ComponentLookup<Building> Buildings;                              // r94: a probe lodge's road edge
+            [ReadOnly] public ComponentLookup<Building> Buildings;                              // a probe lodge's road edge
             [ReadOnly] public ComponentLookup<Game.Objects.Transform> Transforms;
             [ReadOnly] public ComponentLookup<CurrentTransport> CurrentTransports;
             [ReadOnly] public ComponentLookup<CurrentBuilding> CurrentBuildings;
             [ReadOnly] public ComponentLookup<Game.Creatures.CurrentVehicle> CurrentVehicles;
             public NativeParallelHashMap<Entity, OutingMeetingRow> ByCitizen;
             public NativeList<OutingMeetingRow> Heading;
-            public NativeList<OutingProbeRow> Probe;   // r92: Lodge / Written / Merged in, Read out
+            public NativeList<OutingProbeRow> Probe;   // Lodge / Written / Merged in, Read out
 
             /// <summary>Where the citizen is: its creature (or the vehicle the creature rides), else its current building.</summary>
             private bool PlaceOf(Entity citizen, out float3 at)

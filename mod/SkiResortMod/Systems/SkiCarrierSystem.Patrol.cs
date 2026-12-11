@@ -1,4 +1,4 @@
-// 1.1 T319 (docs/research/1.1/R18-PATROL-REPORT.md): the ski patrol sweep's side of the ski carriers. Two one-line hooks in this class
+// The ski patrol sweep's side of the ski carriers. Two one-line hooks in this class
 // call in here (OnTopHandoff, DecideOwn); the plan and the day state are SkiPatrolSweepSystem's, the pure rules PatrolSweepRules.
 //   top     a patroller (SkiPatrolSweepSystem.IsOnPatrol) takes the trail the sweep gives it at this top (PickTrail over CandidatesAt: open
 //           runs only, so never a closed or hazard trail). It skis an expert's line on skis at PatrolSweepRules.SweepSpeedMps, never faster
@@ -8,7 +8,7 @@
 //           it returns false (L1 releases it at the top, as a skier). Not counted in the day ledger (it is staff, not a guest).
 //   bottom  near the trail's end (DecideOwn) the sweep marks the trail swept (NoteTrailEnd) and asks for another lap: only when the lift at
 //           the bottom takes riders, its top still has an unswept open trail and the lap (the ride up and the descent) ends by the lap cap
-//           (PatrolSweepRules.AnotherLap, r20). Else the skier rules send it home: it has no Leisure, so no chain from a base and the
+//           (PatrolSweepRules.AnotherLap). Else the skier rules send it home: it has no Leisure, so no chain from a base and the
 //           release at the base's walk lanes.
 //   views   CopyOpenRunsAt: the open runs at a top (the sweep's plan and its lap check).
 // Save: nothing new. A load adopts a patroller's carrier like a skier's (m_Aux = its frozen skill, the expert's); it then skis that run at the
@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         private readonly List<sbyte> m_PatrolBands = new List<sbyte>();
         private readonly List<float> m_PatrolLengths = new List<float>();
         private readonly List<int> m_PatrolCand = new List<int>();
-        private readonly List<Entity> m_PatrolBottoms = new List<Entity>();   // r71: the lift base each open run leads to
+        private readonly List<Entity> m_PatrolBottoms = new List<Entity>();   // the lift base each open run leads to
         private int m_PatrolStarts, m_PatrolDescents;
 
         /// <summary>The distinct open runs a skier can start from this top station (CandidatesAt: open, reachable within GlideMaxM), with

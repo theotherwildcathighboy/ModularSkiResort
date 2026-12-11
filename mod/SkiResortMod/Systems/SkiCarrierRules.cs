@@ -4,7 +4,7 @@
 //   Ability tier  a stable hash of the citizen (Citizen.m_PseudoRandom + m_BirthDay, both saved by vanilla) into the approved mix
 //                 green 20 / blue 60 / black 15 / double black 5 (DESIGN-REFERENCES 1.5, est). Not saved: the S1a stand-in until S2's
 //                 SkiAbility row. S2 keeps the seed or replaces TierOf.
-//   The line      every skier has its own line down the spine (DECISIONS 705 / 708): a lane across the trail width plus its own S-turns,
+//   The line      every skier has its own line down the spine: a lane across the trail width plus its own S-turns,
 //                 both in units of the usable half width, so |lane| + amplitude <= 1 keeps the line inside the width at every point.
 //                 Ability sets them: beginners traverse the whole width in long, wide turns; experts stay near the fall line (the spine)
 //                 with short, tight turns. Lane and turns taper to the spine over the first / last meters, so handoff points sit on it.
@@ -607,7 +607,7 @@ namespace SkiResortMod.Systems
         public static float BoardMeshYawRad(byte board, bool flip) =>
             (board == BoardGoofy ? math.PI : 0f) + (flip ? math.PI : 0f);
 
-        // ================================================================ the gear seam (A1: no mesh ships before the owner's verdict)
+        // ================================================================ the gear seam
 
         /// <summary>The skis' pose under a carrier pose (the spike Q11 rule, mechanics PASS with a stand-in): origin at the foot point
         /// (the carrier's position), forward pitched along the slope from <paramref name="behind"/> to <paramref name="ahead"/> (terrain
@@ -621,7 +621,7 @@ namespace SkiResortMod.Systems
             up = math.normalizesafe(math.cross(sf, side), bodyUp);
         }
 
-        // ================================================================ the cross slope (2026-12-04, after the DECISIONS 719 slot)
+        // ================================================================ the cross slope
 
         /// <summary>How much of the cross slope the rider stack (body, skis or board, poles) rolls with: 1 = square to the terrain across
         /// the travel. The lean adds on top; StackRoll clamps the sum at MaxLeanDeg.</summary>
@@ -668,7 +668,7 @@ namespace SkiResortMod.Systems
         /// BoardLiftMaxM. The skis use it too (their inside edge reaches 0.164 m out, so up to the cap they still sink a little).</summary>
         public static float BoardLift(float relRollRad) => math.min(BoardLiftMaxM, BoardEdgeHalfM * math.sin(math.abs(relRollRad)));
 
-        // ================================================================ gear colors (2026-12-04: every piece was the first color)
+        // ================================================================ gear colors
 
         /// <summary>PseudoRandomSeed.kColorVariation (decompile 1.7.0f1 Game.Common/PseudoRandomSeed.cs:19).</summary>
         public const uint ColorVariationReason = 47969u;

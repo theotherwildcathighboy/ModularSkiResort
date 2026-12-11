@@ -17,7 +17,7 @@
 //            TrafficPushFrames: the mean skiers over the segment's capacity (SkiRunGraphRules.Load), smoothed by half, to
 //            TrailSnowSystem.SetTraffic, for every trail a skier can reach, once skiers ski this load. A trail no skier can reach keeps T3's
 //            estimate (the graph may miss a connection the player meant). A trail that left gets null.
-//   transfer T317: at a lift top the skier may glide on its carrier to another lift's line (GatherTransfers: the links of
+//   transfer: at a lift top the skier may glide on its carrier to another lift's line (GatherTransfers: the links of
 //            the top, to a lift that takes riders and is not closed, within the skier's time; PickTop). The carrier's m_Host is the target's
 //            base station (a load adopts the glide). At the gate: TakeIntoLine, else released at that base. The base gone mid-glide: another
 //            route from the top it left (Replan), else the release at that top. Hub: TopEndOf (LiftRiderCount.topEnd).
@@ -78,10 +78,10 @@ namespace SkiResortMod.Systems
         private readonly List<Spine> m_GraphSpines = new List<Spine>();
         private readonly List<GraphLift> m_GraphLifts = new List<GraphLift>();
         private readonly List<Entity> m_GraphLiftBase = new List<Entity>();
-        private readonly List<Entity> m_GraphLiftTop = new List<Entity>();     // T317: parallel to m_GraphLifts, Null = no top
-        private readonly List<bool> m_GraphLiftShuttle = new List<bool>();     // T354a: parallel to m_GraphLifts, the tram (never top-blocked)
+        private readonly List<Entity> m_GraphLiftTop = new List<Entity>();     // parallel to m_GraphLifts, Null = no top
+        private readonly List<bool> m_GraphLiftShuttle = new List<bool>();     // parallel to m_GraphLifts, the tram (never top-blocked)
         private readonly List<List<int>> m_TopRunScratch = new List<List<int>>();
-        private LiftGraph m_LiftGraph;                                          // T317: the top transfers
+        private LiftGraph m_LiftGraph;                                          // the top transfers
         private readonly List<int> m_ExitScratch = new List<int>();
         private readonly List<int> m_PickExit = new List<int>();
         private readonly List<sbyte> m_PickBand = new List<sbyte>();
@@ -107,7 +107,7 @@ namespace SkiResortMod.Systems
             m_GeoTerrainEpoch = int.MinValue;
             m_GeoBuilds = m_OpenPasses = m_GeoSkips = 0;
             m_GeoMaxMs = m_OpenMaxMs = 0.0;
-            m_Riders?.SetTopBlocked(null, null);   // 1.1 T354a: no graph, no top rule (fail open)
+            m_Riders?.SetTopBlocked(null, null);   // no graph, no top rule (fail open)
             m_SourceOf.Clear();
             m_TrafficGone.Clear();
             m_TrafficPushed.Clear();
@@ -128,7 +128,7 @@ namespace SkiResortMod.Systems
             m_TrafficClock = false;
             m_DeadEnd = m_RunOutHome = m_Chained = m_RunOutLap = m_Rehosted = m_GraphBuilds = m_TrafficPushes = 0;
             ForgetTransfers();
-            ForgetSpread();   // r62
+            ForgetSpread();
         }
 
         // ================================================================ the graph
@@ -199,7 +199,7 @@ namespace SkiResortMod.Systems
             double geoMs = -1.0;
             string geoWhy = null;
             if (m_GeoOwed || m_OpenOwed)
-                m_SpineWork = true;   // r84: the adoption waits a frame (SkiCarrierRules.AdoptHolds)
+                m_SpineWork = true;   // the adoption waits a frame (SkiCarrierRules.AdoptHolds)
             if (m_GeoOwed)
             {
                 geoWhy = m_GeoWhy + (m_GeoWhyMore > 0 ? $" (+{m_GeoWhyMore} more)" : "");
@@ -335,7 +335,7 @@ namespace SkiResortMod.Systems
             m_GraphBuilds++;
             m_OpenPasses++;
 
-            // Reach: the closure. T317: the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
+            // Reach: the closure.: the lift side (each top's runs, its top transfers, where each top leads). Reachable: from every lift
             // (each can get riders: the lodge intercept, L2's reroute, the lift's own line) through its top's runs and its top transfers,
             // down the Run exits, and on through the lift at a reachable run's end (SkiRunGraphRules.Reachable).
             for (int i = 0; i < m_GraphSpines.Count; i++)
@@ -366,7 +366,7 @@ namespace SkiResortMod.Systems
             LogGraph();
         }
 
-        /// <summary>1.1 T354a: the lifts whose top offers runs, every one closed (the player's Close or a hazard: the run's Open), and no
+        /// <summary>The lifts whose top offers runs, every one closed (the player's Close or a hazard: the run's Open), and no
         /// top transfer (HazardRules.TopBlocksBoarding) go to SkiRiderSystem, which stops boarding there (IsLiftClosedForRiders). Without
         /// it a summit whose trails all closed keeps loading pointless laps. A tram is never top-blocked: it is a sightseeing ride. The
         /// loop gate never reads this list: carriers keep moving, empty.</summary>
@@ -440,7 +440,7 @@ namespace SkiResortMod.Systems
             return any ? RunEnd.Nowhere : RunEnd.Unknown;
         }
 
-        /// <summary>T317: where the top of the lift at this base station leads, for the hub (LiftRiderCount.topEnd, LIFT_TOP_END): Unknown
+        /// <summary>Where the top of the lift at this base station leads, for the hub (LiftRiderCount.topEnd, LIFT_TOP_END): Unknown
         /// with no graph, the skiers off, or no top. Main thread.</summary>
         public byte TopEndOf(Entity baseStation)
         {
@@ -488,7 +488,7 @@ namespace SkiResortMod.Systems
             uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
             if (m_Riders.OutingSkierDeadline(creature, out uint outingDeadline))
             {
-                hasDeadline = true;   // r69: a sightseeing tourist skis to its stay (its day note), not to its Leisure
+                hasDeadline = true;   // a sightseeing tourist skis to its stay (its day note), not to its Leisure
                 deadline = outingDeadline;
             }
             uint now = m_Simulation.frameIndex;
@@ -657,11 +657,11 @@ namespace SkiResortMod.Systems
             uint deadline = hasDeadline ? EntityManager.GetComponentData<Leisure>(citizen).m_LastPossibleFrame : 0u;
             if (m_Riders.OutingSkierDeadline(c.Body, out uint outingDeadline))
             {
-                hasDeadline = true;   // r69: a sightseeing tourist skis to its stay (its day note), not to its Leisure
+                hasDeadline = true;   // a sightseeing tourist skis to its stay (its day note), not to its Leisure
                 deadline = outingDeadline;
             }
             uint now = m_Simulation.frameIndex;
-            bool patrolLap = PatrolAtEnd(c.Body, c.Run, bottom, accepts);   // 1.1 T319: the trail is swept; a lap only to an unswept trail
+            bool patrolLap = PatrolAtEnd(c.Body, c.Run, bottom, accepts);   // the trail is swept; a lap only to an unswept trail
             BottomChoice choice = (m_DevEndless || patrolLap) && accepts
                 ? BottomChoice.AnotherLap
                 : SkiCarrierRules.AtBottom(now, deadline, hasDeadline, accepts ? LapFramesAt(bottom, sp.Length, c.Line) : 0u, accepts);
@@ -754,7 +754,7 @@ namespace SkiResortMod.Systems
         /// nearest walk lane). False when the state ends.</summary>
         private bool Finish(ref CarrierState c)
         {
-            NoteDayRun(c);   // T342: the run just ended adds its drop to "vertical skied" (before a chain moves the state on)
+            NoteDayRun(c);   // the run just ended adds its drop to "vertical skied" (before a chain moves the state on)
             switch (c.Phase)
             {
                 case PhaseChain:
@@ -782,7 +782,7 @@ namespace SkiResortMod.Systems
                     m_RunOutHome++;
                     break;
                 case PhaseTransfer:
-                    // T317: into the other lift's line. Refused (a non-day skier at a lift that closed or lost power mid-glide, a day skier
+                    // into the other lift's line. Refused (a non-day skier at a lift that closed or lost power mid-glide, a day skier
                     // whose lodge is gone, the lift's loop gone): released at that base's walk lanes, like a refused lead-out.
                     if (m_Riders.TakeIntoLine(c.Body, c.Carrier, c.Base))
                     {
@@ -792,16 +792,16 @@ namespace SkiResortMod.Systems
                     m_TransferRefused++;
                     break;
             }
-            NotePractice(c.Body);   // T332: the skier's day on the hill is done: one practice day (applied after the events)
+            NotePractice(c.Body);   // the skier's day on the hill is done: one practice day (applied after the events)
             if (PartyHome(ref c))
             {
                 m_Home++;
-                return false;   // T335: it waits in its base's corral and goes home with its party
+                return false;   // it waits in its base's corral and goes home with its party
             }
             if (c.Base != Entity.Null && m_Riders.TakeIntoLineWalkHome(c.Body, c.Carrier, c.Base))
             {
                 m_Home++;
-                return false;   // r22: from its base's corral it walks the route home (the next line pass), else released there
+                return false;   // from its base's corral it walks the route home (the next line pass), else released there
             }
             m_Riders.ReleaseFromCarrier(c.Body, c.Carrier, c.Base);
             m_Home++;
@@ -992,7 +992,7 @@ namespace SkiResortMod.Systems
                 sb.Append("\"}");
             }
             sb.Append(']');
-            // T317: one row per lift: where its top leads (1 run, 2 only another lift, 3 nowhere), its top runs, its transfers (target @ m)
+            // one row per lift: where its top leads (1 run, 2 only another lift, 3 nowhere), its top runs, its transfers (target @ m)
             // and the easiest band home from its top (-9 = none)
             LiftGraph lg = m_LiftGraph;
             if (lg != null)

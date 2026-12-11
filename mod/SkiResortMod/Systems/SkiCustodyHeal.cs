@@ -140,7 +140,7 @@ namespace SkiResortMod.Systems
                 SkiCustodyVehicle m = Markers[v];
                 if (m.m_Kind == SkiCustodyRules.KindSkiCarrier ? SkiersOff : RidersOff)
                     return false;   // nobody drives it this load: release (SkiRiderSystem / SkiCarrierSystem released what they could first)
-                // T351a: only the lunch rider whose own release threw (a double fault). The other lunchers on that seat stay kept: the
+                // only the lunch rider whose own release threw (a double fault). The other lunchers on that seat stay kept: the
                 // lunch drain ends them through the lunch path, at their lift base. The heal releases at the seat, which is the lodge; a
                 // roadless lodge has no walk lanes, so that release may despawn the rider. Accepted for a double fault only.
                 if (m.m_Kind == SkiCustodyRules.KindDeckSeat && LunchOff && LunchStuck.Contains(c))
@@ -295,7 +295,7 @@ namespace SkiResortMod.Systems
         private bool m_RidersOff, m_SkiersOff, m_PassNow;
         private readonly HashSet<Entity> m_LunchStuck = new HashSet<Entity>();
 
-        /// <summary>T351a: the release of lunch rider <paramref name="rider"/> threw after the lunch break switched itself off (a double
+        /// <summary>The release of lunch rider <paramref name="rider"/> threw after the lunch break switched itself off (a double
         /// fault). From now on the keep rule no longer keeps that rider, and a pass runs at the next frame. Only that rider: the other
         /// lunchers end through the lunch drain. Custody stays on. Cleared at every load.</summary>
         internal void NoteLunchOff(Entity rider)

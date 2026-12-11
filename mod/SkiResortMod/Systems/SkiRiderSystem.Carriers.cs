@@ -27,8 +27,8 @@ namespace SkiResortMod.Systems
             public Entity Base, Lodge, Citizen;
             public uint Deadline;
             public bool Day;
-            public bool Outing;   // (r69) a day rider on a sightseeing outing (Rider.Outing)
-            public bool Walk, Home, NoLunchAsk;   // (r18) on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
+            public bool Outing;   // a day rider on a sightseeing outing (Rider.Outing)
+            public bool Walk, Home, NoLunchAsk;   // on a boot walk carrier (Home: to its lodge), SkiRiderSystem.BootWalk.cs
         }
 
         private readonly Dictionary<Entity, CarrierDay> m_OnCarrier = new Dictionary<Entity, CarrierDay>();   // creature -> its day
@@ -53,18 +53,18 @@ namespace SkiResortMod.Systems
             if (citizen == Entity.Null || lodge == Entity.Null || !em.Exists(citizen))
                 return;
             bool leisureAtLodge = em.TryGetComponent(citizen, out Game.Citizens.Leisure l) && l.m_TargetAgent == lodge;
-            bool outing = !leisureAtLodge && AdoptsOuting(citizen, lodge);   // r69: a sightseeing tourist on a run at the load
+            bool outing = !leisureAtLodge && AdoptsOuting(citizen, lodge);   // a sightseeing tourist on a run at the load
             if (!leisureAtLodge && !outing)
                 return;
             if (outing)
-                NoteOutingAdopted(citizen);   // r75: and taken today
+                NoteOutingAdopted(citizen);   // and taken today
             m_OnCarrier[creature] = new CarrierDay
             {
                 Base = Entity.Null, Lodge = lodge, Citizen = citizen, Day = true, Outing = outing,
                 Deadline = outing ? OutingDeadline(citizen, lodge) : DayDeadline(l.m_LastPossibleFrame),
             };
-            m_AdoptedSkiers.Add(creature);   // T335 step 5: it joins its household's party when it comes back into a line
-            NoteLoadSkier(creature);         // T350: and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
+            m_AdoptedSkiers.Add(creature);   // it joins its household's party when it comes back into a line
+            NoteLoadSkier(creature);         // and a later skier of its household finds it (SkiRiderSystem.PartyLine.cs)
         }
 
         /// <summary>Whether a noted skier still sits on a vehicle (a ski carrier): released by anyone, it no longer counts.</summary>
@@ -75,7 +75,7 @@ namespace SkiResortMod.Systems
         {
             int n = 0;
             foreach (KeyValuePair<Entity, CarrierDay> kv in m_OnCarrier)
-                if (kv.Value.Base == baseStation && !kv.Value.Walk && Live(kv.Key))   // r18: a boot walker is on the way, not skiing
+                if (kv.Value.Base == baseStation && !kv.Value.Walk && Live(kv.Key))   // a boot walker is on the way, not skiing
                     n++;
             return n;
         }
@@ -101,7 +101,7 @@ namespace SkiResortMod.Systems
         {
             bool known = bottom != Entity.Null && m_BaseLoop.ContainsKey(bottom);
             bool day = m_OnCarrier.TryGetValue(creature, out CarrierDay d) && d.Day;
-            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && LodgeStands(d.Lodge));   // 1.1 T354a: + not destroyed
+            return SkiLiftDayRules.CarrierLapAtBottom(known, known && AcceptsRiders(bottom), day, day && LodgeStands(d.Lodge));   // + not destroyed
         }
 
         /// <summary>Puts a skier from its ski carrier into the line of <paramref name="baseStation"/>'s lift (one Set onto the line anchor,
@@ -124,7 +124,7 @@ namespace SkiResortMod.Systems
                 AdoptDay(r);
             m_OnCarrier.Remove(creature);
             if (m_AdoptedSkiers.Remove(creature))
-                RejoinParty(r);   // T335 step 5: a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)
+                RejoinParty(r);   // a skier on a run at the load joins its household's party (SkiRiderSystem.PartyLine.cs)
             r.ReadyAt = m_Simulation.frameIndex;   // at the line now: the next line pass lays it out in the corral
             Hand(r, a.Entity, SkiCustodyRules.SlotOffset(a.NextSlot++), ActivityType.WaitingAccess);
             m_DirtyLines.Add(baseStation);
@@ -154,7 +154,7 @@ namespace SkiResortMod.Systems
                 m_Leaving++;
                 m_LeftDay++;
                 m_SkiHome++;
-                NoteExit(HomeExit.RunEnd, false);   // r22: no lift base there, or the walk home refused before the corral
+                NoteExit(HomeExit.RunEnd, false);   // no lift base there, or the walk home refused before the corral
             }
             return !EntityManager.HasComponent<CurrentVehicle>(creature);
         }
@@ -170,7 +170,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T317: a top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
+        /// <summary>A top transfer may aim at this base station's line: a known lift that takes riders now (running, not held) and is
         /// not closed for riders (Close lift, its area closed). Read-only. Main thread.</summary>
         internal bool TakesTransfer(Entity baseStation) =>
             m_BaseLoop.ContainsKey(baseStation) && AcceptsRiders(baseStation) && (!ClosedForRiders(baseStation) || WaitsAt(baseStation));   // T354b critique L4

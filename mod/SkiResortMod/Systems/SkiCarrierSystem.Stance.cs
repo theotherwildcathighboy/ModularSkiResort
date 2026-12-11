@@ -82,7 +82,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_States.Length; i++)
             {
                 CarrierState c = m_States[i];
-                if (c.Phase == PhaseWalk || c.Body == Entity.Null || !em.Exists(c.Body) || !em.HasComponent<RidePassengerAnimation>(c.Body))   // r18: a walker stands
+                if (c.Phase == PhaseWalk || c.Body == Entity.Null || !em.Exists(c.Body) || !em.HasComponent<RidePassengerAnimation>(c.Body))   // a walker stands
                     continue;
                 em.SetComponentData(c.Body, new RidePassengerAnimation { m_Activity = (byte)SkiStance.ActivityFor(c.Line.Board) });
                 moved++;

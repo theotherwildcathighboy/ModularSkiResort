@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
 
         private const byte FlagNearEnd = 1, FlagAtEnd = 2, FlagLost = 4, FlagGone = 8;
         // S1b: PhaseChain = at the end, onto the next run (NextSpine at NextEntry); PhaseHomeOut = a run-out to a base, released there.
-        // T317: PhaseTransfer = a top transfer: a straight glide from the unload point to another lift's line gate (Path.GlideFrom ->
+        // PhaseTransfer = a top transfer: a straight glide from the unload point to another lift's line gate (Path.GlideFrom ->
         // Path.OutTo over Path.OutLen, s from 0), Base = that lift's base station (the carrier's m_Host), From = the top it left.
         private const byte PhaseSki = 0, PhaseLeadOut = 1, PhaseHome = 2, PhaseChain = 3, PhaseHomeOut = 4, PhaseTransfer = 5;
 
@@ -84,8 +84,8 @@ namespace SkiResortMod.Systems
             public float NextEntry;
             public byte Hops;            // S1b: runs chained since the lift (SkiRunGraphRules.MaxHops)
             public int GoneFrames;       // S1b: frames since its run left (waiting for a successor: a split, a conversion)
-            public Entity From;          // T317: a transfer's top station (Null after a load)
-            public float CruiseMps;      // T317: a transfer's cruise speed (SkiCarrierRules.TransferCruiseMps)
+            public Entity From;          // a transfer's top station (Null after a load)
+            public float CruiseMps;      // a transfer's cruise speed (SkiCarrierRules.TransferCruiseMps)
             public int Skill;            // S2: the skier's skill frozen at the handoff (SkiAbilityRules points; also the carrier's m_Aux - 1)
             public float S;
             public SkiPath Path;
@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
                 SkiPose p;
                 if (c.Phase == PhaseTransfer)
                 {
-                    // T317: a straight glide or skate from the unload point to the other lift's line gate, no spine
+                    // a straight glide or skate from the unload point to the other lift's line gate, no spine
                     SkiPose at = SkiCarrierRules.TransferPose(c.Path, c.S, c.CruiseMps);
                     float st = SkiCarrierRules.Advance(c.S, DtS, at);
                     if (st >= c.Path.OutLen)
@@ -314,7 +314,7 @@ namespace SkiResortMod.Systems
             public RunEntry Owner;
             public int Line;             // a bowl's fall line index, else 0
             public UniformSpine U;       // Pos == null: no spine
-            public SpineBounds Bounds;   // r84: U's chunk boxes (SpineNearest), built with U; null = the full scan
+            public SpineBounds Bounds;   // U's chunk boxes (SpineNearest), built with U; null = the full scan
             public float Length, UsableRef;
             public int Slice = -1;
             // trails (S1b traffic): the spine runs against the points when Reversed; the trail's own length and T3's segments
@@ -410,7 +410,7 @@ namespace SkiResortMod.Systems
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_Trails = World.GetOrCreateSystemManaged<TrailSystem>();
             m_TrailSnow = World.GetOrCreateSystemManaged<TrailSnowSystem>();
-            m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();   // r18: the boot walk's route obstacles
+            m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();   // the boot walk's route obstacles
             m_Water = World.GetOrCreateSystemManaged<WaterSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Seated = GetEntityQuery(new EntityQueryDesc
@@ -451,7 +451,7 @@ namespace SkiResortMod.Systems
             base.OnDestroy();
         }
 
-        /// <summary>/ r84: the system's call tree and its pure rules, compiled on a worker (SkiWarmUp) at the first Game-mode
+        /// <summary>/: the system's call tree and its pure rules, compiled on a worker (SkiWarmUp) at the first Game-mode
         /// preload.</summary>
         private static readonly WarmWalk s_Warm = new WarmWalk("Skiers [warm]: the ski carrier system's call tree",
             typeof(SkiCarrierSystem), typeof(SkiRunGraphRules), typeof(SkiCarrierRules), typeof(SpineNearest), typeof(SkiAbilityRules), typeof(UniformSpine),
@@ -487,8 +487,8 @@ namespace SkiResortMod.Systems
             m_AdoptPending = m_Armed;
             m_Riders.TopHandoff = m_Armed ? m_Handoff : null;
             m_HomePractice = m_HomePractice ?? NotePractice;
-            m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // T335: a family's way home keeps each member's practice day
-            ArmBootWalk(m_Armed);   // r18: the boot walk hooks (SkiCarrierSystem.BootWalk.cs)
+            m_Riders.HomePractice = m_Armed ? m_HomePractice : null;   // a family's way home keeps each member's practice day
+            ArmBootWalk(m_Armed);   // the boot walk hooks (SkiCarrierSystem.BootWalk.cs)
             if (m_Armed)
                 SkiLog.Armed("Skiers", "Skiers: ARMED — skiers ski down the runs from the lift tops on ski carriers (S1a: run centerline spines); " +
                              $"ability mix {SkiCarrierRules.MixCumulative[0]:F2}/{SkiCarrierRules.MixCumulative[1]:F2}/{SkiCarrierRules.MixCumulative[2]:F2}/1, " +
@@ -531,8 +531,8 @@ namespace SkiResortMod.Systems
             ForgetAbility();
             ForgetParty();
             ForgetBootWalk();
-            ForgetAdopt();   // r84
-            m_Catches.Clear();   // r21: entity indices are reused across loads
+            ForgetAdopt();
+            m_Catches.Clear();   // entity indices are reused across loads
             m_Caught = m_CatchNoHost = m_CatchRefused = 0;
         }
 
@@ -559,12 +559,12 @@ namespace SkiResortMod.Systems
                 m_Sections.Lap(SecPrefab);
                 RetireCarriers();
                 m_Sections.Lap(SecRetire);
-                m_SpineWork = false;   // r84: set by BuildOneRun and UpdateGraph (the adoption hold)
+                m_SpineWork = false;   // set by BuildOneRun and UpdateGraph (the adoption hold)
                 SyncSpines();
                 UpdateGraph();
-                MaybeLogLiftFeed();   // r62: "Skiers [lifts]" when the graph or the lodges seen changed
+                MaybeLogLiftFeed();   // "Skiers [lifts]" when the graph or the lodges seen changed
                 m_Sections.Lap(SecSpines);
-                AdvanceRoute();   // r81: a boot walk route build under way takes its next step (SkiCarrierSystem.BootWalk.cs)
+                AdvanceRoute();   // a boot walk route build under way takes its next step (SkiCarrierSystem.BootWalk.cs)
                 m_Sections.Lap(SecRoutes);
                 if (m_AdoptPending)
                     Adopt();
@@ -572,17 +572,17 @@ namespace SkiResortMod.Systems
                 if (m_States.Length > 0)
                 {
                     HandleEvents();
-                    ApplySlideCatches();   // r21: a daytime slide's caught skiers (SkiCarrierSystem.Slide.cs), before the job
+                    ApplySlideCatches();   // a daytime slide's caught skiers (SkiCarrierSystem.Slide.cs), before the job
                     SampleTraffic();
                     m_Sections.Lap(SecEvents);
                     if (m_States.Length > 0)
                         Schedule(dt);
                     m_Sections.Lap(SecSchedule);
                 }
-                m_Catches.Clear();   // r21: a catch with no skier on the runs has nobody to catch
-                ApplyPractice();   // T332: once per finished skier per day, after HandleEvents released them
+                m_Catches.Clear();   // a catch with no skier on the runs has nobody to catch
+                ApplyPractice();   // once per finished skier per day, after HandleEvents released them
                 PushTraffic();
-                MaybeLogSpread();   // r62: "Skiers [spread]" once a game hour while skiers ride
+                MaybeLogSpread();   // "Skiers [spread]" once a game hour while skiers ride
                 if (m_Frame % SummaryEveryFrames == 0 && m_States.Length > 0)
                     Mod.Log.Info($"Skiers: {m_States.Length} on the runs; started {m_Started}, laps {m_Laps}, home {m_Home} ({m_DeadEnd} at a run that " +
                                  $"leads nowhere, {m_RunOutHome} after a run-out), chained {m_Chained}, run-outs to a line {m_RunOutLap}, rehosted {m_Rehosted}, " +
@@ -596,7 +596,7 @@ namespace SkiResortMod.Systems
                 m_Disabled = true;
                 m_DrainOwed = true;           // next frame: every skier on a carrier is released (DrainWhileDisabled)
                 m_Riders.TopHandoff = null;   // L1 releases at the top again
-                ArmBootWalk(false);           // r18: the hidden walk again
+                ArmBootWalk(false);           // the hidden walk again
                 DropTraffic();                // T3's estimate again
                 Mod.Log.Error($"!!! {nameof(SkiCarrierSystem)} EXCEPTION — skiers off until the next load; every skier on a ski carrier is released " +
                               $"next frame:\n{e}");
@@ -605,7 +605,7 @@ namespace SkiResortMod.Systems
             double ms = SkiFrameCost.Ms(t0);
             m_CostRing.Add(ms);
             m_Sections.End(ms, m_Simulation.frameIndex);
-            FlushLoadLine();        // r84: the adoption line, after the timer (PIPELINE: no log line in a timed region)
+            FlushLoadLine();        // the adoption line, after the timer (PIPELINE: no log line in a timed region)
             s_Warm.Flush();         // once per process, after the timer
         }
 
@@ -733,7 +733,7 @@ namespace SkiResortMod.Systems
         {
             m_GearResolved = true;
             m_Skis = FindGear(SkisPrefabName);
-            m_SkisCarry = FindGear(SkisCarryPrefabName);   // r23: the clamped pair for the carry; a missing one = the worn pair (r22 look)
+            m_SkisCarry = FindGear(SkisCarryPrefabName);   // the clamped pair for the carry; a missing one = the worn pair (r22 look)
             m_Board = FindGear(BoardPrefabName);
             m_PolesPrefab = FindGear(PolesPrefabName);
             Mod.Log.Info($"Skiers [gear]: {SkisPrefabName} {(m_Skis.Prefab != Entity.Null ? "found" : "not loaded")}, " +
@@ -769,7 +769,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>EntityManager.CreateArchetype(NativeArray&lt;ComponentType&gt;), found by reflection once: a C# call to CreateArchetype with one
         /// argument also weighs its ReadOnlySpan overload, a type the compile references lack (CS0518). Null when not found.</summary>
-        internal static MethodInfo NativeArchetypeOverload()   // r88: SkiRiderSystem.TakeWarm.cs too
+        internal static MethodInfo NativeArchetypeOverload()   // SkiRiderSystem.TakeWarm.cs too
         {
             foreach (MethodInfo m in typeof(EntityManager).GetMethods(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -829,10 +829,10 @@ namespace SkiResortMod.Systems
                 m_SyncedRebuilds = m_Catalog.Rebuilds;
                 if (SkiHazardSystem.Version != m_SyncedHazards)
                 {
-                    // 1.1 T354b: a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
+                    // a hazard reason moved (Control -> Danger keeps Open false): the top's timed wait is rebuilt now
                     m_SyncedHazards = SkiHazardSystem.Version;
                     m_TopCache.Clear();
-                    OweOpenPass($"hazard version {m_SyncedHazards}");   // r14: no geometry change
+                    OweOpenPass($"hazard version {m_SyncedHazards}");   // no geometry change
                 }
                 foreach (RunEntry run in m_RunList)
                     run.Seen = false;
@@ -855,7 +855,7 @@ namespace SkiResortMod.Systems
                     {
                         OweOpenPass(run.Open != row.Open
                             ? $"\"{row.Name}\" {(row.Open ? "opened" : "closed")}"
-                            : $"\"{row.Name}\" band {run.Band} -> {row.Band}");   // r14: a flag, not a geometry change
+                            : $"\"{row.Name}\" band {run.Band} -> {row.Band}");   // a flag, not a geometry change
                         run.Band = row.Band;
                         run.Open = row.Open;
                         m_TopCache.Clear();
@@ -982,7 +982,7 @@ namespace SkiResortMod.Systems
                 }
                 RelistSpines($"run \"{run.Name}\" ({run.Run.Index}:{run.Run.Version}) has new spines ({run.Spines.Count})");
                 Reproject(run);
-                m_SpineWork = true;   // r84: the adoption waits a frame (SkiCarrierRules.AdoptHolds)
+                m_SpineWork = true;   // the adoption waits a frame (SkiCarrierRules.AdoptHolds)
                 foreach (RunEntry other in m_RunList)
                     if (other.Owed)
                     {
@@ -1002,7 +1002,7 @@ namespace SkiResortMod.Systems
                 return;
             var sp = new Spine { Id = m_NextSpineId++, Owner = run, Line = line, Reversed = reversed };
             sp.U = UniformSpine.Of(ref poly);
-            sp.Bounds = SpineNearest.Bounds(ref sp.U);   // r84: the nearest-arc reads skip far chunks (Adopt, StartsAtTop, Reproject, Rehost)
+            sp.Bounds = SpineNearest.Bounds(ref sp.U);   // the nearest-arc reads skip far chunks (Adopt, StartsAtTop, Reproject, Rehost)
             sp.Length = sp.U.LengthM;
             sp.UsableRef = SkiCarrierRules.UsableRef(sp.U.Half);
             if (trailShape != null)
@@ -1174,14 +1174,14 @@ namespace SkiResortMod.Systems
                 s_Warm.Note("top handoff");
                 List<Candidate> list = CandidatesAt(topStation);
                 if (TryPatrolHandoff(creature, topStation, list, out bool patrolTaken))
-                    return patrolTaken;   // 1.1 T319: a patroller sweeps the trail the sweep gives it (SkiCarrierSystem.Patrol.cs)
-                NoteRide(creature, topStation);   // r62: the lifts ridden today (SkiCarrierSystem.Spread.cs)
+                    return patrolTaken;   // a patroller sweeps the trail the sweep gives it (SkiCarrierSystem.Patrol.cs)
+                NoteRide(creature, topStation);   // the lifts ridden today (SkiCarrierSystem.Spread.cs)
                 EntityManager em = EntityManager;
                 // S2: the skill is read here, once per carrier, and frozen on it (SkiCarrierSystem.Ability.cs)
                 int skill = SkillOf(creature, out uint hash);
                 SkiLine baseLine = SkiAbilityRules.LineOf(skill, hash);
                 byte ownTier = SkiAbilityRules.TierOf(skill);   // the day ledger counts the skier's own level, not the party's (T342 x T335)
-                // T335: a family member picks at the party's skill (the weakest member's) and skis at the party's pace; its own line
+                // a family member picks at the party's skill (the weakest member's) and skis at the party's pace; its own line
                 // (lane, turns, skis or board) stays its own (SkiCarrierSystem.Party.cs)
                 int party = m_Riders.PartyOf(creature);
                 if (party != 0)
@@ -1197,7 +1197,7 @@ namespace SkiResortMod.Systems
                     skill = pickSkill;
                 }
                 byte tier = SkiAbilityRules.TierOf(skill);
-                GatherTransfers(topStation, creature, baseLine);   // T317: other lifts' lines in reach of this top
+                GatherTransfers(topStation, creature, baseLine);   // other lifts' lines in reach of this top
                 if (list.Count == 0 && m_XferBase.Count == 0)
                 {
                     m_NoRun++;
@@ -1210,16 +1210,16 @@ namespace SkiResortMod.Systems
                     m_BandScratch.Add(k.Spine.Band);
                     m_ReachScratch.Add(k.Spine.Reach);
                 }
-                bool hasLevel = SkiResortDayRules.HasLevelTrail(m_BandScratch, ownTier);   // T342: the day ledger's "a trail at its level here"
-                // S1b: a route back to a lift first; T317: the top transfers are more routes (with none, this is S1b's PickRoute).
+                bool hasLevel = SkiResortDayRules.HasLevelTrail(m_BandScratch, ownTier);   // the day ledger's "a trail at its level here"
+                // S1b: a route back to a lift first;: the top transfers are more routes (with none, this is S1b's PickRoute).
                 // S2: inside the first class by weight (ceiling x crowd x novelty), seeded per lap: no saved RNG.
                 RouteWeights(list, skill, creature);
                 TransferWeights(skill);
-                TopLiftFactors(creature, list);   // r62: x the lift each route leads to (line, explore, stay; SkiLiftSpreadRules.LiftFactor)
+                TopLiftFactors(creature, list);   // x the lift each route leads to (line, explore, stay; SkiLiftSpreadRules.LiftFactor)
                 uint seed = SkiAbilityRules.PickSeed(hash, m_Simulation.frameIndex, SaltTop);
                 TopPick pick;
                 if (party != 0 && TryPartyPick(party, topStation, list, out pick))
-                    m_PartyTopCached++;   // T335: the party's route (the same chair, or the next one)
+                    m_PartyTopCached++;   // the party's route (the same chair, or the next one)
                 else
                 {
                     pick = SkiRunGraphRules.PickTop(tier, m_BandScratch, m_ReachScratch, m_XferBand, m_XferHome, m_XferBusy, seed,
@@ -1268,7 +1268,7 @@ namespace SkiResortMod.Systems
                     Prev1 = composed.m_Position.xz, Prev2 = composed.m_Position.xz,
                 });
                 NoteRun(creature, sp);
-                NoteTopPick(topStation, sp);   // r62
+                NoteTopPick(topStation, sp);
                 m_Started++;
                 NoteDaySkier(creature, topStation, ownTier, baseLine, hasLevel);
                 return true;
@@ -1296,7 +1296,7 @@ namespace SkiResortMod.Systems
                 return list;
             list = new List<Candidate>();
             m_TopCache[topStation] = list;
-            foreach (Candidate k in TopReachAt(topStation))   // r14: a closure refilters, it never re-measures
+            foreach (Candidate k in TopReachAt(topStation))   // a closure refilters, it never re-measures
                 if (k.Spine.Owner.Open)
                     list.Add(k);
             return list;
@@ -1344,7 +1344,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>1.1 T354a: CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
+        /// <summary>CandidatesAt's test (StartsAtTop) without the open filter: <paramref name="all"/> runs a skier could start
         /// from this top station whatever their state, <paramref name="open"/> of them open (= CandidatesAt's count). Main thread, at a
         /// graph build only (HazardRules.TopBlocksBoarding).</summary>
         private void CountAtTop(Entity topStation, out int all, out int open, out int timed)
@@ -1352,7 +1352,7 @@ namespace SkiResortMod.Systems
             all = open = timed = 0;
             if (!Live(topStation) || !EntityManager.HasComponent<Transform>(topStation))
                 return;
-            foreach (Candidate k in TopReachAt(topStation))   // r14: the cached reach, no NearestArc per closure
+            foreach (Candidate k in TopReachAt(topStation))   // the cached reach, no NearestArc per closure
             {
                 // the pure tally (HazardRules.TallyTopRun, LiftBatch LD-H-12). A player-closed trail stays in the reach with Open false.
                 // 1.1 T354b (fix-check N1): closed only by a timed morning Control: it opens by itself (read only for a closed run).
@@ -1361,7 +1361,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>1.1 T354b: ski carriers on <paramref name="run"/> now (any phase: skiing, gliding in, chaining on). The slide gate
+        /// <summary>Ski carriers on <paramref name="run"/> now (any phase: skiing, gliding in, chaining on). The slide gate
         /// waits while any is there. Main thread; completes the move job.</summary>
         internal int CarriersOn(Entity run)
         {
@@ -1437,7 +1437,7 @@ namespace SkiResortMod.Systems
                 return Entity.Null;
             EntityManager em = EntityManager;
             Entity gear;
-            bool live = kind.Live.Valid;   // r84: the swapped archetype, one structural change (LiveGearArchetype)
+            bool live = kind.Live.Valid;   // the swapped archetype, one structural change (LiveGearArchetype)
             using (var one = new NativeArray<Entity>(1, Allocator.Temp))
             {
                 em.CreateEntity(live ? kind.Live : kind.Archetype, one);
@@ -1501,7 +1501,7 @@ namespace SkiResortMod.Systems
                 }
                 if (c.Phase == PhaseTransfer)
                 {
-                    // T317: no run under a transfer; its target base is checked every frame (one Live per transfer state)
+                    // no run under a transfer; its target base is checked every frame (one Live per transfer state)
                     if (TransferEvents(ref c, deleteAll))
                         m_States[i] = c;
                     else
@@ -1579,7 +1579,7 @@ namespace SkiResortMod.Systems
             bool seated = SeatedOn(c.Body, c.Carrier);   // a carrier already destroyed still names the rider's CurrentVehicle: release it
             if (!seated)
                 return false;   // the rider went with it (citizen gone) or was taken: nothing to hold
-            // T317: a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line) or its lodge (home)
+            // a transfer's carrier is hosted by the target base; a boot walk's by its base (to the line) or its lodge (home)
             Entity host = c.Phase == PhaseTransfer ? c.Base : c.Phase == PhaseWalk ? (c.WalkKind == WalkHome ? c.From : c.Base) : c.Run;
             bool walk = c.Phase == PhaseWalk;
             CustodyOutcome o = SkiCustodyRules.Decide(CustodyState.SkiCarrier, CustodyEvent.CarrierDeleted, Live(host), deleteAll);
@@ -1592,8 +1592,8 @@ namespace SkiResortMod.Systems
                     em.AddComponent<Deleted>(c.Gear);   // gear carries nobody
                 if (c.Poles != Entity.Null && Live(c.Poles))
                     em.AddComponent<Deleted>(c.Poles);
-                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : walk ? CreateWalkGear(pose, c.Line) : CreateGear(pose, c.Line);   // r18: hidden at the door: none
-                c.Poles = walk ? Entity.Null : CreatePoles(pose, c.Line);   // r18: a walker carries no poles
+                c.Gear = walk && (c.Flags & FlagWalkHidden) != 0 ? Entity.Null : walk ? CreateWalkGear(pose, c.Line) : CreateGear(pose, c.Line);   // hidden at the door: none
+                c.Poles = walk ? Entity.Null : CreatePoles(pose, c.Line);   // a walker carries no poles
                 c.Carrier = carrier;
                 c.Flags &= unchecked((byte)~FlagGone);
                 return true;
@@ -1774,7 +1774,7 @@ namespace SkiResortMod.Systems
             if (em.HasComponent<RidePassengerAnimation>(body))
                 em.SetComponentData(body, new RidePassengerAnimation
                 {
-                    m_Activity = (byte)(walk ? ActivityType.Standing : SkiStance.ActivityFor(board)),   // r18: a boot walker stands
+                    m_Activity = (byte)(walk ? ActivityType.Standing : SkiStance.ActivityFor(board)),   // a boot walker stands
                 });
         }
 
@@ -1885,7 +1885,7 @@ namespace SkiResortMod.Systems
             Transform t = em.GetComponentData<Transform>(v);
             if (AdoptWalker(v, mark, body, t))
             {
-                m_AdoptCount++;   // r18: a boot walker (Standing, m_Host no run): resumed to its line or released at its lodge
+                m_AdoptCount++;   // a boot walker (Standing, m_Host no run): resumed to its line or released at its lodge
                 return;
             }
             Spine sp = null;
@@ -1895,7 +1895,7 @@ namespace SkiResortMod.Systems
                 {
                     if (cand.U.Pos == null || cand.Slice < 0)
                         continue;
-                    float cs = SpineNearest.NearestArc(ref cand.U, cand.Bounds, t.m_Position.xz, out float cd);   // r84: far chunks skipped
+                    float cs = SpineNearest.NearestArc(ref cand.U, cand.Bounds, t.m_Position.xz, out float cd);   // far chunks skipped
                     if (cd < bestD)
                     {
                         bestD = cd;
@@ -1959,7 +1959,7 @@ namespace SkiResortMod.Systems
             m_LoadLine = null;
         }
 
-        /// <summary>T317: a saved skier mid-transfer (its carrier's m_Host is a lift's base station, not a run) resumes the glide from the
+        /// <summary>A saved skier mid-transfer (its carrier's m_Host is a lift's base station, not a run) resumes the glide from the
         /// carrier's pose to that base's line gate. False when the host is no live base of a known lift (the caller releases it).</summary>
         private bool AdoptTransfer(Entity carrier, SkiCustodyVehicle mark, Entity body, Entity host, Transform at)
         {

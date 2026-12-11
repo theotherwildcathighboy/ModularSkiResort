@@ -140,7 +140,7 @@ namespace SkiResortMod.Systems
         private ComponentLookup<Deleted> m_DeletedLookup;
         private ComponentLookup<Game.Buildings.LeisureProvider> m_LeisureProviderLookup;
         private ComponentLookup<SkiSeasonPass> m_SeasonPassLookup; // a holder gets P = 1 in the chance
-        private ComponentLookup<SkiSeasonPassArea> m_SeasonPassAreaLookup; // T284: where the pass is good
+        private ComponentLookup<SkiSeasonPassArea> m_SeasonPassAreaLookup; // where the pass is good
         private ComponentLookup<Game.Objects.OutsideConnection> m_OutsideConnectionLookup;
         private ComponentLookup<Worker> m_WorkerLookup;
         private ComponentLookup<AttendingMeeting> m_AttendingMeetingLookup;
@@ -258,7 +258,7 @@ namespace SkiResortMod.Systems
         private List<ResidentVisit> m_VisitsThis = new List<ResidentVisit>(Tuning.VisitsCapacity);
         private List<ResidentVisit> m_VisitsClosed = new List<ResidentVisit>(Tuning.VisitsCapacity);
         private readonly Dictionary<Entity, VisitTally> m_LedgerTally = new Dictionary<Entity, VisitTally>(Tuning.VisitsCapacity);
-        private float[] m_YearPrecip, m_YearAmbient, m_YearCloud;   // 1.1 T354e: cloudiness beside them (storm holds)
+        private float[] m_YearPrecip, m_YearAmbient, m_YearCloud;   // cloudiness beside them (storm holds)
         private bool[] m_YearSnow;
         private float[] m_YearFresh; // per hour, the fresh snow at the area's top (SkiDayRules.FreshOfHour)
         private readonly int[] m_YearMarks = new int[12];
@@ -274,7 +274,7 @@ namespace SkiResortMod.Systems
         private SkiDayCityMonth m_CityThis;
         private SkiDayRules.Knobs m_Knobs;
         private int m_Price;           // the Options default ticket (lines only since T284)
-        private int m_PriceRevision = int.MinValue;   // T284: SkiLiftTicketSystem.PriceRevision at the last snapshot
+        private int m_PriceRevision = int.MinValue;   // SkiLiftTicketSystem.PriceRevision at the last snapshot
         private bool m_KnobsKnown;
         private bool m_SnapshotValid, m_SiteDue, m_CensusDue;
         private int m_SnapGeneration, m_SnapLodgeRevision, m_SnapLiftRevision, m_SnapHourKey, m_PassesSinceRebuild;
@@ -373,7 +373,7 @@ namespace SkiResortMod.Systems
         internal int PriceToleranceOf(Entity sign)
             => IsArmed && m_State.TryGetValue(sign, out AreaMemory mem) && mem.HasPass ? mem.PriceTolerance : 0;
 
-        /// <summary>T266: the same tolerance, and whether it is known: false for an unarmed or unknown sign, or before the area's first
+        /// <summary>The same tolerance, and whether it is known: false for an unarmed or unknown sign, or before the area's first
         /// pass (PriceToleranceOf answers 0 then). The hub shows "–" while it is unknown. Main thread, no job sync.</summary>
         internal bool TryPriceToleranceOf(Entity sign, out int tolerance)
         {
@@ -554,7 +554,7 @@ namespace SkiResortMod.Systems
                     continue;
                 int li = lj.LodgeIndex;
                 bool known = li >= 0 && li < SkiCatalog.Lodges.Count;
-                // T351a: a known tier, not merged, may link for lunch. 1.1 T354a: never a destroyed lodge (DestroyedRules)
+                // a known tier, not merged, may link for lunch. 1.1: never a destroyed lodge (DestroyedRules)
                 bool destroyed = EntityManager.HasComponent<Destroyed>(lj.Lodge);
                 m_Lunch.AddLodge(lj.Lodge, known ? SkiCatalog.Lodges[li].Seats : 0, known ? SkiCatalog.Lodges[li].Prefab : "merged",
                                  DestroyedRules.LunchEligible(known && lj.Merged == 0, destroyed));
@@ -1016,7 +1016,7 @@ namespace SkiResortMod.Systems
             m_LoadExpired = m_LoadLeft = m_LoadArrivedNoLeisure = m_LoadOrphaned = 0;
             m_CostPasses = m_CostWait = 0;
             m_CostSumMs = m_CostMaxMs = m_RebuildSumMs = m_RebuildMaxMs = 0.0;
-            Array.Clear(m_CostMaxSteps, 0, m_CostMaxSteps.Length);   // r88
+            Array.Clear(m_CostMaxSteps, 0, m_CostMaxSteps.Length);
             m_CostLogged = m_CostFirstSkipped = false;
             m_CostMeasurements = 0;
             m_CostArmDay = int.MinValue;
@@ -1324,7 +1324,7 @@ namespace SkiResortMod.Systems
                 m_PassHandle.Complete();            // 1. scheduled one interval ago: already done
                 if (m_PassInFlight)
                     ApplyPass();                    // 2.
-                m_StepAt[0] = Stopwatch.GetTimestamp();   // r88: the step clock (the slowest pass's steps in the [cost] line)
+                m_StepAt[0] = Stopwatch.GetTimestamp();   // the step clock (the slowest pass's steps in the [cost] line)
                 HandLunch();                        // 2b. 1.0.5: the lunch share's inputs (the pass is complete)
                 AdvanceMonth();                     // 3.
                 LedgerCheckTick(); // 3b. once, 4,096 frames after a roll
@@ -1508,7 +1508,7 @@ namespace SkiResortMod.Systems
                     mem.NightOpenSeen = aj.RunsCounted > 0 && nightOpen;
                 }
                 mem.This.Add(co, ro, aj.Powder, info.SnowHours, minute, closed, edge == 1);
-                RushMeasure(mem, sign, co, aj.RushPowder);   // r14: the rush's share of today's claims
+                RushMeasure(mem, sign, co, aj.RushPowder);   // the rush's share of today's claims
                 AddMeasure(mem, a); // this pass's measure rows into the month
                 AddLoad(ro);
                 m_LoadSent += co.Sent;
@@ -3248,7 +3248,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>1.1 T354a: the year's hourly climate table for SkiHazardSystem (no second sampling): precipitation and sea-level air per
+        /// <summary>The year's hourly climate table for SkiHazardSystem (no second sampling): precipitation and sea-level air per
         /// hour of the year (index = RunSnowRules.HourAlignedDate's hour key), the hour now, and the snow line's base height, lapse and
         /// freezing point. The arrays are this system's own: read them, never write or keep them past the call. False until the year is
         /// sampled and the ring is valid (no climate, or before the first pass). It does not wait for the attraction model: SkiHazardSystem
@@ -3265,7 +3265,7 @@ namespace SkiResortMod.Systems
             return m_YearValid && m_RingValid && precip != null && ambient != null && hourNow >= 0 && hourNow < precip.Length;
         }
 
-        /// <summary>1.1 T354e: the year table's cloudiness per hour (the storm holds read it with the precipitation of TryHazardClimate:
+        /// <summary>The year table's cloudiness per hour (the storm holds read it with the precipitation of TryHazardClimate:
         /// same index, same refill). Fog is not read. The array is this system's own: read, never write or keep past the call.</summary>
         internal bool TryStormClimate(out float[] cloud)
         {
@@ -3273,12 +3273,12 @@ namespace SkiResortMod.Systems
             return m_YearValid && cloud != null && m_YearPrecip != null && cloud.Length == m_YearPrecip.Length;
         }
 
-        /// <summary>1.1 T354e: the LIVE precipitation of this hour (the climate ring's newest sample, overrides included), NaN until the
+        /// <summary>The LIVE precipitation of this hour (the climate ring's newest sample, overrides included), NaN until the
         /// ring is valid. A storm hold needs it with the year table's plan, so a weather pinned after the table was sampled cannot hold
         /// lifts all year.</summary>
         internal float LivePrecipitation => m_RingValid ? m_Precip[0] : float.NaN;
 
-        /// <summary>1.1 T354a: moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard
+        /// <summary>Moves whenever the year table is refilled (a load, the year roll, a climate or day-count change): the hazard
         /// system recomputes each trail's year snowfall (AvalancheRules.StormScale) and its "Hazard [replay]" line on a change.</summary>
         internal int HazardClimateGeneration => m_YearGeneration;
 
@@ -3298,7 +3298,7 @@ namespace SkiResortMod.Systems
         {
             m_PassesSinceRebuild++;
             SkiDayRules.Knobs knobs = ReadKnobs();
-            // T284: the prices are per area; their revision (SkiLiftTicketSystem.PriceRevision) is the price part of the key. m_Price keeps
+            // the prices are per area; their revision (SkiLiftTicketSystem.PriceRevision) is the price part of the key. m_Price keeps
             // the Options default ticket for the lines.
             int price = m_Ticket.Price;
             int priceRevision = m_Ticket.PriceRevision;
@@ -3525,7 +3525,7 @@ namespace SkiResortMod.Systems
                 bool known = m_Attraction.TryGetAreaScore(sign, out SkiResortAttractivenessSystem.AreaScoreView v);
                 SkiResortScore.Result r = v.Result;
                 AreaMemory mem = MemoryOf(sign);
-                SkiLiftTicketSystem.AreaPrice areaPrice = m_Ticket.AreaPriceOf(sign);   // T284: the area's own prices
+                SkiLiftTicketSystem.AreaPrice areaPrice = m_Ticket.AreaPriceOf(sign);   // the area's own prices
 
                 int lodgeStart = m_Lodges.Length;
                 // The active lodges with their tier's numbers (main thread: the jobs never read a catalog row).
@@ -3667,7 +3667,7 @@ namespace SkiResortMod.Systems
         {
             uint now = m_Simulation.frameIndex;
             m_PassFrame = now;
-            m_PassClock = m_Time.normalizedTime;   // r53: the pass's clock, day and tilt option
+            m_PassClock = m_Time.normalizedTime;   // the pass's clock, day and tilt option
             m_PassDay = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear);
             m_PassTiltOn = SkiResortSettings.MorningTiltOn;
             for (int i = 0; i < m_PassStats.Length; i++)
@@ -3733,7 +3733,7 @@ namespace SkiResortMod.Systems
                     continue;
                 any = true;
                 var top = new Entity { Index = row.Top.Index, Version = row.Top.Version };
-                // 1.1 T354a: a lift closed for riders adds no capacity; T354b (fix-check N1): one that only waits for a timed morning
+                // a lift closed for riders adds no capacity; T354b (fix-check N1): one that only waits for a timed morning
                 // opening keeps it (no "Full, limit Lifts" from 05:00 on a control morning). A real close (the player's, a real top block, a
                 // ruin, debris) still counts 0.
                 if (m_RiderSys != null && !m_RiderSys.CountsForSkiDay(b, row.Top.IsNull ? Entity.Null : top))
@@ -3810,7 +3810,7 @@ namespace SkiResortMod.Systems
             m_StudentLookup.Update(this);
             m_HouseholdNeedLookup.Update(this);
             m_BuildingLookup.Update(this);
-            m_DestroyedLookup.Update(this);   // 1.1 T354a: ResolveJob venueOff
+            m_DestroyedLookup.Update(this);   // ResolveJob venueOff
             m_OutsideConnectionLookup.Update(this);
             m_PopulationLookup.Update(this);
             m_ResidentLookup.Update(this);
@@ -3978,7 +3978,7 @@ namespace SkiResortMod.Systems
                     TimeOfDay = m_Time.normalizedTime,
                     DayKey = SkiDayRules.DayKey(m_Time.year, m_Time.normalizedDate, m_Time.daysPerYear),
                     Knobs = m_Knobs,
-                    RushOn = (byte)(SkiResortSettings.PowderRushOn ? 1 : 0),   // 1.1 T354d
+                    RushOn = (byte)(SkiResortSettings.PowderRushOn ? 1 : 0),
                     TiltOn = (byte)(m_PassTiltOn ? 1 : 0),                      // r53 L1 (read once per pass, with the trip day's clock)
                     PassShare = m_Ticket.PassShare,          // 1.0.3 destination pass (read live by the ticket system); prices per area (AreaJob)
                     LeisureInterval = m_LeisureInterval,
@@ -4186,7 +4186,7 @@ namespace SkiResortMod.Systems
                     if (ms > m_CostMaxMs)
                     {
                         m_CostMaxMs = ms;
-                        NoteSlowestSteps(t0);   // r88
+                        NoteSlowestSteps(t0);
                     }
                 }
                 else
@@ -4228,7 +4228,7 @@ namespace SkiResortMod.Systems
             m_CostLogged = false;
             m_CostPasses = m_CostWait = 0;
             m_CostSumMs = m_CostMaxMs = 0.0;
-            Array.Clear(m_CostMaxSteps, 0, m_CostMaxSteps.Length);   // r88
+            Array.Clear(m_CostMaxSteps, 0, m_CostMaxSteps.Length);
             m_CostFirstSkipped = false;
             m_CostArmDay = day;
             m_CostByRearm = true; // a day change before its line writes it partial (CostDayEnd)
@@ -5317,7 +5317,7 @@ namespace SkiResortMod.Systems
         public int SentThisMonth, SentCarThisMonth, SentNoCarThisMonth;     // Walk = Sent − Car − NoCar exactly
         public int ArrivedThisMonth, ArrivedLastMonth;                      // Last −1 unless MonthFlags.LastKnown
         public bool CannotReach;              // UpdateCannotReach(car track)
-        public SkiDayRules.ReachCause ReachCause;   // T249: DominantCause(car track) while CannotReach, else None
+        public SkiDayRules.ReachCause ReachCause;   // DominantCause(car track) while CannotReach, else None
         public Entity ReachLodge;             // most car failures this load. Null allowed
         public int LodgesNoParking; // every pass
         public Entity FirstLodgeNoParking;

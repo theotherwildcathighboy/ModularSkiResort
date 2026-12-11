@@ -295,8 +295,8 @@ namespace SkiResortMod.Systems
         public uint Day = uint.MaxValue;
         public bool Partial;   // started after a load or mid-day: not a whole day
         public readonly int[] Seen = new int[SkiOutingRules.Bands];
-        public readonly int[] Heading = new int[SkiOutingRules.Bands];          // r88: distinct tourists whose outing headed to one of our lodges
-        public readonly int[] NeverAtDoor = new int[(int)DoorMiss.Count];       // r88: of Heading, never at a door that day, by the last miss
+        public readonly int[] Heading = new int[SkiOutingRules.Bands];          // distinct tourists whose outing headed to one of our lodges
+        public readonly int[] NeverAtDoor = new int[(int)DoorMiss.Count];       // of Heading, never at a door that day, by the last miss
         // every tourist on an outing on its way to any target, and to a building with an attraction value (vanilla's attraction choice,
         // CitizenPathfindSetup.cs:912, 1.7.0f1). Our lodges' part of the second tells a vanilla volume change from a target choice change.
         public readonly int[] HeadingAny = new int[SkiOutingRules.Bands];
@@ -312,9 +312,9 @@ namespace SkiResortMod.Systems
         public readonly int[] Released = new int[SkiOutingRules.Bands];
         public readonly int[] Skips = new int[(int)OutingSkip.Count];   // distinct citizens never taken that day, by their last reason
         public int TakenParties, ReleasedAtLodge, ReleasedElsewhere, Finished, Overdue, Adopted;
-        public int Again;                                       // r75: taken citizens back at a lodge door, not taken again (distinct)
-        public int FinishedInLodge, FinishedMovedOn, FinishedGone;   // r75: of Finished, by the citizen's place (SkiOutingRules.PlaceOf)
-        public int FinishedAtLodge;                                  // r78: of Finished, arrived and standing outside its lodge (AtLodge)
+        public int Again;                                       // taken citizens back at a lodge door, not taken again (distinct)
+        public int FinishedInLodge, FinishedMovedOn, FinishedGone;   // of Finished, by the citizen's place (SkiOutingRules.PlaceOf)
+        public int FinishedAtLodge;                                  // of Finished, arrived and standing outside its lodge (AtLodge)
 
         /// <summary>Starts day <paramref name="day"/> (all counts 0).</summary>
         public void Reset(uint day, bool partial)
@@ -433,7 +433,7 @@ namespace SkiResortMod.Systems
             public int Last = -1, Min = int.MaxValue, Max = int.MinValue;
             public int Reads;             // reads with a value
             public int Missing;           // reads without a provider
-            public int RoadEdge = -1;     // r94: at the last read, 1 = Building.m_RoadEdge set, 0 = none, -1 = not read (not a building)
+            public int RoadEdge = -1;     // at the last read, 1 = Building.m_RoadEdge set, 0 = none, -1 = not read (not a building)
         }
 
         private readonly Dictionary<long, Target> m_Targets = new Dictionary<long, Target>();
@@ -446,8 +446,8 @@ namespace SkiResortMod.Systems
         public int Placed;                // of them, with a known place
         public double NearSum;            // their straight distance to our nearest written lodge (m)
         public int NearN;
-        public int Preset;                // r94: of them, sent by vanilla to their party's own target (SkiOutingRules.PresetByVanilla)
-        public int NoHotel;               // r94: of them, of a party with no hotel (SkiOutingRules.LodgingNone)
+        public int Preset;                // of them, sent by vanilla to their party's own target (SkiOutingRules.PresetByVanilla)
+        public int NoHotel;               // of them, of a party with no hotel (SkiOutingRules.LodgingNone)
 
         public int TargetCount => m_Targets.Count;
 

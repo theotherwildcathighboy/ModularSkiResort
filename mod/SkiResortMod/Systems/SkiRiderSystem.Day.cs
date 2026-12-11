@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, Entity> m_LodgeLift = new Dictionary<Entity, Entity>(); // per intercept pass: lodge -> base (Null = none)
         private readonly List<Entity> m_OpenLiftScratch = new List<Entity>();   // NearestOpenLift scratch (named apart from L1's m_Bases at the wave-1 merge)
         private readonly List<Rider> m_DayScratch = new List<Rider>();
-        private readonly Dictionary<Entity, bool> m_ClosedMemo = new Dictionary<Entity, bool>();   // r12: per line pass: base -> closed for riders
+        private readonly Dictionary<Entity, bool> m_ClosedMemo = new Dictionary<Entity, bool>();   // per line pass: base -> closed for riders
         private readonly Dictionary<Entity, uint> m_RideSeen = new Dictionary<Entity, uint>();   // base -> the last ride observed (frames)
         private int m_LateRideRefused;   // day riders sent home from a line because their ride would end past deadline + grace
 
@@ -72,19 +72,19 @@ namespace SkiResortMod.Systems
             m_DirtyLines.Clear();
             m_CarrierCount.Clear();
             m_LodgeLift.Clear();
-            m_PassOpen = false;   // r86: a pass under way belongs to the city being left
+            m_PassOpen = false;   // a pass under way belongs to the city being left
             m_PassClaims.Clear();
             m_PassRows.Clear();
-            ForgetEntry();   // r62
+            ForgetEntry();
             m_RideSeen.Clear();
             m_LateRideRefused = 0;
-            m_TopBlocked.Clear();   // 1.1 T354b: entity indices are reused across loads (the graph publishes again after the load)
+            m_TopBlocked.Clear();   // entity indices are reused across loads (the graph publishes again after the load)
             m_TopWaits.Clear();
-            m_TopBlockedSince.Clear();   // r15
+            m_TopBlockedSince.Clear();
             m_Downloaded = 0;
             m_Intercepted =m_Boarded = m_Laps = m_Leaving = m_LeftDay = m_VisitsEnded = m_Rerouted = m_CloseApplied = m_OpenApplied = 0;
             m_SkiLaps = m_SkiHome = 0;
-            ForgetOutings();   // r69
+            ForgetOutings();
             m_LineBacklog = false;
             m_BacklogPasses = 0;
             m_ReleaseBudget = m_VisBudget = int.MaxValue;
@@ -111,7 +111,7 @@ namespace SkiResortMod.Systems
             return station != Entity.Null && em.Exists(station) && em.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;
         }
 
-        /// <summary>1.1 T354a: no new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
+        /// <summary>No new riders at this lift (HazardRules.IsClosedForRiders): the player's Close at either station, its top
         /// blocked (every run from the top closed, no top transfer: SkiCarrierSystem's graph, SetTopBlocked), a destroyed base or top
         /// station (DestroyedRules, call 1 = B), or a slide's debris close on the base (HazardRules.LiftDebrisClosed). BOARDING readers
         /// only (the proximity pass, the reroute, the board lamp); the loop gate reads IsLiftClosedForLoop, the ski day's capacity
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
             return HazardRules.IsClosedForRiders(player, m_TopBlocked.Contains(baseStation), baseDestroyed, topDestroyed, debris || storm);
         }
 
-        /// <summary>1.1 T354a: the loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate): the player's
+        /// <summary>The loop gate's close input (ChairPinSystem, TramShuttleSystem: LiftLoopHold.ClosedForGate): the player's
         /// Close at either station (HazardRules.IsClosedForLoop), as before T354a, and a slide's debris close: both run until empty, then
         /// hold. A top-blocked lift keeps its carriers moving, empty; a destroyed station stops them through the power read
         /// (DestroyedRules.LiftPowerOf).</summary>
@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
         {
             bool player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
             return HazardRules.IsClosedForLoop(player, m_TopBlocked.Contains(baseStation),
-                DebrisClosed(baseStation) || DebrisClosed(top) || SkiHazardSystem.StormHeld(baseStation));   // 1.1 T354e: + a storm hold
+                DebrisClosed(baseStation) || DebrisClosed(top) || SkiHazardSystem.StormHeld(baseStation));   // + a storm hold
         }
 
         /// <summary>1.1 T354b (fix-check N1): the lift is closed for riders ONLY because every run at its top is in a timed morning Control
@@ -164,10 +164,10 @@ namespace SkiResortMod.Systems
             }
             player = IsPlayerClosed(baseStation) || IsPlayerClosed(top);
             debris = DebrisClosed(baseStation) || DebrisClosed(top);   // critique L5: either end, as the player's Close
-            storm = SkiHazardSystem.StormHeld(baseStation);   // 1.1 T354e: a timed wait (H1): it stops boarding and the loop, the line waits
+            storm = SkiHazardSystem.StormHeld(baseStation);   // a timed wait (H1): it stops boarding and the loop, the line waits
         }
 
-        /// <summary>1.1 T354b: a slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds
+        /// <summary>A slide's debris closed this lift (SkiLiftService bit 1 + m_Spare0 on the base station) and the close holds
         /// now, with "Mountain hazards" live (HZ-OFF: off reads the player's Close only).</summary>
         private bool DebrisClosed(Entity baseStation)
         {
@@ -176,7 +176,7 @@ namespace SkiResortMod.Systems
                    HazardRules.LiftDebrisClosed(s.m_Flags, s.m_Spare0, m_Simulation.frameIndex, SkiHazardSystem.Live);
         }
 
-        /// <summary>1.1 T354a: the base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
+        /// <summary>The base stations whose top offers runs but none open and no top transfer (HazardRules.TopBlocksBoarding),
         /// from each carrier graph build; an empty set when the skiers are off or the graph is gone. Memory only. Logs a change. T354b
         /// (fix-check N1): <paramref name="waits"/> = the blocked ones whose closed runs are all timed Control closures; (N5) a change bumps
         /// ServiceRevision, so the hub word and the ski day's lift term follow at once, as for the player's Close.</summary>
@@ -213,10 +213,10 @@ namespace SkiResortMod.Systems
 
         private readonly HashSet<Entity> m_TopBlocked = new HashSet<Entity>();
         private readonly HashSet<Entity> m_TopWaits = new HashSet<Entity>();   // 1.1 T354b (N1): blocked only by timed Control closures
-        private readonly Dictionary<Entity, uint> m_TopBlockedSince = new Dictionary<Entity, uint>();   // r15: block start frame (memory only)
+        private readonly Dictionary<Entity, uint> m_TopBlockedSince = new Dictionary<Entity, uint>();   // block start frame (memory only)
         private readonly List<Entity> m_TopBlockGone = new List<Entity>();
 
-        /// <summary>1.1 T354b: the hazard system wrote a lift's debris close (or ended it): the hub word and the ski day's lift term follow at
+        /// <summary>The hazard system wrote a lift's debris close (or ended it): the hub word and the ski day's lift term follow at
         /// once (ServiceRevision), its line is laid out again (the line pass reroutes it: the Close lift path). No custody call here.</summary>
         internal void NoteLiftService(Entity baseStation, string why)
         {
@@ -227,7 +227,7 @@ namespace SkiResortMod.Systems
                          $"carriers, at frame {m_Simulation.frameIndex}");
         }
 
-        /// <summary>1.1 T354b: riders of ours in custody at or bound to <paramref name="building"/> now: in its line or holding spot, on its
+        /// <summary>Riders of ours in custody at or bound to <paramref name="building"/> now: in its line or holding spot, on its
         /// lunch seat or walking to it, on the carriers of a lift whose base or top it is, skiing with it as their lodge, or whose lunch
         /// started from it. The slide destroys a building only when this is 0 (HazardSlideRules.FateOf, the order: custody first). Read only.</summary>
         internal int RidersAt(Entity building)
@@ -248,7 +248,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>1.1 T354b: riders of ours on the carriers of the lift at this base station now (the update's count or a fresh one from
+        /// <summary>Riders of ours on the carriers of the lift at this base station now (the update's count or a fresh one from
         /// the rider table, the larger). A slide closes a lift with its debris close only when this is 0. Read only.</summary>
         internal int RidersOnCarriers(Entity baseStation)
         {
@@ -262,7 +262,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The lift's service for the hub and the junction sign: Open, Closing (closed to new riders, riders still on the
-        /// carriers) or Closed. 1.1 T354a: it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
+        /// carriers) or Closed. 1.1: it reads the boarding state (IsLiftClosedForRiders: the player's Close, a top with no open
         /// trail, a destroyed station), so a top-blocked lift shows Closing / Closed while its Close check box stays off (the true state
         /// with no hub contract change; the words "no open trail at the top" are T354c's).</summary>
         public LiftServiceState ServiceOf(Entity baseStation)
@@ -291,7 +291,7 @@ namespace SkiResortMod.Systems
         public void DayCounts(Entity baseStation, out int line, out int carriers, out int onTheWay, out int skiing)
         {
             line = carriers = 0;
-            onTheWay = WalkingTo(baseStation);   // r18: the boot walkers (SkiRiderSystem.BootWalk.cs)
+            onTheWay = WalkingTo(baseStation);   // the boot walkers (SkiRiderSystem.BootWalk.cs)
             skiing = SkiingFrom(baseStation);
             uint now = m_Simulation.frameIndex;
             foreach (Rider r in m_Riders.Values)
@@ -344,9 +344,9 @@ namespace SkiResortMod.Systems
             else if (m_Riders.Count == 0)
                 m_LineBacklog = false;
             bool passFrame = m_Frame % InterceptEvery == 0;
-            if ((passFrame || m_PassOpen) && (m_DevDayOff & DayOffIntercept) == 0)   // r86: a pass under way goes on in every frame
+            if ((passFrame || m_PassOpen) && (m_DevDayOff & DayOffIntercept) == 0)   // a pass under way goes on in every frame
             {
-                m_Sections.Lap(SecDay);   // r84: the intercept is its own [cost] section (the r82 check: day 11.71 ms on the first intercept)
+                m_Sections.Lap(SecDay);   // the intercept is its own [cost] section (the r82 check: day 11.71 ms on the first intercept)
                 Intercept(passFrame);
                 m_Sections.Lap(SecIntercept);
             }
@@ -445,7 +445,7 @@ namespace SkiResortMod.Systems
         private bool ClosedForRiders(Entity baseStation)
         {
             TopOf(baseStation, out Entity top);
-            if (IsLiftClosedForRiders(baseStation, top))   // 1.1 T354a: player, top blocked, a destroyed station
+            if (IsLiftClosedForRiders(baseStation, top))   // player, top blocked, a destroyed station
                 return true;
             return m_BaseLoop.TryGetValue(baseStation, out int l) && AreaClosed(m_Loops[l]);
         }
@@ -481,24 +481,24 @@ namespace SkiResortMod.Systems
         private void LinePassBudgeted(uint now)
         {
             m_RerouteMemo.Clear();
-            LunchPass(now);   // T351a: lunch ends, the hide check, the Off drain (SkiRiderSystem.Lunch.cs), in this pass's budgets
+            LunchPass(now);   // lunch ends, the hide check, the Off drain (SkiRiderSystem.Lunch.cs), in this pass's budgets
             m_DayScratch.Clear();
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Line || r.State == CustodyState.Holding)
                     m_DayScratch.Add(r);
-            m_ClosedMemo.Clear();   // r12: one dictionary for the system, cleared per pass (was a new one every pass)
+            m_ClosedMemo.Clear();   // one dictionary for the system, cleared per pass (was a new one every pass)
             Dictionary<Entity, bool> closedMemo = m_ClosedMemo;
             foreach (Rider r in m_DayScratch)
             {
                 if (!m_Riders.ContainsKey(r.Body) || !RiderLive(r))
                     continue;
                 if (r.State == CustodyState.DeckSeat)
-                    continue;   // T351a: a party member went to lunch earlier in this pass (TryLunch); LunchPass ends it
+                    continue;   // a party member went to lunch earlier in this pass (TryLunch); LunchPass ends it
                 if (r.State == CustodyState.Line)
                     m_DirtyLines.Add(r.Host);
                 if (r.HomeWait)
                 {
-                    // T335: a family member waiting to go home (PartyHomePass releases the party); alone (its party gone) it goes now
+                    // a family member waiting to go home (PartyHomePass releases the party); alone (its party gone) it goes now
                     if (PartyOfRider(r.Body) == null)
                     {
                         if (m_ReleaseBudget <= 0)
@@ -513,7 +513,7 @@ namespace SkiResortMod.Systems
                 if (r.Leaving)
                 {
                     if (r.WalkHome && TryPlannedHomeWalk(r, now))
-                        continue;   // r22: walking home from the base (SkiRiderSystem.BootWalk.cs), or released at the base
+                        continue;   // walking home from the base (SkiRiderSystem.BootWalk.cs), or released at the base
                     if (SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     {
                         if (!SkiLiftDayRules.Take(ref m_ReleaseBudget))
@@ -527,7 +527,7 @@ namespace SkiResortMod.Systems
                 }
                 if (r.Day && PartyLeaving(r.Body))
                 {
-                    // T335: its party went home from a line (one decision per party): it follows in this pass
+                    // its party went home from a line (one decision per party): it follows in this pass
                     if (m_VisBudget <= 0)
                     {
                         m_LineBacklog = true;
@@ -537,10 +537,10 @@ namespace SkiResortMod.Systems
                     continue;
                 }
                 if (r.WalkPlanned && TryBootWalk(r, now))
-                    continue;   // r18: out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
+                    continue;   // out of the lodge door on a walk carrier (SkiRiderSystem.BootWalk.cs)
                 if (!SkiLiftDayRules.AtOrAfter(now, r.ReadyAt))
                     continue;   // still walking or skiing down
-                // T351a: a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
+                // a day rider's arrival in a base's line (a run's end, a hidden lap, a reroute) is a lunch decision point, once per
                 // arrival (ReadyAt). The hide takes one unit of the visibility budget: with none left, the next pass asks.
                 if (r.Day && r.State == CustodyState.Line && m_VisBudget > 0 && (!r.LunchAsked || r.LunchAskedAt != r.ReadyAt))
                 {
@@ -578,10 +578,10 @@ namespace SkiResortMod.Systems
                     if (!SkiLiftDayRules.RideEndsInTime(now, r.Deadline, RideFramesAt(r.Host)))
                         m_LateRideRefused++;
                     StartLeaving(r, now, r.Host);
-                    PartyFollowsHome(r, now);   // T335: the whole party leaves (PT-7)
+                    PartyFollowsHome(r, now);   // the whole party leaves (PT-7)
                 }
             }
-            PartyHomePass(now);   // T335 step 4: families going home leave the base together
+            PartyHomePass(now);   // families going home leave the base together
             foreach (Entity b in m_DirtyLines)
                 LayOutLine(b, now);
             m_DirtyLines.Clear();
@@ -650,12 +650,12 @@ namespace SkiResortMod.Systems
             }
             if (m_LunchFailed || m_LunchStarted > 0 || AtLunchAll() > 0)
             {
-                DeckCounts(out int deckSeated, out int deckInside, out _);   // r102: seated on decks / inside
+                DeckCounts(out int deckSeated, out int deckInside, out _);   // seated on decks / inside
                 sb.Append("; lunch ").Append(LunchOn ? "on" : "off").Append(m_LunchFailed ? " (failed)" : "").Append(": ").Append(AtLunchAll())
                   .Append(" at lunch (").Append(deckSeated).Append(" seated on decks / ").Append(deckInside).Append(" inside), ").Append(LunchesTodayAll()).Append(" lunches today; this load ").Append(m_LunchStarted).Append(" started, ")
                   .Append(m_LunchEnded).Append(" ended");
                 Nonzero(sb, m_LunchMissed.Count, "takers missed lunch today");
-                Nonzero(sb, m_LunchAfter.Count, "arrived after lunch");   // r102: never asked inside the window (not missed)
+                Nonzero(sb, m_LunchAfter.Count, "arrived after lunch");   // never asked inside the window (not missed)
                 Nonzero(sb, m_LunchStuck, "left to the heal");
             }
             return sb.Append(" at frame ").Append(now).ToString();
@@ -721,7 +721,7 @@ namespace SkiResortMod.Systems
                 }
                 m_DayScratch.Add(r);
             }
-            PartyLineKeys(m_DayScratch);   // T335: a family stands together in the corral
+            PartyLineKeys(m_DayScratch);   // a family stands together in the corral
             m_DayScratch.Sort((x, y) => CompareLine(x, y, false));
             Transform pose = em.GetComponentData<Transform>(a.Entity);
             float depth = 0f;
@@ -761,7 +761,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The lap bookkeeping at the top, before any ski carrier.</summary>
         private TopExit DayExitAtTop(in RideLoop loop, Rider r) =>
-            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), LodgeStands(r.Lodge));   // 1.1 T354a
+            SkiLiftDayRules.DayTop(m_Simulation.frameIndex, r.Deadline, SkiLiftDayRules.RunDownFrames(LengthOf(loop)), LodgeStands(r.Lodge));
 
         /// <summary>A day rider at the top that no ski carrier took: <paramref name="exit"/> (DayExitAtTop) is a lap (hidden on its lift's
         /// line anchor for the run down) or the way home. False when the line anchor cannot be made (the caller releases at the top as L1).</summary>
@@ -785,7 +785,7 @@ namespace SkiResortMod.Systems
             else
             {
                 r.Leaving = true;
-                // T339: the way home after closing is capped (HomeReadyAt), so the lift empties within the closing's grace
+                // the way home after closing is capped (HomeReadyAt), so the lift empties within the closing's grace
                 r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, run + SkiLiftDayRules.WalkFrames(DistanceTo(loop.Base, r.Lodge)), r.Deadline);
                 m_Leaving++;
                 // at the base after the hidden run down, the visible way home (TryPlannedHomeWalk); refused, the hidden way home as before
@@ -803,7 +803,7 @@ namespace SkiResortMod.Systems
             r.Leaving = true;
             r.WalkPlanned = false;
             r.WalkHome = false;
-            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), r.Deadline);   // T339
+            r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(from, r.Lodge)), r.Deadline);
             if (standing && TryHomeWalk(r, now))
             {
                 m_Leaving++;
@@ -812,7 +812,7 @@ namespace SkiResortMod.Systems
             }
             NoteExit(HomeExit.Line, false);
             if (!standing)
-                NoteHomeNotStanding(r);   // r20: counted, so the home walk's refusals add up (TryHomeWalk counts the rest)
+                NoteHomeNotStanding(r);   // counted, so the home walk's refusals add up (TryHomeWalk counts the rest)
             Hide(r);
             m_Leaving++;
             m_DirtyLines.Add(r.Host);
@@ -835,7 +835,7 @@ namespace SkiResortMod.Systems
         private void Reroute(Rider r, uint now)
         {
             Entity from = r.Host;
-            Entity to = RerouteTarget(r, from);   // T335: one lift per party (members at one station go together)
+            Entity to = RerouteTarget(r, from);   // one lift per party (members at one station go together)
             Anchor line = to != Entity.Null ? AnchorAt(to, SkiCustodyRules.KindLineAnchor) : null;
             if (line != null)
             {
@@ -845,7 +845,7 @@ namespace SkiResortMod.Systems
                 r.HeldSince = now;
                 uint walk = SkiLiftDayRules.WalkFrames(DistanceTo(from, to));
                 r.ReadyAt = now + walk;
-                NoteReroute(r, from, to, walk, now);   // r10: the party's hold runs from the arrival at the new line
+                NoteReroute(r, from, to, walk, now);   // the party's hold runs from the arrival at the new line
                 Hide(r);
                 m_Rerouted++;
                 m_DirtyLines.Add(from);
@@ -881,7 +881,7 @@ namespace SkiResortMod.Systems
             return open != Entity.Null ? open : NearestLift(near, except, true);
         }
 
-        // ================================================================ r62: the entry spread (SkiLiftSpreadRules)
+        // ================================================================ the entry spread (SkiLiftSpreadRules)
 
         /// <summary>The open lifts a lodge feeds this intercept pass: its nearest open lift first, then every open lift whose base lies at
         /// most SkiLiftSpreadRules.EntryExtraM farther (and within LiftReachM), with that extra walk (m).</summary>
@@ -1123,7 +1123,7 @@ namespace SkiResortMod.Systems
                 return;
             uint now = m_Simulation.frameIndex;
             if (passFrame)
-                OutingTick(now);   // r69: the outing day measure rolls and the release watch runs at any hour (SkiRiderSystem.Outings.cs)
+                OutingTick(now);   // the outing day measure rolls and the release watch runs at any hour (SkiRiderSystem.Outings.cs)
             if (m_SkiDays == null || m_BaseLoop.Count == 0)
             {
                 m_PassOpen = false;
@@ -1148,17 +1148,17 @@ namespace SkiResortMod.Systems
             if (!m_Claimed.IsCreated)
                 m_Claimed = new NativeParallelHashSet<Entity>(256, Allocator.Persistent);
             bool claims = m_SkiDays.CopyClaimedCitizens(m_Claimed) > 0;
-            bool outings = OutingScanDue();   // r69: any sightseeing outing on its way to one of our lodges (a cheap query check)
+            bool outings = OutingScanDue();   // any sightseeing outing on its way to one of our lodges (a cheap query check)
             if (!claims && !outings)
                 return false;
             s_Warm.Note("intercept pass");
             m_LodgeLift.Clear();
-            m_OutingLodgeMemo.Clear();   // r69: per pass (IsOutingLodge, OutingTurnedAway)
-            m_OutingAttractionMemo.Clear();   // r90: per pass (IsAttractionTarget)
+            m_OutingLodgeMemo.Clear();   // per pass (IsOutingLodge, OutingTurnedAway)
+            m_OutingAttractionMemo.Clear();   // per pass (IsAttractionTarget)
             m_OutingPriceMemo.Clear();
-            BeginEntryPass();   // r62
+            BeginEntryPass();
             m_GroupPass.Clear();
-            m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;   // r69: read once per pass (ClassifyGroup's outing members)
+            m_OutingPassOn = SkiResortMod.Settings.SkiResortSettings.SightseeingSkiOn;   // read once per pass (ClassifyGroup's outing members)
             m_PassClaims.Clear();
             if (claims)
                 using (NativeArray<Entity> citizens = m_Claimed.ToNativeArray(Allocator.Temp))
@@ -1247,13 +1247,13 @@ namespace SkiResortMod.Systems
                             CarryPass();
                             return;
                         }
-                        // T335: a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
+                        // a family that passes every intercept rule is dissolved and taken as a party; any other group walks on to the
                         // lodge as vanilla does (custody never holds a group member, SkiRiderSystem.Group.cs)
                         long g0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         int before = taken;
                         m_PassNextClaim++;
                         moved = true;
-                        InterceptGroup(creature, target.m_Target, now, ref taken);   // T335: once per group and pass (SkiRiderSystem.Party.cs)
+                        InterceptGroup(creature, target.m_Target, now, ref taken);   // once per group and pass (SkiRiderSystem.Party.cs)
                         if (taken > before)
                             NoteTake(true, SkiWaitProbe.Ms(g0));
                         continue;
@@ -1358,12 +1358,12 @@ namespace SkiResortMod.Systems
                 LogGroupIntercept(creature, a.Entity);
             Board(r, a.Entity, float3.zero, ActivityType.Standing);
             Hide(r);
-            PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // r18: the visible part of the walk (SkiRiderSystem.BootWalk.cs)
+            PlanBootWalk(r, lodge, now, r.ReadyAt - now, -1, false);   // the visible part of the walk (SkiRiderSystem.BootWalk.cs)
             m_DirtyLines.Add(lift);
             m_Intercepted++;
             if (outing)
-                NoteOutingTaken(citizen, false);   // r69
-            NoteEntry(lift, nearest);   // r62
+                NoteOutingTaken(citizen, false);
+            NoteEntry(lift, nearest);
             CensusSolo(creature);
             return OutingSkip.None;
         }
@@ -1390,7 +1390,7 @@ namespace SkiResortMod.Systems
             r.Day = true;
             r.Outing = true;
             r.Deadline = OutingDeadline(r.Citizen, r.Lodge);
-            NoteOutingAdopted(r.Citizen);   // r75: and taken today (never taken again at the door that day)
+            NoteOutingAdopted(r.Citizen);   // and taken today (never taken again at the door that day)
         }
 
         /// <summary>A day note (CarrierDay) back on a rider: its day, lodge, deadline and outing.</summary>

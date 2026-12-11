@@ -114,8 +114,8 @@ namespace SkiResortMod.Systems
             public bool HasHousehold;   // HouseholdMember (TripNeededSystem's query needs it)
             public bool BuysResource;   // ResourceBuyer (TripNeededSystem's query excludes it)
             public int TripsQueued;     // TripNeeded buffer length
-            public bool AtHome;         // (r47) CurrentBuilding == the household's rented home (PropertyRenter.m_Property)
-            public bool Idle;           // (r47) no TravelPurpose at all (CitizenBehaviorSystem's idle query: not sleeping, not out)
+            public bool AtHome;         // CurrentBuilding == the household's rented home (PropertyRenter.m_Property)
+            public bool Idle;           // no TravelPurpose at all (CitizenBehaviorSystem's idle query: not sleeping, not out)
         }
 
         /// <summary>On duty at the carrier now and free: inside it with TravelPurpose Working, no trip queued, no activity, not sick, no
@@ -623,7 +623,7 @@ namespace SkiResortMod.Systems
             return Math.Max(closeHour - MaxWalkCallLeadHours, day);
         }
 
-        // ================================================================ r104: the walker roster
+        // ================================================================ the walker roster
         // night 01-03, r100 nights A 01-04 and B 01-03: callers from home 1.3-1.6 km from their target, 5.9-7.0 h on foot by the forecast
         // (7.4-8.8 h at the walk factor 1.25), were called at 14:48-14:50: the roster came at 14:45 (RosterCallHour, before the day shift's
         // earliest end), while their own walk calls (CallerCallHour) wanted 13:00-13:54. Of those roster callers, two on r85, three on r100
@@ -732,7 +732,7 @@ namespace SkiResortMod.Systems
         public static bool CarCounts(bool parked, float carFromHomeM) =>
             parked && carFromHomeM >= 0f && carFromHomeM <= CarNearHomeM;
 
-        // ================================================================ r79: closed since the call, the caller's real mode
+        // ================================================================ closed since the call, the caller's real mode
 
         /// <summary>A trail the sweep counts as open now: the carrier lists it at its top (<paramref name="listedAtTop"/>: the player's
         /// Close and a hazard, HazardRules.TakesSkiers), its snow holds it open (<paramref name="snowOpen"/>: SkiTrail TrailRules.FlagOpen,
@@ -760,7 +760,7 @@ namespace SkiResortMod.Systems
         /// path does not drive (PathDrives false) is planned again on foot.</summary>
         public static bool ReplanOnFoot(bool plannedWithCar, bool? pathDrives) => plannedWithCar && pathDrives == false;
 
-        // ================================================================ r81: the mode on the way, every replacement ask answered
+        // ================================================================ the mode on the way, every replacement ask answered
 
         /// <summary>A car-planned caller's mode on its way after a departure path that drove. InCar: in a car or a taxi now or seen in one
         /// before (the plan holds, its last walk included). Transit: on a vehicle that is no car or taxi (a bus, a train, a bicycle).
@@ -830,7 +830,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // ================================================================ r83: the call for the slowest plausible mode, the car at the send, the driver
+        // ================================================================ the call for the slowest plausible mode, the car at the send, the driver
         //
         // night 2 (01-03, 3 of 6 swept): the roster at 14:45 planned five of Lift 4's six callers from home "with a household car" at the
         // measured allowance (2.10 h) and called them at 17:36-17:39. At the send two had no car any more (710501:1 none, 879635:1 not

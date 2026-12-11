@@ -91,7 +91,7 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_SeatGone = new List<Entity>(4);
         private SeatDay m_SeatDay;
         private int m_FoldPass;
-        private uint m_ScheduledFrame, m_SeatReadFrame, m_ShownReadFrame, m_ShownAt;   // r9: the frame the seat numbers were read (DevRead age)
+        private uint m_ScheduledFrame, m_SeatReadFrame, m_ShownReadFrame, m_ShownAt;   // the frame the seat numbers were read (DevRead age)
         private bool m_SeatFresh, m_SeatRead, m_Shown;
 
         /// <summary>One lodge's seats at the last pass (the hub's `lodgeSeats` row). -1 = not known. Lunch: the lunch skiers listed at the
@@ -113,7 +113,7 @@ namespace SkiResortMod.Systems
         /// <summary>The seat numbers of a lodge at the last pass. False before its first pass (a lodge just built, a load, ski days blocked).</summary>
         internal bool TryGetSeat(Entity lodge, out SeatStat stat) => m_Seat.TryGetValue(lodge, out stat);
 
-        /// <summary>T351a: a lodge's room for lunch (SkiLunchRules.HasRoom): its seats (vanilla's capacity) and the people inside that are not
+        /// <summary>A lodge's room for lunch (SkiLunchRules.HasRoom): its seats (vanilla's capacity) and the people inside that are not
         /// our lunch skiers, at the last pass. False before its first pass or with unknown seats: no lunch there.</summary>
         internal bool TryGetLunchRoom(Entity lodge, out int seats, out int others)
         {
@@ -125,7 +125,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T351a: the lodges of the last hand-over and whether each may link for lunch (a known tier, not merged; depots are never
+        /// <summary>The lodges of the last hand-over and whether each may link for lunch (a known tier, not merged; depots are never
         /// handed over). Both lists are cleared first. Main thread.</summary>
         internal void CopyLunchLodges(List<Entity> lodges, List<bool> eligible)
         {
@@ -213,7 +213,7 @@ namespace SkiResortMod.Systems
             return read;
         }
 
-        /// <summary>r9: the hub fold copied the seat numbers now (its rows were rebuilt). DevRead reports their age from here.</summary>
+        /// <summary>The hub fold copied the seat numbers now (its rows were rebuilt). DevRead reports their age from here.</summary>
         internal void NoteShown()
         {
             m_Shown = m_SeatRead;
@@ -288,7 +288,7 @@ namespace SkiResortMod.Systems
             m_UpgradeLookup = GetBufferLookup<InstalledUpgrade>(true);
             m_VisitLocationLookup = GetComponentLookup<VisitLocationData>(true);
             m_RideDataLookup = GetComponentLookup<AmusementRideData>(true);
-            m_CounterLookup = GetComponentLookup<ParkVisitorCounter>(false);   // T351a: a lunch arrival bumps it as vanilla's arrival does
+            m_CounterLookup = GetComponentLookup<ParkVisitorCounter>(false);   // a lunch arrival bumps it as vanilla's arrival does
             m_CurrentBuildingLookup = GetComponentLookup<CurrentBuilding>(true);
             m_CitizenLookup = GetComponentLookup<Citizen>(true);
             m_KeepPermille = SkiDayRules.LunchKeepPermille(SkiCatalog.LunchSeatRatio);
@@ -488,7 +488,7 @@ namespace SkiResortMod.Systems
                     Minute = SkiResortDayRules.MinuteOf(m_TimeSystem.normalizedTime),
                     Frame = m_Simulation.frameIndex,
                 };
-                m_ScheduledFrame = m_Simulation.frameIndex;   // r9: the frame of the buffer this job reads (DevRead age)
+                m_ScheduledFrame = m_Simulation.frameIndex;   // the frame of the buffer this job reads (DevRead age)
                 m_Handle = job.Schedule(Dependency);
                 Dependency = m_Handle;
                 m_InFlight = true;
@@ -520,7 +520,7 @@ namespace SkiResortMod.Systems
             long removed = 0, stale = 0, adds = 0, ended = 0;
             int lodgesWithBuffer = 0, kept = 0, town = 0, lunch = 0;
             int day = SkiDayRules.DayKey(m_TimeSystem.year, m_TimeSystem.normalizedDate, m_TimeSystem.daysPerYear);
-            // T345b: the ledger day (05:00 roll) of the fullest-today peaks, the minute stamp and the visitors-per-month clock.
+            // the ledger day (05:00 roll) of the fullest-today peaks, the minute stamp and the visitors-per-month clock.
             uint frame = m_Simulation.frameIndex;
             float tod = m_TimeSystem.normalizedTime;
             bool clearPeaks = m_SeatDay.Step(SkiResortDayRules.DayStartFrame(frame, tod), SkiResortDayRules.HoursIntoDay(tod));
@@ -540,7 +540,7 @@ namespace SkiResortMod.Systems
             {
                 LunchStat s = m_Stats[i];
                 Entity lodge = m_LodgeEntities[i];
-                // T351a: a lodge with a lunch entry still listed is swept next pass even when it leaves the hand-over
+                // a lodge with a lunch entry still listed is swept next pass even when it leaves the hand-over
                 if (s.Listed >= 0 && s.Lunch > 0)
                     m_LunchTouched.Add(lodge);
                 else
@@ -710,7 +710,7 @@ namespace SkiResortMod.Systems
                 for (int i = 0; i < Lodges.Length; i++)
                 {
                     Entity lodge = Lodges[i];
-                    // T345b: vanilla's capacity (the info panel's call). -1 = none.
+                    // vanilla's capacity (the info panel's call). -1 = none.
                     int seats = -1;
                     if (Prefabs.TryGetComponent(lodge, out PrefabRef prefabRef) &&
                         LeisureUtils.TryGetProviderCapacity(lodge, prefabRef.m_Prefab, ref Prefabs, ref Upgrades, ref VisitLocations, ref RideDatas, out int capacity))
@@ -827,7 +827,7 @@ namespace SkiResortMod.Systems
                 insideByLodge.Dispose();
             }
 
-            /// <summary>T345b: the seats and the park visitor counter (x seats, y this month (-1 = no counter), z last month, w its month).</summary>
+            /// <summary>The seats and the park visitor counter (x seats, y this month (-1 = no counter), z last month, w its month).</summary>
             private int4 ReadCounter(Entity lodge, int seats)
             {
                 if (!Counters.TryGetComponent(lodge, out ParkVisitorCounter counter))

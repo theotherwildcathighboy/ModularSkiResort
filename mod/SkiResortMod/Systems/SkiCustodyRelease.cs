@@ -1,9 +1,9 @@
-// SkiCustodyRelease - the one walker reset every custody release runs (1.1 L1, W14 round 2; docs/PIPELINE.md "Code mod: citizens in
+// SkiCustodyRelease - the one walker reset every custody release runs (docs/PIPELINE.md "Code mod: citizens in
 // custody"; gate CUSTODYRESET in tools/check-custody.js: a method that takes CurrentVehicle off a creature calls ResetWalker).
 //
 // A seat leaves the walker state stale. Vanilla's ride release resets it before its pathfind (AmusementRideReleaseUtils.QueuePathfind
 // :252-266, decompile 1.7.0f1, clears Failed / Obsolete / DivertObsolete). Ours sets PathOwner = Obsolete only (no Failed, no Stuck,
-// no Pending), the element index 0, the old PathElement buffer empty and the Blocker default. Hypothesis H1 (L1-REPORT section 9): a
+// no Pending), the element index 0, the old PathElement buffer empty and the Blocker default. Without the reset, a
 // seated rider keeps its walking Blocker, StuckMovingObjectSystem (:66-170) can set PathFlags.Stuck on it while it sits,
 // HumanNavigationSystem (:621-636) only ORs Obsolete in on release, and ResidentAISystem.TickWalking (:1430-1435) then deletes the
 // creature as a StuckLoop. The trip (Target, TravelPurpose) is kept: ResidentAISystem finds a new path to the rider's Target.

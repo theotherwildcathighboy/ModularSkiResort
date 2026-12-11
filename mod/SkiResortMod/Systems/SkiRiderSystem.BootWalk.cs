@@ -1,4 +1,4 @@
-// SkiRiderSystem.BootWalk (1.1 S4 r18, DECISIONS 740 option D): the custody side of the visible boot walk (pure rules BootWalkRules.cs,
+// SkiRiderSystem.BootWalk: the custody side of the visible boot walk (pure rules BootWalkRules.cs,
 // the walk itself SkiCarrierSystem.BootWalk.cs).
 //   to the line  A day rider taken in at its lodge (Intercept, TakeParty) or back from lunch at a lodge (LunchToLine) goes on the line
 //                anchor hidden as before, with ReadyAt = the end of the old hidden walk. PlanBootWalk decides once: a route exists and
@@ -47,8 +47,8 @@ namespace SkiResortMod.Systems
 
         private int m_WalkPlanned, m_WalkNoRoute, m_WalkLate, m_WalkStarted, m_WalkRefused, m_WalkStale, m_WalkArrived, m_WalkHomeStarted,
             m_WalkHomeLate, m_WalkHomeDone, m_HomeStartRefused;
-        private readonly int[] m_HomeRefused = new int[8];   // r20: by HomeRefuse (index 0 unused)
-        private readonly int[] m_ExitCount = new int[6], m_ExitWalked = new int[6];   // r22: by HomeExit
+        private readonly int[] m_HomeRefused = new int[8];   // by HomeRefuse (index 0 unused)
+        private readonly int[] m_ExitCount = new int[6], m_ExitWalked = new int[6];   // by HomeExit
         private int m_HomeWalkPlanned, m_HomeWalkFallback;
 
         private void ForgetBootWalk()
@@ -133,7 +133,7 @@ namespace SkiResortMod.Systems
             if (r.Day && r.State == CustodyState.Line && !EntityManager.HasComponent<Unspawned>(body))
             {
                 r.Leaving = true;
-                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);   // T339
+                r.ReadyAt = SkiLiftDayRules.HomeReadyAt(now, SkiLiftDayRules.WalkFrames(DistanceTo(r.Host, r.Lodge)), r.Deadline);
                 if (TryHomeWalk(r, now))
                 {
                     r.HomeWait = false;
@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>Counts a refused way home by its reason (Late also in the r18 counter walkHomeLate). Always true.</summary>
+        /// <summary>Counts a refused way home by its reason (Late also in the counter walkHomeLate). Always true.</summary>
         private bool HomeRefused(HomeRefuse why)
         {
             m_HomeRefused[(int)why]++;
