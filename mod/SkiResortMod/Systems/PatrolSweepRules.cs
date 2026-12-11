@@ -107,6 +107,10 @@
 //                      and a free staff member who can still make it goes instead when that walk is late (SendCarOf).
 //            driver    a caller seen in a car or taxi is checked once at DriverLateShare x its allowance (DriverLate): one [mode] line
 //                      with what its car did (parking target changes, blocked passes, distance), and a replacement.
+//   r104     (r85 night 01-03, r100 night A 01-04: callers from home 1.3-1.6 km out, called at the 14:45 roster, still walking at their
+//            last useful boarding) the roster comes no later than the walker roster (RosterHour: WalkerRosterHour 13:00, the 21:00
+//            closing's walk cap), so each caller's own walk call (CallerCallHour) is no longer held to 14:45. On-duty picks keep
+//            DutyDueHour (their lift's call or just before their own shift ends).
 // Nothing here is saved. Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiLiftDayRules (pure) only.
 
 using System;
@@ -727,6 +731,41 @@ namespace SkiResortMod.Systems
             if (day >= tripCallHour)
                 return tripCallHour;
             return Math.Max(closeHour - MaxWalkCallLeadHours, day);
+        }
+
+        // ================================================================ r104: the walker roster
+        // r85 night 01-03, r100 nights A 01-04 and B 01-03: callers from home 1.3-1.6 km from their target, 5.9-7.0 h on foot by the
+        // forecast (7.4-8.8 h at the walk factor 1.25), were called at 14:48-14:50: the roster came at 14:45 (RosterCallHour, before the day
+        // shift's earliest end), while their own walk calls (CallerCallHour) wanted 13:00-13:54. Two on r85, three on r100 A and one on
+        // r100 B were still walking at their last useful boarding. CallHourFor already lets a walk call come at the walk cap
+        // (MaxWalkCallLeadHours before the closing: 13:00 for 21:00); only the roster held it later. LiftBatch PS104-NIGHT replays the nights.
+
+        /// <summary>(r104) The walker roster (game hour): the roster comes no later than this, so a caller from home can walk from then.
+        /// 13:00 = the 21:00 night close less MaxWalkCallLeadHours, the earliest call any walk gets (CallHourFor's cap).</summary>
+        public const double WalkerRosterHour = 13.0;
+
+        /// <summary>(r104) The walker roster for a closing at <paramref name="closeHour"/>: WalkerRosterHour, never earlier than the walk cap
+        /// (MaxWalkCallLeadHours before the closing) and never later than the latest call (CallLeadHours before it). 13:00 for 21:00 and
+        /// for 16:30. NaN for a bad closing.</summary>
+        public static double WalkerRosterHourOf(double closeHour)
+        {
+            if (!(closeHour > 0.0) || double.IsInfinity(closeHour))
+                return double.NaN;
+            return Math.Max(closeHour - MaxWalkCallLeadHours, Math.Min(WalkerRosterHour, closeHour - CallLeadHours));
+        }
+
+        /// <summary>(r104) The area's roster hour: the r57 roster (RosterCallHour: the trips' call, before the day shift's earliest end on a
+        /// later closing), but no later than the walker roster (WalkerRosterHourOf). The rest is unchanged: each caller from home is called
+        /// at its own walk call from the roster on (CallerCallHour, a car caller too: r83), each on-duty pick leaves at its lift's call or
+        /// just before its own shift ends (DutyDueHour), and the pick and its rank keep the plain forecast (PredictedLate, CallerRank).
+        /// A bad closing: the r57 roster.</summary>
+        public static double RosterHour(double closeHour, double tripCallHour, double dayShiftEndHour)
+        {
+            double r57 = RosterCallHour(closeHour, tripCallHour, dayShiftEndHour);
+            double walkers = WalkerRosterHourOf(closeHour);
+            if (double.IsNaN(walkers))
+                return r57;
+            return double.IsNaN(r57) || double.IsInfinity(r57) ? walkers : Math.Min(r57, walkers);
         }
 
         /// <summary>(r57) An on-duty pick's send hour: its lift's own call for an on-duty trip (<paramref name="dutyDueHour"/>), but
