@@ -196,7 +196,7 @@ namespace LiftBatch
             R104Tests.Run(Check);   // r104: the walker roster at 13:00, three nights replayed at 14:45 and 13:00 (PS104-*)
             foreach (string line in R104Tests.Report)
                 Console.WriteLine("R104  " + line);
-            R106Tests.Run(Check);   // r106: the patrol call after a load (PS106-*)
+            R106Tests.Run(Check);   // the patrol call after a load, the lunch deck after a prop swap (PS106-*, LU106-*)
             foreach (string line in R106Tests.Report)
                 Console.WriteLine("R106  " + line);
             R88Tests.Run(Check);   // r88: the take's archetypes made at load, the ski-day pass warm (TK88, SD88)

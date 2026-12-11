@@ -1833,7 +1833,7 @@ namespace LiftBatch
             // r57: the roster before the day shift ends; the city's own allowance; a replacement for a dropped / stuck / clearly late pick
             // goes through the same send (the read again, the car ask); the chirp from the final count, once (Summarize only)
             // r104: the r57 roster keeps the pick rules; the roster runs at RosterHour (no later than the walker roster)
-            // r106: the plan reads AllowanceFor (the measured allowance; nothing measured: the largest whose call is still ahead, PS106-ALLOW)
+            // the plan reads AllowanceFor (the measured allowance; nothing measured: the largest whose call is still ahead, PS106-ALLOW)
             Check(s.Contains("area.ShiftRosterHour = PatrolSweepRules.RosterCallHour(close, area.TripCallHour, area.DayShiftEndHour);") &&
                   s.Contains("area.CallHour = PatrolSweepRules.RosterHour(close, area.ShiftRosterHour);") &&
                   s.Contains("area.TripHours = m_TripMemory.AllowanceFor(unmeasured);") && s.Contains("m_SkiDays.TryTripSample(") &&

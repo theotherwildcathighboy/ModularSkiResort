@@ -1,16 +1,16 @@
-// r106: the patrol call after a load (the r105 B finding: a 12:36 load on a night-run day called at 12:37 with the closing 16:30).
-// - PS106-LOAD   loads at 08:00, 12:36, 14:00 and 18:00 on a night-run and a day-close area (Corwen's four planned lifts from the r105
-//                [call] line), replayed minute by minute with the night-run state known 3 minutes after the load (r105 B: the ski-day
-//                passes ran on a held score until 12:37) and nothing measured: the old rules (main 68866dac), main before r104 (4b75f8a2,
-//                the call at the r57 roster) and the r106 rules (PlanHeld, UnmeasuredAllowance: the largest allowance whose call is
+// The patrol call after a load (a field check: a 12:36 load on a night-run day called at 12:37 with the closing 16:30).
+// - PS106-LOAD   loads at 08:00, 12:36, 14:00 and 18:00 on a night-run and a day-close area (Corwen's four planned lifts from the field
+//                [call] line), replayed minute by minute with the night-run state known 3 minutes after the load (the ski-day
+//                passes ran on a held score until 12:37) and nothing measured: the old rules, the rules before the walker roster
+//                (the call at the roster call hour) and the current rules (PlanHeld, UnmeasuredAllowance: the largest allowance whose call is
 //                still ahead)
 // - PS106-HOLD   a load shortly before a 16:30 closing: the hold ends before the closing, the plan and the call follow at once
 // - PS106-ALLOW  the unmeasured allowance (the cap in the morning, the most that still fits at midday, the floor when even its call is
-//                past), TripMemory's text, the measured allowance unchanged; why the cap ruled the r105 B callers out
+//                past), TripMemory's text, the measured allowance unchanged; why the cap ruled the field check's callers out
 // - PS106-WAIT   the [call] line names only a wait that delayed the call (DelayedWaitFrom)
 // - PS106-SRC    the wiring: TryNightRunKnown from a known, released score, the hold before the closing is read, the plan allowance,
 //                the wait judged at the plan and cleared at the day's reset, the [call] line's wait text
-// - LU106        the lunch deck after vanilla made a lodge's props again (the r105 A spring melt): ReseatPick, the sub-object check,
+// - LU106        the lunch deck after vanilla made a lodge's props again (a spring melt): ReseatPick, the sub-object check,
 //                the live town-visitor count
 // Where-tags `patrol/PS106-*`, `lunch/LU106-*`.
 
@@ -30,9 +30,9 @@ namespace LiftBatch
         private const string Dir = "mod/SkiResortMod/Systems";
         private const double DayEnd = 15.0;          // EarliestDayShiftEndHour(0.6833): the day shift's earliest end
         private const double Longest = 2.82;         // Gully Express, the area's longest ride (h)
-        private const double KnownAfter = 3.0 / 60;  // r105 B: the night-run state known about 3 game minutes after the load
+        private const double KnownAfter = 3.0 / 60;  // the night-run state known about 3 game minutes after the load (field check)
 
-        // Corwen's planned lifts on the r105 B [call] line (closing 16:30): the move from the target to the line (m) and the last boarding
+        // Corwen's planned lifts on the field check's [call] line (closing 16:30): the move from the target to the line (m) and the last boarding
         // ("by 18:10 at the latest"), so each lift's shortest ride is 16:30 + LapEndHours - that last boarding
         private static readonly string[] LiftName = { "93941 Gully Express", "607173 Lift 4", "887023 First Time", "511664 Village Gondola" };
         private static readonly float[] MoveM = { 102f, 1173f, 49f, 152f };
@@ -76,7 +76,7 @@ namespace LiftBatch
         }
 
         /// <summary>The plan's call hour (SkiPatrolSweepSystem.PlanCallHour over the pure rules): the earliest NeedHourOf of the lifts with
-        /// the allowance, the trips' call (CallHourFor), the r57 roster (RosterCallHour) and, from r104 on, RosterHour over it.</summary>
+        /// the allowance, the trips' call (CallHourFor), the roster call (RosterCallHour) and, with the walker roster, RosterHour over it.</summary>
         private static double PlanCall(double close, double allowance, bool pre104, out double need)
         {
             need = Need0(close) - allowance;
@@ -96,7 +96,7 @@ namespace LiftBatch
                 bool known = h >= load + knownAfter - 1e-9;
                 if (rules == Rules.R106 && R.PlanHeld(false, known))
                     continue;
-                bool night = known && nightRun;   // before r106: a held score reads "no night run"
+                bool night = known && nightRun;   // old rules: a held score reads "no night run"
                 double close = SkiDayRules.CloseHourOf(night);
                 double call;
                 if (!double.IsNaN(callHour) && planClose == close)
@@ -145,12 +145,12 @@ namespace LiftBatch
                 for (int a = 0; a < 2; a++)
                     rows.Add(Row(r, a));
 
-            // the r105 B finding reproduced: the old rules call at once with 16:30 after the 12:36 load, and so did main before r104
+            // the field finding reproduced: the old rules call at once with 16:30 after the 12:36 load, and so do the rules before the walker roster
             check(cl[0, 0, 1] == 16.5 && at[0, 0, 1] < H(12, 40) && cl[1, 0, 1] == 16.5 && at[1, 0, 1] < H(12, 40), W,
                   $"old and pre-r104 rules: the 12:36 load on a night-run area calls at {Clock(at[0, 0, 1])} / {Clock(at[1, 0, 1])} with the closing 16:30 " +
                   $"(the trips' call {Clock(PlanCall(16.5, R.TripCapHours, true, out double needCap))} at the cap, need {Clock(needCap)})");
             check(cl[0, 0, 2] == 16.5 && cl[1, 0, 2] == 16.5, W, "old and pre-r104: a 14:00 load on a night-run area also calls with 16:30");
-            // r106: the night-run area always calls with 21:00; a load before the 13:00 roster calls at 13:00 with the cap, a later one once
+            // current rules: the night-run area always calls with 21:00; a load before the 13:00 roster calls at 13:00 with the cap, a later one once
             // its state is known (every call hour then past: the floor)
             check(cl[2, 0, 0] == 21.0 && cl[2, 0, 1] == 21.0 && cl[2, 0, 2] == 21.0 && cl[2, 0, 3] == 21.0, W,
                   "r106: the night-run area calls with the closing 21:00 at every load hour");
@@ -172,7 +172,7 @@ namespace LiftBatch
             check(at[2, 1, 1] >= H(12, 39) - 1e-9 && at[2, 1, 1] <= H(12, 41) + 1e-9 && al[2, 1, 1] > R.TripFloorHours && al[2, 1, 1] < R.TripCapHours &&
                   Math.Abs(at[2, 1, 2] - (14.0 + KnownAfter)) < 1e-6 && al[2, 1, 2] == R.TripFloorHours, W,
                   $"day-close 12:36: called at {Clock(at[2, 1, 1])} with {al[2, 1, 1]:0.00} h (the most that still fits); 14:00: {Clock(at[2, 1, 2])} at the floor");
-            // r106 never calls before its own state is known, nor earlier than the old rules for the same closing
+            // the current rules never call before their own state is known, nor earlier than the old rules for the same closing
             bool never = true;
             for (int a = 0; a < 2; a++)
                 for (int l = 0; l < loads.Length; l++)
@@ -238,7 +238,7 @@ namespace LiftBatch
             check(Math.Abs(mem.AllowanceFor(1.5) - 3.0) < 1e-9 && mem.Text(1.5) == mem.Text(), W, "24 guest trips of 2.40 h: measured, 3.00 h whatever the plan offered");
             check(R.PlanHeld(false, false) && !R.PlanHeld(false, true) && !R.PlanHeld(true, false), W,
                   "held: not called and the night-run state not known; a called area keeps its closing");
-            // r105 B: at 12:37 with the cap and the 16:30 closing, Lift 4's callers by car were predicted late (5 open slots)
+            // field check: at 12:37 with the cap and the 16:30 closing, Lift 4's callers by car were predicted late (5 open slots)
             double lb4 = DayLastBoard[1];
             check(R.PredictedLate(H(12, 37), lb4, MoveM[1], R.TripCapHours) && !R.PredictedLate(13.0, lb4, MoveM[1], R.TripFloorHours), W,
                   "a 16:30 closing called at 12:37: a car caller for Lift 4 is late at the cap (the r105 B open slots), in time at the floor from 13:00");
