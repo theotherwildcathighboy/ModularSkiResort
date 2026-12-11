@@ -125,12 +125,6 @@ namespace SkiResortMod.Systems
         private const float StoppedMark = -1f;
         private const string LoadKernelName = "LoadR16G16_UNorm";
 
-        // Run surfaces — same tolerant name resolution as the other run-aware systems.
-        private static readonly string[] SnowmakingSurfaceNames = { "SkiRunSnowmakingA" };
-        private static readonly string[] GroomedSurfaceNames = { "SkiRunGroomedA" };
-        private static readonly string[] NightSurfaceNames = { "SkiRunNightA" };
-        // Natural runs are rasterized for measurement only: never injected, decayed or billed.
-        private static readonly string[] NaturalSurfaceNames = { "SkiRunNaturalA" };
         // The cat track: measured only, like a natural run (the snow map under it), never injected (DECISIONS 551). Its guns' snow is the
         // made-snow model (RunSnowRules.StepTrackPack, T222). Never add this name to an injected set.
         private static readonly string[] CatTrackMeasureNames = { "SkiRunCatTrackA" };
@@ -1657,8 +1651,7 @@ namespace SkiResortMod.Systems
                     m_NightPrefabs.Count == 0 && m_NaturalPrefabs.Count == 0 && m_TrackMeasurePrefabs.Count == 0)
                 {
                     Mod.Log.Info("Snow: no run surface prefab present — injection inert until " +
-                                 $"'{string.Join("', '", SnowmakingSurfaceNames)}' / " +
-                                 $"'{string.Join("', '", GroomedSurfaceNames)}' is imported " +
+                                 $"'{SkiCatalog.Names.RunSnowmaking}' / '{SkiCatalog.Names.RunGroomed}' is imported " +
                                  "(expected pre-import)");
                     return;
                 }
@@ -4184,11 +4177,13 @@ namespace SkiResortMod.Systems
             if (m_PrefabsResolved)
                 return;
             m_PrefabsResolved = true;
-            ResolvePrefabSet(SnowmakingSurfaceNames, m_SnowmakingPrefabs);
-            ResolvePrefabSet(GroomedSurfaceNames, m_GroomedPrefabs);
-            ResolvePrefabSet(NightSurfaceNames, m_NightPrefabs);
-            ResolvePrefabSet(NaturalSurfaceNames, m_NaturalPrefabs);   // measured only
-            ResolvePrefabSet(CatTrackMeasureNames, m_TrackMeasurePrefabs);   // measured only
+            // Natural runs are rasterized for measurement only: never injected, decayed or billed.
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab",
+                new[] { SkiCatalog.Names.RunSnowmaking, SkiCatalog.Names.RunGroomed, SkiCatalog.Names.RunNight, SkiCatalog.Names.RunNatural },
+                new ICollection<Entity>[] { m_SnowmakingPrefabs, m_GroomedPrefabs, m_NightPrefabs, m_NaturalPrefabs },
+                "Snow: run surface prefab", "Snow: resolved run surface prefab");
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", CatTrackMeasureNames, m_TrackMeasurePrefabs,
+                "Snow: run surface prefab", "Snow: resolved run surface prefab");   // measured only
         }
 
         /// <summary>A run only operates (injects, bills, scores) while bound to a live sign. SkiRunOwnershipSystem does the binding
@@ -4239,45 +4234,6 @@ namespace SkiResortMod.Systems
             RunAliases.Move(m_GunRunningNext, from, to);
             RunAliases.Move(m_GunPackM, from, to);
             RunAliases.Move(m_Ledger, from, to);
-        }
-
-        private void ResolvePrefabSet(string[] names, HashSet<Entity> target)
-        {
-            foreach (string name in names)
-            {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID("SurfacePrefab", name),
-                        out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
-                if (prefabEntity == Entity.Null)
-                {
-                    Mod.Log.Info($"Snow: run surface prefab '{name}' not found (tolerated)");
-                    continue;
-                }
-                target.Add(prefabEntity);
-                Mod.Log.Info($"Snow: resolved run surface prefab '{name}'");
-            }
         }
     }
 }

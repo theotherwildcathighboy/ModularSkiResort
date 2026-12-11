@@ -94,6 +94,7 @@ namespace ResortBatch
             HazardWorldTests.Run(Check);   // 1.1 r21/avaworld: daytime slides, injuries, road debris, cut off (AV-D)
             SnowShedTests.Run(Check);      // 1.1 r24/snowshed: the shed net (SH-1..SH-9)
             PlanSheetAreaTests.Run(Check);   // r37: the plan sheet shows on its own area (PS-1..3)
+            SharedHelperTests.Run(Check);    // r99: shared helpers (SH-*)
             Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
                 "SUMMARY  ResortBatch checks={0} failures={1}", s_Checks, s_Failures));
             Environment.ExitCode = s_Failures;

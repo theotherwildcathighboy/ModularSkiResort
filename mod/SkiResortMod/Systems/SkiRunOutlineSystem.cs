@@ -30,10 +30,8 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRunOutlineSystem : GameSystemBase
     {
-        /// <summary>Our four run SurfacePrefabs (house practice: the table is duplicated per system. It uses the
-        /// same names as SkiRunOwnershipSystem's *SurfaceNames).</summary>
-        private static readonly string[] RunSurfaceNames =
-            { "SkiRunGroomedA", "SkiRunSnowmakingA", "SkiRunNightA", "SkiRunNaturalA" };
+        /// <summary>Our four run SurfacePrefabs.</summary>
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: true, catTrack: false);
 
         private static class Tuning
         {
@@ -511,9 +509,11 @@ namespace SkiResortMod.Systems
             float game = AreaUtils.GetMinNodeDistance(AreaType.Surface);   // AreaUtils.cs:410-421: 0.75
             float lo = float.PositiveInfinity, hi = float.NegativeInfinity;
             string missing = null, differ = null;
-            foreach (string name in RunSurfaceNames)
+            Entity[] found = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames);
+            for (int n = 0; n < RunSurfaceNames.Length; n++)
             {
-                Entity prefab = Resolve(name);
+                string name = RunSurfaceNames[n];
+                Entity prefab = found[n];
                 if (prefab == Entity.Null)
                 {
                     missing = missing == null ? name : missing + ", " + name;
@@ -725,32 +725,6 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"!!! {nameof(SkiRunOutlineSystem)} EXCEPTION — our run outline is off until the next game " +
                               $"load (the game's thin outline remains). Please report this stack:\n{e}");
             }
-        }
-
-        /// <summary>House pattern (SkiRunOwnershipSystem.ResolveSet): fast PrefabID path + name-scan
-        /// fallback. Returns Entity.Null when missing (pre-import states must not throw).</summary>
-        private Entity Resolve(string name)
-        {
-            Entity prefabEntity = Entity.Null;
-            if (m_PrefabSystem.TryGetPrefab(new PrefabID("SurfacePrefab", name), out PrefabBase prefabBase))
-                m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-            if (prefabEntity != Entity.Null)
-                return prefabEntity;
-
-            var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-            try
-            {
-                for (int i = 0; i < candidates.Length; i++)
-                {
-                    if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                        return candidates[i];
-                }
-            }
-            finally
-            {
-                candidates.Dispose();
-            }
-            return Entity.Null;
         }
     }
 }

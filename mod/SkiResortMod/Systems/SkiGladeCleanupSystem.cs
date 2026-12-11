@@ -31,10 +31,8 @@ namespace SkiResortMod.Systems
             public const int LogRunLabelsMax = 4;
         }
 
-        // Same tolerant name resolution as the sibling run-aware systems (the table is duplicated per system, as in
-        // SkiRunOwnershipSystem's *SurfaceNames). The table includes SkiRunNaturalA: trees planted on a natural run go with it
-        private static readonly string[] RunSurfaceNames =
-            { "SkiRunGroomedA", "SkiRunSnowmakingA", "SkiRunNightA", "SkiRunNaturalA" };
+        // The table includes SkiRunNaturalA: trees planted on a natural run go with it
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: true, catTrack: false);
 
         private PrefabSystem m_PrefabSystem;
 
@@ -453,47 +451,9 @@ namespace SkiResortMod.Systems
             // Session cache, but only once something resolved: a pre-import session retries on the next load
             if (m_PrefabsResolved)
                 return;
-            ResolveSet(RunSurfaceNames, "SurfacePrefab", m_RunPrefabs);
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames, m_RunPrefabs,
+                "Glade: cleanup — prefab");
             m_PrefabsResolved = m_RunPrefabs.Count > 0;
-        }
-
-        /// <summary>Fast PrefabID path with a name-scan fallback (as SkiRunOwnershipSystem.ResolveSet). The code tolerates a missing prefab.</summary>
-        private void ResolveSet(string[] names, string typeName, HashSet<Entity> set)
-        {
-            foreach (string name in names)
-            {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID(typeName, name),
-                        out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
-                if (prefabEntity == Entity.Null)
-                {
-                    Mod.Log.Info($"Glade: cleanup — prefab '{name}' not found (tolerated)");
-                    continue;
-                }
-                set.Add(prefabEntity);
-            }
         }
     }
 }

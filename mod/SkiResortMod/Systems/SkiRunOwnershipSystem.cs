@@ -53,14 +53,6 @@ namespace SkiResortMod.Systems
             public const int RunLinesPerPassMax = 16;
         }
 
-        private static readonly string[] GroomedSurfaceNames = { "SkiRunGroomedA" };
-        private static readonly string[] SnowmakingSurfaceNames = { "SkiRunSnowmakingA" };
-        private static readonly string[] NightSurfaceNames = { "SkiRunNightA" };
-        // the natural run, RunKind.Natural = 3
-        private static readonly string[] NaturalSurfaceNames = { "SkiRunNaturalA" };
-        // the cat track, RunKind.CatTrack = 4 (a SurfacePrefab whose AreaType is forged to Space at load by SkiRunAreaTypeSystem so it
-        // can cross other runs)
-        private static readonly string[] CatTrackSurfaceNames = { "SkiRunCatTrackA" };
         // Every Welcome Sign variant is the gate (SkiCatalog.Signs: the straight sign and the angled one, DECISIONS 422).
         private static readonly string[] GateNames = GateNamesOf(SkiCatalog.Signs);
 
@@ -1316,55 +1308,15 @@ namespace SkiResortMod.Systems
             m_NaturalPrefabs.Clear();
             m_CatTrackPrefabs.Clear();
             m_GatePrefabs.Clear();
-            ResolveSet(GroomedSurfaceNames, "SurfacePrefab", m_GroomedPrefabs);
-            ResolveSet(SnowmakingSurfaceNames, "SurfacePrefab", m_SnowmakingPrefabs);
-            ResolveSet(NightSurfaceNames, "SurfacePrefab", m_NightPrefabs);
-            ResolveSet(NaturalSurfaceNames, "SurfacePrefab", m_NaturalPrefabs);
-            ResolveSet(CatTrackSurfaceNames, "SurfacePrefab", m_CatTrackPrefabs);
-            ResolveSet(GateNames, "BuildingPrefab", m_GatePrefabs);
+            // RunKind order: groomed, snowmaking, night, natural (3), cat track (4; a SurfacePrefab whose AreaType is forged to Space at
+            // load by SkiRunAreaTypeSystem so it can cross other runs)
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", SkiCatalog.RunSurfaces(natural: true, catTrack: true),
+                new ICollection<Entity>[] { m_GroomedPrefabs, m_SnowmakingPrefabs, m_NightPrefabs, m_NaturalPrefabs, m_CatTrackPrefabs },
+                "Ownership: prefab");
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "BuildingPrefab", GateNames, m_GatePrefabs, "Ownership: prefab");
             m_PrefabsResolved = m_GatePrefabs.Count > 0 &&
                 (m_GroomedPrefabs.Count > 0 || m_SnowmakingPrefabs.Count > 0 || m_NightPrefabs.Count > 0 ||
                  m_NaturalPrefabs.Count > 0);
-        }
-
-        /// <summary>House pattern: fast PrefabID path + name-scan fallback, tolerate missing (pre-import states must not
-        /// throw).</summary>
-        private void ResolveSet(string[] names, string typeName, HashSet<Entity> set)
-        {
-            foreach (string name in names)
-            {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID(typeName, name),
-                        out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
-                if (prefabEntity == Entity.Null)
-                {
-                    Mod.Log.Info($"Ownership: prefab '{name}' not found (tolerated)");
-                    continue;
-                }
-                set.Add(prefabEntity);
-            }
         }
     }
 }

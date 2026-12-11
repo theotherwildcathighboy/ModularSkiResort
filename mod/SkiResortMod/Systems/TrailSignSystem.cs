@@ -311,39 +311,16 @@ namespace SkiResortMod.Systems
             m_Resolved = true;
             m_PrefabByName.Clear();
             var missing = new List<string>();
-            EntityQuery objects = default;
-            NativeArray<Entity> all = default;
-            try
+            string[] names = AllSignPrefabs;
+            Entity[] found = PrefabLookup.Resolve(m_Prefabs,
+                GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>()), nameof(StaticObjectPrefab), names);
+            for (int n = 0; n < names.Length; n++)
             {
-                foreach (string name in AllSignPrefabs)
-                {
-                    Entity e = Entity.Null;
-                    if (m_Prefabs.TryGetPrefab(new PrefabID(nameof(StaticObjectPrefab), name), out PrefabBase p) && p != null)
-                        m_Prefabs.TryGetEntity(p, out e);
-                    if (e == Entity.Null)
-                    {
-                        if (!all.IsCreated)
-                        {
-                            objects = GetEntityQuery(ComponentType.ReadOnly<PrefabData>(), ComponentType.ReadOnly<ObjectData>());
-                            all = objects.ToEntityArray(Allocator.Temp);
-                        }
-                        foreach (Entity candidate in all)
-                            if (m_Prefabs.GetPrefabName(candidate) == name)
-                            {
-                                e = candidate;
-                                break;
-                            }
-                    }
-                    if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
-                        m_PrefabByName[name] = new PrefabInfo { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
-                    else
-                        missing.Add(name);
-                }
-            }
-            finally
-            {
-                if (all.IsCreated)
-                    all.Dispose();
+                Entity e = found[n];
+                if (e != Entity.Null && EntityManager.HasComponent<ObjectData>(e) && EntityManager.GetComponentData<ObjectData>(e).m_Archetype.Valid)
+                    m_PrefabByName[names[n]] = new PrefabInfo { Prefab = e, Archetype = EntityManager.GetComponentData<ObjectData>(e).m_Archetype };
+                else
+                    missing.Add(names[n]);
             }
             m_DerivedOn = TrailSignRules.KindsLoaded(m_PrefabByName.ContainsKey);   // T355b: a kind whose art is not loaded plans nothing
             Mod.Log.Info($"TrailSigns [prefab]: {m_PrefabByName.Count} of {AllSignPrefabs.Length} found (T7 {TrailSignRules.AllPrefabs.Length}, junction " +

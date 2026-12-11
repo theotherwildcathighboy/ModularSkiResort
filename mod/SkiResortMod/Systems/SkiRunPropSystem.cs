@@ -23,9 +23,8 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class SkiRunPropSystem : GameSystemBase
     {
-        // Same tolerant name resolution as the sibling run-aware systems. SkiRunNaturalA is deliberately absent: it carries no props.
-        private static readonly string[] RunSurfaceNames =
-            { SkiCatalog.Names.RunSnowmaking, SkiCatalog.Names.RunGroomed, SkiCatalog.Names.RunNight, SkiCatalog.Names.RunCatTrack };
+        // SkiRunNaturalA is deliberately absent: it carries no props.
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: false, catTrack: true);
 
         private PrefabSystem m_PrefabSystem;
         private EntityQuery m_UnbridgedAreaQuery;
@@ -275,40 +274,17 @@ namespace SkiResortMod.Systems
             }
         }
 
-        // House pattern: fast PrefabID path + name-scan fallback, tolerate missing.
         private void ResolveRunPrefabs()
         {
             if (m_PrefabsResolved)
                 return;
             m_PrefabsResolved = true;
 
-            foreach (string name in RunSurfaceNames)
+            Entity[] found = PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames);
+            for (int n = 0; n < RunSurfaceNames.Length; n++)
             {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID("SurfacePrefab", name),
-                        out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
+                string name = RunSurfaceNames[n];
+                Entity prefabEntity = found[n];
                 if (prefabEntity == Entity.Null)
                 {
                     Mod.Log.Info($"Props: run surface prefab '{name}' not found (tolerated)");

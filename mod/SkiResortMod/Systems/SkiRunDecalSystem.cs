@@ -993,32 +993,15 @@ namespace SkiResortMod.Systems
                 return;
             m_PrefabsResolved = true;
 
-            foreach (Target target in m_Targets)
+            var names = new string[m_Targets.Length];
+            for (int t = 0; t < names.Length; t++)
+                names[t] = m_Targets[t].PrefabName;
+            var bases = new PrefabBase[names.Length];
+            PrefabLookup.Resolve(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", names, new Entity[names.Length], bases);
+            for (int t = 0; t < names.Length; t++)
             {
-                PrefabBase prefabBase = null;
-                if (!m_PrefabSystem.TryGetPrefab(new PrefabID("SurfacePrefab", target.PrefabName),
-                        out prefabBase) || prefabBase == null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == target.PrefabName &&
-                                m_PrefabSystem.TryGetPrefab(candidates[i], out PrefabBase scanned) &&
-                                scanned != null)
-                            {
-                                prefabBase = scanned;
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
+                Target target = m_Targets[t];
+                PrefabBase prefabBase = bases[t];
                 if (prefabBase == null)
                 {
                     Mod.Log.Info($"Decal: run surface prefab '{target.PrefabName}' not found (tolerated)");

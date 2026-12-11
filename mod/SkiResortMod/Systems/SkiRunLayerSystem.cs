@@ -71,39 +71,10 @@ namespace SkiResortMod.Systems
         {
             var entities = new Entity[Order.Length];
             bases = new SurfacePrefab[Order.Length];
-            int missing = 0;
+            var names = new string[Order.Length];
             for (int i = 0; i < Order.Length; i++)
-            {
-                if (prefabs.TryGetPrefab(new PrefabID(nameof(SurfacePrefab), Order[i].Name), out PrefabBase p) && p is SurfacePrefab s &&
-                    prefabs.TryGetEntity(s, out Entity e))
-                {
-                    entities[i] = e;
-                    bases[i] = s;
-                }
-                else
-                    missing++;
-            }
-            if (missing == 0)
-                return entities;
-            using (NativeArray<Entity> candidates = surfacePrefabs.ToEntityArray(Allocator.Temp))
-            {
-                for (int c = 0; c < candidates.Length && missing > 0; c++)
-                {
-                    string name = prefabs.GetPrefabName(candidates[c]);
-                    for (int i = 0; i < Order.Length; i++)
-                    {
-                        if (entities[i] != Entity.Null || name != Order[i].Name)
-                            continue;
-                        if (prefabs.TryGetPrefab(candidates[c], out PrefabBase scanned) && scanned is SurfacePrefab ss)
-                        {
-                            entities[i] = candidates[c];
-                            bases[i] = ss;
-                            missing--;
-                        }
-                        break;
-                    }
-                }
-            }
+                names[i] = Order[i].Name;
+            PrefabLookup.Resolve(prefabs, surfacePrefabs, nameof(SurfacePrefab), names, entities, bases);
             return entities;
         }
 

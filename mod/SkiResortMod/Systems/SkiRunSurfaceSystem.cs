@@ -47,8 +47,7 @@ namespace SkiResortMod.Systems
         private const int WetnessInterval = 256;
 
         // SkiRunNaturalA is left out on purpose: a natural run owns no props (nothing to wet or snow)
-        private static readonly string[] RunSurfaceNames =
-            { "SkiRunSnowmakingA", "SkiRunGroomedA", "SkiRunNightA" };
+        private static readonly string[] RunSurfaceNames = SkiCatalog.RunSurfaces(natural: false, catTrack: false);
 
         private PrefabSystem m_PrefabSystem;
         private SkiSnowInjectionSystem m_SnowInjectionSystem;
@@ -333,41 +332,8 @@ namespace SkiResortMod.Systems
             if (m_PrefabsResolved)
                 return;
             m_PrefabsResolved = true;
-
-            foreach (string name in RunSurfaceNames)
-            {
-                Entity prefabEntity = Entity.Null;
-                if (m_PrefabSystem.TryGetPrefab(new PrefabID("SurfacePrefab", name),
-                        out PrefabBase prefabBase))
-                    m_PrefabSystem.TryGetEntity(prefabBase, out prefabEntity);
-
-                if (prefabEntity == Entity.Null)
-                {
-                    var candidates = m_PrefabScanQuery.ToEntityArray(Allocator.Temp);
-                    try
-                    {
-                        for (int i = 0; i < candidates.Length; i++)
-                        {
-                            if (m_PrefabSystem.GetPrefabName(candidates[i]) == name)
-                            {
-                                prefabEntity = candidates[i];
-                                break;
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        candidates.Dispose();
-                    }
-                }
-
-                if (prefabEntity == Entity.Null)
-                {
-                    Mod.Log.Info($"Surface: run surface prefab '{name}' not found (tolerated)");
-                    continue;
-                }
-                m_RunPrefabs.Add(prefabEntity);
-            }
+            PrefabLookup.ResolveInto(m_PrefabSystem, m_PrefabScanQuery, "SurfacePrefab", RunSurfaceNames, m_RunPrefabs,
+                "Surface: run surface prefab");
         }
     }
 }
