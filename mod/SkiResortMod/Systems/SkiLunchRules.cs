@@ -22,7 +22,10 @@
 //   off      Gate: off (the Options switch, or an exception) ends every lunch, holds no memo and decides nothing (T350-OFF pattern).
 //   buffer   LunchBufferRule.Classify: one rule per LocationVisitor entry of our lodges (design section 5.1).
 //   tally    r52 LunchWindowTally (diagnostics only): the day skiers in custody while lunch could start, the lunch rate's denominator
-//            in the hourly "Riders [day]" line and the rider read (LiftBatch LU-16).
+//            in the hourly "Riders [day]" line and the rider read (LiftBatch LU-16). r102: CustodyDaySkiers counts the day skiers on runs
+//            too; MissKindAfterWindow splits "missed" (asked inside the window) from "arrived after lunch" and "too late" (LU-18).
+//   deck     r102 PickDeckSeat / DeckHolds / SitPoseOf: a luncher sits visibly on a free seat of the lodge's own seat props, a family at
+//            one table where its seats allow, seats no vanilla visitor can reach first; a full deck leaves it inside (LU-17).
 // Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
 
 using System.Collections.Generic;
@@ -493,6 +496,170 @@ namespace SkiResortMod.Systems
 
         /// <summary>r52: a lunch decision can be asked at this minute of the day (HungryFromMinute to LastStartMinute, 11:15-13:45).</summary>
         public static bool InAskWindow(int minuteOfDay) => minuteOfDay >= HungryFromMinute && minuteOfDay <= LastStartMinute;
+
+        // ------------------------------------------------------------ the lunch counters (r102, diagnostics only)
+
+        /// <summary>r102: a taker that is not lunched at a decision point after 13:45. Too late (counted in the late set) stays late;
+        /// a taker that was asked inside the window missed lunch; a taker never asked inside the window arrived after lunch (it pays
+        /// lunch at its arrival lodge by design, r44). Before r102 all three counted as "missed".</summary>
+        public static LunchMissKind MissKindAfterWindow(bool askedInWindow, bool tooLate) =>
+            tooLate ? LunchMissKind.Late : askedInWindow ? LunchMissKind.Missed : LunchMissKind.AfterLunch;
+
+        // ------------------------------------------------------------ deck seats (r102, visible lunch on the lodge's own seats)
+
+        /// <summary>The bit of BenchSitting (Game.Prefabs.ActivityType 4) and JoyRideSitting (27) in an ActivityMask
+        /// (ActivityMask(type) = 1 &lt;&lt; (type - 1), Game.Prefabs/ActivityMask.cs, 1.7.0f1). Mirrored so this file stays pure; LiftBatch
+        /// LU-17 pins them to the enum values in the game-surface lock.</summary>
+        public const int BenchSittingType = 4, JoyRideSittingType = 27;
+
+        public const uint BenchSittingBit = 1u << (BenchSittingType - 1), JoyRideSittingBit = 1u << (JoyRideSittingType - 1);
+
+        /// <summary>The most seats a family's first member holds at its table for the members still to sit.</summary>
+        public const int DeckHoldMax = 7;
+
+        /// <summary>How a luncher sits on a deck seat, from the activity mask of its character styles (every style of the creature ANDed):
+        /// BenchSitting when every style has that clip (vanilla's bench pose); else JoyRideSitting (the chair rider's pose) when every
+        /// style has that one; else none: it stays inside (no clip would fall back to clips[0], ObjectInterpolateSystem.cs:4713-4715).</summary>
+        public static LunchSitPose SitPoseOf(uint styleMask)
+        {
+            if ((styleMask & BenchSittingBit) != 0)
+                return LunchSitPose.Bench;
+            if ((styleMask & JoyRideSittingBit) != 0)
+                return LunchSitPose.JoyRide;
+            return LunchSitPose.Inside;
+        }
+
+        /// <summary>A seat a rider may take now: nobody of ours on it, not held for another family, no vanilla visitor on it, and a seat
+        /// vanilla visitors can reach only when <paramref name="allowReachable"/> (the caller read the moving objects on them).</summary>
+        public static bool DeckSeatOpen(in LunchDeckSeatIn s, bool allowReachable) =>
+            !s.Taken && !s.HeldOther && !s.VanillaBusy && (!s.Reachable || allowReachable);
+
+        /// <summary>r102: the deck seat for one luncher (-1 = the deck is full: it stays inside). <paramref name="seats"/> lists the lodge's
+        /// seats with the seats of one group (one prop: a table set or a bench) next to each other, in a fixed order. In this order:
+        /// 1. a seat held for its family; 2. a free seat at the table where a member of its family sits (<paramref name="partyGroup"/>);
+        /// 3. a table: one with room for the whole family (<paramref name="want"/> seats) first, then one no vanilla visitor can reach,
+        /// then the tightest fit (a solo fills a started table and leaves the empty ones to families); with no room for the whole family,
+        /// the table with the most free seats. Ties: the lower index. The first open seat of that table. <paramref name="together"/>: the
+        /// family sits at one table (steps 1 and 2, or a table with room for all when no member sits yet).</summary>
+        public static int PickDeckSeat(IReadOnlyList<LunchDeckSeatIn> seats, int partyGroup, int want, bool allowReachable, out bool together)
+        {
+            together = false;
+            if (seats == null || seats.Count == 0)
+                return -1;
+            want = math.max(1, want);
+            for (int i = 0; i < seats.Count; i++)
+            {
+                LunchDeckSeatIn s = seats[i];
+                if (s.HeldMine && !s.Taken && !s.VanillaBusy && (!s.Reachable || allowReachable))
+                {
+                    together = true;
+                    return i;
+                }
+            }
+            if (partyGroup >= 0)
+                for (int i = 0; i < seats.Count; i++)
+                    if (seats[i].Group == partyGroup && DeckSeatOpen(seats[i], allowReachable))
+                    {
+                        together = true;
+                        return i;
+                    }
+            int best = -1, bestFirst = -1;
+            bool bestFits = false, bestReach = true;
+            int bestFree = 0;
+            for (int i = 0; i < seats.Count;)
+            {
+                int g = seats[i].Group, first = -1, free = 0;
+                bool reach = false;
+                int j = i;
+                for (; j < seats.Count && seats[j].Group == g; j++)
+                {
+                    reach |= seats[j].Reachable;
+                    if (!DeckSeatOpen(seats[j], allowReachable))
+                        continue;
+                    free++;
+                    if (first < 0)
+                        first = j;
+                }
+                i = j;
+                if (free == 0)
+                    continue;
+                bool fits = free >= want;
+                if (best < 0 || DeckGroupBetter(fits, reach, free, bestFits, bestReach, bestFree))
+                {
+                    best = g;
+                    bestFirst = first;
+                    bestFits = fits;
+                    bestReach = reach;
+                    bestFree = free;
+                }
+            }
+            together = best >= 0 && bestFits && partyGroup < 0;   // a seated member's table full: this member sits apart
+            return bestFirst;
+        }
+
+        /// <summary>The table order of PickDeckSeat step 3 (strictly better; equal keeps the earlier table).</summary>
+        private static bool DeckGroupBetter(bool fits, bool reach, int free, bool bestFits, bool bestReach, int bestFree)
+        {
+            if (fits != bestFits)
+                return fits;
+            if (reach != bestReach)
+                return !reach;
+            return fits ? free < bestFree : free > bestFree;
+        }
+
+        /// <summary>r102: the seats the family's first member holds at its table after it sat at <paramref name="picked"/>: the open seats of
+        /// that table in order, at most <paramref name="want"/> - 1 and DeckHoldMax. Appended to <paramref name="into"/>.</summary>
+        public static void DeckHolds(IReadOnlyList<LunchDeckSeatIn> seats, int picked, int want, bool allowReachable, List<int> into)
+        {
+            if (seats == null || picked < 0 || picked >= seats.Count)
+                return;
+            int n = math.min(want - 1, DeckHoldMax);
+            int g = seats[picked].Group;
+            for (int i = 0; i < seats.Count && n > 0; i++)
+            {
+                if (i == picked || seats[i].Group != g || seats[i].HeldMine || !DeckSeatOpen(seats[i], allowReachable))
+                    continue;
+                into.Add(i);
+                n--;
+            }
+        }
+    }
+
+    /// <summary>r102: a taker not lunched at a decision point after 13:45 (SkiLunchRules.MissKindAfterWindow).</summary>
+    public enum LunchMissKind : byte
+    {
+        Missed = 0,       // asked inside the window and not too late: a real loss (no seat, no link, the day's end, a family apart)
+        Late = 1,         // skipped as too late (LateMinutes after its hungry minute), already counted there
+        AfterLunch = 2,   // never asked inside the window: it came after 13:45 (it pays lunch at its arrival lodge, r44)
+    }
+
+    /// <summary>r102: how a luncher sits on a deck seat (SkiLunchRules.SitPoseOf).</summary>
+    public enum LunchSitPose : byte
+    {
+        Inside = 0,    // no sitting clip for its styles: it stays hidden inside
+        Bench = 1,     // BenchSitting (vanilla's bench and table pose)
+        JoyRide = 2,   // JoyRideSitting (the chair rider's pose), when a style lacks BenchSitting
+    }
+
+    /// <summary>r102: one deck seat of a lodge as the seat picker sees it.</summary>
+    public struct LunchDeckSeatIn
+    {
+        public int Group;          // the prop (a table set or a bench): its seats sit together
+        public bool Taken;         // one of our lunchers sits on it
+        public bool HeldOther;     // held for another family's members still to sit
+        public bool HeldMine;      // held for this rider's family
+        public bool Reachable;     // its prop links to a walk lane: vanilla visitors can come
+        public bool VanillaBusy;   // a moving object (a vanilla visitor) is on it (read only for reachable seats)
+
+        public LunchDeckSeatIn(int group, bool taken, bool heldOther, bool heldMine, bool reachable, bool vanillaBusy)
+        {
+            Group = group;
+            Taken = taken;
+            HeldOther = heldOther;
+            HeldMine = heldMine;
+            Reachable = reachable;
+            VanillaBusy = vanillaBusy;
+        }
     }
 
     /// <summary>r52 (diagnostics only): the day skiers that were in custody while lunch could start today, the denominator of the lunch
@@ -513,6 +680,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>The day skiers in custody while lunch could start today.</summary>
         public int Skiers => AtOpen + Taken;
+
+        /// <summary>r102: the claimed day skiers in custody at the open: the rider table's day riders and the day skiers on runs and boot
+        /// walks (on a ski carrier, in no table), sightseeing outings left out (they never lunch, r69). Before r102 the runs were left
+        /// out, so lunches + misses could exceed the denominator (r100: 75 + 21 + 7 = 103 of 91).</summary>
+        public static int CustodyDaySkiers(int tableDay, int tableOuting, int runsDay, int runsOuting) =>
+            math.max(0, tableDay - tableOuting) + math.max(0, runsDay - runsOuting);
 
         /// <summary>One pass at <paramref name="minuteOfDay"/> of hash day <paramref name="day"/>, the intercept counter at
         /// <paramref name="intercepted"/>. A new day starts an empty tally. True when this pass is the first inside the window today: the

@@ -392,6 +392,7 @@ type Game.Prefabs.AmusementRideSeatSource enum d9f920adea burst:r:SkiDayLunchSha
 type Game.Prefabs.AnimatedPrefabSystem class f9794bd343
 type Game.Prefabs.AnimationClip struct 1800936707 m_AnimationLength:float m_MovementSpeed:float m_TargetValue:float m_FrameRate:float m_Acceleration:float m_RootMotionBone:int m_InfoIndex:int m_MotionRange:int2 m_SpeedRange:Bounds1 m_PropID:AnimatedPropID m_Type:AnimationType m_Layer:AnimationLayer m_ClipState:ClipState m_Activity:ActivityType m_Gender:GenderMask m_Conditions:ActivityCondition m_VariationIndex:byte m_Playback:AnimationPlayback m_VariationCount:byte m_PropVariationIndex:byte m_PropVariationCount:byte
 type Game.Prefabs.AnimationLayer enum 7d48dc4bfe None=0 Body=1 Prop=2 Facial=3 Corrective=4 PlaybackLayer0=5 PlaybackLayer1=6 PlaybackLayer2=7 PlaybackLayer3=8 PlaybackLayer4=9 PlaybackLayer5=10 PlaybackLayer6=11 PlaybackLayer7=12
+type Game.Prefabs.AnimationLayerMask struct 5388427e93 m_Mask:uint
 type Game.Prefabs.AnimationMotion struct 1eabf0736e m_StartOffset:float3 m_EndOffset:float3 m_StartRotation:quaternion m_EndRotation:quaternion
 type Game.Prefabs.AnimationPlayback enum 24f950673e Once=0 RandomLoop=1 FullLoop=2 HalfLoop=3 OptionalOnce=4 SyncToRelative=5
 type Game.Prefabs.AnimationType enum c62e006f27 None=0 Idle=1 Move=2 Start=3 End=4 Action=5 LeftMin=6 LeftMax=7 RightMin=8 RightMax=9
@@ -417,6 +418,7 @@ type Game.Prefabs.CarLaneData struct d00d46be9b m_NotTrackLanePrefab:Entity m_No
 type Game.Prefabs.CarPrefab class f44b2fae3c
 type Game.Prefabs.CharacterElement struct 7eef654918 m_Style:Entity m_ShapeWeights:BlendWeights m_TextureWeights:BlendWeights m_OverlayWeights:BlendWeights m_MaskWeights:BlendWeights m_RestPoseClipIndex:int m_CorrectiveClipIndex:int
 type Game.Prefabs.CharacterStyle class baa14cb9ff
+type Game.Prefabs.CharacterStyleData struct 25599eaeac m_ActivityMask:ActivityMask m_AnimationLayerMask:AnimationLayerMask m_BoneCount:int m_ShapeCount:int m_RestPoseClipIndex:int
 type Game.Prefabs.ChirpPrefab class 8d5e8b34e3
 type Game.Prefabs.ChirperAccount class 94c8b11031
 type Game.Prefabs.ChirperAccountData struct aef0ef2a98
@@ -426,6 +428,7 @@ type Game.Prefabs.ColorProperties class 5d9997b3c8
 type Game.Prefabs.CompositionFlags struct 831e987f91 m_General:General m_Left:Side m_Right:Side
 type Game.Prefabs.CompositionState enum 19c5de181b BlockUTurn=1 ExclusiveGround=2 HasSurface=4 HasForwardRoadLanes=8 SeparatedCarriageways=16 HasPedestrianLanes=32 HasBackwardRoadLanes=64 HasForwardTrackLanes=128 HasBackwardTrackLanes=256 Asymmetric=512 Marker=1024 BlockZone=2048 Multilane=4096 LowerToTerrain=8192 RaiseToTerrain=16384 NoSubCollisions=32768 Airspace=65536 HalfLength=131072 Hidden=262144
 type Game.Prefabs.ConsumptionData struct ec7135f74c m_Upkeep:int m_ElectricityConsumption:float m_WaterConsumption:float m_GarbageAccumulation:float m_TelecomNeed:float
+type Game.Prefabs.CreatureData struct a173d7041c m_SupportedActivities:ActivityMask m_Gender:GenderMask
 type Game.Prefabs.DestructibleObjectData struct 191037be58 m_FireHazard:float m_StructuralIntegrity:float
 type Game.Prefabs.DisasterConfigurationData struct d8fad126d6 m_WeatherDamageNotificationPrefab:Entity m_WeatherDestroyedNotificationPrefab:Entity m_WaterDamageNotificationPrefab:Entity m_WaterDestroyedNotificationPrefab:Entity m_DestroyedNotificationPrefab:Entity m_FloodDamageRate:float m_EmergencyShelterDangerLevelExitProbability:AnimationCurve1 m_InoperableEmergencyShelterExitProbability:float
 type Game.Prefabs.DistanceToleranceMultipliers struct 3a2b1c6dbb m_Short:float m_Normal:float m_Long:float

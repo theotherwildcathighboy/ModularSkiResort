@@ -649,10 +649,12 @@ namespace SkiResortMod.Systems
             }
             if (m_LunchFailed || m_LunchStarted > 0 || AtLunchAll() > 0)
             {
+                DeckCounts(out int deckSeated, out int deckInside, out _);   // r102: seated on decks / inside
                 sb.Append("; lunch ").Append(LunchOn ? "on" : "off").Append(m_LunchFailed ? " (failed)" : "").Append(": ").Append(AtLunchAll())
-                  .Append(" at lunch, ").Append(LunchesTodayAll()).Append(" lunches today; this load ").Append(m_LunchStarted).Append(" started, ")
+                  .Append(" at lunch (").Append(deckSeated).Append(" seated on decks / ").Append(deckInside).Append(" inside), ").Append(LunchesTodayAll()).Append(" lunches today; this load ").Append(m_LunchStarted).Append(" started, ")
                   .Append(m_LunchEnded).Append(" ended");
                 Nonzero(sb, m_LunchMissed.Count, "takers missed lunch today");
+                Nonzero(sb, m_LunchAfter.Count, "arrived after lunch");   // r102: never asked inside the window (not missed)
                 Nonzero(sb, m_LunchStuck, "left to the heal");
             }
             return sb.Append(" at frame ").Append(now).ToString();
