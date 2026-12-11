@@ -336,15 +336,16 @@ namespace SkiResortMod.Systems
             return running;
         }
 
-        /// <summary>One line when a run's plumes go from none to some or back (first time per run per load included).</summary>
+        /// <summary>One line when a run's plumes go from none to some or back. A run first seen without a plume writes nothing (the census
+        /// line counts it).</summary>
         private void NoteRun(Entity run, int on, int guns, bool running)
         {
             bool known = m_RunPlumes.TryGetValue(run, out int before);
             m_RunPlumes[run] = on;
             if (known && (before > 0) == (on > 0))
                 return;
-            if (!known && on == 0 && guns == 0)
-                return;   // a run with no plume gun: nothing to say
+            if (!known && on == 0)
+                return;
             Mod.Log.Info($"Plume: run {run.Index}:{run.Version} " + (on > 0
                 ? $"ON — {on} of {guns} gun(s) plume (guns running; the rest are above the snowmaking temperature)"
                 : $"OFF — 0 of {guns} gun(s) plume (" + (running ? "too warm at every gun" : "guns not running: warm, pack at " +

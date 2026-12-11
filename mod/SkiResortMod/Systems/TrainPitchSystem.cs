@@ -151,6 +151,7 @@ namespace SkiResortMod.Systems
         private string m_DirtyWhy = "load";
         private readonly List<LiftCensus.Edge> m_Edges = new List<LiftCensus.Edge>();
         private readonly Dictionary<Entity, List<RigBone>> m_Rigs = new Dictionary<Entity, List<RigBone>>();   // null: no train bone
+        private readonly List<string> m_RigNotes = new List<string>();   // prefabs rigged since the last pass line (one line per pass)
         private readonly HashSet<Entity> m_WideTram = new HashSet<Entity>();   // rigged prefabs with a wide tram saddle mesh (RigOf)
         private readonly Dictionary<Entity, float> m_WorldMax = new Dictionary<Entity, float>();   // per tower prefab: WorldMaxOf
         private readonly HashSet<Entity> m_SeenNodes = new HashSet<Entity>();
@@ -195,6 +196,7 @@ namespace SkiResortMod.Systems
             m_Dirty = false;
             m_Edges.Clear();
             m_Rigs.Clear();
+            m_RigNotes.Clear();
             m_WideTram.Clear();
             m_WorldMax.Clear();
             m_Passes = 0;
@@ -349,6 +351,8 @@ namespace SkiResortMod.Systems
             }
             if (headsPosed > 0)
                 World.GetOrCreateSystemManaged<TowerNumberTileSystem>().OnHeadsChanged(headsPosed);
+
+            LogRigNotes();
 
             // A census rebuild re-runs the pass about every 40 s. A pass that posed nothing logs only when the rope-less count changed.
             if (m_Pending.Count > 0 || noRope != m_LastNoRope)
@@ -737,16 +741,27 @@ namespace SkiResortMod.Systems
             if (rig != null && wide)
                 m_WideTram.Add(prefab);
             if (rig != null && nose > 0 && front == 0 && back == 0)
-                Mod.Log.Info($"Towers [trains]: {m_PrefabSystem.GetPrefabName(prefab)} has {nose} station nose-train bone(s); the outer " +
-                             "half of its nose train pitches with the first span's rope");
+                m_RigNotes.Add($"{m_PrefabSystem.GetPrefabName(prefab)} ({nose} nose)");
             else if (rig != null)
-                Mod.Log.Info($"Towers [trains]: {m_PrefabSystem.GetPrefabName(prefab)} has train bones ({front} front, {back} back" +
-                             (head > 0 ? $", {head} head" : string.Empty) + "); its half-trains pitch with the rope" +
-                             (head > 0 ? ", its head with their mean" : string.Empty) +
-                             (wide ? $" (wide tram saddle: halves to {LiftAlignMath.TramSaddlePitchLimitDeg:F0} deg, half-break " +
-                                                    $"{LiftAlignMath.TramHalfBreakMaxDeg:F0})" : string.Empty) +
-                             (front == 0 || back == 0 ? " — !!! one half has no bone, that half stays level" : string.Empty));
+            {
+                m_RigNotes.Add($"{m_PrefabSystem.GetPrefabName(prefab)} ({front} front, {back} back" + (head > 0 ? $", {head} head" : string.Empty) +
+                               (wide ? ", wide saddle" : string.Empty) + ")");
+                if (front == 0 || back == 0)
+                    Mod.Log.Info($"Towers [trains]: {m_PrefabSystem.GetPrefabName(prefab)} has train bones ({front} front, {back} back) — !!! one " +
+                                 "half has no bone, that half stays level");
+            }
             return rig;
+        }
+
+        /// <summary>One line for the prefabs rigged since the last one: their bones, and what each part follows.</summary>
+        private void LogRigNotes()
+        {
+            if (m_RigNotes.Count == 0)
+                return;
+            Mod.Log.Info($"Towers [trains]: {m_RigNotes.Count} rigged prefab(s): {string.Join(", ", m_RigNotes)}; half-trains pitch with the " +
+                         "rope, a head with their mean, a station nose train with the first span; wide tram saddles: halves to " +
+                         $"{LiftAlignMath.TramSaddlePitchLimitDeg:F0} deg, half-break {LiftAlignMath.TramHalfBreakMaxDeg:F0}");
+            m_RigNotes.Clear();
         }
     }
 

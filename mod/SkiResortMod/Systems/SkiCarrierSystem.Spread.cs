@@ -53,6 +53,7 @@ namespace SkiResortMod.Systems
         private readonly Dictionary<Entity, LiftNow> m_LiftNow = new Dictionary<Entity, LiftNow>();   // per frame: base -> its numbers
         private int m_LiftNowFrame = -1;
         private uint m_SpreadDay = uint.MaxValue, m_SpreadHour = uint.MaxValue;
+        private int m_SpreadRidesLogged = -1;   // m_DayRides at the last hourly line: an hour with no new ride writes none
         private int m_DaySkiers, m_DayRides, m_DayMoves;
         private int m_EndLap, m_EndBase, m_EndChain, m_TopPicks, m_TopAway;
         private long m_SpreadTicks;
@@ -74,6 +75,7 @@ namespace SkiResortMod.Systems
             m_LiftNow.Clear();
             m_LiftNowFrame = -1;
             m_SpreadDay = m_SpreadHour = uint.MaxValue;
+            m_SpreadRidesLogged = -1;
             m_DaySkiers = m_DayRides = m_DayMoves = 0;
             m_EndLap = m_EndBase = m_EndChain = m_TopPicks = m_TopAway = 0;
             m_SpreadTicks = 0;
@@ -131,6 +133,7 @@ namespace SkiResortMod.Systems
             m_SkierDay.Clear();
             m_LiftDay.Clear();
             m_DaySkiers = m_DayRides = m_DayMoves = 0;
+            m_SpreadRidesLogged = -1;
             m_EndLap = m_EndBase = m_EndChain = m_TopPicks = m_TopAway = 0;
             m_SpreadTicks = 0;
             m_SpreadCalls = 0;
@@ -421,7 +424,7 @@ namespace SkiResortMod.Systems
                 : $"no lodge feeds it: the nearest lodge, {d} m away, feeds a nearer lift";
         }
 
-        /// <summary>"Skiers [spread]" once a game hour while skiers ride (main thread, the summary's place).</summary>
+        /// <summary>"Skiers [spread]" once a game hour while skiers ride, when the day's rides changed (main thread, the summary's place).</summary>
         private void MaybeLogSpread()
         {
             uint now = m_Simulation.frameIndex;
@@ -430,6 +433,9 @@ namespace SkiResortMod.Systems
             if (hour == m_SpreadHour || m_DayRides == 0)
                 return;
             m_SpreadHour = hour;
+            if (m_DayRides == m_SpreadRidesLogged)
+                return;
+            m_SpreadRidesLogged = m_DayRides;
             Mod.Log.Info($"Skiers [spread]: {SpreadText(m_SpreadDay)}");
         }
 

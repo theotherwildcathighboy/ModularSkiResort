@@ -777,7 +777,7 @@ namespace SkiResortMod.Systems
                 else if (!m_Tracks[i].SeasonOpen)
                     closed++;
             }
-            Mod.Log.Info($"Groomers [state]: {what}; {m_Groomers} running on {m_Tracks.Count} bound cat track(s), {closed} closed, {noPath} without a path");
+            SkiLog.OnChange("Groomers [state]", $"Groomers [state]: {what}; {m_Groomers} running on {m_Tracks.Count} bound cat track(s), {closed} closed, {noPath} without a path");
         }
 
         // ---- the move -----------------------------------------------------------------------------------------------------------------

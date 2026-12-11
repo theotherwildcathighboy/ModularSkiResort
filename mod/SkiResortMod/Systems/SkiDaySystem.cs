@@ -4392,25 +4392,29 @@ CapLine(); // right after the ARMED line, once per Game load
         private void LodgesLine(AreaMemory mem, Entity sign, in AreaJob aj)
         {
             int start = Math.Max(0, aj.LodgeStart), end = Math.Min(aj.LodgeStart + aj.LodgeCount, m_DumpLodges.Count);
+            // The same set in another order is no change (the job lists lodges in chunk order).
             bool same = mem.LodgesLogged && mem.LodgeVerdicts.Count == end - start;
             for (int li = start; same && li < end; li++)
             {
-                LodgeVerdict lv = mem.LodgeVerdicts[li - start];
-                same = lv.Lodge == m_DumpLodges[li].Lodge && lv.Reject == m_DumpLodges[li].Reject;
+                bool found = false;
+                for (int k = 0; k < mem.LodgeVerdicts.Count && !found; k++)
+                    found = mem.LodgeVerdicts[k].Lodge == m_DumpLodges[li].Lodge && mem.LodgeVerdicts[k].Reject == m_DumpLodges[li].Reject;
+                same = found;
             }
             if (same)
                 return;
             mem.LodgesLogged = true;
             mem.LodgeVerdicts.Clear();
+            var order = m_DumpLodges.GetRange(start, Math.Max(0, end - start));   // listed by entity index, so a reorder never reads as a change
+            order.Sort((x, y) => x.Lodge.Index.CompareTo(y.Lodge.Index));
             // A passing mountain lodge holds skiers but is not a ski-day (target) lodge. It is listed apart, and a tier other than the
             // A-frame is named. An A-frame-only area writes the single-tier text.
             int targets = 0, mountain = 0, depots = 0;
             var sb = new StringBuilder(160);
             var mountainText = new StringBuilder(0);
             var depotText = new StringBuilder(0);
-            for (int li = start; li < end; li++)
+            foreach (DumpLodge dl in order)
             {
-                DumpLodge dl = m_DumpLodges[li];
                 mem.LodgeVerdicts.Add(new LodgeVerdict { Lodge = dl.Lodge, Reject = dl.Reject });
                 if (dl.Reject != (byte)SkiDayRules.LodgeReject.None)
                     continue;
@@ -4434,9 +4438,8 @@ CapLine(); // right after the ARMED line, once per Game load
                           (depots > 0 ? $"; {depots} bus depot(s) in town, a ski-day target, holding no skiers:{depotText}" : "") +
                           $"; not used: {end - start - targets - mountain - depots}";
             sb.Clear();
-            for (int li = start; li < end; li++)
+            foreach (DumpLodge dl in order)
             {
-                DumpLodge dl = m_DumpLodges[li];
                 if (dl.Reject == (byte)SkiDayRules.LodgeReject.None)
                     continue;
                 sb.Append(dl.IsDepot ? "; bus depot " : "; lodge ").Append(Fmt(dl.Lodge)).Append(' ').Append((SkiDayRules.LodgeReject)dl.Reject);

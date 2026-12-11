@@ -56,10 +56,9 @@ namespace SkiResortMod.Systems
         private bool m_ChargeFrameValid;
         private uint m_LastChargeFrame;
         private double m_Carry;
-        // The [fee] log: on a rate change and every FeeLogEvery-th debit (about four lines a game month at 1,024 frames per pass).
-        private const int FeeLogEvery = 64;
+        // The [fee] log: on a rate change and once a game month of debits.
         private int m_FeeLoggedRate = -1;
-        private int m_FeeDebits;
+        private double m_FeeFramesSinceLine;
         private int m_HighestSerial;
         private bool m_SerialsKnown;
         private readonly List<SkiResortAttractivenessSystem.MergedView> m_Views = new List<SkiResortAttractivenessSystem.MergedView>(4);
@@ -109,7 +108,7 @@ namespace SkiResortMod.Systems
             MonthlyRate = 0;
             DebitedThisLoad = 0;
             m_FeeLoggedRate = -1;
-            m_FeeDebits = 0;
+            m_FeeFramesSinceLine = 0.0;
             LastOutcome = Outcome.None;
             LastOutcomeBuilding = Entity.Null;
             if (m_Armed)
@@ -452,9 +451,10 @@ namespace SkiResortMod.Systems
             money.Subtract(debit);
             EntityManager.SetComponentData(city, money);
             DebitedThisLoad += debit;
-            m_FeeDebits++;
-            if (rate != m_FeeLoggedRate || m_FeeDebits % FeeLogEvery == 1)
+            m_FeeFramesSinceLine += elapsedFrames;
+            if (rate != m_FeeLoggedRate || m_FeeFramesSinceLine >= monthFrames)
             {
+                m_FeeFramesSinceLine = 0.0;
                 Mod.Log.Info($"Merge [fee] rate {rate} a month; debited {debit} for {elapsedFrames} frame(s) (month {monthFrames:0} frames), " +
                              $"{DebitedThisLoad} this load");
                 m_FeeLoggedRate = rate;

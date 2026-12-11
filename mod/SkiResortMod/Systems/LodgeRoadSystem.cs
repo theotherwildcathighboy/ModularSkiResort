@@ -155,6 +155,7 @@ namespace SkiResortMod.Systems
             var states = new List<string>(rows.Count);
             var pending = new List<string>(rows.Count);
             var topLevel = new List<string>(rows.Count);
+            m_Already.Clear();
             for (int r = 0; r < rows.Count; r++)
             {
                 RoadRow row = rows[r];
@@ -198,6 +199,8 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"LodgeRoad: prefab {row.Prefab} ({row.What}) carries ServiceUpgradeData — not supported, nothing written");
                 states.Add(row.Prefab + ": not written (ServiceUpgradeData: not supported)");
             }
+            if (m_Already.Count > 0)
+                Mod.Log.Info($"LodgeRoad: {m_Already.Count} prefab(s) already roadless (written earlier this session): {string.Join(", ", m_Already)}");
             if (pending.Count > 0)
                 Mod.Log.Info($"LodgeRoad: pending prefab(s) not imported yet — nothing written for them: '{string.Join("', '", pending.ToArray())}' " +
                              "(SkiCatalog names; their road rule applies at the first load after the import)");
@@ -212,6 +215,8 @@ namespace SkiResortMod.Systems
         /// RequireRoad). The change is recorded in m_Written (no placement write) so the Editor can restore the game's value. One line per
         /// row per load. A WARN when the game set RequireRoad on a row that should demand nothing (a RoadOptional row demands utilities and
         /// workers by design).</summary>
+        private readonly List<string> m_Already = new List<string>();   // rows already written earlier this session (one Apply line)
+
         private string ApplyRoadless(RoadRow row, Entity prefab)
         {
             if (!EntityManager.TryGetComponent(prefab, out BuildingData building))
@@ -236,7 +241,10 @@ namespace SkiResortMod.Systems
             string state = flags != old
                 ? $"written 0x{(uint)old:X} -> 0x{(uint)flags:X} (top-level roadless {row.What}: RequireAccess / RequireRoad off, T113)"
                 : $"already 0x{(uint)flags:X} (top-level roadless {row.What}; written earlier this session)";
-            Mod.Log.Info($"LodgeRoad: prefab {row.Prefab} BuildingData {state}");
+            if (flags != old)
+                Mod.Log.Info($"LodgeRoad: prefab {row.Prefab} BuildingData {state}");
+            else
+                m_Already.Add($"{row.Prefab} 0x{(uint)flags:X}");   // one line for all of them (Apply)
             return state;
         }
 

@@ -293,16 +293,10 @@ namespace SkiResortMod.Systems
                 Mod.Log.Warn($"Lifts [charge]: TimeSystem.kTicksPerDay is {s_GameTicksPerDay}, SkiMoneyRules.TicksPerDay " +
                              $"{SkiMoneyRules.TicksPerDay} — the month length of the lift charge and the ledger is off (rebuild the mod)");
             SkiLog.Armed("Lifts [charge]", $"Lifts [charge]: ARMED — per lift per month {SkiMoneyRules.LiftFixedPerMonth:F0} + " +
-                         $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line (complete, with or without power; by lift type since Catalog Phase B: " +
-                         $"{TypeRatesText()}), " +
-                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while its ski area (a tram {SkiMoneyRules.ShuttleNoOpenRunShare * 100f:F0} %, T137 S1) " +
-                         "has no counted run (kept maintained; full until the area's first score after a load is released; " +
-                         "power does not change the bill, Phase D); " +
-                         "lift = a lift census row (lone stations included); ski area = nearest Welcome Sign within " +
-                         $"{SkiRunOwnershipSystem.TetherMeters:F0} m of the base station (else top station, else first node); " +
-                         $"charge pass every {Tuning.ChargeIntervalFrames} sim frames, elapsed-frame accrual with fractional " +
-                         $"carry; charge lines at most one per LogWindowS={Tuning.LogWindowS:0} s wall clock (a burst is " +
-                         "folded into one summary)");
+                         $"{SkiMoneyRules.LiftPerKmPerMonth:F0}/km of line ({TypeRatesText()}); reduced to " +
+                         $"{SkiMoneyRules.LiftReducedShare * 100f:F0} % while unfinished or while its ski area has no counted run (a tram " +
+                         $"{SkiMoneyRules.ShuttleNoOpenRunShare * 100f:F0} %); ski area within {SkiRunOwnershipSystem.TetherMeters:F0} m; charge pass every " +
+                         $"{Tuning.ChargeIntervalFrames} sim frames; LogWindowS={Tuning.LogWindowS:0} (one folded line per window)");
         }
 
         protected override void OnUpdate()
@@ -827,7 +821,7 @@ namespace SkiResortMod.Systems
             // The reduced part names how many are reduced for no open run.
             string body = $"-{debit} this pass (carry {m_CarryFraction:F2}) — rate {rateBucket}/month = {m_TotalFull} lift(s) " +
                           $"full ({m_TotalFullKm:F1} km) + {m_TotalReduced} reduced ({m_TotalReducedKm:F1} km; {m_TotalNoOpenRun} " +
-                          $"for no open run: 25 %, a tram 50 %; unfinished 25 %); by type: {ByType()}; by ski area: {ByArea()}; balance {balance}";
+                          $"for no open run); by type: {ByType()}; by ski area: {ByArea()}; balance {balance}";
             switch (m_ChargeLog.Offer(now, force, body, debit, rateBucket))
             {
                 case LogWindow.Verdict.Plain:

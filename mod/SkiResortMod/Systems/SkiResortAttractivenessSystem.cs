@@ -460,6 +460,9 @@ namespace SkiResortMod.Systems
         private int m_PausedRecomputes;  // structural recomputes run by the watcher while the game was paused (DUMP)
         private readonly Dictionary<string, int> m_RecomputesByReason = new Dictionary<string, int>();
         private readonly Dictionary<string, int> m_RequestsByReason = new Dictionary<string, int>();
+        private readonly List<string> m_FirstTriggers = new List<string>();   // first trigger of each kind this load, written as one line
+        private float m_FirstTriggerAt;
+        private const float FirstTriggersFoldS = 30f;
         private int m_CostCount, m_PollCount;
         private double m_CostSumMs, m_CostMaxMs, m_PollSumMs;
         private double m_FirstRecomputeMs = -1.0;   // the load's first recompute, kept out of mean / max / WARN (−1 = none yet)
@@ -579,8 +582,20 @@ namespace SkiResortMod.Systems
             m_Requests++;
             m_RequestsByReason.TryGetValue(reason, out int n);
             m_RequestsByReason[reason] = n + 1;
-            if (n == 0)
-                Mod.Log.Info($"Attractiveness [watch]: trigger ({reason}) — first this load; later triggers are counted (hub DUMP)");
+            if (n != 0)
+                return;
+            if (m_FirstTriggers.Count == 0)
+                m_FirstTriggerAt = UnityEngine.Time.realtimeSinceStartup;
+            m_FirstTriggers.Add(reason);
+        }
+
+        /// <summary>One line for the first trigger of each kind, FirstTriggersFoldS after the first of them (at once when forced).</summary>
+        private void FlushFirstTriggers(bool force)
+        {
+            if (m_FirstTriggers.Count == 0 || !force && UnityEngine.Time.realtimeSinceStartup - m_FirstTriggerAt < FirstTriggersFoldS)
+                return;
+            Mod.Log.Info($"Attractiveness [watch]: first trigger(s) this load: {string.Join(", ", m_FirstTriggers)}; later triggers are counted (hub DUMP)");
+            m_FirstTriggers.Clear();
         }
 
         // Snapshot: plain reads of the last recompute (frozen while paused). Main thread only.
@@ -949,6 +964,7 @@ namespace SkiResortMod.Systems
             try
             {
                 FlushAllAreaLogs();
+                FlushFirstTriggers(true);
             }
             catch (Exception e)
             {
@@ -964,6 +980,7 @@ namespace SkiResortMod.Systems
             try
             {
                 FlushAllAreaLogs();
+                FlushFirstTriggers(true);
             }
             catch (Exception)
             {
@@ -1010,6 +1027,7 @@ namespace SkiResortMod.Systems
             m_Recomputes = m_Requests = 0;
             m_RecomputesByReason.Clear();
             m_RequestsByReason.Clear();
+            m_FirstTriggers.Clear();
             m_CostCount = m_PollCount = 0;
             m_CostSumMs = m_CostMaxMs = m_PollSumMs = 0.0;
             m_FirstRecomputeMs = -1.0;
@@ -1103,6 +1121,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
+                FlushFirstTriggers(false);
                 if (m_Disabled || !IsActive)
                     return; // lodge prefab not imported, or the ownership sets not ready — inert by design
                 if (m_RunAliases.Any)
