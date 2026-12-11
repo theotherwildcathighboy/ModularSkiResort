@@ -604,6 +604,49 @@ namespace SkiResortMod.Systems
                 n--;
             }
         }
+
+        /// <summary>A replaced seat prop's successor stands within this of the old prop (m, xz and height). Vanilla makes a placeholder's
+        /// variant again at the same sub-object pose, so a few centimeters would do; 1 m allows a variant with another pivot.</summary>
+        public const float ReseatPropM = 1f;
+
+        /// <summary>The seat a luncher whose seat prop vanilla replaced moves to: among the open seats (<paramref name="seats"/>, the
+        /// lodge's new cache) whose prop stands within ReseatPropM of the old prop (<paramref name="oldPropPos"/>), the one nearest the old
+        /// seat (<paramref name="oldSeatPos"/>), ties the lower index. -1: none (it stands up hidden).</summary>
+        public static int ReseatPick(List<LunchReseatIn> seats, float3 oldPropPos, float3 oldSeatPos)
+        {
+            if (seats == null)
+                return -1;
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < seats.Count; i++)
+            {
+                LunchReseatIn s = seats[i];
+                if (!s.Open || !(math.distance(s.PropPos, oldPropPos) <= ReseatPropM))
+                    continue;
+                float d = math.distance(s.SeatPos, oldSeatPos);
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = i;
+                }
+            }
+            return best;
+        }
+    }
+
+    /// <summary>One seat of a lodge's new deck cache as ReseatPick sees it.</summary>
+    public struct LunchReseatIn
+    {
+        public float3 PropPos;   // its prop's position
+        public float3 SeatPos;   // the seat's world position
+        public bool Open;        // nobody of ours on it, no live hold, no town visitor read on it
+
+        public LunchReseatIn(float3 propPos, float3 seatPos, bool open)
+        {
+            PropPos = propPos;
+            SeatPos = seatPos;
+            Open = open;
+        }
     }
 
     /// <summary>A taker not lunched at a decision point after 13:45 (SkiLunchRules.MissKindAfterWindow).</summary>

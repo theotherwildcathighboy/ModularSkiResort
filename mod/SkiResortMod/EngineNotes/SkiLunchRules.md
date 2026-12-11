@@ -41,3 +41,4 @@ through the interface compiled at the first lunch decision (about 0.5 ms). On `L
   `MissKindAfterWindow` splits "missed" (asked inside the window) from "arrived after lunch" and "too late" (LU-18).
 - **deck**: `PickDeckSeat` / `DeckHolds` / `SitPoseOf`: a luncher sits visibly on a free seat of the own seat props of the lodge. A family
   sits at one table where its seats allow, on seats that no vanilla visitor can reach first. A full deck leaves it inside (LU-17).
+  `ReseatPick`: a luncher whose seat prop vanilla replaced takes the nearest open seat of the successor prop (`LiftBatch` LU106).

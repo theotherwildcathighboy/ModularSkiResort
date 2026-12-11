@@ -107,6 +107,35 @@
   shift does not matter. An evening shift moves staff in time only (`PS-SHIFT`). The roster also takes on-duty staff at each send, so an
   evening-shift worker at work then goes instead of a pick from home.
 
+## The call after a load
+
+- After a load the ski-day passes run on a held score first. The attractiveness first write waits for the snow and the ratings (the
+  SkiDays `[area]` line "waiting for its first score"). A held or missing score reads "no night run" (`NightRunOpen` = known and
+  `NightRunsCounted` > 0).
+- Before this rule a plan made in that time took the 16:30 closing on a night-run day. With nothing measured the allowance was the cap
+  (6 h). So the call hour of the trips was 09:30, before the load. The phase read Call at once. `CallPlan` froze the 16:30 closing for
+  the day.
+- Seen on Corwen: a load at 12:36 called at 12:37 with "closing 16:30" and "trip allowance 6.00 h". It picked 1 of 6. The other 5 read
+  "from home could not with 6.00 h". The same area closed at 21:00 before the save.
+- The code before the walker roster did the same. Its call was the shift roster, also 09:30 (`LiftBatch` PS106-LOAD replays both).
+- `PlanHeld`: no plan and no call until the night-run state of the area is known since the load. `SkiDaySystem.TryNightRunKnown` tells
+  it: a ski-day pass on a known, released score. An area already called keeps its closing.
+- `UnmeasuredAllowance`: a plan from nothing measured uses the largest allowance in [`TripFloorHours`, `TripCapHours`] whose call
+  (`PlanCallHourOf`) is not yet past. A call due within `PlanSlackHours` (one game minute) still counts as ahead.
+- So a morning plan keeps the cap as before. This holds for a morning load and for the first day of every session, because the memory is
+  forgotten at a load. A midday load gets as much margin as still fits. Only when even the call of the floor is past does the plan use the
+  floor. A larger allowance never moves the call into the past.
+- The memory refills slowly after a midday load: 15 ski-day trips sent and 1 arrived from 12:35 to 14:07. Most sends of a day go before
+  11:00. So a plan does not wait for a measurement.
+- On Corwen (`LiftBatch` PS106-LOAD): a night-run area loaded at 08:00 or 12:36 calls at 13:00 with the cap. A day-close area loaded at
+  08:00 calls at 09:30 with the cap, at 12:36 it calls at 12:39 with 2.85 h. A load at 14:00 calls at 14:03 with the floor.
+- `TripAllowance` takes the unmeasured value as one input. `TripMemory.Text` names it in the `[call]` line.
+- The `[call]` line names only a wait that delayed the call (`DelayedWaitFrom`): the held passes at or after the call hour of the plan.
+  A morning load before a 13:00 call names no wait. The passes held while the load settled are named too. The waits clear at the day's
+  reset, so a load after the closing does not name its wait on the next day.
+- A load shortly before a 16:30 closing: when the hold ends before the closing, the plan and the call follow at once (PS106-HOLD). When the
+  hold ends after a day closing, that day has no sweep. The rules before this round called at once with an unknown closing.
+
 ## Spread and share
 
 - Spread: the patrollers go to the lifts whose tops offer open trails, over the trail ids. First one per group of lifts whose tops share

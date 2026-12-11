@@ -128,6 +128,8 @@
     <Compile Include="R86Tests.cs" />
     <!-- r104: the walker roster at 13:00, the r85 / r100 nights replayed at the 14:45 and the 13:00 roster (PS104-*). -->
     <Compile Include="R104Tests.cs" />
+    <!-- r106: the patrol call after a load (PS106-*), the lunch seats re-read when vanilla re-creates the deck props. -->
+    <Compile Include="R106Tests.cs" />
     <Compile Include="R88Tests.cs" />
     <Compile Include="R90Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->

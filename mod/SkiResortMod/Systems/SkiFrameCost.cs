@@ -53,6 +53,11 @@ namespace SkiResortMod.Systems
         /// next frame (SkiLiftDayRules.InterceptGoesOn: 1 when the frame's budget stopped it).</summary>
         public static double InterceptSoloMs, InterceptSoloMaxMs, InterceptGroupMs, InterceptGroupMaxMs, BoardMs;
         public static int InterceptCandidates, InterceptSolos, InterceptGroups, Boards, InterceptCarried;
+        /// <summary>The proximity pass split (a proximity spike named no wait point before). Its first main-thread Transform read
+        /// completes every job that writes Transform (the chair mover among them), then the boarding checks (BoardFrom) and the unloads
+        /// at a base or a top (UnloadAtBase, UnloadAtTop: a lap, a lunch, a hand-off or a release).</summary>
+        public static double ProximityWaitMs, ProximityBoardMs, ProximityUnloadMs;
+        public static int ProximityBoards, ProximityUnloads;
 
         public static void Reset()
         {
@@ -60,6 +65,8 @@ namespace SkiResortMod.Systems
             RouteCollectMs = RouteWaitMs = RoutePlanMs = 0.0;
             InterceptSoloMs = InterceptSoloMaxMs = InterceptGroupMs = InterceptGroupMaxMs = BoardMs = 0.0;
             InterceptCandidates = InterceptSolos = InterceptGroups = Boards = InterceptCarried = 0;
+            ProximityWaitMs = ProximityBoardMs = ProximityUnloadMs = 0.0;
+            ProximityBoards = ProximityUnloads = 0;
             TreeWaits = LaneSearches = Releases = Decides = Finishes = Routes = RoutesDeferred = WalkStartAsks = WalkStarts = RouteSteps = 0;
             Array.Clear(LaneSearchByKind, 0, LaneSearchByKind.Length);
         }
@@ -88,6 +95,9 @@ namespace SkiResortMod.Systems
                   FormattableString.Invariant($"intercept {InterceptCandidates} candidate(s): {InterceptSolos} solo take(s) ({InterceptSoloMs:F2} ms, slowest {InterceptSoloMaxMs:F2}), ") +
                   FormattableString.Invariant($"{InterceptGroups} family take(s) ({InterceptGroupMs:F2} ms, slowest {InterceptGroupMaxMs:F2}), boardings {Boards} ({BoardMs:F2} ms), ") +
                   (InterceptCarried > 0 ? "the rest carried to the next frame" : "none carried"));
+            Group(ProximityWaitMs >= 0.5 || ProximityBoardMs >= 0.5 || ProximityUnloadMs >= 0.5,
+                  FormattableString.Invariant($"proximity: Transform job wait {ProximityWaitMs:F2} ms, {ProximityBoards} boarding check(s) ({ProximityBoardMs:F2} ms), ") +
+                  FormattableString.Invariant($"{ProximityUnloads} unload(s) ({ProximityUnloadMs:F2} ms)"));
             return sb.Length > 0 ? sb.ToString() : "no wait point";
         }
 
