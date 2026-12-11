@@ -4,11 +4,17 @@
 //   cache    per lunch lodge, the BenchSitting ActivityLocationElements of its sub-object props (TableSetCommercial, GardenBench,
 //            ChairCommercial, DeckChair: the engine registers them as seats) as world poses: prop Transform x element pose, the pose vanilla
 //            seats a walker at (CreatureUtils.CalculateTransformPosition, 1.7.0f1 :342-393). Built with the lunch link rebuild
-//            (RefreshLunchLinks, main thread, never per frame), again when the lodge moved. One "Lunch [seats]" line per lodge and load,
-//            on change only (through LogAfterFrame: the rebuild can run inside the timed line pass).
+//            (RefreshLunchLinks, main thread, never per frame). Each seat keeps its prop's Transform: vanilla keeps the sub-object entities
+//            when their owner is updated (SubObjectSystem.cs:2643, 3478-3523), so a rotated or nudged lodge keeps live props at new poses.
+//            The lodge's Transform is compared when a seat is asked or checked, the seat's prop Transform when it is taken or checked: a
+//            change caches the lodge again, re-poses its seated lunchers (and the kind-7 anchor when the lodge moved) or stands them up.
+//            One "Lunch [seats]" line per lodge and load, on change only (through LogAfterFrame: the rebuild can run in the timed pass).
 //   sit      at ArriveAt (LunchPass, its visibility budget): one Relative Set (the seat pose in the kind-7 anchor's frame) + the
-//            RidePassengerAnimation activity, the composed Transform (and InterpolatedTransform) written so the first drawn frame is at
-//            the seat (no culling pop), then Show. The activity is BenchSitting when every character style of the creature has it
+//            RidePassengerAnimation activity, the rider's own Transform and InterpolatedTransform written to the composed pose (harmless:
+//            RelativeObjectSystem.cs:167-170 draws the anchor's InterpolatedTransform x Relative, so they keep reads honest), the anchor's
+//            InterpolatedTransform set to its Transform (a loaded anchor has none: IEmptySerializable), then Show. Culling and LOD of a
+//            passenger use the anchor's bounds, copied every frame (PreCullingSystem.cs:1357-1363): measured to the lodge center, so a far
+//            seat can pop in or out by its offset from it. The activity is BenchSitting when every character style of the creature has it
 //            (CharacterStyleData.m_ActivityMask, the per-style mask vanilla's CreatureData.m_SupportedActivities is the union of,
 //            ObjectInitializeSystem.cs:1424-1427), else JoyRideSitting (the chair riders' pose) when every style has that, else it stays
 //            inside: a passenger activity with no clip plays clips[0] (ObjectInterpolateSystem.FindAnimationClip :4713-4715), and a
@@ -21,8 +27,10 @@
 //            Vanilla cannot see our luncher (a passenger is in no search tree), so a visitor may later sit on it: accepted (rare,
 //            roadless lodges have no linked seat).
 //   end      LunchEnd hides the luncher before the ski-out or walk-back set (EndLunch). A deck full, no seats or no sitting clip: hidden
-//            inside as before r102. Show and Hide take one unit of the line pass's visibility budget each.
-// Memory only: a load adopts a seated luncher with its lunch over; AdoptLunch hides it at once (its saved pose has no Unspawned).
+//            inside as before r102. Show and Hide take one unit of the line pass's visibility budget each; a stand-up hide is never
+//            refused (with the budget out it is forced and counted), so no luncher stays visible on a freed seat.
+// Memory only: a load adopts a seated luncher with its lunch over; AdoptLunch hides it at once (its saved pose has no Unspawned). The
+// "asked inside the window" set is memory only too: after a reload past 13:45 the takers not lunched read "arrived after lunch".
 // Log discipline: no line in a decision or a sit; counters for the hourly "Riders [day]" lunch phrase and the bridge (rider lunchseats).
 
 using System.Collections.Generic;
@@ -49,32 +57,37 @@ namespace SkiResortMod.Systems
     public sealed partial class SkiRiderSystem
     {
         private const int DeckWalkDepth = 3, DeckWalkMax = 256;   // the sub-object walk (SkiLodgeSpotDiag's depth and cap)
-        private const float DeckMovedM = 0.5f;                     // the lodge moved this far since its seats were cached: cache again
+        private const float DeckSameM = 0.05f;                     // a Transform this close (and DeckSameDot in rotation) did not move
+        private const float DeckSameDot = 0.99999f;
         private const float DeckBusyM = 0.5f;                      // vanilla's seat test distance (CreatureUtils.ActivityLocationIterator)
 
-        /// <summary>One deck seat: a BenchSitting element of a seat prop, as a world pose.</summary>
-        private struct DeckSeatPose
+        /// <summary>One deck seat: a BenchSitting element of a seat prop as a world pose, the prop's Transform it was cached from, and who
+        /// sits on it (memory only).</summary>
+        private struct DeckSeat
         {
             public Entity Prop;
             public int Element, Group;
             public float3 Pos;
             public quaternion Rot;
-            public bool Reachable;
+            public float3 PropPos;
+            public quaternion PropRot;
+            public bool Reachable, Busy;   // Busy: a vanilla visitor on it (the lodge's BusyAt read)
+            public Entity TakenBy;         // checked lazily (DeckSeatValid)
+            public int HeldFor;            // a party id, -1 = none
+            public uint HeldUntil;
         }
 
-        /// <summary>One lodge's deck seats and who sits on them (memory only).</summary>
+        /// <summary>One lodge's deck seats (memory only).</summary>
         private sealed class DeckLodge
         {
             public Entity Lodge;
-            public float3 At;   // the lodge's position when cached
+            public float3 At;          // the lodge's Transform when cached
+            public quaternion AtRot;
             public int Props, Reachable;
             public int Rev = int.MinValue;   // the lunch lodge list revision it was cached at
+            public bool Truncated;     // the sub-object walk stopped at DeckWalkMax
             public string Name;
-            public readonly List<DeckSeatPose> Seats = new List<DeckSeatPose>();
-            public readonly List<Entity> TakenBy = new List<Entity>();   // checked lazily (DeckSeatValid)
-            public readonly List<int> HeldFor = new List<int>();         // a party id, -1 = none
-            public readonly List<uint> HeldUntil = new List<uint>();
-            public readonly List<bool> Busy = new List<bool>();          // a vanilla visitor on it (BusyAt's read)
+            public readonly List<DeckSeat> Seats = new List<DeckSeat>();
             public uint BusyAt;
             public bool BusyRead;
         }
@@ -84,10 +97,8 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_DeckDrop = new List<Entity>();
         private readonly List<LunchDeckSeatIn> m_DeckIn = new List<LunchDeckSeatIn>();
         private readonly List<int> m_DeckHolds = new List<int>();
-        private readonly List<DeckSeatPose> m_DeckOld = new List<DeckSeatPose>();
-        private readonly List<Entity> m_DeckOldTaken = new List<Entity>();
-        private readonly List<int> m_DeckOldHeld = new List<int>();
-        private readonly List<uint> m_DeckOldUntil = new List<uint>();
+        private readonly List<DeckSeat> m_DeckOld = new List<DeckSeat>();
+        private readonly List<Rider> m_DeckMoved = new List<Rider>();
         private readonly List<Entity> m_DeckProps = new List<Entity>();
         private readonly HashSet<Entity> m_DeckSeen = new HashSet<Entity>();
         // r102 counters (item 2): the taker keys asked inside the window today, and the takers that came after it (not "missed")
@@ -95,7 +106,8 @@ namespace SkiResortMod.Systems
         private readonly HashSet<int> m_LunchAfter = new HashSet<int>();
         // r102 deck counters, this load
         private int m_DeckAsked, m_DeckSat, m_DeckBench, m_DeckJoyRide, m_DeckFull, m_DeckNoSeats, m_DeckNoPose, m_DeckTogether, m_DeckApart,
-            m_DeckStood, m_DeckLostSeat, m_DeckBusySeen, m_DeckTreeReads, m_DeckBuilds;
+            m_DeckStood, m_DeckLostSeat, m_DeckBusySeen, m_DeckTreeReads, m_DeckBuilds, m_DeckStale, m_DeckReposed, m_DeckAnchorMoves,
+            m_DeckForcedHides;
         private double m_DeckTreeMs;
         private bool m_DeckFirstDone;
 
@@ -106,6 +118,7 @@ namespace SkiResortMod.Systems
             m_LunchAfter.Clear();
             m_DeckAsked = m_DeckSat = m_DeckBench = m_DeckJoyRide = m_DeckFull = m_DeckNoSeats = m_DeckNoPose = m_DeckTogether = m_DeckApart = 0;
             m_DeckStood = m_DeckLostSeat = m_DeckBusySeen = m_DeckTreeReads = m_DeckBuilds = 0;
+            m_DeckStale = m_DeckReposed = m_DeckAnchorMoves = m_DeckForcedHides = 0;
             m_DeckTreeMs = 0.0;
             m_DeckFirstDone = false;
         }
@@ -130,9 +143,12 @@ namespace SkiResortMod.Systems
 
         // ================================================================ the cache
 
+        private static bool DeckSame(float3 pos, quaternion rot, float3 cachedPos, quaternion cachedRot) =>
+            math.distance(pos, cachedPos) <= DeckSameM && math.abs(math.dot(rot.value, cachedRot.value)) >= DeckSameDot;
+
         /// <summary>With the lunch link rebuild: the deck seats of every eligible lunch lodge (and of the lodges that hold a lunch seat),
-        /// cached again when new, moved or the lodge list changed (seat props change only with their lodge: the periodic link rebuild for
-        /// a moved sign walks no sub-objects); lodges no longer listed drop their cache when nobody sits there. Main thread.</summary>
+        /// cached again when new, moved or turned, or when the lodge list changed; lodges no longer listed drop their cache when nobody
+        /// sits there. Main thread.</summary>
         private void RebuildDeckSeats(List<Entity> lodges, List<bool> eligible)
         {
             m_DeckKeep.Clear();
@@ -147,7 +163,7 @@ namespace SkiResortMod.Systems
             {
                 if (!m_DeckLodges.TryGetValue(lodge, out DeckLodge d))
                     m_DeckLodges[lodge] = d = new DeckLodge { Lodge = lodge };
-                else if (d.Rev == rev && EntityManager.TryGetComponent(lodge, out Transform lt) && math.distance(lt.m_Position, d.At) <= DeckMovedM)
+                else if (d.Rev == rev && DeckLodgeSame(d))
                     continue;
                 d.Rev = rev;
                 BuildDeckLodge(d);
@@ -160,54 +176,64 @@ namespace SkiResortMod.Systems
                 m_DeckLodges.Remove(lodge);
         }
 
-        /// <summary>The lodge's deck cache; built on first use and again when the lodge moved. Null for a gone lodge.</summary>
+        /// <summary>The lodge stands where its seats were cached (position and rotation).</summary>
+        private bool DeckLodgeSame(DeckLodge d) =>
+            EntityManager.TryGetComponent(d.Lodge, out Transform lt) && DeckSame(lt.m_Position, lt.m_Rotation, d.At, d.AtRot);
+
+        /// <summary>Seat <paramref name="i"/>'s prop stands where the seat was cached.</summary>
+        private bool DeckSeatSame(DeckLodge d, int i)
+        {
+            DeckSeat s = d.Seats[i];
+            return Live(s.Prop) && EntityManager.TryGetComponent(s.Prop, out Transform pt) && DeckSame(pt.m_Position, pt.m_Rotation, s.PropPos, s.PropRot);
+        }
+
+        /// <summary>The lodge's deck cache: built on first use and again when the lodge moved or turned. Null for a gone lodge.</summary>
         private DeckLodge DeckOf(Entity lodge)
         {
-            if (!Live(lodge) || !EntityManager.TryGetComponent(lodge, out Transform lt))
+            if (!Live(lodge) || !EntityManager.HasComponent<Transform>(lodge))
                 return null;
             if (!m_DeckLodges.TryGetValue(lodge, out DeckLodge d))
             {
                 m_DeckLodges[lodge] = d = new DeckLodge { Lodge = lodge };
                 BuildDeckLodge(d);
             }
-            else if (math.distance(lt.m_Position, d.At) > DeckMovedM)
+            else if (!DeckLodgeSame(d))
+            {
+                m_DeckStale++;
                 BuildDeckLodge(d);
+            }
             return d;
         }
 
         /// <summary>Walks the lodge's sub-objects (depth DeckWalkDepth, at most DeckWalkMax) for props whose prefab carries BenchSitting
         /// ActivityLocationElements: one seat per element, seats of one prop next to each other (props by entity index, elements in buffer
-        /// order). Seats that did not move keep their luncher and hold; a luncher whose seat moved or went loses it (the next check pass
-        /// hides it: inside).</summary>
+        /// order). The seats keep their lunchers and holds by (prop, element); a seated luncher whose seat moved is set at its new pose, one
+        /// whose seat went stands up hidden (inside). When the lodge moved, its kind-7 anchor is set at the new lunch seat pose first.</summary>
         private void BuildDeckLodge(DeckLodge d)
         {
             EntityManager em = EntityManager;
             m_DeckBuilds++;
             m_DeckOld.Clear();
-            m_DeckOldTaken.Clear();
-            m_DeckOldHeld.Clear();
-            m_DeckOldUntil.Clear();
-            for (int i = 0; i < d.Seats.Count; i++)
-            {
-                m_DeckOld.Add(d.Seats[i]);
-                m_DeckOldTaken.Add(d.TakenBy[i]);
-                m_DeckOldHeld.Add(d.HeldFor[i]);
-                m_DeckOldUntil.Add(d.HeldUntil[i]);
-            }
+            m_DeckOld.AddRange(d.Seats);
             d.Seats.Clear();
-            d.TakenBy.Clear();
-            d.HeldFor.Clear();
-            d.HeldUntil.Clear();
-            d.Busy.Clear();
             d.BusyRead = false;
             d.Props = d.Reachable = 0;
-            d.At = em.TryGetComponent(d.Lodge, out Transform lt) ? lt.m_Position : default;
+            bool lodgeMoved = false;
+            if (em.TryGetComponent(d.Lodge, out Transform lt))
+            {
+                lodgeMoved = math.distance(lt.m_Position, d.At) > DeckSameM;
+                d.At = lt.m_Position;
+                d.AtRot = lt.m_Rotation;
+            }
             if (d.Name == null)
                 d.Name = DeckNameOf(d.Lodge);
+            if (lodgeMoved)
+                DeckAnchorFollow(d.Lodge);
             m_DeckProps.Clear();
             m_DeckSeen.Clear();
             int scanned = 0;
             CollectDeckProps(d.Lodge, 1, ref scanned);
+            d.Truncated = scanned >= DeckWalkMax;
             m_DeckProps.Sort((a, b) => a.Index != b.Index ? a.Index.CompareTo(b.Index) : a.Version.CompareTo(b.Version));
             foreach (Entity prop in m_DeckProps)
             {
@@ -222,53 +248,88 @@ namespace SkiResortMod.Systems
                     if ((el.m_ActivityMask.m_Mask & SkiLunchRules.BenchSittingBit) == 0)
                         continue;
                     Transform w = ObjectUtils.LocalToWorld(pt, el.m_Position, el.m_Rotation);   // CreatureUtils.cs:359 (1.7.0f1)
-                    d.Seats.Add(new DeckSeatPose { Prop = prop, Element = e, Group = d.Props, Pos = w.m_Position, Rot = w.m_Rotation, Reachable = reach });
-                    d.TakenBy.Add(Entity.Null);
-                    d.HeldFor.Add(-1);
-                    d.HeldUntil.Add(0u);
-                    d.Busy.Add(false);
+                    d.Seats.Add(new DeckSeat
+                    {
+                        Prop = prop, Element = e, Group = d.Props, Pos = w.m_Position, Rot = w.m_Rotation, PropPos = pt.m_Position,
+                        PropRot = pt.m_Rotation, Reachable = reach, TakenBy = Entity.Null, HeldFor = -1,
+                    });
                     if (reach)
                         d.Reachable++;
                 }
                 if (d.Seats.Count > before)
                     d.Props++;
             }
-            // carry the lunchers and holds of seats that stand where they stood
+            // carry the lunchers and holds by (prop, element)
+            m_DeckMoved.Clear();
             for (int o = 0; o < m_DeckOld.Count; o++)
             {
-                if (m_DeckOldTaken[o] == Entity.Null && m_DeckOldHeld[o] < 0)
+                DeckSeat old = m_DeckOld[o];
+                if (old.TakenBy == Entity.Null && old.HeldFor < 0)
                     continue;
-                DeckSeatPose old = m_DeckOld[o];
                 int n = -1;
                 for (int i = 0; i < d.Seats.Count; i++)
-                    if (d.Seats[i].Prop == old.Prop && d.Seats[i].Element == old.Element && math.distance(d.Seats[i].Pos, old.Pos) < 0.1f)
+                    if (d.Seats[i].Prop == old.Prop && d.Seats[i].Element == old.Element)
                     {
                         n = i;
                         break;
                     }
-                Entity body = m_DeckOldTaken[o];
-                bool seated = body != Entity.Null && m_Riders.TryGetValue(body, out Rider r) && r.State == CustodyState.DeckSeat &&
+                Rider r = null;
+                bool seated = old.TakenBy != Entity.Null && m_Riders.TryGetValue(old.TakenBy, out r) && r.State == CustodyState.DeckSeat &&
                               r.Host == d.Lodge && r.DeckSlot == o;
                 if (n < 0)
                 {
                     if (seated)
-                        m_DeckLostSeat++;   // its DeckSlot no longer names its seat: the next check pass hides it (DeckPass)
+                    {
+                        m_DeckLostSeat++;
+                        r.DeckSlot = -1;   // its seat went: stands up hidden below (after every slot is remapped)
+                        m_DeckMoved.Add(r);
+                    }
                     continue;
                 }
+                DeckSeat s = d.Seats[n];
                 if (seated)
                 {
-                    d.TakenBy[n] = body;
-                    m_Riders[body].DeckSlot = n;
+                    s.TakenBy = old.TakenBy;
+                    r.DeckSlot = n;
+                    if (lodgeMoved || !DeckSame(s.Pos, s.Rot, old.Pos, old.Rot))
+                        m_DeckMoved.Add(r);
                 }
-                d.HeldFor[n] = m_DeckOldHeld[o];
-                d.HeldUntil[n] = m_DeckOldUntil[o];
+                s.HeldFor = old.HeldFor;
+                s.HeldUntil = old.HeldUntil;
+                d.Seats[n] = s;
+            }
+            foreach (Rider r in m_DeckMoved)
+            {
+                if (r.DeckSlot < 0)
+                {
+                    m_DeckStood++;
+                    DeckForceHide(r);
+                }
+                else if (!DeckPlace(r, d.Seats[r.DeckSlot]))
+                    DeckStand(r, true);
+                else
+                    m_DeckReposed++;
             }
             string text = $"Lunch [seats] {d.Name} {SkiLog.Ent(d.Lodge)}: {d.Seats.Count} seats ({d.Props} props)" +
                           (d.Seats.Count == 0 ? "; its lunchers stay inside"
                            : d.Reachable > 0 ? $"; {d.Reachable} of them on props linked to a walk lane (town visitors can sit there: used last)"
-                           : "; no town visitor reaches them");
+                           : "; no town visitor reaches them") +
+                          (d.Truncated ? $"; the sub-object walk stopped at {DeckWalkMax} objects (seats past it are not used)" : "");
             if (SkiLog.Changed("lunchseats:" + SkiLog.Ent(d.Lodge), text))
                 LogAfterFrame(text);
+        }
+
+        /// <summary>The lodge moved: its kind-7 anchor goes to the new lunch seat pose (Transform and InterpolatedTransform), so the
+        /// riders on it (re-posed by the caller) and their culling bounds follow the lodge.</summary>
+        private void DeckAnchorFollow(Entity lodge)
+        {
+            if (!m_LunchSeats.TryGetValue(lodge, out Anchor a) || !Live(a.Entity) || !EntityManager.HasComponent<Transform>(a.Entity))
+                return;
+            Transform pose = LunchSeatPose(lodge);
+            EntityManager.SetComponentData(a.Entity, pose);
+            if (EntityManager.HasComponent<InterpolatedTransform>(a.Entity))
+                EntityManager.SetComponentData(a.Entity, new InterpolatedTransform(pose));
+            m_DeckAnchorMoves++;
         }
 
         private void CollectDeckProps(Entity owner, int depth, ref int scanned)
@@ -306,17 +367,21 @@ namespace SkiResortMod.Systems
         /// <summary>Seat <paramref name="i"/> is taken by a luncher that still sits there; a stale entry is cleared.</summary>
         private bool DeckSeatValid(DeckLodge d, int i)
         {
-            Entity b = d.TakenBy[i];
-            if (b == Entity.Null)
+            DeckSeat s = d.Seats[i];
+            if (s.TakenBy == Entity.Null)
                 return false;
-            if (m_Riders.TryGetValue(b, out Rider r) && r.State == CustodyState.DeckSeat && r.Host == d.Lodge && r.DeckSlot == i)
+            if (m_Riders.TryGetValue(s.TakenBy, out Rider r) && r.State == CustodyState.DeckSeat && r.Host == d.Lodge && r.DeckSlot == i)
                 return true;
-            d.TakenBy[i] = Entity.Null;
+            s.TakenBy = Entity.Null;
+            d.Seats[i] = s;
             return false;
         }
 
-        private bool DeckHeld(DeckLodge d, int i, uint now) =>
-            d.HeldFor[i] >= 0 && m_Parties.ContainsKey(d.HeldFor[i]) && !SkiLunchRules.AtOrAfter(now, d.HeldUntil[i]);
+        private bool DeckHeld(DeckLodge d, int i, uint now)
+        {
+            DeckSeat s = d.Seats[i];
+            return s.HeldFor >= 0 && m_Parties.ContainsKey(s.HeldFor) && !SkiLunchRules.AtOrAfter(now, s.HeldUntil);
+        }
 
         private int DeckSeatedAt(DeckLodge d)
         {
@@ -332,14 +397,23 @@ namespace SkiResortMod.Systems
             on && !r.DeckTried && r.DeckSlot < 0 && !r.LunchAdopted && !r.LunchStuck && SkiLunchRules.AtOrAfter(now, r.ArriveAt);
 
         /// <summary>In the lunch pass for a luncher whose lunch is not over: an arrival asks once for a deck seat (TrySeatOnDeck); a seated
-        /// one whose seat went stands up hidden (inside); a seated one the budget left hidden is shown. Each Show / Hide takes one unit of
-        /// the visibility budget; with none left the next pass asks again.</summary>
+        /// one is checked (the lodge and its seat's prop where they were cached, else the lodge is cached again: re-posed or stood up); a
+        /// seated one the budget left hidden is shown. Each Show / Hide takes one unit of the visibility budget.</summary>
         private void DeckPass(Rider r, uint now, bool arrive)
         {
             if (r.DeckSlot >= 0)
             {
-                bool keep = m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.Seats.Count && d.TakenBy[r.DeckSlot] == r.Body &&
-                            Live(d.Seats[r.DeckSlot].Prop);
+                DeckLodge d = DeckOf(r.Host);   // a moved or turned lodge is cached again here (its lunchers re-posed or stood up)
+                if (r.DeckSlot < 0)
+                    return;
+                if (d != null && r.DeckSlot < d.Seats.Count && d.Seats[r.DeckSlot].TakenBy == r.Body && !DeckSeatSame(d, r.DeckSlot))
+                {
+                    m_DeckStale++;
+                    BuildDeckLodge(d);   // the seat's prop moved or went with the lodge standing: cached again
+                    if (r.DeckSlot < 0)
+                        return;
+                }
+                bool keep = d != null && r.DeckSlot < d.Seats.Count && d.Seats[r.DeckSlot].TakenBy == r.Body && Live(d.Seats[r.DeckSlot].Prop);
                 if (!keep)
                 {
                     m_DeckLostSeat++;
@@ -361,12 +435,11 @@ namespace SkiResortMod.Systems
             TrySeatOnDeck(r, now);
         }
 
-        /// <summary>The arrival: a free deck seat (SkiLunchRules.PickDeckSeat), the rider set there (one Relative Set, the activity, the
-        /// composed Transform) and shown. None: it stays hidden inside.</summary>
+        /// <summary>The arrival: a free deck seat (SkiLunchRules.PickDeckSeat), the rider set there (DeckPlace) and shown. None: it stays
+        /// hidden inside.</summary>
         private void TrySeatOnDeck(Rider r, uint now)
         {
             m_DeckAsked++;
-            EntityManager em = EntityManager;
             DeckLodge d = DeckOf(r.Host);
             if (d == null || d.Seats.Count == 0)
             {
@@ -379,43 +452,39 @@ namespace SkiResortMod.Systems
                 m_DeckNoPose++;
                 return;
             }
-            if (!Live(r.Vehicle) || !em.TryGetComponent(r.Vehicle, out Transform anchor))
-                return;
             int pick = DeckPick(d, r, now, out bool together, out int want, out int partyId, out bool allowReach);
+            if (pick >= 0 && !DeckSeatSame(d, pick))
+            {
+                m_DeckStale++;
+                BuildDeckLodge(d);   // the picked seat's prop moved or went: cached again, picked again
+                pick = d.Seats.Count > 0 ? DeckPick(d, r, now, out together, out want, out partyId, out allowReach) : -1;
+                if (pick >= 0 && !DeckSeatSame(d, pick))
+                    pick = -1;
+            }
             if (pick < 0)
             {
                 m_DeckFull++;
                 return;
             }
-            DeckSeatPose s = d.Seats[pick];
-            if (!Live(s.Prop))
-            {
-                m_DeckLostSeat++;
+            if (EntityManager.HasComponent<RidePassengerAnimation>(r.Body))
+                EntityManager.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)pose });
+            if (!DeckPlace(r, d.Seats[pick]))
                 return;
-            }
-            quaternion inv = math.inverse(anchor.m_Rotation);
-            var rel = new Relative { m_Position = math.mul(inv, s.Pos - anchor.m_Position), m_Rotation = math.mul(inv, s.Rot), m_BoneIndex = new int3(0, -1, -1) };
-            em.SetComponentData(r.Body, rel);
-            if (em.HasComponent<RidePassengerAnimation>(r.Body))
-                em.SetComponentData(r.Body, new RidePassengerAnimation { m_Activity = (byte)pose });
-            // the composed pose (SkiRiderSystem.Compose: the anchor's Transform x Relative): a culled rider's own Transform is stale
-            // (spike Q1), so the first drawn frame would start where it boarded; written here, it starts at the seat
-            Transform world = ObjectUtils.LocalToWorld(anchor, rel.ToTransform());
-            em.SetComponentData(r.Body, world);
-            if (em.HasComponent<InterpolatedTransform>(r.Body))
-                em.SetComponentData(r.Body, new InterpolatedTransform(world));
-            d.TakenBy[pick] = r.Body;
-            d.HeldFor[pick] = -1;
+            DeckSeat s = d.Seats[pick];
+            s.TakenBy = r.Body;
+            s.HeldFor = -1;
+            d.Seats[pick] = s;
             r.DeckSlot = pick;
-            r.DeckPose = pose;
             if (partyId >= 0 && want > 1)
             {
                 m_DeckHolds.Clear();
                 SkiLunchRules.DeckHolds(m_DeckIn, pick, want, allowReach, m_DeckHolds);
                 foreach (int h in m_DeckHolds)
                 {
-                    d.HeldFor[h] = partyId;
-                    d.HeldUntil[h] = r.LunchEnd;
+                    DeckSeat hs = d.Seats[h];
+                    hs.HeldFor = partyId;
+                    hs.HeldUntil = r.LunchEnd;
+                    d.Seats[h] = hs;
                 }
             }
             Show(r);
@@ -431,6 +500,27 @@ namespace SkiResortMod.Systems
                 else
                     m_DeckApart++;
             }
+        }
+
+        /// <summary>Sets the rider at the seat on its kind-7 anchor: one Relative Set (the seat pose in the anchor's frame), the rider's
+        /// own Transform and InterpolatedTransform at the composed pose (keeps reads honest; the draw composes the anchor's
+        /// InterpolatedTransform x Relative), and the anchor's InterpolatedTransform set to its Transform (a loaded anchor has none). False
+        /// without a live anchor.</summary>
+        private bool DeckPlace(Rider r, in DeckSeat s)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(r.Vehicle) || !em.TryGetComponent(r.Vehicle, out Transform anchor))
+                return false;
+            if (em.HasComponent<InterpolatedTransform>(r.Vehicle))
+                em.SetComponentData(r.Vehicle, new InterpolatedTransform(anchor));
+            quaternion inv = math.inverse(anchor.m_Rotation);
+            var rel = new Relative { m_Position = math.mul(inv, s.Pos - anchor.m_Position), m_Rotation = math.mul(inv, s.Rot), m_BoneIndex = new int3(0, -1, -1) };
+            em.SetComponentData(r.Body, rel);
+            Transform world = ObjectUtils.LocalToWorld(anchor, rel.ToTransform());
+            em.SetComponentData(r.Body, world);
+            if (em.HasComponent<InterpolatedTransform>(r.Body))
+                em.SetComponentData(r.Body, new InterpolatedTransform(world));
+            return true;
         }
 
         /// <summary>The picker's input for this rider (m_DeckIn) and its pick. The family: the members at this lodge still walking in or
@@ -464,8 +554,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < d.Seats.Count; i++)
             {
                 bool held = DeckHeld(d, i, now);
-                bool mine = held && partyId >= 0 && d.HeldFor[i] == partyId;
-                DeckSeatPose s = d.Seats[i];
+                DeckSeat s = d.Seats[i];
+                bool mine = held && partyId >= 0 && s.HeldFor == partyId;
                 m_DeckIn.Add(new LunchDeckSeatIn(s.Group, DeckSeatValid(d, i), held && !mine, mine, s.Reachable, false));
                 heldMineReach |= mine && s.Reachable;
                 groupReach |= s.Group == partyGroup && s.Reachable;
@@ -476,7 +566,7 @@ namespace SkiResortMod.Systems
                 return pick;
             DeckBusyRead(d, now);
             for (int i = 0; i < m_DeckIn.Count; i++)
-                if (d.Busy[i])
+                if (d.Seats[i].Busy)
                 {
                     LunchDeckSeatIn s = m_DeckIn[i];
                     s.VanillaBusy = true;
@@ -495,15 +585,18 @@ namespace SkiResortMod.Systems
                 return;
             d.BusyRead = true;
             d.BusyAt = now;
-            for (int i = 0; i < d.Busy.Count; i++)
-                d.Busy[i] = false;
             float2 lo = new float2(float.MaxValue), hi = new float2(float.MinValue);
             for (int i = 0; i < d.Seats.Count; i++)
-                if (d.Seats[i].Reachable)
+            {
+                DeckSeat s = d.Seats[i];
+                s.Busy = false;
+                d.Seats[i] = s;
+                if (s.Reachable)
                 {
-                    lo = math.min(lo, d.Seats[i].Pos.xz);
-                    hi = math.max(hi, d.Seats[i].Pos.xz);
+                    lo = math.min(lo, s.Pos.xz);
+                    hi = math.max(hi, s.Pos.xz);
                 }
+            }
             if (lo.x > hi.x)
                 return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -526,13 +619,14 @@ namespace SkiResortMod.Systems
                         continue;
                     for (int i = 0; i < d.Seats.Count; i++)
                     {
-                        DeckSeatPose s = d.Seats[i];
-                        if (!s.Reachable || d.Busy[i])
+                        DeckSeat s = d.Seats[i];
+                        if (!s.Reachable || s.Busy)
                             continue;
                         var seg = new Line3.Segment(s.Pos, s.Pos + math.forward(s.Rot));
                         if (MathUtils.Distance(seg, t.m_Position, out float _) < DeckBusyM)
                         {
-                            d.Busy[i] = true;
+                            s.Busy = true;
+                            d.Seats[i] = s;
                             m_DeckBusySeen++;
                         }
                     }
@@ -560,18 +654,37 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The luncher leaves its deck seat: the seat is free, and with <paramref name="hide"/> the rider is hidden (the end of the
-        /// lunch, before the ski-out or walk-back set; a release needs no hide).</summary>
+        /// <summary>The luncher leaves its deck seat: with <paramref name="hide"/> it is hidden first (the end of the lunch, before the
+        /// ski-out or walk-back set; a lost seat), then the seat is free. A release needs no hide.</summary>
         private void DeckStand(Rider r, bool hide)
         {
             if (r.DeckSlot < 0)
                 return;
-            if (m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.TakenBy.Count && d.TakenBy[r.DeckSlot] == r.Body)
-                d.TakenBy[r.DeckSlot] = Entity.Null;
+            if (hide)
+                DeckForceHide(r);
+            if (m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.Seats.Count && d.Seats[r.DeckSlot].TakenBy == r.Body)
+            {
+                DeckSeat s = d.Seats[r.DeckSlot];
+                s.TakenBy = Entity.Null;
+                d.Seats[r.DeckSlot] = s;
+            }
             r.DeckSlot = -1;
             m_DeckStood++;
-            if (hide && !EntityManager.HasComponent<Unspawned>(r.Body))
-                Hide(r);
+        }
+
+        /// <summary>Hides a luncher that stands up from its deck seat: through the visibility budget (Hide), forced when the budget is out
+        /// (one hide; counted), so no luncher stays visible on a freed seat.</summary>
+        private void DeckForceHide(Rider r)
+        {
+            EntityManager em = EntityManager;
+            if (!Live(r.Body) || em.HasComponent<Unspawned>(r.Body))
+                return;
+            Hide(r);
+            if (em.HasComponent<Unspawned>(r.Body) || (m_DevDayOff & DayOffHideShow) != 0)
+                return;
+            em.AddComponent<Unspawned>(r.Body);
+            em.AddComponent<BatchesUpdated>(r.Body);
+            m_DeckForcedHides++;
         }
 
         /// <summary>The sitting activity of this creature (SkiLunchRules.SitPoseOf over its styles' masks): every character style it draws
@@ -643,7 +756,7 @@ namespace SkiResortMod.Systems
         }
 
         private bool DeckSitting(Rider r) =>
-            r.DeckSlot >= 0 && m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.TakenBy.Count && d.TakenBy[r.DeckSlot] == r.Body;
+            r.DeckSlot >= 0 && m_DeckLodges.TryGetValue(r.Host, out DeckLodge d) && r.DeckSlot < d.Seats.Count && d.Seats[r.DeckSlot].TakenBy == r.Body;
 
         /// <summary>r102: the claimed day skiers on ski carriers (runs and boot walks; the rider table holds the rest), for the lunch
         /// window's denominator (LunchWindowTally.CustodyDaySkiers).</summary>
@@ -672,12 +785,18 @@ namespace SkiResortMod.Systems
                    $"\"deckJoyRide\":{m_DeckJoyRide},\"deckFull\":{m_DeckFull},\"deckNoSeats\":{m_DeckNoSeats},\"deckNoPose\":{m_DeckNoPose}," +
                    $"\"deckTogether\":{m_DeckTogether},\"deckApart\":{m_DeckApart},\"deckStood\":{m_DeckStood},\"deckLostSeat\":{m_DeckLostSeat}," +
                    $"\"deckBusySeen\":{m_DeckBusySeen},\"deckTreeReads\":{m_DeckTreeReads},\"deckTreeMs\":{Ms4(m_DeckTreeMs)},\"deckBuilds\":{m_DeckBuilds}," +
-                   $"\"lunchAfter\":{m_LunchAfter.Count},";
+                   $"\"deckStale\":{m_DeckStale},\"deckReposed\":{m_DeckReposed},\"deckAnchorMoves\":{m_DeckAnchorMoves}," +
+                   $"\"deckForcedHides\":{m_DeckForcedHides},\"lunchAfter\":{m_LunchAfter.Count},";
         }
 
+        private static string M3(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
+
         /// <summary>Dev read (bridge rider lunchseats, r102): per lodge with deck seats or lunchers its seats, props, reachable seats, our
-        /// lunchers seated now / inside now / walking in, the seats held for families, and the largest gap between a seated luncher's own
-        /// Transform and its seat (the composed Transform write: 0 expected). Plus the deck counters. Main thread.</summary>
+        /// lunchers seated now (drawn / not drawn by the renderer) / inside now / walking in, the seats held for families, and three gaps
+        /// the game check reads: maxDrawnGapM (a drawn seated luncher's InterpolatedTransform, the pose RelativeObjectSystem drew, vs its
+        /// seat; -1 = none drawn), anchorGapM / anchorBoundsGapM (the kind-7 anchor's InterpolatedTransform and its culling bounds' center vs
+        /// its Transform; -1 = no anchor), maxStaleSeatM (the live prop Transform x element vs the cached seat pose; seatsGone: props gone).
+        /// Plus the deck counters. Main thread; read only apart from the link rebuild (RefreshLunchLinks).</summary>
         public string DevLunchSeats()
         {
             uint now = m_Simulation.frameIndex;
@@ -694,8 +813,8 @@ namespace SkiResortMod.Systems
             foreach (Entity l in lodges)
             {
                 m_DeckLodges.TryGetValue(l, out DeckLodge d);
-                int seated = 0, inside = 0, walking = 0, held = 0;
-                float gap = 0f;
+                int seated = 0, drawn = 0, inside = 0, walking = 0, held = 0, gone = 0;
+                float drawnGap = -1f, anchorGap = -1f, boundsGap = -1f, stale = d != null && d.Seats.Count > 0 ? 0f : -1f;
                 foreach (Entity b in m_LunchBodies)
                 {
                     if (!m_Riders.TryGetValue(b, out Rider r) || r.State != CustodyState.DeckSeat || r.Host != l)
@@ -703,27 +822,52 @@ namespace SkiResortMod.Systems
                     if (DeckSitting(r))
                     {
                         seated++;
-                        if (em.TryGetComponent(r.Body, out Transform own))
-                            gap = math.max(gap, math.distance(own.m_Position, d.Seats[r.DeckSlot].Pos));
+                        if (em.TryGetComponent(r.Body, out CullingInfo ci) && ci.m_CullingIndex != 0 &&
+                            em.TryGetComponent(r.Body, out InterpolatedTransform it))
+                        {
+                            drawn++;
+                            drawnGap = math.max(drawnGap, math.distance(it.m_Position, d.Seats[r.DeckSlot].Pos));
+                        }
                     }
                     else if (SkiLunchRules.AtOrAfter(now, r.ArriveAt))
                         inside++;
                     else
                         walking++;
                 }
+                if (m_LunchSeats.TryGetValue(l, out Anchor a) && Live(a.Entity) && em.TryGetComponent(a.Entity, out Transform at))
+                {
+                    if (em.TryGetComponent(a.Entity, out InterpolatedTransform ait))
+                        anchorGap = math.distance(ait.m_Position, at.m_Position);
+                    if (em.TryGetComponent(a.Entity, out CullingInfo aci))
+                        boundsGap = math.distance(MathUtils.Center(aci.m_Bounds), at.m_Position);
+                }
                 if (d != null)
                     for (int i = 0; i < d.Seats.Count; i++)
+                    {
                         if (DeckHeld(d, i, now) && !DeckSeatValid(d, i))
                             held++;
+                        DeckSeat s = d.Seats[i];
+                        if (!Live(s.Prop) || !em.TryGetComponent(s.Prop, out Transform pt) || !em.TryGetComponent(s.Prop, out PrefabRef pr) ||
+                            !em.TryGetBuffer(pr.m_Prefab, true, out DynamicBuffer<ActivityLocationElement> els) || s.Element >= els.Length)
+                        {
+                            gone++;
+                            continue;
+                        }
+                        Transform w = ObjectUtils.LocalToWorld(pt, els[s.Element].m_Position, els[s.Element].m_Rotation);
+                        stale = math.max(stale, math.distance(w.m_Position, s.Pos));
+                    }
                 if (!first)
                     sb.Append(',');
                 first = false;
                 sb.Append("{\"lodge\":\"").Append(SkiLog.Ent(l)).Append("\",\"name\":\"").Append(d != null ? d.Name : DeckNameOf(l))
                   .Append("\",\"seats\":").Append(d != null ? d.Seats.Count : -1).Append(",\"props\":").Append(d != null ? d.Props : -1)
-                  .Append(",\"reachableSeats\":").Append(d != null ? d.Reachable : -1).Append(",\"seated\":").Append(seated)
+                  .Append(",\"reachableSeats\":").Append(d != null ? d.Reachable : -1).Append(",\"truncated\":").Append(d != null && d.Truncated ? "true" : "false")
+                  .Append(",\"seated\":").Append(seated).Append(",\"drawn\":").Append(drawn).Append(",\"notDrawn\":").Append(seated - drawn)
                   .Append(",\"inside\":").Append(inside).Append(",\"walkingIn\":").Append(walking).Append(",\"held\":").Append(held)
                   .Append(",\"lunchesToday\":").Append(LunchesToday(l))
-                  .Append(",\"maxSeatGapM\":").Append(gap.ToString("0.000", CultureInfo.InvariantCulture)).Append('}');
+                  .Append(",\"maxDrawnGapM\":").Append(M3(drawnGap)).Append(",\"anchorGapM\":").Append(M3(anchorGap))
+                  .Append(",\"anchorBoundsGapM\":").Append(M3(boundsGap)).Append(",\"maxStaleSeatM\":").Append(M3(stale))
+                  .Append(",\"seatsGone\":").Append(gone).Append('}');
             }
             return sb.Append("]}").ToString();
         }

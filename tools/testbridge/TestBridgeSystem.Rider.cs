@@ -26,8 +26,10 @@
 //   lunchread SkiRiderSystem.DevLunchRead: the switch, the counters, the memos, the ends due, and per lodge its links, our lunchers, the
 //           present ones, lunches today and the seats the lunch job read.
 //   lunchseats (r102): SkiRiderSystem.DevLunchSeats: per lodge its deck seats, props, seats a town visitor can reach, our lunchers
-//           seated now / inside now / walking in, seats held for families, lunches today and maxSeatGapM (a seated luncher's own
-//           Transform vs its seat: 0 = the composed Transform was written); plus the deck counters (deckSat, deckFull, deckNoPose, ...).
+//           seated now (drawn / notDrawn by the renderer) / inside now / walking in, seats held for families, lunches today,
+//           maxDrawnGapM (a drawn luncher's InterpolatedTransform vs its seat), anchorGapM / anchorBoundsGapM (the kind-7 anchor's
+//           InterpolatedTransform and culling bounds center vs its Transform), maxStaleSeatM + seatsGone (live prop pose vs the cached
+//           seat); plus the deck counters (deckSat, deckFull, deckNoPose, deckStale, deckReposed, deckForcedHides, ...).
 //   lunchlinks (test slot 7): every station's lunch links with the mod's distM, the plan distance and the in-reach set (Slot7.cs).
 //   lunchthrow {site}: SkiRiderSystem.DevLunchThrow (critique H2): the next pass through that lunch site throws once (decide, end,
 //           release = end then its fallback release, event, hostcheck, retire, adopt; empty = disarm). Replies the lunch read. After it:

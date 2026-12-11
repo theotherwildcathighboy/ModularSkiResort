@@ -342,7 +342,14 @@ namespace SkiResortMod.Systems
                 m_LinkedLodges.Add(lodge);
             }
             m_LunchLinkRev++;
-            RebuildDeckSeats(m_LinkLodges, m_LinkEligible);   // r102: the lodges' deck seats, with the links (SkiRiderSystem.DeckSeats.cs)
+            try
+            {
+                RebuildDeckSeats(m_LinkLodges, m_LinkEligible);   // r102: the lodges' deck seats, with the links (SkiRiderSystem.DeckSeats.cs)
+            }
+            catch (Exception e)
+            {
+                LunchFail(e);   // every caller (the lunch pass, the hub's LunchLinked, the bridge read): the lunch break turns off, custody stays on
+            }
         }
 
         private static bool SetPos(in Transform t, out float3 pos)
