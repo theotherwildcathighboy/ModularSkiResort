@@ -2,10 +2,8 @@
 //   SCOPED (normal): the census's line edges + end nodes (LiftCensusSystem.CopyLineOwners), their SubLane buffers, the full scan's filter
 //     lane by lane (LiftLaneHarvest.Scoped, Loop movers). O(lift edges). The census builds at Modification4B before this system (Mod.cs
 //     anchor) and rebuilds the same frame on a lift edge Created / Deleted. Updated-only edits do not change the edge set (curves are read live).
-//   FULL (fallback): the city-wide utility-lane scan (m_LaneQuery): census not registered, not armed (Editor) or not built yet, or after a miss.
-//   WATCHDOG: the first scoped harvest of each load also runs the full scan and compares (one "[cost] lane harvest" line per load). A lane
-//     only the full scan kept gives a WARN naming up to 5 lanes and owners. This rebuild uses the full result, and the load stays on the full
-//     scan. A lane only the scoped harvest kept (filters drifted) gives a WARN and the full result.
+//   FULL (fallback): the city-wide utility-lane scan (m_LaneQuery): census not registered, not armed (Editor) or not built yet.
+//   One "[cost] lane harvest" line per load names the path.
 
 using System.Collections.Generic;
 using Colossal.Entities;
@@ -20,10 +18,6 @@ namespace SkiResortMod.Systems
     {
         private readonly List<Entity> m_HarvestOwners = new List<Entity>();
         private readonly HashSet<Entity> m_HarvestSeen = new HashSet<Entity>();
-        private readonly List<Entity> m_HarvestMissed = new List<Entity>();
-        private readonly List<Entity> m_HarvestExtra = new List<Entity>();
-        private bool m_HarvestVerified;        // the watchdog compare ran this load
-        private bool m_HarvestFullThisLoad;    // the watchdog found a difference: full scan for the rest of the load
         private string m_DiagHarvestMode = "-";
         private int m_DiagHarvestOwners, m_DiagHarvestVisited;
         private double m_DiagHarvestMs;
@@ -31,8 +25,6 @@ namespace SkiResortMod.Systems
         /// <summary>Per load (MoverReset).</summary>
         private void HarvestReset()
         {
-            m_HarvestVerified = false;
-            m_HarvestFullThisLoad = false;
             m_DiagHarvestMode = "-";
             m_DiagHarvestOwners = m_DiagHarvestVisited = 0;
             m_DiagHarvestMs = 0.0;
@@ -42,7 +34,7 @@ namespace SkiResortMod.Systems
         {
             IReadOnlyDictionary<Entity, LiftTypeDef> lineTypes = m_PrefabCatalog.LiftLineTypes;
             LiftCensusSystem census = World.GetExistingSystemManaged<LiftCensusSystem>();
-            int owners = census != null && !m_HarvestFullThisLoad ? census.CopyLineOwners(m_HarvestOwners) : -1;
+            int owners = census != null ? census.CopyLineOwners(m_HarvestOwners) : -1;
             double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
             if (owners < 0)
@@ -51,9 +43,7 @@ namespace SkiResortMod.Systems
                 long f0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 FullLaneScan(lineTypes, full, out int seen, out int hv);
                 double fullMs = (System.Diagnostics.Stopwatch.GetTimestamp() - f0) * msPerTick;
-                m_DiagHarvestMode = census == null ? "full scan (census not registered)"
-                    : m_HarvestFullThisLoad ? "full scan (the watchdog found a difference this load)"
-                    : "full scan (census not armed)";
+                m_DiagHarvestMode = census == null ? "full scan (census not registered)" : "full scan (census not armed)";
                 m_DiagHarvestOwners = 0;
                 m_DiagHarvestVisited = seen;
                 m_DiagHarvestMs = fullMs;
@@ -77,40 +67,13 @@ namespace SkiResortMod.Systems
             m_DiagHarvestOwners = owners;
             m_DiagHarvestVisited = visited;
             m_DiagHarvestMs = scopedMs;
-            if (m_HarvestVerified)
-                return scoped;
-
-            // The once-per-load watchdog: the city-wide scan next to the scoped harvest.
-            m_HarvestVerified = true;
-            var check = new List<LiftLoopCache.CableLane>();
-            long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            FullLaneScan(lineTypes, check, out int citySeen, out int cityHv);
-            double watchdogMs = (System.Diagnostics.Stopwatch.GetTimestamp() - w0) * msPerTick;
-            m_DiagLaneTotal = citySeen;
-            LiftLaneHarvest.Compare(check, scoped, m_HarvestMissed, m_HarvestExtra);
-            bool same = m_HarvestMissed.Count == 0 && m_HarvestExtra.Count == 0;
-            m_LaneScanLogged = true;
-            Mod.Log.Info($"{nameof(ChairPinSystem)} [cost] lane harvest (first scoped rebuild of the load): scoped {scoped.Count} " +
-                         $"chairlift cable lane(s) from {owners} line edge/node owner(s) ({visited} SubLane entries) in {scopedMs:F3} ms; " +
-                         $"watchdog full scan {citySeen} utility lane(s) in the city, {cityHv} of an HV lane prefab, {check.Count} kept, " +
-                         $"{watchdogMs:F2} ms — " +
-                         (same ? "identical sets; the rest of this load harvests scoped"
-                               : $"{m_HarvestMissed.Count} missed / {m_HarvestExtra.Count} extra; this rebuild and the rest of the " +
-                                 "load use the full scan (WARN below)"));
-            if (same)
-                return scoped;
-
-            m_HarvestFullThisLoad = true;
-            m_DiagHarvestMode = "full scan (the watchdog found a difference this load)";
-            if (m_HarvestMissed.Count > 0)
-                Mod.Log.Warn($"{nameof(ChairPinSystem)} [harvest] the city-wide lane scan found {m_HarvestMissed.Count} chairlift cable " +
-                             $"lane(s) the census-scoped harvest missed ({LiftLaneHarvest.Describe(EntityManager, m_HarvestMissed, 5)}) — " +
-                             "using the full scan for the rest of this load; please report this line (R-4 watchdog)");
-            if (m_HarvestExtra.Count > 0)
-                Mod.Log.Warn($"{nameof(ChairPinSystem)} [harvest] the census-scoped harvest kept {m_HarvestExtra.Count} lane(s) the " +
-                             $"city-wide scan did not ({LiftLaneHarvest.Describe(EntityManager, m_HarvestExtra, 5)}) — the two filters " +
-                             "drifted; using the full scan for the rest of this load; please report this line (R-4 watchdog)");
-            return check;
+            if (!m_LaneScanLogged)
+            {
+                m_LaneScanLogged = true;
+                Mod.Log.Info($"{nameof(ChairPinSystem)} [cost] lane harvest (first rebuild of the load): scoped {scoped.Count} " +
+                             $"chairlift cable lane(s) from {owners} line edge/node owner(s) ({visited} SubLane entries) in {scopedMs:F3} ms");
+            }
+            return scoped;
         }
 
         /// <summary>The city-wide scan (m_LaneQuery: every utility lane), sorted by lane. The lane PREFAB is tested first through

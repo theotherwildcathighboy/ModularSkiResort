@@ -3,11 +3,8 @@
 // full scan's filter (live lane, UtilityLane, HV cable prefab, owner is a lift line of the mover kind, Lane + Curve). A lane reachable from
 // both an edge and its node is kept once.
 // Both paths sort by lane entity (SortByLane): the full scan's chunk order moves when a lane changes archetype.
-// Callers run the full scan once per load beside the first scoped harvest and Compare them. A mismatch is a WARN, and that caller stays on
-// the full scan.
 
 using System.Collections.Generic;
-using System.Text;
 using Colossal.Entities;
 using Game.Common;
 using Game.Net;
@@ -80,38 +77,6 @@ namespace SkiResortMod.Systems
                 int c = a.m_Lane.Index.CompareTo(b.m_Lane.Index);
                 return c != 0 ? c : a.m_Lane.Version.CompareTo(b.m_Lane.Version);
             });
-        }
-
-        /// <summary>Lanes only the full scan kept (<paramref name="missed"/>) and lanes only the scoped harvest kept
-        /// (<paramref name="extra"/>), via LiftLaneScope.CompareHarvests.</summary>
-        public static void Compare(List<LiftLoopCache.CableLane> full, List<LiftLoopCache.CableLane> scoped,
-            List<Entity> missed, List<Entity> extra)
-        {
-            var fullIds = new List<Entity>(full.Count);
-            for (int i = 0; i < full.Count; i++)
-                fullIds.Add(full[i].m_Lane);
-            var scopedIds = new List<Entity>(scoped.Count);
-            for (int i = 0; i < scoped.Count; i++)
-                scopedIds.Add(scoped[i].m_Lane);
-            LiftLaneScope.CompareHarvests(fullIds, scopedIds, missed, extra);
-        }
-
-        /// <summary>"lane i:v (owner i:v)" for the first <paramref name="max"/> lanes, for log text.</summary>
-        public static string Describe(EntityManager em, List<Entity> lanes, int max)
-        {
-            var sb = new StringBuilder();
-            for (int i = 0; i < lanes.Count && i < max; i++)
-            {
-                if (sb.Length > 0)
-                    sb.Append(", ");
-                Entity lane = lanes[i];
-                sb.Append(lane.Index).Append(':').Append(lane.Version);
-                if (em.TryGetComponent<Owner>(lane, out var owner))
-                    sb.Append(" (owner ").Append(owner.m_Owner.Index).Append(':').Append(owner.m_Owner.Version).Append(')');
-            }
-            if (lanes.Count > max)
-                sb.Append(", … ").Append(lanes.Count - max).Append(" more");
-            return sb.ToString();
         }
     }
 }
