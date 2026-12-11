@@ -79,24 +79,6 @@ function OnOffRow({ caption, tip, on, onSet }: { caption: string; tip: string; o
   );
 }
 
-/* A 1.0.x run area's Groomed row (a re-emit). */
-function GroomedRow({ row }: { row: RunRow | undefined }): JSX.Element {
-  const t = useT();
-  const piste = !!row && row.kind !== RUN_KIND.CatTrack;
-  const groomed = piste && row.kind !== RUN_KIND.Natural;
-  const paid = row ? paidNote(t, row, RUN_PAID.Groomed) : null;
-  const tip = paid ? `${t(HUB_LOC.runPropsGroomedTip)} ${paid}` : t(HUB_LOC.runPropsGroomedTip);
-  return (
-    <div className={styles.quickRow}>
-      <Caption text={t(HUB_LOC.runPropsGroomed)} />
-      <Act label={t(HUB_LOC.runPropsOn)} tip={tip} on={groomed} disabled={!piste}
-        onSelect={() => { if (row) hubTriggers.setRunGroomed(row.entity, true); }} />
-      <Act label={t(HUB_LOC.runPropsOff)} tip={tip} next on={piste && !groomed} disabled={!piste}
-        onSelect={() => { if (row) hubTriggers.setRunGroomed(row.entity, false); }} />
-    </div>
-  );
-}
-
 /* The paid-once note of a feature: free again once its step is paid. r31 sweep: nothing while unpaid (RUN_PROPS_TIP[FeeFirst] beside it
  * already says the first time on pays a one-time fee by trail area). A cat track pays its fee once at bind and nothing per feature
  * (SkiRunFees), so its sliders say nothing about fees. */
@@ -204,6 +186,7 @@ function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
   const guns = row.gunSpacingM;
   const lights = row.lightSpacingM;
   const catTrack = row.kind === RUN_KIND.CatTrack;
+  const paid = paidNote(t, row, RUN_PAID.Groomed);
   return (
     <>
       <div className={cx(styles.quickLine, styles.quickLineRow)}>
@@ -213,7 +196,11 @@ function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
             onDelete={() => hubTriggers.deleteCatTrack(row.entity)} />
         )}
       </div>
-      {!catTrack && <GroomedRow row={row} />}
+      {/* Groomed: a re-emit */}
+      {!catTrack && (
+        <OnOffRow caption={t(HUB_LOC.runPropsGroomed)} tip={paid ? `${t(HUB_LOC.runPropsGroomedTip)} ${paid}` : t(HUB_LOC.runPropsGroomedTip)}
+          on={row.kind !== RUN_KIND.Natural} onSet={(on) => hubTriggers.setRunGroomed(row.entity, on)} />
+      )}
       <SpacingRow
         caption={t(HUB_LOC.runPropsGuns)}
         tip={guns < 0 ? t(HUB_LOC.runPropsNeedsGroomed) : spacingTip(t, "guns", catTrack, (row.paidSteps & RUN_PAID.Snowmaking) !== 0)}
