@@ -27,6 +27,8 @@
 //   deck     r102 PickDeckSeat / DeckHolds / SitPoseOf: a luncher sits visibly on a free seat of the lodge's own seat props, a family at
 //            one table where its seats allow, seats no vanilla visitor can reach first; a full deck leaves it inside (LU-17).
 // Pure file: System and Unity.Mathematics only (LiftBatch LunchTests LU-1..LU-8 and ResortBatch LunchBufferTests link it).
+// r102 (the r101 warm review): the list parameters are List<>, not IReadOnlyList<>: the warm walk follows direct call tokens only, so
+// get_Count / get_Item reached through the interface compiled at the first lunch decision (~0.5 ms); on List<> they are warmed.
 
 using System.Collections.Generic;
 using Unity.Mathematics;
@@ -317,7 +319,7 @@ namespace SkiResortMod.Systems
         /// <summary>Every (lodge, station) pair that links: an eligible lodge and a station of the same known area, within LinkM flat, the
         /// lodge at most ClimbM above the station. A lodge may link to several stations and a station to several lodges. Into
         /// <paramref name="links"/> (cleared first), lodge-major order.</summary>
-        public static void Links(IReadOnlyList<LunchLodgeIn> lodges, IReadOnlyList<LunchStationIn> stations, List<LunchLink> links)
+        public static void Links(List<LunchLodgeIn> lodges, List<LunchStationIn> stations, List<LunchLink> links)
         {
             links.Clear();
             for (int l = 0; l < lodges.Count; l++)
@@ -344,7 +346,7 @@ namespace SkiResortMod.Systems
             seats > 0 && math.max(0, others) + math.max(0, ours) + math.max(0, reserved) + math.max(1, party) <= seats;
 
         /// <summary>The nearest candidate with room for the party (HasRoom), ties by the lower entity index; -1 when none.</summary>
-        public static int PickLodge(IReadOnlyList<LunchCandidate> candidates, int party)
+        public static int PickLodge(List<LunchCandidate> candidates, int party)
         {
             int best = -1;
             for (int i = 0; i < candidates.Count; i++)
@@ -376,7 +378,7 @@ namespace SkiResortMod.Systems
         /// draws, else weighted by free seats (so the nearest takes at least half, and a big lodge in reach its share). The draw walks the
         /// candidates in entity-index order (the link list's order is not stable across loads), so one skier on one day with the same
         /// seats picks the same lodge. One lodge in reach: PickLodge's pick. -1 when no lodge has room.</summary>
-        public static int PickLodgeBySeats(IReadOnlyList<LunchCandidate> candidates, int party, uint draw)
+        public static int PickLodgeBySeats(List<LunchCandidate> candidates, int party, uint draw)
         {
             int nearest = PickLodge(candidates, party);
             if (nearest < 0)
@@ -426,7 +428,7 @@ namespace SkiResortMod.Systems
         /// <summary>The seats a party lunch needs (critique H1): the members that still need lunch (in custody, not lunched today, not going
         /// home) and can come. <paramref name="together"/>: every member that needs lunch can come. The caller decides only when together
         /// (critique M1: a family lunches as one or not at all, so lunch splits no family). At least 1 (the decider).</summary>
-        public static int PartySeats(IReadOnlyList<LunchMemberIn> members, out bool together)
+        public static int PartySeats(List<LunchMemberIn> members, out bool together)
         {
             int n = 0;
             together = true;
@@ -541,7 +543,7 @@ namespace SkiResortMod.Systems
         /// then the tightest fit (a solo fills a started table and leaves the empty ones to families); with no room for the whole family,
         /// the table with the most free seats. Ties: the lower index. The first open seat of that table. <paramref name="together"/>: the
         /// family sits at one table (steps 1 and 2, or a table with room for all when no member sits yet).</summary>
-        public static int PickDeckSeat(IReadOnlyList<LunchDeckSeatIn> seats, int partyGroup, int want, bool allowReachable, out bool together)
+        public static int PickDeckSeat(List<LunchDeckSeatIn> seats, int partyGroup, int want, bool allowReachable, out bool together)
         {
             together = false;
             if (seats == null || seats.Count == 0)
@@ -609,7 +611,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>r102: the seats the family's first member holds at its table after it sat at <paramref name="picked"/>: the open seats of
         /// that table in order, at most <paramref name="want"/> - 1 and DeckHoldMax. Appended to <paramref name="into"/>.</summary>
-        public static void DeckHolds(IReadOnlyList<LunchDeckSeatIn> seats, int picked, int want, bool allowReachable, List<int> into)
+        public static void DeckHolds(List<LunchDeckSeatIn> seats, int picked, int want, bool allowReachable, List<int> into)
         {
             if (seats == null || picked < 0 || picked >= seats.Count)
                 return;
