@@ -62,7 +62,8 @@ namespace SkiResortMod.Systems
             if (text == null)
                 return;
             s_WarmText = null;
-            Mod.Log.Info($"Stats [warm]: the rebuild and the day ledger: {text}; {s_WarmAtRebuild}");
+            if (SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)   // the slow-rebuild WARN stays on
+                Mod.Log.Info($"Stats [warm]: the rebuild and the day ledger: {text}; {s_WarmAtRebuild}");
         }
     }
 }

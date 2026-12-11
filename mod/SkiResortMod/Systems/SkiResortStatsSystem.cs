@@ -1285,7 +1285,8 @@ namespace SkiResortMod.Systems
                 WriteQuietSummary(now);
         }
 
-        /// <summary>The `Stats [cost]` line after the 32nd rebuild of a load and one WARN per load above SlowRebuildWarnMs. Field
+        /// <summary>The `Stats [cost]` lines (Measurement diagnostics only) after the 32nd rebuild of a load and at the first rebuild
+        /// with an area, and one WARN per load above SlowRebuildWarnMs (always). Field
         /// arithmetic per rebuild. Only rebuilds with at least one area, run or lift row count, so the line does not measure an empty
         /// city. The WARN likewise only for a rebuild with at least one area.</summary>
         private void LogCost(string why, float ms, int resorts)
@@ -1302,18 +1303,20 @@ namespace SkiResortMod.Systems
                 {
                     m_CostLogged = true;
                     double n = m_CostRebuilds;
-                    Mod.Log.Info($"Stats [cost] first {m_CostRebuilds} rebuilds with an area, run or lift this load: mean {m_CostSumMs / n:F2} ms, max " +
-                                 $"{m_CostMaxMs:F2} ms (serve lifts + assign mean {m_ServeSumMs / n:F3} ms, problems mean " +
-                                 $"{m_ProblemsSumMs / n:F3} ms; run-link graph built {m_RunLinks.Rebuilds}x, kept {m_RunLinks.Reuses}x); " +
-                                 $"last: {resorts} area(s), {m_Runs.Count} run(s), " +
-                                 $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
+                    if (SkiResortSettings.DiagnosticsOn)
+                        Mod.Log.Info($"Stats [cost] first {m_CostRebuilds} rebuilds with an area, run or lift this load: mean {m_CostSumMs / n:F2} ms, max " +
+                                     $"{m_CostMaxMs:F2} ms (serve lifts + assign mean {m_ServeSumMs / n:F3} ms, problems mean " +
+                                     $"{m_ProblemsSumMs / n:F3} ms; run-link graph built {m_RunLinks.Rebuilds}x, kept {m_RunLinks.Reuses}x); " +
+                                     $"last: {resorts} area(s), {m_Runs.Count} run(s), " +
+                                     $"{m_Lifts.Count} lift row(s), {m_Chords.Count} chord(s)");
                 }
             }
             if (!m_FirstCostLogged && resorts > 0)
             {
                 // T349: the first rebuild with an area of each load, by section (TEST-SLOT-2-REPORT FAIL 2: 44.85 ms first load, 8.84 ms next)
                 m_FirstCostLogged = true;
-                Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}");
+                if (SkiResortSettings.DiagnosticsOn)
+                    Mod.Log.Info($"Stats [cost] first rebuild this load ('{why}'): {ms:F2} ms on the main thread = {SectionText()}");
             }
             if (ms > Tuning.SlowRebuildWarnMs && !m_SlowLogged && resorts > 0)
             {

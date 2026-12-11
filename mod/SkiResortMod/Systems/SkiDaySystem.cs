@@ -1721,10 +1721,11 @@ CapLine(); // right after the ARMED line, once per Game load
             }
         }
 
-        /// <summary>r53 L3: the finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours).</summary>
+        /// <summary>r53 L3: the finished hour's `SkiDays [hour]` line (Measurement diagnostics, a city with anything of ours, an hour that
+        /// counted anything).</summary>
         private void TripHourLine(int hour)
         {
-            if (m_TripDay.HasData && SkiResortSettings.DiagnosticsOn && ResortPresence.EverSeen)
+            if (m_TripDay.HasData && SkiResortSettings.DiagnosticsOn && ResortPresence.EverSeen && !m_TripDay.HourEmpty(hour))
                 Mod.Log.Info(m_TripDay.HourLine(TripDayText(m_TripDay.DayKey), hour));
         }
 
@@ -2031,8 +2032,8 @@ CapLine(); // right after the ARMED line, once per Game load
 
         /// <summary>One line per ski area with memory, then the total, for the month in This (at a roll the closed month before the shift,
         /// before a jump or a load the month in progress). <paramref name="label"/> follows the month (since load, partial, until the jump
-        /// / load, since the time jump). Each area's line is followed by its measure lines ("(measure: failures)", "(measure: trips and
-        /// stays)", "(measure: modes, scan, powder)", or one "(measure): nothing measured").</summary>
+        /// / load, since the time jump). An area with pool 0 and nothing sent writes one short line. With Measurement diagnostics each area's
+        /// line is followed by its measure lines ("(measure: failures)", "(measure: trips and stays)", "(measure: modes, scan, powder)").</summary>
         private void WriteDayLines(int key, string label)
         {
             string month = MonthText(key) + label;
@@ -2044,14 +2045,18 @@ CapLine(); // right after the ARMED line, once per Game load
                 sent += m.Sent;
                 arrived += m.Arrived;
                 failed += m.Gone + m.Retargeted + m.Expired;
+                if (m.Pool == 0 && m.Sent == 0 && m.Arrived == 0 && m.Gone + m.Retargeted + m.Expired == 0)
+                {
+                    Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: pool 0, no ski-day activity");
+                    continue;
+                }
                 Mod.Log.Info($"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)}: {DayBody(mem, m, m_TripKnobs)}");
+                if (!SkiResortMod.Settings.SkiResortSettings.DiagnosticsOn)
+                    continue;
                 string[] parts = MeasureParts(mem, m, mem.MThis, mem.HThis, mem.CThis, m_LeisureInterval, m_TripKnobs);
                 string head = $"SkiDays [day] {month} ski area {SkiLog.Ent(pair.Key)}{NameSuffix(pair.Key)} (measure";
                 if (parts == null)
-                {
-                    Mod.Log.Info(head + "): nothing measured");
                     continue;
-                }
                 for (int p = 0; p < parts.Length; p++)
                 {
                     if (parts[p].Length > 0)
@@ -3022,17 +3027,23 @@ CapLine(); // right after the ARMED line, once per Game load
               .Append(m_NearHourScans).Append(Invariant($" scans of walkers within {SkiDayTiming.NearLodgeM:F0} m of each lodge): "));
             int end = Math.Min(aj.LodgeStart + aj.LodgeCount, m_Lodges.Length);
             bool first = true;
+            int empty = 0, unscanned = 0;   // folded: lodges with no walker all hour and none at a stop; lodges with no scan this hour
             for (int li = Math.Max(0, aj.LodgeStart); li < end; li++)
             {
                 Entity lodge = m_Lodges[li].Lodge;
-                sb.Append(first ? "" : " | ").Append("lodge ").Append(SkiLog.Ent(lodge));
-                first = false;
                 if (!m_NearHour.TryGetValue(lodge, out NearHour h) || h.Scans == 0)
                 {
-                    sb.Append(": no scan this hour");
+                    unscanned++;
                     continue;
                 }
                 NearOut o = h.Last;
+                if (o.HasPosition != 0 && o.Walkers == 0 && h.MostWalkers == 0 && o.StopCount == 0)
+                {
+                    empty++;
+                    continue;
+                }
+                sb.Append(first ? "" : " | ").Append("lodge ").Append(SkiLog.Ent(lodge));
+                first = false;
                 if (o.HasPosition == 0)
                 {
                     sb.Append(": the lodge has no position");
@@ -3045,6 +3056,10 @@ CapLine(); // right after the ARMED line, once per Game load
                   .Append("; the game's waiting count ").Append(o.StopCount).Append(" at ").Append(o.StopPoints).Append(" line stop point(s), nearest ")
                   .Append(NearestStopText(o.NearestStopM));
             }
+            if (empty > 0)
+                sb.Append(first ? "" : " | ").Append(empty).Append(" lodge(s) with no walkers");
+            if (unscanned > 0)
+                sb.Append(first && empty == 0 ? "" : " | ").Append(unscanned).Append(" lodge(s) with no scan this hour");
             return sb.ToString();
         }
 
