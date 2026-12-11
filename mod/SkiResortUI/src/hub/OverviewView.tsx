@@ -5,13 +5,14 @@
  * HubRules.Terrain = K × sqrt(S). Operators sit in fixed cells ("√" is not on the Gameface font safe list). While `attractionHeld` the game
  * keeps the saved score, so the result row and the bar show "…". The view does not read ResortLive.luxuryIgnored (always 0, kept on the
  * wire for the contract).
- * Layers (DECISIONS 613): the view is the receipt's terms and the result. A term's breakdown is its fold. The formula is in the tooltip of
+ * Layers: the view is the receipt's terms and the result. A term's breakdown is its fold. The formula is in the tooltip of
  * the number it explains. The score shows once here, in the result row (the tile above names it). The snow pair shows once, in the status line.
- * T177: the Mountain section is the area's fact sheet (a resort web page's numbers): rating counts, skiable area, runs and cat tracks, the
+ * The Mountain section is the area's fact sheet (a resort web page's numbers): rating counts, skiable area, runs and cat tracks, the
  * longest run, complete lifts by type, uphill capacity, snowmaking share, lit runs (hubRules.mountainFacts over the area's rows).
  * Fixed heights only, so a value change never changes layout. Panel file: subscribes resorts$, selectedResort$, resortLive$, runs$, lifts$,
  * problems$, city$.
- * r30 buildings (contract 95): the Merged buildings fold moved to the Buildings view (one list of own and merged buildings). Contract 51: SyncLine / SyncCard subscribe sync$; the card replaces the sections while
+ * Contract 95: the Merged buildings fold moved to the Buildings view (one list of own and merged buildings).
+ * Contract 51: SyncLine / SyncCard subscribe sync$; the card replaces the sections while
  * syncCardOpen$ is on.
  */
 import { useEffect } from "react";
@@ -44,7 +45,7 @@ const DASH = "–";
 
 
 const BAND_SEGMENT = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
-/** European grading (T162 rev. 2), by European class (units.ts EU_CLASS): flat, green, blue, red, black piste, ski route. */
+/** European grading, by European class (units.ts EU_CLASS): flat, green, blue, red, black piste, ski route. */
 const EU_SEGMENT = ["segFlat", "segGreen", "segBlue", "segRed", "segBlack", "segRoute"] as const;
 
 function bandCounts(row: ResortRow): number[] {
@@ -114,7 +115,7 @@ function DifficultyLegend({ row, unrateable, t }: { row: ResortRow; unrateable: 
   );
 }
 
-/** MOUNTAIN: difficulty bar + legend, vertical, skiable area, the fact sheet (T177), snow (sign and Not linked). */
+/** MOUNTAIN: difficulty bar + legend, vertical, skiable area, the fact sheet, snow (sign and Not linked). */
 function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, folded }: {
   row: ResortRow; live: ResortLive | null; city: CityStats; unrateable: number; areaRuns: readonly RunRow[]; areaLifts: readonly LiftRow[];
   t: Translate;
@@ -138,16 +139,16 @@ function MountainSection({ row, live, city, unrateable, areaRuns, areaLifts, t, 
   const units = useUnits();
   const inches = units.depthImperial; // snow depth in cm or inches (Options > Weather)
   const snowMark = live && live.snowEstimated && (snowPct >= 0 || depthCm >= 0) ? "≈" : null;
-  const how = live && live.snowEstimated && t(HUB_LOC.runEstimated);   // measured is the default: no line (T142)
+  const how = live && live.snowEstimated && t(HUB_LOC.runEstimated);   // measured is the default: no line
   const snowTip = (head: string, body?: string): JSX.Element => (
     <TipLines lines={[head, body, how, city.snowVisualsOff && t(HUB_LOC.statusTipVisuals)]} />
   );
-  // T213: the header's value names itself ("Vertical drop: 4,681 ft"). No "≈" mark: a run is rated within a second of its drawing, so
+  // The header's value names itself ("Vertical drop: 4,681 ft"). No "≈" mark: a run is rated within a second of its drawing, so
   // ResortRow.verticalApprox (pending runs on node heights) is never worth a glyph and a tooltip line.
   const vertical = row.verticalM >= 0
     ? <><span className={styles.valueLead}>{t(HUB_LOC.mountainVerticalLabel)}</span><Num value={row.verticalM} unit={Unit.Height} /></> : DASH;
   const f = mountainFacts(areaRuns, areaLifts, LIFT_TYPE_IDS);
-  const patrolPct = patrolShown(live);   // 1.1 T354c (contract 88): -1 = the Mountain hazards switch is off
+  const patrolPct = patrolShown(live);   // -1 = the Mountain hazards switch is off
   const rows = (
     <>
       <DifficultyBar row={row} unrateable={unrateable} tip={diffTip} />
@@ -245,7 +246,7 @@ const NEED_BANDS: Record<VarietyNeed, readonly number[]> = { green: [BAND.Green]
 
 /** The Variety row's missing line: "Missing:" and one part per need. */
 function varietyMissingLine(needs: readonly VarietyNeed[], l: ResortLive | null): JSX.Element {
-  // T212: "open green run" while green runs exist and none is open (hubRules.varietyClosed).
+  // "open green run" while green runs exist and none is open (hubRules.varietyClosed).
   return (
     <MissingLine key="m" head={HUB_LOC.receiptMissingVariety} parts={[
       needs.includes("green") && (varietyClosed(l, "green")
@@ -272,7 +273,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
 
   const lodgeLabel = HUB_LOC[lodgeBaseLabelKey(l)];
   const variant = resultVariant(l);
-  // The best lodge's TIER name (it can be a merged building's tier, so never a building name, DECISIONS 621; an unknown id shows
+  // The best lodge's TIER name (it can be a merged building's tier, so never a building name; an unknown id shows
   // nothing) and the school variant of the parts line.
   const bestEntry = l && typeof l.lodgeBest === "string" && l.lodgeBest !== "" ? LODGE_TIER[l.lodgeBest as BuildItemId] : undefined;
   const parts = {
@@ -281,7 +282,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
     VARIETY: numArg(l ? l.varietyMultiplier : -1, Unit.FloatTwoFractions),
     VERTICAL: numArg(l ? l.verticalMultiplier : -1, Unit.FloatTwoFractions),
   };
-  const partsVariant = receiptPartsVariant(l);   // 1.1 T355c: the school and the terrain park terms join the sum while they add
+  const partsVariant = receiptPartsVariant(l);   // The school and the terrain park terms join the sum while they add
   const partsAll = { ...parts, SCHOOL: numArg(l ? l.schoolValue : -1, Unit.FloatSingleFraction), PARKS: numArg(l ? l.parkValue : -1, Unit.FloatSingleFraction) };
   // The School row's flag. Built-but-0 has its own cause (the build strip's AlreadyBuilt lock = this shown sign has one).
   const schoolNow = schoolState(l, problems, row.sign, schoolBuiltOf(build));
@@ -300,8 +301,8 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
 
   return (
     <>
-      {/* The score itself is the result row below and the tile above (DECISIONS 613: no header row repeating it). The bar's ticks (park 10,
-          attraction 50, landmark 120) give the scale. The cap is in its tooltip (T82 B6: never "44 of 200", because it read as 22 %). */}
+      {/* The score itself is the result row below and the tile above. The bar's ticks (park 10,
+          attraction 50, landmark 120) give the scale. The cap is in its tooltip. */}
       <FlexBar
         className={styles.scoreBar}
         tip={barTip}
@@ -336,12 +337,12 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           lodgeShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingLodges} args={{ E: numArg(lodgeShort, Unit.FloatSingleFraction) }} line missing />,
         ]} />}
       />
-      {/* T237: the lodges the resort closed for the off-season are a fact here, not a problem row. */}
+      {/* The lodges the resort closed for the off-season are a fact here, not a problem row. */}
       {l && l.lodgesOffSeason > 0 && (
         <SubLine><LocText entry={HUB_FMT.lodgesOffSeason} args={{ N: numArg(l.lodgesOffSeason, Unit.Integer) }} /></SubLine>
       )}
-      {/* T80 (item 4): the section total. Its full equation is one layer down (the header's tooltip: RECEIPT_PARTS[_SCHOOL] +
-          RECEIPT_ROOT, T77's two lines). Then one labeled row per term. Every number is C#'s (D10). */}
+      {/* The section total. Its full equation is one layer down (the header's tooltip: RECEIPT_PARTS[_SCHOOL] +
+          RECEIPT_ROOT). Then one labeled row per term. Every number is C#'s (D10). */}
       <Fold
         view="overview"
         id="terrain"
@@ -355,7 +356,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           <LocText key="r" entry={HUB_FMT.receiptRoot} args={{ K, TERRAIN: l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction) : DASH }} />,
         ]} />}
       >
-      {/* The open share (why the runs term drops in a thaw) is in the Runs row's tooltip with the all-open value (DECISIONS 613). */}
+      {/* The open share (why the runs term drops in a thaw) is in the Runs row's tooltip with the all-open value. */}
       <InfoLine sub op="+" label={t(HUB_LOC.receiptRowRuns)} value={parts.RUNS}
         tip={<TipLines lines={[
           t(HUB_LOC.receiptTipRuns),
@@ -385,7 +386,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           receiptMaxed(l, "school") ? t(HUB_LOC.receiptMaxSchool) : <IconText key="r" entry={HUB_LOC.receiptTipSchool} />,
           schoolMiss && <IconText key="m" entry={HUB_LOC[schoolMiss]} line missing />,
         ]} />} />
-      {/* 1.1 T355c: the terrain park term, only while a park adds something (the best by size, 4 for each other, at most 24). */}
+      {/* The terrain park term, only while a park adds something (the best by size, 4 for each other, at most 24). */}
       {l && l.parkValue > 0 && (
         <InfoLine sub op="+" label={t(HUB_LOC.receiptRowParks)} value={numArg(l.parkValue, Unit.FloatSingleFraction, false, false)}
           tip={t(receiptMaxed(l, "parks") ? HUB_LOC.receiptMaxParks : HUB_LOC.receiptTipParks)} />
@@ -478,7 +479,7 @@ function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element 
   );
 }
 
-/** T226 / T225 (DECISIONS 666, 668): the Overview tourism group. "Tourist spending drawn" (the area's share of what tourists spend in
+/** The Overview tourism group. "Tourist spending drawn" (the area's share of what tourists spend in
  *  the city, when the Money view's estimate row exists; never added to the resort's net, it is not city money), then the resort tourism bonus as a fold whose rows are the city's tourists (day mean)
  *  and the area's resort hotels (merged buildings, their own row). */
 function TourismGroup({ l, city, t }: { l: ResortLive | null; city: CityStats; t: Translate }): JSX.Element {
@@ -535,7 +536,7 @@ export function OverviewView(): JSX.Element {
   const selected = useValue(selectedResort$);
   const live = useValue(resortLive$);
   const runs = useValue(runs$);
-  const lifts = useValue(lifts$);   // T177: the Mountain fact sheet's lifts by type
+  const lifts = useValue(lifts$);   // The Mountain fact sheet's lifts by type
   const problems = useValue(problems$);
   const city = useValue(city$);
   const build = useValue(build$); // the school tile's AlreadyBuilt lock (hubRules.schoolBuiltOf)
@@ -568,11 +569,11 @@ export function OverviewView(): JSX.Element {
   }
   return (
     <>
-      {/* T283: the view's named parts (PagePart, the pager's forward button) */}
+      {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageOverviewAttraction)} />
       <SyncLine sign={row.sign} />
       <Receipt row={row} l={l} city={city} problems={problems} build={build} areaRuns={areaRuns} t={t} />
-      {/* hubui round 2 (critique item 10): one rule system. A divider stands above the total (Attraction) and above every uppercase lead
+      {/* One rule system. A divider stands above the total (Attraction) and above every uppercase lead
           (RESORT TOURISM BONUS, MOUNTAIN), nowhere else. So "Tourist spending drawn" joins the result group above. */}
       <PagePart name={t(HUB_LOC.pageOverviewTourism)} />
       <TourismGroup l={l} city={city} t={t} />

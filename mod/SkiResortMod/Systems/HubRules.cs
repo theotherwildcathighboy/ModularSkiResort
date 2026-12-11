@@ -39,7 +39,7 @@ namespace SkiResortMod.Systems
         // A complete, powered lift held still because its ski area has no open run (LiftClosedRule.ClosedForLift). A tram is never held.
         Closed = 5 }
 
-    /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy (contract 88, 1.1 T354c): why a lift takes no new riders. None = it
+    /// <summary>bindings.ts LIFT_CLOSED_WHY (gate R17), LiftRiderCount.closedWhy (contract 88): why a lift takes no new riders. None = it
     /// takes riders. Player = the Close lift check box. NoTrail = every trail at its top is closed (no top transfer). Destroyed = a station is a
     /// ruin. Debris = a slide's debris close. Opening = only a timed morning avalanche control keeps its trails shut: the line waits.</summary>
     public enum LiftClosedWhy : byte { None = 0, Player = 1, NoTrail = 2, Destroyed = 3, Debris = 4, Opening = 5, Storm = 6 }
@@ -52,7 +52,7 @@ namespace SkiResortMod.Systems
         LiftChairsStopped = 11, RunsUnserved = 12, RunsUnrateable = 13, RunsRating = 14, FreeLodges = 15, Factor = 16,
         RunsFlat = 17,
         SignNoRoad = 18, LodgeNoRoad = 19,
-        SkiDaysCannotReach = 20 /* Detail = the dominant cause, SkiDayRules.ReachCause (T249) */, NoParkingNearLodge = 21, LodgeNotSlopeside = 22,
+        SkiDaysCannotReach = 20 /* Detail = the dominant cause, SkiDayRules.ReachCause */, NoParkingNearLodge = 21, LodgeNotSlopeside = 22,
         MixedLiftTypes = 23, SummitLodgeNotLiftServed = 24, SchoolNoGreenRun = 25,
         SchoolsNotLinked = 26,  // top-level ski schools on no sign, Not linked entry only
         SkiDaysNoGuestsNear = 27,  // an open hill with almost no homes or hotels within a ski day's drive. Detail = the nearest, tenths of a km
@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
         LiftBend = 30,  // a complete or open lift's sharpest tower bend in plan is over LiftAlignMath.BendWarnDeg. Count = the tower's number, Detail = tenths of a degree
         LiftTrainLimit = 31,  // a complete or open lift has a tower whose rope goes past what its sheave train follows (a half past its pitch limit or the 40 deg break). Count = the tower's number
         LiftLowSpan = 32,  // a complete or open lift has a span whose carriers pass under the floor (LiftClearanceSystem). Count / More = the tower numbers at its ends (0 = a station), Detail = the carriers' height above the ground in tenths (rounded down, 0 at or below it), Pct = 1 cabins / 0 chairs
-        // 1.1 T354c (hub contract 88): trails the hazard system closed, counted per area. HazardClosed: Danger closures, Count = their number.
+        // (hub contract 88): trails the hazard system closed, counted per area. HazardClosed: Danger closures, Count = their number.
         // HazardDebris: trails a slide buried (the debris closure), Count = their number.
         HazardClosed = 33, HazardDebris = 34,
     }
@@ -106,7 +106,7 @@ namespace SkiResortMod.Systems
     /// tower's number. TrainTower = the number of the tower whose rope goes furthest past what its sheave train follows
     /// (LiftCensus.Row.TrainTower). 0 = every train follows its rope. LowSpan = a span's carriers pass under the floor
     /// (LiftCensus.Row.LowSpan). LowFrom / LowTo = its tower numbers (0 = a station). LowTenths = LiftCensus.LowTenths of their height
-    /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs. IfPowered (B5b) = the area's attraction with this
+    /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs. IfPowered = the area's attraction with this
     /// lift's base station powered (one row), or with every no-power lift of the area powered (folded rows), the raw what-if. −1 = none.
     /// Build keeps it only above the attraction (GainOrNone), so the struct default 0 reads "none" too.</summary>
     public struct HubProblemLift
@@ -131,14 +131,14 @@ namespace SkiResortMod.Systems
         // Building.m_RoadEdge is Entity.Null on the sign / on this many of the area's lodges.
         public bool SignNoRoad;
         public int LodgesNoRoad;
-        // T237: the area is off-season, and LodgesClosedByResort of its inactive lodges are the resort's own closing (the vanilla Inactive
+        // the area is off-season, and LodgesClosedByResort of its inactive lodges are the resort's own closing (the vanilla Inactive
         // policy carrying OffSeasonRules.CloseMarker). While OffSeason they are no problem: the lodge rows count only the ones the player
         // switched off.
         public bool OffSeason;
         public int LodgesClosedByResort;
         // Set by the stats system only while ski days are on (not Off) and the area has a view.
         public bool SkiDaysCannotReach;  // car confidence < 0.5 after ≥ 20 car claims
-        public int SkiDaysReachCause;    // T249: SkiDayRules.ReachCause of the row (0 none, 1 no route, 2 stuck, 3 never left, 4 out of time)
+        public int SkiDaysReachCause;    // SkiDayRules.ReachCause of the row (0 none, 1 no route, 2 stuck, 3 never left, 4 out of time)
         public int NoGuestsNearTenthsKm;  // SkiDayRules.NoGuestsNear on an open hill: the nearest home or hotel in tenths of a km. 0 = no row
         public int LodgesNoParking;  // ski-day lodges with 0 car spaces within 600 m
         public int LodgesNotSlopeside;  // active lodges more than 800 m from the area's runs and stations
@@ -148,14 +148,14 @@ namespace SkiResortMod.Systems
         // Active lodges whose row counts more when summit-served (MuSummit > Mu) and that no complete, powered lift top reaches
         // within 300 m.
         // Next field (SchoolNoGreenRun): the school is active and runs count, but none of them is a counted green run or cat track (its +12
-        // and its demand share need one, T211). SchoolRunClosed: such a run exists but none is open (T212: the row's Detail 1).
+        // and its demand share need one). SchoolRunClosed: such a run exists but none is open (the row's Detail 1).
         public int SummitLodgesNotServed;
         // B5b: the attraction with every one of those lodges summit-served (HubRules.AttractionWithLadder), the raw what-if. −1 = none.
         // Build keeps it only above Attraction (GainOrNone).
         public int IfSummitServed;
         public bool SchoolNoGreenRun;
         public bool SchoolRunClosed;
-        // 1.1 T354c: the area's trails closed for avalanche danger (HazardReason.Danger) and buried by a slide (HazardReason.Debris). Set only
+        // the area's trails closed for avalanche danger (HazardReason.Danger) and buried by a slide (HazardReason.Debris). Set only
         // while the "Mountain hazards" switch is on (the reasons read None with it off).
         public int HazardClosedTrails, HazardDebrisTrails;
         // The area's top-level ski schools with no road edge. They join the LodgeNoRoad row's count, never its "every lodge" severity.
@@ -240,14 +240,14 @@ namespace SkiResortMod.Systems
     /// <summary>The hub's pure rules. Rules: EngineNotes/HubRules.md, RULES.</summary>
     public static class HubRules
     {
-        /// <summary>r37 (in game: the planner's "Build lifts / Clear list / All 3 lifts built" showed on another area's Lifts view): the plan
+        /// <summary>The plan
         /// sheet's block shows on the hub's shown area only when it is the sheet's area (SkiResortIndex.TryResolveMost of its base spots;
         /// Null = Not linked, as the shown area). The open planner shows it always (its own region), and so does a running build queue
         /// (Stop stays in reach). The hub writes a hidden sheet as the empty sheet (no new binding field).</summary>
         public static bool PlanSheetShown(bool plannerActive, bool queueRunning, EntityRef sheetArea, EntityRef shownArea) =>
             plannerActive || queueRunning || sheetArea == shownArea;
 
-        /// <summary>1.1 T354c: the reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
+        /// <summary>The reason word of a lift that takes no riders. The order: a ruin, a slide's debris close, the player's Close (its own check
         /// box says it), a timed morning control (the line waits), every trail at the top closed. None while it takes riders
         /// (HazardRules.IsClosedForRiders says none of the inputs holds).</summary>
         public static LiftClosedWhy LiftClosedWhyOf(bool player, bool topBlocked, bool topWaits, bool destroyed, bool debris, bool storm = false)
@@ -257,7 +257,7 @@ namespace SkiResortMod.Systems
             if (debris)
                 return LiftClosedWhy.Debris;
             if (storm)
-                return LiftClosedWhy.Storm;   // T354e: a storm hold (a timed wait for the line, boarding stops; SkiRiderSystem.ClosedWhyOf passes it, r13 batch 5)
+                return LiftClosedWhy.Storm;   // a storm hold (a timed wait for the line, boarding stops; SkiRiderSystem.ClosedWhyOf passes it)
             if (player)
                 return LiftClosedWhy.Player;
             if (topBlocked)
@@ -266,12 +266,12 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Simulation frames after a load before the hub's live numbers are facts. The ski-day, snow and lodge systems run in the
-        /// simulation, so a city loaded paused has not read them yet. Field test 2026-10-31: all correct within 1 s of unpausing.</summary>
+        /// simulation, so a city loaded paused has not read them yet. They are all correct within 1 s of unpausing.</summary>
         public const uint LoadSettleFrames = 64;
 
         public static bool FactsKnownAfterLoad(uint framesSinceLoad) => framesSinceLoad >= LoadSettleFrames;
 
-        /// <summary>T218: a building name that reads as an asset id (no space: "ValmerinChalet01GrandV2", or the id "Assets.NAME[X]" a
+        /// <summary>A building name that reads as an asset id (no space: "ValmerinChalet01GrandV2", or the id "Assets.NAME[X]" a
         /// building without a localized name leaves) as words: the id wrapper is cut, then a space goes between a lower-case letter and a
         /// capital or a digit, and between a digit and a capital ("Valmerin Chalet 01 Grand V2"). A name with a space (a localized or a typed name) comes back as it is.</summary>
         public static string ReadableBuildingName(string name)
@@ -301,7 +301,7 @@ namespace SkiResortMod.Systems
         public const int MaxBandRows = 8;
 
         /// <summary>The codes the hub folds into one band line when two or more rows share them. SortAndCut counts such a group as one of
-        /// the MaxBandRows slots. Mirror of hubRules.ts FOLDED_PROBLEM_CODES (tools/test-hub-rules.js T39 compares the two).</summary>
+        /// the MaxBandRows slots. Mirror of hubRules.ts FOLDED_PROBLEM_CODES (tools/test-hub-rules.js compares the two).</summary>
         public static readonly HubProblemCode[] FoldedCodes =
             { HubProblemCode.LiftUnfinished, HubProblemCode.LiftNoPower, HubProblemCode.LiftSectionMissing };
 
@@ -323,7 +323,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hub's open factor of a member run from the snow read it just made (RunSnow.Multiplier, 1 with gating off). It is
         /// clamped as SkiResortScore clamps its open factor (NaN and below 0 to 0, above 1 to 1). The hub used the score's cached
-        /// part.OpenFactor, a value from the last attractiveness pass. So a run's state trailed its share by one pass (DECISIONS 571 c).
+        /// part.OpenFactor, a value from the last attractiveness pass. So a run's state trailed its share by one pass.
         /// The score keeps its own value for ValueNow.</summary>
         public static double LiveOpenFactor(float multiplier)
         {
@@ -392,8 +392,8 @@ namespace SkiResortMod.Systems
             return stateRunning ? RunGunWhy.TooWarm : RunGunWhy.DepthReached;
         }
 
-        /// <summary>A cat track's snow-gun line from its made-snow model (SkiSnowInjectionSystem.TryGetCatTrackModel, T220): the guns follow
-        /// the air at the track now, not the day mean (bridge pass r1d: the day-mean rule said "too warm" on 12 tracks whose guns were
+        /// <summary>A cat track's snow-gun line from its made-snow model (SkiSnowInjectionSystem.TryGetCatTrackModel): the guns follow
+        /// the air at the track now, not the day mean (the day-mean rule said "too warm" on tracks whose guns were
         /// building, and "making" on tracks whose guns had stopped). <paramref name="gunRun"/> = bound and the gun switch on.
         /// <paramref name="stepped"/> = the model has a value this load (else Waiting, as a run before its first measurement).
         /// <paramref name="gunShare"/> = the share of the vertical the guns covered in the last step. <paramref name="building"/> = they still
@@ -449,7 +449,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The closed overload. <paramref name="closed"/> = the lift's held-closed flag (SkiLiftChargeSystem LiftCharge.Closed:
         /// its area has no open run, one game hour of hysteresis, never a tram). A complete lift (state 0 or 1) that is powered and closed
-        /// reads Closed whether or not its chairs are on the loop. Held chairs stand on it: state 0 with riding &gt; 0 used to read
+        /// reads Closed whether or not its chairs are on the loop. Held chairs stand on it: state 0 with riding &gt; 0 reads
         /// Running. No power wins over Closed (the fix the player can make). SectionMissing / Unfinished are not complete.</summary>
         public static HubLiftStatus LiftStatusOf(int statsState, bool powered, bool closed)
         {
@@ -663,7 +663,7 @@ namespace SkiResortMod.Systems
             return ClampInt(m.Income - m.Costs);
         }
 
-        /// <summary>The Net's two sides for the Finances view (DECISIONS 613: Income / Running costs / Net): Σ max(0, income term) and
+        /// <summary>The Net's two sides for the Finances view (Income / Running costs / Net): Σ max(0, income term) and
         /// Σ max(0, cost term), clamped to int, so IncomeMonth − CostsMonth == NetMonth for any terms.</summary>
         public static int IncomeMonth(in HubMonthMoney m) => ClampInt(m.Income);
 
@@ -739,7 +739,7 @@ namespace SkiResortMod.Systems
             return SkiResortScore.RoundToEven(raw);
         }
 
-        /// <summary>B5b (DECISIONS 397): the model's A with the area's lodge ladder replaced by the ladder over <paramref name="lodges"/>
+        /// <summary>The model's A with the area's lodge ladder replaced by the ladder over <paramref name="lodges"/>
         /// (SkiResortScore.LodgeBase in the Result's season), everything else as in <paramref name="r"/>. The SummitLodgeNotLiftServed row's
         /// "if fixed": the caller passes the area's active lodges with every row that counts more summit-served marked served. Winter mu is 1
         /// for every lodge, so a winter Result gives r's own A back (no gain). Main thread (the ladder's static scratch).</summary>
@@ -750,7 +750,7 @@ namespace SkiResortMod.Systems
             return AttractionWithLodgeApplied(in r, applied);
         }
 
-        /// <summary>T147: the band a planned trail counts under in the planner's band counts (QuickRunsShown: the totals line, each lift row
+        /// <summary>The band a planned trail counts under in the planner's band counts (QuickRunsShown: the totals line, each lift row
         /// and "Other trails"), the meaning of the built list. A cat track counts as a green trail: it is the green way home, and the built
         /// list rates every cat track Green (SkiRunRatingRules.CatTrackBand, 1 = SlopeBand.Green). A piste keeps its own band. A band below 0
         /// (not rated) passes through, as CatTrackBand does.</summary>
@@ -761,7 +761,7 @@ namespace SkiResortMod.Systems
         public static bool ShowsNoPower(int state, bool powered) => (state == 0 || state == 1) && !powered;
 
         /// <summary>B5b: power would make this lift run: it reads NoPower and neither station is destroyed. A destroyed base or top station
-        /// also reads NoPower (DestroyedRules.LiftPowerOf, T354a), but power does not fix a ruin, so its row gets no "power its base
+        /// also reads NoPower (DestroyedRules.LiftPowerOf), but power does not fix a ruin, so its row gets no "power its base
         /// station" number and an "all powered" what-if leaves it off.</summary>
         public static bool PowerFixes(LiftPower power, bool baseDestroyed, bool topDestroyed) =>
             power == LiftPower.NoPower && !baseDestroyed && !topDestroyed;
@@ -889,7 +889,7 @@ namespace SkiResortMod.Systems
             return Math.Max(0.0, SkiResortScore.VerticalRefM - v);
         }
 
-        /// <summary>T212: the school's run exists but none is open. True when <paramref name="bandsWhenOpen"/> (Result.BandsWhenOpen) holds
+        /// <summary>The school's run exists but none is open. True when <paramref name="bandsWhenOpen"/> (Result.BandsWhenOpen) holds
         /// a green piste or a cat track. The caller sends it only with SchoolNoGreenRun, so no such run is counted then.</summary>
         public static bool SchoolRunClosed(int bandsWhenOpen)
         {
@@ -937,7 +937,7 @@ namespace SkiResortMod.Systems
         /// <paramref name="hasView"/> = SkiDaySystem armed with a view of the area. <paramref name="scoreKnown"/>, <paramref name="signRunning"/>,
         /// <paramref name="runsCounted"/> come from the attraction view (a result and no first-write hold, efficiency &gt; 0, the Result's
         /// RunsCounted). The rest come from SkiDayAreaView. A capacity of 0 reads Full, as in the simulation. A negative capacity or count
-        /// means "before the first pass" (Unknown). r23/hub: <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
+        /// means "before the first pass" (Unknown). <paramref name="cutOff"/> (SkiHazardSystem.CutOffArea) reads CutOff where the
         /// simulation reads it (SkiDayRules.AreaStateOf: after NoLodge, before the claim window).</summary>
         public static HubSkiDayState SkiDayStateOf(bool off, bool hasView, bool scoreKnown, bool signRunning,
                                                    int runsCounted, int targetLodges, bool claimHours, int now, int cap, bool cutOff = false)
@@ -1007,7 +1007,7 @@ namespace SkiResortMod.Systems
             }
 
             // 2. Lodges.
-            // The resort's own off-season closing is no problem (T237). The player's switched-off lodges still are.
+            // The resort's own off-season closing is no problem. The player's switched-off lodges still are.
             int resortClosed = input.OffSeason ? Math.Max(0, Math.Min(input.LodgesClosedByResort, input.Lodges - input.LodgesActive)) : 0;
             int playerOff = input.Lodges - input.LodgesActive - resortClosed;
             if (input.Lodges == 0)
@@ -1130,7 +1130,7 @@ namespace SkiResortMod.Systems
                         break;
                 }
                 // 4b. A complete (0, 1) or open (2) line whose sharpest tower bend in plan is over the warning angle gets a row. The row is
-                // dim (1), a fact only (geometry limits warn, never refuse: DECISIONS 600). Count = the tower's number, Detail = tenths of a
+                // dim (1), a fact only (geometry limits warn, never refuse). Count = the tower's number, Detail = tenths of a
                 // degree.
                 if (l.State >= 0 && l.State <= 2 && l.BendTenths > 0)
                     output.Add(Row(HubProblemCode.LiftBend, 1, liftIndex: k, count: l.BendTower, detail: l.BendTenths));
@@ -1158,7 +1158,7 @@ namespace SkiResortMod.Systems
                 output.Add(Row(HubProblemCode.RunsRating, 1, count: input.RunsRating));
             if (input.RunsFlat > 0)
                 output.Add(Row(HubProblemCode.RunsFlat, 1, count: input.RunsFlat));
-            // 1.1 T354c: trails the hazard system closed. Dim (1): a fact the weather and the patrol cover decide.
+            // trails the hazard system closed. Dim (1): a fact the weather and the patrol cover decide.
             if (input.HazardClosedTrails > 0)
                 output.Add(Row(HubProblemCode.HazardClosed, 1, count: input.HazardClosedTrails));
             if (input.HazardDebrisTrails > 0)
@@ -1166,9 +1166,9 @@ namespace SkiResortMod.Systems
 
             // 8b. The ski-day rows. The stats system sets the inputs only while ski days are
             // on and the area has a SkiDaySystem view. CannotReach and no parking are severity 2 (warning glyph). A door with 0 spaces got
-            // 0 tourist parties in 2 months, 202 and 175 with a lot, and 0 again without (DECISIONS 489). The far-lodge row is dim (1).
+            // 0 tourist parties in 2 months, 202 and 175 with a lot, and 0 again without. The far-lodge row is dim (1).
             // Both lodge rows count up to the area's lodges, so a stray count never outnumbers them.
-            // r11 map-fit (test slot 5): while the area is closed for the season there are no ski days to miss, so these four rows are muted
+            // While the area is closed for the season there are no ski days to miss, so these four rows are muted
             // (SkiDayRowsMuted, the one rule). The rows come back with the season.
             if (!SkiDayRowsMuted(input))
             {
@@ -1300,8 +1300,8 @@ namespace SkiResortMod.Systems
         /// <summary>Stable insertion sort by (severity descending, code ascending). Equal keys keep their insertion order. Then the band is
         /// cut to MaxBandRows SLOTS. The hub draws every row of a HubRules.FoldedCodes code as one line (hubRules.ts foldBandRows), so such
         /// a code takes one slot however many rows it has. It keeps up to MaxBandRows of its rows (the line and its tip name them, and the
-        /// cap bounds the tip, as the old row cut did). Rows of one code are adjacent after the sort. The cut used to count rows: four "No
-        /// power" rows took four slots and pushed a low-span row off the band (DECISIONS 588 f).</summary>
+        /// cap bounds the tip, as the old row cut did). Rows of one code are adjacent after the sort. A cut that counted rows would let four "No
+        /// power" rows took four slots and pushed a low-span row off the band.</summary>
         private static void SortAndCut(List<HubProblem> rows)
         {
             for (int i = 1; i < rows.Count; i++)

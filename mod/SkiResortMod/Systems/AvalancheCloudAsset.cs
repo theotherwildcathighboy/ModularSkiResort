@@ -1,7 +1,7 @@
-// The avalanche cloud's prefabs (1.1 T357), made in code and registered by SkiAvalancheCloudSystem in OnGamePreload (before the load's
+// The avalanche cloud's prefabs, made in code and registered by SkiAvalancheCloudSystem in OnGamePreload (before the load's
 // deserialization, the LiftLineIconAsset precedent, GameManager.cs:1021-1028). Nothing of ours is saved: the prefabs only exist so that
 // short-lived, never-saved owner entities can show a vanilla VFX graph (EngineNotes/SkiAvalancheCloudSystem.md).
-//   SkiAvalancheCloudVFX      the EffectPrefab of AvalancheCloudRules.Graph (r16: one graph, WaterVaporHugeVFX): a VFX component on
+//   SkiAvalancheCloudVFX      the EffectPrefab of AvalancheCloudRules.Graph (one graph, WaterVaporHugeVFX): a VFX component on
 //                             the vanilla graph of that EffectPrefab (its VisualEffectAsset, copied by reference), our own m_MaxCount (CloudMaxCount, not the vanilla
 //                             prefab's 128 that chimneys share), no conditions, m_DisableDistanceCulling true (EffectData.m_OwnerCulling
 //                             false, EffectPrefab.cs:44): an owner without CullingInfo is never NearCamera, so an owner-culled effect could

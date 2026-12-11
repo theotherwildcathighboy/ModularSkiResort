@@ -1,4 +1,4 @@
-// T226 resort city tourism bonus (DECISIONS 666): the pure rules. ResortTourismBonusSystem applies the result as ONE relative city
+// Resort city tourism bonus: the pure rules. ResortTourismBonusSystem applies the result as ONE relative city
 // Attractiveness modifier (the vanilla airport pattern); the hub shows it.
 //
 //   size  = BasePct + PerLiftLinePct x lift lines + PerTierPointPct x lodge tier points     (an area needs >= 1 running lift and >= 1 lodge)
@@ -6,7 +6,7 @@
 //   city  = min(cap, sum of the areas' bonuses)                                            (cap = the "Resort tourism bonus" option, 0 = off)
 //
 // Lift lines   = the area's complete, powered census rows (Result.LiftsCounted): one lift line, not its sections.
-// Tier points  = Hut 1, Mid 2, Summit 3, Grand 3, a merged lodge 2 (DECISIONS 666), the A-frame 1 (smallest tier beside the hut; the
+// Tier points  = Hut 1, Mid 2, Summit 3, Grand 3, a merged lodge 2, the A-frame 1 (smallest tier beside the hut; the
 //                ruling names no A-frame value). Active lodges only: an off-season lodge the mod closed does not count.
 // Open share   = what the score counts now over what it would count fully open: (RunsValue + LiftsApplied) / (RunsValueFull + LiftsValue).
 //                In season with every run open it is 1. Closed runs lower it. In summer the runs count 0 and the lifts their summer share,
@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
         public const double PerLiftLinePct = 0.25;
         public const double PerTierPointPct = 0.25;
 
-        // The option "Resort tourism bonus" (the city-wide cap), percent: 0-20, step 1, default 10, 0 = off (DECISIONS 666).
+        // The option "Resort tourism bonus" (the city-wide cap), percent: 0-20, step 1, default 10, 0 = off.
         public const int CapMinPct = 0;
         public const int CapMaxPct = 20;
         public const int CapDefaultPct = 10;
@@ -111,10 +111,10 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>T289 cold-weather tourism (study docs/research/round3-2026-11-18/t289-tourism-weather.md). Vanilla cuts tourist arrivals
+    /// <summary>Cold-weather tourism. Vanilla cuts tourist arrivals
     /// below AttractivenessParameterData.m_ExtremeTemperature.x (prefab -10 C), lerping to m_TemperatureAffect.y (-0.3) at 10 C colder
     /// (TourismSystem.GetWeatherEffect, TourismSystem.cs:215-217; AttractivenessParametersPrefab.cs:27, 52; same lines in 1.6.0f1 and
-    /// 1.6.4f1). While a ski area is open, ResortTourismBonusSystem lowers only that .x to the player's threshold (T313: a slider,
+    /// 1.6.4f1). While a ski area is open, ResortTourismBonusSystem lowers only that .x to the player's threshold (a slider,
     /// -10 C = the game's own rule ... -40 C, default -30 C; the 1.0.4 on / off option maps on = -30, off = -10).
     /// m_TemperatureAffect is never touched: its y is shared with the hot side (above m_ExtremeTemperature.y).</summary>
     public static class ColdTourismRules

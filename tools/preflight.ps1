@@ -829,6 +829,23 @@ if ($usExit -ne 0) {
     $rows.Add("OK    USENGLISH $(($usOut | Select-Object -Last 1)) | $(($usSelf | Select-Object -Last 1))")
 }
 
+# ---- 12.1 COMMENTHIST: history comments only ratchet down (comment pass C5) --------------------------------------------------
+# tools/check-comment-history.js counts the comment lines per tracked .cs / .ts / .tsx file that carry a round tag, a decision number,
+# a date, "was X, now Y" narration or a measured-ms anecdote, and fails when a file is above tools/comment-history-baseline.json.
+$chJs = Join-Path $PSScriptRoot "check-comment-history.js"
+$chOut = @(Invoke-Node $chJs)
+$chExit = $LASTEXITCODE
+$chSelf = @(Invoke-Node $chJs --self-test)
+$chSelfExit = $LASTEXITCODE
+if ($chExit -ne 0) {
+    foreach ($l in $chOut) { if ("$l" -match '^FAIL ') { $rows.Add("FAIL  COMMENTHIST $l"); $failures++ } }
+    if (-not ($chOut | Where-Object { "$_" -match '^FAIL ' })) { $rows.Add("FAIL  COMMENTHIST check-comment-history.js exit $chExit : $($chOut -join ' ')"); $failures++ }
+} elseif ($chSelfExit -ne 0) {
+    $rows.Add("FAIL  COMMENTHIST check-comment-history.js --self-test: $($chSelf -join ' ')"); $failures++
+} else {
+    $rows.Add("OK    COMMENTHIST $(($chOut | Select-Object -Last 1)) | $(($chSelf | Select-Object -Last 1))")
+}
+
 # ---- 12a. STATSHASH: every hub stats row field feeds its change hash (2026-10-31; DECISIONS 494) ---------------------------------
 $shOut = @(Invoke-Node (Join-Path $PSScriptRoot "check-stats-hash.js"))
 if ($LASTEXITCODE -ne 0) { $rows.Add("FAIL  STATSHASH $($shOut -join ' ')"); $failures++ } else { $rows.Add("OK    STATSHASH $(($shOut | Select-Object -Last 1))") }

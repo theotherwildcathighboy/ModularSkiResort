@@ -1,5 +1,5 @@
 // Plan contract: the result and input types of the ski run planner, shared by the tool layer, the tests and every planner behind
-// them (the runs-first planner and its realizer; the v1 / v2 SkiRunAutoPlanner they were written for was deleted in port round R2-d).
+// them (the runs-first planner and its realizer).
 // The planner files hold none of these types, so deleting a planner never touches a reader. The resort plan types (ResortPlan, PlanLift,
 // ...) live in SkiRunAutoPlanner.Plan.cs, the height copy in SkiRunAutoPlanner.Snapshot.cs, the pure geometry and constants in
 // PlanGeometry.cs.
@@ -25,8 +25,8 @@ namespace SkiResortMod.Systems
                     // or no route keeps any pass's band from MinDropM above its sources (review F11)
         TooFlat,    // under TooFlatShare of the usable ground is steeper than the green floor
         NoRuns,     // the field was fine but no candidate survived (Rejects says why)
-        // r36: TooNarrow (the last value) is gone: no rung returned it since the runs-first port, and no save or binding holds the enum
-        // (the hub gets the QUICK_STATUS key as a string). Its QUICK_STATUS string went with it.
+        // The enum has no TooNarrow value: no save or binding holds the enum
+        // (the hub gets the QUICK_STATUS key as a string).
     }
 
     /// <summary>Preview warnings (the planner's share, the tool adds money, sign, renumbering and game-check warnings).</summary>
@@ -71,7 +71,7 @@ namespace SkiResortMod.Systems
         Count,
     }
 
-    /// <summary>Mix presets by run count (owner ruling: Balanced 28 / 42 / 27 / 3 green / blue / black / double black).</summary>
+    /// <summary>Mix presets by run count (Balanced 28 / 42 / 27 / 3 green / blue / black / double black).</summary>
     public enum AutoMix : byte
     {
         Balanced,
@@ -99,9 +99,9 @@ namespace SkiResortMod.Systems
         Default = Groomed | Natural,
     }
 
-    /// <summary>Obstacle classes (owner rulings, BUILD-BRIEF 1): every existing Surface area and unowned map tile blocks. Cat tracks
+    /// <summary>Obstacle classes: every existing Surface area and unowned map tile blocks. Cat tracks
     /// are a soft cost runs may cross. Roads, lots, lift stations and water are NOT obstacles (no class for them on purpose).
-    /// r36: at-grade rail is (Rail): a run or cat track across a train line has no crossing the game draws. Trams on a road stay with
+    /// At-grade rail is (Rail): a run or cat track across a train line has no crossing the game draws. Trams on a road stay with
     /// the road. Memory only (the scan dump writes the byte): append, never renumber.</summary>
     public enum AutoObstacleKind : byte
     {
@@ -109,7 +109,7 @@ namespace SkiResortMod.Systems
         ExistingRun,  // one of our runs (Surface too, but kept a tree island apart and eligible for junction links)
         Unowned,      // a map tile the city does not own (ExceedsCityLimits)
         CatTrack,     // soft: crossing costs, never blocks (ValidationHelpers.cs:529-532)
-        Rail,         // r36: an at-grade train, tram or subway track edge (not in a tunnel, not raised at both ends, not a tram road). Hard
+        Rail,         // An at-grade train, tram or subway track edge (not in a tunnel, not raised at both ends, not a tram road). Hard
                       // like an unowned tile: blocks pistes, cat tracks, the planner's cells (lift lines included) with RailClearanceM.
     }
 
@@ -143,7 +143,7 @@ namespace SkiResortMod.Systems
         public float2[] Region;
         public List<AutoObstacle> Obstacles;
         public AutoPlanKnobs Knobs;
-        /// <summary>Owner ruling 9 km2 (3 x 3 km, DECISIONS 419, was 1 km2 in v1).</summary>
+        /// <summary>Planning area limit: 9 km2 (3 x 3 km).</summary>
         public float MaxAreaM2 = PlanGeometry.V1MaxAreaM2;
         public float MinAreaM2 = PlanGeometry.DefaultMinAreaM2;
         public float MinVerticalM = PlanGeometry.DefaultMinVerticalM;
@@ -179,7 +179,7 @@ namespace SkiResortMod.Systems
         public bool TouchesBase, OverWater, CrossesCatTrack;
         public double Score;
         // Runs-first realizer (RunsFirstRealizer.cs).
-        public bool Graded;            // the planner assumes this element is cut into the ground (round 3 grades it, round 2 paints it)
+        public bool Graded;            // the planner assumes this element is cut into the ground (the grade pass cuts it, the paint pass paints it)
         public SlopeBand PlannedBand;  // the planner's band (a graded element: its band along the path, the band it has after grading)
         public int Source;             // the planner element it came from: the run index, or -1 - the connector index
         public int Segment;            // 0, 1, 2 along the source when the realizer split it

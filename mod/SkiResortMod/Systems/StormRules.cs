@@ -1,12 +1,12 @@
-// Storm holds (1.1 T354e, T354-DESIGN section 5, owner call 9 = yes; critique fixes H1, H2, M1, M5). Pure file (System only), linked into
+// Storm holds. Pure file (System only), linked into
 // tests/ResortBatch (AV-W). A storm hold keeps the lifts high on the mountain from taking new riders while the weather is bad. Nothing is
 // saved: the hold is a pure function of the date's weather table, the live weather, the lifts and the trails, recomputed each game hour
 // (SkiHazardSystem.Storm.cs).
-//   Severity     precipitation + 0.3 x cloudiness. No fog term (critique M5: the natural fog value draws nothing in 1.7.0f1) and no frequency
-//                factor (M1: scaling the precipitation collapsed the class order). The design's first guess (precipitation >= 0.7 and
+//   Severity     precipitation + 0.3 x cloudiness. No fog term (the natural fog value draws nothing in 1.7.0f1) and no frequency
+//                factor (scaling the precipitation collapsed the class order). The design's first guess (precipitation >= 0.7 and
 //                cloudiness >= 0.8) never fires on the fixture climates, hence this form.
 //   Thresholds   chair 0.65, gondola 0.80, tram 1.00. A storm hour needs precipitation of at least MinPrecip.
-//   Budget (H2)  BuildPlan turns the year table into a plan of held hours: a storm event is at most MaxEventHours consecutive storm hours (the
+//   Budget       BuildPlan turns the year table into a plan of held hours: a storm event is at most MaxEventHours consecutive storm hours (the
 //                strongest window of a run), at most one event per game day (the strongest), and the year keeps at most ChairHours /
 //                GondolaHours / TramHours held hours per class (at 100 %, per 288-hour table: the frequency option scales the budget, not
 //                the weather) and never more than MaxYearShare of the year. The strongest events are served first. A table with more than
@@ -15,8 +15,8 @@
 //                a weather pinned after the table was sampled cannot hold lifts all year.
 //   Hold-over    the hour after a planned hour is held too (HoldOverHours; it does not count in the budget).
 //   Exposed      a lift whose top lies in the upper third of its ski area's vertical (the area's trails: lowest bottom to highest top), for an
-//                area with at least MinVerticalM of vertical, and within MaxTopToTrailM of the nearest trail top (critique M4).
-//   Wait (H1)    a hold is a timed wait like the morning Control (HazardRules.WaitsForOpening with the storm input): riders keep their place in
+//                Area with at least MinVerticalM of vertical, and within MaxTopToTrailM of the nearest trail top.
+//   Wait         a hold is a timed wait like the morning Control (HazardRules.WaitsForOpening with the storm input): riders keep their place in
 //                line, the ski day counts the lift, the carriers run until empty and hold.
 
 using System;

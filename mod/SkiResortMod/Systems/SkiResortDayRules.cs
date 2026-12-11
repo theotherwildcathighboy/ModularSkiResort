@@ -1,9 +1,9 @@
-// The resort day ledger's pure rules (1.1 T342 = round H-A of docs/research/1.1/DESIGN-HUB-LIFE.md section 4). SkiResortDaySystem keeps one
+// The resort day ledger's pure rules. SkiResortDaySystem keeps one
 // SkiDayArea per ski area (per Welcome Sign) in memory and feeds it from event hooks; the hub's `skiDay` binding (contract 76) reads it.
 // NOTHING HERE IS SAVED. A load starts a fresh ledger day: counters of the day in progress are "since load" (SinceLoad) and yesterday is
 // unknown until the first roll.
-//   Day       one ledger day runs from 05:00 to 05:00 (SkiDayRules.ClaimStartHour, design owner call 10): a player at 22:00 or 03:00 sees the
-//             ski day that just ended. CS2 runs 12 days a year, so one game day is one calendar month (design section 0).
+//   Day       one ledger day runs from 05:00 to 05:00 (SkiDayRules.ClaimStartHour): a player at 22:00 or 03:00 sees the
+//             ski day that just ended. CS2 runs 12 days a year, so one game day is one calendar month.
 //             DayStartFrame = the simulation frame of the last 05:00, from the frame and the time of day (TimeSystem.normalizedTime).
 //             RollOf compares two day starts: the same day, the next day, or a jump (a time-skip or a backward step: yesterday unknown).
 //   Counters  per area, ticked at the event (SkiDayArea): a skier at the first top handoff of the day (level, board, origin, "a trail at
@@ -22,7 +22,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>bindings.ts SKI_DAY_EVENT (gate R17). Never renumber: the hub draws a string per kind. SeasonOpen and Record come from
-    /// round H-D (SkiResortDaySystem.Chirps.cs: they read the saved history with SkiChirpRules).</summary>
+    /// SkiResortDaySystem.Chirps.cs (they read the saved history with SkiChirpRules).</summary>
     public enum SkiDayEventKind : byte
     {
         None = 0,
@@ -35,16 +35,16 @@ namespace SkiResortMod.Systems
         Record = 7,       // record day: this month passed 1.1 x the best month in the history (H-D, SkiChirpRules.RecordBar)
         NewLift = 8,      // a lift became complete in this session
         LocalUp = 9,      // a resident who grew up here reached the Advanced level (lesson or practice)
-        // 1.1 T354c (hub contract 88): the mountain-hazard and powder-rush events. SkiDayEvent.Count is the event's number N.
+        // Hub contract 88: the mountain-hazard and powder-rush events. SkiDayEvent.Count is the event's number N.
         PowderRush = 10,        // powder-day rush: Count skiers stand in the longest line, at this base station (Subject)
         AvalancheControl = 11,  // morning avalanche control: Count trails open late in this area (Subject = the sign)
         HazardClosed = 12,      // an uncovered trail closed for avalanche danger (Subject = the trail; its reopening is a TrailBack)
         Avalanche = 13,         // a slide buried a stretch of this trail (Subject = the trail)
         LiftDebris = 14,        // a slide closed this lift (Subject = the lift's base station)
         BuildingsLost = 15,     // a slide destroyed Count buildings below this trail (Subject = the trail)
-        StormStop = 16,         // a storm held this lift (Subject = the lift's base station; T354e's hold)
+        StormStop = 16,         // a storm held this lift (Subject = the lift's base station)
         StormOver = 17,         // that storm is over, the lift opens again (Subject = the lift's base station)
-        // r23/hub (hub contract 92): the slide's roads and the evening sweep.
+        // Hub contract 92: the slide's roads and the evening sweep.
         RoadDebris = 18,        // a slide left debris on Count streets (Subject = the first street: its Aggregated street, else the edge)
         RoadClear = 19,         // the last debris edge of that slide is clear again (Subject and Count as the RoadDebris event)
         PatrolSweep = 20,       // the evening sweep ended: Count trails swept of Total open trails (Subject = the sign)
@@ -59,11 +59,11 @@ namespace SkiResortMod.Systems
         public SkiDayEventKind Kind;
         public int Minute;     // minute of the day, 0..1439
         public long Subject;   // SkiResortDayRules.Key of the entity
-        /// <summary>1.1 T354c: the event's number N (trails open late, skiers in line, buildings destroyed). 0 for the older kinds.</summary>
+        /// <summary>The event's number N (trails open late, skiers in line, buildings destroyed). 0 for the older kinds.</summary>
         public int Count;
-        /// <summary>r23/hub (contract 92): the event's second number M (PatrolSweep: the open trails). 0 for the other kinds.</summary>
+        /// <summary>The event's second number M (PatrolSweep: the open trails). 0 for the other kinds.</summary>
         public int Total;
-        /// <summary>r70 (contract 97): the event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for
+        /// <summary>The event's third number (PatrolSweep: the patrol staff called in from home for tonight's sweep). 0 for
         /// the other kinds. Memory only, like the whole ledger.</summary>
         public int Extra;
     }
@@ -76,7 +76,7 @@ namespace SkiResortMod.Systems
         public int MaxWaitMinute;   // when the longest wait ended (its boarding), -1 none
     }
 
-    /// <summary>One lodge's lunch day (T351b, per lodge): lunches started, the most skiers eating there at once and the minute that was first reached.</summary>
+    /// <summary>One lodge's lunch day (per lodge): lunches started, the most skiers eating there at once and the minute that was first reached.</summary>
     public struct SkiDayLodge
     {
         public int Lunches, Peak, PeakMinute;
@@ -104,7 +104,7 @@ namespace SkiResortMod.Systems
         public readonly int[] Levels = new int[SkiResortDayRules.LevelCount];
         public readonly int[] NoLevel = new int[SkiResortDayRules.LevelCount];
         public int Skiers, Boarders, Residents, Tourists, Rides, Lessons, LevelsGained;
-        /// <summary>T351b: lunches started today in this area's lodges (a party member counts one each), and per lodge.</summary>
+        /// <summary>Lunches started today in this area's lodges (a party member counts one each), and per lodge.</summary>
         public int Lunches;
         public readonly Dictionary<long, SkiDayLodge> LodgeLunches = new Dictionary<long, SkiDayLodge>();
         public double VerticalM;
@@ -119,9 +119,9 @@ namespace SkiResortMod.Systems
         /// and whether the powder event fired.</summary>
         public readonly HashSet<long> StoppedToday = new HashSet<long>();
         public bool PowderToday;
-        /// <summary>1.1 T354d: the powder-rush check ran today (once, at the first pass from 08:30; log line only, no ledger kind).</summary>
+        /// <summary>The powder-rush check ran today (once, at the first pass from 08:30; log line only, no ledger kind).</summary>
         public bool RushChecked;
-        /// <summary>r14: the longest line seen at a base station from 08:00 to the check (SkiDayRules.RushWatchStep), its minute, and the
+        /// <summary>The longest line seen at a base station from 08:00 to the check (SkiDayRules.RushWatchStep), its minute, and the
         /// samples taken. Memory only, cleared with the day.</summary>
         public int RushMax, RushMaxMinute = -1, RushSamples;
         /// <summary>Snapshots, not counters (Clear keeps them): trails groomed since yesterday's close of the groomed-kind trails (-1 unknown),
@@ -184,7 +184,7 @@ namespace SkiResortMod.Systems
                 Lessons += count;
         }
 
-        /// <summary>T351b: one lunch started at <paramref name="lodge"/> (a packed entity key); <paramref name="atOnce"/> = the skiers eating there now,
+        /// <summary>One lunch started at <paramref name="lodge"/> (a packed entity key); <paramref name="atOnce"/> = the skiers eating there now,
         /// this one included. The lodge's peak is the highest value and the minute it was first reached (the "fullest today" rule).</summary>
         public void NoteLunch(long lodge, int atOnce, int minute)
         {

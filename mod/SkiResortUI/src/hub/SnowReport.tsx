@@ -1,5 +1,5 @@
 /*
- * src/hub/SnowReport.tsx - the ski area snow report (contract 52, T200): the Welcome Sign card beside the game's selected-info panel
+ * src/hub/SnowReport.tsx - the ski area snow report (contract 52): the Welcome Sign card beside the game's selected-info panel
  * (always mounted at the "Game" hook, reads only snowCard$ and displayUnits$, never a panel binding) and the status tooltip's lines.
  * Base and summit are the lowest and highest run node. Depth is the snow map there. New snow and season snowfall come from the climate
  * (C# SkiSnowReportSystem, nothing saved). Units: Options > Weather (cm / in, °C / °F), elevations Options > Lengths.
@@ -70,9 +70,9 @@ function BoardRow({ label, summit, base, alt }: { label: string; summit: ReactNo
   );
 }
 
-/** The report as a board (T200 layout A, DECISIONS 668): a Summit | Base head with the two elevations, then Temperature, Snow depth,
+/** The report as a board : a Summit | Base head with the two elevations, then Temperature, Snow depth,
  *  New snow in 24 hours and Season snowfall, each label once, and the season note. No box and no title, so a host can place it:
- *  the Welcome Sign card now, a hub fold later (T201 #7). Leaf component: it reads only displayUnits$ (always observed) and takes
+ *  the Welcome Sign card now, a hub fold later. Leaf component: it reads only displayUnits$ (always observed) and takes
  *  the report as a prop. */
 export function SnowReportRows({ report: r }: { report: SnowReport }): JSX.Element {
   const t = useT();

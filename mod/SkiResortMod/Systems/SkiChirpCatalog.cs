@@ -1,4 +1,4 @@
-// The chirp catalog (1.1 T321, design section 3.6): two ChirperAccount prefabs ("Mountain Report", "Ski Patrol") and the 16 chirp prefabs,
+// The chirp catalog: two ChirperAccount prefabs ("Mountain Report", "Ski Patrol") and the 16 chirp prefabs,
 // made in code. SkiChirpSystem calls Register in OnGamePreload, before the save's prefab list is resolved (GameManager.cs:1021-1028, the
 // LiftLineIconAsset precedent), so a saved chirp finds its prefab by name on load. The names are SAVED (SkiChirpRules: "SkiChirp<Kind>",
 // "SkiChirpAccount<Account>"): never rename; they join tools/shipped-prefabs.json at the 1.1 freeze. Registered every session, also with the

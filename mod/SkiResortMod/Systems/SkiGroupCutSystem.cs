@@ -1,7 +1,7 @@
-// SkiGroupCutSystem (r75, the r73 field crash): no vanilla walking group keeps a member that sits in a vehicle without a Passenger
+// SkiGroupCutSystem: no vanilla walking group keeps a member that sits in a vehicle without a Passenger
 // buffer (our custody vehicles: anchors, chairs, cabins, carriages, ski carriers) when the frame's simulation steps run.
 //
-// The crash (four dumps of 2026-12-10, r73-check): an access violation in Burst's shared memcpy inside ResidentAISystem.BoardingJob,
+// The crash this prevents: an access violation in Burst's shared memcpy inside ResidentAISystem.BoardingJob,
 // TryEnterVehicle `m_Passengers[vehicle].Add` (ResidentAISystem.cs:3984, 1.7.0f1: no HasBuffer check; the job's BufferLookup at
 // offset 0x3c0 is m_Passengers). A release build has no safety checks: the lookup of a vehicle without the buffer returns a garbage
 // header, and the grow copy reads it. The boarding is a follower's (TickGroupMemberWalking :1386-1401: the leader has CurrentVehicle, the
@@ -10,7 +10,7 @@
 // on an EXISTING creature when its citizen gets a new trip (TripNeededSystem.cs:1677) - a rider in our custody included. GroupSystem runs
 // in Modification5 and its barrier plays there (SystemOrder.cs:84/:92/:207), after SkiRiderSystem's GroupGuard (Modification4B): the
 // guard released such riders one frame late ("Riders [group]" lines seconds before two of the crashes), and a follower whose update
-// slot came in between boarded our vehicle. Outings (r69) made it frequent: a meeting moves a whole household at once.
+// slot came in between boarded our vehicle. Outings make it frequent: a meeting moves a whole household at once.
 //
 // The fix: ModificationEnd runs after ModificationBarrier5 played and before the frame's GameSimulation steps (MainLoop, then Cleanup,
 // then LateUpdate with SimulationSystem: GameManager.cs:2493-2509, SystemOrder.cs:60/:74, SimulationSystem.cs:272-293), so every group
@@ -39,7 +39,7 @@ using Purpose = Colossal.Serialization.Entities.Purpose;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>One cut: a follower leaves its group (r75). Seated: the follower itself sits in a vehicle (no path reset, custody owns it).</summary>
+    /// <summary>One cut: a follower leaves its group. Seated: the follower itself sits in a vehicle (no path reset, custody owns it).</summary>
     public struct GroupCut
     {
         public Entity Follower, Leader;

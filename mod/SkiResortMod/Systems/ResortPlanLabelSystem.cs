@@ -7,10 +7,10 @@
 // lifts get no label: the game already names an existing lift. Labels are drawn only while the tool is open in Preview. Locale:
 // SkiResort.Label.PLAN_LIFT / PLAN_POD / PLAN_OTHER / PLAN_TRACK, {TYPE} = SkiResort.Hub.LIFT_TYPE[id], {CLASS} = SkiResort.Tooltip.QUICK_CLASS[band].
 // Phase: Rendering, NOT anchored to OverlayRenderSystem (the labels are Graphics.DrawMesh calls, and nothing is written to the overlay
-// buffers). r41: the label material takes the render queue after the overlay curve material (the plan lines), RunLabelRules.QueueAbove,
+// buffers). The label material takes the render queue after the overlay curve material (the plan lines), RunLabelRules.QueueAbove,
 // so the labels draw over the lines. One INFO line per load names both queues.
 // Zoom: shown between the same camera zooms as SkiRunLabelSystem (RunLabelRules.FadeAlpha > 0) and fitted to the chord / ring they name
-// (RunLabelRules.FitScale). The rebuild waits for a visible zoom. r50: sized on the game 1.7 label curve (RunLabelRules.PlanNameScaleK) x the
+// (RunLabelRules.FitScale). The rebuild waits for a visible zoom. Sized on the game 1.7 label curve (RunLabelRules.PlanNameScaleK) x the
 // player's district name scale (VanillaNameScale). Pod letters come from QuickRunsPlanRules.Letter (the hub's and
 // tooltip's).
 // Logs: one INFO line per load, one WARN if the overlay text material is missing, a one-shot `!!!` that switches the labels off, and with
@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
         private static class Tuning
         {
             public const float LiftM = 2f;            // label height above the terrain
-            public const float ScaleK = RunLabelRules.PlanNameScaleK;   // x AreaUtils.CalculateLabelScale; r50: game 1.7's curve (RunLabelRules)
+            public const float ScaleK = RunLabelRules.PlanNameScaleK;   // x AreaUtils.CalculateLabelScale; the game 1.7 curve (RunLabelRules)
             public const float FontSize = 200f;       // = SkiRunLabelSystem
             public const float SizeW = 400f, SizeH = 100f;
             public const int MaxLabels = 64;
@@ -68,16 +68,16 @@ namespace SkiResortMod.Systems
         private CameraUpdateSystem m_Camera;
         private TerrainSystem m_Terrain;
         private RenderingSystem m_Rendering;
-        private CitySystem m_CitySystem;   // r50: the player's district name scale (VanillaNameScale)
+        private CitySystem m_CitySystem;   // the player's district name scale (VanillaNameScale)
         private EntityQuery m_OverlayConfigQuery;
 
         private readonly List<Label> m_Labels = new List<Label>(Tuning.MaxLabels);
         private readonly Dictionary<Texture, Material> m_Materials = new Dictionary<Texture, Material>();
         private Material m_TextMaterialSource;
-        private int m_LabelQueue;                    // r41: the labels' render queue (RunLabelRules.QueueAbove), 0 = the source's own
+        private int m_LabelQueue;                    // the labels' render queue (RunLabelRules.QueueAbove), 0 = the source's own
         private ResortPlan m_BuiltFor;               // reference compare: m_Published is an immutable snapshot per publish
-        private bool m_BuiltImperial;                // the unit setting the lift labels were written in (T161): a change rebuilds
-        private GradeScheme m_BuiltScheme;           // the run grading the group labels were colored in (T216): a change rebuilds
+        private bool m_BuiltImperial;                // the unit setting the lift labels were written in: a change rebuilds
+        private GradeScheme m_BuiltScheme;           // the run grading the group labels were colored in: a change rebuilds
         private bool m_Armed, m_Disabled, m_ErrorLogged, m_NoMaterialLogged;
         private int m_Dropped;                       // labels the cap refused in the last rebuild
 
@@ -202,7 +202,7 @@ namespace SkiResortMod.Systems
                     continue;
                 float2 mid = 0.5f * (l.Bottom.xz + l.Top.xz);
                 string type = SkiCatalog.Lifts[Math.Min((int)l.TypeIndex, SkiCatalog.Lifts.Count - 1)].Id;
-                // r41: "reaches 1 trail" / "reaches 3 trails" (PLAN_LIFT_ONE / PLAN_LIFT), never "trail(s)"
+                // "reaches 1 trail" / "reaches 3 trails" (PLAN_LIFT_ONE / PLAN_LIFT), never "trail(s)"
                 string text = Template(QuickRunsPlanRules.CountKey("SkiResort.Label.PLAN_LIFT", l.Serves))
                     .Replace("{ID}", "P" + QuickRunsPlanRules.Ordinal(plan, li).ToString(CultureInfo.InvariantCulture))
                     .Replace("{TYPE}", Template("SkiResort.Hub.LIFT_TYPE[" + type + "]"))
@@ -323,7 +323,7 @@ namespace SkiResortMod.Systems
                     return null;
                 }
                 m_TextMaterialSource = config.m_TextMaterial;
-                // r41: the plan lines (the overlay curves, OverlayRenderSystem.GetCurveMaterial copies config.m_CurveMaterial) drew over the
+                // The plan lines (the overlay curves, OverlayRenderSystem.GetCurveMaterial copies config.m_CurveMaterial) would draw over the
                 // labels. The labels take the queue after the curves' when it stays in the curves' HDRP band (RunLabelRules.QueueAbove).
                 int textQ = m_TextMaterialSource.renderQueue, curveQ = config.m_CurveMaterial != null ? config.m_CurveMaterial.renderQueue : -1;
                 m_LabelQueue = curveQ >= 0 ? RunLabelRules.QueueAbove(textQ, curveQ) : textQ;
@@ -341,7 +341,7 @@ namespace SkiResortMod.Systems
         private void Draw(Camera cam)
         {
             float3 camPos = m_Camera.position;
-            float nameScale = VanillaNameScale.Read(EntityManager, m_CitySystem.City);   // r50: the district panel's name size
+            float nameScale = VanillaNameScale.Read(EntityManager, m_CitySystem.City);   // the district panel's name size
             quaternion q = AreaUtils.CalculateLabelRotation(cam.transform.right);
             var rotation = new Quaternion(q.value.x, q.value.y, q.value.z, q.value.w);
             float3 axisX = math.rotate(q, new float3(1f, 0f, 0f));
@@ -352,7 +352,7 @@ namespace SkiResortMod.Systems
             {
                 float scale = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK * nameScale;
                 if (!RunLabelRules.InLabelDistance(scale))
-                    continue;                               // r50: beyond vanilla's label distance
+                    continue;                               // beyond vanilla's label distance
                 scale = RunLabelRules.FitScale(scale, label.TextWidth, label.ExtentM);
                 float y = SkiRunLabelSystem.ClearY(ref hd, label.Pos, axisX, axisY, 0.5f * label.TextWidth * scale, 0.5f * label.TextHeight * scale, Tuning.LiftM);
                 Matrix4x4 matrix = Matrix4x4.TRS(new Vector3(label.Pos.x, y, label.Pos.z), rotation, new Vector3(scale, scale, scale));

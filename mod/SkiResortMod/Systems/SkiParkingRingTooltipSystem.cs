@@ -1,4 +1,4 @@
-// Mouse tooltip for the lodge parking ring (T263, 2026-11-20). While a road lodge is being placed, SkiAreaRingOverlaySystem draws a bright
+// Mouse tooltip for the lodge parking ring. While a road lodge is being placed, SkiAreaRingOverlaySystem draws a bright
 // blue ring around the ghost (SkiParkingRules.RadiusM) and nothing said what it was. One line says it: only the car spaces inside the
 // ring count for the lodge. Same pattern as SkiSnowLineTooltipSystem: one StringTooltip widget as a field, the LocalizedString rebuilt only
 // when the radius text changes (never per frame). Mod.cs: UpdateAfter TempCostTooltipSystem at UITooltip. A "!!!" ERROR disables it until the

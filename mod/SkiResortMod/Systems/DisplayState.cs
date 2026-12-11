@@ -2,7 +2,7 @@
 //   Units     the game's unit and temperature settings (InterfaceSettings.unitSystem / temperatureUnit) and the mod's Options (Lengths
 //             and elevation, Weather, Slope), resolved per category: LengthImperial, DepthImperial, Temperature, SlopePercent. Read
 //             live, a few field reads, so a change in Options shows on the next tooltip.
-//   Scheme    the run grading the player sees (T162): Options > Run grading, Auto = the city's theme. SkiResortHubUISystem.OnUpdate calls
+//   Scheme    the run grading the player sees: Options > Run grading, Auto = the city's theme. SkiResortHubUISystem.OnUpdate calls
 //             Refresh every frame while a city is loaded; it re-reads the theme prefab only when the theme entity or the option changes.
 // Main thread only. Readers that run before the first Refresh (or in the Editor) see North American, the 1.0.0 look.
 
@@ -117,7 +117,7 @@ namespace SkiResortMod.Systems
     {
         internal const string UnitPrefix = "SkiResort.Unit.";
 
-        /// <summary>The locale key a text shows in the run grading (T162): key + "@EU" while the scheme is European and the active
+        /// <summary>The locale key a text shows in the run grading: key + "@EU" while the scheme is European and the active
         /// dictionary has that variant, else the key. Only texts that name a run color have a variant.</summary>
         internal static string Key(string key)
         {
@@ -132,7 +132,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A horizontal distance in meters: m / km, or yd / mi (Options > Lengths and elevation). Vanilla "length" when that
         /// matches the game's setting, else the same thresholds (DisplayUnits.LengthText) with the SkiResort.Unit.* keys. Imperial
-        /// lengths from 500 yd always take the MILES key: vanilla would show yards up to one mile (T215, DisplayUnits.ShowsMiles).</summary>
+        /// lengths from 500 yd always take the MILES key: vanilla would show yards up to one mile (DisplayUnits.ShowsMiles).</summary>
         internal static ILocElement Length(float m)
         {
             bool imp = DisplayState.LengthImperial;
@@ -171,7 +171,7 @@ namespace SkiResortMod.Systems
                 if (Math.Abs(ft2) < 100000f)
                     return UnitNumber("SQUARE_FEET", new LocalizedNumber<int>(DisplayUnits.Whole(ft2), "integer"));
                 float acres = DisplayUnits.Round1(m2 / 4046.873f);
-                return UnitNumber(acres == 1f ? "ACRE" : "ACRES", new LocalizedNumber<float>(acres, "floatSingleFraction"));   // T218: "1 acre"
+                return UnitNumber(acres == 1f ? "ACRE" : "ACRES", new LocalizedNumber<float>(acres, "floatSingleFraction"));   // "1 acre"
             }
             return Math.Abs(m2) < 100000f ? UnitNumber("SQUARE_METERS", new LocalizedNumber<int>(DisplayUnits.Whole(m2), "integer"))
                 : UnitNumber("SQUARE_KILOMETERS", new LocalizedNumber<float>(DisplayUnits.Round1(m2 / 1e6f), "floatSingleFraction"));

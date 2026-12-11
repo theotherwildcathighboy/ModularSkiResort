@@ -1,8 +1,8 @@
 /*
  * src/hub/MergedFold.tsx - the merge overlay's legend (contract 36 / 37) in the Build strip's status line.
- * r30 buildings (contract 95): the Overview's "Merged buildings" fold left this file. Merged buildings are rows of the Buildings view now
+ * Contract 95: the Overview's "Merged buildings" fold left this file. Merged buildings are rows of the Buildings view now
  * (BuildingsView.tsx, one list of own and merged buildings: the name, the state word, a fold with the tier, the status and the fee).
- * The file keeps its name so the Build strip's import (r28 files) does not move.
+ * The file keeps its name so the Build strip's import does not move.
  * Engine notes: EngineNotes/SkiMergeSystem.md
  */
 import { Unit } from "cs2/l10n";

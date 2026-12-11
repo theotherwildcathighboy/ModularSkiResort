@@ -1,26 +1,26 @@
-// Mountain hazards (1.1 T354a, docs/research/1.1/T354-DESIGN.md sections 2.1-2.2, owner calls DECISIONS 807): the avalanche danger of one
-// trail and what it does to the trail, every game hour. Pure file: System + Unity.Mathematics + the pure SkiDayRules (the T134 snow-hour
+// Mountain hazards: the avalanche danger of one
+// trail and what it does to the trail, every game hour. Pure file: System + Unity.Mathematics + the pure SkiDayRules (the snow-hour
 // rule) and HazardRules (the trail kinds, mirrored from TrailRules). Static, allocation-free, Burst-safe except ReplaySeason (managed
 // arrays, the host's tuning sheet).
 // Linked into tests/ResortBatch (AV-1..AV-12, the season replay per fixture climate).
 //
 //   Start zone  the trail's steepest TrailRules.GradeWindowM window (TrailProfile.SteepFromM..SteepToM), its mean terrain height StartY.
 //   Terrain T   clamp01((grade - 0.45) / 0.30) x the kind factor (Natural and Bowl 1.0, Groomed 0.4, cat track and unknown 0).
-//               r21/avaworld upper taper: snow sloughs off very steep faces before a slab builds. Above grade 1.19 (50 deg) the ramp
+//               Upper taper: snow sloughs off very steep faces before a slab builds. Above grade 1.19 (50 deg) the ramp
 //               falls linearly to TaperFloor 0.3 at grade 1.73 (60 deg) and stays there. 37..50 deg keeps 1.0.
-//   Load Wf     the 24 h fresh snow at StartY (the T134 rule: precipitation of the hours that snow there): clamp01((fresh - 2.0) / 4.0).
+//   Load Wf     the 24 h fresh snow at StartY (the snow-hour rule: precipitation of the hours that snow there): clamp01((fresh - 2.0) / 4.0).
 //   Warm Ww     hours of the last 24 with the air at StartY above freezing + 1 C, only with fresh >= 2.0: 0.25 x clamp01(hours / 8).
-//               Tuned on the fixture climates (T354A-REPORT season replay): the design's 0.5 with fresh >= 1.0 closed an uncovered steep
-//               trail on 3 days of a 12-day year at +500 m (owner target: at most about 1 day a season).
-//   Storm scale both terms read fresh x StormScale: 1 up to a year snowfall of 12 at the start zone, 12 / snowfall above (critique H1:
-//               no absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and the snowy r2c-g high top). The year
-//               snowfall is normalized to 288 h (ReferenceYearHours, the 12-day table the reference is fitted to: fix-check N2), so a
+//               Tuned on the fixture climates (season replay): 0.5 with fresh >= 1.0 closed an uncovered steep
+//               trail on 3 days of a 12-day year at +500 m (target: at most about 1 day a season).
+//   Storm scale both terms read fresh x StormScale: 1 up to a year snowfall of 12 at the start zone, 12 / snowfall above (
+//               no absolute snowfall threshold gives "about 1 day" in both the vanilla fixtures and the snowy high top). The year
+//               snowfall is normalized to 288 h (ReferenceYearHours, the 12-day table the reference is fitted to), so a
 //               longer climate table does not scale hazards away. The reference 12 is the only swept value that meets every AV-12 target
-//               (ResortBatch AV-S11, fix-check N3).
-//               r14 second-storm guard: the scale is lowered further so the year's second biggest 24 h storm (at least 24 h from the
-//               biggest) stays under SecondStormFresh (r15: the fresh that closes a T 1.0 trail less SecondStormMargin, no ratio pair):
-//               only the biggest storm of a year closes an uncovered steep trail. Corwen's field year (slot 8) and the game's measured
-//               Corwen year (slot 9, storms 5.2 and 5.0) closed 2 days without it.
+//               (ResortBatch AV-S11).
+//               Second-storm guard: the scale is lowered further so the year's second biggest 24 h storm (at least 24 h from the
+//               biggest) stays under SecondStormFresh (the fresh that closes a T 1.0 trail less SecondStormMargin, no ratio pair):
+//               only the biggest storm of a year closes an uncovered steep trail. Corwen's field year and the game's measured
+//               Corwen year (storms 5.2 and 5.0) closed 2 days without it.
 //   Danger H    clamp01(T x clamp01(Wf + Ww) x frequency / 100). Only snow after the arm frame counts: old saves and new trails start at 0.
 //
 //   Covered by patrol: morning avalanche control. The first pass at or after ControlHour (05:00) of a day decides: H >= ControlAt closes
@@ -36,7 +36,7 @@ using Unity.Mathematics;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>The North American danger scale words (facts on a snow report, not how-to). T354c shows them.</summary>
+    /// <summary>The North American danger scale words (facts on a snow report, not how-to). The hub shows them.</summary>
     public enum DangerLevel : byte { Low = 0, Moderate = 1, Considerable = 2, High = 3, Extreme = 4 }
 
     /// <summary>The saved part of one trail's hazard state (SkiTrailHazard's fields the rules read and write).</summary>
@@ -46,22 +46,22 @@ namespace SkiResortMod.Systems
         public int ArmFrame;     // snow before this frame never counts
         public int UntilFrame;   // control / rise closure ends here (0 = none)
         public int DayKey;       // the day of the last morning decision (SkiDayRules.DayKey), int.MinValue = none yet
-        public int DebrisUntilFrame;   // T354b
+        public int DebrisUntilFrame;   // the debris closure ends here (0 = none)
     }
 
     public static class AvalancheRules
     {
         // ---- SkiTrailHazard.m_Flags bits (saved; spare rule: a writer changes only its own bits)
         public const int FlagRiskClosed = 1 << 0;   // closed: avalanche danger (not covered)
-        public const int FlagDebris = 1 << 1;       // T354b: a slide's debris lies on the runout
+        public const int FlagDebris = 1 << 1;       // a slide's debris lies on the runout
         public const int FlagControlToday = 1 << 2; // the morning decision of DayKey was "control"
         public const int FlagRiseToday = 1 << 3;    // a same-day rise closure fired on DayKey (one a day)
-        public const int FlagSlideRolled = 1 << 4;  // T354b: the slide decision of the day in SkiTrailHazard.m_Spare is made (HazardSlideRules)
-        public const int OwnMask = FlagRiskClosed | FlagControlToday | FlagRiseToday;   // the bits T354a's Step writes
+        public const int FlagSlideRolled = 1 << 4;  // the slide decision of the day in SkiTrailHazard.m_Spare is made (HazardSlideRules)
+        public const int OwnMask = FlagRiskClosed | FlagControlToday | FlagRiseToday;   // the bits Step writes
 
         // ---- terrain
         public const float TerrainFromGrade = 0.45f, TerrainSpanGrade = 0.30f;   // 0 at 24 deg, 1 at 37 deg
-        public const float TaperFromGrade = 1.1918f, TaperToGrade = 1.7321f, TaperFloor = 0.3f;   // r21: tan 50 deg .. tan 60 deg, the floor
+        public const float TaperFromGrade = 1.1918f, TaperToGrade = 1.7321f, TaperFloor = 0.3f;   // tan 50 deg .. tan 60 deg, the floor
         public const float KindFactorNatural = 1f, KindFactorGroomed = 0.4f;     // Bowl = Natural; cat track and unknown 0
 
         // ---- weather
@@ -71,15 +71,15 @@ namespace SkiResortMod.Systems
         public const float WarmAboveC = 1f;
         public const int RingHours = SkiDayRules.SnowHourSamples;       // 24
         public const double StormRefYearFresh = 12.0;   // year snowfall at the start zone above which fresh snow is scaled (StormScale)
-        public const int ReferenceYearHours = 288;       // the table StormRefYearFresh is fitted to: 12 days x 24 h (fix-check N2)
-        /// <summary>r14 second-storm guard: the year's next storm after the allowed ones (StormsPerTable: 1 per ReferenceYearHours; a storm
+        public const int ReferenceYearHours = 288;       // the table StormRefYearFresh is fitted to: 12 days x 24 h
+        /// <summary>Second-storm guard: the year's next storm after the allowed ones (StormsPerTable: 1 per ReferenceYearHours; a storm
         /// is a 24 h fresh at least StormSeparationHours from every bigger one) is scaled to at most SecondStormFresh, just under the fresh
         /// that closes a T 1.0 trail with no warm hours (CloseFresh = LoadFromFresh + CloseAt x LoadSpanFresh = 4.0): only the biggest storm
-        /// of a year closes an uncovered steep trail (the "about 1 day a season" target). Corwen's field year (slot 8: two storms 2 days
+        /// of a year closes an uncovered steep trail (the "about 1 day a season" target). Corwen's field year (two storms 2 days
         /// apart, 5.6 and 4.6 at the start zone) closed 2 days without it.
-        /// r15 (test slot 9 FAIL 2): the cap is the closing fresh itself (CloseFresh - SecondStormMargin), not a ratio pair. The r14 form
+        /// The cap is the closing fresh itself (CloseFresh - SecondStormMargin), not a ratio pair. A ratio pair
         /// capped the next storm at 0.95 x CloseFresh but kept the biggest at 1.05 x CloseFresh or more, and took the larger scale of the
-        /// two: the game's measured Corwen year (storms 5.2 and 5.0, ts9 corwen-climate.csv = fixture CorwenMeasuredClimate) took
+        /// two: the game's measured Corwen year (storms 5.2 and 5.0, fixture CorwenMeasuredClimate) took
         /// max(3.8 / 5.0, 4.2 / 5.2) = 0.808, so the next storm scaled to 4.04 and closed too (2 days). Now the next storm always stays
         /// under the closing fresh; the biggest closes when it is more than CloseFresh / SecondStormFresh (1.0025) times the next, and two
         /// storms of the same size close neither (the danger still shows: High just under the closing mark).</summary>
@@ -116,7 +116,7 @@ namespace SkiResortMod.Systems
             return math.saturate((steepestGrade - TerrainFromGrade) / TerrainSpanGrade) * Taper(steepestGrade) * KindFactor(kind);
         }
 
-        /// <summary>r21/avaworld: the upper slope taper. 1 up to TaperFromGrade (50 deg), then linear down to TaperFloor at TaperToGrade
+        /// <summary>The upper slope taper. 1 up to TaperFromGrade (50 deg), then linear down to TaperFloor at TaperToGrade
         /// (60 deg), TaperFloor above (snow sloughs off before a slab builds). NaN gives 1 (Terrain already returns 0 for it).</summary>
         public static float Taper(float grade)
         {
@@ -199,17 +199,17 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
-        /// <summary>The fresh-snow scale of a snowy climate (critique H1): StormRefYearFresh / yearFresh when the start zone's year snowfall
+        /// <summary>The fresh-snow scale of a snowy climate: StormRefYearFresh / yearFresh when the start zone's year snowfall
         /// is above the reference, else 1. A climate up to the reference (the vanilla fixtures: Continental 11.5 at +1500 m, Polar 11.4) keeps
-        /// the absolute rule bit for bit; a snowier one (the r2c-g high top, 20.7) needs proportionally more fresh snow for the same danger,
+        /// the absolute rule bit for bit; a snowier one (a high top, 20.7) needs proportionally more fresh snow for the same danger,
         /// so its biggest storm, not every storm, closes a steep trail. NaN or not above 0 gives 1.</summary>
         public static double StormScale(double yearFresh) => StormScale(yearFresh, StormRefYearFresh);
 
-        /// <summary>StormScale against another reference (the host's lever sweep, fix-check N3).</summary>
+        /// <summary>StormScale against another reference (the host's lever sweep).</summary>
         public static double StormScale(double yearFresh, double refYearFresh) =>
             yearFresh > refYearFresh && refYearFresh > 0.0 ? refYearFresh / yearFresh : 1.0;
 
-        /// <summary>The year snowfall per reference year (fix-check N2): YearFresh sums the whole table, which is 24 x daysPerYear hours;
+        /// <summary>The year snowfall per reference year: YearFresh sums the whole table, which is 24 x daysPerYear hours;
         /// the reference 12 is fitted to 288 hours (12 days). A longer year (a mod, the developer menu) must not scale hazards away.
         /// <paramref name="tableHours"/> not above 0 returns the sum as is.</summary>
         public static double PerReferenceYear(double yearFresh, int tableHours) =>
@@ -219,11 +219,11 @@ namespace SkiResortMod.Systems
         public static double StormScaleOf(double yearFresh, int tableHours, double refYearFresh = StormRefYearFresh) =>
             StormScale(PerReferenceYear(yearFresh, tableHours), refYearFresh);
 
-        /// <summary>r14: the storms a table of <paramref name="tableHours"/> may close a trail for: 1 per ReferenceYearHours (a 24-day table
-        /// holds two 12-day years: fix-check N2's rule that a longer year must not shrink the storms), at least 1.</summary>
+        /// <summary>The storms a table of <paramref name="tableHours"/> may close a trail for: 1 per ReferenceYearHours (a 24-day table
+        /// holds two 12-day years: a longer year must not shrink the storms), at least 1.</summary>
         public static int StormsPerTable(int tableHours) => Math.Max(1, (int)Math.Round(tableHours / (double)ReferenceYearHours));
 
-        /// <summary>r14: the storms of the table at <paramref name="startY"/>, biggest first: a storm is the 24 h fresh of an hour (circular,
+        /// <summary>The storms of the table at <paramref name="startY"/>, biggest first: a storm is the 24 h fresh of an hour (circular,
         /// a trailing 24 h window as the hourly pass reads it with the ring full) at least StormSeparationHours (circular) from every bigger
         /// storm. <paramref name="peak1"/> = the biggest and its hour; <paramref name="nextPeak"/> = the storm after the first
         /// <paramref name="allowed"/> (0 when there is none). One sliding pass per storm (allowed + 1 passes); allocates one small array.</summary>
@@ -281,16 +281,16 @@ namespace SkiResortMod.Systems
         private static double FreshAt(float[] precip, float[] ambient, int h, float startY, float baseHeightM, float lapsePerM, float freezingC) =>
             SkiDayRules.FreshOfHour(precip[h], SkiDayRules.IsSnowHour(precip[h], ambient[h], startY, baseHeightM, lapsePerM, freezingC));
 
-        /// <summary>The second-storm guard on a storm scale (r14; r15 form): min(<paramref name="scale"/>, <paramref name="cap"/> / next),
+        /// <summary>The second-storm guard on a storm scale : min(<paramref name="scale"/>, <paramref name="cap"/> / next),
         /// so the next storm scaled stays at or under the cap (SecondStormFresh, just under the closing fresh). A next storm already at or
         /// under the cap leaves the scale unchanged. <paramref name="peak1"/> is for the log lines and the host; it no longer floors the
-        /// scale (the r14 ratio pair let two near-equal storms both close: test slot 9 FAIL 2). <paramref name="cap"/> is the host's sweep
+        /// scale (a ratio pair let two near-equal storms both close). <paramref name="cap"/> is the host's sweep
         /// lever (AV-15); the game passes SecondStormFresh.</summary>
         public static double GuardSecondStorm(double scale, double peak1, double nextPeak, double cap = SecondStormFresh) =>
             nextPeak > 0.0 && nextPeak * scale > cap ? Math.Min(scale, cap / nextPeak) : scale;
 
-        /// <summary>The storm scale of one start zone as the hourly pass uses it: the year scale (StormScaleOf of YearFresh, critique H1,
-        /// fix-check N2), then the r14 second-storm guard unless <paramref name="guard"/> is false (StormsPerTable storms allowed).
+        /// <summary>The storm scale of one start zone as the hourly pass uses it: the year scale (StormScaleOf of YearFresh),
+        /// then the second-storm guard unless <paramref name="guard"/> is false (StormsPerTable storms allowed).
         /// <paramref name="yearFresh"/>, <paramref name="yearScale"/> and the peaks are for the log lines. A few walks over the table.</summary>
         public static double StormScaleAt(float[] precip, float[] ambient, float startY, float baseHeightM, float lapsePerM, float freezingC,
                                           out double yearFresh, out double yearScale, out double peak1, out double peak2,
@@ -319,7 +319,7 @@ namespace SkiResortMod.Systems
             return f == 0 ? 1 : f;
         }
 
-        /// <summary>1.1 T354c: the clock minute of the day (0..1439) at which <paramref name="untilFrame"/> falls, given that it is
+        /// <summary>The clock minute of the day (0..1439) at which <paramref name="untilFrame"/> falls, given that it is
         /// <paramref name="nowMinute"/> now at frame <paramref name="now"/>. -1 for no frame (0), a frame that is not after now, or a bad
         /// minute. A long closure (a debris close of up to 36 hours) names its clock time only: the day is not part of it.</summary>
         public static int MinuteOfFrame(int untilFrame, uint now, int nowMinute)
@@ -339,7 +339,7 @@ namespace SkiResortMod.Systems
             bool risk = (s.Flags & FlagRiskClosed) != 0;
             if (!covered)
             {
-                // A control closure already decided runs to its end (critique M1): a coverage flicker (a load before the patrol lists
+                // A control closure already decided runs to its end: a coverage flicker (a load before the patrol lists
                 // exist, a patrol building removed mid-morning) never opens a controlled trail early or wipes a saved control time.
                 if (risk && !(h >= ReopenAt))
                     risk = false;
@@ -369,7 +369,7 @@ namespace SkiResortMod.Systems
                 else if (hourOfDay >= ControlHour && s.DayKey == dayKey && (s.Flags & (FlagControlToday | FlagRiseToday)) == 0 &&
                          prevH < ControlAt && h >= ControlAt)
                 {
-                    // One rise closure a day, and none after a morning control (critique L4: H wobbling around 0.30 as hours leave the
+                    // One rise closure a day, and none after a morning control (H wobbling around 0.30 as hours leave the
                     // 24 h window gave a 2 h closure per upward crossing)
                     s.Flags |= FlagRiseToday;
                     s.UntilFrame = Later(s.UntilFrame, FrameIn(now, RiseCloseHours), now);
@@ -401,14 +401,15 @@ namespace SkiResortMod.Systems
         {
             public int ClosedDays, ControlDays, SnowHours, Episodes;
             public double MaxH, MaxFresh, ClosedLiftHours, ControlLiftHours, YearFresh, StormScale;   // YearFresh: the table's raw sum
-            public double YearScale, Peak1, Peak2;   // r14: the scale before the second-storm guard, the two biggest 24 h storms
+            public double YearScale, Peak1, Peak2;   // the scale before the second-storm guard, the two biggest 24 h storms
             public string ClosedDayList, ControlDayList;
         }
 
         /// <summary>A whole year twice over (the first pass warms the ring and the hysteresis) through Step, one pass an hour, for a trail
         /// with terrain <paramref name="terrain"/> whose start zone lies at <paramref name="startY"/>, on the year's hourly table (the
         /// fixture CSVs in the host, SkiDaySystem's table in game: the "Hazard [replay]" line). Danger as the hourly pass computes it
-        /// (DangerOf with the table's StormScale; r14: after the second-storm guard unless <paramref name="secondStormGuard"/> is false). A day counts as closed when the trail is risk-closed in any lift hour (08:00-16:30) of it;
+        /// (DangerOf with the table's StormScale; after the second-storm guard unless <paramref name="secondStormGuard"/> is false). A day counts as closed
+        /// when the trail is risk-closed in any lift hour (08:00-16:30) of it;
         /// Episodes = risk closures that start in the counted year. Allocates the two day lists (strings): the arm and the host only.</summary>
         public static ReplayResult ReplaySeason(float[] ambient, float[] precip, float startY, float baseHeightM, float lapsePerM,
                                                 float freezingC, float terrain, int frequencyPct, bool covered,

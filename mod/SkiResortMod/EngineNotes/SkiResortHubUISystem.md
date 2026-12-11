@@ -580,6 +580,19 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
+- 97: SkiDayEvent.extra (PatrolSweep: patrol staff called in from home for tonight's sweep). It feeds the sweep line's tooltip.
+- 96: LiftRiderCount.feed (LIFT_FEED, SkiCarrierSystem.FeedOf: why a lift gets no riders). The Lifts row says so.
+- 94: triggers editLift (lift, top: the lift tool on that lift + focusLift) and setTrailClosed (trail, closed: FlagClosed). RunRow.closed (the player closed the trail). TrailMapTrail.openState reads Closed for a player-closed trail.
+- 93: the build dock. DrawRun.signs / parkPicking / parkTrail / parkTrailName, setDrawRun keys "signs" and "park" (the Park mode's map pick), binding keyHints (KeyHints: the player's own keys).
+- 92: HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep).
+- 91: TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view).
+- 90: terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear.
+- 89: ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles).
+- 86: LodgeParkingRow.areaSpaces (the area's car spaces, each counted once).
+- 80: lodgeSeats.
+- 81: TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport.
+- 87: RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off). TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always). TrailMapState.numbersOn (Options switch).
+- 88: mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris.
 - 95 (r30 buildings, DECISIONS 821): the raw value binding `buildings` for the Buildings view (the 4th of seven tiles). A row is
   `BuildingRow` {sign, building, kind, item, number, name, state, tier, merge, monthly}. `BuildingRowRules.cs` holds the rules and the
   writer. `SkiResortHubUISystem.Buildings.cs` builds the rows. Own rows come from `SkiResortAttractivenessSystem.CopyTopLevelLinks`

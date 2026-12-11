@@ -54,7 +54,7 @@ export function isBuildItemId(id: string | null | undefined): id is BuildItemId 
 }
 
 /** The one Build-strip dot: the buildItem of the first band row of the shown area that names a known item, else null. No sign in the
- *  city: null (r28: the sign has no tile; the Start card's button and the area list's "New ski area" row launch it). */
+ *  city: null. */
 export function dotItem(problems: readonly ProblemRow[] | null | undefined, sign: Entity | null | undefined,
   hasSign: boolean): BuildItemId | null {
   if (!hasSign) return null;
@@ -109,7 +109,7 @@ export function problemVariant(p: ProblemRow): ProblemVariant | null {
     case PROBLEM.LiftBend: return "liftBend";
     case PROBLEM.LiftTrainLimit: return "liftTrainLimit";
     case PROBLEM.LiftLowSpan: return "liftLowSpan";
-    case PROBLEM.HazardClosed: return "hazardClosed";   // 1.1 T354c (contract 88)
+    case PROBLEM.HazardClosed: return "hazardClosed";   // contract 88
     case PROBLEM.HazardDebris: return "hazardDebris";
     default: return null;
   }
@@ -184,7 +184,7 @@ export function problemClick(p: ProblemRow): ProblemClick {
   }
 }
 
-/** The band shows ONE row, the worst (C# ranks them). The rest open from "+N" (2026-11-07, DECISIONS 613: three fixed rows cost two
+/** The band shows ONE row, the worst (C# ranks them). The rest open from "+N" (three fixed rows cost two
  *  lines on every view). */
 export const BAND_SLOTS = 1;
 
@@ -255,7 +255,7 @@ export function liftNameList(names: readonly string[]): string {
 }
 
 
-/** The counts an area's selector item shows: runs and lodges. r33: `lodges` already holds the Not linked row's free lodges (C#
+/** The counts an area's selector item shows: runs and lodges. `lodges` already holds the Not linked row's free lodges (C#
  *  SkiResortAggregate counts every lodge of the row in Lodges, the free ones again in FreeLodges), so they are not added twice. */
 export function resortListCounts(row: ResortRow | null | undefined): { runs: number; lodges: number } {
   if (!row) return { runs: 0, lodges: 0 };
@@ -277,7 +277,7 @@ export type StatusVariant = "unlinked" | "unknown" | "settling" | "noRuns" | "li
 export function statusVariant(row: ResortRow | null, live: ResortLive | null): StatusVariant {
   if (row && row.kind === 1) return "unlinked";
   if (!row || !live) return "unknown";
-  // runsOpen -1 on a real row: the numbers are not known yet (a city loaded paused, HubRules.LoadSettleFrames). T209: one sentence, not dashes.
+  // runsOpen -1 on a real row: the numbers are not known yet (a city loaded paused, HubRules.LoadSettleFrames): one sentence, not dashes.
   if (live.runsOpen < 0) return "settling";
   if ((row.runs | 0) <= 0 || live.status === RESORT_STATUS.NoRuns) return "noRuns";
   const one = (row.runs | 0) === 1;
@@ -295,7 +295,7 @@ export type ResultVariant = "result" | "noLodge";
 
 /** Overview receipt result label: no active lodge -> "Attraction (no lodge: 0)". That way the
  *  receipt says why lodge base 0 + runs and lifts gives 0. lodgesActive -1 (no result) -> "result". Lodges the resort closed for the
- *  off-season (live.lodgesOffSeason, T237) are lodges: the area has them, so it never reads "no lodge". */
+ *  off-season (live.lodgesOffSeason) are lodges: the area has them, so it never reads "no lodge". */
 export function resultVariant(live: ResortLive | null): ResultVariant {
   return live && live.lodgesActive === 0 && !(live.lodgesOffSeason > 0) ? "noLodge" : "result";
 }
@@ -328,7 +328,7 @@ export const SNOW_KEEP_CM = 30;
 
 export type StatusHint = "powder" | "warn" | "snow" | "season" | "none";
 
-/** The SEASON_HINT values that stay on the status line as a warning (runs closing or not opening). ClosedForSummer (T236) is a plain state,
+/** The SEASON_HINT values that stay on the status line as a warning (runs closing or not opening). ClosedForSummer is a plain state,
  *  not a warning: it shows its word in the slot (statusHint) but does not paint it as one. Every other hint word
  *  moves into the status tooltip and the slot shows the snow. */
 export const SEASON_HINT_WARN: readonly number[] = [SEASON_HINT.Thawing, SEASON_HINT.WaitingForSnow, SEASON_HINT.TooWarm];
@@ -345,7 +345,7 @@ export function statusHint(row: ResortRow | null, live: ResortLive | null): Stat
   if (live.skiDaysPowderPct >= POWDER_MARK_PCT) return "powder";
   // Snow on the top level, "64 cm · 88 %". A warning hint keeps the slot.
   if (SEASON_HINT_WARN.includes(live.seasonHint)) return "warn";
-  if (live.seasonHint === SEASON_HINT.ClosedForSummer) return "season";   // T236: the word, not "0 cm · 0 %"
+  if (live.seasonHint === SEASON_HINT.ClosedForSummer) return "season";   // The word, not "0 cm · 0 %"
   return live.snowDepthCm >= 0 || live.snowPct >= 0 ? "snow" : "season";
 }
 
@@ -391,7 +391,7 @@ export function rejectSummary(rejects: readonly number[] | null | undefined): { 
   return { total, top: rows.slice(0, 3) };
 }
 
-/** T167 (post-release round 1): the Resort Planner's steps in order. Trees come before Lifts: a lift line fells the trees in its corridor
+/** The Resort Planner's steps in order. Trees come before Lifts: a lift line fells the trees in its corridor
  *  when it builds (LiftLineToolSystem.Trees.cs), and the tree filler leaves only runs free, so trees planted after the lifts grow back
  *  into the lift lines. */
 export const PLANNER_STEPS = ["region", "scan", "build", "trees", "lifts"] as const;
@@ -450,7 +450,7 @@ export function toolView(key: string): "runs" | "lifts" | null {
 /** The tab follow selects the active tool's view only when the tool key CHANGES to one with a view. Examples: run tool -> other run tool,
  *  run tool -> lift tool. The same tool staying active selects nothing (the player may have left the view on purpose). `seen` = the key last
  *  seen. The caller keeps it.
- *  `hold` (the lift build queue runs, R1-f): the queue opens the lift tool for each line itself, and the Resort Planner's lift block (progress
+ *  `hold` (the lift build queue runs): the queue opens the lift tool for each line itself, and the Resort Planner's lift block (progress
  *  line, Stop) is in the Runs view, so a change to the lift tool selects nothing and is NOT remembered. When the hold ends and that tool
  *  is still active (a line waits for the player), the follow runs then. A change to a tool without a view or to none is remembered as ever. */
 export function toolTabFollow(seen: string, key: string, hold = false): { select: "runs" | "lifts" | null; seen: string } {
@@ -486,8 +486,8 @@ function isLiftKind(kind: string): boolean {
   return kind === "station" || kind === "line";
 }
 
-/** r28 families (DECISIONS 820, 821; OOUX object map section 4.1): the build half's five families, ONE labeled row in this order. The lift
- *  type is no family: Lifts holds Base / Top / Lift line, and the dock's Type row picks the type (liftTileType). Safety (was Hazards) holds
+/** The build half's five families, ONE labeled row in this order. The lift
+ *  type is no family: Lifts holds Base / Top / Lift line, and the dock's Type row picks the type (liftTileType). Safety holds
  *  the patrol huts, the snow shed and the fence. The Welcome Sign has no tile (the area list's "New ski area" row and the Start card). */
 export type BuildFamily = "lifts" | "trails" | "lodges" | "services" | "safety";
 export const BUILD_FAMILIES: readonly BuildFamily[] = ["lifts", "trails", "lodges", "services", "safety"];
@@ -551,7 +551,7 @@ export function familiesWithTiles(visible: ReadonlySet<string>, meta: readonly P
   return out;
 }
 
-/** r25 + r24: the three snow shed widths draw as ONE Safety tile, and the dock's Width row switches the width. The tile stands for the
+/** The three snow shed widths draw as ONE Safety tile, and the dock's Width row switches the width. The tile stands for the
  *  running shed, else the last shed started (hubState.shedLast$), else the 16 m shed, else the first one sent. Null when none is sent. */
 export const SHED_DEFAULT = "snowShed16";
 export function shedTileId(ids: readonly string[], activeId: string | null, last: string | null): string | null {
@@ -561,7 +561,7 @@ export function shedTileId(ids: readonly string[], activeId: string | null, last
   return ids.indexOf(SHED_DEFAULT) >= 0 ? SHED_DEFAULT : ids[0];
 }
 
-/** r28 (DECISIONS 820): the lift type the Lifts tiles stand for. The type of the lit lift item, else the type last started
+/** The lift type the Lifts tiles stand for. The type of the lit lift item, else the type last started
  *  (hubState.liftTypeLast$), else the first complete type in LIFT_TYPE_IDS order. `types` = the complete types (visibleIds), in any order.
  *  Null when no type is complete. */
 export function liftTileType(types: readonly string[], activeType: string | null, last: string | null): string | null {
@@ -571,13 +571,13 @@ export function liftTileType(types: readonly string[], activeType: string | null
   return null;
 }
 
-/** r28: the lift tool's line is drawn (a base is picked: PickTop, Edit and the build steps). The Type row is then locked: the type follows
+/** The lift tool's line is drawn (a base is picked: PickTop, Edit and the build steps). The Type row is then locked: the type follows
  *  the base station, and a type change would drop the line (C# LiftLineToolSystem.TryActivate). PickBase and an unknown state are free. */
 export function liftTypeLocked(liftToolActive: boolean, state: string): boolean {
   return liftToolActive && state !== "" && state !== "PickBase";
 }
 
-/** r31 (contract 95): the lit chip of the Type row. The lit build item when there is one (a tile or a lift's Edit started the tool), else
+/** The lit chip of the Type row. The lit build item when there is one (a tile or a lift's Edit started the tool), else
  *  the chip of the type the lift tool reports (liftLine.type: the base station's type once a line starts; the tool opened by its key has no
  *  lit item). Null while the key-opened tool has no base yet: it takes any station, so no chip is true. `chips` = [item id, lift type]. */
 export function liftTypeChip(activeId: string | null, chips: readonly (readonly [string, string])[], toolType: string): string | null {
@@ -587,7 +587,7 @@ export function liftTypeChip(activeId: string | null, chips: readonly (readonly 
   return null;
 }
 
-/** r28: the item a Type chip starts: the lit lift item's role (base station, top station or line) in the chosen type. The ids follow
+/** The item a Type chip starts: the lit lift item's role (base station, top station or line) in the chosen type. The ids follow
  *  baseStation{Suffix} / topStation{Suffix} / lift{Suffix} (BUILD_ITEMS). Null when that type has no such item. */
 export function liftItemOfType(meta: readonly PickerMeta[], role: "base" | "top" | "line", type: string): string | null {
   for (const m of meta ?? []) {
@@ -630,7 +630,7 @@ export function familyClick(clicked: BuildFamily, open: boolean, shown: string):
 }
 
 /** The build half's open state: always open while something it started is engaged (a build tool, the tree tool, the planner, the lift tool,
- *  cat track delete). A footer that cannot collapse (the contract-mismatch panel) is always open. Otherwise the stored state. r25: a tool
+ *  cat track delete). A footer that cannot collapse (the contract-mismatch panel) is always open. Otherwise the stored state. A tool
  *  that ends leaves the build half open on its family's tiles (BuildStrip stores open when a tool engages). */
 export function footerOpen(stored: boolean, engaged: boolean, collapsible: boolean): boolean {
   return !collapsible || engaged || stored;
@@ -644,13 +644,13 @@ export interface EngagedModes {
   quickRuns: boolean;
   liftTool: boolean;
   catDelete: boolean;
-  /** r28: the merge overlay is armed (the Lodges family's Merge tile: a tool, no longer a view toggle). */
+  /** The merge overlay is armed (the Lodges family's Merge tile: a tool, no longer a view toggle). */
   merge?: boolean;
 }
 
-/** T262, r25: the actions a close (a click on the open family) sends to end every engaged tool: the lit tile's launch (it returns to the
+/** The actions a close (a click on the open family) sends to end every engaged tool: the lit tile's launch (it returns to the
  *  default tool), the tree tool's and the planner's toggles. The lift tool lights its type's tile and the cat track tool lights the Cat track
- *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. r28: the
+ *  tile (C# ActiveItemIndex), so their own toggles go only when no tile is lit: a toggle after the launch would open the tool again. The
  *  merge overlay is a tool (the Merge tile), so a close disarms it. */
 export type CloseCancel = "launch" | "tree" | "quickRuns" | "liftTool" | "catDelete" | "merge";
 export function closeCancel(m: EngagedModes): CloseCancel[] {
@@ -664,7 +664,7 @@ export function closeCancel(m: EngagedModes): CloseCancel[] {
   return out;
 }
 
-/** T246, r25: the tile row's fixed slot count: the most tiles any family draws, at least 6 (r28: Lodges holds 6 with Merge), so a tile has one
+/** The tile row's fixed slot count: the most tiles any family draws, at least 6, so a tile has one
  *  width in every family and a family change moves nothing. */
 export const STRIP_MIN_SLOTS = 6;
 export function stripSlots(tileCounts: readonly number[]): number {
@@ -673,8 +673,8 @@ export function stripSlots(tileCounts: readonly number[]): number {
   return slots;
 }
 
-/** The tool whose options the dock shows (r25). "vanilla" = a tile that starts the game's own tool (a station, a building, the fence, a
- *  shed): the dock shows its facts. r28: "merge" = the merge overlay armed (the Lodges family's Merge tile). */
+/** The tool whose options the dock shows. "vanilla" = a tile that starts the game's own tool (a station, a building, the fence, a
+ *  shed): the dock shows its facts. "merge" = the merge overlay armed (the Lodges family's Merge tile). */
 export type DockTool = "trail" | "bowl" | "park" | "catTrack" | "trees" | "planner" | "liftLine" | "vanilla" | "merge";
 
 export interface DockInput {
@@ -686,12 +686,12 @@ export interface DockInput {
   tree: boolean;
   quickRuns: boolean;
   liftTool: boolean;
-  /** r28: the merge overlay is armed. */
+  /** The merge overlay is armed. */
   merge?: boolean;
 }
 
 /** The engaged tool, in activeToolKey's order: the planner and the tree tool win (their own tools), then the lift tool, the trail tool (its
- *  mode), the cat track tool (its tile or its Delete mode), then any other lit tile, then (r28) the merge overlay. Null = nothing engaged. */
+ *  mode), the cat track tool (its tile or its Delete mode), then any other lit tile, then the merge overlay. Null = nothing engaged. */
 export function dockTool(d: DockInput): DockTool | null {
   if (d.quickRuns) return "planner";
   if (d.tree) return "trees";
@@ -716,7 +716,7 @@ export function dockFamily(tool: DockTool | null, activeId: string | null, meta:
 /** The dock's option grid (owner pick: B's labeled options inside C's fixed dock): DOCK_ROWS rows of DOCK_COLUMNS cells, each cell a label
  *  on the left and its control on the right. A cell spans 1 or 2 columns. Cells fill rows in order; a cell that does not fit the rest of a
  *  row starts the next one. Rows past DOCK_ROWS go to a second page behind the "More options (n)" fold: the fold shows that page in place
- *  of the first, so the dock never grows (never a scrollbar, T114). */
+ *  of the first, so the dock never grows (never a scrollbar). */
 export const DOCK_ROWS = 2;
 export const DOCK_COLUMNS = 2;
 export interface DockLayout {
@@ -799,12 +799,12 @@ export function mergeGate(merged: boolean, geometry: boolean, near: boolean): Me
   return near ? "open" : "far";
 }
 
-/** Contract 53 (T231): the city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
+/** Contract 53: the city can pay this tier's fee now (MergeCardState.affordMask bit t). A tier the card has no bit for is not payable. */
 export function mergeAffordable(affordMask: number, tier: number): boolean {
   return tier >= 0 && tier < 31 && (affordMask & (1 << tier)) !== 0;
 }
 
-/** T299 (1.1): the open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
+/** The open-fold string of a view after toggling `id` (ids joined by ","): an open fold goes, a closed one is appended. Folds
  *  never close each other. */
 export function toggledFolds(current: string, id: string): string {
   const ids = current === "" ? [] : current.split(",");
@@ -885,17 +885,17 @@ export function priceFullWith(tolerance: number): number {
 /** The Options slider's step for the lift ticket price (C# SkiMoneyRules.TicketPriceStep). */
 export const PRICE_STEP = 5;
 
-/** T240: a price as the Options slider stores it: clamped to 0-PRICE_MAX and snapped to the nearest PRICE_STEP (half up). Mirrors
+/** A price as the Options slider stores it: clamped to 0-PRICE_MAX and snapped to the nearest PRICE_STEP (half up). Mirrors
  *  C# SkiMoneyRules.SnapTicketPrice, which C# applies to the setTicketPrice trigger. */
 export function snapTicketPrice(price: number): number {
   const p = Math.min(PRICE_MAX, Math.max(0, Math.round(Number.isFinite(price) ? price : 0)));
   return Math.min(PRICE_MAX, Math.floor((p + PRICE_STEP / 2) / PRICE_STEP) * PRICE_STEP);
 }
 
-/** r3/sliders: the price slider's stops, 0 to PRICE_MAX in PRICE_STEP (41 stops, as the Options slider). */
+/** The price slider's stops, 0 to PRICE_MAX in PRICE_STEP (41 stops, as the Options slider). */
 export const PRICE_STOPS: readonly number[] = Array.from({ length: PRICE_MAX / PRICE_STEP + 1 }, (_, i) => i * PRICE_STEP);
 
-/** r3/sliders (DECISIONS 677): the season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default), 100 stops. */
+/** The season pass price in money (C# SkiMoneyRules.PassPriceMin / Max / Step / Default), 100 stops. */
 export const PASS_PRICE_MIN = 20;
 export const PASS_PRICE_MAX = 2000;
 export const PASS_PRICE_STEP = 20;
@@ -903,7 +903,7 @@ export const PASS_PRICE_DEFAULT = 400;
 export const PASS_PRICE_STOPS: readonly number[] =
   Array.from({ length: (PASS_PRICE_MAX - PASS_PRICE_MIN) / PASS_PRICE_STEP + 1 }, (_, i) => PASS_PRICE_MIN + i * PASS_PRICE_STEP);
 
-/** r3/sliders (DECISIONS 677): the hub's one word for a demand factor (a whole percent: priceFactorPct, passFactorPct). The exact numbers
+/** The hub's one word for a demand factor (a whole percent: priceFactorPct, passFactorPct). The exact numbers
  *  live in the docs. Bands, lowest percent of each: unaffected 100, high 85, fair 60, low 40, very low below. ("unaffected", not "full":
  *  "Demand: full" read as "the resort is full".) null = unknown (negative). */
 export type DemandWord = "unaffected" | "high" | "fair" | "low" | "veryLow";
@@ -914,23 +914,23 @@ export function demandWord(pct: number): DemandWord | null {
   return "veryLow";
 }
 
-/** r3/sliders: the demand track's color at a factor percent, as [amber, red] opacities over the good green: green at 100, amber at 60
+/** The demand track's color at a factor percent, as [amber, red] opacities over the good green: green at 100, amber at 60
  *  (the top of "fair"), red at 20 (the ticket curve's floor at 200 without a better lodge). Unknown = green. */
 export function demandHeat(pct: number): readonly [number, number] {
   const drop = pct >= 0 ? Math.min(100, 100 - Math.min(100, pct)) : 0;
   return [Math.min(1, drop / 40), Math.max(0, Math.min(1, (drop - 40) / 40))];
 }
 
-/** r3/sliders: the tooltip's example line shows only while the factor percent is under this: at 95-99 % "about 5 % fewer" adds nothing. */
+/** The tooltip's example line shows only while the factor percent is under this: at 95-99 % "about 5 % fewer" adds nothing. */
 export const DEMAND_EXAMPLE_BELOW = 95;
 
-/** r3/sliders (DECISIONS 677): "about N % fewer" for a factor 0..1: round((1 − factor) × 100) to the nearest 5 (half up). −1 unknown. */
+/** "about N % fewer" for a factor 0..1: round((1 − factor) × 100) to the nearest 5 (half up). −1 unknown. */
 export function fewerPct(factor: number): number {
   if (!(factor >= 0)) return -1;
   return Math.round((100 - Math.min(1, factor) * 100) / 5) * 5;
 }
 
-/** r3/sliders (DECISIONS 677): pass demand, mirror of C# SkiMoneyRules.PassFactor. A pass is judged against day tickets: every
+/** Pass demand, mirror of C# SkiMoneyRules.PassFactor. A pass is judged against day tickets: every
  *  household that would buy at the share buys up to PASS_FULL_AT × the ticket price; above it each further ticket's worth takes 1/PASS_SPAN
  *  off: clamp01((12 t − p) / 8 t). 0 with no ticket price or no pass price. −1 for an unknown (not finite) input. */
 export const PASS_FULL_AT = 4;
@@ -949,13 +949,13 @@ export function passFullPrice(ticketPrice: number): number {
   return PASS_FULL_AT * Math.max(0, ticketPrice);
 }
 
-/** 1.0.3 R3-B: a pass price as C# stores it (SkiMoneyRules.ClampPassPrice): snapped to PASS_PRICE_STEP (half up), clamped to MIN..MAX. */
+/** A pass price as C# stores it (SkiMoneyRules.ClampPassPrice): snapped to PASS_PRICE_STEP (half up), clamped to MIN..MAX. */
 export function clampPassPrice(v: number): number {
   const p = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
   return Math.min(PASS_PRICE_MAX, Math.max(PASS_PRICE_MIN, Math.floor((p + PASS_PRICE_STEP / 2) / PASS_PRICE_STEP) * PASS_PRICE_STEP));
 }
 
-/** 1.0.3 R3-B: the destination pass of tourist parties (C# SkiPassRules). The day fee per person is a quarter of the pass price (DEST_VISITS =
+/** The destination pass of tourist parties (C# SkiPassRules). The day fee per person is a quarter of the pass price (DEST_VISITS =
  *  PASS_FULL_AT, the residents' break-even), half up, at least 1, never above the ticket. 0 with tickets off. */
 export const DEST_VISITS = PASS_FULL_AT;
 export function destFee(passPrice: number, ticketPrice: number): number {
@@ -981,7 +981,7 @@ export function destSharePct(sharePct: number, passPrice: number, ticketPrice: n
   return s < 0 ? -1 : Math.round(s * 100);
 }
 
-/** 1.0.3 R3-B: the residents' pass sale window (C# SkiPassRules). Season months, 0 = the season's first month: 0 before, 1-2 opening at the
+/** The residents' pass sale window (C# SkiPassRules). Season months, 0 = the season's first month: 0 before, 1-2 opening at the
  *  slider price, 3-4 stepped (+SALE_STEP_PCT %, snapped to the 20 step), 5-11 closed (the winter: first arrivals pay day tickets). */
 export const SALE_FIRST_MONTH = 1;
 export const SALE_MONTHS = 4;
@@ -1025,13 +1025,13 @@ export function saleWindow(month: number, seasonFirstMonth: number, passPrice: n
   };
 }
 
-/** T265: the rise of the stepped price over the early price in whole percent (the 20 step snap and the 2,000 cap make it differ from
+/** The rise of the stepped price over the early price in whole percent (the 20 step snap and the 2,000 cap make it differ from
  *  SALE_STEP_PCT at most stops: 100 -> 120 is +20, 2,000 does not rise). 0 when it does not rise. */
 export function stepRisePct(win: SaleWindow): number {
   return win.price > 0 && win.stepped > win.price ? Math.round(((win.stepped - win.price) * 100) / win.price) : 0;
 }
 
-// ---- T284 (contract 62): per-area prices. Mirror of C# SkiPassPlanRules (gate test-hub-rules T284). ----
+// ---- contract 62: per-area prices. Mirror of C# SkiPassPlanRules (gate test-hub-rules T284). ----
 
 /** A pass plan: the early price, the rise per step, the season months on sale (one unbroken run) and the months a rise starts (bits 0..11,
  *  0 = the season's first month). */
@@ -1196,7 +1196,7 @@ export function planWindow(p: PassPlan, seasonMonth: number, seasonFirstMonth: n
   };
 }
 
-/** r3/sliders: where a value sits on a slider track, 0..1, for stops in screen order (evenly spaced). A value on a stop sits on it. A
+/** Where a value sits on a slider track, 0..1, for stops in screen order (evenly spaced). A value on a stop sits on it. A
  *  value between two neighbor stops (a kind's default such as 90 m between 100 and 80) sits in between, by its value: the tightest pair
  *  that holds it (on the spacing list 90 also lies between Off and 200 m). −1 = not on the track (unknown). */
 export function sliderPos(stops: readonly number[], value: number): number {
@@ -1211,7 +1211,7 @@ export function sliderPos(stops: readonly number[], value: number): number {
   return best < 0 ? -1 : (best + (value - stops[best]) / (stops[best + 1] - stops[best])) / (n - 1);
 }
 
-/** r3/sliders: the stop nearest to a track fraction 0..1 (clamped; not finite = 0). */
+/** The stop nearest to a track fraction 0..1 (clamped; not finite = 0). */
 export function sliderStopAt(stops: readonly number[], frac: number): number {
   const n = stops.length;
   const f = Math.min(1, Math.max(0, Number.isFinite(frac) ? frac : 0));
@@ -1219,9 +1219,9 @@ export function sliderStopAt(stops: readonly number[], frac: number): number {
 }
 
 /** The Overview's RECEIPT_PARTS line - "school" (RECEIPT_PARTS_SCHOOL, the school term shown) while the
- *  model counts a school value above 0, else "plain"; "parks" / "schoolParks" (1.1 T355c) add the terrain park term while parkValue > 0. */
+ *  model counts a school value above 0, else "plain"; "parks" / "schoolParks" add the terrain park term while parkValue > 0. */
 export function receiptPartsVariant(l: ResortLive | null): "school" | "plain" | "parks" | "schoolParks" {
-  const parks = !!l && l.parkValue > 0;   // 1.1 T355c: the terrain park term joins the sum while it adds something
+  const parks = !!l && l.parkValue > 0;   // The terrain park term joins the sum while it adds something
   return l && l.schoolValue > 0 ? (parks ? "schoolParks" : "school") : parks ? "parks" : "plain";
 }
 
@@ -1244,12 +1244,12 @@ export function lessonsShown(l: ResortLive | null): boolean {
   return !!l && (l.lessonsThisMonth > 0 || l.lessonsLastMonth > 0);
 }
 
-/** 1.0.3 T258: the "Turned away by price" row once a game-sent party walked away this month or last. */
+/** The "Turned away by price" row once a game-sent party walked away this month or last. */
 export function priceTurnedShown(l: ResortLive | null): boolean {
   return !!l && (l.priceTurnedThisMonth > 0 || l.priceTurnedLastMonth > 0);
 }
 
-/** 1.0.3 T258: the party price check's full-demand price (C# SkiDayRules.PartyPriceFullAt − PriceSpan + tolerance): the default ticket
+/** The party price check's full-demand price (C# SkiDayRules.PartyPriceFullAt − PriceSpan + tolerance): the default ticket
  *  100 plus the best lodge's tolerance. */
 export const PARTY_PRICE_FULL_AT = 300;
 export function partyPriceFullWith(tolerance: number): number {
@@ -1262,17 +1262,17 @@ export function presaleShown(l: ResortLive | null): boolean {
 }
 
 /** The city-income estimate row is drawn when C# sent a figure (>= 0). Also under Tourism Overhaul: the game's TouristIncome
- *  statistic keeps counting there (its tourists still start and leave through the vanilla household systems, measured 2026-11-16).
+ *  statistic keeps counting there (its tourists still start and leave through the vanilla household systems).
  *  `city` stays in the signature for the callers. */
 export function cityIncomeShown(l: ResortLive | null, _city: CityStats): boolean {
   return !!l && l.cityIncomeEst >= 0;
 }
 
-/** T226 / T225 / the value line (contract 50, DECISIONS 666, 668). */
+/** The tourism value line (contract 50). */
 
 /** "Tourist spending drawn" (Overview): the area's share of the game's TouristIncome statistic, the Money view's estimate row. That
  *  statistic is money tourists bring minus money they take home (HouseholdInitializeSystem :242, HouseholdMoveAwaySystem :173), so it
- *  is their spending at city businesses, not city money: it is never added to the resort's net (round 2 r2-tourism REPORT, D4).
+ *  is their spending at city businesses, not city money: it is never added to the resort's net.
  *  null when the Money row is not drawn (no figure). */
 export function touristSpendingDrawn(l: ResortLive | null, city: CityStats): number | null {
   if (!l || !cityIncomeShown(l, city)) return null;
@@ -1340,7 +1340,7 @@ export function netRowShown(id: NetRowId, l: ResortLive, city: CityStats): boole
   }
 }
 
-/** hubfix (critique item 2): the Finances tile shows the short money form from this many currency units (sign and the cent mark aside).
+/** hubfix: the Finances tile shows the short money form from this many currency units (sign and the cent mark aside).
  *  Measured in the harness at 1080 and text scale 1.5, the tightest case: "+¢173,238" (six digits) fits, seven digits are cut. The short
  *  form is the game's own: Unit.IntegerRounded writes 1.2M / 123M with the locale's k / M strings. Under it the tile keeps the full number. */
 export const MONEY_SHORT_FROM = 1000000;
@@ -1372,8 +1372,8 @@ export function lastMonthMark(l: ResortLive | null): LastMonthMark {
   return l && l.guestsLastMonth >= 0 ? "partial" : "none";
 }
 
-// "roomLifts" / "lifts" (contract 64, 1.1 L2 + L3): SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
-// "cutOff" (contract 92, r23/hub): SKI_DAY_STATE.CutOff, avalanche debris on the area's road (ResortLive.cutOffRoad names the street).
+// "roomLifts" / "lifts" (contract 64): SKI_DAY_LIMIT.Lifts (4, C# SkiDayLimit.Lifts) = the lifts' seats a day bind.
+// "cutOff" (contract 92): SKI_DAY_STATE.CutOff, avalanche debris on the area's road (ResortLive.cutOffRoad names the street).
 export type SkiDayLine = "unknown" | "off" | "signOff" | "noRun" | "noLodge" | "night" | "roomRuns" | "roomLodges" | "roomParking" | "roomLifts" | "room" | "full" | "cutOff";
 
 /** The Guests view's one ski-day state line. Room splits by the limit that binds.
@@ -1454,11 +1454,11 @@ export function guestBarParts(value: number, max: number): [number, number] {
   return [v, m - v];
 }
 
-/** r33: how far a lodge (and a merged building) may stand from the area's trails and lift stations to count (C# SkiDayRules.SlopesideMaxM =
+/** How far a lodge (and a merged building) may stand from the area's trails and lift stations to count (C# SkiDayRules.SlopesideMaxM =
  *  MergeRules TooFar; test-hub-rules T-units checks the copy). The hub shows it in the player's length unit (numArg, Unit.Length). */
 export const SLOPESIDE_M = 800;
 
-/** r34: the other rule distances the hub text states, each a copy of the C# constant that enforces it (test-hub-rules T-units.3 checks every
+/** The other rule distances the hub text states, each a copy of the C# constant that enforces it (test-hub-rules T-units.3 checks every
  *  copy). The texts carry a placeholder and show them in the player's unit: numArg(..., Unit.Length), the lift's top margin Unit.Height. */
 export const RULE_DIST_M = {
   /** a lodge's car spaces count within this (C# SkiParkingRules.RadiusM) */
@@ -1481,14 +1481,14 @@ export const RULE_DIST_M = {
   slopeOverlay: 300,
   /** the Ski way's top width (C# GradeParams.NarrowTopWidthM, CatTrackGrade.cs) */
   skiWay: 10,
-  /** r36: the widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
+  /** The widest square region the Resort Planner scans on a vanilla map (C# PlanGeometry.MaxScanSideM; QUICK_STATUS[TooLarge]) */
   plannerScanSide: 10000,
 } as const;
 
-/** 1.1 T351b: how far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
+/** How far a lift station may be from a lodge for skiers to lunch there (C# SkiLunchRules.LinkM, test-hub-rules T-lunch checks the copy). */
 export const LUNCH_LINK_M = 200;
 
-// ---- 1.1 T354c (contract 88): mountain hazards in the hub ----------------------------------------------------------------------------------
+// ---- contract 88: mountain hazards in the hub ----------------------------------------------------------------------------------
 
 /** How far a patrol hut or HQ reaches to a trail's top (C# PatrolCoverageRules.RadiusM = SkiCatalog.Patrol.RadiusM; test-hub-rules T-haz checks the copy). */
 export const PATROL_RADIUS_M = 1000;
@@ -1519,7 +1519,7 @@ export function patrolShown(l: { hazardsOn: boolean; patrolCoveragePct: number }
   return l && l.hazardsOn && l.patrolCoveragePct >= 0 ? Math.min(100, l.patrolCoveragePct) : -1;
 }
 
-// ---- 1.1 T345b (contract 80): the Lodge seats fold ---------------------------------------------------------------------------------------
+// ---- contract 80: the Lodge seats fold ---------------------------------------------------------------------------------------
 
 /** A seat row's bar: integer flex-grow [fill, rest]. The fill is the people inside, clamped at the seats (over full is a full bar: the value
  *  says it). Unknown people inside (-1) or no seats (0, -1) give an empty track [0, 1]. */
@@ -1551,7 +1551,7 @@ export function seatTotals(rows: readonly LodgeSeatRow[] | null | undefined): { 
 
 /** Which lines a seat row's tooltip shows, in order (the view renders each branch's own <LocText>). A line whose number is -1 is skipped,
  *  never a fake 0. "overFull" and "lever" show while the lodge is over full now or was at its fullest today. A lodge that takes no arrivals
- *  (the Hut, the Summit) says one of three things (1.1 T351b): "noArrivals" while skiers may lunch there (a lift station is within reach),
+ *  (the Hut, the Summit) says one of three things: "noArrivals" while skiers may lunch there (a lift station is within reach),
  *  "noLink" with its "lunchLever" while none is, "noArrivalsOff" while the lunch break is off in Options. "lunches" shows with the lunch
  *  break on and a lodge that has a link or has served a lunch today. */
 export interface SeatTipParts {
@@ -1592,12 +1592,12 @@ export function seatTipParts(r: LodgeSeatRow): SeatTipParts {
   };
 }
 
-/** 1.1 T351b: the Lunch break is off in Options (every row says so: C# writes one switch). Rows empty = false. */
+/** The Lunch break is off in Options (every row says so: C# writes one switch). Rows empty = false. */
 export function seatsLunchOff(rows: readonly LodgeSeatRow[] | null | undefined): boolean {
   return !!rows && rows.length > 0 && rows.every((r) => !!r && !r.lunchOn);
 }
 
-/** 1.1 T351b: the Today card shows its Lunches row once a lunch was served today, or yesterday (so the day's tooltip can say it). */
+/** The Today card shows its Lunches row once a lunch was served today, or yesterday (so the day's tooltip can say it). */
 export function lunchesShown(a: SkiDayArea | null | undefined): boolean {
   return !!a && (a.lunches > 0 || (!!a.yesterday && a.yesterday.known && a.yesterday.lunches > 0));
 }
@@ -1637,13 +1637,13 @@ export function liftLine2(row: LiftRow, partnerPlaced = false, feed = 0): LiftLi
     return row.hasBase ? "stationsBaseOnly" : row.hasTop ? "stationsTopOnly" : "unfinished";
   }
   const n = row.runsServed | 0;
-  // r65 (LiftRiderCount.feed): a lift that gets no riders says why in place of the detail (the capacity and the runs are in its tooltip)
+  // A lift that gets no riders says why in place of the detail (the capacity and the runs are in its tooltip)
   if (feed === LIFT_FEED.NoWayIn) return "noRidersWay";
   if (feed === LIFT_FEED.OnlyFromUnfed) return "noRidersUnfed";
   return n <= 0 ? "detailNone" : n === 1 ? "detailOne" : "detail";
 }
 
-/** r47 (r45 check: an unfolded lift row would not collapse): a click on the header of the row that is already picked (open) folds it
+/** A click on the header of the row that is already picked (open) folds it
  *  instead of picking it again. `pickedKey` is the open row's id ("" = none), `rowKey` the clicked row's. True = fold (no camera fly);
  *  false = pick it (open it, fly the camera). */
 export function pickFolds(pickedKey: string, rowKey: string): boolean {
@@ -1741,13 +1741,13 @@ export function liftMark(status: number): { ring: boolean; tone: LiftTone } {
 export function liftsTile(row: ResortRow, live: ResortLive | null): { built: number; drawn: number; open: number; closed: number } | null {
   if (!live || !(live.liftsComplete >= 0)) return null;
   const drawn = Math.max(row.liftRows | 0, live.liftsComplete);
-  // Contract 89 (r15, slot 9 note): a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
+  // Contract 89: a complete lift that takes no riders now (a storm hold, debris, a blocked top, the player's Close, no
   // open run) is not open. The tile shows open / drawn; the tip names the closed count.
   const closed = Math.min(live.liftsComplete, Math.max(0, live.liftsClosed | 0));
   return { built: live.liftsComplete, drawn, open: live.liftsComplete - closed, closed };
 }
 
-/** r15 (XS): the Lifts tip's "Running with power: N" line. liftsCounted counts powered lifts, closed ones too, so next to "Closed now"
+/** The Lifts tip's "Running with power: N" line. liftsCounted counts powered lifts, closed ones too, so next to "Closed now"
  *  it would call a storm-held lift running. The power line yields to the closure line: null while any lift is closed (or a count is
  *  unknown), else liftsCounted. */
 export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number | null {
@@ -1757,7 +1757,7 @@ export function liftsPoweredTip(row: ResortRow, live: ResortLive | null): number
   return live.liftsCounted;
 }
 
-/** Contract 89 (r15): the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
+/** Contract 89: the Trails tile, open trails out of all. A trail open by its snow that a hazard or the player's Close keeps shut is
  *  not open (runsClosed). Null while runsOpen is unknown (-1). */
 export function runsTile(row: ResortRow, live: ResortLive | null): { open: number; total: number; closed: number } | null {
   if (!live || !(live.runsOpen >= 0)) return null;
@@ -1765,7 +1765,7 @@ export function runsTile(row: ResortRow, live: ResortLive | null): { open: numbe
   return { open: live.runsOpen - closed, total: Math.max(0, row.runs | 0), closed };
 }
 
-/** r15 (slot 9 note): a lift row's shown status. A Running row whose lift takes no riders now (LiftRiderCount.closedWhy, its base
+/** A lift row's shown status. A Running row whose lift takes no riders now (LiftRiderCount.closedWhy, its base
  *  station) reads closed: "Storm" for a storm hold, "Debris" for a slide's debris, "Closed" for any other reason (the player's Close, a
  *  blocked top, a timed opening, a ruin). Any other status keeps its own word (No power, Section missing ... say more). */
 export function liftRowShown(status: number, closedWhy: number): { status: number; word: "storm" | "debris" | null } {
@@ -1776,7 +1776,7 @@ export function liftRowShown(status: number, closedWhy: number): { status: numbe
   };
 }
 
-/** r15 (slot 9 note): the base stations (entityId) of the lifts that take no riders now: the player's Close (LiftRiderCount.closed) or
+/** The base stations (entityId) of the lifts that take no riders now: the player's Close (LiftRiderCount.closed) or
  *  any closedWhy (storm, debris, a blocked top, a timed opening, a ruin). The Today card reads them as closed, never "All running". */
 export function closedLiftIds(counts: ReadonlyArray<{ entity: Entity; closed: boolean; closedWhy: number } | null | undefined> | null | undefined): Set<string> {
   const s = new Set<string>();
@@ -1807,18 +1807,18 @@ export function schoolBuiltOf(build: readonly BuildItem[] | null | undefined): b
 /** The ski school of a sign, for the rows whose 0 has a cause. The states:
  *  - "on" = its value counts (schoolValue > 0).
  *  - "noGreen" = runs count but no green one and no cat track (the sign's PROBLEM.SchoolNoGreenRun row, C# HubProblemCode 25, sent
- *    only while RunsCounted > 0, SkiResortStatsSystem.cs:2700; a counted cat track serves the school since T211).
- *  - "noOpenGreen" = the same, while a green run or a cat track that would count exists but none is open (T212: row 25's detail 1, or
+ *    only while RunsCounted > 0, SkiResortStatsSystem.cs:2700; a counted cat track serves the school).
+ *  - "noOpenGreen" = the same, while a green run or a cat track that would count exists but none is open (row 25's detail 1, or
  *    without the row ResortLive.bandsWhenOpen).
  *  - "waiting" = built, no run counts at all (live.summer: SkiResortScore.cs
  *    :414 summer ⇔ RunsCounted == 0, so SchoolRule gives +0, SkiResortScore.cs:467).
  *    Row 25 is a dim band row: the band keeps at most 8 (HubRules.MaxBandRows), so it can be cut. The score's own green bit
- *    (varietyBands & VARIETY_BAND green, C# Result.VarietyBands = the GreenCounted flag, SkiResortScore.cs:416) decides too (T186: a
+ *    (varietyBands & VARIETY_BAND green, C# Result.VarietyBands = the GreenCounted flag, SkiResortScore.cs:416) decides too (a
  *    full band made a school with no counted green run read "Deactivated"). Without row 25 the fallback cannot tell a switched-off
  *    school beside an open cat track from a missing run (rare: only a full band cuts the row).
  *  - "off" = built, runs count, a green run counts, still 0. The only way is SchoolActive false, the building switched off
  *    (BuildingOption.Inactive, SkiResortAttractivenessSystem.cs:1445). varietyBands unknown (< 0) falls back to "off".
- *  - "closed" = built and closed by the resort for the off-season (live.schoolOffSeason, contract 53, T238). Dim, never a fault.
+ *  - "closed" = built and closed by the resort for the off-season (live.schoolOffSeason, contract 53). Dim, never a fault.
  *  - "none" = no school.
  *  - "unknown" = no live row or schoolValue < 0.
  *  `built` = schoolBuiltOf(build) for the SAME shown sign. It reads only C#'s fields: no new contract field.
@@ -1832,7 +1832,7 @@ export function schoolState(l: ResortLive | null, problems: readonly ProblemRow[
     if (p && p.code === PROBLEM.SchoolNoGreenRun && sameEntity(p.sign, sign)) return p.detail === 1 ? "noOpenGreen" : "noGreen";
   }
   if (!built) return "none";
-  if (l.schoolOffSeason === true) return "closed";   // T238: the resort closed it for the off-season: not a fault
+  if (l.schoolOffSeason === true) return "closed";   // The resort closed it for the off-season: not a fault
   if (l.summer) return "waiting";
   const bands = typeof l.varietyBands === "number" ? l.varietyBands : -1;
   if (!(bands >= 0) || (bands & VARIETY_BAND.Green) !== 0) return "off";
@@ -1855,16 +1855,16 @@ export function schoolFlagOf(s: SchoolState): "noSchool" | "schoolNoGreen" | "sc
 }
 
 /**
- * The spacing ladder of a prop row (DECISIONS 601): the snow gun and light sliders' rungs (r3/sliders: RUN_PROP_SPACING_STOPS, Off at the left,
+ * The spacing ladder of a prop row: the snow gun and light sliders' rungs (RUN_PROP_SPACING_STOPS, Off at the left,
  * then sparse to dense). A value between rungs (a kind's default such as 90 m) sits between them on the track until the player moves it.
  * Range = RunPropPlacerRules.ClampSpacing (20-200 m).
  */
 export const RUN_PROP_SPACING_LADDER = [20, 30, 40, 50, 60, 80, 100, 130, 160, 200];
 
-/** r3/sliders: the tree density slider's stops, level 1..8 (bindings GLADE_LEVEL_MIN..MAX). */
+/** The tree density slider's stops, level 1..8 (bindings GLADE_LEVEL_MIN..MAX). */
 export const GLADE_STOPS: readonly number[] = Array.from({ length: GLADE_LEVEL_MAX - GLADE_LEVEL_MIN + 1 }, (_, i) => GLADE_LEVEL_MIN + i);
 
-/** r3/sliders: a spacing slider's stops, left to right: Off, then the ladder from sparse to dense, so right is always "more". */
+/** A spacing slider's stops, left to right: Off, then the ladder from sparse to dense, so right is always "more". */
 export const RUN_PROP_SPACING_STOPS: readonly number[] = [RUN_PROP_SPACING_OFF, ...RUN_PROP_SPACING_LADDER.slice().reverse()];
 
 /* ---- icon tags in hub text (icon scheme, hub contract 40) ----------------------------------------------------------------------
@@ -2020,9 +2020,9 @@ export const NBSP = " ";
 
 /**
  * iconPieces for Gameface's inline layout (`<p cohinline>`), at render time only: the locale string, check-ste and the word form keep
- * their ASCII spaces. Gameface drops the leading ASCII space of a text run that follows an inline element (spike S0,
- * field/2026-11-08/icons-pass/RESULTS.md: "andone", "runis", "[green]runis", "or" glued to the next diamond). A trailing space before an
- * inline element survives (the S0 probe replaced only the leading spaces and read right), so it stays ASCII and stays a break point.
+ * their ASCII spaces. Gameface drops the leading ASCII space of a text run that follows an inline element ("andone", "runis", "[green]runis", "or" glued to the
+ * next diamond). A trailing space before an
+ * inline element survives (replacing only the leading spaces and read right), so it stays ASCII and stays a break point.
  * - Inside a glue run, a text item after an icon starts with one U+00A0 instead of its spaces (the run is nowrap anyway).
  * - A text piece after a glue run gives its leading spaces to the END of that run, as one U+00A0. Gameface may break a line at the element
  *   boundary (the probe showed " Otherwise" with a visible lead space at text scale 1.25 when the NBSP led the next run), so the space now
@@ -2065,7 +2065,7 @@ export const UNIT_GAP_SOURCE = `(\\d)[ ]+(?=(?:${UNIT_WORDS.map((u) => u.replace
 const UNIT_GAP = new RegExp(UNIT_GAP_SOURCE, "g");
 
 /**
- * Numbers stay with their units (round 624, field/2026-11-09/icons2-pass "Unexpected": at text scale 1.25 the Vertical tooltip broke
+ * Numbers stay with their units (at text scale 1.25 the Vertical tooltip broke
  * "600 / m" and "376 / m."). At render time only, the space between a number and its unit becomes U+00A0, the no-break space vanilla
  * itself uses inside numbers (index.js@503140). Every hub text passes here: useT (l10n.ts), LocText, Num / SignedNum (parts.tsx) and
  * IconText (iconText.tsx). Locale strings, check-ste, export-locale and the word form keep ASCII spaces: never write U+00A0 into a string.
@@ -2113,7 +2113,7 @@ export function varietyMissing(l: ResortLive | null | undefined): VarietyNeed[] 
   return out;
 }
 
-/** T212: a need of varietyMissing whose runs exist (they count while open, ResortLive.bandsWhenOpen) but none is open: the line says
+/** A need of varietyMissing whose runs exist (they count while open, ResortLive.bandsWhenOpen) but none is open: the line says
  *  "open green run". False when bandsWhenOpen is unknown (-1). */
 export function varietyClosed(l: ResortLive | null | undefined, need: VarietyNeed): boolean {
   if (!l || !(l.bandsWhenOpen >= 0)) return false;
@@ -2161,7 +2161,7 @@ export function efficiencyAtFloor(l: ResortLive | null | undefined): boolean {
   return !!l && l.efficiencyPct >= 0 && l.efficiencyPct <= EFFICIENCY_FLOOR_PCT;
 }
 
-/** DECISIONS 676 / 677: an Attraction receipt row whose lever the player has maxed. Its tooltip then says so (RECEIPT_TIP_MAX[...]) instead
+/** An Attraction receipt row whose lever the player has maxed. Its tooltip then says so (RECEIPT_TIP_MAX[...]) instead
  *  of the "To <goal>, <action>." line. Unknown fields (-1) are never maxed.
  *  - lodgeBase: the best lodge is a top tier (summit or grand, B 40 in C# SkiCatalog.Lodges) AND the other lodges' extras are at the
  *    cap (LODGE_EXTRA_CAP). Winter only: the summer extras are scaled per lodge (SkiResortScore LodgeLadder), so they cannot show the cap.
@@ -2170,7 +2170,7 @@ export function efficiencyAtFloor(l: ResortLive | null | undefined): boolean {
  *  - school: the school's term at its score value (C# SchoolRule.ScoreValueOf: 0 or SkiCatalog.School.ScoreValue 12, one per area).
  *  - efficiency: 100 % (the display rounds, so from 99.5). */
 export type ReceiptLever = "lodgeBase" | "variety" | "vertical" | "school" | "efficiency" | "parks";
-/** 1.1 T355c: the terrain park term's cap (C# SkiResortScore: the best park 8 / 12 / 16, 4 for each other, at most 24). */
+/** The terrain park term's cap (C# SkiResortScore: the best park 8 / 12 / 16, 4 for each other, at most 24). */
 export const PARK_SCORE_CAP = 24;
 export const TOP_LODGE_TIERS: readonly string[] = ["lodgeSummit", "lodgeGrand"];
 export const SCHOOL_SCORE = 12;
@@ -2187,7 +2187,7 @@ export function receiptMaxed(l: ResortLive | null | undefined, row: ReceiptLever
   }
 }
 
-/** 1.1 T355c (critique v1 M6): why a terrain park with standing features adds nothing (C# SkiResortScore: its trail counts, so open, and
+/** Why a terrain park with standing features adds nothing (C# SkiResortScore: its trail counts, so open, and
  *  a lift serves it), as a HUB_LOC key name. Closed first (the trail's open state, RunLive.openState), then no lift (RunRow.served). null =
  *  it counts, it is off, it has no features, or nothing stands (the facts line says 0 standing: a halfpipe waits for its snow). */
 export function parkUncounted(row: RunRow | null | undefined, openState: number | undefined): "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null {
@@ -2215,9 +2215,9 @@ export interface IconKeySource { text: string; line: boolean }
 export const ICON_KEY_PER_ROW = 3;
 
 /**
- * The tooltip key (legend at the point of use, DECISIONS 620): the `<icon:NAME>` names a tooltip shows as images, once each, in legend
+ * The tooltip key (legend at the point of use): the `<icon:NAME>` names a tooltip shows as images, once each, in legend
  * order, cut into rows of ICON_KEY_PER_ROW. Marks are left out (their row text already says the word). Mode "words" shows no image, so
- * no key. Mode "flex" shows images only in one-line rows, so only those count. A name without a legend row is left out (T42 forbids it
+ * no key. Mode "flex" shows images only in one-line rows, so only those count. A name without a legend row is left out (test-hub-rules T42 forbids it
  * in text anyway).
  */
 export function iconKeyRows(sources: readonly IconKeySource[], mode: "inline" | "flex" | "words", order: readonly string[]): string[][] {
@@ -2233,8 +2233,8 @@ export function iconKeyRows(sources: readonly IconKeySource[], mode: "inline" | 
   return rows;
 }
 
-/* ---- the key row width budget (round 624). At text scale 1.25 the Variety key row 2 (double-black, open or patchy) measured
- * scrollWidth 730 px in a 720 px box (4K, field/2026-11-09/icons2-pass B4). Gameface has no flex-wrap, and a measure-then-repack
+/* ---- the key row width budget. At text scale 1.25 the Variety key row 2 (double-black, open or patchy) measured
+ * scrollWidth 730 px in a 720 px box (4K). Gameface has no flex-wrap, and a measure-then-repack
  * would lag a drawn frame and change the balloon after it opened. So the key packs its pairs by an ESTIMATE, at mount, from the
  * text scale alone: no size read, no second render. The estimate leans wide (B4 row 2 at 1.25: 740 px estimated, 730 px measured), so a row
  * breaks a little early rather than late. ------------------------------------------------------------------------------------- */
@@ -2307,7 +2307,7 @@ export function iconKeyFit(rows: readonly (readonly string[])[], pairEm: (name: 
   return out;
 }
 
-/** T177: the Mountain fold's fact sheet, the numbers a resort's web page or paper trail map lists. Inputs are one area's rows (runsOf /
+/** The Mountain fold's fact sheet, the numbers a resort's web page or paper trail map lists. Inputs are one area's rows (runsOf /
  *  liftsOf of the same sign). Pistes = runs that are not cat tracks. Longest = the longest piste by lengthM (horizontal; ties: the first in
  *  C#'s order), "" and -1 without one. Snowmaking / night = the pistes whose feature is on (gunSpacingM / lightSpacingM > 0); the share is of
  *  the piste plan area (-1 without piste area). Lifts = complete rows only (LIFT_STATE Running or Static), counted per type in
@@ -2350,10 +2350,10 @@ export function mountainFacts(runs: readonly RunRow[] | null | undefined, lifts:
   };
 }
 
-/** T283 (1.0.4): the pager draws one dot per page up to this many pages, else the "N / COUNT" text. */
+/** The pager draws one dot per page up to this many pages, else the "N / COUNT" text. */
 export const PAGER_DOTS_MAX = 6;
 
-/** T283 (1.0.4): the row whose name labels the pager's forward button (fit.tsx). `pageOf[i]` = the page of row i, `titled[i]` = row i
+/** The row whose name labels the pager's forward button (fit.tsx). `pageOf[i]` = the page of row i, `titled[i]` = row i
  *  names a part of the view (a PagePart marker: each paged view is cut into parts with fixed short names, PAGE_NAME). `skip[i]` = row i
  *  is a divider: a page that starts with dividers is named by its first other row. The next page's first row when it is named; else the
  *  part the next page continues (the nearest named row before that row); else the first named row on the next page. -1 when there is no
@@ -2411,7 +2411,7 @@ export type TodayLifts = { kind: "none" } | { kind: "all" } | { kind: "closed" }
 
 /** The Today card's Lifts value. Unfinished lifts do not count. A lift without power, with a missing section or with its chairs
  *  stopped is stopped. A lift held for want of an open trail (LIFT_STATUS.Closed) or closed by the player (closedIds: entityId of its
- *  base station, LiftRiderCount.closed) is closed, never stopped (design 2.2). Stopped wins, then all closed, then some closed. */
+ *  base station, LiftRiderCount.closed) is closed, never stopped. Stopped wins, then all closed, then some closed. */
 export function todayLifts(lifts: readonly LiftRow[], closedIds: ReadonlySet<string>): TodayLifts {
   let counted = 0, stopped = 0, closed = 0;
   for (const l of lifts) {
@@ -2434,7 +2434,7 @@ export function todayLastRide(lifts: readonly LiftRow[]): number {
   return m;
 }
 
-/** r9 slot3-map (test slot 3 D, D3 kill switch): the Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical
+/** The Today card's rows by source. LEDGER rows (from skiDay: Skiers today, Lift rides, Vertical
  *  skied, Lessons, Groomed last night, Busiest lift, Longest wait, the events list and its "Nothing unusual today." line) show the dash while the
  *  ledger has no row for the area (the ledger is off, not ready, or the area is not listed): `a` is null. The New snow row shows the snow
  *  report's number (SkiSnowReportSystem, the same one the ledger copies hourly as newSnowCm), and the card holds it back with the ledger: a
@@ -2445,7 +2445,7 @@ export function todayNewSnowCm(a: SkiDayArea | null, report: { known: boolean; s
   return report.summitNew24Cm;
 }
 
-/** Contract 92 (r23/hub): the text of a vanilla Name (SkiDayEvent.name) as vanilla's LocalizedEntityName renders it (installed index.js:
+/** Contract 92: the text of a vanilla Name (SkiDayEvent.name) as vanilla's LocalizedEntityName renders it (installed index.js:
  *  names.CustomName -> name; LocalizedName / FormattedName -> the translated nameId, " (copy)" removed, FormattedName's {KEY} arguments
  *  translated in turn). LocalizedEntityName itself is a plain component, not a LocComponent, so it cannot be a <LocText> argument: this
  *  string can. "" when the name is missing or has no text. */
@@ -2466,7 +2466,7 @@ export function entityNameText(name: unknown, translate: (id: string) => string 
   });
 }
 
-/** Contract 92 (r23/hub): the evening sweep line's form. "one" / "none": the area had one open trail (no "1 of 1 trails"); "count": N of M. */
+/** Contract 92: the evening sweep line's form. "one" / "none": the area had one open trail (no "1 of 1 trails"); "count": N of M. */
 export function sweepLine(count: number, total: number): "one" | "none" | "count" {
   if (total === 1) return count >= 1 ? "one" : "none";
   return "count";

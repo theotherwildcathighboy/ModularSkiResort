@@ -1,11 +1,11 @@
 /*
- * src/hub/BuildingsView.tsx - r30 buildings (contract 95, DECISIONS 821, docs/research/1.1/OOUX-OBJECT-MAP.md V1): the Buildings view, one list of
+ * src/hub/BuildingsView.tsx - contract 95: the Buildings view, one list of
  * every building of the shown ski area (or of none, in the Not linked view), in C#'s order: our lodges, merged lodges, the school, patrol huts
  * and HQs, the bus depot (BuildingRow, buildings$).
  * A row: the building's card (a merged one: the merge glyph card), its name (the player's name, else the building word, numbered while the area
  * has two of it; a merged building's own name, cut with an ellipsis like every player name), and one state word (buildingRules.buildingWord:
  * Open, Full, Closed, Deactivated, Destroyed, Not counted) in a fixed-width cell. A click flies to the building (focusBuilding).
- * A row with facts is a fold (folds$ "buildings", one id per building, independent like every fold, T299): the click that opens it also flies.
+ * A row with facts is a fold (folds$ "buildings", one id per building, independent like every fold): the click that opens it also flies.
  * - Own lodge: Seats (LodgeSeats.tsx SeatLine over its LodgeSeatRow) and Car spaces (its LodgeParkingRow), each while C# lists that lodge there.
  *   These rows left the Guests view, which keeps the totals.
  * - Merged building: Lodge tier, Status (MERGE_STATE), Monthly fee (the old Overview "Merged buildings" fold, which left the Attraction view).
@@ -53,7 +53,7 @@ function ownWord(r: BuildingRow, t: Translate): JSX.Element | string {
 }
 
 /** The row's tooltip: the full name when one may be cut (a player's or a merged building's), the building word under a player's name,
- *  and why a closed or not counted one is (buildingRules.buildingStateTip; r33: a Not counted row showed only its name). r31 sweep: no
+ *  and why a closed or not counted one is (buildingRules.buildingStateTip). There is no
  *  "what a merged building is" line (the merge glyph and the fold's Lodge tier say it). */
 function rowTip(r: BuildingRow, t: Translate): JSX.Element {
   const merged = r.kind === BUILDING_KIND.Merged;

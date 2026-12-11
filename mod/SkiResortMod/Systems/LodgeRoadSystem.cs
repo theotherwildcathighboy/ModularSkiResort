@@ -1,12 +1,11 @@
 // Road and access flags on our building prefab entities, written at every Game-mode load (decompile 1.6.0f1, every file cited here is
 // byte-identical in 1.6.2f1). Write sites: EntityManager.SetComponentData of BuildingData only. No component is added or removed, there is
 // no prefab JSON change, no Harmony, no reflection.
-// W4: Mountain and None rows (hut, summit lodge, patrol huts) demand nothing, but their Park component sets RequireAccess
-// (BuildingInitializeSystem.cs:284-287). This arms the pathfind-island warning on a lot with no road. W4 clears it. Park stays.
-// RoadOptional rows (A-frame, Chalet, Grand) do demand utilities and workers, so the game sets RequireRoad too. W4 clears both.
+// Mountain and None rows (hut, summit lodge, patrol huts) demand nothing, but their Park component sets RequireAccess
+// (BuildingInitializeSystem.cs:284-287). This arms the pathfind-island warning on a lot with no road. The write clears it. Park stays.
+// RoadOptional rows (A-frame, Chalet, Grand) do demand utilities and workers, so the game sets RequireRoad too. The write clears both.
 // LodgeSupplySystem decides per building what each lodge consumes (at a road it puts back the mail and crime that flag would have given).
 // The write lasts for the app run (prefab entities live that long), so an Editor load writes the game's own values back.
-// (W3, the terrain-clip write on the SkiCatTrack probe net, went with that prefab: retired 2026-10-26.)
 // Engine notes: EngineNotes/LodgeRoadSystem.md
 
 using System;
@@ -137,7 +136,7 @@ namespace SkiResortMod.Systems
             return rows;
         }
 
-        /// <summary>W4 on every top-level Mountain / None / RoadOptional row (engine notes "W4"), the Base rows left to the game, an expected missing row's WARN,
+        /// <summary>The road-flag write on every top-level Mountain / None / RoadOptional row (engine notes), the Base rows left to the game, an expected missing row's WARN,
         /// pending missing rows in one Info line. With several rows the DUMP state joins them "Prefab: state; ...".</summary>
         private void Apply()
         {
@@ -210,7 +209,7 @@ namespace SkiResortMod.Systems
             m_State = string.Join("; ", states.ToArray());
         }
 
-        /// <summary>W4 (engine notes): on a top-level Mountain / None / RoadOptional row's prefab, clear RequireAccess and RequireRoad from
+        /// <summary>The road-flag write (engine notes): on a top-level Mountain / None / RoadOptional row's prefab, clear RequireAccess and RequireRoad from
         /// BuildingData.m_Flags (the warnings' only inputs: ConnectionWarningSystem.cs:612-631, the placement warning and road icon read
         /// RequireRoad). The change is recorded in m_Written (no placement write) so the Editor can restore the game's value. One line per
         /// row per load. A WARN when the game set RequireRoad on a row that should demand nothing (a RoadOptional row demands utilities and
@@ -248,7 +247,7 @@ namespace SkiResortMod.Systems
             return state;
         }
 
-        /// <summary>An Editor load after a game in the same app run restores the W4 prefabs' vanilla flags, but only when the prefab still
+        /// <summary>An Editor load after a game in the same app run restores the written prefabs' vanilla flags, but only when the prefab still
         /// holds exactly what Apply wrote. Otherwise it logs one line and writes nothing. With no entry in m_Written (no game this session,
         /// or already restored), it does nothing and logs no line (engine notes "Editor").</summary>
         private void RestoreForEditor(GameMode mode)
@@ -261,7 +260,7 @@ namespace SkiResortMod.Systems
             {
                 RoadRow row = rows[r];
                 Entity prefab = m_PrefabCatalog.EntityOf(row.Prefab);
-                // a None row is restored only when W4 wrote it (a top-level patrol hut). It is never written otherwise.
+                // a None row is restored only when the write touched it (a top-level patrol hut). It is never written otherwise.
                 if (row.Rule == LodgeRoadRule.None && (prefab == Entity.Null || !m_Written.ContainsKey(prefab)))
                     continue;
                 if (prefab == Entity.Null && !SkiCatalog.IsExpected(row.Prefab))

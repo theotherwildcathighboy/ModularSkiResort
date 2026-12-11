@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, the buildings binding (contract 95, r30 buildings, DECISIONS 821, docs/research/1.1/OOUX-OBJECT-MAP.md V1).
+// SkiResortHubUISystem, the buildings binding (contract 95).
 //   `buildings` (bindings.ts BuildingRow): one row per building of every ski area and of none (Not linked): our own lodges, the ski school,
 //            patrol huts and HQs and bus depots (the attraction model's top-level links, SkiResortAttractivenessSystem.CopyTopLevelLinks), and
 //            the merged city buildings (the merged rows `mergedLodges` writes: RefreshMergedRows). Kind, item, number, name, one state word and,

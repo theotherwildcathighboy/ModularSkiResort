@@ -1,4 +1,4 @@
-// The lift build queue of the Resort Planner (task R1-c, plan sections 3.2 and 3.3): builds one lift or all kept lifts of the plan sheet,
+// The lift build queue of the Resort Planner: builds one lift or all kept lifts of the plan sheet,
 // lowest bottom spot first. Per lift:
 // 1. Money: the city must pay the lift's estimate less the stations it already has, else Refused MONEY and nothing is placed.
 // 2. Pose: StationAlign.PoseLift from the two spots and the type's station rows, else Refused POSE.
@@ -14,7 +14,7 @@
 //    sound, a notice stands, or the game refused the line): NeedsFitting with the row's own reason, and the next lift starts (task 2b-l:
 //    the queue never stops on a waiting line; the next lift's tools drop the line from the lift tool). Refused (the ends could not be
 //    picked): Refused LINE[PICK], the next lift starts. Abandoned (the player took another tool): the queue stops.
-// The planner (T168, post-release round 1): a run started while the Resort Planner is open closes it (the station placer takes the tool).
+// The planner: a run started while the Resort Planner is open closes it (the station placer takes the tool).
 // The planner keeps its region for that close (QuickRunsToolSystem.KeepRegionForLiftBuild), and TickReturnToPlanner opens it again once the
 // queue has ended and the default tool is back: at once when no line waits, or after the player's hand fit (or Escape) in the lift tool.
 // A tool the player took cancels the return.
@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         // is in flight, and a revision that moves with every change the hub shows (no sheet row changes with them).
         private int m_QueueTotal, m_QueueDone, m_QueueRev;
         private bool m_StopAsked;
-        private bool m_ReturnToPlanner;   // T168: this run started while the planner was open: open it again when the run is over
+        private bool m_ReturnToPlanner;   // this run started while the planner was open: open it again when the run is over
 
         private QuickRunsToolSystem m_Planner;
         private StationPlaceToolSystem m_Placer;
@@ -334,7 +334,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"ResortLifts [queue]: the tool goes back to the default tool (was {(placerIdle ? m_Placer.toolID : m_LiftTool.toolID)})");
         }
 
-        /// <summary>T168: the planner that started this run of the queue opens again. Every tick while armed: nothing while the queue runs or
+        /// <summary>The planner that started this run of the queue opens again. Every tick while armed: nothing while the queue runs or
         /// the station placer / lift-line tool is active (a line may wait for the player's hand fit). Then once: the default tool active =
         /// the planner opens with its kept region, any other tool = the player moved on and the planner stays closed.</summary>
         private void TickReturnToPlanner()
@@ -362,7 +362,7 @@ namespace SkiResortMod.Systems
         // ---------------------------------------------------------------- the station height rule (one switch, compared in game)
 
         /// <summary>The default height rule of the stations the queue places: Fit (StationAlign.StationY). A pad station takes the lowest
-        /// terrain of the lot's front edge, its origin and its line-side edge, so it never floats (DECISIONS 625, 626). A slope station
+        /// terrain of the lot's front edge, its origin and its line-side edge, so it never floats. A slope station
         /// (DontRaise and DontLower) takes the terrain at its origin, because it does not cut.</summary>
         internal const StationAlign.StationHeightRule DefaultStationHeight = StationAlign.QueueHeightRule;   // the planner and the realizer plan with it too
 
@@ -600,7 +600,7 @@ namespace SkiResortMod.Systems
                         m_QueueFlagged++;
                     if (m_HandOver && m_RunWaiting.Count > 0 && m_RunWaiting[0] == job.Key)
                         m_QueueFitting--;   // the hand-over built it after all
-                    // Task R2-l: a line with exactly one tower over its sheave-train limit and no other defect builds (LiftTowerPlan.QueueRule
+                    // A line with exactly one tower over its sheave-train limit and no other defect builds (LiftTowerPlan.QueueRule
                     // BuildFlagged). The row stays Built and carries the flag. The BUILT line says FLAGGED.
                     if (r != null && job.PlanSerial == m_Sheet.PlanSerial)
                         m_Sheet.SetOverLimit(job.Key, t.OverLimitTowers, t.OverLimitTower, t.OverLimitAlongM, t.OverLimitBendDeg, t.OverLimitCapDeg);

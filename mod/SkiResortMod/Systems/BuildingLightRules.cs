@@ -1,7 +1,7 @@
-// BuildingLightRules - the pure rules of the resort buildings' lit night windows (1.1 r23, option B). Linked into tests/BuildingBatch.
+// BuildingLightRules - the pure rules of the resort buildings' lit night windows. Linked into tests/BuildingBatch.
 //
 // A `_Win` room lights when a hash of (room, the instance's saved random) is below y = (0.2 + presence x 0.8 / 255) x lightFactor
-// (Game.Rendering/BatchDataHelpers.cs:59-66, decompile 1.7.0f1; the room rule proven in game, R23-WINDOWS-PLAN.md section 7). Vanilla
+// (Game.Rendering/BatchDataHelpers.cs:59-66, decompile 1.7.0f1; the room rule is proven in game). Vanilla
 // presence counts staff only, so a staffed lodge sits at y 0.75-0.95 all night and a building with no workplace at 0.2 for life.
 // SkiBuildingLightsSystem writes CitizenPresence.m_Presence on our lodges, school and patrol buildings from these rules instead:
 //   - lodge: open from the claim start (05:00) to the area's lift close plus a dining tail of TailHours: Busy(inside, seats), y 0.4-1.0

@@ -1,4 +1,4 @@
-// Lodge seats (1.1 T345b): the pure rules behind the hub's "Lodge seats" fold. SkiDayLunchShareSystem reads each lodge's seats, the people
+// Lodge seats: the pure rules behind the hub's "Lodge seats" fold. SkiDayLunchShareSystem reads each lodge's seats, the people
 // inside and the park visitor counter inside its lunch job, and calls these on the main thread when it folds the result.
 //   SeatDay           the ledger day the "fullest today" peak belongs to: it rolls at 05:00 with the day ledger (SkiResortDayRules.RollOf), and
 //                     it is "since load" when the day began before the load (SkiResortDayRules.SinceLoad). Memory only, nothing saved.
@@ -7,7 +7,7 @@
 //                     by the share of this month still to come (LeisureDistrictStatisticsUISystem.GetVisitorsPerMonth, 1.7.0f1:255-269).
 //                     Vanilla's own counter (ParkVisitorCounter, saved by the game). No DLC type is read: the counter exists on every Park.
 //   MonthsSinceStart  the same panel's clock: frames since the first frame over 262,144, plus the start offset (TimeData.TimeOffset).
-//   ReadFresh,        r9 (test slot 3 H, Grand 86 in the fold vs 84 in the info panel, paused): the job's count is the buffer at its
+//   ReadFresh,        Paused, the fold would show a count (Grand 86) that differs from the info panel (84): the job's count is the buffer at its
 //   Freshen           pass, and vanilla moves the buffer between passes. While paused the fold reads vanilla's own count fresh. The
 //                     fullest moment stays a pass value (a paused read never raises it).
 // Pure: no game types, so ResortBatch (SeatRulesTests) runs them.
@@ -67,15 +67,15 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>r9 (test slot 3 H): read the people inside fresh on the main thread now? Only while the simulation is paused
+        /// <summary>Read the people inside fresh on the main thread now? Only while the simulation is paused
         /// (SimulationSystem.selectedSpeed 0): then nothing moves, no job writes the buffers (the read waits for nothing), and the info
         /// panel shows the buffer as it stands. While the simulation runs the fold keeps the lunch job's value (at most two passes old).</summary>
         public static bool ReadFresh(float selectedSpeed) => selectedSpeed == 0f;
 
-        /// <summary>r9: a fresh read replaces the lunch job's numbers. <paramref name="freshInside"/> is vanilla's own count (the info
+        /// <summary>A fresh read replaces the lunch job's numbers. <paramref name="freshInside"/> is vanilla's own count (the info
         /// panel's call), <paramref name="freshSkiers"/> the skiers as the job counts them (claimed and kept, never more than the people
         /// inside). The fullest moment is not touched: the buffer still holds claimed arrivals that the next pass trims, so a paused read
-        /// could set a peak no pass reports, and it would stay for the day (r9 review 3). True when anything shown moved.</summary>
+        /// could set a peak no pass reports, and it would stay for the day. True when anything shown moved.</summary>
         public static bool Freshen(ref int inside, ref int skiers, int freshInside, int freshSkiers)
         {
             if (freshInside < 0)

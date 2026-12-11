@@ -1,7 +1,7 @@
-// HubWriterGuard - a raw hub binding writer never leaves a cut object in the payload (R15 robust, item 1).
+// HubWriterGuard - a raw hub binding writer never leaves a cut object in the payload .
 //
 // Why: Gameface exits silently (no log, no dump) when one TypeBegin name arrives with two different property sets. A writer that
-// throws after its TypeBegin used to leave exactly that: a cut object. The guard lets the writer fill a BUFFER, not the real writer.
+// throws after its TypeBegin leaves exactly that: a cut object. The guard lets the writer fill a BUFFER, not the real writer.
 // Only a buffer that is whole (balanced, every object complete, every type name with the property set it had before) is replayed
 // into the real writer. Otherwise the previous good payload of that binding is replayed (stale, but of the right shape), or an empty
 // array when there is none yet. Nothing the failed run wrote ever reaches Gameface.
@@ -146,7 +146,7 @@ namespace SkiResortMod.Systems
             return f.Kind == 't' ? "object '" + f.Type + "'" : f.Kind == 'a' ? "array" : "map";
         }
 
-        /// <summary>r17 (bridge op trailMap dump): the recorded payload as JSON text, the shape the UI receives: an object per
+        /// <summary>For the bridge's trailMap dump: the recorded payload as JSON text, the shape the UI receives: an object per
         /// TypeBegin / TypeEnd (its type name is not written), arrays, and a map as an object whose keys are the even entries. A float
         /// or double that is not finite is written as null. Read-only: the records stay as they are.</summary>
         public string ToJson()
@@ -307,7 +307,7 @@ namespace SkiResortMod.Systems
 
         public bool HasGood => m_HasGood;
 
-        /// <summary>r17 (bridge op trailMap dump): the last good payload as JSON text, null when none went out yet.</summary>
+        /// <summary>For the bridge's trailMap dump: the last good payload as JSON text, null when none went out yet.</summary>
         public string GoodJson() => m_HasGood ? m_Good.ToJson() : null;
 
         /// <summary>What the last Write sent: "fresh", "last-good" or "empty". Writes counts the calls (the fault op reads both).</summary>

@@ -1,9 +1,9 @@
-// PanoramaPlaces.cs - the trail map's places (1.1 T353b; docs research 1.1 T353-DESIGN sections 2-3, T353B-PLACES-CONTRACT): the resort's
+// PanoramaPlaces.cs - the trail map's places: the resort's
 // buildings, the vanilla hotels, clinics, restrooms and transit stops near it, and its parking lots, as fact bits for the pictogram rows of
-// the poster, the panorama panel and the Plan (T353c draws them).
+// the poster, the panorama panel and the Plan (the Plan draws them).
 // Pure and Burst-safe (Unity.Mathematics only, struct generics over PanoramaPasses.IFloats, no allocation): the game (the snapshot job, the
 // Plan's places job, the hub) and the host tests/PanoramaBatch run the same code.
-// Records (contract doc sections 2-4): world places (PlaceStride), overlay places (OvStride, PanoramaWork.Overlay), merged rows (RowStride).
+// Records: world places (PlaceStride), overlay places (OvStride, PanoramaWork.Overlay), merged rows (RowStride).
 // Never saved: nothing here reads or writes save data.
 
 using System;
@@ -44,7 +44,7 @@ namespace SkiResortMod.Systems
         // ---- constants -------------------------------------------------------------------------------------------------------------------
 
         /// <summary>Vanilla hotels, clinics and stops count within VanillaNearM of a road lodge (the parking census's walk,
-        /// SkiParkingRules.RadiusM = 600 m); a restroom within RestroomNearM of any lodge or of the base anchor (DECISIONS 803).</summary>
+        /// SkiParkingRules.RadiusM = 600 m); a restroom within RestroomNearM of any lodge or of the base anchor.</summary>
         public const float VanillaNearM = 600f, RestroomNearM = 300f;
         /// <summary>The base row: the row nearest the base anchor, when it lies within BaseRowM (TrailMapRules.BaseClusterM).</summary>
         public const float BaseRowM = 250f;
@@ -58,8 +58,8 @@ namespace SkiResortMod.Systems
         public const int MaxPlaces = 256;
         /// <summary>The TopParking largest P badges rank right after the base row.</summary>
         public const int TopParking = 3;
-        /// <summary>Merge radius = MergeShare x the pictogram size (design 2.4). The panel: PanelPictoRem on a PanelPictureRem picture (keep equal
-        /// to trailMapRules.ts PICTO_PANEL_REM, test-hub-rules T353b.5); the Plan: PlanMergeUnits (design 2.5).</summary>
+        /// <summary>Merge radius = MergeShare x the pictogram size. The panel: PanelPictoRem on a PanelPictureRem picture (keep equal
+        /// to trailMapRules.ts PICTO_PANEL_REM; test-hub-rules checks it); the Plan: PlanMergeUnits.</summary>
         public const float MergeShare = 2.5f, PanelPictoRem = 16f, PanelPictureRem = 520f, PlanMergeUnits = 40f;
         public const float PanelMergeUnits = MergeShare * PanelPictoRem / PanelPictureRem * TrailMapRules.MapUnits;
 
@@ -404,7 +404,7 @@ namespace SkiResortMod.Systems
         /// PT-park and PanoramaBatch PB-places test the same table).</summary>
         public static bool IsPaid(float paidSpaces, float spaces) => spaces > 0f && paidSpaces * 2f >= spaces;
 
-        // ---- the panorama's input hash (T353b: the overlay rebuilds on a lodge, place or area point change) --------------------------------
+        // ---- the panorama's input hash (the overlay rebuilds on a lodge, place or area point change) --------------------------------
 
         public static long Mix(long h, float v)
         {
@@ -417,7 +417,7 @@ namespace SkiResortMod.Systems
         public const long HashSeed = 1469598103934665603L;
 
         /// <summary>The input hash of a panorama request: the box, the trails (kind, band, loop, width, count, ink, points), the lifts, the names,
-        /// T353b: the area points (summit, base area, lowest point, peaks: where they sit and their values), the world places the hub gives
+        /// The area points (summit, base area, lowest point, peaks: where they sit and their values), the world places the hub gives
         /// (our buildings with their road-lodge state, the lot groups) and the parking totals. A change of any of them rebuilds the panorama.</summary>
         public static long InputHash(float2 boxMin, float boxSize, IReadOnlyList<PanoTrail> trails, IReadOnlyList<float2> pts, IReadOnlyList<PanoLift> lifts,
             IReadOnlyList<string> trailNames, IReadOnlyList<string> liftNames, float4 summit, float4 baseAt, float4 low, float4 peakA, float4 peakB,
@@ -434,7 +434,7 @@ namespace SkiResortMod.Systems
                 h = Mix(h, t.Loop);
                 h = Mix(h, t.WidthM);
                 h = Mix(h, t.Count);
-                h = Mix(h, t.Ink);   // T352c: a grading scheme switch repaints the lines
+                h = Mix(h, t.Ink);   // A grading scheme switch repaints the lines
             }
             foreach (float2 p in pts)
             {
@@ -461,7 +461,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The hub's trail map signature (SkiResortHubUISystem.PushTrailMap: a change rebuilds the map and repushes the binding).
-        /// T353b slot 6 fix: the grading scheme and the unit setting are in it, so a switch with the map open repaints the panel's lines and
+        /// The grading scheme and the unit setting are in it, so a switch with the map open repaints the panel's lines and
         /// heights; so are the places scan and the parking groups. Every input mixed in by value (FNV): no two of them cancel.</summary>
         public static long MapSignature(int runsRevision, int runLiveRevision, int liftsRevision, int trailsVersion, int areaIndex, int areaVersion,
             int scheme, int units, int placesRevision, int parkingRevision)

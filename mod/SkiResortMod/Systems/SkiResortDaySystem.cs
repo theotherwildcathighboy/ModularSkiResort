@@ -1,5 +1,5 @@
-// The resort day ledger (1.1 T342 = round H-A of docs/research/1.1/DESIGN-HUB-LIFE.md section 4): one memory-only day per ski area for the
-// hub's "Skiers today" fold, the "Today on the mountain" card (rounds H-B / H-C) and later the chirps (H-D). NOTHING IS SAVED: no component,
+// The resort day ledger: one memory-only day per ski area for the
+// hub's "Skiers today" fold, the "Today on the mountain" card and the chirps. NOTHING IS SAVED: no component,
 // no buffer, no saved type. A load starts a fresh ledger day; a day that began before the load is "since load" (SkiDayArea.SinceLoad), and
 // "Yesterday" is unknown until the first roll. Pure rules and the per-area tally: SkiResortDayRules.cs (ResortBatch RD-*).
 //   Day       rolls at 05:00 (SkiResortDayRules.RollOf on the day start from the frame and the time of day), checked at every hook and pass.
@@ -9,7 +9,7 @@
 //               SkiCarrierSystem.Finish        -> NoteRunDone  (the drop of the run just finished: "vertical skied")
 //               SkiCarrierSystem.ApplyPractice -> NoteLevelUp  (a practice day moved a resident up a level)
 //               SkiRiderSystem.BoardFrom       -> NoteBoarded  (boardings at a base station and the longest observed wait)
-//               SkiRiderSystem.SeatLunch       -> NoteLunch    (T351b: lunches per area and lodge, the lodge's most at once)
+//               SkiRiderSystem.SeatLunch       -> NoteLunch    (lunches per area and lodge, the lodge's most at once)
 //               SkiLiftTicketSystem.ApplyResults / ApplyAbility -> NoteLessons / NoteLevelUp
 //   Areas     a station -> sign map from SkiResortAttractivenessSystem's lift views (re-copied when its recompute count moves); a run's
 //             area from its score view; a citizen's area today from its first handoff or lesson (level-ups land there).
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
             m_PassCount = 0;
             m_FirstSkier = m_FirstRide = m_FirstRun = m_FirstLesson = m_FirstLevelUp = m_FirstEvent = false;
             ResetSeasonWatch();
-            ResetNotes();   // T349
+            ResetNotes();
             Revision++;
         }
 
@@ -183,7 +183,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown)
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -227,7 +227,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || !(dropM > 0f))
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -267,7 +267,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0)
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -296,7 +296,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>SkiRiderSystem.SeatLunch (T351b): one lunch skier started its lunch at <paramref name="lodge"/>, from <paramref name="station"/> (a lift
+        /// <summary>SkiRiderSystem.SeatLunch: one lunch skier started its lunch at <paramref name="lodge"/>, from <paramref name="station"/> (a lift
         /// station of the same ski area: the lodge is linked to it). <paramref name="atOnce"/> = the skiers eating at that lodge now, this one
         /// included. Fields only, no log line: the "day ended" line carries the total.</summary>
         internal void NoteLunch(Entity lodge, Entity station, int atOnce)
@@ -304,7 +304,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || lodge == Entity.Null)
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -327,7 +327,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>SkiHazardSystem.SetReason (1.1 T354c): a trail's hazard reason moved from <paramref name="was"/> to <paramref name="now"/>.
+        /// <summary>SkiHazardSystem.SetReason: a trail's hazard reason moved from <paramref name="was"/> to <paramref name="now"/>.
         /// A move to Danger is HazardClosed; a move from Danger or Debris to None is TrailBack ("open again"), only for a trail this day
         /// stopped through StoppedToday (the TrailThin rule). A control closure raises no event of its own: AvalancheControl counts the
         /// area's. A slide's Debris reason is announced by NoteHazardEvent(Avalanche), which also marks the trail stopped. Fields only.</summary>
@@ -369,10 +369,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>SkiHazardSystem (1.1 T354c): one hazard or rush event of this area. <paramref name="subject"/> is the trail, the lift's base
+        /// <summary>SkiHazardSystem: one hazard or rush event of this area. <paramref name="subject"/> is the trail, the lift's base
         /// station or the sign by kind (SkiDayEventKind), <paramref name="count"/> the event's number. A slide on a trail also marks the trail
         /// stopped, so its reopening reads "open again". <paramref name="sign"/> Null on a lift reads the station's area. Fields only.
-        /// r23/hub: <paramref name="slide"/> is the trail of a RoadDebris / RoadClear event and <paramref name="cutOff"/> whether that debris cut
+        /// <paramref name="slide"/> is the trail of a RoadDebris / RoadClear event and <paramref name="cutOff"/> whether that debris cut
         /// the area off (both for the chirp offer only: one chirp per slide, SkiChirpBook).</summary>
         internal void NoteHazardEvent(Entity sign, SkiDayEventKind kind, Entity subject, int count, Entity slide = default, bool cutOff = false)
         {
@@ -406,10 +406,10 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>SkiPatrolSweepSystem.Summarize (r23/hub): the area's evening sweep ended with <paramref name="swept"/> of
+        /// <summary>SkiPatrolSweepSystem.Summarize: the area's evening sweep ended with <paramref name="swept"/> of
         /// <paramref name="open"/> open trails swept (a chirp: "All clear" when every open trail was swept, else the partial sweep one when
-        /// any was, r42; r57: the final count alone, also with a patroller still out at the hard end). No event without an open trail. Fields only.
-        /// r70 (contract 97): <paramref name="calledIn"/> = the patrol staff called in from home for it (the event's Extra, the hub tooltip).</summary>
+        /// any was; the final count alone decides, also with a patroller still out at the hard end). No event without an open trail. Fields only.
+        /// <paramref name="calledIn"/> = the patrol staff called in from home for it (the event's Extra, the hub tooltip).</summary>
         internal void NotePatrolSweep(Entity sign, int swept, int open, int calledIn = 0, int flag = -1)
         {
             if (!m_Armed || m_Disabled || !m_DayKnown || sign == Entity.Null || open <= 0)
@@ -424,7 +424,7 @@ namespace SkiResortMod.Systems
                     m_Unmapped++;
                     return;
                 }
-                // r79: the sweep's own flag (PatrolSweepRules.SweepFlagAfter: none when its hill closed since the call), else the count's
+                // the sweep's own flag (PatrolSweepRules.SweepFlagAfter: none when its hill closed since the call), else the count's
                 AddEvent(sign, area, SkiDayEventKind.PatrolSweep, MinuteNow, KeyOf(sign), swept, open, 0L,
                          flag >= 0 ? flag : SkiChirpRules.SweepFlag(swept, open), Math.Max(0, calledIn));
             }
@@ -446,7 +446,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || count <= 0 || sign == Entity.Null)
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -491,7 +491,7 @@ namespace SkiResortMod.Systems
             if (!m_Armed || m_Disabled || !m_DayKnown || after <= before)
                 return;
             long t0 = Stopwatch.GetTimestamp();
-            m_InHook = true;   // T349: no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
+            m_InHook = true;   // no log line, no chirp offer inside a hook (SkiResortDaySystem.Notes.cs)
             try
             {
                 EnsureDay();
@@ -538,7 +538,7 @@ namespace SkiResortMod.Systems
                     Arm();
                 }
                 EnsureDay();
-                FlushNotes();   // T349: the hooks' lines, chirp offers and a roll seen by a hook
+                FlushNotes();   // the hooks' lines, chirp offers and a roll seen by a hook
                 RefreshMap();
                 uint frame = m_Simulation.frameIndex;
                 float tod = m_Time.normalizedTime;
@@ -583,7 +583,7 @@ namespace SkiResortMod.Systems
             SkiDayRoll roll = SkiResortDayRules.RollOf(m_DayStart, start);
             if (roll == SkiDayRoll.Same)
                 return;
-            CaptureDayEnd(roll);   // T349: copied now, written by the pass (at once when the pass rolls)
+            CaptureDayEnd(roll);   // copied now, written by the pass (at once when the pass rolls)
             if (!m_InHook)
             {
                 m_EndPending = false;
@@ -659,7 +659,7 @@ namespace SkiResortMod.Systems
                     m_TrailGone.Remove(t);
             foreach (Entity t in m_TrailGone)
                 m_TrailWatch.Remove(t);
-            GrowEndNotes();   // T349: a roll in a hook allocates nothing
+            GrowEndNotes();   // a roll in a hook allocates nothing
         }
 
         /// <summary>Lift power (NoPower / PowerBack, debounced) and completion (NewLift).</summary>
@@ -675,7 +675,7 @@ namespace SkiResortMod.Systems
                 w.Sign = v.Sign;
                 w.SeenPass = m_Pass;
                 // NewLift: complete now, and before this session saw it incomplete, or (after the first map) it is a lift on a known area
-                // whose base station was never seen. A sign moved over old lifts may read as new lifts (rare, accepted: T342-REPORT).
+                // whose base station was never seen. A sign moved over old lifts may read as new lifts (rare, accepted).
                 bool fresh = !had && m_MapBuilt && m_KnownSigns.Contains(v.Sign) && !m_SeenStations.Contains(v.Base);
                 if (v.Complete && ((w.CompleteKnown && !w.Complete) || fresh))
                     AddEvent(v.Sign, area, SkiDayEventKind.NewLift, minute, KeyOf(v.Base));
@@ -767,9 +767,9 @@ namespace SkiResortMod.Systems
                     area.PowderToday = true;
                     AddEvent(sign, area, SkiDayEventKind.Powder, minute, KeyOf(sign));
                 }
-                // 1.1 T354d: the powder-day rush line, once a day (a log line and, since r13 batch 5, the ledger kind 10 PowderRush of
-                // T354c). r14: the longest line at a base station of this area over the claim window (every pass from the first chair at
-                // 08:00 to 08:30: SkiDayRules.RushWatchStep), decided at the first pass from 08:30 on the max, when it holds RushLineMark.
+                // The powder-day rush line, once a day (a log line and the ledger kind 10 PowderRush): the longest line at a base station of this
+                // area over the claim window (every pass from the first chair at 08:00 to 08:30: SkiDayRules.RushWatchStep),
+                // decided at the first pass from 08:30 on the max, when it holds RushLineMark.
                 int watch = SkiDayRules.RushWatchStep(hour);
                 if (!area.RushChecked && watch > 0)
                 {
@@ -787,7 +787,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r14: one sample of the rush watch: the longest line at one of the area's base stations now; the area keeps the max of
+        /// <summary>One sample of the rush watch: the longest line at one of the area's base stations now; the area keeps the max of
         /// the morning (SkiDayArea.RushMax, its station and minute). Main thread.</summary>
         private void SampleRushLine(Entity sign, SkiDayArea area, int minute)
         {
@@ -809,12 +809,12 @@ namespace SkiResortMod.Systems
             area.RushSamples++;
         }
 
-        private readonly Dictionary<Entity, Entity> m_RushMaxAt = new Dictionary<Entity, Entity>();   // r14: the station of the morning's max
+        private readonly Dictionary<Entity, Entity> m_RushMaxAt = new Dictionary<Entity, Entity>();   // the station of the morning's max
 
-        /// <summary>1.1 T354d: "Day [rush] Powder rush: N in line at ...": the longest line at one of the area's base stations, r14: the max
+        /// <summary>"Day [rush] Powder rush: N in line at ...": the longest line at one of the area's base stations: the max
         /// over the claim window (08:00 to the first pass from 08:30) on a powder day, when it holds SkiDayRules.RushLineMark or more. Main
-        /// thread, once per area and day. r13 batch 5: the same line is the Today event PowderRush (ledger kind 10: Count = skiers in line,
-        /// Subject = the base station). Under the mark: a Measurement diagnostics line with the max (slot 9 reads it either way).</summary>
+        /// thread, once per area and day. The same line is the Today event PowderRush (ledger kind 10: Count = skiers in line,
+        /// Subject = the base station). Under the mark: a Measurement diagnostics line with the max.</summary>
         private void LogPowderRush(Entity sign, SkiDayArea area)
         {
             int best = area.RushMax, minute = area.RushMaxMinute;
@@ -826,7 +826,7 @@ namespace SkiResortMod.Systems
                 return;
             Mod.Log.Info(FormattableString.Invariant(
                 $"Day [rush] Powder rush: {best} in line at base station {at.Index}:{at.Version} of area {sign.Index}:{sign.Version} ({minute / 60:D2}:{minute % 60:D2}; the longest line from 08:00 to 08:30, {area.RushSamples} samples)"));
-            NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);   // r13 batch 5: T354c's ledger kind 10 (Null: the station's area; queued like a hook event)
+            NoteHazardEvent(Entity.Null, SkiDayEventKind.PowderRush, at, best);   // the ledger kind 10 (Null: the station's area; queued like a hook event)
         }
 
         /// <summary>Once per in-game hour and after a roll: "groomed last night" (groom stamps since yesterday's close, the groomed-kind trails)
@@ -866,7 +866,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>One ledger event. <paramref name="slide"/> / <paramref name="flag"/> go to the chirp offer only (r23/hub, SkiChirpRules.EventOf).</summary>
+        /// <summary>One ledger event. <paramref name="slide"/> / <paramref name="flag"/> go to the chirp offer only (SkiChirpRules.EventOf).</summary>
         private void AddEvent(Entity sign, SkiDayArea area, SkiDayEventKind kind, int minute, long subject, int count = 0, int total = 0,
                               long slide = 0L, int flag = 0, int extra = 0)
         {
@@ -879,7 +879,7 @@ namespace SkiResortMod.Systems
             }
             if (m_InHook)
             {
-                m_HookEvents.Add((sign, kind, subject, count, slide, flag));   // T349: offered by the next pass (the offer writes a log line)
+                m_HookEvents.Add((sign, kind, subject, count, slide, flag));   // offered by the next pass (the offer writes a log line)
                 return;
             }
             OfferChirp(sign, kind, subject, count, slide, flag);   // H-D: the chirps apply their own toggle and rate rules
@@ -913,7 +913,7 @@ namespace SkiResortMod.Systems
             if (ms > m_HookMaxMs)
             {
                 m_HookMaxMs = ms;
-                m_HookMaxWhere = where;   // T349: the Day [cost] line names the slowest hook
+                m_HookMaxWhere = where;   // the Day [cost] line names the slowest hook
             }
         }
 
@@ -933,15 +933,15 @@ namespace SkiResortMod.Systems
             p99 = max = 0.0;
             if (n == 0)
                 return;
-            double[] s = m_PassSort;   // T349: no allocation (a roll can happen in a hook)
+            double[] s = m_PassSort;   // no allocation (a roll can happen in a hook)
             Array.Copy(m_PassCost, s, n);
             Array.Sort(s, 0, n);
             p99 = s[Math.Min(n - 1, (int)(n * 0.99))];
             max = s[n - 1];
         }
 
-        /// <summary>Dev read (the test bridge's `dayLedger` op, H-B round): the ledger's state as JSON. `rows` holds one object per
-        /// area with the numbers the `skiDay` binding sends, so a test can check the binding's sums in one call (T342 report, check 2).</summary>
+        /// <summary>Dev read (the test bridge's `dayLedger` op): the ledger's state as JSON. `rows` holds one object per
+        /// area with the numbers the `skiDay` binding sends, so a test can check the binding's sums in one call.</summary>
         internal string DevRead()
         {
             PassPercentiles(out double p99, out double max);
@@ -976,7 +976,7 @@ namespace SkiResortMod.Systems
                   .Append(",\"groomed\":").Append(a.Groomed).Append(",\"groomable\":").Append(a.Groomable)
                   .Append(",\"newSnowCm\":").Append(a.NewSnowCm).Append(",\"openTrails\":").Append(a.OpenTrails)
                   .Append(",\"events\":").Append(a.Events.Count).Append(",\"moreEvents\":").Append(a.MoreEvents)
-                  .Append(",\"eventList\":[");   // r23/hub: the Today card's events as the hub reads them (kind name, minute, N, M, subject)
+                  .Append(",\"eventList\":[");   // the Today card's events as the hub reads them (kind name, minute, N, M, subject)
                 for (int i = 0; i < a.Events.Count; i++)
                 {
                     SkiDayEvent ev = a.Events[i];

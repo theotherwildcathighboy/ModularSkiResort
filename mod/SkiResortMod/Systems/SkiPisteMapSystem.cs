@@ -1,6 +1,6 @@
 // The piste-map overlay draws the shown ski area's run outlines draped on the terrain in their difficulty colors. It draws only while
 // the hub is open with its Piste map toggle on (and the tree tool and the Quick runs tool off). Natural runs are dashed. The hovered run is twice as wide.
-// r50 (game 1.7): the line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (VanillaOutline,
+// The line widths follow vanilla's zoom-scaled district border, per segment by its distance to the camera (VanillaOutline,
 // PisteMapRules.LineScale), so a trail outline is as wide as a 1.7 district border next to it.
 // It reads hub state (PisteMapVisible, ShownSign, HoveredRun), SkiGladeToolSystem.IsActive, QuickRunsToolSystem.IsActive, SkiRunCatalogSystem rows and each run's
 // Game.Areas.Node buffer. It makes no ECS write. m_Segments is written only in Build, after CompleteDraw(). The draw job reads no ECS data.
@@ -32,7 +32,7 @@ namespace SkiResortMod.Systems
         private static class Tuning
         {
             public const float BaseWidthM = PisteMapRules.OutlineBaseWidthM;   // outline width at line scale 1 (× PisteMapRules.LineScale)
-            // T165 (post-release round 1): a cat track is a 10-20 m strip. Its ring in BaseWidthM x the zoom scale (up to 18 m per edge) read as
+            // A cat track is a 10-20 m strip. Its ring in BaseWidthM x the zoom scale (up to 18 m per edge) read as
             // one fat band in the green of the green runs after a planner build (44 tracks). A track draws both edges thin in CatTrackLine, the
             // planner preview's cat-track color, and stops growing at CatTrackMaxScale: two thin lines, a track and not a run.
             public const float CatTrackWidthM = 0.8f;
@@ -42,7 +42,7 @@ namespace SkiResortMod.Systems
             public const float OutlineBlackM = 0.6f;         // white edge of black runs (× width scale)
             public const float OutlineDoubleBlackM = 1.0f;   // white edge of double-black runs
             public const float BackstopS = 5f;               // rebuild the cache at least this often while drawn (a pure move keeps the catalog hash)
-            // 2026-11-10 (r2b-m): 4096 cut 89 of 245 planner runs (about 37 segments per run measured: 3967 for 106 runs). 32768 holds
+            // A buffer of 4096 cut 89 of 245 planner runs (about 37 segments per run measured: 3967 for 106 runs). 32768 holds
             // ~880 such runs (about 3x the tested resort). Memory: 64 B per segment, 2 MB native + 2 MB managed stage. This is the overlay
             // draw list, not a UI binding: no Gameface payload. A build of 4000 segments took 0.45 ms, so ~28000 take ~3 ms (every BackstopS).
             public const int MaxSegments = 32768;
@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>One draw: every cached segment into the overlay buffer. Field layout follows AreaBorderRenderSystem.cs:40-41, 97
-        /// (the Buffer field carries no attribute), as StripDrawJob. Reads only our own NativeArray, no ECS data. r50: each segment's line
+        /// (the Buffer field carries no attribute), as StripDrawJob. Reads only our own NativeArray, no ECS data. Each segment's line
         /// scale comes from its middle's distance to the camera, as vanilla's CalculateZoomScale (AreaBorderRenderSystem.cs:659-666 at 1.7.0f1).</summary>
         [BurstCompile]
         private struct PisteDrawJob : IJob
@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public NativeArray<PisteSegment> Segments;
             public int Count;
             public int HoverSlot;            // −1 = none
-            public VanillaOutline Outline;   // r50: vanilla's curve and border width (or the fallback)
+            public VanillaOutline Outline;   // Vanilla's curve and border width (or the fallback)
             public float3 CameraPos;
             public bool PerSegment;          // false (no camera): FlatScale for every segment
             public float FlatScale;
@@ -100,9 +100,9 @@ namespace SkiResortMod.Systems
         }
 
         // Colors by (int)PisteStyle (Pending, Unrateable, Flat, Green, Blue, Black, DoubleBlack): the hub's band colors, sRGB / 255.
-        // Unrateable is a pale orange (T207): the saturated orange it had read as the European ski route (orange, black edge).
+        // Unrateable is a pale orange: the saturated orange it had read as the European ski route (orange, black edge).
         // Outline = fill and width 0 except the black runs' white edge.
-        // Red and Route (European grading only, T162 rev. 2): the red piste, and the ski route's orange with a black edge like its marker.
+        // Red and Route (European grading only): the red piste, and the ski route's orange with a black edge like its marker.
         // One palette for both schemes: the scheme picks the style (PisteMapRules.StyleOf(band, scheme, gradePct)), the colors per style
         // stay the same (DisplayUnits.ClassRgb / EuRgb, sRGB bytes).
         private static readonly UnityEngine.Color[] s_Fill =
@@ -131,7 +131,7 @@ namespace SkiResortMod.Systems
         private CatTrackGradeToolSystem m_CatGrade;   // ... and while the cat track tool is in Delete mode (its red ring)
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
-        private EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData (VanillaOutline)
+        private EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData (VanillaOutline)
         private string m_OutlineSource = "-";
 
         private NativeArray<PisteSegment> m_Segments;                       // Persistent, MaxSegments
@@ -144,7 +144,7 @@ namespace SkiResortMod.Systems
         private Entity m_BuiltShown;
         private string m_BuiltArea = "-";
         private int m_BuiltCatalogRevision = int.MinValue;
-        private GradeScheme m_BuiltScheme;   // the colors follow the run grading (T162): a change rebuilds
+        private GradeScheme m_BuiltScheme;   // The colors follow the run grading: a change rebuilds
         private float m_NextBackstop;
         private bool m_WasVisible;
         private Entity m_LastHover;
@@ -425,7 +425,7 @@ namespace SkiResortMod.Systems
                 m_SlotOfRun[row.Entity] = slot;
                 if (dashed)
                     m_Natural++;
-                int style = (int)PisteMapRules.StyleOf(row.Band, m_BuiltScheme, row.GradePct);   // European class by the crux (T162 rev. 2)
+                int style = (int)PisteMapRules.StyleOf(row.Band, m_BuiltScheme, row.GradePct);   // European class by the crux
                 bool track = row.Features.IsCatTrack;
                 UnityEngine.Color fill = track ? CatTrackLine : fills[style], outline = track ? CatTrackLine : outlines[style];
                 float outlineWidth = track ? 0f : s_OutlineWidth[style];

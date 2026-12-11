@@ -1,4 +1,4 @@
-// Serializable conversion mark of one OLD run area (1.1, PLAN-1.1 T5; "New persisted types" row 21). TrailConvertSystem writes it in the
+// Serializable conversion mark of one OLD run area. TrailConvertSystem writes it in the
 // frame that creates the area's trails (or plans it as lost). The area then stays in the save, out of service, until the player chooses
 // "Keep trails" (the area is deleted) or "Undo conversion" (the mark and the trails go, the area is a run again).
 // This mark is the only truth for "converted" (TrailSystem.IsShadowedArea). Why a saved mark and not only "the m_Source of a live trail":
@@ -6,10 +6,10 @@
 // and strip it on any hover, and no render, raycast or search system reads it on an area. TrailConvertSystem keeps Hidden on marked areas
 // for the name and the overlap check only.
 // A build that does not know the type skips it cleanly (ComponentSerializer.cs:51-73, the SkiTrackPack precedent): in 1.0.x the area
-// loads as a normal, visible run again. That is the rollback path (G-M D).
+// loads as a normal, visible run again. That is the rollback path.
 // Layout v1 (13 bytes): version (u8), m_Flags (i32: low byte = ConvertClass; other bits reserved), m_Trail (entity: the first trail made
 // from the area, Null for a lost run; information only, the trails' m_Source is the link the code follows), m_Spare (i32, reserved, 0).
-// SPARE RULE (layout review P3): a later build gives other m_Flags bits or m_Spare a meaning WITHOUT a version bump. So every writer reads
+// SPARE RULE: a later build gives other m_Flags bits or m_Spare a meaning WITHOUT a version bump. So every writer reads
 // the whole value and changes only its own bits; never `new SkiConverted(...)` over an existing value. Gate: SaveBatch SL-CN.
 // This layout never changes; a new field is a new type. Never rename the type or move its namespace without [FormerlySerializedAs].
 

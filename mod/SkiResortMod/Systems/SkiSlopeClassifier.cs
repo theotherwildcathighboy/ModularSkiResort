@@ -24,7 +24,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>Difficulty layer: why SlopeResult.Band differs from (or nearly differs from) BandOf(RatingGrade). None = the crux
     /// band stands. Capped = a black (double black) crux capped one band down by the steep-cell share. WideEase = a crux just above
-    /// the green/blue boundary on a wide gentle run rounded down to green. NarrowKept = retired in T251 (width alone no longer keeps
+    /// the green/blue boundary on a wide gentle run rounded down to green. NarrowKept = retired (width alone does not keep
     /// a band; FinishBand never sets it, the value stays for the enum and the tooltip mapping). LongKept = the cap WOULD have applied but the crux pitch is at least
     /// CruxLengthForBlack long (the length decides). GreenMean = a black or double black crux on a run whose MEAN grade is green, rated blue.</summary>
     public enum SlopeNote : byte
@@ -138,7 +138,7 @@ namespace SkiResortMod.Systems
         public float BandGrade;                 // the grade Band reads: RatingGrade, or when the layer moved the band the crux limited to just below the band's ceiling (a DisplayBand input)
         public SlopeNote Note;                  // why Band moved / nearly moved (SlopeNote)
         public float SteepShare;                // black/double-black crux: share of inside cells at/above the band floor (40 / 60 %), unweighted, else 0
-        public float CruxPitchM;                // black/double-black crux: length of the crux pitch along the easiest line, m: the stretch at/above the band floor (+ EndZoneDepthM per end it touches), no blur allowance (T251), else 0
+        public float CruxPitchM;                // black/double-black crux: length of the crux pitch along the easiest line, m: the stretch at/above the band floor (+ EndZoneDepthM per end it touches), no blur allowance, else 0
         public float CruxWidthM;                // mean perpendicular extent over the crux stretch, m. -1 = not evaluated / no usable fall line
 
         // Classifier-private: the easiest line (cell indices, bottom zone -> top zone) the crux pass walked,
@@ -223,7 +223,7 @@ namespace SkiResortMod.Systems
         // per-cell values: bucket = min(2047, (int)(o·1024)), i.e. 1/1024 = 0.098 % grade wide up to 200 %.
         // Difficulty layer, applied AFTER the crux (see FinishBand). The reason for each constant is in the same note:
         //  SteepShareForBlack, DoubleBlackShare  steep-cell share below which a black / double black crux is capped one band
-        //  CruxLengthForBlack                    a pitch whose own steep stretch is this long is never capped (no blur allowance, T251)
+        //  CruxLengthForBlack                    a pitch whose own steep stretch is this long is never capped (no blur allowance)
         //  CapMaxOverFloor                       only a BORDERLINE band is capped (crux < floor + 10 pp)
         //  WideRunM, WideEase                    a wide run with a crux just above the green/blue boundary rounds down to green
         public const float SteepShareForBlack = 0.15f, DoubleBlackShare = 0.10f, CruxLengthForBlack = 40f;
@@ -1612,7 +1612,7 @@ namespace SkiResortMod.Systems
             // unavoidable pitch is long. Narrowness does NOT keep the band here (cat tracks are narrow by nature).
             if (result.MeanGrade < GreenMeanKeepsBlueMax)
             {
-                float pitchG = (float)stretchM;            // the own steep stretch, no blur allowance (T251)
+                float pitchG = (float)stretchM;            // the own steep stretch, no blur allowance
                 result.CruxPitchM = pitchG;
                 if (haveAxis)
                     result.CruxWidthM = StretchWidth(grid.Mask, nx, nz, path, lo, hi, px, pz, s, wideSide);
@@ -1659,7 +1659,7 @@ namespace SkiResortMod.Systems
                 return;
             float share = (float)((double)steep / cells);
             result.SteepShare = share;
-            float pitchM = (float)stretchM;                 // the own steep stretch, no blur allowance (T251)
+            float pitchM = (float)stretchM;                 // the own steep stretch, no blur allowance
             result.CruxPitchM = pitchM;
             if (haveAxis)
                 result.CruxWidthM = StretchWidth(mask, nx, nz, path, lo, hi, px, pz, s, wideSide);
@@ -1671,7 +1671,7 @@ namespace SkiResortMod.Systems
                 result.Note = SlopeNote.LongKept;           // a long unavoidable wall is black whatever the share
                 return;
             }
-            // A short pitch is capped whatever the width (T251): a narrow spot alone (a cat track bank, a gully kink) never keeps the band.
+            // A short pitch is capped whatever the width: a narrow spot alone (a cat track bank, a gully kink) never keeps the band.
             // SlopeNote.NarrowKept stays in the enum for the tooltip mapping but FinishBand no longer sets it.
             result.Band = black ? SlopeBand.Blue : SlopeBand.Black;
             float ceilingBelow = floor - 2f * DisplayHysteresis;

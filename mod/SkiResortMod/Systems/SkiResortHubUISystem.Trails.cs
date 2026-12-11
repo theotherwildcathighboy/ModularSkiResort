@@ -6,7 +6,7 @@
 // 1.1 T7 (contract 71): Signs on / off sets the trail's FlagSignsOff through the same RequestFeatures (free, undoable, any corridor kind;
 // TrailSignSystem re-plans from the flag).
 // Every request is queued: TrailSystem applies it at its PostTool update, so no Deleted tag is added from UIUpdate (gate UIPHASEDEL).
-// r29 objectactions (contract 94, DECISIONS 821): Closed sets or clears the trail's FlagClosed (TrailSystem.RequestClosed: the features edit
+// Closed sets or clears the trail's FlagClosed (TrailSystem.RequestClosed: the features edit
 // with the mask FlagClosed alone, free, undoable, any trail kind). The readers were there before the writer: HazardRules.TakesSkiers (the
 // routing, through TrailRunSource's Open), TrailSignRules.ShowsClosed (the ropes), SkiResortDaySystem.WatchTrails (no event), the stats'
 // runsClosed. And the lift row's Edit (editLift): THE lift tool's own entry, the one the lift-line tile uses (TryActivate with the row's
@@ -34,7 +34,7 @@ namespace SkiResortMod.Systems
         private void OnEditTrail(Entity trail) =>
             Trigger("editTrail", new Request { Kind = RequestKind.EditTrail, Entity = trail });
 
-        // 1.1 T355c (contract 90): the terrain park rows. Park on / off, Auto line and Clear queue TrailSystem's park actions (refunds, one
+        // The terrain park rows. Park on / off, Auto line and Clear queue TrailSystem's park actions (refunds, one
         // undo step each); Edit features opens the trail tool's park mode on the trail and flies to it.
         private void OnSetTrailPark(Entity trail, bool on) =>
             Trigger("setTrailPark", new Request { Kind = RequestKind.SetTrailPark, Entity = trail, Bool = on });
@@ -198,7 +198,7 @@ namespace SkiResortMod.Systems
                         return;
                     }
                     bool bowl = t.m_Kind == TrailRules.TrailBowl;
-                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode)   // T355c: from park mode, Edit switches to the trail
+                    if (tool.Active && tool.AreaMode == bowl && !tool.ParkMode)   // from park mode, Edit switches to the trail
                     {
                         tool.Deactivate(source);   // the Edit button is a toggle, like the tile
                         LastTriggerText = $"editTrail {SkiLog.Ent(r.Entity)}: tool closed";

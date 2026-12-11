@@ -1,4 +1,4 @@
-// The Resort Planner's lift side (task R1-c, plan section 3): the owner of the plan sheet (ResortPlanSheet) and the lift build queue.
+// The Resort Planner's lift side: the owner of the plan sheet (ResortPlanSheet) and the lift build queue.
 // The planner tool loads the sheet when it publishes a plan (QuickRunsToolSystem.FinishScan) and keeps the rows' toggles in step
 // (TogglePlanKey). The sheet outlives the run build and the planner tool. A new published plan replaces it, ClearSheet and a load empty
 // it. Session only.

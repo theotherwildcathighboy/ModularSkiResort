@@ -1,5 +1,5 @@
 /*
- * src/hub/units.ts - the hub's display layer for slopes, units and run grading (post-release round 1, T160 T161 T162). The C# twin is
+ * src/hub/units.ts - the hub's display layer for slopes, units and run grading. The C# twin is
  * mod/SkiResortMod/Systems/DisplayUnits.cs: the same factors and rules (test-hub-rules.js T60 and ResortBatch DU-* pin both).
  * - Slopes: degrees with one decimal (vanilla Unit.Angle drops a trailing .0). Data stays in grade / percent; convert at display only.
  * - Units: the mod's Options, each with Auto = the game's setting, resolved in C# and read here from the binding displayUnits (UNITS
@@ -9,7 +9,7 @@
  *   snow depth) converts here, with a metric and an imperial locale entry each.
  * - Grading: North American or European names, markers and icons (GRADE_SCHEME, binding gradeScheme). Display only. A European variant
  *   of a text is the same key + "@EU" (EU_SUFFIX) in LocaleEN.cs and in hubText.ts EU_TEXT; schemeEntry picks it. The European scheme
- *   has its own limits on the crux grade (euClassOf, T162 rev. 2): green, blue, red, black piste, ski route. Green and blue are one
+ *   has its own limits on the crux grade (euClassOf): green, blue, red, black piste, ski route. Green and blue are one
  *   band (SlopeBand Green), so they score the same.
  * Pure: values only from ../bindings (no cs2/*), so test-hub-rules.js runs it under node.
  */
@@ -23,7 +23,7 @@ export const FEET_PER_MINUTE_PER_MPS = 196.8504;
 export const METERS_PER_YARD = 0.9144;
 export const METERS_PER_MILE = 1609.344;
 
-/** Imperial lengths: whole yards under 500 yd, miles with one decimal from 500 yd (T215, C# DisplayUnits.ImperialMilesFromM). Vanilla's
+/** Imperial lengths: whole yards under 500 yd, miles with one decimal from 500 yd. Vanilla's
  *  Unit.Length switches at 1,609 m (one mile), so parts.tsx formats the miles from here itself. */
 export const IMPERIAL_MILES_FROM_M = 457.2;
 
@@ -35,15 +35,15 @@ export function imperialMiles(m: number, imperial: boolean): number {
   return a >= IMPERIAL_MILES_FROM_M && a < 1609 ? round1(m / METERS_PER_MILE) : NaN;
 }
 
-/** The whole yards an imperial length shows under 500 yd (T215: C# DisplayUnits.LengthText writes "#,0 yd"). Vanilla's Unit.Length
- *  keeps one decimal there ("65.4 yd", bridge pass r1c), so parts.tsx formats the yards from here itself. NaN = not this case (metric,
+/** The whole yards an imperial length shows under 500 yd. Vanilla's Unit.Length
+ *  keeps one decimal there ("65.4 yd"), so parts.tsx formats the yards from here itself. NaN = not this case (metric,
  *  500 yd and over, or not finite). */
 export function imperialYards(m: number, imperial: boolean): number {
   if (!imperial || !Number.isFinite(m) || Math.abs(m) >= IMPERIAL_MILES_FROM_M) return NaN;
   return Math.sign(m) * Math.round(Math.abs(m) / METERS_PER_YARD);
 }
 
-/** r37: the meters a planner length or height hands the formatter, so the hub row shows what the planner's map label writes (C#
+/** The meters a planner length or height hands the formatter, so the hub row shows what the planner's map label writes (C#
  *  DisplayUnits.LengthText / HeightText). Imperial converts the raw meters: rounding to whole meters first moved a 214.3 m rise from
  *  703 ft (the label) to 702 ft (the row). Metric rounds to whole meters under 1 km, as C# writes them (vanilla's Unit.Length keeps one
  *  decimal under 100 m). Not finite stays as is (numArg shows "–"). */
@@ -158,8 +158,7 @@ export function schemeEntry(entry: LocEntry, scheme: number, euText: Readonly<Re
 /** A European piste class (C# DisplayUnits.EuClass, display only). */
 export const EU_CLASS = { Flat: 0, Green: 1, Blue: 2, Red: 3, Black: 4, Route: 5 } as const;
 
-/** The European green / blue boundary on the crux grade, % (C# DisplayUnits.EuGreenMaxPct). Sources:
- *  docs/research/post-release-round1/european-piste-limits.md. */
+/** The European green / blue boundary on the crux grade, % (C# DisplayUnits.EuGreenMaxPct). */
 export const EU_GREEN_MAX_PCT = 15;
 
 /** The European class of a rated band (0 Flat .. 4 DoubleBlack) and its crux grade in percent (RunRow.gradePct), as C# EuClassOf:
@@ -183,7 +182,7 @@ export function euCounts(byBand: readonly number[], euGreen: number): number[] {
   return [n(BAND.Flat), green, n(BAND.Green) - green, n(BAND.Blue), n(BAND.Black), n(BAND.DoubleBlack)];
 }
 
-/** r12 (test slot 7 idea): the European classes a legend lists (index = EU_CLASS; Flat unused): those with a trail (euCounts), so the key
+/** The European classes a legend lists (index = EU_CLASS; Flat unused): those with a trail (euCounts), so the key
  *  names only what the map has, as the pictogram key. No counts or no rated trail: all of them. Twin of C# PosterRules.EuClassesShown. */
 export function euClassesShown(counts: readonly number[]): boolean[] {
   const n = (c: number): number => Math.max(0, counts[c] | 0);
@@ -191,7 +190,7 @@ export function euClassesShown(counts: readonly number[]): boolean[] {
   return [EU_CLASS.Flat, EU_CLASS.Green, EU_CLASS.Blue, EU_CLASS.Red, EU_CLASS.Black, EU_CLASS.Route].map((c) => c !== EU_CLASS.Flat && (!any || n(c) > 0));
 }
 
-/** r13 batch 4 (the r12 idea, as euClassesShown): the North American bands a legend lists (index = BAND; Flat unused): those with a trail,
+/** The North American bands a legend lists (index = BAND; Flat unused): those with a trail,
  *  so the key names only what the map has. No counts or no rated trail: all four. Twin of C# PosterRules.NaBandsShown. */
 export function naBandsShown(byBand: readonly number[]): boolean[] {
   const n = (b: number): number => Math.max(0, byBand[b] | 0);

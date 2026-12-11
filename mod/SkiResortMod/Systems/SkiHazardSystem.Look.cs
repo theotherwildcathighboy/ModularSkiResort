@@ -1,4 +1,4 @@
-// The slide look's facts (1.1 r21; rules: AvalancheLookRules.cs; the drawing: TrailRibbonSystem). Nothing here is saved and nothing
+// The slide look's facts (rules: AvalancheLookRules.cs; the drawing: TrailRibbonSystem). Nothing here is saved and nothing
 // here changes a rule: no flag, no closure, no building, no lift, no ledger line.
 //   The look    TrySlideLook(trail): what the ribbon draws on a trail now.
 //               A natural slide: the saved debris span (SkiTrailHazard, while its until frame runs). In motion it shows in stages from
@@ -9,7 +9,7 @@
 //               a patrol building in the area), so the debris shrinks before it goes.
 //               Dirt: the look carries "trees stood in the start zone" (the forest anchor, SkiHazardSystem.Forest.cs); the ribbon adds
 //               thin snow.
-//   Control     the patrol's controlled release, visible (owner scope 2026-12-07). A trail under today's control closure
+//   Control     the patrol's controlled release, visible. A trail under today's control closure
 //               (FlagControlToday for today's day key, its until frame running, no debris) gets one small release: at the pass at
 //               06:00 or 07:00 (the day's dice on the trail's top, as the slides roll), only when nobody of ours is on the trail
 //               (SkiCarrierSystem.CarriersOn == 0, the slide's own occupancy read; else the next pass tries again until the closure

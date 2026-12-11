@@ -1,4 +1,4 @@
-// Serializable per-object rules stamp (T229, 1.0.2, DECISIONS 670): the rules level (SkiRulesLevel.Current) an object was built under.
+// Serializable per-object rules stamp: the rules level (SkiRulesLevel.Current) an object was built under.
 // On lift line sections (edges), our catalog buildings, runs and cat tracks (SkiRulesStampSystem's stamp-new pass on Created; a section
 // changed by a tool that is not ours gets FlagHandEdited, on an unstamped section as a level-0 stamp), and on merged buildings (SkiMergeSystem; removed again on unmerge). The run
 // re-emit carries it over (SkiRunReemitSystem). Absent = level 0 (SkiRulesLevel.LevelOf). A save never re-stamps: only creation writes it.

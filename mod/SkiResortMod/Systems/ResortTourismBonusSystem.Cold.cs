@@ -1,4 +1,4 @@
-// T289 cold-weather tourism (1.0.4). The rule is ColdTourismRules (pure, ResortBatch TB-8). This part of ResortTourismBonusSystem:
+// Cold-weather tourism. The rule is ColdTourismRules (pure, ResortBatch TB-8). This part of ResortTourismBonusSystem:
 //   1. counts the open ski areas in Recompute (ColdTourismRules.IsOpenArea over the same area scores the bonus reads);
 //   2. while the threshold is colder than the game's and at least one area is open, writes it (ColdTourismRules.ThresholdC) into the
 //      AttractivenessParameterData singleton's m_ExtremeTemperature.x. Only .x. m_TemperatureAffect is never touched (its y is the hot side's too);

@@ -1,15 +1,9 @@
-// SkiResortDaySystem.Notes (T349, TEST-SLOT-2-REPORT FAIL 4): no log line is written inside a hook.
-// Cause (proven from the slot's own numbers): the slowest hook was the one that wrote a log line. Each load's "Day [ledger] first ..."
-// lines (first skier / boarding / run done / lessons / level up) were written inside the hook's timer, and every later call of the same
-// hook is cheap. Session 2, load at 22:58: 30 calls, 1.61 ms in all, max 0.532 ms, 3 first lines in hooks (3 x 0.53 = 1.59 ms: the other
-// 27 calls ~0.001 ms each). Load at 23:20: 329 calls, 3.20 ms, max 0.537 ms, 5 first lines (2.7 ms; the other 324 calls ~0.002 ms each);
-// by 23:33, 963 calls, 4.72 ms, the max unchanged. The max came back on every load of the same process, so it is no first-use compile.
-// The same holds for a LocalUp event raised from a hook: its chirp offer writes a "Chirp [offer]" line, and for a day roll seen first by a
-// hook: LogDayEnd writes one line per area plus the Day [cost] line.
-// Fix: a hook only records the facts (fields, no string, no allocation). The pass (every 512 frames) writes the lines and makes the chirp
-// offers, in the same words. A roll seen by a hook copies each area's day into a note kept per area (made in the pass), then rolls; the
-// pass writes the notes. Only the log time and the chirp offer frame move (at most one pass later).
-// The Day [cost] line names the slowest hook (the next slot's check: max under 0.05 ms).
+// SkiResortDaySystem.Notes: no log line is written inside a hook. A hook runs inside a timer, and the first call of each kind
+// (the "Day [ledger] first ..." lines, a LocalUp event's "Chirp [offer]" line, LogDayEnd's per-area lines and the Day [cost] line)
+// was the slowest call by far. A hook only records the facts (fields, no string, no allocation). The pass (every 512 frames) writes
+// the lines and makes the chirp offers, in the same words. A roll seen by a hook copies each area's day into a note kept per area
+// (made in the pass), then rolls; the pass writes the notes. Only the log time and the chirp offer frame move (at most one pass
+// later). The Day [cost] line names the slowest hook.
 
 using System;
 using System.Collections.Generic;
@@ -124,7 +118,7 @@ namespace SkiResortMod.Systems
             m_EndPending = true;
         }
 
-        /// <summary>The pass: the deferred lines and chirp offers, in the words the hooks used to write.</summary>
+        /// <summary>The pass: the deferred lines and chirp offers, in the words the hooks write.</summary>
         private void FlushNotes()
         {
             if (m_EndPending)

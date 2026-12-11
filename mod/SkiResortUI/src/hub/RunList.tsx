@@ -1,7 +1,7 @@
 /*
  * src/hub/RunList.tsx - one run row of the Runs view (RunLine) and the list header (RunHeader).
  * Row `div.runRow` (fixed 1.9 em): [fly part | pen]. The fly part leads with the state dot (RunDot). A cat track's trash lives in the
- * context area once the track is picked (TrashButton in parts.tsx; 1.1 T6: a trail's too). The pen is a
+ * context area once the track is picked (TrashButton in parts.tsx; a trail's too). The pen is a
  * sibling Button, never nested. While a row renames, the fly part is a plain div
  * with RenameField (an <input> is never inside a <button>).
  * Mouse enter sends hoverRun through hubState.sendHoverRun (dedup). Click -> onPick (every Button FOCUS_DISABLED, as in all of the hub: rule R15).
@@ -48,13 +48,13 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
   const { row, live, liftName, t, gating } = p;
   const rated = row.band >= 0;
   let openLine: string | JSX.Element | null = null;
-  // r15 (slot 9 note): a trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
-  // Contract 94 (r29): so does a trail the player closed (RunRow.closed), with the Closed line below
+  // A trail a hazard keeps shut never reads "Open": its snow line says "Snow", and the hazard line below says why.
+  // Contract 94: so does a trail the player closed (RunRow.closed), with the Closed line below
   const shut = (!!live && live.hazard !== RUN_HAZARD.None) || !!row.closed;
   if (!row.bound) openLine = t(HUB_LOC.runOpenNone);
   else if (!gating) openLine = t(HUB_LOC.runOpenGating);
   else if (live && live.snowEstimated) {
-    // Nothing was read: the state alone, no share (T183)
+    // Nothing was read: the state alone, no share
     openLine = live.openState === 2 ? (shut ? null : t(HUB_LOC.runOpenEstOpen))
       : live.openState === 1 ? t(HUB_LOC.runOpenEstPartly)
         : live.openState === 0 ? t(HUB_LOC.runOpenEstClosed) : null;
@@ -70,17 +70,17 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         : <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />)
       : live.openState === 1 ? <LocText key="o" entry={HUB_FMT.runOpenPartly} args={{ PCT }} />
         : live.openState === 0
-          // T268: while the top-to-bottom rule keeps it shut, "It opens at 60 %" would be false: the gap line below says why
+          // While the top-to-bottom rule keeps it shut, "It opens at 60 %" would be false: the gap line below says why
           ? (live.snowGap
             ? <LocText key="o" entry={HUB_FMT.runOpenClosedGap} args={{ PCT, OPEN: depthArg(SNOW_OPEN_CM) }} />
             : <LocText key="o" entry={HUB_FMT.runOpenClosed} args={{ PCT, OPEN: depthArg(SNOW_OPEN_CM) }} />)
           : null;
   }
-  // T268: where the snow is too thin for the run to open (the top-to-bottom rule), measured runs only
+  // Where the snow is too thin for the run to open (the top-to-bottom rule), measured runs only
   const gapLine = !row.bound || !gating || !live ? null
     : live.snowGap === RUN_SNOW_GAP.Bottom ? t(HUB_LOC.runGapBottom)
       : live.snowGap === RUN_SNOW_GAP.Partway ? t(HUB_LOC.runGapPartway) : null;
-  // 1.1 T6: a trail's stretches too thin to ski while some of it has snow, and its icy meters (TrailSnowModel segments)
+  // A trail's stretches too thin to ski while some of it has snow, and its icy meters (TrailSnowModel segments)
   const thinLine = !live || !(live.thinM > 0) ? null
     : live.thinCount === 1 ? <LocText key="th" entry={HUB_FMT.runThinOne} args={{ M: numArg(live.thinM, Unit.Length) }} />
       : <LocText key="th" entry={HUB_FMT.runThin} args={{ M: numArg(live.thinM, Unit.Length), N: numArg(live.thinCount, Unit.Integer) }} />;
@@ -98,7 +98,7 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         : gunWhy === RUN_GUN_WHY.OutOfSeason ? t(HUB_LOC.runGunsSeason)
           : gunWhy === RUN_GUN_WHY.Waiting ? t(HUB_LOC.runGunsWaiting)
             : gunWhy === RUN_GUN_WHY.Held ? t(HUB_LOC.runGunsHeld) : null;
-  // 1.1 T354c (contract 88): why a trail takes no skiers for a hazard now, and its own danger word while it is Moderate or worse
+  // Why a trail takes no skiers for a hazard now, and its own danger word while it is Moderate or worse
   const hz = live ? live.hazard : RUN_HAZARD.None;
   const until = live ? clockText(live.hazardUntilMin, twelve) : null;
   const hazardLines: Array<string | JSX.Element | false> = [
@@ -129,7 +129,7 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
         depthLine,
         gunLine,
         servedLine,
-        // 1.1 S1b: a served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
+        // A served run whose end reaches no lift (directly, by a run-out or through other runs) sends its skiers home there
         row.served && live && live.runEnd === RUN_END.Nowhere && t(HUB_LOC.runEndNowhere),
         row.member && row.typeFactor < 1 && row.kind !== RUN_KIND.CatTrack && t(HUB_LOC.runTypeNote),
         row.kind === RUN_KIND.CatTrack && t(HUB_LOC.runCatTrackNote),   // counts a quarter in the score and the capacity; always green
@@ -148,7 +148,7 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
           O: numArg(live ? live.openFactor : -1, Unit.FloatTwoFractions),
         }} />,
         // A cat track's green is the tool's (graded under 25 %), not the rater's. The rater's crux / steepest read hairpins and
-        // crossings higher (GradeBatch GR-20), so the rows stay off. Shown in degrees (T160); the data stays percent grade.
+        // crossings higher (GradeBatch GR-20), so the rows stay off. Shown in degrees; the data stays percent grade.
         rated && row.kind !== RUN_KIND.CatTrack && row.gradePct >= 0 && { label: t(HUB_LOC.cruxPitch), value: slopeArg(row.gradePct, units) },
         rated && row.kind !== RUN_KIND.CatTrack && row.steepestPct > row.gradePct && { label: t(HUB_LOC.steepestPatch), value: slopeArg(row.steepestPct, units) },
         { label: t(HUB_LOC.colArea), value: areaArg(hectares(row.areaM2), units.lengthImperial) },
@@ -161,7 +161,7 @@ function runTip(p: RunLineProps, name: string, typeName: string, units: DisplayU
   );
 }
 
-/** The run's state as the lift rows' dot (hub redesign 2026-11-07, inventory #21). Open = filled. Partly open (patchy) = half-filled in the
+/** The run's state as the lift rows' dot. Open = filled. Partly open (patchy) = half-filled in the
 *  caution color (icon scheme: the patchy icon of hub text, shape and color). Closed = a ring (the row dims too). Not linked = an empty slot
 *  of the same width. The word is tooltip line 3. */
 function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Element {
@@ -176,9 +176,9 @@ function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Eleme
 function RunLineImpl(p: RunLineProps): JSX.Element {
   const { row, live, t, samples, focused, renaming, onPick, onPen, onRename, onRenameClose } = p;
   const typeName = isRunKind(row.kind) ? t(runFeaturesEntry(row.kind, row.gunSpacingM, row.lightSpacingM)) : "";
-  const name = trailLabel(row.number, row.name || typeName);   // contract 87 (T355a): "12 Falcon Plunge" (number 0 = the name alone)
+  const name = trailLabel(row.number, row.name || typeName);   // contract 87: "12 Falcon Plunge" (number 0 = the name alone)
   const units = useUnits();   // the tooltip's area, slopes and snow depth (Options > Lengths and elevation, Slope, Weather)
-  // Contract 94 (r29): a trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
+  // Contract 94: a trail the player closed reads Closed (the ring, the row dimmed) whatever its snow says
   const state = row.closed ? OPEN_STATE.Closed : live ? live.openState : OPEN_STATE.None;
   const hazard = live ? live.hazard : RUN_HAZARD.None;
   const twelve = useTwelveHour();
@@ -218,7 +218,7 @@ function RunLineImpl(p: RunLineProps): JSX.Element {
 /** Re-render a row only when a prop or a field of its RunRow / RunLive changed (hubRules.sameFields). */
 export const RunLine = memo(RunLineImpl, (a, b) => sameFields(a, b, ["row", "live"]));
 
-/** The list header: the name column's free cell (hubui round 2: the piste-map toggle moved to its own row above), then the Lift /
+/** The list header: the name column's free cell (the piste-map toggle has its own row above), then the Lift /
 *  Length / Drop column labels and the pen column's spacer. It aligns with RunLine's cells (same padding, same NumCell blinds). */
 export function RunHeader({ t, samples }: { t: Translate; samples: NumberSamples }): JSX.Element {
   return (

@@ -1,12 +1,12 @@
 /*
  * src/hub/QuickRunsControls.tsx - the Resort Planner's controls (code name Quick runs, experimental, C# QuickRunsToolSystem).
  * The file draws two things.
- * 1. The build dock's step readout (r25 hubbuild: plannerNow, STEP_TEXT, STEP_TIP; BuildDock.tsx draws it while the tool is on).
+ * 1. The build dock's step readout.
  * 2. While the tool is open, the rows at the top of the Runs view, in place of the tree tool's (QuickRunsRows). From top to bottom:
- *    - Scan / Build / Undo (the step strip, T167, moved to the build dock in r25).
- *    - The Density (how many) and Kinds knobs. The Lifts, Mix, Shuffle and Way home knobs are gone (round R2-b, DECISIONS
- *      632): the runs-first planner ignores them.
- *    - The step's lines (region size, scan progress), warnings and clusters. With a plan (DECISIONS 648, "no wall of text"): the runs by color
+ *    - Scan / Build / Undo (the step strip lives in the build dock).
+ *    - The Density (how many) and Kinds knobs. The Lifts, Mix, Shuffle and Way home knobs do not exist: the runs-first
+ *      planner ignores them.
+ *    - The step's lines (region size, scan progress), warnings and clusters. With a plan: the runs by color
  *      and the totals, the runs' cost, the lifts total, the terrain's mix, then the warnings. One short line each: no how-to, no site verdict, no
  *      dropped-lines tally (those stay in the Region step), no proposal note. The totals count the pistes and the cat tracks apart.
  *    - The plan: one toggle row per lift (the lift and the runs it starts are one group) with its band counts, its cat tracks, its way home
@@ -14,9 +14,10 @@
  *    - The tree filler (on / off, density, tree line, species group chips and the single-species stepper, Plant / Undo trees).
  * A build runs a few runs per frame, and Plant plants a slice of trees per apply. The progress lines ("Building runs 4 / 11",
  * "Planting trees 2,400 / 9,000") show while either is in flight. Stop sits beside Undo (building) or in place of Plant (planting).
- * The plan sheet's lifts block (R1-d, contract 41, LiftSheetBlock) shows the lifts the planner proposed with their build state, a Build button
+ * The plan sheet's lifts block shows the lifts the planner proposed with their build state, a Build button
  * per lift, Build lifts / Stop, the lifts total and Clear list. It reads `quickRuns.sheet`, so it stays after the run build and with the tool
- * closed (RunsView mounts LiftSheetRows then, and LiftsView mounts LiftSheetAside, T168). Every action there is quickLiftsAct(action, key) and C# refuses a call it cannot take with a notice.
+ * closed (RunsView mounts LiftSheetRows then, and LiftsView mounts LiftSheetAside).
+ * Every action there is quickLiftsAct(action, key) and C# refuses a call it cannot take with a notice.
  * Contract 42: a Built row whose line has a tower over its sheave-train limit reads in the warning style with one fact line (tower, bend,
  * limit) and the tower's distance in its tooltip. A Proposed row and a lift row of the preview say how the line builds: with one tower over its
  * limit (flagged), or waiting for a hand fit in the lift tool.
@@ -48,7 +49,7 @@ const TREE_LINE_STEP = 10;
 const TREE_LINE_STEP_COARSE = 50;
 
 const DENSITY: readonly LocEntry[] = [HUB_LOC.quickDensity0, HUB_LOC.quickDensity1, HUB_LOC.quickDensity2];
-/* AutoKinds bits as feature chips (run types R3): Groomed (1) is always on. Snowmaking 4, Night 8, Natural 2. */
+/* AutoKinds bits as feature chips: Groomed (1) is always on. Snowmaking 4, Night 8, Natural 2. */
 const KINDS: ReadonlyArray<[number, LocEntry, LocEntry]> = [
   [4, HUB_LOC.quickKindSnowmaking, HUB_LOC.quickKindSnowmakingTip], [8, HUB_LOC.quickKindNight, HUB_LOC.quickKindNightTip],
   [2, HUB_LOC.quickKindNatural, HUB_LOC.quickKindNaturalTip],
@@ -66,7 +67,7 @@ const liftsAct = (action: QuickLiftsAction, key = 0): void => hubTriggers.quickL
 const POD_BEGINNER = "SkiResort.Tooltip.QUICK_POD[Beginner]";
 /* The one warning with numbers (C# QuickToolWarning.NoSignSome): N = quickRuns.unbound of M = quickRuns.enabled. */
 const WARN_NO_SIGN_SOME = "SkiResort.Tooltip.QUICK_WARN[NoSignSome]";
-// r36: the one status that names a rule distance (HUB_FMT.quickStatusTooLarge fills {DIST})
+// The one status that names a rule distance (HUB_FMT.quickStatusTooLarge fills {DIST})
 const STATUS_TOO_LARGE = "SkiResort.Tooltip.QUICK_STATUS[TooLarge]";
 const POD_MID = "SkiResort.Tooltip.QUICK_POD[MidStation]";
 /* The reason a plan sheet row falls back to when C# sends none (the text is in SENT_KEYS). */
@@ -87,14 +88,14 @@ function busy(q: QuickRunsState): boolean {
   return q.phase === "Scanning" || building(q) || treeJob(q);
 }
 
-/* T167: the steps in order, the next one highlighted, the ones before it dimmed (hubRules.plannerStepIndex). Two steps carry a fact in a
+/* The steps in order, the next one highlighted, the ones before it dimmed (hubRules.plannerStepIndex). Two steps carry a fact in a
    tooltip: why Trees come before Lifts, and what happens to a lift that needs a hand fit. No how-to text. */
 export const STEP_TEXT: Readonly<Record<PlannerStep, LocEntry>> = {
   region: HUB_LOC.quickStepRegion, scan: HUB_LOC.quickStepScan, build: HUB_LOC.quickStepBuild, trees: HUB_LOC.quickStepTrees, lifts: HUB_LOC.quickStepLifts,
 };
 export const STEP_TIP: Readonly<Partial<Record<PlannerStep, LocEntry>>> = { trees: HUB_LOC.quickStepTipTrees, lifts: HUB_LOC.quickStepTipLifts };
 
-/** r25: the planner's current step (PLANNER_STEPS index), for the step strip here and the build dock's step readout. */
+/** The planner's current step, for the step strip here and the build dock's step readout. */
 export function plannerNow(q: QuickRunsState): number {
   const s = q.sheet;
   const liftsStarted = s.rows.some((r) => r.state !== "Proposed" || !!r.step);
@@ -145,7 +146,7 @@ function StepLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   );
 }
 
-/* A plan's lines (DECISIONS 648): the runs by color with the totals, the runs' cost, the lifts total, the terrain's mix. Then the notices. */
+/* A plan's lines: the runs by color with the totals, the runs' cost, the lifts total, the terrain's mix. Then the notices. */
 function PreviewLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element {
   const mix = q.plan.mountainMix;
   const mixSum = (mix[1] ?? 0) + (mix[2] ?? 0) + (mix[3] ?? 0);
@@ -193,10 +194,10 @@ function NoticeLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element
   );
 }
 
-/* The enabled trails by color: green, blue, black as the map's markers with a number. T147: a switched-on cat track counts green (C#
+/* The enabled trails by color: green, blue, black as the map's markers with a number. A switched-on cat track counts green (C#
    HubRules.PlanCountBand). It is the group's green way home and the built list rates it green, so the counts and the built rows agree. A
    pod's row counts double black with black. The plan's totals line (doubleBlack) gives double black its own marker when it has any.
-   European grading (T162 rev. 2): green and blue (the Green band split by euGreen), red, black, and the ski route the same way as double
+   European grading: green and blue (the Green band split by euGreen), red, black, and the ski route the same way as double
    black. */
 function BandCounts({ count, euGreen, doubleBlack }: { count: readonly number[]; euGreen: number; doubleBlack?: boolean }): JSX.Element {
   const eu = isEuropean(useValue(gradeScheme$));
@@ -224,7 +225,7 @@ function BandCounts({ count, euGreen, doubleBlack }: { count: readonly number[];
   );
 }
 
-/* The cat tracks of a group, beside its band counts (they are in the green count too: T147). */
+/* The cat tracks of a group, beside its band counts (they are in the green count too). */
 function TrackCount({ n }: { n: number }): JSX.Element {
   return <span className={styles.planMixItem}><LocText entry={HUB_FMT.quickTracksN} args={{ N: numArg(n, Unit.Integer) }} /></span>;
 }
@@ -255,7 +256,7 @@ function verdictText(key: string, t: Translate): string {
 function LiftPlanRow({ l, pod, t, wait }: { l: QuickRunsLift; pod: QuickRunsPod | undefined; t: Translate; wait: boolean }): JSX.Element {
   const type = LIFT_TYPE[l.typeKey];
   const id = l.origin === 1 ? t(HUB_LOC.quickLiftIdPinned) : "P" + String(l.ordinal);
-  const imperial = useUnits().lengthImperial;   // r37: the map label's rounding (meterArg), never feet of a rounded meter
+  const imperial = useUnits().lengthImperial;   // The map label's rounding (meterArg), never feet of a rounded meter
   const first = (
     <LocText entry={HUB_FMT.quickLiftLine} args={{
       ID: id, TYPE: type ? t(type) : l.typeKey, LENGTH: meterArg(l.lengthM, Unit.Length, imperial), RISE: meterArg(l.riseM, Unit.Height, imperial),
@@ -281,7 +282,7 @@ function OtherRunsRow({ p, t, wait }: { p: QuickRunsPod; t: Translate; wait: boo
 }
 
 /* The plan's rows: one per lift (with the band counts and cat tracks of the group it starts, and its way home), then "Other runs". The totals,
-   the lifts total and the terrain's mix are the step lines above (PreviewLines). No box of its own (T166): the Runs view scrolls as a whole.
+   the lifts total and the terrain's mix are the step lines above (PreviewLines). No box of its own: the Runs view scrolls as a whole.
    Nothing is drawn without a plan. */
 function PlanRows({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: boolean }): JSX.Element | null {
   if (q.phase !== "Preview" || (q.pods.length === 0 && q.planLifts.length === 0)) return null;
@@ -299,7 +300,7 @@ function TreeRowsQuick({ q, t, wait }: { q: QuickRunsState; t: Translate; wait: 
   const level = clampGladeLevel(q.treeLevel);
   const none = q.treeLine < 0 || q.treeLine > q.groundMax;
   const line = none ? q.groundMax + TREE_LINE_STEP : q.treeLine;
-  const imperial = useUnits().lengthImperial;   // r41: an elevation, rounded as the map labels round it (meterArg)
+  const imperial = useUnits().lengthImperial;   // An elevation, rounded as the map labels round it (meterArg)
   const nSpecies = q.speciesNames.length;
   const speciesName = q.species >= 0 && q.species < nSpecies ? t(treeNameEntry(q.speciesNames[q.species])) : t(HUB_LOC.quickSpeciesGroup);
   const step = (d: number): void => set("species", q.species + d < -1 ? nSpecies - 1 : q.species + d >= nSpecies ? -1 : q.species + d);
@@ -437,7 +438,7 @@ function SheetRow({ r, t, blocked }: { r: QuickRunsSheetRow; t: Translate; block
   const type = LIFT_TYPE[r.typeKey];
   const state = sheetState(r, t);
   const canBuild = r.state !== "Built" && !r.step;
-  const imperial = useUnits().lengthImperial;   // r37: as LiftPlanRow
+  const imperial = useUnits().lengthImperial;   // As LiftPlanRow
   const sub = <div className={cx(styles.planRowSub, state.warn && styles.warnText)}>{state.text}</div>;
   /* A flagged built line says where its tower stands (one text node: a <LocText>) */
   const flagTip = r.state === "Built" && r.overLimitTowers > 0 && !r.step
@@ -495,7 +496,7 @@ export function LiftSheetRows(): JSX.Element | null {
   return <LiftSheetBlock q={q} t={t} />;
 }
 
-/* T168: the plan sheet's lifts at the top of the Lifts view while the planner is closed. The lift tool the queue leaves open for a hand fit
+/* The plan sheet's lifts at the top of the Lifts view while the planner is closed. The lift tool the queue leaves open for a hand fit
    turns the hub to the Lifts view (HubPanel RunsTabFollow), and the lifts still to build stay in reach there. */
 export function LiftSheetAside(): JSX.Element | null {
   const t = useT();

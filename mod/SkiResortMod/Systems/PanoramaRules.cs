@@ -93,7 +93,7 @@ namespace SkiResortMod.Systems
         /// <summary>Swath edges on open snow: a groomed run is a slightly raised smooth ribbon, so its edge turned from the sun throws a
         /// soft cool berm shadow (BermMul at BermStrength, up to BermPx pixels) and its edge toward the sun catches a warm highlight.</summary>
         public const float BermStrength = 0.75f, BermPx = 3f, EdgeHighlight = 0.55f;
-        /// <summary>The cool edge line on the lee side of a groomed swath (P0f, critique 9): EdgeLine more berm on the first pixel, at
+        /// <summary>The cool edge line on the lee side of a groomed swath: EdgeLine more berm on the first pixel, at
         /// EdgeLineShade of it in the face's shade (the run must read to its end on open snow).</summary>
         public const float EdgeLine = 0.6f, EdgeLineShade = 0.5f;
         public static readonly float3 BermMul = new float3(0.80f, 0.85f, 0.96f);
@@ -167,8 +167,7 @@ namespace SkiResortMod.Systems
         public const float FgGroupScreen = 0.07f, FgRow = 0.93f, FgBelowM = 15f, FgClumpM = 22f, FgTreeScale = 2.7f, FgLight = 0.12f;
         /// <summary>Groomed swath shape: the edge feathers over SwathFeatherM (m) with a ragged fine-noise edge of SwathRaggedM, the
         /// width swells and narrows by SwathWidthVar of the half width along the run, and an open end fades over SwathEndFadeM
-        /// past the last point (square, never a round cap where a run meets a lift or another run). P3a (T344): ragged 5 -> 1.5 m, width
-        /// swell 0.16 -> 0.08 (the edges read as a steady hand).</summary>
+        /// past the last point (square, never a round cap where a run meets a lift or another run). Small values: the edges read as a steady hand.</summary>
         public const float SwathFeatherM = 7f, SwathRaggedM = 1.5f, SwathWidthVar = 0.08f, SwathEndFadeM = 18f;
         /// <summary>A bare broadleaf stand from afar: a cool shadow-violet value change on the snow (the twig shade; P0f: was a warm
         /// tint that read as sand: the snow's own value times WashDarken, tinted by WashTint, which keeps luma), from stand cover StandWashFrom with a noisy
@@ -260,7 +259,7 @@ namespace SkiResortMod.Systems
         public const float WindowWarmShare = 0.2f, WindowSpacingPx = 4.5f;
         /// <summary>Lift steel: rope and towers, near black with a little sky blue.</summary>
         public static readonly float3 LiftSteel = new float3(40f, 38f, 46f);
-        /// <summary>Building scale on the map (a map exaggerates buildings so they read): the lodge 2.4x (T352a: was 3x), huts and stations 2.2x in
+        /// <summary>Building scale on the map (a map exaggerates buildings so they read): the lodge 2.4x, huts and stations 2.2x in
         /// footprint; heights a little less (a tall block would hide the trail behind it).</summary>
         public const float LodgeScale = 2.4f, HutScale = 2.2f, HeightShareOfScale = 0.72f;
         /// <summary>The exaggeration stops at a painted longest side of LodgeCapM / HutCapM (m): a big lodge or a lot-sized house
@@ -279,7 +278,7 @@ namespace SkiResortMod.Systems
         public const float NeighborAreaRatio = 2.5f, NeighborM = 200f;
         public static float NeighborCappedK(float k, float trueAreaM2, float neighborMedianAreaM2) =>
             math.max(1f, math.min(k, math.sqrt(NeighborAreaRatio * neighborMedianAreaM2 / math.max(trueAreaM2, 1f))));
-        /// <summary>T352a, the spacing cap: two painted footprints keep a gap of at least max(SpacingGapM, SpacingGapShare x the smaller
+        /// <summary>The spacing cap: two painted footprints keep a gap of at least max(SpacingGapM, SpacingGapShare x the smaller
         /// painted side) along the line between their centers. Buildings never move: the exaggeration k shrinks (never below 1, true size).
         /// SpacingPasses full passes over all pairs (one pass already settles every pair, a shrink never opens a gap).</summary>
         public const float SpacingGapM = 6f, SpacingGapShare = 0.25f;
@@ -683,7 +682,7 @@ namespace SkiResortMod.Systems
             /// (+1 = the rib flank that faces the sun across the slope), z = ledge -1..1: above 0 a snow band across the fall line, below 0
             /// the shadow line just under a ledge (P0f).</summary>
             public float3 Rib;
-            /// <summary>T352c water: coverage 0..1 (WaterCover of the depth: the soft shore), the open share 0 frozen still water .. 1 open
+            /// <summary>Water: coverage 0..1 (WaterCover of the depth: the soft shore), the open share 0 frozen still water .. 1 open
             /// (flowing, sea; WaterOpenShare), the depth tint 0 shore .. 1 deep (WaterDeepShare), the wind streaks on ice 0..1 and the light
             /// streaks on open water 0..1 (WaterStreaks), and the view depth share 0 front .. 1 back of the resort (open water's gradient).
             /// All 0 on dry ground: GroundColor paints no water.</summary>
@@ -809,7 +808,7 @@ namespace SkiResortMod.Systems
             // the backdrop planes, then aerial perspective
             if (s.Far > 0f)
                 c = math.lerp(c, BackdropColor(s.Tone * math.lerp(ShadowKeep, 1f, s.Lit), s.FarDepth, s.Cover), s.Far);
-            // T352c: water over the ground (the caller took the forest off it); in the backdrop a flat pale plane of its kind
+            // water over the ground (the caller took the forest off it); in the backdrop a flat pale plane of its kind
             if (s.Water > 0f)
             {
                 float3 wc = WaterColor(s);
@@ -820,11 +819,11 @@ namespace SkiResortMod.Systems
             return math.lerp(c, math.lerp(Haze, BackHaze, s.Far), math.saturate(s.Fog));
         }
 
-        // ---- water (T352c) -------------------------------------------------------------------------------------------------------------
+        // ---- water -------------------------------------------------------------------------------------------------------------
         // The painting is a winter map (all ground under snow), so still water (lakes, ponds) is frozen: a flat white-blue sheet, snow-white
         // at the shore, bluer inward, a thin cool shoreline and faint wind streaks. Flowing water (rivers) and the sea stay open: blue-gray,
         // darker in front, paler toward the back (the sky's reflection), short light streaks across the view. Never the snow's slope light,
-        // brush or crags: the surface is flat. Owner call 3 (T352-DESIGN section 9).
+        // brush or crags: the surface is flat.
         // The field holds a water code per cell (PanoField.Water, Scene Field.Water): the depth (m) of still water, minus the depth of open
         // water, 0 dry. The game's heights grid holds the water SURFACE (terrain + depth), so the march draws a flat sheet, not the lake bed.
 
@@ -1284,16 +1283,16 @@ namespace SkiResortMod.Systems
                 }
         }
 
-        // ---- T352b: inked polylines (one stroke per line, no beads) ---------------------------------------------------------------------
+        // ---- inked polylines (one stroke per line, no beads) ---------------------------------------------------------------------
 
-        /// <summary>T352b: floats per point of an inked screen line: x, y (px), k (below 0 hidden: the segments on either side are not
+        /// <summary>floats per point of an inked screen line: x, y (px), k (below 0 hidden: the segments on either side are not
         /// drawn; else 0..1 mixes the pass's alpha a0 -> a1), width (px).</summary>
         public const int InkStride = 4;
 
         /// <summary>An empty touched box (x0, y0, x1, y1) for InkCover.</summary>
         public static int4 InkBoxEmpty => new int4(int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
 
-        /// <summary>T352b (PaintPolyline, part 1): the stroke coverage of one screen line into <paramref name="mask"/> (one float per
+        /// <summary>the stroke coverage of one screen line into <paramref name="mask"/> (one float per
         /// pixel, 0 where nothing is drawn): pixel coverage x alpha, the max over every segment. Joints and self-overlaps never blend twice,
         /// so a line under alpha 1 has no beads (a PaintLine per segment darkens every joint). The line is the points
         /// line[at + InkStride * i], i in 0 .. n (InkStride). <paramref name="addPx"/> widens every point (a casing). Dashes: with
@@ -1305,7 +1304,7 @@ namespace SkiResortMod.Systems
             where TM : struct, TrailMapRules.IFloatGrid =>
             InkCoverScaled(ref mask, w, h, ref line, at, n, a0, a1, 1f, addPx, dashOn, dashPeriod, ref box);
 
-        /// <summary>T356: InkCover with every point's width times <paramref name="mulW"/> before <paramref name="addPx"/> (a road ribbon's
+        /// <summary>InkCover with every point's width times <paramref name="mulW"/> before <paramref name="addPx"/> (a road ribbon's
         /// narrower small road and its center line).</summary>
         public static void InkCoverScaled<TL, TM>(ref TM mask, int w, int h, ref TL line, int at, int n, float a0, float a1, float mulW, float addPx,
             float dashOn, float dashPeriod, ref int4 box)
@@ -1364,7 +1363,7 @@ namespace SkiResortMod.Systems
                 box = new int4(math.min(box.x, x0), math.min(box.y, y0), math.max(box.z, x1), math.max(box.w, y1));
         }
 
-        /// <summary>T352b (PaintPolyline, part 2): blends <paramref name="c"/> once at the mask's coverage over every pixel of
+        /// <summary>blends <paramref name="c"/> once at the mask's coverage over every pixel of
         /// <paramref name="box"/> and zeroes the mask there again (the mask is all zero between strokes).</summary>
         public static void InkBlend<TC, TM>(ref TC img, ref TM mask, int w, int h, int4 box, float3 c)
             where TC : struct, IColorBuffer
@@ -1556,7 +1555,7 @@ namespace SkiResortMod.Systems
         public static float AzimuthScore(float weightedVisible, float uphillCos, int hiddenLiftEnds) =>
             weightedVisible * (0.8f + 0.2f * uphillCos) * math.pow(0.85f, hiddenLiftEnds);
 
-        /// <summary>T352f fix round (M10): the trees are read over the main grid only (the game: the box plus PanoramaSystem.MarginM), so a
+        /// <summary>the trees are read over the main grid only (the game: the box plus PanoramaSystem.MarginM), so a
         /// view that sees past it showed the forest stopping on a straight line, a vertical wall in the picture. Trees thin out over the last
         /// TreeEdgeFadeM before the main grid's edge instead.</summary>
         public const float TreeEdgeFadeM = 250f;

@@ -1,6 +1,6 @@
-// Park district "do no harm" check (B5, OPPORTUNITIES 2 / R9). Every 256 sim frames, Game mode only, it counts the city's vanilla
+// Park district "do no harm" check. Every 256 sim frames, Game mode only, it counts the city's vanilla
 // LeisureDistrict entities (the Park District of the Park Adventures DLC, or another mod's). Behavior keys on that PRESENCE alone, never
-// on DLC ownership (no PlatformManager read: the code that runs is base game, DLC is content only, DECISIONS 701). With none, the system
+// on DLC ownership (no PlatformManager read: the code that runs is base game, DLC is content only). With none, the system
 // does one empty-query test per interval and nothing else changes. With one or more it counts our resort buildings (sign, lodge, station,
 // depot, school, patrol) whose CurrentOverlayDistrict is a LeisureDistrict, writes one log line per change, and answers the ticket system:
 // CitizenOnDistrictVisit (the guest is on the game's district visit, so the district's entry fee is already booked: DistrictCoverRule).

@@ -1,5 +1,5 @@
 /*
- * src/hub/hubIcons.ts - the icon table of hub text (icon scheme, hub contract 40, DECISIONS 620).
+ * src/hub/hubIcons.ts - the icon table of hub text (icon scheme, hub contract 40).
  * A locale string names an icon by its short NAME (`<icon:green>`, `<mark:open>`), never by a path, so art and paths can change without
  * a locale change. Each NAME has its word (SkiResort.Hub.ICON[NAME]): the word form that renderString, the fallback and check-ste use.
  * v1 holds the 10-icon core: 4 run ratings, 4 run states, power and snow. The ratings and states are our own flat SVGs (src/hub/icons/,
@@ -51,7 +51,7 @@ export interface HubIcon {
   wide: boolean;
   /** The icon's word (its word form). */
   word: LocEntry;
-  /** European grading (T162 rev. 2, units.ts schemeIconName): the art of the same band (the word is word's "@EU" variant, hubText
+  /** European grading (units.ts schemeIconName): the art of the same band (the word is word's "@EU" variant, hubText
    *  EU_TEXT). Green = a green and a blue disc (the band is both), blue = the red piste, black = the black piste, double black = the
    *  ski route's orange diamond. */
   eu?: string;
@@ -85,11 +85,11 @@ export const HUB_ICON_GROUPS: ReadonlyArray<{ title: LocEntry; names: readonly H
 ];
 
 /**
- * The build strip's tool glyphs (hubui round, 2026-12-04): each strip tool is an icon button like vanilla's tool options (index.css
+ * The build strip's tool glyphs: each strip tool is an icon button like vanilla's tool options (index.css
  * .button_yDV), its name and fact in the tooltip. A vanilla Media/ glyph where one fits (referenced, never copied: check-bundle R10 proves
  * the path), else our own one-color mask in toolGlyphs/ (test-hub-rules T42.21). Every glyph is a mask (parts.tsx Glyph), so the stylesheet
  * gives the color of each state.
- * Round 2 (critique item 12): one family on the 24 grid. Our own tree (one large conifer: the game's Brush showed three small trees that
+ * One family on the 24 grid. Our own tree (one large conifer: the game's Brush showed three small trees that
  * ran together at 18 px), ski way (a two-edged winding track: the game's ComplexCurve is a shaded drawing that flattened to a blob as a
  * mask) and lift (the cabin redrawn with a 2 px rope). The game's Trash and Slope stay. The Trail map button left the strip (the header
  * owns it), so the strip has seven tools.
@@ -103,11 +103,11 @@ export const TOOL_GLYPH: Readonly<Record<ToolGlyphName, string>> = {
   slope: "Media/Glyphs/Slope.svg",
   lift: glyphLift,
   merge: glyphMerge,
-  bowl: glyphBowl,   // r25: the Bowl tool tile's glyph card; drawn nowhere since r28 (Bowl is a Mode chip), kept in the glyph set
-  shed: glyphShed,   // r25: the Hazards family's glyph card; drawn nowhere since r28 (Safety shows the Patrol HQ card), kept in the glyph set
+  bowl: glyphBowl,   // the Bowl tool tile's glyph card; drawn nowhere (Bowl is a Mode chip), kept in the glyph set
+  shed: glyphShed,   // the Hazards family's glyph card; drawn nowhere (Safety shows the Patrol HQ card), kept in the glyph set
 };
 
-/** r25 hubbuild: the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */
+/** the park dock's palette glyphs, by PARK_PICKS index (kickers S M L, rail, kinked rail, box, wide box, halfpipe). */
 export const PARK_GLYPH: readonly string[] = [glyphKickS, glyphKickM, glyphKickL, glyphRail, glyphRailKink, glyphBox, glyphBoxWide, glyphPipe];
 
 /** The table entry of a NAME, or null (unknown: the renderer shows the word form and reports it once). A NAME with "/" is a vanilla
@@ -128,9 +128,9 @@ export function hubIconOf(name: string): HubIcon | null {
  * ICON_MODE is the build default. A test flips it live without a rebuild: in the game's UI console (gameface game_eval)
  * `window.skiResortIconMode = "flex"`. The tooltip body is built when the hub renders, not on hover: let the hub re-render (one sim
  * tick, or close and open it) before you hover again.
- * S0 (2026-11-08, field/2026-11-08/icons-pass/RESULTS.md): "flex". Inline layout was fine on size, baseline and wrap, but
+ * "flex". Inline layout was fine on size, baseline and wrap, but
  * Gameface drops the leading ASCII space of a text run after an inline element ("andone", "runis").
- * Round 622 (field/2026-11-09/icons2-pass/RESULTS.md): "inline". The NBSP pass (hubRules iconInlinePieces) renders those spaces
+ * "inline". The NBSP pass (hubRules iconInlinePieces) renders those spaces
  * as U+00A0. In game, at text scale 1.0 and 1.25: no glued word, no wrapped line that starts with a space, inside the viewport,
  * no content mutation (Variety, Ski school, Vertical, the Ski School and Ski Patrol Hut tiles).
  */

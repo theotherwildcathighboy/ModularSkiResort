@@ -149,7 +149,7 @@ namespace SkiResortMod.Systems
             {
                 if (m_Disabled || !m_Armed)
                     return;
-                // r79: the merge overlay armed with no slopeside geometry: while paused, publish it now (the next tick does it while running)
+                // the merge overlay armed with no slopeside geometry: while paused, publish it now (the next tick does it while running)
                 if (m_Attractiveness.TakeOverlayAsk())
                 {
                     bool paused = m_Simulation.selectedSpeed == 0f;

@@ -77,7 +77,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>True while <paramref name="sign"/>'s area is off-season (no open run for 12 game hours), whatever the staff setting says.
-        /// The hub's season hint reads it ("Closed for the summer", T236). False for Entity.Null, an unknown area, or before the first poll.</summary>
+        /// The hub's season hint reads it ("Closed for the summer"). False for Entity.Null, an unknown area, or before the first poll.</summary>
         internal bool IsOffSeason(Entity sign)
         {
             return m_Armed && !m_Disabled && sign != Entity.Null && m_Areas.TryGetValue(sign, out OffSeasonState s) && s.Known && s.Off;
@@ -219,7 +219,7 @@ namespace SkiResortMod.Systems
                 if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b))
                     continue;
                 if (!DestroyedRules.Stands(true, EntityManager.HasComponent<Destroyed>(b)))
-                    continue;   // 1.1 T354a (call 1 = B): no staff target on a ruin (vanilla owns a destroyed building)
+                    continue;   // no staff target on a ruin (vanilla owns a destroyed building)
                 if (OffSeasonRules.HoldsLodgeWrite(AwaitsFirstObservation(m_Signs[i]), m_ObservedThisPoll.Contains(m_Signs[i])))
                     continue;   // its area's state after this load is not known yet, or this poll took it (the carried sums predate it): keep the saved staff
                 if (!EntityManager.TryGetComponent(b, out PrefabRef pr) || !IsSeasonal(pr.m_Prefab, out string name))
@@ -307,7 +307,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>True when the resort itself closed <paramref name="b"/> (the Inactive policy entry carrying OffSeasonRules.CloseMarker).
-        /// A lodge the player switched off reads false (T237). False while not armed or once disabled.</summary>
+        /// A lodge the player switched off reads false. False while not armed or once disabled.</summary>
         internal bool IsClosedByResort(Entity b) => m_Armed && !m_Disabled && m_InactivePolicy != Entity.Null && ClosedByResort(b);
 
         /// <summary>The Inactive policy entry this mod wrote (OffSeasonRules.ClosedByResort on the building's Policy buffer).</summary>

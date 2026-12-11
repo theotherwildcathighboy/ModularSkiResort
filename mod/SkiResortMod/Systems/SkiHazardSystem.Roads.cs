@@ -1,13 +1,13 @@
-// Mountain hazards, debris on roads (1.1 r21/avaworld, owner call 5 a-c on AVALANCHE-ROADS-INJURIES-RESEARCH.md part A). The pure rules are
+// Mountain hazards, debris on roads. The pure rules are
 // HazardWorldRules.cs ("Roads", "Cut off"); this partial applies them from Slide (one road scan per slide: rare) and the expiry check.
 //   Debris     every road edge (Edge + Road + Curve + SubLane) whose 9 curve samples touch the slide's corridor: a tunnel is safe (Elevation
 //              < 0 on both ends AND the composition's Tunnel flag, vanilla's NetPollutionSystem.cs:165 test); an edge whose every hit sample
-//              lies under a snow shed is spared (r24: the shed net edges over the road edge, found in Game.Net.SearchSystem's net search
+//              lies under a snow shed is spared (the shed net edges over the road edge, found in Game.Net.SearchSystem's net search
 //              tree around the edge and kept when their prefab's NetData.m_RequiredLayers has the shed bit 30 (SnowShedSystem's forge):
-//              SnowShedRules.UnderShed, the P0c band test, within BandDyM of the shed's own height); r46: an edge whose every other hit
+//              SnowShedRules.UnderShed, the band test, within BandDyM of the shed's own height); an edge whose every other hit
 //              sample lies more than HazardWorldRules.BridgeClearanceM (5 m) over the terrain under it is a bridge: the slide runs under
 //              it (TerrainUtils.SampleHeight, the heightmap the game shaped; one "Hazard [bridge]" line per slide, roads + tracks + paths);
-//              r54: a bridge edge's end samples on the ground (its joints with the road on the ground) are left to the neighbor edge
+//              A bridge edge's end samples on the ground (its joints with the road on the ground) are left to the neighbor edge
 //              (HazardWorldRules.JoinsOnGround); any other gets
 //              vanilla lane wear: each car lane's LaneCondition.m_Wear goes to 10 (cars at 50 %, VehicleUtils.cs:644-648). Vanilla files a
 //              MaintenanceRequest above wear 1.0 (NetDeteriorationSystem.cs:184-194, :333-336) and its plow (a snowy road: Surface snow
@@ -20,13 +20,13 @@
 //              (CutOffArea): SkiDaySystem starts no new ski days there (SkiDayRules.AreaState.CutOff). Reads false with the switch off.
 // Saved: nothing of ours. The wear is vanilla's own LaneCondition (saved by vanilla): after a load the list, the fallback and the cut off
 // are gone and the debris is ordinary wear that vanilla's road service clears (or that stays, as any worn road without a depot).
-//   Hub        r23/hub: one RoadDebris ledger event per slide (the first street, the count of streets; with the cut-off state for the
+//   Hub        one RoadDebris ledger event per slide (the first street, the count of streets; with the cut-off state for the
 //              chirp) and one RoadClear when the slide's last edge is clear (crew or fallback; a deleted edge says nothing). CutOffRoad: the
 //              street that cuts an area off, for the Guests view's state line. Streets are vanilla's Aggregated (the named street).
-// Tracks and paths (r24): SkiHazardSystem.Tracks.cs, called from this scan (the train / tram edges, the tram lanes of a hit road edge) and
+// Tracks and paths: SkiHazardSystem.Tracks.cs, called from this scan (the train / tram edges, the tram lanes of a hit road edge) and
 // from RoadTick.
 // Logs: "Hazard [road]" per edge hit, spared or cleared, one line per slide's roads, one line per cut-off change; "Hazard [bridge]" one
-// line per slide (r46: the edges it ran under, roads + tracks + paths); "Hazard [raised]" (r54) per raised road edge with debris or a
+// line per slide (the edges it ran under, roads + tracks + paths); "Hazard [raised]" per raised road edge with debris or a
 // bridge spared at a ground joint: its heights over the terrain per sample.
 // Engine notes: EngineNotes/SkiHazardSystem.Roads.md
 
@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
             public Entity[] Lanes;
             public float[] Before;
             public int FallbackFrame;
-            /// <summary>r23/hub: the slide's first street (StreetOf) and its count of streets: the RoadDebris / RoadClear ledger events.</summary>
+            /// <summary>the slide's first street (StreetOf) and its count of streets: the RoadDebris / RoadClear ledger events.</summary>
             public Entity Lead;
             public int Streets;
         }
@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
         private Game.Net.SearchSystem m_NetSearch;
         private readonly Dictionary<Entity, RoadDebris> m_RoadDebris = new Dictionary<Entity, RoadDebris>();
         private readonly HashSet<Entity> m_CutOff = new HashSet<Entity>();
-        /// <summary>r23/hub: per cut-off area, the street under debris (its Welcome Sign's first, else a base station's): the hub's state line.</summary>
+        /// <summary>per cut-off area, the street under debris (its Welcome Sign's first, else a base station's): the hub's state line.</summary>
         private readonly Dictionary<Entity, Entity> m_CutOffRoad = new Dictionary<Entity, Entity>();
         private readonly List<SkiResortAttractivenessSystem.LiftScoreView> m_RoadViews = new List<SkiResortAttractivenessSystem.LiftScoreView>(16);
         private int m_CutOffRevision;
@@ -73,8 +73,8 @@ namespace SkiResortMod.Systems
             m_RoadQuery = GetEntityQuery(ComponentType.ReadOnly<Edge>(), ComponentType.ReadOnly<Road>(), ComponentType.ReadOnly<Curve>(),
                 ComponentType.ReadOnly<Game.Net.SubLane>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             m_NetSearch = World.GetOrCreateSystemManaged<Game.Net.SearchSystem>();
-            m_Terrain = World.GetOrCreateSystemManaged<Game.Simulation.TerrainSystem>();   // r46: the bridge test's terrain heights
-            CreateTracks();   // r24: tracks and paths (SkiHazardSystem.Tracks.cs)
+            m_Terrain = World.GetOrCreateSystemManaged<Game.Simulation.TerrainSystem>();   // the bridge test's terrain heights
+            CreateTracks();   // tracks and paths (SkiHazardSystem.Tracks.cs)
         }
 
         private void ResetRoads()
@@ -98,7 +98,7 @@ namespace SkiResortMod.Systems
             return s != null && Live && sign != Entity.Null && s.m_CutOff.Contains(sign);
         }
 
-        /// <summary>r23/hub: the street (StreetOf) whose debris cuts <paramref name="sign"/> off, Entity.Null when the area is not cut off or the
+        /// <summary>the street (StreetOf) whose debris cuts <paramref name="sign"/> off, Entity.Null when the area is not cut off or the
         /// edge is gone. Main thread (SkiResortStatsSystem's live row).</summary>
         internal static Entity CutOffRoad(Entity sign)
         {
@@ -108,7 +108,7 @@ namespace SkiResortMod.Systems
             return road != Entity.Null && s.EntityManager.Exists(road) && !s.EntityManager.HasComponent<Deleted>(road) ? road : Entity.Null;
         }
 
-        /// <summary>r23/hub: the street a road edge belongs to (vanilla Aggregated: the named street, as its label shows it), else the edge.</summary>
+        /// <summary>the street a road edge belongs to (vanilla Aggregated: the named street, as its label shows it), else the edge.</summary>
         private Entity StreetOf(Entity edge) =>
             EntityManager.TryGetComponent(edge, out Aggregated agg) && agg.m_Aggregate != Entity.Null && EntityManager.Exists(agg.m_Aggregate)
                 ? agg.m_Aggregate : edge;
@@ -126,10 +126,10 @@ namespace SkiResortMod.Systems
             var samples = new float3[HazardWorldRules.EdgeSamples];
             var ground = new float[HazardWorldRules.EdgeSamples];
             var sheds = new List<ShedBand>();
-            var onGround = new List<int>(HazardWorldRules.EdgeSamples);   // r58: the samples that decide debris, for the [raised] line
-            var bridges = new BridgeTally();   // r46: the edges the slide ran under (roads, tracks, paths): one line per slide
+            var onGround = new List<int>(HazardWorldRules.EdgeSamples);   // the samples that decide debris, for the [raised] line
+            var bridges = new BridgeTally();   // the edges the slide ran under (roads, tracks, paths): one line per slide
             bool changed = false;
-            var hit = new List<Entity>(4);   // r23/hub: the edges this slide put debris on, in scan order
+            var hit = new List<Entity>(4);   // the edges this slide put debris on, in scan order
             using (NativeArray<Entity> edges = m_RoadQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_RoadQuery.ToComponentDataArray<Curve>(Allocator.Temp))
             {
@@ -148,15 +148,15 @@ namespace SkiResortMod.Systems
                     if (inside > 0)
                     {
                         ShedsOver(edges[i], b, sheds);
-                        GroundUnder(samples, ground);   // r46: a bridge sample lies more than BridgeClearanceM over the terrain
+                        GroundUnder(samples, ground);   // a bridge sample lies more than BridgeClearanceM over the terrain
                         HazardWorldRules.CountSamples(samples, m.Runout, m.HalfWidthM, sheds, ground, out inside, out underShed, out bridged, out joints, onGround);
                     }
                     Entity edge = edges[i];
                     RoadEdgeFate fate = HazardWorldRules.EdgeFate(TunnelEdge(edge), inside, underShed, bridged);
                     if (fate == RoadEdgeFate.Miss)
                         continue;
-                    // r54: a raised edge (any sample more than BridgeClearanceM up) that got debris, or a bridge spared with a joint on the
-                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the corridor). r58: the debris text names the
+                    // a raised edge (any sample more than BridgeClearanceM up) that got debris, or a bridge spared with a joint on the
+                    // ground, prints its heights over the terrain per sample (t = 0 .. 1, "*" in the corridor). The debris text names the
                     // samples that decided it (in the corridor, BridgeClearanceM or less up); "*" marks the corridor only, not the clearance.
                     if ((fate == RoadEdgeFate.Debris && HazardWorldRules.AnyRaised(samples, ground)) || (fate == RoadEdgeFate.Bridge && joints > 0))
                         Mod.Log.Info($"Hazard [raised] edge {edge.Index}:{edge.Version} under the avalanche on \"{NameOf(trail)}\": " +
@@ -187,17 +187,17 @@ namespace SkiResortMod.Systems
                         changed = true;
                         hit.Add(edge);
                     }
-                    SlowTrackLanes(edge, trail, fallback, "tram road");   // r24: the tram lanes of a hit road (no TrackLane: nothing)
+                    SlowTrackLanes(edge, trail, fallback, "tram road");   // the tram lanes of a hit road (no TrackLane: nothing)
                 }
             }
-            TrackDebrisFor(trail, m, lo, hi, fallback, samples, ground, sheds, bridges);   // r24: train / tram edges and paths (SkiHazardSystem.Tracks.cs)
+            TrackDebrisFor(trail, m, lo, hi, fallback, samples, ground, sheds, bridges);   // train / tram edges and paths (SkiHazardSystem.Tracks.cs)
             if (changed)
                 RefreshCutOff("debris on a road");
             NoteRoadsHit(trail, m.Gate, hit);
             bridges.Log(NameOf(trail), m_GroundMissing);
         }
 
-        /// <summary>r46: the bridge edges one slide ran under (roads, tracks, paths), for its one "Hazard [bridge]" line.</summary>
+        /// <summary>the bridge edges one slide ran under (roads, tracks, paths), for its one "Hazard [bridge]" line.</summary>
         private sealed class BridgeTally
         {
             private readonly int[] m_ByKind = new int[3];
@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>r46: the terrain height under each sample (TerrainUtils.SampleHeight on the CPU copy of the heightmap cascade,
+        /// <summary>the terrain height under each sample (TerrainUtils.SampleHeight on the CPU copy of the heightmap cascade,
         /// TerrainSystem.GetHeightData, 1.7.0f1 TerrainSystem.cs:2733-2753: the terrain as the game shaped it, so a road on the ground or on
         /// raised terrain sits on it and a bridge on pillars or retaining walls stands over it, TerrainSystem.cs:1555-1561, :1593-1611).
         /// NaN for every sample while the heightmap is not ready (then no sample is a bridge).</summary>
@@ -248,7 +248,7 @@ namespace SkiResortMod.Systems
         private Game.Simulation.TerrainSystem m_Terrain;
         private bool m_GroundMissing;   // this slide's scan found no heightmap (logged once in its bridge line)
 
-        /// <summary>r23/hub: the slide's road event. The first edge's street leads, Streets counts the distinct streets; every hit edge keeps
+        /// <summary>the slide's road event. The first edge's street leads, Streets counts the distinct streets; every hit edge keeps
         /// both for its RoadClear. One ledger event per slide (RoadDebris), with the area's cut-off state for the chirp.</summary>
         private void NoteRoadsHit(Entity trail, Entity gate, List<Entity> hit)
         {
@@ -276,7 +276,7 @@ namespace SkiResortMod.Systems
             SkiResortDaySystem.Current?.NoteHazardEvent(gate, SkiDayEventKind.RoadDebris, lead, streets.Count, trail, cutOff);
         }
 
-        /// <summary>r23/hub: an edge left the list cleared (by a crew or the fallback): the slide's RoadClear event when no edge of that slide
+        /// <summary>an edge left the list cleared (by a crew or the fallback): the slide's RoadClear event when no edge of that slide
         /// (the same trail and lead street) is still under debris.</summary>
         private void NoteRoadCleared(in RoadDebris d)
         {
@@ -337,7 +337,7 @@ namespace SkiResortMod.Systems
             return HazardWorldRules.IsTunnel(hasElevation, hasElevation ? el.m_Elevation : float2.zero, tunnelFlag);
         }
 
-        /// <summary>r24: the snow shed edges over a road edge (P0c "debris query", reverse direction): the net search tree around the road
+        /// <summary>the snow shed edges over a road edge (P0c "debris query", reverse direction): the net search tree around the road
         /// edge's curve (widened by ShedReachM, wider than the widest shed's half width), kept when the edge's prefab carries the shed layer
         /// bit (SnowShedSystem.IsShedPrefab). Each becomes a band: its curve sampled every SnowShedRules.SpineStepM, half its composition
         /// width. Main thread; the tree's writers are completed first.</summary>
@@ -365,7 +365,7 @@ namespace SkiResortMod.Systems
                     var spine = new float3[n];
                     for (int j = 0; j < n; j++)
                         spine[j] = MathUtils.Position(sc.m_Bezier, j / (float)(n - 1));
-                    // the band is the covered host width, not the net width (r24: the net now spans the wedge too, up to 44 m)
+                    // the band is the covered host width, not the net width (the net now spans the wedge too, up to 44 m)
                     ShedClass cls = SnowShedRules.ClassOf(m_Prefabs.GetPrefabName(pr.m_Prefab));
                     sheds.Add(new ShedBand { Spine = spine, Half = cls != null ? cls.WidthM * 0.5f : data.m_Width * 0.5f });
                 }
@@ -385,7 +385,7 @@ namespace SkiResortMod.Systems
         /// wear back) leaves the list. Returns nothing: a road is no trail reason.</summary>
         private void RoadTick(uint now)
         {
-            TrackTick(now);   // r24
+            TrackTick(now);
             if (m_RoadDebris.Count == 0)
                 return;
             bool changed = false;
@@ -447,7 +447,7 @@ namespace SkiResortMod.Systems
                         signs.Add(memo.Gate);
                 m_Attraction.CopyLiftViews(m_RoadViews);
                 var bases = new Dictionary<Entity, int>();
-                var baseEdge = new Dictionary<Entity, Entity>();   // r23/hub: a base station's edge under debris, per sign (the first seen)
+                var baseEdge = new Dictionary<Entity, Entity>();   // a base station's edge under debris, per sign (the first seen)
                 foreach (SkiResortAttractivenessSystem.LiftScoreView v in m_RoadViews)
                 {
                     if (v.Sign == Entity.Null)

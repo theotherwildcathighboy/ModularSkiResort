@@ -1,26 +1,26 @@
-// Terrain park features (1.1 T355c, T355-DESIGN 2.2-2.4, DECISIONS 815): stands each park's features as props, DERIVED from the trail's
+// Terrain park features: stands each park's features as props, DERIVED from the trail's
 // saved SkiTrailFeature list (TerrainParkRules), and keeps them current.
-//   * Never saved: the T7 idiom (TrailSignSystem.Spawn): the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and
+//   * Never saved: the TrailSignSystem.Spawn idiom: the prefab's archetype minus Static, plus Stopped, InterpolatedTransform and
 //     LivePath. The saver skips LivePath and ClearSystem destroys every PrefabRef entity on a load, so a save holds no feature prop and the
 //     first pass after a load stands them again from the lists. Not clickable, no bulldoze.
 //   * Pose: TerrainParkRules.Pose (the takeoff on the feature lane, pitched to a least-squares line through 5 terrain samples, rolled to the cross
 //     slope). Re-stood when a park's input changes (spine, the LIVE trail flags, features, the pipe's snow: TerrainParkRules.StandKey) and,
 //     every HeightCheckS of real time, when the terrain under an anchor (each feature's takeoff, middle and end, each mast and flag) moved
 //     more than TerrainParkRules.HeightDriftM since the stand (a terrain edit; the anchors keep the terrain height, never the fitted one).
-//   * Live flags (critique v1 H1): TrailSystem.Trails() is a cache rebuilt on an edit; TrailSnowSystem flips FlagOpen with no edit. Every
+//   * Live flags: TrailSystem.Trails() is a cache rebuilt on an edit; TrailSnowSystem flips FlagOpen with no edit. Every
 //     read of a trail's flags here goes through FlagsOf (TrailSignSystem.Closures' idiom), so a season flip stands or removes the features
 //     (and so the score term, the upkeep and the gate) within one pass. Gate: TrailBatch TB-PK9 (the pure half and a source scan).
-//   * Seasonal (design 2.3, TerrainParkRules.Stands): features stand while the trail is open by its snow; a closure by the player keeps them; a
+//   * Seasonal (TerrainParkRules.Stands): features stand while the trail is open by its snow; a closure by the player keeps them; a
 //     halfpipe also needs snow guns and TerrainParkRules.PipeSnowM of snow on its segments (TrailSnowSystem's model).
-//   * Halfpipe dressing (DECISIONS 815, TerrainParkRules.PipeDress): on a lit trail SkiPisteFloodlightTall masts in pairs along both decks, aimed
+//   * Halfpipe dressing (TerrainParkRules.PipeDress): on a lit trail SkiPisteFloodlightTall masts in pairs along both decks, aimed
 //     into the pipe with the lit-trail mast aim (MastAimRules); the vanilla flag (TerrainParkRules.FlagPrefabs, the first one loaded, with its
 //     cloth FlagCloth) at the pipe's four corners. Never saved. The dressing stands only with the pipe's own art (masts around an
-//     invisible pipe would read odd): critique v1 M2, kept on purpose. The masts' lights: a new prop reads the light conditions when it is created; at each dark-signal flip
+//     invisible pipe would read odd). The masts' lights: a new prop reads the light conditions when it is created; at each dark-signal flip
 //     this system stamps EffectsUpdated on its masts (SkiNightLightSystem's rule; those only stamp the placer's SkiRunPropMember props).
 //   * Prefabs by name (PIPELINE PREFABID: the name-only PrefabID, else the name scan), once per load. A missing prefab skips its props with
 //     one [prefab] line (the A1 art is imported separately).
 //   * Reads for others: the park size and upkeep of what stands (the score term, the upkeep line), the entrance gate slot (TrailSignSystem,
-//     T355b's ParkGate kind) and counts (hub, dev).
+//     its ParkGate kind) and counts (hub, dev).
 // Phase: Modification4B (Mod.cs, beside TrailSignSystem). Game mode only.
 // Log discipline: one ARMED line per load, one [prefab] line, one [plan] line per re-stand, one [lights] line per flip with masts, a one-shot
 // "!!!" catch that turns the system off until the next load.
@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
         private readonly List<float4> m_BlockLines = new List<float4>();
         private bool m_BlockersRead;
         private LiftCensusSystem m_LiftCensus;
-        // r17: the trees a re-stand fells (TerrainParkRules.TreeBox / FellsTree)
+        // the trees a re-stand fells (TerrainParkRules.TreeBox / FellsTree)
         private Game.Objects.SearchSystem m_ObjectSearch;
         private readonly List<float2[]> m_TreeBoxes = new List<float2[]>();
         private readonly List<float2> m_TreeDress = new List<float2>();
@@ -263,7 +263,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>A trail's flags read live (the cache keeps its last edit's: critique v1 H1; TrailSignSystem.Closures' FlagsOf).</summary>
+        /// <summary>A trail's flags read live (the cache keeps its last edit's; TrailSignSystem.Closures' FlagsOf).</summary>
         private int FlagsOf(TrailSystem.Entry e) =>
             EntityManager.TryGetComponent(e.Entity, out SkiTrail t) ? t.m_Flags : e.Trail.m_Flags;
 
@@ -357,10 +357,10 @@ namespace SkiResortMod.Systems
                 if (!m_PrefabByName.TryGetValue(spec.Prefab, out PrefabInfo info))
                 {
                     skipped++;
-                    continue;   // no art: no dressing either (critique v1 M2, kept on purpose)
+                    continue;   // no art: no dressing either (on purpose)
                 }
                 st.Props.Add(Spawn(info, pose.Pos, pose.Rot, Seed(pose.Pos, it.Kind)));
-                m_TreeBoxes.Add(TerrainParkRules.TreeBox(pose, spec));   // r17: its trees fall (only where the art stands)
+                m_TreeBoxes.Add(TerrainParkRules.TreeBox(pose, spec));   // its trees fall (only where the art stands)
                 m_Anchors.Clear();
                 TerrainParkRules.Anchors(pose, spec.LengthM, m_Anchors);
                 foreach (float2 a in m_Anchors)
@@ -417,13 +417,13 @@ namespace SkiResortMod.Systems
             void Anchor(float2 xz, Func<float2, float> h)
             {
                 st.AnchorXZ.Add(xz);
-                st.AnchorY.Add(h(xz));   // the terrain here now, the drift check's reference (critique v1 H2)
+                st.AnchorY.Add(h(xz));   // the terrain here now, the drift check's reference
             }
         }
 
-        /// <summary>r17 (test slot 11: trees inside the halfpipe and among the features): fells the trees whose trunk stands in a footprint of
-        /// this stand (m_TreeBoxes) or by a mast or flag (m_TreeDress), TerrainParkRules.FellsTree; the lift corridor's filter (DECISIONS 601:
-        /// not Deleted, no Owner, not burning, a TreeData prefab) and the bulldozer's end state (RunAreaEmit.DeleteLikeBulldozer, as the
+        /// <summary>Fells the trees whose trunk stands in a footprint of
+        /// this stand (m_TreeBoxes) or by a mast or flag (m_TreeDress), TerrainParkRules.FellsTree; the lift corridor's filter
+        /// (not Deleted, no Owner, not burning, a TreeData prefab) and the bulldozer's end state (RunAreaEmit.DeleteLikeBulldozer, as the
         /// planner's trails and the cat tracks). The trees stay felled when the park goes (Remove all, Off, a thaw, Undo). Returns the count.</summary>
         private int FellTrees(out int capped)
         {

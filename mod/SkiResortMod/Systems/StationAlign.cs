@@ -1,6 +1,6 @@
 // Pure geometry of the station alignment aid (read-only guide + readout + an "aligned" state at 0.5 m / 0.5 deg). Consumers:
 // SkiStationAlignSystem, SkiLiftTooltipSystem (readout), LiftCensus (per-row AlignKnown / AlignOffsetM / AlignYawDeg),
-// StationFacingRefusalSystem (AttachesBackward / LineEnds, FIX-LIST 54(b)), tests/LiftBatch.
+// StationFacingRefusalSystem (AttachesBackward / LineEnds), tests/LiftBatch.
 // StubTipLocalZ aliases the pure SkiCatalog.cs, so SkiCatalog.cs is linked wherever this file is. The stub tip is per station row:
 // StubTip(position, rotation, StationDef.StubTipLocalZ) (-16 detachable / gondola, -12 fixed-grip and tram). The 2-argument overload is -12.
 // Also the pure up-lane rule of the loop cache: UpLaneIsSecond (chain A = the cable on the RIGHT looking uphill).
@@ -170,7 +170,7 @@ namespace SkiResortMod.Systems
         public const float StubLengthM = 3f;
 
         /// <summary>World position of the HV stub's INNER node (StubTipLocalZ + StubLengthM, toward the building). The vanilla snap
-        /// can put either stub node on a net node (FIX-LIST 54(b), field 2026-11-04: the reversed tram base had its inner node merged
+        /// can put either stub node on a net node (a reversed tram base had its inner node merged
         /// onto the line end).</summary>
         public static float3 StubInner(float3 position, quaternion rotation, float stubTipLocalZ, float stubTipLocalX)
         {
@@ -201,7 +201,7 @@ namespace SkiResortMod.Systems
             return inner ? StubNode.Inner : StubNode.None;
         }
 
-        /// <summary>FIX-LIST 54(b): a station preview snapped onto the END node of a built lift line (<paramref name="endXz"/>, under
+        /// <summary>A station preview snapped onto the END node of a built lift line (<paramref name="endXz"/>, under
         /// either of its stub nodes) while the line's next node (<paramref name="nextXz"/>) lies behind the stub, measured from the end
         /// node (LineLeavesBackward). The line would run back through the building.
         /// Returns the stub node that sits on the end. Returns None when the station does not attach there or the line leaves ahead of
@@ -323,12 +323,12 @@ namespace SkiResortMod.Systems
 
         /// <summary>How the station placer sets the y of a station when the caller gives none. VanillaFront is the object tool's height:
         /// the terrain at the lot's front edge (the side away from the line) plus the placement offset (ObjectToolSystem.cs:1608-1625).
-        /// On a top station that edge is uphill, so the station floats above the ground at its origin and its stub (field r1c, 5 to 14 m).
+        /// On a top station that edge is uphill, so the station floats above the ground at its origin and its stub (5 to 14 m).
         /// LowestOfThree takes the lowest terrain of the front edge, the origin and the line-side edge (the stub tip side). So a pad
-        /// station cuts its pad down to that height and never floats (DECISIONS 625, 626: stations cut, never raise the ground).
+        /// station cuts its pad down to that height and never floats (stations cut, never raise the ground).
         /// Fit is the rule per station kind (StationTerrainKind): a pad station takes LowestOfThree, a slope station takes the terrain at
         /// its origin. A slope station does not change the terrain, so LowestOfThree would sink its uphill side (up to about 17 m in the
-        /// r1c pass). The origin height splits the error between the uphill and the downhill side.</summary>
+        /// worst case). The origin height splits the error between the uphill and the downhill side.</summary>
         public enum StationHeightRule : byte { VanillaFront, LowestOfThree, Fit }
 
         /// <summary>The rule the build queue places its stations with (ResortLiftBuildSystem.DefaultStationHeight). The planner's and
@@ -385,7 +385,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The station kind of a catalog row: Slope when the row keeps the slope (no pad, StationDef.PadBackLocalZ NaN: the FG
         /// top and the tram top), else Pad. In game the placer reads the prefab's BuildingTerraformData (TerrainKindOf); the two agree on
-        /// every catalog row (field r2g round 2: FG tops slope, every other station pad).</summary>
+        /// every catalog row (FG tops slope, every other station pad).</summary>
         public static StationTerrainKind CatalogKindOf(StationDef station) =>
             station != null && !SkiMath.IsFinite(station.PadBackLocalZ) ? StationTerrainKind.Slope : StationTerrainKind.Pad;
 
@@ -394,9 +394,9 @@ namespace SkiResortMod.Systems
         /// <paramref name="origin"/> (xz) with <paramref name="rotation"/>. <paramref name="ground"/> gives the terrain at a world point
         /// (NaN = unknown). It samples the lot front (local z +lotDepthM, BuildingUtils.CalculateFrontPosition), the origin and the line
         /// side (local z -lotDepthM), and takes StationY. The y falls back to the vanilla y, then to the origin. The stub tip is
-        /// StubTip(origin, rotation, stubTipLocalZ, stubTipLocalX); a pad station cuts the ground there down to its plane and never fills
-        /// (DECISIONS 625, 626), a slope station leaves it. The line tool reads the station's own rope lane anchor: StationY +
-        /// ropeAnchorLocalY (field r2g round 2: every queue line's end rope = station y + anchor, to 0.01 m).</summary>
+        /// StubTip(origin, rotation, stubTipLocalZ, stubTipLocalX); a pad station cuts the ground there down to its plane and never fills,
+        /// a slope station leaves it. The line tool reads the station's own rope lane anchor: StationY +
+        /// ropeAnchorLocalY (every queue line's end rope = station y + anchor, to 0.01 m).</summary>
         public static QueueStation PlaceStation(StationHeightRule rule, StationTerrainKind kind, float3 origin, quaternion rotation, float lotDepthM,
                                                 float stubTipLocalZ, float stubTipLocalX, float ropeAnchorLocalY, float placementOffsetY,
                                                 Func<float3, float> ground)
@@ -427,7 +427,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>PlaceStation with a catalog row (its lot front FrontLocalZ, stub tip, anchor and kind), placement offset 0 (every lift
-        /// station prefab, field r2g round 2).</summary>
+        /// station prefab).</summary>
         public static QueueStation PlaceStation(StationHeightRule rule, StationDef station, float3 origin, quaternion rotation,
                                                 Func<float3, float> ground) =>
             PlaceStation(rule, CatalogKindOf(station), origin, rotation, station.FrontLocalZ, station.StubTipLocalZ, station.StubTipLocalX,

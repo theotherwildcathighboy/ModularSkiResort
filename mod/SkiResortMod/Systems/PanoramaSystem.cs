@@ -1,5 +1,5 @@
-// PanoramaSystem.cs - the painted panorama trail map in game (1.1 panorama P1; docs research 1.1 PANORAMA-MAP-RESEARCH section 3.3,
-// PANORAMA-P1-REPORT). The hub's trail map has a Plan / Panorama toggle (Plan is the default); in Panorama the map shows one painted
+// PanoramaSystem.cs - the painted panorama trail map in game.
+// The hub's trail map has a Plan / Panorama toggle (Plan is the default); in Panorama the map shows one painted
 // 1024 x 1024 view of the selected area as a second live:// texture (TrailMapLiveImage.PanoramaUrl) with the text on top in Gameface.
 // The painting is PanoramaPasses (scene preparation, raster, cover, frame, march, light, shade, screen passes, strokes, baked lines),
 // the same code the test host tests/PanoramaBatch runs (PB-P1: byte-equal there). This system only feeds it and moves its result:
@@ -7,7 +7,7 @@
 //     when the chain is done: one SetPixelData of 4 MB + Apply (a GPU upload) and the overlay copied for the binding. Nothing per frame
 //     otherwise (one IsCompleted read while a build runs).
 //   worker threads: Heights (Burst, rows: TerrainUtils.SampleHeight into the main grid, box + 900 m, and the 32 m backdrop over the map;
-//     T352c: plus WaterUtils.SampleDepth / SampleVelocity on the water readbacks: the grids hold the water surface, the water grids its code),
+//     Plus WaterUtils.SampleDepth / SampleVelocity on the water readbacks: the grids hold the water surface, the water grids its code),
 //     Snapshot (Burst, one job: the static search tree over the main grid; trees by Tree / PrefabRef / Transform and the tree prefab's
 //     GrowthScaleData, buildings by Building / Transform / ObjectGeometryData; the only job that holds component lookups, on Dependency),
 //     then the pass jobs in order (single jobs for the scene steps, parallel rows / columns for the per-pixel ones), Pack (rows to RGBA).
@@ -54,7 +54,7 @@ namespace SkiResortMod.Systems
 {
     // ---- the buffers of PanoramaPasses: NativeList for the single jobs, its deferred array for the parallel ones ---------------------------
 
-    /// <summary>r9 export memory: a NativeList sized to the exact length, and given back. NativeList.Resize rounds the capacity up to a
+    /// <summary>A NativeList sized to the exact length, and given back. NativeList.Resize rounds the capacity up to a
     /// power of two (Unity.Collections UnsafeList.SetCapacity: math.ceilpow2), so a poster's 8.6 M-pixel buffers took 16.8 M elements.
     /// Resize here grows to n exactly: m_length = n, then TrimExcess (UnsafeList.ResizeExact: allocate n, copy the old capacity's
     /// elements, free the old block). Release: Clear + TrimExcess frees the block and leaves an empty list (Ptr null; AsArray gives a
@@ -182,7 +182,7 @@ namespace SkiResortMod.Systems
             [ReadOnly] public TerrainHeightData Height;
             public PanoGrid Main, Back;
             [NativeDisableParallelForRestriction] public NativeArray<float> M, B;
-            // T352c: the water depths (WaterSystem.GetSurfaceData) and the flow (GetVelocitiesSurfaceData; HasFlow 0 = no readback: all
+            // The water depths (WaterSystem.GetSurfaceData) and the flow (GetVelocitiesSurfaceData; HasFlow 0 = no readback: all
             // still), the sea level (HasSea 0 = no sea). M/B get the water SURFACE (terrain + depth), WM/WB the water code, WS the row stats.
             [ReadOnly] public WaterSurfaceData<SurfaceWater> Water, Flow;
             public int HasWater, HasFlow, HasSea;
@@ -249,13 +249,13 @@ namespace SkiResortMod.Systems
             [ReadOnly] public ComponentLookup<ObjectGeometryData> Geometry;
             [ReadOnly] public NativeParallelHashMap<Entity, PanoTreePrefab> TreePrefabs;
             [ReadOnly] public NativeParallelHashSet<Entity> Lodges;
-            // T344 (P3a): the major roads (the net search tree holds no Temp either, Game.Net.SearchSystem queries)
+            // The major roads (the net search tree holds no Temp either, Game.Net.SearchSystem queries)
             [ReadOnly] public NativeQuadTree<Entity, QuadTreeBoundsXZ> NetSearch;
             [ReadOnly] public ComponentLookup<Game.Net.Curve> Curves;
             [ReadOnly] public ComponentLookup<Game.Net.Road> Roads;
             [ReadOnly] public ComponentLookup<RoadData> RoadPrefabs;
             [ReadOnly] public ComponentLookup<NetGeometryData> NetGeometry;
-            // T352d: the road names (the edge's aggregate, named on the main thread) and the lifts (the anchors of the road selection)
+            // The road names (the edge's aggregate, named on the main thread) and the lifts (the anchors of the road selection)
             [ReadOnly] public ComponentLookup<Game.Net.Aggregated> Aggregated;
             [ReadOnly] public NativeArray<PanoLift> Lifts;
             public NativeList<float> OutRoadAggs;
@@ -303,7 +303,7 @@ namespace SkiResortMod.Systems
                     OutBuildings.Add(new PanoBuilding { X = c.x, Z = c.z, W = w, D = d, H = h, AngleDeg = ang, Lodge = Lodges.Contains(pr.m_Prefab) ? 1 : 0 });
                 }
                 found.Clear();
-                // T352d: every road edge of the box is a candidate (a small one only within PanoramaRoads.AccessReachM of the base anchor);
+                // Every road edge of the box is a candidate (a small one only within PanoramaRoads.AccessReachM of the base anchor);
                 // PanoramaRoads.SelectRoads keeps the major roads and highways, the small roads near the resort and the access road, and joins
                 // the edges of one named road into one record (the host runs the same function on its scene)
                 OutRoads.Clear();
@@ -322,7 +322,7 @@ namespace SkiResortMod.Systems
                     if (!Roads.HasComponent(e) || !Curves.TryGetComponent(e, out Game.Net.Curve curve) || !Prefabs.TryGetComponent(e, out PrefabRef pr)
                         || !RoadPrefabs.TryGetComponent(pr.m_Prefab, out RoadData rd))
                         continue;   // a node, a track, a path, a pipe
-                    int kind = PanoramaRoads.KindOf((rd.m_Flags & RoadFlags.UseHighwayRules) != 0, rd.m_SpeedLimit);   // T356: the speed bands
+                    int kind = PanoramaRoads.KindOf((rd.m_Flags & RoadFlags.UseHighwayRules) != 0, rd.m_SpeedLimit);   // The speed bands
                     if (kind == PanoramaRoads.KindSmall)
                     {
                         float reach = PanoramaRoads.AccessReachM;
@@ -373,7 +373,7 @@ namespace SkiResortMod.Systems
         {
             public LWork W;
             public NativeArray<PanoramaState> S;
-            /// <summary>r10: the export's managed-run flags (XMarkManaged; not created in the shown panorama's chain), and the warm Run
+            /// <summary>The export's managed-run flags (XMarkManaged; not created in the shown panorama's chain), and the warm Run
             /// (1: mark and return, nothing read).</summary>
             public NativeArray<int> Managed;
             public int Warm;
@@ -384,7 +384,7 @@ namespace SkiResortMod.Systems
                 if (Warm != 0)
                     return;
                 PanoramaState st = S[0];
-                PanoramaPlan.StepOf(ref W, ref st, PanoramaPlan.StepPrepare);   // SmoothTrails (T344), Prepare
+                PanoramaPlan.StepOf(ref W, ref st, PanoramaPlan.StepPrepare);   // SmoothTrails, Prepare
                 S[0] = st;
             }
         }
@@ -423,7 +423,7 @@ namespace SkiResortMod.Systems
             public LWork W;
             public NativeArray<PanoramaState> S;
             public int Step;
-            /// <summary>r10: as PrepareJob's.</summary>
+            /// <summary>As PrepareJob's.</summary>
             public NativeArray<int> Managed;
             public int Warm;
 
@@ -446,7 +446,7 @@ namespace SkiResortMod.Systems
             public AWork W;
             [ReadOnly] public NativeArray<PanoramaState> S;
             public int Pass;
-            /// <summary>T346: 1 packs rows top down (the export's PNG canvas), 0 bottom up (Texture2D row 0 is the bottom).</summary>
+            /// <summary>1 packs rows top down (the export's PNG canvas), 0 bottom up (Texture2D row 0 is the bottom).</summary>
             public int TopDown;
             [NativeDisableParallelForRestriction] public NativeArray<uint> Pixels;
 
@@ -483,11 +483,11 @@ namespace SkiResortMod.Systems
         // ---- state ---------------------------------------------------------------------------------------------------------------------
 
         private TerrainSystem m_Terrain;
-        private WaterSystem m_Water;   // T352c: the water depths and flow (the heights pass)
+        private WaterSystem m_Water;   // The water depths and flow (the heights pass)
         private Game.Objects.SearchSystem m_ObjectSearch;
         private Game.Net.SearchSystem m_NetSearch;
         private PrefabSystem m_PrefabSystem;
-        private Game.UI.NameSystem m_NameSystem;   // T352d: road names
+        private Game.UI.NameSystem m_NameSystem;   // Road names
         private EntityQuery m_TreePrefabQuery;
 
         private LWork m_L;
@@ -512,16 +512,16 @@ namespace SkiResortMod.Systems
             public float2 BoxMin;
             public float BoxSize;
             public long Hash;
-            /// <summary>r9 slot3-map: the hub's summit and base (x, z, meters, w = 1 when there is one), set by SetAreaPoints.</summary>
+            /// <summary>The hub's summit and base (x, z, meters, w = 1 when there is one), set by SetAreaPoints.</summary>
             public bool AreaGiven;
             public float4 AreaSummit, AreaBase, AreaLow, AreaPeakA, AreaPeakB;
-            /// <summary>T353b: the world places (PanoramaPlaces.PlaceStride records: our buildings, the lot groups, the vanilla places and
+            /// <summary>The world places (PanoramaPlaces.PlaceStride records: our buildings, the lot groups, the vanilla places and
             /// stops of the places scan) and the area's parking totals (the poster key).</summary>
             public readonly List<float> Places = new List<float>();
             public int LotSpaces, StreetSpaces;
-            /// <summary>T352f step 3: the hub's "Back side" view (the back set of the last main build only; Commit's back).</summary>
+            /// <summary>The hub's "Back side" view (the back set of the last main build only; Commit's back).</summary>
             public bool Back;
-            /// <summary>T352f fix round (H1): the hub's area (BackSideKeeper.Key) and Refresh: a main build for a Back request whose set was
+            /// <summary>The hub's area (BackSideKeeper.Key) and Refresh: a main build for a Back request whose set was
             /// found on other geometry (it keeps the new set; with a back side it stays off screen and the Back build follows).</summary>
             public long Area;
             public bool Refresh;
@@ -584,7 +584,7 @@ namespace SkiResortMod.Systems
         /// <summary>The overlay of the shown build (PanoramaPasses.Overlay records, map units) for the hub's binding.</summary>
         internal float[] ShownLines { get; private set; } = new float[0];
         internal float[] ShownSpots { get; private set; } = new float[0];
-        /// <summary>T353b: the shown build's overlay places (PanoramaPlaces.OvStride records, map units).</summary>
+        /// <summary>The shown build's overlay places (PanoramaPlaces.OvStride records, map units).</summary>
         internal float[] ShownPlaces { get; private set; } = new float[0];
         /// <summary>Contract 79 (P3a): the shown build's view azimuth (degrees; the hub's compass).</summary>
         internal float ShownAzDeg { get; private set; }
@@ -594,7 +594,7 @@ namespace SkiResortMod.Systems
         internal Entity TrailEntity(int i) => i >= 0 && i < m_Shown.TrailEntities.Count ? m_Shown.TrailEntities[i] : Entity.Null;
         internal string LiftName(int i) => i >= 0 && i < m_Shown.LiftNames.Count ? m_Shown.LiftNames[i] : "";
         internal Entity LiftEntity(int i) => i >= 0 && i < m_Shown.LiftEntities.Count ? m_Shown.LiftEntities[i] : Entity.Null;
-        /// <summary>T352d: the name of a LineRoad overlay line (its index: PanoramaRoads.LineIndex), "" when none.</summary>
+        /// <summary>The name of a LineRoad overlay line (its index: PanoramaRoads.LineIndex), "" when none.</summary>
         internal string RoadName(int lineIndex)
         {
             int k = PanoramaRoads.LineName(lineIndex);
@@ -631,11 +631,11 @@ namespace SkiResortMod.Systems
             IJobExtensions.EarlyJobInit<StepJob>();
             IJobParallelForExtensions.EarlyJobInit<RowsJob>();
             IJobExtensions.EarlyJobInit<StampJob>();
-            IJobExtensions.EarlyJobInit<LetterJob>();            // T346: the picture export's lettering and scanlines
+            IJobExtensions.EarlyJobInit<LetterJob>();            // The picture export's lettering and scanlines
             IJobParallelForExtensions.EarlyJobInit<FilterJob>();
-            IJobExtensions.EarlyJobInit<XRowsJob>();             // r9: the export threads' row passes (Run) and their probe
+            IJobExtensions.EarlyJobInit<XRowsJob>();             // The export threads' row passes (Run) and their probe
             IJobExtensions.EarlyJobInit<XProbeJob>();
-            CreatePlaces();   // T353b: the places scan's query and job init
+            CreatePlaces();   // The places scan's query and job init
             Mod.Log.Info($"{nameof(PanoramaSystem)} created ({Px} px panorama on request, {TrailMapLiveImage.PanoramaUrl})");
         }
 
@@ -643,19 +643,19 @@ namespace SkiResortMod.Systems
         {
             base.OnGamePreload(purpose, mode);
             Finish(upload: false);
-            CancelExport();   // T346: an export of the last city stops with it
+            CancelExport();   // An export of the last city stops with it
             ExportStatus = ExportIdle;
             ExportFile = "";
             ExportRevision++;
             m_HasWanted = false;
             m_HasShown = false;
             m_Shown.Clear();
-            m_Azimuths.Clear();   // T352f: a scanned view belongs to its city's terrain
-            m_Keep.Clear();       // T352f fix round (H1): the back set belongs to its area and its load
+            m_Azimuths.Clear();   // A scanned view belongs to its city's terrain
+            m_Keep.Clear();       // The back set belongs to its area and its load
             m_LastAz.Clear();
             m_Off = false;   // a failure is per load: the next city tries again
             m_PrefabsRead = false;   // prefab sets can change between loads (asset packs)
-            ResetPlaces();           // T353b: the places scan of the last city
+            ResetPlaces();           // The places scan of the last city
             if (mode.IsGame())
                 StartWarm();   // P3a: the schedule path compiled on a worker thread, once per process
             Dispose();
@@ -666,13 +666,13 @@ namespace SkiResortMod.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
             if (mode.IsGame())
-                ResolveRestroomPrefabs();   // T353b: the restroom line at every load, map opened or not
+                ResolveRestroomPrefabs();   // The restroom line at every load, map opened or not
         }
 
         protected override void OnDestroy()
         {
             Finish(upload: false);
-            EndExport();   // r9: an export thread still running is stopped and waited for (up to 2 s) at the game's end
+            EndExport();   // An export thread still running is stopped and waited for (up to 2 s) at the game's end
             try
             {
                 TrailMapLiveImage.Shared.Unbind(TrailMapLiveImage.PanoramaName);
@@ -696,7 +696,7 @@ namespace SkiResortMod.Systems
         internal void BeginInput() => m_Next.Clear();
 
         /// <summary>One trail: its world plan points (a spine, or an outline when <paramref name="loop"/>), TrailRules.Trail* kind,
-        /// rating band, mean width (m), name and entity for the labels. T352c: <paramref name="ink"/> the line's ink in the grading scheme in use
+        /// rating band, mean width (m), name and entity for the labels. <paramref name="ink"/> is the line's ink in the grading scheme in use
         /// (PanoramaPasses.TrailInkOf, from the same class as the label mark: the hub's TrailMarkAndInk).</summary>
         internal void AddTrail(float2[] pts, bool loop, int trailKind, int band, float widthM, string name, Entity entity, int ink)
         {
@@ -718,7 +718,7 @@ namespace SkiResortMod.Systems
             m_Next.LiftEntities.Add(entity);
         }
 
-        /// <summary>T353b: one world place (PanoramaPlaces: kind, plan point, fact bits, car spaces, height in meters; 0 = a ground point).
+        /// <summary>One world place (PanoramaPlaces: kind, plan point, fact bits, car spaces, height in meters; 0 = a ground point).
         /// At most PanoramaPlaces.MaxPlaces per request.</summary>
         internal void AddPlace(int kind, float2 p, int facts, int spaces, float heightM)
         {
@@ -726,20 +726,20 @@ namespace SkiResortMod.Systems
             PanoramaPlaces.AddPlace(ref l, 0, kind, p, facts, spaces, heightM);
         }
 
-        /// <summary>T353b: the area's lot and garage spaces and its street spaces (the poster key's parking line).</summary>
+        /// <summary>The area's lot and garage spaces and its street spaces (the poster key's parking line).</summary>
         internal void SetParkingTotals(int lotSpaces, int streetSpaces)
         {
             m_Next.LotSpaces = lotSpaces;
             m_Next.StreetSpaces = streetSpaces;
         }
 
-        /// <summary>r9 slot3-map: the area's summit and base as the hub defines them (its Mountain values): where each is measured (world xz,
+        /// <summary>The area's summit and base as the hub defines them (its Mountain values): where each is measured (world xz,
         /// NaN = none) and its value in meters. The Summit and Base markers of the painting sit there and carry these values, and so does the
         /// poster. The points come from the trails (already in the input hash), the values are not hashed: a label's text is drawn by the hub.</summary>
         internal void SetAreaPoints(float2 summitAt, float summitM, float2 baseAt, float baseM)
             => SetAreaPoints(summitAt, summitM, baseAt, baseM, new float2(float.NaN), float.NaN, null);
 
-        /// <summary>T353a: also the lowest trail point (NaN = none: the hub gives it only when it lies 100 ft or more below the base) and the
+        /// <summary>Also the lowest trail point (NaN = none: the hub gives it only when it lies 100 ft or more below the base) and the
         /// secondary peaks (x, z, meters; the first two are kept).</summary>
         internal void SetAreaPoints(float2 summitAt, float summitM, float2 baseAt, float baseM, float2 lowAt, float lowM, IReadOnlyList<float3> peaks)
         {
@@ -753,7 +753,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>Ends a request for the hub's box. A new input (or <paramref name="force"/>: the map opened, the view switched)
         /// builds; a box change builds at once, another input change after DebounceFrames.
-        /// T352f fix round (H1): the hub always gives the area's whole input and its area key; with <paramref name="back"/> the Back build
+        /// The hub always gives the area's whole input and its area key; with <paramref name="back"/> the Back build
         /// paints the subset of the area's kept set when that set was found on this geometry, else a main build refreshes the set first (the
         /// Back build follows when the area still has a back side; without one the main build goes on screen and the hub shows Panorama).</summary>
         internal void Commit(float2 boxMin, float boxSize, bool force, bool back, long area)
@@ -780,7 +780,7 @@ namespace SkiResortMod.Systems
                     m_Next.CopyFrom(m_Scratch);
                 }
             }
-            m_Next.Back = back;   // T352f step 3
+            m_Next.Back = back;
             m_Next.Hash = HashOf(m_Next) ^ (back ? 0x5BD1E9955BD1E995L : 0L) ^ (m_Next.Refresh ? 0x2127599BF4325C37L : 0L);
             Input current = m_HasWanted ? m_Wanted : m_InFlight ? m_Flight : m_HasShown ? m_Shown : null;
             if (!force && current != null && current.Hash == m_Next.Hash)
@@ -797,7 +797,7 @@ namespace SkiResortMod.Systems
         /// stays for the load.</summary>
         internal void Release()
         {
-            m_Keep.Clear();   // T352f fix round (H1): a freed panorama keeps no back set (the chip waits for the next Panorama build)
+            m_Keep.Clear();   // A freed panorama keeps no back set (the chip waits for the next Panorama build)
             if (!m_HasWanted && !m_InFlight && !m_HasShown && !m_Allocated)
                 return;
             m_HasWanted = false;
@@ -830,8 +830,8 @@ namespace SkiResortMod.Systems
             Mod.Log.Warn($"{Tag} off for this load: {why}. The trail map shows Plan.");
         }
 
-        /// <summary>The input hash (PanoramaPlaces.InputHash, PanoramaBatch PB-places tests it). T353b: also the area points and the places,
-        /// so a lodge, a lot or an area point change alone rebuilds the overlay (the T353a gap).</summary>
+        /// <summary>The input hash (PanoramaPlaces.InputHash, PanoramaBatch PB-places tests it). It also covers the area points and the places,
+        /// so a lodge, a lot or an area point change alone rebuilds the overlay.</summary>
         private static long HashOf(Input i) => PanoramaPlaces.InputHash(i.BoxMin, i.BoxSize, i.Trails, i.Pts, i.Lifts, i.TrailNames, i.LiftNames,
             i.AreaSummit, i.AreaBase, i.AreaLow, i.AreaPeakA, i.AreaPeakB, i.Places, i.LotSpaces, i.StreetSpaces);
 
@@ -839,8 +839,8 @@ namespace SkiResortMod.Systems
 
         protected override void OnUpdate()
         {
-            ExportStep();   // T346: its own buffers and jobs, one step a frame (the shown panorama's state does not stop it)
-            PlacesStep();   // T353b: the places scan (the Plan needs it too, so a panorama failure does not stop it)
+            ExportStep();   // Its own buffers and jobs, one step a frame (the shown panorama's state does not stop it)
+            PlacesStep();   // The places scan (the Plan needs it too, so a panorama failure does not stop it)
             if (m_Off)
             {
                 if (!m_InFlight && m_Allocated)
@@ -910,14 +910,14 @@ namespace SkiResortMod.Systems
                 Revision++;   // "being painted" reaches the UI
         }
 
-        /// <summary>The painting's job chain over one buffer set (the shown panorama's, or T346's export set at the picture's size): the
+        /// <summary>The painting's job chain over one buffer set (the shown panorama's, or the export's set at the picture's size): the
         /// input lists filled, the grids sized, every job scheduled (no wait). <paramref name="topDown"/>: the pack's row order.</summary>
         private JobHandle ScheduleChain(ref LWork l, NativeArray<PanoramaState> state, NativeArray<uint> pixels, NativeArray<long> stamps, Input inp,
             TerrainHeightData hd, int w, int ht, int topDown) =>
             ScheduleTail(ref l, state, pixels, stamps, w, ht, topDown, ScheduleFront(ref l, state, stamps, inp, hd, w, ht));
 
         /// <summary>The chain's first part: the input lists, the grids, Heights and Snapshot (the only jobs on the terrain, the search
-        /// trees and the component lookups). r9: the picture export runs the rest on its own threads (PanoramaSystem.Export).</summary>
+        /// trees and the component lookups). The picture export runs the rest on its own threads (PanoramaSystem.Export).</summary>
         private JobHandle ScheduleFront(ref LWork l, NativeArray<PanoramaState> state, NativeArray<long> stamps, Input inp, TerrainHeightData hd, int w, int ht)
         {
             // the input lists (no job holds them now)
@@ -930,7 +930,7 @@ namespace SkiResortMod.Systems
                 l.Pts.L.Add(p);
             foreach (PanoLift lift in inp.Lifts)
                 l.Lifts.L.Add(lift);
-            l.Places.L.Clear();   // T353b
+            l.Places.L.Clear();
             foreach (float v in inp.Places)
                 l.Places.L.Add(v);
             // the grids: the box plus the margin (main), the playable map (backdrop)
@@ -947,7 +947,7 @@ namespace SkiResortMod.Systems
             l.F.HasM = 1;
             l.F.HasB = 1;
             l.F.FadeM = 200f;
-            // T352c: the water (the Plan view's read, TrailMapReliefSystem): depths and flow from the CPU readbacks, their writers' deps
+            // The water (the Plan view's read, TrailMapReliefSystem): depths and flow from the CPU readbacks, their writers' deps
             // into Heights, Heights registered as their reader. No readback (a load in progress): no water this build, never a stall.
             WaterSurfaceData<SurfaceWater> water = m_Water.GetSurfaceData(out JobHandle waterDeps);
             WaterSurfaceData<SurfaceWater> flow = m_Water.GetVelocitiesSurfaceData(out JobHandle flowDeps);
@@ -1042,10 +1042,10 @@ namespace SkiResortMod.Systems
         private static JobHandle Rows(AWork a, NativeArray<PanoramaState> state, NativeArray<uint> pixels, int pass, int count, int topDown, JobHandle deps) =>
             new RowsJob { W = a, S = state, Pass = pass, Pixels = pixels, TopDown = topDown }.Schedule(count, 16, deps);
 
-        /// <summary>T352f step 1: the view's azimuth. The frame step scans it (PanoramaWork.ScanAzimuth, the host's PR-4 table) once per new
+        /// <summary>The view's azimuth. The frame step scans it (PanoramaWork.ScanAzimuth, the host's PR-4 table) once per new
         /// scene: a scene whose geometry (box, trails, lifts; not the names, the area points or the places) was scanned before reuses that
-        /// azimuth (AzAuto 0). Replaces the 1.1 P1 rule (the lifts' summed direction snapped to 15 degrees), whose lifts on two sides of a
-        /// ridge cancel out (the back bowl case). Fix round (M6): a new scan gets the area's last view of the same kind (main or Back) as
+        /// azimuth (AzAuto 0). Not the lifts' summed direction snapped to 15 degrees: lifts on two sides of a
+        /// ridge cancel out (the back bowl case). A new scan gets the area's last view of the same kind (main or Back) as
         /// PrevAz, which it keeps while that view scores within AzKeepShare of the best (a trail edit cannot turn the view).</summary>
         private float AzimuthFor(Input inp, out int auto, out float prevAz, out int hasPrev)
         {
@@ -1075,7 +1075,7 @@ namespace SkiResortMod.Systems
 
         private readonly Dictionary<long, float> m_LastAz = new Dictionary<long, float>();
 
-        /// <summary>T352f step 2, fix round (H1): the back set of the area's last main build (BackSideKeeper): whether the area has a back
+        /// <summary>The back set of the area's last main build (BackSideKeeper): whether the area has a back
         /// side (the hub's panoBack, the "Back side" chip), the drawn view (Back only for a Back build of this area), and the set's members.</summary>
         internal bool HasBackSide(long area) => !m_Off && Enabled && m_Keep.HasBackSide(area);
         internal bool NoBackSide(long area) => m_Keep.NoBackSide(area);
@@ -1101,7 +1101,7 @@ namespace SkiResortMod.Systems
             m_Keep.MainBuilt(inp.Area, GeoKey(inp), st.Back != 0, h, m_TrailKeys, m_LiftKeys);
         }
 
-        /// <summary>T352f step 3: the back set's input (the export's inset): the trails and lifts of <paramref name="src"/> that the hidden set
+        /// <summary>The back set's input (the export's inset): the trails and lifts of <paramref name="src"/> that the hidden set
         /// <paramref name="h"/> flags, their points renumbered, everything else (box, places, area points) as in src. <paramref name="trailMap"/>
         /// gets each kept trail's index in src.</summary>
         private static void SubsetOf(Input src, float[] h, Input dst, List<int> trailMap)
@@ -1164,15 +1164,15 @@ namespace SkiResortMod.Systems
                 TurnOff($"the scene has no content to paint ({m_L.Trails.L.Length} trails, {m_L.Lifts.L.Length} lifts)");
                 return;
             }
-            KeepAzimuth(m_Flight, st.AzDeg);   // T352f step 1
+            KeepAzimuth(m_Flight, st.AzDeg);
             if (!m_Flight.Back)
             {
-                KeepBackSet(m_Flight, st);   // T352f step 2
+                KeepBackSet(m_Flight, st);
                 if (m_Flight.Refresh && m_Keep.HasBackSide(m_Flight.Area) && m_HasWanted)
                     return;   // a newer request follows (it uses the fresh set or refreshes it again)
                 if (m_Flight.Refresh && m_Keep.HasBackSide(m_Flight.Area))
                 {
-                    // fix round (H1): a Back request on new geometry: the main hidden set is fresh now, the Back build follows at once and
+                    // A Back request on new geometry: the main hidden set is fresh now, the Back build follows at once and
                     // this main picture stays off screen (the shown one stays until the Back build lands)
                     SubsetOf(m_Flight, m_Keep.Hidden, m_Wanted, m_ScratchMap);
                     m_Wanted.Back = true;
@@ -1193,8 +1193,8 @@ namespace SkiResortMod.Systems
             double uploadMs = Ms(Stopwatch.GetTimestamp() - t0);
             ShownLines = m_L.OvLines.L.AsArray().ToArray();
             ShownSpots = m_L.OvSpots.L.AsArray().ToArray();
-            ShownPlaces = m_L.OvPlaces.L.AsArray().ToArray();   // T353b
-            m_ShownRoadNames = RoadNamesOf(ref m_L);   // T352d
+            ShownPlaces = m_L.OvPlaces.L.AsArray().ToArray();
+            m_ShownRoadNames = RoadNamesOf(ref m_L);
             ShownAzDeg = st.AzDeg;
             m_Shown.CopyFrom(m_Flight);
             m_HasShown = true;
@@ -1210,7 +1210,7 @@ namespace SkiResortMod.Systems
             LogWarm();
         }
 
-        /// <summary>T352c: the main grid's water for the [cost] line (HeightsJob's row stats): wet cells, open ones, sea ones, the flow speed
+        /// <summary>The main grid's water for the [cost] line (HeightsJob's row stats): wet cells, open ones, sea ones, the flow speed
         /// mean and max over the wet cells (the bridge's calibration of PanoramaRules.WaterOpenSpeed), the sea level. "" without water.</summary>
         private string WaterText(ref LWork l)
         {
@@ -1272,7 +1272,7 @@ namespace SkiResortMod.Systems
         private static PanoAI<T> AI<T>(PanoLI<T> l, bool d) where T : unmanaged => new PanoAI<T> { A = d ? l.L.AsDeferredJobArray() : l.L.AsArray() };
 
         /// <summary>The parallel jobs' views of the same lists. <paramref name="d"/>: deferred (the lengths read when each scheduled job
-        /// runs); false: the lists as they are now (r9: the export's threads take a view after each stage; Run does not patch deferred arrays).</summary>
+        /// runs); false: the lists as they are now (the export's threads take a view after each stage; Run does not patch deferred arrays).</summary>
         private static AWork Arrays(ref LWork l, bool d) => new AWork
         {
             F = new PanoField<PanoAF> { M = AF(l.F.M, d), B = AF(l.F.B, d), WM = AF(l.F.WM, d), WB = AF(l.F.WB, d), WS = AF(l.F.WS, d), MG = l.F.MG, BG = l.F.BG,
@@ -1294,7 +1294,7 @@ namespace SkiResortMod.Systems
             Places = AF(l.Places, d), OvPlaces = AF(l.OvPlaces, d),
         };
 
-        /// <summary>r9: the longest single free on this thread since the last reset (the export's [cost] line: a large touched block can
+        /// <summary>The longest single free on this thread since the last reset (the export's [cost] line: a large touched block can
         /// take ms to give back to the system).</summary>
         [ThreadStatic] private static double t_FreeMaxMs;
 
@@ -1311,7 +1311,7 @@ namespace SkiResortMod.Systems
             t_FreeMaxMs = Math.Max(t_FreeMaxMs, Ms(Stopwatch.GetTimestamp() - t0));
         }
 
-        /// <summary>r9: one action on every list of a buffer set (FreeWork frees them, Bytes counts them: one list of fields for both).</summary>
+        /// <summary>One action on every list of a buffer set (FreeWork frees them, Bytes counts them: one list of fields for both).</summary>
         private interface IListVisitor
         {
             void On<T>(NativeList<T> l) where T : unmanaged;
@@ -1351,7 +1351,7 @@ namespace SkiResortMod.Systems
             v.On(l.Places.L); v.On(l.OvPlaces.L);
         }
 
-        /// <summary>r9: the bytes a buffer set holds (every list's capacity: what the allocator gave it).</summary>
+        /// <summary>The bytes a buffer set holds (every list's capacity: what the allocator gave it).</summary>
         private static long Bytes(ref LWork l)
         {
             var v = new BytesVisitor();
@@ -1424,7 +1424,7 @@ namespace SkiResortMod.Systems
                 foreach (Entity e in catalog.SignPrefabSet)
                     m_Lodges.Add(e);
             }
-            ReadPlacePrefabs(catalog);   // T353b
+            ReadPlacePrefabs(catalog);
             Mod.Log.Info($"{Tag} prefabs: {m_TreePrefabs.Count()} tree kinds ({conifers} conifer), {m_Lodges.Count()} lodge kinds");
         }
 
@@ -1435,7 +1435,7 @@ namespace SkiResortMod.Systems
                 return true;
             try
             {
-                // UNorm, as the relief (T337): the bytes are display colors (GameUIResourceHandler.cs:239, decompile 1.7.0f1).
+                // UNorm, as the relief: the bytes are display colors (GameUIResourceHandler.cs:239, decompile 1.7.0f1).
                 if (m_Texture == null)
                     m_Texture = new Texture2D(Px, Px, GraphicsFormat.R8G8B8A8_UNorm, TextureCreationFlags.None)
                     {
@@ -1468,7 +1468,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>T352d: the names of the named roads of a finished snapshot, by name index (null where no kept road uses the name): the
+        /// <summary>The names of the named roads of a finished snapshot, by name index (null where no kept road uses the name): the
         /// aggregate's rendered label name (NameSystem.GetRenderedLabelName, decompile 1.7.0f1 Game.UI/NameSystem.cs:263: the custom name, else
         /// the localized one). Main thread, a few dozen lookups per build. An unresolved id ("[...]") or a failure gives "" (no label).</summary>
         private string[] RoadNamesOf(ref LWork l)

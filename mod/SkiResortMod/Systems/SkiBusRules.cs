@@ -1,6 +1,6 @@
 // The Ski Bus Depot's pure rules: the coach bill, the hill lodge a depot serves, what a claim verdict means for the bill and the hub.
 // The depot itself is a claim target (SkiDayRules.CheckDepot). Nothing here moves a vehicle: the visual coach (SkiCoachSystem) reads
-// SkiDaySystem.CopyDepots and asks CoachEnd where its far end is (T153).
+// SkiDaySystem.CopyDepots and asks CoachEnd where its far end is.
 // Pure file: System, System.Collections.Generic and Unity.Mathematics only (tests/ResortBatch links it).
 // Engine notes: EngineNotes/SkiBusChargeSystem.md
 
@@ -33,19 +33,19 @@ namespace SkiResortMod.Systems
         public static bool CannotWork(SkiDayRules.LodgeReject verdict)
             => verdict == SkiDayRules.LodgeReject.NoHillLodge || verdict == SkiDayRules.LodgeReject.NoRoad;
 
-        /// <summary>T153: a hill lodge without a road (a Mountain Hut, a Swanky Summit Lodge up the hill) gets its coach end at the nearest road
-        /// within this straight distance (m) of it. Farther, the coach keeps the old end: the nearest billed lodge with a road.</summary>
+        /// <summary>A hill lodge without a road (a Mountain Hut, a Swanky Summit Lodge up the hill) gets its coach end at the nearest road
+        /// within this straight distance (m) of it. Farther, the coach takes the fallback end: the nearest billed lodge with a road.</summary>
         public const float CoachRoadRadiusM = 400f;
 
-        /// <summary>T153: where the visual coach turns around at the far end. HillLodge = the hill lodge itself (it has a road).
+        /// <summary>Where the visual coach turns around at the far end. HillLodge = the hill lodge itself (it has a road).
         /// RoadNearHill = the road nearest the hill lodge (within CoachRoadRadiusM). OtherLodge = the nearest billed lodge with a road (the
-        /// rule before T153). None = no coach.</summary>
+        /// fallback). None = no coach.</summary>
         public enum CoachEndKind : byte { None = 0, HillLodge = 1, RoadNearHill = 2, OtherLodge = 3 }
 
-        /// <summary>T153: the coach's far end. <paramref name="hillLodge"/>: the depot has a hill lodge (the one the guests and the bill use).
+        /// <summary>The coach's far end. <paramref name="hillLodge"/>: the depot has a hill lodge (the one the guests and the bill use).
         /// <paramref name="hillHasRoad"/>: it has a road edge. <paramref name="roadDistanceM"/>: the straight xz distance from the hill lodge to
         /// the nearest road point a coach can drive to (+inf or NaN: none found). <paramref name="otherLodgeWithRoad"/>: a billed lodge with
-        /// a road exists (today's fallback). The coach stays a visual: guests and the bill never read this.</summary>
+        /// a road exists (the fallback). The coach stays a visual: guests and the bill never read this.</summary>
         public static CoachEndKind CoachEnd(bool hillLodge, bool hillHasRoad, float roadDistanceM, bool otherLodgeWithRoad)
         {
             if (hillLodge && hillHasRoad)

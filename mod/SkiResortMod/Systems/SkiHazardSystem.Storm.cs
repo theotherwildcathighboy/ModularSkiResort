@@ -1,4 +1,4 @@
-// Storm holds (1.1 T354e, T354-DESIGN section 5, owner call 9 = yes; the rules are StormRules.cs). Part of SkiHazardSystem: one check
+// Storm holds (the rules are StormRules.cs). Part of SkiHazardSystem: one check
 // per game hour (and when the lifts, the trails or the options change), main thread, no per-frame work.
 //   The weather    a PLAN of held hours built from SkiDaySystem's year table (precipitation: TryHazardClimate; cloudiness: TryStormClimate)
 //                  with a yearly budget per class (StormRules.BuildPlan: events of at most 3 hours, one a day, chairs 12 / gondolas 6 /
@@ -8,13 +8,13 @@
 //   The lifts      the census' Complete rows (LiftCensusSystem.CopyStormLifts), a lift held when its type class is at or under the level
 //                  (chair 1, gondola 2, tram 3) and its top lies in the upper third of its ski area's vertical (the area = the gate of the
 //                  trail whose top is nearest to the lift's top; its vertical = the lowest bottom to the highest top of that gate's trails).
-//   The hold       a timed wait without saved state (critique H1): the held base stations live in memory only (m_StormHeld). They stop
+//   The hold       a timed wait without saved state: the held base stations live in memory only (m_StormHeld). They stop
 //                  boarding and hold the loop once empty (SkiRiderSystem.Day: IsLiftClosedForRiders and IsLiftClosedForLoop), but the line
 //                  WAITS (HazardRules.WaitsForOpening with the storm input: no reroute, the ski day counts the lift), as for the morning
 //                  Control. A change calls SkiRiderSystem.NoteLiftService (the hub word, the ski day's lift term, the line's reroute). Never a custody API
 //                  (gate HAZARDCUSTODY). Off with "Mountain hazards" off, "Storm holds" off, or after an exception of the system.
 //   Logs           "Hazard [storm]" once per year table (storm hours per class), on a level change, and one "Hazard [event]" per lift that
-//                  stops or starts again (the hub ledger kind for it joins at T354c's successor: the contract is not changed here).
+//                  stops or starts again (the hub ledger has no kind for it: the contract is not changed here).
 
 using System;
 using System.Collections.Generic;
@@ -61,7 +61,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>One storm check. Cheap when nothing changed (an int key); the lift read and the area vertical only run when a storm is on
         /// or a lift is held.</summary>
-        private void StormTick(int hourNow, int frequency, float[] precip)   // frequency scales the yearly budget (H2, M1)
+        private void StormTick(int hourNow, int frequency, float[] precip)   // frequency scales the yearly budget
         {
             if (!SkiResortSettings.StormHoldsOn)
             {
@@ -143,7 +143,7 @@ namespace SkiResortMod.Systems
                 if (gate == Entity.Null)
                     continue;   // no trail in the city: no vertical to judge the top by
                 if (!StormRules.NearTrail(best))
-                    continue;   // a lift far from every trail (a legacy area, a transit gondola) is not judged by another mountain (M4)
+                    continue;   // a lift far from every trail (a legacy area, a transit gondola) is not judged by another mountain
                 float2 area = m_StormArea[gate];
                 if (StormRules.Exposed(m_StormTops[i].y, area.x, area.y))
                     m_StormNext.Add(m_StormBases[i]);
@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
                 {
                     m_Riders.NoteLiftService(b, "storm over, lift opens again");
                     Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" open again: storm over");
-                    NoteStormEvent(b, false);   // r13 batch 5: the hub ledger kind 17 (T354c)
+                    NoteStormEvent(b, false);   // the hub ledger kind 17
                 }
             }
             foreach (Entity b in m_StormNext)
@@ -173,7 +173,7 @@ namespace SkiResortMod.Systems
                 m_StormStops++;
                 m_Riders.NoteLiftService(b, $"storm hold (level {m_StormLevel}): the line waits");
                 Mod.Log.Info($"Hazard [event] \"{LiftName(b)}\" stopped: storm (level {m_StormLevel})");
-                NoteStormEvent(b, true);   // r13 batch 5: the hub ledger kind 16 (T354c)
+                NoteStormEvent(b, true);   // the hub ledger kind 16
             }
         }
 
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
                 if (EntityManager.Exists(b))
                 {
                     m_Riders.NoteLiftService(b, why);
-                    NoteStormEvent(b, false);   // r13 batch 5: the ledger kind 17 for a lift the option or the switch released
+                    NoteStormEvent(b, false);   // the ledger kind 17 for a lift the option or the switch released
                 }
             }
             Mod.Log.Info($"Hazard [storm] holds released: {why}");

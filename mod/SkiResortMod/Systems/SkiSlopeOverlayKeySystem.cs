@@ -1,7 +1,7 @@
-// T253: polls the slope overlay's toggle key (ToggleSlopeOverlay) in UIUpdate, like every other hotkey poller of the mod
+// Polls the slope overlay's toggle key (ToggleSlopeOverlay) in UIUpdate, like every other hotkey poller of the mod
 // (SkiGladeHotkeySystem, LiftLineHotkeySystem), and hands each press to SkiSlopeOverlaySystem.RequestToggle. The overlay system owns
 // the action, its enabled state and the key-liveness probe.
-// Field note (bridge test 2026-11-19): the first default, Ctrl+Shift+O, never reached the game on the test machine. Another program
+// Field note (bridge test): the first default, Ctrl+Shift+O, never reached the game on the test machine. Another program
 // holds it as a system-wide hotkey (RegisterHotKey fails with 1409), and Windows hands such a chord to that program, not to the
 // focused window. The game's raw keyboard saw a plain O but never Ctrl+Shift+O. A mod cannot detect that from inside the game, so the
 // log lines below make a dead key visible instead. Since then the action has no default key (the player binds one in Options).

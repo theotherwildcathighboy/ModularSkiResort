@@ -1,12 +1,11 @@
-// Pure rules of merging an existing building into a ski area as a lodge (docs/research/merge-asset-into-resort-2026-11-02.md). The building
+// Pure rules of merging an existing building into a ski area as a lodge. The building
 // keeps its own prefab and vanilla behavior. A saved tag (SkiMergedLodge) names a lodge tier. That tier's catalog row then supplies score,
 // skier room, jobs and attraction share as if the player had built the tier there. ADD ALONGSIDE, NEVER STRIP what vanilla cannot give
 // back: the building's own WorkProvider, an AttractivenessProvider that came with its prefab, renters, prefab flags.
 // - Kinds: Parks & Recreation buildings with a Park component (parks, landmarks), residential / commercial / mixed / office signatures,
 //   and plain decor buildings (no service, no company). Refused: growables (they level up, empty out, get condemned:
 //   ZoneCheckSystem.cs:297-313, BuildingUpkeepSystem.cs:721-730), industrial signatures, other city services, sub-buildings and upgrades
-//   (Owner), company and extractor buildings, our own prefabs, and transient states. r79 (r77 check: the overlay showed two "Agriculture
-//   Area Placeholder" lots of an agricultural hub green, the card offered a merge): a placeholder lot (PlaceholderBuildingData, vanilla
+//   (Owner), company and extractor buildings, our own prefabs, and transient states. A placeholder lot (PlaceholderBuildingData, vanilla
 //   BuildingType.ExtractorBuilding: ObjectColorSystem.cs:1590) and a building with an industrial, extractor or storage property
 //   (the prefab property setup, 1.7.0f1 Game.Prefabs building-properties component lines 72-90; an office excepted) are refused as Industrial, signature or not.
 // - Size: a tier needs a lot of at least MinCells (first values, not tuned).
@@ -26,10 +25,10 @@ namespace SkiResortMod.Systems
 {
     public static class MergeRules
     {
-        /// <summary>(r81) Gray lots the overlay's [cost] line names (the r80 check: "1 gray (lot too small)", the lot not found).</summary>
+        /// <summary>Gray lots the overlay's [cost] line names ("1 gray (lot too small)", the lot not found).</summary>
         public const int GrayNamesLogged = 3;
 
-        /// <summary>(r81) The [cost] line's gray part: the first GrayNamesLogged names in scan order, then how many more ("" for none).</summary>
+        /// <summary>The [cost] line's gray part: the first GrayNamesLogged names in scan order, then how many more ("" for none).</summary>
         public static string GrayNamesText(IReadOnlyList<string> names, int grayTotal)
         {
             if (names == null || names.Count == 0 || grayTotal <= 0)
@@ -83,8 +82,8 @@ namespace SkiResortMod.Systems
             public bool Spawnable;        // SpawnableBuildingData on the prefab (a growable unless Signature)
             public bool IndustrialZone;   // the spawnable's zone is industrial (ZoneData.m_AreaType Industrial)
             public bool Company;          // CompanyObject / ExtractorFacility / a company spawn
-            public bool Placeholder;      // r79: PlaceholderBuildingData on the prefab (an extractor area's placeholder lot)
-            public bool IndustrialProperty; // r79: IndustrialProperty (not an office), ExtractorProperty or StorageProperty on the building
+            public bool Placeholder;      // PlaceholderBuildingData on the prefab (an extractor area's placeholder lot)
+            public bool IndustrialProperty; // IndustrialProperty (not an office), ExtractorProperty or StorageProperty on the building
             public bool Park;             // Game.Buildings.Park on the building (Parks & Recreation)
             public bool Service;          // CityServiceBuilding / ServiceObject without Park
             public int LotCells;          // BuildingData.m_LotSize x * y
@@ -111,7 +110,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The kind, or None with the refusal. Order: not a building, ours, sub-building, transient, r79 a placeholder lot or an
+        /// <summary>The kind, or None with the refusal. Order: not a building, ours, sub-building, transient, a placeholder lot or an
         /// industrial / extractor / storage property (Industrial), signature (industrial
         /// refused), growable, company, park, other service, then plain decor. Last, the size against the smallest tier.</summary>
         public static Kind Classify(in Facts f, out Refusal refusal)
@@ -127,7 +126,7 @@ namespace SkiResortMod.Systems
             else if (f.Transient)
                 refusal = Refusal.Transient;
             else if (f.Placeholder || f.IndustrialProperty)
-                refusal = Refusal.Industrial;   // r79: an industry lot or building is never a lodge, signature or not
+                refusal = Refusal.Industrial;   // An industry lot or building is never a lodge, signature or not
             if (refusal != Refusal.None)
                 return Kind.None;
             if (f.Signature)
@@ -341,11 +340,11 @@ namespace SkiResortMod.Systems
             return armed;
         }
 
-        /// <summary>r31: how far (screen pixels) the pointer may move between a right press and its release for a click. TrailStrokeToolSystem
+        /// <summary>How far (screen pixels) the pointer may move between a right press and its release for a click. TrailStrokeToolSystem
         /// uses the same 6 px for its right click.</summary>
         public const float RightClickPixels = 6f;
 
-        /// <summary>r31: a right press and release disarm the overlay when the press started over the world (not on a panel) and the pointer
+        /// <summary>A right press and release disarm the overlay when the press started over the world (not on a panel) and the pointer
         /// moved at most <see cref="RightClickPixels"/>. A longer move is a camera turn (the right drag), and the overlay stays.</summary>
         public static bool RightClickDisarms(bool pressedOverWorld, float movedPixels)
         {

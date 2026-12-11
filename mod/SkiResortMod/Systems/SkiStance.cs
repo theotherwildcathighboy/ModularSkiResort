@@ -1,6 +1,6 @@
-// SkiStance (1.1, DECISIONS 716 / 718): the ski stance from vanilla clips. Spike and slot: docs/research/skiers-as-citizens/STANCE-SPIKE.md.
+// SkiStance: the ski stance from vanilla clips.
 // Production: every slope skier rides with RidePassengerAnimation { Squats }, the frame pinned at SquatT0 of the clip and blended SquatMixW
-// toward Vehicle_ElectricScooterStopped (the owner's "Best", DECISIONS 718). Snowboarders show Vehicle_Scooter01Stopped (DECISIONS 734):
+// toward Vehicle_ElectricScooterStopped . Snowboarders show Vehicle_Scooter01Stopped:
 // their relabeled Skateboarding_Gliding, pinned at BoardT0, blended at BoardMixW0 = 1 toward that clip (route 1b). Nothing here is
 // saved (Animated is IEmptySerializable, the relabel is a run-time edit of prefab-entity buffers, redone at every load;
 // RidePassengerAnimation holds a vanilla activity). Mod removed: a saved Squats rider plays the squat loop (vanilla picks it).
@@ -10,15 +10,14 @@
 //          Body, Any) picks *_Gympark_Squats (ObjectInterpolateSystem.cs:4807-4828, 4711-4748, decompile 1.7.0f1). SkiRiderComposeSystem
 //          pins the clip time: m_MovementSpeed.x = 1 and m_Time.x = t x length. In RelativeObjectSystem the movement delta of a Relative
 //          rider is 0 (:346/353/355, ObjectInterpolateSystem.cs:4385), so with a nonzero speed the time stays put (:4498-4500). The write
-//          lands after RelativeObjectSystem queued this frame, so it shapes the next frame (RelativeObjectSystem.cs:373). Slot 2026-12-03:
-//          held 14/14 paused, 13/13 moving.
+//          lands after RelativeObjectSystem queued this frame, so it shapes the next frame (RelativeObjectSystem.cs:373).
 // Route 1b blend: Body0I + m_Interpolation, vanilla's turning-blend slot (AnimatedSystem.cs:426-430), toward the e-scooter clip. The
 //          passenger path never resets Body0I while the clip matches (:4405-4450).
 // Relabel  snowboard: *_Skateboarding_Gliding is activity None / type None, a pair no human code path asks for, and variation 54 of a
 //          69-clip group. Its buffer element becomes Idle + an activity no human Body Idle clip uses, variation 0 of 1, FullLoop, so the
-//          passenger path picks it for every boarder (FindAnimationClip, :4721-4729; slot 2026-12-03: 15/15 after the variation fix).
+//          passenger path picks it for every boarder (FindAnimationClip, :4721-4729).
 //          Restored at every load's OnGamePreload (prefab entities live for the whole session) and redone by SkiCarrierSystem's prefab step.
-//          The look is Vehicle_Scooter01Stopped at w 1 (feet about +-0.25 m on the +-0.265 bindings, knees bent; wave-1 slot 2026-12-04).
+//          The look is Vehicle_Scooter01Stopped at w 1 (feet about +-0.25 m on the +-0.265 bindings, knees bent).
 //          That clip is not relabeled itself: it is Standing / Idle with the Scooter01 prop, the clip vanilla asks for when a Scooter01
 //          rider stops (GetPropID, ObjectInterpolateSystem.cs:4807-4828). A relabel would leave that rider without it: on a miss
 //          FindAnimationClip gives clips[0] (:4713-4715). The Body0I slot plays it at the Body0 time (AnimatedSystem.cs:426-430).
@@ -46,7 +45,7 @@ namespace SkiResortMod.Systems
             public short BoardMix;   // the boarders' blend clip, -1 = none
         }
 
-        // ---- production values (DECISIONS 718) ----
+        // ---- production values ----
         /// <summary>The held squat frame, a fraction of Gympark_Squats (11.73 s): mid flex, the owner's pick.</summary>
         internal const float SquatT0 = 0.19f;
         /// <summary>The blend weight toward the e-scooter clip: bends the arms to a pole grip, keeps the knee flex.</summary>
@@ -56,7 +55,7 @@ namespace SkiResortMod.Systems
         /// holds the blend clip still (Body0I plays at the Body0 time).</summary>
         internal const string GlideClip = "Skateboarding_Gliding";
         internal const float BoardT0 = 0.5f;
-        /// <summary>The boarders' look (DECISIONS 734): the blend clip and weight. w 1 = that whole clip.</summary>
+        /// <summary>The boarders' look: the blend clip and weight. w 1 = that whole clip.</summary>
         internal const string BoardMixClip = "Vehicle_Scooter01Stopped";
         internal const float BoardMixW0 = 1f;
 
@@ -171,7 +170,7 @@ namespace SkiResortMod.Systems
             SetProduction();
         }
 
-        /// <summary>The production values (DECISIONS 718), the relabel's activity untouched.</summary>
+        /// <summary>The production values, the relabel's activity untouched.</summary>
         internal static void SetProduction()
         {
             On = true;
@@ -228,7 +227,7 @@ namespace SkiResortMod.Systems
                      .Append(c.m_Playback).Append('"');
                 c.m_Type = AnimationType.Idle;
                 c.m_Activity = free;
-                // The skateboard clips are variations of one group (Skateboarding_Gliding: 54 of 69, slot test 2026-12-03). FindAnimationClip
+                // The skateboard clips are variations of one group (Skateboarding_Gliding: 54 of 69). FindAnimationClip
                 // skips a clip whose variation index differs from a per-citizen random pick when the count is over 1
                 // [ObjectInterpolateSystem.cs:4721-4729], so without this only about 1 citizen in 69 gets it. Playback Once -> FullLoop.
                 c.m_VariationIndex = 0;

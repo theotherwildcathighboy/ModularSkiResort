@@ -1,5 +1,5 @@
 /*
- * src/hub/Slider.tsx - the hub's value slider (r3/sliders). Written for this repo (all rights reserved, see LICENSE). It replaces the stepper buttons of the ticket
+ * src/hub/Slider.tsx - the hub's value slider. Written for this repo (all rights reserved, see LICENSE). It replaces the stepper buttons of the ticket
  * price, the season pass, a run's snow gun and light spacing and the tree density.
  * The values are a list of stops in screen order, left to right, evenly spaced on the track. A list can be uneven in value (the
  * spacing ladder) or run high to low (spacing: Off, 200 m ... 20 m, so right is always "more").
@@ -8,7 +8,7 @@
  * C# writes: onCommit once, on release, and only when the stop changed. onShown gets the value the slider shows (each stop while
  * dragging, then the asked value, then C#'s), so a text line can show it and its effect live (the demand next to the price) with no trigger. After a commit the slider shows the asked value until C# sends it
  * back, or until C# sends any other value (it clamped or refused), or PENDING_ECHO_MS passes (no answer): hubRules.pendingHolds
- * (r8-testpass B2: a paused game echoed in up to 5 s, and the old fixed 3 s let the thumb snap back). As the old price stepper (T240).
+ * (r8-testpass B2: a paused game echoed in up to 5 s, and the old fixed 3 s let the thumb snap back). As the old price stepper.
  * The track position math is hubRules.sliderPos / sliderStopAt (test-hub-rules oracles). heat: a demand-colored track (the price and the
  * pass) in place of the accent fill.
  * Gameface: no <input type=range> (not drawn there). The thumb and fill sit by percent inside a fixed box, so a value change never moves

@@ -1,5 +1,5 @@
-// Mountain hazards, the daytime slides (1.1 r21/avaworld, owner calls 2026-12-07 on AVALANCHE-ROADS-INJURIES-RESEARCH.md: call 3 = rare
-// daytime slides on uncovered open trails in lift hours, call 2 = vanilla injury + ambulance, call 4 = the option, default on). The pure
+// Mountain hazards, the daytime slides: rare, on uncovered open trails in lift hours; they hurt skiers (vanilla injury + ambulance). An option,
+// default on. The pure
 // rules are HazardWorldRules.cs; this partial applies them in the hourly pass (Pass -> DaySlideStep, after the morning SlideStep), main
 // thread, no per-frame work.
 //   Trigger    the chance is weighted by the skiers on or above the start zone (SkiCarrierSystem.SkiersAbove: their carriers stand
@@ -7,7 +7,7 @@
 //   The roll   per trail at each hourly pass in lift hours (08:00..16:00): HazardWorldRules.DayGate (switches, "Avalanches can injure
 //              people", the city's Natural disasters, not covered, open, no debris, H >= 0.40), then the hour's dice (saved facts: the
 //              trail's top, the day key, the hour; a reload rolls the same answer) against DayChance. Nothing is saved for it.
-//   Custody    the T354b occupancy without the skiers on the trail (m_DayOccupancy): a rider of ours at a building in the path or on the
+//   Custody    the day occupancy without the skiers on the trail (m_DayOccupancy): a rider of ours at a building in the path or on the
 //              carriers of a lift it would close holds the slide back this hour. The slide itself is the morning slide (Slide: debris and
 //              the trail closed, the lifts' debris close, the buildings, the roads), then the catch request goes to SkiCarrierSystem
 //              (QueueSlideCatch: a list, never a custody call here, gate HAZARDCUSTODY). The custody core releases and SkiHurtSystem injures.
@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
             m_DayOccupancy = false;
             m_PendingHurt = 0;
             m_DayRolls = m_DaySlides = m_DayHeldBack = m_DayHurtAsked = m_DayTriggered = 0;
-            ResetForest();   // r21/avaworld: the forest anchor (SkiHazardSystem.Forest.cs)
+            ResetForest();   // the forest anchor (SkiHazardSystem.Forest.cs)
         }
 
         /// <summary>The daytime slide decision of one trail at this pass (after SlideStep). True when its reason changed (debris).</summary>

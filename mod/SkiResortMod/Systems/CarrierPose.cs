@@ -1,7 +1,7 @@
-// The two-object carrier pose (the carrier grip round, docs plan carrier-pivot-swing-plan-2026-11-03 sections 2-4). A lift carrier is a
+// The two-object carrier pose. A lift carrier is a
 // GRIP (the rope side: jaws or carriage plus the hanger head that carries the pivot pin) and a BODY (hanger + seat or cabin below the pin).
 // The grip pitches with the rope about the rope point. The body hangs from the pin, plumb, and swings in the wind.
-// Swing convention (the art critique, 2026-11-03: a tram hangs from one lateral pin, no cardan, and a chair's clevis cannot roll either).
+// Swing convention (a tram hangs from one lateral pin, no cardan, and a chair's clevis cannot roll either).
 // The LATERAL swing is ONE world rotation Q_roll of the whole assembly, grip and body together. It turns about the rope point and the ROPE
 // TANGENT (the pitched travel axis, so the jaw never leaves the rope). The FORE-AFT swing turns the body alone about the pin.
 // Grip rotation = Q_roll x yaw x pitch (= yaw x pitch x roll). Body rotation = Q_roll x yaw x foreAft. Pin = rope + R_grip x (GripPin -
@@ -19,7 +19,7 @@
 // mesh, GripPin = the pin center in the grip mesh, BodyPin = the pin center in the body mesh. Rigid identity (CatalogTests CT-17): BodyPin
 // + GripRope - GripPin = (0, drop, 0), drop = HangM - GripTopAboveRopeM. So zero pitch and zero swing put the body exactly where today's
 // one-piece carrier stands (rope point - drop). They put the grip where the old mesh's grip was (CP-1).
-// Swing (closed form, no integrated state, plan section 3, the visible-sway round 2026-11-06). Lean = the wind's cross / along components
+// Swing (closed form, no integrated state). Lean = the wind's cross / along components
 // in the carrier frame (fore-aft at ForeAftShare) times a GUST factor, clamped so the sway always has room. Sway = an amplitude that grows
 // with |w| (and a little with the gust) times sin / cos of an argument. The argument is omega x (s / v + the loop's sway clock) + a
 // per-entity phase (SwayArg + SwayShift). s = the loop distance. The sway clock (CarrierWind.SwayTimeS) is the mover time the loop
@@ -27,7 +27,7 @@
 // (the sway clock runs), and the argument is continuous at a hold's entry and at its release (s is frozen while the clock runs, then
 // the Rebase keeps s continuous while the clock stops). A paused game freezes both (the mover clock stops). Neighbors differ by omega x
 // spacing / v. A held loop's sway amplitude settles to HeldSwayShare (the motion's share of the sway is gone) and grows back at the
-// restart (SwayEnvelope, closed form, continuous: the stopped lift round, DECISIONS 619).
+// restart (SwayEnvelope, closed form, continuous).
 // The gust (Gust) is two traveling sine waves over the world (periods GustPeriod1S / 2S, GustSpeedMps). It is a pure function of the mover
 // clock and the rope point, so a gust front crosses a line patch by patch instead of the whole lift breathing at once. Held loops are
 // posed with the live clock too, so the gusts and the wind blend never freeze (no clock shift at a release). Lean and sway are zero on
@@ -47,9 +47,8 @@ namespace SkiResortMod.Systems
     internal static class CarrierPose
     {
         // ---- the swing constants (PLACEHOLDERS: tuned from in-game photos. Step 0 measured SampleWind |w| ~ 0.31, units UNVERIFIED) ----
-        // DECISIONS 601 (#17): the first values (lean 0.3, sway 0.05 capped at 1 deg) measured 0.26 deg median / 0.67 deg max tilt on
-        // running FG / DQ / gondola carriers. At the same time, the vanilla power line beside them visibly swayed. The lean was raised to
-        // 0.7 (CP-14: under 4 deg at 0.31).
+        // The lean is 0.7 (CP-14: under 4 deg at 0.31): a smaller lean tilted running FG / DQ / gondola carriers under 1 deg while the vanilla
+        // power line beside them visibly swayed.
         /// <summary>Lean (rad) per |w|^2 of full cross wind: drag grows with the square of the wind (0.7 x 0.31^2 = 3.85 deg).</summary>
         public const float LeanPerWind2 = 0.7f;
         /// <summary>The fore-aft share of the lean and the sway (the plan: fore-aft at 1/3).</summary>
@@ -63,7 +62,7 @@ namespace SkiResortMod.Systems
         public const float TramRollShare = 0.5f;
         /// <summary>Fore-aft clamp: 3 deg (about the lateral axis).</summary>
         public const float MaxForeAft = 0.05235988f;
-        // The visible-sway round (2026-11-06): the in-game check found the lean steady and the 1 deg sway invisible beside it. The sway now
+        // The sway
         // rocks a chair / gondola 4.3 to 5.7 deg peak to peak at |w| 0.31 (CP-19). CP-9 checks smoothness against the analytic rate instead
         // of a flat 0.5 deg per 3x frame. A visible pendulum cannot meet the flat limit (FG: 2.85 deg x omega 2.54 = 0.72 deg per 0.1 s).
         /// <summary>Sway amplitude (rad) per |w| (0.17 x 0.31 = 3.02 deg, the roll takes RollGain of it), capped by MaxSway.</summary>
@@ -89,14 +88,14 @@ namespace SkiResortMod.Systems
         /// <summary>The pendulum length L as a share of the pin-to-body-bottom length (the center of mass sits about there).</summary>
         public const float PendulumShare = 0.7f;
         /// <summary>A wind change blends in over this many seconds of mover clock (smoothstep).</summary>
-        public const double WindBlendS = 8.0;   // 4 s until DECISIONS 601: the bigger lean flipped faster than CP-9 allows
+        public const double WindBlendS = 8.0;   // not 4 s: the bigger lean flipped faster than CP-9 allows
         /// <summary>The ramp from a guided segment into a free run: at least this many meters ...</summary>
         public const float RampMinM = 10f;
         /// <summary>... or this many seconds of travel at the loop speed, whichever is longer (the tram's 10 m/s: 20 m).</summary>
         public const float RampSeconds = 2f;
         /// <summary>A free run with no guided segment anywhere (cannot happen on a built loop): no ramp.</summary>
         public const float NoGuidedM = 1e9f;
-        // ---- the stopped lift (DECISIONS 619, PLACEHOLDERS like the rest: in-game photos tune them) ----
+        // ---- the stopped lift (PLACEHOLDERS like the rest: in-game photos tune them) ----
         /// <summary>A held carrier's sway amplitude as a share of a running one's: the wind still swings it, the motion over the towers
         /// no longer does (0.6: FG / DQ / GD about 2.6 to 3.5 deg peak to peak at |w| 0.31, CP-21).</summary>
         public const float HeldSwayShare = 0.6f;
@@ -392,7 +391,7 @@ namespace SkiResortMod.Systems
     }
 
     /// <summary>One loop's (or tram's) swing state: the wind (the last two snapshots of WindSystem's map at the loop and the mover clock
-    /// of the change, CarrierPose.BlendWind) and the hold's sway clock and amplitude envelope (DECISIONS 619). Held by ChairPinSystem /
+    /// of the change, CarrierPose.BlendWind) and the hold's sway clock and amplitude envelope. Held by ChairPinSystem /
     /// TramShuttleSystem per base station, so a rebuild keeps it. Pure (here, not in LiftLoopCache, so LiftBatch CP-8 / CP-17 / CP-20 /
     /// CP-21 can test it).</summary>
     internal sealed class CarrierWind

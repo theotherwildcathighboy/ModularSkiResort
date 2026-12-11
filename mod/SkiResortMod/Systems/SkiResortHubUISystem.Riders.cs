@@ -1,11 +1,11 @@
-// SkiResortHubUISystem, the lift riders (contract 64, 1.1 L3; contract 65 adds `skiing`, DECISIONS 722; docs/research/1.1/PLAN-1.1.md "L3 Lift UI"). Real citizens ride our lifts in
+// SkiResortHubUISystem, the lift riders (contract 64; contract 65 adds `skiing`). Real citizens ride our lifts in
 // custody (SkiRiderSystem, L1). The Lifts view shows, for the picked lift: Close lift (a check box), the riders on its chairs and in its
 // line, the skiers on a run after it (on ski carriers, visible), the skiers on the way (hidden), the wait for the last skier in line, and up to LiftRiderRules.ListMax rider names. A name click selects that
 // citizen (vanilla SetSelection: the game's own citizen panel opens). The block's "Follow a skier" button selects a random rider of that lift
 // and starts the vanilla follow camera (SelectedInfoUISystem.Focus, the panel's own follow button: ActionsSection.cs:312-314, 1.7.0f1). A world click on
 // a rider is not offered: keeping 500 riders in the moving search tree costs 1.4 ms per tick (SPIKE-RESULTS Problem 4).
 // Binding `liftRiders` (bindings.ts LiftRidersState): ready, sign, lifts [{entity, chair, line, held, way, skiing, waitS, wait, closed,
-// service, shared, topEnd (contract 71, T317)}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
+// service, shared, topEnd (contract 71)}] for the shown area's lifts with a base station (one entry per base station), open, riders [{entity, name, state}] of the open lift, more. Panel binding, no Demand (it reads the
 // stats rows the Lifts view's lifts$ already demands). Snapshot every LiftRiderRules.RefreshFrames frames while observed, and at once after
 // a trigger, an area switch or a Close lift / Open lift applied (SkiRiderSystem.ServiceRevision); pushed only when the snapshot changed.
 // Triggers: ridersOpen (lift: Null = none), selectRider (creature), followSkier (lift), setLiftClosed (lift, closed).
@@ -33,16 +33,16 @@ namespace SkiResortMod.Systems
             public LiftWaitGrade Grade;
             public bool Closed;
             public LiftServiceState Service;
-            public LiftClosedWhy ClosedWhy;   // contract 88 (T354c): why a closed / closing lift takes no riders
-            public byte TopEnd;   // contract 71 (1.1 T317): LiftTopEnd of the lift at this base (SkiCarrierSystem.TopEndOf)
-            public byte Feed;   // contract 96 (r65): LiftFeed of the lift at this base (SkiCarrierSystem.FeedOf)
+            public LiftClosedWhy ClosedWhy;   // contract 88: why a closed / closing lift takes no riders
+            public byte TopEnd;   // contract 71: LiftTopEnd of the lift at this base (SkiCarrierSystem.TopEndOf)
+            public byte Feed;   // contract 96: LiftFeed of the lift at this base (SkiCarrierSystem.FeedOf)
         }
 
         private struct RiderRowData
         {
             public Entity Body, Citizen;
             public CustodyState State;
-            public int Level, Flags;   // contract 76 (T342): SkiCarrierSystem.LevelOf (-1 unknown), RiderRow flags
+            public int Level, Flags;   // contract 76: SkiCarrierSystem.LevelOf (-1 unknown), RiderRow flags
         }
 
         private RawValueBinding m_LiftRidersBinding;
@@ -78,7 +78,7 @@ namespace SkiResortMod.Systems
 
         private SkiCarrierSystem m_CarrierSystem;
 
-        /// <summary>LiftRiderCount.topEnd (contract 71, 1.1 T317): SkiCarrierSystem.TopEndOf, Unknown without the skiers.</summary>
+        /// <summary>LiftRiderCount.topEnd (contract 71, 1.1): SkiCarrierSystem.TopEndOf, Unknown without the skiers.</summary>
         private byte TopEndOf(Entity baseStation)
         {
             if (m_CarrierSystem == null)
@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
             return m_CarrierSystem != null ? m_CarrierSystem.TopEndOf(baseStation) : (byte)LiftTopEnd.Unknown;
         }
 
-        /// <summary>LiftRiderCount.feed (contract 96, r65): SkiCarrierSystem.FeedOf, Unknown without the skiers.</summary>
+        /// <summary>LiftRiderCount.feed (contract 96): SkiCarrierSystem.FeedOf, Unknown without the skiers.</summary>
         private byte FeedOf(Entity baseStation)
         {
             if (m_CarrierSystem == null)
@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
             return m_CarrierSystem != null ? m_CarrierSystem.FeedOf(baseStation) : (byte)LiftFeed.Unknown;
         }
 
-        /// <summary>RunLive.runEnd (contract 69, 1.1 S1b): SkiCarrierSystem.EndOf, Unknown without the skiers.</summary>
+        /// <summary>RunLive.runEnd (contract 69): SkiCarrierSystem.EndOf, Unknown without the skiers.</summary>
         private byte RunEndOf(Entity run)
         {
             if (m_CarrierSystem == null)
@@ -440,13 +440,13 @@ namespace SkiResortMod.Systems
                 writer.Write(c.Closed);
                 writer.PropertyName("service");
                 writer.Write((int)c.Service);
-                writer.PropertyName("closedWhy");   // contract 88 (T354c): LIFT_CLOSED_WHY
+                writer.PropertyName("closedWhy");   // contract 88: LIFT_CLOSED_WHY
                 writer.Write((int)c.ClosedWhy);
                 writer.PropertyName("shared");
                 writer.Write(c.Shared);
-                writer.PropertyName("topEnd");   // contract 71 (1.1 T317): LIFT_TOP_END, where the lift's top leads for the skiers
+                writer.PropertyName("topEnd");   // contract 71: LIFT_TOP_END, where the lift's top leads for the skiers
                 writer.Write((int)c.TopEnd);
-                writer.PropertyName("feed");   // contract 96 (r65): LIFT_FEED, why the lift gets riders or not
+                writer.PropertyName("feed");   // contract 96: LIFT_FEED, why the lift gets riders or not
                 writer.Write((int)c.Feed);
                 writer.TypeEnd();
             }
@@ -466,7 +466,7 @@ namespace SkiResortMod.Systems
                 m_NameSystem.BindName(writer, r.Citizen != Entity.Null && EntityManager.Exists(r.Citizen) ? r.Citizen : r.Body);
                 writer.PropertyName("state");
                 writer.Write((int)r.State);
-                writer.PropertyName("level");   // contract 76 (1.1 T342): 0..3 Beginner .. Expert, -1 unknown
+                writer.PropertyName("level");   // contract 76: 0..3 Beginner .. Expert, -1 unknown
                 writer.Write(r.Level);
                 writer.PropertyName("flags");   // contract 76: RIDER_FLAG bits (1 snowboard, 2 grew up here)
                 writer.Write(r.Flags);

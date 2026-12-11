@@ -1,43 +1,15 @@
-// Game 1.7.0f1 park rules on our resort buildings, put back to how 1.0.4 ran on 1.6.4 (hotfix 1.0.5, DECISIONS 701, AUDIT rows 8 and 9).
-// Decompile 1.7.0f1. Our resort buildings (sign, lodges, bus depot, school, patrol HQ / huts: every SkiCatalog building row whose prefab
-// has ParkData) are Park prefabs. 1.7.0 gave every Park three new rules that 1.6.4 did not have:
-//  P1 maintenance: ParkAISystem.cs:139-151 writes EfficiencyFactor.ParkMaintenance from the maintenance level and raises the
-//     LowMaintenance icon (:152-159, :190-209). Our off-road buildings get no park maintenance service, so the level falls to 0 and the
-//     factor to its floor (field 2026-12-02: patrol, huts, lodges at 5 %). Fix: right after ParkAISystem, the level goes back to the full
-//     pool (Park.m_Maintenance, an existing saved field: no new data), the factor to 1 and a LowMaintenance flag + icon is cleared. A full
-//     pool also means no maintenance request (GetMaintenancePriority :393-396 is <= 0), so no van drives to an off-road building.
-//  P2 visitor icons: Park.cs GetArchetypeComponents adds VisitorNotifications; VisitLocationNotificationSystem raises "No visitors"
-//     (empty for 0.25 day) and "Too crowded" on it. Fix: the component is removed from our buildings (its icons first), so that system's
-//     query (VisitorNotifications + LocationVisitor) skips them. RequiredComponentSystem.cs:2073 adds it back at every load and a new
-//     building gets it from its archetype: the pass removes it again.
-//  P3 capacity: Park.LateInitialize gives every Park prefab a VisitLocationData (default capacity 15, LeisureConfigPrefab.cs:36). It
-//     drives the "Too crowded" occupancy, the leisure pathfind capacity penalty and the 2x hard cap (CitizenPathfindSetup.cs:408-419),
-//     the stay's occupancy value (LeisureSystem.cs:756) and the city leisure capacity stats. 1.6.4 had no capacity. Fix: removed from our
-//     prefab entities at every Game load; with none, LeisureUtils.TryGetProviderCapacity is false: occupancy reads 0 / "none" (-1), the
-//     1.6.4 shape. Prefab entities are not saved.
-//     1.0.5 capacity round (DECISIONS 704, CAPACITY-1.0.5.md section 10.1): LODGES now get a real capacity = their lunch seats
-//     (LodgeDef.Seats = SkiCatalog.LunchSeatRatio x skiers a day: 100 / 55 / 200 / 135 / 300), set on the prefab entity at every Game load
-//     (Add or Set; LateInitialize runs once per prefab entity creation, Game.Prefabs init pass :163-190 in 1.7.0f1, so nothing overwrites it).
-//     SkiDaySystem keeps only the lunch share of our claimed skiers in a lodge's LocationVisitor buffer, so occupancy = (town visitors +
-//     lunch skiers) / seats. Sign, depot, school and patrol keep the removal (no capacity).
-//  P4 bus depot leisure: SkiBusDepot carries a vanilla LeisureProvider (efficiency 10, CityIndoors; a clone leftover, never meant as a
-//     venue), so town leisure seekers could pick it. Fix: LeisureProviderData removed from the depot prefab entities at every Game load
-//     (CitizenPathfindSetup.cs:305 rejects a target without it: NotLeisureProvider; LeisureSystem, AttractionSystem and LeisureUtils read
-//     it with HasComponent / TryGetComponent), and the instance tag Game.Buildings.LeisureProvider (Prefabs/LeisureProvider.cs
-//     GetArchetypeComponents, saved as IEmptySerializable) removed from placed depots by the pass, so the leisure target query, city
-//     leisure statistics and leisure district updates skip them. Nothing re-adds the tag at load (RequiredComponentSystem's re-add query
-//     m_LeisureQuery needs CompanyData). LocationVisitor stays (Park adds it too; vanilla empties it as visitors leave).
-//  P5 lodge running costs: each lodge prefab entity's money upkeep and workplaces are set to its SkiCatalog row (LodgeDef.Upkeep / Jobs)
-//     at every Game load, so a released save keeps its buildings and bills the catalog. Decompile 1.6.0f1 for P5: the budget and the upkeep payment read the
-//     prefab's ServiceUpkeepData buffer on every update (CityServiceBudgetSystem.cs:392-397, CityServiceUpkeepSystem.cs:140 and :268),
-//     which BuildingInitializeSystem.cs:1166-1192 filled from ServiceConsumption.m_Upkeep; the building panel and the build tooltip read
-//     the same buffer. OffSeasonStaffSystem takes a lodge's full staff from WorkplaceData.m_MaxWorkers on every poll and MountainJobs
-//     reads it for an off-road lodge, so placed lodges follow and the game's tick lays the surplus off. A new lodge starts at the row
-//     (CityServiceWorkplaceInitializeSystem.cs:98-102). The shipped prefab files keep their numbers (LodgeDef.PrefabUpkeep / PrefabJobs).
+// Game 1.7.0f1 park rules on our resort buildings, put back to how 1.6.4 ran them. Our resort buildings (sign, lodges, bus depot, school,
+// patrol HQ / huts: every SkiCatalog building row whose prefab has ParkData) are Park prefabs; 1.7.0 gave every Park rules 1.6.4 lacked:
+//  P1 maintenance: the level falls to 0 off-road and drags the efficiency factor down; the pass puts the full pool back (no new data).
+//  P2 visitor icons: VisitorNotifications is removed from our buildings (the game re-adds it at every load, so the pass repeats).
+//  P3 capacity: the VisitLocationData of our prefab entities is removed (lodges get their lunch seats as capacity instead).
+//  P4 bus depot leisure: the depot's LeisureProvider data and instance tag are removed, so leisure seekers skip it.
+//  P5 lodge running costs: each lodge prefab entity's upkeep and workplaces are set to its SkiCatalog row at every Game load.
 // LeisureProvider, LocationVisitor and the vanilla Park component stay on the other buildings: the ski day (SkiDaySystem) and vanilla
 // leisure use them.
 // Anchor (Mod.cs): AFTER ParkAISystem with its interval (1024 frames), so this inherits its offset and runs in its frame.
 // Logs: "created", ARMED once per load with the prefab line, one "ParkRules [fix]" line per load with the first-pass counts, "!!!" once.
+// Engine notes: EngineNotes/ResortParkRulesSystem.md
 
 using System;
 using System.Collections.Generic;
@@ -133,7 +105,7 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < SkiCatalog.Lodges.Count; i++) seatsByName[SkiCatalog.Lodges[i].Prefab] = SkiCatalog.Lodges[i].Seats;
             var found = new List<string>(names.Count);
             var seatsLine = new System.Text.StringBuilder();
-            var changes = new System.Text.StringBuilder();   // r101: the live before -> after values, on their own line
+            var changes = new System.Text.StringBuilder();   // the live before -> after values, on their own line
             for (int i = 0; i < names.Count; i++)
             {
                 Entity prefab = m_PrefabCatalog.EntityOf(names[i]);

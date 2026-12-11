@@ -1,12 +1,12 @@
-// Refuses a lift station preview that snaps onto the end of a built lift line facing away from it (FIX-LIST 54(b)).
+// Refuses a lift station preview that snaps onto the end of a built lift line facing away from it).
 // One of its stub nodes sits on the line's END node while the line's next node lies behind the stub. The line would then run back
 // through the building.
 // The vanilla object tool offers two snap candidates at a net node: the tool's own rotation, and the stub aligned to the edge.
 // It ranks them by snap priority from the cursor distance alone (ObjectToolSystem.cs:689-700, NetIterator). So a reversed station
 // snaps on. The field steep tram base did (yaw 128.7, the line leaving its lot front: 28.8 m above the predicted front).
 // Either stub node can land on the end. The reversed snap that PLACES puts the stub's INNER node (3 m in from the tip) on it, merged
-// as a SkiLiftMarker Temp copy of the end node (in-game check 2026-11-04). Vanilla already refuses the tip-on-node snap
-// ("Invalid shape"). 7e52477 tested the tip only and missed the first case (the INNER node).
+// as a SkiLiftMarker Temp copy of the end node (seen in game). Vanilla already refuses the tip-on-node snap
+// ("Invalid shape"). A check on the tip alone misses the first case (the INNER node).
 // Which ends: TRUE ends only (one lift-line edge at the node. An interior tower node has two and is never judged).
 // It judges only the ends the preview touches: a Temp node whose Temp.m_Original is the end node (vanilla's copy of every node a
 // preview connects to). The decision is the pure StationAlign.AttachesBackward (both stub nodes, the line's next node behind the

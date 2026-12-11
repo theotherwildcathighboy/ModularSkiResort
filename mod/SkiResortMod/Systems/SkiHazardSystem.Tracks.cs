@@ -1,8 +1,7 @@
-// Mountain hazards, debris on tracks and paths (1.1 r24/snowshed, owner pick 2026-12-07 "Slow trains, paths visual"; research and cites:
-// docs/research/1.1/R24-SNOWSHED-REPORT.md "Debris on rail and paths"). The pure rules are HazardWorldRules.cs ("Tracks", "Paths"); this
+// Mountain hazards, debris on tracks and paths. The pure rules are HazardWorldRules.cs ("Tracks", "Paths"); this
 // partial applies them from the road scan (RoadDebrisFor: one scan per slide) and the expiry check.
 //   Tracks     every train or tram edge (Edge + Curve + SubLane + Composition, TrainTrack or TramTrack, not a road) whose curve samples
-//              touch the corridor, with the road rule's tunnel, snow-shed and bridge (r46) tests; and the tram lanes of a road edge that gets debris.
+//              touch the corridor, with the road rule's tunnel, snow-shed and bridge tests; and the tram lanes of a road edge that gets debris.
 //              Each edge track lane (TrackLane) runs at HazardWorldRules.TrackSpeedAfterSlide: half the composition speed
 //              (TrackComposition, RoadComposition on a tram road). Nothing else: no Updated, no PathfindUpdated (no reroute, no line
 //              warning, no train stuck; trains read TrackLane.m_SpeedLimit each step, VehicleUtils.cs:708-717). Node lanes untouched.
@@ -134,7 +133,7 @@ namespace SkiResortMod.Systems
                     SlowTrackLanes(edge, trail, fallback, "track");
                 }
             }
-            int pathEdges = 0;   // r42: one "Hazard [path]" line per slide, not one per path edge
+            int pathEdges = 0;   // one "Hazard [path]" line per slide, not one per path edge
             Entity firstPath = Entity.Null;
             using (NativeArray<Entity> edges = m_PathQuery.ToEntityArray(Allocator.Temp))
             using (NativeArray<Curve> curves = m_PathQuery.ToComponentDataArray<Curve>(Allocator.Temp))
@@ -170,7 +169,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The road rule's edge test: the control-point box against the corridor box, the samples in the corridor, the bridge
-        /// samples (r46: the terrain under them), the sheds over them, the tunnel. <paramref name="deck"/>: the lowest bridge sample's height
+        /// samples (the terrain under them), the sheds over them, the tunnel. <paramref name="deck"/>: the lowest bridge sample's height
         /// over the terrain (NaN: none).</summary>
         private RoadEdgeFate FateOf(Entity edge, Bezier4x3 b, in TrailMemo m, float2 lo, float2 hi, float3[] samples, float[] ground,
                                     List<ShedBand> sheds, out float deck)

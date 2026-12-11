@@ -1,4 +1,4 @@
-// SkiResortHubUISystem, Sync Resort (contract 51, T229, DECISIONS 670). The Overview shows "Sync resort (N)" for the shown area while N > 0
+// SkiResortHubUISystem, Sync Resort (contract 51). The Overview shows "Sync resort (N)" for the shown area while N > 0
 // (N = objects of the area that an Offer step lists, not yet synced; failed ones count again). The button opens the Sync card in the
 // Overview: one row per listed object with its step's sentence, a check box (unchecked = skip it this time), "Keep as is" and "Fly to", and
 // one Sync button for the checked rows. Sync is free and has no undo. Objects edited by hand show for a step that skips them, unchecked and

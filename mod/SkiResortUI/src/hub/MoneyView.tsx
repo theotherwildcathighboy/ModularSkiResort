@@ -1,6 +1,6 @@
 /*
  * The Money ("Finances") view: what the resort earns and costs this month, and the one net.
- * It has three rows like the game's budget panel (DECISIONS 613): INCOME (fold) / RUNNING COSTS (fold) / Net. Every number is C#'s (HubRules.IncomeMonth / CostsMonth / NetMonth, contract
+ * It has three rows like the game's budget panel: INCOME (fold) / RUNNING COSTS (fold) / Net. Every number is C#'s (HubRules.IncomeMonth / CostsMonth / NetMonth, contract
  * 38). The UI sums nothing. The folds hold ONLY the Net's nine rows (four incomes, five running costs). The rows sum to their header.
  * An income row is hidden only while it holds no money (hubRules.netRowShown).
  * Costs arrive positive and the view shows them negated. A negative (unknown) cost shows "–", never "+". MONEY_PRICE_LINE shows the
@@ -63,7 +63,7 @@ function incomeValue(v: number): JSX.Element | string {
 }
 
 /** The features this area's runs have: natural, groomed, guns on, lights on, cat track with guns on.
- *  The Runs tooltip lists only their rows (R3). */
+ *  The Runs tooltip lists only their rows. */
 interface RunFeatureSet { natural: boolean; groomed: boolean; guns: boolean; lights: boolean; tracks: boolean }
 
 function featuresOf(runs: readonly RunRow[]): RunFeatureSet {
@@ -81,7 +81,7 @@ function featuresOf(runs: readonly RunRow[]): RunFeatureSet {
   return f;
 }
 
-/** The FINANCES header with its Info glyph: the column is "<name> so far" (DECISIONS 677: no "partial" mark). A month counted since
+/** The FINANCES header with its Info glyph: the column is "<name> so far" (no "partial" mark). A month counted since
  *  the load says so in the header's tooltip (TILE_TIP_SINCE_LOAD, as the Finances tile does). */
 function MoneyHeader({ l, month, samples, t }: { l: ResortLive | null; month: string; samples: NumberSamples; t: Translate }): JSX.Element {
   return (
@@ -169,7 +169,7 @@ function BusRow({ l, city, samples, t }: { l: ResortLive | null; city: CityStats
 /** Run upkeep booked this month. The tooltip lists today's rate per month for each feature the area's runs have (or that bills now). */
 function RunsRow({ l, feats, samples, t }: { l: ResortLive | null; feats: RunFeatureSet; samples: NumberSamples; t: Translate }): JSX.Element {
   const imperial = useUnits().lengthImperial;   // Options > Lengths and elevation
-  const ha = (v: number | undefined): JSX.Element | string => areaArg(v, imperial);   // ha or acres (T161)
+  const ha = (v: number | undefined): JSX.Element | string => areaArg(v, imperial);   // ha or acres
   return (
     <InfoLine
       sub
@@ -271,7 +271,7 @@ function PassRows({ l, month, samples, t }: { l: ResortLive | null; month: strin
 }
 
 /** The lessons booked this month, drawn once a lesson was taken, or as a 0 with its cause: no ski school, no counted green run, the school
- *  switched off (T186). No row while no run counts at all (summer): nothing to explain then. */
+ *  switched off. No row while no run counts at all (summer): nothing to explain then. */
 function LessonRow({ l, city, school, samples, t }: {
   l: ResortLive | null; city: CityStats; school: SchoolState; samples: NumberSamples; t: Translate;
 }): JSX.Element | null {
@@ -294,8 +294,8 @@ function LessonRow({ l, city, school, samples, t }: {
 
 /** The resort's share of the city's tourist draw x the game's TouristIncome statistic: tourists' spending at city businesses (money
  *  brought minus money taken home), not city money. An estimate in the "Also" block (not resort income, not in the net). Shown under
- *  Tourism Overhaul too (the statistic counts there, measured 2026-11-16; TO's tourist budgets make it much larger).
- *  The label carries no "≈": the mark slot shows it next to the value, as on the net row (DECISIONS 568). */
+ *  Tourism Overhaul too (the statistic counts there, TO's tourist budgets make it much larger).
+ *  The label carries no "≈": the mark slot shows it next to the value, as on the net row. */
 function CityIncomeRow({ l, city, samples, t }: { l: ResortLive | null; city: CityStats; samples: NumberSamples; t: Translate }): JSX.Element | null {
   if (!l || !cityIncomeShown(l, city)) return null;
   return (
@@ -329,7 +329,7 @@ function TicketsRow({ l, price, samples, t }: { l: ResortLive | null; price: num
       value={<Cell samples={samples}>{incomeValue(l ? l.ticketsThisMonth : -1)}</Cell>}
       tip={<TipLines lines={[
         t(HUB_LOC.moneyTicketsTip),
-        t(HUB_LOC.guestsTipTickets),   // where the money goes (was the Guests view's Ticket money row, DECISIONS 613)
+        t(HUB_LOC.guestsTipTickets),   // where the money goes (was the Guests view's Ticket money row)
         <LocText key="p" entry={HUB_FMT.moneyTicketsPrice} args={{ PRICE: numArg(price, Unit.Money) }} />,
       ]} />}
     />
@@ -342,22 +342,22 @@ function demandText(pct: number, who: "guests" | "buyers", t: Translate): string
   return w ? t(demandWordEntry(w, who)) : DASH;
 }
 
-/** Under the tickets row: the Options price and its demand in one word (hubRules.demandWord of priceFactorPct; the numbers live in the
- *  docs), with the price slider under it (r3/sliders, was the T240 stepper). The slider writes the Options setting on release (trigger
+/** Under the tickets row: the Options price and its demand in one word (hubRules.demandWord of priceFactorPct)
+ *  with the price slider under it. The slider writes the Options setting on release (trigger
  *  setTicketPrice, every ski area). While dragging, the line shows the price under the pointer and its word, live, with no trigger. The
  *  track is green up to this area's full-demand price (40 + the best lodge's tolerance), then amber to red (hubRules.demandHeat).
- *  Tooltip (DECISIONS 677): the fact line with this area's limit, "about N % fewer than at the limit" at the shown price (hubRules.fewerPct,
+ *  Tooltip: the fact line with this area's limit, "about N % fewer than at the limit" at the shown price (hubRules.fewerPct,
  *  above the limit and under DEMAND_EXAMPLE_BELOW), the lever line (676: maxed with a luxury-tier lodge counted), and the pass holders.
  *  `price` = hubRules.hubPrice(city): -1 ("–", no thumb) until C# sends the city. The label is one text node (check-bundle rule R13). */
 function PriceLine({ sign, own, price, tolerance, passPrice, passShare, t }: {
   sign: Entity; own: boolean; price: number; tolerance: number; passPrice: number; passShare: number; t: Translate;
 }): JSX.Element {
   // The slider's shown value, tied to the price it was shown against: after a load the price is another one, and a value kept from
-  // before must not be read for a frame (T266). The slider reports its value in an effect, one render late.
+  // before must not be read for a frame. The slider reports its value in an effect, one render late.
   const [sh, setSh] = useState({ v: price, base: price });
   const onShown = useCallback((v: number) => setSh((p) => (p.v === v && p.base === price ? p : { v, base: price })), [price]);
   // The ski days' price tolerance of the area (ResortLive.priceTolerance). -1 = unknown (before its first ski-day pass after a load): the
-  // demand word then shows "–", not the word of tolerance 0 (T266).
+  // demand word then shows "–", not the word of tolerance 0.
   const tolKnown = tolerance >= 0;
   const tol = tolerance > 0 ? tolerance : 0;
   const now = price >= 0 ? (sh.base === price ? sh.v : price) : -1;
@@ -365,17 +365,17 @@ function PriceLine({ sign, own, price, tolerance, passPrice, passShare, t }: {
   const full = priceFullWith(tol);
   const tip = <TipLines lines={[
     <LocText key="a" entry={HUB_FMT.moneyPriceTipAbove} args={{ FULL: numArg(full, Unit.Money) }} />,
-    // 1.0.3 T258: game-sent tourist groups check the price on their own, gentler curve.
+    // game-sent tourist groups check the price on their own, gentler curve.
     <LocText key="o" entry={HUB_FMT.moneyPriceTipOutings} args={{ FULL: numArg(partyPriceFullWith(tol), Unit.Money) }} />,
     now > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPriceTipExample} args={{
       PRICE: numArg(now, Unit.Money), PCT: numArg(fewerPct(priceFactor(now, tol)), Unit.Percentage), FULL: numArg(full, Unit.Money),
     }} />,
-    // The lever line (DECISIONS 676). Maxed: the area already counts a luxury-tier lodge (Summit, Grand or a merged building of that tier).
+    // The lever line. Maxed: the area already counts a luxury-tier lodge (Summit, Grand or a merged building of that tier).
     t(tol >= LUXURY_PRICE_TOLERANCE ? HUB_LOC.moneyPriceTipMax : HUB_LOC.moneyPriceTipLever),
     t(HUB_LOC.moneyPriceTipPasses),
-    // 1.0.3 T259 (owner verdict): with passes on and the destination fee (pass / 4) below the shown ticket, the lever that lifts it.
+    // with passes on and the destination fee (pass / 4) below the shown ticket, the lever that lifts it.
     passShare > 0 && now > 0 && destFee(passPrice, now) < now && t(HUB_LOC.moneyDestTipRaise),
-    // T284: whose price it is
+    // whose price it is
     t(own ? HUB_LOC.moneyPriceTipOwn : HUB_LOC.moneyPriceTipDefault),
   ]} />;
   const heat = (v: number): readonly [number, number] => demandHeat(priceFactorPct(v, tol));
@@ -394,7 +394,7 @@ function PriceLine({ sign, own, price, tolerance, passPrice, passShare, t }: {
   );
 }
 
-/** T284: the small button back to the Options default. 1.0.4 price edges: always drawn (a row that came with the first edit pushed the
+/** the small button back to the Options default. always drawn (a row that came with the first edit pushed the
  *  rows under it down, and the view re-paged under the pointer), dimmed and dead while the area uses the default. */
 function UseDefault({ label, live, onSelect }: { label: string; live: boolean; onSelect: () => void }): JSX.Element {
   return (
@@ -405,9 +405,9 @@ function UseDefault({ label, live, onSelect }: { label: string; live: boolean; o
   );
 }
 
-/** T284: the next plan's 12 season months in two rows of six, in season order (the first row starts with the season's first month).
+/** the next plan's 12 season months in two rows of six, in season order (the first row starts with the season's first month).
  *  A chip shows off / on sale / a rise (hubRules.monthChip); winter months are underlined, the month now is outlined. A click sends the
- *  cycled masks (hubRules.cycleMonth); C# sanitizes them again. 1.0.4: a legend row under it names the four marks; `off` (lift tickets
+ *  cycled masks (hubRules.cycleMonth); C# sanitizes them again. a legend row under it names the four marks; `off` (lift tickets
  *  off: no pass sale) dims the chips and takes no click. */
 function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t }: {
   plan: PassPlan; seasonMonth: number; firstMonth: number; winterMask: number; off: boolean; onPick: (p: PassPlan) => void; t: Translate;
@@ -450,21 +450,21 @@ function MonthStrip({ plan, seasonMonth, firstMonth, winterMask, off, onPick, t 
   );
 }
 
-/** The season pass block of an area (T284, contract 62: the area's own plan or the Options default plan). r3/sliders (DECISIONS 677),
- *  T265: the first slider sets the EARLY price of the NEXT plan (the plan the area's controls edit: this season's while its sale has
+/** The season pass block of an area (contract 62: the area's own plan or the Options default plan).
+ *  the first slider sets the EARLY price of the NEXT plan (the plan the area's controls edit: this season's while its sale has
  *  not started, else the next season's). Under it: the rise per step (0-50 %) and the 12-month strip (on sale / rise months). The sale
  *  line says the price paid now in THIS season's plan and how long it holds, with the demand word of that price (hubRules.planDemand =
  *  C# SkiPassPlanRules.Demand: value left counted in the winter). Once this season's sale started its plan is locked, so a change shows
  *  as a "Next season" line. Drawn while passes are on (an Options setting). Without a live row (C# not sent yet) the Options price and
  *  the default plan stand in.
- *  1.0.4 price edges (owner harness pass: "the slider acts weird and disappears if I jump to 0"): every row is drawn in every state, so
+ *  Every row is drawn in every state, so
  *  no row comes or goes under the pointer and the view never re-pages from an edit. With lift tickets off (ticket 0) there is no pass
  *  sale (C# SkiPassPlanRules.SalePrice): the controls stay in place, dimmed and dead, and the sale line says why. The next-season line
  *  and the destination line always hold their place; the "Use the default" button is dead while the area is on the default plan. */
 function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: ResortLive | null; t: Translate }): JSX.Element | null {
   const sent = planOf(l, true);
   const base = sent ? sent.early : clampPassPrice(city.passPrice);
-  // The slider's shown value, tied to the price it was shown against (see PriceLine: nothing stale for a frame after a load, T266)
+  // The slider's shown value, tied to the price it was shown against (see PriceLine: nothing stale for a frame after a load)
   const [sh, setSh] = useState({ v: base, base });
   const onShown = useCallback((v: number) => setSh((p) => (p.v === v && p.base === base ? p : { v, base })), [base]);
   // The rise slider's shown value, so its line follows the drag ("No price rise" at 0)
@@ -496,7 +496,7 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
     judged > full && pct >= 0 && pct < DEMAND_EXAMPLE_BELOW && <LocText key="e" entry={HUB_FMT.moneyPassTipExample} args={{
       PRICE: numArg(judged, Unit.Money), PCT: numArg(fewerPct(passFactor(judged, ticket)), Unit.Percentage), FULL: numArg(full, Unit.Money),
     }} />,
-    // The lever line (DECISIONS 676): above the limit fewer buy; below it as many buy at a lower price; at it, none (either way trades).
+    // The lever line: above the limit fewer buy; below it as many buy at a lower price; at it, none (either way trades).
     judged > full ? t(HUB_LOC.moneyPassTipLower) : judged < full ? t(HUB_LOC.moneyPassTipRaise) : null,
     <LocText key="l" entry={HUB_FMT.moneyPassTipLimit} args={{ N: numArg(PASS_FULL_AT + PASS_SPAN, Unit.Integer) }} />,
     t(HUB_LOC.moneyPassTipLocked),
@@ -549,10 +549,10 @@ function PassLine({ sign, city, l, t }: { sign: Entity; city: CityStats; l: Reso
   );
 }
 
-/** 1.0.3 R3-B, T265, T284: the residents' pass sale of this season's plan (hubRules.planWindow = C# SkiPassPlanRules): the price paid
+/** The residents' pass sale of this season's plan (hubRules.planWindow = C# SkiPassPlanRules): the price paid
  *  now and the last month it holds, with the demand word of that price. Opening: the early price. Stepped: the risen price with its rise
  *  over the early price. Before the run: when it opens; after it: when the next season's sale opens (`nextOpen`). The tooltip names the
- *  next rise and, in the winter, the share of the winter left. 1.0.4: the line always holds its place: "–" while the season's months
+ *  next rise and, in the winter, the share of the winter left. the line always holds its place: "–" while the season's months
  *  are not known, and with lift tickets off the line says there is no pass sale. */
 function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, t }: {
   win: PlanWindow | null; ticketsOff: boolean; nextOpen: number; risePct: number; word: string; valueLeftPct: number; t: Translate;
@@ -582,14 +582,14 @@ function SaleLine({ win, ticketsOff, nextOpen, risePct, word, valueLeftPct, t }:
   );
 }
 
-/** 1.0.3 R3-B: the destination pass of tourist parties (hubRules.destFee / destSharePct = C# SkiPassRules): its day fee and the share of
- *  tourist parties on one at this area's price tolerance. Tooltip: the fee rule, the share rule, and the lever line (DECISIONS 676: a fee at
- *  the ticket is maxed, say so). T284: `ticket` = the area's ticket, `price` = this season's early price (C# DestFee of the plan in force).
- *  1.0.4: the line always holds its place, with "–" for the fee and the share while there is none (lift tickets off). */
+/** The destination pass of tourist parties (hubRules.destFee / destSharePct = C# SkiPassRules): its day fee and the share of
+ *  tourist parties on one at this area's price tolerance. Tooltip: the fee rule, the share rule, and the lever line (a fee at
+ *  the ticket is maxed, say so). `ticket` = the area's ticket, `price` = this season's early price (C# DestFee of the plan in force).
+ *  the line always holds its place, with "–" for the fee and the share while there is none (lift tickets off). */
 function DestLine({ city, ticket, price, tolerance, t }: { city: CityStats; ticket: number; price: number; tolerance: number; t: Translate }): JSX.Element {
   const fee = destFee(price, ticket);
   // -1 = the area's price tolerance is not known yet (before the first ski-day pass after a load): the line keeps its place and
-  // shows "–" for the share, not the low share of tolerance 0 (T266)
+  // shows "–" for the share, not the low share of tolerance 0
   const unknown = tolerance < 0;
   const pct = destSharePct(city.passShare, price, ticket, unknown ? 0 : tolerance);
   if (fee <= 0 || pct < 0) {
@@ -640,7 +640,7 @@ function SignMoney({ row, l, city, build, feats, problems, samples, t }: {
   const month = monthName(city.month, t);
   return (
     <>
-      {/* T283: the view's named parts (PagePart, the pager's forward button) */}
+      {/* the view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageMoneyIncome)} />
       <MoneyHeader l={l} month={month} samples={samples} t={t} />
       <Fold view="money" id="income" header label={t(HUB_LOC.sectionIncome)}

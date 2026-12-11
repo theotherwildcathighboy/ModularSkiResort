@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
         public static int LodgeSpendOf(int setting, float multiplier)
             => setting <= 0 || !(multiplier > 0f) ? 0 : (int)math.floor(setting * multiplier + 0.5f);
 
-        /// <summary>The lodge spend at the day ticket price in force (1.0.3, r4/lodge-spend): the setting is the spend per guest at the DEFAULT
+        /// <summary>The lodge spend at the day ticket price in force: the setting is the spend per guest at the DEFAULT
         /// ticket (<see cref="TicketPriceDefault"/>), and the spend follows the ticket on a damped curve: floor(setting x multiplier x sqrt(ticket / default) + 0.5).
         /// At the default ticket it equals <see cref="LodgeSpendOf(int, float)"/>. 0 when the setting, the multiplier or the ticket price is not &gt; 0
         /// (tickets off: no gate, no spend). Computed in double. At the default ticket the root is exactly 1, so the result is the 2-argument one.</summary>
@@ -109,10 +109,10 @@ namespace SkiResortMod.Systems
             return (int)math.floor(v + 0.5);
         }
 
-        /// <summary>r44: the lunch share of the lodge spend, in percent (SkiCatalog.LodgeSpend.LunchPercent).</summary>
+        /// <summary>The lunch share of the lodge spend, in percent (SkiCatalog.LodgeSpend.LunchPercent).</summary>
         public const int LunchSpendPercent = SkiCatalog.LodgeSpend.LunchPercent;
 
-        /// <summary>r44: the lunch part of one guest's lodge spend at a lodge of this tier: LodgeSpendOf rounded to LunchSpendPercent
+        /// <summary>The lunch part of one guest's lodge spend at a lodge of this tier: LodgeSpendOf rounded to LunchSpendPercent
         /// (half away from zero). Booked at the lodge where the guest lunches (or, with no lunch on the hill, at the arrival lodge when the
         /// lunch window closes).</summary>
         public static int LunchSpendOf(int setting, float multiplier, int ticketPrice)
@@ -121,16 +121,16 @@ namespace SkiResortMod.Systems
             return full <= 0 ? 0 : (full * LunchSpendPercent + 50) / 100;
         }
 
-        /// <summary>r44: what a paying guest spends at the arrival lodge on arrival. With <paramref name="lunchLater"/> (the lunch break
+        /// <summary>What a paying guest spends at the arrival lodge on arrival. With <paramref name="lunchLater"/> (the lunch break
         /// on and the lunch window still open) the arrival part only: LodgeSpendOf less LunchSpendOf of the same lodge, so arrival plus
-        /// lunch at one lodge is exactly LodgeSpendOf. Without it the whole spend, as before r44.</summary>
+        /// lunch at one lodge is exactly LodgeSpendOf. Without it the whole spend.</summary>
         public static int ArrivalSpendOf(int setting, float multiplier, int ticketPrice, bool lunchLater)
         {
             int full = LodgeSpendOf(setting, multiplier, ticketPrice);
             return lunchLater ? full - LunchSpendOf(setting, multiplier, ticketPrice) : full;
         }
 
-        /// <summary>r52 (diagnostics only): a household owes <paramref name="owed"/> lunches, <paramref name="outings"/> of them by tourists
+        /// <summary>Diagnostics only: a household owes <paramref name="owed"/> lunches, <paramref name="outings"/> of them by tourists
         /// on an outing (a CoordinatedMeeting party: never a claimed ski day, so never in lift custody and never at lunch on the hill). One
         /// of its skiers sits down for lunch on the hill: the lunch is taken from a guest that is not on an outing first. Returns the outing
         /// guests still owed (0 to owed - 1).</summary>
@@ -175,7 +175,7 @@ namespace SkiResortMod.Systems
 
         public static int ClampTicketPrice(int price) => math.clamp(price, 0, TicketPriceMax);
 
-        /// <summary>T240: a price the hub's price stepper sends (trigger setTicketPrice), as the Options slider stores it: clamped to
+        /// <summary>A price the hub's price stepper sends (trigger setTicketPrice), as the Options slider stores it: clamped to
         /// 0-TicketPriceMax and snapped to the nearest TicketPriceStep (half up). Mirrors hubRules.ts snapTicketPrice.</summary>
         public static int SnapTicketPrice(int price)
             => math.min(TicketPriceMax, (ClampTicketPrice(price) + TicketPriceStep / 2) / TicketPriceStep * TicketPriceStep);
@@ -201,15 +201,15 @@ namespace SkiResortMod.Systems
         public const int PassMultiplierMin = 2;
         public const int PassMultiplierMax = 10;
         public const int PassMultiplierDefault = 4;
-        // Season pass price (1.0.2, DECISIONS 677): the player sets money (Options SeasonPassPrice, the hub's pass slider). 20-2,000, step
-        // 20, default 400 (= the old 4 x the default 100 ticket). The cap is the old 10 x 200. Passes off stays SeasonPassShare 0.
+        // Season pass price: the player sets money (Options SeasonPassPrice, the hub's pass slider). 20-2,000, step
+        // 20, default 400 (= 4 x the default 100 ticket). The cap is 10 x 200. Passes off stays SeasonPassShare 0.
         public const int PassPriceMin = 20;
         public const int PassPriceMax = 2000;
         public const int PassPriceStep = 20;
         public const int PassPriceDefault = 400;
-        // Pass demand (1.0.2, DECISIONS 677): judged against day tickets. Every household that would buy at the share buys up to
+        // Pass demand: judged against day tickets. Every household that would buy at the share buys up to
         // PassFullAt x the ticket price. Above it, each further ticket's worth takes 1/PassSpan of the share off: (12 t - p) / 8 t.
-        public const int PassFullAt = 4;   // = the old default multiplier: a default city sells exactly as 1.0.1 did
+        public const int PassFullAt = 4;   // = the default multiplier: a default city sells passes at 4 x the ticket
         public const int PassSpan = 8;     // 8 x the ticket = 50 %, 10 x = 25 %
         public const int PassShareMax = 100;
         public const int PassShareStep = 5;

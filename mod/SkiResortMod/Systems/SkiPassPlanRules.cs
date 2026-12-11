@@ -1,4 +1,4 @@
-// The per-area price rules of 1.0.4 (T284): each ski area (Welcome Sign) has its own day ticket and its own season pass plan (an early
+// The per-area price rules: each ski area (Welcome Sign) has its own day ticket and its own season pass plan (an early
 // price, a rise size, the months on sale and the months a rise starts, on a 12-month strip of the season). The persisted half is SkiPassPlan
 // on the sign; this file is the pure half: the plan's sanitize, its phase / price / window per season position, the resolution of an area's
 // prices (own values or the Options defaults, the plan locked at the season's sale start), the pass validity per area (SkiSeasonPassArea)

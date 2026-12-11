@@ -1,5 +1,5 @@
-// Sync Resort: brings objects built under older rules up to date (T229, DECISIONS 670; design
-// docs/research/round2-2026-11-16/sync-resort/DESIGN.md). The step list and its pure rules are SkiSyncCatalog; the level an object was last
+// Sync Resort: brings objects built under older rules up to date.
+// The step list and its pure rules are SkiSyncCatalog; the level an object was last
 // checked at is its SkiRulesStamp (absent = 0, SkiRulesStampSystem). Each step has its own "needs it?" check: the stamp only says which steps
 // were already checked, the check is the truth.
 // After a load (once the stamp system's load census ran, and the area links are known or LinkWaitFrames passed), the intake checks every

@@ -1,5 +1,4 @@
-// Optional integration: Write Everywhere (WE; Paradox Mods 92908, assembly "BelzontWE"). DECISIONS 752 (the rule), 754 / 756 (signs + boards),
-// 770 (WE lands before 1.1, no stub blades); docs/research/1.1/T325-REPORT.md (the WE 73 API with file:line sources).
+// Optional integration: Write Everywhere (WE; Paradox Mods 92908, assembly "BelzontWE"). No stub blades: the names print through WE or not at all.
 // THE ONLY FILE THAT NAMES A WRITE EVERYWHERE TYPE. Our mod loads, plays and saves the same without WE: a player without it only misses the
 // junction gantries' names and the lift boards' printed rows (the T7 signposts and the plain board stand instead).
 //   * Detect by assembly name (AppDomain), bind ONCE per session (the first OnGamePreload, TrailSignSystem: every mod's OnLoad has run, so
@@ -200,10 +199,10 @@ namespace SkiResortMod
     /// for anything else. Main thread (WE runs them with Run). Never throw, never allocate. See WriteEverywhereIntegration.</summary>
     public static class SkiSignWe
     {
-        /// <summary>A junction blade's destination: the trail's name or the lift's name. T355a: the European scheme puts the trail's saved
+        /// <summary>A junction blade's destination: the trail's name or the lift's name. The European scheme puts the trail's saved
         /// number before the name ("12 Falcon Plunge", the number on its disc); the North American scheme and every lift row keep the name
-        /// alone. Format only: the blade's width plan still counts the name. T355b: a trail blade of a trail that showed closed when it stood
-        /// reads "Name (Closed)" (SkiResort.Sign.CLOSED_SUFFIX; the live layer stands the gantry again on a change). T355b2: with the A2 sash
+        /// alone. Format only: the blade's width plan still counts the name. A trail blade of a trail that showed closed when it stood
+        /// reads "Name (Closed)" (SkiResort.Sign.CLOSED_SUFFIX; the live layer stands the gantry again on a change). With the A2 sash
         /// prefabs loaded the sash says closed and the text stays the plain label; the suffix is the fallback without them.</summary>
         public static string BladeText(Entity blade)
         {
@@ -223,8 +222,8 @@ namespace SkiResortMod
             }
         }
 
-        /// <summary>T355b: a trailhead's name strip text: the trail's name (the catalog's, as the blades read it); empty for any other entity.
-        /// T355b2: <paramref name="board"/> is the SkiTrailheadNameStrip entity (stood only with WE names and a named trail), not the header.</summary>
+        /// <summary>A trailhead's name strip text: the trail's name (the catalog's, as the blades read it); empty for any other entity.
+        /// <paramref name="board"/> is the SkiTrailheadNameStrip entity (stood only with WE names and a named trail), not the header.</summary>
         public static string TrailheadName(Entity board)
         {
             try

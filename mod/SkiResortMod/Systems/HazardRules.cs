@@ -1,28 +1,28 @@
-// The one place a hazard reaches skiers and lifts (1.1 T354a, T354-DESIGN sections 2.2 and 2.4). Pure file (System only), linked into
+// The one place a hazard reaches skiers and lifts (trail closures, lift blocks). Pure file (System only), linked into
 // tests/ResortBatch (HZ-OFF, HZ-GATE) and tests/LiftBatch (LD-H).
 //   TakesSkiers          a trail takes new skiers: the player has not closed it and, with "Mountain hazards" on, no hazard closes it.
 //                        Closures are ENTRY-ONLY: a skier on a closing trail skis it out (PickExit / Finish as for the player's Close).
 //   TopBlocksBoarding    a loop lift (chair, gondola) whose top offers runs, every one of them closed (player or hazard), and no top
 //                        transfer, takes no new riders. A tram never blocks: it is a sightseeing ride (LiftServedRule.HoldsWhenClosed's
-//                        exemption). Independent of the hazard switch: it fixes the player's own Close too (T354-DESIGN idea 10.1).
+//                        exemption). Independent of the hazard switch: it fixes the player's own Close too.
 //                        Without it a day rider that reaches such a top takes the hidden lap down to its line and the Close reroute
 //                        (SkiRiderSystem.UnloadAtTop, DayAtTop); only a non-day rider, or one whose line anchor cannot be made, is
-//                        released at the top (L1). So the rule stops pointless laps; it does not prevent a release (critique M5).
+//                        released at the top (L1). So the rule stops pointless laps; it does not prevent a release.
 //   IsClosedForRiders    BOARDING only (the rider proximity pass, the reroute, the board lamp, the ski-day lift capacity): player ||
 //                        top blocked || a destroyed station (call 1 = B, DestroyedRules).
 //   IsClosedForLoop      the loop gate's close input (ChairPin, TramShuttle; LiftLoopHold.ClosedForGate: run until empty, then hold):
-//                        the player's Close only, as before T354a (critique M4). A top-blocked lift keeps its carriers moving, empty; a
+//                        the player's Close only. A top-blocked lift keeps its carriers moving, empty; a
 //                        destroyed station stops them through the power read (DestroyedRules.LiftPowerOf). The hub's Close button and its
-//                        state keep IsPlayerClosed; the hub's "no open trail at the top" state is T354c's.
-//   ReadyToPass          the hazard pass runs only once the patrol lists exist (critique M1).
-//   1.1 T354b:
+//                        state keep IsPlayerClosed; the hub's "no open trail at the top" state is the hub's own.
+//   ReadyToPass          the hazard pass runs only once the patrol lists exist.
+//   Hazard-driven closures:
 //   LiftDebrisClosed     a slide's debris closed the lift (SkiLiftService bit 1 + m_Spare0 = until frame, on the base station), read only
 //                        while "Mountain hazards" is on and before the until frame. It is a Close lift: a boarding input AND a loop input
-//                        (run until empty, then hold: T354-DESIGN 2.4); the hub's Close check box stays the player's.
-//   WaitsForOpening      a lift blocked ONLY because every run at its top is in a timed morning Control closure (fix-check N1): riders in
+//                        (run until empty, then hold); the hub's Close check box stays the player's.
+//   WaitsForOpening      a lift blocked ONLY because every run at its top is in a timed morning Control closure: riders in
 //                        its line wait for the opening (no reroute, no leaving for the day) and the ski day keeps its lift capacity
 //                        (no "Full, limit Lifts" from 05:00). Any other closure (the player's Close, a Danger or Debris closure at the
-//                        top, a destroyed station, a debris lift close) is a real block: reroute, capacity 0, as T354a.
+//                        top, a destroyed station, a debris lift close) is a real block: reroute, capacity 0.
 // The hazard system never calls a custody API (gate HAZARDCUSTODY, tools/check-custody.js).
 
 namespace SkiResortMod.Systems
@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
             (trailFlags & FlagPlayerClosed) == 0 && !ClosesTrail(hazardsOn, hazard);
 
         /// <summary>A hazard closes the trail: the switch is on and the trail has a reason. The one rule TakesSkiers and the signs' closed
-        /// layer (TrailSignSystem.HazardClosed, T355b, r13 batch 4) share, so a rope never stands on a trail skiers still enter.</summary>
+        /// layer (TrailSignSystem.HazardClosed) share, so a rope never stands on a trail skiers still enter.</summary>
         public static bool ClosesTrail(bool hazardsOn, HazardReason hazard) => hazardsOn && hazard != HazardReason.None;
 
         /// <summary>The lift's top offers <paramref name="runsAtTop"/> runs (open or closed), <paramref name="openRunsAtTop"/> of them open,
@@ -53,7 +53,7 @@ namespace SkiResortMod.Systems
         public static bool TopBlocksBoarding(int runsAtTop, int openRunsAtTop, int transfersAtTop, bool shuttle) =>
             !shuttle && runsAtTop > 0 && openRunsAtTop <= 0 && transfersAtTop <= 0;
 
-        /// <summary>r33: one run in a lift top's reach, counted for TopBlocksBoarding (SkiCarrierSystem.CountAtTop calls it once per run the
+        /// <summary>One run in a lift top's reach, counted for TopBlocksBoarding (SkiCarrierSystem.CountAtTop calls it once per run the
         /// top reaches, open or not: the reach never filters by state). <paramref name="runOpen"/> = the catalog's Open (TakesSkiers: a run
         /// the player closed reads false), <paramref name="closedOnlyTimed"/> = ClosedOnlyTimed (read only for a closed run). So a top whose
         /// only run is closed counts 1 run, 0 open, and blocks.</summary>
@@ -76,11 +76,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>The hazard pass may run: the attraction model has published its patrol lists this load (a recompute ran, or the model is
         /// inactive: then every run reads uncovered, logged once) and the run catalog is armed and has rebuilt its rows once this load
-        /// (<paramref name="catalogReady"/>). Before that every trail would read uncovered for one pass (critique M1).</summary>
+        /// (<paramref name="catalogReady"/>). Before that every trail would read uncovered for one pass.</summary>
         public static bool ReadyToPass(bool attractionActive, int attractionRecomputes, bool catalogReady) =>
             catalogReady && (!attractionActive || attractionRecomputes > 0);
 
-        // ------------------------------------------------------------------------------------------------ 1.1 T354b
 
         /// <summary>SkiLiftService bit 1 (the base station): a slide's debris closed the lift until m_Spare0 (spare rule: a writer changes
         /// only its own bit and spare). Mirrors SkiLiftService.FlagDebrisClosed (SaveBatch SL-LS4 asserts it).</summary>
@@ -113,7 +112,7 @@ namespace SkiResortMod.Systems
         public static bool WaitsForOpening(bool playerClosed, bool topBlocked, bool topWaits, bool baseDestroyed, bool topDestroyed, bool debrisClosed) =>
             topBlocked && topWaits && !playerClosed && !baseDestroyed && !topDestroyed && !debrisClosed;
 
-        /// <summary>1.1 T354e (critique H1): WaitsForOpening with a storm hold. A storm hold is a timed wait like the morning Control: the
+        /// <summary>WaitsForOpening with a storm hold. A storm hold is a timed wait like the morning Control: the
         /// line waits for the end of the storm (no reroute, no leaving for the day before its normal deadline) and the ski day counts the
         /// lift. It waits when it is held by the storm and nothing else closes it: not the player's Close, a destroyed station, a debris
         /// close, or a real top block (a top block that is not timed). A timed top block still waits.</summary>
@@ -122,17 +121,17 @@ namespace SkiResortMod.Systems
             !playerClosed && !baseDestroyed && !topDestroyed && !debrisClosed && ((topBlocked && topWaits) || (!topBlocked && stormHold));
 
         /// <summary>The ski day's lift capacity counts this lift (SkiDaySystem's lift term): open for riders, or only waiting for a timed
-        /// opening (N1). A real close (the player's, a real top block, a ruin, debris) counts 0, as T354a.</summary>
+        /// opening. A real close (the player's, a real top block, a ruin, debris) counts 0.</summary>
         public static bool CountsForDay(bool closedForRiders, bool waitsForOpening) => !closedForRiders || waitsForOpening;
 
-        /// <summary>1.1 r15 (slot 9 FAIL 6): how long a real top block stands before the riders on that lift's chairs are taken off at
+        /// <summary>How long a real top block stands before the riders on that lift's chairs are taken off at
         /// the base (the lift downloads them). The same window as the power-cut debounce (SkiCustodyRules.PowerDebounceFrames, about 11
         /// game minutes), so a trail toggled closed and open again moves nobody. A long chair (Gully: 1,284 m at 2.5 m/s, a 2.8-hour
         /// ride) otherwise carried its riders up to a top they could not ski for hours.</summary>
         public const uint TopBlockDownloadFrames = 2048;
 
-        /// <summary>1.1 r15: the chair riders of a top-blocked lift get off now: a real top block (not a timed Control wait, which opens by
-        /// itself and keeps the T354b wait) that has stood for TopBlockDownloadFrames. <paramref name="blockedSince"/> is the frame the block
+        /// <summary>The chair riders of a top-blocked lift get off now: a real top block (not a timed Control wait, which opens by
+        /// itself and keeps its wait) that has stood for TopBlockDownloadFrames. <paramref name="blockedSince"/> is the frame the block
         /// began (memory only); uint-wrap safe.</summary>
         public static bool DownloadsRiders(bool topBlocked, bool topWaits, uint blockedSince, uint now) =>
             topBlocked && !topWaits && unchecked(now - blockedSince) >= TopBlockDownloadFrames;

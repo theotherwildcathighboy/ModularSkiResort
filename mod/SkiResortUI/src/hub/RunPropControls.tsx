@@ -1,15 +1,15 @@
 /*
- * src/hub/RunPropControls.tsx - the Runs view's rows for the trail tool and the focused run (run types R3, DECISIONS 578; 1.1 T6).
- * r25 hubbuild: the trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette moved to the build dock
+ * src/hub/RunPropControls.tsx - the Runs view's rows for the trail tool and the focused run.
+ * the trail tool's draw rows (Mode, Groomed, Snowmaking, Night lights, Signs) and the park palette moved to the build dock
  * (BuildDock.tsx). The rows here are the per-trail ones, with the dock's words.
  * A picked trail (RunRow.trailKind > 0): its name line carries Edit (editTrail: the trail tool in the trail's mode, flown to it; a second
- * click closes the tool) and the trash (deleteTrail: refunded). Then Closed (contract 94, r29 objectactions: a check box, setTrailClosed; C# owns
+ * click closes the tool) and the trash (deleteTrail: refunded). Then Closed (contract 94: a check box, setTrailClosed; C# owns
  * the value, RunRow.closed, the saved FlagClosed; any trail kind). Then Groomed (groomed and natural trails), Snow guns and Lights On / Off
- * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why), then Signs On / Off (1.1 T7, setTrailSigns:
- * the trail's generated signs; a bowl carries none). A groomed trail then has Terrain park On / Off (1.1 T355c, setTrailPark) and, while on,
+ * (setTrailGuns / setTrailLights; a natural trail and a bowl carry none, the rows say why), then Signs On / Off (setTrailSigns:
+ * the trail's generated signs; a bowl carries none). A groomed trail then has Terrain park On / Off (setTrailPark) and, while on,
  * its facts line and Features: Edit (editParkFeatures: the trail tool's park mode on it, with the palette below), Auto line, Remove all.
- * A picked 1.0.x run area (trailKind 0): Groomed, then the spacing sliders as before (r3/sliders). It has no Reshape any more: no hub path
- * paints a 1.0-style area (1.1 T6). An old cat track keeps its trash (deleteCatTrack, not refunded).
+ * A picked 1.0.x run area (trailKind 0): Groomed, then the spacing sliders as before. It has no Reshape any more: no hub path
+ * paints a 1.0-style area. An old cat track keeps its trash (deleteCatTrack, not refunded).
  * The values are C#'s (RunRow.gunSpacingM / lightSpacingM: the spacing, 0 = off, -1 = it carries none). A click sends one trigger and C#
  * answers by pushing the row.
  * Panel file: no subscription of its own. RunsView passes the row and whether this trail's Edit opened the tool (reshapeRun$).
@@ -28,7 +28,7 @@ import { Slider } from "./Slider";
 import { reshapeRun$ } from "./hubState";
 import styles from "./hub.module.scss";
 
-/** A spacing row (r3/sliders): caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
+/** A spacing row: caption, slider, readout. Left to right: Off, 200 m ... 20 m (RUN_PROP_SPACING_STOPS), so right is more
  *  guns or lights. A kind's default between two rungs (90 m) sits between them until the player moves it. C# gets one trigger, on
  *  release: a change re-emits the run, so dragging sends nothing. -1 = no row value (the run carries none): disabled, "–". */
 function SpacingRow({ caption, tip, value, onSet }: { caption: string; tip: ReactNode; value: number; onSet: (meters: number) => void }): JSX.Element {
@@ -45,9 +45,9 @@ function SpacingRow({ caption, tip, value, onSet }: { caption: string; tip: Reac
 }
 const SPACING_SAMPLES: readonly number[] = [RUN_PROP_SPACING_OFF, 200];
 
-/* The feature tooltip, one idea per line (r3/sliders): what the spacing is on, what it does, what Off saves, and the one-time fee (paid or
+/* The feature tooltip, one idea per line: what the spacing is on, what it does, what Off saves, and the one-time fee (paid or
  * not: RunRow.paidSteps). A cat track pays its fee once at bind and nothing per feature (SkiRunFees), so its sliders say nothing about fees.
- * r34: every line ends a sentence (test-hub-rules T-join reads this body). */
+ * every line ends a sentence (test-hub-rules T-join reads this body). */
 function spacingTip(t: Translate, what: "guns" | "lights", catTrack: boolean, paid: boolean): JSX.Element {
   const lines = what === "guns"
     ? catTrack ? [t(HUB_LOC.runPropsSpacingTipCatTrack), t(HUB_LOC.runPropsGunsCatTrack), t(HUB_LOC.runPropsGunsOffCatTrack)]
@@ -79,7 +79,7 @@ function OnOffRow({ caption, tip, on, onSet }: { caption: string; tip: string; o
   );
 }
 
-/* The paid-once note of a feature: free again once its step is paid. r31 sweep: nothing while unpaid (RUN_PROPS_TIP[FeeFirst] beside it
+/* The paid-once note of a feature: free again once its step is paid. Nothing while unpaid (RUN_PROPS_TIP[FeeFirst] beside it
  * already says the first time on pays a one-time fee by trail area). A cat track pays its fee once at bind and nothing per feature
  * (SkiRunFees), so its sliders say nothing about fees. */
 function paidNote(t: Translate, row: RunRow, bit: number): string | null {
@@ -93,7 +93,7 @@ export const PARK_FEATURE_TEXT: Readonly<Record<(typeof PARK_PICKS)[number], Loc
 };
 
 /* A groomed trail's terrain park rows: On / Off, then (on) the built and standing features with the month's upkeep, and Edit (the trail tool's
- * park mode on this trail), Auto line and Remove all (refunded). While Edit is on, the build dock shows the palette (r25). */
+ * park mode on this trail), Auto line and Remove all (refunded). While Edit is on, the build dock shows the palette. */
 function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: ParkWhy }): JSX.Element {
   const t = useT();
   const n = row.parkFeatures;
@@ -101,7 +101,7 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
     <>
       <OnOffRow caption={t(HUB_LOC.trailPark)} tip={t(HUB_LOC.trailParkTip)} on={row.park}
         onSet={(on) => hubTriggers.setTrailPark(row.entity, on)} />
-      {/* critique v1 M4: Off keeps the layout (saved and paid, not built, not billed) */}
+      {/* Off keeps the layout (saved and paid, not built, not billed) */}
       {!row.park && n > 0 && (
         <div className={styles.dimLine}>
           {n === 1 ? t(HUB_LOC.trailParkKeptOne) : <LocText entry={HUB_FMT.parkFactsKept} args={{ N: numArg(n, Unit.Integer) }} />}
@@ -114,7 +114,7 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
               : n === 1 ? <LocText entry={HUB_FMT.parkFactsOne} args={{ S: numArg(row.parkStanding, Unit.Integer), MONEY: numArg(row.parkUpkeep, Unit.Money) }} />
                 : <LocText entry={HUB_FMT.parkFacts} args={{ N: numArg(n, Unit.Integer), S: numArg(row.parkStanding, Unit.Integer), MONEY: numArg(row.parkUpkeep, Unit.Money) }} />}
           </div>
-          {/* critique v1 M6: why it adds nothing to the Attraction (closed, or no lift serves the trail) */}
+          {/* why it adds nothing to the Attraction (closed, or no lift serves the trail) */}
           {why && <div className={styles.dimLine}>{t(HUB_LOC[why])}</div>}
           <div className={styles.quickRow}>
             <Caption text={t(HUB_LOC.trailParkFeatures)} />
@@ -133,10 +133,10 @@ function ParkRows({ row, editing, why }: { row: RunRow; editing: boolean; why: P
   );
 }
 
-/** 1.1 T355c: a park's "not counted" reason (hubRules parkUncounted), null = none. */
+/** a park's "not counted" reason (hubRules parkUncounted), null = none. */
 type ParkWhy = "trailParkUncountedClosed" | "trailParkUncountedNoLift" | null;
 
-/* A picked trail's rows (1.1 T6). */
+/* A picked trail's rows. */
 function TrailPropRows({ row, editing, draw, parkWhy }: { row: RunRow; editing: boolean; draw: DrawRun; parkWhy: ParkWhy }): JSX.Element {
   const t = useT();
   const [armed, setArmed] = useState(false);
@@ -179,7 +179,7 @@ function TrailPropRows({ row, editing, draw, parkWhy }: { row: RunRow; editing: 
   );
 }
 
-/* A picked 1.0.x run area's rows: Groomed and the spacing sliders. An old cat track keeps its trash. No Reshape (1.1 T6). */
+/* A picked 1.0.x run area's rows: Groomed and the spacing sliders. An old cat track keeps its trash. No Reshape. */
 function AreaPropRows({ row }: { row: RunRow }): JSX.Element {
   const t = useT();
   const [armed, setArmed] = useState(false);

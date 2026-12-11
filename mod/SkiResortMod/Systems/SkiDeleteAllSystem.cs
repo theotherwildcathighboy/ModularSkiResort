@@ -13,7 +13,7 @@
 // - the ConnectedEdge refs (Game.Net/ReferencesSystem.cs:143-156)
 // The system selects only our resolved prefab entities (DeleteAllRules.Targets). It never selects a vanilla power line, road or
 // building. It keeps a net node of ours that a foreign edge still uses (DeleteAllRules.NodeVerdict). It writes one summary log line.
-// Plan, inventory and what stays (graded terrain, injected snow, felled trees): docs/research/delete-all-2026-10-29.md.
+// What stays: graded terrain, injected snow, felled trees.
 
 using System;
 using System.Collections.Generic;
@@ -235,7 +235,7 @@ namespace SkiResortMod.Systems
                     }
                 }
                 counts[(int)DeleteKind.RunProps] = runProps;
-                // The trails (1.1 T2a): riders first (TrailSystem.ReleaseRidersOn, the S1a seam for L1's removal policy), then the Deleted
+                // The trails: riders first (TrailSystem.ReleaseRidersOn), then the Deleted
                 // tag only, never DestroyEntity (the NameSystem drops a custom name only on Deleted; preflight TRAILDEL). No refund, like the
                 // runs this button deletes.
                 using (var trailArray = m_TrailQuery.ToEntityArray(Allocator.Temp))

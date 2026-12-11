@@ -1,4 +1,4 @@
-// Contract 48 (T200): the snow report card beside the game's selected-info panel for a selected Welcome Sign, the Ski Bus card's box.
+// Contract 48: the snow report card beside the game's selected-info panel for a selected Welcome Sign, the Ski Bus card's box.
 // A section inside the vanilla panel needs moduleRegistry.extend and an internal game-ui path, which check-bundle bans. Always observed
 // like busCard: a compare per frame until a sign is selected, then SkiSnowReportSystem.GetReport every SnowCardRefreshFrames. It needs
 // no stats Demand (the report reads the catalog rows and the snow map itself).

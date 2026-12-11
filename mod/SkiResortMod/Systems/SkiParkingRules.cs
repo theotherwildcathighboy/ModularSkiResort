@@ -4,7 +4,7 @@
 //   building, its lane's link to a road lane),
 // - hub row 21 ("No parking near the lodge"),
 // - where the radius comes from (WalkCost),
-// - T353b: the trail map's P badge (MinLotSpaces, IsPaid).
+// - the trail map's P badge (MinLotSpaces, IsPaid).
 // Consumers: SkiLodgeParkingSystem's census job, SkiDaySystem (LodgeLacksParking), SkiAreaRingOverlaySystem (the parking ring), tests/ResortBatch
 // ParkingTests.
 //
@@ -23,7 +23,7 @@ namespace SkiResortMod.Systems
 
     /// <summary>Where a counted lane hangs: the street / lot split and which reach test applies (SpaceReachable). Lot = no Building on
     /// the owner chain, and a parking facility on it or the lane not on a net edge: a lot built from parking decal objects whose
-    /// owner is not a building (Parking Lot Tool and Placemaker lots, 2026-11-08 probe).</summary>
+    /// owner is not a building (Parking Lot Tool and Placemaker lots).</summary>
     public enum ParkingRoot : byte { Street = 0, ParkingBuilding = 1, OtherBuilding = 2, Lot = 3 }
 
     public static class SkiParkingRules
@@ -33,7 +33,7 @@ namespace SkiResortMod.Systems
         /// what the radius stands for. 600 m is the largest round 100 m that fits. Its walk on foot (x SkiDayRules.DetourFactor) costs a
         /// mid-weight tourist at most half the tourist trip budget (WalkCost, TouristMaxCost). The other half pays the drive in from the
         /// border. 700 m costs 51 %. Field: residents with no closer parking walked about 790 m from the car to the near hill (2.6 game
-        /// hours at 0.30 km per hour, research far-resort-travel-2026-10-31.md section 2). Was 300 m.</summary>
+        /// hours at 0.30 km per hour).</summary>
         public const float RadiusM = 600f;
         /// <summary>The system looks at a parking facility when its building center is within RadiusM + this. Its garage entrance lanes are
         /// then measured one by one (a big hall's entrance can sit well off its center).</summary>
@@ -65,7 +65,7 @@ namespace SkiResortMod.Systems
         /// <summary>A Building on the owner chain: ParkingBuilding when an owner also has CarParkingFacility or CarParking, else
         /// OtherBuilding. No Building: Lot when an owner has CarParkingFacility / CarParking or the lane is not an EdgeLane (an
         /// object's lane), else Street (a road's own parking lane). Vanilla puts CarParkingFacility on buildings only; Parking Lot
-        /// Tool and Placemaker also put it on the bare entity that owns their stall objects (no Building, 2026-11-08 probe).</summary>
+        /// Tool and Placemaker also put it on the bare entity that owns their stall objects (no Building).</summary>
         public static ParkingRoot RootOf(bool parkingFacilityOnChain, bool buildingOnChain, bool onNetEdge)
         {
             if (buildingOnChain)
@@ -161,18 +161,18 @@ namespace SkiResortMod.Systems
         public static bool LodgeLacksParking(bool skiDaysOn, bool skiDayTarget, bool censusDone, int carSpaces)
             => skiDaysOn && skiDayTarget && censusDone && carSpaces == 0;
 
-        /// <summary>T353b (the trail map's P badge, DECISIONS 803): a lot or garage group (one root owner: a lot, a parking building, a
+        /// <summary>The trail map's P badge: a lot or garage group (one root owner: a lot, a parking building, a
         /// building's own lot) shows a badge from MinLotSpaces car spaces. Smaller groups count only in the area's total.</summary>
         public const int MinLotSpaces = 10;
 
-        /// <summary>T353b: the group's badge reads P$ when the spaces with a fee (ParkingLane / GarageLane m_ParkingFee &gt; 0) are half or more
+        /// <summary>The group's badge reads P$ when the spaces with a fee (ParkingLane / GarageLane m_ParkingFee &gt; 0) are half or more
         /// of its spaces (PanoramaPlaces.IsPaid is the same rule for merged badges).</summary>
         public static bool IsPaid(int paidSpaces, int spaces) => spaces > 0 && paidSpaces * 2 >= spaces;
 
-        /// <summary>T353b: a group with MinLotSpaces or more spaces gets a badge.</summary>
+        /// <summary>A group with MinLotSpaces or more spaces gets a badge.</summary>
         public static bool HasBadge(int spaces) => spaces >= MinLotSpaces;
 
-        /// <summary>r53 L3: one counted lane's or garage's fee into a lodge's census: the lowest and highest fee (min starts at -1 = none),
+        /// <summary>One counted lane's or garage's fee into a lodge's census: the lowest and highest fee (min starts at -1 = none),
         /// the sum of fee x spaces, and the free spaces (fee 0). No spaces add nothing. A negative fee reads 0.</summary>
         public static void AddFee(ref int feeMin, ref int feeMax, ref long feeSpaceSum, ref int freeSpaces, int fee, int spaces)
         {

@@ -5,7 +5,7 @@
  * cannot take has no row. A fee the city cannot pay now (MergeCardState.affordMask, contract 53) shows in the warning color, and the Merge
  * button is off while the chosen tier is such a one. The button fires mergeBuilding. C# charges at once and says the outcome on the next push.
  * Its fees, states and refusals are C#'s numbers (SkiMergeSystem, MergeRules). The card decides nothing.
- * Contract 37: the title's tooltip holds what merging does and the fee rule (hub redesign 2026-11-07: the note under the title went).
+ * Contract 37: the title's tooltip holds what merging does and the fee rule.
  * Merge / unmerge are the hub's action buttons.
  * An unmerged building's status line says whether it is near enough to the runs and lifts to count (MergeCardState.near),
  * before the player pays. With no run outline and no lift station anywhere (MergeCardState.geometry false) nothing can be near: the card says
@@ -59,7 +59,7 @@ export function MergeCard(): JSX.Element | null {
   const monthly = chosen >= 0 ? card.monthly[chosen] ?? 0 : 0;
   const canApply = chosen >= 0 && chosen !== card.tier && !tooSmall;
   const gate = mergeGate(merged, card.geometry, card.near);   // a first merge that would be billed and never count is off
-  const unaffordable = chosen >= 0 && chosen !== card.tier && !mergeAffordable(card.affordMask, chosen);   // T231: the city cannot pay it now
+  const unaffordable = chosen >= 0 && chosen !== card.tier && !mergeAffordable(card.affordMask, chosen);   // the city cannot pay it now
   const blocked = gate !== "open" || unaffordable;
   return (
     <div className={cx(styles.busCard, styles.mergeCard)}>

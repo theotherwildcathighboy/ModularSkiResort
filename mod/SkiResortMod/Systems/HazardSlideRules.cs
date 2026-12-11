@@ -1,4 +1,4 @@
-// Avalanche slides (1.1 T354b, docs/research/1.1/T354-DESIGN.md section 2.3, owner calls DECISIONS 807: call 1 = B, call 5 yes). Pure file
+// Avalanche slides. Pure file
 // (System + Unity.Mathematics + AvalancheRules), linked into tests/ResortBatch (AV-S1..AV-S13). Main thread callers only (managed arrays).
 //
 //   Gate        a trail may roll for a slide only when ALL hold: "Mountain hazards" on, the "Avalanches" option on, the city's Natural
@@ -20,8 +20,8 @@
 //               vanilla's destroyed icon), except the Welcome Sign (the ski area's anchor), sub-buildings (Owner; vanilla keeps them with
 //               their owner) and every building vanilla's weather damage skips (structural integrity >= 1e8, EventHelpers
 //               GetStructuralIntegrity). At most MaxBuildingsPerSlide (3) a slide: ours first, then the nearest to the runout's center
-//               line (critique H1: vanilla buildings too, "like tornadoes and hail", but bounded). Centers farther than ReachCapM
-//               (150 m) beyond the corridor's bounds are not read (the scan's prefilter, critique M2).
+//               line (vanilla buildings too, "like tornadoes and hail", but bounded). Centers farther than ReachCapM
+//               (150 m) beyond the corridor's bounds are not read (the scan's prefilter).
 //   Clear       12 game hours with an active patrol building in the trail's ski area at the slide, 36 without. The lift's debris close
 //               runs the same time.
 // Frame stamps are i32 (AvalancheRules.FrameAfter / FrameIn).
@@ -278,7 +278,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A convex plan quad (a building's oriented footprint, corners in order) touches the corridor: a runout point inside it,
-        /// or an edge within <paramref name="halfWidthM"/> of a runout segment (critique H1: no half-diagonal circle).</summary>
+        /// or an edge within <paramref name="halfWidthM"/> of a runout segment (no half-diagonal circle).</summary>
         public static bool QuadInCorridor(float2[] runout, float halfWidthM, float2 c0, float2 c1, float2 c2, float2 c3)
         {
             if (runout == null || runout.Length == 0)

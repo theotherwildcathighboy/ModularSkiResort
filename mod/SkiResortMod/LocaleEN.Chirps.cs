@@ -1,4 +1,4 @@
-// English text of the ski areas' vanilla chirps (1.1 T321, docs/research/1.1/DESIGN-HUB-LIFE.md section 3.4) and the two Chirper accounts.
+// English text of the ski areas' vanilla chirps and the two Chirper accounts.
 // Registered in Mod.OnLoad with localizationManager.AddSource("en-US", new ChirpLocaleEN()), a source of its own so the chirp text and its
 // variant counts stay in one place.
 // Keys: "SkiResort.Chirp[<Kind>]:0..n-1" (SkiChirpRules.LocaleId; the game rolls one variant per chirp) and "SkiResort.ChirpAccount[<Account>]"
@@ -67,7 +67,7 @@ namespace SkiResortMod
                 { "SkiResort.Chirp[LocalUp]:1", "Today I skied a black trail at {LINK_1} for the first time. It took a few seasons, but I did it." },
                 { "SkiResort.Chirp[LocalUp]:2", "Years of practice at {LINK_1}, and now the black trails are mine." },
 
-                // --- 7. r23/hub: one chirp per avalanche, its most serious fact. {LINK_1} = the ski area. -------------------------
+                // --- 7. One chirp per avalanche, its most serious fact. {LINK_1} = the ski area. -------------------------
                 // Skiers hurt (Ski Patrol). The patrol releases them at its building or the base station; vanilla files the ambulance request.
                 { "SkiResort.Chirp[AvalancheHurt]:0", "An avalanche caught skiers at {LINK_1}. The patrol brought the injured skiers down, and they wait for an ambulance." },
                 { "SkiResort.Chirp[AvalancheHurt]:1", "Avalanche at {LINK_1}. Some skiers are hurt. They wait at the patrol post for an ambulance." },
@@ -79,11 +79,11 @@ namespace SkiResortMod
                 { "SkiResort.Chirp[AvalancheRoad]:0", "An avalanche near {LINK_1} left debris on a road. Cars drive slowly there until the plows clear it." },
                 { "SkiResort.Chirp[AvalancheRoad]:1", "Drive with care near {LINK_1}: avalanche debris on the road slows the cars until it is plowed." },
 
-                // --- 8. r23/hub: the evening sweep is over and every patroller is home (Ski Patrol). {LINK_1} = the ski area. ----
+                // --- 8. The evening sweep is over and every patroller is home (Ski Patrol). {LINK_1} = the ski area. ----
                 { "SkiResort.Chirp[PatrolAllClear]:0", "All clear at {LINK_1}. The last patroller is off the mountain. Good night." },
                 { "SkiResort.Chirp[PatrolAllClear]:1", "The evening sweep at {LINK_1} is over, and the patrol is home. All clear." },
                 { "SkiResort.Chirp[PatrolAllClear]:2", "All clear: the patrol at {LINK_1} is home after the last sweep of the day." },
-                // r42: the patrol is home, but the sweep did not cover every open trail (no patroller for some by design): no "all clear".
+                // The patrol is home, but the sweep did not cover every open trail (no patroller for some by design): no "all clear".
                 { "SkiResort.Chirp[PatrolSweepPartial]:0", "The patrol at {LINK_1} is home after the evening sweep. Some open trails were not swept tonight." },
                 { "SkiResort.Chirp[PatrolSweepPartial]:1", "The evening sweep at {LINK_1} is over. Not every open trail had a patroller tonight." },
             };

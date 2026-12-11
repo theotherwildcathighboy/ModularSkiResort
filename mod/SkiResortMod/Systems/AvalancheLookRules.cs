@@ -1,17 +1,17 @@
-// The look of a slide (1.1 r21, owner request 2026-12-07: "make the avalanches look a bit better in debris and motion / start / stop
-// areas"). Pure: System + Unity.Mathematics + TrailRules / TrailRibbonRules, so tests/TrailBatch lays it headless and writes the previews.
+// The look of a slide: debris, motion, start and stop areas. Pure: System + Unity.Mathematics + TrailRules / TrailRibbonRules,
+// so tests/TrailBatch lays it headless and writes the previews.
 // Nothing here is saved: every number derives from the saved debris span (SkiTrailHazard m_DebrisFromCm..m_DebrisToCm), the trail's
 // shape and its seed.
 //
 // A slide reads as four zones along the trail's spine (arc length s, offset o across):
 //   Start zone  [CrownM, FromM]: CrownM lies StartZone(span) above the saved span: the hazard rules' steepest window (30 m) plus 10 % of
-//               the span (owner pick 2026-12-07: longer on long slides; derived, nothing saved). The crown is an
+//               the span (longer on long slides; derived, nothing saved). The crown is an
 //               arch across the trail (highest in the middle, CrownAt) with small jags; the flanks run down each side and close in a
 //               little. Inside lies the bed surface.
 //   Track       [FromM, HeadM]: narrower (TrackShare of the room between the walls), its sides wander (two seeded waves).
-//   Deposit     [HeadM, toe]: the debris fans out to the r19 blob (1.5-4.5 m inside the walls, TrailRibbonRules.DebrisSide) and ends
-//               on the r19 toe lobe (TrailRibbonRules.DebrisSpan). HeadM = ToM less DepositShare of the span (DepositMinM..MaxM).
-//   Everything stays inside the trail's drawn walls (the r19 rule).
+//   Deposit     [HeadM, toe]: the debris fans out to the debris blob (1.5-4.5 m inside the walls, TrailRibbonRules.DebrisSide) and ends
+//               on the toe lobe (TrailRibbonRules.DebrisSpan). HeadM = ToM less DepositShare of the span (DepositMinM..MaxM).
+//   Everything stays inside the trail's drawn walls.
 // Who draws what:
 //   The ribbon  (TrailRibbonRules.Lay) splits its triangles on Distance's zero as before. Inside, it draws ONE flat surface at
 //               BedLiftM: the scoured bed and track (ScourAlbedo / ScourNormal: hard, a little darker and bluer, fall-line streaks). It is
@@ -26,8 +26,8 @@
 //               front, furrows along the flow, a rough top). Where it is a film (the ragged upper edge) its vertices drop to
 //               HideLiftM under the ground and the bed shows; no hole is cut, the depth test draws the edge.
 //               the blocks, real rounded lumps (0.35-1.5 m, most of them small: the cube of a roll; an irregular outline of 5-7
-//               sides, three rings and a center, smooth normals, 16-22 vertices each; owner pick 2026-12-07 "more, smaller blocks,
-//               nothing that reads as a crate"): on the mound, denser and larger toward the toe and the middle, single ones at the
+//               sides, three rings and a center, smooth normals, 16-22 vertices each; small blocks, nothing that
+//               reads as a crate): on the mound, denser and larger toward the toe and the middle, single ones at the
 //               ragged edge, and along the track's sides as remnants standing on the bed. A block stands on the ground's plane at
 //               its center (ReliefPlan.Anchor): the drape samples the terrain once per block, so rough ground cannot shear it.
 //               The block textures (BlockAlbedo, BlockNormal) draw what is too small for geometry: lumps 0.6-1.1 m, chunks
@@ -141,9 +141,9 @@ namespace SkiResortMod.Systems
         public const float ShownAll = 1e9f;
         public const int ReliefSlab = 0, ReliefFace = 1, ReliefBlocks = 2, ReliefSurfaces = 3;
 
-        // ---- zones (made over the weekend, owner to review at the preview gate)
+        // ---- zones
         public const float StartZoneM = 30f;           // = HazardSlideRules' steepest window (TrailRules.GradeWindowM): the start zone above the span
-        public const float StartZoneSpanShare = 0.10f; // owner pick 2026-12-07: a long slide's start zone is longer (30 m + 10 % of the saved span)
+        public const float StartZoneSpanShare = 0.10f; // a long slide's start zone is longer (30 m + 10 % of the saved span)
         public const float CrownMinM = 4f;             // the crown never lies nearer to the trail's top end
         public const float DepositShare = 0.45f, DepositMinM = 22f, DepositMaxM = 110f, DepositSpanShare = 0.75f;
         public const float StartShareTop = 0.86f, StartShareLow = 0.74f;   // the slab's half width, as a share of the room, at the crown and at its lower end
@@ -239,7 +239,7 @@ namespace SkiResortMod.Systems
         /// <summary>The pile's LOD at camera distance <paramref name="distM"/>: 1 from LodFarM, 0 under LodNearM, else as it was.</summary>
         public static int Lod(int was, float distM) => distM >= LodFarM ? 1 : distM <= LodNearM ? 0 : was;
 
-        /// <summary>Owner pick 2026-12-07 ("light, only where it fits"): the dirt accent only for a slide that crossed thin snow
+        /// <summary>The dirt accent (light, only where it fits) only for a slide that crossed thin snow
         /// (<paramref name="minSnowM"/>: the thinnest snow on its span) or trees (the hazard rules' forest anchor of its start zone).</summary>
         public static bool Dirty(float minSnowM, float forestAnchor) => minSnowM < DirtSnowM || forestAnchor < ForestDirtBelow;
 
@@ -249,7 +249,7 @@ namespace SkiResortMod.Systems
         // ------------------------------------------------------------------------------------------------ the outline
 
         /// <summary>The slide's edge on side <paramref name="side"/> (0 left, 1 right) at arc <paramref name="atM"/>: m from the spine.
-        /// The room is the half width less the r19 debris side inset; the slab takes StartShareTop..Low of it, the track TrackShare
+        /// The room is the half width less the debris side inset; the slab takes StartShareTop..Low of it, the track TrackShare
         /// (wandering), the deposit all of it.</summary>
         public static float Edge(float atM, int side, float halfM, in SlideLook k, uint seed)
         {
@@ -277,7 +277,7 @@ namespace SkiResortMod.Systems
             return k.CrownM + arch * x * x + jag;
         }
 
-        /// <summary>The toe's arc at offset <paramref name="offM"/> (the r19 lobe).</summary>
+        /// <summary>The toe's arc at offset <paramref name="offM"/> (the toe lobe).</summary>
         public static float ToeAt(float offM, float halfM, in SlideLook k, uint seed)
         {
             TrailRibbonRules.DebrisSpan(offM, halfM, new float2(k.FromM, k.ToM), seed, out _, out float to);
@@ -398,7 +398,7 @@ namespace SkiResortMod.Systems
                 t.Add(keep ? i2 : i1);
             }
 
-            /// <summary>One block: a rounded lump with an irregular outline of BlockSidesMin..Max sides (owner pick 2026-12-07: nothing
+            /// <summary>One block: a rounded lump with an irregular outline of BlockSidesMin..Max sides (nothing
             /// that reads as a crate). Three rings (the foot BlockSinkM under its base lift, a shoulder, a smaller tilted top) and a
             /// center, smooth normals that turn from sideways at the foot to up at the top. Every vertex carries the block's center as
             /// its anchor: the drape puts the whole block on the ground's plane at that point, so rough ground cannot shear it.

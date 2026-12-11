@@ -1,14 +1,14 @@
-// r14 (hazperf, the watchdog revision): the rider revision of the chair and tram movers moves only when the ride view changed. Pure: no
+// The rider revision of the chair and tram movers moves only when the ride view changed. Pure: no
 // Unity, no Game types, linked into tests/LiftBatch (RideRevisionTests, RR-1 to RR-4).
 //
-// The cause it fixes: ChairPinSystem and TramShuttleSystem rebuild their caches on a watchdog every 4096 render frames (about 2 game hours at
-// 8x), and RiderRebuilds was the rebuild count. So every watchdog pass moved SkiRiderSystem.LiftsRevision, and each reader of it redid its
+// Why: ChairPinSystem and TramShuttleSystem rebuild their caches on a watchdog every 4096 render frames (about 2 game hours at
+// 8x), and a plain rebuild count would make every watchdog pass move SkiRiderSystem.LiftsRevision, and each reader of it redo its
 // work: SkiRiderSystem.RefreshLoops (the carrier copies and tags), SkiCarrierSystem (the lift list and the run graph) and the lunch links.
-// Now each mover hashes what CopyRideLoops hands out (stations, lift type, shuttle flag, carriers in order with their versions, the length
+// Each mover hashes what CopyRideLoops hands out (stations, lift type, shuttle flag, carriers in order with their versions, the length
 // and the load point) after a rebuild, and RiderRebuilds moves only when that hash moved. A watchdog pass that repairs something (a
 // respawned chair, a moved station, another carrier count) changes the hash and still moves the revision.
 //
-// r15 (test slot 9 FAIL 1: the revision still moved +31 per watchdog period, the chair mover's step): the signature is ORDER-FREE. The
+// The signature is ORDER-FREE. The
 // chair list comes from the m_AllChairQuery chunk walk (ChairPinSystem.BuildLoopCache) and the loop list from the station chunk walk; both
 // follow the chunk order, and the movers' own structural changes reorder it between two rebuilds: the bounds refresh adds Updated to the
 // moving chairs (ChairPinSystem.Mover.cs, one batched AddComponent) and the game removes it at the frame's end, so each chair leaves its
@@ -62,11 +62,11 @@ namespace SkiResortMod.Systems
         /// CarrierKey order.</summary>
         public static ulong MixCarrier(ulong h, int index, int version) => Mix(Mix(h, index), version);
 
-        /// <summary>r15: a carrier's sort key: index, then version (both as found in the entity).</summary>
+        /// <summary>A carrier's sort key: index, then version (both as found in the entity).</summary>
         public static long CarrierKey(int index, int version) => ((long)index << 32) | (uint)version;
 
-        /// <summary>r15: one loop's signature: MixLoop from Seed, then its carriers sorted by CarrierKey (the first <paramref name="count"/>
-        /// of <paramref name="carrierKeys"/>, sorted in place). The carrier order of the list does not move it (test slot 9 FAIL 1).</summary>
+        /// <summary>One loop's signature: MixLoop from Seed, then its carriers sorted by CarrierKey (the first <paramref name="count"/>
+        /// of <paramref name="carrierKeys"/>, sorted in place). The carrier order of the list does not move it.</summary>
         public static ulong LoopSignature(int baseIndex, int baseVersion, int topIndex, int topVersion, int typeIndex, bool shuttle,
                                           double lengthM, bool loadKnown, double lx, double ly, double lz, double dx, double dy, double dz,
                                           long[] carrierKeys, int count)
@@ -79,7 +79,7 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        /// <summary>r15: the ride view's signature from its loop signatures (the first <paramref name="count"/> of
+        /// <summary>The ride view's signature from its loop signatures (the first <paramref name="count"/> of
         /// <paramref name="loopSignatures"/>, sorted in place): the loop order does not move it. Never Unbuilt.</summary>
         public static ulong Combine(ulong[] loopSignatures, int count)
         {
@@ -91,8 +91,8 @@ namespace SkiResortMod.Systems
             return Finish(h, count);
         }
 
-        /// <summary>r15, diagnostics only: the same view hashed in LIST order (loops and carriers as handed out). When it moves while the
-        /// order-free signature stays, a rebuild only reordered the lists: the dev dump's reorderedRideView counts it (the slot 9 cause).</summary>
+        /// <summary>Diagnostics only: the same view hashed in LIST order (loops and carriers as handed out). When it moves while the
+        /// order-free signature stays, a rebuild only reordered the lists: the dev dump's reorderedRideView counts it.</summary>
         public static ulong OrderMix(ulong h, int index, int version) => MixCarrier(h, index, version);
 
         /// <summary>The finished signature (never Unbuilt).</summary>

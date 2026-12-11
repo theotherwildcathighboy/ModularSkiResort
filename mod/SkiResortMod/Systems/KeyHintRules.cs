@@ -1,4 +1,4 @@
-// KeyHintRules - the hub's key hints (r25 hubbuild, contract 93): one key chord as the player reads it ("Ctrl+Shift+T"), built from a
+// KeyHintRules - the hub's key hints (hub contract 93): one key chord as the player reads it ("Ctrl+Shift+T"), built from a
 // ProxyBinding's control path and its modifier paths (ProxyAction.bindings, ProxyAction.cs:204-217; ProxyBinding.modifiers is null-safe,
 // :518-528). Keys can be rebound, so the hub never prints a default: it prints what the player's bindings say, and "" for an unbound action
 // (the hint is then left out). Pure (no game types): BindingBatch KeyHintTests runs it headless.

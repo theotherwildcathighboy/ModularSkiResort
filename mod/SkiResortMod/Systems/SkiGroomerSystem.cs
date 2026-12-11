@@ -1,4 +1,4 @@
-// One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, dusk to dawn (T248:
+// One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, dusk to dawn (
 // SkiDarkSignalSystem's dark signal; machines come in at most SpawnGapS apart, nearest to the camera first, and leave at dawn the same
 // way, after the drive they are on when it is short). A prop, not a vehicle:
 // no pathfinding, no lanes, no traffic, no effect on snow, rating or upkeep. Never more than one per track.
@@ -364,7 +364,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A machine's Night-gated effects are evaluated at spawn and on EffectsUpdated, nothing else (EffectControlSystem.cs:1087-1097).
         /// Without this, one spawned by day stays dark all night. The tag is structural, so it runs here before the job, and only for the passes
-        /// after a flip. The flip is SkiDarkSignalSystem.LightsOn, which moves our light effects' conditions to the dark signal (T250).</summary>
+        /// After a flip. The flip is SkiDarkSignalSystem.LightsOn, which moves our light effects' conditions to the dark signal.</summary>
         private void RefreshLights(double timeS)
         {
             bool night = m_Dark.Known ? m_Dark.LightsOn : m_EffectFlags.GetData().m_IsNightTime;
@@ -622,7 +622,7 @@ namespace SkiResortMod.Systems
 
         // ---- spawn and remove (the only structural changes, all before the job) -------------------------------------------------------
 
-        /// <summary>The work window (T248). Removals that are not the window's (option, season, path) happen at once. A spawn and a dawn
+        /// <summary>The work window. Removals that are not the window's (option, season, path) happen at once. A spawn and a dawn
         /// removal each wait SpawnGapS of real time since the last one, so the structural changes spread over frames. The spawn goes to the
         /// waiting track nearest the camera, the dawn removal to the farthest machine that may leave (DawnLeaveNow).</summary>
         private void Reconcile(double timeS)

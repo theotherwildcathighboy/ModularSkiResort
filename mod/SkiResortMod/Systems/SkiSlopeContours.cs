@@ -1,4 +1,4 @@
-// T253 (1.0.4): smooth band outlines for the slope overlay and the run heat-map. Pure C# (Unity.Mathematics only), no Game types,
+// Smooth band outlines for the slope overlay and the run heat-map. Pure C# (Unity.Mathematics only), no Game types,
 // so SlopeBatch tests it and renders the offline preview with the same code.
 //
 // Input: a grid of cell values o (SkiSlopeClassifier.CellValue, the 20 m window grade) at cell centers, NaN = no value. Output:

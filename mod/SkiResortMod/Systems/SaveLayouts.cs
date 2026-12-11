@@ -17,7 +17,7 @@ namespace SkiResortMod.Systems
         public const string AssemblyName = "SkiResortMod";
 
         /// <summary>The AssemblyVersion that releases 1.0.0-1.0.2 pinned, so their saves name our types with "Version=1.0.0.0". The pin is
-        /// retired (T255): the csproj derives AssemblyVersion from ModVersion and the self-aliases resolve any version (SaveBatch SL-A).</summary>
+        /// retired: the csproj derives AssemblyVersion from ModVersion and the self-aliases resolve any version (SaveBatch SL-A).</summary>
         public const string LegacyAssemblyVersion = "1.0.0.0";
 
         public const string KindComponent = "IComponentData";
@@ -82,70 +82,67 @@ namespace SkiResortMod.Systems
                 new LayoutVersion(1, 6, "m_Index:i32 m_Form:u8")),
             new Layout("SkiMergedLodge", "MergedLodge", KindComponent,
                 new LayoutVersion(1, 11, "m_Tier:u8 m_Flags:u8 m_FeePaid:i32 m_Serial:i32")),
-            // 1.0.1 (T220): a cat track's made-snow pack depth, beside SkiTrackSnow (a new type: that layout never changes). v2 appends the
-            // open state (bridge pass r1d loadcheck d) before any release carried the type: v1 lives only in unreleased 1.0.1 test saves.
+            // 1.0.1: a cat track's made-snow pack depth, beside SkiTrackSnow (a new type: that layout never changes). v2 appends the
+            // open state before any release carried the type: v1 lives only in unreleased 1.0.1 test saves.
             new Layout("SkiTrackPack", "TrackPack", KindComponent,
                 new LayoutVersion(1, 5, "m_DepthMm:i32"),
                 new LayoutVersion(2, 6, "m_Flags:u8")),
-            // 1.0.2 (T229, DECISIONS 670): the per-object rules stamp, a NEW type (no shipped row grows). Absent = level 0.
+            // 1.0.2: the per-object rules stamp, a NEW type (no shipped row grows). Absent = level 0.
             new Layout("SkiRulesStamp", "RulesStamp", KindComponent,
                 new LayoutVersion(1, 6, "m_Rules:i32 m_Flags:u8")),
-            // 1.0.4 (T284): the per-area day ticket and season pass plan on the Welcome Sign, NEW types (no shipped row grows). Absent = the
+            // 1.0.4: the per-area day ticket and season pass plan on the Welcome Sign, NEW types (no shipped row grows). Absent = the
             // Options default (1.0.3). SkiSeasonPassArea sits beside the frozen SkiSeasonPass on the household. Absent = good at every area.
             new Layout("SkiPassPlan", "PassPlan", KindComponent,
                 new LayoutVersion(1, 36, "m_Flags:u8 m_TicketPrice:i32 m_EarlyPrice:i32 m_RisePct:u8 m_SaleMask:i32 m_RiseMask:i32 " +
                                    "m_LockSeason:i32 m_LockEarly:i32 m_LockRisePct:u8 m_LockSaleMask:i32 m_LockRiseMask:i32")),
             new Layout("SkiSeasonPassArea", "PassArea", KindComponent,
                 new LayoutVersion(1, 6, "m_Flags:u8 m_Sign:entity")),
-            // 1.0.6 (R1, downgrade insurance): the custody vehicle marker, a NEW type. 1.0.6 only reads it (SkiCustodyHeal); 1.1 writes it
-            // on every vehicle that holds custody riders. Absent = not a custody vehicle. Fields: layout review LAYOUT-REVIEW.md row 15.
+            // 1.0.6 (downgrade insurance): the custody vehicle marker, a NEW type. 1.0.6 only reads it (SkiCustodyHeal); 1.1 writes it
+            // on every vehicle that holds custody riders. Absent = not a custody vehicle.
             new Layout("SkiCustodyVehicle", "CustodyVehicle", KindComponent,
                 new LayoutVersion(1, 14, "m_Kind:u8 m_Flags:i32 m_Host:entity m_Aux:i32")),
-            // 1.1 L2: a lift's service choice on its base station (bit 0 = Close lift requested), a NEW type. Absent = open. Fields:
-            // PLAN-1.1 types table row 16.
+            // 1.1: a lift's service choice on its base station (bit 0 = Close lift requested), a NEW type. Absent = open.
             new Layout("SkiLiftService", "LiftService", KindComponent,
                 new LayoutVersion(1, 13, "m_Flags:i32 m_Spare0:i32 m_Spare1:i32")),
-            // 1.1 (T2a, spine trails, DECISIONS 691): the trail entity's own rows, NEW types (LAYOUT-REVIEW section 6 rows 17 and 18; PLAN-1.1
-            // "New persisted types"). Final row order at the wave merges: CustodyVehicle (15, R1), LiftService (16, L2), then these two.
-            // The spine is the polyline through the SkiTrailPoint buffer (cm, one width per point, W16).
+            // 1.1 (spine trails): the trail entity's own rows, NEW types. Row order: CustodyVehicle, LiftService, then these two.
+            // The spine is the polyline through the SkiTrailPoint buffer (cm, one width per point).
             new Layout("SkiTrail", "Trail", KindComponent,
                 new LayoutVersion(1, 31, "m_Kind:u8 m_Rating:u8 m_Flags:i32 m_StepCm:i32 m_Source:entity m_Link:entity m_Paid:i32 m_Created:i32 " +
                                    "m_Spare:i32")),
             new Layout("SkiTrailPoint", "TrailPoint", KindBuffer,
                 new LayoutVersion(1, 21, "m_X:i32 m_Z:i32 m_Width:i32 m_Flags:i32 m_Aux:i32")),
-            // 1.1 (T3, per-segment trail snow): one element per 10 m spine segment, a NEW type (PLAN-1.1 "New persisted types" row 19).
-            // Closes critique finding 7: the wear field and the groom / ice frame stamps (stamps, never ages).
+            // 1.1 (per-segment trail snow): one element per 10 m spine segment, a NEW type. The wear field and the groom / ice frame
+            // are stamps, never ages.
             new Layout("SkiTrailSnow", "TrailSnow", KindBuffer,
                 new LayoutVersion(1, 25, "m_DepthMm:i32 m_Wear:i32 m_GroomFrame:i32 m_IceFrame:i32 m_Flags:i32 m_Aux:i32")),
-            // 1.1 T4 (bowls): a Bowl-kind trail's coverage mask, a NEW buffer type on the trail entity (LAYOUT-REVIEW row 20; PLAN-1.1 T4).
+            // 1.1 (bowls): a Bowl-kind trail's coverage mask, a NEW buffer type on the trail entity.
             // 64 cells of one u8 coverage per element; m_Key = grid row (high 16) and 64-cell column chunk (low 16) of a world grid of
-            // SkiTrail.m_StepCm cells (SkiCoverageRow.cs "THE SAVE CONTRACT"). Final order at the wave-2 merge: TrailSnow (19, T3) before it.
+            // SkiTrail.m_StepCm cells (SkiCoverageRow.cs "THE SAVE CONTRACT"). Row order: after TrailSnow.
             new Layout("SkiCoverageRow", "CoverageRow", KindBuffer,
                 new LayoutVersion(1, 69, "m_Key:i32 m_C0:i64 m_C1:i64 m_C2:i64 m_C3:i64 m_C4:i64 m_C5:i64 m_C6:i64 m_C7:i64")),
-            // 1.1 T5 (old-run conversion): the conversion mark on an OLD run area, a NEW type (PLAN-1.1 T5 "SkiConverted"). Low byte of
+            // 1.1 (old-run conversion): the conversion mark on an OLD run area, a NEW type. Low byte of
             // m_Flags = ConvertClass; m_Trail = the first trail made from it (information only). Hidden is not saved, so the mark
             // re-hides the area at load until "Keep trails" deletes it or "Undo conversion" removes the mark.
             new Layout("SkiConverted", "Converted", KindComponent,
                 new LayoutVersion(1, 13, "m_Flags:i32 m_Trail:entity m_Spare:i32")),
-            // 1.1 S2 (ability, Ski School): a resident's lesson progress on the CITIZEN, a NEW type (PLAN-1.1 "New persisted types" row 22,
-            // LAYOUT-REVIEW 3.8). Added to residents who took a lesson, (T331) to babies born while a resort exists and (T332) to residents
-            // after a ski day. m_Skill = progress points (1000 = one tier), m_SeasonKey = the season of the last lesson; m_Flags bit 0 = Local
-            // (T331, grew up here), the other bits reserved; m_Spare = the packed practice of the last season skied (T332). Spare uses, no
-            // version bump. Absent = never skied as a resident, moved here: the hash-built start only.
+            // 1.1 (ability, Ski School): a resident's lesson progress on the CITIZEN, a NEW type. Added to residents who took a lesson,
+            // to babies born while a resort exists and to residents after a ski day. m_Skill = progress points (1000 = one tier),
+            // m_SeasonKey = the season of the last lesson; m_Flags bit 0 = Local (grew up here), the other bits reserved;
+            // m_Spare = the packed practice of the last season skied. Spare uses, no version bump. Absent = never skied as a resident, moved here: the hash-built start only.
             new Layout("SkiAbility", "Ability", KindComponent,
                 new LayoutVersion(1, 14, "m_Skill:i32 m_Flags:u8 m_SeasonKey:i32 m_Spare:i32")),
-            // 1.1 T354a (mountain hazards, T354-DESIGN section 2.5): a trail's hazard state on the trail entity, a NEW type. Absent = not
+            // 1.1 (mountain hazards): a trail's hazard state on the trail entity, a NEW type. Absent = not
             // armed yet (SkiHazardSystem adds it with the arm frame = that pass). m_Flags = AvalancheRules.Flag*; the debris fields are
-            // T354b's; m_Spare and m_Spare2 reserved. Spare rule: SkiTrailHazard.WithState.
+            // the road-debris pass's; m_Spare and m_Spare2 reserved. Spare rule: SkiTrailHazard.WithState.
             new Layout("SkiTrailHazard", "TrailHazard", KindComponent,
                 new LayoutVersion(1, 37, "m_Flags:i32 m_ArmFrame:i32 m_UntilFrame:i32 m_DayKey:i32 m_DebrisFromCm:i32 m_DebrisToCm:i32 " +
                                    "m_DebrisUntilFrame:i32 m_Spare:i32 m_Spare2:i32")),
-            // 1.1 T355a (trail numbers, T355-DESIGN section 4): a piste's number on the trail entity, a NEW type. Absent = not numbered yet
+            // 1.1 (trail numbers): a piste's number on the trail entity, a NEW type. Absent = not numbered yet
             // (TrailNumberSystem gives the lowest free number of its area). m_Sign = the Welcome Sign it was given for; m_Spare reserved.
-            // Spare rule: SkiTrailNumber.WithNumber. Merge order (r13 batch 4): after T354a's SkiTrailHazard.
+            // Spare rule: SkiTrailNumber.WithNumber. Row order: after SkiTrailHazard.
             new Layout("SkiTrailNumber", "TrailNumber", KindComponent,
                 new LayoutVersion(1, 13, "m_Sign:entity m_Number:i32 m_Spare:i32")),
-            // 1.1 T355c (terrain parks, T355-DESIGN section 2.1): a park trail's features on the trail entity, a NEW buffer type. Absent or
+            // 1.1 (terrain parks): a park trail's features on the trail entity, a NEW buffer type. Absent or
             // empty = no feature. One element per bought feature: the takeoff's plan position (cm), kind, size, flags, what it paid, aux.
             // Unknown kinds, flag bits and m_Aux are kept as read (SkiTrailFeature.WithPlace). After SkiTrailNumber.
             new Layout("SkiTrailFeature", "TrailFeature", KindBuffer,

@@ -1,7 +1,7 @@
-// B5b (DECISIONS 397): the "if fixed" number of the hub's LiftNoPower rows: the area's attraction with lift base stations powered.
+// The "if fixed" number of the hub's LiftNoPower rows: the area's attraction with lift base stations powered.
 // - One row (TryAttractionIfPowered): that lift's base station powered (every lift on that base with it, power comes from the base).
 // - Folded rows (two or more in the area, TryAttractionAllPowered): every base station of the area's no-power lifts powered at once.
-// A lift with a destroyed base or top station also reads NoPower (DestroyedRules.LiftPowerOf, T354a). Power does not fix a ruin, so such
+// A lift with a destroyed base or top station also reads NoPower (DestroyedRules.LiftPowerOf). Power does not fix a ruin, so such
 // a lift is never powered here and its own row gets no number (HubRules.PowerFixes).
 // It re-runs the last recompute's own inputs, nothing new: the served rule (LiftServedRule.AssignLinked over the same run tops, run links
 // and chords), the area's run list with the new Served flags, its lift list with those lifts powered, its lodges with the summit service

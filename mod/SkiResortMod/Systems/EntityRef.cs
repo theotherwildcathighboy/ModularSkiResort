@@ -79,14 +79,14 @@ namespace SkiResortMod.Systems
         CatTrack = 4,  // Appended: a drawable green track that may cross other runs
     }
 
-    /// <summary>What a run is drawn as (run types, DECISIONS 576): a piste or a cat track. Not saved: derived (RunFeatures.FromKind).</summary>
+    /// <summary>What a run is drawn as : a piste or a cat track. Not saved: derived (RunFeatures.FromKind).</summary>
     public enum RunBase : byte
     {
         Piste = 0,
         CatTrack = 1,
     }
 
-    /// <summary>A run as a base plus three features (run types, DECISIONS 576): Groomed, Snowmaking, Lights. Snowmaking and Lights need
+    /// <summary>A run as a base plus three features: Groomed, Snowmaking, Lights. Snowmaking and Lights need
     /// Groomed, and a cat track is always groomed (<see cref="Of"/> enforces both). Not saved: the kind and the saved prop settings
     /// (SkiRunPropSettings) hold everything it is built from. The per-kind rules are wrappers over the feature rules, so a kind and its
     /// features can never disagree. tests/ResortBatch/RunFeaturesTests.cs holds the golden table of the kind answers. default(RunFeatures)
@@ -119,7 +119,7 @@ namespace SkiResortMod.Systems
         /// <summary>The features of a run kind (the parity shim). Groomed: groomed. Snowmaking: groomed + snowmaking. Night: groomed +
         /// snowmaking + lights. Natural: a piste and nothing else. Cat track: the cat track base, groomed, snowmaking while its guns are
         /// on, lights while lit. <paramref name="gunsOn"/>: a cat track's gun switch (SkiRunPropSystem.CatTrackGunsOn), or false for a gun
-        /// run whose guns may not run (a run passes true: its kind already says whether its guns are on, SnowKind, DECISIONS 577).
+        /// run whose guns may not run (a run passes true: its kind already says whether its guns are on, SnowKind).
         /// <paramref name="lit"/>: a cat track's light spacing is above Off. Runs ignore it (a night run is lit by its kind). Anything
         /// else: <see cref="Unknown"/>.</summary>
         public static RunFeatures FromKind(int kind, bool gunsOn = true, bool lit = false)
@@ -135,7 +135,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The features of a built run (run types R2, DECISIONS 577). Its prefab kind gives the base and Groomed (every piste
+        /// <summary>The features of a built run. Its prefab kind gives the base and Groomed (every piste
         /// prefab but Natural is groomed). Its spacings give the rest: Snowmaking while the gun spacing is above Off, Lights while the
         /// light spacing is above Off (RunPropPlacerRules.SpacingOff = 0). A natural run has neither (Of drops them: both need Groomed). So
         /// the Snowmaking and Night prefabs are presets. Their default spacings (RunPropPlacerRules.DefaultGunSpacing /
@@ -200,7 +200,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>Per-kind rules of the cat track in one pure place. Since 2026-10-24 a cat track counts minimally. It is a member run of its
+    /// <summary>Per-kind rules of the cat track in one pure place. A cat track counts minimally. It is a member run of its
     /// resort (Runs, RunsOpen, the difficulty bar, the "no open run" lift rule). It is rated green by construction (the cat track tool
     /// grades it under 25 %, SkiRunRatingRules.CatTrackBand). It is worth a quarter of a run its size in the score and the capacity
     /// (SkiResortScore.CatTrackFactor / CatTrackSkiersFactor). It counts for nothing else: no variety or school green, no vertical, and it
@@ -214,7 +214,7 @@ namespace SkiResortMod.Systems
 
         public static bool CountsTowardResort(int kind) => CountsTowardResort(RunFeatures.FromKind(kind));
 
-        /// <summary>LiftServedRule's cat track mask (RunLinks.Build / AssignLinked, rule 3, DECISIONS 405): a cat track carries service
+        /// <summary>LiftServedRule's cat track mask (RunLinks.Build / AssignLinked, rule 3): a cat track carries service
         /// level or downhill (ClimbToleranceM) to the runs it meets lower down. It needs no drop below a junction of its own.</summary>
         public static bool IsCatTrackLink(RunFeatures f) => f.IsCatTrack;
 

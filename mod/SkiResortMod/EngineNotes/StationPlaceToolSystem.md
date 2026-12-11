@@ -233,3 +233,11 @@ The hub shows a Built row with `OverLimitTowers` above 0 in the warning style: "
 state stays Built. A Proposed row says "Builds, with one tower over its limit" when the plan of the same key has `BuildsFlagged`. It says "Needs fitting
 by hand: the line waits in the lift tool" when the plan has `HandFit` without it. A Waiting row with `PLAN_TRAINS` has its own reason text.
 See SkiResortHubUISystem.md (contract 42).
+
+## Subclass contract
+- The contract is `UpgradeToolSystem`'s (DC/Game.Tools/UpgradeToolSystem.cs): `toolID`, `GetPrefab` and `TrySetPrefab` are the only abstract
+  members (ToolBaseSystem.cs:142, :426, :428).
+- The base's lookups are assigned in its own `OnCreateForCompiler` (:2479), a virtual that runs for any subclass, as ToolBaseSystem's
+  (:732-737) does for our other tools. Its `OnCreate` (:2354) resolves the barrier, the search tree, water and terrain.
+- The control point list is persistent and owned by this system, as ObjectToolSystem's (ObjectToolSystem.cs:2612, :2668). The definitions job
+  reads it, so every write first completes the last emission's job.

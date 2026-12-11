@@ -1,9 +1,9 @@
-// SkiResortHubUISystem, the lodge seats binding (contract 80; 82 added lunchLink / lunches / lunchOn from the lunch break, T351b, 1.1 T345b, docs/research/1.1/T345-DESIGN.md).
+// SkiResortHubUISystem, the lodge seats binding (contract 80; 82 added lunchLink / lunches / lunchOn from the lunch break).
 //   `lodgeSeats` (bindings.ts LodgeSeatRow): every active own lodge of every area (road lodges and roadless ones; merged buildings are not
 //            listed), its seats and the people inside as vanilla counts them (the info panel's Park visitors row), the skiers at lunch among
 //            them, the fullest moment of the ledger day and the park visitor counter's visitors per month. The numbers come from the existing
 //            lunch share job (SkiDayLunchShareSystem.TryGetSeat): this system reads a dictionary, never a vanilla component, so it adds no
-//            sync point. r9 (test slot 3 H): while the simulation is paused, SkiDayLunchShareSystem.FreshenWhilePaused re-reads the people
+//            sync point. While the simulation is paused, SkiDayLunchShareSystem.FreshenWhilePaused re-reads the people
 //            inside with the info panel's own call, so the fold equals the panel exactly (running, it is the last pass's count). Panel
 //            binding, no Demand: built only while observed (the Guests view). Rows rebuild when the attraction snapshot, the lodge numbers
 //            or the lunch revision moved, at most once per SkiDayRefreshFrames (a moved paused read rebuilds at once), and push only when
@@ -49,9 +49,9 @@ namespace SkiResortMod.Systems
             public int FullestMin;   // minute of the day of that peak, -1 = none
             public bool SinceLoad;   // the ledger day began before the load
             public int PerMonth;     // vanilla visitors per month (the district panel's formula), -1 = no counter
-            public bool LunchLink;   // T351b: a lift station of the lodge's ski area is within reach (SkiRiderSystem.LunchLinked)
-            public int Lunches;      // T351b: lunches started here today (memory only: since the load on the load's day)
-            public bool LunchOn;     // T351b: the Options switch Lunch break is on (SkiRiderSystem.LunchSwitchOn)
+            public bool LunchLink;   // a lift station of the lodge's ski area is within reach (SkiRiderSystem.LunchLinked)
+            public int Lunches;      // lunches started here today (memory only: since the load on the load's day)
+            public bool LunchOn;     // the Options switch Lunch break is on (SkiRiderSystem.LunchSwitchOn)
 
             public bool SameAs(in LodgeSeatRowData o) =>
                 Sign == o.Sign && Lodge == o.Lodge && Item == o.Item && Number == o.Number && string.Equals(Name, o.Name, StringComparison.Ordinal) &&
@@ -91,12 +91,12 @@ namespace SkiResortMod.Systems
         private void RefreshLodgeSeats()
         {
             m_LodgeSeatFrames++;
-            // r9: paused, the people inside are the info panel's own count (a revision bump when they moved). A moved paused read rebuilds
+            // paused, the people inside are the info panel's own count (a revision bump when they moved). A moved paused read rebuilds
             // the rows now, not after the 60-frame limit: the fold equals the panel in the next UI frame of the pause.
             bool read = m_Lunch.FreshenWhilePaused(out bool fresh);
             int attract = m_Attractiveness.Generation, numbers = m_Numbers.Revision, lunch = m_Lunch.SeatRevision;
             bool sinceLoad = m_Lunch.SeatsSinceLoad;
-            SkiRiderSystem riders = RiderSystem;   // T351b: the lunch switch, the links and the lunches today (null: no lunch facts)
+            SkiRiderSystem riders = RiderSystem;   // the lunch switch, the links and the lunches today (null: no lunch facts)
             bool lunchOn = riders != null && riders.LunchSwitchOn;
             int view = riders != null ? riders.LunchViewRevision : 0;
             bool built = m_LodgeSeatSigAttract != int.MinValue;
@@ -104,13 +104,13 @@ namespace SkiResortMod.Systems
                 sinceLoad == m_LodgeSeatSigSinceLoad && view == m_LodgeSeatSigView && lunchOn == m_LodgeSeatSigLunchOn)
             {
                 if (read)
-                    m_Lunch.NoteShown();   // r9: a paused read that moved nothing: the rows show the numbers just read
+                    m_Lunch.NoteShown();   // a paused read that moved nothing: the rows show the numbers just read
                 return;
             }
             if (built && !fresh && m_LodgeSeatFrames < SkiDayRefreshFrames)
                 return;
             m_LodgeSeatFrames = 0;
-            m_Lunch.NoteShown();   // r9: DevRead's shownAgeFrames counts from the numbers this rebuild copies
+            m_Lunch.NoteShown();   // DevRead's shownAgeFrames counts from the numbers this rebuild copies
             m_LodgeSeatSigAttract = attract;
             m_LodgeSeatSigNumbers = numbers;
             m_LodgeSeatSigLunch = lunch;

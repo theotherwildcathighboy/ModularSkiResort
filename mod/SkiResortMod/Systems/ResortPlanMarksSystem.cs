@@ -1,4 +1,4 @@
-// The plan marks outside the Resort Planner (task R1-c, plan section 3.4): the plan sheet's lifts that are not built yet, drawn while the
+// The plan marks outside the Resort Planner: the plan sheet's lifts that are not built yet, drawn while the
 // player works on lifts with another tool. Shown only while the lift-line tool, the station placer, or the vanilla object tool with one
 // of our lift stations is the active tool (the station test is LiftLineHotkeySystem's). The planner tool draws its own marks.
 // Per row (not Built): the dashed chord between the two spots and a lot disc at each spot whose station is not placed yet, the planner's
@@ -9,7 +9,7 @@
 // complete its writers (OverlayRenderSystem.cs:603-634), as SkiStationAlignSystem does.
 // Logs (silence impossible): ARMED / NOT ARMED per load, one line when the marks show and when they hide. An exception disables the marks
 // until the next load.
-// r50 (game 1.7): the chord's width and the lot edge take the piste map's line scale (VanillaOutline); the dashes keep the marker scale.
+// The chord's width and the lot edge take the piste map's line scale (VanillaOutline); the dashes keep the marker scale.
 // Engine notes: EngineNotes/StationPlaceToolSystem.md (Plan marks outside the planner)
 
 using System;
@@ -40,7 +40,7 @@ namespace SkiResortMod.Systems
         private OverlayRenderSystem m_Overlay;
         private TerrainSystem m_TerrainSystem;
         private CameraUpdateSystem m_Camera;
-        private Unity.Entities.EntityQuery m_OutlineQuery;   // r50: AreaOutlineSettingsData (VanillaOutline)
+        private Unity.Entities.EntityQuery m_OutlineQuery;   // AreaOutlineSettingsData (VanillaOutline)
         private bool m_Armed, m_Disabled, m_Shown;
 
         protected override void OnCreate()
@@ -117,7 +117,7 @@ namespace SkiResortMod.Systems
             TerrainHeightData hd = m_TerrainSystem.GetHeightData();
             float zoom = SkiPisteMapSystem.ReadZoom(m_Camera);
             float k = PisteMapRules.WidthScale(zoom);                            // dashes
-            float lk = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);     // r50: line widths, as the piste map
+            float lk = VanillaOutline.Read(m_OutlineQuery).LineScaleAt(zoom);     // line widths, as the piste map
             var projected = OverlayRenderSystem.StyleFlags.Projected;
             var round = new float2(1f, 1f);
             var ring = new float2(0f, 1f);

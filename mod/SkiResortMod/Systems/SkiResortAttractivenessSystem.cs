@@ -76,9 +76,9 @@ namespace SkiResortMod.Systems
         // replaced is followed at the next load / frame).
         private SkiPrefabCatalogSystem m_PrefabCatalog;
         private SkiRunOwnershipSystem m_Ownership;       // sign set, run kinds, BindGeneration
-        private SkiRunPropSystem m_RunProps;             // FeaturesOf: a run's score kind (R2)
-        private SkiRunCatalogSystem m_Catalog;           // ratings, run tops, rating service; the run union (IRunSource, T2c)
-        private TrailSystem m_Trails;                    // the shadowed-area test (T2c)
+        private SkiRunPropSystem m_RunProps;             // FeaturesOf: a run's score kind
+        private SkiRunCatalogSystem m_Catalog;           // ratings, run tops, rating service; the run union (IRunSource)
+        private TrailSystem m_Trails;                    // the shadowed-area test
         private LiftCensusSystem m_Census;               // rows, serve lifts, power
         private SkiSnowInjectionSystem m_Injection;      // run open state, SnowSettled
         private SnowLineSystem m_SnowLine;               // the one snow gating read
@@ -661,7 +661,7 @@ namespace SkiResortMod.Systems
             return m_Cur.Lifts.TryGetValue(new LiftKey(id, top), out view);
         }
 
-        /// <summary>1.1 T342: every lift view of the last recompute (SkiResortDaySystem's station -> area map and its power / new-lift
+        /// <summary>Every lift view of the last recompute (SkiResortDaySystem's station -> area map and its power / new-lift
         /// detectors). Clears <paramref name="into"/>. Main thread, plain copy.</summary>
         internal void CopyLiftViews(List<LiftScoreView> into)
         {
@@ -670,7 +670,7 @@ namespace SkiResortMod.Systems
                 into.Add(pair.Value);
         }
 
-        /// <summary>1.1 T342: moves at every recompute (0 again at a load): SkiResortDaySystem re-copies the lift views when it moved.</summary>
+        /// <summary>Moves at every recompute (0 again at a load): SkiResortDaySystem re-copies the lift views when it moved.</summary>
         internal int RecomputeCount => m_Recomputes;
 
         /// <summary>The sign's efficiency factors below 100 % from the last recompute, worst first,
@@ -773,7 +773,7 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
-        /// <summary>r92: every building WriteProviders writes now (our active lodges and the counted merged buildings), the value it writes (a
+        /// <summary>Every building WriteProviders writes now (our active lodges and the counted merged buildings), the value it writes (a
         /// merged building: the share P) and whether it is merged. Clears the three lists. Main thread, plain copy (SkiOutingSnapSystem's read
         /// back, the `Riders [outings] targets HH` line).</summary>
         internal void CopyWrites(List<Entity> buildings, List<int> values, List<bool> merged)
@@ -802,9 +802,9 @@ namespace SkiResortMod.Systems
             return into.Count;
         }
 
-        /// <summary>1.1 T354a: the active patrol huts and HQs of <paramref name="sign"/> (live, not Inactive, not Destroyed: the same list
-        /// PatrolRule reads) with their cached xz (the recompute's own position cache, read when positions are due: no Transform read here,
-        /// critique M2). A building without a cached position is skipped (it patrols nothing, as in ReadPatrolPositions). Clears both lists.
+        /// <summary>The active patrol huts and HQs of <paramref name="sign"/> (live, not Inactive, not Destroyed: the same list
+        /// PatrolRule reads) with their cached xz (the recompute's own position cache, read when positions are due: no Transform read here).
+        /// A building without a cached position is skipped (it patrols nothing, as in ReadPatrolPositions). Clears both lists.
         /// Returns the count. Main thread, plain copy.</summary>
         internal int CopyActivePatrols(Entity sign, List<Entity> into, List<float2> xzInto)
         {
@@ -1634,7 +1634,7 @@ namespace SkiResortMod.Systems
                 Building data = default;
                 bool hasData = live && EntityManager.TryGetComponent(building, out data);
                 bool switchedOn = hasData && !BuildingUtils.CheckOption(data, BuildingOption.Inactive);
-                // 1.1 T354a (call 1 = B): a destroyed patrol hut, school, depot or lodge is not active (DestroyedRules.Active). A merged
+                // A destroyed patrol hut, school, depot or lodge is not active (DestroyedRules.Active). A merged
                 // lodge keeps its own Destroyed state (MergedCandidate.Destroyed, MergeRules.State.Destroyed), so it reads switchedOn below.
                 bool destroyed = live && EntityManager.HasComponent<Destroyed>(building);
                 bool active = DestroyedRules.Active(hasData, switchedOn, destroyed);
@@ -2123,7 +2123,7 @@ namespace SkiResortMod.Systems
                     continue;
                 float bottomY = v.OutlineY != null ? MinOf(v.OutlineY) : v.BottomM;
                 float topY = v.OutlineY != null ? MaxOf(v.OutlineY) : v.TopM;
-                // W22 (T5): the trails of one converted network (same m_Source, or m_Link after Keep trails; band still pinned) score as the one run they were: one
+                // The trails of one converted network (same m_Source, or m_Link after Keep trails; band still pinned) score as the one run they were: one
                 // log factor over the summed area, so a Y-run does not count twice. The first trail stands for the group (its rating is
                 // the pinned band, its snow and links are the group's main ones). The first geometry edit clears the pin and splits it.
                 Entity group = Entity.Null;
@@ -2155,7 +2155,7 @@ namespace SkiResortMod.Systems
                 AddRun(next.Slots[g.Slot], g.Slot, g.Run, g.Kind, g.Features, g.AreaM2, g.BottomY, g.TopY);
         }
 
-        /// <summary>One converted network's trails summed (W22).</summary>
+        /// <summary>One converted network's trails summed.</summary>
         private struct NetworkRun
         {
             public Entity Run;
@@ -2208,7 +2208,7 @@ namespace SkiResortMod.Systems
                         int kind = m_Ownership.KindOf(prefabRefs[i].m_Prefab);
                         if (kind < 0)
                             continue;
-                        // Every run kind is a member (the cat track since 2026-10-24, at its reduced weight: SkiResortScore.CatTrackFactor).
+                        // Every run kind is a member (the cat track too, at its reduced weight: SkiResortScore.CatTrackFactor).
                         // The whitelist keeps an unknown kind out.
                         if (!RunKindRules.CountsTowardResort(kind))
                             continue;
@@ -2227,12 +2227,12 @@ namespace SkiResortMod.Systems
         {
             var input = new SkiResortScore.RunInput
             {
-                // The score reads the base, Groomed and Lights (RunFeatures.ScoreKind): a lit groomed run scores as a night run (R2, DECISIONS 577).
+                // The score reads the base, Groomed and Lights (RunFeatures.ScoreKind): a lit groomed run scores as a night run.
                 Kind = features.ScoreKind,
                 AreaM2 = areaM2,
                 TopM = topY,
                 BottomM = bottomY,
-                ParkSize = ParkFeatureSystem.Current?.StandingSize(run) ?? 0,   // 1.1 T355c: 0 for an old run area (never a park)
+                ParkSize = ParkFeatureSystem.Current?.StandingSize(run) ?? 0,   // 0 for an old run area (never a park)
             };
 
             // Rating: a current rating, else the last one seen this load, else pending.
@@ -2263,7 +2263,7 @@ namespace SkiResortMod.Systems
                 input.OpenFactor = snow.Multiplier;
                 input.OpenEstimated = snow.Source == RunSnowSource.Estimated;
             }
-            // 1.1 T354a (critique M3): a hazard closure never reaches the score. The open factor is snow only, so an area whose every run a
+            // A hazard closure never reaches the score. The open factor is snow only, so an area whose every run a
             // hazard closes never reads summer, "no open run" or off-season (staff and lodges stay): only snow and the season do that. A
             // hazard-closed day is a ski day with idle lifts (boarding stops at a top with no open trail). Gate: ResortBatch HZ-SEASON.
 
@@ -2588,7 +2588,7 @@ namespace SkiResortMod.Systems
                          $"{slot.Result.PerLodge} (held until now: {(held.Length > 0 ? held.ToString() : "nothing")})");
         }
 
-        /// <summary>(r88) The run snow at the first write: the run table's runs measured (the rest estimated on the spot); r90: and the
+        /// <summary>The run snow at the first write: the run table's runs measured (the rest estimated on the spot) and the
         /// trails and bowls, with their numbers (SkiSnowInjectionSystem.SettleText).</summary>
         private string SettledText() => m_Injection.SettleText();
 

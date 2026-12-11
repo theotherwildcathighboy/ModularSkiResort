@@ -4,7 +4,7 @@
  * any difference, a missing icon, or a group that does not hold every id once. So keep BUILD_ITEMS, BUILD_GROUPS and
  * BUILD_ITEM_ICON literal. C# owns what each id launches and which ids it sends. This file only maps an id to icon, group,
  * strip position and badge. This bundle ignores an id it does not know. It does not draw a known id that C# did not send.
- * Icons (T210, 1.0.2): the hub keeps the style-E card, its own set gamedata-mirror/ImportedData/SkiResortIcons/<Name>Card.png
+ * Icons: the hub keeps the style-E card, its own set gamedata-mirror/ImportedData/SkiResortIcons/<Name>Card.png
  * (assetdb://global/<the .png.cid>). The prefabs' UIObject m_Icon is <Name>.png, the bare vanilla-menu look (gate T17.13).
  */
 import { BUILD_ITEM_IDS, RUN_KIND } from "../bindings";
@@ -13,7 +13,7 @@ import type { BuildFamily } from "./hubRules";
 import type { ToolGlyphName } from "./hubIcons";
 
 /** C# BuildItemKind (SkiCatalog.cs) in lower camel case: Sign, Lodge, School, Patrol, Station, Line, Run, Fence, Depot, Shed (the snow
- *  sheds of r24, which draw in the Safety family: hubRules.familyOfKind). */
+ *  sheds, which draw in the Safety family: hubRules.familyOfKind). */
 export type BuildItemKind = "sign" | "lodge" | "school" | "patrol" | "station" | "line" | "run" | "fence" | "depot" | "shed";
 
 /** One row of the ONE build-item table, as C# holds it (gate R16 compares row i with C# row i). */
@@ -104,7 +104,7 @@ export const BUILD_ITEM_ICON: Readonly<Record<BuildItemId, string>> = {
 };
 
 /** The groups in build order (gate R16 checks every id appears exactly once). The families (hubRules.familyOfKind) draw the items in this
- *  order: Safety reads Patrol hut, Patrol HQ, Snow shed, Fence. The sign is in no family (r28: no tile). */
+ *  order: Safety reads Patrol hut, Patrol HQ, Snow shed, Fence. The sign is in no family (no tile). */
 export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
   ["sign", "lodge", "lodgeHut", "lodgeMid", "lodgeSummit", "lodgeGrand", "busDepot"],
   ["school", "patrolHut", "patrolHQ"],
@@ -119,8 +119,8 @@ export const BUILD_GROUPS: ReadonlyArray<readonly BuildItemId[]> = [
   ["safetyFence"],   // the Safety family: the safety net fence (a net prefab drawn like a path)
 ];
 
-/** r25 hubbuild, r28 families: the icon of each family in the grid (hubRules.BUILD_FAMILIES), a card of its own items each: Lifts the chairlift
- *  line, Safety the Patrol HQ (r28: no glyph card left; FAMILY_GLYPH stays for a family without card art). */
+/** The icon of each family in the grid (hubRules.BUILD_FAMILIES), a card of its own items each: Lifts the chairlift
+ *  line, Safety the Patrol HQ (FAMILY_GLYPH stays for a family without card art). */
 export const FAMILY_ICON: Readonly<Partial<Record<BuildFamily, string>>> = {
   lifts: ICON_LINE,
   trails: "assetdb://global/39e0ea0cc6f2afc51df7d862cb4dc483", // SkiRunGroomedACard.png
@@ -131,8 +131,8 @@ export const FAMILY_ICON: Readonly<Partial<Record<BuildFamily, string>>> = {
 export const FAMILY_GLYPH: Readonly<Partial<Record<BuildFamily, ToolGlyphName>>> = {};
 
 /** The tool tiles. They are no build items (C# sends none): each maps to an existing trigger. Trees = the tree tool (gladeToggle), Planner =
- *  the Resort Planner (quickRunsToggle), both in Trails; Merge = the merge overlay (armMergeOverlay), in Lodges (r28). Drawn on the ok panel
- *  only (they read non-core bindings). Their cards are glyph cards until card art exists. r28: no Bowl tile (Bowl is a Mode chip of the trail
+ *  the Resort Planner (quickRunsToggle), both in Trails; Merge = the merge overlay (armMergeOverlay), in Lodges. Drawn on the ok panel
+ *  only (they read non-core bindings). Their cards are glyph cards until card art exists. No Bowl tile (Bowl is a Mode chip of the trail
  *  tool, like Park). */
 export type ToolTileId = "trees" | "planner" | "merge";
 export const TOOL_TILE_GLYPH: Readonly<Record<ToolTileId, ToolGlyphName>> = { trees: "tree", planner: "planner", merge: "merge" };
@@ -163,12 +163,11 @@ export const BUILD_STEP: Readonly<Partial<Record<BuildItemId, string>>> = {
 export const LUXURY_LODGES: ReadonlySet<BuildItemId> = new Set<BuildItemId>(["lodgeSummit", "lodgeGrand"]);
 
 /** The luxury tiers' PriceTolerance (C# SkiCatalog.Lodges summit and grand: 40). The tile tooltip says full ski days up to priceFullWith(this) = 80
- *  (T239). Keep in step with SkiCatalog.cs by hand (CatalogGuardTests T6 holds it). */
+ *. Keep in step with SkiCatalog.cs by hand (CatalogGuardTests T6 holds it). */
 export const LUXURY_PRICE_TOLERANCE = 40;
 
 /** Skier room per lodge tier: C# SkiCatalog.Lodges Capacity (the lodge side of the ski-day room is their sum over the passing lodges,
- *  SkiDaySystem.Jobs.cs, SkiDayRules.Capacity), smallest first. The Guests view's "Lodges limit it" tooltip lists them (SKI_DAYS_TIP[Lodges],
- *  DECISIONS 677). test-hub-rules T43 holds it against SkiCatalog.cs. */
+ *  SkiDaySystem.Jobs.cs, SkiDayRules.Capacity), smallest first. The Guests view's "Lodges limit it" tooltip lists them (SKI_DAYS_TIP[Lodges]). test-hub-rules T43 holds it against SkiCatalog.cs. */
 export const LODGE_SKIER_ROOM: ReadonlyArray<readonly [BuildItemId, number]> = [
   ["lodgeHut", 200], ["lodge", 360], ["lodgeSummit", 480], ["lodgeMid", 720], ["lodgeGrand", 1080],
 ];
@@ -198,11 +197,11 @@ export interface BuildingDraw {
 }
 
 /** "level" = no override block or neither flag: the lot cuts and fills to its plane. "cut" = m_DontRaise only: the lot cuts the
- *  ground above its plane to a level pad and fills nothing (the chair / gondola stations except the fixed-grip top, 2026-11-09). "slope" = both flags:
+ *  ground above its plane to a level pad and fills nothing (the chair / gondola stations except the fixed-grip top). "slope" = both flags:
  *  the terrain stays as it is (block A). A prefab with m_DontLower only has no state here and fails gate T29.2. */
 export type TerrainFit = "level" | "cut" | "slope";
 
-/** One row per building tile, from the prefabs; a lodge's upkeep and workers are its running SkiCatalog numbers (r43) (gate: tools/test-hub-rules.js T22 reads every prefab and SkiCatalog's SignJobs
+/** One row per building tile, from the prefabs; a lodge's upkeep and workers are its running SkiCatalog numbers (gate: tools/test-hub-rules.js T22 reads every prefab and SkiCatalog's SignJobs
  *  and fails on a difference). A value 0 draws no row (as vanilla's asset panel). Lines and runs are not buildings and have no row. */
 export const BUILDING_DRAW: Readonly<Partial<Record<BuildItemId, BuildingDraw>>> = {
   sign: { prefab: "SkiResortGate", upkeep: 0, power: 0, water: 0, garbage: 0, workers: 0, terrain: "level" },

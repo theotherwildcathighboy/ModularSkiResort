@@ -1,8 +1,8 @@
 /*
  * src/hub/TreeControls.tsx - the glade (tree) tool's controls. The rows sit at the top of the Runs view while the tool is on.
- * There, the footer's Tree chip is the on/off (TreeRows toggle={false}, hub redesign 2026-11-07).
+ * There, the footer's Tree chip is the on/off (TreeRows toggle={false}).
  * The same rows, with their own on/off, sit in a foldout on the contract-mismatch panel (TreesFoldout).
- * Row A: an on/off Button and the density slider (r3/sliders, 8 stops with ticks, "4 · Open glade"; it was a - / + stepper). The Button is
+ * Row A: an on/off Button and the density slider (8 stops with ticks, "4 · Open glade"; it was a - / + stepper). The Button is
  * disabled unless available or active, so an active tool can always be stopped. The slider spans 1..8. The density hotkey wraps 8 -> 1.
  * The slider has no tooltip: its readout names the level, and there is nothing to add.
  * Row B [Run interior | Tree line]: each Button sits in its own Tip. One Tip around two focusable Buttons puts two children under

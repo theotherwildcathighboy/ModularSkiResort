@@ -67,7 +67,7 @@ namespace SkiResortMod.Systems
             return -1;
         }
 
-        /// <summary>r37: the sign most of <paramref name="spots"/> resolve to (TryResolve within <paramref name="maxDistance"/>; a tie goes
+        /// <summary>The sign most of <paramref name="spots"/> resolve to (TryResolve within <paramref name="maxDistance"/>; a tie goes
         /// to the sign met first). False (Null) when none resolves. The plan sheet's area: its lifts' base spots, the spot a built lift's
         /// census row resolves by (SkiResortStatsSystem), so the sheet sits where its lifts are listed.</summary>
         public bool TryResolveMost(IReadOnlyList<float2> spots, float maxDistance, out EntityRef sign)

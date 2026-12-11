@@ -1,5 +1,5 @@
 // The LV stub marker: shows where a base station takes power. A base station takes it ONLY through its own LV stub, never from its
-// road (PIPELINE §6, T117), and the stub is a 3 m marker edge only the electricity view shows. This system draws a ring around the
+// road, and the stub is a 3 m marker edge only the electricity view shows. This system draws a ring around the
 // stub and a bar along it (StationLvRule.MarkStyle picks the look, StationLvStubProbe reads the stub and its wire):
 //   The LV power-line tool, or the electricity infoview   every base station: orange = no wire, faint green = wired.
 //   A base station selected                               that station, full color (orange / green).

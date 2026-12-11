@@ -3,11 +3,11 @@
  * Top level shows the chart and the number that matters (headline = last whole month against the same month a year earlier). Tooltips
  * hold the detail. Controls are local values (hubState.ts, nothing sent): scope area / whole city, and range. Both charts and (area scope)
  * the Attraction strip always draw.
- * T245 (1.0.2): under the charts, "This season so far" (historyRules.seasonSoFar): guests, ski days, income, costs and net as running
+ * Under the charts, "This season so far" (historyRules.seasonSoFar): guests, ski days, income, costs and net as running
  * totals with the change against last season over the same whole months, the best month, the average ticket and the income and cost mix.
  * All from the history rows (no C# change). Season snowfall is not repeated here: the Welcome Sign's snow report card holds it.
  * Snow is not drawn as a line. The Attraction strip's hover names each month's snow at the roll as its two numbers, depth and run
- * coverage. T142 B7b, contract 15: snow is never one number. Hover: one index shared by
+ * coverage. Contract 15: snow is never one number. Hover: one index shared by
  * every chart of the view. Panel file (gate R11): subscribes history$ (only this view, so C# builds `history` only while it is shown),
  * resorts$, selectedResort$.
  */
@@ -48,9 +48,9 @@ const RANGE_TIP: Readonly<Record<HistoryRange, LocEntry>> = {
   bySeason: HUB_LOC.historyTipRangeBySeason,
 };
 
-/** Plot heights in rem: each chart, the attraction strip. Both charts are always drawn (hub redesign 2026-11-07: the Guests /
-*  Finances / Both segment and the strip's check box were removed). The pager (fit.tsx) puts the money chart on a second page if needed.
-*  T245: the season block (about 290 rem) never fits beside the charts, so the pager gives it page 2 and the charts own page 1.
+/** Plot heights in rem: each chart, the attraction strip. Both charts are always drawn (there is no Guests /
+*  Finances / Both segment and no check box on the strip). The pager (fit.tsx) puts the money chart on a second page if needed.
+*  The season block (about 290 rem) never fits beside the charts, so the pager gives it page 2 and the charts own page 1.
 *  H_TWO grew from 64 to 110 into that room: page 1 keeps 28 rem slack at text scale 1 (the rem rule: any screen height). */
 const H_TWO = 110, H_STRIP = 26;
 
@@ -139,12 +139,12 @@ function slotsOf(buckets: readonly HistoryBucket[]): ChartSlot[] {
 const pos = (v: number): number => (v > 0 ? v : 0);
 const round = (v: number): number => Math.round(v);
 
-/** T245: a season's short name, "25/26", or "2025" where the season starts in January. */
+/** A season's short name, "25/26", or "2025" where the season starts in January. */
 function seasonShort(season: number): string {
   return seasonIsOneYear() ? String(season) : `${pad2(season)}/${pad2(season + 1)}`;
 }
 
-/** T245: one running-total row: label, the value, the change against last season (a StableWidth cell each, so nothing jitters). */
+/** One running-total row: label, the value, the change against last season (a StableWidth cell each, so nothing jitters). */
 function SeasonRow({ label, value, change, tip, wide }: {
   label: string; value: JSX.Element | string; change: JSX.Element | string; tip: ReactNode; wide: readonly string[];
 }): JSX.Element {
@@ -159,7 +159,7 @@ function SeasonRow({ label, value, change, tip, wide }: {
   );
 }
 
-/** T245: "This season so far". Flat rows (no wrapper), so the view pager can move them to a second page at a large text scale. */
+/** "This season so far". Flat rows (no wrapper), so the view pager can move them to a second page at a large text scale. */
 function SeasonBlock({ s, samples, t }: { s: SeasonSoFar; samples: NumberSamples; t: Translate }): JSX.Element {
   const now = s.now, whole = s.nowWhole, before = s.before;
   const cmp = !!whole && !!before;
@@ -458,7 +458,7 @@ export function HistoryView(): JSX.Element {
   // Flat rows (no wrapper), so the view pager (fit.tsx) can put the money chart on a second page at a large text scale.
   return (
     <>
-      {/* T283: the view's named parts (PagePart, the pager's forward button) */}
+      {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
       {scopeRow}
       {rangeRow}

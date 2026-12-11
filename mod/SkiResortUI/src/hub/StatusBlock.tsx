@@ -1,11 +1,11 @@
 /*
  * Status line and problems band of the shown ski area.
  * Status line `div.statusRow` (fixed 1.6 em): ONE text node chosen by hubRules.statusVariant (one <LocText> per branch, gate R13), then a hint slot.
- * Problems band `div.problems`: always ONE `div.problemSlotRow` (1.45 em, hubRules.BAND_SLOTS, DECISIONS 613). It shows the worst row C# ranks first,
+ * Problems band `div.problems`: always ONE `div.problemSlotRow` (1.45 em, hubRules.BAND_SLOTS). It shows the worst row C# ranks first,
  * so its height never changes. It carries the "+N" button that opens the popover with the others. Two or more rows of one per-lift code
  * fold into one (hubRules.foldBandRows). A row is ONE text node. Clickable rows (hubRules.problemClick) are a cs2/ui Button, and inert rows are
  * a plain div. The row text is the tooltip's first line, so the ellipsis is the net.
- * 1.1 hub life (H-C, DESIGN-HUB-LIFE 2.1): while the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens
+ * While the area has a day to show (hubRules.todayAvailable), the status line is a cs2/ui Button that opens
  * the Today card in place of the view, a chevron at its end and the hub's one selected look (.buttonOn) while open. Same height, same tooltip.
  * Otherwise it stays the plain row, and an open card closes (this leaf reads the live row, so HubPanel subscribes none).
  * Panel file (gate R11): subscribes resorts$, selectedResort$, resortLive$, problems$, city$, todayOpen$.
@@ -81,11 +81,11 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
           CLOSED: numArg(closedRuns(row, live), Unit.Integer),
         }} />,
         <IconText key="r" entry={HUB_LOC.statusTipRule} />,
-        // Measured snow is the default and gets no line (T142). Only the exceptions say how the snow is read.
+        // Measured snow is the default and gets no line. Only the exceptions say how the snow is read.
         !city.snowGating ? t(HUB_LOC.statusTipGating) : live.snowEstimated && t(HUB_LOC.statusTipEstimated),
         seasonWord && t(seasonWord),
         seasonTip && t(seasonTip),
-        // The reading the season tip is about, right under it (T142: the tips no longer repeat "day average at the top").
+        // The reading the season tip is about, right under it.
         live.topTempKnown && <LocText key="t" entry={HUB_FMT.statusTipTemp} args={{ TEMP: numArg(live.topTempC, Unit.Temperature, false, false) }} />,
         snowHere && live.snowDepthCm >= 0 && { label: t(HUB_LOC.mountainSnowDepth), value: inches
           ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(live.snowDepthCm, true), Unit.Integer) }} />
@@ -94,7 +94,7 @@ function statusTip(row: ResortRow | null, live: ResortLive | null, city: CitySta
         // The powder now (0-100, -1 unknown, 0 none: no line)
         live.skiDaysPowderPct > 0 && <LocText key="p" entry={HUB_FMT.statusTipPowder} args={{ PCT: numArg(live.skiDaysPowderPct, Unit.Percentage) }} />,
         city.snowVisualsOff && t(HUB_LOC.statusTipVisuals),
-        // Contract 48 (T200): the snow report, last (the Welcome Sign card shows the same).
+        // Contract 48: the snow report, last (the Welcome Sign card shows the same).
         ...snowReportTipLines(live.snowReport, t, inches),
       ]}
     />
@@ -113,14 +113,14 @@ function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     case "lodgesAllOff": return <>{t(HUB_LOC.problemLodgesAllOff)}</>;
     case "lodgesSomeOff": return <LocText entry={HUB_FMT.problemLodgesSomeOff} args={{ N }} />;
     // The other factors live in the tooltip (problemTip lists every one). A "+N" here read like the band's own "+N" beside it
-    // (in game 2026-11-07: "... Not Enough Employees +3" next to "+3").
+    // ("... Not Enough Employees +3" next to "+3" would read twice).
     // No factor below 1 to name (the loss can come from the folded lodge staffing, SkiResortAttractivenessSystem.FoldLodgeEfficiency):
-    // the bare line, never "Efficiency 82 %:" with nothing after the colon (release shots 2026-11-10).
+    // the bare line, never "Efficiency 82 %:" with nothing after the colon.
     case "efficiency": case "efficiencyMore": return p.factor
       ? <LocText entry={HUB_FMT.problemEfficiency} args={{ PCT, REASON }} />
       : <LocText entry={HUB_FMT.problemEfficiencyBare} args={{ PCT }} />;
     // Same rule as the efficiency row: no factor from C# (a closed lodge's lack of goods, off season) means the bare line, never
-    // "Welcome Sign stopped:" with nothing after the colon (Corwen pass 2026-11-17).
+    // "Welcome Sign stopped:" with nothing after the colon.
     case "notRunning": case "notRunningMore": return p.factor
       ? <LocText entry={HUB_FMT.problemNotRunning} args={{ REASON }} />
       : <LocText entry={HUB_FMT.problemNotRunningBare} args={{}} />;
@@ -138,7 +138,7 @@ function ProblemText({ p, t }: { p: ProblemRow; t: Translate }): JSX.Element {
     case "runsRating": return <LocText entry={HUB_FMT.problemRunsRating} args={{ N }} />;
     case "freeLodges": return <LocText entry={HUB_FMT.problemFreeLodges} args={{ N }} />;
     case "runsFlat": return <LocText entry={HUB_FMT.problemRunsFlat} args={{ N }} />;
-    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;   // 1.1 T354c (contract 88)
+    case "hazardClosed": return <LocText entry={HUB_FMT.problemHazardClosed} args={{ N }} />;   // contract 88
     case "hazardDebris": return <LocText entry={HUB_FMT.problemHazardDebris} args={{ N }} />;
     case "signNoRoad": return <>{t(HUB_LOC.problemSignNoRoad)}</>;
     case "lodgeNoRoad": return <>{t(HUB_LOC.problemLodgeNoRoad)}</>;
@@ -246,7 +246,7 @@ function bandTip(b: BandRow, factors: readonly ProblemRow[], live: ResortLive | 
 }
 
 /** The tooltip body of a band row. */
-/** T249 (contract 55): the cannot-reach tip names the dominant failure cause, the row's `detail` (C# SkiDayRules.ReachCause). 0 or unknown: the plain tip. */
+/** the cannot-reach tip names the dominant failure cause, the row's `detail` (C# SkiDayRules.ReachCause). 0 or unknown: the plain tip. */
 function reachTip(cause: number): LocEntry {
   switch (cause) {
     case REACH_CAUSE.NoRoute: return HUB_LOC.problemTipSkiDaysCannotReachNoRoute;
@@ -259,7 +259,7 @@ function reachTip(cause: number): LocEntry {
 
 function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortLive | null, t: Translate): JSX.Element {
   const PCT = numArg(p.pct, Unit.Percentage);
-  // r34: the lift reach (along the line) and its top margin (a height), in the player's units (hubRules RULE_DIST_M)
+  // the lift reach (along the line) and its top margin (a height), in the player's units (hubRules RULE_DIST_M)
   const LIFT_SERVE = numArg(RULE_DIST_M.liftServe, Unit.Length), LIFT_RISE = numArg(RULE_DIST_M.liftTopMargin, Unit.Height);
   const v = problemVariant(p);
   let body: string | JSX.Element | null = null;
@@ -409,7 +409,7 @@ export function StatusBlock({ statusRef, problemsRef }: {
   const seasonHint = (hintKind === "season" || warn) && l ? SEASON_HINT_TEXT[l.seasonHint] ?? null : null;
   // The snow, depth cm · coverage % (always the two numbers), "≈" before it while estimated
   const snow = hintKind === "snow" && l;
-  // H-C: the status line opens the Today card only while there is a day to show; when that ends, an open card closes.
+  // the status line opens the Today card only while there is a day to show; when that ends, an open card closes.
   const todayOk = todayAvailable(row, l);
   const todayWanted = useValue(todayOpen$);
   const todayOpen = todayWanted && todayOk;

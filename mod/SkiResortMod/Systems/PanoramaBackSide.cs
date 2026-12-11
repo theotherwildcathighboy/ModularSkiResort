@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>T352f fix round (H1): the "Back side" set, tied to its area. A main (Panorama) build keeps the area's back set (its hidden set,
+    /// <summary>The "Back side" set, tied to its area. A main (Panorama) build keeps the area's back set (its hidden set,
     /// PanoramaPasses.BackTrail / BackLift) with the geometry key it was found on; another area, a free (PanoramaSystem.Release) or a new load
     /// drops it; a Back request on a geometry the set was not found on rebuilds the main hidden set first (Fresh false). The drawn view is
     /// Back only while the shown build is a Back build of the current area that still has a back side, so the chip never says "Back side"

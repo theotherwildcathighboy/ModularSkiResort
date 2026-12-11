@@ -1,18 +1,18 @@
 /*
- * src/hub/BuildStrip.tsx - the build half, the panel's footer (r25 hubbuild, owner pick 2026-12-07: direction C plus B's labeled options).
- * - The family grid: five labeled families in ONE fixed row (r28: Lifts, Trails, Lodges, Services, Safety; hubRules.BUILD_FAMILIES). A
+ * src/hub/BuildStrip.tsx - the build half, the panel's footer.
+ * - The family grid: five labeled families in ONE fixed row (Lifts, Trails, Lodges, Services, Safety; hubRules.BUILD_FAMILIES). A
  *   family without tiles is drawn dimmed and inert, so nothing moves. A click opens the build half on
  *   that family; a click on the open family closes it and ends a tool it runs (hubRules.familyClick, closeCancel). The ONE dot shows on the
  *   family holding it while another shows; the family that holds the running tool carries the live bar while another shows.
- * - ONE row under it: the shown family's tiles (stripSlots slots, padded at the end, so a tile has one width in every family, T246), or,
+ * - ONE row under it: the shown family's tiles (stripSlots slots, padded at the end, so a tile has one width in every family), or,
  *   while a tool runs in the shown family, the dock (BuildDock.tsx: the active tile, then the tool's labeled options). Both have the tile
- *   height, so every open state has one height and the views above never re-page when a tool starts (T114).
+ *   height, so every open state has one height and the views above never re-page when a tool starts.
  * - The status row: the follow notice, the tool's key hints (our tools) or its name and price (a vanilla tool), a locked tile's reason, the
  *   merge legend, or the idle next step; at its end the view toggle (Slope colors; ok panel, every state).
  * A tool that engages (a tile, a key, the Start card) opens the build half on its family with the dock; a tool that ends leaves it open on
- * the family's tiles. The ok panel adds the tool tiles: Trees and Planner in Trails (buildItems TRAILS_ORDER), Merge in Lodges (r28: the merge
- * overlay is a tool; it was a status-line toggle).
- * r28 (DECISIONS 820, 821): the Lifts family draws Base / Top / Lift line of ONE lift type (hubRules.liftTileType: the lit one, else the type
+ * the family's tiles. The ok panel adds the tool tiles: Trees and Planner in Trails (buildItems TRAILS_ORDER), Merge in Lodges (the merge
+ * overlay is a tool).
+ * the Lifts family draws Base / Top / Lift line of ONE lift type (hubRules.liftTileType: the lit one, else the type
  * last started, else the first complete type); the dock's Type row switches it (locked while a line is drawn). The Bowl tile is gone (a Mode
  * chip of the trail tool). The sign has no tile (the area list's "New ski area" row and the Start card launch it).
  * The strip dims locked tiles with a Lock glyph, not `disabled`: a click shows the reason and still sends launch(id); C# refuses and logs it.
@@ -68,7 +68,7 @@ export interface FooterInfo {
 export const MISMATCH_FOOTER: FooterInfo = { dot: null, next: "done", followName: null };
 
 export const FOLLOW_NOTICE_MS = 6000;
-/** T262: after a click that cancels a tool, the next family click is ignored for this long (a double click must not reopen it). */
+/** after a click that cancels a tool, the next family click is ignored for this long (a double click must not reopen it). */
 const CANCEL_GUARD_MS = 700;
 
 const TOOL_TILES: readonly string[] = ["trees", "planner", "merge"];
@@ -78,7 +78,7 @@ const OUR_TOOLS: readonly DockTool[] = ["trail", "bowl", "park", "catTrack", "tr
 
 type Tile = OrderedBuildItem | ToolTileId;
 
-/* The family grid. A family is a cs2/ui Button (R15): its card (or glyph card), its name, the dot, the live bar. */
+/* The family grid. A family is a cs2/ui Button (rule R15): its card (or glyph card), its name, the dot, the live bar. */
 function FamilyGrid({ has, shown, dotFam, liveFam, t, onFamily }: {
   has: ReadonlySet<BuildFamily>; shown: string; dotFam: BuildFamily | null; liveFam: BuildFamily | null; t: Translate; onFamily: (f: BuildFamily) => void;
 }): JSX.Element {
@@ -142,11 +142,11 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const merge = d?.mergeOverlay ?? null;
   const mergeOn = !!merge?.armed;
 
-  // r28: the complete lift types (their items are drawn) and the ONE type the Lifts tiles stand for
+  // the complete lift types (their items are drawn) and the ONE type the Lifts tiles stand for
   const liftTypeOf = (id: BuildItemId): string => buildMeta(id)?.liftType ?? "";
   const isLiftItem = (id: BuildItemId): boolean => kindOf(id) === "station" || kindOf(id) === "line";
   const liftTypes = LIFT_TYPE_IDS.filter((ty) => entries.some((e) => isLiftItem(e.id) && liftTypeOf(e.id) === ty));
-  // r31: the key-opened lift tool has no lit item; once its base is picked, C# sends the line's type (liftLine.type), and the tiles follow it
+  // the key-opened lift tool has no lit item; once its base is picked, C# sends the line's type (liftLine.type), and the tiles follow it
   const activeLiftType = activeEntry && isLiftItem(activeEntry.id) ? liftTypeOf(activeEntry.id) : d?.liftLine.active && d.liftLine.type ? d.liftLine.type : null;
   const liftType = liftTileType(liftTypes, activeLiftType, liftLast);
   // The same lift role in each complete type (the dock's Type row): "base" / "top" for a station, else the line
@@ -167,7 +167,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const tilesOf = (f: BuildFamily): Tile[] => {
     const mine = entries.filter((e) => familyOfItem(e.id, BUILD_ITEMS) === f && (kindOf(e.id) !== "shed" || e.id === shedTile) &&
       (!isLiftItem(e.id) || liftTypeOf(e.id) === liftType));
-    if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;   // r28: the Merge tool tile (ok panel, a sign exists)
+    if (f === "lodges") return d && (d.mergeTile || mergeOn) ? [...mine, "merge"] : mine;   // the Merge tool tile (ok panel, a sign exists)
     if (f !== "trails") return mine;
     const out: Tile[] = [];
     for (const id of TRAILS_ORDER) {
@@ -204,7 +204,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     if (info.collapsible && !buildOpen$.value) buildOpen$.update(true);
     if (dockMore$.value) dockMore$.update(false);
     if (activeId && kindOf(activeId) === "shed" && shedLast$.value !== activeId) shedLast$.update(activeId);
-    if (activeLiftType && liftTypeLast$.value !== activeLiftType) liftTypeLast$.update(activeLiftType);   // r28: the remembered lift type
+    if (activeLiftType && liftTypeLast$.value !== activeLiftType) liftTypeLast$.update(activeLiftType);   // the remembered lift type
   }, [toolKey]);
   // The shown family follows the idle NEXT step when it changes (not at mount: the remembered family survives closing the hub).
   const prevNext = useRef(info.next);
@@ -218,7 +218,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   const shape = open ? "1" : "0";
   useEffect(() => { if (footerShape$.value !== shape) footerShape$.update(shape); }, [shape]);
 
-  // r28: the merge overlay is a tool: another tool that starts from a tile disarms it (one tool at a time, as vanilla's)
+  // the merge overlay is a tool: another tool that starts from a tile disarms it (one tool at a time, as vanilla's)
   const endMerge = (): void => { if (mergeOn) hubTriggers.armMergeOverlay(false); };
   const launch = (e: OrderedBuildItem): void => {
     setLockedClick(e.item.locked ? e.id : null);
@@ -226,7 +226,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
     hubTriggers.launch(e.id); // also when locked: C# refuses and logs it
   };
   // The Trail tile: a click while the trail mode draws stops the tool; from the bowl or park mode it switches back to the trail mode.
-  // r28: no Bowl tile; the Mode chips (BuildDock modeCell) switch Trail / Bowl / Park while the tool runs.
+  // no Bowl tile; the Mode chips (BuildDock modeCell) switch Trail / Bowl / Park while the tool runs.
   const trailClick = (e: OrderedBuildItem): void => {
     if (!draw) { launch(e); return; }
     if (draw.active && draw.park) hubTriggers.setDrawRun("park", 0);
@@ -236,7 +236,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       launch(e);
     }
   };
-  // The Merge tile (r28): arms the merge overlay (ending the tool that runs: one tool at a time), a click while armed disarms it.
+  // The Merge tile: arms the merge overlay (ending the tool that runs: one tool at a time), a click while armed disarms it.
   const mergeClick = (): void => {
     if (!d) return;
     if (mergeOn) { hubTriggers.armMergeOverlay(false); return; }
@@ -256,7 +256,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
       // The shed tile carries the dot of any shed width (the widths share ONE tile)
       const dotHere = info.dot === tile.id || (kindOf(tile.id) === "shed" && !!info.dot && kindOf(info.dot) === "shed");
       const v = itemTile(tile, t, dotHere, () => (tile.id === "runGroomed" ? trailClick(tile) : launch(tile)), keyOf(tile));
-      if (tile.id === "runGroomed" && draw) v.active = draw.active;   // r28: lit in every mode (Trail, Bowl, Park)
+      if (tile.id === "runGroomed" && draw) v.active = draw.active;   // lit in every mode (Trail, Bowl, Park)
       return v;
     }
     const g = d?.glade;
@@ -287,7 +287,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   // The dock's tile: the tool's own tile (the lift tool without a lit tile: a lift tool glyph tile that stops it)
   const dockTile = (): TileView | null => {
     switch (tool) {
-      case "trail": case "bowl": case "park": return trailEntry ? viewOf(trailEntry) : null;   // r28: Bowl is a mode, no tile of its own
+      case "trail": case "bowl": case "park": return trailEntry ? viewOf(trailEntry) : null;   // Bowl is a mode, no tile of its own
       case "trees": return viewOf("trees");
       case "merge": return viewOf("merge");
       case "planner": return viewOf("planner");
@@ -351,7 +351,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
   } else if (mergeOn) {
     line = <MergeLegend overlay={merge} t={t} />;
   } else if (info.next === "lodge") {
-    // r33: the lodge reach in the player's length unit (m, or yd / mi under imperial), not a fixed "800 m"
+    // the lodge reach in the player's length unit (m, or yd / mi under imperial), not a fixed "800 m"
     line = <LocText entry={HUB_FMT.nextLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} />;
   } else {
     const next1 = NEXT_LINE1[info.next];
@@ -360,7 +360,7 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   let row: JSX.Element | null = null;
   if (open && dockOn && tool) {
-    // The active item's alternatives: the shed widths (the Width row), from every sent item, not the ONE drawn tile; r28: a lift item's role
+    // The active item's alternatives: the shed widths (the Width row), from every sent item, not the ONE drawn tile; a lift item's role
     // in each complete lift type (the Type row), the line of each type for the lift tool without a lit tile
     const siblings = tool === "liftLine" && !activeEntry ? liftRoleItems("line")
       : activeEntry && isLiftItem(activeEntry.id) ? liftRoleItems(kindOf(activeEntry.id) === "line" ? "line" : stationRole(activeEntry.id) === "top" ? "top" : "base")
@@ -435,7 +435,7 @@ export function OkFooter(): JSX.Element {
     collapsible: true,
     dock: {
       draw, keys, glade, quick, liftLine, catDelete: !!catDelete, skiWay: !!skiWay, slope: !!slope, eu,
-      mergeTile: hasSign, mergeOverlay,   // r28: the Lodges family's Merge tile
+      mergeTile: hasSign, mergeOverlay,   // the Lodges family's Merge tile
     },
   };
   return <BuildStrip info={info} />;

@@ -1,6 +1,6 @@
-// T253 slope overlay: while the ShowSlopeOverlay option is on, the ground within RadiusM of the cursor shows each 3.5 m cell's slope band
+// Slope overlay: while the ShowSlopeOverlay option is on, the ground within RadiusM of the cursor shows each 3.5 m cell's slope band
 // in the run colors (green / blue / black / double black, or the European set). One source of truth: the cells are
-// SkiSlopeClassifier.CellValue on the rating's world lattice (SkiSlopeOverlayTiles, SlopeBatch parity with ClassifyRing). The look (1.0.4):
+// SkiSlopeClassifier.CellValue on the rating's world lattice (SkiSlopeOverlayTiles, SlopeBatch parity with ClassifyRing). The look:
 // smooth band outlines over a fainter fill (SkiSlopeContours, built off the main thread by SkiSlopeContourBuilder, drawn by the Burst
 // ContourDrawJob through OverlayRenderSystem with AddBufferWriter; the run heat-map uses the same renderer). Vanilla's infoview heat map
 // has no mod slot (OverlayInfomodeSystem.cs:735-1026, 1.6.4f1).
@@ -55,7 +55,7 @@ namespace SkiResortMod.Systems
             public const float BuildMarginM = 40f, RebuildMoveM = 20f;
             /// <summary>Caps of one build: fill strips and outline curves. Over MaxFill the builder uses fewer sub-rows (4, 2, 1).</summary>
             public const int MaxFill = 40000, MaxCurves = 8000;
-            /// <summary>Sub-rows by camera distance to the cursor hit (game check 2026-11-20: 13k thin strips cost +2 ms at zoom 2,600, where a
+            /// <summary>Sub-rows by camera distance to the cursor hit (13k thin strips cost about 2 ms at zoom 2,600, where a
             /// sub-row is under a pixel). Beyond SubRows2M: 2 sub-rows; beyond SubRows1M: 1. HysteresisM avoids rebuilds at a boundary.</summary>
             public const float SubRows2M = 300f, SubRows1M = 1600f, SubRowsHysteresisM = 50f;
             /// <summary>Tiles kept (a 600 m disk touches about 34-49; the rest is the recently visited ring).</summary>
@@ -72,7 +72,7 @@ namespace SkiResortMod.Systems
         /// game-surface lock pins them). The draw job reads the buffer's lists through it to build a Buffer per strip with the strip's own
         /// box height: the public constructor takes positionY / scaleY (:122). Why: GetBuffer gives every projected curve a box from
         /// heightScaleOffset.y - 50 to heightScaleOffset.x + 100 (:633, FitBox :321-327), about 4 km tall. Every view ray then crosses every
-        /// strip box between the camera and the ground (in game, 2026-11-19: 3,358 strips cost +12.8 ms at zoom 450). Used only when the
+        /// strip box between the camera and the ground (3,358 strips cost about 13 ms at zoom 450). Used only when the
         /// sizes match (OnCreate); otherwise the job draws through the vanilla buffer.</summary>
 #pragma warning disable CS0649   // filled only by UnsafeUtility.As from the vanilla Buffer
         internal struct BufferView

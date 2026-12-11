@@ -188,8 +188,8 @@ namespace SkiResortMod.Systems
         public readonly float HangM;                           // carrier contract (carriers.json hang_m)
         public readonly float GripTopAboveRopeM;               // from the grip top to the jaw's rope point. The pose drops by LiftMoverMath.CarrierDrop
         public readonly float AxleM;                           // sheave axle y on the shortest tower (carriers.json axle_m)
-        /// <summary>Rope lane above the axle. The rope rests on the sheave crowns (T27, lift alignment F2). Since the family round (Q / R,
-        /// 2026-11-03, vanilla LV cable on the v2 wheels) the values are: FG 0.2326, DQ 0.2589, GD 0.284. The tram rides its stubs (0). The
+        /// <summary>Rope lane above the axle. The rope rests on the sheave crowns (lift alignment F2). With the vanilla LV cable on the v2 wheels (family Q / R)
+        /// the values are: FG 0.2326, DQ 0.2589, GD 0.284. The tram rides its stubs (0). The
         /// rope lane y on the shortest tower = AxleM + RopeSeatM (the tower planner's rope height).</summary>
         public readonly float RopeSeatM;
         public readonly float AimHeightM;                      // CursorAim's line aim plane
@@ -302,7 +302,7 @@ namespace SkiResortMod.Systems
         /// <summary>The line rope's anchor, prefab-local y. It is the lowest end point of the station's HV rope sub-lanes (the point that
         /// LaneSystem.FindAnchor joins the line's rope lane to). The stub tip is at y 0, so on level ground the rope of the built line sits
         /// this high above the stub node. Values: FG base 5.84 / top 5.24, DQ 3.70, gondola 4.85, tram 16.00 (track rope). NaN = unknown.
-        /// LiftBatch EI-48 compares it with the mirror (FIX-LIST 48).</summary>
+        /// LiftBatch EI-48 compares it with the mirror.</summary>
         public readonly float RopeAnchorLocalY;
         /// <summary>The lot's front edge, prefab-local z (lot depth cells x 4). Vanilla stands every building on the terrain at the front
         /// edge (PlacementFlags.RoadSide on every BuildingData building, BuildingInitializeSystem.cs:1131-1133, and
@@ -331,7 +331,7 @@ namespace SkiResortMod.Systems
             return this;
         }
 
-        /// <summary>r61: the line rope's anchor, prefab-local z: the z of the RopeAnchorLocalY point (the start of the station's HV rope
+        /// <summary>The line rope's anchor, prefab-local z: the z of the RopeAnchorLocalY point (the start of the station's HV rope
         /// sub-lanes, where LaneSystem.FindAnchor joins the line's rope lane). Values: FG base -7.025 / top -5.025, DQ and gondola base
         /// -11.125 / top -12.125, tram -12 (the track ropes at the docks). NaN = unknown. LiftBatch EI-48 compares it with the mirror.</summary>
         public float RopeAnchorLocalZ { get; private set; } = float.NaN;
@@ -343,7 +343,7 @@ namespace SkiResortMod.Systems
             return this;
         }
 
-        /// <summary>r61: how far past the stub tip node, along the line axis into the station, the line's rope lane is anchored
+        /// <summary>How far past the stub tip node, along the line axis into the station, the line's rope lane is anchored
         /// (RopeAnchorLocalZ - StubTipLocalZ; 0 when unknown): FG base 4.975 / top 6.975, DQ and gondola base 4.875 / top 3.875, tram 0.
         /// The engine hangs the end span from there (LiftTowerPlanner.EndAnchorRunA / B), so it is that much longer than the node chord
         /// and sags more.</summary>
@@ -414,7 +414,7 @@ namespace SkiResortMod.Systems
         public readonly double Mu;               // summer share
         public readonly double MuSummit;         // summer share when summit-served (within Ladder.SummitServedRadiusM of a top station)
         public readonly int Capacity;            // skiers a day (ski-day capacity)
-        public readonly int Seats;               // lunch seats = the lodge's VisitLocationData capacity (1.0.5): SeatsFor(Capacity)
+        public readonly int Seats;               // lunch seats = the lodge's VisitLocationData capacity: SeatsFor(Capacity)
         public readonly int PriceTolerance;      // ticket price added before the ski-day price factor falls
         public readonly int Jobs;                // running workplaces: ResortParkRulesSystem writes them to the prefab's WorkplaceData at every load
         public readonly int SignJobs;            // jobs the linked Welcome Sign carries for a roadless row (MountainJobsSystem)
@@ -610,7 +610,7 @@ namespace SkiResortMod.Systems
 
     public static class SkiCatalog
     {
-        /// <summary>Lunch seats per design-day skier (1.0.5, DECISIONS 704): real lodges seat about 0.28 of a design day (lunch peak demand over
+        /// <summary>Lunch seats per design-day skier: real lodges seat about 0.28 of a design day (lunch peak demand over
         /// a turnover of 3-4; docs/research/game-1.7.0/SKI-CAPACITY-REAL-WORLD.md). LodgeDef.Seats derives from it; the lodge prefabs carry
         /// Seats as VisitLocationData (ResortParkRulesSystem), and SkiDaySystem keeps this share of the claimed skiers on site in the lodge's
         /// LocationVisitor buffer (the lunch crowd).</summary>
@@ -704,7 +704,7 @@ namespace SkiResortMod.Systems
             public const float GripTopAboveRopeM = 0.08f;  // lift_chair.py:78 GRIP_TOP_Z = carriers.json tr grip_top_above_rope_m
             public const float GaugeHalfM = 1.8f;          // the haul-rope lanes at x ±1.8 (carriers.json tr lane_x_m)
             public const float AxleM = 7.04f;              // carriers.json tr axle_m
-            public const float RopeSeatM = 0.2326f;        // SkiLiftTowerFG*Q manifests rope_on_crown.seat (T27)
+            public const float RopeSeatM = 0.2326f;        // SkiLiftTowerFG*Q manifests rope_on_crown.seat
             public const double SummerShare = 0.25;        // summer share (lambda)
             public const int LineBuildPer8m = 60;          // SkiChairliftPiece.Prefab:65 m_ConstructionCost
         }
@@ -743,10 +743,10 @@ namespace SkiResortMod.Systems
         {
             // Default 30 / 45 / 90 per paying guest at the A-frame and hut / the chalet / the summit and grand lodges (x1 / x1.5 / x3). 0
             // turns it off. At a typical arrival mix (x1.7) that is about half the ticket, the share food, rental and shops add to lift
-            // tickets at real resorts. r44: Max 50 -> 100 (the default stays 30; the slider gets room above it).
+            // tickets at real resorts. The slider runs to 100 (the default stays 30; it gets room above it).
             public const int Default = 30, Max = 100, Step = 5;
 
-            /// <summary>r44: the share of a guest's lodge spend that is lunch, in percent. It books at the lodge where the guest sits down for
+            /// <summary>The share of a guest's lodge spend that is lunch, in percent. It books at the lodge where the guest sits down for
             /// lunch on the hill (that lodge's tier), the rest (rentals, shops, breakfast, coffee) at the arrival lodge. A guest who does not
             /// lunch on the hill eats at the arrival lodge: the lunch share books there when the lunch window closes. So a one-lodge
             /// resort earns what it did before; only the tier of the lodge that sells the lunch changes. 40: at real resorts dining is
@@ -904,7 +904,7 @@ namespace SkiResortMod.Systems
                         GaugeHalfM = 2.6f, HangM = 3.3f, GripTopAboveRopeM = 0.22f,      // carriers.json dq
                         CarrierHalfWidthM = 1.2f,                                       // carriers.json dq bench_m 2.4 / 2
                         AxleM = 8.0f,                                                   // SkiLiftTowerDQ10O.manifest.json axle
-                        RopeSeatM = 0.2589f,                                            // SkiLiftTowerDQ*Q manifests rope_on_crown.seat (T27)
+                        RopeSeatM = 0.2589f,                                            // SkiLiftTowerDQ*Q manifests rope_on_crown.seat
                         AimHeightM = 9.0f,                                              // SkiLiftTowerDQ10O.manifest.json catalog_handoff.AimHeightM
                         SpacingM = 22.5f, DesignSpacingM = 30f,                         // rides ≈ 31 m. Design 30 m
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,
@@ -928,7 +928,7 @@ namespace SkiResortMod.Systems
                         GaugeHalfM = 3.0f, HangM = 4.5f, GripTopAboveRopeM = 0.08f,      // carriers.json gd8 (cabin lens)
                         CarrierHalfWidthM = 1.1f,                                       // carriers.json gd8 bounds_lat_m [-1.05, 1.1]
                         AxleM = 10.0f,
-                        RopeSeatM = 0.284f,                                             // SkiLiftTowerGD*Q manifests rope_on_crown.seat (T27)
+                        RopeSeatM = 0.284f,                                             // SkiLiftTowerGD*Q manifests rope_on_crown.seat
                         AimHeightM = 11.0f,                                            // axle 10 / comm 11.2
                         SpacingM = 40f, DesignSpacingM = 60f,                           // rides ≈ 60 m. Design 60 m. SpacingM mirrors SkiGondolaHV m_Spacing (140 m edges spawn 3 cabins, not 2)
                         ServeRule = ServeRuleKind.AlongLine, ServeRadiusM = FixedGrip.ServeRadiusM, TopMarginM = FixedGrip.TopMarginM,

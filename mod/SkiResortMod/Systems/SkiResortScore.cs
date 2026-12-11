@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         public const double VarietyFactor = 1.15;
         // Result.VarietyBands bits (bindings.ts VARIETY_BAND): a counted, Rated run of that band. Black covers double-black too.
         public const int VarietyGreen = 1, VarietyBlue = 2, VarietyBlack = 4, VarietyAll = 7;
-        /// <summary>Result.BandsWhenOpen's bit for a cat track (T212). Never a variety band: a cat track sets no VarietyBands bit.</summary>
+        /// <summary>Result.BandsWhenOpen's bit for a cat track. Never a variety band: a cat track sets no VarietyBands bit.</summary>
         public const int BandCatTrack = 8;
         public const double VerticalRefM = 600.0;
         public const double FirstLodgeBase = 20.0; // = SkiCatalog.Lodges[0].B (the A-frame, LadderTests guard)
@@ -45,7 +45,7 @@ namespace SkiResortMod.Systems
                             SkiersPerHaDoubleBlack = 7.5, SkiersPerHaUnrateable = 15.0;
         public const double NaturalSkiersFactor = 0.5;
 
-        // The cat track (2026-10-24: "counts minimally as a run") is rated green by construction (SkiRunRatingRules.CatTrackBand).
+        // The cat track ("counts minimally as a run") is rated green by construction (SkiRunRatingRules.CatTrackBand).
         // It counts a quarter of a groomed green of the same plan area in the score (type factor) and in the capacity (skiers).
         // A quarter keeps the order groomed 1 > natural green 0.5 > cat track: a ribbon guests ride through, not a run they come for.
         // It counts in Runs / RunsOpen / RunsCounted. It never counts in the variety or school green, the vertical / top, or the end of the
@@ -86,7 +86,7 @@ namespace SkiResortMod.Systems
             public bool OpenEstimated; // GetRunSnow(...).Source == RunSnowSource.Estimated
             public double TopM, BottomM; // heights for the vertical. Non-finite values are skipped
             public bool Patrolled; // PatrolRule.Patrolled(run top xz, the area's active patrol huts)
-            public int ParkSize; // 1.1 T355c: the terrain park standing on it, 0 none, 1-3 = S / M / L (ParkFeatureSystem.StandingSize)
+            public int ParkSize; // the terrain park standing on it, 0 none, 1-3 = S / M / L (ParkFeatureSystem.StandingSize)
         }
 
         public struct LiftInput
@@ -178,13 +178,13 @@ namespace SkiResortMod.Systems
             // Hub contract 40: the three variety flags as bits (VarietyGreen | VarietyBlue | VarietyBlack). Variety == (VarietyBands == VarietyAll).
             // The hub's "Missing:" line names the cleared bits, so the UI never recomputes the rule (D10).
             public int VarietyBands;
-            // Appended (1.0.1, T211 / T212), in Equals. SchoolRunCounted: the ski school's run, a counted green piste or a counted cat track
+            // Appended (1.0.1), in Equals. SchoolRunCounted: the ski school's run, a counted green piste or a counted cat track
             // (GreenCounted || a cat track counts). It gates SchoolValue and SchoolRule.DemandFactorOf. Variety keeps GreenCounted.
             // BandsWhenOpen: the VarietyBands bits plus BandCatTrack over the member runs that count while open (full value > 0, open or
             // not). A bit here but not in VarietyBands = such runs exist and none is open (the hub's "no open green run").
             public bool SchoolRunCounted;
             public int BandsWhenOpen;
-            // Appended (1.1 T355c), in Equals: the terrain park term (ParkValueOf over the counted runs with a park standing), added to S;
+            // Appended (1.1), in Equals: the terrain park term (ParkValueOf over the counted runs with a park standing), added to S;
             // ParksCounted: how many parks count.
             public double ParkValue;
             public int ParksCounted;
@@ -231,7 +231,7 @@ namespace SkiResortMod.Systems
             return x < lo ? lo : (x > hi ? hi : x);
         }
 
-        /// <summary>1.1 T355c (T355-DESIGN 2.4, owner call 4): the terrain park term. Best = 8 / 12 / 16 for the largest counted park's size
+        /// <summary>The terrain park term. Best = 8 / 12 / 16 for the largest counted park's size
         /// S / M / L, plus 4 for each other counted park, at most 8 more (24 in all). 0 without a counted park.</summary>
         public const double ParkBestS = 8.0, ParkBestM = 12.0, ParkBestL = 16.0, ParkEachOther = 4.0, ParkOthersMax = 8.0;
 
@@ -297,7 +297,7 @@ namespace SkiResortMod.Systems
             // the band flags.
             bool green = false, blue = false, black = false, heights = false;
             int catCounted = 0;   // counted cat tracks: not a reason to leave the summer mode
-            int parkBest = 0;     // T355c: the largest counted park (1-3)
+            int parkBest = 0;     // the largest counted park (1-3)
             int whenOpen = 0;     // Result.BandsWhenOpen
             double top = double.NegativeInfinity, bottom = double.PositiveInfinity;
             int runCount = runs?.Count ?? 0;
@@ -368,7 +368,7 @@ namespace SkiResortMod.Systems
                 r.RunsCounted++;
                 if (run.ParkSize > 0 && run.Served)   // design 2.4: it counts (open) and a lift serves it; an unserved trail may still count, its park does not
                 {
-                    r.ParksCounted++;   // T355c: a park counts while its run counts (open and served) and a feature stands
+                    r.ParksCounted++;   // a park counts while its run counts (open and served) and a feature stands
                     parkBest = Math.Max(parkBest, Math.Min(run.ParkSize, 3));
                 }
                 s_CountedValues.Add(part.Value);
@@ -458,11 +458,11 @@ namespace SkiResortMod.Systems
             // Step 6: S, lodge base, A_open, efficiency (NaN and <= 0 give 0). The school joins S before variety and vertical (+ 0.0
             // without one: bit for bit). The lodge term is the ladder's season value.
             r.GreenCounted = green;
-            r.SchoolRunCounted = green || catCounted > 0;   // T211: a counted cat track serves the school, never Variety
+            r.SchoolRunCounted = green || catCounted > 0;   // a counted cat track serves the school, never Variety
             r.BandsWhenOpen = whenOpen;
             r.SchoolActive = area.SchoolActive;
             r.SchoolValue = SchoolRule.ScoreValueOf(area.SchoolActive, r.SchoolRunCounted);
-            // 1.1 T355c: the terrain park term beside the school's, before variety and vertical (+0.0 without a park: S stays bit-exact)
+            // the terrain park term beside the school's, before variety and vertical (+0.0 without a park: S stays bit-exact)
             r.ParkValue = ParkValueOf(parkBest, r.ParksCounted);
             r.S = (r.RunsValue + r.LiftsApplied + r.SchoolValue + r.ParkValue) * r.VarietyMultiplier * r.VerticalMultiplier;
             int n;

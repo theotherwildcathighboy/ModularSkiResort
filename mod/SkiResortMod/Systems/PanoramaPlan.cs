@@ -1,9 +1,9 @@
-// PanoramaPlan.cs - the painting's stages in the job chain's order, as one table and two step functions (r9 export hitch, docs research
-// 1.1 R9-EXPORT-HITCH-REPORT). PanoramaSystem.ScheduleChain schedules these stages as Unity jobs (the shown panorama). The picture export
+// PanoramaPlan.cs - the painting's stages in the job chain's order, as one table and two step functions.
+// PanoramaSystem.ScheduleChain schedules these stages as Unity jobs (the shown panorama). The picture export
 // runs the same stages on its own threads (PanoramaSystem.Export): the single steps on one thread, the row passes split over a few
 // threads, row i on thread i % n. A row pass writes only its own row (the parallel jobs' rule), so the split gives the same pixels.
 // tests/PanoramaBatch runs this table over its arrays (PT-14: one thread and four threads give the same bytes).
-// ReleaseAfter (r9 peak memory): the export threads give each large buffer back after the last stage that reads it. The host runs the same
+// ReleaseAfter: the export threads give each large buffer back after the last stage that reads it. The host runs the same
 // table (PT-14 paints with it, PT-15 measures the peak): a released host buffer is an empty array, so a stage that still reads it throws.
 // Pure code: Unity.Mathematics only, no allocation, no exceptions (Burst and the host run it).
 
@@ -66,12 +66,12 @@ namespace SkiResortMod.Systems
             switch (step)
             {
                 case StepPrepare:
-                    w.SmoothTrails();   // T344 (P3a)
+                    w.SmoothTrails();   // trail smoothing before Prepare
                     w.Prepare(ref st);
                     break;
                 case 0:
                     w.Prepare2(ref st);
-                    w.ScanAzimuth(ref st);   // T352f step 1: AzAuto only (a new scene)
+                    w.ScanAzimuth(ref st);   // AzAuto only (a new scene)
                     w.Frame(ref st);
                     break;
                 case 1:
@@ -82,29 +82,29 @@ namespace SkiResortMod.Systems
                     w.FarBand(st);
                     break;
                 case 3:
-                    w.Roads(st);   // T344 (P3a): under the trees
+                    w.Roads(st);   // under the trees
                     w.Strokes(ref st);
                     break;
                 case 4:
                     w.LiftLines(st);
                     w.BakeLines(st);
                     w.Overlay(st);
-                    w.HiddenSet(ref st);   // T352f step 2: from the overlay just written
+                    w.HiddenSet(ref st);   // from the overlay just written
                     break;
             }
         }
 
-        /// <summary>r9: the buffers no stage after <paramref name="stage"/> reads, given back (the export threads only; the shown panorama's
+        /// <summary>The buffers no stage after <paramref name="stage"/> reads, given back (the export threads only; the shown panorama's
         /// job chain keeps its buffers for the next build). The last reader of each buffer, by stage (PanoramaPasses, helpers included):
         /// - raster: TrailBox. frame (Prepare2, Frame): InTrees, Keep, Content, RawConifers, TrailLenM, BlurE, BlurF.
         /// - skyline: ColSamples. shade: LBack, SkyS, ConShare, Valley. ridges (SynthRidges): Sky.
-        /// - swath: LitPx. forest: GPx, CanopyPx, SparsePx. T352b: GPx comes back as the line mask of Roads and BakeLines (PanoramaRules.InkCover),
+        /// - swath: LitPx. forest: GPx, CanopyPx, SparsePx. GPx comes back as the line mask of Roads and BakeLines (PanoramaRules.InkCover),
         ///   so it is given back again after lines.
         /// - strokes (Roads, Strokes): LMain (Canopy), Stand, the trail raster (RGroomed, RNatural, RBowl, RId), BlurA..D, Items, Trees,
-        ///   T352c: the water grids (F.WM, F.WB, F.WS: the last readers are ShadeRow, ForestMassRow and
+        ///   Water grids (F.WM, F.WB, F.WS: the last readers are ShadeRow, ForestMassRow and
         ///   Strokes; BakeLines, LiftLines and the overlay read no water).
         /// - lines (LiftLines, BakeLines, Overlay): the heights, Depth, Wx, Wz, Wh, Cover, the tables, the trails, lifts, stations, towers,
-        ///   the baked lines, Scratch; T352d: Buildings, BuildingK, RoadPts (OverlayRoads, OverlayBoxes; a few hundred KB). ForegroundRow and PaperRow read only Img; the overlay is copied out after paper.
+        ///   the baked lines, Scratch; Buildings, BuildingK, RoadPts (OverlayRoads, OverlayBoxes; a few hundred KB). ForegroundRow and PaperRow read only Img; the overlay is copied out after paper.
         /// The host runs this table (PT-14, PT-15): a released host buffer is an empty array, so a stage that still reads one throws.</summary>
         public static void ReleaseAfter<TF, TC, TTree, TItem, TCont, TTrail, TLift, TBld, TStn, TPt>(
             ref PanoramaWork<TF, TC, TTree, TItem, TCont, TTrail, TLift, TBld, TStn, TPt> w, int stage)
@@ -123,7 +123,7 @@ namespace SkiResortMod.Systems
             {
                 case StageRaster:
                     w.TrailBox.Release();
-                    w.RoadAggs.Release();   // T352d: read on the main thread after the snapshot only (PanoramaSystem.RoadNamesOf)
+                    w.RoadAggs.Release();   // read on the main thread after the snapshot only (PanoramaSystem.RoadNamesOf)
                     break;
                 case StageFrame:
                     w.InTrees.Release(); w.Keep.Release(); w.Content.Release(); w.RawConifers.Release(); w.TrailLenM.Release();
@@ -149,7 +149,7 @@ namespace SkiResortMod.Systems
                     w.RGroomed.Release(); w.RNatural.Release(); w.RBowl.Release(); w.RId.Release();
                     w.BlurA.Release(); w.BlurB.Release(); w.BlurC.Release(); w.BlurD.Release();
                     w.Items.Release(); w.Trees.Release();
-                    w.F.WM.Release(); w.F.WB.Release(); w.F.WS.Release(); w.F.HasW = 0;   // T352c
+                    w.F.WM.Release(); w.F.WB.Release(); w.F.WS.Release(); w.F.HasW = 0;   // water grids
                     break;
                 case StageLines:
                     w.F.M.Release(); w.F.B.Release();
@@ -157,8 +157,8 @@ namespace SkiResortMod.Systems
                     w.FTab.Release(); w.CTab.Release();
                     w.Trails.Release(); w.Pts.Release(); w.Lifts.Release(); w.Stations.Release(); w.Towers.Release();
                     w.Line.Release(); w.Geo.Release(); w.GeoIdx.Release(); w.Cuts.Release(); w.Scratch.Release();
-                    w.GPx.Release();   // T352b: the line mask
-                    w.Buildings.Release(); w.BuildingK.Release(); w.RoadPts.Release();   // T352d: the overlay reads them (named roads, building boxes)
+                    w.GPx.Release();   // the line mask
+                    w.Buildings.Release(); w.BuildingK.Release(); w.RoadPts.Release();   // the overlay reads them (named roads, building boxes)
                     break;
             }
         }
