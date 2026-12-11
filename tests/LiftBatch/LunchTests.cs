@@ -26,6 +26,11 @@
 //        with its slot (hungry minute + stay), at least LateStayMinMinutes.
 // - LU-16 LunchWindowTally (r52, diagnostics): the day skiers in custody while lunch could start (custody at the first pass after
 //        11:15 + taken in by 13:45); frozen after 13:45, empty on a new day, never negative.
+// - LU-17 the deck seat picker (r102, visible lunch on the lodge's own seats): free seats only, a family at one table where the seats
+//        allow (holds, the table of a seated member), seats no town visitor can reach first, a visitor's seat never, the tightest fit for a
+//        solo, a full deck -> -1 (inside), deterministic; the sitting pose by the styles' mask; the mask bits pinned to the game-surface lock.
+// - LU-18 the lunch counters (r102, diagnostics only): "missed" only for takers asked inside the window and not too late, the rest
+//        "arrived after lunch"; the window denominator counts the day skiers on runs too.
 
 using System;
 using System.Collections.Generic;
@@ -57,7 +62,206 @@ namespace LiftBatch
             Lu14HoldForAsk();
             Lu15Late();
             Lu16Window();
+            Lu17DeckSeats();
+            Lu18Counters();
             s_Check = null;
+        }
+
+        /// <summary>A deck: <paramref name="sizes"/> seats per table (one group each), <paramref name="reach"/> marks the tables a town
+        /// visitor can reach.</summary>
+        private static List<LunchDeckSeatIn> Deck(int[] sizes, bool[] reach = null)
+        {
+            var seats = new List<LunchDeckSeatIn>();
+            for (int g = 0; g < sizes.Length; g++)
+                for (int k = 0; k < sizes[g]; k++)
+                    seats.Add(new LunchDeckSeatIn(g, false, false, false, reach != null && reach[g], false));
+            return seats;
+        }
+
+        private static void TakeSeats(List<LunchDeckSeatIn> seats, params int[] idx)
+        {
+            foreach (int i in idx)
+            {
+                LunchDeckSeatIn s = seats[i];
+                s.Taken = true;
+                seats[i] = s;
+            }
+        }
+
+        /// <summary>LU-17 (r102, docs/research/1.1/deck-lunch/RESEARCH.md option 1): the deck seat picker.</summary>
+        private static void Lu17DeckSeats()
+        {
+            const string W = "lunch/LU-17";
+            // the mask bits: ActivityMask(type) = 1 << (type - 1); the type values pinned to the game-surface lock's ActivityType row
+            s_Check(SkiLunchRules.BenchSittingBit == 1u << 3 && SkiLunchRules.JoyRideSittingBit == 1u << 26, W, "mask bits of types 4 and 27");
+            string lockPath = CatalogTests.RepoFile("tools/game-surface.lock");
+            string lockText = System.IO.File.Exists(lockPath) ? System.IO.File.ReadAllText(lockPath) : "";
+            s_Check(lockText.Contains($"BenchSitting={SkiLunchRules.BenchSittingType} ") && lockText.Contains($"JoyRideSitting={SkiLunchRules.JoyRideSittingType} "),
+                    W, "BenchSittingType / JoyRideSittingType equal Game.Prefabs.ActivityType in tools/game-surface.lock");
+            s_Check(SkiLunchRules.SitPoseOf(SkiLunchRules.BenchSittingBit | SkiLunchRules.JoyRideSittingBit) == LunchSitPose.Bench &&
+                    SkiLunchRules.SitPoseOf(SkiLunchRules.JoyRideSittingBit | 1u) == LunchSitPose.JoyRide &&
+                    SkiLunchRules.SitPoseOf(1u | 2u) == LunchSitPose.Inside && SkiLunchRules.SitPoseOf(0u) == LunchSitPose.Inside, W,
+                    "the pose: bench when every style has BenchSitting, else the chair pose, else inside");
+
+            s_Check(SkiLunchRules.PickDeckSeat(new List<LunchDeckSeatIn>(), -1, 1, true, out bool t0) == -1 && !t0 &&
+                    SkiLunchRules.PickDeckSeat(null, -1, 1, true, out _) == -1, W, "no seats: -1 (inside)");
+
+            // tables of 4, 2 and a bench of 2 (indexes 0-3, 4-5, 6-7)
+            var d = Deck(new[] { 4, 2, 2 });
+            int p = SkiLunchRules.PickDeckSeat(d, -1, 1, false, out bool tog);
+            s_Check(p == 4 && tog, W, $"a solo on an empty deck: the tightest table, lower index (seat 4, got {p})");
+            TakeSeats(d, 0, 1, 2);
+            p = SkiLunchRules.PickDeckSeat(d, -1, 1, false, out _);
+            s_Check(p == 3, W, $"a solo fills a started table first (seat 3: the last free one of table 0, got {p})");
+            d = Deck(new[] { 4, 2, 2 });
+            p = SkiLunchRules.PickDeckSeat(d, -1, 4, false, out tog);
+            s_Check(p == 0 && tog, W, "a family of 4: the table of 4");
+            p = SkiLunchRules.PickDeckSeat(d, -1, 3, false, out tog);
+            s_Check(p == 0 && tog, W, "a family of 3: the only table with room for 3");
+            p = SkiLunchRules.PickDeckSeat(d, -1, 5, false, out tog);
+            s_Check(p == 0 && !tog, W, "a family of 5 (no table of 5): the table with the most free seats, not together");
+            p = SkiLunchRules.PickDeckSeat(d, -1, 2, false, out tog);
+            s_Check(p == 4 && tog, W, "a family of 2: a table of 2 (the table of 4 stays for a bigger family)");
+
+            // a seated member's table first, even when another table fits better
+            d = Deck(new[] { 4, 2 });
+            TakeSeats(d, 0);
+            p = SkiLunchRules.PickDeckSeat(d, 0, 1, false, out tog);
+            s_Check(p == 1 && tog, W, "a member joins the table of a seated member (seat 1, not the table of 2)");
+            TakeSeats(d, 1, 2, 3);
+            p = SkiLunchRules.PickDeckSeat(d, 0, 1, false, out tog);
+            s_Check(p == 4 && !tog, W, "that table full: another table, apart");
+
+            // holds: the first member holds seats for the family; another family skips them, the family takes them
+            d = Deck(new[] { 4, 4 });
+            p = SkiLunchRules.PickDeckSeat(d, -1, 3, false, out _);
+            var holds = new List<int>();
+            SkiLunchRules.DeckHolds(d, p, 3, false, holds);
+            s_Check(p == 0 && holds.Count == 2 && holds[0] == 1 && holds[1] == 2, W, "a family of 3 at seat 0 holds seats 1 and 2");
+            var other = new List<LunchDeckSeatIn>(d);
+            var mine = new List<LunchDeckSeatIn>(d);
+            TakeSeats(other, 0);
+            TakeSeats(mine, 0);
+            foreach (int h in holds)
+            {
+                LunchDeckSeatIn o = other[h];
+                o.HeldOther = true;
+                other[h] = o;
+                LunchDeckSeatIn m = mine[h];
+                m.HeldMine = true;
+                mine[h] = m;
+            }
+            p = SkiLunchRules.PickDeckSeat(other, -1, 1, false, out _);
+            s_Check(p == 3, W, $"a solo skips the held seats (seat 3, got {p})");
+            p = SkiLunchRules.PickDeckSeat(other, -1, 2, false, out tog);
+            s_Check(p == 4 && tog, W, "another family of 2: the empty table (the held seats are not free)");
+            p = SkiLunchRules.PickDeckSeat(mine, 0, 1, false, out tog);
+            s_Check(p == 1 && tog, W, "the family's next member: its held seat");
+            holds.Clear();
+            SkiLunchRules.DeckHolds(Deck(new[] { 12 }), 0, 12, false, holds);
+            s_Check(holds.Count == SkiLunchRules.DeckHoldMax, W, $"at most DeckHoldMax ({SkiLunchRules.DeckHoldMax}) holds");
+            holds.Clear();
+            SkiLunchRules.DeckHolds(Deck(new[] { 4 }), 0, 1, false, holds);
+            s_Check(holds.Count == 0, W, "a solo holds nothing");
+
+            // town visitors: reachable tables last, never a visitor's seat
+            d = Deck(new[] { 4, 4 }, new[] { true, false });
+            p = SkiLunchRules.PickDeckSeat(d, -1, 4, true, out tog);
+            s_Check(p == 4 && tog, W, "a family of 4: the table no town visitor reaches");
+            p = SkiLunchRules.PickDeckSeat(d, -1, 1, false, out _);
+            s_Check(p == 4, W, "reachable seats are not open before the visitors were read (allowReachable false)");
+            d = Deck(new[] { 2, 4 }, new[] { false, true });
+            p = SkiLunchRules.PickDeckSeat(d, -1, 4, true, out tog);
+            s_Check(p == 2 && tog, W, "room for the whole family beats reachability (the reachable table of 4)");
+            p = SkiLunchRules.PickDeckSeat(d, -1, 4, false, out tog);
+            s_Check(p == 0 && !tog, W, "without the visitor read: the unreachable table of 2, apart (the caller then reads the visitors)");
+            for (int i = 2; i < 6; i++)
+            {
+                LunchDeckSeatIn s = d[i];
+                s.VanillaBusy = i != 5;
+                d[i] = s;
+            }
+            p = SkiLunchRules.PickDeckSeat(d, -1, 1, true, out _);
+            s_Check(p == 0, W, "a solo: the unreachable table first");
+            TakeSeats(d, 0, 1);
+            p = SkiLunchRules.PickDeckSeat(d, -1, 1, true, out _);
+            s_Check(p == 5, W, $"a town visitor keeps its seat: only seat 5 is open (got {p})");
+            TakeSeats(d, 5);
+            s_Check(SkiLunchRules.PickDeckSeat(d, -1, 1, true, out _) == -1, W, "every seat taken or a visitor's: -1 (inside)");
+
+            // a lunch hour on one deck: no seat twice, families at one table while a table has room, the rest inside
+            int[] families = { 3, 1, 4, 2, 1, 1, 2, 3, 1, 1 };
+            d = Deck(new[] { 4, 4, 2, 2 }, new[] { false, true, false, false });
+            int seated = 0, inside = 0, apartFamilies = 0;
+            bool twice = false;
+            var used = new HashSet<int>();
+            for (int f = 0; f < families.Length; f++)
+            {
+                int size = families[f], table = -1;
+                var myHolds = new List<int>();
+                for (int m = 0; m < size; m++)
+                {
+                    var view = new List<LunchDeckSeatIn>(d);
+                    foreach (int h in myHolds)
+                    {
+                        LunchDeckSeatIn s = view[h];
+                        s.HeldMine = true;
+                        view[h] = s;
+                    }
+                    int seat = SkiLunchRules.PickDeckSeat(view, table, size - m, true, out bool together);
+                    if (seat < 0)
+                    {
+                        inside++;
+                        continue;
+                    }
+                    twice |= !used.Add(seat);
+                    if (m == 0)
+                    {
+                        SkiLunchRules.DeckHolds(view, seat, size, true, myHolds);
+                        if (!together && size > 1)
+                            apartFamilies++;
+                    }
+                    myHolds.Remove(seat);
+                    table = d[seat].Group;
+                    TakeSeats(d, seat);
+                    seated++;
+                }
+            }
+            s_Check(!twice, W, "a lunch hour: no seat taken twice");
+            s_Check(seated == 12 && inside == 19 - 12, W, $"the 12 seats fill, the rest stays inside (seated {seated}, inside {inside})");
+            s_Check(apartFamilies == 0, W, $"every family that found a seat sits at one table ({apartFamilies} apart)");
+            var again = Deck(new[] { 4, 4, 2, 2 }, new[] { false, true, false, false });
+            TakeSeats(again, 0, 5);
+            s_Check(SkiLunchRules.PickDeckSeat(again, -1, 2, true, out _) == SkiLunchRules.PickDeckSeat(again, -1, 2, true, out _), W, "deterministic");
+        }
+
+        /// <summary>LU-18 (r102, the r100 B day: "74 takers missed lunch" while ~106 arrived after the window; 75 + 21 + 7 = 103 of 91): the
+        /// lunch counters are diagnostics only and must add up.</summary>
+        private static void Lu18Counters()
+        {
+            const string W = "lunch/LU-18";
+            s_Check(SkiLunchRules.MissKindAfterWindow(true, false) == LunchMissKind.Missed, W, "asked inside the window, not late: missed");
+            s_Check(SkiLunchRules.MissKindAfterWindow(false, false) == LunchMissKind.AfterLunch, W, "never asked inside the window: arrived after lunch");
+            s_Check(SkiLunchRules.MissKindAfterWindow(true, true) == LunchMissKind.Late && SkiLunchRules.MissKindAfterWindow(false, true) == LunchMissKind.Late,
+                    W, "too late stays too late (never counted twice)");
+            // the r100 B shape: 103 takers decided in the window, 106 came after it; 91 in the table at the open, 12 more skiing a run
+            int missed = 0, after = 0, late = 0;
+            for (int k = 0; k < 209; k++)
+            {
+                bool asked = k < 103, tooLate = k >= 82 && k < 103;
+                switch (SkiLunchRules.MissKindAfterWindow(asked, tooLate))
+                {
+                    case LunchMissKind.Missed: missed++; break;
+                    case LunchMissKind.AfterLunch: after++; break;
+                    default: late++; break;
+                }
+            }
+            s_Check(missed == 82 && late == 21 && after == 106, W, $"one kind per taker (missed {missed}, late {late}, after lunch {after})");
+            int skiers = LunchWindowTally.CustodyDaySkiers(96, 5, 15, 3);
+            s_Check(skiers == 103, W, $"the denominator: 91 claimed in the table + 12 claimed on runs = 103 (got {skiers})");
+            s_Check(LunchWindowTally.CustodyDaySkiers(2, 5, 1, 4) == 0 && LunchWindowTally.CustodyDaySkiers(0, 0, 7, 0) == 7, W,
+                    "never negative; skiers on runs alone count");
+            s_Check(75 + 21 + 7 <= skiers, W, "r100 B: lunches + too late + no link fit the denominator once the runs count");
         }
 
         /// <summary>LU-16 (r52, the r45 check: 28 lunches against 162 skiers taken in, but only about 52 of them came before 13:45): the

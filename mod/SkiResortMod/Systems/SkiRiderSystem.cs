@@ -157,6 +157,11 @@ namespace SkiResortMod.Systems
             public bool LunchTop, LunchAdopted, LunchAsked;
             public bool LunchStuck;   // (critique H2) its fallback release threw: left to the heal (SkiCustodyHeal.NoteLunchOff), no lunch code touches it
             public uint ArriveAt, LunchEnd, LunchSeatedAt, LunchAskedAt;
+            // (r102) the deck seat (SkiRiderSystem.DeckSeats.cs): DeckSlot = its seat in the lodge's deck cache, visible there (-1 = none:
+            // walking in, inside, or no luncher). DeckTried: its arrival asked for a seat once (a full deck or no sitting clip: inside for
+            // this lunch). Memory only: a load adopts a seated luncher hidden, lunch over.
+            public int DeckSlot = -1;
+            public bool DeckTried;
             // (r18) the visible boot walk to the line (SkiRiderSystem.BootWalk.cs): planned at WalkAt from WalkLodge's door to WalkBase's
             // corral on lane WalkLane; WalkNoLunchAsk: the arrival is no lunch decision point. Memory only.
             public bool WalkPlanned, WalkNoLunchAsk;
@@ -452,6 +457,7 @@ namespace SkiResortMod.Systems
             DayUpdate();
             m_Sections.Lap(SecDay);
             RetireAnchors();
+            DeckFirstBuild();   // r102: once per load, the lunch links and the lodges' deck seats (their "Lunch [seats]" lines)
             FlushSpotLog();
             TickTrace();
             m_Sections.Lap(SecRetire);
@@ -897,6 +903,11 @@ namespace SkiResortMod.Systems
                 return;
             var a = new Anchor { Entity = v, Host = mark.m_Host, Kind = mark.m_Kind };
             m_Anchors[v] = a;
+            // r102 (review): InterpolatedTransform is saved as presence only (IEmptySerializable) and a hidden anchor is in no interpolation
+            // pass, while a passenger draws at the anchor's InterpolatedTransform x Relative (RelativeObjectSystem.cs:167-170): set it to the
+            // anchor's Transform, as AnchorAt does for a new anchor
+            if (EntityManager.TryGetComponent(v, out Transform vt) && EntityManager.HasComponent<InterpolatedTransform>(v))
+                EntityManager.SetComponentData(v, new InterpolatedTransform(vt));
             Dictionary<Entity, Anchor> map = AnchorMap(a.Kind);
             if (a.Host != Entity.Null && !map.ContainsKey(a.Host))
                 map[a.Host] = a;

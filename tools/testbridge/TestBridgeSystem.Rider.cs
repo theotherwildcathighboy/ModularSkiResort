@@ -25,6 +25,11 @@
 //           for the session). Replies the lunch read.
 //   lunchread SkiRiderSystem.DevLunchRead: the switch, the counters, the memos, the ends due, and per lodge its links, our lunchers, the
 //           present ones, lunches today and the seats the lunch job read.
+//   lunchseats (r102): SkiRiderSystem.DevLunchSeats: per lodge its deck seats, props, seats a town visitor can reach, our lunchers
+//           seated now (drawn / notDrawn by the renderer) / inside now / walking in, seats held for families, lunches today,
+//           maxDrawnGapM (a drawn luncher's InterpolatedTransform vs its seat), anchorGapM / anchorBoundsGapM (the kind-7 anchor's
+//           InterpolatedTransform and culling bounds center vs its Transform), maxStaleSeatM + seatsGone (live prop pose vs the cached
+//           seat); plus the deck counters (deckSat, deckFull, deckNoPose, deckStale, deckReposed, deckForcedHides, ...).
 //   lunchlinks (test slot 7): every station's lunch links with the mod's distM, the plan distance and the in-reach set (Slot7.cs).
 //   lunchthrow {site}: SkiRiderSystem.DevLunchThrow (critique H2): the next pass through that lunch site throws once (decide, end,
 //           release = end then its fallback release, event, hostcheck, retire, adopt; empty = disarm). Replies the lunch read. After it:
@@ -118,6 +123,9 @@ namespace SkiTestBridge
                 case "lunchthrow":
                     // 1.1 T351a (critique H2): the throw seam at a named lunch site; the lunch break must turn off and custody stay on
                     return new JObject { ["lunch"] = JObject.Parse((string)RiderCall("DevLunchThrow", (string)args["site"] ?? "")), ["frame"] = m_Simulation.frameIndex };
+                case "lunchseats":
+                    // r102: the visible deck lunch per lodge (seats, seated, inside, walking in) and the deck counters (DevLunchSeats)
+                    return new JObject { ["lunchSeats"] = JObject.Parse((string)RiderCall("DevLunchSeats")), ["frame"] = m_Simulation.frameIndex };
                 case "lunchlinks": return RiderLunchLinks();   // test slot 7: every station's lunch links with their meters (Slot7.cs)
                 case "lunchread":
                     // 1.1 T351a: the lunch state: links, per lodge seats / ours / present / lunches today, the counters (DevLunchRead)
@@ -136,7 +144,7 @@ namespace SkiTestBridge
                         RiderCall(action == "close" ? "RequestClose" : "RequestOpen", bases[i]);
                         return new JObject { ["base"] = EntityId(bases[i]), ["action"] = action, ["frame"] = m_Simulation.frameIndex };
                     }
-                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, groupline, parties, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, lunch, lunchread, lunchlinks, lunchthrow, day, close, open)");
+                default: throw new ArgumentException($"rider: unknown action '{action}' (seat, dayline, groupline, parties, read, follow, vanish, leisure, release, hold, watch, watchread, probe, resetpath, control, trace, traceread, groupguard, dayparts, lunch, lunchread, lunchseats, lunchlinks, lunchthrow, day, close, open)");
             }
         }
 
