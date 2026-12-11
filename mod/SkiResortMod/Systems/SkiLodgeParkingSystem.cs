@@ -819,7 +819,6 @@ namespace SkiResortMod.Systems
                         (n == 0 ? " — no parking near this lodge" : "") +
                         (p.State != SkiDayRules.LodgeReject.None ? "; lodge " + p.State : "");
             }
-            float now = UnityEngine.Time.realtimeSinceStartup;
             m_CensusLog.Offer(body, false, p.Done ? p.CarSpaces : 0);
         }
 

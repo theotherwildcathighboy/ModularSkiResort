@@ -162,22 +162,14 @@ namespace SkiResortMod.Systems
         public int Count => Window.Count;
 
         /// <summary>One event: the plain line now, nothing (folded), or the summary once the window passed.</summary>
-        public LogWindow.Verdict Offer(string body, bool force = false, double v0 = 0.0, double v1 = 0.0, double v2 = 0.0, bool warn = false)
+        public void Offer(string body, bool force = false, double v0 = 0.0, double v1 = 0.0, double v2 = 0.0)
         {
             float now = UnityEngine.Time.realtimeSinceStartup;
             LogWindow.Verdict verdict = Window.Offer(now, force, body, v0, v1, v2);
             if (verdict == LogWindow.Verdict.Plain)
-            {
-                if (warn)
-                    Mod.Log.Warn(m_Prefix + body);
-                else
-                    Mod.Log.Info(m_Prefix + body);
-            }
+                Mod.Log.Info(m_Prefix + body);
             else if (verdict == LogWindow.Verdict.Summary)
-            {
                 WriteSummary(now);
-            }
-            return verdict;
         }
 
         /// <summary>The summary of a burst whose window has passed (call it on every pass).</summary>
@@ -213,12 +205,6 @@ namespace SkiResortMod.Systems
         {
             for (int i = 0; logs != null && i < logs.Length; i++)
                 logs[i].Flush();
-        }
-
-        public static void ResetAll(FoldedLog[] logs)
-        {
-            for (int i = 0; logs != null && i < logs.Length; i++)
-                logs[i].Reset();
         }
 
         private void WriteSummary(float now)
