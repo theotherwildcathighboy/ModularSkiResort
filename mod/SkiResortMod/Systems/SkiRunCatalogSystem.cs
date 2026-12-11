@@ -1080,30 +1080,30 @@ namespace SkiResortMod.Systems
         {
             rated = 0;
             ulong hash = 14695981039346656037UL;
-            hash = Mix(hash, (uint)signs);
+            hash = SkiRunRatingRules.Mix(hash, (uint)signs);
             for (int r = 0; r < rows.Count; r++)
             {
                 RunRow row = rows[r];
                 if (row.RateState == RateRated)
                     rated++;
-                hash = Mix(hash, (uint)row.Entity.Index);
-                hash = Mix(hash, (uint)row.Entity.Version);
-                hash = Mix(hash, (uint)row.Kind);
-                hash = Mix(hash, row.Bound ? 1u : 0u);
-                hash = Mix(hash, math.asuint(row.LengthM));
-                hash = Mix(hash, math.asuint(row.DropM));
-                hash = Mix(hash, math.asuint(row.AreaM2));
-                hash = Mix(hash, (uint)(row.Name == null ? 0 : row.Name.GetHashCode()));
-                hash = Mix(hash, (uint)row.Gate.Index);
-                hash = Mix(hash, (uint)row.Gate.Version);
-                hash = Mix(hash, (uint)row.Ordinal);
-                hash = Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
-                hash = Mix(hash, math.asuint(row.GradePct));
-                hash = Mix(hash, math.asuint(row.SteepestPct));
-                hash = Mix(hash, math.asuint(row.TopM));
-                hash = Mix(hash, math.asuint(row.BottomM));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Entity.Index);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Entity.Version);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Kind);
+                hash = SkiRunRatingRules.Mix(hash, row.Bound ? 1u : 0u);
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.LengthM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.DropM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.AreaM2));
+                hash = SkiRunRatingRules.Mix(hash, (uint)(row.Name == null ? 0 : row.Name.GetHashCode()));
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Index);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Gate.Version);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.Ordinal);
+                hash = SkiRunRatingRules.Mix(hash, (uint)row.RateState | ((uint)(byte)row.Band << 8) | (row.Approx ? 1u << 16 : 0u));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.GradePct));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.SteepestPct));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.TopM));
+                hash = SkiRunRatingRules.Mix(hash, math.asuint(row.BottomM));
             }
-            return Mix(hash, (uint)rows.Count);
+            return SkiRunRatingRules.Mix(hash, (uint)rows.Count);
         }
 
         /// <summary>Live Welcome Signs: a chunk walk of every building, PrefabRef checked against the ownership system's sign set (the
@@ -1325,16 +1325,6 @@ namespace SkiResortMod.Systems
         private static float Finite(float v)
         {
             return float.IsNaN(v) || float.IsInfinity(v) ? 0f : v;
-        }
-
-        private static ulong Mix(ulong hash, uint value)
-        {
-            for (int b = 0; b < 4; b++)
-            {
-                hash ^= (value >> (8 * b)) & 0xFFu;
-                hash *= 1099511628211UL;
-            }
-            return hash;
         }
 
 
