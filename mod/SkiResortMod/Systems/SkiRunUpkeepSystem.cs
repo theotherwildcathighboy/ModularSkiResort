@@ -96,7 +96,8 @@ namespace SkiResortMod.Systems
         private int m_LastLoggedMonthlyRate;
         private string m_LastIdleReason;
 
-        private readonly LogWindow m_ChargeLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_ChargeLog = new FoldedLog("Upkeep [charge] ", "charge line(s)", Tuning.LogWindowS,
+            w => $"debit {w.Range(0, "F0")} per pass, rate {w.Range(1, "F0")}/month");
 
         // The split of each debit over the ski areas (engine notes, per-area booking). Carries per sign, reset per load
         private SkiGuestCounterSystem m_Counter;
@@ -133,8 +134,7 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             try
             {
-                if (m_ChargeLog.Count > 0)
-                    WriteChargeSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_ChargeLog.Flush();
             }
             catch (Exception e)
             {
@@ -149,8 +149,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_ChargeLog.Count > 0)
-                    WriteChargeSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_ChargeLog.Flush();
             }
             catch (Exception)
             {
@@ -305,19 +304,11 @@ namespace SkiResortMod.Systems
                               $"{SkiRunUpkeepRates.SnowmakingStepPerHaMonth}, balance {balance}" +
                               (debit > 0 ? $"; booked to {m_LastSplitAreas} ski area(s)" + (m_LastSplitNotLinked > 0 ? $" + Not linked {m_LastSplitNotLinked}" : "") : "");
                 // The first line after a quiet window (or the forced restart) is written as before. The rest of a burst is folded into one summary
-                switch (m_ChargeLog.Offer(now, force, body, debit, rateBucket))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info("Upkeep [charge] " + body);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WriteChargeSummary(now);
-                        break;
-                }
+                m_ChargeLog.Offer(body, force, debit, rateBucket);
             }
-            else if (m_ChargeLog.TrailingDue(now))
+            else
             {
-                WriteChargeSummary(now);
+                m_ChargeLog.Tick();
             }
         }
 
@@ -459,16 +450,6 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
-        /// <summary>One line for the folded charge lines: how many, over how long, the debit-per-pass and rate ranges, then the last
-        /// one's full text. Only passes that would have logged are folded (a pass at an unchanged rate never was), so no sum.</summary>
-        private void WriteChargeSummary(float now)
-        {
-            Mod.Log.Info($"Upkeep [charge] {m_ChargeLog.Count} more charge line(s) in {m_ChargeLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): debit {m_ChargeLog.Range(0, "F0")} per pass, " +
-                         $"rate {m_ChargeLog.Range(1, "F0")}/month — last: " + m_ChargeLog.LastText);
-            m_ChargeLog.Wrote(now);
-        }
-
         /// <summary>Idle states log once per reason transition (silence impossible, spam impossible). The accrual meter reads zero
         /// while idle: the rate is zero.</summary>
         private void SetIdle(string reason)
@@ -480,8 +461,7 @@ namespace SkiResortMod.Systems
             m_LastIdleReason = reason;
             m_LastLoggedMonthlyRate = -1; // next billable pass logs unconditionally
             // The folded charge passes before the idle spell come first, so the log reads in order
-            if (m_ChargeLog.Count > 0)
-                WriteChargeSummary(UnityEngine.Time.realtimeSinceStartup);
+            m_ChargeLog.Flush();
             Mod.Log.Info($"Upkeep [idle]: {reason} — nothing billed; re-evaluated every " +
                          $"{Tuning.ChargeIntervalFrames} sim frames");
         }

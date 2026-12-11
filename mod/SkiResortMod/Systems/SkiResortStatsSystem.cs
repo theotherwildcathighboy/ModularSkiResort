@@ -597,7 +597,8 @@ namespace SkiResortMod.Systems
         private float m_LastInputMove = float.NegativeInfinity, m_PendingSince = float.NegativeInfinity;
         private ulong m_HashResorts, m_HashResortLive, m_HashRuns, m_HashRunLive, m_HashLifts, m_HashProblems;
         // The rebuild log (LogRebuild). Change lines through m_ChangeLog. The rest counted into one quiet summary per QuietSummaryS.
-        private readonly LogWindow m_ChangeLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_ChangeLog = new FoldedLog("Stats [rebuild] ", "count or problem change(s)", Tuning.LogWindowS,
+            w => $"{w.Range(0, "F2")} ms");
         private ulong m_LoggedKey;
         private bool m_KeyLogged;
         private int m_QuietRebuilds;
@@ -760,8 +761,8 @@ namespace SkiResortMod.Systems
                 float now = UnityEngine.Time.realtimeSinceStartup;
                 if (!Mod.Disposed)
                     FlushRebuildLog(now);
-                else if (m_ChangeLog.Count > 0)
-                    WriteChangeSummary(now);
+                else
+                    m_ChangeLog.Flush();
             }
             catch (Exception)
             {
@@ -860,7 +861,7 @@ namespace SkiResortMod.Systems
                          ", Shuttle ride " + (HubRules.ShuttleRideIncludesDwell ? "includes" : "excludes") + " dwell; ski days " +
                          (m_SkiDays != null ? "present" : "absent") + $"; TetherMeters={SkiRunOwnershipSystem.TetherMeters:F0} " +
                          $"MinRebuildIntervalS={Tuning.MinRebuildIntervalS} QuietS={Tuning.QuietS} MaxDeferS={Tuning.MaxDeferS} " +
-                         $"HeartbeatS={Tuning.HeartbeatS} LogWindowS={Tuning.LogWindowS} (one folded line per window) StubTipLocalZ={StationAlign.StubTipLocalZ}; " +
+                         $"HeartbeatS={Tuning.HeartbeatS} LogWindowS={Tuning.LogWindowS} (one folded line per window) QuietSummaryS={Tuning.QuietSummaryS} StubTipLocalZ={StationAlign.StubTipLocalZ}; " +
                          $"daysPerYear {m_TimeSystem.daysPerYear} (1 until TimeSystem's first sim update; a later line reports it); {providers} " +
                          "attractiveness provider(s) at load; rebuilds only while a panel binding is observed");
         }
@@ -1144,15 +1145,7 @@ namespace SkiResortMod.Systems
                 m_KeyLogged = true;
                 m_LoggedKey = key;
                 string body = RebuildBody(why, ms, ready);
-                switch (m_ChangeLog.Offer(now, force, body, ms))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info("Stats [rebuild] " + body);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WriteChangeSummary(now);
-                        break;
-                }
+                m_ChangeLog.Offer(body, force, ms);
             }
             else
             {
@@ -1176,8 +1169,7 @@ namespace SkiResortMod.Systems
                 if (liftsMoved) m_QuietMoved[4]++;
                 if (problemsMoved) m_QuietMoved[5]++;
             }
-            if (m_ChangeLog.TrailingDue(now))
-                WriteChangeSummary(now);
+            m_ChangeLog.Tick();
             if (m_QuietRebuilds > 0 && !(now - m_QuietStart < Tuning.QuietSummaryS))
                 WriteQuietSummary(now);
         }
@@ -1253,14 +1245,6 @@ namespace SkiResortMod.Systems
             return h;
         }
 
-        private void WriteChangeSummary(float now)
-        {
-            LogWindow w = m_ChangeLog;
-            Mod.Log.Info($"Stats [rebuild] {w.Count} more count or problem change(s) in {w.SpanS(now):F0} s, folded (one line per " +
-                         $"LogWindowS={Tuning.LogWindowS:0} s; {w.Range(0, "F2")} ms) — last: {w.LastText}");
-            w.Wrote(now);
-        }
-
         /// <summary>One line for the rebuilds that changed no count and no band problem since the last summary.</summary>
         private void WriteQuietSummary(float now)
         {
@@ -1288,8 +1272,7 @@ namespace SkiResortMod.Systems
             if (!any)
                 sb.Append(" none");
             sb.Append("; ").Append((m_QuietSumMs / m_QuietRebuilds).ToString("F2", CultureInfo.InvariantCulture)).Append(" ms mean, ")
-              .Append(m_QuietMaxMs.ToString("F2", CultureInfo.InvariantCulture)).Append(" ms max (one summary per QuietSummaryS=")
-              .Append(Tuning.QuietSummaryS.ToString("F0", CultureInfo.InvariantCulture)).Append(" s; problems = factor rows or numbers)");
+              .Append(m_QuietMaxMs.ToString("F2", CultureInfo.InvariantCulture)).Append(" ms max");
             Mod.Log.Info(sb.ToString());
             m_QuietRebuilds = 0;
         }
@@ -1297,8 +1280,7 @@ namespace SkiResortMod.Systems
         /// <summary>Writes what the rebuild log holds: the hub closed, a load, quit.</summary>
         private void FlushRebuildLog(float now)
         {
-            if (m_ChangeLog.Count > 0)
-                WriteChangeSummary(now);
+            m_ChangeLog.Flush();
             if (m_QuietRebuilds > 0)
                 WriteQuietSummary(now);
         }

@@ -2712,8 +2712,7 @@ namespace SkiResortMod.Systems
         private static void WriteAreaSummary(Entity sign, LogWindow window, float now)
         {
             Mod.Log.Info(Invariant($"Attractiveness: area {sign.Index}:{sign.Version} — {window.Count} change(s) folded over {window.SpanS(now):F0} s ") +
-                         $"(A {window.Range(0, "F0")}, runs {window.Range(1, "F1")} pts, efficiency {window.Range(2, "F0")} %) — last: " +
-                         window.LastText);
+                         $"(A {window.Range(0, "F0")}, runs {window.Range(1, "F1")} pts, efficiency {window.Range(2, "F0")} %)");
             window.Wrote(now);
         }
 

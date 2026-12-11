@@ -247,10 +247,11 @@ namespace SkiResortMod.Systems
         private readonly int[] m_CensusLast = new int[Census.Count];
         private readonly float[] m_Precip = new float[SkiDayRules.SnowHourSamples];    // newest at index 0
         private readonly float[] m_Ambient = new float[SkiDayRules.SnowHourSamples];
-        private readonly LogWindow m_AreaLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_LodgesLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_SettingsLog = new LogWindow(Tuning.LogWindowS);
-        private readonly LogWindow m_ReachLog = new LogWindow(Tuning.LogWindowS); // on and off
+        private readonly FoldedLog m_AreaLog = new FoldedLog("SkiDays [area] ", "change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_LodgesLog = new FoldedLog("SkiDays [lodges] ", "change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_SettingsLog = new FoldedLog("SkiDays [settings] ", "change(s)", Tuning.LogWindowS);
+        private readonly FoldedLog m_ReachLog = new FoldedLog("SkiDays [reach] ", "change(s)", Tuning.LogWindowS); // on and off
+        private FoldedLog[] m_Logs;   // the four (OnCreate)
         private readonly ClaimRecord[] m_RingCopy = new ClaimRecord[Tuning.RingSize];
         // Resident ski-day arrivals of the month in progress and of the closed month awaiting its
         // ledger check (swapped at a roll, so not readonly).
@@ -678,6 +679,7 @@ namespace SkiResortMod.Systems
         protected override void OnCreate()
         {
             base.OnCreate();
+            m_Logs = new[] { m_AreaLog, m_LodgesLog, m_SettingsLog, m_ReachLog };
             m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Climate = World.GetOrCreateSystemManaged<ClimateSystem>();
@@ -1162,7 +1164,7 @@ namespace SkiResortMod.Systems
                 Invariant($"cap {SkiDayRules.MaxSpeedWalk} / {SkiDayRules.MaxSpeedCar} / {SkiDayRules.MaxSpeedNoCar}; fit uses ") +
                 (tk.FitUsesAllOutcomes ? "all outcomes" : "arrivals only") +
                 Invariant($"; claims cap {Tuning.ClaimsCap}, follow cap {Tuning.FollowCap}, near scan every {Tuning.NearScanPasses} passes within ") +
-                Invariant($"{SkiDayTiming.NearLodgeM:F0} m, Dump ring {Tuning.RingSize}"));
+                Invariant($"{SkiDayTiming.NearLodgeM:F0} m, Dump ring {Tuning.RingSize}; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)"));
 CapLine(); // right after the ARMED line, once per Game load
         }
 
@@ -4458,42 +4460,21 @@ CapLine(); // right after the ARMED line, once per Game load
                                              $"powder pull {k.PowderPct}%, default ticket {price} (each area's own prices: the ticket system's DUMP)");
         }
 
-        private static void Offer(LogWindow window, string tag, string text)
+        /// <summary>One line through its fold; <paramref name="text"/> carries the "SkiDays [tag] " head.</summary>
+        private static void Offer(FoldedLog log, string tag, string text)
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (window.Offer(now, false, text))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info(text);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteFold(window, tag, now);
-                    break;
-            }
-        }
-
-        private static void WriteFold(LogWindow window, string tag, float now)
-        {
-            Mod.Log.Info(Invariant($"SkiDays [{tag}] {window.Count} more change(s) in {window.SpanS(now):F0} s, folded (one line per 10 s) — last: ") +
-                         window.LastText);
-            window.Wrote(now);
+            string head = "SkiDays [" + tag + "] ";
+            log.Offer(text.StartsWith(head, StringComparison.Ordinal) ? text.Substring(head.Length) : text);
         }
 
         /// <summary>The trailing fold summaries (on the pass: silence impossible), or every waiting fold
         /// (<paramref name="all"/>: OnGamePreload, OnDestroy, before an idle line).</summary>
         private void FlushLogs(bool all)
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            Flush(m_AreaLog, "area", now, all);
-            Flush(m_LodgesLog, "lodges", now, all);
-            Flush(m_SettingsLog, "settings", now, all);
-            Flush(m_ReachLog, "reach", now, all);
-        }
-
-        private static void Flush(LogWindow window, string tag, float now, bool all)
-        {
-            if (all ? window.Count > 0 : window.TrailingDue(now))
-                WriteFold(window, tag, now);
+            if (all)
+                FoldedLog.FlushAll(m_Logs);
+            else
+                FoldedLog.TickAll(m_Logs);
         }
 
 

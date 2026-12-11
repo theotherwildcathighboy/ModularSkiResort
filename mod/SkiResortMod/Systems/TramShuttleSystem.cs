@@ -97,7 +97,7 @@ namespace SkiResortMod.Systems
             public double BoundsU = double.NaN;
             public bool PoseDirty = true;
             public string AssignRule = "-";
-            public LogWindow StateLog;
+            public FoldedLog StateLog;
             public bool Seen;
             public bool ReturnedFromVanish;                        // a new Run of a pair whose earlier Run vanished (logs "Parked → <state>")
         }
@@ -1016,23 +1016,7 @@ namespace SkiResortMod.Systems
         private void LogState(Run run, ShuttleState from, ShuttleState to, string why)
         {
             string body = $"base {SkiLog.Ent(run.Base)} → top {SkiLog.Ent(run.Top)}: {from} → {to}{why}";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (run.StateLog.Offer(now, false, body))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("TramShuttle [state] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteStateSummary(run, now);
-                    break;
-            }
-        }
-
-        private static void WriteStateSummary(Run run, float now)
-        {
-            Mod.Log.Info(Inv($"TramShuttle [state] {run.StateLog.Count} more change(s) in {run.StateLog.SpanS(now):F0} s, folded (one line per ") +
-                         Inv($"{run.StateLog.WindowS:0} s) — last: {run.StateLog.LastText}"));
-            run.StateLog.Wrote(now);
+            run.StateLog.Offer(body);
         }
 
         /// <summary>The end of a [state] burst is written at most StateLogWindowS after the last line (LogWindow header).
@@ -1041,12 +1025,7 @@ namespace SkiResortMod.Systems
         {
             for (int r = 0; r < m_Runs.Count; r++)
             {
-                LogWindow log = m_Runs[r].StateLog;
-                if (log == null || log.Count == 0)
-                    continue;
-                float now = UnityEngine.Time.realtimeSinceStartup;
-                if (log.TrailingDue(now))
-                    WriteStateSummary(m_Runs[r], now);
+                m_Runs[r].StateLog?.Tick();
             }
         }
 
@@ -1055,8 +1034,7 @@ namespace SkiResortMod.Systems
             foreach (var kv in m_RunsByPair)
             {
                 Run run = kv.Value;
-                if (run.StateLog != null && run.StateLog.Count > 0)
-                    WriteStateSummary(run, UnityEngine.Time.realtimeSinceStartup);
+                run.StateLog?.Flush();
             }
         }
 
@@ -1407,7 +1385,7 @@ namespace SkiResortMod.Systems
                 var key = (sh.m_BaseStation, sh.m_TopStation);
                 if (!m_RunsByPair.TryGetValue(key, out Run run))
                 {
-                    run = new Run { StateLog = new LogWindow(StateLogWindowS) };
+                    run = new Run { StateLog = new FoldedLog("TramShuttle [state] ", "change(s)", StateLogWindowS) };
                     run.ReturnedFromVanish = m_VanishedPairs.Remove(key);  // "Parked → <state>" at its first gate
                     m_RunsByPair[key] = run;
                 }
@@ -1432,8 +1410,7 @@ namespace SkiResortMod.Systems
                     LogState(gone, gone.State, ShuttleState.Parked, " (no shuttle path)");
                     m_VanishedPairs.Add(m_PairScratch[i]);
                 }
-                if (gone.StateLog != null && gone.StateLog.Count > 0)
-                    WriteStateSummary(gone, UnityEngine.Time.realtimeSinceStartup);
+                gone.StateLog?.Flush();
                 m_RunsByPair.Remove(m_PairScratch[i]);
             }
 

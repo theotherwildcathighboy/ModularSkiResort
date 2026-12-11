@@ -637,7 +637,7 @@ namespace SkiResortMod.Systems
                     m_MigrateErrorLogged = true;
                     Mod.Log.Error($"!!! {nameof(SkiRunOwnershipSystem)} EXCEPTION migrating run " +
                                   $"{RunLabel(plan.Run, plan.Prefab)} ({context}) — skipped, the other runs " +
-                                  $"continue; it may still carry Owner({EntityLabel(plan.Owner)}): until migrated, " +
+                                  $"continue; it may still carry Owner({SkiLog.Ent(plan.Owner)}): until migrated, " +
                                   "bulldozing it deletes that sign and every run bound to it. No charges this load; " +
                                   "every sweep retries it (further migration failures this load are only counted):\n" + e);
                 }
@@ -682,7 +682,7 @@ namespace SkiResortMod.Systems
                 if (RunLine())
                 {
                     Mod.Log.Info($"Ownership [migrate] (load): run {RunLabel(plan.Run, plan.Prefab)} " +
-                                 $"Owner({EntityLabel(plan.Owner)}) -> " +
+                                 $"Owner({SkiLog.Ent(plan.Owner)}) -> " +
                                  (plan.Facts.HasBinding
                                      ? "Owner removed, existing binding kept (half-migrated)"
                                      : (plan.OwnerLive
@@ -730,7 +730,7 @@ namespace SkiResortMod.Systems
                         if (RunLine())
                         {
                             Mod.Log.Info($"Ownership [restore] (load): run {RunLabel(plan.Run, plan.Prefab)} " +
-                                         $"linked to sign {EntityLabel(sign)} {plan.NearestDist:F0} m away " +
+                                         $"linked to sign {SkiLog.Ent(sign)} {plan.NearestDist:F0} m away " +
                                          "— free (lost link restored, D6)");
                         }
                         break;
@@ -903,7 +903,7 @@ namespace SkiResortMod.Systems
                         if (RunLine())
                         {
                             Mod.Log.Warn($"Ownership [migrate] ({why}): run {RunLabel(plan.Run, plan.Prefab)} " +
-                                         $"still carried Owner({EntityLabel(plan.Owner)}) — late: " +
+                                         $"still carried Owner({SkiLog.Ent(plan.Owner)}) — late: " +
                                          (m_LoadPassFailed
                                              ? "this load's load pass failed before finishing it (see !!!)"
                                              : "the load pass missed this run") +
@@ -962,7 +962,7 @@ namespace SkiResortMod.Systems
                         if (RunLine())
                         {
                             Mod.Log.Info($"Ownership [bind] ({why}): run {RunLabel(plan.Run, plan.Prefab)} " +
-                                         $"bound to sign {EntityLabel(sign)} {plan.NearestDist:F0} m away " +
+                                         $"bound to sign {SkiLog.Ent(sign)} {plan.NearestDist:F0} m away " +
                                          $"— charged {cost} (one-time, {features}: {SkiRunFees.BaseFee(features)} + " +
                                          $"{SkiRunFees.PerHaFee(features)}/ha × {plan.AreaM2 / 10000f:F2} ha)");
                         }
@@ -1058,8 +1058,8 @@ namespace SkiResortMod.Systems
             if (RunLine())
             {
                 Mod.Log.Info($"Ownership [rebind] ({why}): run {RunLabel(plan.Run, plan.Prefab)} " +
-                             $"re-linked to sign {EntityLabel(sign)} {plan.NearestDist:F0} m away " +
-                             $"(was {(old == Entity.Null ? "none" : EntityLabel(old))}) — no charge " +
+                             $"re-linked to sign {SkiLog.Ent(sign)} {plan.NearestDist:F0} m away " +
+                             $"(was {(old == Entity.Null ? "none" : SkiLog.Ent(old))}) — no charge " +
                              "(fee already paid)");
             }
         }
@@ -1078,7 +1078,7 @@ namespace SkiResortMod.Systems
             if (RunLine())
             {
                 Mod.Log.Warn($"Ownership [orphan] ({why}): run {RunLabel(plan.Run, plan.Prefab)} — " +
-                             $"sign {EntityLabel(old)} gone without the cascade; kept as a paid " +
+                             $"sign {SkiLog.Ent(old)} gone without the cascade; kept as a paid " +
                              $"orphan (no snow, bills or score; re-links free to a sign within " +
                              $"{Tuning.TetherM:F0} m)");
             }
@@ -1281,11 +1281,6 @@ namespace SkiResortMod.Systems
         private string RunLabel(Entity run, Entity prefab)
         {
             return $"{m_PrefabSystem.GetPrefabName(prefab)} {run.Index}:{run.Version}";
-        }
-
-        private static string EntityLabel(Entity e)
-        {
-            return e == Entity.Null ? "null" : $"{e.Index}:{e.Version}";
         }
 
         private void ResolvePrefabs()

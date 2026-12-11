@@ -105,7 +105,8 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_DestroyedWarned = new HashSet<Entity>();               // T354a: once per station per load
         private readonly HashSet<Entity> m_NoConsumerWarned = new HashSet<Entity>();              // once per station per load
         private bool m_ServeLogged;                                                               // "LiftCensus [serve]" this load
-        private readonly LogWindow m_PowerLog = new LogWindow(10f);                               // "Lift [power]" lines
+        private readonly FoldedLog m_PowerLog = new FoldedLog("Lift [power]: ", "power change(s)", 10f,
+            w => $"{w.Sum(0):F0} to no power, {w.Sum(1):F0} back to powered");   // "Lift [power]" lines
         // Flicker guard's transient state per base station, cleared per load with m_LastPower. An entry exists only while a Powered
         // streak runs (m_BackSince, m_StreakReadFrame) or while a NoPower episode has absorbed a flicker (m_GuardRecuts).
         private readonly Dictionary<Entity, uint> m_BackSince = new Dictionary<Entity, uint>();       // streak start (sim frame)
@@ -497,25 +498,7 @@ namespace SkiResortMod.Systems
                   $"{consumer.m_FulfilledConsumption}{(warning ? "; the game still shows its warning" : "")}) after " +
                   $"{LiftServedRule.PowerBackHoldFrames} frames of power{(flickers > 0 ? $"; {flickers} flicker(s) absorbed" : "")}; " +
                   "it runs and serves runs again";
-            float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_PowerLog.Offer(now, false, body, toNoPower ? 1 : 0, toNoPower ? 0 : 1))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Lift [power]: " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WritePowerSummary(now);
-                    break;
-            }
-        }
-
-        /// <summary>The fold line of m_PowerLog. It restarts its window.</summary>
-        private void WritePowerSummary(float now)
-        {
-            Mod.Log.Info($"Lift [power] {m_PowerLog.Count} more power change(s) in {m_PowerLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={m_PowerLog.WindowS:0} s): {m_PowerLog.Sum(0):F0} to no power, " +
-                         $"{m_PowerLog.Sum(1):F0} back to powered — last: {m_PowerLog.LastText}");
-            m_PowerLog.Wrote(now);
+            m_PowerLog.Offer(body, false, toNoPower ? 1 : 0, toNoPower ? 0 : 1);
         }
 
         /// <summary>Describe of the row whose BASE is <paramref name="baseStation"/> (else any row touching it), for the power lines. The
@@ -888,8 +871,7 @@ namespace SkiResortMod.Systems
             base.OnGamePreload(purpose, mode);
             try
             {
-                if (m_PowerLog.Count > 0)
-                    WritePowerSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_PowerLog.Flush();
             }
             catch (Exception e)
             {
@@ -904,8 +886,7 @@ namespace SkiResortMod.Systems
         {
             try
             {
-                if (m_PowerLog.Count > 0)
-                    WritePowerSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_PowerLog.Flush();
             }
             catch (Exception)
             {
@@ -920,12 +901,7 @@ namespace SkiResortMod.Systems
             {
                 // The end of a "Lift [power]" burst is written at most LogWindowS after the last line, whoever read the power. Per frame: one int
                 // compare while nothing is folded.
-                if (m_PowerLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_PowerLog.TrailingDue(now))
-                        WritePowerSummary(now);
-                }
+                m_PowerLog.Tick();
                 if (!m_Armed || m_Disabled)
                     return;
                 m_Frame++;

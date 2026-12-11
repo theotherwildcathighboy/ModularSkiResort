@@ -154,7 +154,8 @@ namespace SkiResortMod.Systems
         private readonly List<SkiResortAttractivenessSystem.LodgeInfo> m_LodgeInfo = new List<SkiResortAttractivenessSystem.LodgeInfo>(4);
         private int m_LastMountainSkipped;
         private readonly HashSet<Entity> m_Paired = new HashSet<Entity>();
-        private readonly LogWindow m_CensusLog = new LogWindow(Tuning.LogWindowS);
+        private readonly FoldedLog m_CensusLog = new FoldedLog("Parking [census] ", "change(s)", Tuning.LogWindowS,
+            w => $"spaces {w.Range(0, "F0")}");
 
         private bool m_Armed, m_Disabled, m_ErrorLogged, m_Idle;
         private int m_LastRev = int.MinValue, m_LastSig = int.MinValue;
@@ -331,8 +332,7 @@ namespace SkiResortMod.Systems
             try
             {
                 m_Handle.Complete();
-                if (m_CensusLog.Count > 0)
-                    WriteCensusSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_CensusLog.Flush();
             }
             catch (Exception)
             {
@@ -362,8 +362,7 @@ namespace SkiResortMod.Systems
                 m_StreetSpaces.Clear();
                 m_GroupsHash = 0;
                 m_GroupsRevision++;
-                if (m_CensusLog.Count > 0)
-                    WriteCensusSummary(UnityEngine.Time.realtimeSinceStartup);
+                m_CensusLog.Flush();
             }
             catch (Exception e)
             {
@@ -427,7 +426,7 @@ namespace SkiResortMod.Systems
                          "lanes such as the two-way Gravel Road's and Alley's) by their nearest point, lanes of parking lots, garages of parking " +
                          "halls by their entrance lane; " +
                          "not bicycle, service or private spaces; census when the lodge list or the parking count changes, at " +
-                         $"least every {SkiParkingRules.BackstopTicks * 16} sim frames; in memory, reset on load");
+                         $"least every {SkiParkingRules.BackstopTicks * 16} sim frames; in memory, reset on load; LogWindowS={Tuning.LogWindowS:0} s (one folded line per window)");
         }
 
         protected override void OnUpdate()
@@ -435,12 +434,7 @@ namespace SkiResortMod.Systems
             try
             {
                 // The census fold's trailing summary (silence impossible): one int compare while nothing is folded.
-                if (m_CensusLog.Count > 0)
-                {
-                    float now = UnityEngine.Time.realtimeSinceStartup;
-                    if (m_CensusLog.TrailingDue(now))
-                        WriteCensusSummary(now);
-                }
+                m_CensusLog.Tick();
                 if (!m_Armed || m_Disabled)
                     return;
                 // 0. The cost measurement re-arms once per game day at midday. A census on the arming tick is not measured (the flag lives
@@ -826,23 +820,7 @@ namespace SkiResortMod.Systems
                         (p.State != SkiDayRules.LodgeReject.None ? "; lodge " + p.State : "");
             }
             float now = UnityEngine.Time.realtimeSinceStartup;
-            switch (m_CensusLog.Offer(now, false, body, p.Done ? p.CarSpaces : 0))
-            {
-                case LogWindow.Verdict.Plain:
-                    Mod.Log.Info("Parking [census] " + body);
-                    break;
-                case LogWindow.Verdict.Summary:
-                    WriteCensusSummary(now);
-                    break;
-            }
-        }
-
-        private void WriteCensusSummary(float now)
-        {
-            Mod.Log.Info($"Parking [census] {m_CensusLog.Count} more change(s) in {m_CensusLog.SpanS(now):F0} s, folded " +
-                         $"(one line per LogWindowS={Tuning.LogWindowS:0} s): spaces {m_CensusLog.Range(0, "F0")} — last: " +
-                         m_CensusLog.LastText);
-            m_CensusLog.Wrote(now);
+            m_CensusLog.Offer(body, false, p.Done ? p.CarSpaces : 0);
         }
 
         /// <summary>`Parking [idle]` on each transition into idle (the census fold is written first).</summary>
@@ -853,8 +831,7 @@ namespace SkiResortMod.Systems
             m_Idle = idle;
             if (!idle)
                 return;
-            if (m_CensusLog.Count > 0)
-                WriteCensusSummary(UnityEngine.Time.realtimeSinceStartup);
+            m_CensusLog.Flush();
             // A ski area with mountain or off-road lodges only is idle too (they take no arrivals). The line says so.
             Mod.Log.Info("Parking [idle]: no active road lodge on a Welcome Sign — nothing counted" +
                          (m_LastMountainSkipped > 0 ? $" ({m_LastMountainSkipped} active mountain or off-road lodge(s): no arrivals, no parking row)" : ""));

@@ -497,11 +497,13 @@ namespace SkiResortMod.Systems
             public float LastMs, MaxMs;
             public bool SlowLogged;
             /// <summary>Folds the row-count lines (slot 0 rows, slot 1 push ms).</summary>
-            public readonly LogWindow RowsLog = new LogWindow(Tuning.PushRowsLogWindowS);
+            public readonly FoldedLog RowsLog;
 
             public ArrayPush(string name)
             {
                 Name = name;
+                RowsLog = new FoldedLog("Hub [push] " + name + " ", "row-count change(s)", Tuning.PushRowsLogWindowS,
+                    w => $"rows {w.Range(0, "F0")}, push {w.Range(1, "F2")} ms");
             }
 
             /// <summary>A load: the caller flushed RowsLog first (FlushPushRows).</summary>
@@ -3431,12 +3433,7 @@ namespace SkiResortMod.Systems
         /// trailing summary is never lost).</summary>
         private void PushArray(ArrayPush push, bool active, int revision, int rows)
         {
-            if (push.RowsLog.Count > 0)
-            {
-                float now = UnityEngine.Time.realtimeSinceStartup;
-                if (push.RowsLog.TrailingDue(now))
-                    WritePushRowsSummary(push, now);
-            }
+            push.RowsLog.Tick();
             if (!active)
             {
                 push.WasActive = false;
@@ -3459,17 +3456,7 @@ namespace SkiResortMod.Systems
                 push.MaxMs = ms;
             if (!first && rows != push.LoggedRows)
             {
-                string text = $"Hub [push] {push.Name} rows={rows} (was {push.LoggedRows}) revision {revision} ms={ms:F2}";
-                float now = UnityEngine.Time.realtimeSinceStartup;
-                switch (push.RowsLog.Offer(now, false, text, rows, ms))
-                {
-                    case LogWindow.Verdict.Plain:
-                        Mod.Log.Info(text);
-                        break;
-                    case LogWindow.Verdict.Summary:
-                        WritePushRowsSummary(push, now);
-                        break;
-                }
+                push.RowsLog.Offer($"rows={rows} (was {push.LoggedRows}) revision {revision} ms={ms:F2}", false, rows, ms);
             }
             push.LoggedRows = rows;
             if (ms > Tuning.SlowPushMs && !push.SlowLogged)
@@ -3480,25 +3467,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>One line for the row-count changes folded in <paramref name="push"/>'s window.</summary>
-        private static void WritePushRowsSummary(ArrayPush push, float now)
-        {
-            LogWindow w = push.RowsLog;
-            Mod.Log.Info($"Hub [push] {push.Name}: {w.Count} row-count change(s) folded over {w.SpanS(now):F0} s " +
-                         $"(rows {w.Range(0, "F0")}, push {w.Range(1, "F2")} ms) — last: {w.LastText}");
-            w.Wrote(now);
-        }
-
         /// <summary>Writes every array's waiting fold (a load, quit).</summary>
         private void FlushPushRows()
         {
-            float now = UnityEngine.Time.realtimeSinceStartup;
             ArrayPush[] all = { m_ResortsPush, m_ResortLivePush, m_RunsPush, m_RunLivePush, m_LiftsPush, m_ProblemsPush, m_HistoryPush,
                                 m_LodgeParkingPush, m_LodgeSeatsPush, m_MergedPush, m_BuildingsPush };
             for (int i = 0; i < all.Length; i++)
             {
-                if (all[i].RowsLog.Count > 0)
-                    WritePushRowsSummary(all[i], now);
+                all[i].RowsLog.Flush();
             }
         }
 
