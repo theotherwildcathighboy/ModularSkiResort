@@ -1141,6 +1141,8 @@ export const HUB_FMT = {
   problemGainEfficiency: ["SkiResort.Hub.PROBLEM_GAIN[Efficiency]", "To raise the attraction to {FULL}, raise efficiency to 100 %."],
   problemGainLodge: ["SkiResort.Hub.PROBLEM_GAIN[Lodge]", "To raise the attraction to {A}, build a lodge."],
   problemGainLodgesOn: ["SkiResort.Hub.PROBLEM_GAIN[LodgesOn]", "To raise the attraction to {A}, activate them."],
+  problemGainSummitServed: ["SkiResort.Hub.PROBLEM_GAIN[SummitServed]", "To raise the attraction to {A}, reach them all."],
+  problemGainLiftPower: ["SkiResort.Hub.PROBLEM_GAIN[LiftPower]", "To raise the attraction to {A}, power its base station."],
   // T226 / T225: the Overview tourism group.
   bonusValue: ["SkiResort.Hub.BONUS_VALUE", "+{PCT} (of {CAP})"],
   bonusTipArea: ["SkiResort.Hub.BONUS_TIP_AREA", "This ski area adds {PCT}:"],

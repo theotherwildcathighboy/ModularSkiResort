@@ -39,7 +39,7 @@
 *            --fixed-settle   the old fixed waits in settle(), to cross-check a doubt about the quiet condition
 *            --scales=1,1.25,1.5   the check's text scales (default 1,1.25)
 *            --map-fixtures   only the trail map pass's own fault fixtures (r11: each slot 5 defect rebuilt in the page must FAIL mapPass)
-*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65]   # the harness screenshots listed in SHOTS / BEFORE / T142
+*          node tools/test-hub-layout.js --shots=<dir> [--before | --list=t142 | --list=intuitive | --list=merge | --list=merge2 | --list=tips | --list=icons | --list=icons2 | --list=tiers | --list=polish | --list=r1f | --list=r2b | --list=plantext | --list=r2hub | --list=r2fix | --list=r2views | --list=r3sliders | --list=r3price | --list=l3 | --list=t6map | --list=wave4map | --list=t328map | --list=t337map | --list=hubui | --list=hubui2 | --list=hublife | --list=hubfix | --list=pano | --list=seats | --list=export | --list=s3map | --list=t353c | --list=r12s7 | --list=t355a | --list=r14 | --list=r15hz | --list=r23hub | --list=r25dock | --list=t355c | --list=t352f | --list=r15b7 | --list=r17 | --list=r29 | --list=r30 | --list=r31 | --list=r32 | --list=r33 | --list=r34 | --list=r36 | --list=r37 | --list=r47 | --list=r65 | --list=r103]   # the harness screenshots listed in SHOTS / BEFORE / T142
 * The harness is not the game's chrome (harness/README.md). The panel frame is a stand-in. So the report prints the smallest slack
 * (rem of content height left) next to the verdict.
 */
@@ -1224,6 +1224,15 @@ const R65 = [
   ["r65-05-money-page1-fs125-1080", 1080, { scenario: ASH, view: 5, fold: 0, fs: 1.25 }],
   ["r65-06-money-page1-2160", 2160, { scenario: ASH, view: 5, fold: 0 }],
 ];
+// r103 B5b: the problem tooltips with the new gain lines (LiftNoPower on the band, SummitLodgeNotLiftServed in the popover).
+const R103_CLOSED = "Field 2026-11-02: closed, no lift";
+const R103 = [
+  ["r103-01-tip-no-power-gain-1080", 1080, { scenario: ASH, view: 0, hover: "Lift 2: no power" }],
+  ["r103-02-tip-no-power-gain-fs125-1080", 1080, { scenario: ASH, view: 0, hover: "Lift 2: no power", fs: 1.25 }],
+  ["r103-03-tip-summit-gain-1080", 1080, { scenario: R103_CLOSED, view: 0, problems: 1, hover: "Summit lodges unreached" }],
+  ["r103-04-tip-summit-gain-fs125-1080", 1080, { scenario: R103_CLOSED, view: 0, problems: 1, hover: "Summit lodges unreached", fs: 1.25 }],
+  ["r103-05-tip-no-power-gain-2160", 2160, { scenario: ASH, view: 0, hover: "Lift 2: no power" }],
+];
 const R47 = [
   ["r47-01-lift-picked-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad"] }],
   ["r47-02-lift-second-click-1080", 1080, { scenario: PICK, view: 2, clickLifts: ["Meadow Quad", "Meadow Quad"] }],
@@ -1497,6 +1506,7 @@ async function main() {
     if (shotsArg && process.argv.includes("--list=r36")) { await shots(b, base, path.resolve(shotsArg), R36); return 0; }
     if (shotsArg && process.argv.includes("--list=r37")) { await shots(b, base, path.resolve(shotsArg), R37); return 0; }
     if (shotsArg && process.argv.includes("--list=r65")) { await shots(b, base, path.resolve(shotsArg), R65); return 0; }
+    if (shotsArg && process.argv.includes("--list=r103")) { await shots(b, base, path.resolve(shotsArg), R103); return 0; }
     if (shotsArg && process.argv.includes("--list=r47")) { await shots(b, base, path.resolve(shotsArg), R47); return 0; }
     if (shotsArg && process.argv.includes("--list=r33")) { await shots(b, base, path.resolve(shotsArg), R33); return 0; }
     if (shotsArg) {

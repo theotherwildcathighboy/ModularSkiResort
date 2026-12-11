@@ -72,6 +72,10 @@ load.
   CitizenBehaviorSystem off.
 - `IfLodgesOn` = `HubRules.AttractionWithLodgeApplied` with the ladder over every lodge of the area switched on, summit-served by the
   lifts of this area. The system computes it only for the LodgesAllOff row that shows it.
+- B5b (r103): `IfSummitServed` comes from `CountSummitNotServed`: the ladder over the same lodges with each counted one summit-served
+  (`HubRules.AttractionWithLadder`), through `GainOrNone`. `HubProblemLift.IfPowered` is
+  `SkiResortAttractivenessSystem.TryAttractionIfPowered` through `GainOrNone`, asked only for a row that shows LiftNoPower (state 0 or 1,
+  no power). The "Stats [problems]" line appends the what-if count and cost.
 - Lift capacity: Loop types riding x SeatsPerCarrier x SpeedMps x 3600 / loop. A Shuttle (the tram) reads `TramShuttleSystem` (null-safe,
   resolved per load). State 0 = a shuttle path with >= 1 cabin on it (status Running, or NoPower when unpowered), else 1. Chairs =
   `CabinsHostedBy(base station)` (a tram edge carries no carriers). Capacity = `HubRules.ShuttleCapacityPerHour` only while the mover is

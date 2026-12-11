@@ -106,11 +106,13 @@ namespace SkiResortMod.Systems
     /// tower's number. TrainTower = the number of the tower whose rope goes furthest past what its sheave train follows
     /// (LiftCensus.Row.TrainTower). 0 = every train follows its rope. LowSpan = a span's carriers pass under the floor
     /// (LiftCensus.Row.LowSpan). LowFrom / LowTo = its tower numbers (0 = a station). LowTenths = LiftCensus.LowTenths of their height
-    /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs.</summary>
+    /// above the ground. Cabins = the lift's carriers are cabins (gondola, tram), not chairs. IfPowered (B5b) = the area's attraction with this
+    /// lift's base station powered (HubRules.GainOrNone of the what-if). 0 or less = no gain (the struct default reads "none").</summary>
     public struct HubProblemLift
     {
         public int State; public bool Powered, HasBase, HasTop, CustomName; public byte Type; public bool Mixed; public int BendTenths, BendTower, TrainTower;
         public bool LowSpan, Cabins; public int LowFrom, LowTo, LowTenths;
+        public int IfPowered;
     }
 
     /// <summary>The inputs of HubProblems.Build for ONE area.</summary>
@@ -146,6 +148,9 @@ namespace SkiResortMod.Systems
         // Next field (SchoolNoGreenRun): the school is active and runs count, but none of them is a counted green run or cat track (its +12
         // and its demand share need one, T211). SchoolRunClosed: such a run exists but none is open (T212: the row's Detail 1).
         public int SummitLodgesNotServed;
+        // B5b: the attraction with every one of those lodges summit-served (HubRules.AttractionWithLadder, then GainOrNone). 0 or less = no
+        // gain (the struct default reads "none").
+        public int IfSummitServed;
         public bool SchoolNoGreenRun;
         public bool SchoolRunClosed;
         // 1.1 T354c: the area's trails closed for avalanche danger (HazardReason.Danger) and buried by a slide (HazardReason.Debris). Set only
@@ -732,6 +737,66 @@ namespace SkiResortMod.Systems
             return SkiResortScore.RoundToEven(raw);
         }
 
+        /// <summary>B5b (DECISIONS 397): the model's A with the area's lodge ladder replaced by the ladder over <paramref name="lodges"/>
+        /// (SkiResortScore.LodgeBase in the Result's season), everything else as in <paramref name="r"/>. The SummitLodgeNotLiftServed row's
+        /// "if fixed": the caller passes the area's active lodges with every row that counts more summit-served marked served. Winter mu is 1
+        /// for every lodge, so a winter Result gives r's own A back (no gain). Main thread (the ladder's static scratch).</summary>
+        public static int AttractionWithLadder(in SkiResortScore.Result r, List<SkiResortScore.LodgeInput> lodges)
+        {
+            bool summer = (r.Flags & SkiResortScore.ScoreFlags.SummerMode) != 0;
+            SkiResortScore.LodgeBase(lodges, summer, out double applied, out int _, out double _);
+            return AttractionWithLodgeApplied(in r, applied);
+        }
+
+        /// <summary>T147: the band a planned trail counts under in the planner's band counts (QuickRunsShown: the totals line, each lift row
+        /// and "Other trails"), the meaning of the built list. A cat track counts as a green trail: it is the green way home, and the built
+        /// list rates every cat track Green (SkiRunRatingRules.CatTrackBand, 1 = SlopeBand.Green). A piste keeps its own band. A band below 0
+        /// (not rated) passes through, as CatTrackBand does.</summary>
+        public static int PlanCountBand(bool catTrack, int band) => catTrack && band >= 0 ? 1 : band;
+
+        /// <summary>B5b: a what-if attraction is a gain only when it is above the attraction now. Else −1 (the row carries no gain line).
+        /// A what-if of 0 is never a gain.</summary>
+        public static int GainOrNone(int ifFixed, int attraction)
+        {
+            return ifFixed > 0 && ifFixed > attraction ? ifFixed : -1;
+        }
+
+        /// <summary>B5b: the model's A with the lifts flagged in <paramref name="powerLift"/> powered and each run's Served flag from
+        /// <paramref name="servedIfPowered"/> (the served rule re-run with those lifts powered, LiftServedRule.AssignLinked). Everything else as
+        /// in <paramref name="runs"/> / <paramref name="lifts"/>. <paramref name="area"/> is the recompute's AreaInput, its Lodges the lodges
+        /// with the what-if's summit service. One SkiResortScore.Compute on the scratch lists (cleared and filled, no allocation once grown).
+        /// −1 when a list is null or a length differs, or no flagged lift is complete (an unfinished line has no honest number).</summary>
+        public static int AttractionIfLiftPowered(in SkiResortScore.AreaInput area, List<SkiResortScore.RunInput> runs,
+                                                  List<bool> servedIfPowered, List<SkiResortScore.LiftInput> lifts, List<bool> powerLift,
+                                                  List<SkiResortScore.RunInput> runScratch, List<SkiResortScore.LiftInput> liftScratch)
+        {
+            if (runs == null || servedIfPowered == null || lifts == null || powerLift == null || runScratch == null || liftScratch == null ||
+                servedIfPowered.Count != runs.Count || powerLift.Count != lifts.Count)
+                return -1;
+            runScratch.Clear();
+            liftScratch.Clear();
+            bool any = false;
+            for (int i = 0; i < lifts.Count; i++)
+            {
+                SkiResortScore.LiftInput l = lifts[i];
+                if (powerLift[i] && l.Complete)
+                {
+                    l.Powered = true;
+                    any = true;
+                }
+                liftScratch.Add(l);
+            }
+            if (!any)
+                return -1;
+            for (int i = 0; i < runs.Count; i++)
+            {
+                SkiResortScore.RunInput run = runs[i];
+                run.Served = servedIfPowered[i];
+                runScratch.Add(run);
+            }
+            return SkiResortScore.Compute(area, runScratch, liftScratch, null).Attraction;
+        }
+
         /// <summary>true = HINT[LiftNoPair] (place the other station first). False when the shown area has a base and a top station with a
         /// line to draw or finish. That means one row with both stations live in state 2, 3 or 4, OR a lone base and a lone top on
         /// DIFFERENT rows. The census never builds a state-4 row with both stations. Each untouched station is its own StationsOnly row
@@ -1004,7 +1069,7 @@ namespace SkiResortMod.Systems
                     case 0:
                     case 1:
                         if (!l.Powered)
-                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k));
+                            output.Add(Row(HubProblemCode.LiftNoPower, 2, liftIndex: k, ifFixed: GainField(l.IfPowered)));
                         else if (l.State == 1)
                             output.Add(Row(HubProblemCode.LiftChairsStopped, 1, liftIndex: k));
                         break;
@@ -1119,7 +1184,7 @@ namespace SkiResortMod.Systems
             // 1).
             int summitNotServed = Math.Min(input.SummitLodgesNotServed, Math.Max(0, input.Lodges));
             if (summitNotServed > 0)
-                output.Add(Row(HubProblemCode.SummitLodgeNotLiftServed, 1, count: summitNotServed));
+                output.Add(Row(HubProblemCode.SummitLodgeNotLiftServed, 1, count: summitNotServed, ifFixed: GainField(input.IfSummitServed)));
             if (input.SchoolNoGreenRun)
                 output.Add(Row(HubProblemCode.SchoolNoGreenRun, 1, detail: input.SchoolRunClosed ? 1 : 0));
 
@@ -1208,6 +1273,10 @@ namespace SkiResortMod.Systems
             return SkiCatalog.StationItemOf(type, role) ?? SkiCatalog.StationItemOf(0, role) ??
                    (role == StationRole.Base ? "baseStation" : "topStation");
         }
+
+        /// <summary>B5b: a gain input of the newer rows (IfPowered, IfSummitServed) as the row's IfFixed: 0 or less reads −1 (none), so an
+        /// input left at its struct default never shows "the attraction would be 0".</summary>
+        private static int GainField(int v) => v > 0 ? v : -1;
 
         private static HubProblem Row(HubProblemCode code, byte severity, int liftIndex = -1, int count = -1, int pct = -1,
                                       int more = 0, int detail = 0, int ifFixed = -1, string factor = "", string buildItem = "")

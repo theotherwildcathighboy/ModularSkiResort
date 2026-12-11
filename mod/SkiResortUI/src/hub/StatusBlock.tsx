@@ -303,7 +303,9 @@ function problemTip(p: ProblemRow, factors: readonly ProblemRow[], live: ResortL
     ? (isEff ? <LocText key="g" entry={HUB_FMT.problemGainEfficiency} args={{ FULL: numArg(p.ifFixed, Unit.Integer) }} />
       : p.code === PROBLEM.NoLodge ? <LocText key="g" entry={HUB_FMT.problemGainLodge} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
         : p.code === PROBLEM.LodgesAllOff ? <LocText key="g" entry={HUB_FMT.problemGainLodgesOn} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
-          : null)
+          : p.code === PROBLEM.SummitLodgeNotLiftServed ? <LocText key="g" entry={HUB_FMT.problemGainSummitServed} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
+            : p.code === PROBLEM.LiftNoPower ? <LocText key="g" entry={HUB_FMT.problemGainLiftPower} args={{ A: numArg(p.ifFixed, Unit.Integer) }} />
+              : null)
     : null;
   return (
     <TipLines

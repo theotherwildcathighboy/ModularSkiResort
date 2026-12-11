@@ -193,9 +193,11 @@ function NoticeLines({ q, t }: { q: QuickRunsState; t: Translate }): JSX.Element
   );
 }
 
-/* The enabled runs by color: green, blue, black as the map's markers with a number. A pod's row counts double black with black. The plan's
-   totals line (doubleBlack) gives double black its own marker when it has any. European grading (T162 rev. 2): green and blue (the Green
-   band split by euGreen), red, black, and the ski route the same way as double black. */
+/* The enabled trails by color: green, blue, black as the map's markers with a number. T147: a switched-on cat track counts green (C#
+   HubRules.PlanCountBand). It is the group's green way home and the built list rates it green, so the counts and the built rows agree. A
+   pod's row counts double black with black. The plan's totals line (doubleBlack) gives double black its own marker when it has any.
+   European grading (T162 rev. 2): green and blue (the Green band split by euGreen), red, black, and the ski route the same way as double
+   black. */
 function BandCounts({ count, euGreen, doubleBlack }: { count: readonly number[]; euGreen: number; doubleBlack?: boolean }): JSX.Element {
   const eu = isEuropean(useValue(gradeScheme$));
   const db = count[BAND.DoubleBlack] ?? 0;
@@ -222,7 +224,7 @@ function BandCounts({ count, euGreen, doubleBlack }: { count: readonly number[];
   );
 }
 
-/* The cat tracks of a group, beside its band counts (they are no green run: the counts above are pistes only). */
+/* The cat tracks of a group, beside its band counts (they are in the green count too: T147). */
 function TrackCount({ n }: { n: number }): JSX.Element {
   return <span className={styles.planMixItem}><LocText entry={HUB_FMT.quickTracksN} args={{ N: numArg(n, Unit.Integer) }} /></span>;
 }

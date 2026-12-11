@@ -9,8 +9,9 @@
 // progress, the lifts total, a notice) and the quickLiftsAct(action, key) trigger (buildAll, build, stop, clear: ResortLiftBuildSystem.HubAct).
 // The rows come from the sheet, not from the planner's preview, so they stay after the run build and with the tool closed.
 // Contract 42 (round R2-b, the runs-first plans): the Lifts / Mix / Way home knobs are gone (mix, liftsKnob, home, the lift row's
-// wantedKey, the plan's pods). The counts are pistes only, and the cat tracks have their own (tracks, the pod's tracks, the plan's
-// trackKm): QuickTotals counts a cat track as a green run, so QuickRunsShown counts again. A lift row says how it builds (flagged,
+// wantedKey, the plan's pods). The trail counts are pistes only, and the cat tracks have their own (tracks, the pod's tracks, the plan's
+// trackKm): QuickTotals counts a cat track as a green run, so QuickRunsShown counts again. T147: the band counts (count, euGreen, the
+// tooltip's mix line) count a switched-on cat track as a green trail, the built list's meaning (HubRules.PlanCountBand). A lift row says how it builds (flagged,
 // waits, overLimitTowers). A sheet row carries the same two and the over-limit tower of a built line (DECISIONS 637).
 // Engine notes: EngineNotes/SkiResortHubUISystem.md (Quick runs)
 
@@ -22,16 +23,17 @@ using Colossal.UI.Binding;
 namespace SkiResortMod.Systems
 {
     /// <summary>What the hub and the tooltip count for the runs-first plans: pistes and cat tracks apart, and per group. QuickTotals
-    /// (QuickRunsRules.Sum) counts a cat track as a green run, because its rated band is Green by rule. Read on the main thread, from the
+    /// (QuickRunsRules.Sum) counts a cat track as a green run, because its rated band is Green by rule. T147: so do the band counts here
+    /// (Count, PodCount, EuGreen), the built list's meaning: a cat track is the green way home (HubRules.PlanCountBand). Read on the main thread, from the
     /// published result and the tool's enabled flags.</summary>
     internal sealed class QuickRunsShown
     {
         public int Pistes, PistesOn, Tracks, TracksOn;
-        public readonly int[] Count = new int[5];   // enabled pistes by SlopeBand
+        public readonly int[] Count = new int[5];   // enabled trails by SlopeBand, a cat track as Green (T147)
         public float TrackKm;                       // all cat tracks of the plan, in km
         public bool Variety;                        // green, blue and black or double black among the enabled pistes
         public int[] PodPistes = new int[0], PodPistesOn = new int[0], PodTracks = new int[0];
-        public int[][] PodCount = new int[0][];     // per group: enabled pistes by SlopeBand
+        public int[][] PodCount = new int[0][];     // per group: enabled trails by SlopeBand, a cat track as Green (T147)
         public int EuGreen;                         // of Count[Green]: shown green in European grading (crux under 15 %, T162 rev. 2)
         public int[] PodEuGreen = new int[0];       // the same per group
 
@@ -50,6 +52,7 @@ namespace SkiResortMod.Systems
             s.PodEuGreen = new int[pods];
             for (int p = 0; p < pods; p++)
                 s.PodCount[p] = new int[5];
+            var pisteCount = new int[5];
             for (int i = 0; i < r.Runs.Count; i++)
             {
                 AutoRun run = r.Runs[i];
@@ -57,7 +60,8 @@ namespace SkiResortMod.Systems
                     continue;
                 bool track = RunFeatures.FromKind((int)run.Kind).IsCatTrack;
                 bool on = t.IsEnabled(i);
-                int band = (int)run.Band;
+                // T147: the band counts count a switched-on cat track as a green trail (the green way home), as the built list does
+                int band = HubRules.PlanCountBand(track, (int)run.Band);
                 int pod = plan != null && i < plan.RunPod.Length ? plan.RunPod[i] : -1;
                 bool inPod = pod >= 0 && pod < pods;
                 if (track)
@@ -68,16 +72,23 @@ namespace SkiResortMod.Systems
                         s.TracksOn++;
                     if (inPod)
                         s.PodTracks[pod]++;   // all of the group's tracks, switched on or not (the row dims when the group is off)
-                    continue;
                 }
-                s.Pistes++;
-                if (inPod)
-                    s.PodPistes[pod]++;
+                else
+                {
+                    s.Pistes++;
+                    if (inPod)
+                        s.PodPistes[pod]++;
+                    if (on)
+                    {
+                        s.PistesOn++;
+                        if (inPod)
+                            s.PodPistesOn[pod]++;
+                        if (band >= 0 && band < 5)
+                            pisteCount[band]++;   // Variety: pistes only (a cat track never counts in the score's variety)
+                    }
+                }
                 if (!on)
                     continue;
-                s.PistesOn++;
-                if (inPod)
-                    s.PodPistesOn[pod]++;
                 if (band >= 0 && band < 5)
                 {
                     s.Count[band]++;
@@ -91,8 +102,8 @@ namespace SkiResortMod.Systems
                     }
                 }
             }
-            s.Variety = s.Count[(int)SlopeBand.Green] > 0 && s.Count[(int)SlopeBand.Blue] > 0 &&
-                        s.Count[(int)SlopeBand.Black] + s.Count[(int)SlopeBand.DoubleBlack] > 0;
+            s.Variety = pisteCount[(int)SlopeBand.Green] > 0 && pisteCount[(int)SlopeBand.Blue] > 0 &&
+                        pisteCount[(int)SlopeBand.Black] + pisteCount[(int)SlopeBand.DoubleBlack] > 0;
             return s;
         }
     }
