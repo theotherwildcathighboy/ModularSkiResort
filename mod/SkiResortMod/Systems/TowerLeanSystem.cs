@@ -68,7 +68,10 @@ namespace SkiResortMod.Systems
         private readonly List<(Entity Entity, Transform Transform)> m_Writes = new List<(Entity, Transform)>();
         private readonly HashSet<Entity> m_Touch = new HashSet<Entity>();
         private readonly List<Entity> m_LiftEdges = new List<Entity>(4);
+        private readonly List<Entity> m_LineEdges = new List<Entity>(4);   // LineEdges' scratch (never m_LiftEdges)
+        private readonly List<LiftTypeDef> m_LineTypes = new List<LiftTypeDef>(4);
         private readonly List<float3> m_Ends = new List<float3>(8);
+        private readonly List<Curve> m_RopeCurves = new List<Curve>(8);
         private int m_Leaned, m_Restored, m_Turned;
 
         /// <summary>A walk along one section stops after this many nodes (a guard, never reached by a real line).</summary>
@@ -325,25 +328,13 @@ namespace SkiResortMod.Systems
         {
             a = b = Entity.Null;
             type = null;
-            if (!EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> edges))
+            if (!LiftLineEdges.At(EntityManager, node, lines, skipOwned: false, m_LineEdges, m_LineTypes) || !LiftLineEdges.OneType(m_LineTypes) ||
+                m_LineEdges.Count != 2)
                 return false;
-            int n = 0;
-            for (int i = 0; i < edges.Length; i++)
-            {
-                Entity edge = edges[i].m_Edge;
-                if (EntityManager.HasComponent<Deleted>(edge) || EntityManager.HasComponent<Temp>(edge) ||
-                    !EntityManager.TryGetComponent(edge, out PrefabRef pr) || !lines.TryGetValue(pr.m_Prefab, out LiftTypeDef def))
-                    continue;
-                if (type != null && def != type)
-                    return false;
-                type = def;
-                if (n == 0)
-                    a = edge;
-                else
-                    b = edge;
-                n++;
-            }
-            return n == 2;
+            a = m_LineEdges[0];
+            b = m_LineEdges[1];
+            type = m_LineTypes[0];
+            return true;
         }
 
         /// <summary>True when the node has exactly one live edge and it is a lift edge (a line's ground end, a station stub's far end).</summary>
@@ -385,24 +376,10 @@ namespace SkiResortMod.Systems
         private bool LiftEdgesOf(Entity node, IReadOnlyDictionary<Entity, LiftTypeDef> lines, out string typeId)
         {
             typeId = null;
-            m_LiftEdges.Clear();
-            if (!EntityManager.TryGetBuffer(node, true, out DynamicBuffer<ConnectedEdge> edges))
+            if (!LiftLineEdges.At(EntityManager, node, lines, skipOwned: false, m_LiftEdges, m_LineTypes) || !LiftLineEdges.OneType(m_LineTypes) ||
+                m_LiftEdges.Count != 2)
                 return false;
-            LiftTypeDef type = null;
-            for (int i = 0; i < edges.Length; i++)
-            {
-                Entity edge = edges[i].m_Edge;
-                if (EntityManager.HasComponent<Deleted>(edge) || EntityManager.HasComponent<Temp>(edge) ||
-                    !EntityManager.TryGetComponent(edge, out PrefabRef pr) || !lines.TryGetValue(pr.m_Prefab, out LiftTypeDef def))
-                    continue;
-                if (type != null && def != type)
-                    return false;
-                type = def;
-                m_LiftEdges.Add(edge);
-            }
-            if (m_LiftEdges.Count != 2)
-                return false;
-            typeId = type.Id;
+            typeId = m_LineTypes[0].Id;
             return true;
         }
 
@@ -440,16 +417,13 @@ namespace SkiResortMod.Systems
                 return true;
             if (!EntityManager.TryGetComponent(node, out Node n))
                 return false;
-            if (EntityManager.TryGetBuffer(edge, true, out DynamicBuffer<SubLane> lanes))
+            if (LiftRopeLanes.Curves(EntityManager, edge, m_RopeCurves))
             {
                 float3 sum = 0f;
                 int count = 0;
-                for (int l = 0; l < lanes.Length; l++)
+                for (int l = 0; l < m_RopeCurves.Count; l++)
                 {
-                    Entity lane = lanes[l].m_SubLane;
-                    if (!EntityManager.TryGetComponent(lane, out PrefabRef lp) || !CableLanePrefabs.IsHighVoltage(EntityManager, lp.m_Prefab) ||
-                        !EntityManager.TryGetComponent(lane, out Curve c))
-                        continue;
+                    Curve c = m_RopeCurves[l];
                     float da = math.distancesq(c.m_Bezier.a.xz, n.m_Position.xz), dd = math.distancesq(c.m_Bezier.d.xz, n.m_Position.xz);
                     sum += da <= dd ? c.m_Bezier.a : c.m_Bezier.d;
                     count++;

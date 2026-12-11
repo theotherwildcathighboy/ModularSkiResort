@@ -148,6 +148,8 @@ namespace SkiResortMod.Systems
         private Entity m_LinePrefab;
         private LineEnd m_Base, m_Top;
         private readonly List<LooseEnd> m_LooseEnds = new List<LooseEnd>();
+        private readonly List<Entity> m_NodeEdges = new List<Entity>(4);            // LineEdgesOf scratch
+        private readonly List<LiftTypeDef> m_NodeEdgeTypes = new List<LiftTypeDef>(4);
         private int m_LooseFrame = int.MinValue / 2;
         private LocalizedString? m_Notice;
         private float m_NoticeTime;   // UnityEngine.Time.unscaledTime of m_Notice
@@ -1217,15 +1219,11 @@ namespace SkiResortMod.Systems
         private string OuterPoint(LineEnd end, float3 endPos, out float dist, out float rope)
         {
             dist = rope = float.NaN;
-            if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) ||
-                !EntityManager.TryGetBuffer(end.Node, true, out DynamicBuffer<Game.Net.ConnectedEdge> edges))
+            if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) || !LineEdgesOf(end.Node))
                 return string.Empty;
-            for (int i = 0; i < edges.Length; i++)
+            for (int i = 0; i < m_NodeEdges.Count; i++)
             {
-                Entity e = edges[i].m_Edge;
-                if (EntityManager.HasComponent<Owner>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
-                    !EntityManager.TryGetComponent<PrefabRef>(e, out var pr) || !m_Catalog.LiftLineTypes.ContainsKey(pr.m_Prefab) ||
-                    !EntityManager.TryGetComponent<Game.Net.Edge>(e, out var ed))
+                if (!EntityManager.TryGetComponent<Game.Net.Edge>(m_NodeEdges[i], out var ed))
                     continue;
                 Entity far = ed.m_Start == end.Node ? ed.m_End : ed.m_Start;
                 if (far == end.Node || !EntityManager.TryGetComponent<Game.Net.Node>(far, out var farNode))
@@ -1346,19 +1344,13 @@ namespace SkiResortMod.Systems
 
         private int LineEdgesAt(Entity node)
         {
-            if (!EntityManager.TryGetBuffer(node, true, out DynamicBuffer<Game.Net.ConnectedEdge> edges))
-                return 0;
-            int count = 0;
-            for (int i = 0; i < edges.Length; i++)
-            {
-                Entity e = edges[i].m_Edge;
-                if (EntityManager.HasComponent<Owner>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e))
-                    continue;
-                if (EntityManager.TryGetComponent<PrefabRef>(e, out var pr) && m_Catalog.LiftLineTypes.ContainsKey(pr.m_Prefab))
-                    count++;
-            }
-            return count;
+            LineEdgesOf(node);
+            return m_NodeEdges.Count;
         }
+
+        /// <summary>The node's built, unowned lift-line edges into m_NodeEdges (LiftLineEdges.At). False without a ConnectedEdge buffer.</summary>
+        private bool LineEdgesOf(Entity node) =>
+            LiftLineEdges.At(EntityManager, node, m_Catalog.LiftLineTypes, skipOwned: true, m_NodeEdges, m_NodeEdgeTypes);
 
         /// <summary>Every loose end of a player-built lift line: a node with exactly one lift-line edge and no Owner (not a station's
         /// stub). What bulldozing a section leaves at both sides, and the far end of a line drawn line-first. Refreshed every
@@ -1703,16 +1695,12 @@ namespace SkiResortMod.Systems
 
         private float JoinBend(LineEnd end, LineEnd other)
         {
-            if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) ||
-                !EntityManager.TryGetBuffer(end.Node, true, out DynamicBuffer<Game.Net.ConnectedEdge> edges))
+            if (end.Kind != LiftLineEndKind.LooseEnd || !EntityManager.Exists(end.Node) || !LineEdgesOf(end.Node))
                 return 0f;
             float worst = 0f;
-            for (int i = 0; i < edges.Length; i++)
+            for (int i = 0; i < m_NodeEdges.Count; i++)
             {
-                Entity e = edges[i].m_Edge;
-                if (EntityManager.HasComponent<Owner>(e) || EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e) ||
-                    !EntityManager.TryGetComponent<PrefabRef>(e, out var pr) || !m_Catalog.LiftLineTypes.ContainsKey(pr.m_Prefab) ||
-                    !EntityManager.TryGetComponent<Game.Net.Edge>(e, out var ed))
+                if (!EntityManager.TryGetComponent<Game.Net.Edge>(m_NodeEdges[i], out var ed))
                     continue;
                 Entity far = ed.m_Start == end.Node ? ed.m_End : ed.m_Start;
                 if (far == end.Node || !EntityManager.TryGetComponent<Game.Net.Node>(far, out var farNode))
