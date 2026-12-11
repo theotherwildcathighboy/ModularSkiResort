@@ -155,8 +155,7 @@ namespace SkiResortMod.Systems
         {
             readout = m_Readout;
             var settings = Mod.Settings;
-            if (!m_ReadoutLive || m_Disabled || !m_Armed || settings == null ||
-                !settings.ShowRunGradeWhileDrawing)
+            if (!m_ReadoutLive || m_Disabled || !m_Armed || settings == null)
             {
                 readout.Valid = false;
                 return false;
@@ -179,7 +178,7 @@ namespace SkiResortMod.Systems
             areaM2 = m_Readout.AreaM2;
             isNewRun = m_Readout.IsNewRun;
             var settings = Mod.Settings;
-            return m_ReadoutLive && !m_Disabled && m_Armed && settings != null && settings.ShowRunGradeWhileDrawing &&
+            return m_ReadoutLive && !m_Disabled && m_Armed && settings != null &&
                    UnityEngine.Time.frameCount - m_ReadoutFrame <= 1 && kind >= 0;
         }
 
@@ -562,7 +561,7 @@ namespace SkiResortMod.Systems
                     $"WindowLength={SkiSlopeClassifier.WindowLength} RatingAreaM2={SkiSlopeClassifier.RatingAreaM2} " +
                     $"MinRatingCells={SkiSlopeClassifier.MinRatingCells} CellBudget={SkiSlopeClassifier.CellBudget} " +
                     $"Dilation={SkiSlopeClassifier.Dilation} DisplayHysteresis={SkiSlopeClassifier.DisplayHysteresis}; " +
-                    "gated on Settings.ShowRunGradeWhileDrawing and the ownership prefab sets being ready " +
+                    "gated on the ownership prefab sets being ready " +
                     "(not on binding being armed: a binding exception no longer switches the feedback off; a " +
                     "new run then reads 'gate in range' false while binding is off for new runs)");
 
@@ -774,11 +773,11 @@ namespace SkiResortMod.Systems
             // binding-independent helpers (IsBound, TryNearestGate). The system reports separately whether NEW runs can bind this load
             // (UpdateGateInRange, ownership.BindsNewRuns).
             var settings = Mod.Settings;
-            if (!m_Armed || settings == null || !settings.ShowRunGradeWhileDrawing ||
+            if (!m_Armed || settings == null ||
                 m_Ownership == null || !m_Ownership.PrefabSetsReady)
             {
                 AreaToolActive = false;
-                Invalidate("off (setting, not armed, or ownership prefab sets not ready)");
+                Invalidate("off (no settings, not armed, or ownership prefab sets not ready)");
                 return;
             }
 

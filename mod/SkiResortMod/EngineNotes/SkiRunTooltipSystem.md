@@ -31,8 +31,7 @@ Up to eight lines, on screen in the order 1-6, 8, 7:
    that the bind charges. It has Error color when the city has less money (TempCostTooltipSystem.cs:79-82). Label key
    `SkiResort.Tooltip.RUN_FEE`, path "skiRunFee", inputs `SkiRunDrawFeedbackSystem.TryGetFeeInputs`. It shows even when the rating
    failed. The vanilla cost line does not show for our areas (Temp areas carry no `m_Cost`, and `AreaToolTooltipSystem` shows nothing
-   for a plain Surface). So there is no double price. Like the whole feedback system, the row follows the "Show run grade while
-   drawing" setting.
+   for a plain Surface). So there is no double price.
 
 ## How a mod tooltip works
 

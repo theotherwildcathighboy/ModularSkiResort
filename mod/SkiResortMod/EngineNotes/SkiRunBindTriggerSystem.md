@@ -2,7 +2,7 @@
 
 `SkiRunBindTriggerSystem` binds a ski run the frame it is drawn. It also binds waiting runs (unbound runs and paid orphans) the frame a Ski Area
 Welcome Sign is placed, paused or not. It owns no binding logic. On a qualifying frame it calls `SkiRunOwnershipSystem.SweepNow`. This is the
-same idempotent sweep (`SkiRunBindingRules` table) that the 64-sim-frame cadence runs. With the setting off, the behavior is exactly the cadence-only behavior.
+same idempotent sweep (`SkiRunBindingRules` table) that the 64-sim-frame cadence runs. It is always on: the hidden 1.0 option `EnableBindOnDraw` is no longer read.
 
 ## Frame anatomy
 
@@ -55,7 +55,7 @@ from an ApplyTool job in MainLoop, ToolApplySystem.cs:68-72, scheduled :135).
 
 See the `SkiRunOwnershipSystem` header, load-pass failure. After a load pass that threw, ownership keeps its sweep running in a
 no-charge mode and raises `LoadPassRetryPending`. This system is the only ownership caller that ticks on the first frame after a load,
-paused or not. It then calls SweepNow once ("load-pass retry"), whatever the bind-on-draw setting. So runs still carrying Owner(sign) lose
+paused or not. It then calls SweepNow once ("load-pass retry"). So runs still carrying Owner(sign) lose
 the one-run-bulldoze trap on that frame instead of at the first unpaused 64-frame sweep. Any sweep clears the request. The system does one bool read per
 frame.
 
@@ -75,7 +75,7 @@ The write is `NameSystem.SetCustomName` (Game.UI/NameSystem.cs:214-241, same in 
 once. It adds CustomName + BatchesUpdated through NameSystem's own EndFrameBarrier command buffer (the vanilla title field's call,
 TitleSection.cs:40, :48-52). So the vanilla panel and the hub show one name, the game saves it with the city (:549-575), and it stays a plain
 string after an uninstall. Names are stored already localized (a later language change does not rename them). One line per name:
-`Resort [name] new Welcome Sign 124274:35 named 'Ski area 1'`. The naming is independent of the bind-on-draw setting (naming is not binding). Cost: on
+`Resort [name] new Welcome Sign 124274:35 named 'Ski area 1'`. Naming is not binding. Cost: on
 a frame where a building is Created, the PrefabRef scan `AnyGatePrefab` already does. Only when a new sign is among them, a scan of
 every live building for the current sign names (event time).
 

@@ -426,18 +426,18 @@ namespace SkiResortMod.Settings
 
         // Runs: read live every frame by the consuming systems, so a change takes effect at once
 
-        /// <summary>Bind a run to its Ski Area Welcome Sign the frame it is drawn (and waiting runs the frame a sign is placed), paused or
-        /// not (SkiRunBindTriggerSystem). Off = binding only by the 64-sim-frame sweep, which never runs while paused. Hidden in 1.1 (dead: the trail tool never reads it). Kept so an options file loads. Never rename.</summary>
+        /// <summary>Legacy (1.0): "Bind a run the frame it is drawn". Hidden since 1.1, nothing reads it: SkiRunBindTriggerSystem always
+        /// binds on draw. Kept so an options file with the key loads. Never rename.</summary>
         [SettingsUIHidden]
         public bool EnableBindOnDraw { get; set; }
 
-        /// <summary>Slope heat-map overlay and grade tooltip while drawing or editing a run with the area tool (SkiRunDrawFeedbackSystem +
-        /// SkiRunTooltipSystem).</summary>
+        /// <summary>Legacy (1.0): "Slope heat-map and grade tooltip while drawing a run". Hidden since 1.1, nothing reads it: the area
+        /// tool feedback (SkiRunDrawFeedbackSystem + SkiRunTooltipSystem) is always on. Kept so an options file with the key loads. Never rename.</summary>
         [SettingsUIHidden]
         public bool ShowRunGradeWhileDrawing { get; set; }
 
-        /// <summary>Terrain contour lines on while a run prefab is selected in the area tool, restored afterwards
-        /// (SkiRunContourSystem).</summary>
+        /// <summary>Legacy (1.0): "Contour lines while drawing runs". Hidden since 1.1, nothing reads it: SkiRunContourSystem always
+        /// turns them on while the area tool holds a run prefab. Kept so an options file with the key loads. Never rename.</summary>
         [SettingsUIHidden]
         public bool ContourLinesWhileDrawingRuns { get; set; }
 
