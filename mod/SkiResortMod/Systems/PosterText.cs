@@ -1,5 +1,5 @@
-// PosterText.cs - text and shapes painted into pixels for the trail map picture (1.1 T346 "Save as picture", docs research 1.1
-// T346-REPORT). The game draws its UI text in Gameface, which gives C# no pixels. So this file reads the game's own font files (the
+// PosterText.cs - text and shapes painted into pixels for the trail map picture ("Save as picture").
+// The game draws its UI text in Gameface, which gives C# no pixels. So this file reads the game's own font files (the
 // TrueType files the game ships for its UI: Content/Game/UI/Fonts, Overpass for English with Noto Sans behind it, the same order as the
 // game's --fontFamily) and paints glyphs itself:
 //   - a TrueType reader: the table directory, cmap (formats 4 and 12), hmtx, loca, glyf (simple and composite glyphs), and the pair
@@ -27,7 +27,7 @@ namespace SkiResortMod.Systems
         public int Kern0, Kern1, Kern2, Kern3, KernCount;
     }
 
-    /// <summary>The faces of the picture: regular and bold, each with its fallback (the game's font order: Overpass, then Noto Sans). T352d:
+    /// <summary>The faces of the picture: regular and bold, each with its fallback (the game's font order: Overpass, then Noto Sans).
     /// Hand is the bundled hand-lettering face (PosterRules.HandFontFile); its Ok is 0 when the mod ships none, then the hand weights draw
     /// the game's faces.</summary>
     public struct PosterFaces
@@ -38,7 +38,7 @@ namespace SkiResortMod.Systems
     public static class PosterText
     {
         public const int WeightRegular = 0, WeightBold = 1;
-        /// <summary>T352d: the hand face when the mod ships one, else Overpass bold (WeightHand) or regular (WeightHandRegular); the
+        /// <summary>The hand face when the mod ships one, else Overpass bold (WeightHand) or regular (WeightHandRegular); the
         /// fallbacks stay Noto Sans of that weight.</summary>
         public const int WeightHand = 2, WeightHandRegular = 3;
 
@@ -749,7 +749,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T352d: one glyph of a run set glyph by glyph (text on a path): the glyph of code point <paramref name="at"/> and its face,
+        /// <summary>One glyph of a run set glyph by glyph (text on a path): the glyph of code point <paramref name="at"/> and its face,
         /// the kerning before it (px, against the previous glyph of the same face) and its advance with the tracking (px). NoGlyph for a
         /// character no face has (its advance is 0).</summary>
         public static int Step<TB, TI>(ref TB d, in PosterFaces fs, int weight, ref TI cps, int at, float px, float trackEm, ref int prevG, ref int prevBase,
@@ -772,7 +772,7 @@ namespace SkiResortMod.Systems
             return g;
         }
 
-        /// <summary>T352d: a glyph turned by <paramref name="angleDeg"/> (y down, clockwise on screen), the origin on its baseline.</summary>
+        /// <summary>A glyph turned by <paramref name="angleDeg"/> (y down, clockwise on screen), the origin on its baseline.</summary>
         public static Xform Turned(float scale, float2 origin, float angleDeg)
         {
             float a = math.radians(angleDeg), c = math.cos(a) * scale, s = math.sin(a) * scale;

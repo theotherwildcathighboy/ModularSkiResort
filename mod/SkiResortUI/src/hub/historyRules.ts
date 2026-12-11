@@ -330,7 +330,7 @@ export function yearOnYear(area: HistoryArea | null): YearOnYear {
   return { now: now.none ? null : now, before: before && !before.none ? before : null };
 }
 
-/** T245: "This season so far", the running totals of the season in progress and last season at the same point. */
+/** "This season so far", the running totals of the season in progress and last season at the same point. */
 export interface SeasonSoFar {
   /** The season key (the year of its first month). */
   season: number;
@@ -375,7 +375,7 @@ export function seasonSoFar(area: HistoryArea | null): SeasonSoFar | null {
   return { season, now, nowWhole, before, best, buildings: bKnown > 0 ? buildings : -1, wages: wKnown > 0 ? wages : -1 };
 }
 
-/** T245: whole percents of each part (largest remainder, so they add up to 100; ties go to the earlier part). Parts below 0 read 0.
+/** Whole percents of each part (largest remainder, so they add up to 100; ties go to the earlier part). Parts below 0 read 0.
  *  All 0: all 0. */
 export function sharesPct(values: readonly number[]): number[] {
   const v = values.map((x) => (Number.isFinite(x) && x > 0 ? x : 0));

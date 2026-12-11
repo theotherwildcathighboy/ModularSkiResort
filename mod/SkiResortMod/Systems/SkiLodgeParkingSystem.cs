@@ -7,7 +7,7 @@
 // - garages of parking halls, by their entrance lane.
 // Boarding-only, bicycle, service and private spaces do not count, nor spaces no car reaches (DUMP "not reachable by car").
 // SkiDaySystem reads the census (TryGetParking, hub row 21). The parking ring reads the lodge positions (CopyLodgePositions).
-// T353b: the trail map reads each area's lot and garage groups and its street total (CopyParkingGroups): every counted lane once per area,
+// The trail map reads each area's lot and garage groups and its street total (CopyParkingGroups): every counted lane once per area,
 // grouped by its top owner (a garage by its facility), with the spaces that charge a fee (m_ParkingFee > 0).
 // The rules and the radius's derivation are in SkiParkingRules. In memory only.
 // Only lodges with a road edge whose row takes arrivals count (LodgeSupplyRule.IsRoadLodge, per building). The Hut, the Summit and
@@ -39,7 +39,7 @@ using NetSearchSystem = Game.Net.SearchSystem;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>T353b: one counted lane or garage of the census for the trail map's P badges: its area, its group (the lane's top owner for a
+    /// <summary>One counted lane or garage of the census for the trail map's P badges: its area, its group (the lane's top owner for a
     /// lot or a building's lot, the facility for a garage, Entity.Null for a street lane), where it is, its spaces and those with a fee.
     /// A lane counts once per area (the census dedupes lanes that lie near two lodges).</summary>
     public struct ParkingPiece
@@ -49,7 +49,7 @@ namespace SkiResortMod.Systems
         public int Spaces, Paid;
     }
 
-    /// <summary>T353b: one lot or garage group of an area (ApplyCensus sums the pieces): its spaces, those with a fee, its position (the
+    /// <summary>One lot or garage group of an area (ApplyCensus sums the pieces): its spaces, those with a fee, its position (the
     /// spaces' weighted mean of the pieces' points).</summary>
     public struct ParkingGroup
     {
@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
         public float NearestM;               // nearest counted lane / garage entrance, −1 none
         public float2 Position;              // the lodge xz the census measured from (the parking ring)
         public uint Frame;                   // SimulationSystem.frameIndex at schedule
-        // r53 L3: the fees of the counted spaces (ParkingLane / GarageLane m_ParkingFee, the value the pathfinder charges, PathUtils.cs:1243,
+        // The fees of the counted spaces (ParkingLane / GarageLane m_ParkingFee, the value the pathfinder charges, PathUtils.cs:1243,
         // :1391). FeeMin -1 = no counted space. SkiParkingRules.AddFee keeps them.
         public int FeeMin, FeeMax, FreeSpaces;
         public long FeeSpaceSum;             // sum of fee x spaces
@@ -134,7 +134,7 @@ namespace SkiResortMod.Systems
         private NativeList<LodgeParking> m_Results;
         private NativeList<int> m_LodgeHits;       // lane-tree hits per lodge (the [cost] line's "at most for one lodge")
         private NativeArray<int> m_Stats;          // [0] lane hits, [1] parking buildings in reach (summed over lodges)
-        private NativeList<ParkingPiece> m_Pieces;   // T353b: the counted lanes and garages, once per area
+        private NativeList<ParkingPiece> m_Pieces;   // the counted lanes and garages, once per area
         private readonly Dictionary<Entity, List<ParkingGroup>> m_Groups = new Dictionary<Entity, List<ParkingGroup>>();
         private readonly Dictionary<Entity, int> m_StreetSpaces = new Dictionary<Entity, int>();
         private int m_GroupsRevision;
@@ -175,10 +175,10 @@ namespace SkiResortMod.Systems
         /// <summary>Moves whenever a lodge's census row changes, appears or goes (the hub's lodgeParking rows follow it).</summary>
         internal int Revision => m_Revision;
 
-        /// <summary>T353b: moves when an area's lot groups or street total changed (the trail map's P badges and key follow it).</summary>
+        /// <summary>Moves when an area's lot groups or street total changed (the trail map's P badges and key follow it).</summary>
         internal int GroupsRevision => m_GroupsRevision;
 
-        /// <summary>T353b: the lot and garage groups of <paramref name="sign"/> from the last census (each lane once), and its street spaces.
+        /// <summary>The lot and garage groups of <paramref name="sign"/> from the last census (each lane once), and its street spaces.
         /// Clears <paramref name="into"/>. Main thread, managed copies only.</summary>
         internal int CopyParkingGroups(Entity sign, List<ParkingGroup> into, out int streetSpaces)
         {
@@ -357,7 +357,7 @@ namespace SkiResortMod.Systems
             {
                 m_Handle.Complete();
                 m_InFlight = false;
-                m_Pieces.Clear();   // T353b: the last city's groups go
+                m_Pieces.Clear();   // the last city's groups go
                 m_Groups.Clear();
                 m_StreetSpaces.Clear();
                 m_GroupsHash = 0;
@@ -747,7 +747,7 @@ namespace SkiResortMod.Systems
             ApplyGroups();
         }
 
-        /// <summary>T353b: the census pieces summed per area and group (each lane once per area: the job dedupes). The groups revision moves
+        /// <summary>The census pieces summed per area and group (each lane once per area: the job dedupes). The groups revision moves
         /// when any area's groups or street total changed.</summary>
         private void ApplyGroups()
         {
@@ -916,14 +916,14 @@ namespace SkiResortMod.Systems
             public NativeArray<LodgeParking> Results;   // Lodges.Length
             public NativeArray<int> LodgeHits;          // Lodges.Length
             public NativeArray<int> Stats;              // [0] lane hits, [1] parking buildings in reach
-            public NativeList<ParkingPiece> Pieces;     // T353b: each counted lane / garage once per area
+            public NativeList<ParkingPiece> Pieces;     // each counted lane / garage once per area
             public uint Frame;
 
             public void Execute()
             {
                 var hits = new NativeList<Entity>(256, Allocator.Temp);
                 Pieces.Clear();
-                var counted = new NativeParallelHashSet<long>(256, Allocator.Temp);   // T353b: (lane, area) pairs already in Pieces
+                var counted = new NativeParallelHashSet<long>(256, Allocator.Temp);   // (lane, area) pairs already in Pieces
                 int n = math.min(Lodges.Length, math.min(Signs.Length, math.min(Results.Length, LodgeHits.Length)));
                 for (int i = 0; i < n; i++)
                 {
@@ -980,7 +980,7 @@ namespace SkiResortMod.Systems
                 counted.Dispose();
             }
 
-            /// <summary>T353b: one counted lane or garage into Pieces, once per (lane, area).</summary>
+            /// <summary>One counted lane or garage into Pieces, once per (lane, area).</summary>
             private void AddPiece(NativeParallelHashSet<long> counted, Entity lane, Entity sign, Entity group, float2 at, int spaces, bool fee)
             {
                 if (spaces <= 0 || !counted.Add(((long)lane.Index << 32) | (uint)sign.Index))
@@ -988,7 +988,7 @@ namespace SkiResortMod.Systems
                 Pieces.Add(new ParkingPiece { Sign = sign, Group = group, At = at, Spaces = spaces, Paid = fee ? spaces : 0 });
             }
 
-            /// <summary>T353b: the top of the lane's owner chain (≤ MaxOwnerDepth): the lot, the building whose lot it is.</summary>
+            /// <summary>The top of the lane's owner chain (≤ MaxOwnerDepth): the lot, the building whose lot it is.</summary>
             private Entity TopOwner(Entity lane)
             {
                 Entity e = lane;
@@ -1034,7 +1034,7 @@ namespace SkiResortMod.Systems
                         }
                         int slots = math.max(0, Game.Net.NetUtils.GetParkingSlotCount(curve, parkingLane, laneData));   // NetUtils.cs:954-957
                         int parked = ParkedOn(lane);
-                        SkiParkingRules.AddFee(ref r.FeeMin, ref r.FeeMax, ref r.FeeSpaceSum, ref r.FreeSpaces, parkingLane.m_ParkingFee, slots);   // r53 L3
+                        SkiParkingRules.AddFee(ref r.FeeMin, ref r.FeeMax, ref r.FeeSpaceSum, ref r.FreeSpaces, parkingLane.m_ParkingFee, slots);
                         if (root == ParkingRoot.Street)
                         {
                             r.StreetSpaces += slots;
@@ -1189,7 +1189,7 @@ namespace SkiResortMod.Systems
                             r.GarageSpaces += garage.m_VehicleCapacity;
                             r.GarageParked += garage.m_VehicleCount;
                             SkiParkingRules.AddFee(ref r.FeeMin, ref r.FeeMax, ref r.FeeSpaceSum, ref r.FreeSpaces, garage.m_ParkingFee,
-                                                   garage.m_VehicleCapacity);   // r53 L3
+                                                   garage.m_VehicleCapacity);
                             AddPiece(counted, lane, sign, facility, facilityAt, garage.m_VehicleCapacity, garage.m_ParkingFee > 0);
                             if (r.NearestM < 0f || d < r.NearestM)
                                 r.NearestM = d;

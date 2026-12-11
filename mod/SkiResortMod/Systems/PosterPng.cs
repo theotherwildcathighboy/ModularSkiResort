@@ -1,13 +1,13 @@
-// PosterPng.cs - T346 "Save as picture": the PNG file of the export, written by our own code instead of Texture2D.EncodeToPNG (a
+// PosterPng.cs - "Save as picture": the PNG file of the export, written by our own code instead of Texture2D.EncodeToPNG (a
 // main-thread call that would stall the frame for a 4096 x 2560 picture: hundreds of ms).
 //   FilterRow (Burst, one row per job index): the picture's RGBA canvas row to a PNG scanline (RGB, 8 bit), the filter of the four
 //     (None, Sub, Up, Paeth) with the smallest sum of absolute bytes (the PNG spec's suggested heuristic, RFC 2083 section 9.6).
 //   Zlib, Png, Write (the export's own thread, plain .NET: System.IO and System.IO.Compression only, no Unity or Game API): the zlib
 //     stream (RFC 1950: the two header bytes, DeflateStream's raw deflate, the Adler-32), the IHDR / IDAT / IEND chunks with their
 //     CRC-32, the file created new (an existing file is never overwritten: " (2)" and on; a failed write deletes its half file).
-//   r9 (export hitch): the scanlines and the zlib stream are read from the caller's memory a chunk at a time (IByteSource; the game's
-//     native buffers), through one reusable chunk. The 1.1 T346 writer copied 31 MB of parts to the managed heap and grew two
-//     MemoryStreams per picture (about 70 MB of garbage per export). The bytes in the file are the same (PT-13).
+//   Streaming: the scanlines and the zlib stream are read from the caller's memory a chunk at a time (IByteSource; the game's
+//     native buffers), through one reusable chunk. Copying the parts to the managed heap would cost 31 MB and two
+//     MemoryStreams per picture (about 70 MB of garbage per export). The bytes in the file are the same as a copying writer's (PT-13).
 // The test host (tests/PanoramaBatch) runs the same code and reads the file back with its own decoder (PT-9).
 
 using System;
@@ -130,7 +130,7 @@ namespace SkiResortMod.Systems
             s.Write(tail, 0, 4);
         }
 
-        // ---- r9: streamed from the caller's memory (the game: native buffers), one reusable chunk, nothing large on the managed heap ------
+        // ---- streamed from the caller's memory (the game: native buffers), one reusable chunk, nothing large on the managed heap ------
 
         /// <summary>Bytes the encoder reads in order, a chunk at a time (the game: a NativeArray; the host: an array).</summary>
         public interface IByteSource
@@ -158,7 +158,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The zlib stream of the filtered scanlines into z (RFC 1950): CMF 0x78 (deflate, 32 K window), FLG 0x9C (default level;
         /// 0x789C % 31 == 0), the raw deflate, the Adler-32 big-endian. The scanlines go to DeflateStream in chunk-sized parts (the chunk is
-        /// the caller's, reused: ExportPartBytes, the same parts as the 1.1 T346 writer, so the same bytes). Returns the bytes written.</summary>
+        /// the caller's, reused: ExportPartBytes, the same parts as a copying writer, so the same bytes). Returns the bytes written.</summary>
         public static long Zlib(IByteSource raw, Stream z, byte[] chunk)
         {
             long start = z.Position;

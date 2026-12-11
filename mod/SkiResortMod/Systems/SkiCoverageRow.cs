@@ -1,5 +1,5 @@
-// Serializable bowl coverage row, a buffer element on a Bowl-kind trail entity (1.1, PLAN-1.1 T4; LAYOUT-REVIEW 3.6, "New persisted types"
-// row 20; PLAN-1.1-CRITIQUE finding 7: the coverage has an owner, the trail).
+// Serializable bowl coverage row, a buffer element on a Bowl-kind trail entity (1.1).
+// The coverage has an owner, the trail.
 // THE SAVE CONTRACT: one element holds 64 cells of one row of a WORLD-ALIGNED grid whose cell is the owning trail's SkiTrail.m_StepCm
 // (P6: the cell size is stored once, on the owner). Cell (cx, cz) covers x in [cx, cx + 1) x step, z in [cz, cz + 1) x step (cm);
 // m_Key = (cz << 16) | (cx >> 6 & 0xFFFF): the row in the high 16 bits and the 64-cell column chunk in the low 16 bits, both signed

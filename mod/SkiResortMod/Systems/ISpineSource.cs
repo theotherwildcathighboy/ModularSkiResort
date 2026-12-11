@@ -1,11 +1,10 @@
-// The spine seam between the trails (T2a) and the ski carriers (S1a, PLAN-1.1 wave 1): a carrier moves along "a spine", whatever owns it.
-// S1a backs it with GroomerCenterline spines of corridor runs until trails merge, T2a backs it with trail entities (TrailSpines: a
+// The spine seam between the trails and the ski carriers: a carrier moves along "a spine", whatever owns it.
+// Backed by GroomerCenterline spines of corridor runs and by trail entities (TrailSpines: a
 // managed PolylineSpine per trail, or the Burst-friendly TrailBufferSpine over a SkiTrailPoint buffer). One contract for both:
 //   * arc length s in meters from the top (the first point; order = skiing direction), clamped to [0, LengthM];
 //   * position in plan (x, z) in meters, unit tangent in plan pointing downhill along the trail, half the trail width in meters;
 //   * the spine is the polyline through the points, width linear between two points (the SkiTrailPoint save contract).
 // Heights are not part of it: the terrain is the truth (TerrainUtils.SampleHeight at the position).
-// If S1a lands its own ISpineSource first, keep ONE interface with this contract (the wave-2 merge resolves it).
 // Pure file: Unity.Mathematics only (host-linked by tests/TrailBatch).
 
 using Unity.Mathematics;

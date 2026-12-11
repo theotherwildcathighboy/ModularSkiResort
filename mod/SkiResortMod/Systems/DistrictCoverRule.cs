@@ -1,4 +1,4 @@
-// DistrictCoverRule - the pure rule of the park district "do no harm" check (B5, OPPORTUNITIES 2 and R9). It never looks at DLC ownership:
+// DistrictCoverRule - the pure rule of the park district "do no harm" check. It never looks at DLC ownership:
 // a vanilla LeisureDistrict (the Park District tool of the Park Adventures DLC, or a district another mod makes) existing in the city is the
 // only trigger. The game's own district machinery charges its entry fee when a citizen on a district visit enters a venue in it
 // (AreaVisitorEventSystem.OnLeisureEnter, :577-597, booked as the Leisure fee line). A guest who is on such a visit when our leisure

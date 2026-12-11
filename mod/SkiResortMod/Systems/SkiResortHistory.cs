@@ -4,7 +4,7 @@
 // round-trip test checks what the save gets.
 // Save layouts are frozen once shipped: no payload length is written. So never reorder, retype or rename these types,
 // move their namespace or turn the buffer into a component.
-// A new field is appended under a version bump (EngineNotes/SaveLayouts.md). The element is v2 since T142 (m_SnowDepthCm, B7b).
+// A new field is appended under a version bump (EngineNotes/SaveLayouts.md). The element is v2 (m_SnowDepthCm).
 // A v1 element reads it as unknown.
 // Money in whole ₵ as int32, clamped. Unknown: skiDays / buildingsCost / wagesCost / attraction / snowDepthCm -1, snowPct 255.
 // Net is never stored.
@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
 
     public partial struct SkiResortHistoryMonth
     {
-        /// <summary>Layout version this build writes: v2 = v1 + m_SnowDepthCm (T142 B7b). v1 is frozen (engine notes).</summary>
+        /// <summary>Layout version this build writes: v2 = v1 + m_SnowDepthCm. v1 is frozen (engine notes).</summary>
         public const byte CurrentVersion = 2;
         /// <summary>Bytes one v1 element takes in the save (the round-trip test pins it).</summary>
         public const int V1Bytes = 59;

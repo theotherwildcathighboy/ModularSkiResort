@@ -1,4 +1,4 @@
-// T253 (1.0.4): the game side of the smooth band outlines (SkiSlopeContours), shared by the slope overlay and the run heat-map.
+// the game side of the smooth band outlines (SkiSlopeContours), shared by the slope overlay and the run heat-map.
 // - SkiSlopeContourBuilder runs SkiSlopeContours.Build on a ThreadPool thread. The build costs about 2.5 ms per 300 m disk on CoreCLR
 //   (SlopeBatch TIME line), several times that under Mono: too much for the main thread on every cursor move. The main thread fills the
 //   input only while the builder is idle and reads the output only after it is done (one Volatile state word, no locks).
@@ -6,7 +6,7 @@
 //   the overlay buffer. With a disk it clips every strip to the circle on its own line and fades the outer FadeM in FadeLevels steps, so
 //   the cursor can move between two builds without a rebuild. Each strip and curve gets its own tight draw box (the 1.0.3 GPU fix,
 //   SkiSlopeOverlaySystem.BufferView).
-// Look (T253 1.0.4 look call, the A2 variant): fill = KeyAlpha x FillFactor (black x 1.0), outline = the steeper band's color x LineDarken
+// Look: fill = KeyAlpha x FillFactor (black x 1.0), outline = the steeper band's color x LineDarken
 // at LineAlpha, width from the camera distance (WidthPerM, clamped to MinWidthM .. MaxWidthM).
 // Engine notes: EngineNotes/SkiSlopeContours.md
 

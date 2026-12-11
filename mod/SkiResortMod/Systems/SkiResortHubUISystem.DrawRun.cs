@@ -1,13 +1,13 @@
-// SkiResortHubUISystem.DrawRun.cs - the Trail tile and its option row (1.1 T6; the Run tile of run types R3, DECISIONS 578, contract 33).
+// SkiResortHubUISystem.DrawRun.cs - the Trail tile and its option row (the Run tile: contract 33).
 // Since 1.1 the strip's run tile (id runGroomed, kept for gate R16 and the saved tile order) opens THE trail tool (TrailStrokeToolSystem):
 // a stroke draws a trail, the bowl brush paints a bowl, and the tool's own handles edit, delete (right click), undo (Ctrl+Z) and split, join
-// or cut (Shift). It never opens the vanilla area tool with a run prefab again, so no hub path paints a 1.0-style run area (T6 scope: the
-// Run tile is retired; old runs meet the conversion card, T5). The Cat track tile stays (CatTrackGradeToolSystem builds trail cat tracks).
+// or cut (Shift). It never opens the vanilla area tool with a run prefab again, so no hub path paints a 1.0-style run area (the
+// Run tile is retired; old runs meet the conversion card). The Cat track tile stays (CatTrackGradeToolSystem builds trail cat tracks).
 // The option row (binding `drawRun`, bindings.ts DrawRun, contract 70): Trail | Bowl (the tool's mode), Groomed (the trail kind) and the
 // Snow guns and Lights features as on / off (a trail's props follow the density option, TrailPropRules). They set the kind and flags the
 // tool builds with (TrailStrokeToolSystem.Kind / Flags); a natural trail and a bowl carry no features (TrailRules.FeaturesOf).
 // The retired tiles (runNatural, runSnowmaking, runNight) stay in the catalog table (gate R16) but are not sent.
-// r25 hubbuild (contract 93): the row moved into the hub's build dock and gained Signs (a new trail's FlagSignsOff, on by default as
+// Contract 93: the row moved into the hub's build dock and gained Signs (a new trail's FlagSignsOff, on by default as
 // before) and the Park mode's map pick: setDrawRun "park" 1 opens the tool waiting for a groomed trail (TrailStrokeToolSystem.ParkPick.cs),
 // 0 returns to the stroke. The struct carries the pick state and the picked trail (entity and name) for the dock.
 using System;
@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         public struct HubDrawRun : IJsonWritable, IEquatable<HubDrawRun>
         {
             public bool Active, Bowl, Groomed, Guns, Lights;
-            public bool Park;      // contract 90 (T355c): the tool is in park mode (Edit features); ParkPick = the palette index
+            public bool Park;      // contract 90: the tool is in park mode (Edit features); ParkPick = the palette index
             public int ParkPick;
             public bool Signs;           // contract 93: a new trail gets its signs (FlagSignsOff clear)
             public bool ParkPicking;     // contract 93: park mode, waiting for a click on a groomed trail
@@ -149,7 +149,7 @@ namespace SkiResortMod.Systems
                 Groomed = m_DrawGroomed,
                 Guns = m_DrawGuns,
                 Lights = m_DrawLights,
-                // r25: the park mode while it waits for its trail pick is park mode too (the dock shows Park lit; bridge pass 2026-12-08)
+                // the park mode while it waits for its trail pick is park mode too (the dock shows Park lit)
                 Park = active && (m_TrailTool.ParkMode || m_TrailTool.ParkPicking),
                 ParkPick = TrailTool?.ParkPick ?? 0,
                 Signs = m_DrawSigns,
@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>setDrawRun(key, value), 0 / 1: "groomed", "guns", "lights", "signs" (the tool builds with them from its next stroke), "bowl"
-        /// (the tool's mode; switches the open tool) and "park" (r25: 1 = the park mode's map pick, opening the tool if needed; 0 = back to the
+        /// (the tool's mode; switches the open tool) and "park" (1 = the park mode's map pick, opening the tool if needed; 0 = back to the
         /// stroke).</summary>
         private void ApplyDrawRun(string key, int value, string source)
         {
@@ -210,7 +210,7 @@ namespace SkiResortMod.Systems
                             m_TrailTool.ActivateStroke(why);
                     }
                     break;
-                case "parkPick":   // contract 90 (T355c): the palette pick of the park mode
+                case "parkPick":   // contract 90: the palette pick of the park mode
                     TrailTool?.SetParkPick(value, "hub row" + SourceSuffix(source));
                     LastTriggerText = $"setDrawRun {key} {value}";
                     PushDrawRun();
@@ -225,7 +225,7 @@ namespace SkiResortMod.Systems
             PushDrawRun();
         }
 
-        /// <summary>The sliders a run area drawn this frame starts with (SkiRunBindTriggerSystem, SkiRunTooltipSystem). Since 1.1 T6 the hub
+        /// <summary>The sliders a run area drawn this frame starts with (SkiRunBindTriggerSystem, SkiRunTooltipSystem). The hub
         /// never opens the area tool with a run prefab, so no hub row seeds an area run: always false.</summary>
         internal bool TryGetDrawSeed(out int gunM, out int lightM)
         {

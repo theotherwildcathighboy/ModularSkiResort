@@ -1,4 +1,4 @@
-// The ski areas' vanilla chirps (1.1 T321 = round H-D of docs/research/1.1/DESIGN-HUB-LIFE.md section 3; DECISIONS 757, 769: vanilla Chirper
+// The ski areas' vanilla chirps (vanilla Chirper
 // only, no chirper mod). The day ledger (SkiResortDaySystem) raises the ledger events and offers each one here (OfferFromLedger). This system
 // applies the Options toggle and the rate rules (SkiChirpRules / SkiChirpBook: at most 3 a ledger day, 2 in-game hours apart, a priority
 // queue, each event's own limit), picks the prefab (the bucket) and the sender at the send, and enqueues one ChirpCreationData into
@@ -148,7 +148,7 @@ namespace SkiResortMod.Systems
 
         // ================================================================ offers (from the ledger)
 
-        /// <summary>SkiResortDaySystem.AddEvent: a ledger event. Never throws into the ledger. r23/hub: <paramref name="count"/> is the event's
+        /// <summary>SkiResortDaySystem.AddEvent: a ledger event. Never throws into the ledger. <paramref name="count"/> is the event's
         /// number, <paramref name="slide"/> the trail of a road event, <paramref name="flag"/> cut off (a road event) or every patroller home
         /// (the sweep): SkiChirpRules.EventOf(kind, count, flag).</summary>
         internal void OfferFromLedger(Entity sign, SkiDayEventKind kind, long subject, int count = 0, long slide = 0L, int flag = 0)
@@ -184,7 +184,7 @@ namespace SkiResortMod.Systems
                     c.Detail = flag == SkiChirpRules.SweepPartial ? SkiChirpRules.AllClearPartial : 0;
                 SkiChirpOffer r = m_Book.Offer(c);
                 m_OffersLoad++;
-                // r57 (r56 night C: "[offer] AllClear ... detail 1" read as a mismatch with "[sent] PatrolSweepPartial"): an AllClear offer
+                // An AllClear offer
                 // names the kind its detail sends
                 Line($"Chirp [offer] {e}" + (e == SkiChirpEvent.AllClear ? $" ({SkiChirpRules.KindOf(e, false, c.Detail, false, false)})" : "") +
                      $" at ski area {Ent(sign)}, subject {Ent(SkiResortDaySystem.EntityOf(subject))}" +
@@ -305,7 +305,7 @@ namespace SkiResortMod.Systems
                     target = c.Merged ? sign : subject;
                     break;
                 default:
-                    // SeasonOpen, Record, Powder; r23/hub: Slide and AllClear (the Ski Patrol sends the injuries and the all clear)
+                    // SeasonOpen, Record, Powder, Slide and AllClear (the Ski Patrol sends the injuries and the all clear)
                     kind = SkiChirpRules.KindOf(c.Event, c.Merged, c.Detail, false, false);
                     sender = SkiChirpRules.AccountOf(kind) == SkiChirpAccount.Patrol ? m_Patrol : m_Mountain;
                     target = sign;
@@ -502,7 +502,7 @@ namespace SkiResortMod.Systems
                         case SkiChirpKind.LocalUp: sender = adult; target = sign; break;
                         case SkiChirpKind.AvalancheHurt:
                         case SkiChirpKind.PatrolAllClear:
-                        case SkiChirpKind.PatrolSweepPartial: sender = m_Patrol; target = sign; break;   // r23/hub
+                        case SkiChirpKind.PatrolSweepPartial: sender = m_Patrol; target = sign; break;
                         default: sender = m_Mountain; target = sign; break;
                     }
                     string why = sender == Entity.Null ? "no sender (an account is not registered, or no fitting citizen)"

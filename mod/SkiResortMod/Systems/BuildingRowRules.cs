@@ -1,4 +1,4 @@
-// BuildingRowRules - the hub's `buildings` rows (contract 95, r30 buildings, DECISIONS 821, OOUX-OBJECT-MAP V1): one row per building of a
+// BuildingRowRules - the hub's `buildings` rows (contract 95): one row per building of a
 // ski area, own and merged, for the Buildings view. Read-only: nothing here is saved.
 //   * Kinds: our own lodges (5 tiers), the ski school, patrol huts and HQs, the bus depot (each a top-level building the attraction model links
 //     to a sign, SchoolLinkRules.Kind*), and merged city buildings (SkiMergedLodge, MergeRules.State).
@@ -9,7 +9,7 @@
 //     of its area with the same item, while there are two or more (not saved: it may change after a load). Merged rows have none (they have names).
 //   * Order: the area's place in the snapshot (Not linked last), then own lodges, merged lodges, school, patrol, depot; by entity inside a kind,
 //     merged ones by name (as the old mergedLodges fold).
-//   * Writer: one TypeBegin name, every field on every row of every kind (the Gameface one-shape rule, PIPELINE, DECISIONS 578). The entity
+//   * Writer: one TypeBegin name, every field on every row of every kind (the Gameface one-shape rule, PIPELINE). The entity
 //     writer is a delegate (UnityWriters.Write in the mod), so tests/BindingBatch runs the writer headless.
 // Pure on purpose (System, System.Collections.Generic, IJsonWriter): tests/BindingBatch links this file.
 

@@ -1,5 +1,5 @@
 /*
- * src/hub/iconKey.tsx - one icon image, and the tooltip key (icon scheme, DECISIONS 620).
+ * src/hub/iconKey.tsx - one icon image, and the tooltip key (icon scheme).
  * IconImg draws one hub icon (hubIcons.ts) as a fixed-size <img>, or its word when the NAME is unknown or the image fails.
  * The tooltip key is the legend at the point of use: under every tooltip that shows icon images, one dim row per three icons, each an
  * icon | word pair. parts.tsx Tip adds it, so no call site can forget it. It reads the tooltip's element tree as it is passed (IconText
@@ -91,7 +91,7 @@ export function textScale(): number {
 
 /**
  * The key under a tooltip: dim icon | word pairs, at most three per row. Its root declares the hub tokens (class tipLines).
- * Width budget (round 624): it mounts with the tooltip, so it packs the rows once, at mount, for the current text scale (hubRules
+ * Width budget: it mounts with the tooltip, so it packs the rows once, at mount, for the current text scale (hubRules
  * iconKeyFit, an estimate from the font's glyph widths): a long pair moves to the next row before the row passes the balloon edge.
  */
 export function IconKey({ rows }: { rows: readonly string[][] }): JSX.Element {

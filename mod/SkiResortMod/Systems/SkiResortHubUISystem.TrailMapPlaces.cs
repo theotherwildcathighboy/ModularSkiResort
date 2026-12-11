@@ -1,5 +1,5 @@
-// SkiResortHubUISystem.TrailMapPlaces.cs - the trail map's places (1.1 T353b, contract 85; docs research 1.1 T353-DESIGN section 2,
-// T353B-PLACES-CONTRACT). BuildMap step 3d collects the selected area's places as PanoramaPlaces world records:
+// SkiResortHubUISystem.TrailMapPlaces.cs - the trail map's places (contract 85).
+// BuildMap step 3d collects the selected area's places as PanoramaPlaces world records:
 //   - ours: every lodge (active and inactive, not merged: Food, and Tickets when it takes arrivals, LodgeSupplyRule via IsRoadLodge),
 //     the Ski School, the patrol huts and the bus depot linked to the area (CopyTopLevelLinks + the catalog's sets),
 //   - the lot and garage groups of the parking census with MinLotSpaces or more spaces (P, P$ when half or more charge a fee),

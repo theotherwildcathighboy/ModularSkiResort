@@ -3,10 +3,10 @@
  * `div.tileRow` with one cs2/ui Button per HUB_TILES entry (selected = on). A click sets the local view$. A value change never changes a tile's size.
  * The Money tile is wider (a six-digit signed sum fits at every text scale). Its "≈" sits in a fixed trailing slot (a corner mark overlapped
  * the last digit at 130-150 % text). Not linked: Runs and Lifts show totals.
- * r31 (DECISIONS 821): six tiles. History left the row for the header's History button (HubHeader.tsx): seven tiles cut "Attraction",
+ * six tiles. History left the row for the header's History button (HubHeader.tsx): seven tiles cut "Attraction",
  * "History" and the Finances value at text scale 1.25. test-hub-layout.js checks that every caption and value shows whole in the harness.
  * Panel file (hub gate). It subscribes resorts$, selectedResort$, resortLive$ and city$ (the month's name in the Guests tooltip), and the local view$.
- * r30 (contract 95): the Buildings tile shows the area's buildings open now, of all (buildingRules.buildingsTile over buildings$, which it
+ * the Buildings tile shows the area's buildings open now, of all (buildingRules.buildingsTile over buildings$, which it
  * subscribes: C# builds those rows while the hub is open); on Not linked, the count of buildings in no area.
  */
 import type { RefObject } from "react";
@@ -35,7 +35,7 @@ const CAPTION: Readonly<Record<HubView, LocEntry>> = {
   buildings: HUB_LOC.tileBuildings,
   guests: HUB_LOC.tileGuests,
   money: HUB_LOC.tileMoney,
-  history: HUB_LOC.tileHistory,   // the header's History button names it (no tile since r31)
+  history: HUB_LOC.tileHistory,   // the header's History button names it
 };
 
 const DASH = <span>{"–"}</span>;
@@ -62,7 +62,7 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return !unlinked && l && l.attraction >= 0 ? numArgEl(l.attraction) : DASH;
     case "runs": {
       if (unlinked) return numArgEl(row.runs);
-      // Contract 89 (r15): open now / all; a trail a hazard or the player's Close keeps shut is not open
+      // Contract 89: open now / all; a trail a hazard or the player's Close keeps shut is not open
       const rt = runsTile(row, l);
       return rt ? <LocalizedFraction value={rt.open} total={rt.total} unit={Unit.Integer} /> : DASH;
     }
@@ -73,7 +73,7 @@ function tileValue(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: b
       return lt ? <LocalizedFraction value={lt.open} total={lt.drawn} unit={Unit.Integer} /> : DASH;
     }
     case "buildings":
-      // r30: open now / all (an open lodge whose seats are full is open); Not linked shows the count, like the Trails and Lifts tiles
+      // open now / all (an open lodge whose seats are full is open); Not linked shows the count, like the Trails and Lifts tiles
       if (unlinked) return numArgEl(bt.total);
       return <LocalizedFraction value={bt.open} total={bt.total} unit={Unit.Integer} />;
     case "guests":
@@ -109,7 +109,7 @@ function tileTip(v: HubView, row: ResortRow, l: ResortLive | null, unlinked: boo
       // hubRules.unfinishedLifts is 0 unless the live row knows the complete count.
       const n = unlinked ? 0 : unfinishedLifts(row, l);
       const lt = unlinked ? null : liftsTile(row, l);
-      // r15: the power line yields to "Closed now" (liftsPoweredTip is null while a lift is closed).
+      // the power line yields to "Closed now" (liftsPoweredTip is null while a lift is closed).
       const powered = unlinked ? null : liftsPoweredTip(row, l);
       return <TipLines lines={[unlinked ? t(HUB_LOC.unlinkedNote) : t(HUB_LOC.tileTipLifts),
         n > 0 && <LocText key="u" entry={HUB_FMT.tileTipUnfinished} args={{ N: numArg(n, Unit.Integer) }} />,

@@ -1,4 +1,4 @@
-// The shared "dark" signal (T250): dark when the sun is dim, the way vanilla street lights decide (LightingSystem.dayLightBrightness),
+// The shared "dark" signal: dark when the sun is dim, the way vanilla street lights decide (LightingSystem.dayLightBrightness),
 // with hysteresis (DarkSignalRules). It also steers our own Night-gated light effects to the signal.
 // Why: the game's Night flag is a fixed 18:00-06:00 clock (EffectFlagSystem.cs:155). Roads light at real dusk, our runs did not.
 // How the lights follow it, without Harmony: an effect's conditions live on its effect prefab entity (EffectData.m_Flags, written once at

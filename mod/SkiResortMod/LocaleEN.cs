@@ -87,7 +87,7 @@ namespace SkiResortMod
                 { "Assets.NAME[SkiGondolaTopStationBuilding]", "Gondola: Top Station" },
                 { "Assets.DESCRIPTION[SkiGondolaTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
                 { "Assets.NAME[SkiTramBaseStationBuilding]", "Aerial Tram: Base Terminal" },
-                // The base hosts the two cabins. Not in hubText.ts (no R4 pair).
+                // The base hosts the two cabins. Not in hubText.ts (check-bundle R4 has no pair for it).
                 { "Assets.DESCRIPTION[SkiTramBaseStationBuilding]", "Drive terminal. Its two cabins park here. Its low-voltage hookup is the wire end at its front corner." },
                 { "Assets.NAME[SkiTramTopStationBuilding]", "Aerial Tram: Top Terminal" },
                 { "Assets.DESCRIPTION[SkiTramTopStationBuilding]", "Return terminal. Power flows up the line from the base: no hookup needed here." },
@@ -122,7 +122,7 @@ namespace SkiResortMod
                 { "Assets.DESCRIPTION[SkiLiftTowerGD16]", "A gondola line tower with a red warning beacon. The gondola line places its towers by itself." },
                 { "Assets.NAME[SkiLiftTowerGD20]", "Gondola Tower 20 m" },
                 { "Assets.DESCRIPTION[SkiLiftTowerGD20]", "A gondola line tower with a red warning beacon. The gondola line places its towers by itself." },
-                // Head twins (DECISIONS 592): the same tower with another wheel train. Hold-down wheels ride on top of the
+                // Head twins: the same tower with another wheel train. Hold-down wheels ride on top of the
                 // rope where the line dips, push-pull heads carry wheels above and below it, breakover heads carry a long
                 // 8-wheel train over a sharp crest.
                 { "Assets.NAME[SkiLiftTowerFG8HoldA]", "Fixed-Grip Chairlift Tower 8 m, Hold-Down" },
@@ -391,7 +391,7 @@ namespace SkiResortMod
                 { "SkiResort.SlopeBand[Blue]", "Blue square" },
                 { "SkiResort.SlopeBand[Black]", "Black diamond" },
                 { "SkiResort.SlopeBand[DoubleBlack]", "Double black diamond" },
-                // European grading (T162 rev. 2, Options > Run grading): the class of a run by its own limits on the crux grade
+                // European grading (Options > Run grading): the class of a run by its own limits on the crux grade
                 // (DisplayUnits.EuClassOf): green under 15 %, blue to 25 %, red to 40 %, black to 60 %, a ski route above. Display only.
                 { "SkiResort.EuClass[Green]", "Green piste" },
                 { "SkiResort.EuClass[Blue]", "Blue piste" },
@@ -402,7 +402,7 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.APPROX_PITCH", "Typical steep pitch (trail outline broken, rating approximate)" },
                 { "SkiResort.Tooltip.VERTICAL_DROP", "Vertical drop" },
                 { "SkiResort.Tooltip.STEEPEST_PATCH", "Steepest patch (avoidable)" },
-                // The drawing tooltip's live slope in degrees (T160, one decimal): AD = average, SD = steepest.
+                // The drawing tooltip's live slope in degrees (one decimal): AD = average, SD = steepest.
                 { "SkiResort.Tooltip.SLOPE_AVG_MAX", "Avg {AD} · steepest {SD}" },
                 // The same line plus the deciding factor of the difficulty layer (SkiRunRater.NoteLine). W = width in
                 // meters (unit "length", converted by the UI), SS = steep share in percent, ST = its threshold slope in degrees.
@@ -421,7 +421,7 @@ namespace SkiResortMod
                 // (SkiRunTooltipSystem.KeyLength).
                 { "SkiResort.Tooltip.RUN_LENGTH", "Length" },
 
-                // --- The trail tool (1.1 T2a, TrailTooltipSystem) ---------------------------------------------------------
+                // --- The trail tool (TrailTooltipSystem) ---------------------------------------------------------
                 { "SkiResort.Trail.PROMPT", "Draw a trail" },
                 { "SkiResort.Trail.PROMPT_HOVER", "Right-click deletes this trail, Shift+right-click this section. Alt+drag adds a point" },
                 { "SkiResort.Trail.PROMPT_NODE", "Shift+click splits the trail here" },
@@ -475,7 +475,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_SHAPE", "Not built: the stroke could not become a trail" },
                 { "SkiResort.Trail.NOTICE_REFUSE_MONEY", "Not built: it costs {MONEY}, more than the city has" },
                 { "SkiResort.Trail.NOTICE_REFUSE_UNDO_MONEY", "Not restored: it costs {MONEY}, more than the city has" },
-                // 1.1 T4: the bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
+                // The bowl brush (the trail tool's area mode; TrailTooltipSystem.Bowls.cs, TrailSystem.Bowls.cs)
                 { "SkiResort.Trail.PROMPT_BOWL", "Drag to paint a bowl" },
                 { "SkiResort.Trail.PROMPT_BOWL_HOVER", "Shift+drag makes it smaller. Right-click deletes it" },
                 { "SkiResort.Trail.PROMPT_HOVER_BOWL", "Right-click deletes this bowl. The bowl brush reshapes it" },
@@ -494,7 +494,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_SPLIT", "Not done: a bowl must stay one connected area" },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_FLAT", "Not done: no way down fits through this bowl" },
                 { "SkiResort.Trail.NOTICE_REFUSE_BOWL_EDIT", "A bowl changes with the bowl brush only" },
-                // 1.1 T355c: terrain parks (the trail tool's park mode; TrailTooltipSystem.Park.cs, TrailSystem.Park.cs). The REFUSE_PARK_*
+                // Terrain parks (the trail tool's park mode; TrailTooltipSystem.Park.cs, TrailSystem.Park.cs). The REFUSE_PARK_*
                 // notices take the picked feature's numbers: {W} the trail width it needs, {MIN} / {MAX} its grade band, {N} the cap.
                 { "SkiResort.Park.KICKER_S", "Small kicker" },
                 { "SkiResort.Park.KICKER_M", "Medium kicker" },
@@ -505,7 +505,7 @@ namespace SkiResortMod
                 { "SkiResort.Park.BOX_WIDE", "Wide box" },
                 { "SkiResort.Park.PIPE", "Halfpipe" },
                 { "SkiResort.Trail.PROMPT_PARK", "{FEATURE}. Alt+click keeps it off the center line. Keys 1 to 8 pick another" },
-                // r25: the hub dock's Park mode opens the tool before a trail is chosen (TrailStrokeToolSystem.ParkPick.cs)
+                // The hub dock's Park mode opens the tool before a trail is chosen (TrailStrokeToolSystem.ParkPick.cs)
                 { "SkiResort.Trail.PROMPT_PARK_PICK", "Click a groomed trail" },
                 { "SkiResort.Trail.PROMPT_PARK_PICK_OTHER", "Not a groomed trail" },
                 { "SkiResort.Trail.PARK_FEE", "Feature fee (one-time)" },
@@ -536,7 +536,7 @@ namespace SkiResortMod
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_LIFT_LINE", "Not built: too close to a lift line" },
                 { "SkiResort.Trail.NOTICE_REFUSE_PARK_AUTO_NONE", "Nothing built: no more features fit on this trail" },
 
-                // --- Display units (T161) ----------------------------------------------------------------------------
+                // --- Display units ----------------------------------------------------------------------------
                 // The units the game's formatter does not have. {N} arrives converted for the game's unit setting (DisplayUnits / units.ts).
                 { "SkiResort.Unit.CUBIC_METERS", "{N} m³" },
                 { "SkiResort.Unit.CUBIC_YARDS", "{N} yd³" },
@@ -613,7 +613,7 @@ namespace SkiResortMod
                 // RUN_NAME_FORM[*]: a trail name near the top or the base of its ski area's height range ({NAME} = the trail name).
                 { "SkiResort.Hub.RUN_NAME_FORM[Upper]", "Upper {NAME}" },
                 { "SkiResort.Hub.RUN_NAME_FORM[Lower]", "Lower {NAME}" },
-                // The trail names (SkiRunNameRules, R3 DECISIONS 578): APPEND ONLY. The index is stored in saves (SkiRunName) and
+                // The trail names (SkiRunNameRules): APPEND ONLY. The index is stored in saves (SkiRunName) and
                 // translators translate per index; tests/ResortBatch pins count, order and tags (SkiRunNameRules.TraitCodes: a name
                 // fits a steep, gentle, glade or cat track run). A name: words in Title Case, no colors, people, numbers or brands.
                 { "SkiResort.RUN_NAME:0", "Fox Run" },
@@ -858,13 +858,13 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftNoPower]", "No power: {NAMES}" },
                 { "SkiResort.Hub.PROBLEM_GROUP[LiftSectionMissing]", "Section missing: {NAMES}" },
                 { "SkiResort.Hub.TILE_TIP_POWERED", "Running with power: {N}" },
-                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // r15 (contract 89): the Trails and Lifts tiles' closed count
+                { "SkiResort.Hub.TILE_TIP_CLOSED", "Closed now: {N}" },   // the Trails and Lifts tiles' closed count
                 { "SkiResort.Hub.TILE_TIP_MONEY_EXACT", "Exact amount: {AMOUNT}" },
                 { "SkiResort.Hub.PAGE_POSITION", "{N} / {COUNT}" },
                 { "SkiResort.Hub.PAGE_PREV", "Previous page" },
                 { "SkiResort.Hub.PAGE_NEXT", "Next page" },
                 { "SkiResort.Hub.PAGE_BACK", "Back" },
-                // T283 (owner review 2026-11-21): the fixed short names of each paged view's parts (the pager's forward button).
+                // The fixed short names of each paged view's parts (the pager's forward button).
                 { "SkiResort.Hub.PAGE_NAME[Overview.Attraction]", "Attraction" },
                 { "SkiResort.Hub.PAGE_NAME[Overview.Tourism]", "Tourism" },
                 { "SkiResort.Hub.PAGE_NAME[Overview.Mountain]", "Mountain" },
@@ -891,7 +891,7 @@ namespace SkiResortMod
                 // mirrored in hubText.ts), the tool's tooltip lines and the keys C# sends as data (SkiResort.Tooltip.QUICK_*).
                 { "SkiResort.Hub.QUICK_TOOL", "Resort Planner" },
                 { "SkiResort.Hub.QUICK_TOOL_TIP", "Outline a region and get a plan of trails, cat tracks and lifts to pick from." },
-                // T167: the step strip at the top of the planner, in order (Trees before Lifts: a lift line fells its corridor's trees)
+                // The step strip at the top of the planner, in order (Trees before Lifts: a lift line fells its corridor's trees)
                 { "SkiResort.Hub.QUICK_STEP[Region]", "Region" },
                 { "SkiResort.Hub.QUICK_STEP[Scan]", "Scan" },
                 { "SkiResort.Hub.QUICK_STEP[Build]", "Build trails" },
@@ -903,7 +903,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CAT_TRACK_DELETE_TIP", "Removes cat tracks. The ground stays graded, no refund." },
                 { "SkiResort.Hub.CAT_TRACK_SKI_WAY", "Ski way" },
                 { "SkiResort.Hub.CAT_TRACK_SKI_WAY_TIP", "Ski way: {DIST} wide, cut into the hillside, nothing filled below. For steep faces." },
-                // contract 59 (T253): the Runs tab's Slope colors chip
+                // The Runs tab's Slope colors chip
                 { "SkiResort.Hub.SLOPE_OVERLAY", "Slope colors" },
                 { "SkiResort.Hub.SLOPE_OVERLAY_TIP", "Slope within {DIST} of the cursor: <icon:green> under 25 %, <icon:blue> to 40 %, <icon:black> to 60 %, <icon:dblack> above." },
                 { "SkiResort.Hub.SLOPE_OVERLAY_TIP[European]", "Slope within {DIST} of the cursor: green under 15 %, blue to 25 %, red to 40 %, black to 60 %, ski route above." },
@@ -999,7 +999,7 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_MIX_COUNTS@EU", "Green {EG} · Blue {EB} · Red {B} · Black {K} · Ski route {D}" },
                 { "SkiResort.Tooltip.QUICK_TRACKS", "Cat tracks" },
                 { "SkiResort.Tooltip.QUICK_TRACKS_N", "Cat tracks: {N}" },
-                // The site verdict (QuickRunsRules.SiteTier on the mean grade; {N} = that grade in degrees with the sign, T160), mirrored in hubText.ts QUICK_SITE_TEXT
+                // The site verdict (QuickRunsRules.SiteTier on the mean grade; {N} = that grade in degrees with the sign), mirrored in hubText.ts QUICK_SITE_TEXT
                 { "SkiResort.Tooltip.QUICK_SITE[Gentle]", "Gentle slope, {N} average: green and blue trails." },
                 { "SkiResort.Tooltip.QUICK_SITE[Gentle]@EU", "Gentle slope, {N} average: green, blue and red trails." },
                 { "SkiResort.Tooltip.QUICK_SITE[Steep]", "Steep slope, {N} average: mostly blue and black trails." },
@@ -1012,7 +1012,7 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_POD[Beginner]", "Beginner lift here: {N} trails" },
                 { "SkiResort.Tooltip.QUICK_POD[MidStation]", "Mid-station here: {N} trails" },
                 { "SkiResort.Tooltip.QUICK_STATUS[BadInput]", "The region could not be read. Draw it again." },
-                // r36: {DIST} = PlanGeometry.MaxScanSideM in the player's length unit (C# QuickRunsTooltipSystem.ShowTooLarge, hub
+                // {DIST} = PlanGeometry.MaxScanSideM in the player's length unit (C# QuickRunsTooltipSystem.ShowTooLarge, hub
                 // RULE_DIST_M.plannerScanSide). The area cap is the limit shown beside it (PlanGeometry.V1MaxAreaM2).
                 { "SkiResort.Tooltip.QUICK_STATUS[TooLarge]", "Over the size limit shown beside it, or wider than about {DIST} across." },
                 { "SkiResort.Tooltip.QUICK_STATUS[TooSmall]", "Too small for a trail." },
@@ -1083,7 +1083,7 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_PLAN_LINE", "Lifts {LIFTS} · trails {KM} · cat tracks {TKM}" },
                 { "SkiResort.Tooltip.QUICK_MIX_HONEST", "Terrain: green {G} % · blue {B} % · black {K} %" },
                 { "SkiResort.Tooltip.QUICK_MIX_HONEST@EU", "Terrain: green or blue {G} % · red {B} % · black {K} %" },
-                // r41: {RUNS} = QUICK_TRAIL_COUNT, {TRACKS} = QUICK_TRACK_COUNT (QuickRunsPlanRules.CountKey: the _ONE form for exactly 1)
+                // {RUNS} = QUICK_TRAIL_COUNT, {TRACKS} = QUICK_TRACK_COUNT (QuickRunsPlanRules.CountKey: the _ONE form for exactly 1)
                 { "SkiResort.Tooltip.QUICK_POD_LINE", "Trails from {ID}: {CLASS}, {RUNS}, {TRACKS}, {VERDICT}" },
                 { "SkiResort.Tooltip.QUICK_TRAIL_COUNT", "{N} trails" },
                 { "SkiResort.Tooltip.QUICK_TRAIL_COUNT_ONE", "1 trail" },
@@ -1097,7 +1097,7 @@ namespace SkiResortMod
                 // A7 additions: the site verdict detail line and the id of a pinned (existing) lift in the lift line
                 { "SkiResort.Tooltip.QUICK_SITE_DETAIL", "Pods with their way home: {G} of {PODS}. Largest bench: {HA}" },
                 { "SkiResort.Tooltip.QUICK_LIFT_ID_PINNED", "Existing lift" },
-                // R1-d (contract 41): the plan sheet's lifts block (rows, states, reasons, buttons, the lifts total, the notices). Hub and Tooltip keys are
+                // The plan sheet's lifts block (rows, states, reasons, buttons, the lifts total, the notices). Hub and Tooltip keys are
                 // mirrored in hubText.ts (HUB_LOC / HUB_FMT / SENT_KEYS). The WHY texts read after "Not built: ", "Waits for a hand fit: ".
                 { "SkiResort.Hub.QUICK_LIFTS_BUILD", "Build lifts" },
                 { "SkiResort.Hub.QUICK_LIFTS_BUILD_TIP", "Builds the lifts switched on, lowest first. Skips lifts the city cannot afford. Lines needing hand-fitted towers open in the lift tool." },
@@ -1163,7 +1163,7 @@ namespace SkiResortMod
                 { "SkiResort.Tooltip.QUICK_WARN[Download]", "Some lift tops have no way down on skis." },
                 { "SkiResort.Tooltip.QUICK_WARN[DeadEnd]", "A trail ends with no lift, trail, cat track or flat ground below it." },
                 { "SkiResort.Tooltip.QUICK_WARN[NoWayToBottom]", "Some lifts have no trail or cat track to the bottom of the region." },
-                // r41: PLAN_LIFT_ONE for a lift that reaches exactly 1 trail (QuickRunsPlanRules.CountKey), 0 reads plural
+                // PLAN_LIFT_ONE for a lift that reaches exactly 1 trail (QuickRunsPlanRules.CountKey), 0 reads plural
                 { "SkiResort.Label.PLAN_LIFT", "{ID}: {TYPE}, {LENGTH}, {RISE} up, reaches {RUNS} trails" },
                 { "SkiResort.Label.PLAN_LIFT_ONE", "{ID}: {TYPE}, {LENGTH}, {RISE} up, reaches 1 trail" },
                 { "SkiResort.Label.PLAN_POD", "Trails from {ID}: {CLASS}" },
@@ -1219,7 +1219,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_CARD[Undone]", "Conversion undone." },
                 { "SkiResort.Hub.CONVERT_LINE[Open]", "Open" },
                 { "SkiResort.Hub.CONVERT_LINE[Dismiss]", "Dismiss" },
-                // 1.1 T6: the trail tool rows, a trail's rows, the trail map, the lift rows' last ride
+                // The trail tool rows, a trail's rows, the trail map, the lift rows' last ride
                 { "SkiResort.Hub.DRAW_BOWL_TITLE", "New bowl" },
                 { "SkiResort.Hub.DRAW_SHAPE", "Shape" },
                 { "SkiResort.Hub.DRAW_SHAPE[Trail]", "Trail" },
@@ -1283,7 +1283,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Bowl]", "Bowl" },
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Forest]", "Forest" },
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Water]", "Water" },
-                // 1.1 panorama P3a (T347): the paper frame (the map words of the ratings, the stats line)
+                // The panorama's paper frame (the map words of the ratings, the stats line)
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[Easy]", "Easy" },
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[MoreDifficult]", "More difficult" },
                 { "SkiResort.Hub.TRAIL_MAP_LEGEND[MostDifficult]", "Most difficult" },
@@ -1309,7 +1309,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_MAP_SIDE[5]", "Southwest side" },
                 { "SkiResort.Hub.TRAIL_MAP_SIDE[6]", "West side" },
                 { "SkiResort.Hub.TRAIL_MAP_SIDE[7]", "Northwest side" },
-                // 1.1 T346: Save as picture (the panel's button and note; the poster's band and file name, written by C#)
+                // Save as picture (the panel's button and note; the poster's band and file name, written by C#)
                 { "SkiResort.Hub.TRAIL_MAP_EXPORT", "Save as picture" },
                 { "SkiResort.Hub.TRAIL_MAP_EXPORT_TIP", "Saves a PNG at the chosen size in the Screenshots folder." },
                 { "SkiResort.Hub.TRAIL_MAP_EXPORT_SIZE[Screen]", "Screen" },
@@ -1349,7 +1349,6 @@ namespace SkiResortMod
                 { "SkiResort.Hub.CONVERT_FMT[RowBand]", "{NAME}: keeps {BAND}, the new shape reads {SHAPE}" },
                 { "SkiResort.Hub.CONVERT_FMT[More]", "{N} more runs" },
                 { "SkiResort.Hub.CONVERT_FMT[TrailsLost]", "Trails lost in a load by an older version: {N}" },
-                // 1.1 T6
                 { "SkiResort.Hub.TRAIL_MAP_FMT[Title]", "Trail map: {NAME}" },
                 { "SkiResort.Hub.TRAIL_PARK_FMT[Facts]", "{N} features, {S} standing, upkeep {MONEY} a month" },
                 { "SkiResort.Hub.TRAIL_PARK_FMT[FactsOne]", "1 feature, {S} standing, upkeep {MONEY} a month" },
@@ -1367,7 +1366,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TRAIL_MAP_FMT[Capacity]", "{CAP}/h" },
                 { "SkiResort.Hub.TRAIL_MAP_FMT[Lodges]", "Lodges: {N}" },
                 { "SkiResort.Hub.TRAIL_MAP_FMT[Lit]", "Lit trails: {N}" },
-                // 1.1 T353c: the place pictograms' words (the panel's legend, the poster's map key) and the parking counts
+                // The place pictograms' words (the panel's legend, the poster's map key) and the parking counts
                 { "SkiResort.Hub.TRAIL_MAP_PLACE[Tickets]", "Tickets" },
                 { "SkiResort.Hub.TRAIL_MAP_PLACE[Food]", "Food" },
                 { "SkiResort.Hub.TRAIL_MAP_PLACE[School]", "Ski school" },
@@ -1385,7 +1384,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_SNOW_FMT[ThinOne]", "Too thin to ski: {M} in one stretch" },
                 { "SkiResort.Hub.RUN_SNOW_FMT[Icy]", "Icy: {M}" },
                 { "SkiResort.Hub.LIFT_FMT[LastRide]", "Last ride {TIME}" },
-                // Contract 48 (T200): the snow report.
+                // The snow report.
                 { "SkiResort.Hub.SNOW_REPORT[Title]", "Snow report" },
                 { "SkiResort.Hub.SNOW_REPORT[Depth]", "Snow depth" },
                 { "SkiResort.Hub.SNOW_REPORT[New24]", "New snow, 24 hours" },
@@ -1432,11 +1431,11 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RESORT_COUNTS[One]", "1 trail · 1 lodge" },
                 { "SkiResort.Hub.UNLINKED_ENTRY", "Not linked to a ski area" },
                 { "SkiResort.Hub.UNLINKED_HINT", "Out of range of every Welcome Sign (straight line, not roads)." },
-                // r36: the hub header's short form of UNLINKED_ENTRY. The long entry cut there at text scale 1. The list and the header tooltip keep it.
+                // The hub header's short form of UNLINKED_ENTRY. The long entry cut there at text scale 1. The list and the header tooltip keep it.
                 { "SkiResort.Hub.UNLINKED_SHORT", "Not linked" },
                 { "SkiResort.Hub.RENAME", "Rename" },
                 { "SkiResort.Hub.RENAME_TIP", "An empty name restores the default." },
-                // The trash button of a cat track's Runs row (DECISIONS 423b): first click arms, second deletes.
+                // The trash button of a cat track's Runs row: first click arms, second deletes.
                 { "SkiResort.Hub.RUN_DELETE", "Delete this cat track" },
                 { "SkiResort.Hub.RUN_DELETE_TIP", "The ground stays graded and the fee is not refunded." },
                 { "SkiResort.Hub.RUN_DELETE_CONFIRM", "Click again to delete this cat track." },
@@ -1463,7 +1462,7 @@ namespace SkiResortMod
                 // A lift without a base station stores its name on the top.
                 { "SkiResort.Hub.LIFT_NAME_TIP", "The name is stored on the base station, or on the top station while there is no base." },
                 { "SkiResort.Hub.LIFT_SIGN_TIP", "A lift is linked to the ski area of its base station. A trail stays linked to the ski area it was drawn for." },
-                // Contract 64 (1.1 L3): the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
+                // Contract 64: the picked lift's rider rows in the Lifts view (hubText.ts, LiftRiders.tsx).
                 { "SkiResort.Hub.LIFT_CLOSE", "Close lift" },
                 { "SkiResort.Hub.LIFT_CLOSE_TIP", "Boarding stops. Chairs stop when the last rider arrives. Saved with the city." },
                 { "SkiResort.Hub.LIFT_EDIT", "Edit" },
@@ -1477,7 +1476,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Line]", "Each passing chair or cabin takes as many as it has seats." },
                 { "SkiResort.Hub.LIFT_RIDERS[Way]", "On the way" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Way]", "Skiers walking to the line, or down from a top no trail leaves. Hidden until they reach the line." },
-                // Contract 65 (DECISIONS 722): skiers on a run after this lift.
+                // Skiers on a run after this lift.
                 { "SkiResort.Hub.LIFT_RIDERS[Skiing]", "Skiing" },
                 { "SkiResort.Hub.LIFT_RIDERS_TIP[Skiing]", "Skiers from this lift on a trail or gliding to a lift nearby. Then they queue or go home." },
                 { "SkiResort.Hub.LIFT_TOP_NOWHERE", "No open trail starts at its top and no other lift starts near it. Skiers who ride it come back down out of sight." },
@@ -1539,7 +1538,7 @@ namespace SkiResortMod
                 // C# HubProblemCode SchoolNoGreenRun (MixedLiftTypes and SummitLodgeNotLiftServed carry a placeholder: block (e) FMT).
                 { "SkiResort.Hub.PROBLEM[SchoolNoGreenRun]", "Ski school: no green trail or cat track" },
                 { "SkiResort.Hub.PROBLEM[SchoolNoGreenRun]@EU", "Ski school: no green or blue trail or cat track" },
-                // The same row with detail 1 (T212): such runs exist, none is open.
+                // The same row with detail 1: such runs exist, none is open.
                 { "SkiResort.Hub.PROBLEM[SchoolNoGreenRun.Closed]", "Ski school: no open green trail or cat track" },
                 { "SkiResort.Hub.PROBLEM[SchoolNoGreenRun.Closed]@EU", "Ski school: no open green or blue trail or cat track" },
                 { "SkiResort.Hub.PROBLEM_TIP[NoLodge]", "Ski days need any lodge within {DIST} of the trails or lift stations. With no lodge, attraction is 0." },
@@ -1564,14 +1563,14 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_TIP[SchoolsNotLinked]", "Out of range of every Welcome Sign, so they teach nobody." },
                 // 600 m is the parking census radius (SkiParkingRules.RadiusM, CatalogGuard T6c), 800 m the slopeside distance.
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReach]", "Many recent car guests did not reach the lodge in time. Fewer are sent." },
-                // T249: the tip names the dominant failure cause (the row's Detail, SkiDayRules.ReachCause). The plain tip above stays for no clear cause.
+                // The tip names the dominant failure cause (the row's Detail, SkiDayRules.ReachCause). The plain tip above stays for no clear cause.
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNoRoute]", "Most recent car trips found no route to the lodge. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachStuck]", "Most recent car trips lost their route or got stuck on the way. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachNeverLeft]", "Most recent car guests never left home. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysCannotReachOutOfTime]", "Most recent car trips were still on the way when their ski day ran out. Fewer are sent." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoHillLodge]", "A depot sends guests only while its ski area has a working hill lodge. A Hut or Summit counts. It bills nothing until then." },
                 { "SkiResort.Hub.PROBLEM_TIP[DepotNoRoad]", "A depot with no road sends nobody and bills nothing." },
-                // T182: the cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
+                // The cat track supply rule (LodgeSupplyRule: a track within 25 m, its chain reaching a road lodge or depot).
                 { "SkiResort.Hub.PROBLEM_TIP[LodgeNoRoad]", "Schools need a road. The A-Frame, Chalet and Grand need a road, or a cat track to a road lodge or bus depot." },
                 { "SkiResort.Hub.PROBLEM_TIP[SignNoRoad]", "No active lodge with a road. The sign hosts the Hut, Summit, patrol and off-road lodge jobs, so their staff come by road." },
                 { "SkiResort.Hub.PROBLEM_TIP[SkiDaysNoGuestsNear]", "Ski-day guests come from homes and hotels within the longest ski-day trip in Options. To reach a farther town, build a Ski Bus Depot there." },
@@ -1581,7 +1580,7 @@ namespace SkiResortMod
                 // .SummitServedRadiusM, CG-T6), SchoolNoGreenRun (the school's green run).
                 { "SkiResort.Hub.PROBLEM_TIP[MixedLiftTypes]", "A line and its stations must be one lift type. Until then, the lift adds no points." },
                 // C# HubProblemCode LiftBend: a tower turns the line in plan by more than LiftAlignMath.BendWarnDeg (5); the train sits on the
-                // bisector, so the rope runs off its outer sheaves by half the bend (docs: lift-alignment-2026-11-02 C6). Shown only.
+                // bisector, so the rope runs off its outer sheaves by half the bend. Shown only.
                 // C# HubProblemCode LiftLowSpan's {CARRIERS} and its tip's {WHERE} when both ends are stations.
                 { "SkiResort.Hub.CARRIERS[Chairs]", "chairs" },
                 { "SkiResort.Hub.CARRIERS[Cabins]", "cabins" },
@@ -1671,7 +1670,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_MISSING[Variety.Green]", "<icon:green> trail" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Variety.Blue]", "<icon:blue> trail" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Variety.Black]", "<icon:black> or <icon:dblack> trail" },
-                // The same needs while such runs exist and none is open (T212, ResortLive.bandsWhenOpen).
+                // The same needs while such runs exist and none is open (ResortLive.bandsWhenOpen).
                 { "SkiResort.Hub.RECEIPT_MISSING[Variety.GreenOpen]", "open <icon:green> trail" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Variety.BlueOpen]", "open <icon:blue> trail" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Variety.BlackOpen]", "open <icon:black> or <icon:dblack> trail" },
@@ -1681,7 +1680,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RECEIPT_MISSING[Runs]", "Not in full:" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Lifts]", "Not counted:" },
                 { "SkiResort.Hub.RECEIPT_MISSING[Efficiency]", "Held at the 25 % floor" },
-                // DECISIONS 676 / 677 lever lines: a receipt row at its maximum says so instead of its lever (hubRules.receiptMaxed).
+                // Lever lines: a receipt row at its maximum says so instead of its lever (hubRules.receiptMaxed).
                 { "SkiResort.Hub.RECEIPT_TIP[VerticalLever]", "To raise it, draw trails lower or higher on the mountain." },
                 { "SkiResort.Hub.RECEIPT_TIP_MAX[LodgeBase]", "The lodge base is at its maximum. About half while every trail is closed." },
                 { "SkiResort.Hub.RECEIPT_TIP_MAX[Variety]", "Variety is at its maximum: +15 %." },
@@ -1703,7 +1702,7 @@ namespace SkiResortMod
                 // Snow is always depth in cm + run coverage in %.
                 { "SkiResort.Hub.MOUNTAIN[SnowDepth]", "Snow depth" },
                 { "SkiResort.Hub.MOUNTAIN[SnowCover]", "Trail coverage" },
-                // T177: the Mountain fold's fact sheet.
+                // The Mountain fold's fact sheet.
                 { "SkiResort.Hub.MOUNTAIN[Runs]", "Trails" },
                 { "SkiResort.Hub.MOUNTAIN_TIP[Runs]", "Open or closed, without cat tracks." },
                 { "SkiResort.Hub.MOUNTAIN[Longest]", "Longest trail" },
@@ -1715,7 +1714,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MOUNTAIN[Night]", "Lit trails" },
                 { "SkiResort.Hub.MOUNTAIN[VerticalLabel]", "Vertical drop:" },
                 { "SkiResort.Hub.MOUNTAIN_FMT[CatTracks]", "Cat tracks: {N}" },
-                // The Mountain header's value (T213): the vertical with its name. {M} = ResortRow.verticalM as a height.
+                // The Mountain header's value: the vertical with its name. {M} = ResortRow.verticalM as a height.
                 { "SkiResort.Hub.MOUNTAIN_TIP[Snow]", "Share of the trail area with enough snow to ski. Opening a trail takes deeper snow than keeping it open." },
                 { "SkiResort.Hub.UNLINKED_NOTE", "These trails and lifts belong to no ski area, so they score nothing and draw no guests." },
                 { "SkiResort.Hub.TREE_TOOL", "Tree tool" },
@@ -1757,7 +1756,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_PROPS_GROOMED_TIP", "Counts in full and can carry snow guns and lights. Off: no upkeep, natural snow only." },
                 { "SkiResort.Hub.RUN_PROPS_NEEDS_GROOMED", "Snow guns and lights need a groomed trail." },
                 { "SkiResort.Hub.RUN_PROPS_PAID", "Its one-time fee is paid: turning it back on costs nothing." },
-                // r3/sliders: the slider tooltips, one idea per line.
+                // The slider tooltips, one idea per line.
                 { "SkiResort.Hub.RUN_PROPS_TIP[Spacing]", "Spacing on the trail's edge." },
                 { "SkiResort.Hub.RUN_PROPS_TIP[SpacingCatTrack]", "Spacing on the track's edge." },
                 { "SkiResort.Hub.RUN_PROPS_TIP[GunsOff]", "Off: no made snow, no upkeep." },
@@ -1770,7 +1769,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.RUN_PROPS_TIP[FeePaid]", "Fee paid: on again costs nothing." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Locked]", "Price locked at the sale." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Residents]", "Residents buy it before the winter." },
-                // T284 (contract 62): per-area prices.
+                // Per-area prices.
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Own]", "This area has its own ticket price." },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Default]", "This area uses the default ticket price from the Options." },
                 { "SkiResort.Hub.MONEY_USE_DEFAULT[Ticket]", "Use the default ticket price" },
@@ -1838,14 +1837,14 @@ namespace SkiResortMod
                 { "SkiResort.Hub.GUESTS_ROW_FMT[CarSpaces]", "{NAME}" },
                 { "SkiResort.Hub.LODGE_BUILDING_NUMBERED", "{NAME} {N}" },
                 { "SkiResort.Hub.GUESTS_MONTH[Last]", "{MONTH}" },
-                // The ski-day row with its tooltip body. A partial last month shows as the plain month name (DECISIONS 677). Its row tooltips carry GUESTS_LAST_PARTIAL.
+                // The ski-day row with its tooltip body. A partial last month shows as the plain month name. Its row tooltips carry GUESTS_LAST_PARTIAL.
                 { "SkiResort.Hub.GUESTS_ROW[SkiDays]", "Reached a lodge" },
                 { "SkiResort.Hub.GUESTS_TIP[SkiDays]", "Skiers sent out on a ski day, counted when they reach a lodge. They also count as residents or tourists." },
                 { "SkiResort.Hub.GUESTS_GROUP[Lodges]", "At the lodges" },
                 { "SkiResort.Hub.GUESTS_GROUP[Sent]", "Ski-day trips" },
                 { "SkiResort.Hub.GUESTS_GROUP[Tickets]", "Lift tickets" },
                 { "SkiResort.Hub.GUESTS_GROUP[CarSpaces]", "Car spaces" },
-                // 1.1 T345b (contract 79): the Lodge seats fold above the car spaces
+                // The Lodge seats fold above the car spaces
                 { "SkiResort.Hub.GUESTS_GROUP[Seats]", "Lodge seats" },
                 { "SkiResort.Hub.GUESTS_TIP[SeatsAll]", "People inside each lodge now, of its seats. Lunch skiers and other visitors share the seats." },
                 { "SkiResort.Hub.SEATS_TIP[OverFull]", "Over full: skiers leave earlier, and visitors from town choose other places." },
@@ -1889,7 +1888,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SKI_DAYS_TIP[NoLodge]", "Needs an active lodge within {DIST} of trails or stations, with a road or a cat track. The Hut and Summit need neither." },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Runs]", "To raise the skier room, draw more or bigger trails. A green trail holds 3 times a black one, a natural trail half as much." },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Lodges]", "To raise the skier room, build more or bigger lodges. Powder adds up to 25 %." },
-                // T226 / T225 (DECISIONS 666, 668): the Overview tourism group (hubText.ts HUB_LOC / HUB_FMT).
+                // The Overview tourism group (hubText.ts HUB_LOC / HUB_FMT).
                 { "SkiResort.Hub.SPEND_ROW", "Tourist spending drawn" },
                 { "SkiResort.Hub.SPEND_TIP", "Estimate: this ski area's share of what tourists spend in the city each month." },
                 { "SkiResort.Hub.SPEND_TIP[Business]", "Businesses earn it. The city gets only the tax on their profit." },
@@ -1924,7 +1923,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TICKETS_NOTE[Off]", "Lift tickets off: price 0 in Options" },
                 { "SkiResort.Hub.TICKETS_NOTE[NoEfficiency]", "No lift tickets: Welcome Sign stopped" },
                 // A running lift alone does not open the gate, and NotKnownYet also covers a new sign without a score (the ticket
-                // note wraps since 2026-11-02; hubText.ts holds the same text). The off-season fact: OffSeasonStaffSystem halves lodge
+                // note wraps; hubText.ts holds the same text). The off-season fact: OffSeasonStaffSystem halves lodge
                 // and school staff while the Options setting is on. A deactivated lodge's cost (vanilla upkeep x0.1, no wages,
                 // CityServiceBudgetSystem.cs:398-411) left the note: its info panel shows it.
                 { "SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No lift tickets: no trail is open" },
@@ -1952,12 +1951,12 @@ namespace SkiResortMod
                 // The Money view's lodge-spend income row (only while it earned money this month).
                 { "SkiResort.Hub.MONEY_ROW[LodgeSpend]", "Lodge spend" },
                 { "SkiResort.Hub.MONEY_ROW[PassesMonth]", "Passes" },
-                // T267: the Net's pass row with its count ({N} = this month's passes sold).
+                // The Net's pass row with its count ({N} = this month's passes sold).
                 { "SkiResort.Hub.MONEY_ROW[PassesSold]", "Passes sold · {N}" },
                 // Season passes (hubText.ts holds the same texts, gate R4).
                 { "SkiResort.Hub.MONEY_ROW[Passes]", "Season passes sold · {N}" },
                 // The pre-season sale and lesson rows, the city-income estimate row, the lesson guests row.
-                // T267: the season pass row's tooltip line ({PRICE} = the season's pass money / passes sold).
+                // The season pass row's tooltip line ({PRICE} = the season's pass money / passes sold).
                 { "SkiResort.Hub.MONEY_TIP[PassesAvg]", "Average price paid: {PRICE}. Each pass keeps the price of its sale, so earlier sales can cost less." },
                 { "SkiResort.Hub.MONEY_ROW[PassesPre]", "Pre-season passes · {N}" },
                 { "SkiResort.Hub.MONEY_ROW[Lessons]", "Lessons · {N}" },
@@ -1965,7 +1964,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[PassesPre]", "One sale before the season opens. Counts in the net of the sale month." },
                 { "SkiResort.Hub.MONEY_ROW[CityIncome]", "Tourist spending" },
                 { "SkiResort.Hub.GUESTS_ROW[Lessons]", "Lessons" },
-                // 1.0.3 T258: game-sent tourist parties that walked away at the ticket price.
+                // Game-sent tourist parties that walked away at the ticket price.
                 { "SkiResort.Hub.GUESTS_ROW[PriceTurned]", "Turned away by price" },
                 { "SkiResort.Hub.GUESTS_TIP[PriceTurned]", "Tourist groups on an outing who left at the ticket price, paying nothing. To keep them, lower the ticket or build better lodges." },
                 { "SkiResort.Hub.GUESTS_TIP[Lessons]", "Guests who took a lesson, one each. Residents who take lessons ski harder trails over the seasons." },
@@ -1992,7 +1991,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_TYPE[gondola]", "Gondola" },
                 { "SkiResort.Hub.LIFT_TYPE[tram]", "Tram" },
                 // Own lodge buildings by short name (Buildings tab, own lodge rows) and lodge tiers by role name (merge card, Merged
-                // buildings fold, best tier). A merged building takes a tier, never a building name (DECISIONS 621).
+                // buildings fold, best tier). A merged building takes a tier, never a building name.
                 { "SkiResort.Hub.LODGE_BUILDING[lodge]", "A-frame" },
                 { "SkiResort.Hub.LODGE_BUILDING[lodgeHut]", "Hut" },
                 { "SkiResort.Hub.LODGE_BUILDING[lodgeMid]", "Chalet" },
@@ -2003,7 +2002,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LODGE_TIER[lodgeMid]", "Base lodge" },
                 { "SkiResort.Hub.LODGE_TIER[lodgeSummit]", "Mountain restaurant" },
                 { "SkiResort.Hub.LODGE_TIER[lodgeGrand]", "Flagship lodge" },
-                // r25 hubbuild: the build half (family grid, dock, key hints). r28 families: one row of 5 (Lifts, Trails, Lodges, Services, Safety)
+                // The build half (family grid, dock, key hints): one row of 5 (Lifts, Trails, Lodges, Services, Safety)
                 { "SkiResort.Hub.BUILD_FAMILY[Lifts]", "Lifts" },
                 { "SkiResort.Hub.BUILD_FAMILY[Trails]", "Trails" },
                 { "SkiResort.Hub.BUILD_FAMILY[Lodges]", "Lodges" },
@@ -2082,7 +2081,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.BUILD_MONTH_NONE", "Nothing" },
                 { "SkiResort.Hub.BUILD_MONTH_STATION", "Priced per lift by length: both stations and the line." },
                 { "SkiResort.Hub.BUILD_TIP_RESHAPE", "A trail made larger later pays only the difference." },
-                // The Run tile's step prices (R3, DECISIONS 578): Groomed off, and the snow guns and lights steps.
+                // The Run tile's step prices: Groomed off, and the snow guns and lights steps.
                 { "SkiResort.Hub.BUILD_TIP_GROOMED_OFF", "Not groomed" },
                 { "SkiResort.Hub.BUILD_TIP_STEPS_ONCE", "One-time fee per trail, the first time a feature is on." },
                 // A building tile's draw rows end with Workers; its terrain line (BuildingTerraformOverride).
@@ -2151,7 +2150,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM_GAIN[LiftPower]", "To raise the attraction to {A}, power its base station." },
                 { "SkiResort.Hub.PROBLEM_GAIN[LiftsPower]", "To raise the attraction to {A}, power their base stations." },
                 { "SkiResort.Hub.STAFF_LINE", "Staff: {FILLED} of {JOBS}" },
-                // 1.1 hub life (H-B skier levels, H-C Today card, the Welcome Sign fold); mirrored in hubText.ts (gate R4)
+                // Skier levels, the Today card, the Welcome Sign fold; mirrored in hubText.ts (gate R4)
                 { "SkiResort.Hub.PAGE_NAME[Guests.Skiers]", "Skiers today" },
                 { "SkiResort.Hub.PAGE_NAME[Guests.ResidentSkiers]", "Residents on skis" },
                 { "SkiResort.Hub.PAGE_NAME[Today]", "Today" },
@@ -2240,7 +2239,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.TODAY_EVENT[TrailThin]", "{NAME} closed: thin snow" },
                 { "SkiResort.Hub.TODAY_EVENT[TrailBack]", "{NAME} open again" },
                 { "SkiResort.Hub.TODAY_EVENT[NewLift]", "New lift: {NAME}" },
-                // 1.1 T354c (contract 88): mountain hazards in the hub
+                // Mountain hazards in the hub
                 { "SkiResort.Hub.MOUNTAIN[Patrol]", "Patrol coverage" },
                 { "SkiResort.Hub.MOUNTAIN_TIP[Patrol]", "Share of trail area under patrol cover. A covered trail opens late after morning avalanche control. An uncovered one closes while danger is high." },
                 { "SkiResort.Hub.MOUNTAIN_TIP[PatrolMax]", "Patrol covers every trail." },
@@ -2282,7 +2281,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_WHY[Storm]", "storm" },
                 { "SkiResort.Hub.TODAY_EVENT[StormStop]", "{NAME} stopped: storm" },
                 { "SkiResort.Hub.TODAY_EVENT[StormOver]", "{NAME} open again: storm over" },
-                // r23/hub (contract 92): the cut-off state line, the slide's roads, the injuries, the evening sweep
+                // The cut-off state line, the slide's roads, the injuries, the evening sweep
                 { "SkiResort.Hub.SKI_DAYS[CutOffNoRoad]", "Cut off: avalanche debris on its road" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[CutOff]", "New day skiers cannot arrive until a road crew clears the debris, at most 24 hours. Skiers already here stay." },
                 { "SkiResort.Hub.TODAY[SomeRoad]", "a road" },
@@ -2337,7 +2336,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.SNOW_REPORT_PAIR", "{SUMMIT} summit, {BASE} base" },
                 { "SkiResort.Hub.SNOW_REPORT_SINCE", "Season snowfall counts from {MONTH} 1, the start of the ski season." },
                 { "SkiResort.Hub.RUN_OPEN[Open]", "Open: {PCT} of it has at least {KEEP} of snow" },
-                { "SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of it has at least {KEEP} of snow" },   // r15: a trail a hazard keeps shut
+                { "SkiResort.Hub.RUN_OPEN[Snow]", "Snow: {PCT} of it has at least {KEEP} of snow" },   // a trail a hazard keeps shut
                 { "SkiResort.Hub.RUN_OPEN[Partly]", "Patchy: {PCT} of it has enough snow to ski" },
                 { "SkiResort.Hub.RUN_OPEN[Closed]", "Closed: {PCT} of it has {OPEN} of snow. It opens at 60 %" },
                 { "SkiResort.Hub.RUN_OPEN[ClosedGap]", "Closed: {PCT} of it has {OPEN} of snow" },
@@ -2372,10 +2371,10 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_TIP[LiftsRate]", "Booked this month so far. At today's rate: {RATE} per month." },
                 { "SkiResort.Hub.MONEY_TIP[SoFar]", "{RATE} per month at today's staff and budget. {SHARE} of the month so far. An estimate: it moves when staff or lodges change." },
                 { "SkiResort.Hub.MONEY_TICKETS_PRICE", "Lift ticket price now: {PRICE}" },
-                // r3/sliders (DECISIONS 677): the price line (PRICE = the slider price, WORD = a GUESTS_WORD).
+                // The price line (PRICE = the slider price, WORD = a GUESTS_WORD).
                 { "SkiResort.Hub.MONEY_PRICE_LINE", "Ticket {PRICE} · {WORD}" },
-                // r3/sliders: the season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
-                // T265: PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
+                // The season pass line (PRICE = the pass price) and the price / pass tooltip lines (N = 4, the pass limit in tickets).
+                // PRICE = the early price (the slider's). The [Demand] variant is drawn while the sale months are not known.
                 { "SkiResort.Hub.MONEY_PASS_LINE", "Season pass, early price {PRICE}" },
                 { "SkiResort.Hub.MONEY_PASS_LINE[Demand]", "Season pass, early price {PRICE} · {WORD}" },
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Above]", "Above {FULL}, fewer guests choose a ski day." },
@@ -2383,7 +2382,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_PRICE_TIP[Example]", "At {PRICE}, about {PCT} fewer guests ski than at {FULL}." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Above]", "Above {FULL}, fewer households buy a pass." },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Example]", "At {PRICE}, about {PCT} fewer households buy than at {FULL}." },
-                // 1.0.3 R3-B: the destination pass line (FEE = its day fee, PCT = the share of tourists on one) and the pass sale window
+                // The destination pass line (FEE = its day fee, PCT = the share of tourists on one) and the pass sale window
                 // (PRICE / PRICE2 = the opening / stepped pass price, MONTH / MONTH2 = the last month at each price, or the month sales open).
                 { "SkiResort.Hub.MONEY_DEST_TIP[Fee]", "Tourists on a destination pass pay a quarter of the season pass price a day instead of the lift ticket, never more than the ticket." },
                 { "SkiResort.Hub.MONEY_DEST_TIP[Share]", "Fewer tourists hold one while the pass or its day fee is dear. The Options pass share sets both kinds of pass." },
@@ -2393,18 +2392,18 @@ namespace SkiResortMod
                 { "SkiResort.Hub.MONEY_SALE_TIP[Step]", "The price rises by {PCT} after {MONTH}, to {PRICE2}." },
                 { "SkiResort.Hub.MONEY_SALE_TIP[Now]", "How many buyers are put off is judged at the current price." },
                 { "SkiResort.Hub.MONEY_DEST_LINE", "Destination pass {FEE} a day · {PCT} of tourists" },
-                // T265: the line under the pass slider: the price a household pays now and the demand word of that price.
+                // The line under the pass slider: the price a household pays now and the demand word of that price.
                 { "SkiResort.Hub.MONEY_SALE_LINE[Opening]", "Current {PRICE} through {MONTH} · {WORD}" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[Stepped]", "Current {PRICE2} (+{PCT}) through {MONTH2} · {WORD}" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[SteppedFlat]", "Current {PRICE2} through {MONTH2} · {WORD}" },
                 { "SkiResort.Hub.MONEY_SALE_LINE[Closed]", "Pass sales open in {MONTH} · {WORD}" },
                 { "SkiResort.Hub.MONEY_PASS_TIP[Limit]", "No household buys a pass at {N} times the lift ticket price or more." },
-                // T284: the rise line, the next season's plan, the value left of a winter buyer.
+                // The rise line, the next season's plan, the value left of a winter buyer.
                 { "SkiResort.Hub.MONEY_RISE_LINE", "Each price rise +{PCT}" },
                 { "SkiResort.Hub.MONEY_PASS_NEXT", "Next season: early {PRICE}, on sale {MONTH} to {MONTH2}" },
                 { "SkiResort.Hub.MONEY_SALE_TIP[ValueLeft]", "{PCT} of the winter is left. The less is left, the fewer households buy." },
                 { "SkiResort.Hub.MONEY_ROW[Natural]", "Natural trails · {HA}" },
-                // The runs row by feature (R3, DECISIONS 578; SkiRunUpkeepRates.PisteUpkeep).
+                // The runs row by feature (SkiRunUpkeepRates.PisteUpkeep).
                 { "SkiResort.Hub.MONEY_ROW[Grooming]", "Grooming · {HA} with snow" },
                 { "SkiResort.Hub.MONEY_ROW[Snowmaking]", "Snowmaking · {HA} where the guns run" },
                 { "SkiResort.Hub.MONEY_ROW[Lights]", "Lights · {HA} with snow" },
@@ -2431,7 +2430,7 @@ namespace SkiResortMod
                 // The History view (src/hub/hubText.ts HISTORY entries, identical text, gate R4).
                 { "SkiResort.Hub.TILE[History]", "History" },
                 { "SkiResort.Hub.TILE_TIP[History]", "Guests and finances of every month this ski area has recorded." },
-                // r30 buildings (contract 95): the Buildings view and tile, the row words (hubText.ts, identical text, gate R4).
+                // The Buildings view and tile, the row words (hubText.ts, identical text, gate R4).
                 { "SkiResort.Hub.TILE[Buildings]", "Buildings" },
                 { "SkiResort.Hub.TILE_TIP[Buildings]", "Open now, of all buildings in this ski area, merged ones too." },
                 { "SkiResort.Hub.BUILDINGS_EMPTY", "No buildings yet." },
@@ -2490,7 +2489,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.HISTORY_HEAD[Guests]", "Guests, {MONTH}" },
                 { "SkiResort.Hub.HISTORY_HEAD[Net]", "Net, {MONTH}" },
                 { "SkiResort.Hub.HISTORY_TIP[Before]", "{MONTH} {YEAR}: {N}" },
-                // T245 (1.0.2): the History view's "This season so far" block (hubText.ts mirrors them)
+                // The History view's "This season so far" block (hubText.ts mirrors them)
                 { "SkiResort.Hub.HISTORY_SEASON[Head]", "This season so far" },
                 { "SkiResort.Hub.HISTORY_SEASON[Tip]", "Season totals so far, this month included." },
                 { "SkiResort.Hub.HISTORY_SEASON[NoCompare]", "No change yet: last season has no data for the same months, or this season has no whole month." },
@@ -2535,8 +2534,8 @@ namespace SkiResortMod
                 { "SkiResort.Hub.LIFT_STATUS[SectionMissing]", "Section missing" },
                 { "SkiResort.Hub.LIFT_STATUS[Unfinished]", "Unfinished" },
                 { "SkiResort.Hub.LIFT_STATUS[Closed]", "Closed" },
-                { "SkiResort.Hub.LIFT_STATUS[Storm]", "Storm" },     // r15: a lift row held by a storm
-                { "SkiResort.Hub.LIFT_STATUS[Debris]", "Debris" },   // r15: a lift row closed by a slide's debris
+                { "SkiResort.Hub.LIFT_STATUS[Storm]", "Storm" },     // a lift row held by a storm
+                { "SkiResort.Hub.LIFT_STATUS[Debris]", "Debris" },   // a lift row closed by a slide's debris
                 { "SkiResort.Hub.RUN_TYPE[Groomed]", "Groomed" },
                 { "SkiResort.Hub.RUN_TYPE[Snowmaking]", "Groomed, snowmaking" },
                 { "SkiResort.Hub.RUN_TYPE[Night]", "Groomed, snowmaking, lit" },
@@ -2553,12 +2552,12 @@ namespace SkiResortMod
                 { "SkiResort.Hub.NEXT[Lodge]", "To get ski-day guests, build a lodge within {DIST} of the trails." },
                 { "SkiResort.Hub.NEXT[Lift]", "To score trails in full, build a lift to their tops." },
                 { "SkiResort.Hub.NEXT[Run]", "Natural trails have no upkeep. The others pay upkeep per hectare." },
-                // 1.0.5 parking gate (DECISIONS 704): the Guests view's ski-day line when parking limits the room, and its tooltip.
+                // The Guests view's ski-day line when parking limits the room, and its tooltip.
                 { "SkiResort.Hub.SKI_DAYS[RoomParking]", "Parking limits it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Parking]", "Car guests need free parking within {DIST} of a road lodge. To raise it, add parking there." },
-                // B5 park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
+                // Park district note (contract 63): the Finances view, under the ticket row, while any resort building stands in a vanilla park district.
                 { "SkiResort.Hub.MONEY_NOTE[District]", "A park district covers part of your resort. Guests who paid its entry fee skip the lift ticket." },
-                // Contract 64 (1.1 L3 text; L2 appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
+                // Contract 64 (appends SkiDayLimit.Lifts and maps it): the lift term of the skier room.
                 { "SkiResort.Hub.SKI_DAYS[RoomLifts]", "Lifts limit it to {N}" },
                 { "SkiResort.Hub.SKI_DAYS_TIP[Lifts]", "To raise the skier room, build another lift or a lift type with more seats per hour. Powder adds no seats." },
 
@@ -2609,12 +2608,12 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.PLAN_LOW", "Towers: {TOWERS}, length {LENGTH}. The red part hangs too close to the ground: add a tower or move one." },
                 { "SkiResort.LiftTool.PLAN_HIGH", "Towers: {TOWERS}, length {LENGTH}. The purple part runs too high above the ground: add a tower under it." },
                 { "SkiResort.LiftTool.PLAN_STEEP", "Towers: {TOWERS}, length {LENGTH}. The red part is too steep for this lift: move the tower beside it, or pick flatter ends." },
-                // FIX-LIST 55: every span clears, but a tower's rope bends past its sheave train's cap (the red tower).
+                // Every span clears, but a tower's rope bends past its sheave train's cap (the red tower).
                 { "SkiResort.LiftTool.PLAN_TRAIN", "Towers: {TOWERS}, length {LENGTH}. The rope bends past what the red tower's wheels can follow: move it or the end. The lift still runs." },
-                // DECISIONS 600 a: every span clears, but the rope bends over a tram tower's saddle past the planner's saddle cap (the red tower).
+                // Every span clears, but the rope bends over a tram tower's saddle past the planner's saddle cap (the red tower).
                 { "SkiResort.LiftTool.PLAN_SADDLE", "Towers: {TOWERS}, length {LENGTH}. The rope bends over the red tower's saddle more than tram saddles are built for. The lift still runs." },
-                // DECISIONS 600: every span clears, but the rope runs through a tower steeper than the type's pitch cap (the red tower).
-                // DECISIONS 600 c: every span clears, but a rope half leaves a tower steeper than its chairs or cabins clear (the red tower).
+                // Every span clears, but the rope runs through a tower steeper than the type's pitch cap (the red tower).
+                // Every span clears, but a rope half leaves a tower steeper than its chairs or cabins clear (the red tower).
                 { "SkiResort.LiftTool.PLAN_CLEARANCE", "Towers: {TOWERS}, length {LENGTH}. The rope leaves the red tower steeper than its chairs or cabins clear. The lift still runs." },
                 { "SkiResort.LiftTool.PLAN_PITCH", "Towers: {TOWERS}, length {LENGTH}. The rope runs through the red tower steeper than {CAP}, too steep for this lift type. The lift still runs." },
                 // Over a tower: its height (the tower model's), and how high the chairs or cabins pass over the ground next to it.
@@ -2623,7 +2622,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.TOWER_LOW", "Tower {N} of {COUNT}: {HEIGHT} tall. Chairs and cabins come too close to the ground next to it." },
                 { "SkiResort.LiftTool.TOWER_TRAIN", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope bends {DEG} here, past the {CAP} its wheels can follow." },
                 { "SkiResort.LiftTool.TOWER_SADDLE", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope bends {DEG} over its saddle, past the {CAP} tram saddles are built for." },
-                // DECISIONS 600 c: the rope leaves the tower steeper than the art's carrier clearance for its head (the chair or cabin hangs plumb and meets the train).
+                // The rope leaves the tower steeper than the art's carrier clearance for its head (the chair or cabin hangs plumb and meets the train).
                 { "SkiResort.LiftTool.TOWER_CLEARANCE", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope leaves it at {DEG}, past the {LIMIT} at which its chairs or cabins clear the tower." },
                 { "SkiResort.LiftTool.TOWER_PITCH", "Tower {N} of {COUNT}: {HEIGHT} tall. The rope runs through it at {DEG}, steeper than {CAP}: too steep for this lift type." },
                 // Notices: shown for a few seconds after a refused click.
@@ -2639,11 +2638,11 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.CLICK_ON_LINE", "Click on the line itself to add a tower there." },
                 { "SkiResort.LiftTool.END_GONE", "One end of the line is gone. Click both ends again." },
                 { "SkiResort.LiftTool.SUNK", "The chairs clip the slope between the station and the first tower." },
-                // FIX-LIST 55: a ground end whose coming station would stand on the lower ground in front of it (past a crest).
+                // A ground end whose coming station would stand on the lower ground in front of it (past a crest).
                 { "SkiResort.LiftTool.SUNK_END", "A station on this open end would stand on the lower ground ahead, so its chairs would leave below the ground." },
                 { "SkiResort.LiftTool.BACKWARD", "A station on this line faces away from it, so the line runs back through the building. Turn that station around." },
                 // CROSSES: a lift of the same type (the game joins the two). Another type passes over or under with the box clearance the
-                // game validates, or is refused with the reason (FIX-LIST 60 a; LiftLineInput.CrossKey).
+                // game validates, or is refused with the reason (LiftLineInput.CrossKey).
                 { "SkiResort.LiftTool.CROSSES", "This line crosses a lift of the same type. Building it joins the two at the crossing, and the other lift gets a tower there." },
                 { "SkiResort.LiftTool.CROSSES_OVER", "Passes over another lift, with towers tall enough for the clearance." },
                 { "SkiResort.LiftTool.CROSSES_UNDER", "Passes under another lift, which runs high enough here for the clearance." },
@@ -2653,7 +2652,7 @@ namespace SkiResortMod
                 { "SkiResort.LiftTool.CROSS_SHALLOW", "Cannot build: meets another lift at too flat an angle, under 15°." },
                 { "SkiResort.LiftTool.CROSS_OWN_TOWER", "Cannot build: a tower of this line stands under another lift's rope." },
                 { "SkiResort.LiftTool.CROSS_SAME_TYPE", "Cannot build: crosses a lift of its own type, and the game cannot keep the two apart there." },
-                // ALONG: the line runs on top of another lift (within 8 m, 10 deg, over 15 m); the game would merge them, so Build is refused (FIX-LIST 60 b)
+                // ALONG: the line runs on top of another lift (within 8 m, 10 deg, over 15 m); the game would merge them, so Build is refused
                 { "SkiResort.LiftTool.ALONG", "Cannot build: the line runs along another lift, and the game would merge the two." },
                 // A loose-end joint that turns the line by more than LiftAlignMath.BendWarnDeg: a standing warning, never a refusal.
                 { "SkiResort.LiftTool.BEND", "The rope turns {DEG} where this line joins the built one. Real lift lines turn 5° or less at a tower." },
@@ -2723,14 +2722,14 @@ namespace SkiResortMod
                 // placed. {SNOW_LINE} and {GUN_LINE} are integer elevations in world meters (LocalizedNumber<int>, unit "integer");
                 // "≈" and "·" are on the UI glyph allowlist.
                 { "SkiResort.Tooltip.SNOW_LINE", "Winter snow line ≈ {SNOW_LINE} · guns work above ≈ {GUN_LINE}" },
-                // r36 (SnowLineRules.Readout): a line at or below the map's lowest ground is never shown as an elevation. GUNS_FLOOR: the
+                // SnowLineRules.Readout: a line at or below the map's lowest ground is never shown as an elevation. GUNS_FLOOR: the
                 // guns line is there, the snow line is not. FLOOR: the snow line is there too.
                 { "SkiResort.Tooltip.SNOW_LINE_GUNS_FLOOR", "Winter snow line ≈ {SNOW_LINE} · guns work down to the valley floor" },
                 { "SkiResort.Tooltip.SNOW_LINE_FLOOR", "Winter snow reaches the valley floor" },
-                // SkiParkingRingTooltipSystem (T263), the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
+                // SkiParkingRingTooltipSystem, the line under the cursor while a road lodge is placed. {RADIUS} is a length (m / yd, km / mi
                 // by the unit setting). SkiParkingRules.RadiusM is the radius.
                 { "SkiResort.Tooltip.PARKING_RING", "Guests who drive need car spaces inside the bright blue ring, {RADIUS} around this lodge." },
-                // SnowShedTooltipSystem (r46), the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
+                // SnowShedTooltipSystem, the line under the cursor while a snow shed is drawn: a road, track or path near it runs more
                 // than SnowShedRules.BandDyM above or below the shed along a quarter of its length or more. {HEIGHT} is the median height
                 // difference (m / ft by the unit setting).
                 { "SkiResort.ShedTooltip.ABOVE[Road]", "The road here runs {HEIGHT} above this shed, so the shed does not cover it." },
@@ -2745,14 +2744,14 @@ namespace SkiResortMod
                 // percentage of that ground at or above the snow line, {SKI} the skiable vertical (highest ground minus the snow line, or minus
                 // the lowest ground when that is higher; integer meters). AREA_SURVEY_NO_SNOW: no ground reaches the snow line.
                 // AREA_SURVEY_WET: no dry ground on the map within the radius.
-                // HERE (r36): the cursor line while winter snow reaches the valley floor (no snow line on the map to measure from).
+                // HERE: the cursor line while winter snow reaches the valley floor (no snow line on the map to measure from).
                 { "SkiResort.Tooltip.HERE", "Here {HERE}" },
                 { "SkiResort.Tooltip.HERE_ABOVE", "Here {HERE} · {DIFF} above the snow line" },
                 { "SkiResort.Tooltip.HERE_BELOW", "Here {HERE} · {DIFF} below the snow line" },
                 { "SkiResort.Tooltip.AREA_SURVEY", "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical, {SKI} of it above the snow line · {PCT} of the ground above it" },
                 { "SkiResort.Tooltip.AREA_SURVEY_NO_SNOW", "Within {RADIUS}: {LOW} to {HIGH} · {VERT} vertical · no ground above the snow line" },
                 { "SkiResort.Tooltip.AREA_SURVEY_WET", "Within {RADIUS}: no dry ground on the map" },
-                // T325: the text Write Everywhere prints on the lift-base boards (TrailSignSystem.BoardTexts; only with WE installed). Short:
+                // The text Write Everywhere prints on the lift-base boards (TrailSignSystem.BoardTexts; only with WE installed). Short:
                 // each row is a 0.7 m field read from a few meters. STATUS[*]: the lift now. WAIT: {N} whole minutes (5-minute steps from 5).
                 // LAST_RIDE: {TIME} as the game's clock shows it ("4:20 PM" or "16:20"). LIFT: a lift with no name at all (rare: before the
                 // hub has numbered it). WE_GROUP[Blade]: shown only in Write Everywhere's own editor, for the frozen blade names.
@@ -2764,7 +2763,7 @@ namespace SkiResortMod
                 { "SkiResort.Sign.LAST_RIDE", "Last ride {TIME}" },
                 { "SkiResort.Sign.LIFT", "Lift" },
                 { "SkiResort.Sign.WE_GROUP[Blade]", "Ski Resort: junction sign names" },
-                // T355b: CLOSED_SUFFIX: a junction blade of a closed trail ({NAME} = the blade's text, the European number included). LODGE: a
+                // CLOSED_SUFFIX: a junction blade of a closed trail ({NAME} = the blade's text, the European number included). LODGE: a
                 // lodge blade whose building has no name at all (rare).
                 { "SkiResort.Sign.CLOSED_SUFFIX", "{NAME} (Closed)" },
                 { "SkiResort.Sign.LODGE", "Lodge" },

@@ -1,5 +1,4 @@
-// SpineNearest (r84, the r82 check: the noon load's "Skiers [cost]" frame 38.40 ms = spines 9.79 (7.07 ms of it the lift tops) + adopt
-// 28.58 for 125 skiers): SkiCarrierRules.NearestArc over a UniformSpine, the same answer bit for bit, with far parts of the spine skipped.
+// SpineNearest: SkiCarrierRules.NearestArc over a UniformSpine, the same answer bit for bit, with far parts of the spine skipped.
 // Why: NearestArc samples the whole spine every 2 m (UniformSpine.Sample: position, tangent with a normalize, half width) and refines with
 // 49 more samples. A load adopts every skier with one call per spine of its run (125 skiers x ~550 samples), and the open pass measures every
 // spine from every lift top (StartsAtTop: 5 tops x 11 spines, most of them far from the top). On Mono a full sample costs ~0.25 ms per 1,000.

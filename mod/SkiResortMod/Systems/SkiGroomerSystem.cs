@@ -1,9 +1,9 @@
-// One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, dusk to dawn (T248:
+// One snow groomer per bound cat track, driving back and forth along the track's centerline while the track is open, dusk to dawn (
 // SkiDarkSignalSystem's dark signal; machines come in at most SpawnGapS apart, nearest to the camera first, and leave at dawn the same
 // way, after the drive they are on when it is short). A prop, not a vehicle:
 // no pathfinding, no lanes, no traffic, no effect on snow, rating or upkeep. Never more than one per track.
 // The trip is a pure function of the render clock (GroomerRules). The path comes from the run's outline (GroomerCenterline).
-// 1.1 T3: a groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
+// A groomed trail (a groomed piste on a grooming plan, or a cat track as a trail) drives its spine instead (GroomerCenterline.FromSpine,
 // no ring guess); its season is the trail snow model's (SkiSnowInjectionSystem.GetRunSnow reads TrailSnowSystem first).
 // The ground comes from the terrain's CPU heights. This system computes poses on the main thread.
 // One Burst job on Dependency writes them (Transform + CullingInfo).
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
             public int Kind;
             public float BottomM, TopM;
             public float2[] Outline;     // the catalog's array: the same object until the outline moves
-            public bool IsTrail;         // 1.1 T3: drives the spine below, not the outline
+            public bool IsTrail;         // Drives the spine below, not the outline
             public float2[] Spine;
             public float[] Widths;
             public int SpineKey;
@@ -364,7 +364,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A machine's Night-gated effects are evaluated at spawn and on EffectsUpdated, nothing else (EffectControlSystem.cs:1087-1097).
         /// Without this, one spawned by day stays dark all night. The tag is structural, so it runs here before the job, and only for the passes
-        /// after a flip. The flip is SkiDarkSignalSystem.LightsOn, which moves our light effects' conditions to the dark signal (T250).</summary>
+        /// After a flip. The flip is SkiDarkSignalSystem.LightsOn, which moves our light effects' conditions to the dark signal.</summary>
         private void RefreshLights(double timeS)
         {
             bool night = m_Dark.Known ? m_Dark.LightsOn : m_EffectFlags.GetData().m_IsNightTime;
@@ -497,7 +497,7 @@ namespace SkiResortMod.Systems
                 LogState($"removed {removed} with their tracks");
         }
 
-        /// <summary>1.1 T3: a trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
+        /// <summary>A trail gets a groomer when it is groomed (a groomed piste or a cat track) on a plan that grooms at all (not
         /// "never", TrailSnowRules.GroomIntervalDays). The spine comes with it.</summary>
         private bool GroomedTrail(Entity trail, out TrailShape spine)
         {
@@ -622,7 +622,7 @@ namespace SkiResortMod.Systems
 
         // ---- spawn and remove (the only structural changes, all before the job) -------------------------------------------------------
 
-        /// <summary>The work window (T248). Removals that are not the window's (option, season, path) happen at once. A spawn and a dawn
+        /// <summary>The work window. Removals that are not the window's (option, season, path) happen at once. A spawn and a dawn
         /// removal each wait SpawnGapS of real time since the last one, so the structural changes spread over frames. The spawn goes to the
         /// waiting track nearest the camera, the dawn removal to the farthest machine that may leave (DawnLeaveNow).</summary>
         private void Reconcile(double timeS)

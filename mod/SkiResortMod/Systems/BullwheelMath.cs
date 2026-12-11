@@ -1,4 +1,4 @@
-// Pure math of a station bullwheel that turns with its lift's rope (T256). BullwheelSpinSystem uses it per frame, tests/LiftBatch
+// Pure math of a station bullwheel that turns with its lift's rope. BullwheelSpinSystem uses it per frame, tests/LiftBatch
 // (WheelTests) replays it. The wheel is a bone of the station mesh (bone type None: vanilla never writes it,
 // Game.Rendering/ObjectInterpolateSystem.cs:796-1056 has no case for it), turned about the bone's local Y, like vanilla's
 // AnimateRotatingBoneY (:3826-3845).

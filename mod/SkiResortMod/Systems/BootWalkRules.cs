@@ -1,38 +1,9 @@
-// BootWalkRules (1.1 S4 r18, DECISIONS 740 option D, 741): the pure rules of the visible boot walk. A day skier that the arrival intercept
-// takes in at its lodge (L2, SkiRiderSystem.Day.cs) used to walk hidden to the lift's corral. Now it steps out of the lodge door after the
-// hidden part of the old walk ("inside the lodge": boots on), walks visibly in ski boots with its skis on the shoulder to the corral of its
-// lift on a ski carrier (SkiSkierCarrierA kind 6, PhaseWalk in SkiCarrierSystem.BootWalk.cs), and joins the line there (TakeIntoLine).
-// No vanilla pathfinding and no player paths: the route is ours, a straight or gently bent line over the terrain that keeps clear of
-// building footprints, lift towers and water (PlanRoute). The same walk runs the other way at the day's end (corral -> lodge door, then the
-// old hidden rest and the release at the lodge) and after a lunch at a base lodge (lodge door -> corral).
-// Timing (the host check): the walk is shown only when it ends no later than MaxLateShare x the old hidden walk; the hidden part before
-// the door absorbs a shorter route (InsideFrames). The path at the start (the line's tail moved meanwhile) is walked slower when it came out
-// shorter (PaceFor, down to MinWalkMps) and refused when it would end past MaxLateShare (EndsBy): the arrival stays within 5 % late.
-// Caps: at most MaxWalkers walk carriers at once, WalkStartsPerPass starts per line pass, a route no longer than MaxVisibleWalkM, and no
-// walk whose route lies farther than CullM from the camera at its start (vanilla draws walkers out to about 540 m: SPIKE-RESULTS Q3).
-// Everything past a cap is the old hidden walk: nothing is lost, only not drawn.
-// r20 (test slot 13: Corwen's Grand Lodge walk refused, the A-Frame's lot on the line): a lodge lot is walkable ground (forecourt,
-// plaza); the obstacle is the building itself (its meshes in plan, FootprintFromBounds), and the door sits on the building, not on the lot
-// edge. The planner also turns at an obstacle's corner (CornerWaypoints), not only on the fixed offset grid, and a short walk may detour
-// DetourAllowanceM more than MaxDetourShare allows (DetourCapM). The way home (HomeGate) names every refusal, none silent.
-// r22 (test slot 14): roads are obstacles with a crossing allowance (WalkRoad: a road edge's centerline pieces, the roadway half width,
-// the sidewalks' middle). A leg never runs along or inside a roadway; it crosses one only within CrossSkewDeg of a right angle with both
-// ends outside (LegRoadsOk). With roads in the way, CrossingPlan crosses square from sidewalk to sidewalk (the curb points), or on a
-// vanilla crosswalk (WalkCrossing) when that is at most CrosswalkPreferM longer; a highway (Curb 0) is never crossed. Starts per door
-// and lane are StartGapS apart (StartDelayFrames: a later walker waits at the door, StartS below 0) and the lane grows over
-// LaneTaperInM, so a party fans out side by side at once. The carries turn the top sheet outward (the base is fixed black). HomeExit names
-// a day rider's exit path (the home walk's counters).
-// r81 (the r80 check: one route build cost 3.5-5 ms, a Blocked pair 8.4-10.0 ms, the first of the process 12.14 ms, on the main thread):
-// PlanRoute takes a LegMemo. Every leg verdict of one build is kept by its exact end points, so a leg the search meets again (start ->
-// corner i for every j of the corner pairs, corner j -> end for every i, the same legs in the crossing search's corner sub-routes) is
-// computed once, and the pair loops test the kept end legs before the middle leg. The memo also holds a step budget: past it a leg is not
-// computed, the plan of that step is thrown away (LegMemo.OutOfBudget), and the next step plans again from the start with every verdict
-// kept, so a long search spreads over frames and ends with the same route as one uninterrupted plan (BW81 tests). Each step computes at
-// least one leg, so the search always ends.
-// r83 (the r82 check: route steps of 1.65-1.70 ms against RouteStepMs 1.5): a step stops before its budget, not after. A leg starts only
-// when the build's longest leg so far still fits before the step's end (UnitFits, LegMemo.LongestLegTicks), and once a step ran out the
-// search stops enumerating (no lookups, no geometry: the plan is thrown away anyway). Each step plans again over the kept verdicts before
-// it meets a new leg (the replay, LegMemo.ReplayTicks); the carrier system counts it when it decides whether a step still fits.
+// BootWalkRules: the pure rules of the visible boot walk. A day skier that the arrival intercept takes in at its lodge walks in ski boots,
+// skis on the shoulder, from the lodge door to the corral of its lift on a ski carrier (SkiCarrierSystem.BootWalk.cs), and joins the line
+// there; the same walk runs the other way at the day's end and after a lunch at a base lodge. The route is ours (no vanilla pathfinding):
+// a straight or gently bent line that keeps clear of buildings, towers, water and roadways (PlanRoute), built in budgeted steps (LegMemo).
+// Everything past a cap (MaxWalkers, WalkStartsPerPass, MaxVisibleWalkM, CullM) is the hidden walk: nothing is lost, only not drawn.
+// Engine notes: EngineNotes/BootWalkRules.md
 // Pure file: System and Unity.Mathematics only. Host tests: tests/LiftBatch BootWalkTests (BW-1..BW-15), R81Tests (BW81-*).
 
 using System;
@@ -71,7 +42,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r22: a road in plan for the walk planner: one straight piece of a road edge's centerline (A -> B), the roadway's half
+    /// <summary>A road in plan for the walk planner: one straight piece of a road edge's centerline (A -> B), the roadway's half
     /// width (Half: no walk runs inside it) and the crossing point's distance from the centerline (Curb: the sidewalk's middle, where a
     /// walker steps off to cross).</summary>
     public struct WalkRoad
@@ -100,7 +71,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r22: a vanilla crosswalk in plan (a node's pedestrian lane with PedestrianLaneFlags.Crosswalk: from sidewalk to sidewalk).</summary>
+    /// <summary>A vanilla crosswalk in plan (a node's pedestrian lane with PedestrianLaneFlags.Crosswalk: from sidewalk to sidewalk).</summary>
     public struct WalkCrossing
     {
         public float2 A, B;
@@ -112,7 +83,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r81: the leg verdicts of one route build (BootWalkRules.PlanRoute with a memo), kept by the leg's exact end points and
+    /// <summary>The leg verdicts of one route build (BootWalkRules.PlanRoute with a memo), kept by the leg's exact end points and
     /// whether the road rule applies, and the step budget that spreads a long search over frames. The obstacles, roads and the leg test
     /// must stay the same for the life of the memo (one lodge / base pair, one collection): Clear before the next build. Main thread and
     /// host only.</summary>
@@ -139,20 +110,20 @@ namespace SkiResortMod.Systems
         /// <summary>Legs kept now.</summary>
         public int Count => m_Known.Count;
 
-        /// <summary>r83: the longest leg test of this build (Stopwatch ticks, Clock). A leg starts only when this much still fits before
-        /// the step's end (BootWalkRules.UnitFits), so a step stops before its budget, not after (r82: steps of 1.65-1.70 ms of 1.5).</summary>
+        /// <summary>The longest leg test of this build (Stopwatch ticks, Clock). A leg starts only when this much still fits before
+        /// the step's end (BootWalkRules.UnitFits), so a step stops before its budget, not after.</summary>
         public long LongestLegTicks;
 
-        /// <summary>r83: the last timed step's replay, from BeginStep to its first new leg (Stopwatch ticks): every step plans again from
+        /// <summary>The last timed step's replay, from BeginStep to its first new leg (Stopwatch ticks): every step plans again from
         /// the start over the kept verdicts before it meets a new leg (BW83-3: about 0.5 ms on the host for a Corwen-like pair). A step's
         /// first new leg always runs, so a step that starts with less time left than this and a leg runs past its end (StepRoute's check).</summary>
         public long ReplayTicks;
 
-        /// <summary>r83: legs that ended after their step's end although they were not the step's first (a leg longer than any before in
+        /// <summary>Legs that ended after their step's end although they were not the step's first (a leg longer than any before in
         /// the build). The host's measure; 0 when every leg of a build costs at most its longest so far.</summary>
         public int LateLegs;
 
-        /// <summary>r83: the clock (Stopwatch ticks). Null: Stopwatch.GetTimestamp. The test host sets a fake clock.</summary>
+        /// <summary>The clock (Stopwatch ticks). Null: Stopwatch.GetTimestamp. The test host sets a fake clock.</summary>
         public Func<long> Clock;
 
         private long Now() => Clock != null ? Clock() : System.Diagnostics.Stopwatch.GetTimestamp();
@@ -194,7 +165,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>May the step test one more leg: false past the leg count, or (r83) when the build's longest leg no longer fits before
+        /// <summary>May the step test one more leg: false past the leg count, or when the build's longest leg no longer fits before
         /// the step's end (sets OutOfBudget), never for the step's first.</summary>
         internal bool MayCompute()
         {
@@ -228,7 +199,7 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>r81: a leg by the bits of its end points (an exact match, never a near one) and whether the road rule applies.</summary>
+    /// <summary>A leg by the bits of its end points (an exact match, never a near one) and whether the road rule applies.</summary>
     internal readonly struct LegKey : IEquatable<LegKey>
     {
         private readonly int m_Ax, m_Ay, m_Bx, m_By;
@@ -263,7 +234,7 @@ namespace SkiResortMod.Systems
     /// <summary>A walk polyline in plan: up to MaxPoints points, its length and the walker's lane (a sideways offset, meters).</summary>
     public struct WalkPath
     {
-        public const int MaxPoints = 8;   // r22: 6 -> 8 (a road crossing adds two curb points)
+        public const int MaxPoints = 8;   // 6 -> 8 (a road crossing adds two curb points)
         public float2 P0, P1, P2, P3, P4, P5, P6, P7;
         public int Count;
         public float Length;
@@ -319,20 +290,20 @@ namespace SkiResortMod.Systems
         }
     }
 
-    /// <summary>What a route plan found. Straight, Detour and Crossing (r22: over a road at a right angle, or on a vanilla crosswalk) are
+    /// <summary>What a route plan found. Straight, Detour and Crossing (over a road at a right angle, or on a vanilla crosswalk) are
     /// walkable.</summary>
     public enum WalkRoute : byte { Straight = 0, Detour = 1, Blocked = 2, TooLong = 3, NoDoor = 4, Crossing = 5 }
 
     /// <summary>Why a walk start was refused (the old hidden walk runs instead).</summary>
     public enum WalkRefuse : byte { None = 0, Cap = 1, PassCap = 2, Far = 3, NoRoute = 4, Timing = 5, Off = 6 }
 
-    /// <summary>r20: why a rider leaving its corral keeps the hidden way home (BootWalkRules.HomeGate). None = it walks home.</summary>
+    /// <summary>Why a rider leaving its corral keeps the hidden way home (BootWalkRules.HomeGate). None = it walks home.</summary>
     public enum HomeRefuse : byte { None = 0, Off = 1, NotDay = 2, NoLodge = 3, NotInLine = 4, Hidden = 5, NoRoute = 6, Late = 7 }
 
-    /// <summary>r20: the first thing on the straight line that refused a route (the Mod.log line names it).</summary>
+    /// <summary>The first thing on the straight line that refused a route (the Mod.log line names it).</summary>
     public enum WalkBlock : byte { None = 0, Building = 1, Tower = 2, Water = 3, Grade = 4, Road = 5 }
 
-    /// <summary>r22: how a day rider's day ended (the home walk's exit paths, each counted: "0 home walks" is never silent).
+    /// <summary>How a day rider's day ended (the home walk's exit paths, each counted: "0 home walks" is never silent).
     /// Line = StartLeaving from a corral; Top = at a lift top with no ski carrier (hidden run down, then the base); Base = a solo skier's
     /// run ending at a lift base; Party = a family released together at its base; RunEnd = released where its run ended (no lift base
     /// there, or the walk refused); Lunch = home from a lunch seat.</summary>
@@ -385,22 +356,22 @@ namespace SkiResortMod.Systems
         public const float MaxTurnDeg = 50f;
         public const float MaxDetourShare = 1.35f;
 
-        /// <summary>r20: a short walk may detour this much more than MaxDetourShare allows (m): around one building beside a lift, a
+        /// <summary>A short walk may detour this much more than MaxDetourShare allows (m): around one building beside a lift, a
         /// 56 m walk may come out 90 m. The timing gate (TimingOk, EndsBy) still keeps every shown walk within 5 % of the hidden one.</summary>
         public const float DetourAllowanceM = 40f;
 
-        /// <summary>r20: an obstacle corner waypoint stands this far past the (grown) corner on both axes (m), so a leg along the face
+        /// <summary>An obstacle corner waypoint stands this far past the (grown) corner on both axes (m), so a leg along the face
         /// passes it clear.</summary>
         public const float CornerPadM = 0.5f;
 
-        /// <summary>r20: corner waypoints tried per route, the nearest to the straight line first (bounds the two-corner search).</summary>
+        /// <summary>Corner waypoints tried per route, the nearest to the straight line first (bounds the two-corner search).</summary>
         public const int MaxCornerWaypoints = 48;
 
-        /// <summary>r20: no waypoint (grid or corner) lies farther than this from the straight line (m): the largest grid offset. The
+        /// <summary>No waypoint (grid or corner) lies farther than this from the straight line (m): the largest grid offset. The
         /// system collects obstacles around the line with more than this margin, so every leg of a route stays among known obstacles.</summary>
         public const float MaxAsideM = 50f;
 
-        /// <summary>r20: the longest route (m) allowed for a straight line of <paramref name="straightM"/>: MaxDetourShare x it or
+        /// <summary>The longest route (m) allowed for a straight line of <paramref name="straightM"/>: MaxDetourShare x it or
         /// DetourAllowanceM more, whichever is longer, never past MaxVisibleWalkM.</summary>
         public static float DetourCapM(float straightM) =>
             math.min(MaxVisibleWalkM, math.max(straightM * MaxDetourShare, straightM + DetourAllowanceM));
@@ -416,24 +387,23 @@ namespace SkiResortMod.Systems
         /// <summary>A route is planned again after this many simulation frames (1.5 game hours), or when the lift list changes.</summary>
         public const uint RouteKeepFrames = 16384;
 
-        /// <summary>r78 (the r77 check: `Riders [cost]` spikes of 13.8 ms at the first intercept after a load and 19.4 ms at the season-end
-        /// lift closing, each with "no boot walk" route lines of the same frame): route builds per simulation frame. A lift-list change
+        /// <summary>Route builds per simulation frame (the first intercept after a load and the season-end lift closing ask for every pair at once).
+        /// A lift-list change
         /// (LiftsRevision) or the first intercept asks for every lodge / base pair at once; each build collects obstacles and roads, waits
         /// for the water surface and runs the detour search. Past the budget the ask gets no route this frame (RouteAsk.Later): the rider
         /// takes the hidden walk, as any pair without a route does, and a later ask builds it.</summary>
         public const int RouteBuildsPerFrame = 1;
 
-        /// <summary>r81 (the r80 check: one build 3.5-5 ms, a Blocked pair 8.4-10.0 ms, on one frame): route work per simulation frame (ms):
+        /// <summary>Route work per simulation frame (ms):
         /// the collection and the plan steps of the build under way, all asks and the carrier system's own step together. A build that
         /// needs more goes on in the next frames (its leg verdicts kept: LegMemo); a step always does one unit (one stage or one leg).</summary>
         public const double RouteStepMs = 1.5;
 
-        /// <summary>r83 (the r82 check: route steps of 1.65-1.70 ms against RouteStepMs 1.5, the stop came after a unit, not before): a
-        /// unit of route work whose last measured cost is <paramref name="unitTicks"/> may start at <paramref name="now"/> only when it
+        /// <summary>A unit of route work whose last measured cost is <paramref name="unitTicks"/> may start at <paramref name="now"/> only when it
         /// ends before <paramref name="end"/> (all Stopwatch ticks; end 0: no limit). A step's first unit always runs (the build moves on).</summary>
         public static bool UnitFits(long now, long unitTicks, long end) => end == 0L || now + Math.Max(0L, unitTicks) < end;
 
-        /// <summary>r78: what RouteOf does with an ask. Fresh: the kept route. Build: build it now. Stale: the kept route although its
+        /// <summary>What RouteOf does with an ask. Fresh: the kept route. Build: build it now. Stale: the kept route although its
         /// RouteKeepFrames ran out (the budget is spent; only its age is stale, the lift list is the same). Later: no route this frame.
         /// <paramref name="force"/>: the load's walker adoption (once per walker; a refusal would cut its walk short).</summary>
         public enum RouteAsk : byte { Fresh = 0, Build = 1, Stale = 2, Later = 3 }
@@ -454,15 +424,15 @@ namespace SkiResortMod.Systems
         /// single file.</summary>
         public const float LaneTaperM = 4f;
 
-        /// <summary>r22 (test slot 14: seven walkers started together at the same s and only four showed): the lane offset grows from 0 over
+        /// <summary>The lane offset grows from 0 over
         /// this distance after the start (m), so a party fans out side by side within two steps of the door instead of four meters.</summary>
         public const float LaneTaperInM = 1.5f;
 
-        /// <summary>r22: walkers that start from one door (a lodge to the line, a corral home) on one lane start at least this many seconds
+        /// <summary>Walkers that start from one door (a lodge to the line, a corral home) on one lane start at least this many seconds
         /// apart (sim seconds, FramesPerSecond). A party takes one lane per member and starts together, side by side.</summary>
         public const float StartGapS = 1.5f;
 
-        /// <summary>r22: the start delay (frames) of a walker on a lane whose last start from this door was at <paramref name="lastStart"/>
+        /// <summary>The start delay (frames) of a walker on a lane whose last start from this door was at <paramref name="lastStart"/>
         /// (<paramref name="any"/> false: none yet; a later start already queued counts from its own frame): 0 when StartGapS has passed,
         /// else the rest of the gap (wrap-safe).</summary>
         public static uint StartDelayFrames(uint now, uint lastStart, bool any)
@@ -474,34 +444,34 @@ namespace SkiResortMod.Systems
             return need > 0 ? (uint)need : 0u;
         }
 
-        /// <summary>r22: the walk's first s (m): a start <paramref name="delayFrames"/> from now at <paramref name="pace"/> stands at
+        /// <summary>The walk's first s (m): a start <paramref name="delayFrames"/> from now at <paramref name="pace"/> stands at
         /// -delay x pace (PoseAt poses it at the door; the walk clip starts at s 0).</summary>
         public static float StartS(uint delayFrames, float pace) => -(delayFrames / (float)SkiLiftDayRules.FramesPerSecond) * pace;
 
-        /// <summary>r22: the lane key of a lane offset (one start slot per lane and door).</summary>
+        /// <summary>The lane key of a lane offset (one start slot per lane and door).</summary>
         public static int LaneKey(float lane) => (int)math.round(lane * 10f);
 
         // ------------------------------------------------------------ the carry (the gear entity in the body frame)
 
         /// <summary>Skis on the right shoulder: the pair turned on edge, the bindings (the mesh origin) just behind the shoulder, tips forward
-        /// and down. Offsets in the body frame (x right, y up, z forward), meters; an adult's shoulder. r22 (test slot 14: flat black bars
-        /// day and dusk): the roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
-        /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); r18's +90 turned that base outward, the face every side camera sees.</summary>
+        /// and down. Offsets in the body frame (x right, y up, z forward), meters; an adult's shoulder.
+        /// The roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
+        /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); a roll of +90 would turn that base outward, the face every side camera sees.</summary>
         public static readonly float3 SkisCarryOffset = new float3(0.2f, 1.47f, -0.12f);
         public const float SkisCarryPitchDeg = 22f, SkisCarryRollDeg = -90f;
 
-        /// <summary>A snowboard under the right arm: on edge, nose forward and a little down, at hip height. r22: top sheet outward, as the
-        /// skis (r18 had the base outward).</summary>
+        /// <summary>A snowboard under the right arm: on edge, nose forward and a little down, at hip height. Top sheet outward, as the
+        /// skis.</summary>
         public static readonly float3 BoardCarryOffset = new float3(0.3f, 0.95f, 0.05f);
         public const float BoardCarryPitchDeg = 12f, BoardCarryRollDeg = -90f;
 
-        /// <summary>r23: the carry bundle (prefab SkiSkierSkisCarry, the pair clamped base to base). The gap between the two bases in the mesh
+        /// <summary>The carry bundle (prefab SkiSkierSkisCarry, the pair clamped base to base). The gap between the two bases in the mesh
         /// (assets/blender/skier_gear.py SKI_BUNDLE_GAP, LiftBatch BW-14b reads it), and the owner's limit for "skis together". Roll and pitch
         /// are the shoulder carry's: the bundle's thickness is the mesh y axis, so the roll puts one top sheet outward (+x) and the other
         /// toward the body (-x), and the pair reads as one bundle over the shoulder.</summary>
         public const float CarryBundleGapM = 0.002f, CarryBundleLimitM = 0.05f;
 
-        /// <summary>r22: the gear's top-sheet normal (mesh +y) in the body frame under the carry: outward (+x, away from the body) for every
+        /// <summary>The gear's top-sheet normal (mesh +y) in the body frame under the carry: outward (+x, away from the body) for every
         /// carry. LiftBatch BW-14 pins it.</summary>
         public static float3 CarryTopNormal(bool board, float meshYawRad) =>
             math.mul(CarryRotation(board, meshYawRad), new float3(0f, 1f, 0f));
@@ -593,7 +563,7 @@ namespace SkiResortMod.Systems
             return WalkRefuse.None;
         }
 
-        /// <summary>r20: the way home's start gate (SkiRiderSystem.TryHomeWalk), in its order: the hooks armed, a day rider, its lodge
+        /// <summary>The way home's start gate (SkiRiderSystem.TryHomeWalk), in its order: the hooks armed, a day rider, its lodge
         /// standing, standing in its line (state Line), drawn (not hidden past the visible slots), a route from the lodge door to this corral
         /// (<paramref name="routeM"/> below 0 = none: the same lodge / base pair as the morning walk, walked backward), and the route's
         /// walk within MaxLateShare of the hidden way home (<paramref name="hiddenFrames"/>). Every refusal is counted by its reason.</summary>
@@ -643,7 +613,7 @@ namespace SkiResortMod.Systems
             return exit + normal * DoorMarginM;
         }
 
-        /// <summary>r20: a building in plan from bounds in its own frame (x along <paramref name="right"/>, y along
+        /// <summary>A building in plan from bounds in its own frame (x along <paramref name="right"/>, y along
         /// <paramref name="forward"/>; the union of its meshes): the box's center moves to the bounds' middle. Each half at least 0.5 m.</summary>
         public static WalkBox FootprintFromBounds(float2 position, float2 right, float2 forward, float2 localMin, float2 localMax)
         {
@@ -724,12 +694,12 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ the route
 
-        /// <summary>PlanRoute without roads (the r18 / r20 planner; host tests and a world without roads near the line).</summary>
+        /// <summary>PlanRoute without roads (the planner without roads; host tests and a world without roads near the line).</summary>
         public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
             Func<float2, float2, bool> legBlocked, float2[] pts, out int count, out float length) =>
             PlanRoute(start, end, boxes, nBoxes, circles, nCircles, null, 0, null, 0, legBlocked, pts, out count, out length);
 
-        /// <summary>r22 (test slot 14: the Grand Lodge walk ran about 22 m diagonally inside Lafayette Street): PlanCore with the roads as
+        /// <summary>PlanCore with the roads as
         /// obstacles that allow a crossing. A leg may enter a roadway only to cross it (LegRoadsOk: both ends outside it, within CrossSkewDeg
         /// of a right angle). When the best plan without a crossing is not straight, the crossing search runs too (CrossingPlan: sidewalk to
         /// sidewalk at a right angle at the shortest place, or a vanilla crosswalk when its route is at most CrosswalkPreferM longer), and
@@ -739,7 +709,7 @@ namespace SkiResortMod.Systems
             out int count, out float length) =>
             PlanRoute(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, pts, out count, out length, null);
 
-        /// <summary>r81: PlanRoute with the build's LegMemo (null: none). With a memo whose step ran out (memo.OutOfBudget after the
+        /// <summary>PlanRoute with the build's LegMemo (null: none). With a memo whose step ran out (memo.OutOfBudget after the
         /// call) the result is not a plan: the caller plans again in a later step with the same memo and the same inputs.</summary>
         public static WalkRoute PlanRoute(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
             WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
@@ -747,7 +717,7 @@ namespace SkiResortMod.Systems
         {
             WalkRoute k = PlanCore(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked, pts, out count, out length, memo);
             if (k == WalkRoute.Straight || k == WalkRoute.TooLong || (nRoads <= 0 && nCrossings <= 0) || Spent(memo))
-                return k;   // r83: Spent: not a plan, the caller throws it away
+                return k;   // Spent: not a plan, the caller throws it away
             float2[] cross = s_CrossPts;
             if (!CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, cross, out int cn, out float cl, memo))
                 return k;
@@ -760,7 +730,7 @@ namespace SkiResortMod.Systems
             return WalkRoute.Crossing;
         }
 
-        // ------------------------------------------------------------ r22: roads
+        // ------------------------------------------------------------ roads
 
         /// <summary>A leg may cross a roadway only this close to a right angle (deg off the road's normal).</summary>
         public const float CrossSkewDeg = 15f;
@@ -874,7 +844,7 @@ namespace SkiResortMod.Systems
             return math.min(math.min(DistanceToSegment(a, c, d), DistanceToSegment(b, c, d)), math.min(DistanceToSegment(c, a, b), DistanceToSegment(d, a, b)));
         }
 
-        /// <summary>r22: the shortest route that crosses one road square or on a crosswalk: start, [a corner], c1, c2, [a corner], end. c1 /
+        /// <summary>The shortest route that crosses one road square or on a crosswalk: start, [a corner], c1, c2, [a corner], end. c1 /
         /// c2 are the curb points (the sidewalks' middle) on both sides at a crossing place every CrossStepM along each road piece within
         /// MaxAsideM of the line that has the start and the end on its two sides, or a crosswalk's ends. The crossing leg itself: square by
         /// construction (it still passes LegRoadsOk for every other road), a crosswalk's leg is vanilla's own and skips the road rule.
@@ -885,7 +855,7 @@ namespace SkiResortMod.Systems
             out int count, out float length) =>
             CrossingPlan(start, end, boxes, nBoxes, circles, nCircles, roads, nRoads, crossings, nCrossings, legBlocked, pts, out count, out length, null);
 
-        /// <summary>r81: CrossingPlan with the build's LegMemo (null: none).</summary>
+        /// <summary>CrossingPlan with the build's LegMemo (null: none).</summary>
         public static bool CrossingPlan(float2 start, float2 end, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
             WalkRoad[] roads, int nRoads, WalkCrossing[] crossings, int nCrossings, Func<float2, float2, bool> legBlocked, float2[] pts,
             out int count, out float length, LegMemo memo)
@@ -959,7 +929,7 @@ namespace SkiResortMod.Systems
             public int NCorners;
             public float Cap;
             public bool Corner;
-            public LegMemo Memo;   // r81
+            public LegMemo Memo;
         }
 
         /// <summary>One crossing c1 -> c2 between ctx.Start and ctx.End: the best sub-route on each side (straight, or with ctx.Corner one
@@ -1025,7 +995,7 @@ namespace SkiResortMod.Systems
                 float tw = outbound ? TurnDeg(far, c, curb) : TurnDeg(curb, c, far);
                 if (tc > CrossTurnDeg || tw > MaxTurnDeg)
                     continue;
-                // r81: the leg at the far end (start -> c or c -> end, the same for every crossing) first: the memo answers it
+                // The leg at the far end (start -> c or c -> end, the same for every crossing) first: the memo answers it
                 bool farClear = outbound
                     ? Leg(ctx.Memo, far, c, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked)
                     : Leg(ctx.Memo, c, far, ctx.Boxes, ctx.NBoxes, ctx.Circles, ctx.NCircles, ctx.Roads, ctx.NRoads, ctx.Blocked);
@@ -1071,7 +1041,7 @@ namespace SkiResortMod.Systems
             float2 b1 = default, b2 = default;
             int bestN = 0;
             float cap = DetourCapM(straight);
-            // r20: around a building's corner first (the natural way round), then the offset grid
+            // Around a building's corner first (the natural way round), then the offset grid
             float2[] corners = s_Corners;
             int nCorners = CornerWaypoints(start, end, cap, boxes, nBoxes, corners);
             for (int i = 0; i < nCorners && !Spent(memo); i++)
@@ -1098,7 +1068,7 @@ namespace SkiResortMod.Systems
                     float len = l1 + math.distance(w1, w2) + math.distance(w2, end);
                     if (len >= best || len > cap || TurnDeg(start, w1, w2) > MaxTurnDeg || TurnDeg(w1, w2, end) > MaxTurnDeg)
                         continue;
-                    // r81: the two end legs (kept by the memo across the pairs) before the middle one
+                    // The two end legs (kept by the memo across the pairs) before the middle one
                     if (!Leg(memo, start, w1, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
                         !Leg(memo, w2, end, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked) ||
                         !Leg(memo, w1, w2, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked))
@@ -1110,7 +1080,7 @@ namespace SkiResortMod.Systems
                 }
             }
             if (Spent(memo))
-                return WalkRoute.Blocked;   // r83: not a plan (memo.OutOfBudget): the caller throws it away
+                return WalkRoute.Blocked;   // Not a plan (memo.OutOfBudget): the caller throws it away
             // one waypoint
             foreach (float share in DetourShares)
                 foreach (float off in DetourOffsetsM)
@@ -1128,7 +1098,7 @@ namespace SkiResortMod.Systems
                         bestN = 1;
                     }
             if (Spent(memo))
-                return WalkRoute.Blocked;   // r83
+                return WalkRoute.Blocked;
             // two waypoints on one side: a bypass (any two offsets at a pair of shares), around one long lot or two in a row
             for (int pair = 0; pair < PairShares.Length && !Spent(memo); pair += 2)
                 foreach (float off1 in DetourOffsetsM)
@@ -1161,10 +1131,10 @@ namespace SkiResortMod.Systems
             return WalkRoute.Detour;
         }
 
-        /// <summary>r83: the step of <paramref name="memo"/> ran out (its plan is thrown away): the search stops enumerating.</summary>
+        /// <summary>The step of <paramref name="memo"/> ran out (its plan is thrown away): the search stops enumerating.</summary>
         private static bool Spent(LegMemo memo) => memo != null && memo.OutOfBudget;
 
-        /// <summary>r81: LegClear through the build's memo: a kept verdict when the leg was tested before in this build, else the test
+        /// <summary>LegClear through the build's memo: a kept verdict when the leg was tested before in this build, else the test
         /// (kept); past the step budget false without a test (the caller throws the step's plan away: memo.OutOfBudget). Roads null or 0:
         /// the leg without the road rule. Null memo: LegClear.</summary>
         private static bool Leg(LegMemo memo, float2 a, float2 b, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles,
@@ -1173,7 +1143,7 @@ namespace SkiResortMod.Systems
             if (memo == null)
                 return LegClear(a, b, boxes, nBoxes, circles, nCircles, roads, nRoads, legBlocked);
             if (memo.OutOfBudget)
-                return false;   // r83: the step's plan is thrown away: no lookups, no tests after the budget
+                return false;   // The step's plan is thrown away: no lookups, no tests after the budget
             var key = new LegKey(a, b, roads != null && nRoads > 0);
             if (memo.TryGet(key, out bool clear))
                 return clear;
@@ -1200,7 +1170,7 @@ namespace SkiResortMod.Systems
         private static readonly float2[] s_Corners = new float2[MaxCornerWaypoints];
         private static readonly float[] s_CornerLens = new float[MaxCornerWaypoints];
 
-        /// <summary>r20: the corner waypoints of the boxes: each corner pushed CornerPadM past the box on both of its axes, kept when a
+        /// <summary>The corner waypoints of the boxes: each corner pushed CornerPadM past the box on both of its axes, kept when a
         /// walk through it fits <paramref name="cap"/>, at most MaxCornerWaypoints, the shortest walks through them first. Written to
         /// <paramref name="corners"/>; returns the count.</summary>
         public static int CornerWaypoints(float2 start, float2 end, float cap, WalkBox[] boxes, int nBoxes, float2[] corners)
@@ -1235,7 +1205,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>r20: what the leg a-b crosses first (the obstacle nearest <paramref name="a"/> along it): a box (Building, its index
+        /// <summary>What the leg a-b crosses first (the obstacle nearest <paramref name="a"/> along it): a box (Building, its index
         /// in <paramref name="index"/>), a circle (Tower), or None (then the caller's water / grade test refused it).</summary>
         public static WalkBlock FirstBlock(float2 a, float2 b, WalkBox[] boxes, int nBoxes, WalkCircle[] circles, int nCircles, out int index)
         {
@@ -1277,7 +1247,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The walker's plan position and heading at <paramref name="s"/> meters along the path, offset sideways by the path's
         /// lane (to the right of the heading; grown over LaneTaperInM after the start, shrunk over LaneTaperM before the end). The heading
-        /// turns smoothly over CornerBlendM before and after each waypoint. An s below 0 (r22: a staggered start waiting at the door) poses
+        /// turns smoothly over CornerBlendM before and after each waypoint. An s below 0 (a staggered start waiting at the door) poses
         /// at the start.</summary>
         public static void PoseAt(in WalkPath path, float s, out float2 position, out float2 heading)
         {

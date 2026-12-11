@@ -1,4 +1,4 @@
-// Persisted per-area prices (T284, 1.0.4): on the Welcome Sign, the area's own day ticket, its own season pass plan (the next season's as
+// Persisted per-area prices: on the Welcome Sign, the area's own day ticket, its own season pass plan (the next season's as
 // the player set it) and the plan locked for the season whose sale has started (no price cuts within a season). The rules are pure:
 // SkiPassPlanRules (Resolve, Sanitize, LockDue). A NEW type with a new SaveLayouts row (production mode: never a longer layout of a shipped
 // type). Absent, or flags 0 with no lock for the season, = the Options default (the 1.0.3 behavior). An older build skips this unknown type

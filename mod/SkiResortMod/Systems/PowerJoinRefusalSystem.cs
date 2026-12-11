@@ -1,7 +1,7 @@
 // Refuses a vanilla high-voltage power line that would join one of our lift lines (a tower or stub node, a split of a lift section, a local
 // connection on its middle) or replace a lift section. The vanilla Temp edge gets the game's Error, so the preview turns red and the tool
 // cannot apply (ToolBaseSystem.GetAllowApply: any Error entity gives false unless ToolSystem.ignoreErrors, ToolBaseSystem.cs:533-540, query
-// :313). The why and what is not refused are in the PowerJoinRule.cs header and docs/research/lifts/power-join-refusal-2026-10-27.md.
+// :313). The why and what is not refused are in the PowerJoinRule.cs header.
 // Mechanism: ValidationSystem fills ValidationSystem.Components.m_ErrorMap (a public NativeHashMap, created only on frames with Updated
 // Temps, ValidationSystem.cs:1926-1931, 1977). Components then makes the Error components match the map: an Error on an entity missing from
 // the map is REMOVED (ValidationSystem.cs:450-466, 527-531, 552-567). A plain AddComponent<Error> would be stripped on the next validation,

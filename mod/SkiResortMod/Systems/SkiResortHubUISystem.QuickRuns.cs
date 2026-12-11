@@ -5,14 +5,14 @@
 // availability or activity moved (the ArrayPush idea for one struct).
 // Resort Planner v2 (stage A, task A7): while a plan is showing, its pods, lifts and summary (pods, planLifts, plan). Every one is empty or
 // zero without a plan, so a Region step writes the same binding as before plus those empty fields.
-// Contract 41 (Resort Planner round, task R1-d): the `sheet` field of the binding (written inside WriteQuickRuns, rule R2: the plan sheet's rows, the lift queue's
+// Contract 41: the `sheet` field of the binding (written inside WriteQuickRuns, rule R2: the plan sheet's rows, the lift queue's
 // progress, the lifts total, a notice) and the quickLiftsAct(action, key) trigger (buildAll, build, stop, clear: ResortLiftBuildSystem.HubAct).
 // The rows come from the sheet, not from the planner's preview, so they stay after the run build and with the tool closed.
-// Contract 42 (round R2-b, the runs-first plans): the Lifts / Mix / Way home knobs are gone (mix, liftsKnob, home, the lift row's
+// Contract 42 (the runs-first plans): the Lifts / Mix / Way home knobs are gone (mix, liftsKnob, home, the lift row's
 // wantedKey, the plan's pods). The trail counts are pistes only, and the cat tracks have their own (tracks, the pod's tracks, the plan's
-// trackKm): QuickTotals counts a cat track as a green run, so QuickRunsShown counts again. T147: the band counts (count, euGreen, the
+// trackKm): QuickTotals counts a cat track as a green run, so QuickRunsShown counts again. The band counts (count, euGreen, the
 // tooltip's mix line) count a switched-on cat track as a green trail, the built list's meaning (HubRules.PlanCountBand). A lift row says how it builds (flagged,
-// waits, overLimitTowers). A sheet row carries the same two and the over-limit tower of a built line (DECISIONS 637).
+// waits, overLimitTowers). A sheet row carries the same two and the over-limit tower of a built line.
 // Engine notes: EngineNotes/SkiResortHubUISystem.md (Quick runs)
 
 using System.Collections.Generic;
@@ -23,19 +23,19 @@ using Colossal.UI.Binding;
 namespace SkiResortMod.Systems
 {
     /// <summary>What the hub and the tooltip count for the runs-first plans: pistes and cat tracks apart, and per group. QuickTotals
-    /// (QuickRunsRules.Sum) counts a cat track as a green run, because its rated band is Green by rule. T147: so do the band counts here
+    /// (QuickRunsRules.Sum) counts a cat track as a green run, because its rated band is Green by rule. So do the band counts here
     /// (Count, PodCount, EuGreen), the built list's meaning: a cat track is the green way home (HubRules.PlanCountBand). Read on the main thread, from the
     /// published result and the tool's enabled flags.</summary>
     internal sealed class QuickRunsShown
     {
         public int Pistes, PistesOn, Tracks, TracksOn;
-        public readonly int[] Count = new int[5];   // enabled trails by SlopeBand, a cat track as Green (T147)
+        public readonly int[] Count = new int[5];   // enabled trails by SlopeBand, a cat track as Green
         public float TrackKm;                       // all cat tracks of the plan, in km
         public bool Variety;                        // green, blue and black or double black among the enabled pistes
         public int[] PodPistes = new int[0], PodPistesOn = new int[0], PodTracks = new int[0];
-        public int[] PodTracksOn = new int[0];      // T147: the group's switched-on tracks, the hub row's track count (the meaning of its band counts)
-        public int[][] PodCount = new int[0][];     // per group: enabled trails by SlopeBand, a cat track as Green (T147)
-        public int EuGreen;                         // of Count[Green]: shown green in European grading (crux under 15 %, T162 rev. 2)
+        public int[] PodTracksOn = new int[0];      // the group's switched-on tracks, the hub row's track count (the meaning of its band counts)
+        public int[][] PodCount = new int[0][];     // per group: enabled trails by SlopeBand, a cat track as Green
+        public int EuGreen;                         // of Count[Green]: shown green in European grading (crux under 15 %)
         public int[] PodEuGreen = new int[0];       // the same per group
 
         public static QuickRunsShown Of(QuickRunsToolSystem t)
@@ -62,7 +62,7 @@ namespace SkiResortMod.Systems
                     continue;
                 bool track = RunFeatures.FromKind((int)run.Kind).IsCatTrack;
                 bool on = t.IsEnabled(i);
-                // T147: the band counts count a switched-on cat track as a green trail (the green way home), as the built list does
+                // the band counts count a switched-on cat track as a green trail (the green way home), as the built list does
                 int band = HubRules.PlanCountBand(track, (int)run.Band);
                 int pod = plan != null && i < plan.RunPod.Length ? plan.RunPod[i] : -1;
                 bool inPod = pod >= 0 && pod < pods;
@@ -120,7 +120,7 @@ namespace SkiResortMod.Systems
         private int m_QuickRunsKey = int.MinValue;
         private int m_LiftsSheetRev = -1, m_LiftsQueueRev = -1;
         private bool m_LiftsNotice;
-        private bool m_LiftsSheetShown = true;                         // r37: the sheet shows on the shown area (PlanSheetShownNow)
+        private bool m_LiftsSheetShown = true;                         // the sheet shows on the shown area (PlanSheetShownNow)
         private readonly List<Unity.Mathematics.float2> m_SheetSpots = new List<Unity.Mathematics.float2>();
         private bool m_QuickRunsWasActive;
 
@@ -191,7 +191,7 @@ namespace SkiResortMod.Systems
             ResortLiftBuildSystem lb = LiftBuildSys();
             int sheetRev = lb != null ? lb.Sheet.Revision : -1, queueRev = lb != null ? lb.QueueRevision : -1;
             bool notice = lb != null && lb.Notice != null;
-            bool shown = PlanSheetShownNow(t.IsActive, lb);   // r37: a change of the shown area or of the sheet's area pushes too
+            bool shown = PlanSheetShownNow(t.IsActive, lb);   // a change of the shown area or of the sheet's area pushes too
             if (!resubscribed && key == m_QuickRunsKey && sheetRev == m_LiftsSheetRev && queueRev == m_LiftsQueueRev && notice == m_LiftsNotice &&
                 shown == m_LiftsSheetShown)
                 return;
@@ -246,7 +246,7 @@ namespace SkiResortMod.Systems
             writer.PropertyName("kinds");
             writer.Write((int)k.Kinds);
             // QuickRunsShown: runs / enabled count pistes and tracks counts the cat tracks. The band counts (count, euGreen) count a
-            // switched-on cat track as Green too (T147, HubRules.PlanCountBand)
+            // switched-on cat track as Green too (HubRules.PlanCountBand)
             QuickRunsShown shown = preview ? QuickRunsShown.Of(t) : new QuickRunsShown();
             writer.PropertyName("runs");
             writer.Write(shown.Pistes);
@@ -353,7 +353,7 @@ namespace SkiResortMod.Systems
             writer.Write(sitePct);
             writer.PropertyName("siteTier");
             writer.Write((int)QuickRunsRules.SiteTierOf(sitePct));
-            ResortPlan plan = t.Plan;   // Resort Planner v2 (A7)
+            ResortPlan plan = t.Plan;   // Resort Planner v2
             QuickPodRow[] rows = plan != null ? t.PodRows : new QuickPodRow[0];
             writer.PropertyName("pods");
             writer.ArrayBegin((uint)rows.Length);
@@ -375,7 +375,7 @@ namespace SkiResortMod.Systems
                 writer.PropertyName("enabledRuns");
                 writer.Write(shown.PodPistesOn[i]);
                 writer.PropertyName("tracks");
-                writer.Write(shown.PodTracksOn[i]);   // T147: switched on, the meaning of the row's band counts
+                writer.Write(shown.PodTracksOn[i]);   // switched on, the meaning of the row's band counts
                 writer.PropertyName("count");
                 WriteInts(writer, shown.PodCount[i], true);
                 writer.PropertyName("euGreen");
@@ -480,7 +480,7 @@ namespace SkiResortMod.Systems
             writer.TypeEnd();
             // Contract 41: the plan sheet and the lift queue (the rows come from the sheet, not from the preview; same function as the state, rule R2)
             ResortLiftBuildSystem lb = LiftBuildSys();
-            // r37: the sheet of another area is written as the empty sheet (HubRules.PlanSheetShown), so the Lifts and Runs views of the
+            // the sheet of another area is written as the empty sheet (HubRules.PlanSheetShown), so the Lifts and Runs views of the
             // shown area do not list it
             bool sheetShown = PlanSheetShownNow(active, lb);
             ResortPlanSheet sheet = sheetShown ? lb?.Sheet : null;
@@ -531,7 +531,7 @@ namespace SkiResortMod.Systems
                 writer.Write(planned >= 0 && sheetPlan.Lifts[planned].BuildsFlagged);
                 writer.PropertyName("waits");
                 writer.Write(planned >= 0 && sheetPlan.Lifts[planned].HandFit && !sheetPlan.Lifts[planned].BuildsFlagged);
-                // A built line with a tower over its sheave-train limit (task R2-l): the count, the first tower counted from the base,
+                // A built line with a tower over its sheave-train limit: the count, the first tower counted from the base,
                 // its distance along the line, its bend and its train's limit. Zeros and -1 with none
                 // A row not built yet carries the plan's tower (task 2c-l): the state tells the two apart
                 writer.PropertyName("overLimitTowers");
@@ -572,7 +572,7 @@ namespace SkiResortMod.Systems
             writer.TypeEnd();
         }
 
-        /// <summary>r37: the plan sheet shows on the hub's shown area (HubRules.PlanSheetShown): the sheet's area is the sign most of its
+        /// <summary>The plan sheet shows on the hub's shown area (HubRules.PlanSheetShown): the sheet's area is the sign most of its
         /// lifts' base spots resolve to (the stats pass's sign index and tether, as a built lift's area). An empty sheet shows (nothing to hide).</summary>
         private bool PlanSheetShownNow(bool plannerActive, ResortLiftBuildSystem lb)
         {

@@ -1,7 +1,7 @@
-// SkiMergeSystem - merge an existing building into a ski area as a lodge (MergeRules header, research merge-asset-into-resort-2026-11-02.md).
+// SkiMergeSystem - merge an existing building into a ski area as a lodge (see the MergeRules header).
 // The actions (merge, tier change, unmerge) come from the hub's merge card on the main thread. A merge charges the one-time fee at once
 // (MergeRules.MergeFee, never refunded). A first merge out of reach of every trail and lift station is refused "too far" whatever the trigger
-// (617, MergeRules.FirstMergeTooFar over NearAnySlopeside, the card's gate). It tags the building (SkiMergedLodge, a new serial). It adds an AttractivenessProvider only when the
+// (MergeRules.FirstMergeTooFar over NearAnySlopeside, the card's gate). It tags the building (SkiMergedLodge, a new serial). It adds an AttractivenessProvider only when the
 // prefab has none (FlagAddedProvider: unmerge removes only that one). The building keeps its prefab, renters, jobs and own provider.
 // The monthly fee (MergeRules.MonthlyFee) accrues per elapsed frame while the building is counted and switched on (MergeRules.Billed).
 // It follows the SkiRunUpkeepSystem pattern: PlayerMoney.Subtract on the City entity, fractional carry, and the meter stops while paused.
@@ -171,7 +171,7 @@ namespace SkiResortMod.Systems
             if (f.Spawnable && spawnable.m_ZonePrefab != Entity.Null && em.TryGetComponent(spawnable.m_ZonePrefab, out ZoneData zone))
                 f.IndustrialZone = zone.m_AreaType == Game.Zones.AreaType.Industrial && !zone.IsOffice();
             f.Company = em.HasComponent<Game.Buildings.ExtractorFacility>(building);
-            // r79: the placeholder lot of an extractor area (PlaceholderBuildingData) and an industry building. The prefab property setup
+            // the placeholder lot of an extractor area (PlaceholderBuildingData) and an industry building. The prefab property setup
             // (1.7.0f1 Game.Prefabs, the building-properties component, lines 72-90) adds IndustrialProperty for a manufactured resource,
             // ExtractorProperty too for an extracted one, StorageProperty for a stored one; an office gets OfficeProperty with it.
             f.Placeholder = em.HasComponent<PlaceholderBuildingData>(prefab);
@@ -282,7 +282,7 @@ namespace SkiResortMod.Systems
             }
             EntityManager.AddComponentData(building, new SkiMergedLodge((byte)tier, flags, fee, m_HighestSerial));
             EntityManager.AddComponentData(building, new SkiMergedVanillaAttraction());
-            SkiRulesStampSystem.StampMerged(EntityManager, building);   // the rules level of the merge (T229)
+            SkiRulesStampSystem.StampMerged(EntityManager, building);   // the rules level of the merge
             detail = $" as {kind}, charged {fee}, serial {m_HighestSerial}{((flags & SkiMergedLodge.FlagAddedProvider) != 0 ? ", provider added" : string.Empty)}";
             return Outcome.Merged;
         }

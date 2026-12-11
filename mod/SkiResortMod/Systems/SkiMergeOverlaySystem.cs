@@ -12,9 +12,9 @@
 // - the slopeside geometry moved,
 // - the building count changed (polled every CountPollFrames),
 // - an unmerge happened (MergeRules.OverlayRebuild),
-// - a building moved (609: a Transform changed-version check on the building query, set and reset per call, chunk versions only, at most every MergeRules.MoveRebuildFrames).
-// Drawing reads the cached corners only. One `Merge [cost] overlay` line per build. r79 (r77 check: armed while paused right after a load,
-// "0 building(s) scanned" until the sim ran): a build with no published slopeside geometry asks SkiResortAttractivenessSystem for it
+// - a building moved (a Transform changed-version check on the building query, set and reset per call, chunk versions only, at most every MergeRules.MoveRebuildFrames).
+// Drawing reads the cached corners only. One `Merge [cost] overlay` line per build. Armed while paused right after a load, the first build would scan
+// "0 building(s)" until the sim ran, so a build with no published slopeside geometry asks SkiResortAttractivenessSystem for it
 // (AskSlopesideForOverlay); its watcher recomputes while paused at ModificationEnd, and the new revision rebuilds the list ("areas changed").
 // It disarms on the hub button, Escape, a right click in the world, a merge or tier change, a load, and when the city has no Welcome Sign
 // (MergeRules.NextArmed). The right click is a click (MergeRules.RightClickDisarms): a right drag turns the camera and keeps the overlay.
@@ -60,7 +60,7 @@ namespace SkiResortMod.Systems
         }
 
         private SkiPrefabCatalogSystem m_PrefabCatalog;
-        private PrefabSystem m_Prefabs;   // r81: the gray lots' names in the [cost] line
+        private PrefabSystem m_Prefabs;   // the gray lots' names in the [cost] line
         private readonly List<string> m_GrayNames = new List<string>(MergeRules.GrayNamesLogged);
         private SkiResortAttractivenessSystem m_Attractiveness;
         private OverlayRenderSystem m_Overlay;
@@ -186,7 +186,7 @@ namespace SkiResortMod.Systems
         /// m_BuildingQuery is the only query with these components on purpose. GetEntityQuery returns the system's existing query for an
         /// identical description (SystemState.GetEntityQueryInternal in Unity.Entities.dll loops the system's EntityQueries and returns the first
         /// CompareQuery match), so a second query built from the same description is the SAME object. A filter set on it then filters the
-        /// counting and scanning calls too (r74: armed, "0 building(s) scanned"). So the filter is set, read and reset in one call,
+        /// counting and scanning calls too (it made the scan report "0 building(s) scanned"). So the filter is set, read and reset in one call,
         /// the vanilla idiom (TerrainMaterialSystem.cs:1767-1769, 1.7.0f1).</summary>
         private bool BuildingMoved()
         {
@@ -206,7 +206,7 @@ namespace SkiResortMod.Systems
             return (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
         }
 
-        /// <summary>r31: a right click in the world disarms, as it ends our tools. The overlay is no tool: the default tool runs and owns the
+        /// <summary>A right click in the world disarms, as it ends our tools. The overlay is no tool: the default tool runs and owns the
         /// right button (its cancel action, DefaultToolSystem.cs:743, 1.7.0f1), so the system reads the mouse like TrailStrokeToolSystem.Area does.
         /// The press must start over the world (InputManager.controlOverWorld: not on the hub or any panel), and the release must come within
         /// MergeRules.RightClickPixels of it. A right drag turns the camera and keeps the overlay.</summary>
@@ -264,7 +264,7 @@ namespace SkiResortMod.Systems
             int allowed = 0, tooSmall = 0, near = 0, scanned = 0;
             bool geometry = m_Attractiveness.TryGetSlopesideBounds(out float2 min, out float2 max);
             if (!geometry)
-                m_Attractiveness.AskSlopesideForOverlay();   // r79: published at once while paused (the watcher), else on the next tick
+                m_Attractiveness.AskSlopesideForOverlay();   // published at once while paused (the watcher), else on the next tick
             if (geometry)
             {
                 using (var entities = m_BuildingQuery.ToEntityArray(Allocator.Temp))
@@ -292,7 +292,7 @@ namespace SkiResortMod.Systems
                         else
                         {
                             tooSmall++;
-                            if (m_GrayNames.Count < MergeRules.GrayNamesLogged)   // r81: prefab, entity, lot (cells wide x deep)
+                            if (m_GrayNames.Count < MergeRules.GrayNamesLogged)   // prefab, entity, lot (cells wide x deep)
                                 m_GrayNames.Add($"{m_Prefabs.GetPrefabName(pr.m_Prefab) ?? "?"} {b.Index}:{b.Version} ({data.m_LotSize.x}x{data.m_LotSize.y} cells)");
                         }
                     }

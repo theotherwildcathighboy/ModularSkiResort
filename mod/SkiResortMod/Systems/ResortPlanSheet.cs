@@ -1,7 +1,6 @@
-// The Resort Planner's plan sheet: the proposed lifts of the last published plan, with their build state (Resort Planner round task R1-c,
-// plan section 3.1). It outlives the run build and the planner tool. A new published plan replaces it, an explicit clear and a load empty
-// it. Session only: nothing is saved. Owner: ResortLiftBuildSystem (it loads the rows from the planner tool, the build queue writes the
-// states). Readers: the build queue, the plan marks outside the planner, and the hub (a later task) through Rows and Revision.
+// The Resort Planner's plan sheet: the proposed lifts of the last published plan, with their build state. It outlives the run build and the planner tool.
+// A new published plan replaces it, an explicit clear and a load empty it. Session only: nothing is saved. Owner: ResortLiftBuildSystem (it loads the rows from the planner tool, the build queue writes the
+// states). Readers: the build queue, the plan marks outside the planner, and the hub through Rows and Revision.
 // Pure file: System, System.Collections.Generic, System.Globalization, Unity.Mathematics, the shared pure EntityRef and the pure LiftCensus
 // rows (the hand-built match). tests/LiftBatch SheetTests links it.
 // Engine notes: EngineNotes/StationPlaceToolSystem.md (Plan sheet)
@@ -53,7 +52,7 @@ namespace SkiResortMod.Systems
             public EntityRef TopStation { get; internal set; }
             /// <summary>Build order: 0 = the lowest bottom spot.</summary>
             public int Order { get; internal set; }
-            /// <summary>A Built row whose line has towers past their sheave-train limit (task R2-l). The build queue builds a line with
+            /// <summary>A Built row whose line has towers past their sheave-train limit. The build queue builds a line with
             /// exactly one such tower and no other defect (LiftTowerPlan.QueueRule BuildFlagged), so a queue-built row reads 1. 0 = none.
             /// The state stays Built.</summary>
             public int OverLimitTowers { get; internal set; }
@@ -288,7 +287,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The 1-based place of the lift in flight or next, as the hub reads it ("Building lift N / M"), 0 while the queue is idle.
-        /// <paramref name="total"/> is the run's total: the lifts asked, which a Stop does not shrink (R1-f: "Stopping after lift 1 / 3").
+        /// <paramref name="total"/> is the run's total: the lifts asked, which a Stop does not shrink ("Stopping after lift 1 / 3").
         /// Between a lift's end and the queue's end after a Stop, no lift is next: the place stays on the lift that finished.</summary>
         public static int QueueIndexOf(bool running, int total, int done, bool stopAsked, bool jobInFlight)
         {
@@ -301,7 +300,7 @@ namespace SkiResortMod.Systems
         /// <summary>The row key of a line that waits in the lift tool (LiftLineToolSystem ScriptTicket.Reason). A plan key or a notice key (PLAN_LOW,
         /// PLAN_TRAIN, PLAN_TRAINS, ALONG, CROSS_*, BACKWARD) stays as it is. The game's refusal of the build is BUILD_REFUSED. Any other text (no plan, auto
         /// build off, the build request refused, no Temp edges) is WAIT: the line did not build on its own. Never GAME, because nothing refused
-        /// a waiting line unless the game did (R1-f).</summary>
+        /// a waiting line unless the game did.</summary>
         public static string WaitingKey(string reason)
         {
             if (string.IsNullOrEmpty(reason))

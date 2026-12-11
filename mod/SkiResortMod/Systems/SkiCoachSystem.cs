@@ -1,7 +1,7 @@
 // The Ski Bus Depots' coach: one SkiCoachBus (Bus01 with a decal) per working depot, in the fixed CoachColor oxblood, driving real lanes between the depot and the
-// far end, back and forth. T153: the far end is the hill lodge when it has a road, else the road nearest it within SkiBusRules.CoachRoadRadiusM (a
+// far end, back and forth. The far end is the hill lodge when it has a road, else the road nearest it within SkiBusRules.CoachRoadRadiusM (a
 // road edge as the target: the pathfinder takes its car lanes at their middle), else the nearest billed lodge with a road (SkiBusRules.CoachEnd). A visual: DummyTraffic carries nobody, belongs to no line, bills nothing.
-// Guests, tickets and the coach bill never read it (SkiDaySystem, SkiBusChargeSystem). No citizen routes through it (DECISIONS 392 stands).
+// Guests, tickets and the coach bill never read it (SkiDaySystem, SkiBusChargeSystem). No citizen routes through it.
 // Phase: GameSimulation, UpdateBefore<SkiCoachSystem, TransportCarAISystem> (Mod.cs). Anchor AND interval (16) are load-bearing: the same
 // interval inherits the AI's offset 1 (UpdateSystem.cs:431-436, 1.6.2f1), so the turnaround lands between navigation and the AI tick of the
 // same frame.
@@ -55,14 +55,14 @@ namespace SkiResortMod.Systems
         /// <summary>Ticks in the one `Coach [cost]` line of a load.</summary>
         private const int CostTicks = 256;
 
-        /// <summary>T153: elapsed frames before a depot's road end is searched again (a new road may be nearer). A dead end edge, a new hill
+        /// <summary>Elapsed frames before a depot's road end is searched again (a new road may be nearer). A dead end edge, a new hill
         /// lodge or a new fallback lodge searches at once.</summary>
         private const uint RoadEndRefreshFrames = 16384;
 
         /// <summary>The depot palette's oxblood.</summary>
         private static readonly UnityEngine.Color32 CoachColor = new UnityEngine.Color32(112, 38, 36, 255);
 
-        /// <summary>T153: one depot's far end, the inputs it was chosen from and when. Kind says which entity is the end.</summary>
+        /// <summary>One depot's far end, the inputs it was chosen from and when. Kind says which entity is the end.</summary>
         private struct CoachEnd
         {
             public bool Valid, HillRoad;
@@ -88,7 +88,7 @@ namespace SkiResortMod.Systems
         private EntityArchetype m_ProbeArchetype;
         private readonly List<SkiDaySystem.DepotView> m_Depots = new List<SkiDaySystem.DepotView>(2);
         private readonly Dictionary<Entity, Slot> m_Slots = new Dictionary<Entity, Slot>(2);
-        private readonly Dictionary<Entity, Entity> m_LodgeOf = new Dictionary<Entity, Entity>(2);   // depot -> far end (a lodge, or T153 a road edge)
+        private readonly Dictionary<Entity, Entity> m_LodgeOf = new Dictionary<Entity, Entity>(2);   // depot -> far end (a lodge, or a road edge)
         private readonly Dictionary<Entity, CoachEnd> m_EndOf = new Dictionary<Entity, CoachEnd>(2);
         private readonly List<float2> m_RoadXz = new List<float2>(32);
         private readonly List<Entity> m_RoadEdges = new List<Entity>(32);
@@ -436,7 +436,7 @@ namespace SkiResortMod.Systems
 
         private void StartProbe(Entity depot, Entity lodge, uint frame, ref Slot slot)
         {
-            // A coach that was removed at its target starts again from there, so a missed turnaround reads as a stop. A road end (T153, an edge
+            // A coach that was removed at its target starts again from there, so a missed turnaround reads as a stop. A road end (an edge
             // has no Transform for the spawn) starts at the depot.
             bool fromLodge = slot.LastTarget == lodge && EntityManager.HasComponent<Transform>(lodge);
             slot.From = fromLodge ? lodge : depot;
@@ -517,7 +517,7 @@ namespace SkiResortMod.Systems
                          $"end {EndText(depot)}; spawn {m_Spawns}, {m_Turns} turnaround(s) since the load");
         }
 
-        // ---------------------------------------------------------------- T153: the far end
+        // ---------------------------------------------------------------- the far end
 
         /// <summary>The depot's far end (SkiBusRules.CoachEnd): the hill lodge with a road, else the road nearest it within CoachRoadRadiusM,
         /// else the nearest billed lodge with a road (the view's CoachLodge), else Null. Cached per depot: searched again when the hill lodge,

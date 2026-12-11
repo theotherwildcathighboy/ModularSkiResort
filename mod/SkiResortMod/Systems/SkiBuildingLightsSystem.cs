@@ -1,4 +1,4 @@
-// SkiBuildingLightsSystem - lit night windows that follow the resort (1.1 r23, option B). Pure rules and the lit-share math:
+// SkiBuildingLightsSystem - lit night windows that follow the resort. Pure rules and the lit-share math:
 // BuildingLightRules.cs.
 // Every 64 sim frames, right after vanilla CitizenPresenceSystem (same interval, the offset inherited through UpdateAfter: Mod.cs), it
 // writes CitizenPresence.m_Presence on each of our top-level lodges, the ski school and the patrol buildings to

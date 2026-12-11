@@ -40,7 +40,7 @@ namespace SkiResortMod.Settings
         public const string GroupBalance = "Balance";
         public const string GroupSkiDays = "SkiDays";
         public const string GroupSnow = "Snow";
-        public const string GroupHazards = "Hazards";   // 1.1 T354a: mountain hazards, after Snow (T354-DESIGN section 6)
+        public const string GroupHazards = "Hazards";   // mountain hazards, after Snow
         public const string GroupRuns = "Runs";
         public const string GroupLifts = "Lifts";
         public const string GroupKeybindings = "Keybindings";
@@ -64,32 +64,32 @@ namespace SkiResortMod.Settings
         public const string ActCatTrackSkiWay = "CatTrackSkiWay";
         public const string ActToggleQuickRuns = "ToggleQuickRunsTool";
         public const string ActToggleSlopeOverlay = "ToggleSlopeOverlay";
-        public const string ActToggleTrailTool = "ToggleTrailTool";   // 1.1 T2a
+        public const string ActToggleTrailTool = "ToggleTrailTool";
 
         public const int DefaultAttractivenessScaleK = 4;
         public const int DefaultBackcountryValuePercent = 40;
         public const bool DefaultEnableSnowGating = true;
         public const bool DefaultSnowGunPlumes = true;
         public const bool DefaultGroomers = true;
-        public const bool DefaultShowTrailRibbons = true;            // 1.1 T3
-        public const bool DefaultShowTrailSigns = true;              // 1.1 T330
-        public const bool DefaultShowTrailNumbers = true;            // 1.1 T355a
-        public const int DefaultTrailPropDensityPct = 100;           // 1.1 T3 (V2 A29): 100 = the kind spacings of RunPropPlacerRules
+        public const bool DefaultShowTrailRibbons = true;
+        public const bool DefaultShowTrailSigns = true;
+        public const bool DefaultShowTrailNumbers = true;
+        public const int DefaultTrailPropDensityPct = 100;           // 100 = the kind spacings of RunPropPlacerRules
         public const int TrailPropDensityMinPct = 25;
         public const int TrailPropDensityMaxPct = 200;
         public const bool DefaultDiagnosticMeasurements = false;
         public const bool DefaultAnimatedLiftCarriers = true;
-        public const bool DefaultQuickRunsEnabled = true;   // T193: the Resort Planner is on by default (DECISIONS 659)
-        public const bool DefaultSkiAreaChirps = true;      // 1.1 T321: the ski areas' chirps are on by default (design 3.5, owner call 8)
-        public const bool DefaultMountainHazards = true;    // 1.1 T354a: mountain hazards on by default (T354-DESIGN call 6)
+        public const bool DefaultQuickRunsEnabled = true;   // the Resort Planner is on by default
+        public const bool DefaultSkiAreaChirps = true;      // the ski areas' chirps are on by default
+        public const bool DefaultMountainHazards = true;    // mountain hazards on by default
         public const int DefaultHazardFrequencyPct = AvalancheRules.FrequencyDefaultPct;
-        public const bool DefaultStormHolds = true;         // 1.1 T354e: storm holds on by default (T354-DESIGN call 9)
-        public const bool DefaultAvalanches = true;         // 1.1 T354b: slides on by default (T354-DESIGN call 6; damage needs the city's Natural disasters)
-        public const bool DefaultAvalancheInjuries = true;  // 1.1 r21/avaworld: daytime slides that hurt skiers, on by default (owner call 4)
-        public const bool DefaultLunchBreak = true;         // 1.1 T351a: the skier lunch break is on by default (T351-DESIGN owner call 8)
-        public const bool DefaultPowderRush = true;         // 1.1 T354d: the powder-day rush is on by default (T354-DESIGN owner call 6)
-        public const bool DefaultMorningTilt = true;        // r53 L1: the morning tilt is on by default (travel-scope R-a)
-        public const bool DefaultSightseeingSki = true;     // r69 L4: sightseeing tourists ski, on by default (travel-scope R-b)
+        public const bool DefaultStormHolds = true;         // storm holds on by default
+        public const bool DefaultAvalanches = true;         // slides on by default (damage needs the city's Natural disasters)
+        public const bool DefaultAvalancheInjuries = true;  // daytime slides that hurt skiers, on by default
+        public const bool DefaultLunchBreak = true;         // the skier lunch break is on by default
+        public const bool DefaultPowderRush = true;         // the powder-day rush is on by default
+        public const bool DefaultMorningTilt = true;        // the morning tilt is on by default
+        public const bool DefaultSightseeingSki = true;     // sightseeing tourists ski, on by default
         public const int DefaultSeasonPassShare = SkiMoneyRules.PassShareDefault;
         public const int DefaultSeasonPassMultiplier = SkiMoneyRules.PassMultiplierDefault;
         public const int DefaultSeasonPassPrice = SkiMoneyRules.PassPriceDefault;
@@ -129,13 +129,13 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupHub)]
         public bool OpenHubOnSignSelect { get; set; }
 
-        /// <summary>1.1 T321: the ski areas post in the game's Chirper ("Mountain Report", "Ski Patrol", riders and locals; at most three a
+        /// <summary>The ski areas post in the game's Chirper ("Mountain Report", "Ski Patrol", riders and locals; at most three a
         /// day, SkiChirpRules). Off: nothing new is queued; chirps already posted stay, and the day ledger's events still count. Saved by
         /// name: never rename. SkiChirpSystem.On.</summary>
         [SettingsUISection(SectionMain, GroupHub)]
         public bool SkiAreaChirps { get; set; }
 
-        /// <summary>The run grading the player sees (T162): Auto follows the city's theme (European theme = European, else North
+        /// <summary>The run grading the player sees: Auto follows the city's theme (European theme = European, else North
         /// American). Display only: bands, run kinds and saved data never change. Resolved by DisplayState.Refresh (DisplayUnits.ResolveScheme)
         /// and pushed to the hub as skiResort.gradeScheme.</summary>
         [SettingsUISection(SectionMain, GroupHub)]
@@ -152,7 +152,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupHub)]
         public UnitOption UnitWeather { get; set; }
 
-        /// <summary>Slopes in the mod's text: Degrees (default since post-release round 1, T160) or whole Percent grade. Display only.
+        /// <summary>Slopes in the mod's text: Degrees (the default) or whole Percent grade. Display only.
         /// DisplayState.SlopePercent. Never rename.</summary>
         [SettingsUISection(SectionMain, GroupHub)]
         public SlopeOption SlopeUnit { get; set; }
@@ -176,7 +176,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupBalance)]
         public int AttractivenessScaleK { get; set; }
 
-        /// <summary>T226 (DECISIONS 666): the city-wide cap of the resort tourism bonus in percent, 0-20, default 10, 0 = off. The bonus
+        /// <summary>The city-wide cap of the resort tourism bonus in percent, 0-20, default 10, 0 = off. The bonus
         /// itself grows with the ski areas (TourismBonusRules). Read live by ResortTourismBonusSystem through CapPctOf. New in 1.0.2: an
         /// options file without it loads the default.</summary>
         [SettingsUISlider(min = TourismBonusRules.CapMinPct, max = TourismBonusRules.CapMaxPct, step = 1f, unit = "percentage")]
@@ -187,7 +187,7 @@ namespace SkiResortMod.Settings
         public static int CapPctOf(SkiResortSettings s)
             => s == null ? TourismBonusRules.CapDefaultPct : TourismBonusRules.ClampCapPct(s.ResortTourismBonusPct);
 
-        /// <summary>T313 (1.1; T289 in 1.0.4 was an on / off option): while at least one ski area is open, vanilla's cold cut on tourist
+        /// <summary>While at least one ski area is open, vanilla's cold cut on tourist
         /// arrivals starts at this temperature, Celsius, instead of the prefab's -10 C. -40 ... -10 in steps of 5, default -30. -10 is the
         /// game's own rule. Read live by ResortTourismBonusSystem through ColdThresholdCOf. A 1.0.4 / 1.0.5 options file holds the old bool
         /// (ColdWeatherTourism) and no key for this: Mod.MigrateSettings maps it once (on = -30, off = -10).</summary>
@@ -224,8 +224,8 @@ namespace SkiResortMod.Settings
         public int LiftTicketPrice { get; set; }
 
         /// <summary>What each paying ski guest also spends at the lodges (x the tier's SpendMultiplier): the arrival part with the ticket, the
-        /// lunch part (r44, SkiMoneyRules.LunchSpendPercent) at the lodge where the guest lunches. Max 100 since r44 (was 50). Read live by SkiLiftTicketSystem through SkiMoneyRules.ClampLodgeSpend. 0 = off. The default is 30
-        /// (DefaultLodgeSpendPerGuest). unit "money" as LiftTicketPrice.</summary>
+        /// lunch part (SkiMoneyRules.LunchSpendPercent) at the lodge where the guest lunches. Max 100. Read live by SkiLiftTicketSystem
+        /// through SkiMoneyRules.ClampLodgeSpend. 0 = off. The default is 30 (DefaultLodgeSpendPerGuest). unit "money" as LiftTicketPrice.</summary>
         [SettingsUISlider(min = 0f, max = LodgeSpendPerGuestMax, step = LodgeSpendPerGuestStep, unit = "money")]
         [SettingsUISection(SectionMain, GroupBalance)]
         public int LodgeSpendPerGuest { get; set; }
@@ -237,7 +237,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupBalance)]
         public int SeasonPassShare { get; set; }
 
-        /// <summary>1.0.2 (DECISIONS 677): what a season pass costs, in money (20-2,000, step 20, default 400), locked at the sale. Read live by
+        /// <summary>What a season pass costs, in money (20-2,000, step 20, default 400), locked at the sale. Read live by
         /// SkiLiftTicketSystem through SkiMoneyRules.ClampPassPrice. Sales soften above 4 x the lift ticket (SkiMoneyRules.PassFactor).
         /// Its first value comes from the legacy SeasonPassMultiplier x the lift ticket (Mod.MigrateSettings, once).</summary>
         [SettingsUISlider(min = SkiMoneyRules.PassPriceMin, max = SkiMoneyRules.PassPriceMax, step = SkiMoneyRules.PassPriceStep, unit = "money")]
@@ -304,15 +304,15 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupSkiDays)]
         public int SkiDayPowderPct { get; set; }
 
-        /// <summary>1.1 T351a: the skier lunch break (SkiRiderSystem.Lunch.cs, SkiDayLunchShareSystem). Off ends every lunch, holds no party
-        /// memo, starts none, and the lunch job goes back to the 1.0.5 share. Read every line pass through LunchBreakOn.</summary>
+        /// <summary>The skier lunch break (SkiRiderSystem.Lunch.cs, SkiDayLunchShareSystem). Off ends every lunch, holds no party
+        /// memo, starts none, and the lunch job goes back to the plain share. Read every line pass through LunchBreakOn.</summary>
         [SettingsUISection(SectionMain, GroupSkiDays)]
         public bool LunchBreak { get; set; }
 
         /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
         public static bool LunchBreakOn => Mod.Settings?.LunchBreak ?? DefaultLunchBreak;
 
-        /// <summary>1.1 T354d: the powder-day rush (SkiDayRules.RushFactor). Off = the ski-day chance is exactly today's (RU-OFF). Read every
+        /// <summary>The powder-day rush (SkiDayRules.RushFactor). Off = the ski-day chance has no rush factor (RU-OFF). Read every
         /// pass through PowderRushOn.</summary>
         [SettingsUISection(SectionMain, GroupSkiDays)]
         public bool PowderRush { get; set; }
@@ -320,7 +320,7 @@ namespace SkiResortMod.Settings
         /// <summary>Null-tolerant read. Main thread only.</summary>
         public static bool PowderRushOn => Mod.Settings?.PowderRush ?? DefaultPowderRush;
 
-        /// <summary>r53 L1: the morning tilt (SkiDayRules.MorningTilt). Off = the ski-day chance is exactly the chance before r53 (TL-OFF).
+        /// <summary>The morning tilt (SkiDayRules.MorningTilt). Off = the ski-day chance has no morning tilt (TL-OFF).
         /// Read every pass through MorningTiltOn.</summary>
         [SettingsUISection(SectionMain, GroupSkiDays)]
         public bool MorningTilt { get; set; }
@@ -328,8 +328,8 @@ namespace SkiResortMod.Settings
         /// <summary>Null-tolerant read. Main thread only.</summary>
         public static bool MorningTiltOn => Mod.Settings?.MorningTilt ?? DefaultMorningTilt;
 
-        /// <summary>r69 L4: sightseeing tourists ski (SkiOutingRules, SkiRiderSystem.Outings.cs). Off = no outing tourist is taken into
-        /// custody (the ski day exactly as before r69); outing skiers already in custody ride on to their deadline. Read every intercept
+        /// <summary>Sightseeing tourists ski (SkiOutingRules, SkiRiderSystem.Outings.cs). Off = no outing tourist is taken into
+        /// custody (the ski day as without outings); outing skiers already in custody ride on to their deadline. Read every intercept
         /// pass through SightseeingSkiOn.</summary>
         [SettingsUISection(SectionMain, GroupSkiDays)]
         public bool SightseeingSki { get; set; }
@@ -371,32 +371,32 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupSnow)]
         public float SnowmakingBonusCelsius { get; set; }
 
-        /// <summary>1.1 T354a: mountain hazards (SkiHazardSystem). Off = no avalanche danger, control or closure: every trail reads the
+        /// <summary>Mountain hazards (SkiHazardSystem). Off = no avalanche danger, control or closure: every trail reads the
         /// player's Close only (HZ-OFF). Read every pass through MountainHazardsOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool MountainHazards { get; set; }
 
-        /// <summary>1.1 T354a: how often snow gets dangerous, in percent (the danger's multiplier, AvalancheRules.Danger). Read through
+        /// <summary>How often snow gets dangerous, in percent (the danger's multiplier, AvalancheRules.Danger). Read through
         /// HazardFrequencyPctOf.</summary>
         [SettingsUISlider(min = AvalancheRules.FrequencyMinPct, max = AvalancheRules.FrequencyMaxPct, step = 25f, unit = "percentage")]
         [SettingsUISection(SectionMain, GroupHazards)]
         public int HazardFrequencyPct { get; set; }
 
-        /// <summary>1.1 T354b: avalanche slides (SkiHazardSystem.Slide): out of patrol coverage a dangerous trail can slide, bury its runout
+        /// <summary>Avalanche slides (SkiHazardSystem.Slide): out of patrol coverage a dangerous trail can slide, bury its runout
         /// for a while, close a lift whose line crosses it and destroy up to 3 buildings in its path, vanilla buildings included (vanilla
-        /// Destruction, critique H1). Only with the city's Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain
+        /// Destruction). Only with the city's Natural disasters on (CityConfigurationSystem.naturalDisasters) and "Mountain
         /// hazards" on. Default on. Read through AvalanchesOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool Avalanches { get; set; }
 
-        /// <summary>1.1 r21/avaworld: "Avalanches can injure people". On: a rare slide in lift hours on an open trail out of patrol coverage
+        /// <summary>"Avalanches can injure people". On: a rare slide in lift hours on an open trail out of patrol coverage
         /// can hurt up to 2 skiers on its runout; the custody core brings them to the patrol building or the base station and vanilla's
         /// ambulance takes them to a hospital (HazardWorldRules). Off: no daytime slide at all. Needs "Avalanches". Default on. Read through
         /// AvalancheInjuriesOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
         public bool AvalancheInjuries { get; set; }
 
-        /// <summary>1.1 T354e: storm holds (SkiHazardSystem.Storm): in a storm the lifts high on the mountain stop, chairs first, the tram
+        /// <summary>Storm holds (SkiHazardSystem.Storm): in a storm the lifts high on the mountain stop, chairs first, the tram
         /// last, and start again after (a Close lift: run until empty, then hold). Needs "Mountain hazards" on. Default on. Read through
         /// StormHoldsOn.</summary>
         [SettingsUISection(SectionMain, GroupHazards)]
@@ -405,20 +405,20 @@ namespace SkiResortMod.Settings
         /// <summary>Null-tolerant read (Mod.Settings is null before OnLoad and after OnDispose). Main thread only.</summary>
         public static bool MountainHazardsOn => Mod.Settings?.MountainHazards ?? DefaultMountainHazards;
 
-        /// <summary>1.1 T354e: null-tolerant read of "Storm holds". Main thread only.</summary>
+        /// <summary>Null-tolerant read of "Storm holds". Main thread only.</summary>
         public static bool StormHoldsOn => Mod.Settings?.StormHolds ?? DefaultStormHolds;
 
-        /// <summary>1.1 T354b: null-tolerant read of "Avalanches". Main thread only.</summary>
+        /// <summary>Null-tolerant read of "Avalanches". Main thread only.</summary>
         public static bool AvalanchesOn => Mod.Settings?.Avalanches ?? DefaultAvalanches;
 
-        /// <summary>1.1 r21/avaworld: null-tolerant read of "Avalanches can injure people". Main thread only.</summary>
+        /// <summary>Null-tolerant read of "Avalanches can injure people". Main thread only.</summary>
         public static bool AvalancheInjuriesOn => Mod.Settings?.AvalancheInjuries ?? DefaultAvalancheInjuries;
 
         /// <summary>Clamped read. Null settings give the default. Main thread only.</summary>
         public static int HazardFrequencyPctOf(SkiResortSettings s)
             => s == null ? DefaultHazardFrequencyPct : AvalancheRules.ClampFrequency(s.HazardFrequencyPct);
 
-        /// <summary>Legacy (1.0.4): "Runs need snow top to bottom". The rule is always on since T311. Hidden, nothing reads it. Kept so an
+        /// <summary>Legacy (1.0.4): "Runs need snow top to bottom". The rule is always on. Hidden, nothing reads it. Kept so an
         /// options file with the key loads. Never rename.</summary>
         [SettingsUIHidden]
         public bool EnableTopToBottomRule { get; set; }
@@ -454,7 +454,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowSkiAreaRadius { get; set; }
 
-        /// <summary>T253: the slope overlay. The ground within SkiSlopeOverlaySystem.RadiusM of the cursor shows each cell's slope band in the
+        /// <summary>The slope overlay. The ground within SkiSlopeOverlaySystem.RadiusM of the cursor shows each cell's slope band in the
         /// run colors (SkiSlopeOverlaySystem). Also the hub's Slope colors chip and the ToggleSlopeOverlay key; both save the settings.
         /// Default off. A settings file from 1.0.2 or older has no key and loads the default.</summary>
         [SettingsUISection(SectionMain, GroupRuns)]
@@ -484,25 +484,25 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool Groomers { get; set; }
 
-        /// <summary>Look only (1.1 T3): the snow ribbon on each trail (TrailRibbonSystem, read every frame). Off hides every ribbon within a
+        /// <summary>Look only: the snow ribbon on each trail (TrailRibbonSystem, read every frame). Off hides every ribbon within a
         /// frame. Snow, rating and upkeep never read it.</summary>
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailRibbons { get; set; }
 
-        /// <summary>Look only (1.1 T330): every sign the mod stands (TrailSignSystem: the T7 signposts, bottom boards, difficulty markers
-        /// and edge poles, the T324 junction gantries and the lift-base status boards). Read every frame by TrailSignSystem. Off removes
+        /// <summary>Look only: every sign the mod stands (TrailSignSystem: the signposts, bottom boards, difficulty markers
+        /// and edge poles, the junction gantries and the lift-base status boards). Read every frame by TrailSignSystem. Off removes
         /// every standing sign (spread over frames, MaxDeletesPerFrame); on stands them again from the trails. The signs are never saved,
         /// so the option only decides what stands this session. Snow, rating, upkeep and the hub never read it.</summary>
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailSigns { get; set; }
 
-        /// <summary>Look only (1.1 T355a): the trail number before the trail's name in the hub's trail rows and the Plan labels ("12 Falcon
+        /// <summary>Look only: the trail number before the trail's name in the hub's trail rows and the Plan labels ("12 Falcon
         /// Plunge"). The numbers themselves are saved per trail either way. European signs (the blade text "12 Name", later the discs and
         /// trailhead plates) and the numbered discs of the trail map pictures keep it, whatever this says; North American blades never carry it. Read when the hub writes its rows.</summary>
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool ShowTrailNumbers { get; set; }
 
-        /// <summary>V2 A29 (1.1 T3): how many snow guns and light masts stand along trail edges, percent of the kind spacings
+        /// <summary>How many snow guns and light masts stand along trail edges, percent of the kind spacings
         /// (TrailPropRules.SpacingFor: 200 = twice as many, 25 = a quarter). Read by SkiRunPropSystem's trail walk; a change re-places every
         /// trail's props after the settle. Look only: snow and the bill read the trail's Snowmaking / Lights flags, never the count.</summary>
         [SettingsUISlider(min = TrailPropDensityMinPct, max = TrailPropDensityMaxPct, step = 25f, unit = "percentage")]
@@ -512,7 +512,7 @@ namespace SkiResortMod.Settings
         // Cat track tool (grades the corridor and builds the run in one action). Read live by CatTrackGradeToolSystem.ReadParams. Values
         // are clamped there. A change re-solves the open plan.
 
-        /// <summary>Legacy (1.0.0): the cat track's steepest grade in percent. Hidden since T160 (slopes show in degrees). Mod.OnLoad moves
+        /// <summary>Legacy (1.0.0): the cat track's steepest grade in percent. Hidden (slopes show in degrees). Mod.OnLoad moves
         /// a changed value into CatTrackGradeMaxDeg once (DisplayUnits.LegacyPctToDeg) and puts this back to 25. Never rename.</summary>
         [SettingsUIHidden]
         public int CatTrackGradeMaxPct { get; set; }
@@ -524,7 +524,7 @@ namespace SkiResortMod.Settings
         public float CatTrackGradeMaxDeg { get; set; }
 
         /// <summary>The cat track's width = the graded flat top = the run's outline, meters (8-32, default 20 = GradeParams.DefaultTopWidthM).
-        /// Renamed from CatTrackGradeWidthM (4-16, default 8) on 2026-10-24 so a saved 8 does not survive the new default.</summary>
+        /// Renamed from CatTrackGradeWidthM (4-16, default 8) so a saved 8 does not survive the new default.</summary>
         [SettingsUISlider(min = 8f, max = 32f, step = 1f, unit = "integer")]
         [SettingsUISection(SectionMain, GroupRuns)]
         public int CatTrackWidthM { get; set; }
@@ -544,8 +544,8 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupRuns)]
         public bool CatTrackGradeConstant { get; set; }
 
-        /// <summary>The Resort Planner tool (code name Quick runs, DECISIONS 404). Outline a region. The planner proposes runs, cat tracks
-        /// and lifts. Enter builds them. On by default since post-release round 1 (DECISIONS 659 ruling 6, T193; before: off, 443). Off = the
+        /// <summary>The Resort Planner tool (code name Quick runs). Outline a region. The planner proposes runs, cat tracks
+        /// and lifts. Enter builds them. On by default (older settings files were saved with the default off). Off = the
         /// tool cannot open, its key is inert and the hub button is grayed with the reason. Read live by QuickRunsToolSystem.OptionOn.
         /// The settings file stores a diff against the defaults it was saved with (Colossal SettingAsset.cs:184, DiffWithForceSave). A player
         /// who never turned it on has no stored value and gets the new default (on). A stored true stays on. A false written while off was
@@ -577,7 +577,7 @@ namespace SkiResortMod.Settings
         /// <summary>Null-tolerant read for the movers</summary>
         public static bool AnimatedLiftCarriersOn => Mod.Settings?.AnimatedLiftCarriers ?? DefaultAnimatedLiftCarriers;
 
-        /// <summary>Legacy (1.0.4): "Moving parts for older lift stations". The retrofit always runs since T312 (BoneRetrofitSystem).
+        /// <summary>Legacy (1.0.4): "Moving parts for older lift stations". The retrofit always runs (BoneRetrofitSystem).
         /// Hidden, nothing reads it. Kept so an options file with the key loads. Never rename.</summary>
         [SettingsUIHidden]
         public bool LiftStationRetrofit { get; set; }
@@ -653,7 +653,7 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding CatTrackDeleteModeBinding { get; set; }
 
-        /// <summary>Switches the cat track tool between the standard track and the Ski way (default Ctrl+Shift+J, T214; 1.0.0 shipped
+        /// <summary>Switches the cat track tool between the standard track and the Ski way (default Ctrl+Shift+J; 1.0.0 shipped
         /// Ctrl+Shift+N, which opened Node Controller). J is the one letter that no vanilla key and no common mod binds with any modifier
         /// (EngineNotes/SkiResortSettings.md, Default chords). Live only while that tool is open (CatTrackGradeHotkeySystem).</summary>
         [SettingsUIKeyboardBinding(BindingKeyboard.J, ActCatTrackSkiWay, ctrl: true, shift: true)]
@@ -675,8 +675,8 @@ namespace SkiResortMod.Settings
         [SettingsUISection(SectionMain, GroupKeybindings)]
         public ProxyBinding ToggleSlopeOverlayBinding { get; set; }
 
-        /// <summary>1.1 T2a: opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
-        /// Default Ctrl+Shift+T (r25 hubbuild). Before r25 it had no default key. Checked against every vanilla binding (1.7.0f1
+        /// <summary>Opens or closes the trail tool (TrailStrokeToolSystem; TrailHotkeySystem polls the key in a loaded city).
+        /// Default Ctrl+Shift+T. Checked against every vanilla binding (1.7.0f1
         /// resources.assets: T is only the plain camera tilt, Rotate Up, in a with-modifiers composite) and our own defaults (G, L, K,
         /// D, J, Q, Enter). Matching is by exact chord (ProxyBinding.cs:822-825), so neither clashes. Known mod risk under the strict
         /// letter rule (EngineNotes/SkiResortSettings.md, Default chords): Traffic and Toggleable Overlays use Ctrl+T, Network Tools

@@ -1,4 +1,4 @@
-// Makes Night-gated lights on our run props follow the day/night cycle: SkiDarkSignalSystem.LightsOn (real dusk and dawn since T250; the
+// Makes Night-gated lights on our run props follow the day/night cycle: SkiDarkSignalSystem.LightsOn (real dusk and dawn; the
 // game's fixed 18:00-06:00 Night flag where the signal falls back).
 // Why: nothing in the engine re-evaluates EffectConditionFlags.Night on a static prop. A light loaded at night therefore stays ON next day
 // until a tool hover. This system stamps the re-evaluation tags at each flip (our StreetLightSystem). SkiDarkSignalSystem moves the

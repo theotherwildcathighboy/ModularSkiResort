@@ -12,7 +12,7 @@
 // and the reach in meters (ReachM = SlopesideMaxM). With none, nothing can be Near: the card warns and its Merge button is off, and the
 // overlay chip says there is nothing to outline.
 // Contract 53: the card shows beside the game's selected-info panel only while the hub is open, the overlay is armed, or the building is
-// merged (T230). AffordMask says which tiers the city can pay now (T231).
+// merged. AffordMask says which tiers the city can pay now.
 // Engine notes: EngineNotes/SkiMergeSystem.md
 
 using System;
@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         /// Geometry (contract 39): some ski area has a run outline or a lift station (TryGetSlopesideBounds). ReachM (contract 39):
         /// SkiDayRules.SlopesideMaxM in whole meters, for the card's "no runs or lift stations yet" warning.
         /// AffordMask (contract 53): bit t = the city can pay Charge[t] now (PlayerMoney). The card turns the fee red and the button off when
-        /// the chosen tier is not payable (T231).</summary>
+        /// the chosen tier is not payable.</summary>
         public struct HubMergeCardState : IJsonWritable, IEquatable<HubMergeCardState>
         {
             public bool Shown;
@@ -279,12 +279,12 @@ namespace SkiResortMod.Systems
             m_MergeCard.Update(MergeCardNow());
         }
 
-        /// <summary>T230: the card sits beside the game's selected-info panel, so an ordinary building must not get it while the hub is closed.
+        /// <summary>the card sits beside the game's selected-info panel, so an ordinary building must not get it while the hub is closed.
         /// It shows when the hub is open, when the merge overlay is armed, or when the building is already merged (unmerge stays reachable).</summary>
         private bool MergeCardMayShow(Entity building) =>
             IsOpen || MergeOverlay.Armed || EntityManager.HasComponent<SkiMergedLodge>(building);
 
-        /// <summary>A merged building's name for the card and the fold (T218): the player's own name as typed, else the game's localized
+        /// <summary>A merged building's name for the card and the fold: the player's own name as typed, else the game's localized
         /// name, else the localized "Assets.NAME[prefab]" of its prefab (a building from another mod whose Localization points nowhere),
         /// else the asset id as words (HubRules.ReadableBuildingName).</summary>
         private string MergedBuildingName(Entity building)

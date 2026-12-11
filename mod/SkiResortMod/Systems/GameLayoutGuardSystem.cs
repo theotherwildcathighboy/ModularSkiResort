@@ -1,13 +1,13 @@
 // The layout guard: after a game patch, our Burst code must not read vanilla structs by an old layout.
 // The shipped package carries a Burst AOT library compiled against the Game.dll of the build. A Burst job reads a component array with the
 // struct size baked at that build, so a patch that resizes a struct makes the job read and write the wrong bytes with no exception
-// (game 1.7.0f1: Leisure 12 -> 16 bytes, EconomyParameterData +12 bytes in the middle, docs/research/game-1.7.0/AUDIT.md rows 2-3).
+// (game 1.7.0f1: Leisure 12 -> 16 bytes, EconomyParameterData +12 bytes in the middle).
 // At creation this system runs GameLayoutTable.Sizes twice: inside a [BurstCompile] job (the sizes Burst baked at build time) and on the
 // main thread (the running game's). For every struct whose two sizes differ, the systems whose Burst jobs hold it are switched off
 // (Enabled = false) at every load, with one WARN line per load ("Game updated: ski days paused until the mod updates"). When Burst is off
 // or its library did not load, both reads are the managed size and the guard passes (the managed job code reads the live layout).
-// The table is generated from tools/game-surface.lock (tools/layout-guard-gen.js, preflight LAYOUTGUARD). Runbook: docs/PIPELINE.md
-// section 7. No per-frame work (Enabled = false). The Editor too: a resized struct breaks our jobs there as well.
+// The table is generated from tools/game-surface.lock (tools/layout-guard-gen.js, preflight LAYOUTGUARD). No per-frame work (Enabled = false).
+// The Editor too: a resized struct breaks our jobs there as well.
 
 using System;
 using System.Collections.Generic;

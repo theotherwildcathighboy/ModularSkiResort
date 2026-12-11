@@ -1,5 +1,5 @@
 /*
- * src/hub/trailMapRules.ts - pure display rules of the trail map (1.1 T6, contract 70) and the lift rows' "Last ride" clock.
+ * src/hub/trailMapRules.ts - pure display rules of the trail map (contract 70) and the lift rows' "Last ride" clock.
  * The map draws C#'s map units (TRAIL_MAP_UNITS per side, north up). Everything here is pure: tools/test-hub-rules.js (T-map) holds its
  * literal oracles. Values only from ../bindings and ./units.
  * Colors: an SVG attribute takes no CSS variable, so the map's colors are literals here. Each one mirrors a hub.module.scss token, and
@@ -41,7 +41,7 @@ export const MAP_COLOR_TOKEN: Readonly<Record<MapColorKey, string>> = {
   edge: "--hubDiffEdge",
 };
 
-/** The terrain codes (contract 73, wave 4 R1): one base-36 character per cell = tone x SHADE_BANDS + band (C# TrailMapRules.ShadeChar).
+/** The terrain codes (contract 73): one base-36 character per cell = tone x SHADE_BANDS + band (C# TrailMapRules.ShadeChar).
  *  Tone 0 (shadow) .. SHADE_TONES - 1 (snow) in steps centered on flat ground (SHADE_FLAT_TONE = relief TONE_FLAT); band 0 valley ..
  *  SHADE_BANDS - 1 summit. test-hub-rules T-map.3 reads these values out of TrailMapRules.cs. */
 export const SHADE_TONES = 12;
@@ -50,13 +50,13 @@ export const SHADE_FLAT_TONE = 9;
 export const TONE_FLAT = 0.86;
 
 /** The shadow hue every tone blends from, and each band's snow tint it blends to (valley, middle, summit snow). The middle is the
- *  valley-to-summit mix at 0.5 ^ 0.8 (the research mock's height curve), so the valley is the one tuned value: T328 lightened it from
- *  [206, 214, 225] (flat valley ground read darker than the paper strip, WAVE4 open call 6). C# TrailMapRules ShadowR.. / ValleyR.. /
+ *  valley-to-summit mix at 0.5 ^ 0.8 (the research mock's height curve), so the valley is the one tuned value: lighter than
+ *  [206, 214, 225], which read darker than the paper strip on flat valley ground. C# TrailMapRules ShadowR.. / ValleyR.. /
  *  MiddleR.. / SummitR.. hold the same numbers for the relief texture: test-hub-rules T-map.3 reads them. */
 export const SHADE_SHADOW: readonly [number, number, number] = [62, 78, 104];
 export const SHADE_SNOW: readonly (readonly [number, number, number])[] = [[240, 244, 250], [247, 249, 253], [252, 253, 255]];
 
-/** T337, the shadow floor (C# TrailMapRules.ToneFloor / ToneKnee / ShadowCurve, test-hub-rules T-map.3 reads them): tones under the knee
+/** The shadow floor (C# TrailMapRules.ToneFloor / ToneKnee / ShadowCurve, test-hub-rules T-map.3 reads them): tones under the knee
  *  bend up toward the floor, so the steepest face is slate, not navy; tones from the knee up are unchanged. */
 export const TONE_FLOOR = 0.25;
 export const TONE_KNEE = 0.55;
@@ -69,8 +69,8 @@ export function shadeTone(t: number): number {
   return TONE_FLOOR + (TONE_KNEE - TONE_FLOOR) * Math.pow(s / TONE_KNEE, TONE_KNEE / (TONE_KNEE - TONE_FLOOR));
 }
 
-/** Contract 74 (T328): how long the relief image may take to show before the map falls back to its cells (ms). A live:// texture loads in a
- *  frame or two (wave-5 slot); the margin covers a slow first frame after a load. */
+/** Contract 74: how long the relief image may take to show before the map falls back to its cells (ms). A live:// texture loads in a
+ *  frame or two; the margin covers a slow first frame after a load. */
 export const RELIEF_LOAD_MS = 5000;
 
 /** Whether the map shows the relief image: C# sent a URL (`relief`, contract 74) and the UI has not seen that URL fail. Otherwise the
@@ -79,7 +79,7 @@ export function reliefShown(relief: string | undefined, failedUrl: string): bool
   return !!relief && relief !== failedUrl;
 }
 
-/** Contract 75 (T337): where the relief image sits in the map box, in percent of the box side (left, top, size), from the box the texture
+/** Contract 75: where the relief image sits in the map box, in percent of the box side (left, top, size), from the box the texture
  *  holds (reliefMinX / reliefMinZ / reliefSizeM, world meters, north up). Null while the texture holds no box yet (size 0: the map draws plain
  *  paper, not the cells, so nothing flashes) or the map has no size. After a box change the old image stays in place, cut by the box,
  *  until the new one lands. */
@@ -92,7 +92,7 @@ export function reliefRect(minX: number, minZ: number, sizeM: number, rMinX: num
   };
 }
 
-/** Contract 75 (T337): the relief's layer bits (C# TrailMapReliefSystem.LayerForest / LayerWater, bindings TRAIL_MAP_LAYER). */
+/** Contract 75: the relief's layer bits (C# TrailMapReliefSystem.LayerForest / LayerWater, bindings TRAIL_MAP_LAYER). */
 export function reliefHas(layers: number, bit: number): boolean {
   return ((layers | 0) & bit) !== 0;
 }
@@ -131,7 +131,7 @@ export function shadeCode(ch: number): number {
 }
 
 /** The most common code of a full grid (the lowest on a tie), -1 for a short string: the map paints it once as the background, and
- *  shadeRuns leaves it out (wave 4: flat ground is no longer paper, so the skip is the commonest code, not a fixed one). */
+ *  shadeRuns leaves it out (flat ground is not paper, so the skip is the commonest code, not a fixed one). */
 export function shadeBase(shade: string, grid: number): number {
   if (!shade || !(grid > 0) || shade.length < grid * grid) return -1;
   const counts = new Array<number>(SHADE_TONES * SHADE_BANDS).fill(0);
@@ -142,7 +142,7 @@ export function shadeBase(shade: string, grid: number): number {
 }
 
 /** The terrain as rects of equal codes, `skip` left out (the background shows through): equal codes merge along a row, and a run equal to
- *  the one above it (same columns, same code) grows that rect down (T6b). A string of the wrong length or a bad character yields nothing
+ *  the one above it (same columns, same code) grows that rect down. A string of the wrong length or a bad character yields nothing
  *  for those cells. */
 export function shadeRuns(shade: string, grid: number, skip = -1): ShadeRun[] {
   const out: ShadeRun[] = [];
@@ -168,7 +168,7 @@ export function shadeRuns(shade: string, grid: number, skip = -1): ShadeRun[] {
 }
 
 /** The fill of a terrain code: the shadow hue blended toward the band's snow tint by the tone, TONE_FLAT + (step - SHADE_FLAT_TONE) /
- *  (SHADE_TONES - 1) clamped to 0..1 (the C# steps are centered on flat ground), through the shadow floor (shadeTone, T337). Opaque. */
+ *  (SHADE_TONES - 1) clamped to 0..1 (the C# steps are centered on flat ground), through the shadow floor (shadeTone). Opaque. */
 export function shadeFill(code: number): string {
   const c = Math.max(0, Math.min(SHADE_TONES * SHADE_BANDS - 1, Math.floor(code)));
   const step = Math.floor(c / SHADE_BANDS), band = c % SHADE_BANDS;
@@ -182,8 +182,8 @@ export function shadeFill(code: number): string {
 export const SPOT_CHARS = 8;
 
 /** Where a spot height's text may sit around its point (map units): right of it first, then left, above, below, then above right and above
- *  left (T337: the summit, where lift tops crowd the four sides). The text box is `w` x `h`; `gap` clears the point's own mark.
- *  T353a (calls 1 and 10): `side` "above" (the summit and the secondary peaks) is an above-only fan: straight above, then a quarter and a half
+ *  left. The text box is `w` x `h`; `gap` clears the point's own mark.
+ *  `side` "above" (the summit and the secondary peaks) is an above-only fan: straight above, then a quarter and a half
  *  box width to either side, then one ring higher; "below" (the base) is the same fan under the point. Both end with the old order as the last
  *  resort. `side` "right" (the default) is the old order. */
 export type SpotSide = "right" | "above" | "below";
@@ -201,21 +201,21 @@ export function spotSpots(x: number, y: number, w: number, h: number, gap = 14, 
   return [...fan, ...old];
 }
 
-/** r11 map-fit item 8 (the owner: green trails still need smoothing): Chaikin corner cutting on a trail or cat track line (flat x, y pairs), the
+/** Chaikin corner cutting on a trail or cat track line (flat x, y pairs), the
  *  two end points pinned (trails still meet lifts, junctions and terminals; a point two trails share at an end stays shared). Each pass replaces
  *  every inner corner by two points at 1/4 and 3/4 of its two segments. 3 passes turn the Corwen sources' sharpest corner (61 deg) into 18 deg or
  *  less. The point count is capped: a line stops smoothing once another pass would pass MAP_SMOOTH_MAX_PTS points. Lifts are never passed here
  *  (a lift is a straight cable). */
 export const MAP_SMOOTH_PASSES = 3;
 
-/** Contract 87 (T355a): a trail's label with its saved number before the name ("12 Falcon Plunge"). A number under 1 or no name gives the
+/** Contract 87: a trail's label with its saved number before the name ("12 Falcon Plunge"). A number under 1 or no name gives the
  *  name alone. Total: any input answers. */
 export function trailLabel(number: number | null | undefined, name: string | null | undefined): string {
   const n = name ?? "";
   return typeof number === "number" && number >= 1 && n !== "" ? `${Math.floor(number)} ${n}` : n;
 }
 
-/** Contract 87 (T355a): the map as the Plan and the panorama label it. While Options "Trail numbers" is on (numbersOn), every numbered trail
+/** Contract 87: the map as the Plan and the panorama label it. While Options "Trail numbers" is on (numbersOn), every numbered trail
  *  and trail line carries "12 Falcon Plunge" as its name, so the label fit counts the digits too. The number field stays the saved number.
  *  The same object when the switch is off or nothing carries a number. */
 export function numberedMap(map: TrailMapState): TrailMapState {
@@ -320,19 +320,19 @@ export function labelAnchor(pts: readonly number[], loop: boolean): [number, num
  *  order, when the anchor overlaps a placed label (`labelSpots`); `mark` = the chip carries a rating mark. */
 export interface LabelCand {
   x: number; y: number; chars: number; prio: number; alt?: readonly (readonly [number, number])[]; mark?: boolean;
-  /** T337: leader spots [x, y, pinX, pinY] after the near spots (labelLeadSpots). */
+  /** Leader spots [x, y, pinX, pinY] after the near spots (labelLeadSpots). */
   lead?: readonly (readonly [number, number, number, number])[];
-  /** T353a: how many near spots to try (default LABEL_MAX_SPOTS); the summit, base and peak fans try SPOT_FAN_SPOTS. */
+  /** How many near spots to try (default LABEL_MAX_SPOTS); the summit, base and peak fans try SPOT_FAN_SPOTS. */
   max?: number;
-  /** T337: the index of the label's own line in placeLabels' `lines` (the one line it may touch in the clean pass); none = -1 / absent. */
+  /** The index of the label's own line in placeLabels' `lines` (the one line it may touch in the clean pass); none = -1 / absent. */
   line?: number;
-  /** r14 (test slot 8: "8 names not shown" at text scale 1.5): the number disc this label falls back to when its name finds no spot (a numbered
+  /** The number disc this label falls back to when its name finds no spot (a numbered
    *  trail): the number's digit count and the spots to try, on the label's own line (placeDiscSpots). Absent = the label drops as before. */
   disc?: { chars: number; spots: readonly (readonly [number, number])[] };
 }
 
 /** Map units per character and per line of a label (the map draws LABEL_FONT text on a TRAIL_MAP_UNITS square of MAP_SIDE_REM). The line
- *  is the chip's height with its 1 rem border (T6b). */
+ *  is the chip's height with its 1 rem border. */
 export const LABEL_CHAR_U = 13.5;
 export const LABEL_LINE_U = 34;
 /** A chip's padding and border width (each side) in map units, and the extra width of the rating mark in front of the name. */
@@ -383,13 +383,13 @@ export function loopLabelSpots(cx: number, cy: number, w: number, h = LABEL_LINE
   return [[cx, cy], [cx, cy - h], [cx, cy + h], [cx - w / 2, cy], [cx + w / 2, cy], [cx, cy - 2 * h]];
 }
 
-/** T337: leader spots per label, tried after its LABEL_MAX_SPOTS near spots (a crowded summit), and how far past a near spot they sit. */
+/** Leader spots per label, tried after its LABEL_MAX_SPOTS near spots (a crowded summit), and how far past a near spot they sit. */
 export const LABEL_LEAD_SPOTS = 6;
 export const LABEL_LEAD_GAP_U = 44;
 /** The size (map units) of a station or summit mark that no name may cover (the base square is 14 + 2 casing, the top dot 14 + 2). */
 export const MARK_KEEP_U = 20;
 
-/** T337: leader spots for a name along a line, for when every near spot is taken: at each share in `fractions`, LABEL_LEAD_GAP_U farther
+/** Leader spots for a name along a line, for when every near spot is taken: at each share in `fractions`, LABEL_LEAD_GAP_U farther
  *  out than labelSpots' spot on either side (the upper side first), each with its pin, the point on the line the leader runs to. Up to
  *  LABEL_LEAD_SPOTS entries [x, y, pinX, pinY]. */
 export function labelLeadSpots(pts: readonly number[], fractions: readonly number[], w: number, h = LABEL_LINE_U): [number, number, number, number][] {
@@ -419,27 +419,27 @@ export function polyLength(pts: readonly number[], loop = false): number {
   return total;
 }
 
-/** T337: a name's rank on the map. Lifts first (the skeleton a skier reads the map by), then trails by their length on the map (the long
+/** A name's rank on the map. Lifts first (the skeleton a skier reads the map by), then trails by their length on the map (the long
  *  ones carry the map; a closed trail counts half), spot heights last. */
-/** T353a: the summit, base and peak heights are placed before every name (the names then keep off them). */
+/** The summit, base and peak heights are placed before every name (the names then keep off them). */
 export const SPOT_FIRST_PRIO = 1e9;
 export function labelPriority(kind: "lift" | "trail" | "cat" | "spot", lengthU: number, closed = false): number {
   if (kind === "spot") return -1;
   const len = Math.max(0, lengthU);
-  // r14 (test slot 8: the cat tracks kept their names at text scale 1.5 while every numbered trail lost its own): a cat track ranks below
+  // A cat track ranks below
   // every trail, so a trail gets its room first (a cat track is a connector, a trail is what a skier looks up)
   if (kind === "cat") return len * CAT_PRIO_SCALE;
   return kind === "lift" ? 100000 + len : closed ? len * 0.5 : len;
 }
-/** r14: a cat track's priority is its map length times this (under any trail's: a trail is at least a few map units long). */
+/** A cat track's priority is its map length times this (under any trail's: a trail is at least a few map units long). */
 export const CAT_PRIO_SCALE = 0.001;
 
-/** r14: the width of a number disc in map units at text scale `scale`: the chip's height (a circle for one digit), wider for more digits. */
+/** The width of a number disc in map units at text scale `scale`: the chip's height (a circle for one digit), wider for more digits. */
 export function discWidthU(digits: number, scale = 1): number {
   return Math.max(labelLineU(scale), Math.max(1, digits) * LABEL_CHAR_U * scale + LABEL_PAD_U);
 }
 
-/** r16 (test slot 10 FAIL 2 = slot 9 FAIL 3 again): a key row's number disc (.mapDiscSwatch) in rem, set inline as the map disc's width
+/** A key row's number disc (.mapDiscSwatch) in rem, set inline as the map disc's width
  *  is (discWidthU). Height = the XS line (1.2 x xsFontRem) plus the 1 rem border on each side; width = height for one digit (a circle),
  *  wider for more digits (a capsule of the same height). Gameface did not honor the old min-width: the disc's width followed its digit
  *  (22.4-24.4 x 29.9 px at 1080, text scale 1.5), so the shape must never rest on min-width (gate: harness mapPass disc check). */
@@ -452,7 +452,7 @@ export function discSwatchRem(digits: number, fs: number): { w: number; h: numbe
   return { w, h };
 }
 
-/** r14: the spots a number disc tries along a spine (flat x, y pairs): ON the line (a trail map's disc sits on its trail), the middle first,
+/** The spots a number disc tries along a spine (flat x, y pairs): ON the line (a trail map's disc sits on its trail), the middle first,
  *  then either side of it. A disc is small, so a line crossing it is a clean spot's only fault (placeLabels' `lines`). */
 export function discSpots(pts: readonly number[], scale = 1): [number, number][] {
   if (pts.length < 4) return pts.length >= 2 ? [[pts[0], pts[1]]] : [];
@@ -472,7 +472,7 @@ export function discSpots(pts: readonly number[], scale = 1): [number, number][]
   return out;
 }
 export const DISC_SIDE_SHARES: readonly number[] = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9];
-/** r17: a ringed disc's far spots (placeLabels, only when every near spot meets another disc): DISC_FAR_STEPS disc widths off the line, either
+/** A ringed disc's far spots (placeLabels, only when every near spot meets another disc): DISC_FAR_STEPS disc widths off the line, either
  *  side (the upper first), at DISC_FAR_SHARES of its length. A disc there still sits next to its own line, closer than to any other line's
  *  far side, and the legend lists it ("N Name"). */
 export function discFarSpots(pts: readonly number[], w: number): [number, number][] {
@@ -493,14 +493,14 @@ export function discFarSpots(pts: readonly number[], w: number): [number, number
 }
 export const DISC_FAR_STEPS: readonly number[] = [1.25, 2, 3];
 export const DISC_FAR_SHARES: readonly number[] = [0.5, 0.3, 0.7, 0.15, 0.85];
-/** r17: the cost a far spot adds (above any overlap with names, below any overlap with a disc), so a ringed disc leaves its line only to
+/** The cost a far spot adds (above any overlap with names, below any overlap with a disc), so a ringed disc leaves its line only to
  *  clear another disc. */
 export const DISC_FAR_COST = 1e5;
 export const DISC_SHARES: readonly number[] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0.05, 0.95];
 
 /** A placed label: the candidate index, its box's top-left corner and width, and the pin its leader line runs to (leader spots only). `disc`:
- *  r14, the number alone in a disc on the line (the name did not fit; the legend lists "N Name"). */
-/** T352f step 5: `halo`, a last-resort disc set over other labels (no free spot on its line was left): it carries a paper ring. */
+ *  the number alone in a disc on the line (the name did not fit; the legend lists "N Name"). */
+/** `halo`, a last-resort disc set over other labels (no free spot on its line was left): it carries a paper ring. */
 export interface PlacedLabel { i: number; x: number; y: number; w: number; pin?: [number, number]; disc?: boolean; halo?: boolean }
 
 /** Whether the segment (x0, y0)-(x1, y1) crosses or lies in rectangle r (Liang-Barsky clipping). */
@@ -524,7 +524,7 @@ export function lineHitsRect(pts: readonly number[], r: MapRect): boolean {
 
 /** Greedy placement: labels by priority, each centered on a spot (the anchor, then its alternatives, then its leader spots) and kept inside
  *  the map. A spot must overlap no label already placed and no reserved rectangle (a leader spot also needs a free leader: no placed box on
- *  the line from the pin to the chip, and the leader is kept free for later labels); a label with no free spot is dropped. T337, with
+ *  the line from the pin to the chip, and the leader is kept free for later labels); a label with no free spot is dropped. With
  *  `lines` (the drawn trails and lifts): then, by priority, each kept name that covers a line not its own moves to the first clean free spot
  *  (near spots, then leader spots) if it has one, and a dropped name tries again in the room the moves left. So a name sits beside its line
  *  where it can, on a leader next, over a crossing line last, and the clean-up never drops a name the first pass kept. Returns the kept
@@ -580,7 +580,7 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
       if (got) placed.set(i, got);
     }
   }
-  // r14: a name that found no spot falls back to its number alone in a disc ON its line (as a printed trail map does), the legend listing
+  // A name that found no spot falls back to its number alone in a disc ON its line (as a printed trail map does), the legend listing
   // "N Name". By priority, after every name (a disc never takes a name's room); a spot that crosses no other line first, then any free spot.
   for (const clean of [true, false]) {
     for (const i of order) {
@@ -597,7 +597,7 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
       }
     }
   }
-  // T352f step 5 (r14 batch 6 at text scale 1.5: "4 Steep Gullies" got neither name nor disc): a numbered trail never vanishes. Its disc
+  // A numbered trail never vanishes. Its disc
   // tries every point along its own line (the middle first) over any ink, free of the other labels; then, for those still without one,
   // the first point along the line off the reserved corners and marks, over the other labels, with a paper ring (halo); the line's middle
   // as the last resort. The legend lists every disc ("N Name"), so the number always leads to the name.
@@ -619,7 +619,7 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
       break;
     }
   }
-  // r17 (test slot 11, Plan at text scale 1.5: discs 2 and 4 drawn over each other, disc 6 under the Snowdrift name): the ringed disc takes
+  // The ringed disc takes
   // the spot (along its line, then just beside it) that covers the least of another DISC first and of the other labels second, off the
   // reserved corners and marks when it can; the first such spot (the middle first) on a tie. Before, it took the first spot off the
   // reserved boxes, wherever the other discs stood, so two last-resort discs on close parallel lines stacked. Gate: test-hub-rules
@@ -676,13 +676,13 @@ export function placeLabels(cands: readonly LabelCand[], reserved: readonly MapR
   return order.filter((i) => placed.has(i)).map((i) => placed.get(i)!.at);
 }
 
-/** r17 (test slot 11: disc 6 drawn under the Snowdrift name): the order the Plan paints its labels in. A ringed disc (halo) sits over other
+/** The order the Plan paints its labels in. A ringed disc (halo) sits over other
  *  labels by design, so it paints after every other label, never under a name that comes later in priority order. Else the priority order. */
 export function paintOrder<T extends { halo?: boolean }>(labels: readonly T[]): T[] {
   return [...labels.filter((k) => !k.halo), ...labels.filter((k) => !!k.halo)];
 }
 
-/** T352f step 5: the last-resort disc spots along a line (flat x, y pairs): DISC_ALONG_STEPS + 1 points evenly along it, the middle first,
+/** The last-resort disc spots along a line (flat x, y pairs): DISC_ALONG_STEPS + 1 points evenly along it, the middle first,
  *  then outward alternating (the first point's side first). */
 export function discAlong(pts: readonly number[]): [number, number][] {
   if (pts.length < 4) return pts.length >= 2 ? [[pts[0], pts[1]]] : [];
@@ -695,14 +695,14 @@ export function discAlong(pts: readonly number[]): [number, number][] {
   return out;
 }
 export const DISC_ALONG_STEPS = 40;
-/** r17: the extra passes that move a ringed disc off another disc once every disc stands (placeLabels). */
+/** The extra passes that move a ringed disc off another disc once every disc stands (placeLabels). */
 export const RINGED_PASSES = 3;
 
-/** T352f step 4 (label hierarchy): the priority of a lift's lead trail, above every other trail and under every lift (labelPriority "lift"
+/** The priority of a lift's lead trail, above every other trail and under every lift (labelPriority "lift"
  *  is 100000 + length). */
 export const LEAD_TRAIL_PRIO = 50000;
 
-/** T352f step 4: the lead trail of each lift. Every trail with a top goes to the lift whose top is nearest its own top (the first lift on
+/** The lead trail of each lift. Every trail with a top goes to the lift whose top is nearest its own top (the first lift on
  *  a tie); per lift the longest such trail (the first on a tie) leads. `tops` null = no top (a bowl outline, a cat track: never a lead).
  *  Returns the lead trails' indices. The Plan (planLabels), the panel (panoLabels) and the poster (C# PosterPaint) use this rule. */
 export function leadTrails(tops: readonly (readonly [number, number] | null)[], lens: readonly number[], liftTops: readonly (readonly [number, number])[]): Set<number> {
@@ -723,7 +723,7 @@ export function leadTrails(tops: readonly (readonly [number, number] | null)[], 
 /** The Plan's north mark zone (top right; no name covers it). */
 export const PLAN_NORTH_ZONE: MapRect = { x: 925, y: 0, w: 75, h: 75 };
 
-/** r14: a Plan trail carries a number disc (its fallback when the name finds no spot): Options "Trail numbers" on, a saved number, a name,
+/** A Plan trail carries a number disc (its fallback when the name finds no spot): Options "Trail numbers" on, a saved number, a name,
  *  a spine. */
 export function planDiscOn(r: TrailMapTrail, numbersOn: boolean): boolean {
   return numbersOn && r.number >= 1 && !!r.name && isSpine(r.trailKind, r.loop);
@@ -736,7 +736,7 @@ export interface PlanLabelIn {
 }
 
 /** The Plan's labels: placeLabels over the Plan's candidates (the trails, then the lifts, then the spot heights, in that index order).
- *  T352f step 4: the spot heights first, then the lift names, each lift's lead trail (leadTrails: a spine's first point is its top, a lift's
+ *  The spot heights first, then the lift names, each lift's lead trail (leadTrails: a spine's first point is its top, a lift's
  *  top is x1, y1), the rest of the trails by length, the cat tracks last. */
 export function planLabels(p: PlanLabelIn): PlacedLabel[] {
   const fs = p.scale, lineU = labelLineU(fs);
@@ -752,7 +752,7 @@ export function planLabels(p: PlanLabelIn): PlacedLabel[] {
       const lenU = lens[i];
       const prio = r.trailKind === TRAIL_KIND.CatTrack ? labelPriority("cat", lenU)
         : lead.has(i) ? LEAD_TRAIL_PRIO + lenU : labelPriority("trail", lenU, r.openState === OPEN_STATE.Closed);
-      // r14 (test slot 8): a numbered trail whose name finds no spot keeps its number in a disc on its line (the legend lists "N Name")
+      // A numbered trail whose name finds no spot keeps its number in a disc on its line (the legend lists "N Name")
       const disc = planDiscOn(r, p.numbersOn) ? { chars: String(r.number).length, spots: discSpots(r.pts, fs) } : undefined;
       return { x, y, chars: r.name.length, prio, alt, lead: leadSpots, mark: true, line: i, disc };
     }),
@@ -762,7 +762,7 @@ export function planLabels(p: PlanLabelIn): PlacedLabel[] {
       return { x: (l.x0 + l.x1) / 2, y: (l.y0 + l.y1) / 2, chars: l.name.length, prio: labelPriority("lift", polyLength(line)),
         alt: labelSpots(line, [0.5, 0.3, 0.7], w, lineU), lead: labelLeadSpots(line, [0.5, 0.3, 0.7], w, lineU), mark: false, line: p.trails.length + j };
     }),
-    // spot heights: T353a (calls 1 and 10) the summit and the secondary peaks above their point, the base below it, all placed BEFORE every name
+    // spot heights: the summit and the secondary peaks above their point, the base below it, all placed BEFORE every name
     // (an above or below fan first, the old order after); the lowest point's quiet height last (right of it first)
     ...p.spots.map((s) => {
       const side = s.kind === TRAIL_MAP_SPOT.Summit || s.kind === TRAIL_MAP_SPOT.LiftTop ? "above" : s.kind === TRAIL_MAP_SPOT.Base ? "below" : "right";
@@ -772,11 +772,11 @@ export function planLabels(p: PlanLabelIn): PlacedLabel[] {
   ];
   const reserved: MapRect[] = [PLAN_NORTH_ZONE];
   if (p.barU !== null) reserved.push({ x: 0, y: 915, w: Math.max(p.barU, 70) + 60, h: 85 });
-  // T337: no name on a station or the summit mark (they are what a name points at)
+  // No name on a station or the summit mark (they are what a name points at)
   const keep = (x: number, y: number): MapRect => ({ x: x - MARK_KEEP_U / 2, y: y - MARK_KEEP_U / 2, w: MARK_KEEP_U, h: MARK_KEEP_U });
   for (const l of p.lifts) reserved.push(keep(l.x0, l.y0), keep(l.x1, l.y1));
   for (const s of p.spots) if (s.kind === TRAIL_MAP_SPOT.Summit) reserved.push(keep(s.x, s.y));
-  // 1.1 T355c (critique v1 M5): no name on a terrain park's badge
+  // No name on a terrain park's badge
   for (const r of p.trails) {
     const at = isSpine(r.trailKind, r.loop) ? parkBadgeAt(r.park ?? 0, r.pts) : null;
     if (at) reserved.push(parkBadgeRect(at));
@@ -787,7 +787,7 @@ export function planLabels(p: PlanLabelIn): PlacedLabel[] {
   return placeLabels(cands, reserved, fs, lines);
 }
 
-/** T352f step 5: the Plan's "N names not shown" count: the named trails and lifts without a label; a numbered trail never counts (its disc
+/** The Plan's "N names not shown" count: the named trails and lifts without a label; a numbered trail never counts (its disc
  *  always shows). */
 export function planDropped(trails: readonly TrailMapTrail[], lifts: readonly TrailMapLift[], placed: readonly PlacedLabel[], numbersOn: boolean): number {
   const shown = new Set(placed.map((k) => k.i));
@@ -826,7 +826,7 @@ export function scaleBar(sizeM: number, imperial: boolean, maxU: number): { m: n
   return best;
 }
 
-/** The widest a spine is drawn, map units: a face wider than this is a poor picture as one stroke with ends (T6b). */
+/** The widest a spine is drawn, map units: a face wider than this is a poor picture as one stroke with ends. */
 export const STROKE_MAX_U = 28;
 
 /** A spine's stroke width in map units: its mean width at the map's scale, never under `min` (a narrow trail still reads), never over
@@ -864,7 +864,7 @@ export function clockText(minutes: number, twelveHour: boolean): string | null {
   return `${h12}:${mm} ${h < 12 ? "AM" : "PM"}`;
 }
 
-// ---- 1.1 panorama P1 (contract 78): the text layer over the painted panorama -----------------------------------------------------------
+// ---- panorama (contract 78): the text layer over the painted panorama -----------------------------------------------------------
 // C# bakes the trail and lift lines into the image (PanoramaPasses.BakeLines) and sends each line's points in map units over the image with
 // visible / open-snow flags (TrailMapPanoLine.pts: x, y, flags triples). The UI places only text: trail names along a visible open stretch
 // (straight text rotated to the stretch's chord, never steeper than PANO_MAX_ANGLE, read left to right; flat beside a visible point when no
@@ -873,8 +873,8 @@ export function clockText(minutes: number, twelveHour: boolean): string | null {
 
 /** Rem per map unit of the 520 rem map box. */
 export const PANO_REM_PER_U = 520 / TRAIL_MAP_UNITS;
-/** Text sizes in rem (1 rem = 1 px at 1080p): trail names, lift names, elevations. P3a (T347): smaller than the P0 lettering (16, 12.5,
- *  13.6) on tighter plates, so the lift lines stay visible and fewer names drop (test slot 2: "2 names not shown"). */
+/** Text sizes in rem (1 rem = 1 px at 1080p): trail names, lift names, elevations. Small lettering on tight plates,
+ *  so the lift lines stay visible and fewer names drop. */
 export const PANO_NAME_REM = 13.5;
 export const PANO_LIFT_REM = 11;
 export const PANO_SPOT_REM = 12;
@@ -887,7 +887,7 @@ export const PANO_MARK_REM = 15.5;
 export const PANO_MAX_ANGLE = 40;
 /** A stretch may bend this share of the box height off its chord and still carry a straight name. */
 export const PANO_BEND_SHARE = 0.6;
-/** Where along a stretch or a lift a name is tried first (shares of its length; P0: lifts' upper third first, the base is crowded). */
+/** Where along a stretch or a lift a name is tried first (shares of its length; lifts' upper third first, the base is crowded). */
 export const PANO_TRAIL_SHARES = [0.5, 0.35, 0.65, 0.2, 0.8] as const;
 export const PANO_LIFT_SHARES = [0.7, 0.62, 0.78, 0.55, 0.85, 0.45, 0.35, 0.25] as const;
 /** Flat fallback: visible points tried per trail, and the gap between a point and the text (map units). */
@@ -896,27 +896,27 @@ export const PANO_FLAT_GAP_U = 12;
 /** The elevation texts' width estimate in characters ("Summit 2,345 m", "Base 1,400 ft"; a placeholder entry fills only in <LocText>). */
 export const PANO_SUMMIT_CHARS = 15;
 export const PANO_BASE_CHARS = 13;
-/** T353a: a secondary peak or the lowest point reads as its height alone ("2,874 ft"). */
+/** A secondary peak or the lowest point reads as its height alone ("2,874 ft"). */
 export const PANO_PEAK_CHARS = 8;
 /** Flag bits of TrailMapPanoLine.pts (bindings TRAIL_MAP_PANO_FLAG). */
 export const PANO_VISIBLE = 1;
 export const PANO_OPEN = 2;
-/** T352d (contract 84): the road lines (TRAIL_MAP_PANO_LINE.Road, band = TRAIL_MAP_ROAD_KIND) and the building boxes (Box). A road's name in
+/** The road lines (TRAIL_MAP_PANO_LINE.Road, band = TRAIL_MAP_ROAD_KIND) and the building boxes (Box). A road's name in
  *  rem, set along the road in capitals with option C's sketch tracking (em); a highway's tag box (rem); the band of a highway. */
 export const PANO_ROAD_REM = 10;
 export const PANO_TAG_REM = 9.5;
 export const PANO_ROAD_TRACK_EM = 0.12;
 export const PANO_ROAD_HIGHWAY = 2;
 export const PANO_ROAD_ACCESS = 3;
-/** T356: a painted map names few roads (PanoramaRoads NamesPanel, NamesPanelLarge, TagsMax): the panel names the access road only, one more
+/** A painted map names few roads (PanoramaRoads NamesPanel, NamesPanelLarge, TagsMax): the panel names the access road only, one more
  *  road at 2160; at most one boxed highway tag (the highway's class, never the name's "Highway"). */
 export const PANO_ROAD_NAMES = 1;
 export const PANO_ROAD_NAMES_LARGE = 2;
 export const PANO_ROAD_TAGS_MAX = 1;
-/** T356 fix round (critique M6; PanoramaRoads TagRunU): a highway tag needs a clear run of its road this long (map units) through its point:
+/** A highway tag needs a clear run of its road this long (map units) through its point:
  *  the points next to it visible and on open snow. */
 export const PANO_TAG_RUN_U = 60;
-/** T356 fix round (PanoramaRoads.ClearRun twin): the length (map units) of the clear run (visible and open points) of a road line through
+/** The length (map units) of the clear run (visible and open points) of a road line through (C# PanoramaRoads.ClearRun twin),
  *  point j; 0 when point j is not clear. */
 export function panoClearRun(pts: readonly number[], j: number): number {
   const want = PANO_VISIBLE | PANO_OPEN, n = Math.floor(pts.length / 3);
@@ -927,16 +927,16 @@ export function panoClearRun(pts: readonly number[], j: number): number {
   for (let i = j; i > 0 && ok(i - 1); i--) len += Math.hypot(pts[3 * i] - pts[3 * i - 3], pts[3 * i + 1] - pts[3 * i - 2]);
   return len;
 }
-/** T356 fix round (critique open call 1; C# PosterPaint PlainRings): the access road's plain label sits up to this many rings of 0.75 name
+/** The access road's plain label (C# PosterPaint RoadPlain, PlainRings) sits up to this many rings of 0.75 name
  *  heights past its road's edge. */
 export const PANO_PLAIN_RINGS = 3;
-/** r14 (test slot 8: Lafayette Street stayed unnamed; C# PosterPaint PlainShifts, PlainShiftH): the plain label also tries up to this many steps
+/** The plain label (C# PosterPaint PlainShifts, PlainShiftH) also tries up to this many steps
  *  along its road either way, each this many name heights, the smallest first. */
 export const PANO_PLAIN_SHIFTS = 3;
 export const PANO_PLAIN_SHIFT_H = 1.5;
-/** T356: the panel takes PANO_ROAD_NAMES_LARGE from this window height (px) up. */
+/** The panel takes PANO_ROAD_NAMES_LARGE from this window height (px) up. */
 export const PANO_ROAD_LARGE_PX = 1440;
-/** T356: the base village cluster rule in map units (PanoramaRoads ClusterSeedU, ClusterGapU, ClusterPadU). */
+/** The base village cluster rule in map units (PanoramaRoads ClusterSeedU, ClusterGapU, ClusterPadU). */
 export const PANO_CLUSTER_SEED_U = 40;
 export const PANO_CLUSTER_GAP_U = 12;
 export const PANO_CLUSTER_PAD_U = 4;
@@ -944,7 +944,7 @@ export const PANO_CLUSTER_PAD_U = 4;
 export function panoNameClass(band: number): number {
   return band === PANO_ROAD_ACCESS ? 0 : band === PANO_ROAD_HIGHWAY ? 1 : band === 1 ? 2 : -1;
 }
-/** T356: the named roads in the order their names are tried (PanoramaRoads RankNames): one entry per name and band, by class, then by the
+/** The named roads in the order their names are tried (PanoramaRoads RankNames): one entry per name and band, by class, then by the
  *  visible length (segments with both ends visible, map units), then by first appearance. Each entry lists the road's line indices. */
 export function panoRankRoads(lines: readonly PanoLineIn[]): { key: string; band: number; len: number; idx: number[] }[] {
   const out: { key: string; band: number; len: number; idx: number[] }[] = [];
@@ -961,7 +961,7 @@ export function panoRankRoads(lines: readonly PanoLineIn[]): { key: string; band
   });
   return out.map((e, k) => ({ e, k })).sort((a, b) => panoNameClass(a.e.band) - panoNameClass(b.e.band) || b.e.len - a.e.len || a.k - b.k).map((x) => x.e);
 }
-/** T356: the base village cluster (map units, x0, y0, x1, y1): the visible building boxes whose center lies within PANO_CLUSTER_SEED_U of the
+/** The base village cluster (map units, x0, y0, x1, y1): the visible building boxes whose center lies within PANO_CLUSTER_SEED_U of the
  *  base point, grown by every box within PANO_CLUSTER_GAP_U of the union, padded by PANO_CLUSTER_PAD_U; null when no box is near the base
  *  (PanoramaRoads BaseCluster). */
 export function panoBaseCluster(lines: readonly PanoLineIn[], bx: number, by: number): number[] | null {
@@ -994,7 +994,7 @@ export const PANO_PATH_STEP_TURN = 22;
 export const PANO_PATH_TOTAL_TURN = 70;
 export const PANO_PATH_MAX_ANGLE = 62;
 
-/** T352d: a glyph's width estimate (em) for text set glyph by glyph: narrow, wide and capital letters apart (PANO_CHAR_EM is the average). */
+/** A glyph's width estimate (em) for text set glyph by glyph: narrow, wide and capital letters apart (PANO_CHAR_EM is the average). */
 export function panoCharEm(c: string): number {
   if (c === " ") return 0.3;
   if ("iljI.,:;'!|".includes(c)) return 0.3;
@@ -1004,12 +1004,12 @@ export function panoCharEm(c: string): number {
   return PANO_CHAR_EM;
 }
 
-/** P3a (T347): the panorama's compass (top right inside the map box, a fixed size: the view turns, so north needs a mark): its
+/** The panorama's compass (top right inside the map box, a fixed size: the view turns, so north needs a mark): its
  *  diameter and inset in rem. */
 export const PANO_COMPASS_REM = 36;
 export const PANO_COMPASS_INSET_REM = 8;
 
-/** The compass rose inside its disc (r9 slot3-map: the N sat on the rim at a diagonal turn and drew partly outside). The disc has a 1 rem
+/** The compass rose inside its disc. The disc has a 1 rem
  *  border, so its inner radius is (PANO_COMPASS_REM - 2) / 2. The rose box is PANO_ROSE_REM across, the N glyph box PANO_N_REM tall and
  *  PANO_N_WIDE_REM wide, its top PANO_ROSE_PAD_REM below the rose box top. The farthest point of the N from the disc center, at any turn,
  *  is hypot(the N's distance from the center + half its height, half its width): panoCompassNReach. test-hub-rules T-slot3.7 keeps it
@@ -1032,7 +1032,7 @@ export function panoCompassZone(): MapRect {
   return { x: TRAIL_MAP_UNITS - s, y: 0, w: s, h: s };
 }
 
-/** 1.1 T346 (contract 81): the line under "Save as picture": nothing before the first export of a load, "saving" while C# makes one,
+/** The line under "Save as picture": nothing before the first export of a load, "saving" while C# makes one,
  *  "saved" with the file's name, or why it failed (the Screenshots folder, or anything else). A saved state without a name says nothing. */
 export type ExportNote = "" | "saving" | "saved" | "failFolder" | "fail";
 
@@ -1084,22 +1084,22 @@ export function readableAngle(deg: number): number {
  *  units) and rotation (degrees, clockwise, 0 = flat). */
 export interface PanoLabel {
   kind: "trail" | "lift" | "spot" | "road" | "tag" | "badge"; i: number; x: number; y: number; w: number; h: number; angle: number;
-  /** T353c: a badge row's glyphs (PICTO ids, left to right); its leader starts at ax, ay (the row's anchor) when lead is set. */
+  /** A badge row's glyphs (PICTO ids, left to right); its leader starts at ax, ay (the row's anchor) when lead is set. */
   icons?: number[]; lead?: [number, number];
   /** A callout (item 9): the point on the trail's own line its leader starts at (map units), and whether the rating mark sits at the box's right end. */
   ax?: number; ay?: number; markRight?: boolean;
-  /** T352d: a name set along its line (a trail or a road): each glyph's character, center (map units from the box's top left, in the
+  /** A name set along its line (a trail or a road): each glyph's character, center (map units from the box's top left, in the
    *  box's frame) and turn (degrees, relative to the box); a trail's rating mark the same way. */
   glyphs?: PanoGlyph[]; mark?: PanoGlyph;
-  /** r14: the number alone in a round plate on the line (the name found no spot; the legend lists "N Name"); the number. */
+  /** The number alone in a round plate on the line (the name found no spot; the legend lists "N Name"); the number. */
   disc?: number;
-  /** T352f step 5: a last-resort plate set over other labels (no free spot on its line was left): it carries a paper ring. */
+  /** A last-resort plate set over other labels (no free spot on its line was left): it carries a paper ring. */
   halo?: boolean;
-  /** T352f (test slot 9 FAIL 4): a plain road name set on two lines: one line's height (each glyph box is one line tall; h is both lines). */
+  /** A plain road name set on two lines: one line's height (each glyph box is one line tall; h is both lines). */
   rowH?: number;
 }
 
-/** T352f step 4: the lead trails of the panorama's lines (leadTrails over the overlay, map units over the picture): a trail line's top is
+/** The lead trails of the panorama's lines (leadTrails over the overlay, map units over the picture): a trail line's top is
  *  its end higher on the picture (the smaller y), a lift line's top the same; the length is the whole line's (hidden stretches too). The
  *  poster (C# PosterPaint, the same overlay) uses this rule. Returns line indices. */
 export function panoLeadTrails(lines: readonly PanoLineIn[]): Set<number> {
@@ -1133,13 +1133,14 @@ export const PANO_LEADER_MAX_CROSS = 1;
  *  flags triples and (a road) the band: its road kind. */
 export interface PanoLineIn { kind: number; name: string; pts: readonly number[]; band?: number; index?: number; number?: number }
 
-/** r14: the number a panorama trail line shows when its name does not fit: the saved number while the line's label carries it as a prefix
+/** The number a panorama trail line shows when its name does not fit: the saved number while the line's label carries it as a prefix
  *  ("12 Falcon Plunge", numberedMap), else 0 (no number, a fallback "Trail N" name that holds its number, or the switch off). */
 export function panoDiscNumber(l: { name: string; number?: number }): number {
   const n = typeof l.number === "number" ? Math.floor(l.number) : 0;
   return n >= 1 && l.name.startsWith(n + " ") && l.name.length > String(n).length + 1 ? n : 0;
 }
-/** What panoLabels needs of a spot: the kind (0 summit, 1 base; T353a: 2 a secondary peak, 3 the lowest point, both height only), the point, whether it shows, and the text length in characters. */
+/** What panoLabels needs of a spot: the kind (0 summit, 1 base, 2 a secondary peak, 3 the lowest point, both height only), the point, whether it shows,
+ *  and the text length in characters. */
 export interface PanoSpotIn { kind: number; x: number; y: number; visible: boolean; chars: number }
 
 interface Disc { x: number; y: number; r: number }
@@ -1201,8 +1202,8 @@ function arcPoint(pts: readonly number[], first: number, acc: readonly number[],
   return [pts[3 * i] + (pts[3 * i + 3] - pts[3 * i]) * f, pts[3 * i + 1] + (pts[3 * i + 4] - pts[3 * i + 1]) * f];
 }
 
-/** Greedy placement of the panorama's text: the elevations first (T353a), then lift names (the skeleton), then trail names by their longest visible open stretch. The
- *  Each label takes the first free spot of its candidates, those off every lift line first (P3a); one with none is
+/** Greedy placement of the panorama's text: the elevations first, then lift names (the skeleton), then trail names by their longest visible open stretch. The
+ *  Each label takes the first free spot of its candidates, those off every lift line first; one with none is
  *  dropped. `reserved` holds the compass corner (panoCompassZone). Returns the placed labels in placement order. */
 export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpotIn[], reserved: readonly MapRect[] = [], places: readonly PlaceRow[] = [], roadCap = PANO_ROAD_NAMES): PanoLabel[] {
   const taken: Disc[] = [];
@@ -1215,9 +1216,9 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }));
   const out: PanoLabel[] = [];
   let clean = false;
-  // T352d: the painted buildings near the resort (Box lines: corners 0 and 2); a callout keeps off them when another box is free; T353c: the elevations
+  // The painted buildings near the resort (Box lines: corners 0 and 2); a callout keeps off them when another box is free; the elevations
   // (but in their very last pass) and the badges too
-  // T356 fix round (critique H3): a painted lot is a box line too (index below 0): every badge and name keeps off it as off a roof, but a
+  // A painted lot is a box line too (index below 0): every badge and name keeps off it as off a roof, but a
   // lot's own P / P$ row (ownLot: its anchor's point) sits on it
   const buildings: MapRect[] = [], lots: MapRect[] = [];
   for (const l of lines)
@@ -1231,12 +1232,12 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     buildings.some((q) => x + w / 2 > q.x && x - w / 2 < q.x + q.w && y + h / 2 > q.y && y - h / 2 < q.y + q.h
       && !(ownLot && lots.includes(q) && inRect(ownLot[0], ownLot[1], q)));
   let roofOk = true;
-  // T356: the base village cluster (the first base spot's buildings); a road name other than the access road's keeps off it
+  // The base village cluster (the first base spot's buildings); a road name other than the access road's keeps off it
   const baseSpot = spots.find((p) => p.kind === 1);
   const cluster = baseSpot ? panoBaseCluster(lines, baseSpot.x, baseSpot.y) : null;
   const inCluster = (x: number, y: number, hw: number, hh: number): boolean =>
     !!cluster && x + hw > cluster[0] && x - hw < cluster[2] && y + hh > cluster[1] && y - hh < cluster[3];
-  // Falcon Plunge (T353): a trail's name box never covers another trail's painted line (both ends visible and open), and the line nearest its
+  // Falcon Plunge: a trail's name box never covers another trail's painted line (both ends visible and open), and the line nearest its
   // rating mark (the box's left end) is the name's own trail, so the mark never reads as a neighbor's
   const trailSegs: { i: number; s: number[] }[] = [];
   lines.forEach((l, i) => {
@@ -1262,13 +1263,13 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   const tryPut = (kind: PanoLabel["kind"], i: number, x: number, y: number, w: number, h: number, angle: number, call?: { ax: number; ay: number; markRight: boolean }, commit = true): boolean => {
     const ds = panoDiscs(x, y, w, h, angle);
     if (!free(ds) || (clean && onLift(ds))) return false;
-    // T352d: a clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (every trail named first)
+    // A clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (every trail named first)
     if (clean && kind === "trail" && ds.some((d) => onBuilding(d.x, d.y, d.r * 1.6, d.r * 1.6))) return false;
     if (kind === "trail" && !trailsClear(i, x, y, w, h, angle, !!call, !!call && call.markRight)) return false;
-    if (kind === "spot" && trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;   // T353a: PT-18 for the elevations
-    if (kind === "spot" && !roofOk && onBuilding(x, y, w, h)) return false;   // T353c: PT-23, off the painted roofs
+    if (kind === "spot" && trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))) return false;   // PT-18 for the elevations
+    if (kind === "spot" && !roofOk && onBuilding(x, y, w, h)) return false;   // PT-23, off the painted roofs
     if (kind === "tag" && (trailSegs.some(({ s }) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0))
-      || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0)))) return false;   // T352d: a tag sits on its road only
+      || liftSegs.some((s) => segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0)))) return false;   // A tag sits on its road only
     if (!commit) return true;
     taken.push(...ds);
     out.push(call ? { kind, i, x, y, w, h, angle, ax: call.ax, ay: call.ay, markRight: call.markRight } : { kind, i, x, y, w, h, angle });
@@ -1276,7 +1277,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   };
   // the elevation points stay clear of every name (they are what the elevation text points at)
   for (const p of spots) if (p.visible) taken.push({ x: p.x, y: p.y, r: 6 });
-  // P3a (T347): the visible lift segments; a clean spot keeps every disc off them (so the baked lift lines stay visible), and each name
+  // The visible lift segments; a clean spot keeps every disc off them (so the baked lift lines stay visible), and each name
   // tries its clean spots before the ones that cross a lift line
   const liftSegs: number[][] = [];
   for (const l of lines) {
@@ -1287,7 +1288,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   }
   const onLift = (ds: readonly Disc[]): boolean => ds.some((d) => liftSegs.some(([ax, ay, bx, by]) => segDist(d.x, d.y, ax, ay, bx, by) < d.r));
 
-  // T353a (calls 1 and 10): the elevations are placed FIRST, before any name, so no name takes their room. The summit and the secondary peaks
+  // The elevations are placed FIRST, before any name, so no name takes their room. The summit and the secondary peaks
   // take an above-only fan (straight above the point, then a quarter and a half box width to either side, four rings up), the base the same
   // fan below it, the lowest point's quiet height the old order (right, left, below, above). A spot keeps off the lift lines first, and its box
   // never covers a trail's painted line. The other elevation kinds follow the old rule last (right, left) when the fan found no room.
@@ -1302,7 +1303,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       tries.push([p.x, p.y - dir * (h / 2 + 8)]);
     }
     tries.push([p.x + w / 2 + 10, p.y], [p.x - w / 2 - 10, p.y], [p.x, p.y + h / 2 + 8], [p.x, p.y - h / 2 - 8]);
-    // T353c: off the lifts and the roofs, then off the roofs, then (the last resort) anywhere free
+    // Off the lifts and the roofs, then off the roofs, then (the last resort) anywhere free
     for (const [c, roof] of [[true, false], [false, false], [false, true]]) {
       clean = c;
       roofOk = roof;
@@ -1347,7 +1348,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   const trails = lines.map((l, i) => ({ l, i, wins: l.kind === 0 && l.name ? panoWindows(l.pts, PANO_VISIBLE | PANO_OPEN) : [] }))
     .filter((t) => t.l.kind === 0 && !!t.l.name)
     .map((t) => ({ ...t, lens: t.wins.map(([a, b]) => { const acc = arcs(t.l.pts, a, b); return acc[acc.length - 1]; }) }));
-  // T352f step 4 (label hierarchy): each lift's lead trail first (panoLeadTrails), then the rest; each group by its longest stretch
+  // Each lift's lead trail first (panoLeadTrails), then the rest; each group by its longest stretch
   const leads = panoLeadTrails(lines);
   trails.sort((p, q) => (leads.has(q.i) ? 1 : 0) - (leads.has(p.i) ? 1 : 0) || Math.max(0, ...q.lens) - Math.max(0, ...p.lens) || p.i - q.i);
   const trailName = (l: PanoLineIn, i: number, wins: [number, number][], lens: number[]): boolean => {
@@ -1419,7 +1420,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     const step = Math.max(1, Math.ceil(vis.length / PANO_FLAT_TRIES));
     const sx = Math.max(h * 0.9, w / 8), sy = h * 0.5;
     const nx = Math.ceil((w / 2 + maxLen) / sx), ny = Math.ceil((h / 2 + maxLen) / sy);
-    // T352d: a box over the village's buildings is the fallback, taken only when no box off them is free
+    // A box over the village's buildings is the fallback, taken only when no box off them is free
     let fb: { cx: number; cy: number; call: { ax: number; ay: number; markRight: boolean } } | null = null;
     for (let ring = 0; ring < 9; ring++) {
       const lo = ring === 0 ? minLen : h * (0.9 + ring - 1), hi = h * (0.9 + ring);
@@ -1444,7 +1445,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }
     return !!fb && tryPut("trail", i, fb.cx, fb.cy, w, h, 0, fb.call);
   };
-  // T352d: the name set along its own line glyph by glyph (PosterPaint PathPut; Gameface has no textPath, so each glyph is its own turned
+  // The name set along its own line glyph by glyph (PosterPaint PathPut; Gameface has no textPath, so each glyph is its own turned
   // span): a span of lead + text at the shares of the longest windows, walked to read left to right, beside the line (above first); every
   // spot free, off every other trail line, every lift line and the painted buildings, the line turning little; a trail's mark nearer its own line than any other
   const nearLines = (d: Disc, r: number, own: number): boolean =>
@@ -1487,7 +1488,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
           const ds: Disc[] = [];
           for (let k = 0; k <= steps; k++) { const [x, y] = pt(s0 + (span * k) / steps); ds.push({ x, y, r }); }
           if (!free(ds) || ds.some((d) => nearLines(d, r * 0.9, kind === "trail" ? i : -1) || onBuilding(d.x, d.y, r * 1.6, r * 1.6))) continue;
-          if (kind === "road" && (l.band ?? 0) !== PANO_ROAD_ACCESS && ds.some((d) => inCluster(d.x, d.y, d.r, d.r))) continue;   // T356
+          if (kind === "road" && (l.band ?? 0) !== PANO_ROAD_ACCESS && ds.some((d) => inCluster(d.x, d.y, d.r, d.r))) continue;
           const markAt = s0 + lead * 0.45;
           if (kind === "trail" && lead > 0) {
             const [mx, my] = pt(markAt);
@@ -1516,7 +1517,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   };
   const trailAlong = (l: PanoLineIn, i: number): boolean =>
     along("trail", i, l, PANO_VISIBLE | PANO_OPEN, l.name, PANO_NAME_REM, 0, PANO_MARK_REM / PANO_REM_PER_U);
-  // P3a: every spot off the lift lines (along the stretch, then flat); T352d: then along its own line; then a callout; a name none of them takes is dropped
+  // Every spot off the lift lines (along the stretch, then flat); then along its own line; then a callout; a name none of them takes is dropped
   const undone: { l: PanoLineIn; i: number; wins: [number, number][]; lens: number[] }[] = [];
   for (const { l, i, wins, lens } of trails) {
     // no clean spot (off the lifts and off the other trails): the name is dropped ("N names not shown"), never set over a lift or a neighbor's line
@@ -1525,7 +1526,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     clean = false;
     if (!trailName(l, i, wins, lens) && !trailCallout(l, i)) undone.push({ l, i, wins, lens });
   }
-  // r14 (test slot 8, Plan at text scale 1.5): a numbered trail whose name found no spot keeps its number in a small round plate ON its line
+  // A numbered trail whose name found no spot keeps its number in a small round plate ON its line
   // (as a printed trail map does); the legend lists "N Name". After every name, so a plate never takes a name's room: the middle of the
   // longest visible open stretch first, off the lifts and off the other trails' lines first (the same checks as a name)
   for (const clean2 of [true, false]) {
@@ -1550,7 +1551,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     }
   }
   clean = false;
-  // T352f step 5: a numbered trail with a visible point never vanishes. Its plate tries every visible point of its own line (the middle
+  // A numbered trail with a visible point never vanishes. Its plate tries every visible point of its own line (the middle
   // first) over any ink, off the other labels; then, for those still without one, the visible point nearest the middle that keeps the plate
   // in the picture and off the compass, over the other labels, with a paper ring (halo). The legend lists every plate ("N Name").
   const forced = undone.filter((u) => panoDiscNumber(u.l) >= 1 && !out.some((o) => o.i === u.i && o.kind === "trail"));
@@ -1586,7 +1587,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     putPlate(u, x, y, true);
   }
 
-  // T353c: the place badges after the trail names and before the road names (T353-DESIGN 2.4; C# PosterPaint PlaceBadges): each row in
+  // The place badges after the trail names and before the road names: each row in
   // priority order takes the first free spot around its anchor, off every name, the trail and lift lines (closed trails too) and the roofs; a
   // row away from its anchor gets a leader crossing at most one trail line and no name
   const visTrail: number[][] = [];
@@ -1597,7 +1598,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       if ((l.pts[3 * k + 2] & PANO_VISIBLE) !== 0 && (l.pts[3 * k + 5] & PANO_VISIBLE) !== 0) visTrail.push([l.pts[3 * k], l.pts[3 * k + 1], l.pts[3 * k + 3], l.pts[3 * k + 4]]);
   }
   const su = PICTO_PANEL_U, shownSegs = [...visTrail, ...liftSegs];
-  // r11 batch 3: a badge never covers an earlier badge's leader, and a leader never runs under an earlier badge (the leader would read as
+  // A badge never covers an earlier badge's leader, and a leader never runs under an earlier badge (the leader would read as
   // the other badge's). Callout leaders stay out of this test: on the crowded Ash Flat panel it drops the base row.
   const badgeLeads: number[][] = [], badgeBoxes: number[][] = [];
   placeBadges(places, su, PICTO_PANEL_ROWS, PICTO_PANEL_LOTS, (x, y, w, h, lead, ax, ay, lot) => {
@@ -1613,12 +1614,12 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
     return true;
   }, shownSegs, buildings.filter((q) => !lots.includes(q)), lots).placed.forEach((b) => out.push({ kind: "badge", i: b.i, x: b.x, y: b.y, w: b.w, h: b.h, angle: 0, icons: b.ids, ax: b.lead ? b.ax : undefined, ay: b.lead ? b.ay : undefined, lead: b.lead ?? undefined }));
 
-  // T352d: the road names last (they drop first when room is short). T356: few names (C#'s rule, PosterPaint PlaceRoads): by class (the
+  // The road names last (they drop first when room is short). Few names (C#'s rule, PosterPaint PlaceRoads): by class (the
   // access road, a highway, a major road), then the longest visible road; one access name and at most roadCap - 1 more (an access name with no
   // spot frees no slot), PANO_ROAD_TAGS_MAX highway
   // tags; a highway's name in a tag box on a visible point of the road (the middle first), off the roofs; any other road's name in capitals
   // along it; no name but the access road's inside the base village cluster
-  // T356 fix round: the visible road segments by line (a tag sits on its own road only, never on a junction; the plain label off every road)
+  // The visible road segments by line (a tag sits on its own road only, never on a junction; the plain label off every road)
   const roadSegs: { i: number; s: number[] }[] = [];
   lines.forEach((l, i) => {
     if (l.kind !== 2) return;
@@ -1628,9 +1629,9 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   });
   const onRoads = (x: number, y: number, w: number, h: number, exceptName: string | null): boolean =>
     roadSegs.some(({ i, s }) => (exceptName === null || lines[i].name !== exceptName) && segmentHitsBox(s[0], s[1], s[2], s[3], x, y, w / 2, h / 2, 0));
-  // T356 fix round (critique open call 1; C# PosterPaint RoadPlain): the access road too short for its name along it: the name straight and
+  // The access road too short for its name along it: the name straight and
   // unboxed beside a visible point of its road (the middle first), the side away from the base village first, nearest the road first
-  // T352f (test slot 9 FAIL 4: the panel never named Lafayette Street, the poster did): the panel's name is about three times the poster's
+  // The panel's name is about three times the poster's
   // share of the map (10 rem on a 520 rem map against RoadPx on 4096 px), so one line found no gap between the village roofs and roads beside
   // the road's 92 visible units. Then the name on two lines (split at the space nearest its middle), beside the road the same way.
   const plain = (i: number, l: PanoLineIn): boolean => {
@@ -1690,7 +1691,7 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
       const vis: number[] = [];
       for (let j = 0; j < n; j++) if ((l.pts[3 * j + 2] & PANO_VISIBLE) !== 0) vis.push(j);
       vis.sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
-      // T356 fix round (M6): on a clear run of its own road, off any other road (no tag on a junction)
+      // On a clear run of its own road, off any other road (no tag on a junction)
       return vis.some((j) => !inCluster(l.pts[3 * j], l.pts[3 * j + 1], w / 2, h / 2) && !onBuilding(l.pts[3 * j], l.pts[3 * j + 1], w, h)
         && panoClearRun(l.pts, j) >= PANO_TAG_RUN_U && !onRoads(l.pts[3 * j], l.pts[3 * j + 1], w + h, h * 2, l.name)
         && tryPut("tag", i, l.pts[3 * j], l.pts[3 * j + 1], w, h, 0));
@@ -1703,10 +1704,10 @@ export function panoLabels(lines: readonly PanoLineIn[], spots: readonly PanoSpo
   return out;
 }
 
-// ---- 1.1 panorama P3a (T347): the paper frame ---------------------------------------------------------------------------------------
+// ---- the paper frame ---------------------------------------------------------------------------------------
 // The trail map reads like a paper map: under the picture a share bar of the trails by rating, a stats block of two lines of four cells
 // (value over a small caps label), the legend with the map words of the ratings, and a services row. The layout is data: mapFrame returns
-// the cells in their order, so the poster (T346) can lay out the same frame. Facts only, each from a field the hub already sends.
+// the cells in their order, so the poster can lay out the same frame. Facts only, each from a field the hub already sends.
 
 /** One stats cell: an id (TrailMap's FRAME_LABEL names it), its value (-1 = none: a dash) and how the value reads. */
 export type FrameUnit = "height" | "length" | "count" | "pct" | "perHour";
@@ -1727,7 +1728,7 @@ export interface MapFrameIn {
 export const FRAME_BAND_SEG = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
 export const FRAME_EU_SEG = ["segFlat", "segGreen", "segBlue", "segRed", "segBlack", "segRoute"] as const;
 
-/** The stats block: summit, base, vertical, longest trail; trails, lifts, uphill capacity, snowmaking share (DECISIONS 784's order). */
+/** The stats block: summit, base, vertical, longest trail; trails, lifts, uphill capacity, snowmaking share. */
 export const FRAME_ROWS = [["summit", "base", "vertical", "longest"], ["trails", "lifts", "capacity", "snowmaking"]] as const;
 
 /** The frame for a ski area. Services hold only what is there (lodges, lit trails: a count of 0 is left out). */
@@ -1754,9 +1755,9 @@ export function mapFrame(f: MapFrameIn): MapFrame {
 }
 
 
-// ---- r9 slot3-map: one source for the frame's numbers, and a panel that fits the screen ----------------------------------------------
+// ---- one source for the frame's numbers, and a panel that fits the screen ----------------------------------------------
 
-/** What the frame's height, count and trail cells read, all from the hub's own values (test slot 3 G, DECISIONS 793):
+/** What the frame's height, count and trail cells read, all from the hub's own values:
  *  - Summit, Base: the area's summit and base (trailMap.summitM / baseM, C# ResortStats.SummitM / BaseM: the hub's one definition).
  *  - Vertical: the hub's Vertical drop itself (ResortRow.verticalM), so the Mountain fold, the frame, the picture and the poster agree.
  *  - Trails: ResortRow.runs, every trail the hub counts (cat tracks too), the sum the Runs tile and the share bar's counts use.
@@ -1779,8 +1780,8 @@ export function frameFacts(row: FrameRowIn | null | undefined, liftsComplete: nu
  *  14rem * s + 2rem + (s - 1) * 1.05 * 14rem (s = --fontScale, 1.0 to 1.5 in the options: InterfaceSettings.textScale 100 to 150 percent). */
 export function xsFontRem(fs: number): number { const s = fs > 0 ? fs : 1; return 12 * s + (s - 1) * 1.15 * 12; }
 
-/** r9 slot3-map (lead review of 7bd8c80c): the panel's parts at a large text scale. The stack is ONE fixed-height box (PIPELINE "second
- *  cs2/ui Panel holds ONE fixed-height box"), so every part's height is a formula of the text scale and of what the panel shows, never a
+/** The panel's parts at a large text scale. The stack is ONE fixed-height box (the game's cs2/ui Panel holds
+ *  ONE fixed-height box), so every part's height is a formula of the text scale and of what the panel shows, never a
  *  measured size (Gameface size reads lag a drawn frame):
  *  - the stats: four cells in a row up to text scale 1.05, three cells in a row above it (three rows), so every value and label shows whole
  *    with a gap (no fitText: its shrink is unverified in game, the harness is the gate);
@@ -1818,7 +1819,7 @@ export function legendRows(chars: readonly number[], fs: number, extras?: readon
   let used = 0;
   for (let i = 0; i < chars.length; i++) {
     const w = (extras && extras[i] > 0 ? extras[i] : LEGEND_ITEM_EXTRA_REM) + Math.max(0, chars[i]) * LEGEND_CHAR_EM * xs;
-    // r14: a text-only item (Lodges, Lit trails, Parking) starts its own row, so it never reads as part of the swatch item before it
+    // A text-only item (Lodges, Lit trails, Parking) starts its own row, so it never reads as part of the swatch item before it
     if (rows.length === 0 || used + w > innerRem || (breaks && breaks[i])) { rows.push(1); used = w; } else { rows[rows.length - 1]++; used += w; }
   }
   return rows;
@@ -1854,9 +1855,9 @@ export function mapSideRem(viewRem: number, fs: number, lay: MapLayout): number 
 }
 
 
-// ---- r10 map-fill: no dead bars, no empty band ------------------------------------------------------------------------------------------
-// Test slot 4 G: at text scale 1.5 the picture (a square) was 70 percent of the frame's width (white bars left and right), and about 100 to 150 px
-// stayed empty under Save as picture (the note's two reserved lines, empty until a picture is saved).
+// ---- no dead bars, no empty band ------------------------------------------------------------------------------------------
+// Without this, at text scale 1.5 the picture (a square) is 70 percent of the frame's width (white bars left and right), and about 100 to 150 px
+// stay empty under Save as picture (the note's two reserved lines, empty until a picture is saved).
 //  - The note takes its lines only while it shows (mapStackParts' `note`). mapSideRem still reserves them in the panel's cap, so the picture never
 //    changes size when a note appears and the panel always fits the screen.
 //  - When the stacked layout cannot give the picture its full 520 rem (mapSideRem < MAP_SIDE_REM), the panel lays out side by side: the picture
@@ -1874,7 +1875,7 @@ export function mapSideBySide(viewRem: number, fs: number, stackedLay: MapLayout
     && mapSbsHeightRem(fs, colLay, true) + mapHeaderRem(fs) + MAP_PANEL_MARGIN_REM <= viewRem + 1;
 }
 export function mapColStatRows(): number { return Math.ceil(MAP_CELLS / MAP_COL_STAT_COLS); }
-/** The side-by-side stack (r11 map-fit: both columns start at the top). The picture column holds the view chips and the 520 rem picture at its
+/** The side-by-side stack. The picture column holds the view chips and the 520 rem picture at its
  *  top. The facts column holds the frame and the legend at its top. Two movable blocks, the count lines ("N names not shown") and the Save as
  *  picture block (two rows, the note), go under the picture or under the facts, whichever pairing leaves the two columns closest in height
  *  (mapSbsPlace). The stack is as tall as the taller column. A column's movable blocks sit at its bottom (margin-top: auto), the facts column
@@ -1902,9 +1903,9 @@ function sbsColumns(fs: number, lay: MapLayout, note: boolean, place: MapSbsPlac
   return { left, right };
 }
 /** Where the two movable blocks go: of the four pairings, the one that leaves the columns closest in height (so neither shows an empty band),
- *  then the shorter stack, then the first listed (Save as picture under the picture, count lines under the facts: the r10 default). Decided
+ *  then the shorter stack, then the first listed (Save as picture under the picture, count lines under the facts: the default). Decided
  *  without a note, so a note never moves a block. Without count lines the count lines have no place to choose (they stay right).
- *  r12 (slot 7 EU legend): the facts column spreads a difference over its blocks, the picture column cannot (an empty band under the
+ *  The facts column spreads a difference over its blocks, the picture column cannot (an empty band under the
  *  picture), so a pairing that leaves the facts column more than one text row taller is taken only when every pairing does. */
 export function mapSbsPlace(fs: number, lay: MapLayout): MapSbsPlace {
   const options: MapSbsPlace[] = [
@@ -1928,7 +1929,7 @@ export function mapSbsParts(fs: number, lay: MapLayout, note: boolean): MapParts
 }
 export function mapSbsHeightRem(fs: number, lay: MapLayout, note: boolean): number { return partsRem(mapSbsParts(fs, lay, note), fs); }
 
-/** r11 map-fit (test slot 5 G2): the stack's height as ONE length in rem. The stack's own height had its text parts in em. The game drew it
+/** The stack's height as ONE length in rem. The stack's own height had its text parts in em. The game drew it
  *  36 rem too tall at text scale 1.0 (1080: stack 784 px, content 744 px): 9 em x (16 - 12) rem = 36 rem and 3.4 em x 4 rem = 13.6 rem with a note
  *  (measured 13.5), so Gameface resolved the em of this one height against the PARENT's font size (the panel's M text, 16 rem), not the stack's
  *  own XS text (12 rem). The harness resolves it against the stack's own, so it never saw it. So the height has no em: the parts in em become rem
@@ -1938,7 +1939,7 @@ export function mapStackHeightCss(parts: MapParts, fs: number, sideRem: number):
   return `calc(${rem}rem + ${parts.fsRem}rem * var(--fontScale))`;
 }
 
-/** r11 map-fit (test slot 5, default position): the map's left edge starts right of the game's top-left button row (the (i) button and up to two
+/** The map's left edge starts right of the game's top-left button row (the (i) button and up to two
  *  mod buttons, 3 buttons and their gaps: about 150 rem), so the panel never covers our own hub button or another mod's. The game puts a
  *  panel's left edge at x * (screen width - panel width), so x is this offset over that free width. */
 export const MAP_PANEL_LEFT_REM = 150;
@@ -1952,8 +1953,7 @@ export function mapInitialX(screenWidthRem: number, panelRem: number): number {
   return Math.round(Math.max(0, Math.min(1, MAP_PANEL_LEFT_REM / free)) * 1000) / 1000;
 }
 
-/** r12 (test slot 7 FAIL 3: at 4K, Plan, text scale 1.5 the panel's top was 44 rem, over the game's third top-left button, our hub button).
- *  The game's draggable panel keeps initialPosition from its mount (index.js DraggablePanel: useState(initialPosition)) and puts its top at
+/** The game's draggable panel keeps initialPosition from its mount (index.js DraggablePanel: useState(initialPosition)) and puts its top at
  *  y * (screen height - panel height), so a fixed y = 0.12 gives a tall panel a top of 0.12 x its free height. The top-left buttons end
  *  MAP_TOP_BUTTONS_REM down (measured 4K: 20..100 px, rem 2 px); the panel's top stays MAP_TOP_CLEAR_REM down: y is that over the free height
  *  the panel leaves (its predicted height plus MAP_TOP_SLACK_REM for a legend row or count line that comes later; never less free than the
@@ -1970,7 +1970,7 @@ export function mapInitialY(viewRem: number, panelHeightRem: number): number {
 /** The panel's predicted height in rem: the header and the stack (with the note's lines reserved, as the cap does). */
 export function mapPanelHeightRem(fs: number, parts: MapParts, sideRem: number): number { return mapHeaderRem(fs) + partsRem(parts, fs) + sideRem; }
 
-/** r12 (test slot 7 note 5): a content signature of the panorama's overlay (FNV-1a over every field: the lines' kinds, indexes, bands, names,
+/** A content signature of the panorama's overlay (FNV-1a over every field: the lines' kinds, indexes, bands, names,
  *  entities and points, the spots, the place rows). Equal content gives an equal number, so TrailMap keeps the overlay (and its placed labels)
  *  across a push that changes only other fields (the export's status). One pass over the numbers: well under a millisecond for Corwen. */
 export function panoOverlaySig(lines: readonly { kind: number; index: number; name: string; band: number; entity?: { index: number; version: number }; pts: readonly number[] }[] | undefined,
@@ -1997,12 +1997,12 @@ export function panoOverlaySig(lines: readonly { kind: number; index: number; na
   return h;
 }
 
-// ---- 1.1 T353c: the place pictograms (DECISIONS 803, T353-DESIGN section 2) ----------------------------------------------------------------
+// ---- the place pictograms ----------------------------------------------------------------
 // Our own glyphs: a white glyph on a rounded badge with a thin paper keyline. The table is C#'s Pictos table number for number
 // (PosterPictos.cs; test-hub-rules PICTO-twin). Ops in a unit square (y down): 1 polygon (n, n x/y), 2 disc (cx, cy, r), 3 butt stroke
 // (w, n, n x/y), 4 round stroke (w, n, n x/y); op + 10 = a cut (the badge's color, drawn after the glyph); 0 ends a glyph.
 
-/** Glyph ids; the building glyphs 0..8 are the fact bits 0..8 (T353b contract section 1, bindings TRAIL_MAP_FACT in contract 85). */
+/** Glyph ids; the building glyphs 0..8 are the fact bits 0..8. */
 export const PICTO = { Tickets: 0, Food: 1, School: 2, FirstAid: 3, Restroom: 4, Lodging: 5, Medical: 6, Bus: 7, Train: 8, Parking: 9, PaidParking: 10 } as const;
 export const PICTO_COUNT = 11;
 export const PICTO_BUILDING_GLYPHS = 9;
@@ -2013,7 +2013,7 @@ export const PICTO_BG = ["rgb(34,42,60)", "rgb(0,122,77)", "rgb(22,82,160)"] as 
 export const PICTO_GLYPH = "rgb(255,255,255)";
 export const PICTO_KEYLINE = "rgb(244,239,226)";
 export function pictoBg(id: number): number { return id === PICTO.FirstAid ? 1 : id === PICTO.Medical || id === PICTO.Parking || id === PICTO.PaidParking ? 2 : 0; }
-/** C# Pictos sizes in badge sides, and the caps per surface (T353-DESIGN 2.3, 2.4). */
+/** C# Pictos sizes in badge sides, and the caps per surface. */
 export const PICTO_GAP_SHARE = 0.14;
 export const PICTO_CORNER_SHARE = 0.2;
 export const PICTO_GLYPH_SHARE = 0.72;
@@ -2021,7 +2021,7 @@ export const PICTO_KEYLINE_SHARE = 0.06;
 export const PICTO_OFFSET_SHARE = 0.6;
 export const PICTO_RING_SHARE = 1.2;
 export const PICTO_LEADER_SHARE = 1.0;
-/** T356 fix round (C# Pictos.LeaderMaxShare): a row's leader is at most this many badge sides long; a spot farther away is not taken. */
+/** A row's leader (C# Pictos.LeaderMaxShare) is at most this many badge sides long; a spot farther away is not taken. */
 export const PICTO_LEADER_MAX_SHARE = 4;
 export const PICTO_RINGS = 3;
 /** The merge radius in badge sides (C# Pictos.MergeShare): a row's painted cluster is every building box this near its anchor. */
@@ -2031,7 +2031,7 @@ export const PICTO_PANEL_ROWS = 6;
 export const PICTO_PANEL_LOTS = 4;
 export const PICTO_PLAN_ROWS = 10;
 export const PICTO_PLAN_LOTS = 6;
-/** The badge side on the panel and the Plan view (rem; T353b PanoramaPlaces.PanelPictoRem merges the panel's rows at 2.5 of these). */
+/** The badge side on the panel and the Plan view (rem; PanoramaPlaces.PanelPictoRem merges the panel's rows at 2.5 of these). */
 export const PICTO_PANEL_REM = 16;
 export const PICTO_PLAN_REM = 16;
 
@@ -2195,11 +2195,11 @@ export function pictoRow(ids: readonly number[], cx: number, cy: number, s: numb
   return out;
 }
 
-/** One merged row of places (T353b contract section 7, TrailMapPlace): x, y in map units, the fact bits, car spaces, members, kind, rank. */
+/** One merged row of places: x, y in map units, the fact bits, car spaces, members, kind, rank. */
 export interface PlaceRow { x: number; y: number; facts: number; spaces: number; members: number; kind: number; rank: number }
 
 /** The rows of a binding field (contract 85 `places` / `panoPlaces`) read defensively: an array of rows, else none. This branch is
- *  contract 84 (T353b adds the fields), so the field may be missing. */
+ *  contract 84, so the field may be missing. */
 export function placeRowsOf(raw: unknown): PlaceRow[] {
   if (!Array.isArray(raw)) return [];
   const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -2238,7 +2238,7 @@ export interface BadgePlaced { i: number; ids: number[]; x: number; y: number; w
 
 /** Greedy badge placement (rows in priority order, building rows and P badges each to their cap): the first spot `ok` accepts (with its
  *  leader when one is needed). `ok` checks the box and the leader against what the surface already holds and keeps the box when it fits.
- *  r11 batch 3 (twin of C# PosterPaint PlaceBadges, gate PB-side): a row's body is the painted building box under its anchor (badgeBodyOf;
+ *  A row's body is the painted building box under its anchor (badgeBodyOf;
  *  a lot or no box: the anchor), its cluster every box within PICTO_MERGE_SHARE sides (badgeClusterOf). Each ring tries 8 spots: above,
  *  above-left, above-right, left, right of the anchor, then left and right of the cluster at the body's height and under the cluster. The
  *  first pass takes only spots with no line in `segs` between the body and the row, so a row stays on its place's side of a trail or lift
@@ -2259,7 +2259,7 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
     const own = lot ? { x: r.x, y: r.y, w: 0, h: 0 } : badgeBodyOf(r.x, r.y, boxes, s);
     const cl = lot ? own : badgeClusterOf(r.x, r.y, own, boxes, PICTO_MERGE_SHARE * s);
     const bx = own.x + own.w / 2, by = own.y + own.h / 2;
-    // T356 fix round (critique M2; C# PosterPaint PlaceBadges): a lot row whose lot is painted sits on the patch's middle (its anchor), no leader
+    // A lot row whose lot is painted sits on the patch's middle (its anchor), no leader
     if (lot && lots.some((q) => r.x >= q.x && r.x <= q.x + q.w && r.y >= q.y && r.y <= q.y + q.h) && ok(r.x, r.y, w, h, null, r.x, r.y, true)) {
       placed.push({ i, ids, x: r.x, y: r.y, w, h, ax: r.x, ay: r.y, lead: null });
       nLots++;
@@ -2268,7 +2268,7 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
     for (let pass = 0; pass < 2; pass++) {
       for (let ring = 1; ring <= PICTO_RINGS; ring++) {
         const gap = s * (PICTO_OFFSET_SHARE + (ring - 1) * PICTO_RING_SHARE), up = r.y - gap - h / 2, side = s * 0.3;
-        // T356 fix round (C# PlaceBadges): 8-9 beside the cluster at its middle
+        // 8-9 beside the cluster at its middle
         for (let c = 0; c < 10; c++) {
           const x = c === 0 || c === 7 ? r.x : c === 1 ? r.x - w / 2 - side : c === 2 ? r.x + w / 2 + side
             : c === 3 ? r.x - gap - w / 2 : c === 4 ? r.x + gap + w / 2 : c === 5 || c === 8 ? cl.x - gap - w / 2 : cl.x + cl.w + gap + w / 2;
@@ -2291,7 +2291,7 @@ export function placeBadges(rows: readonly PlaceRow[], s: number, capRows: numbe
   return { placed, dropped };
 }
 
-/** r11 batch 3 (C# PosterPaint.BodyOf twin): the building box under an anchor (the anchor within its x span, between its top less 0.1 side
+/** The building box under an anchor (C# PosterPaint.BodyOf twin: the anchor within its x span, between its top less 0.1 side
  *  and its bottom; the nearest in x wins), else the anchor as an empty box. */
 export function badgeBodyOf(ax: number, ay: number, boxes: readonly MapRect[], s: number): MapRect {
   let body: MapRect = { x: ax, y: ay, w: 0, h: 0 }, best = Infinity;
@@ -2305,7 +2305,7 @@ export function badgeBodyOf(ax: number, ay: number, boxes: readonly MapRect[], s
   return body;
 }
 
-/** r11 batch 3 (C# PosterPaint.ClusterOf twin): the union of a row's own box and every building box within `radius` of its anchor. */
+/** The union of a row's own box and every building box within `radius` of its anchor (C# PosterPaint.ClusterOf twin). */
 export function badgeClusterOf(ax: number, ay: number, own: MapRect, boxes: readonly MapRect[], radius: number): MapRect {
   let x0 = own.x, y0 = own.y, x1 = own.x + own.w, y1 = own.y + own.h;
   for (const q of boxes) {
@@ -2334,7 +2334,7 @@ export function exportNoteVisible(note: ExportNote, ageMs: number): boolean {
 export const PICTO_PLAN_U = PICTO_PLAN_REM / PANO_REM_PER_U;
 /** The panorama panel's badge side in map units. */
 export const PICTO_PANEL_U = PICTO_PANEL_REM / PANO_REM_PER_U;
-/** T353c: the Plan's badge rows, placed after the names (placeLabels): each row in priority order takes the first spot around its place
+/** The Plan's badge rows, placed after the names (placeLabels): each row in priority order takes the first spot around its place
  *  (badgeSpots) inside the map that covers no name box, no reserved box, no badge placed before it and no drawn line (the trails and the
  *  lifts); a row away from its place gets a leader that crosses no name box and no badge. `boxes` are the placed names and the reserved
  *  rectangles (map units, top-left corner). */
@@ -2353,7 +2353,7 @@ export function planBadges(rows: readonly PlaceRow[], boxes: readonly MapRect[],
   }, segs).placed;
 }
 
-/* ---- 1.1 T355c (contract 90): the terrain park badge (T355-DESIGN 2.7, owner call 13). NA maps mark freestyle terrain with an orange oval;
+/* ---- contract 90: the terrain park badge. NA maps mark freestyle terrain with an orange oval;
  * both gradings use it here, with the size letter (TrailMapTrail.park: 1 S, 2 M, 3 L). It sits at the trail's middle point. */
 
 /** The badge's orange. */
@@ -2361,7 +2361,7 @@ export const PARK_ORANGE = "#ef7d1a";
 /** The oval's half axes in map units (the lift top disc is r 7). */
 export const PARK_BADGE_RX = 15, PARK_BADGE_RY = 10;
 
-/** The badge's point: half way along a spine's map points (x, y pairs), the mid arc of the design (critique v1 M5: not the middle vertex
+/** The badge's point: half way along a spine's map points (x, y pairs), the mid arc of the line (not the middle vertex
  *  of the simplified points). Null without a park or a spine of under 2 points. */
 export function parkBadgeAt(park: number, pts: readonly number[]): [number, number] | null {
   const n = Math.floor(pts.length / 2);
@@ -2370,7 +2370,7 @@ export function parkBadgeAt(park: number, pts: readonly number[]): [number, numb
   return pointAt(pts, acc, (acc[acc.length - 1] ?? 0) / 2);
 }
 
-/** The room a badge keeps free of names (placeLabels' reserved rectangles, critique v1 M5): the oval plus its keyline and 3 units. */
+/** The room a badge keeps free of names (placeLabels' reserved rectangles): the oval plus its keyline and 3 units. */
 export function parkBadgeRect(at: readonly [number, number]): MapRect {
   const rx = PARK_BADGE_RX + 3, ry = PARK_BADGE_RY + 3;
   return { x: at[0] - rx, y: at[1] - ry, w: 2 * rx, h: 2 * ry };

@@ -1,5 +1,5 @@
-// World markers for Sync Resort: while the hub's Sync card is open, a ring around every listed object of the card's area (DECISIONS 670:
-// "world icons only while the Sync card is open"). Amber = waits for Sync, white = queued or working, red = failed, gray = edited by hand
+// World markers for Sync Resort: while the hub's Sync card is open, a ring around every listed object of the card's area.
+// Only while the Sync card is open. Amber = waits for Sync, white = queued or working, red = failed, gray = edited by hand
 // (skipped). Nothing shows while the card is closed.
 // Drawn with OverlayRenderSystem.Buffer (projected circles), like the merge overlay: nothing is an entity, nothing is saved, and no icon prefab
 // has to be registered by every later version. A real notification icon would be saved with the city when the player saves while the card

@@ -1,9 +1,9 @@
-// T226 resort city tourism bonus (DECISIONS 666). The rules are TourismBonusRules (pure, ResortBatch TB-*). This system:
+// Resort city tourism bonus. The rules are TourismBonusRules (pure, ResortBatch TB-*). This system:
 //   1. reads each ski area's last score (SkiResortAttractivenessSystem: Result and active lodges) when that system's Generation or the
 //      "Resort tourism bonus" option changes, and sums the areas into the city bonus (capped by the option, 0 = off);
 //   2. writes it into the city's CityModifier buffer as ONE more Relative Attractiveness modifier (the vanilla airport pattern);
 //   3. samples the city's tourist count for the hub's day mean (TouristDayMean);
-//   4. T289 (1.0.4): counts the open areas and lowers vanilla's cold threshold for tourist arrivals while one is open
+//   4. counts the open areas and lowers vanilla's cold threshold for tourist arrivals while one is open
 //      (ResortTourismBonusSystem.Cold.cs, ColdTourismRules).
 //
 // Engine facts (decompile 1.6.0f1 / 1.6.2f1, unchanged between them):

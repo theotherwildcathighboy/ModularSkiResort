@@ -1,4 +1,4 @@
-// The slope overlay's cell cache and strip runs (T253). Pure and Entities-free: the usings are System, System.Collections.Generic and
+// The slope overlay's cell cache and strip runs. Pure and Entities-free: the usings are System, System.Collections.Generic and
 // Unity.Mathematics ONLY, so tests/SlopeBatch links it (the classifier's rule).
 // One source of truth: every cell value is SkiSlopeClassifier.CellValue, the same per-cell value the rating and the run heat-map use, on
 // the same world-anchored lattice (node I at Origin.x + I * Texel, the heightmap texel centers). A tile pads its heights by
@@ -63,7 +63,7 @@ namespace SkiResortMod.Systems
         /// <summary>The display key of a cell with no value (outside the known heights, or not a cell of the run).</summary>
         public const byte NoKey = 255;
 
-        /// <summary>T253 look: the shown key is the 3x3 mode of the cell keys (ModeFilter3). It removes single-cell speckle and softens
+        /// <summary>The shown key is the 3x3 mode of the cell keys (ModeFilter3). It removes single-cell speckle and softens
         /// stair steps. Display only: Grade and Band (the rating's values, TryCell, the parity tests) stay raw.</summary>
         public static bool SmoothDisplay = true;
 
@@ -195,7 +195,7 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T253 (1.0.4): the cell values and node heights of the lattice block i0 .. i0 + nx - 1, j0 .. j0 + nz - 1 into o and h
+        /// <summary>The cell values and node heights of the lattice block i0 .. i0 + nx - 1, j0 .. j0 + nz - 1 into o and h
         /// (index j * nx + i), for SkiSlopeContours. NaN where no valid tile holds the cell, or the cell has no band.</summary>
         public void Gather(int i0, int j0, int nx, int nz, float[] o, float[] h)
         {

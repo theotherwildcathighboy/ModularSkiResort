@@ -1,4 +1,4 @@
-// SkiFrameCost (r8 perf): per-section main-thread timing of one system's OnUpdate, for the "[cost] spike" line and the bridge reads
+// SkiFrameCost: per-section main-thread timing of one system's OnUpdate, for the "[cost] spike" line and the bridge reads
 // ("skier read", "rider read": "sections"). A frame whose total is at or over SpikeMs writes one line that names every section and the
 // wait points inside them (SkiWaitProbe), so the game pins the hot path. The line prints only with Options > Diagnostics > Measurement
 // diagnostics on; the section maxima (since the load) are always kept (a Stopwatch tick per section, no allocation).
@@ -8,7 +8,7 @@ using System.Text;
 
 namespace SkiResortMod.Systems
 {
-    /// <summary>(r90) Which walk-lane search ran (SkiRiderSystem.AddLanesAround): a host's station lanes, the 100 m lanes around a release
+    /// <summary>Which walk-lane search ran (SkiRiderSystem.AddLanesAround): a host's station lanes, the 100 m lanes around a release
     /// with none, one ring of the base ladder, the 2 m check of a kept pick.</summary>
     internal enum LaneSearchKind : byte { Station = 0, Near = 1, BaseRing = 2, Check = 3, Count = 4 }
 
@@ -22,7 +22,7 @@ namespace SkiResortMod.Systems
         /// <summary>Walk-lane searches (AddLanesAround: the tree waits, the iteration and the lane filter) and their count.</summary>
         public static double LaneSearchMs;
         public static int LaneSearches;
-        /// <summary>r90: the searches by LaneSearchKind (the r89 spike's 2 searches could not be told apart).</summary>
+        /// <summary>The searches by LaneSearchKind.</summary>
         public static readonly int[] LaneSearchByKind = new int[(int)LaneSearchKind.Count];
         /// <summary>ReleaseRider in full (spot pick included) and the count.</summary>
         public static double ReleaseMs;
@@ -36,19 +36,19 @@ namespace SkiResortMod.Systems
         /// <summary>SkiCarrierSystem.HandleEvents: the bottom decisions (Decide) and the finishes (Finish: a line or a release).</summary>
         public static double DecideMs, FinishMs;
         public static int Decides, Finishes;
-        /// <summary>r78: boot walk route builds (SkiCarrierSystem.RouteOf: the obstacle and road collection, the water wait, the detour
+        /// <summary>Boot walk route builds (SkiCarrierSystem.RouteOf: the obstacle and road collection, the water wait, the detour
         /// search), their count, and the asks a frame's build budget sent to a later frame (BootWalkRules.RouteBuildsPerFrame).</summary>
         public static double RouteMs;
         public static int Routes, RoutesDeferred;
-        /// <summary>r81: the route time split: build steps run (BootWalkRules.RouteStepMs each at most), the collection (door, obstacles,
+        /// <summary>The route time split: build steps run (BootWalkRules.RouteStepMs each at most), the collection (door, obstacles,
         /// roads), the waits inside it (the static tree, the component writers, the water surface), the plan steps.</summary>
         public static double RouteCollectMs, RouteWaitMs, RoutePlanMs;
         public static int RouteSteps;
-        /// <summary>r78: the boot walk start hook (SkiCarrierSystem.StartBootWalk, called from the rider system's line pass): its whole time
+        /// <summary>The boot walk start hook (SkiCarrierSystem.StartBootWalk, called from the rider system's line pass): its whole time
         /// (route, carrier and gear creation: structural changes), its asks, the walks started, and its wait on the carrier system's job.</summary>
         public static double WalkStartMs, CarrierJobWaitMs;
         public static int WalkStartAsks, WalkStarts;
-        /// <summary>r86: the intercept pass (SkiRiderSystem.Intercept) in this frame: the candidates judged, the solo takes (TakeSolo) and
+        /// <summary>The intercept pass (SkiRiderSystem.Intercept) in this frame: the candidates judged, the solo takes (TakeSolo) and
         /// the family takes (InterceptGroup) with their time and the slowest one, Board's writes inside them, and a pass carried to the
         /// next frame (SkiLiftDayRules.InterceptGoesOn: 1 when the frame's budget stopped it).</summary>
         public static double InterceptSoloMs, InterceptSoloMaxMs, InterceptGroupMs, InterceptGroupMaxMs, BoardMs;

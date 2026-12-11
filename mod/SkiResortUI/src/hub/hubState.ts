@@ -18,27 +18,27 @@ import {
 } from "../bindings";
 
 
-/** 1.1 T6 (T170 before): the trail whose Edit opened the trail tool (Entity.Null = none). While the tool is on (drawRun$.active) and
+/** The trail whose Edit opened the trail tool (Entity.Null = none). While the tool is on (drawRun$.active) and
  *  this trail is the picked one, the Runs view keeps the trail's own rows (Edit lit) instead of the draw rows. RunsView clears it when the
  *  tool closes and on every pick. C# gets editTrail; this local only picks which rows show. */
 export const reshapeRun$ = bindLocalValue<Entity>(NULL_ENTITY);
 
-/** r29 (contract 94): the lift row (LiftTable liftId, "entity/top") whose Edit opened the lift tool ("" = none). While the tool is on
+/** The lift row (LiftTable liftId, "entity/top") whose Edit opened the lift tool ("" = none). While the tool is on
  *  (liftLine$.active), that lift's Edit is lit and a click closes the tool (liftLineToggle). LiftsView clears it when the tool closes. C# gets
  *  editLift; this local only lights the button. */
 export const editLift$ = bindLocalValue<string>("");
 
-/** The views under the tiles. r30 (contract 95, DECISIONS 821): Buildings joins the object views (Trails, Lifts, Buildings), before the
+/** The views under the tiles. Contract 95: Buildings joins the object views (Trails, Lifts, Buildings), before the
  *  metric ones. */
 export type HubView = "overview" | "runs" | "lifts" | "buildings" | "guests" | "money" | "history";
 
 export const HUB_VIEWS: readonly HubView[] = ["overview", "runs", "lifts", "buildings", "guests", "money", "history"];
 
-/** r31 (DECISIONS 821): the views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
+/** The views with a tile, in tile order. History left the row (seven tiles cut their captions at text scale 1.25): the
  *  header's History button (HubHeader.tsx) opens it. HUB_VIEWS keeps History last, so a view's index is the same in both lists. */
 export const HUB_TILES: readonly HubView[] = HUB_VIEWS.filter((v) => v !== "history");
 
-/** r31: the view the History button left. A second click on the lit button goes back there. Local only. */
+/** The view the History button left. A second click on the lit button goes back there. Local only. */
 export const historyBack$ = bindLocalValue<HubView>("overview");
 
 /** The selected view. It is "overview" at UI load. It survives closing the hub. A UI reload resets it */
@@ -51,20 +51,20 @@ export const treesOpen$ = bindLocalValue<boolean>(true);
  *  active (started while the hub was closed, or kept open meanwhile) selects its view once. */
 export const runToolSeen = { value: "" };
 
-/** r25 hubbuild: the build half's family (hubRules.BuildFamily) the player last opened. It replaces the tab and the Buildings family of the
+/** The build half's family (hubRules.BuildFamily) the player last opened. It replaces the tab and the Buildings family of the
  *  old strip (both merged into this one value). "" = none yet: the build half then opens on the family the idle NEXT line points at. It
  *  survives closing the hub. A UI reload resets it. Local only, nothing saved. */
 export const buildShown$ = bindLocalValue<string>("");
 
-/** The build half is open (the player clicked a family, hubRules.footerOpen). It is closed by default. r25: a click on the open family closes
+/** The build half is open (the player clicked a family, hubRules.footerOpen). It is closed by default. A click on the open family closes
  *  it; a tool that ends leaves it open on its family's tiles (the tool's start stored open). It survives closing the hub. A UI reload resets it. */
 export const buildOpen$ = bindLocalValue<boolean>(false);
 
-/** r25 hubbuild: the dock's "More options" fold is open (hubRules.dockLayout): its second page shows. A new tool closes it. Local only. */
+/** The dock's "More options" fold is open (hubRules.dockLayout): its second page shows. A new tool closes it. Local only. */
 export const dockMore$ = bindLocalValue<boolean>(false);
-/** r25: the snow shed width started last (the Safety family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
+/** The snow shed width started last (the Safety family's ONE shed tile stands for it; hubRules.shedTileId). "" = none yet. */
 export const shedLast$ = bindLocalValue<string>("");
-/** r28 (DECISIONS 820): the lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
+/** The lift type (LiftTypeDef.Id) started last. The Lifts tiles stand for it (hubRules.liftTileType); "" = none yet: the
  *  first complete type. Local only, nothing saved; a UI reload resets it. */
 export const liftTypeLast$ = bindLocalValue<string>("");
 
@@ -73,21 +73,21 @@ export const footerShape$ = bindLocalValue<string>("");
 
 /** The History view's controls (local values, nothing sent). They survive closing the hub. A UI reload resets them. Scope
  *  "area" = the shown ski area, "city" = every live area summed. Range: historyRules.HistoryRange. Both charts and the
- *  attraction strip always draw (hub redesign 2026-11-07). */
+ *  attraction strip always draw. */
 export const historyScope$ = bindLocalValue<"area" | "city">("area");
 export const historyRange$ = bindLocalValue<string>("months12");
 
 /** "Never a scrollbar" local values (nothing sent to C#):
- *  - folds$: per view, the open folds (parts.tsx Fold), their ids joined by "," in the order they were opened. T299 (1.1): a fold
- *    stays open until the player closes it (it was an accordion, so opening one closed the other). The pager pages a view that
+ *  - folds$: per view, the open folds (parts.tsx Fold), their ids joined by "," in the order they were opened. A fold
+ *    stays open until the player closes it (opening one does not close the other). The pager pages a view that
  *    grows taller. A view absent from the map shows FOLD_DEFAULT. "" = all closed by the player. It survives closing
  *    the hub. A UI reload resets it.
  *  - foldLast$: "view|id" of the fold the player toggled last. Its header carries the pager's focus class (fit.tsx useViewPager).
  *  - areaListOpen$: the header's ski-area list (HubHeader AreaList, drawn over the top of the content, not in a portal).
  *  - problemsOpen$: the problems band's +N popover (StatusBlock). Both close when the panel mounts and on an area switch. */
 export const folds$ = bindLocalValue<Readonly<Record<string, string>>>({});
-// hubui round 2 (critique item 3): the Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
-// height was sized for (T114), so the first look is a full panel and not eleven rows over a void. Every other view starts closed.
+// The Attraction view opens on its receipt fold ("Trails, lifts and school"), the state the fixed panel
+// height was sized for, so the first look is a full panel and not eleven rows over a void. Every other view starts closed.
 export const FOLD_DEFAULT: Readonly<Record<string, string>> = { overview: "terrain" };
 export const areaListOpen$ = bindLocalValue<boolean>(false);
 export const problemsOpen$ = bindLocalValue<boolean>(false);

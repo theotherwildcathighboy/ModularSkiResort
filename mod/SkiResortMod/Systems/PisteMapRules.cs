@@ -3,9 +3,9 @@
 // Natural runs draw nothing on the ground, so their outline is dashed to read as "a surface, not a groomed piste".
 // Dashes are cut on the CPU: OverlayRenderSystem.Buffer.DrawDashedLine (OverlayRenderSystem.cs:218-221) restarts its pattern on every edge,
 // so an outline of short edges would read solid. A bad dash or gap uses SolidRing instead.
-// WidthScale: a projected line keeps its width in meters, so a far camera needs wider lines to see them. Since r50 (game 1.7) it sizes
+// WidthScale: a projected line keeps its width in meters, so a far camera needs wider lines to see them. Since game 1.7 it sizes
 // markers only (circle diameters, dash lengths, the planner's region lines, the snow line, the ski area ring).
-// LineScale (r50): the line widths of the trail outlines, cat tracks and plan lines follow the game 1.7 district border. Vanilla draws a
+// LineScale: the line widths of the trail outlines, cat tracks and plan lines follow the game 1.7 district border. Vanilla draws a
 // district / map tile border m_BorderLineWidth (solid) or m_BorderDashedLineWidth (dashed) x m_LineScaleCurve.Evaluate(distance from the
 // camera to the edge's middle) (Game.Rendering/AreaBorderRenderSystem.cs:641-666 at 1.7.0f1, AreaUtils.HasZoomScaledBorder :499-506).
 // The systems read AreaOutlineSettingsData at run time (VanillaOutline). FallbackCurve and the Vanilla* constants mirror the prefab defaults
@@ -22,7 +22,7 @@ using Unity.Mathematics;
 namespace SkiResortMod.Systems
 {
     /// <summary>Outline style by difficulty (the hub's band colors, hub.module.scss .band*).</summary>
-    /// <summary>Red and Route are the European grading's own classes (T162 rev. 2, DisplayUnits.EuClassOf); the North American scheme never
+    /// <summary>Red and Route are the European grading's own classes (DisplayUnits.EuClassOf); the North American scheme never
     /// shows them.</summary>
     public enum PisteStyle : byte { Pending = 0, Unrateable = 1, Flat = 2, Green = 3, Blue = 4, Black = 5, DoubleBlack = 6, Red = 7, Route = 8 }
 
@@ -30,10 +30,10 @@ namespace SkiResortMod.Systems
     public static class PisteMapRules
     {
         public const float RefZoomM = 750f;      // marker size x1 up to this camera zoom (m), WidthScale
-        public const float OutlineBaseWidthM = 3f;   // a run outline's width at line scale 1 (x LineScale); r48: the run labels keep clear of its inner half
+        public const float OutlineBaseWidthM = 3f;   // a run outline's width at line scale 1 (x LineScale); the run labels keep clear of its inner half
         public const float MaxWidthScale = 6f;   // WidthScale and LineScale are capped at x6
 
-        // r50: vanilla's zoom-scaled district border (game 1.7), the fallback of AreaOutlineSettingsData
+        // Vanilla's zoom-scaled district border (game 1.7), the fallback of AreaOutlineSettingsData
         public const float VanillaBorderLineWidthM = 2.4f;        // m_BorderLineWidth
         public const float VanillaBorderDashedLineWidthM = 1.6f;  // m_BorderDashedLineWidth
         public const float CurveStartM = 0f, CurveStartScale = 0.5f;   // m_LineScaleCurve = AnimationCurve.EaseInOut(0, 0.5, 4000, 6): its end
@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>The style of a band in a run grading. North American: StyleOf(band). European (T162 rev. 2): the class of the band and
+        /// <summary>The style of a band in a run grading. North American: StyleOf(band). European: the class of the band and
         /// its crux grade in percent (DisplayUnits.EuClassOf), pending and cannot be rated unchanged.</summary>
         public static PisteStyle StyleOf(int band, GradeScheme scheme, float gradePct)
         {

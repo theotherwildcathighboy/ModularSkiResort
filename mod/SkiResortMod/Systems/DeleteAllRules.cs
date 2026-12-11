@@ -1,6 +1,6 @@
 // The pure rules of the Options button "Delete all ski resort content" (SkiDeleteAllSystem): which prefabs are ours to delete, the node
 // verdict that never cuts a vanilla line, the button gate and the one summary line. Pure file (System + SkiCatalog only). tests/ResortBatch
-// DeleteAllTests (DA-*) links it. Plan and decompile citations: docs/research/delete-all-2026-10-29.md.
+// DeleteAllTests (DA-*) links it.
 
 using System.Collections.Generic;
 using System.Text;

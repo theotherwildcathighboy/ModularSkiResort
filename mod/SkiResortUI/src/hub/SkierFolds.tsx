@@ -1,5 +1,5 @@
 /*
- * src/hub/SkierFolds.tsx - 1.1 hub life, round H-B: the Guests view's two skier folds (DESIGN-HUB-LIFE.md 1.4, 1.5). GuestsView mounts them
+ * src/hub/SkierFolds.tsx - the Guests view's two skier folds. GuestsView mounts them
  * after "Ski-day trips" and before "Lift tickets": arrivals, trips, on the trails, tickets.
  * - "Skiers today" (this ski area, the day ledger `skiDay`, contract 76): different skiers today in the header, a level bar (integer flex parts,
  *   the Mountain difficulty bar's segments), a legend of four equal cells (rating mark of the level, band = level + 1, and the count), then

@@ -1,4 +1,4 @@
-// Pure rules of the bowls (1.1, PLAN-1.1 T4): the coverage mask a Bowl-kind trail owns (SkiCoverageRow, row 20), the area brush, the
+// Pure rules of the bowls: the coverage mask a Bowl-kind trail owns (SkiCoverageRow, row 20), the area brush, the
 // facts a bowl is judged by (area, pieces, holes, span), its outline and its generated fall lines. Every number the trail system and the
 // tool need about a bowl comes from here, so tests/TrailBatch and tests/SaveBatch can pin it:
 //   * THE MASK IS THE TRUTH. A world-aligned grid of StepCm cells (DefaultStepCm 3.5 m), one byte of coverage per cell (0..255, inside

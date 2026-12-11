@@ -1,4 +1,4 @@
-// PanoramaSystem.Places.cs - the trail map's places scan (1.1 T353b; docs research 1.1 T353-DESIGN section 2, T353B-PLACES-CONTRACT).
+// PanoramaSystem.Places.cs - the trail map's places scan.
 // The hub hands the area's own places (our lodges, school, patrol huts, depot: PanoramaPlaces records) and the base anchor (RequestPlaces).
 // One Burst job (PlacesScanJob, on this system's Dependency, as the snapshot) then finds the vanilla places near them:
 //   - buildings in the static search tree inside PanoramaPlaces.ScanBox: a Hospital (Medical), a renter with LodgingProvider (Lodging), a

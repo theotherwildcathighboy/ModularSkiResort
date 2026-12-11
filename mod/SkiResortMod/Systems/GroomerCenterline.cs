@@ -581,7 +581,7 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>1.1 T3: the drive path of a trail, from its spine (the trail's own centerline: no triangulation, no corridor guess). The
+        /// <summary>The drive path of a trail, from its spine (the trail's own centerline: no triangulation, no corridor guess). The
         /// spine is trimmed at both ends by half the mean width (EndTrimMinM..EndTrimMaxM, the machine turns inside the trail), smoothed
         /// over half a mean width like a ring path and resampled at PathStepM (at most MaxPathPoints). Null and a reason for a spine with
         /// fewer than two distinct points, a non-finite point, or a drive under MinPathLengthM.</summary>

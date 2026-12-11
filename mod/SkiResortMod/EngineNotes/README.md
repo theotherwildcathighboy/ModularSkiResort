@@ -4,6 +4,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 (`// Engine notes: EngineNotes/<name>.md` in that file). Citations are `File.cs:line` against the decompile baseline 1.6.0f1.
 
 - [`bindings.ts.md`](bindings.ts.md) -> bindings.ts: the C# <-> UI binding contract, what the build gate reads, and the UI bundle rules consumers rely on
+- [`BootWalkRules.md`](BootWalkRules.md) -> BootWalkRules: the visible boot walk, its timing and caps, route planning and step budget
 - [`BuildingBatch.Program.md`](BuildingBatch.Program.md) -> BuildingBatch: what the top-level resort building tests pin
 - [`BuildStrip.tsx.md`](BuildStrip.tsx.md) -> BuildStrip.tsx: the Build strip as the Panel footer, its fixed layout, locked tiles and the focus-key rule
 - [`CatTrackGrade.md`](CatTrackGrade.md) -> CatTrackGrade: the grading pipeline (path, profile, raster, guards, undo) and the heightmap encoding
@@ -13,6 +14,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`CursorAimSystem.md`](CursorAimSystem.md) -> CursorAimSystem: why the net tool's aim plane needs NetGeometryData.m_DefaultSurfaceHeight rewritten
 - [`GladeBatch.ApplySim.md`](GladeBatch.ApplySim.md) -> GladeBatch.ApplySim: how the glade apply harness works and what it asserts
 - [`GroomerCenterline.md`](GroomerCenterline.md) -> GroomerCenterline: how a groomer's drive path comes out of a ribbon outline, and what makes a ring refused
+- [`HazardWorldRules.md`](HazardWorldRules.md) -> HazardWorldRules: the rules of daytime slides, road and track debris, forest anchor and resort cut-off
 - [`HeightmapWriter.md`](HeightmapWriter.md) -> HeightmapWriter: why the base terrain heightmap is the layer to write, and the exact write sequence
 - [`HistoryChart.tsx.md`](HistoryChart.tsx.md) -> HistoryChart.tsx: how the History view draws its charts as inline SVG, and why
 - [`hub.module.scss.md`](hub.module.scss.md) -> hub.module.scss: the Gameface CSS rules the hub stylesheet follows, and the scrollbar-over-the-tile fix
@@ -47,6 +49,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`MountainJobsSystem.md`](MountainJobsSystem.md) -> MountainJobsSystem: why mountain building jobs live on a carrier (a road lodge, else the Welcome Sign), and the engine path that reads them
 - [`OffSeasonRules.md`](OffSeasonRules.md) -> OffSeasonRules: why off-season halves staff and not upkeep
 - [`OffSeasonStaffSystem.md`](OffSeasonStaffSystem.md) -> OffSeasonStaffSystem: how the half-staff write interacts with the game's workplace tick
+- [`PanoramaSystem.Export.md`](PanoramaSystem.Export.md) -> PanoramaSystem.Export: why the picture export runs on its own threads, its memory design, Burst warm-up and the process-memory guard
 - [`parts.tsx.md`](parts.tsx.md) -> parts.tsx: engine facts of the cs2/ui and cs2/l10n bundle that the shared hub building blocks rely on
 - [`PatrolSweepRules.md`](PatrolSweepRules.md) -> PatrolSweepRules: the rules of the ski patrol sweep at closing
 - [`PowerBridgeSystem.md`](PowerBridgeSystem.md) -> PowerBridgeSystem: why station stubs need a valve bootstrap to join the electricity graph
@@ -55,6 +58,7 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`ResortBatch.CatalogGuardTests.md`](ResortBatch.CatalogGuardTests.md) -> CatalogGuardTests: what ties the prefab catalog to the rule files and the hub tip texts
 - [`ResortBatch.DensityTests.md`](ResortBatch.DensityTests.md) -> DensityTests: the settle rule, the prop classes and the mast aim
 - [`ResortBatch.RunOutlineTests.md`](ResortBatch.RunOutlineTests.md) -> RunOutlineTests: the engine's area-border drawing rules the run outline mirrors
+- [`ResortParkRulesSystem.md`](ResortParkRulesSystem.md) -> ResortParkRulesSystem: the five park rules (game 1.7.0f1 against 1.6.4) and how each is put back
 - [`ResortPlanner.md`](ResortPlanner.md) -> Resort Planner: the index (runs-first in the tool, the shared types, the test host, locale keys, the hub sections)
 - [`RunOutlineRules.md`](RunOutlineRules.md) -> RunOutlineRules: how the run outline mirrors the game's area outline (AreaBorderRenderSystem)
 - [`RunPropDensityRules.md`](RunPropDensityRules.md) -> RunPropDensityRules: what a run may carry, the settle rule, and mast aiming
@@ -149,8 +153,10 @@ Long engine and design explanations moved out of the source headers. Each note s
 - [`TowerNumberTiles.md`](TowerNumberTiles.md) -> TowerNumberTiles: the tower number rule, tile prefab layout and the plate frame the tiles are placed in
 - [`TowerNumberTileSystem.md`](TowerNumberTileSystem.md) -> TowerNumberTileSystem: how number tile objects are created under towers and swept again by the engine
 - [`TrailConvertSystem.md`](TrailConvertSystem.md) -> TrailConvertSystem: old-run conversion: phases, guard, load pass and apply rules
+- [`TrailMap.tsx.md`](TrailMap.tsx.md) -> TrailMap.tsx: what the map draws and how its labels are placed (Plan view, names, Panorama, panel layout)
 - [`TrailRibbonRules.md`](TrailRibbonRules.md) -> TrailRibbonRules: the trail ribbon layout, outline field, slide and debris looks, drape and tangents
 - [`TrailRibbonSystem.md`](TrailRibbonSystem.md) -> TrailRibbonSystem: the trail ribbon mesh, its Burst jobs and normal-space fact, the build stages, rebuild triggers and material staging
 - [`TrailSignSystem.Plan.md`](TrailSignSystem.Plan.md) -> TrailSignSystem.Plan: the off-thread re-plan of the trail signs (settle, load hold, worker, obstacles)
 - [`TrailStrokeToolSystem.md`](TrailStrokeToolSystem.md) -> TrailStrokeToolSystem: what the trail tool does (draw, snap, handles, sections, width, delete, undo, readout, overlay)
+- [`TrainPitchSystem.md`](TrainPitchSystem.md) -> TrainPitchSystem: how a tower's sheave trains follow the rope, where the bones are written and the lean / head / station rules
 - [`TramShuttleSystem.md`](TramShuttleSystem.md) -> TramShuttleSystem: how the aerial tram's two cabins are driven, gated, identified and placed against vanilla's sub-object system

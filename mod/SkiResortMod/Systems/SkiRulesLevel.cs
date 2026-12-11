@@ -1,9 +1,9 @@
-// The per-object rules stamp's pure rules (T229, DECISIONS 670; design docs/research/round2-2026-11-16/sync-resort/DESIGN.md section 4.1).
+// The per-object rules stamp's pure rules.
 // An object our tools build carries SkiRulesStamp with the rules level it was built under (Current). An object loaded from a save without
 // the stamp reads as level 0 ("unknown, built before 1.0.2"). An object loaded WITH a stamp keeps its level: loading never re-stamps.
-// The level is a hint, never the truth: a later sync step acts only when its own check says so (670). The Sync engine
+// The level is a hint, never the truth: a later sync step acts only when its own check says so. The Sync engine
 // (SkiSyncSystem, step catalog SkiSyncCatalog) reads the level to skip steps an object has already passed.
-// One global level, not one per type (design 4.2: one append-only step catalog with a kind mask per step). Level 1 = the 1.0.2 baseline:
+// One global level, not one per type (one append-only step catalog with a kind mask per step). Level 1 = the 1.0.2 baseline:
 // everything 1.0.1 changed for built objects (the Patrol Hut firewood row, the filler kept out of lift corridors) is in it, so the
 // engine's first catalog numbers those steps 1 and an object at level 1 needs none of them. Raise Current by one per new catalog step;
 // never reuse or renumber a level (a retired step stays as a no-op number).
@@ -37,8 +37,8 @@ namespace SkiResortMod.Systems
         /// <summary>SkiRulesStamp.m_Flags bit: the player chose "Keep as is" in the Sync card (SkiSyncSystem); m_Rules was set to Current.</summary>
         public const byte FlagKept = 1;
 
-        /// <summary>SkiRulesStamp.m_Flags bit: a lift section built or changed by a tool that is not ours (SkiRulesStampSystem.MarkHandEdited,
-        /// design 4.6). A step that re-plans towers lists and skips it. Never cleared. Other bits are reserved and never reused.</summary>
+        /// <summary>SkiRulesStamp.m_Flags bit: a lift section built or changed by a tool that is not ours (SkiRulesStampSystem.MarkHandEdited).
+        /// A step that re-plans towers lists and skips it. Never cleared. Other bits are reserved and never reused.</summary>
         public const byte FlagHandEdited = 2;
 
         /// <summary>SkiRulesStamp.m_Flags bit: a run or cat track area built under the trail rules (1.1 and later; SkiRulesStampSystem
@@ -57,7 +57,7 @@ namespace SkiResortMod.Systems
         public static int LevelOf(bool hasStamp, int rules) => hasStamp ? rules : Unknown;
 
         /// <summary>A stamp from a newer build than this one (a save from a later version loaded in an older one): a sync step leaves that
-        /// object alone (design 4.1 rule 3).</summary>
+        /// object alone.</summary>
         public static bool IsNewer(int level) => level > Current;
 
         /// <summary>The stamp-new pass stamps an entity only when it was created this frame by a tool (Created, not Temp, not Deleted),

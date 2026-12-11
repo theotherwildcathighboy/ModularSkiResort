@@ -2,7 +2,7 @@
 //   * The path source per run kind.
 //   * The restraint rule.
 //   * The season gate.
-//   * The work window: dusk to dawn, staggered spawns and dawn removals (T248).
+//   * The work window: dusk to dawn, staggered spawns and dawn removals.
 //   * The trip along the path as a function of the clock (drive, stop, pivot, stop, drive back).
 //   * The ground plane under the footprint, its smoothing and the pose.
 // SkiGroomerSystem is the only caller. Linked into tests/ResortBatch (GroomerTests, with EntityRef.cs and RunSnowRules.cs). `System` +
@@ -119,14 +119,14 @@ namespace SkiResortMod.Systems
         public const int MaxGroomers = 64;
         /// <summary>Clock seconds between two looks at one track's snow share.</summary>
         public const float SeasonPollS = 5f;
-        /// <summary>The groomer's own season gate (T247): it leaves below 80 % skiable share and returns at 87.5 %. The hub calls a cat track
+        /// <summary>The groomer's own season gate: it leaves below 80 % skiable share and returns at 87.5 %. The hub calls a cat track
         /// closed only below 50 %, so a half-melted open track kept a machine driving over grass. A track's made snow counts in eighths
         /// (RunSnowRules.TrackCells 8): 87.5 % is 7 of 8, so a made-snow track returns its machine before it is fully covered. 90 % would
         /// have needed all 8.</summary>
         public const float CloseBelowShare = 0.80f;
         public const float OpenAtShare = 0.875f;
 
-        // ---- the work window (T248) -----------------------------------------------------------------------------------------------
+        // ---- the work window -----------------------------------------------------------------------------------------------
         /// <summary>Real seconds between two spawns, and between two dawn removals: four per second, so a load or a dusk never brings 64
         /// machines in one frame.</summary>
         public const float SpawnGapS = 0.25f;
@@ -163,7 +163,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The season gate on the run's snow share (GetRunSnow, whose Share stays real with snow gating off, so the machine still
         /// leaves in summer). The machine leaves below CloseBelowShare (80 %), above the hub's 50 % closing line, so a groomer is never on a
-        /// closed track and rarely on bare patches (T247). It returns only at OpenAtShare (87.5 %), so a share hovering at 80 % does not make
+        /// closed track and rarely on bare patches. It returns only at OpenAtShare (87.5 %), so a share hovering at 80 % does not make
         /// it pop in and out. The first look after a load uses the closing line. NaN = closed. Returns true when open.</summary>
         public static bool SeasonStep(ref RunSnowState state, float share)
         {

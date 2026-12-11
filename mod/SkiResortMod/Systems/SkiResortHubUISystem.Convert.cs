@@ -1,14 +1,16 @@
-// SkiResortHubUISystem, the old-run conversion card (contracts 66 to 68, 1.1 PLAN-1.1 T5; DECISIONS 712 Q4 (a), critique W6). TrailConvertSystem
+// SkiResortHubUISystem, the old-run conversion card (contracts 66 to 68). TrailConvertSystem
 // decides everything; this file shows it and passes the player's choice on.
 // Binding `convert` (bindings.ts ConvertState, one shape, every field every time): phase (TrailConvertSystem.Phase), open (the card is
 // shown in place of the panel body; closed, a one-line notice stays), runs, done / total (Preparing), the plan totals, backupFailed,
 // backupName, undone (contract 67: the last choice was Undo conversion: the card says the old runs stay out of service), trailsLost (trails a load by
 // an older version took away: a notice line with a Dismiss button, 0 = none), refused (contract 68: the bulldozer was refused on an old
-// run in the last seconds; the hub opens at most once per TrailConvertRules.RefusalOpenGapS and shows a short notice), rows (at most AttentionMax runs that need the player's eye)
+// run in the last seconds; the hub opens at most once per TrailConvertRules.RefusalOpenGapS and shows a short notice), rows (at most AttentionMax runs that
+// need the player's eye)
 // and more (the rest).
 // Keep trails and Undo conversion are flags here (UIUpdate); TrailConvertSystem applies them in PostTool (gate UIPHASEDEL).
-// Triggers: convertCard (open; false also dismisses the trails-lost notice), convertRun (Convert, or Convert without a backup after a failed one), convertKeep, convertUndo.
-// The hub opens itself once at a load that found old runs or converted ones waiting (W6: the choice is forced into view). Closing the hub
+// Triggers: convertCard (open; false also dismisses the trails-lost notice), convertRun (Convert, or Convert without a backup after a failed one), convertKeep,
+// convertUndo.
+// The hub opens itself once at a load that found old runs or converted ones waiting (the choice is forced into view). Closing the hub
 // closes the card (the map preview goes with it); the notice line reopens it.
 
 using System.Collections.Generic;

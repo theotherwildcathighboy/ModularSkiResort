@@ -1,6 +1,5 @@
-// Serializable tag of a building the player merged into a ski area as a lodge (MergeRules header, research
-// merge-asset-into-resort-2026-11-02.md). It lives on a top-level building the mod did not create. The building keeps its own prefab
-// and vanilla behavior. LodgeIdentity resolves it to the lodge tier named here. A persisted component: its type name and Serialize
+// Serializable tag of a building the player merged into a ski area as a lodge (MergeRules header). It lives on a top-level building the mod did not
+// create. The building keeps its own prefab and vanilla behavior. LodgeIdentity resolves it to the lodge tier named here. A persisted component: its type name and Serialize
 // layout are a save-format contract (see SaveLayouts). Layout v1 (11 bytes): after the release that ships it the layout never changes (no
 // payload length is written). New fields go in a new type. Never rename the type or move its namespace without [FormerlySerializedAs].
 // Without the mod the game drops it at load ("Not serializable type", measured in P0) and the building is plain vanilla again.

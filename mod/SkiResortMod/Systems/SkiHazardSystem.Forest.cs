@@ -1,4 +1,4 @@
-// Mountain hazards, the forest anchor (1.1 r21/avaworld, owner-approved scope addition 2026-12-07: dense trees in and around the start zone
+// Mountain hazards, the forest anchor (dense trees in and around the start zone
 // lower the danger; a trail cut through forest loses it). The rule is HazardWorldRules "Forest" (AnchorFactor); this partial counts the
 // trees. Main thread, never per frame: at every facts rebuild (a trail edit, a re-rating) and at the first pass of each game day
 // (RefreshAnchors from OnUpdate), one static search tree query per trail that can slide (terrain T > 0 with a start zone). The result is

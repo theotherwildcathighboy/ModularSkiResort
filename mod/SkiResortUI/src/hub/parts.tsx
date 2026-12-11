@@ -93,7 +93,7 @@ export function depthValue(cm: number, inches: boolean): number {
 }
 
 /** Vanilla's mile text (Common.VALUE_MILE, its {SIGN} as installed index.js eu: "-", or "+" when signed; never 0 here), for the imperial lengths
- *  from 500 yd that vanilla would still show in yards (units.ts imperialMiles, T215). */
+ *  from 500 yd that vanilla would still show in yards (units.ts imperialMiles). */
 function mileText(loc: Localization, miles: number, signed?: boolean): string {
   const sign = miles < 0 ? "-" : signed ? "+" : "";
   const value = LocalizedNumber.renderString(loc, { value: Math.abs(miles), unit: Unit.FloatSingleFraction });
@@ -148,7 +148,7 @@ export function Num({ value, unit, signed }: { value: number; unit: Unit; signed
 
 type LocTextProps = { entry: LocEntry; args: Record<string, string | JSX.Element> };
 
-/** The run grading (T162) reads the binding's current value here (renderString runs outside a component); LocTextView subscribes. */
+/** The run grading reads the binding's current value here (renderString runs outside a component); LocTextView subscribes. */
 function stringProps(p: LocTextProps): LocalizedStringProps {
   const e = schemeEntry(p.entry, gradeScheme$.value, EU_TEXT);
   return { id: e[0], fallback: e[1], args: p.args };
@@ -203,11 +203,11 @@ export function Glyph({ src, className }: { src: string; className?: string }): 
  * component the ref only through DOMNodeContext, which our components do not read. A memo component gets the ref by
  * cloneElement and drops it. So a component that needs a tooltip takes a `tip` prop and puts the Tip around its own
  * root div (InfoLine, SubLine, FlexBar).
- * A body that shows icon images gets the icon key under it (iconKey.tsx, DECISIONS 620): the legend at the point of use.
+ * A body that shows icon images gets the icon key under it (iconKey.tsx): the legend at the point of use.
  */
-/** A tooltip. `up` (hubui round 2): the balloon opens above its control, used by the build strip's tools so it does not cover the strip's
+/** A tooltip. `up`: the balloon opens above its control, used by the build strip's tools so it does not cover the strip's
  *  tiles and status line, the things the player reads next. */
-/** r33: `off` keeps the Tooltip around the child with its balloon disabled (cs2/ui Tooltip `disabled`). A control whose tip comes and goes
+/** `off` keeps the Tooltip around the child with its balloon disabled (cs2/ui Tooltip `disabled`). A control whose tip comes and goes
  *  passes the tip always and `off` instead: dropping the wrapper would remount the child (AreaNameButton when the area list opens). */
 export function Tip({ tip, children, up, off }: { tip?: ReactNode; children: JSX.Element; up?: boolean; off?: boolean }): JSX.Element {
   if (tip === undefined || tip === null || tip === "" || tip === false) return children;
@@ -342,7 +342,7 @@ export function NumCell({ samples, kind, fallbackClass, className, children }: {
 /**
  * Difficulty marker: CSS shapes in em, outlines with border longhands. Flat = hollow gray circle, green circle, blue
  * square, black diamond (rotated square with a light outline), double black = two diamonds, pending (-1) = hollow at
- * 0.4 opacity, cannot be rated (-2) = a hollow circle in the warning color. European grading (T162 rev. 2, units.ts bandShape): green,
+ * 0.4 opacity, cannot be rated (-2) = a hollow circle in the warning color. European grading: green,
  * blue, red and black discs by the class of the band and the crux, and an orange diamond for the ski route.
  */
 export function BandMarker({ band, gradePct, euClass }: {
@@ -399,31 +399,31 @@ export function numArg(value: number, unit: Unit, signed?: boolean, minusIsUnkno
   return <UnitNumber value={value} unit={unit} signed={!!signed && value !== 0} />;
 }
 
-/** r37: a planner length or height in meters as a <LocText> argument, rounded as the planner's map labels round it (units.ts labelMeters):
+/** A planner length or height in meters as a <LocText> argument, rounded as the planner's map labels round it (units.ts labelMeters):
  *  never a whole-meter value converted to feet. `imperial`: useUnits().lengthImperial. */
 export function meterArg(m: number, unit: Unit.Length | Unit.Height, imperial: boolean): JSX.Element | string {
   return numArg(labelMeters(m, imperial), unit);
 }
 
 /** A percent grade (25 = 25 %) as the shown slope, a value or a <LocText> argument: degrees with one decimal (Unit.Angle), or whole
- *  percent grade (Unit.Percentage) under Options > Slope > Percent (T160). Unknown (negative) gives "–". */
+ *  percent grade (Unit.Percentage) under Options > Slope > Percent. Unknown (negative) gives "–". */
 export function slopeArg(pct: number, u: DisplayUnits): JSX.Element | string {
   return numArg(slopeValue(pct, u.slopePercent), u.slopePercent ? Unit.Percentage : Unit.Angle);
 }
 
-/** An area in hectares as a value or a <LocText> argument: "3.2 ha", or "7.9 acres" when `imperial` (DisplayUnits.lengthImperial,
- *  T161; vanilla's own area unit would show m² / ft² for a run). Unknown (negative, missing) gives "–". */
+/** An area in hectares as a value or a <LocText> argument: "3.2 ha", or "7.9 acres" when `imperial` (DisplayUnits.lengthImperial;
+ *  vanilla's own area unit would show m² / ft² for a run). Unknown (negative, missing) gives "–". */
 export function areaArg(ha: number | undefined, imperial: boolean): JSX.Element | string {
   const v = ha ?? -1;
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return "–";
   const HA = numArg(areaHa(v, imperial), Unit.FloatSingleFraction);
-  // T218: "1 acre", never "1 acres" (the number as shown, one decimal)
+  // "1 acre", never "1 acres" (the number as shown, one decimal)
   const one = imperial && Math.round(areaHa(v, true) * 10) === 10;
   if (!imperial) return <LocText entry={HUB_FMT.areaHa} args={{ HA }} />;
   return one ? <LocText entry={HUB_FMT.areaAcre} args={{ HA }} /> : <LocText entry={HUB_FMT.areaAcres} args={{ HA }} />;
 }
 
-/** A lift's line speed as a <LocText> argument: "5 m/s", or "984 ft/min" when `imperial` (DisplayUnits.lengthImperial, T161; US lifts quote
+/** A lift's line speed as a <LocText> argument: "5 m/s", or "984 ft/min" when `imperial` (DisplayUnits.lengthImperial; US lifts quote
  *  ft/min, vanilla has no speed unit). Not positive gives "–". */
 export function speedArg(mps: number, imperial: boolean): JSX.Element | string {
   if (typeof mps !== "number" || !Number.isFinite(mps) || mps <= 0) return "–";
@@ -467,7 +467,7 @@ export function InfoLine({ label, value, tip, mark, header, sub, total, info, fl
   mark?: "≈" | "…" | null;
   header?: boolean;
   sub?: boolean;
-  /** hubui round 2 (critique item 10): a section's total (the Attraction result row). Label and value in bold, the label in the text color
+  /** A section's total (the Attraction result row). Label and value in bold, the label in the text color
    *  (DESIGN-SYSTEM section 2: bold marks a total). */
   total?: boolean;
   /** A dim Info glyph right after the label text (not at the row end, where it would push the value column). The row's
@@ -530,7 +530,7 @@ export function Divider(): JSX.Element {
   return <div className={styles.divider} />;
 }
 
-/** T283 (owner review 2026-11-21): a marker row, no height, that starts a named part of a paged view. The pager's forward button shows
+/** A marker row, no height, that starts a named part of a paged view. The pager's forward button shows
  *  the name of the part the next page starts in (fit.tsx, hubRules.nextPageTitleRow). Put it before the part's divider, so a page that
  *  starts at that divider gets the part's name. `name` = a PAGE_NAME text (1 to 3 words, no months, numbers or area names). */
 export function PagePart({ name }: { name: string }): JSX.Element {
@@ -645,7 +645,7 @@ export function useRowRename<R extends { entity: Entity }>(idOf: (row: R) => str
   return { renaming, onPen, onRename, onRenameClose };
 }
 
-/** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (1.1 T6, deleteTrail).
+/** A picked row's trash (the Runs view's context area, RunPropRows): an old cat track (deleteCatTrack) or a trail (deleteTrail).
  *  The first click arms (tinted, the tooltip asks again). The second click calls onDelete. 4 s or leaving the row disarms. A plain
  *  two-click confirm: the hub has no modal confirm. `lines` = title, the fact line, the confirm line. */
 export function TrashButton({ lines, armed, setArmed, onDelete }: {
@@ -693,7 +693,7 @@ export function Act({ label, tip, on, disabled, onSelect, next }: {
   );
 }
 
-/* An on / off feature: a check box and its label, the plan rows' idiom (DECISIONS 668: a state is never coded by color alone). The button
+/* An on / off feature: a check box and its label, the plan rows' idiom. The button
    has its own Tip, like Act. */
 export function ToggleAct({ label, tip, on, disabled, onSelect }: {
   label: string; tip?: ReactNode; on: boolean; disabled?: boolean; onSelect: () => void;

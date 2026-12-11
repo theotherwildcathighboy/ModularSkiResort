@@ -19,7 +19,7 @@ namespace SkiResortMod.Systems
             public int Resort;          // −1 = Not linked
             public byte RateState;      // 0 pending, 1 rated, 2-4 cannot be rated (SkiRunCatalogSystem.RunRow.RateState)
             public sbyte Band;          // −1 not rated, else 0..4
-            public bool EuGreen;        // display only (T162 rev. 2): a Green-band run whose European class is green (crux under 15 %)
+            public bool EuGreen;        // display only: a Green-band run whose European class is green (crux under 15 %)
             public float LengthM, AreaM2, TopM, BottomM;
             public float CostMonth;     // >= 0
             public float SnowHa;        // >= 0

@@ -1,4 +1,4 @@
-// r50 (game 1.7): vanilla's zoom-scaled district border settings, read the way AreaBorderRenderSystem reads them
+// Game 1.7: vanilla's zoom-scaled district border settings, read the way AreaBorderRenderSystem reads them
 // (Game.Rendering/AreaBorderRenderSystem.cs:845-857 at 1.7.0f1: the AreaOutlineSettingsData singleton of the rendering settings prefab).
 // The piste map, the run labels' outline clearance and the planner's plan lines size their lines with it (PisteMapRules.LineScale), so a
 // trail outline reads like a 1.7 district border at every camera distance. No singleton (a game without it): the pure fallback curve.
@@ -35,7 +35,7 @@ namespace SkiResortMod.Systems
                 ? PisteMapRules.LineScale(CurveAt(distanceM), BorderLineWidthM)
                 : PisteMapRules.LineScale(1f, BorderLineWidthM);
 
-        /// <summary>For the logs: the source and the line scale at the camera distances of the r50 comparison.</summary>
+        /// <summary>For the logs: the source and the line scale at the camera distances of the comparison.</summary>
         public string Describe()
         {
             var sb = new System.Text.StringBuilder(HasCurve ? "vanilla AreaOutlineSettingsData" : "fallback curve (no AreaOutlineSettingsData)");

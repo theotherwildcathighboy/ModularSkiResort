@@ -1,4 +1,4 @@
-// Pure rules of the shared "dark" signal (T250):
+// Pure rules of the shared "dark" signal:
 //   * The light hysteresis on the game's sun brightness (LightingSystem.dayLightBrightness, 0..1).
 //   * The clock fallback when the brightness cannot say dark (the day/night visual cycle is off).
 //   * The gate our own Night-gated light effects get from the signal, and the required flags that gate writes.

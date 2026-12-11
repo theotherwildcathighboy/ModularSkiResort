@@ -1,4 +1,4 @@
-// The pass rules of 1.0.3 (R3-B, docs/research/round3-2026-11-18/r4-fleet/dest-pass/DESIGN.md): the destination pass of tourist parties and
+// The pass rules: the destination pass of tourist parties and
 // the sale window of the residents' season pass (an opening price, a price step, a sales end, and each household's own buy hour).
 // Consumers: SkiLiftTicketSystem (the ticket job and the hourly sale, Burst), SkiDaySystem (the send: a party on a destination pass gets P = 1),
 // the hub (SkiResortHubUISystem; hubRules.ts mirrors these numbers, gate HubRulesTests). Tests: tests/ResortBatch PassRulesTests.

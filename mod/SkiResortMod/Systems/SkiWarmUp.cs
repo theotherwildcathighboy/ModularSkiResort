@@ -1,11 +1,10 @@
-// SkiWarmUp (T349, TEST-SLOT-2-REPORT FAIL 1 and 2): compiles the whole call tree of a code path on a worker thread, so the first game
+// SkiWarmUp: compiles the whole call tree of a code path on a worker thread, so the first game
 // frame that runs the path does not pay Mono's first-use compile.
-// Why: T338's sign warm compiled the listed methods only (RuntimeHelpers.PrepareMethod + GetFunctionPointer: one method each, never its
-// callees). Mono compiles a callee at its first call. The private methods of the generic collections (Dictionary<Entity, X>.TryInsert /
+// Why: warming only the listed methods (RuntimeHelpers.PrepareMethod + GetFunctionPointer: one method each, never its
+// callees) is not enough. Mono compiles a callee at its first call. The private methods of the generic collections (Dictionary<Entity, X>.TryInsert /
 // FindEntry / Resize, List<SignSpot>.Enumerator), the EntityManager and ComponentLookup generics closed over our component types, and
-// the other systems' methods the path calls stayed cold. Slot 2 (2026-12-04): the sign apply, with no ECS call in it, took 3.00 ms on the
-// first load of the process and 0.03 ms on the next load (the same 300 spots); the stats rebuild took 44.85 ms on the first load, 8.84 ms
-// on the next; its problems step took 2.61 ms, then 0.01 ms. Only a per-process cost explains a step that is 100x slower once per process.
+// the other systems' methods the path calls stay cold. A step with no ECS call in it can run 100x slower on the first load of the process
+// than on the next load of the same data, so only a per-process cost (the first-use compile) explains it.
 // What: from the root types (every method and constructor, nested and compiler-made types included), the IL of each compiled method is
 // read and every method it calls (call, callvirt, newobj, ldftn, ldvirtftn) is queued: our own assembly to MaxDepth levels, and a generic
 // instantiation in one of the ExternalAssemblies (the BCL collections, Unity.Collections, Unity.Entities, Unity.Mathematics) to
@@ -13,10 +12,10 @@
 // (the game runs it), and the walk must not start a class constructor of the game or the engine on this thread.
 // Threads: Mono's JIT can run a beforefieldinit class constructor while it compiles a method that reads the class's statics (the
 // run-cctors JIT flag; from the Mono source as remembered, unverified on the game's runtime, so assumed). So the walk compiles only code
-// whose class constructors are thread-safe: ours (pure: arrays, names, no engine call; audited for T349) and the generic instantiations of
+// whose class constructors are thread-safe: ours (pure: arrays, names, no engine call; audited) and the generic instantiations of
 // the listed assemblies (the BCL; Unity's SharedStatic-based statics, made for any thread). Never add UnityEngine.* or Game to
 // ExternalAssemblies. Nothing runs: only code is compiled. Caps: MaxMethods and MaxMs.
-// WarmWalk (r101, C4) is the one way a system uses the walk: whole-type roots, Start at the first Game-mode preload, Note at each first
+// WarmWalk is the one way a system uses the walk: whole-type roots, Start at the first Game-mode preload, Note at each first
 // use, Flush after the frame's timer. Pure apart from Flush's log write (ResortBatch WU-1..WU-9 walk fixture types with it).
 
 using System;

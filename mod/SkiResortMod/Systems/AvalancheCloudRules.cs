@@ -1,4 +1,4 @@
-// The avalanche moment (1.1 T357, owner request DECISIONS 815): a short powder-cloud burst along the slide path when a slide releases.
+// The avalanche moment: a short powder-cloud burst along the slide path when a slide releases.
 // Pure file (System + Unity.Mathematics), linked into tests/ResortBatch (AV-C1..AV-C8). Main thread callers only (managed arrays).
 // The system that applies it is SkiAvalancheCloudSystem (engine notes: EngineNotes/SkiAvalancheCloudSystem.md).
 //
@@ -9,12 +9,12 @@
 //   Timing    in simulation frames (60 a game second: SimulationSystem.cs:238). The VFX clock is the simulation clock too (VFXSystem.cs:268
 //             playRate = frameDelta / (60 x dt)), so the burst keeps its shape at 8x and freezes with the game when paused.
 //             Stagger: point i starts i / (n - 1) x StaggerS after the release, StaggerS = L / StaggerSpeedMps clamped to [2, 10] s: the
-//             cloud's front runs downhill at about 30 m/s (r21: a real powder avalanche runs 20-60 m/s; it was 120 m/s, so the cloud
-//             stood everywhere at once). Life: the point at the start zone burns LifeTopS = 5 s, the one at the runout end
-//             LifeS = 5 + L / LifeGrowthM clamped to [9, 15] s, the others in between (r21): the cloud clears from the top and
+//             cloud's front runs downhill at about 30 m/s (a real powder avalanche runs 20-60 m/s; faster than that, the stagger collapses and the cloud
+//             stands everywhere at once). Life: the point at the start zone burns LifeTopS = 5 s, the one at the runout end
+//             LifeS = 5 + L / LifeGrowthM clamped to [9, 15] s, the others in between: the cloud clears from the top and
 //             settles over the runout, where the debris then rises (AvalancheLookRules.Motion reads StaggerS as the front's run).
 //             A set lives at most StaggerMaxS + LifeMaxS = 25 s.
-//   Graph     one vanilla VFX graph, WaterVaporHugeVFX (r16: the test slot 10 look test, the owner's pick: the only white cloud that
+//   Graph     one vanilla VFX graph, WaterVaporHugeVFX (the only white cloud that
 //             reads at the hub camera distance of about 400 m). BuildingCollapseVFX and DustcloudVFX (brown puffs) were removed.
 //   Scale     the graph's base scale, fixed on the carrier prefab (an instance reads its row once). The slide size drives the point
 //             count, the stagger and the life instead. The bridge can multiply the base scale for a look test (SetScaleMul).
@@ -56,16 +56,15 @@ namespace SkiResortMod.Systems
         public const int MinPoints = 3, MaxPoints = 6;
         public const float PointSpacingM = 80f;
         public const float MinPathM = 1f;
-        public const float StaggerSpeedMps = 30f, StaggerMinS = 2f, StaggerMaxS = 10f;   // r21: the front at 30 m/s (was 120 m/s over 1-3 s)
-        public const float LifeBaseS = 5f, LifeGrowthM = 40f, LifeMinS = 9f, LifeMaxS = 15f;   // the runout end's life (r21: from 9 s)
-        public const float LifeTopS = 5f;   // r21: the start zone's life
+        public const float StaggerSpeedMps = 30f, StaggerMinS = 2f, StaggerMaxS = 10f;   // The front's speed: about 30 m/s
+        public const float LifeBaseS = 5f, LifeGrowthM = 40f, LifeMinS = 9f, LifeMaxS = 15f;   // The runout end's life
+        public const float LifeTopS = 5f;   // The start zone's life
         public const int MaxSetsPerFrame = 2, MaxLiveSets = 4;
         public const int CloudMaxCount = 32;              // VFX.m_MaxCount of each cloud EffectPrefab (our own budget, not vanilla's 128)
 
-        /// <summary>The vanilla VFX graph of the cloud (an EffectPrefab name, base game: FactoryBig's steam) and its base scale. r16: the
-        /// test slot 10 look test (18 photos, day and night, about 400 m side-on) showed it as a clear white powder cloud at this scale; the
-        /// owner kept it. The other T357 candidates (BuildingCollapseVFX, DustcloudVFX) read as brown dirt and are gone, with the bridge's
-        /// graph A/B.</summary>
+        /// <summary>The vanilla VFX graph of the cloud (an EffectPrefab name, base game: FactoryBig's steam) and its base scale. A look test
+        /// (day and night, about 400 m side-on) showed it as a clear white powder cloud at this scale. The other candidates
+        /// (BuildingCollapseVFX, DustcloudVFX) read as brown dirt and are not used.</summary>
         public const string Graph = "WaterVaporHugeVFX";
         public const float BaseScale = 0.6f;
 
@@ -92,7 +91,7 @@ namespace SkiResortMod.Systems
         public static float LifeS(float pathM) =>
             math.clamp(LifeBaseS + (math.isfinite(pathM) ? math.max(0f, pathM) : 0f) / LifeGrowthM, LifeMinS, LifeMaxS);
 
-        /// <summary>r21: the life (s) of the point at fraction <paramref name="f"/> of the path (0 the start zone, 1 the runout end).</summary>
+        /// <summary>The life (s) of the point at fraction <paramref name="f"/> of the path (0 the start zone, 1 the runout end).</summary>
         public static float LifeAt(float pathM, float f) => math.lerp(LifeTopS, LifeS(pathM), math.saturate(f));
 
         /// <summary>The admission of one slide's cloud, in this order: options, readiness, path, the trail's live set, the frame cap, the

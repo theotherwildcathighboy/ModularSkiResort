@@ -1,6 +1,5 @@
 // The running climate's winter, read from its prefab, for the rules that follow the map's own calendar. Those rules are the gun season, the
-// spring fallback, the snow ledger's rollover and the ski season of passes and history. A map may have its winter in June (DECISIONS 472,
-// 475).
+// spring fallback, the snow ledger's rollover and the ski season of passes and history. A map may have its winter in June.
 // The rules themselves stay in pure files (SnowLineRules, SkiMoneyRules, RunSnowRules, SnowGunPlumeRules).
 
 using Game.Prefabs;

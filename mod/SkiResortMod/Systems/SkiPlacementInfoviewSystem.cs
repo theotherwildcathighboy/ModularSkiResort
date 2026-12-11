@@ -2,7 +2,7 @@
 // - The player starts drawing one of our lift LINES (every found SkiCatalog.Lifts row with CloseElectricityView).
 // - The player starts placing one of our STATIONS (every found SkiCatalog.Stations row: base and top of every lift type, the tram
 //   terminals included).
-// - The player starts placing one of our LODGES, the ski SCHOOL or a PATROL building (T242): those prefabs carry Park, so the tool
+// - The player starts placing one of our LODGES, the ski SCHOOL or a PATROL building: those prefabs carry Park, so the tool
 //   opens the vanilla Happiness / parks view (InfoviewInitializeSystem.cs:303).
 // There is no mid station yet. A new row is covered by being in that list.
 // It closes the view once per tool activation, and leaves it open when the player had it open before.
@@ -151,7 +151,7 @@ namespace SkiResortMod.Systems
                         m_Targets.Add(target);
                     found.Add(def.Prefab + " (BuildingPrefab)");
                 }
-                // T242: the lodge, school and patrol rows. Their prefabs carry Park (the ski areas are parks to the game), so the tool opens
+                // The lodge, school and patrol rows. Their prefabs carry Park (the ski areas are parks to the game), so the tool opens
                 // the Happiness / parks view (InfoviewInitializeSystem.cs:303 scores BuildingType.Park). Same close-once rule as a station.
                 for (int b = 0; b < SkiCatalog.Lodges.Count; b++)
                     AddBuilding(SkiCatalog.Lodges[b].Prefab, SkiCatalog.Lodges[b].Expected, wanted, found, missing, pending);

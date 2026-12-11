@@ -83,7 +83,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const runs = useValue(runs$);
   const lifts = useValue(lifts$);
   const view = useValue(view$);
-  // Contract 66 (1.1 T5): old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
+  // Contract 66: old runs wait for the conversion choice. The open card takes the place of the body, a closed one leaves a line
   const convert = useValue(convert$);
   const due = convertDue(convert);
   const convertShown = due && convert.open;
@@ -130,10 +130,10 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     sendHoverRun(NULL_ENTITY);
     problemsOpen$.update(false);   // the popover lists the old area's rows
     syncCardOpen$.update(false);   // contract 51: the Sync card lists one area
-    todayOpen$.update(false);      // 1.1 hub life: the Today card shows one area
+    todayOpen$.update(false);      // the Today card shows one area
   }, [areaKey]);
 
-  // A re-emitted run (Groomed toggled: a new entity, DECISIONS 577): the focus follows it
+  // A re-emitted run (Groomed toggled: a new entity): the focus follows it
   const replaced = useValue(runReplaced$);
   useEffect(() => {
     const f = focused$.value;
@@ -149,7 +149,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
   const footerShape = useValue(footerShape$);
   // The expanded "+N more problems" list is in the flow (StatusBlock .problemList): opening or closing it changes the view's room
   const problemsListOpen = useValue(problemsOpen$);
-  // 1.1 hub life (H-C): the Today card in place of the view. StatusBlock (a leaf that reads the live row) closes it when the status line
+  // the Today card in place of the view. StatusBlock (a leaf that reads the live row) closes it when the status line
   // stops offering it (hubRules.todayAvailable), so this panel subscribes no live binding.
   const todayShown = useValue(todayOpen$) && hasSign && !convertShown;
   // A fold toggle within the view (not a view switch) bumps foldSeq: the pager then shows the page holding that fold's header
@@ -183,7 +183,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     switch (view) {
       case "runs": shownView = <RunsView listRef={listRef} />; break;
       case "lifts": shownView = <LiftsView listRef={listRef} />; break;
-      case "buildings": shownView = <BuildingsView />; break;   // r30 (contract 95)
+      case "buildings": shownView = <BuildingsView />; break;   // contract 95
       case "guests": shownView = <GuestsView />; break;
       case "money": shownView = <MoneyView />; break;
       case "history": shownView = <HistoryView />; break;
@@ -212,7 +212,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
     );
   }
 
-  // 1.1 T6: the trail map is a second panel beside this one (it exists only while the hub is open), and Esc closes it first (483)
+  // the trail map is a second panel beside this one (it exists only while the hub is open), and Esc closes it first (483)
   return (
     <>
     <Panel
@@ -227,7 +227,7 @@ function OkPanel({ onClose, stampNote }: HubPanelProps & { stampNote: string | n
       }
       footer={
         <div ref={footerRef} className={styles.footerSlot}>
-          {/* T283 (1.0.4): the pager at the top of the footer, over the tab row: its corners are where reading a page ends */}
+          {/* the pager at the top of the footer, over the tab row: its corners are where reading a page ends */}
           {hasSign && !convertShown && viewPager.pages > 1 && <Pager fit={viewPager} />}
           <ErrorBoundary where="panel.build" fallback={failed}>
             <OkFooter />

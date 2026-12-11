@@ -1,13 +1,13 @@
 /*
  * src/hub/HubHeader.tsx - the panel's title bar: the ski-area selector, or the plain title.
- * Row `‹ [name ▾] › [pen] [fly]`. It has no "N / COUNT" since DECISIONS 613: that read like the pager's page count, and the list shows every area.
- * The name button toggles hubState.areaListOpen$, and HubPanel draws AreaList as an overlay in our body (no Portal). r28 (DECISIONS 821): the
+ * Row `‹ [name ▾] › [pen] [fly]`. It has no "N / COUNT": that would read like the pager's page count, and the list shows every area.
+ * The name button toggles hubState.areaListOpen$, and HubPanel draws AreaList as an overlay in our body (no Portal). The
  * list ends with "New ski area", which places a Welcome Sign (launch("sign"); the sign has no build tile; the Start card keeps its button).
  * The arrows cycle the entries (resortData.ts) and send selectResort(sign | Null). C# may refuse, and the UI never assumes.
  * The Not linked entry has no sign: its pen / fly keep their space (visibility hidden). The arrows also keep their space with one area.
  * Rename: pen -> RenameField. Commit -> rename(sign, text).
- * 1.1 T6: the map button (the game's MapTile glyph) opens and closes the trail map of the shown area (trailMapOpen; TrailMap.tsx).
- * r31 (DECISIONS 821): the History button (our HistoryGlyph.svg, three bars on a baseline) opens the History view. It replaces the History
+ * The map button (the game's MapTile glyph) opens and closes the trail map of the shown area (trailMapOpen; TrailMap.tsx).
+ * The History button (our HistoryGlyph.svg, three bars on a baseline) opens the History view. It replaces the History
  * tile (seven tiles cut their captions at text scale 1.25). Lit (.headerButtonOn, the shown tile's look) while the view shows; a click on the
  * lit button goes back to the view it left (historyBack$). It closes the Today card like a tile. It subscribes view$ (a local value).
  * The row ends with the icon legend: an Info glyph that looks and hovers like the header buttons, whose tooltip is the symbol table
@@ -59,7 +59,7 @@ export interface HeaderButtonProps {
   tip: ReactNode;
   onSelect: () => void;
   hidden?: boolean;
-  /** r31: a view toggle that is on (the History button while its view shows). */
+  /** A view toggle that is on (the History button while its view shows). */
   selected?: boolean;
 }
 
@@ -97,7 +97,7 @@ function ResortCounts({ row, t }: { row: ResortRow; t: Translate }): JSX.Element
 }
 
 
-/* The area name as a plain text button with a chevron. A click opens or closes the AreaList overlay. r33: the Tip is always there (`off`
+/* The area name as a plain text button with a chevron. A click opens or closes the AreaList overlay. The Tip is always there (`off`
  * while the list is open or the area is linked): a Tip that came and went remounted the button when the list opened. */
 function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean; t: Translate }): JSX.Element {
   const open = useValue(areaListOpen$);
@@ -119,7 +119,7 @@ function AreaNameButton({ name, unlinked, t }: { name: string; unlinked: boolean
 /*
  * The ski-area list, drawn by HubPanel at the top of its content while areaListOpen$ is on (a panel file: resorts$,
  * selectedResort$, build$). It has the same entries and order as the arrows. Picking one sends selectResort and closes the list.
- * The backdrop closes the list too. r28: the last row, "New ski area", starts the Welcome Sign (its tooltip is the sign tile's: name, cost,
+ * The backdrop closes the list too. The last row, "New ski area", starts the Welcome Sign (its tooltip is the sign tile's: name, cost,
  * what it covers, a lock reason). Drawn while C# sends the sign item; lit while its tool runs (a click then stops it, as a tile).
  */
 export function AreaList(): JSX.Element | null {
@@ -189,14 +189,14 @@ export function HubHeader(): JSX.Element {
   const single = count < 2;
   const signKey = unlinked ? "" : `${row.sign.index}:${row.sign.version}`;
   const isRenaming = !unlinked && renaming === signKey;
-  const name = unlinked ? t(HUB_LOC.unlinkedShort) : row.name;   // r36: the short form fits the header at text scale 1 (layout-check.js checkOne)
+  const name = unlinked ? t(HUB_LOC.unlinkedShort) : row.name;   // The short form fits the header at text scale 1 (layout-check.js checkOne)
 
   const go = (step: number): void => {
     const to = stepResort(e, cur, step);
     if (to) hubTriggers.selectResort(to);
   };
 
-  // hubui round 2 (critique item 15): the pager is one centered group (both arrows hug the name, flexible spaces on both sides), then the
+  // The pager is one centered group (both arrows hug the name, flexible spaces on both sides), then the
   // action group (pen, fly-to, map), then the legend glyph a little apart: a mark with a tooltip, not a button, so no hover fill.
   return (
     <div className={styles.switcher}>
@@ -234,7 +234,7 @@ export function HubHeader(): JSX.Element {
           if (!isNullEntity(row.sign)) hubTriggers.focusBuilding(row.sign);
         }}
       />
-      {/* r32: lit while the trail map is open (trailMap.open, which C# owns): the button, the hotkey and the map's own close all follow it. */}
+      {/* Lit while the trail map is open (trailMap.open, which C# owns): the button, the hotkey and the map's own close all follow it. */}
       <HeaderButton src="Media/Game/Icons/MapTile.svg" tip={trailMapTip(t)} selected={mapOpen} onSelect={() => hubTriggers.trailMapOpen(!mapOpen)} />
       <HeaderButton
         src={HISTORY_GLYPH}

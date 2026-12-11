@@ -1,5 +1,5 @@
 /*
- * src/hub/buildingRules.ts - r30 buildings (contract 95, DECISIONS 821, OOUX-OBJECT-MAP V1): the pure rules of the Buildings view and tile.
+ * src/hub/buildingRules.ts - the pure rules of the Buildings view and tile.
  * A row is a BuildingRow (bindings.ts); a lodge row joins its LodgeSeatRow / LodgeParkingRow by entity for the fold. Values only from
  * ../bindings (the hubRules purity rule; tools/test-hub-rules.js TB compiles this file and holds the literal oracles).
  */
@@ -16,7 +16,7 @@ export const BUILDING_WORDS: readonly BuildingWord[] = ["open", "full", "closed"
 /** C# MergeRules.State.TooFar (a merged building linked to an area, farther than SkiDayRules.SlopesideMaxM from its trails and stations). */
 export const MERGE_TOO_FAR = 2;
 
-/** r33: the state line of a row's tooltip. "closed": the resort's off-season close (BUILDINGS_TIP[Closed]). "tooFar": a merged building out of
+/** the state line of a row's tooltip. "closed": the resort's off-season close (BUILDINGS_TIP[Closed]). "tooFar": a merged building out of
  *  the area's reach (BUILDINGS_TIP[TooFar], the reach in the player's unit). "reason": another Not counted merged building (its MERGE_STATE
  *  word: no area, asset changed, checking). null: the word says it all (Open, Full, Deactivated, Destroyed). */
 export type BuildingStateTip = "closed" | "tooFar" | "reason" | null;

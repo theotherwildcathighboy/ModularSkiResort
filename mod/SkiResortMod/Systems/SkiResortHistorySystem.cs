@@ -370,7 +370,7 @@ namespace SkiResortMod.Systems
                     m.m_WagesCost = live.WagesMonth >= 0 ? live.WagesMonth : SkiResortHistoryMonth.Unknown;
                     m.m_Attraction = live.Attraction >= 0 ? live.Attraction : SkiResortHistoryMonth.Unknown;
                     m.m_SnowPct = SkiResortHistoryMonth.SnowByte(live.SnowPct);
-                    m.m_SnowDepthCm = SkiResortHistoryMonth.DepthCm(live.SnowDepthCm);   // B7b: depth with the coverage
+                    m.m_SnowDepthCm = SkiResortHistoryMonth.DepthCm(live.SnowDepthCm);   // depth with the coverage
                     snap = true;
                     break;
                 }

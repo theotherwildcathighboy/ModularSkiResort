@@ -1,9 +1,9 @@
-// PanoramaRoads.cs - the roads of the painted trail map (1.1 T352d, docs research 1.1 T352-DESIGN section 5): which road edges the painting
+// PanoramaRoads.cs - the roads of the painted trail map: which road edges the painting
 // keeps, how they join into named roads, how far they fade, the foreground band they open under the base, and the glyph layout of a name
 // set along a curve. Pure code over the PanoramaPasses buffer interfaces (Unity.Mathematics only, no allocation, no exceptions), so the
 // game's Burst snapshot job (PanoramaSystem.SnapshotJob), the passes (PanoramaPasses) and the host (tests/PanoramaBatch) run the same rules.
 // Road records (RoadPts, and the snapshot's candidates): n, width m, kind, name, then n x (x, y, z) world points.
-//   kind (KindOf, T356): KindSmall (a small road, alley or lane near the resort: painted, never named), KindMajor (speed limit MajorMps and up), KindHighway
+//   kind (KindOf): KindSmall (a small road, alley or lane near the resort: painted, never named), KindMajor (speed limit MajorMps and up), KindHighway
 //   (highway rules), KindAccess (a small road on the shortest net path from the base to the nearest major road: painted and named).
 //   name: the index of the road's aggregate in the snapshot's name table (PanoramaSystem.RoadNameOf), -1 = none.
 // Selection (SelectRoads): every major road and highway in the snapshot box; every small road edge within NearM of a resort anchor (a lift
@@ -20,7 +20,7 @@ namespace SkiResortMod.Systems
         /// <summary>Floats before a record's points: n, width, kind, name.</summary>
         public const int Head = 4;
         public const int KindSmall = 0, KindMajor = 1, KindHighway = 2, KindAccess = 3;
-        /// <summary>T356: a road without highway rules is a major road from MajorMps (m/s) up. The game's RoadData.m_SpeedLimit is the
+        /// <summary>A road without highway rules is a major road from MajorMps (m/s) up. The game's RoadData.m_SpeedLimit is the
         /// prefab value / 3.6 (decompile 1.7.0f1 Game.Prefabs/NetInitializeSystem.cs:2018); the test slot 7 capture on Corwen reads: highways
         /// 44.44-66.67, Medium Road 27.78, Small Road 22.22, Alley, Alley Oneway and Gravel Road 16.67. So MajorMps sits between the small and the
         /// medium road: medium roads and up are major (named, painted at any distance); small roads, alleys and gravel lanes are small (painted
@@ -29,36 +29,36 @@ namespace SkiResortMod.Systems
         /// The old rule (15.2 m/s, "55 km/h") made every alley a major road: 0 small roads of 442 in slot 7.</summary>
         public const float MajorMps = 25f;
 
-        /// <summary>T356: a road edge's kind from its prefab's RoadData: highway rules first, then the speed band (MajorMps).</summary>
+        /// <summary>A road edge's kind from its prefab's RoadData: highway rules first, then the speed band (MajorMps).</summary>
         public static int KindOf(bool highwayRules, float speedMps) =>
             highwayRules ? KindHighway : speedMps >= MajorMps ? KindMajor : KindSmall;
         /// <summary>A small road within NearM (m) of a resort anchor is painted.</summary>
         public const float NearM = 250f;
         /// <summary>The access search reads small roads within AccessReachM (m) of the base anchor (the snapshot skips farther ones).</summary>
         public const float AccessReachM = 2500f;
-        /// <summary>Two edge ends closer than JoinM (m, plan) join one named road into one record (most of the game's edges end on their node; T356: not all, AccessJoinM).</summary>
+        /// <summary>Two edge ends closer than JoinM (m, plan) join one named road into one record (most of the game's edges end on their node; not all, AccessJoinM).</summary>
         public const float JoinM = 0.75f;
-        /// <summary>T356: the access search joins two edges whose ends lie within AccessJoinM (m). The game's edge curves do not always end on
+        /// <summary>The access search joins two edges whose ends lie within AccessJoinM (m). The game's edge curves do not always end on
         /// their node: in the slot 7 Corwen capture 627 of 884 edge ends meet another end within 0.75 m, 216 more within 0.75-20 m (a side street's
         /// curve starts 8-12 m from the through road's node).</summary>
         public const float AccessJoinM = 12f;
-        /// <summary>T356 fix round (critique H2): a highway aggregate shorter than RampMaxM (m, its kept edges in the snapshot box) is an
+        /// <summary>A highway aggregate shorter than RampMaxM (m, its kept edges in the snapshot box) is an
         /// interchange ramp and is not painted. Slot 7 Corwen: the mainlines run 4,100-5,900 m in the box, every ramp aggregate 141-375 m
         /// ("X Highway", 1-13 edges). A highway edge with no aggregate (name -1) is kept.</summary>
         public const float RampMaxM = 500f;
-        /// <summary>T356 fix round (H2b): a named road's chain joins the next edge of its name and kind whose end lies within AccessJoinM of the
+        /// <summary>A named road's chain joins the next edge of its name and kind whose end lies within AccessJoinM of the
         /// chain's end, when the joined edge carries on in the chain's direction (cosine at least LinkCos); within JoinM any direction.</summary>
         public const float LinkCos = 0.7f;
-        /// <summary>T356 fix round (H1): two highway records (or two major records of one name) that run parallel (|cos| at least PairCos)
+        /// <summary>Two highway records (or two major records of one name) that run parallel (|cos| at least PairCos)
         /// within PairMaxM (m) of each other, side by side (the foot of the perpendicular on the partner segment, at least PairMinM off), are
         /// one divided road: PairCarriageways paints it as ONE record on the mid line.</summary>
         public const float PairMaxM = 40f, PairMinM = 4f, PairCos = 0.9f;
-        /// <summary>T356 fix round (H1): a stretch of a record shorter than this (m) between two stretches of one pairing state takes their
+        /// <summary>A stretch of a record shorter than this (m) between two stretches of one pairing state takes their
         /// state (no notch in a divided road, no stub of a carriageway beside it).</summary>
         public const float PairFillM = 60f;
-        /// <summary>T356 fix round (H1): the mid line eases into the carriageway that goes on alone over this many meters.</summary>
+        /// <summary>The mid line eases into the carriageway that goes on alone over this many meters.</summary>
         public const float PairBlendM = 120f;
-        /// <summary>T356 fix round (M5): a road end with no other kept road point within EndJoinM (m) is a free end; the ribbon tapers out
+        /// <summary>A road end with no other kept road point within EndJoinM (m) is a free end; the ribbon tapers out
         /// there (PanoramaPasses.TaperEnds) instead of ending in a round cap.</summary>
         public const float EndJoinM = 14f;
         /// <summary>The snapshot's candidate list holds at most this many floats (about 1.6 MB of Temp memory in the job).</summary>
@@ -237,7 +237,7 @@ namespace SkiResortMod.Systems
             }
             if (e == 0)
                 return 0;
-            // T356 fix round (H2): the short highway aggregates (interchange ramps) are not painted
+            // the short highway aggregates (interchange ramps) are not painted
             for (int i = 0; i < e; i++)
             {
                 int ai = (int)work.Get(i * WorkStride);
@@ -266,7 +266,7 @@ namespace SkiResortMod.Systems
                 float bestD = float.MaxValue;
                 for (int i = 0; i < e; i++)
                 {
-                    // T356: never from a highway (no lodge opens onto one; slot 7 Corwen's base sits beside an interchange)
+                    // never from a highway (no lodge opens onto one; slot 7 Corwen's base sits beside an interchange)
                     if ((int)cand.Get((int)work.Get(i * WorkStride) + 2) == KindHighway)
                         continue;
                     float d = EdgeDist(ref cand, (int)work.Get(i * WorkStride), baseAt);
@@ -278,7 +278,7 @@ namespace SkiResortMod.Systems
                 }
                 if (src >= 0 && (int)cand.Get((int)work.Get(src * WorkStride) + 2) == KindMajor && bestD < NearM)
                 {
-                    // T356: the base opens onto a major road: that road (every edge of its name) is the access road, named first
+                    // the base opens onto a major road: that road (every edge of its name) is the access road, named first
                     int name = (int)cand.Get((int)work.Get(src * WorkStride) + 3);
                     for (int i = 0; i < e; i++)
                         if (i == src || name >= 0 && (int)work.Get(i * WorkStride + 4) == KindMajor && (int)cand.Get((int)work.Get(i * WorkStride) + 3) == name)
@@ -324,7 +324,7 @@ namespace SkiResortMod.Systems
                         work.Set(i * WorkStride + 4, KindAccess);
                     if (found < 0)
                     {
-                        // T356: no chain of road edges reaches a bigger road (the box ends, or a path or a road with no RoadData lies between:
+                        // no chain of road edges reaches a bigger road (the box ends, or a path or a road with no RoadData lies between:
                         // slot 7 Corwen): the base's own street (the nearest edge and every small edge of its name) is the access road
                         int name = (int)cand.Get((int)work.Get(src * WorkStride) + 3);
                         for (int i = 0; i < e; i++)
@@ -354,7 +354,7 @@ namespace SkiResortMod.Systems
                     if (WriteChain(ref cand, ref work, ref chain, e, i, ref outRoads, maxFloats))
                         written++;
                 }
-            // T356 fix round (H1): a divided road's two carriageways become one record on their mid line
+            // a divided road's two carriageways become one record on their mid line
             return PairCarriageways(ref outRoads, ref work, maxFloats);
         }
 
@@ -379,7 +379,7 @@ namespace SkiResortMod.Systems
                     float d = math.distancesq(EndPt(ref cand, at, end == 1), p);
                     if (d < j2)
                         return end == 0 ? j + 1 : -(j + 1);
-                    // T356 fix round (H2b): a gap up to AccessJoinM joins when the edge carries on in the chain's direction
+                    // a gap up to AccessJoinM joins when the edge carries on in the chain's direction
                     if (d < best && math.dot(dir, Into(ref cand, at, end == 1)) >= LinkCos)
                     {
                         best = d;
@@ -476,7 +476,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Does chain element k start on element k-1's end (within JoinM: the shared node point is written once)? A gap join
-        /// (T356 fix round, up to AccessJoinM) keeps both points.</summary>
+        /// up to AccessJoinM) keeps both points.</summary>
         private static bool Shared<TF>(ref TF cand, ref TF work, ref TF chain, int k) where TF : struct, PanoramaPasses.IFloats
         {
             if (k == 0)
@@ -539,16 +539,16 @@ namespace SkiResortMod.Systems
             return new float2(a * SketchTurnDeg, b * SketchShiftEm);
         }
 
-        // ---- T356: few road names (the painted map's rule) --------------------------------------------------------------------------------
+        // ---- few road names (the painted map's rule) --------------------------------------------------------------------------------
 
-        /// <summary>T356: a painted map names few roads. The poster names the access road and at most NamesPoster - 1 more; the panel the access
+        /// <summary>A painted map names few roads. The poster names the access road and at most NamesPoster - 1 more; the panel the access
         /// road only (NamesPanel), one more at 2160 (NamesPanelLarge). At most TagsMax boxed highway tags per map (the highway's class, never the
         /// name's "Highway"). Road names are placed last, so they drop before badges, trail names and lift names.</summary>
         public const int NamesPoster = 3, NamesPanel = 1, NamesPanelLarge = 2, TagsMax = 1;
         /// <summary>The order a road kind's names are tried in (lower first): the access road, a highway, a major road; -1 = never named.</summary>
         public static int NameClass(int kind) => kind == KindAccess ? 0 : kind == KindHighway ? 1 : kind == KindMajor ? 2 : -1;
 
-        /// <summary>T356: the named roads of an overlay (OvLines records: kind, index, n, n x (x, y, flags); LineRoad index = LineIndex) in the
+        /// <summary>The named roads of an overlay (OvLines records: kind, index, n, n x (x, y, flags); LineRoad index = LineIndex) in the
         /// order their names are tried, into <paramref name="order"/> as (line index, visible length) pairs: by NameClass, then by the visible
         /// length (the sum over the road's records of the segments with both ends visible, x and y scaled by sx, sy), then by first appearance.</summary>
         public static void RankNames<TF>(ref TF lines, float sx, float sy, ref TF order) where TF : struct, PanoramaPasses.IFloats
@@ -602,7 +602,7 @@ namespace SkiResortMod.Systems
             return ca != cb ? ca < cb : la > lb;
         }
 
-        /// <summary>T356: the base village cluster (map units): the visible building boxes (LineBox) whose center lies within ClusterSeedU of
+        /// <summary>The base village cluster (map units): the visible building boxes (LineBox) whose center lies within ClusterSeedU of
         /// the base point, grown by every box within ClusterGapU of the union, the union padded by ClusterPadU. No road name but the access
         /// road's may touch it (the slot 7 Corwen base under 11 tags). False when no box is near the base. Twin: trailMapRules panoBaseCluster.</summary>
         public static bool BaseCluster<TF>(ref TF lines, float2 basePt, out float4 box) where TF : struct, PanoramaPasses.IFloats
@@ -655,11 +655,11 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        // ---- T356 fix round: divided roads, free ends, roofs ------------------------------------------------------------------------------
+        // ---- divided roads, free ends, roofs ------------------------------------------------------------------------------
 
         private const int PairOwn = 0, PairMid = 1, PairDrop = 2;
 
-        /// <summary>T356 fix round (critique H1, L2): the records of <paramref name="roads"/> (written by SelectRoads) with every divided road's
+        /// <summary>The records of <paramref name="roads"/> (written by SelectRoads) with every divided road's
         /// two carriageways as ONE record on their mid line, rewritten in place; <paramref name="tmp"/> is scratch. A point of a highway record
         /// (or a major record with a name) pairs with the nearest segment of another record of its kind (a highway: any highway; a major road:
         /// one of its name) within PairMaxM that runs parallel (PairCos). The earlier record of a pair takes the mid line (the point halfway to
@@ -835,7 +835,7 @@ namespace SkiResortMod.Systems
             return written;
         }
 
-        /// <summary>T356 fix round (M5): each record's free ends (no point of another record, nor of its own other end, within EndJoinM):
+        /// <summary>Each record's free ends (no point of another record, nor of its own other end, within EndJoinM):
         /// 2 floats per record (start free, end free: 1 or 0) into <paramref name="buf"/> from <paramref name="at0"/> on, after 4 floats of
         /// the record's plan box. Uses buf[at0 ..] only (6 floats per record).</summary>
         public static void EndFlags<TF>(ref TF roads, ref TF buf, int at0) where TF : struct, PanoramaPasses.IFloats
@@ -887,7 +887,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T356 fix round (M3): does plan point <paramref name="p"/> lie under a painted building (center bx, bz; footprint w x d m
+        /// <summary>Does plan point <paramref name="p"/> lie under a painted building (center bx, bz; footprint w x d m
         /// turned angleDeg as PanoramaPasses draws it, times its painted exaggeration k)?</summary>
         public static bool UnderRoof(float2 p, float bx, float bz, float w, float d, float angleDeg, float k)
         {
@@ -897,11 +897,11 @@ namespace SkiResortMod.Systems
             return math.abs(u) <= w * k * 0.5f && math.abs(v) <= d * k * 0.5f;
         }
 
-        /// <summary>T356 fix round (M6): a highway tag needs a visible run of its road at least TagRunU map units long through the tag's point
+        /// <summary>A highway tag needs a visible run of its road at least TagRunU map units long through the tag's point
         /// (PosterPaint RoadTag, trailMapRules PANO_TAG_RUN_U): no tag over a thread of road the reader cannot follow.</summary>
         public const float TagRunU = 60f;
 
-        /// <summary>T356 fix round (M6): the length (map units) of the clear run of overlay road record <paramref name="at"/> (a LineRoad record:
+        /// <summary>The length (map units) of the clear run of overlay road record <paramref name="at"/> (a LineRoad record:
         /// kind, index, n, then x, y, flags) through point <paramref name="j"/>: the neighbor points that are visible and on open snow
         /// (PanoramaPasses.FlagVisible | FlagOpen). 0 when point j is not.</summary>
         public static float ClearRun<TF>(ref TF lines, int at, int j) where TF : struct, PanoramaPasses.IFloats
@@ -918,9 +918,9 @@ namespace SkiResortMod.Systems
             return len;
         }
 
-        // ---- T356: painted parking lots -----------------------------------------------------------------------------------------------------
+        // ---- painted parking lots -----------------------------------------------------------------------------------------------------
 
-        /// <summary>T356: a lot's paved patch in plan (m): center, long axis (unit), half length and half width, and its link to the road
+        /// <summary>A lot's paved patch in plan (m): center, long axis (unit), half length and half width, and its link to the road
         /// (HasLink: the patch's edge point nearest the road and the road point).</summary>
         public struct Lot
         {
@@ -937,7 +937,7 @@ namespace SkiResortMod.Systems
         public const float LotStallM = 5f, LotStallPitchM = 2.6f;
         public const int LotTickMax = 60;
 
-        /// <summary>T356: the patch of a lot of <paramref name="spaces"/> car spaces at <paramref name="p"/> (the places record's point: the lot
+        /// <summary>The patch of a lot of <paramref name="spaces"/> car spaces at <paramref name="p"/> (the places record's point: the lot
         /// building's position, else its lanes' centroid), set by the nearest road of <paramref name="roads"/> (PanoramaRoads records).</summary>
         public static Lot LotBox<TF>(float2 p, int spaces, ref TF roads) where TF : struct, PanoramaPasses.IFloats
         {

@@ -1,9 +1,10 @@
-// The display layer for numbers and grading names the player reads (post-release round 1, T160 T161 T162). Internal math stays in
+// The display layer for numbers and grading names the player reads. Internal math stays in
 // grade (rise / run) and meters. Every conversion for display goes through this file (C#) or src/hub/units.ts (the hub), which
 // mirrors the same factors and rules (ResortBatch DU-* and test-hub-rules.js check both).
 //   Four Options, each independent (players mix them: North American run names with metric heights and °C is common):
 //   Grading    North American (green circle, blue square, black diamond, double black) or European (green, blue, red, black piste,
-//              ski route: EuClassOf, its own limits on the crux grade). Display only: SlopeBand, run kinds and saved data never change. ResolveScheme picks it from the Options value and the
+//              ski route: EuClassOf, its own limits on the crux grade). Display only: SlopeBand, run kinds and saved data never change. ResolveScheme picks it
+//              from the Options value and the
 //              city theme (ThemePrefab name "European" / "North American": the theme ids of the new-game menu, decompile 1.6.4f1).
 //   Lengths    length, height, elevation, vertical drop, area, earthwork and line speed: metric or imperial. Auto = the game's unit
 //              setting (InterfaceSettings.unitSystem). ResolveImperial.
@@ -27,7 +28,7 @@ namespace SkiResortMod.Systems
         European = 1,
     }
 
-    /// <summary>A European piste class (T162 rev. 2): display only, never saved. DisplayUnits.EuClassOf.</summary>
+    /// <summary>A European piste class: display only, never saved. DisplayUnits.EuClassOf.</summary>
     public enum EuClass : byte
     {
         Flat = 0,
@@ -126,10 +127,10 @@ namespace SkiResortMod.Systems
         public const float FeetPerMinutePerMps = 196.8504f;        // 60 * 3.28084: US lifts quote line speed in ft/min
         public const float MetersPerYard = 0.9144f;
         public const double MetersPerMile = 1609.344;
-        // Imperial lengths show whole yards under 500 yd and miles with one decimal from 500 yd (T215). Vanilla's "length" switches at
+        // Imperial lengths show whole yards under 500 yd and miles with one decimal from 500 yd. Vanilla's "length" switches at
         // 1,609 m (one mile), so the mod formats 457.2-1,609 m itself (DisplayText.Length, hub units.ts IMPERIAL_MILES_FROM_M).
         public const float ImperialMilesFromM = 457.2f;   // 500 x 0.9144
-        // r37: the text formatters convert feet and yards in double with vanilla's factors (index.js toFeet: 3.28084 * m), as the hub's
+        // The text formatters convert feet and yards in double with vanilla's factors (index.js toFeet: 3.28084 * m), as the hub's
         // formatter does on the same meters. The planner's map label read 703 ft where the hub row read 702 ft (test-hub-rules T-units.7).
         public const double FeetPerMeterExact = 3.28084, MetersPerYardExact = 0.9144;
 
@@ -183,7 +184,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>A distance as text where C# writes the string itself (3D labels, template tooltips), with vanilla's thresholds
         /// (installed index.js "length"): under 1,000 m whole meters, else km with one decimal. Imperial: whole yards under 500 yd, else
-        /// miles with one decimal (T215, ShowsMiles; vanilla switches at one mile). Invariant culture, thousands separated.</summary>
+        /// miles with one decimal (ShowsMiles; vanilla switches at one mile). Invariant culture, thousands separated.</summary>
         public static string LengthText(float m, bool imperial)
         {
             var inv = System.Globalization.CultureInfo.InvariantCulture;
@@ -259,8 +260,8 @@ namespace SkiResortMod.Systems
         /// (LocaleEN "SkiResort.Hub.ICON[blue]@EU" etc.).</summary>
         public static string SchemeSuffix(GradeScheme s) => s == GradeScheme.European ? "@EU" : "";
 
-        // European piste class (T162 rev. 2, display only): its own limits on the same rating number, the crux grade
-        // (SlopeResult.RatingGrade, RunRow.GradePct). Sources: docs/research/post-release-round1/european-piste-limits.md.
+        // European piste class (display only): its own limits on the same rating number, the crux grade
+        // (SlopeResult.RatingGrade, RunRow.GradePct).
         //   Green   under 15 %   France / Spain / Scandinavia: no numeric norm exists (NF S52-100 sets the colors, not the slopes).
         //                        15 % is the common French guidance, unverified.
         //   Blue    15 to 25 %   Austria ÖNORM S 4611, Switzerland SKUS, Italy, Germany: blue at most 25 %.
@@ -303,7 +304,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The color key of a painted cell (the run heat-map and the slope overlay): its band 0..4, except a European green-band cell at
-        /// EuGreenMaxPct or more, which is StripKeyEuBlue (EuClassOf on the cell's own grade; band 1 = SlopeBand.Green, raw like EuClassOf because ResortBatch links this file without the classifier). Same-key cells merge into one strip.</summary>
+        /// EuGreenMaxPct or more, which is StripKeyEuBlue (EuClassOf on the cell's own grade; band 1 = SlopeBand.Green, raw like EuClassOf because ResortBatch
+        /// links this file without the classifier). Same-key cells merge into one strip.</summary>
         public const byte StripKeyEuBlue = 5;
 
         public static byte StripKey(byte band, float grade, bool eu) =>
@@ -328,7 +330,7 @@ namespace SkiResortMod.Systems
 
         private static readonly string[] BandKeyNames = { "Flat", "Green", "Blue", "Black", "DoubleBlack" };
 
-        /// <summary>r39: the locale key of a rating name in the grading scheme shown. North American: the band's name
+        /// <summary>The locale key of a rating name in the grading scheme shown. North American: the band's name
         /// (SkiResort.SlopeBand[..]). European: the class name (EuClassKey) at the crux grade (a fraction, as RatingGrade);
         /// NaN = no grade known, the hardest class the band can be (EuClassOfBand). Flat and out-of-range bands keep the band name.</summary>
         public static string RatingNameKey(int band, float grade, bool eu)

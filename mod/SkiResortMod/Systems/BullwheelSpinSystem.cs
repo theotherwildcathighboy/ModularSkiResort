@@ -1,6 +1,6 @@
-// T256: a station's bullwheel turns with its lift's rope. The wheel is a bone of the station mesh named "Bullwheel*" (bone type None,
+// A station's bullwheel turns with its lift's rope. The wheel is a bone of the station mesh named "Bullwheel*" (bone type None,
 // rest rotation identity, local Y = the axle). Vanilla never writes a None bone (Game.Rendering/ObjectInterpolateSystem.cs:796-1056
-// has no case for it), so the pose is ours, exactly like the tower trains (TrainPitchSystem / TrainBoneSystem, DECISIONS 570).
+// has no case for it), so the pose is ours, exactly like the tower trains (TrainPitchSystem / TrainBoneSystem).
 //   BullwheelSpinSystem (Modification4B, after ChairPinSystem): at every loop cache build it reads the loops' station wheels
 //     (ChairPinSystem.CollectWheelDrives: radius and turn sense from the loop's own arc), resolves the wheel bones of each station
 //     prefab by name and keeps one slot per station. Each frame it advances every slot's angle by the rope's travel on the mover's
@@ -9,7 +9,7 @@
 //   BullwheelBoneSystem (Rendering, after InitializeBonesSystem): a Burst job writes rest x RotateY(angle) to the bones of every
 //     station whose skeleton is allocated (stations in draw distance: InitializeBonesSystem.cs:52-86 clears the buffers of the rest)
 //     and flags the skeleton for upload (ProceduralUploadSystem.cs:129-142).
-// A station mesh without a Bullwheel bone (art before T256, the tram until its round) is skipped: nothing changes for it.
+// A station mesh without a Bullwheel bone (older art) is skipped: nothing changes for it.
 // Runtime data only: BullwheelBone is not serialized, the first loop build of a load adds it again.
 // Never: Editor (no loop cache there), Temp stations (not in a loop).
 // Log discipline: one line per station prefab with wheel bones per load, one line per build whose wheel counts changed, a one-shot

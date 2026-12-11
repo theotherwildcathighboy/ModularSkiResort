@@ -37,3 +37,6 @@ Audience: a senior C# / TypeScript programmer who does not know this project's h
 ## Gate
 - A comment pass changes comments only. Run `dotnet run --project tools/comment-diff` (C#) and, from mod/SkiResortUI,
   `node tools/comment-diff-ts.js` (TS / JS). Both must PASS against the commit before the pass.
+- History comments only ratchet down. `node tools/check-comment-history.js` counts the comment lines per file that carry a round
+  tag, a decision number, a date, "was X, now Y" or a measured-ms anecdote. It fails above `tools/comment-history-baseline.json`.
+  Remove the tag, do not raise the baseline. `--write` refuses a raise unless `--allow-raise` is given.

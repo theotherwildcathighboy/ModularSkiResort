@@ -1,4 +1,4 @@
-// Dev-only triggers of the station placer (the P0 probe of the Resort Planner round) and of the planner's lift build (task R1-c). Two
+// Dev-only triggers of the station placer and of the planner's lift build. Two
 // TriggerBindings, group "skiResortDev" (not the hub's contract: bindings.ts never calls them, and tools/check-bundle.js reads only
 // SkiResortHubUISystem.cs):
 //   engine.trigger("skiResortDev.probePlaceStation", "<station prefab> <x> <z> <yaw deg> [<y>]")

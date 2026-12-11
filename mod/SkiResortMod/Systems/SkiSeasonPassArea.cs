@@ -1,4 +1,4 @@
-// Persisted area of a resident household's season-pass standing (T284, 1.0.4), beside SkiSeasonPass (whose v1 layout is frozen): the ski
+// Persisted area of a resident household's season-pass standing, beside SkiSeasonPass (whose v1 layout is frozen): the ski
 // area whose sale decided the household this season, and whether that area sold pool passes (its plan was the Options default). The rule is
 // pure: SkiPassPlanRules.PassValidAt. Absent (a 1.0.3 standing) = good at every area, as 1.0.3. A pool pass is good at every area on the
 // default plan that season; any other pass only at its own area (a bulldozed sign loads Null: good nowhere, no refund).

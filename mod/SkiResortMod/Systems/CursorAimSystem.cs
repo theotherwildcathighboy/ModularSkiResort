@@ -56,8 +56,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The safety net fence must not grade the terrain. NetInitializeSystem sets GeometryFlags.FlattenTerrain on EVERY
-        /// NetFencePrefab (NetInitializeSystem.cs:2244, vanilla fences stand on flat lots), so a fence drawn up a slope cut a bench into it
-        /// (field test 3). The flag is cleared on SkiSafetyFence's NetGeometryData at every load. It is idempotent and writes one log line.
+        /// NetFencePrefab (NetInitializeSystem.cs:2244, vanilla fences stand on flat lots), so a fence drawn up a slope cut a bench into it.
+        /// The flag is cleared on SkiSafetyFence's NetGeometryData at every load. It is idempotent and writes one log line.
         /// With no grading a long span cuts through the hill, so m_EdgeLengthRange.max (200 m, NetInitializeSystem.cs:871) is lowered to
         /// FenceMaxEdgeM. The tool then splits the drawn course and samples the terrain for each piece
         /// (CourseSplitSystem.cs:3487-3512).</summary>
@@ -92,7 +92,7 @@ namespace SkiResortMod.Systems
         /// only OnGround | DisallowPlacementOverride). RequireGroundContact fails a fence piece that runs more than 0.5 m above the terrain
         /// at any sample (ValidationHelpers.cs:1672, :1704-1712, SteepSlope): our fence spans a ridge or a gully in 16 m straight pieces.
         /// DisallowOnWater fails it over any water 0.2 m deep, whatever its height (:1671, :1692-1698). Cleared on SkiSafetyFence at
-        /// every load: the 1.6.4 placement (AUDIT row 11). SnapNetSide and the new default-off snaps are tool aids, not blocks: kept.</summary>
+        /// every load: the 1.6.4 placement. SnapNetSide and the new default-off snaps are tool aids, not blocks: kept.</summary>
         private const Game.Net.PlacementFlags Fence17Blocks =
             Game.Net.PlacementFlags.RequireGroundContact | Game.Net.PlacementFlags.DisallowOnWater;
 

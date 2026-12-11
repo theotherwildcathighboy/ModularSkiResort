@@ -1,5 +1,5 @@
 /*
- * src/hub/iconText.tsx - renders hub text with icon tags (icon scheme, hub contract 40, DECISIONS 620).
+ * src/hub/iconText.tsx - renders hub text with icon tags (icon scheme, hub contract 40).
  * Scope: icons only in structured lines (the receipt's missing lines, counts), defining marks, and lists of run ratings. Prose stays words.
  * Three layouts, by risk:
  * - line (IconText `line`, MissingLine, the legend rows): ONE flex row that never wraps: text boxes and fixed-size <img> items. Proven
@@ -11,7 +11,7 @@
  * Glue rule: a tag and the next word or punctuation sit in one nowrap span, so an icon never starts a line alone.
  * NBSP rescue (inline only, hubRules iconInlinePieces): Gameface drops the leading ASCII space of a text run after an inline element, so
  * that space is rendered as U+00A0 (inside a glue run) or moved to the end of the glue run before it. Strings stay ASCII.
- * Number and unit (round 624, hubRules unitNbsp): the shown text has U+00A0 between a number and its unit ("376 m"), in every mode.
+ * Number and unit (hubRules unitNbsp): the shown text has U+00A0 between a number and its unit ("376 m"), in every mode.
  * Fallback to the word: an unknown NAME (reported once), an image that fails to load, iconMode "words", and every renderString use.
  * IconText carries renderString (the word form) and propsAreEqual, so it may be a <LocText> argument (check-bundle R19), and iconKeySource,
  * so the tooltip key (iconKey.tsx, added by parts.tsx Tip) finds it in a tooltip body.
@@ -45,7 +45,7 @@ export interface IconTextProps {
 
 /** The resolved text with its tags (arguments filled). */
 function tagForm(loc: Localization, p: IconTextProps): string {
-  const e = schemeEntry(p.entry, gradeScheme$.value, EU_TEXT);   // the run grading's variant (T162)
+  const e = schemeEntry(p.entry, gradeScheme$.value, EU_TEXT);   // the run grading's variant
   if (p.args) return String(LocalizedString.renderString(loc, { id: e[0], fallback: e[1], args: p.args }));
   return (loc && loc.translate(e[0], e[1])) ?? e[1];
 }

@@ -46,7 +46,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.OpenHubOnSignSelect)),
                     "Selecting a Ski Area Welcome Sign opens the hub beside its panel. It never closes the hub."
                 },
-                // 1.1 T321: the ski areas' chirps (SkiChirpSystem). Its own block (the hub round touches the lines around it).
+                // The ski areas' chirps (SkiChirpSystem).
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiAreaChirps)),
                     "Chirps from ski areas"
@@ -245,7 +245,7 @@ namespace SkiResortMod.Settings
                     "Scales how much trails and lifts add to the attraction score (the hub shows the terms). The score is at most 200. " +
                     "Default 4. A small ski area scores about 50 in winter, a medium one 95, a large one 160."
                 },
-                // T226 (DECISIONS 666): numbers are TourismBonusRules' (ResortBatch TB-1 holds them).
+                // Numbers are TourismBonusRules' (ResortBatch TB-1 holds them).
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
                     "Resort tourism bonus"
@@ -257,7 +257,7 @@ namespace SkiResortMod.Settings
                     "Chalet 2, Summit and Grand 3, a merged building 2. The share of the resort that is open multiplies the total, so the " +
                     "bonus is highest in the ski season. 0 turns the bonus off. Default 10 %."
                 },
-                // T313: -10 °C = vanilla's AttractivenessParametersPrefab, default -30 °C = ColdTourismRules.DefaultThresholdC (ResortBatch TB-8).
+                // -10 °C = vanilla's AttractivenessParametersPrefab, default -30 °C = ColdTourismRules.DefaultThresholdC (ResortBatch TB-8).
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
                     "Cold tourism threshold (°C)"
@@ -283,7 +283,7 @@ namespace SkiResortMod.Settings
                 },
                 // Description (1.0.2): "about 30 % fewer at 100, 80 % fewer at 200" = 1 - PriceFactor. 40 and 200 are SkiDayRules' price edge and SkiMoneyRules.TicketPriceMax
                 // (HubRulesTests H17 holds them). The gate (Welcome Sign working, an open run) and the household with no money are in the hub's
-                // ticket notes, not here. 1.0.3 T258: the outing line is SkiDayRules.PartyPriceFactor (1 up to 100 + tolerance, 0.5 at 200).
+                // ticket notes, not here. The outing line is SkiDayRules.PartyPriceFactor (1 up to 100 + tolerance, 0.5 at 200).
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
                     "What each guest pays on arrival where an area has no price of its own. Above ¢40 fewer guests choose a ski day: about " +
@@ -361,7 +361,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
                     "Default season pass price"
                 },
-                // T284 (1.0.4): the default early price of every area on the default plan (+15 % from October, on sale August to November on a
+                // The default early price of every area on the default plan (+15 % from October, on sale August to November on a
                 // December winter). A change applies from the next season once a season's sale started (SkiPassPlanRules season lock).
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
@@ -407,7 +407,7 @@ namespace SkiResortMod.Settings
                     "within the ski area radius. It adds the vertical above the snow line and how much ground lies above it. " +
                     "Default on."
                 },
-                // The slope overlay (T253)
+                // The slope overlay
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowSlopeOverlay)),
                     "Show slope colors around the cursor"
@@ -470,7 +470,7 @@ namespace SkiResortMod.Settings
                     "From dusk to dawn, one snow groomer drives each linked cat track and groomed trail that is open. Look only: snow, rating " +
                     "and upkeep do not change. Default on."
                 },
-                // Look only (1.1 T3). Snow and the bill never read the ribbon
+                // Look only . Snow and the bill never read the ribbon
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailRibbons)),
                     "Snow on trails"
@@ -480,7 +480,7 @@ namespace SkiResortMod.Settings
                     "Each trail shows its snow: corduroy where it is groomed, packed snow elsewhere, a glaze where it is icy, and " +
                     "gaps where it is bare. Look only: snow, rating and upkeep do not change. Default on."
                 },
-                // Look only (1.1 T330). The signs are never saved: off removes them, on stands them again
+                // Look only. The signs are never saved: off removes them, on stands them again
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailSigns)),
                     "Trail signs"
@@ -491,7 +491,7 @@ namespace SkiResortMod.Settings
                     "status board at each lift. Off removes them all, on puts them back. Look only: snow, rating and upkeep do not change. " +
                     "Default on."
                 },
-                // Look only (1.1 T355a). The numbers are saved per trail either way
+                // Look only. The numbers are saved per trail either way
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ShowTrailNumbers)),
                     "Trail numbers"
@@ -734,7 +734,7 @@ namespace SkiResortMod.Settings
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleQuickRuns), "Toggle Resort Planner" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleQuickRuns), "Resort Planner" },
-                // The slope overlay (T253)
+                // The slope overlay
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleSlopeOverlayBinding)),
                     "Slope colors: toggle"
@@ -746,7 +746,7 @@ namespace SkiResortMod.Settings
                 },
                 { m_Setting.GetBindingKeyLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Toggle slope colors" },
                 { m_Setting.GetBindingKeyHintLocaleID(SkiResortSettings.ActToggleSlopeOverlay), "Slope colors" },
-                // The trail tool (1.1 T2a)
+                // The trail tool 
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.ToggleTrailToolBinding)),
                     "Trail tool: toggle"

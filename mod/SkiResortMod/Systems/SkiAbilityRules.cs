@@ -1,14 +1,14 @@
-// Pure rules of a skier's ability (1.1 S2, docs/research/1.1/PLAN-1.1.md "S2 Ability, lines, snowboarders, Ski School"; W9, W10; layout
-// review LAYOUT-REVIEW.md 3.8). SkiCarrierSystem and SkiLiftTicketSystem apply them; tests/LiftBatch SkiAbilityTests (SA-1..SA-12, incl.
+// Pure rules of a skier's ability (the layout of its saved part is in SkiAbility). SkiCarrierSystem and SkiLiftTicketSystem apply them;
+// tests/LiftBatch SkiAbilityTests (SA-1..SA-12, incl.
 // the multi-season simulation SA-9) pin them.
 //   Skill        one number per skier, SkillPerTier points per tier: 0..999 green, 1000..1999 blue, 2000..2999 black, 3000..3999 double
 //                black. The tier is the skill's thousands (SkiCarrierRules.Tier*); the rest is how far into the tier the skier is.
 //   Start        a stable hash of the citizen (SkiCarrierRules.SkierHash: Citizen.m_PseudoRandom + m_BirthDay, both saved by vanilla; never
-//                the Entity, whose index changes at load, R0b LQ2: 0 of 100 kept theirs) into the approved mix green 20 / blue 60 / black 15
-//                / double black 5. The same hash bits as S1a's TierOf, spread inside the tier: an adult with no lessons has exactly S1a's
-//                tier (SA-1), so S2 changes nothing for them. The elderly are nudged a little lower (AgeNudge; est). Nothing saved for the
+//                the Entity, whose index changes at load) into the approved mix green 20 / blue 60 / black 15
+//                / double black 5. The same hash bits as SkiCarrierRules.TierOf, spread inside the tier: an adult with no lessons has exactly its
+//                tier (SA-1), so the ability changes nothing for them. The elderly are nudged a little lower (AgeNudge; est). Nothing saved for the
 //                start: it is rebuilt from the hash at every use.
-//   Who (T331)   the mix depends on who the citizen is (MixOf, the same hash bits in each mix, so a skier keeps its place in the crowd):
+//   Who          the mix depends on who the citizen is (MixOf, the same hash bits in each mix, so a skier keeps its place in the crowd):
 //                adults and the elderly who did not grow up here: the mix above (unchanged); resident children and teens who moved here:
 //                MixYouthResident (green 45 / blue 50 / black 5); tourist children and teens: MixYouthTourist (35 / 45 / 19 / 1); a
 //                resident who grew up here (born in the city while a resort existed: the Local bit on SkiAbility, set at birth by
@@ -26,7 +26,7 @@
 //   The line     SkiCarrierRules.LineFor by the tier (lane, turn width and length, speed, the lean cap 15 / 19 / 23 / 25 deg), then LineOf:
 //                the speed moves with the skill inside the tier (SpeedSpan), and boarders ride wider, longer turns (BoardAmpScale,
 //                BoardWaveScale), still inside the usable width (|lane| + amplitude <= 1).
-//   Boarders     SkiCarrierRules.BoardOf(hash): BoarderShare (25 %, W10, est) of skiers board, by a hash flag that no lesson and no
+//   Boarders     SkiCarrierRules.BoardOf(hash): BoarderShare (25 %, est) of skiers board, by a hash flag that no lesson and no
 //                birthday changes: a skier never comes back as a snowboarder (SA-7).
 // Pure file: System, System.Collections.Generic, Unity.Mathematics and SkiCarrierRules (Burst-safe scalar members).
 
@@ -47,8 +47,8 @@ namespace SkiResortMod.Systems
         public const byte AgeChild = 0, AgeTeen = 1, AgeAdult = 2, AgeElderly = 3;
 
         /// <summary>The start nudge by age group, skill points (est, unverified), applied to the adult mix only (adults and the elderly who
-        /// did not grow up here): the elderly lower. Adults 0, so an adult with no lessons keeps S1a's tier. Children and teens have their
-        /// own mixes since T331 (MixYouthResident, MixYouthTourist), so their nudge is 0.</summary>
+        /// did not grow up here): the elderly lower. Adults 0, so an adult with no lessons keeps its tier. Children and teens have their
+        /// own mixes (MixYouthResident, MixYouthTourist), so their nudge is 0.</summary>
         public static readonly int[] AgeNudge = { 0, 0, 0, -250 };
 
         /// <summary>Who the skier is, for the start mix (MixOf). MovedIn: a resident (or commuter) who did not grow up here, and any
@@ -56,8 +56,7 @@ namespace SkiResortMod.Systems
         /// existed (SkiAbility.FlagLocal).</summary>
         public const byte OriginMovedIn = 0, OriginTourist = 1, OriginLocal = 2;
 
-        /// <summary>Resident children and teens who moved here, cumulative: green 45 / blue 50 / black 5 / double black 0 (est, owner
-        /// direction 2026-12-04).</summary>
+        /// <summary>Resident children and teens who moved here, cumulative: green 45 / blue 50 / black 5 / double black 0 (est)</summary>
         public static readonly float[] MixYouthResident = { 0.45f, 0.95f, 1.00f, 1.00f };
         /// <summary>Tourist children and teens, cumulative: green 35 / blue 45 / black 19 / double black 1 (est: families who travel to
         /// ski bring children who ski).</summary>
@@ -71,7 +70,7 @@ namespace SkiResortMod.Systems
         public const float YouthLessonScale = 1.5f;
 
         /// <summary>The points of a season's first lesson for a skier at skill 0, before the slowdown (est): a green adult in the middle of
-        /// the tier (500) turns blue after about two seasons with one lesson each (400 points: owner verdict, DECISIONS 763, halves the 1.1 draft's four).</summary>
+        /// the tier (500) turns blue after about two seasons with one lesson each (400 points).</summary>
         public const int LessonGain = 400;
         /// <summary>The skill at which a lesson adds nothing: lessons lift a skier to the top of black at most, never into double black.</summary>
         public const int LessonCeiling = 3 * SkillPerTier;
@@ -102,7 +101,7 @@ namespace SkiResortMod.Systems
         public const float CrowdFloor = 0.1f;
         /// <summary>The run the skier skied last gets this share: skiers vary their runs among the ones that fit.</summary>
         public const float NoveltyRepeat = 0.4f;
-        /// <summary>A top transfer (T317) weighs this share of a run of the same band: it costs another ride, so fewer skiers take it.</summary>
+        /// <summary>A top transfer weighs this share of a run of the same band: it costs another ride, so fewer skiers take it.</summary>
         public const float TransferShare = 0.5f;
         /// <summary>No fitting route weighs less than this (a soft preference never becomes a refusal).</summary>
         public const float WeightMin = 1e-3f;
@@ -121,12 +120,12 @@ namespace SkiResortMod.Systems
             return (s - TierOf(s) * SkillPerTier) / (float)SkillPerTier;
         }
 
-        /// <summary>The hash's place in the mix before the age nudge: the tier of S1a's TierOf (the same bits, the same cumulative mix),
+        /// <summary>The hash's place in the mix before the age nudge: the tier of SkiCarrierRules.TierOf (the same bits, the same cumulative mix),
         /// spread evenly inside the tier.</summary>
         public static int BaseSkill(uint hash) => BaseSkill(hash, SkiCarrierRules.MixCumulative);
 
         /// <summary>The hash's place in a cumulative mix (one entry per tier, the last 1), spread evenly inside the tier. A tier with no
-        /// share is never drawn. The same hash bits as S1a's TierOf in every mix.</summary>
+        /// share is never drawn. The same hash bits as SkiCarrierRules.TierOf in every mix.</summary>
         public static int BaseSkill(uint hash, float[] cumulative)
         {
             float u = (hash >> 8) * (1f / 16777216f);
@@ -175,7 +174,7 @@ namespace SkiResortMod.Systems
         public static int StartSkill(uint hash, byte ageGroup, byte origin) => StartSkill(hash, ageGroup, origin, 0);
 
         /// <summary>The starting skill: the hash's place in the mix of the age group and origin (MixOf), plus the age nudge on the adult
-        /// mix (AgeAdult = no nudge, so an adult who did not grow up here keeps S1a's tier). Aging never undoes lessons (T331 review): the
+        /// mix (AgeAdult = no nudge, so an adult who did not grow up here keeps its tier). Aging never undoes lessons: the
         /// nudge applies only to a skier with no lesson <paramref name="progress"/>, so a resident who learned keeps every earned tier when
         /// it turns elderly. The other age steps never lower the start (child to teen: the same mix; teen to adult: the adult mix lies at or
         /// above both youth mixes for every hash; grew up here: one mix at every age; SA-15 checks all of them).</summary>
@@ -220,7 +219,7 @@ namespace SkiResortMod.Systems
             return math.min(ProgressMax, p + add);
         }
 
-        // ================================================================ practice (T332, DECISIONS 770)
+        // ================================================================ practice
 
         /// <summary>The points of one ski day for a skier at skill 0, before the slowdown (est): about a tenth of a first lesson, so a
         /// resident who skis visibly moves within a play session while lessons stay the bigger step.</summary>

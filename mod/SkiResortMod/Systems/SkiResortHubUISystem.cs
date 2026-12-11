@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The contract number (bindings.ts HUB_CONTRACT). Bump both together whenever a binding, trigger, field or meaning
         /// changes (Engine notes: Near HubContract lists what each number appended).</summary>
-        public const int HubContract = 97;   // 97 (r70 fixes): SkiDayEvent.extra (PatrolSweep: patrol staff called in from home for tonight's sweep; the sweep line's tooltip). 96 (r65 liftfeed): LiftRiderCount.feed (LIFT_FEED, SkiCarrierSystem.FeedOf: why a lift gets no riders; the Lifts row says so). 95 (r30 buildings, DECISIONS 821): binding buildings (BuildingRow: every own and merged building of every area, kind / item / number / name / state, a merged one's tier / merge / monthly; BUILDING_KIND, BUILDING_STATE), the Buildings view. 94 (r29 objectactions, DECISIONS 821): triggers editLift (lift, top: the lift tool on that lift + focusLift) and setTrailClosed (trail, closed: FlagClosed), RunRow.closed (the player closed the trail), TrailMapTrail.openState reads Closed for a player-closed trail. 93 (r25 hubbuild): the build dock. DrawRun.signs / parkPicking / parkTrail / parkTrailName, setDrawRun keys "signs" and "park" (the Park mode's map pick), binding keyHints (KeyHints: the player's own keys). 92 (r23/hub): HubSkiDayState.CutOff (8) and ResortLive.cutOffRoad (the street that cuts the area off), SkiDayEvent.total and event kinds 18..20 (RoadDebris, RoadClear, PatrolSweep). 91 (T352f): TrailMapState.panoBack (the last Panorama build found a back side), TRAIL_MAP_VIEW.Back (the back side view). 90 (T355c): terrain parks. ResortLive.parkValue / parksCounted, RunRow.park / parkSize / parkFeatures / parkStanding / parkUpkeep, TrailMapTrail.park (0 none, 1-3 size), DrawRun.park / parkPick, triggers setTrailPark / editParkFeatures / parkAutoLine / parkClear. 89 (r15 hazfix): ResortLive.runsClosed / liftsClosed (closures in the Trails and Lifts tiles). 86 (r12): LodgeParkingRow.areaSpaces (the area's car spaces, each counted once). 79 (P3a): TrailMapState.panoAzDeg (the panorama compass). 80 (T345b): lodgeSeats. 81 (T346): TrailMapState.exportState / exportFile / exportFail, trigger trailMapExport. 82 (T351b): LodgeSeatRow.lunchLink / lunches / lunchOn, SkiDayArea.lunches / busiestLodge / busiestLodgeLunches / busiestLodgePeak / busiestLodgeMin, SkiDayTotals.lunches. 83 (T353a): TrailMapState.baseM is the base area (the lowest lift bottom where most lifts start), TRAIL_MAP_SPOT.Low, TRAIL_MAP_PANO_SPOT.Peak / Low. 84 (T352d): TrailMapPanoLine kind 2 (a named road: its name, band = PanoramaRoads kind) and kind 3 (a building box near the resort). 85 (T353b): TrailMapState.places / panoPlaces (TrailMapPlace rows), lotSpaces / streetSpaces; the map signature holds the grading scheme and the unit setting. 87 (T355a): RunRow.number (the saved trail number shown before the name, 0 = none or Options "Trail numbers" off), TrailMapTrail.number and TrailMapPanoLine.number (the saved number, always), TrailMapState.numbersOn (Options switch). 88 (T354c): mountain hazards in the hub. ResortLive.hazardsOn / dangerLevel / patrolCoveragePct, RunLive.hazard / hazardUntilMin / hazardLevel, LiftRiderCount.closedWhy, SkiDayEvent.count and event kinds 10..15, PROBLEM.HazardClosed / HazardDebris
+        public const int HubContract = 97;   // Engine notes: EngineNotes/SkiResortHubUISystem.md (Near HubContract) lists what each number appended
 
         /// <summary>The `contract` value the UI reads as "C# absent" (bindings.ts CONTRACT_ABSENT). Pushed after the one-shot "!!!"
         /// until the next load: the UI then shows its "not connected" notice instead of launchers that do nothing.</summary>
@@ -310,7 +310,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>bindings.ts LiftLineState: the lift-line generator's state for the Lifts tab toggle. State is the
-        /// LiftLineToolSystem.ToolState name (a cached enum string, reference-stable). Type (r31, contract 95) is the LiftTypeDef.Id the
+        /// LiftLineToolSystem.ToolState name (a cached enum string, reference-stable). Type (contract 95) is the LiftTypeDef.Id the
         /// tool uses (LiftLineTypeRule.ShownTypeId: the base station's type once a line starts, else the preset type, else ""). The tool
         /// opened by its key has no preset, so the dock's Type row lights its chip from this field once the base is picked.</summary>
         public struct HubLiftLineState : IJsonWritable, IEquatable<HubLiftLineState>
@@ -395,13 +395,13 @@ namespace SkiResortMod.Systems
                 // The pass share (0 = passes off).
                 writer.PropertyName("passShare");
                 writer.Write(Fin(value.PassShare));
-                // Contract 56 (r3/sliders): the season pass price in money (Options SeasonPassPrice, 20..2,000), the Money view's pass slider.
+                // Contract 56: the season pass price in money (Options SeasonPassPrice, 20..2,000), the Money view's pass slider.
                 writer.PropertyName("passPrice");
                 writer.Write(Fin(value.PassPrice));
                 // The calendar month 0..11 (the UI names it with vanilla Common.MONTH:<n>).
                 writer.PropertyName("month");
                 writer.Write(Fin(value.Month));
-                // Contract 50 (T226 / T225): the city's resort tourism bonus and the tourist day mean.
+                // Contract 50: the city's resort tourism bonus and the tourist day mean.
                 writer.PropertyName("tourismBonusPct");
                 writer.Write(Fin(value.TourismBonusPct));
                 writer.PropertyName("tourismBonusSumPct");
@@ -410,10 +410,10 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(value.TourismBonusCapPct));
                 writer.PropertyName("touristsDayMean");
                 writer.Write(Fin(value.TouristsDayMean));
-                // Contract 57 (1.0.3 R3-B): the ski season's first calendar month 1..12, the pass sale window's months.
+                // Contract 57: the ski season's first calendar month 1..12, the pass sale window's months.
                 writer.PropertyName("seasonFirstMonth");
                 writer.Write(Fin(value.SeasonFirstMonth));
-                // Contract 63 (B5): our resort buildings inside a vanilla park district (0 = none). The Money view shows a note above 0.
+                // Contract 63: our resort buildings inside a vanilla park district (0 = none). The Money view shows a note above 0.
                 writer.PropertyName("parkDistrictBuildings");
                 writer.Write(Fin(value.ParkDistrictBuildings));
                 writer.TypeEnd();
@@ -536,27 +536,27 @@ namespace SkiResortMod.Systems
             QuickRunsToggle, QuickRunsSet, QuickLiftsAct,   // SkiResortHubUISystem.QuickRuns.cs (QuickLiftsAct: contract 41, the plan sheet buttons)
             DeleteCatTrack,                  // contract 18: the cat track row's trash button
             SetCatTrackDeleteMode,           // contract 19: the Runs tab's Delete cat tracks chip
-            SetCatTrackSkiWay,               // contract 45: the Runs tab's Ski way chip (T194)
-            SetSlopeOverlay,                 // contract 60: the Runs tab's Slope colors chip (T253)
+            SetCatTrackSkiWay,               // contract 45: the Runs tab's Ski way chip
+            SetSlopeOverlay,                 // contract 60: the Runs tab's Slope colors chip
             SetRunPropSpacing,               // contract 28: the Runs view's prop rows (Bool = lights, Int = meters)
-            SetRunGroomed,                   // run types R2: Groomed on (Bool) or off by a re-emit (SkiRunReemitSystem)
+            SetRunGroomed,                   // Groomed on (Bool) or off by a re-emit (SkiRunReemitSystem)
             SetDrawRun,                      // contract 33: the Run tile's option row (Text = key, Int = value)
             MergeBuilding, UnmergeBuilding,  // contract 35: the merge card (Int = tier) in SkiResortHubUISystem.Merge.cs
             ArmMergeOverlay,                 // contract 36: the merge overlay chip (Bool = arm)
             SyncCard, SyncInclude, SyncKeep, SyncRun,   // contract 51: Sync Resort (SkiResortHubUISystem.Sync.cs)
-            SetTicketPrice,                  // contract 54: the Money view's price slider (Int = price), T240
-            SetPassPrice,                    // contract 56: the Money view's season pass slider (Int = the price in money), r3/sliders
-            SetAreaPrice,                    // contract 62 (T284): one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
-            RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // contract 64 (1.1 L3): the lift riders (SkiResortHubUISystem.Riders.cs)
-            ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // contract 66 (1.1 T5): the old-run conversion card (SkiResortHubUISystem.Convert.cs)
-            SetTrailFeature, DeleteTrail, EditTrail,   // contract 70 (1.1 T6): the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
-            TrailMapOpen,                    // contract 70 (1.1 T6): the trail map (SkiResortHubUISystem.TrailMap.cs)
-            SetTrailSigns,                   // contract 71 (1.1 T7): a trail's generated signs on / off (Bool = on)
-            TrailMapReliefFailed,            // contract 74 (T328): the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
-            TrailMapView, TrailMapPanoFailed,   // contract 78 (1.1 panorama P1): Plan / Panorama (Int = view), the panorama image failed in the UI
-            TrailMapExport,                  // contract 81 (1.1 T346): save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
-            SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // contract 90 (1.1 T355c): the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
-            EditLift, SetTrailClosed,        // contract 94 (r29): the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
+            SetTicketPrice,                  // contract 54: the Money view's price slider (Int = price)
+            SetPassPrice,                    // contract 56: the Money view's season pass slider (Int = the price in money)
+            SetAreaPrice,                    // contract 62: one area's prices (Entity = sign, Bool unused, Int = value, Text = the edit kind)
+            RidersOpen, SelectRider, FollowSkier, SetLiftClosed,   // contract 64: the lift riders (SkiResortHubUISystem.Riders.cs)
+            ConvertCard, ConvertRun, ConvertKeep, ConvertUndo,   // contract 66: the old-run conversion card (SkiResortHubUISystem.Convert.cs)
+            SetTrailFeature, DeleteTrail, EditTrail,   // contract 70: the trail rows (SkiResortHubUISystem.Trails.cs; Int = the flag, Bool = on)
+            TrailMapOpen,                    // contract 70: the trail map (SkiResortHubUISystem.TrailMap.cs)
+            SetTrailSigns,                   // contract 71: a trail's generated signs on / off (Bool = on)
+            TrailMapReliefFailed,            // contract 74: the map's relief image failed in the UI (SkiResortHubUISystem.TrailMap.cs)
+            TrailMapView, TrailMapPanoFailed,   // contract 78: Plan / Panorama (Int = view), the panorama image failed in the UI
+            TrailMapExport,                  // contract 81: save the map as a picture (Int = size, Bool = names; SkiResortHubUISystem.TrailMapExport.cs)
+            SetTrailPark, EditParkFeatures, ParkAutoLine, ParkClear,   // contract 90: the terrain park rows (SkiResortHubUISystem.Trails.cs; Bool = on)
+            EditLift, SetTrailClosed,        // contract 94: the lift row's Edit (Entity2 = the top, may be Null), the trail's Closed (Bool)
         }
 
         private struct Request
@@ -574,7 +574,7 @@ namespace SkiResortMod.Systems
         private int m_QueueCount;
 
         private SkiRunPropSystem m_RunProps;
-        private SkiRunReemitSystem m_Reemit;   // run types R2: the Groomed toggle
+        private SkiRunReemitSystem m_Reemit;   // the Groomed toggle
         private ToolSystem m_ToolSystem;
         private DefaultToolSystem m_DefaultTool;
         private ObjectToolSystem m_ObjectTool;
@@ -624,14 +624,14 @@ namespace SkiResortMod.Systems
         private RawValueBinding m_Problems;
         private ValueBinding<CityStats> m_City;
         private ValueBinding<bool> m_PisteMapBinding;
-        private ValueBinding<bool> m_SlopeOverlayBinding;   // contract 60 (T253): the ShowSlopeOverlay option
+        private ValueBinding<bool> m_SlopeOverlayBinding;   // contract 60: the ShowSlopeOverlay option
         private SkiSlopeOverlaySystem m_SlopeOverlay;
         private ValueBinding<bool> m_CatTrackDeleteBinding;   // contract 19: the cat track tool is open AND in Delete mode
         private ValueBinding<bool> m_CatTrackSkiWayBinding;   // contract 45: the cat track tool's Ski way profile is on (open or not)
         private ValueBinding<int> m_FollowBinding;
         private ValueBinding<int> m_GradeSchemeBinding;   // contract 44: the run grading the player sees (GradeScheme: 0 North American, 1 European). Always observed, a compare per frame
         private CityConfigurationSystem m_CityConfigForScheme;
-        private int m_LoggedUnits = -1;   // DisplayState.Packed last logged (T217)
+        private int m_LoggedUnits = -1;   // DisplayState.Packed last logged
         private ValueBinding<int> m_DisplayUnitsBinding;   // contract 46: the resolved unit and slope choices (DisplayUnits.PackUnits). Always observed, a compare per frame
         private ValueBinding<HubRunReplaced> m_RunReplaced;   // contract 32: not a panel binding (HubPanel moves its focus)
         private int m_RunReplacedSeq;
@@ -651,7 +651,7 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_LodgeParkingSeen = new HashSet<Entity>();
         private int m_LodgeParkingSigAttract = int.MinValue, m_LodgeParkingSigCensus = int.MinValue, m_LodgeParkingSigNumbers = int.MinValue,
                     m_LodgeParkingSigGroups = int.MinValue, m_LodgeParkingRevision;
-        private readonly List<ParkingGroup> m_LodgeParkingGroups = new List<ParkingGroup>(8);   // r12: scratch for the area totals
+        private readonly List<ParkingGroup> m_LodgeParkingGroups = new List<ParkingGroup>(8);   // scratch for the area totals
 
         /// <summary>One bindings.ts LodgeParkingRow.</summary>
         private struct LodgeParkingRowData
@@ -659,7 +659,7 @@ namespace SkiResortMod.Systems
             public Entity Sign, Lodge;
             public string Item;
             public int CarSpaces;   // -1: no census yet
-            public int AreaSpaces;  // contract 86 (r12): the area's car spaces, each counted once (the census's groups and street total); -1: none counted yet
+            public int AreaSpaces;  // contract 86: the area's car spaces, each counted once (the census's groups and street total); -1: none counted yet
             public int Number;      // LodgeNumberSystem.ShownNumberOf: 0 = the only lodge of its tier in the area (no number shown)
             public string RawName;  // NameSystem's string for the lodge (the poll compares references). null = no custom name
             public string Name;     // LodgeNumberRule.DisplayName(RawName): null = none, the tier word and number show
@@ -850,9 +850,9 @@ namespace SkiResortMod.Systems
             m_ProblemsPush.Binding = m_Problems = new RawValueBinding(Group, "problems", GuardWriter("problems", WriteProblemsRows));
             m_HistoryPush.Binding = m_History = new RawValueBinding(Group, "history", GuardWriter("history", WriteHistoryRows));
             m_LodgeParkingPush.Binding = m_LodgeParking = new RawValueBinding(Group, "lodgeParking", GuardWriter("lodgeParking", WriteLodgeParking));
-            m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", GuardWriter("lodgeSeats", WriteLodgeSeats));   // contract 80 (1.1 T345b)
+            m_LodgeSeatsPush.Binding = m_LodgeSeats = new RawValueBinding(Group, "lodgeSeats", GuardWriter("lodgeSeats", WriteLodgeSeats));   // contract 80
             m_MergedPush.Binding = m_Merged = new RawValueBinding(Group, "mergedLodges", GuardWriter("mergedLodges", WriteMergedLodges));   // contract 35
-            m_BuildingsPush.Binding = m_Buildings = new RawValueBinding(Group, "buildings", GuardWriter("buildings", WriteBuildings));   // contract 95 (r30)
+            m_BuildingsPush.Binding = m_Buildings = new RawValueBinding(Group, "buildings", GuardWriter("buildings", WriteBuildings));   // contract 95
 
             // Values (C# → UI), in bindings.ts order (gate R1 needs the literals).
             AddBinding(m_HubOpen = new ValueBinding<bool>(Group, "hubOpen", false));
@@ -888,21 +888,21 @@ namespace SkiResortMod.Systems
             AddBinding(m_RunReplaced = new ValueBinding<HubRunReplaced>(Group, "runReplaced", default));   // contract 32
             AddBinding(m_DrawRunBinding = new ValueBinding<HubDrawRun>(Group, "drawRun",
                 new HubDrawRun { Groomed = true, Signs = true, ParkTrailName = "" }));   // contract 33: the Run tile's option row (.DrawRun.cs)
-            AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // contract 93 (r25): panel binding, no Demand (.KeyHints.cs)
+            AddBinding(m_KeyHintsBinding = new ValueBinding<HubKeyHints>(Group, "keyHints", default));   // contract 93: panel binding, no Demand (.KeyHints.cs)
             AddBinding(m_Merged);         // contract 35: panel binding (the Overview fold), no Demand
             AddBinding(m_MergeCard = new ValueBinding<HubMergeCardState>(Group, "mergeCard", default));   // contract 35: always observed, like busCard
             AddBinding(m_MergeOverlayBinding = new ValueBinding<HubMergeOverlay>(Group, "mergeOverlay", default));   // contract 36: panel binding, no Demand
             AddBinding(m_SyncBinding = new RawValueBinding(Group, "sync", GuardWriter("sync", WriteSync)));   // contract 51: Sync Resort, panel binding, no Demand
             AddBinding(m_SnowCard = new ValueBinding<HubSnowCardState>(Group, "snowCard", SnowCardHidden));   // contract 48: always observed, like busCard
-            AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // contract 64 (1.1 L3): panel binding, no Demand
-            AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // contract 66 (1.1 T5): panel binding, no Demand
-            AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // contract 70 (1.1 T6): panel binding, Demand while open
-            AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", GuardWriter("skiDay", WriteSkiDayState)));   // contract 76 (1.1 T342): the day ledger, panel binding, no Demand
+            AddBinding(m_LiftRidersBinding = new RawValueBinding(Group, "liftRiders", GuardWriter("liftRiders", WriteLiftRidersState)));   // contract 64: panel binding, no Demand
+            AddBinding(m_ConvertBinding = new RawValueBinding(Group, "convert", GuardWriter("convert", WriteConvert)));   // contract 66: panel binding, no Demand
+            AddBinding(m_TrailMapBinding = new RawValueBinding(Group, "trailMap", GuardWriter("trailMap", WriteTrailMap)));   // contract 70: panel binding, Demand while open
+            AddBinding(m_SkiDayBinding = new RawValueBinding(Group, "skiDay", GuardWriter("skiDay", WriteSkiDayState)));   // contract 76: the day ledger, panel binding, no Demand
             AddBinding(m_ResidentSkiersBinding = new RawValueBinding(Group, "residentSkiers", GuardWriter("residentSkiers", WriteResidentSkiersState)));   // contract 76: the city scan, while observed
             InitSkiDay();
-            AddBinding(m_LodgeSeats);   // contract 80 (1.1 T345b): lodge seats and the people inside (the Guests view), panel binding, no Demand
+            AddBinding(m_LodgeSeats);   // contract 80: lodge seats and the people inside (the Guests view), panel binding, no Demand
             InitLodgeSeats();
-            AddBinding(m_Buildings);   // contract 95 (r30 buildings): every building of every area (the Buildings view and tile), panel binding, no Demand
+            AddBinding(m_Buildings);   // contract 95: every building of every area (the Buildings view and tile), panel binding, no Demand
             InitBuildings();
 
             // Triggers (UI → C#): bindings.ts TRIGGER.
@@ -920,7 +920,7 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, bool>(Group, "syncInclude", OnSyncInclude));
             AddBinding(new TriggerBinding<Entity>(Group, "syncKeep", OnSyncKeep));
             AddBinding(new TriggerBinding<Entity>(Group, "syncRun", OnSyncRun));
-            AddBinding(new TriggerBinding<bool>(Group, "convertCard", OnConvertCard));   // contract 66 (1.1 T5): the conversion card
+            AddBinding(new TriggerBinding<bool>(Group, "convertCard", OnConvertCard));   // contract 66: the conversion card
             AddBinding(new TriggerBinding(Group, "convertRun", OnConvertRun));
             AddBinding(new TriggerBinding(Group, "convertKeep", OnConvertKeep));
             AddBinding(new TriggerBinding(Group, "convertUndo", OnConvertUndo));
@@ -946,39 +946,39 @@ namespace SkiResortMod.Systems
             AddBinding(new TriggerBinding<Entity, int>(Group, "setRunLightSpacing", OnSetRunLightSpacing));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setRunGroomed", OnSetRunGroomed));
             AddBinding(new TriggerBinding<string, int>(Group, "setDrawRun", OnSetDrawRun));
-            AddBinding(new TriggerBinding<int>(Group, "setTicketPrice", OnSetTicketPrice));   // contract 54: T240
-            AddBinding(new TriggerBinding<int>(Group, "setPassPrice", OnSetPassPrice));   // contract 56: r3/sliders
-            // Contract 62 (T284): one ski area's own prices (the Money view; the Options values stay the default of the other areas).
+            AddBinding(new TriggerBinding<int>(Group, "setTicketPrice", OnSetTicketPrice));   // contract 54
+            AddBinding(new TriggerBinding<int>(Group, "setPassPrice", OnSetPassPrice));   // contract 56
+            // Contract 62: one ski area's own prices (the Money view; the Options values stay the default of the other areas).
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaTicket", OnSetAreaTicket));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassEarly", OnSetAreaPassEarly));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassRise", OnSetAreaPassRise));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaPassMonths", OnSetAreaPassMonths));
             AddBinding(new TriggerBinding<Entity, int>(Group, "setAreaUseDefault", OnSetAreaUseDefault));
-            // Contract 64 (1.1 L3): the lift riders (SkiResortHubUISystem.Riders.cs).
+            // Contract 64: the lift riders (SkiResortHubUISystem.Riders.cs).
             AddBinding(new TriggerBinding<Entity>(Group, "ridersOpen", OnRidersOpen));
             AddBinding(new TriggerBinding<Entity>(Group, "selectRider", OnSelectRider));
             AddBinding(new TriggerBinding<Entity>(Group, "followSkier", OnFollowSkier));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setLiftClosed", OnSetLiftClosed));
-            // Contract 70 (1.1 T6): the trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
+            // Contract 70: the trail rows and the trail map (SkiResortHubUISystem.Trails.cs, .TrailMap.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailGuns", OnSetTrailGuns));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailLights", OnSetTrailLights));
             AddBinding(new TriggerBinding<Entity>(Group, "deleteTrail", OnDeleteTrail));
             AddBinding(new TriggerBinding<Entity>(Group, "editTrail", OnEditTrail));
             AddBinding(new TriggerBinding<bool>(Group, "trailMapOpen", OnTrailMapOpen));
-            // Contract 71 (1.1 T7): a trail's generated signs on / off (SkiResortHubUISystem.Trails.cs).
+            // Contract 71: a trail's generated signs on / off (SkiResortHubUISystem.Trails.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailSigns", OnSetTrailSigns));
-            // Contract 90 (1.1 T355c): the terrain park rows (SkiResortHubUISystem.Trails.cs).
+            // Contract 90: the terrain park rows (SkiResortHubUISystem.Trails.cs).
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailPark", OnSetTrailPark));
             AddBinding(new TriggerBinding<Entity>(Group, "editParkFeatures", OnEditParkFeatures));
             AddBinding(new TriggerBinding<Entity>(Group, "parkAutoLine", OnParkAutoLine));
             AddBinding(new TriggerBinding<Entity>(Group, "parkClear", OnParkClear));
-            // Contract 74 (T328): the map's relief image failed in the UI (TrailMapReliefSystem turns off for this load, the cells draw).
+            // Contract 74: the map's relief image failed in the UI (TrailMapReliefSystem turns off for this load, the cells draw).
             AddBinding(new TriggerBinding(Group, "trailMapReliefFailed", OnTrailMapReliefFailed));
-            // Contract 78 (1.1 panorama P1): the map view (0 Plan, 1 Panorama) and the panorama image failed in the UI (PanoramaSystem: Plan).
+            // Contract 78: the map view (0 Plan, 1 Panorama) and the panorama image failed in the UI (PanoramaSystem: Plan).
             AddBinding(new TriggerBinding<int>(Group, "trailMapView", OnTrailMapView));
             AddBinding(new TriggerBinding(Group, "trailMapPanoFailed", OnTrailMapPanoFailed));
-            AddBinding(new TriggerBinding<int, bool>(Group, "trailMapExport", OnTrailMapExport));   // contract 81 (T346)
-            // Contract 94 (r29 objectactions, DECISIONS 821): the lift row's Edit (the lift tool on that lift, the camera flies there) and the
+            AddBinding(new TriggerBinding<int, bool>(Group, "trailMapExport", OnTrailMapExport));   // contract 81
+            // Contract 94: the lift row's Edit (the lift tool on that lift, the camera flies there) and the
             // trail row's Closed check (TrailSystem.RequestClosed: FlagClosed). SkiResortHubUISystem.Trails.cs.
             AddBinding(new TriggerBinding<Entity, Entity>(Group, "editLift", OnEditLift));
             AddBinding(new TriggerBinding<Entity, bool>(Group, "setTrailClosed", OnSetTrailClosed));
@@ -1066,7 +1066,7 @@ namespace SkiResortMod.Systems
                 m_FollowCount = 0;
                 m_FollowBinding.Update(0);
                 ResetRiders();   // contract 64: no open rider list, no remembered Close lift choice
-                ResetSkiDay();   // contract 76 (T342): no resident scan known, fresh day pushes
+                ResetSkiDay();   // contract 76: no resident scan known, fresh day pushes
                 m_RunReplacedSeq = 0;
                 m_RunReplaced.Update(default);
                 FollowsSuppressedClosed = FollowsSuppressedRule = FollowsSuppressedUser = FollowsSuppressedSoon = 0;
@@ -1100,7 +1100,7 @@ namespace SkiResortMod.Systems
             {
                 // nothing left to report to
             }
-            DisposeSkiDay();   // contract 76 (T342): the resident scan's job and result slots
+            DisposeSkiDay();   // contract 76: the resident scan's job and result slots
             base.OnDestroy();
         }
 
@@ -1181,14 +1181,14 @@ namespace SkiResortMod.Systems
                 // Setting → binding (a bool read, the binding pushes only on a change).
                 m_ShowHubButton.Update(Mod.Settings == null || Mod.Settings.ShowHubButton);
                 m_SlopeOverlayBinding.Update(SkiSlopeOverlaySystem.IsOn);   // contract 60: the key and the Options page change it too
-                // The run grading (T162): re-resolved only when the option or the city theme changes (DisplayState.Refresh).
+                // The run grading: re-resolved only when the option or the city theme changes (DisplayState.Refresh).
                 m_GradeSchemeBinding.Update((int)DisplayState.Refresh(m_CityConfigForScheme, m_PrefabSystem,
                     Mod.Settings?.RunGradeScheme ?? GradeSchemeOption.Auto));
                 // Lengths, weather and slope (Options, Auto = the game's settings): resolved live, pushed only on a change.
                 int packedUnits = DisplayState.Packed;
                 if (packedUnits != m_LoggedUnits)
                 {
-                    // T217: one line per change, so a field test can tell the option from what the hub shows (Options said Degrees, the hub drew percent).
+                    // One line per change, so a tester can tell the option from what the hub shows (Options said Degrees, the hub drew percent).
                     m_LoggedUnits = packedUnits;
                     Mod.Log.Info($"Units: lengths {(DisplayState.LengthImperial ? "imperial" : "metric")}, weather depth {(DisplayState.DepthImperial ? "inches" : "cm")}, " +
                                  $"temperature {DisplayState.Temperature}, slope {(DisplayState.SlopePercent ? "percent" : "degrees")} (option {Mod.Settings?.SlopeUnit}), packed {packedUnits}");
@@ -1286,7 +1286,7 @@ namespace SkiResortMod.Systems
         private void OnSetPassPrice(int price) =>
             Trigger("setPassPrice", new Request { Kind = RequestKind.SetPassPrice, Int = price });
 
-        // Contract 62 (T284): Text carries the edit kind (SkiLiftTicketSystem.AreaEdit) by name.
+        // Contract 62: Text carries the edit kind (SkiLiftTicketSystem.AreaEdit) by name.
         private void OnSetAreaTicket(Entity sign, int price) =>
             Trigger("setAreaTicket", new Request { Kind = RequestKind.SetAreaPrice, Entity = sign, Int = price, Text = nameof(SkiLiftTicketSystem.AreaEdit.Ticket) });
 
@@ -1396,7 +1396,7 @@ namespace SkiResortMod.Systems
                 case RequestKind.FollowSkier:     // contract 64: the picked lift's base station
                 case RequestKind.SetTrailFeature: // contract 70: a trail gone since the push is refused here
                 case RequestKind.SetTrailSigns:   // contract 71
-                case RequestKind.SetTrailPark:    // contract 90 (T355c)
+                case RequestKind.SetTrailPark:    // contract 90
                 case RequestKind.EditParkFeatures:
                 case RequestKind.ParkAutoLine:
                 case RequestKind.ParkClear:
@@ -1632,7 +1632,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Contract 62 (T284): one area's price edit, through the ticket system (it owns the season lock: an edit after the season's
+        /// <summary>Contract 62: one area's price edit, through the ticket system (it owns the season lock: an edit after the season's
         /// sale started applies from the next season). The Options values are not touched.</summary>
         private void ApplyAreaPrice(in Request r)
         {
@@ -1652,7 +1652,7 @@ namespace SkiResortMod.Systems
 
         private SkiLiftTicketSystem m_LiftTicket;
 
-        /// <summary>T240 (contract 54): the Money view's price stepper writes the Options setting LiftTicketPrice (one price for every ski
+        /// <summary>Contract 54: the Money view's price stepper writes the Options setting LiftTicketPrice (one price for every ski
         /// area) and saves the options file, as the Options page does. Snapped to the slider's step (SkiMoneyRules.SnapTicketPrice).
         /// SkiLiftTicketSystem and the stats read the setting live, so the city binding shows the new price at the next stats pass.</summary>
         private void ApplyTicketPrice(int price, string source)
@@ -1674,7 +1674,7 @@ namespace SkiResortMod.Systems
             Mod.Log.Info($"Hub: lift ticket price {was} -> {now} (Options LiftTicketPrice saved, every ski area){SourceSuffix(source)}");
         }
 
-        /// <summary>Contract 56 (r3/sliders, DECISIONS 677): the Money view's season pass slider writes the Options setting SeasonPassPrice (money,
+        /// <summary>Contract 56: the Money view's season pass slider writes the Options setting SeasonPassPrice (money,
         /// every ski area) and saves the options file, as ApplyTicketPrice does. Snapped and clamped to 20..2,000 step 20
         /// (SkiMoneyRules.ClampPassPrice). SkiLiftTicketSystem reads it live. A pass sold earlier keeps its locked price.</summary>
         private void ApplyPassPrice(int price, string source)
@@ -1738,7 +1738,7 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"setCatTrackDeleteMode({on}): {(ok ? "done" : "refused")}";
         }
 
-        /// <summary>The Runs tab's Ski way chip (contract 45, T194): on switches the cat track tool to the Ski way profile and opens the tool
+        /// <summary>The Runs tab's Ski way chip (contract 45): on switches the cat track tool to the Ski way profile and opens the tool
         /// (out of Delete mode, so the next clicks draw). Off switches back to the standard track and leaves the tool as it is. The value
         /// follows the tool's profile (m_CatTrackSkiWayBinding), which stays on across closing the tool until the next load.</summary>
         private void ApplyCatTrackSkiWay(bool on, string source)
@@ -1750,7 +1750,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A step of the Runs view's prop rows (contract 28): a component write only, no Deleted in this phase (tools/check-run-props.js).
-        /// The placer re-places after its settle. Since R2 the sliders are the Snowmaking and Lights features (DECISIONS 577): Off = no guns,
+        /// The placer re-places after its settle. The sliders are the Snowmaking and Lights features: Off = no guns,
         /// no snow, no bill. A feature turned on for the first time pays its one-time step (SettleFeatureSteps), never twice.</summary>
         private void ApplyRunPropSpacing(Entity run, bool lights, int meters, string source)
         {
@@ -2420,7 +2420,7 @@ namespace SkiResortMod.Systems
             if (entity == Entity.Null || !EntityManager.Exists(entity) || EntityManager.HasComponent<Deleted>(entity))
                 return null;
             if (EntityManager.HasComponent<SkiTrail>(entity))
-                return "run";   // a trail is a run (T2c): its name is a NameSystem custom name like an area run's
+                return "run";   // a trail is a run: its name is a NameSystem custom name like an area run's
             if (!EntityManager.TryGetComponent(entity, out PrefabRef prefabRef))
                 return null;
             if (m_Ownership.IsRunPrefab(prefabRef.m_Prefab))
@@ -2558,7 +2558,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Wraps a raw binding writer (R15). The rows go into a buffer (HubWriterGuard.cs), never straight into Gameface, so a
+        /// <summary>Wraps a raw binding writer. The rows go into a buffer (HubWriterGuard.cs), never straight into Gameface, so a
         /// writer that throws after its TypeBegin cannot leave a cut object: one TypeBegin name with two property sets is the
         /// silent game exit (memory: Gameface one-shape crash). A whole payload is replayed. After any failure the binding's last good
         /// payload goes out (right shape, stale), or an empty array when it has none yet. Runs on subscribe, outside OnUpdate's try, so
@@ -2601,7 +2601,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Test seam for the bridge op hubWriterFault (R15): makes the named raw writer throw ONCE after it started an object, pushes
+        /// <summary>Test seam for the bridge op hubWriterFault: makes the named raw writer throw ONCE after it started an object, pushes
         /// the binding, and says what went to the UI: "last-good" (the previous payload replayed), "empty" ([] because none existed) or
         /// "fresh" (the fault did not fire: the binding is not observed, open its panel first). Returns a JSON object as text. Never saves.</summary>
         public string FaultWriterOnce(string binding)
@@ -2621,7 +2621,7 @@ namespace SkiResortMod.Systems
                    ",\"note\":\"outcome last-good = the previous payload went to the UI again, empty = [] (no payload existed), fresh = no fault fired\"}";
         }
 
-        /// <summary>Test seam for the bridge op trailMap dump (r17): pushes the named raw binding once (a fresh payload when it is observed)
+        /// <summary>Test seam for the bridge op trailMap dump: pushes the named raw binding once (a fresh payload when it is observed)
         /// and returns its last good payload as JSON text, the shape the UI received, or null when the binding is unknown or sent nothing
         /// yet (an unobserved binding: open its panel first). Writes nothing, saves nothing.</summary>
         public string DumpBindingJson(string binding)
@@ -2722,15 +2722,15 @@ namespace SkiResortMod.Systems
                 if (opened)
                     return;
             }
-            // 1.1 T6: the Trail tile (id runGroomed) opens THE trail tool (SkiResortHubUISystem.DrawRun.cs) and nothing else: no hub path paints
+            // The Trail tile (id runGroomed) opens THE trail tool (SkiResortHubUISystem.DrawRun.cs) and nothing else: no hub path paints
             // a 1.0-style run area. Its prefab only carries the tile's progression lock (checked above).
             if (IsTrailItem(item))
             {
                 LaunchTrailTool(id, source);
                 return;
             }
-            // The Cat track tile opens THE cat track tool (CatTrackGradeToolSystem: grades the corridor and builds the run in one action,
-            // 2026-10-24) and nothing else. Every cat track is tool-built, which makes it green by construction
+            // The Cat track tile opens THE cat track tool (CatTrackGradeToolSystem: grades the corridor and builds the run in one action)
+            // and nothing else. Every cat track is tool-built, which makes it green by construction
             // (SkiRunRatingRules.CatTrackBand). No area-tool fallback. The tool logs its own refusal (disabled after an exception, not armed).
             if (IsCatTrackItem(item))
             {
@@ -2874,7 +2874,7 @@ namespace SkiResortMod.Systems
                         return i;
                 return -1;
             }
-            if (TrailTool != null && tool == m_TrailTool)   // 1.1 T6: the trail tool (both modes) lights the Trail tile
+            if (TrailTool != null && tool == m_TrailTool)   // The trail tool (both modes) lights the Trail tile
                 return IndexOfItem(RunItemId);
             if (m_GradeTool != null && tool == m_GradeTool)   // The cat track tool lights the Cat track tile
             {
@@ -3048,7 +3048,7 @@ namespace SkiResortMod.Systems
                 LastTriggerText = $"focusLift {SkiLog.Ent(id)}: the low span {row.LowFrom}-{row.LowTo}";
                 return;
             }
-            // T169: a lone base and a lone top of one type are ONE hub row (SkiResortStatsSystem.MergeLoneStationPairs: entity = the base,
+            // A lone base and a lone top of one type are ONE hub row (SkiResortStatsSystem.MergeLoneStationPairs: entity = the base,
             // top = the top), but two census rows: (base, Null) and (top, top). Fly to the pair: the line still to draw lies between them.
             if (!found && top != Entity.Null && TryLonePairFocus(id, top, out float3 pairAt, out float pairRadius, out string pairWhat))
             {
@@ -3097,7 +3097,7 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"focusLift {SkiLog.Ent(id)}: {where}";
         }
 
-        /// <summary>T169: the focus of a hub row that pairs a lone base and a lone top (no line yet). The census holds them as (base, Null)
+        /// <summary>The focus of a hub row that pairs a lone base and a lone top (no line yet). The census holds them as (base, Null)
         /// and (top, top). Both found: their midpoint, radius half their distance plus each row's radius. One found: that station.
         /// <paramref name="what"/> = "both", "base only" or "top only" for the log. False when neither row exists (a stale row).</summary>
         private bool TryLonePairFocus(Entity baseStation, Entity top, out float3 center, out float radius, out string what)
@@ -3125,9 +3125,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>The shared camera move (Engine notes: Focus). follow != Null: the orbit camera follows it.
-        /// Else it flies to <paramref name="point"/> and follows nothing.</summary>
-        /// <summary>The camera fly to a trail (T2c): no follow (a trail has no transform), the pivot on its outline center, the zoom from the
+        /// <summary>The camera fly to a trail: no follow (a trail has no transform), the pivot on its outline center, the zoom from the
         /// outline's extent like a run area's bounds.</summary>
         private void FocusTrail(Entity trail, string source)
         {
@@ -3157,6 +3155,8 @@ namespace SkiResortMod.Systems
             LastTriggerText = $"focusRun {SkiLog.Ent(trail)} \"{name}\": zoom {zoom:F0}";
         }
 
+        /// <summary>The shared camera move (Engine notes: Focus). follow != Null: the orbit camera follows it.
+        /// Else it flies to <paramref name="point"/> and follows nothing.</summary>
         private bool Fly(Entity follow, float3 point, float wantedZoom, out float zoom, out string failure)
         {
             zoom = 0f;
@@ -3368,13 +3368,13 @@ namespace SkiResortMod.Systems
             PushBuildings();   // contract 95: after PushMerged (its merged rows are current this frame)
             PushMergeOverlay();
             PushSync();
-            PushConvert();   // contract 66 (1.1 T5): also opens the hub once at a load with old runs waiting
+            PushConvert();   // contract 66: also opens the hub once at a load with old runs waiting
             PushLiftRiders();   // contract 64: after the lifts push (it reads the same stats rows)
-            PushTrailMap();     // contract 70 (1.1 T6): while open and observed
-            PushSkiDay();       // contract 76 (1.1 T342): the day ledger and the resident scan, while observed
+            PushTrailMap();     // contract 70: while open and observed
+            PushSkiDay();       // contract 76: the day ledger and the resident scan, while observed
             if (m_DrawRunBinding.active)
                 PushDrawRun();  // contract 70: the trail tool's mode follows its toggle key too (ValueBinding dedups)
-            PushKeyHints();     // contract 93 (r25): the player's keys for the dock's status line, while observed
+            PushKeyHints();     // contract 93: the player's keys for the dock's status line, while observed
 
             if (cityActive)
                 m_City.Update(m_Stats.City);   // our comparer dedups (struct, field by field)
@@ -3789,10 +3789,10 @@ namespace SkiResortMod.Systems
                 writer.Write(m_ItemMonthlyPerHa[i]);
                 writer.PropertyName("monthlyPerKm");
                 writer.Write(m_ItemMonthlyPerKm[i]);
-                // The Run tile's step prices (contract 33, R3). Groomed off pays the natural fee and no upkeep. Snow guns and lights each add
+                // The Run tile's step prices (contract 33). Groomed off pays the natural fee and no upkeep. Snow guns and lights each add
                 // their one-time step and their upkeep step (SkiRunFees, SkiRunUpkeepRates). -1 on every other item. Written on EVERY item:
                 // a "SkiResortMod.BuildItem" whose fields differ from its siblings' killed the game the frame the hub opened (Gameface, no
-                // log or report, in game R3, DECISIONS 578). So every object of one __Type keeps one shape.
+                // log or report). So every object of one __Type keeps one shape.
                 bool steps = Items[i].Id == RunItemId && m_ItemPrice[i] >= 0;
                 writer.PropertyName("naturalPrice");
                 writer.Write(steps ? SkiRunFees.NaturalBase : -1);
@@ -3906,7 +3906,7 @@ namespace SkiResortMod.Systems
                 writer.Write(r.TopTempKnown);
                 writer.PropertyName("topTempC");
                 writer.Write(Fin(r.TopTempC));
-                // Contract 48 (T200): the snow report, every field on every path (Not linked: SnowReport.Unknown).
+                // Contract 48: the snow report, every field on every path (Not linked: SnowReport.Unknown).
                 writer.PropertyName("snowReport");
                 r.Snow.Write(writer);
                 writer.PropertyName("attraction");
@@ -4072,7 +4072,7 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.PassHoldersThisMonth));
                 writer.PropertyName("passHoldersLastMonth");
                 writer.Write(Fin(r.PassHoldersLastMonth));
-                writer.PropertyName("priceTurnedThisMonth");   // 58 (T258)
+                writer.PropertyName("priceTurnedThisMonth");   // contract 58
                 writer.Write(Fin(r.PriceTurnedThisMonth));
                 writer.PropertyName("priceTurnedLastMonth");
                 writer.Write(Fin(r.PriceTurnedLastMonth));
@@ -4126,10 +4126,10 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.VarietyBands));
                 writer.PropertyName("verticalShortM");
                 writer.Write(Fin(r.VerticalShortM));
-                // Contract 48 (T212): which needs have runs that are all closed. Same rule: every path writes it.
+                // Contract 48: which needs have runs that are all closed. Same rule: every path writes it.
                 writer.PropertyName("bandsWhenOpen");
                 writer.Write(Fin(r.BandsWhenOpen));
-                // Contract 50 (T226 / T225): the area's bonus part and its resort hotels. Same rule: every path writes them.
+                // Contract 50: the area's bonus part and its resort hotels. Same rule: every path writes them.
                 writer.PropertyName("bonusPct");
                 writer.Write(Fin(r.BonusPct));
                 writer.PropertyName("bonusSizePct");
@@ -4146,14 +4146,14 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.HotelRented));
                 writer.PropertyName("hotelRooms");
                 writer.Write(Fin(r.HotelRooms));
-                // Contract 53 (T237 / T238): the lodges and the school the resort closed for the off-season. Same rule: every path writes them.
+                // Contract 53: the lodges and the school the resort closed for the off-season. Same rule: every path writes them.
                 writer.PropertyName("lodgesOffSeason");
                 writer.Write(Fin(r.LodgesOffSeason));
                 writer.PropertyName("schoolOffSeason");
                 writer.Write(r.SchoolOffSeason);
-                writer.PropertyName("passesSoldMonth");   // 59 (T267)
+                writer.PropertyName("passesSoldMonth");   // contract 59
                 writer.Write(Fin(r.PassesSoldMonth));
-                // Contract 62 (T284): the area's own prices. Every path writes every field (one shape per TypeBegin name).
+                // Contract 62: the area's own prices. Every path writes every field (one shape per TypeBegin name).
                 writer.PropertyName("areaTicket");
                 writer.Write(Fin(r.AreaTicket));
                 writer.PropertyName("ticketOwn");
@@ -4199,24 +4199,24 @@ namespace SkiResortMod.Systems
                 WriteSignPanel(writer, r.SignPanel);
                 writer.PropertyName("terrainSum");
                 writer.Write(Fin(r.TerrainSum));
-                // Contract 88 (T354c): mountain hazards. Every path writes every field.
+                // Contract 88: mountain hazards. Every path writes every field.
                 writer.PropertyName("hazardsOn");
                 writer.Write(r.HazardsOn);
                 writer.PropertyName("dangerLevel");
                 writer.Write(r.DangerLevel);
                 writer.PropertyName("patrolCoveragePct");
                 writer.Write(r.PatrolCoveragePct);
-                // Contract 89 (r15): closures in the Trails and Lifts tiles. Every path writes both.
+                // Contract 89: closures in the Trails and Lifts tiles. Every path writes both.
                 writer.PropertyName("runsClosed");
                 writer.Write(r.RunsClosed);
                 writer.PropertyName("liftsClosed");
                 writer.Write(r.LiftsClosed);
-                // Contract 90 (T355c): the terrain park term. Every path writes every field.
+                // Contract 90: the terrain park term. Every path writes every field.
                 writer.PropertyName("parkValue");
                 writer.Write(Fin(r.ParkValue));
                 writer.PropertyName("parksCounted");
                 writer.Write(r.ParksCounted);
-                // Contract 92 (r23/hub): the street that cuts the area off, as its label shows it ("" when not cut off). Every path writes it.
+                // Contract 92: the street that cuts the area off, as its label shows it ("" when not cut off). Every path writes it.
                 writer.PropertyName("cutOffRoad");
                 writer.Write(CutOffRoadName(r.CutOffRoad));
                 writer.TypeEnd();
@@ -4297,7 +4297,7 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.Ordinal));
                 writer.PropertyName("customName");
                 writer.Write(r.CustomName);
-                // contract 87 (T355a): the number shown before the name, 0 = none (a cat track, a bowl, no number yet, or Options "Trail numbers" off)
+                // contract 87: the number shown before the name, 0 = none (a cat track, a bowl, no number yet, or Options "Trail numbers" off)
                 writer.PropertyName("number");
                 writer.Write(showNumbers && !r.DefaultName ? r.Number : 0);   // a fallback "Trail N" name already holds its number: no prefix
                 writer.PropertyName("band");
@@ -4330,13 +4330,13 @@ namespace SkiResortMod.Systems
                 writer.Write(r.LightSpacingM);
                 writer.PropertyName("paidSteps");
                 writer.Write(r.PaidSteps);
-                writer.PropertyName("trailKind");     // contract 70 (1.1 T6): TRAIL_KIND, 0 = a 1.0.x run area
+                writer.PropertyName("trailKind");     // contract 70: TRAIL_KIND, 0 = a 1.0.x run area
                 writer.Write(r.TrailKind);
-                writer.PropertyName("signsOff");      // contract 71 (1.1 T7): the trail's generated signs are off
+                writer.PropertyName("signsOff");      // contract 71: the trail's generated signs are off
                 writer.Write(r.SignsOff);
-                writer.PropertyName("closed");        // contract 94 (r29): the player closed the trail (FlagClosed)
+                writer.PropertyName("closed");        // contract 94: the player closed the trail (FlagClosed)
                 writer.Write(r.Closed);
-                // contract 90 (1.1 T355c): the terrain park (every path writes every field)
+                // contract 90: the terrain park (every path writes every field)
                 writer.PropertyName("park");
                 writer.Write(r.Park);
                 writer.PropertyName("parkSize");
@@ -4379,17 +4379,17 @@ namespace SkiResortMod.Systems
                 writer.Write(r.SnowDepthCm);
                 writer.PropertyName("gunWhy");        // HubRules RunGunWhy
                 writer.Write(r.GunWhy);
-                writer.PropertyName("snowGap");       // contract 61 (T268): RunSnowGap
+                writer.PropertyName("snowGap");       // contract 61: RunSnowGap
                 writer.Write(r.SnowGap);
-                writer.PropertyName("runEnd");        // contract 69 (1.1 S1b): RunEnd, where the skiers' run graph says its end leads
+                writer.PropertyName("runEnd");        // contract 69: RunEnd, where the skiers' run graph says its end leads
                 writer.Write((int)RunEndOf(r.Entity));
-                writer.PropertyName("thinM");         // contract 70 (1.1 T6): a trail's thin stretches (TrailMapRules.SnowMarks)
+                writer.PropertyName("thinM");         // contract 70: a trail's thin stretches (TrailMapRules.SnowMarks)
                 writer.Write(r.ThinM);
                 writer.PropertyName("thinCount");
                 writer.Write(r.ThinCount);
                 writer.PropertyName("icyM");
                 writer.Write(r.IcyM);
-                writer.PropertyName("hazard");        // contract 88 (T354c): HazardReason, 0 none / 1 control / 2 danger / 3 debris
+                writer.PropertyName("hazard");        // contract 88: HazardReason, 0 none / 1 control / 2 danger / 3 debris
                 writer.Write(r.Hazard);
                 writer.PropertyName("hazardUntilMin"); // the clock minute the closure ends, -1 none or unknown
                 writer.Write(r.HazardUntilMin);
@@ -4473,7 +4473,7 @@ namespace SkiResortMod.Systems
                 writer.Write(Fin(r.Seats));
                 writer.PropertyName("speedMps");
                 writer.Write(Fin(r.SpeedMps));
-                writer.PropertyName("lastRideMin");   // contract 70 (1.1 T6, DECISIONS 736): minutes after midnight, -1 = none
+                writer.PropertyName("lastRideMin");   // contract 70: minutes after midnight, -1 = none
                 writer.Write(r.LastRideMin);
                 writer.TypeEnd();
             }
@@ -4519,7 +4519,7 @@ namespace SkiResortMod.Systems
                         Name = LodgeNumberRule.DisplayName(raw),
                     });
                 }
-                // contract 86 (r12, test slot 7: the Guests view summed the lodges, 1,072 for Corwen's 536 spaces near both base lodges): the
+                // contract 86: the
                 // area's total counts each lane once (SkiLodgeParkingSystem's groups and street total, the trail map's own figures); -1 until a
                 // lodge of the area has its census
                 bool counted = false;
@@ -4829,7 +4829,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The month in progress: the ledger's This booked so far (the stored months' own mapping,
-        /// SkiResortHistoryMonth.FromLedger), ski days so far. B1: the eight money terms from the ResortLive row (its NetTerms, the
+        /// SkiResortHistoryMonth.FromLedger), ski days so far. The eight money terms from the ResortLive row (its NetTerms, the
         /// Finances tile's rows: History's last bar nets to netMonth exactly). Attraction and snow now. Flags CURRENT | PARTIAL when the
         /// ledger counts it since load.</summary>
         private void HistoryAddProgress(HistoryRow row, SkiResortLedger ledger, int resortIndex, int key)
@@ -4979,7 +4979,7 @@ namespace SkiResortMod.Systems
                 LiftTypeDef type = s_ItemTypeIndex[i] >= 0 ? SkiCatalog.LiftByIndex(s_ItemTypeIndex[i]) : null;
                 bool shuttle = type != null && type.Mover == MoverKind.Shuttle;
                 // The rule for every item: sent when (expected name or found), plus "a Shuttle item needs the tram mover registered".
-                m_ItemSent[i] = (expectedName || found) && (!shuttle || tramMoverRegistered) && !IsRetiredRunItem(item.Id);   // + R3: two run tiles
+                m_ItemSent[i] = (expectedName || found) && (!shuttle || tramMoverRegistered) && !IsRetiredRunItem(item.Id);   // + two run tiles
                 if (m_ItemSent[i])
                     sent++;
                 if (expectedName)

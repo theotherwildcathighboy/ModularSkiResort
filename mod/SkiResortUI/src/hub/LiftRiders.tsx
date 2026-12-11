@@ -1,16 +1,16 @@
 /*
- * src/hub/LiftRiders.tsx - contract 64 (1.1 L3): the riders of the Lifts view. Real citizens ride our lifts in custody (C# SkiRiderSystem).
+ * src/hub/LiftRiders.tsx - contract 64: the riders of the Lifts view. Real citizens ride our lifts in custody (C# SkiRiderSystem).
  * LiftRiderRows: the picked lift's rows in the view's context area (one context area, nothing when idle: the Runs view's idiom).
  *   - Close lift: a check box (an on / off feature is a ToggleAct, DESIGN-SYSTEM.md). C# owns the value (LiftRiderCount.closed, the saved
- *     SkiLiftService choice, L2): a click sends !closed, and C# answers by pushing it. Its right end says Closing (caution: skiers still
+ *     SkiLiftService choice): a click sends !closed, and C# answers by pushing it. Its right end says Closing (caution: skiers still
  *     ride to the top) or Closed (LIFT_SERVICE), in a fixed-width cell. The tooltip adds the line's fate and, when 2 or more lifts load at
  *     the base station (LQ6), that the choice closes all of them. Drawn only for a complete lift with a base station.
- *   - Edit (contract 94, r29 objectactions, DECISIONS 821): at the right end of the same row, on every picked lift. It opens THE lift tool on
+ *   - Edit (contract 94): at the right end of the same row, on every picked lift. It opens THE lift tool on
  *     this lift (editLift: the lift-line tile's entry, whose first step is the section redo) and the camera flies there. It is lit while
  *     that tool is on from this Edit, and a click then closes it (liftLineToggle). LiftsView owns the state (LiftEdit). A picked lift that
  *     C# lists no count for (no base station, or the riders off) shows this row alone (LiftEditRow).
- *   - Riding, Skiing, In line, On the way, Wait: five data rows (L2 DayCounts: on the carriers, on a run after the lift (contract 65,
- *     DECISIONS 722), standing in line + held, walking or back down hidden). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
+ *   - Riding, Skiing, In line, On the way, Wait: five data rows (DayCounts: on the carriers, on a run after the lift (contract 65),
+ *     standing in line + held, walking or back down hidden). The wait is C#'s (LiftRiderRules: line x 3600 / capacity, the ride time's clock); a wait
  *     longer than the ride carries the warning flag (LIFT_WAIT.Long: the lift limits the skiers it serves).
  *   - Up to RIDER_LIST_MAX rider names in fixed slots, then one "{N} more riders" slot. The slots keep their height when riders come and go,
  *     so the lift list below never moves. A name click selects that citizen (selectRider: the game's citizen panel opens). A world click
@@ -18,7 +18,7 @@
  *   - The foot row: "{N} more riders" and "Follow a skier" (this lift's riders only, drawn while it has one). C# picks a rider (on a chair
  *     when any) and starts the game's follow camera. The row keeps its height without the button.
  * The names are the game's Name shape (RiderRow.name), rendered by LocalizedEntityName as vanilla's citizen lists do.
- * 1.1 hub life (H-B): a level mark before each name (RiderRow.level, contract 76) and a slot tooltip with the level and the board.
+ * A level mark before each name (RiderRow.level, contract 76) and a slot tooltip with the level and the board.
  * Panel file (gate R11): LiftsView passes liftRiders$ in; nothing here subscribes.
  */
 import { memo, useMemo } from "react";
@@ -77,7 +77,7 @@ const RiderSlot = memo(function RiderSlot({ rider, words, t }: { rider: RiderRow
   );
 }, (a, b) => a.t === b.t && a.words === b.words && a.rider === b.rider);
 
-/** r29 (contract 94): the picked lift's Edit. `on` = the lift tool is on from this Edit; onSelect opens it (editLift) or closes it. */
+/** The picked lift's Edit. `on` = the lift tool is on from this Edit; onSelect opens it (editLift) or closes it. */
 export interface LiftEdit {
   on: boolean;
   onSelect: () => void;
@@ -103,7 +103,7 @@ export function LiftRiderRows({ row, riders, edit }: { row: LiftRow; riders: Lif
   const t = useT();
   const words = useMemo(() => RIDER_STATE_TEXT.map((e) => t(e)), [t]);
   const serviceWords = useMemo(() => [t(HUB_LOC.liftServiceClosing), t(HUB_LOC.liftServiceClosed)], [t]);
-  // 1.1 T354c (contract 88): the reason beside the word. The player's own Close says itself in its check box: no reason.
+  // The reason beside the word. The player's own Close says itself in its check box: no reason.
   const whyWords = useMemo(() => LIFT_WHY_WORDS.map((k) => t(HUB_LOC[k])), [t]);
   const whySamples = useMemo(() => serviceWords.flatMap((w) => whyWords.map((r, i) => (
     <LocText key={w + i} entry={HUB_FMT.liftServiceWhy} args={{ WORD: w, REASON: r }} />))), [serviceWords, whyWords]);

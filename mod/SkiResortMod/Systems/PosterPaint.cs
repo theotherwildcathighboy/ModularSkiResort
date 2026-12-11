@@ -1,4 +1,4 @@
-// PosterPaint.cs - the trail map picture's lettering pass (1.1 T346 "Save as picture", docs research 1.1 T346-REPORT): on a finished
+// PosterPaint.cs - the trail map picture's lettering pass ("Save as picture"): on a finished
 // painting (the canvas, RGBA rows top first), the names are placed and painted, then the drawing commands of PosterRules (the band, the
 // title plate, the compass) run. The text comes from the game's own font files (PosterText). One struct over buffer interfaces, so the
 // Burst job (PanoramaSystem.Export) and the host (tests/PanoramaBatch Poster.cs) run the same code; no allocation, no managed object, no
@@ -8,12 +8,12 @@
 // MaxAngle, else flat beside a visible point), then the summit and base elevations. Every name keeps off the names placed before it, the
 // picture's edge, the lift ends (the station marks) and the reserved boxes (compass, title plate); each box is a chain of discs along its
 // axis for that test. A spot whose exact box (turned) crosses no visible lift line is tried first: a trail name on one line, then a long
-// name wrapped on two lines (flat), then (T352d) the name set along its own line glyph by glyph, then a callout (a flat box nearby, a leader to
+// name wrapped on two lines (flat), then the name set along its own line glyph by glyph, then a callout (a flat box nearby, a leader to
 // the line, off the village's buildings when another box is free), then the lift-crossing spots. A name no spot takes is dropped (counted).
-// T352d roads, placed last: a named road's name set along its road (option C: the game's bold capitals with the sketch treatment; the hand
+// Roads, placed last: a named road's name set along its road (option C: the game's bold capitals with the sketch treatment; the hand
 // face when the mod ships one), a highway's name in a boxed tag on the road; both off the trail and lift lines and off every other name.
 // An elevation point next to a lift end (the summit is often the top station) carries its mark inside its label, not on the station.
-// T353c: the place badges (PosterPictos.cs) after the trail names and before the roads: rows of our own pictograms by the resort's buildings,
+// The place badges (PosterPictos.cs) come after the trail names and before the roads: rows of our own pictograms by the resort's buildings,
 // stops and lots, off every name, line and painted roof, a short leader when a row sits away from its anchor. Elevations keep off the roofs
 // too (PT-23), except in their very last pass.
 
@@ -28,7 +28,7 @@ namespace SkiResortMod.Systems
         /// <summary>The four font files in one buffer and where each starts (PosterRules.FontFiles order).</summary>
         public TB Font;
         public int FontBase0, FontBase1, FontBase2, FontBase3;
-        /// <summary>T352d: where the bundled hand face starts in Font (-1: the mod ships none, option C).</summary>
+        /// <summary>where the bundled hand face starts in Font (-1: the mod ships none, option C).</summary>
         public int FontBase4;
         /// <summary>All strings as code points; Str holds (first, count) per slot.</summary>
         public TI Text, Str;
@@ -43,12 +43,12 @@ namespace SkiResortMod.Systems
         /// <summary>Scratch.</summary>
         public TF Segs, Pts, Cov, Hal, Discs, LiftSegs, Placed, Order, Wins;
         public TP Canvas;
-        /// <summary>T353c: the places' overlay records (Pictos.OvStride, T353b's OvPlaces; empty = no badge), the glyph table (Pictos.Table),
+        /// <summary>the places' overlay records (Pictos.OvStride, the panorama's OvPlaces; empty = no badge), the glyph table (Pictos.Table),
         /// the merged rows (Pictos.RowStride) and their scratch.</summary>
         public TF Places, Glyphs, Rows, RowScratch;
-        /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened; T352d: [4] road names and
-        /// tags placed, [5] road names and tags dropped, [6] 1 when the hand face drew them; T353c: [7] building rows placed, [8] rows dropped
-        /// (no free spot; rows past a cap are not tried), [9] P badges placed. r12: [10] 1 when the base row took a fallback spot (beside the
+        /// <summary>Out: [0] names placed, [1] names dropped, [2] characters no face draws, [3] 1 when the fonts opened; [4] road names and
+        /// tags placed, [5] road names and tags dropped, [6] 1 when the hand face drew them; [7] building rows placed, [8] rows dropped
+        /// (no free spot; rows past a cap are not tried), [9] P badges placed, [10] 1 when the base row took a fallback spot (beside the
         /// base label or farther out, with a leader), [11] the glyphs the key drew (bit = Pictos id), [12] the glyphs the placed rows drew.</summary>
         public TI Out;
         public int W, H, PaintH;
@@ -56,46 +56,47 @@ namespace SkiResortMod.Systems
         public int Labels;
         /// <summary>The first string slot of the trail names (by overlay trail index), of the lift names, the summit and base texts.</summary>
         public int TrailSlot, LiftSlot, SummitSlot, BaseSlot;
-        /// <summary>T353a: the first of PanoramaPasses.PeakSlots height texts of the secondary peaks, and the lowest point's height text.</summary>
+        /// <summary>the first of PanoramaPasses.PeakSlots height texts of the secondary peaks, and the lowest point's height text.</summary>
         public int PeakSlot, LowSlot;
-        /// <summary>T353a: the spot being placed keeps its own station clear of its label: discs whose center lies within m_ExR of (m_ExX, m_ExY) do not block (m_ExR 0 = none).</summary>
+        /// <summary>the spot being placed keeps its own station clear of its label: discs whose center lies within m_ExR
+        /// of (m_ExX, m_ExY) do not block (m_ExR 0 = none).</summary>
         private float m_ExX, m_ExY, m_ExR;
-        /// <summary>T352d: the first string slot of the road names, by name (PanoramaRoads.LineName of a LineRoad record's index).</summary>
+        /// <summary>the first string slot of the road names, by name (PanoramaRoads.LineName of a LineRoad record's index).</summary>
         public int RoadSlot;
         public PosterRules.Lettering L;
 
         private PosterFaces m_Faces;
 
         public const int KindTrail = 0, KindLift = 1, KindSpot = 2;
-        /// <summary>T352d: a road name along its road, a highway tag, a trail name along its own line. A name on a path keeps in its record: split =
+        /// <summary>a road name along its road, a highway tag, a trail name along its own line. A name on a path keeps in its record: split =
         /// the text's offset beside the line (px, along the walk's right-hand normal), anchorX = the line's record (Lines offset), anchorY = the
         /// text's start (px along the walk), markRight = the walk (PathCode).</summary>
         public const int KindRoad = 3, KindTag = 4, KindTrailPath = 5;
-        /// <summary>T353c: a row of place badges: index = the row, textW = its glyph count, split = its glyph mask (bit = Pictos id), anchorX / anchorY
+        /// <summary>a row of place badges: index = the row, textW = its glyph count, split = its glyph mask (bit = Pictos id), anchorX / anchorY
         /// = its leader's start (the row's anchor; -1 = no leader).</summary>
         public const int KindBadge = 6;
-        /// <summary>r12: the Out slots (see Out). T352f: [13] number plates placed on their lines, [14] of them the last-resort plates (over
+        /// <summary>the Out slots (see Out): [13] number plates placed on their lines, [14] of them the last-resort plates (over
         /// other ink, a paper ring), [15] the legend's rows, [16] numbered trails with a visible point that got neither a name nor a plate (0).</summary>
         public const int OutCount = 17, OutBaseFallback = 10, OutKeyMask = 11, OutDrawnMask = 12, OutDiscs = 13, OutForced = 14, OutLegend = 15, OutLost = 16;
-        /// <summary>T352f step 5: a trail's number plate ON its line (the name found no spot): index = the trail, split = 1 for a last-resort plate
+        /// <summary>a trail's number plate ON its line (the name found no spot): index = the trail, split = 1 for a last-resort plate
         /// (set over other ink, a paper ring), textW = the number's width.</summary>
         public const int KindDisc = 8;
-        /// <summary>T352f steps 4 and 5: the trails' numbers: string slot NumSlot + overlay trail index holds the number ("12"; empty = none) for
+        /// <summary>the trails' numbers: string slot NumSlot + overlay trail index holds the number ("12"; empty = none) for
         /// the first Numbers trails (0 = no numbers: Options "Trail numbers" off, or the clean painting).</summary>
         public int NumSlot, Numbers;
-        /// <summary>T352f fix round (M4, M9): string slot BareSlot + trail index holds the bare name for the legend (0 = none: the legend strips
+        /// <summary>string slot BareSlot + trail index holds the bare name for the legend (0 = none: the legend strips
         /// the number from the trail's text). The trail's own slot may be empty (a back-set trail beside an inset: its plate only).</summary>
         public int BareSlot;
-        /// <summary>T352f step 5: the legend of the number plates (x, y, w, h px; w 0 = none), set by PlaceLegend.</summary>
+        /// <summary>the legend of the number plates (x, y, w, h px; w 0 = none), set by PlaceLegend.</summary>
         private float4 m_Legend;
-        /// <summary>T352f step 4: a lift's lead trail ranks above every other trail (the sort key's offset over the longest stretch in px).</summary>
+        /// <summary>a lift's lead trail ranks above every other trail (the sort key's offset over the longest stretch in px).</summary>
         public const float LeadKey = 1e7f;
-        /// <summary>r12 (slot 7 FAIL 2): the base row's last-resort rings around its anchor (after Pictos.Rings), each with a leader.</summary>
+        /// <summary>the base row's last-resort rings around its anchor (after Pictos.Rings), each with a leader.</summary>
         public const int BaseFarRings = 10;
-        /// <summary>T356 fix round (critique open call 1): the access road's name straight and unboxed beside its road, when the road is too short
+        /// <summary>the access road's name straight and unboxed beside its road, when the road is too short
         /// for the name along it (PlaceRoads, RoadPlain): the road lettering's face, size and ink.</summary>
         public const int KindRoadPlain = 7;
-        /// <summary>T353c (PT-23): an elevation label may cover a painted roof only in its very last pass.</summary>
+        /// <summary>an elevation label may cover a painted roof only in its very last pass.</summary>
         private bool m_SpotRoofOk;
         /// <summary>A name on a path: the largest turn of the line between two neighbor glyph spots and over the whole name (degrees), the
         /// steepest slope of its chord.</summary>
@@ -190,7 +191,7 @@ namespace SkiResortMod.Systems
         private void DrawRange(int first, int n, int weight, float px, float track, float2 center, float angle, float3 ink, float halo, float haloAlpha) =>
             DrawRangeInk(first, n, weight, px, track, center, angle, ink, WhiteColor, halo, haloAlpha);
 
-        /// <summary>DrawRange with the halo in <paramref name="haloInk"/> (T356 fix round: the road lettering's warm halo).</summary>
+        /// <summary>DrawRange with the halo in <paramref name="haloInk"/> (the road lettering's warm halo).</summary>
         private void DrawRangeInk(int first, int n, int weight, float px, float track, float2 center, float angle, float3 ink, float3 haloInk, float halo, float haloAlpha)
         {
             if (n <= 0)
@@ -379,10 +380,10 @@ namespace SkiResortMod.Systems
         {
             if (clean && BoxOnLift(cx, cy, w, h, angle)) return false;
             if (kind == KindTrail && !TrailsClear(index, cx, cy, w, h, angle, split, anchorX >= 0f, markRight)) return false;
-            if (kind == KindSpot && SpotOverTrail(cx, cy, w, h)) return false;   // T353a: an elevation never covers another trail's line (PT-18)
+            if (kind == KindSpot && SpotOverTrail(cx, cy, w, h)) return false;   // an elevation never covers another trail's line (PT-18)
             if (kind == KindTag && BoxOnLines(cx, cy, w, h)) return false;
-            if (kind == KindSpot && !m_SpotRoofOk && BoxOnBuildings(cx, cy, w, h)) return false;   // T353c: PT-22 for the elevations (PT-23)
-            // T353c: off every line, roof and station (PB-badge; the box itself, not its disc chain: a badge row's corners reach past its discs)
+            if (kind == KindSpot && !m_SpotRoofOk && BoxOnBuildings(cx, cy, w, h)) return false;   // PT-22 for the elevations (PT-23)
+            // off every line, roof and station (PB-badge; the box itself, not its disc chain: a badge row's corners reach past its discs)
             if (kind == KindBadge && (BoxOnLines(cx, cy, w, h) || BoxOnBuildings(cx, cy, w, h) || BoxAtLiftEnd(cx, cy, w, h) || BoxOnPlaced(cx, cy, w, h))) return false;
             float r = h * 0.5f, span = math.max(0f, w - h);
             int n = math.max(1, (int)math.ceil(span / r) + 1);
@@ -393,7 +394,7 @@ namespace SkiResortMod.Systems
                 float t = n == 1 ? 0f : -span * 0.5f + k * span / (n - 1);
                 float2 p = new float2(cx, cy) + dir * t;
                 if (!Free(p.x, p.y, r)) return false;
-                // T352d: a clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (PT-19 first)
+                // a clean trail name keeps off the village's roofs; the lift-crossing passes may still take them (PT-19 first)
                 if (clean && kind == KindTrail && BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f)) return false;
             }
             if (!commit)
@@ -663,7 +664,7 @@ namespace SkiResortMod.Systems
             int step = math.max(1, (int)math.ceil(n / (float)PosterRules.FlatTries));
             float sx = math.max(L.NamePx * 0.9f, w1 / 8f), sy = math.max(L.NamePx * 0.5f, h2 * 0.5f);
             int nx = (int)math.ceil((w1 * 0.5f + maxLen) / sx), ny = (int)math.ceil((h2 * 0.5f + maxLen) / sy);
-            // T352d: a box over the village's buildings (LineBox) is kept as the fallback; it is placed only when no box off them is free
+            // a box over the village's buildings (LineBox) is kept as the fallback; it is placed only when no box off them is free
             bool fb = false;
             float fbX = 0f, fbY = 0f, fbW = 0f, fbH = 0f, fbT = 0f, fbPx = 0f, fbPy = 0f;
             int fbSplit = 0;
@@ -712,7 +713,7 @@ namespace SkiResortMod.Systems
             return fb && TryPut(KindTrail, index, fbX, fbY, fbW, fbH, 0f, fbT, clean, fbSplit, fbPx, fbPy, fbRight);
         }
 
-        /// <summary>T352d: does a flat box overlap a visible building box of the overlay (LineBox: corners 0 and 2 span it)?</summary>
+        /// <summary>does a flat box overlap a visible building box of the overlay (LineBox: corners 0 and 2 span it)?</summary>
         private bool BoxOnBuildings(float cx, float cy, float w, float h)
         {
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
@@ -720,7 +721,7 @@ namespace SkiResortMod.Systems
                 if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
                     continue;
                 if (m_HasOwnLot && (int)Lines.Get(at + 1) == m_OwnLot)
-                    continue;   // T356 fix round (M2): a P / P$ row sits on its own lot
+                    continue;   // a P / P$ row sits on its own lot
                 float2 a = LinePt(at, 0), b = LinePt(at, 2);
                 if (cx + w * 0.5f > math.min(a.x, b.x) && cx - w * 0.5f < math.max(a.x, b.x) && cy + h * 0.5f > math.min(a.y, b.y) && cy - h * 0.5f < math.max(a.y, b.y))
                     return true;
@@ -728,12 +729,12 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T356 fix round (H3, M2): the lot row being placed and its own painted lot (a LineBox index below 0, PanoramaPasses.LotBoxIndex):
+        /// <summary>the lot row being placed and its own painted lot (a LineBox index below 0, PanoramaPasses.LotBoxIndex):
         /// every other row and every name keeps off a lot as off a roof; the lot's own P / P$ row may sit on it.</summary>
         private int m_OwnLot;
         private bool m_HasOwnLot;
 
-        /// <summary>T356 fix round (M2): the visible painted lot box (px) that holds point a; false when none does.</summary>
+        /// <summary>the visible painted lot box (px) that holds point a; false when none does.</summary>
         private bool LotAt(float2 a, out int index, out float4 box)
         {
             index = 0;
@@ -754,7 +755,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T356 fix round: does a flat box cross a visible road line (LineRoad) other than road <paramref name="except"/>? The access
+        /// <summary>does a flat box cross a visible road line (LineRoad) other than road <paramref name="except"/>? The access
         /// road's plain label sits beside its road; a highway tag sits on its own road only, never on a junction with another.</summary>
         private bool BoxOnRoads(float cx, float cy, float w, float h, int except = int.MinValue)
         {
@@ -772,7 +773,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T352d: does a flat box cross a visible trail or lift line (a highway tag sits on its road, never on a run or a lift)?</summary>
+        /// <summary>does a flat box cross a visible trail or lift line (a highway tag sits on its road, never on a run or a lift)?</summary>
         private bool BoxOnLines(float cx, float cy, float w, float h)
         {
             float2 c = new float2(cx, cy);
@@ -790,7 +791,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T353c: does a visible trail or lift line run between a and b? A badge row with a line between it and its place gets a leader,
+        /// <summary>does a visible trail or lift line run between a and b? A badge row with a line between it and its place gets a leader,
         /// however near it sits (the line reads as a border; the row would read as the far side's). Twin of trailMapRules lineBetween.</summary>
         private bool LineBetween(float2 a, float2 b)
         {
@@ -926,7 +927,7 @@ namespace SkiResortMod.Systems
                         LiftSegs.Add(b.y);
                     }
             }
-            // T353a: the elevations come first (the summit above its peak, the base below, the secondary peaks, the lowest point), so no name
+            // the elevations come first (the summit above its peak, the base below, the secondary peaks, the lowest point), so no name
             // takes their room; every name placed after them keeps off them
             PlaceSpots();
             // lift names (clean spots first: off every other lift line)
@@ -942,11 +943,11 @@ namespace SkiResortMod.Systems
                     LiftName(at, index, false);
             }
             int liftsNamed = named;
-            // trail names: T352f step 4 (label hierarchy), each lift's lead trail first (IsLead, trailMapRules panoLeadTrails), then the rest;
+            // trail names: label hierarchy, each lift's lead trail first (IsLead, trailMapRules panoLeadTrails), then the rest;
             // each group by its longest open stretch (a selection order: n is small)
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
                 if ((int)Lines.Get(at) == PanoramaPasses.LineTrail && (Count(TrailSlot + (int)Lines.Get(at + 1)) > 0 || HasNumber((int)Lines.Get(at + 1))))
-                {   // fix round (M9): a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
+                {   // a numbered trail with no name on this picture (a back-set trail beside the inset) takes its plate only
                     Order.Add(at);
                     Order.Add(LongestOpen(at) + (IsLead(at) ? LeadKey : 0f));
                 }
@@ -969,13 +970,13 @@ namespace SkiResortMod.Systems
                 if (!AnyVisible(at) || Count(TrailSlot + index) == 0)
                     continue;
                 named++;
-                // off the lifts and off the other trails first, then along its own line (T352d), then a callout off the lifts, then a spot over a
+                // off the lifts and off the other trails first, then along its own line, then a callout off the lifts, then a spot over a
                 // thin lift line (never over another trail's line), then a callout over a lift; a name none of these takes is dropped and counted
                 if (!TrailName(at, index, true) && !TrailNameWrapped(at, index) && !TrailAlong(at, index) && !TrailCallout(at, index, true)
                     && !TrailName(at, index, false))
                     TrailCallout(at, index, false);
             }
-            // T352f step 5: a numbered trail whose name found no spot keeps its number in a plate ON its line, after every name (a plate never takes
+            // a numbered trail whose name found no spot keeps its number in a plate ON its line, after every name (a plate never takes
             // a name's room): off the lifts and the other trails' lines first, then over any ink off the other labels, then the last resort
             int discs = 0, forced = 0;
             for (int pass = 0; pass < 3; pass++)
@@ -1016,12 +1017,12 @@ namespace SkiResortMod.Systems
             Out.Set(OutDiscs, discs);
             Out.Set(OutForced, forced);
             Out.Set(OutLost, lost);
-            PlaceBadges();  // T353c: after the trail names, before the roads (elevations, trail names, badges, road names)
-            PlaceRoads();   // T352d: last, so a road never takes a resort name's spot
-            PlaceLegend();  // T352f step 5: the plates' legend, after everything, where it covers the fewest labels
+            PlaceBadges();  // after the trail names, before the roads (elevations, trail names, badges, road names)
+            PlaceRoads();   // last, so a road never takes a resort name's spot
+            PlaceLegend();  // the plates' legend, after everything, where it covers the fewest labels
         }
 
-        // ---- T352f steps 4 and 5: the label hierarchy, number plates and their legend ----------------------------------------------------------------
+        // ---- the label hierarchy, number plates and their legend ----------------------------------------------------------------
 
         private bool HasNumber(int index) => Numbers > 0 && index >= 0 && index < Numbers && Count(NumSlot + index) > 0;
 
@@ -1064,7 +1065,7 @@ namespace SkiResortMod.Systems
             return best;
         }
 
-        /// <summary>T352f step 4: is this trail line its lift's lead trail? Every trail line goes to the lift whose top is nearest its own top; per
+        /// <summary>is this trail line its lift's lead trail? Every trail line goes to the lift whose top is nearest its own top; per
         /// lift the longest whole line (hidden stretches too; the first on a tie) leads. trailMapRules panoLeadTrails is the twin.</summary>
         private bool IsLead(int at)
         {
@@ -1096,7 +1097,7 @@ namespace SkiResortMod.Systems
 
         private float DiscTextPx => L.NamePx * 0.82f;
 
-        /// <summary>T352f step 5: a trail's plate on one of its visible points, the middle first. Pass 0: off the lift lines and the other trails'
+        /// <summary>a trail's plate on one of its visible points, the middle first. Pass 0: off the lift lines and the other trails'
         /// lines; pass 1: over any ink, off the other labels; pass 2 (the last resort): the first point that keeps the plate in the picture and
         /// off the reserved boxes, over the other labels, with a paper ring.</summary>
         private bool TrailDisc(int at, int index, int pass)
@@ -1179,7 +1180,7 @@ namespace SkiResortMod.Systems
 
         private float LegendPx => L.NamePx * 0.86f;
 
-        /// <summary>T352f step 5: the legend of the plates ("12 Falcon Plunge" beside its plate, by number), as a paper box in a corner of the
+        /// <summary>the legend of the plates ("12 Falcon Plunge" beside its plate, by number), as a paper box in a corner of the
         /// painting: the first corner that covers no label and no line, else the one covering the fewest labels; never over a reserved box when
         /// a corner off them exists. Columns of at most LegendRows rows.</summary>
         private void PlaceLegend()
@@ -1237,7 +1238,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>A number plate: a capsule in the trail's rating color (fix round M5: as the panel's discs; ink without a mark), a paper ring
+        /// <summary>A number plate: a capsule in the trail's rating color (as the panel's discs; ink without a mark), a paper ring
         /// first for a last-resort plate, a thin white keyline otherwise; the number in paper ink, or in ink on a light plate.</summary>
         private void DrawPlate(int index, float2 c, float w, float h, bool halo)
         {
@@ -1261,7 +1262,7 @@ namespace SkiResortMod.Systems
             return math.all(c == float3.zero) && Marks.Get(index * 4) == 0f ? InkColor : c;
         }
 
-        /// <summary>Fix round (M4): the legend row's name, the bare name (BareSlot) or the trail's text past its number ("12 Falcon Plunge"
+        /// <summary>The legend row's name, the bare name (BareSlot) or the trail's text past its number ("12 Falcon Plunge"
         /// reads "Falcon Plunge" beside plate 12).</summary>
         private void LegendName(int index, out int first, out int n)
         {
@@ -1290,7 +1291,7 @@ namespace SkiResortMod.Systems
             FillShapeAlpha(c.x - w * 0.5f - 1f, c.y - r - 1f, c.x + w * 0.5f + 1f, c.y + r + 1f, color, alpha);
         }
 
-        /// <summary>T352f step 5: the legend box: paper, a thin ink frame, one row per plate by number (the plate, then the trail's name).</summary>
+        /// <summary>the legend box: paper, a thin ink frame, one row per plate by number (the plate, then the trail's name).</summary>
         private void PaintLegend()
         {
             if (m_Legend.z <= 0f)
@@ -1351,7 +1352,7 @@ namespace SkiResortMod.Systems
             return kind == PanoramaPasses.SpotSummit ? SummitSlot : kind == PanoramaPasses.SpotBase ? BaseSlot : kind == PanoramaPasses.SpotPeak ? PeakSlot + sub : LowSlot;
         }
 
-        /// <summary>T353a: does a box (axis aligned) cross another trail's painted line (both ends visible and open)? An elevation never covers one (PT-18).</summary>
+        /// <summary>does a box (axis aligned) cross another trail's painted line (both ends visible and open)? An elevation never covers one (PT-18).</summary>
         private bool SpotOverTrail(float cx, float cy, float w, float h)
         {
             const int Shown = PanoramaPasses.FlagVisible | PanoramaPasses.FlagOpen;
@@ -1369,7 +1370,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T353a (T353-DESIGN 4.2): the elevations, placed before every name. The summit and the secondary peaks take an above-only
+        /// <summary>the elevations, placed before every name. The summit and the secondary peaks take an above-only
         /// fan (straight above the point, then a quarter and a half label width to either side, rings 1-4), the base and the lowest point the same
         /// fan below. The point's own station never blocks its label (its mark stays inside the label, split bit 1); a label two rings or more
         /// away gets a thin tick to the point. Only when every fan spot fails, the older ring order (the other side, right, left, the corners)
@@ -1407,7 +1408,7 @@ namespace SkiResortMod.Systems
                         }
                     }
                 m_ExR = 0f;
-                // the last resort: today's ring order (the other side, right, left, the corners), nearer first; T353c: a roof only in its last pass
+                // the last resort: today's ring order (the other side, right, left, the corners), nearer first; a roof only in its last pass
                 for (int pass = 0; pass < 2 && !done; pass++)
                     for (int ring = 1; ring <= (pass == 0 ? 3 : 2) && !done; ring++)
                     {
@@ -1426,15 +1427,15 @@ namespace SkiResortMod.Systems
             m_SpotRoofOk = false;
         }
 
-        // ---- T353c: the place badges -----------------------------------------------------------------------------------------------------------
+        // ---- the place badges -----------------------------------------------------------------------------------------------------------
 
         /// <summary>The badge side (px): Pictos.PictoShare name heights, at least Pictos.MinPx.</summary>
         private float PictoPx => Pictos.PxOf(L.NamePx);
 
-        /// <summary>T353c (T353-DESIGN 2.4): the place rows, merged within Pictos.MergeShare badge sides, in priority order; building rows and P badges
+        /// <summary>the place rows, merged within Pictos.MergeShare badge sides, in priority order; building rows and P badges
         /// each to their poster cap. A row takes the first free spot of the rings around its anchor (above, above-left, above-right, left, right,
         /// then beside and under its painted cluster, ClusterOf): off every name, station, elevation and reserved box, off every visible trail and
-        /// lift line and every painted roof. r11 batch 3 (PB-side): the first pass takes only spots with no visible line between the row and its
+        /// lift line and every painted roof. The first pass takes only spots with no visible line between the row and its
         /// place's body (BodyOf: the painted building under the anchor), so a row never reads as the far side's; only when none is free, the
         /// second pass takes any spot. A row with a line between it and its place's body, or farther than Pictos.LeaderShare sides from the
         /// cluster, gets a leader from the anchor (crossing at most one trail line and no name). A row with no spot is dropped.</summary>
@@ -1461,8 +1462,8 @@ namespace SkiResortMod.Systems
                     float4 own = BodyOf(a, lotRow), box = ClusterOf(a, own, lotRow, Pictos.MergeShare * s);
                     float2 body = new float2((own.x + own.z) * 0.5f, (own.y + own.w) * 0.5f);
                     bool done = false;
-                    m_BadgeRoadsOk = lot;   // T352f (808 a): a P badge sits by its lot, often on the road; a building row keeps off the road names' lines
-                    // T356 fix round (M2): a lot row whose lot is painted sits on the patch's middle (the anchor), no leader
+                    m_BadgeRoadsOk = lot;   // a P badge sits by its lot, often on the road; a building row keeps off the road names' lines
+                    // a lot row whose lot is painted sits on the patch's middle (the anchor), no leader
                     m_HasOwnLot = lotRow && LotAt(a, out m_OwnLot, out _);
                     if (m_HasOwnLot)
                         done = TryPut(KindBadge, ri, a.x, a.y, size.x, size.y, 0f, n, true, mask);
@@ -1473,7 +1474,7 @@ namespace SkiResortMod.Systems
                             for (int c = 0; c < 10 && !done; c++)
                             {
                                 // 0-4 around the anchor (above, above-left, above-right, left, right); 5-7 beside the place's painted cluster and under it;
-                                // T356 fix round: 8-9 beside the cluster at its middle (a tall cluster: the Corwen base lodge under its station)
+                                // 8-9 beside the cluster at its middle (a tall cluster: a base lodge under its station)
                                 float cx = c == 0 || c == 7 ? a.x : c == 1 ? a.x - size.x * 0.5f - side : c == 2 ? a.x + size.x * 0.5f + side
                                     : c == 3 ? a.x - gap - size.x * 0.5f : c == 4 ? a.x + gap + size.x * 0.5f : c == 5 || c == 8 ? box.x - gap - size.x * 0.5f : box.z + gap + size.x * 0.5f;
                                 float cy = c < 3 ? up : c < 5 ? a.y - size.y * 0.5f : c < 7 ? body.y : c == 7 ? box.w + gap + size.y * 0.5f : (box.y + box.w) * 0.5f;
@@ -1481,16 +1482,16 @@ namespace SkiResortMod.Systems
                             }
                         }
                     m_HasOwnLot = false;
-                    // r12 (slot 7 FAIL 2): the base row moves before it drops: under, beside or over the base label (the area's base elevation,
-                    // PlaceSpots placed it first), then farther rings around its anchor; every such spot reads through its leader. r13 batch 4:
-                    // the fallback keeps T356's lot and roof obstacles (TryPut) but not its leader length cap (LeaderMaxShare): the far rings are
+                    // the base row moves before it drops: under, beside or over the base label (the area's base elevation,
+                    // PlaceSpots placed it first), then farther rings around its anchor; every such spot reads through its leader.
+                    // The fallback keeps the lot and roof obstacles (TryPut) but not the leader length cap (LeaderMaxShare): the far rings are
                     // the base row's last resort before a drop
                     if (!done && !lot && (int)Rows.Get(o + 7) == Pictos.RankBase)
                     {
                         done = BaseFallback(ri, a, body, box, size, n, mask, s);
                         if (!done)
                         {
-                            // T352f (DECISIONS 808 a): only now may the base row sit on a named road's line (it kept off them so far)
+                            // only now may the base row sit on a named road's line (it keeps off them until then)
                             m_BadgeRoadsOk = true;
                             done = BaseFallback(ri, a, body, box, size, n, mask, s);
                             m_BadgeRoadsOk = false;
@@ -1499,7 +1500,7 @@ namespace SkiResortMod.Systems
                             Out.Set(OutBaseFallback, 1);
                     }
                     else if (!done && !lot)
-                        done = FarRings(ri, a, body, box, size, n, mask, s, Pictos.Rings + 1, Pictos.Rings + 3);   // T352f (808 c): a lodge row moves before it drops
+                        done = FarRings(ri, a, body, box, size, n, mask, s, Pictos.Rings + 1, Pictos.Rings + 3);   // a lodge row moves before it drops
                     m_BadgeRoadsOk = false;
                     if (!done)
                         dropped++;
@@ -1532,13 +1533,13 @@ namespace SkiResortMod.Systems
             float2 near = new float2(math.clamp(e.x, box.x, box.z), math.clamp(e.y, box.y, box.w));
             bool lead = math.distance(near, e) > Pictos.LeaderShare * s || across;   // across: a line between the row and its place's body
             if (lead && (!LeaderOk(-1, a, e) || VisibleCrossings(a, e) > LeaderMaxCross || math.distance(a, e) > maxLead || CrossesLeader(a, e)))
-                return false;   // T356 fix round: the ring spots cap a leader at Pictos.LeaderMaxShare sides; the base fallback does not
+                return false;   // the ring spots cap a leader at Pictos.LeaderMaxShare sides; the base fallback does not
             if (!m_BadgeRoadsOk && BoxOnRoads(cx, cy, size.x, size.y))
-                return false;   // T352f (808 a)
+                return false;   // a badge row keeps off the named roads' lines
             return TryPut(KindBadge, ri, cx, cy, size.x, size.y, 0f, n, true, mask, lead ? a.x : -1f, lead ? a.y : -1f);
         }
 
-        /// <summary>r12 (slot 7 FAIL 2: the Corwen poster drew no base row in game while the key named its glyphs): the base row's spots after
+        /// <summary>the base row's spots after
         /// the rings. First beside the placed base label (under it, then left, right, above; the label marks the base, so the row reads as the
         /// base's), then the rings BaseFarRings out from the anchor in eight directions. Each spot keeps PB-badge's rules (TryPut) and the
         /// leader's (no name crossed, at most one trail line); each reads through a leader from the anchor unless it touches the cluster.</summary>
@@ -1562,7 +1563,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The rings ring0..ring1 out from the anchor in eight directions (under, left, right, over, then the corners), each spot with
-        /// PB-badge's rules and a leader from the anchor unless it touches the cluster (BaseFallback's far rings; T352f: any lodge row's last try).</summary>
+        /// PB-badge's rules and a leader from the anchor unless it touches the cluster (BaseFallback's far rings, and any lodge row's last try).</summary>
         private bool FarRings(int ri, float2 a, float2 body, float4 box, float2 size, int n, int mask, float s, int ring0, int ring1)
         {
             for (int ring = ring0; ring <= ring1; ring++)
@@ -1580,12 +1581,11 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T352f (DECISIONS 808 a): a badge row keeps off the named roads' lines (the Ash Flat base row sat on Valley Road and the
-        /// Lodge Road name lost its spot); only the base row's very last tries may take one.</summary>
+        /// <summary>a badge row keeps off the named roads' lines (a row on a road covers the road's name);
+        /// only the base row's very last tries may take one.</summary>
         private bool m_BadgeRoadsOk;
 
-        /// <summary>T352f (DECISIONS 808 c): does a leader a - b cross a leader already drawn (a trail callout's or another badge row's)? Corwen's
-        /// mid-lodge row crossed the Icon Plunge callout.</summary>
+        /// <summary>does a leader a - b cross a leader already drawn (a trail callout's or another badge row's)?</summary>
         private bool CrossesLeader(float2 a, float2 b)
         {
             for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
@@ -1602,7 +1602,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>r11 batch 3: the visible trail lines a badge leader a - b crosses, open or closed (LeaderOk counts the open ones only: a closed
+        /// <summary>the visible trail lines a badge leader a - b crosses, open or closed (LeaderOk counts the open ones only: a closed
         /// trail is still painted, and PB-badge counts every visible line). A line counts once, however many of its segments meet the leader (a
         /// vertex on the leader). The leader is taken 2 px longer at each end, so a line through the anchor itself counts.</summary>
         private int VisibleCrossings(float2 a, float2 b)
@@ -1627,7 +1627,7 @@ namespace SkiResortMod.Systems
             return cross;
         }
 
-        /// <summary>r11 batch 3 (PB-side): a place's visible body as a box (px): the visible painted building box (LineBox) under the anchor (the
+        /// <summary>a place's visible body as a box (px): the visible painted building box (LineBox) under the anchor (the
         /// anchor within its x span, between its top less a few px and its bottom; the nearest in x wins). A lot, or an anchor on no box: the
         /// anchor itself (an empty box). Twin of the PB-side gate's BodyOf (tests/PanoramaBatch/Places.cs).</summary>
         public float4 BodyOf(float2 a, bool lot)
@@ -1639,7 +1639,7 @@ namespace SkiResortMod.Systems
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
                 if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 1) < 0 || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
-                    continue;   // T356 fix round: a painted lot (index below 0) is no place's body
+                    continue;   // a painted lot (index below 0) is no place's body
                 float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
                 float dx = math.abs((lo.x + hi.x) * 0.5f - a.x);
                 if (a.x >= lo.x - 2f && a.x <= hi.x + 2f && a.y >= lo.y - 4f && a.y <= hi.y + 2f && dx < best)
@@ -1651,7 +1651,7 @@ namespace SkiResortMod.Systems
             return body;
         }
 
-        /// <summary>r11 batch 3: the place's painted cluster (px): its own box (BodyOf) and every visible painted building box within
+        /// <summary>the place's painted cluster (px): its own box (BodyOf) and every visible painted building box within
         /// <paramref name="radius"/> of the anchor (the rows merge members that close). A lot: its own (empty) box.</summary>
         public float4 ClusterOf(float2 a, float4 own, bool lot, float radius)
         {
@@ -1661,7 +1661,7 @@ namespace SkiResortMod.Systems
             for (int at = 0; at + 2 < Lines.Count; at += 3 + 3 * (int)Lines.Get(at + 2))
             {
                 if ((int)Lines.Get(at) != PanoramaPasses.LineBox || (int)Lines.Get(at + 1) < 0 || (int)Lines.Get(at + 2) < 4 || (LineFlags(at, 0) & PanoramaPasses.FlagVisible) == 0)
-                    continue;   // T356 fix round: a painted lot is no part of a place's painted cluster
+                    continue;   // a painted lot is no part of a place's painted cluster
                 float2 p = LinePt(at, 0), q = LinePt(at, 2), lo = math.min(p, q), hi = math.max(p, q);
                 if (math.distance(math.clamp(a, lo, hi), a) <= radius)
                     c = new float4(math.min(c.xy, lo), math.max(c.zw, hi));
@@ -1669,8 +1669,8 @@ namespace SkiResortMod.Systems
             return c;
         }
 
-        /// <summary>r11 batch 3: does a flat badge box overlap a placed label's own box (turned by its angle)? The disc chain of TryPut misses a
-        /// box's corners (a Corwen screen row touched an elevation's corner, PB-badge). Names along a path keep their disc chains.</summary>
+        /// <summary>does a flat badge box overlap a placed label's own box (turned by its angle)? The disc chain of TryPut misses a
+        /// box's corners (it can touch an elevation's corner, PB-badge). Names along a path keep their disc chains.</summary>
         private bool BoxOnPlaced(float cx, float cy, float w, float h)
         {
             float2 c0 = new float2(cx, cy), h0 = new float2(w, h) * 0.5f;
@@ -1742,7 +1742,7 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        // ---- T352d: names on a path, road names, highway tags ----------------------------------------------------------------------------------
+        // ---- names on a path, road names, highway tags ----------------------------------------------------------------------------------
 
         /// <summary>A walk over a line window in one number (a placed record's markRight): its first and last points and its direction.</summary>
         public static int PathCode(int first, int last, bool reverse) => (first + last * 4096 + 1) * (reverse ? -1 : 1);
@@ -1861,7 +1861,7 @@ namespace SkiResortMod.Systems
                         float2 p = WalkPt(at, first, last, rev, lenW, t) + new float2(-d.y, d.x) * o;
                         // off the names, the other lines and the village's roofs (LineBox)
                         clear = Free(p.x, p.y, r) && !NearLines(p, r * 0.9f, kind == KindTrailPath ? at : -1) && !BoxOnBuildings(p.x, p.y, r * 1.6f, r * 1.6f)
-                            && !(kind == KindRoad && InCluster(p.x, p.y, r, r));   // T356: no road name in the base village but the access road's
+                            && !(kind == KindRoad && InCluster(p.x, p.y, r, r));   // no road name in the base village but the access road's
                     }
                     if (clear && kind == KindTrailPath && lead > 0f)
                     {
@@ -1928,11 +1928,11 @@ namespace SkiResortMod.Systems
         /// <summary>The road lettering's tracking (em): the sketch's wide spacing for option C, a little for a hand face.</summary>
         private float RoadTrack => m_Faces.Hand.Ok != 0 ? 0.02f : PanoramaRoads.SketchTrackEm;
 
-        /// <summary>T356: the road names, few (the painted map's rule, PanoramaRoads.NamesPoster): in PanoramaRoads.RankNames order (the access
+        /// <summary>the road names, few (the painted map's rule, PanoramaRoads.NamesPoster): in PanoramaRoads.RankNames order (the access
         /// road, then a highway, then the major roads, each class by its visible length), one access name, at most TagsMax highway tags, at most
         /// NamesPoster - 1 names besides the access road's (an access name that finds no spot frees no slot). A highway's name in a tag on the
-        /// road (off the roofs), any other road's name along it. No name but the access road's touches the base village cluster (PanoramaRoads.BaseCluster). A tried road no spot takes is dropped and counted (Out[5]); a road
-        /// past a cap is not tried.</summary>
+        /// road (off the roofs), any other road's name along it. No name but the access road's touches the base village cluster (PanoramaRoads.BaseCluster).
+        /// A tried road no spot takes is dropped and counted (Out[5]); a road past a cap is not tried.</summary>
         private void PlaceRoads()
         {
             m_HasCluster = BaseClusterPx(out m_Cluster);
@@ -1953,7 +1953,7 @@ namespace SkiResortMod.Systems
                         continue;
                     ok = kind == PanoramaRoads.KindHighway ? RoadTag(at, index, slot) : RoadAlong(at, index, slot);
                 }
-                // T356 fix round (open call 1): the access road too short for its name along it: the name straight beside the road
+                // the access road too short for its name along it: the name straight beside the road
                 for (int at = 0; at + 2 < Lines.Count && !ok && kind == PanoramaRoads.KindAccess; at += 3 + 3 * (int)Lines.Get(at + 2))
                 {
                     if ((int)Lines.Get(at) != PanoramaPasses.LineRoad || (int)Lines.Get(at + 1) != index || !AnyVisible(at))
@@ -1975,7 +1975,7 @@ namespace SkiResortMod.Systems
             Out.Set(5, dropped);
         }
 
-        /// <summary>T356: the base village cluster in px (PanoramaRoads.BaseCluster around the base spot); false without one.</summary>
+        /// <summary>the base village cluster in px (PanoramaRoads.BaseCluster around the base spot); false without one.</summary>
         private bool BaseClusterPx(out float4 box)
         {
             box = default;
@@ -1992,13 +1992,13 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>T356: does a box of half extents (hw, hh) at (cx, cy) touch the base village cluster? Only a name of the road being placed
+        /// <summary>does a box of half extents (hw, hh) at (cx, cy) touch the base village cluster? Only a name of the road being placed
         /// (m_RoadKind) other than the access road is kept off it.</summary>
         private bool InCluster(float cx, float cy, float hw, float hh) =>
             m_HasCluster && m_RoadKind != PanoramaRoads.KindAccess
             && cx + hw > m_Cluster.x && cx - hw < m_Cluster.z && cy + hh > m_Cluster.y && cy - hh < m_Cluster.w;
 
-        /// <summary>T356: the base village cluster (px) and the kind of the road whose name is being placed.</summary>
+        /// <summary>the base village cluster (px) and the kind of the road whose name is being placed.</summary>
         private float4 m_Cluster;
         private bool m_HasCluster;
         private int m_RoadKind;
@@ -2035,7 +2035,7 @@ namespace SkiResortMod.Systems
                     if (j < 0 || j >= n || (LineFlags(at, j) & PanoramaPasses.FlagVisible) == 0)
                         continue;
                     float2 p = LinePt(at, j);
-                    // T356: off the roofs and off the base village (slot 7: the Corwen base under the tags); T356 fix round (M6): on a clear run
+                    // off the roofs and off the base village; on a clear run
                     if (InCluster(p.x, p.y, w * 0.5f, h * 0.5f) || BoxOnBuildings(p.x, p.y, w, h) || PanoramaRoads.ClearRun(ref Lines, at, j) < PanoramaRoads.TagRunU
                         || BoxOnRoads(p.x, p.y, w + h, h * 2f, index))   // a tag height clear of any other road (no tag at a junction)
                         continue;
@@ -2047,7 +2047,7 @@ namespace SkiResortMod.Systems
 
         private const float TagTrack = 0.03f;
 
-        /// <summary>T356 fix round (critique open call 1): the access road's name straight and unboxed beside a visible point of its road (the
+        /// <summary>the access road's name straight and unboxed beside a visible point of its road (the
         /// middle first), on the side away from the base village (the cluster's middle, else the base spot) first, nearest the road first (up
         /// to PlainRings name heights out), then the village side: off the roofs and the lots, the trail, lift and road lines, the badges and
         /// every name.</summary>
@@ -2070,7 +2070,7 @@ namespace SkiResortMod.Systems
                             if ((math.dot(nrm, p - village) < 0f) == (side == 0))
                                 nrm = -nrm;
                             float off = math.abs(nrm.x) * tw * 0.5f + math.abs(nrm.y) * h * 0.5f + gap + ring * h * 0.75f;
-                            // r14 (test slot 8: Lafayette Street stayed unnamed): a short offset along the road too, up to PlainShifts steps of
+                            // a short offset along the road too, up to PlainShifts steps of
                             // PlainShiftH name heights either way, the smallest first (a flat label beside a straight road finds the gap
                             // between two roofs a vertex apart)
                             for (int sh = 0; sh <= 2 * PlainShifts; sh++)
@@ -2086,11 +2086,11 @@ namespace SkiResortMod.Systems
             return false;
         }
 
-        /// <summary>r14: the access road's plain label tries this many steps along the road either way (RoadPlain), each PlainShiftH name heights.</summary>
+        /// <summary>the access road's plain label tries this many steps along the road either way (RoadPlain), each PlainShiftH name heights.</summary>
         public const int PlainShifts = 3;
         public const float PlainShiftH = 1.5f;
 
-        /// <summary>T356 fix round: how far out the access road's plain label may sit (rings of 0.75 name heights past the road's edge).</summary>
+        /// <summary>how far out the access road's plain label may sit (rings of 0.75 name heights past the road's edge).</summary>
         public const int PlainRings = 3;
 
         /// <summary>The base spot (px), else the painting's middle.</summary>
@@ -2218,19 +2218,19 @@ namespace SkiResortMod.Systems
                 float2 ax = new float2(math.cos(a), math.sin(a));
                 if (kind == KindRoad || kind == KindTag || kind == KindTrailPath)
                 {
-                    PaintPathKind(k);   // T352d
+                    PaintPathKind(k);
                     continue;
                 }
                 if (kind == KindBadge)
                 {
-                    PaintBadgeRow(k);   // T353c
+                    PaintBadgeRow(k);
                     continue;
                 }
                 if (kind == KindDisc)
-                    continue;   // T352f: the plates go on after every name (a last-resort plate's ring sits over the names under it)
+                    continue;   // the plates go on after every name (a last-resort plate's ring sits over the names under it)
                 if (kind == KindRoadPlain)
                 {
-                    // T356 fix round: the access road's plain name, the along-road lettering's face, size, ink and halo, straight
+                    // the access road's plain name, the along-road lettering's face, size, ink and halo, straight
                     DrawRangeInk(First(RoadSlot + PanoramaRoads.LineName(index)), Count(RoadSlot + PanoramaRoads.LineName(index)), PosterText.WeightHand, L.RoadPx, RoadTrack,
                         c, 0f, PosterRules.RoadInk, PosterRules.RoadHalo, L.HaloPx * 0.85f, PosterRules.HaloAlpha);
                     continue;
@@ -2279,7 +2279,7 @@ namespace SkiResortMod.Systems
                 {
                     int slot = SpotSlotOf(index), spotKind = index >> 4;
                     float tkx = Placed.Get(k + 9), tky = Placed.Get(k + 10);
-                    if (tkx >= 0f)   // T353a: a label two rings or more from its point: a thin tick to the point
+                    if (tkx >= 0f)   // a label two rings or more from its point: a thin tick to the point
                         DrawLeader(new float2(tkx, tky), new float2(math.clamp(tkx, c.x - w * 0.5f, c.x + w * 0.5f), math.clamp(tky, c.y - h * 0.5f, c.y + h * 0.5f)));
                     if ((split & 1) != 0)
                     {
@@ -2309,7 +2309,7 @@ namespace SkiResortMod.Systems
                     continue;
                 SpotMark((int)Spots.Get(i), new float2(x, y));
             }
-            // T352f step 5: the number plates over everything placed (plain ones first, the last-resort rings last), then their legend
+            // the number plates over everything placed (plain ones first, the last-resort rings last), then their legend
             for (int pass = 0; pass < 2; pass++)
                 for (int k = 0; k + PlacedStride - 1 < Placed.Count; k += PlacedStride)
                     if ((int)Placed.Get(k) == KindDisc && (int)Placed.Get(k + 8) == pass)
@@ -2328,7 +2328,7 @@ namespace SkiResortMod.Systems
                 PosterText.AddPoly(ref Segs, new float2(x, y - s), new float2(x + s * 0.9f, y + s * 0.6f), new float2(x - s * 0.9f, y + s * 0.6f), new float2(x, y - s));
             else if (kind == PanoramaPasses.SpotPeak)
             {
-                // T353a: a secondary peak is an open triangle (the outline of the summit's)
+                // a secondary peak is an open triangle (the outline of the summit's)
                 float2 a = new float2(x, y - s), b = new float2(x + s * 0.9f, y + s * 0.6f), c = new float2(x - s * 0.9f, y + s * 0.6f);
                 float hw = math.max(0.8f, s * 0.2f);
                 PosterText.AddStroke(ref Segs, a, b, hw);
@@ -2336,13 +2336,13 @@ namespace SkiResortMod.Systems
                 PosterText.AddStroke(ref Segs, c, a, hw);
             }
             else if (kind == PanoramaPasses.SpotLow)
-                PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.4f);   // T353a: the lowest point's quiet dot
+                PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.4f);   // the lowest point's quiet dot
             else
                 PosterText.AddDisc(ref Segs, new float2(x, y), s * 0.55f);
             FillShapeAlpha(x - s - 2f, y - s - 2f, x + s + 2f, y + s + 2f, InkColor, 1f);
         }
 
-        /// <summary>T353c: does a box (center cx, cy, size w x h) come within a station's keep-clear radius (StationShare name heights) of a
+        /// <summary>does a box (center cx, cy, size w x h) come within a station's keep-clear radius (StationShare name heights) of a
         /// visible lift end? The nearest point of the box decides.</summary>
         private bool BoxAtLiftEnd(float cx, float cy, float w, float h)
         {
@@ -2408,7 +2408,7 @@ namespace SkiResortMod.Systems
             DrawString(slot, weight, px, track, center, angle, rgb, halo, halo > 0f ? PosterRules.HaloAlpha : 0f);
         }
 
-        /// <summary>r12 (slot 7 FAIL 2): the key's place glyphs, one to a row (the badge and its word), in id order. The key names a glyph only
+        /// <summary>the key's place glyphs, one to a row (the badge and its word), in id order. The key names a glyph only
         /// when a placed badge row drew it (Out[OutDrawnMask], PlaceBadges): never from the places scan alone (the band's height still reserves
         /// the scan's glyphs, <paramref name="mask"/>). Layout as PosterRules.KeyRows: first under the services when they outnumber the left
         /// half's rows, then down the right half. Words in string slots <paramref name="slot0"/> + id.</summary>
@@ -2454,7 +2454,7 @@ namespace SkiResortMod.Systems
                         TextAt((int)a, b, c, d, e, (int)f, (int)g, new float3(h, i, j), l, m, n);
                         break;
                     case PosterRules.OpKeyPictos:
-                        KeyPictos((int)a, (int)b, c, d, e, f, g, h, i, j, (int)l, m);   // r12: the key's place glyphs, after the badges are placed
+                        KeyPictos((int)a, (int)b, c, d, e, f, g, h, i, j, (int)l, m);   // the key's place glyphs, after the badges are placed
                         break;
                     case PosterRules.OpMark:
                         DrawMark((int)a, new float2(b, c), d, new float3(e, f, g), h, 0f);
@@ -2471,7 +2471,7 @@ namespace SkiResortMod.Systems
                         break;
                     case PosterRules.OpGrain:
                     {
-                        // T352e: the paper's fibers, drawn here (a, b, c, d the rectangle, e the scale k)
+                        // the paper's fibers, drawn here (a, b, c, d the rectangle, e the scale k)
                         uint seed = PosterRules.GrainSeed;
                         int count = PosterRules.GrainCount(a, b, c, d);
                         for (int q = 0; q < count; q++)
@@ -2484,7 +2484,7 @@ namespace SkiResortMod.Systems
                         break;
                     }
                     case PosterRules.OpPicto:
-                        DrawBadge((int)d, a, b, c);   // T353c: a key row's badge (x, y its top-left corner, side, glyph id)
+                        DrawBadge((int)d, a, b, c);   // a key row's badge (x, y its top-left corner, side, glyph id)
                         break;
                     case PosterRules.OpTri:
                         Segs.Clear();

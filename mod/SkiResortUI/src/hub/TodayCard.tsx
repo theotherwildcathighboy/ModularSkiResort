@@ -4,7 +4,7 @@
  * the pager keeps "never a scrollbar" at every window size. The card is flat rows of the view slot (no wrapper), with two named parts
  * (Today, Events), so a small window pages it like a view.
  * Rows (InfoLine, values in the value column): Lifts, Last ride, New snow, Groomed last night, Skiers today, Lift rides, Vertical skied,
- * Lessons (only while the area sold lessons this month or last), Lunches (1.1 T351b, contract 82: once a lunch was served today or yesterday;
+ * Lessons (only while the area sold lessons this month or last), Lunches (contract 82: once a lunch was served today or yesterday;
  * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
  * newest first, with the count of the rest. Summer: one note in place of the day rows (New snow and the events stay).
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
@@ -56,7 +56,7 @@ function trailName(runs: readonly RunRow[], e: SkiDayEvent["subject"]): string |
 }
 
 /** One event as ONE text node (one <LocText> per branch). The hub's own lift and trail names first (C# sends the vanilla name, which
- *  the hub's rename does not change); a subject that is gone reads "A lift" / "A trail". r23/hub: a street is the vanilla name's text
+ *  the hub's rename does not change); a subject that is gone reads "A lift" / "A trail". A street is the vanilla name's text
  *  (hubRules.entityNameText), "a road" when C# sent no street (gone). */
 function EventText({ e, lifts, runs, t, translate }: {
   e: SkiDayEvent; lifts: readonly LiftRow[]; runs: readonly RunRow[]; t: Translate; translate: (id: string) => string | null;
@@ -72,12 +72,12 @@ function EventText({ e, lifts, runs, t, translate }: {
     case SKI_DAY_EVENT.NewLift: return <LocText entry={HUB_FMT.todayEventNewLift} args={{ NAME: lift() }} />;
     case SKI_DAY_EVENT.TrailThin: return <LocText entry={HUB_FMT.todayEventTrailThin} args={{ NAME: trail() }} />;
     case SKI_DAY_EVENT.TrailBack: return <LocText entry={HUB_FMT.todayEventTrailBack} args={{ NAME: trail() }} />;
-    // 1.1 T354c (contract 88): the powder rush and the mountain hazards. `count` is the event's number N.
+    // The powder rush and the mountain hazards. `count` is the event's number N.
     case SKI_DAY_EVENT.PowderRush: return <LocText entry={HUB_FMT.todayEventPowderRush} args={{ N: numArg(e.count, Unit.Integer), NAME: lift() }} />;
     case SKI_DAY_EVENT.AvalancheControl: return e.count === 1 ? <>{t(HUB_LOC.todayEventControlOne)}</>
       : <LocText entry={HUB_FMT.todayEventControl} args={{ N: numArg(e.count, Unit.Integer) }} />;
     case SKI_DAY_EVENT.HazardClosed: return <LocText entry={HUB_FMT.todayEventHazardClosed} args={{ NAME: trail() }} />;
-    // r21/avaworld: count = the skiers a daytime slide injured (0: a morning slide, the plain line)
+    // count = the skiers a daytime slide injured (0: a morning slide, the plain line)
     case SKI_DAY_EVENT.Avalanche: return e.count <= 0 ? <LocText entry={HUB_FMT.todayEventAvalanche} args={{ NAME: trail() }} />
       : e.count === 1 ? <LocText entry={HUB_FMT.todayEventAvalancheHurtOne} args={{ NAME: trail() }} />
       : <LocText entry={HUB_FMT.todayEventAvalancheHurt} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
@@ -87,7 +87,7 @@ function EventText({ e, lifts, runs, t, translate }: {
     case SKI_DAY_EVENT.BuildingsLost: return e.count === 1
       ? <LocText entry={HUB_FMT.todayEventBuildingsLostOne} args={{ NAME: trail() }} />
       : <LocText entry={HUB_FMT.todayEventBuildingsLost} args={{ NAME: trail(), N: numArg(e.count, Unit.Integer) }} />;
-    // r23/hub (contract 92): the slide's roads (one street: its name; more: the count of streets) and the evening sweep (count of total)
+    // Contract 92: the slide's roads (one street: its name; more: the count of streets) and the evening sweep (count of total)
     case SKI_DAY_EVENT.RoadDebris: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadDebrisMore} args={{ N: numArg(e.count, Unit.Integer) }} />
       : <LocText entry={HUB_FMT.todayEventRoadDebris} args={{ NAME: road() }} />;
     case SKI_DAY_EVENT.RoadClear: return e.count > 1 ? <LocText entry={HUB_FMT.todayEventRoadClearMore} args={{ N: numArg(e.count, Unit.Integer) }} />
@@ -113,7 +113,7 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
   const waited = a ? liftName(lifts, a.waitLift) : null;
   // The busiest lodge by its Lodge seats row (name rules of that fold); a lodge gone or not listed reads no tip.
   const lodgeRow = a && a.lunches > 0 ? lodges.find((r) => sameEntity(r.lodge, a.busiestLodge)) : undefined;
-  const danger = dangerShown(l);   // 1.1 T354c: -1 = the Mountain hazards switch is off, or nothing here can slide
+  const danger = dangerShown(l);   // -1 = the Mountain hazards switch is off, or nothing here can slide
   const waitLong = !!a && a.waitS > 0 && lifts.some((r) => sameEntity(r.entity, a.waitLift) && r.rideTimeS > 0 && a.waitS > r.rideTimeS);
   return (
     <>
@@ -177,7 +177,7 @@ export function TodayCard(): JSX.Element {
   const l = liveOf(live, sign);
   const lifts = liftsOf(allLifts, sign);
   const a = skiDayOf(day, sign);
-  // The lifts that take no riders now, by base station (hubRules.closedLiftIds): the player's Close (LiftRiderCount.closed) and, r15,
+  // The lifts that take no riders now, by base station (hubRules.closedLiftIds): the player's Close (LiftRiderCount.closed) and,
   // any closedWhy (a storm hold, debris, a blocked top): closed, never stopped, never "All running".
   const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
   const summer = todaySummer(l);
@@ -185,7 +185,7 @@ export function TodayCard(): JSX.Element {
   const lastRide = clockText(todayLastRide(lifts), twelve);
   const events = todayEvents(a);
   const report = l ? l.snowReport : null;
-  const newSnow = todayNewSnowCm(a, report);   // held back with the ledger (r9 slot3-map, hubRules.todayNewSnowCm)
+  const newSnow = todayNewSnowCm(a, report);   // held back with the ledger
   const close = (): void => todayOpen$.update(false);
   const translate = (id: string): string | null => (loc ? loc.translate(id) : null);
 
@@ -241,13 +241,13 @@ export function TodayCard(): JSX.Element {
       <PagePart name={t(HUB_LOC.pageTodayEvents)} />
       <Divider />
       <InfoLine header label={t(HUB_LOC.todayEvents)} />
-      {/* the events are the ledger's: with no ledger row they read a dash, never "Nothing unusual today." (r9 slot3-map) */}
+      {/* the events are the ledger's: with no ledger row they read a dash, never "Nothing unusual today." */}
       {!a && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{DASH}</div></div>}
       {!!a && events.rows.length === 0 && <div className={styles.todayEvent}><div className={styles.todayEventDim}>{t(HUB_LOC.todayNoEvents)}</div></div>}
       {events.rows.map((e, i) => {
         const local = e.kind === SKI_DAY_EVENT.LocalUp;
-        // r23/hub: the facts behind the injury, road and sweep lines (what happens next, never a promise)
-        // r70 (contract 97): the sweep's tooltip leads with the patrol staff called in from home for it (extra; 0 shows nothing)
+        // The facts behind the injury, road and sweep lines (what happens next, never a promise)
+        // The sweep's tooltip leads with the patrol staff called in from home for it (extra; 0 shows nothing)
         const fact = e.kind === SKI_DAY_EVENT.Avalanche && e.count > 0 ? t(HUB_LOC.todayTipAvalancheHurt)
           : e.kind === SKI_DAY_EVENT.RoadDebris ? t(HUB_LOC.todayTipRoadDebris)
           : e.kind === SKI_DAY_EVENT.PatrolSweep ? <TipLines lines={[

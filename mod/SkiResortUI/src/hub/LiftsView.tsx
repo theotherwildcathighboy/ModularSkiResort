@@ -5,17 +5,17 @@
  * two census rows with the same (entity, top).
  * Click -> focused$ + focusLift (C# flies to the gap while a section is missing).
  * Pen -> rename(row.entity, text). C# renames the base station, else the top.
- * T168: the Resort Planner's plan sheet (LiftSheetAside) sits on top while the planner is closed and lifts are planned.
+ * the Resort Planner's plan sheet (LiftSheetAside) sits on top while the planner is closed and lifts are planned.
  * One list, no pager: this view and the Runs view may scroll. Panel file (gate R11): subscribes resorts$, selectedResort$, lifts$, liftRiders$.
- * Contract 64 (1.1 L3): the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
+ * Contract 64: the picked lift's rider rows (LiftRiders.tsx LiftRiderRows) open under its row as one expanded block (.liftOpen: the
  * row and its .liftDetail share the focus tint), so the rows plainly belong to that lift. Nothing is drawn while no lift is picked or while
  * C# lists no count for it. The view tells C# which lift's riders to list (ridersOpen: the picked row's base station, Null when none or on
  * unmount). "Follow a skier" is in the block and follows a rider of that lift.
- * Contract 94 (r29 objectactions, DECISIONS 821): the block's first row ends in Edit, on every picked lift (a lift with no rider count shows
+ * Contract 94: the block's first row ends in Edit, on every picked lift (a lift with no rider count shows
  * that row alone): editLift opens THE lift tool on this lift (the lift-line tile's entry; its first step is the section redo) and flies the
  * camera there. editLift$ remembers which lift's Edit opened it, so only that Edit is lit while liftLine$ is active; a click on a lit Edit
  * closes the tool (liftLineToggle). The tool closing by any path clears editLift$. Subscribes liftLine$ too.
- * r47 (r45 check: an unfolded lift row would not collapse): a click on the open row's header folds it (hubRules.pickFolds; no camera
+ * a click on the open row's header folds it (hubRules.pickFolds; no camera
  * fly), and a view switch (this view unmounts) folds a picked lift, as the Overview closes its Sync card.
  */
 import { useCallback, useEffect, useMemo } from "react";
@@ -59,24 +59,24 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   const editing = useValue(editLift$);
   const { renaming, onPen, onRename, onRenameClose } = useRowRename(liftId);
 
-  // The status words plus r15's Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
+  // The status words plus Storm / Debris (hubRules.liftRowShown): the word cell's StableWidth samples, so a row never changes width
   const words = useMemo(() => [...LIFT_STATUS_TEXT, LIFT_ROW_STORM, LIFT_ROW_DEBRIS].map((e) => t(e)), [t]);
-  // r15 (slot 9 note): why each lift takes no riders now (LiftRiderCount.closedWhy), by base station: a Running row reads closed
+  // why each lift takes no riders now (LiftRiderCount.closedWhy), by base station: a Running row reads closed
   const whyOf = useMemo(() => byBase(riders, (c) => (c.closedWhy > 0 ? c.closedWhy : 0)), [riders]);
-  // r65 (contract 96): why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
+  // why a lift gets no riders (LiftRiderCount.feed), by base station; only the two "no riders" reasons are kept
   const feedOf = useMemo(() => byBase(riders, (c) => (c.feed === LIFT_FEED.NoWayIn || c.feed === LIFT_FEED.OnlyFromUnfed ? c.feed : 0)), [riders]);
   // StableWidth samples for the type words: every known type, so a row's cell never changes width
   const allTypeWords = useMemo(() => Object.keys(LIFT_TYPE).map((k) => t(LIFT_TYPE[k])), [t]);
   const onPick = useCallback((row: LiftRow) => {
     const f = focused$.value;
     if (pickFolds(f.kind === "lift" ? liftKey(f.entity, f.top) : "", liftId(row))) {
-      focused$.update(NO_FOCUS);   // r47: a second click on the open row folds it
+      focused$.update(NO_FOCUS);   // a second click on the open row folds it
       return;
     }
     focused$.update({ kind: "lift", entity: row.entity, top: row.top });
     hubTriggers.focusLift(row.entity, row.top);
   }, []);
-  // r29: the tool closed (on -> off) by any path: no lift's Edit is lit any more
+  // the tool closed (on -> off) by any path: no lift's Edit is lit any more
   useFalling(liftTool.active, () => editLift$.update(""));
 
   const row = currentResort(resortEntries(resorts), selected).row;
@@ -95,9 +95,9 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
   }, [openKey]);
   useEffect(() => () => {
     hubTriggers.ridersOpen(NULL_ENTITY);
-    if (focused$.value.kind === "lift") focused$.update(NO_FOCUS);   // r47: a view switch folds the picked lift
+    if (focused$.value.kind === "lift") focused$.update(NO_FOCUS);   // a view switch folds the picked lift
   }, []);
-  // r29: the picked lift's Edit, lit while the tool is on from it; a lit one closes the tool
+  // the picked lift's Edit, lit while the tool is on from it; a lit one closes the tool
   const editOn = !!focusedRow && liftTool.active && editing === focusedId;
   const edit: LiftEdit | null = focusedRow ? {
     on: editOn,
@@ -157,7 +157,7 @@ export function LiftsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): 
         </div>
       )}
       <Divider />
-      {/* One total on the surface (DECISIONS 613). The total length is a row of its tooltip (Finances' Lifts row names it too). */}
+      {/* One total on the surface. The total length is a row of its tooltip (Finances' Lifts row names it too). */}
       <InfoLine
         label={t(HUB_LOC.liftsTotalCapacity)}
         value={row && row.capacityPerHour >= 0 ? <LocText entry={HUB_FMT.capacityValue} args={{ CAP: numArg(row.capacityPerHour, Unit.Integer) }} /> : "–"}

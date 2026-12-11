@@ -1,5 +1,5 @@
-// The day ledger's H-D part (1.1 T321, docs/research/1.1/DESIGN-HUB-LIFE.md section 3.3): the two detectors that read the saved history
-// (SeasonOpen, Record: the kinds T342 reserved) and the hand-over of every ledger event to the chirps (SkiChirpSystem.OfferFromLedger).
+// The day ledger's chirp part: the two detectors that read the saved history
+// (SeasonOpen, Record: the kinds the ledger reserved) and the hand-over of every ledger event to the chirps (SkiChirpSystem.OfferFromLedger).
 // The events go into the area's ring like the others, so the Today card shows them with chirps on or off. Nothing is saved.
 //   SeasonOpen  at a pass in lift hours where the area is Patchy or Open (SkiResortStatsSystem live row): the area's history (saved months)
 //               plus SkiDaySystem's last month and month in progress have no ski day this season (SkiChirpRules.SeasonOpenState). Checked

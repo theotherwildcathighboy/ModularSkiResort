@@ -99,7 +99,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>Longest custom name the hub shows (UTF-16 units). The game's own rename field in the info panel title takes 64 (the
-        /// EllipsisTextInput default `maxLength:t=64` in the installed index.js. The field reads maxlength="64" in game, 2026-11-02). It is
+        /// EllipsisTextInput default `maxLength:t=64` in the installed index.js. The field reads maxlength="64" in game). It is
         /// the same limit as the hub's own rename (SkiResortHubUISystem RenameMaxChars). A longer name can only come from code. A cut name
         /// ends in an ellipsis.</summary>
         public const int NameMaxChars = 64;

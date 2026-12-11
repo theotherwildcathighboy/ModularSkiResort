@@ -1,4 +1,4 @@
-// Avalanche injuries, the vanilla side (1.1 r21/avaworld, HazardWorldRules "Injure", research B4). The custody core (SkiRiderSystem.
+// Avalanche injuries, the vanilla side (HazardWorldRules "Injure"). The custody core (SkiRiderSystem.
 // ReleaseHurt) releases a skier caught by a daytime slide at the patrol building or the base station and hands the creature here. In a LATER
 // frame, once the creature exists, sits in no vehicle, is in no custody table of ours and its citizen has no health problem yet
 // (HazardWorldRules.Injure), this system makes vanilla's event: an Event entity with AddHealthProblem { m_Event = Null, m_Target = the

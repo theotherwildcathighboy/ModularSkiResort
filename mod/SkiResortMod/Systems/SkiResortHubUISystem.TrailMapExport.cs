@@ -1,4 +1,4 @@
-// SkiResortHubUISystem.TrailMapExport.cs - the trail map's "Save as picture" (1.1 T346, contract 81, docs research 1.1 T346-REPORT).
+// SkiResortHubUISystem.TrailMapExport.cs - the trail map's "Save as picture" (contract 81).
 // Trigger trailMapExport(size, labels): size 0 Screen (the game window's size), 1 Poster (4096 x 2560 with the printed band); labels false =
 // the clean painting only. The hub hands PanoramaSystem.Export the map's trails and lifts (the same input as the Panorama view) and an
 // ExportOrder with every text in the player's language and units: the area's name, the file name template, the summit and base texts,
@@ -61,8 +61,8 @@ namespace SkiResortMod.Systems
             }
             for (int i = 0; i < m_MapLifts.Count; i++)
                 pano.AddLift(m_MapLiftEnds[i].xy, m_MapLiftEnds[i].zw, m_MapLifts[i].Name, m_MapLifts[i].Entity);
-            PushAreaPoints(pano);   // r9: the hub's summit and base (one definition); T353a: the base area, the lowest-point mark and the peaks
-            PushPlaces(pano);       // T353b: the area's places and parking totals (the poster's icon rows and key)
+            PushAreaPoints(pano);   // the hub's summit and base (one definition), the base area, the lowest-point mark and the peaks
+            PushPlaces(pano);       // the area's places and parking totals (the poster's icon rows and key)
             bool started = pano.Export(m_MapMin, m_MapSize, order);
             Mod.Log.Info($"Hub [trail map] save as picture: {(size == ExportSizePoster ? "Poster" : "Screen")}, names {(labels ? "on" : "off")}, " +
                          $"{m_MapTrails.Count} trails, {m_MapLifts.Count} lifts ({source}){(started ? "" : ": not started")}");
@@ -70,7 +70,7 @@ namespace SkiResortMod.Systems
             m_TrailMapBinding?.Update();
         }
 
-        /// <summary>T352c: a trail's label mark (shape, color) and its painted line's ink, from ONE class: the band and, in European grading,
+        /// <summary>a trail's label mark (shape, color) and its painted line's ink, from ONE class: the band and, in European grading,
         /// DisplayUnits.EuClassOf(band, crux grade). The panel and the picture both call it (FALCON-PLUNGE-DIAG section 1: the line kept the
         /// North American band colors while the mark followed the scheme). PanoramaBatch PB-ink checks the pair.</summary>
         private static void TrailMarkAndInk(MapTrail mt, bool eu, out int shape, out float3 color, out int ink)
@@ -113,11 +113,11 @@ namespace SkiResortMod.Systems
             {
                 TrailMarkAndInk(mt, eu, out int shape, out float3 c, out _);
                 order.Marks.Add(new float4(shape, c));
-                // T352f steps 4 and 5: the panel's rule (trailMapRules numberedMap / panoDiscNumber): a saved number while Options "Trail
+                // the panel's rule (trailMapRules numberedMap / panoDiscNumber): a saved number while Options "Trail
                 // numbers" is on, unless the fallback name ("Trail 12") already holds it
                 order.Numbers.Add(numbersOn && labels && mt.Number >= 1 && !mt.DefaultName && !string.IsNullOrEmpty(mt.Name) ? mt.Number : 0);
             }
-            // T352f step 3: the inset's heading by side (literal keys: check-bundle R4 finds each one)
+            // the inset's heading by side (literal keys: check-bundle R4 finds each one)
             order.SideNames = new[]
             {
                 Loc("SkiResort.Hub.TRAIL_MAP_SIDE[0]", "North side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[1]", "Northeast side"), Loc("SkiResort.Hub.TRAIL_MAP_SIDE[2]", "East side"),
@@ -128,8 +128,8 @@ namespace SkiResortMod.Systems
                 order.Facts = FactsOf(area, imperial, eu);
         }
 
-        /// <summary>T353c: what the poster's key says of the places: the glyph mask (bit = Pictos id) and the lot and street spaces. From
-        /// T353b's places of this map (BuildPlaces: the same world records PushPlaces gives the painting), so the key names only the kinds
+        /// <summary>what the poster's key says of the places: the glyph mask (bit = Pictos id) and the lot and street spaces. From
+        /// the places of this map (BuildPlaces: the same world records PushPlaces gives the painting), so the key names only the kinds
         /// the area has: no restroom row without a restroom place, no parking line without lots.</summary>
         private void PlaceKeyFacts(out int mask, out int lotSpaces, out int streetSpaces)
         {
@@ -160,7 +160,7 @@ namespace SkiResortMod.Systems
                 HeadRide = Hub("LIFT_RIDE", "Ride time"),
                 HeadCapacity = Hub("LIFT_CAPACITY", "Capacity"),
             };
-            // T352e: the season line from the game's calendar, read here on the trigger frame (main thread, once per request)
+            // the season line from the game's calendar, read here on the trigger frame (main thread, once per request)
             if (m_Time != null && m_ClimateSystem != null && m_PrefabSystem != null)
             {
                 SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out float winterStart, out float winterEnd);
@@ -171,7 +171,7 @@ namespace SkiResortMod.Systems
             string moreFmt = Hub("TRAIL_MAP_EXPORT_FMT[MoreLifts]", "{N} more lifts");
             f.MoreLifts = n => moreFmt.Replace("{N}", n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture));
             // the trails and lifts of the area (mountainFacts: the longest, the lit trails and the snowmaking share are the pistes'; the
-            // Trails and Lifts cells are the hub's totals, r9 slot3-map: every trail the hub counts, cat tracks too, and every lift row)
+            // Trails and Lifts cells are the hub's totals: every trail the hub counts, cat tracks too, and every lift row)
             int pistes = 0, lit = 0;
             float longest = -1f, areaM2 = 0f, gunM2 = 0f;
             for (int i = 0; i < m_Stats.RunCount; i++)
@@ -196,7 +196,7 @@ namespace SkiResortMod.Systems
             string[] values =
             {
                 !float.IsNaN(m_MapTopM) ? DisplayUnits.HeightText(m_MapTopM, imperial) : dash,
-                !float.IsNaN(m_MapBaseM) ? DisplayUnits.HeightText(m_MapBaseM, imperial) : dash,   // T353a: the base area
+                !float.IsNaN(m_MapBaseM) ? DisplayUnits.HeightText(m_MapBaseM, imperial) : dash,   // the base area
                 hasRow && row.VerticalM >= 0f ? DisplayUnits.HeightText(row.VerticalM, imperial) : dash,   // the hub's Vertical drop itself
                 longest >= 0f ? DisplayUnits.LengthText(longest, imperial) : dash,
                 trailsTotal.ToString("#,0", inv),
@@ -229,7 +229,7 @@ namespace SkiResortMod.Systems
                 else
                 {
                     counts = new[] { row.Flat, row.Green, row.Blue, row.Black, row.DoubleBlack };
-                    colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.DoubleBlack };   // r10: double black has its own look (PosterRules.ShareBar)
+                    colors = new[] { PosterRules.Flat, PosterRules.Green, PosterRules.Blue, PosterRules.Black, PosterRules.DoubleBlack };   // double black has its own look (PosterRules.ShareBar)
                 }
                 for (int k = 0; k < counts.Length; k++)
                     if (counts[k] > 0)
@@ -243,7 +243,7 @@ namespace SkiResortMod.Systems
             {
                 string[] keys = { "Green", "Blue", "Red", "Black", "Route" };
                 string[] words = { "green", "blue", "red", "black", "ski route" };
-                // r12 (test slot 7 idea): only the classes the area's trails have, as the pictogram key (units.ts euCounts); none known: all five
+                // only the classes the area's trails have, as the pictogram key (units.ts euCounts); none known: all five
                 bool[] has = PosterRules.EuClassesShown(hasRow, row.Flat, row.Green, row.EuGreen, row.Blue, row.Black, row.DoubleBlack);
                 for (int c = 1; c <= 5; c++)
                     if (has[c])
@@ -258,7 +258,7 @@ namespace SkiResortMod.Systems
             {
                 string[] keys = { "Easy", "MoreDifficult", "MostDifficult", "Experts" };
                 string[] words = { "Easy", "More difficult", "Most difficult", "Experts only" };
-                // r13 batch 4: only the bands the area's trails have, as the European key (PosterRules.NaBandsShown); none rated: all four
+                // only the bands the area's trails have, as the European key (PosterRules.NaBandsShown); none rated: all four
                 bool[] has = PosterRules.NaBandsShown(hasRow, row.Green, row.Blue, row.Black, row.DoubleBlack);
                 for (int b = 1; b <= 4; b++)
                     if (has[b])
@@ -274,8 +274,8 @@ namespace SkiResortMod.Systems
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lodges]", "Lodges: {N}").Replace("{N}", row.Lodges.ToString("#,0", inv)));
             if (lit > 0)
                 f.Services.Add(Hub("TRAIL_MAP_FMT[Lit]", "Lit trails: {N}").Replace("{N}", lit.ToString("#,0", inv)));
-            // T353c: the place glyphs' words (the key names only the glyphs in PictoMask) and the parking counts. PictoMask and the counts
-            // come from T353b's places of this map (PlaceKeyFacts: the glyphs of the area's places known on this trigger frame, the lot and
+            // the place glyphs' words (the key names only the glyphs in PictoMask) and the parking counts. PictoMask and the counts
+            // come from the places of this map (PlaceKeyFacts: the glyphs of the area's places known on this trigger frame, the lot and
             // street spaces).
             string[] placeKeys = { "Tickets", "Food", "School", "FirstAid", "Restroom", "Lodging", "Medical", "Bus", "Train", "Parking", "PaidParking" };
             string[] placeWords = { "Tickets", "Food", "Ski school", "First aid", "Restrooms", "Lodging", "Medical", "Bus", "Train", "Parking", "Paid parking" };
@@ -305,7 +305,7 @@ namespace SkiResortMod.Systems
                     Type = found && !string.IsNullOrEmpty(l.Type) ? PosterRules.TypeText(seatsFmt, Hub($"LIFT_TYPE[{l.Type}]", l.Type), l.Seats) : dash,
                     Length = found && l.LengthM > 0f ? DisplayUnits.LengthText(l.LengthM, imperial) : dash,
                     Ride = found && l.RideTimeS > 0f ? rideFmt.Replace("{M}", math.max(1f, math.round(l.RideTimeS / 60f)).ToString("0", inv)) : dash,
-                    // T352a: the hub's capacity (-1 = no chair rides or no power: a dash, HubRules.LiftCapacityShown)
+                    // the hub's capacity (-1 = no chair rides or no power: a dash, HubRules.LiftCapacityShown)
                     Capacity = PosterRules.CapacityText(capFmt, found ? l.CapacityPerHour : -1f, inv, dash),
                 });
             }

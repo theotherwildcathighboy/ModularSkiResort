@@ -2,15 +2,15 @@
  * src/hub/LiftTable.tsx - one lift of the Lifts view: a two-line row (LiftLine2).
  * Line 1 = [fly part | pen]. It holds the status mark, the name, and the status word in a StableWidth of the five LIFT_STATUS words,
  * so the name never moves. Line 2 is ONE inert nowrap text node from hubRules.liftLine2. It shows what the lift does for the resort
- * (skiers/h and runs served, DECISIONS 613). The row's tooltip, one layer down, shows the length, rise and ride time.
- * 1.1 T6 (DECISIONS 736): line 2 ends with "Last ride HH:MM" (LiftRow.lastRideMin, the game's 12 / 24 hour clock), right-aligned beside
+ * (skiers/h and runs served). The row's tooltip, one layer down, shows the length, rise and ride time.
+ * line 2 ends with "Last ride HH:MM" (LiftRow.lastRideMin, the game's 12 / 24 hour clock), right-aligned beside
  * the text node, which keeps its ellipsis. -1 = no time (no area, a lift not running for day riders): nothing shown.
  * LiftRow.powered is the raw LiftPower. `counted` follows the one predicate LiftServedRule.IsPowered.
  * Both arrive from C#, and the UI decides nothing. While renaming, the fly part is a plain div (an <input> is never inside a <button>).
  * hubRules.liftCostReason gives the "billed at 25 %" reason, and liftCostReducedEntry maps it. The row shows the rise with its sign
  * (it prints a negative rise and does not treat it as unknown). LiftLine2 memoizes on every prop and every LiftRow field (hubRules.sameFields).
  * The fly part and the pen pass focusKey={FOCUS_DISABLED}, like every hub control (rule R15). The hub is mouse-only and never takes
- * the game's key focus. (FIX-LIST 58 suspected a focused row re-firing. That was a false positive of a test helper. The row itself is fine.)
+ * the game's key focus. (A focused row re-firing was a false positive of a test helper, not the row.)
  */
 import { memo } from "react";
 import { Unit } from "cs2/l10n";
@@ -83,9 +83,9 @@ function liftTip(row: LiftRow, partner: boolean, feed: number, t: Translate, imp
   return (
     <TipLines
       lines={[
-        // The name, the status word and line 2 are on the row itself (DECISIONS 613). The type word shows there only when the area mixes types.
+        // The name, the status word and line 2 are on the row itself. The type word shows there only when the area mixes types.
         liftTypeWord(row, t),
-        // r65: the row's second line says why in full words; the tooltip repeats it where the line is cut short
+        // the row's second line says why in full words; the tooltip repeats it where the line is cut short
         feed === LIFT_FEED.NoWayIn && t(HUB_LOC.liftNoRidersWay),
         feed === LIFT_FEED.OnlyFromUnfed && t(HUB_LOC.liftNoRidersUnfed),
         { label: t(HUB_LOC.liftLength), value: row.lengthM >= 0 ? <Num value={row.lengthM} unit={Unit.Length} /> : "–" },
@@ -132,9 +132,9 @@ export interface LiftLineProps {
   t: Translate;
   /** The status words, translated, Storm and Debris included (the word cell's StableWidth blinds) */
   words: readonly string[];
-  /** r15: LiftRiderCount.closedWhy of the row's base station (LIFT_CLOSED_WHY, 0 = takes riders): a Running row reads closed */
+  /** LiftRiderCount.closedWhy of the row's base station (LIFT_CLOSED_WHY, 0 = takes riders): a Running row reads closed */
   why: number;
-  /** r65: LiftRiderCount.feed of the row's base station (LIFT_FEED, 0 = unknown): a lift that gets no riders says why on line 2 */
+  /** LiftRiderCount.feed of the row's base station (LIFT_FEED, 0 = unknown): a lift that gets no riders says why on line 2 */
   feed: number;
   /** The lift-type words, translated (the type cell's StableWidth blinds), while the shown area's rows span two or more
    *  types. A null value means no type cell (a one-type area keeps the plain row) */
@@ -150,7 +150,7 @@ export interface LiftLineProps {
 function LiftLine2Impl({ row, partner, t, words, why, feed, typeWords, focused, renaming, onPick, onPen, onRename, onRenameClose }: LiftLineProps): JSX.Element {
   const lastRide = clockText(row.lastRideMin, useTwelveHour());
   const imperial = useUnits().lengthImperial;   // a hook: called on every render, not only while the tip shows (React #300)
-  // r15 (slot 9 note): a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
+  // a Running lift that takes no riders now reads Closed (Storm, Debris): hubRules.liftRowShown
   const shown = liftRowShown(row.status, why);
   const status = shown.status;
   const mark = liftMark(status);

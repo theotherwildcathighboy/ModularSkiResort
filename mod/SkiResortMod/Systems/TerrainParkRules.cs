@@ -1,25 +1,25 @@
-// Pure rules of the terrain parks (1.1 T355c, T355-DESIGN section 2, owner calls 1-6 and 13, DECISIONS 815). A terrain park is a groomed
+// Pure rules of the terrain parks. A terrain park is a groomed
 // trail with TrailRules.FlagPark; its features are the saved SkiTrailFeature buffer (what and where); the props are derived and never saved
 // (ParkFeatureSystem stands them from these rules). Everything a system, the tool or the hub needs about a feature comes from here, so
 // tests/TrailBatch (TB-PK*) pins it:
-//   * the feature table (the A1 manifest, assets/blender/park_features.manifest.json on r13/a1-park: footprint_m, min_trail_width_m,
-//     grade_pct, prefab names), prices and upkeep (design table 2.4, owner call 5);
-//   * placement validation (design 2.2): the footprint inside the trail with WallClearM to each wall (= the manifest's min trail width
+//   * the feature table (the A1 manifest, assets/blender/park_features.manifest.json: footprint_m, min_trail_width_m,
+//     grade_pct, prefab names), prices and upkeep;
+//   * placement validation: the footprint inside the trail with WallClearM to each wall (= the manifest's min trail width
 //     W + 2 x 1.5 m), GapM of snow between features (GapRailBoxM between rails and boxes), the per-size grade window, the halfpipe rules
 //     (a near-straight section, 25-40 %, ground within PipeEvenM of a fitted plane, snow guns on the trail), StationClearM from a lift
 //     station and LineClearM from a lift line chord, at most MaxPerTrail features;
 //   * Auto line (deterministic from the spine, never a halfpipe), the re-projection after a section edit (Distribute: an untouched
 //     feature keeps its cm, one off the new corridor is dropped and refunded), the pose (pitched to a least-squares line through 5
 //     terrain samples, rolled to the cross slope), the seasonal stand rule, the park size and the entrance gate slot;
-//   * the halfpipe's dressing (DECISIONS 815 owner request): SkiPisteFloodlightTall masts in pairs along both decks on a lit trail, aimed
+//   * the halfpipe's dressing: SkiPisteFloodlightTall masts in pairs along both decks on a lit trail, aimed
 //     into the pipe (MastAimRules, the lit-trail mast aim), and flags at the pipe's four corners (the vanilla pole plus its cloth). Never
 //     saved. Along the pipe its masts replace the lit trail's own wall masts (PipeMastPoints, ParkMastKeepM: TrailPropRules skips them);
-//   * the stand pass's pure half (critique v1 H1, H2): StandKey and StandPlan read the trail's LIVE flags (the trail cache is rebuilt on
+//   * the stand pass's pure half: StandKey and StandPlan read the trail's LIVE flags (the trail cache is rebuilt on
 //     an edit only, and the snow model flips FlagOpen without one), and the height check compares the terrain under each anchor with the
 //     terrain there at stand time (Anchors, Drifted), never with the fitted pose height;
-//   * an edit re-checks every kept feature against the new shape (Revalidate, critique v1 M1): a feature that no longer fits is dropped
+//   * an edit re-checks every kept feature against the new shape (Revalidate): a feature that no longer fits is dropped
 //     and refunded like one off the corridor.
-// Frame (the A1 code contract): a feature's origin is its takeoff start on the feature lane at grade; prefab +Z points uphill; the feature
+// Frame: a feature's origin is its takeoff start on the feature lane at grade; prefab +Z points uphill; the feature
 // runs to prefab z = -L. Lateral offset: + = left of the skiing direction (the trail's leftN).
 // Pure: System, System.Collections.Generic, Unity.Mathematics. Linked into tests/TrailBatch.
 
@@ -43,7 +43,7 @@ namespace SkiResortMod.Systems
         public float GradeMinPct, GradeMaxPct;
         /// <summary>One-time price and the monthly upkeep in season (design table 2.4).</summary>
         public int Price, Upkeep;
-        /// <summary>The park size this feature makes (1 S, 2 M, 3 L; design 2.4).</summary>
+        /// <summary>The park size this feature makes (1 S, 2 M, 3 L).</summary>
         public int SizeClass;
         /// <summary>The snow kept clear before and after it (GapM, GapRailBoxM for rails and boxes).</summary>
         public float GapM;
@@ -94,26 +94,26 @@ namespace SkiResortMod.Systems
         public const int FeatureFlagLateral = 1 << 0;   // placed off the feature lane by hand (Alt): the lateral offset is kept on edits
         public const int FeatureFlagMirrored = 1 << 1;  // reserved for a mirrored feature (none mirrors in 1.1)
 
-        // ---- placement (design 2.2; A1 7.2)
+        // ---- placement
         public const float WallClearM = 1.5f;           // snow between a footprint and each wall
         public const float GapM = 12f;                  // snow between one feature's landing and the next one's takeoff
         public const float GapRailBoxM = 8f;            // ... between rails and boxes
-        public const int MaxPerTrail = 30;              // the tool's cap (design 3.6)
+        public const int MaxPerTrail = 30;              // the tool's cap
         public const float CorridorExtraM = 5f;         // an edit keeps a feature within half the width + this of the new spine
         public const float StationClearM = 20f;         // the gantry clearances (PIPELINE.md, junction signs)
         public const float LineClearM = 8f;
         public const float PipeBendDeg = 10f;           // a halfpipe needs a near-straight section
         public const float PipeEvenM = 1.0f;            // ... ground within this of a plane fitted over the footprint
-        public const float PipeSnowM = 1.5f;            // ... and this much snow on its segments to stand (design 2.3)
+        public const float PipeSnowM = 1.5f;            // ... and this much snow on its segments to stand
         public const float SampleStepM = 2f;            // the footprint check samples along its length
         public const float MaxRollRad = 0.35f;          // a feature rolls at most 20 degrees to the cross slope
 
-        // ---- Auto line and the gate (design 2.2)
+        // ---- Auto line and the gate
         public const float AutoFirstM = 25f;            // the first feature: the gate 15 m in, then 10 m to the first takeoff
         public const float AutoStepM = 5f;              // nothing fits here: try again this far down
         public const float GateAboveM = 10f;            // the entrance gate this far above the first feature
 
-        // ---- the halfpipe's dressing (DECISIONS 815): masts and flags just outside the berm toe (A1: toe at x = 18.25 m)
+        // ---- the halfpipe's dressing: masts and flags just outside the berm toe (toe at x = 18.25 m)
         public const string MastPrefab = "SkiPisteFloodlightTall";
         public const float DressOutM = 19.75f;          // from the pipe's center line: 1.5 m outside the berm toe
         public const float MastEndM = 10f;              // the first and last pair this far from the pipe's ends
@@ -394,7 +394,7 @@ namespace SkiResortMod.Systems
             axis = new float2(left.y, -left.x);
         }
 
-        /// <summary>The least-squares line through 5 terrain samples along the footprint (design 2.2): the height at the origin and the grade
+        /// <summary>The least-squares line through 5 terrain samples along the footprint: the height at the origin and the grade
         /// (drop per meter, + = downhill).</summary>
         public static void Fit(float2 origin, float2 axis, float lengthM, Func<float2, float> height, out float originY, out float grade)
         {
@@ -540,7 +540,7 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ Auto line
 
-        /// <summary>The palette picks Auto line cycles through for a rating band (design 2.2): green = S kickers, wide boxes, flat rails;
+        /// <summary>The palette picks Auto line cycles through for a rating band: green = S kickers, wide boxes, flat rails;
         /// blue = S and M kickers, rails, boxes; black and steeper = M and L kickers, kinked rails. Never a halfpipe.</summary>
         public static int[] AutoPicks(SlopeBand band)
         {
@@ -556,7 +556,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Auto line (design 2.2): fills the trail from AutoFirstM down, the band's picks in turn, GapM of snow after each, around
+        /// <summary>Auto line: fills the trail from AutoFirstM down, the band's picks in turn, GapM of snow after each, around
         /// the features already there (kept). Deterministic from the inputs: the preview equals the result. Adds to <paramref name="into"/>
         /// (new items with Paid = the price, Index -1).</summary>
         public static void AutoLine(TrailShape s, float[] arc, byte trailKind, int trailFlags, SlopeBand band, Func<float2, float> height,
@@ -659,7 +659,7 @@ namespace SkiResortMod.Systems
         /// <summary>The geometry share of a trail's m_Paid: everything it paid minus its features' (the base of an edit's fee delta).</summary>
         public static int GeometryPaid(int trailPaid, int featuresPaid) => math.max(0, trailPaid - math.max(0, featuresPaid));
 
-        /// <summary>An edit's re-check of the features Distribute kept on shape <paramref name="s"/> (critique v1 M1): each one, in order, must
+        /// <summary>An edit's re-check of the features Distribute kept on shape <paramref name="s"/>: each one, in order, must
         /// still pass Check against the new shape and the ones kept before it (width, the end of the trail, gap, grade, the halfpipe's bend
         /// and evenness, lift stations and lines, the cap: a join of two full parks keeps MaxPerTrail). Two rules are the stand rule's, not
         /// the edit's: the trail's kind (a natural trail keeps its layout dormant, M4) and the halfpipe's snow guns (guns off keeps the pipe,
@@ -703,7 +703,7 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------------------------------------------------------ standing
 
-        /// <summary>The seasonal stand rule (design 2.3): a park's features stand while its trail is open by its snow (FlagOpen; a closure
+        /// <summary>The seasonal stand rule: a park's features stand while its trail is open by its snow (FlagOpen; a closure
         /// by the player keeps them); a halfpipe also needs snow guns on the trail and PipeSnowM of snow (<paramref name="pipeSnowOk"/>).</summary>
         public static bool Stands(int trailFlags, byte kind, byte size, bool pipeSnowOk)
         {
@@ -713,7 +713,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The stand pass's key (ParkFeatureSystem): everything a park's props depend on but the terrain. <paramref name="liveFlags"/>
-        /// are the trail's flags read live (critique v1 H1: the trail cache keeps the flags of its last edit). <paramref name="pipeOk"/>[i] is
+        /// are the trail's flags read live (the trail cache keeps the flags of its last edit). <paramref name="pipeOk"/>[i] is
         /// item i's halfpipe snow (ignored for other kinds).</summary>
         public static ulong StandKey(int liveFlags, TrailShape shape, IList<SkiTrailFeature> saved, IList<ParkItem> items, IList<bool> pipeOk,
             bool lit, int prefabCount)
@@ -773,7 +773,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>A stood feature's height anchors (critique v1 L1): its takeoff, middle and end on the footprint's axis.</summary>
+        /// <summary>A stood feature's height anchors: its takeoff, middle and end on the footprint's axis.</summary>
         public static void Anchors(ParkPose pose, float lengthM, List<float2> into)
         {
             float2 o = pose.Pos.xz;
@@ -782,7 +782,7 @@ namespace SkiResortMod.Systems
             into.Add(o + pose.Axis * lengthM);
         }
 
-        /// <summary>The height check (critique v1 H2): true when the terrain under any anchor moved more than HeightDriftM since the stand.
+        /// <summary>The height check: true when the terrain under any anchor moved more than HeightDriftM since the stand.
         /// <paramref name="y"/>[i] is the TERRAIN height at <paramref name="xz"/>[i] taken at stand time (never a fitted height: on ground that
         /// is not a plane the fit differs from the terrain for good, and the park would re-stand every check).</summary>
         public static bool Drifted(IList<float2> xz, IList<float> y, Func<float2, float> height)
@@ -824,7 +824,7 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Fix check M3: the halfpipe's masts and flags keep the trail dressing's clear rules. Blocked: within
+        /// <summary>The halfpipe's masts and flags keep the trail dressing's clear rules. Blocked: within
         /// TrailPropRules.StationKeepOutM of a lift station, within LineClearM of a lift line chord (the features' own line rule: a mast is as
         /// tall as a lift's span is low), or on another trail (<paramref name="otherTrail"/>, the Placer's rule; the pipe's own trail is not
         /// "other": the masts stand on its decks).</summary>
@@ -907,7 +907,7 @@ namespace SkiResortMod.Systems
             return sum;
         }
 
-        /// <summary>The entrance gate's arc (design 2.2): GateAboveM above the first feature, never above the trail's top. -1 for none.</summary>
+        /// <summary>The entrance gate's arc: GateAboveM above the first feature, never above the trail's top. -1 for none.</summary>
         public static float GateAtM(IList<ParkItem> items)
         {
             if (items == null || items.Count == 0)
@@ -919,7 +919,7 @@ namespace SkiResortMod.Systems
             return first == float.MaxValue ? -1f : math.max(0f, first - GateAboveM);
         }
 
-        /// <summary>A feature's pose (design 2.2): the origin at the fitted height over its takeoff, +Z uphill, pitched to the least-squares
+        /// <summary>A feature's pose: the origin at the fitted height over its takeoff, +Z uphill, pitched to the least-squares
         /// line of 5 terrain samples along the footprint and rolled to the cross slope (MaxRollRad at most). False for an unknown kind.</summary>
         public static bool Pose(TrailShape s, float[] arc, ParkItem it, Func<float2, float> height, out ParkPose pose)
         {
@@ -951,7 +951,7 @@ namespace SkiResortMod.Systems
             return math.mul(quaternion.RotateY(yaw), math.mul(quaternion.RotateX(pitch), quaternion.RotateZ(roll)));
         }
 
-        /// <summary>The halfpipe's dressing (DECISIONS 815): on a lit trail (<paramref name="lit"/>) SkiPisteFloodlightTall masts in pairs on
+        /// <summary>The halfpipe's dressing: on a lit trail (<paramref name="lit"/>) SkiPisteFloodlightTall masts in pairs on
         /// both sides, DressOutM from the center line, the first and last pair MastEndM from the ends and pairs about every MastSpacingM
         /// between, each aimed into the pipe with the lit-trail lean downhill (MastAimRules); and a flag at each of the four corners when
         /// <paramref name="flag"/> is not null (the pole, and its cloth <paramref name="cloth"/> at the same place when not null).</summary>
@@ -990,20 +990,20 @@ namespace SkiResortMod.Systems
                     }
         }
 
-        /// <summary>r17 (test slot 11, ts11-halfpipe-day-flags: no cloth at the mast tops, only its shadow on the snow): the way a corner flag's
+        /// <summary>The way a corner flag's
         /// cloth flies. The vanilla cloth FlagPole01_Clt is a flat sheet in the pole's local Y-Z plane (mesh bounds x 0.0003 m, 2.2 m along +Z;
-        /// the 1.7.0f1 prefab dump). With Fwd = -axis (before r17) that sheet held the pipe's axis, so from either end of the pipe, the usual
-        /// view, it stood edge-on: invisible while its shadow showed. Now it flies out of the corner, half along the axis (away from the pipe's
+        /// the 1.7.0f1 prefab dump). Flying along the pipe's axis (Fwd = -axis), that sheet would stand edge-on from either end of the pipe, the usual
+        /// view: invisible while its shadow shows. So it flies out of the corner, half along the axis (away from the pipe's
         /// middle) and half across it (away from the pipe), so it shows from the ends and from the sides (sin 45 deg of its width).</summary>
         public static float2 FlagFly(float2 axis, float2 left, int end, int side)
         {
             return math.normalizesafe(axis * (end == 0 ? -1f : 1f) + left * side, -axis);
         }
 
-        // ---- trees (r17, test slot 11: trees stood inside the halfpipe and among the features): a standing feature, the halfpipe and its
-        // masts / flags fell the trees in their footprint, as a lift-line Build fells its corridor (DECISIONS 601). Trunk in plan only:
+        // ---- trees: a standing feature, the halfpipe and its masts / flags fell the trees in their footprint, as a lift-line Build fells its corridor.
+        // Trunk in plan only:
         // never a tree outside the footprint plus TreeMarginM, or farther than TreeDressM from a mast or flag. The felled trees stay felled
-        // on Remove all, Off, a thaw and Undo (the bulldozer's rule, as the planner's trails and the cat tracks: DECISIONS 743).
+        // on Remove all, Off, a thaw and Undo (the bulldozer's rule, as the planner's trails and the cat tracks).
         public const float TreeMarginM = 2f;     // around a footprint: the meshes' skirt and lip reach up to 0.6 m past WidthM, a crown the rest
         public const float TreeDressM = 3f;      // around a halfpipe mast or flag pole
         public const int MaxFellPerStand = 2000; // a guard: a 120 m pipe in dense forest fells a few hundred

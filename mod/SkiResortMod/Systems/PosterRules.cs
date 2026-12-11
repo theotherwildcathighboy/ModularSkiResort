@@ -1,9 +1,9 @@
-// PosterRules.cs - the pure rules of the trail map picture (1.1 T346 "Save as picture", DECISIONS 782 / 784 / 788, docs research 1.1
-// T346-REPORT): the font files, the sizes, the file name, the lettering sizes, and the drawing commands of the poster's bottom band, the
+// PosterRules.cs - the pure rules of the trail map picture ("Save as picture"):
+// the font files, the sizes, the file name, the lettering sizes, and the drawing commands of the poster's bottom band, the
 // title plate and the compass. No Unity engine call: the game's export (PanoramaSystem.Export, main thread) and the host
 // (tests/PanoramaBatch Poster.cs) build the same commands; PosterPaint (the Burst job) draws them and places the names.
-// The band (4096 x 660 at poster size, research PAPER-TRAIL-MAP-RESEARCH 3.2): the area's name and "Trail map" with the one safety line
-// ("Stay off closed trails.", 784: no association's code), the stats block (share bar, two lines of four cells: the in-game frame's
+// The band (4096 x 660 at poster size): the area's name and "Trail map" with the one safety line
+// ("Stay off closed trails.": no association's code), the stats block (share bar, two lines of four cells: the in-game frame's
 // order, trailMapRules FRAME_ROWS), the key (the ratings in map words, the lift, the services) and the lift table (name, type, length,
 // ride time; two sub-columns, then "N more lifts").
 
@@ -25,9 +25,9 @@ namespace SkiResortMod.Systems
         /// <summary>Regular, bold, then their fallbacks (PosterFaces order).</summary>
         public static readonly string[] FontFiles = { "Overpass-Regular.ttf", "Overpass-Bold.ttf", "NotoSans-Regular.ttf", "NotoSans-Bold.ttf" };
 
-        /// <summary>T352d, the one font switch of the hand lettering (the road names, DisplayWeight): a static TrueType file (glyf outlines,
+        /// <summary>The one font switch of the hand lettering (the road names, DisplayWeight): a static TrueType file (glyf outlines,
         /// cmap 4 or 12; the reader uses no GSUB feature) under the mod's HandFontFolder, with the family's OFL.txt beside it. "" = option C:
-        /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*). T353c (DECISIONS: the hand face pick): Patrick Hand
+        /// the game's Overpass bold in capitals with the sketch treatment (PanoramaRoads.Sketch*). Patrick Hand
         /// (SIL OFL 1.1, Fonts/OFL.txt) is the default; a file that is missing or does not open still gives option C (ReadFonts).</summary>
         public const string HandFontFile = "PatrickHand-Regular.ttf";
         public const string HandFontFolder = "Fonts";
@@ -98,9 +98,9 @@ namespace SkiResortMod.Systems
             return new Size { W = w, PaintH = h, H = h };
         }
 
-        /// <summary>r9: the export's peak native memory budget (MB; tests/PanoramaBatch PT-15 at poster size, the [cost] line's "peak native").
+        /// <summary>The export's peak native memory budget (MB; tests/PanoramaBatch PT-15 at poster size, the [cost] line's "peak native").
         /// Mt Corwen measures 419 MB with labels and 491 MB without (1.1: 823 MB). The floor of the byte-identical painting is the shade
-        /// stage: nine full-size buffers at once (44 bytes a pixel). Docs research 1.1 R9-EXPORT-HITCH-REPORT section 7.</summary>
+        /// stage: nine full-size buffers at once (44 bytes a pixel).</summary>
         public const int ExportPeakBudgetMb = 520;
 
         /// <summary>A coarse upper bound of an export's working memory (MB, PT-2): the painting's per-pixel buffers (about 15 floats and one
@@ -145,7 +145,7 @@ namespace SkiResortMod.Systems
         public struct Lettering
         {
             public float NamePx, LiftPx, SpotPx, HaloPx, PadPx, MarkPx, GapPx, CompassPx;
-            /// <summary>T352d: the road names along their roads and the highway tags.</summary>
+            /// <summary>The road names along their roads and the highway tags.</summary>
             public float RoadPx, TagPx;
         }
 
@@ -169,7 +169,7 @@ namespace SkiResortMod.Systems
             };
         }
 
-        // ---- colors (DESIGN-SYSTEM tokens: hub.module.scss --hubMap* / --hubPano* / --hubDiff*) ---------------------------------------------
+        // ---- colors (the hub's design tokens: hub.module.scss --hubMap* / --hubPano* / --hubDiff*) ---------------------------------------------
 
         public static readonly float3 Paper = new float3(232, 237, 242);      // --hubMapPaper
         public static readonly float3 Ink = new float3(20, 24, 32);           // --hubMapLabelText
@@ -181,13 +181,13 @@ namespace SkiResortMod.Systems
         public static readonly float3 PanoLiftInk = new float3(142, 27, 36);  // --hubPanoLiftInk
         public static readonly float3 PanoPaper = new float3(244, 239, 226);  // --hubPanoPaper
         public static readonly float3 White = new float3(255, 255, 255);
-        // T352e print tokens of the poster's sheet (no panel counterpart: the panel keeps its UI look). Warm inks for the paper band.
+        // Print tokens of the poster's sheet (no panel counterpart: the panel keeps its UI look). Warm inks for the paper band.
         public static readonly float3 BandDim = new float3(112, 98, 84), BandRule = new float3(200, 186, 162), BandTrack = new float3(226, 216, 194);
         public static readonly float3 GrainDark = new float3(120, 96, 66), GrainLight = new float3(255, 252, 242);
-        /// <summary>T352e: the one font choice point of the sheet's display lettering (the cartouche's subtitle and season line, the band's
-        /// "Trail map"). T352d: the hand face when the mod ships one (HandFontFile), else the game's Overpass (regular) as before.</summary>
+        /// <summary>The one font choice point of the sheet's display lettering (the cartouche's subtitle and season line, the band's
+        /// "Trail map"). The hand face when the mod ships one (HandFontFile), else the game's Overpass (regular).</summary>
         public const int DisplayWeight = PosterText.WeightHandRegular;
-        /// <summary>T352d road lettering: the warm brown ink of a road name, its paper halo, the highway tag's box and its text.</summary>
+        /// <summary>Road lettering: the warm brown ink of a road name, its paper halo, the highway tag's box and its text.</summary>
         public static readonly float3 RoadInk = new float3(104, 72, 44), RoadHalo = new float3(246, 240, 226);
         public static readonly float3 TagFill = new float3(70, 62, 54), TagInk = new float3(252, 248, 238);
         public static readonly float3 Flat = new float3(170, 180, 190);       // --hubDiffFlat
@@ -200,10 +200,10 @@ namespace SkiResortMod.Systems
         /// <summary>Alphas of the tokens with one: the name halo (--hubPanoHalo 0.62, raised for a print: the halo carries the text over a
         /// busy painting with no hover), the lift pill (--hubPanoPaper 0.95).</summary>
         public const float HaloAlpha = 0.85f, PillAlpha = 0.95f;
-        /// <summary>r10: the share bar's white edges (hub.module.scss .segBlack: --hubDiffEdgeSoft 0.55, 1 rem; .segDoubleBlack: --hubDiffEdge
+        /// <summary>The share bar's white edges (hub.module.scss .segBlack: --hubDiffEdgeSoft 0.55, 1 rem; .segDoubleBlack: --hubDiffEdge
         /// 0.85, 2 rem), drawn over the segment's own fill as CSS draws a border over its background.</summary>
         public const float EdgeSoftAlpha = 0.55f, EdgeAlpha = 0.85f;
-        /// <summary>r10: the map panel's share bar in rem (.mapShare height 6 rem, .mapShareSeg + .mapShareSeg margin 2 rem; the edges
+        /// <summary>The map panel's share bar in rem (.mapShare height 6 rem, .mapShareSeg + .mapShareSeg margin 2 rem; the edges
         /// 1 rem and 2 rem). The poster scales them by ShareH / ShareRem.</summary>
         public const float ShareRem = 6f, ShareGapRem = 2f, EdgeSoftRem = 1f, EdgeRem = 2f;
 
@@ -259,9 +259,9 @@ namespace SkiResortMod.Systems
         /// <summary>Floats per command; op first.</summary>
         public const int Stride = 14;
         public const int OpRect = 1, OpText = 2, OpMark = 3, OpLine = 4, OpDisc = 5, OpTri = 6, OpGrain = 7;
-        /// <summary>T353c: a place badge (PosterPictos): x, y its top-left corner, side, glyph id.</summary>
+        /// <summary>A place badge (PosterPictos): x, y its top-left corner, side, glyph id.</summary>
         public const int OpPicto = 8;
-        /// <summary>r12: the key's place glyphs (PosterPaint.KeyPictos, drawn after the badge rows are placed): the scan's glyph mask, the words'
+        /// <summary>The key's place glyphs (PosterPaint.KeyPictos, drawn after the badge rows are placed): the scan's glyph mask, the words'
         /// first string slot (+ id), the key's x and width, the left half's width, the left column's next row y, the key's first row y, the row
         /// height, the body text size, the scale k, the left half's rows and the ink (packed 0xRRGGBB).</summary>
         public const int OpKeyPictos = 9;
@@ -298,15 +298,15 @@ namespace SkiResortMod.Systems
         public static void Tri(List<float> c, float2 a, float2 b, float2 d, float3 rgb) =>
             Cmd(c, OpTri, a.x, a.y, b.x, b.y, d.x, d.y, rgb.x, rgb.y, rgb.z);
 
-        /// <summary>T353c: a place badge (Pictos id) with its top-left corner at x, y and side px.</summary>
+        /// <summary>A place badge (Pictos id) with its top-left corner at x, y and side px.</summary>
         public static void Picto(List<float> c, int id, float x, float y, float side) => Cmd(c, OpPicto, x, y, side, id);
 
-        /// <summary>r12: the key's place glyphs (OpKeyPictos), laid out by PosterPaint.KeyPictos from the glyphs the placed rows drew.</summary>
+        /// <summary>The key's place glyphs (OpKeyPictos), laid out by PosterPaint.KeyPictos from the glyphs the placed rows drew.</summary>
         public static void KeyPictos(List<float> c, int mask, int slot0, float keyX, float keyW, float leftW, float leftY, float keyTop, float rowH, float bodyPx,
             float k, int leftRows, float3 ink) =>
             Cmd(c, OpKeyPictos, mask, slot0, keyX, keyW, leftW, leftY, keyTop, rowH, bodyPx, k, leftRows, PackRgb(ink));
 
-        /// <summary>r12: a color as one float (0xRRGGBB; exact under 2^24).</summary>
+        /// <summary>A color as one float (0xRRGGBB; exact under 2^24).</summary>
         public static float PackRgb(float3 c) => ((int)math.round(c.x) << 16) | ((int)math.round(c.y) << 8) | (int)math.round(c.z);
 
         // ---- what the picture says (filled on the main thread from the hub's rows; the host fills it from a scene) ---------------------------------
@@ -319,26 +319,26 @@ namespace SkiResortMod.Systems
             public string Word;
         }
 
-        /// <summary>One lift table row: the texts of its five columns (T352a: Capacity, "–" when no chair rides).</summary>
+        /// <summary>One lift table row: the texts of its five columns (Capacity, "–" when no chair rides).</summary>
         public struct LiftRow
         {
             public string Name, Type, Length, Ride, Capacity;
         }
 
-        /// <summary>T352a: the lift type word with its seat count ("4-seat detachable"): fmt has {SEATS} and {TYPE}. No seat count
+        /// <summary>The lift type word with its seat count ("4-seat detachable"): fmt has {SEATS} and {TYPE}. No seat count
         /// (0 or less) gives the plain word.</summary>
         public static string TypeText(string fmt, string typeWord, int seats) =>
             seats > 0 ? fmt.Replace("{SEATS}", seats.ToString("0", System.Globalization.CultureInfo.InvariantCulture))
                 .Replace("{TYPE}", (typeWord ?? "").ToLower(System.Globalization.CultureInfo.CurrentCulture)) : typeWord ?? "";
 
-        /// <summary>T352a: a lift's capacity cell: fmt has {CAP}; a value under 0 (no chair rides) gives the dash.</summary>
+        /// <summary>A lift's capacity cell: fmt has {CAP}; a value under 0 (no chair rides) gives the dash.</summary>
         public static string CapacityText(string fmt, float perHour, System.Globalization.CultureInfo inv, string dash) =>
             perHour >= 0f ? fmt.Replace("{CAP}", math.round(perHour).ToString("#,0", inv)) : dash;
 
         public sealed class Facts
         {
             public string Area = "", Title = "Trail map", Safety = "Stay off closed trails.", North = "N";
-            /// <summary>T352e: the season line from the game's calendar ("Winter 2031-32", SeasonText); empty = none (no line is drawn).</summary>
+            /// <summary>The season line from the game's calendar ("Winter 2031-32", SeasonText); empty = none (no line is drawn).</summary>
             public string Season = "";
             public string StatsTitle = "Mountain stats", KeyTitle = "Map key", LiftsTitle = "Lifts";
             /// <summary>The stats cells in the frame's order (summit, base, vertical, longest; trails, lifts, capacity, snowmaking): value
@@ -351,7 +351,7 @@ namespace SkiResortMod.Systems
             public string LiftWord = "Lift";
             /// <summary>The services line(s): "Lodges: 3", "Lit trails: 2" (only those there are).</summary>
             public readonly List<string> Services = new List<string>();
-            /// <summary>T353c: the place glyphs the key names (bit = Pictos id; known on the trigger frame, the band's height depends on it) and
+            /// <summary>The place glyphs the key names (bit = Pictos id; known on the trigger frame, the band's height depends on it) and
             /// their words by id. Two to a key row, under the lift line.</summary>
             public int PictoMask;
             public readonly string[] PictoWords = new string[Pictos.Count];
@@ -372,7 +372,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The band's layout at width w (px; 4096 on the poster, everything scales with k = w / 4096): four columns across
         /// the full width between the margins (title, stats, key, lifts) in the shares TitleShare : StatsShare : KeyShare : LiftsShare
-        /// (T352a: the lift table has five columns and takes the room), the type sizes, and the lift table's plan (sub-columns, rows).
+        /// (the lift table has five columns and takes the room), the type sizes, and the lift table's plan (sub-columns, rows).
         /// ContentH is the tallest column; the band is ContentH plus a margin above and below (BandHeight).</summary>
         public struct BandLayout
         {
@@ -384,13 +384,13 @@ namespace SkiResortMod.Systems
             public bool LiftMore;
         }
 
-        /// <summary>T352a: the column widths in units of the stats column (they sum to 4, so the four still fill the width).</summary>
+        /// <summary>The column widths in units of the stats column (they sum to 4, so the four still fill the width).</summary>
         public const float TitleShare = 0.75f, StatsShare = 1f, KeyShare = 0.8f, LiftsShare = 1.45f;
-        /// <summary>T352e: with the title on the painting the title column is narrow (it holds the season head and the safety line) and the
+        /// <summary>With the title on the painting the title column is narrow (it holds the season head and the safety line) and the
         /// others take the room (the shares still sum to 4).</summary>
         public const float CartTitleShare = 0f, CartStatsShare = 1.15f, CartKeyShare = 0.95f, CartLiftsShare = 1.9f;
 
-        /// <summary>T352a: the lift table's column shares (name, type, length, ride, capacity; they sum to 1). Two sub-columns give the
+        /// <summary>The lift table's column shares (name, type, length, ride, capacity; they sum to 1). Two sub-columns give the
         /// type text more room (it carries the seat count).</summary>
         public static readonly float[] LiftShares1 = { 0.34f, 0.20f, 0.14f, 0.14f, 0.18f }, LiftShares2 = { 0.26f, 0.29f, 0.13f, 0.13f, 0.19f };
 
@@ -433,9 +433,9 @@ namespace SkiResortMod.Systems
         public static BandLayout PlanBand(Facts f, int w, bool cartouche = false)
         {
             BandLayout b = MetricsOf(w, cartouche);
-            b.TitleH = b.HeadH + b.TitlePx * 0.78f + b.SubtitlePx * 1.45f + b.BodyPx * 2.2f + b.BodyPx * 0.3f;   // T352e: the season head over the three lines
+            b.TitleH = b.HeadH + b.TitlePx * 0.78f + b.SubtitlePx * 1.45f + b.BodyPx * 2.2f + b.BodyPx * 0.3f;   // the season head over the three lines
             b.StatsH = b.HeadH + b.ShareH + b.StatGap + 2f * b.StatRowH + b.StatGap * 0.8f;
-            b.KeyH = b.HeadH + b.RowH * (KeyRows(f.Key.Count + 1 + f.Services.Count, PictoRows(f.PictoMask)) + 1);   // T352e: + the safety line (under the key when the title is on the painting)
+            b.KeyH = b.HeadH + b.RowH * (KeyRows(f.Key.Count + 1 + f.Services.Count, PictoRows(f.PictoMask)) + 1);   // + the safety line (under the key when the title is on the painting)
             float baseH = math.max(b.TitleH, math.max(b.StatsH, b.KeyH));
             int n = f.Lifts.Count, perBase = LiftRowsIn(b, baseH);
             if (n <= perBase)
@@ -462,19 +462,19 @@ namespace SkiResortMod.Systems
             return b;
         }
 
-        /// <summary>T353c (R12-SETTINGS-EXPORT-DIAG item 2): the export reserve guard's count of exports in a row that grew the Unity reserve
+        /// <summary>The export reserve guard's count of exports in a row that grew the Unity reserve
         /// by more than limitMb. The first export of a game may grow it (count 0); a later one adds 1 when it grew, else the count restarts.
         /// One growth after a grade scheme, unit or season change is a one-time re-reserve, not a leak; two in a row warn (ReserveWarn).</summary>
         public static int ReserveStreak(int saved, double grewMb, int streak, double limitMb) => saved <= 1 ? 0 : grewMb > limitMb ? streak + 1 : 0;
 
-        /// <summary>r14: how far an export's ending Unity reserve (bytes) is above the highest ending of the exports before it, in MB (0 when
-        /// none is above, or for the first export, highBytes 0). Slot 8: ends 3,659 / 3,556 / 3,659 / 3,659 MB give 0 each time after the first.</summary>
+        /// <summary>How far an export's ending Unity reserve (bytes) is above the highest ending of the exports before it, in MB (0 when
+        /// none is above, or for the first export, highBytes 0). Ending reserves of 3,659 / 3,556 / 3,659 / 3,659 MB give 0 each time after the first.</summary>
         public static double ReserveRiseMb(long reservedBytes, long highBytes) => highBytes <= 0 ? 0.0 : math.max(0.0, (reservedBytes - highBytes) / 1048576.0);
 
         public const int ReserveWarnStreak = 2;
         public static bool ReserveWarn(int streak) => streak >= ReserveWarnStreak;
 
-        /// <summary>r12 (test slot 7 idea): the European classes the key lists (index = EuClass 1..5; 0 unused): those the area's trails have, by
+        /// <summary>The European classes the key lists (index = EuClass 1..5; 0 unused): those the area's trails have, by
         /// the trails per band and how many Green-band trails show green (units.ts euCounts, the hub legend's twin). No row or no trail: all five.</summary>
         public static bool[] EuClassesShown(bool hasRow, int flat, int green, int euGreen, int blue, int black, int doubleBlack)
         {
@@ -487,7 +487,7 @@ namespace SkiResortMod.Systems
             return shown;
         }
 
-        /// <summary>r13 batch 4 (the r12 idea, as EuClassesShown): the North American bands the key lists (index = SlopeBand 1..4, Easy ..
+        /// <summary>The North American bands the key lists (index = SlopeBand 1..4, Easy ..
         /// Experts only; 0 unused): those the area's trails have. No row or no rated trail: all four (an empty legend reads as broken).
         /// Twin of units.ts naBandsShown.</summary>
         public static bool[] NaBandsShown(bool hasRow, int green, int blue, int black, int doubleBlack)
@@ -500,7 +500,7 @@ namespace SkiResortMod.Systems
             return shown;
         }
 
-        /// <summary>T353c: the place glyphs the key names (one glyph and its word to a row).</summary>
+        /// <summary>The place glyphs the key names (one glyph and its word to a row).</summary>
         public static int PictoRows(int mask)
         {
             int n = 0;
@@ -510,7 +510,7 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>T353c, r11 batch 3: the key's rows. The ratings, the lift line and the services (<paramref name="left"/> rows) fill the left half,
+        /// <summary>The key's rows. The ratings, the lift line and the services (<paramref name="left"/> rows) fill the left half,
         /// the place glyphs (<paramref name="glyphs"/>) the right half; glyphs past the left half's rows flow into the left half under the services
         /// (one list in two columns, read down then across), so the band grows half a row per extra glyph, not a row (PT-key).</summary>
         public static int KeyRows(int left, int glyphs) => glyphs <= left ? left : (left + glyphs + 1) / 2;
@@ -523,7 +523,7 @@ namespace SkiResortMod.Systems
             return math.clamp(h + (h & 1), MinBandH, MaxBandH);
         }
 
-        // ---- T352e: the printed sheet (warm paper with grain, a double neatline, the accent ink, the title cartouche on the painting) ----------------------
+        // ---- The printed sheet (warm paper with grain, a double neatline, the accent ink, the title cartouche on the painting) ----------------------
 
         /// <summary>The accent ink: the lift maroon (--hubPanoLiftInk). Section heads, lift names, the emblem, the season line.</summary>
         public static readonly float3 Accent = PanoLiftInk;
@@ -783,7 +783,7 @@ namespace SkiResortMod.Systems
                     track: 0.14f);
         }
 
-        /// <summary>T352e review: which emblem the cartouche draws. Default 1 (the line drawing), chosen over the weekend. 0: the ski mountain's silhouette as a
+        /// <summary>Which emblem the cartouche draws. Default 1 (the line drawing). 0: the ski mountain's silhouette as a
         /// solid in the accent ink. 1: the same outline as a fine line over a light fill. (A field, so the host's renders can pick either.)</summary>
         public static int EmblemStyle = 1;
 
@@ -1008,7 +1008,7 @@ namespace SkiResortMod.Systems
             Head(cmd, strings, f.KeyTitle, b, b.KeyX, ky, b.KeyW);
             ky += b.HeadH;
             float mark = b.BodyPx * 0.95f, wordX = b.KeyX + mark * 1.75f + 18f * k;
-            // T353c: with place glyphs the key has two halves: the ratings, the lift line and the services left, the glyphs right
+            // with place glyphs the key has two halves: the ratings, the lift line and the services left, the glyphs right
             bool halves = f.PictoMask != 0;
             float leftW = halves ? b.KeyW * 0.5f - 12f * k : b.KeyW, keyTop = ky;
             foreach (KeyRow row in f.Key)
@@ -1030,8 +1030,8 @@ namespace SkiResortMod.Systems
                 Text(cmd, AddString(strings, sv), b.KeyX, cy + b.BodyPx * 0.36f, leftW, b.BodyPx, PosterText.WeightRegular, AlignLeft, Ink);
                 ky += b.RowH;
             }
-            // T353c: the place glyphs, one to a row (the badge and its word), in id order: first under the services when they outnumber the left
-            // half's rows (KeyRows: one list in two columns), then down the right half. r12 (slot 7 FAIL 2): drawn by PosterPaint.KeyPictos after
+            // the place glyphs, one to a row (the badge and its word), in id order: first under the services when they outnumber the left
+            // half's rows (KeyRows: one list in two columns), then down the right half. Drawn by PosterPaint.KeyPictos after
             // the badge rows are placed, so the key names only the glyphs the picture drew; the band keeps room for the scan's glyphs (f.PictoMask)
             int glyphs = PictoRows(f.PictoMask), rows = KeyRows(f.Key.Count + 1 + f.Services.Count, glyphs), inLeft = math.max(0, glyphs - rows);
             if (halves)
@@ -1091,7 +1091,7 @@ namespace SkiResortMod.Systems
             return shown;
         }
 
-        /// <summary>T352e: the alpha of the lift table's zebra rows (the accent ink over the paper).</summary>
+        /// <summary>The alpha of the lift table's zebra rows (the accent ink over the paper).</summary>
         public const float ZebraAlpha = 0.07f;
 
         /// <summary>A section head: small caps in the accent ink and a short accent bar under it.</summary>
@@ -1102,7 +1102,7 @@ namespace SkiResortMod.Systems
             Rect(cmd, x, by, x + math.min(maxW, 72f * b.K), by + math.max(2f, 4f * b.K), Accent);
         }
 
-        /// <summary>r10: the share bar as the map panel draws it (hub.module.scss .mapShare): one segment per rating, its width by count, a
+        /// <summary>The share bar as the map panel draws it (hub.module.scss .mapShare): one segment per rating, its width by count, a
         /// gap of the track between segments. Black (.segBlack) gets a soft white edge; double black (.segDoubleBlack) a wider, brighter edge
         /// around a thin black core, so the two never read as one black run. Every other rating is a plain fill. As in the panel (content
         /// box), the count shares the core: the edges come on top, so even one double black trail of many keeps its black core.</summary>
@@ -1146,7 +1146,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The compass's parts as shares of its radius: the needle's half length and half width, the "N" (upright, its center on
         /// the north side, inside the disc) and its size.</summary>
-        public const float NeedleShare = 0.5f, NeedleHalfShare = 0.15f, NorthAtShare = 0.68f, NorthPxShare = 0.38f;   // r9: was 0.74 / 0.4, the N touched the rim
+        public const float NeedleShare = 0.5f, NeedleHalfShare = 0.15f, NorthAtShare = 0.68f, NorthPxShare = 0.38f;   // keeps the N off the rim
 
         /// <summary>The compass (top right of the painting, as in game): a paper disc, the needle turned by minus the view azimuth (north up
         /// the screen when the view looks north), an upright "N" beyond the needle's north tip, inside the disc. Returns its reserved box
@@ -1195,7 +1195,7 @@ namespace SkiResortMod.Systems
         public const float BendShare = 0.6f;
         public const int FlatTries = 16;
 
-        // ---- T352f step 3: the back side inset (the trails the main view hides, painted from their own side) ---------------------------------------
+        // ---- The back side inset (the trails the main view hides, painted from their own side) ---------------------------------------
 
         /// <summary>The inset's widths (shares of the picture's width, the largest first) and its picture's aspect (width over height).</summary>
         public static readonly float[] InsetShares = { 0.30f, 0.26f, 0.22f };
@@ -1220,7 +1220,7 @@ namespace SkiResortMod.Systems
             return new InsetLayout { W = ow, H = ph + 2f * pad + head * 1.6f, PicW = pw, PicH = ph, Pad = pad, HeadPx = head, K = k };
         }
 
-        /// <summary>T352f step 3: where the inset goes: the sky corner opposite the cartouche (with the cartouche top left: top right under the
+        /// <summary>Where the inset goes: the sky corner opposite the cartouche (with the cartouche top left: top right under the
         /// compass, then left of the compass; without it: top left first), the largest share first. A box is free when it sits in the painting,
         /// off the compass and the cartouche, and off every visible trail and lift line and elevation spot by a name's height (CartoucheFree
         /// without the sky test: the inset may cover far terrain, never a line). False when no box is free (no inset; the export logs it).</summary>
@@ -1258,7 +1258,7 @@ namespace SkiResortMod.Systems
         /// direction), as an index into the eight sides (0 north, 1 northeast, ... 7 northwest; LocaleEN TRAIL_MAP_SIDE).</summary>
         public static int SideIndex(float azDeg) => (int)math.round(((azDeg + 180f) % 360f + 360f) % 360f / 45f) % 8;
 
-        /// <summary>T352f step 3: the inset's frame (the painting is already in the canvas): the paper border as four strips (commands draw after
+        /// <summary>The inset's frame (the painting is already in the canvas): the paper border as four strips (commands draw after
         /// the names, so no strip covers the picture), a thin ink frame around the box and a finer one around the picture, the heading ("North
         /// side") in the accent's small caps over the picture, and a dashed arrow from <paramref name="from"/> (the shared top station in px;
         /// x below 0 = none) to the box's nearest edge, its head at the box.</summary>
@@ -1293,7 +1293,7 @@ namespace SkiResortMod.Systems
             Tri(cmd, tip, back + n * head * 0.5f, back - n * head * 0.5f, Accent);
         }
 
-        /// <summary>T352f fix round (M7): the arrow's drawn stretch (DrawInset: from its start gap past the station to its head at the box),
+        /// <summary>The arrow's drawn stretch (DrawInset: from its start gap past the station to its head at the box),
         /// false when no arrow is drawn.</summary>
         public static bool ArrowPath(InsetLayout lay, float2 from, out float2 a, out float2 b)
         {
@@ -1310,10 +1310,10 @@ namespace SkiResortMod.Systems
             return true;
         }
 
-        /// <summary>T352f fix round (M7): the side of the squares ArrowCorridor reserves along the arrow (px at the inset's scale K).</summary>
+        /// <summary>The side of the squares ArrowCorridor reserves along the arrow (px at the inset's scale K).</summary>
         public static float ArrowClearPx(float k) => math.max(14f, 30f * k);
 
-        /// <summary>T352f fix round (M7): reserves the arrow's corridor before the names are placed (squares of ArrowClearPx a side, one every
+        /// <summary>Reserves the arrow's corridor before the names are placed (squares of ArrowClearPx a side, one every
         /// side along the arrow: a diagonal line stays covered), so no name, pill or plate sits on the arrow.</summary>
         public static void ReserveArrow(List<float> reserved, InsetLayout lay, float2 from)
         {
@@ -1331,14 +1331,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>T352f fix round (M9): beside an inset a numbered back-set trail keeps its plate only on the main picture (the inset names it).</summary>
+        /// <summary>Beside an inset a numbered back-set trail keeps its plate only on the main picture (the inset names it).</summary>
         public static bool PlateOnly(bool inset, float[] hidden, int t, string number) =>
             inset && !string.IsNullOrEmpty(number) && PanoramaPasses.BackTrail(hidden, t);
 
-        /// <summary>T352f fix round (M2): does the inset's own view (its OvHidden copy) show enough of inset trail t to name it?</summary>
+        /// <summary>Does the inset's own view (its OvHidden copy) show enough of inset trail t to name it?</summary>
         public static bool InsetNamesTrail(float[] insetHidden, int t) => PanoramaPasses.TrailShare(insetHidden, t) >= PanoramaPasses.InsetNameShare;
 
-        /// <summary>T352f fix round (M1): does the inset's own view show inset lift l (its line over half, its base station)?</summary>
+        /// <summary>Does the inset's own view show inset lift l (its line over half, its base station)?</summary>
         public static bool InsetNamesLift(float[] insetHidden, int l) => !PanoramaPasses.LiftHidden(insetHidden, l);
     }
 }

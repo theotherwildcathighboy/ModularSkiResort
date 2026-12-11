@@ -1,4 +1,4 @@
-// Marks citizens who grow up here (1.1 T331): a baby born in the city while a resort of ours exists gets SkiAbility with FlagLocal and no
+// Marks citizens who grow up here: a baby born in the city while a resort of ours exists gets SkiAbility with FlagLocal and no
 // progress, and starts at SkiAbilityRules.MixLocal (mostly green) at every age. The Ski School carries it up over its life.
 // Why a mark at birth: nothing vanilla saves tells a newborn from a young immigrant. CitizenInitializeSystem sets every new citizen's
 // m_BirthDay to today minus its rolled age (Game.Citizens/CitizenInitializeSystem.cs:168-235, 1.7.0f1), immigrants included, so a rule

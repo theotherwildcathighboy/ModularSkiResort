@@ -1,9 +1,9 @@
-// The resident half of the day ledger's pure rules (1.1 T342, DESIGN-HUB-LIFE.md 1.5 "Residents on skis"): one SkiAbility row (save type
+// The resident half of the day ledger's pure rules: one SkiAbility row (save type
 // row 22) of one resident citizen, classified for the city-wide fold. SkiResortHubUISystem.SkiDay.cs runs it over every Citizen + SkiAbility
 // in a job, once per in-game hour, only while the `residentSkiers` binding is observed. Nothing is saved; the rows are vanilla's and ours.
 //   On skis      progress > 0 or a practice season stamped (a born-here baby who never skied is no skier).
 //   Skied        the packed practice season (m_Spare) is this season. A skier at the practice ceiling (middle of black) gains nothing more,
-//                so AfterPractice keeps its spare: such a day does not show (accepted; S2 rule, T332).
+//                so AfterPractice keeps its spare: such a day does not show (accepted).
 //   Lesson       m_SeasonKey is this season.
 //   Moved up     the level now (SkillOf) is above its start without the progress points (StartSkill with the same progress, so the
 //                elderly nudge, which applies only without progress, cannot make a 1-point learner look moved up).

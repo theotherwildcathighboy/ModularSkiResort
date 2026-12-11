@@ -29,7 +29,7 @@ export const LOC = {
 export type Translate = (entry: LocEntry) => string;
 
 /** translate(key, fallback) bound to the active dictionary. A number keeps its unit on one line (hubRules unitNbsp, render time only).
- *  The run grading (T162) picks an entry's European variant (key + "@EU", hubText EU_TEXT) while the scheme is European. */
+ *  The run grading picks an entry's European variant (key + "@EU", hubText EU_TEXT) while the scheme is European. */
 export function useT(): Translate {
   const { translate } = useLocalization();
   const scheme = useValue(gradeScheme$);

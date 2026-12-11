@@ -1,5 +1,4 @@
-// PanoramaSystem.Warm (P3a, test slot 2 G: the first panorama build of a game process scheduled 10-11 ms on the main thread, every later
-// build 0.04-0.12 ms). Two causes, two fixes:
+// PanoramaSystem.Warm: the first panorama build of a game process is slow on the main thread, every later one is fast. Causes and fixes:
 //   1. One-time work in the schedule frame: the texture and its live:// name (once per process), the prefab read (once per load) and
 //      the buffers (once per shown panorama). Schedule now gives each its own frame before the schedule frame (PrepStep), and the lodge
 //      kinds come from the catalog's sets instead of a name scan over every building prefab.
@@ -8,13 +7,13 @@
 //      own code). They are compiled here on a worker thread at the first Game-mode load (the TrailSignSystem.Warm and
 //      SkiRiderSystem.Warm idiom: RuntimeHelpers.PrepareMethod + GetFunctionPointer). Nothing runs, nothing is written, only code is
 //      compiled. One [warm] line with the first build's [cost] line.
-//   3. T346: the picture export's whole call tree (SkiWarmUp, the T349 walk: callees, lambdas and the generic collections too): the
+//   3. The picture export's whole call tree (SkiWarmUp's walk: callees, lambdas and the generic collections too): the
 //      export steps, the band's rules (PosterRules), the PNG writer and the hub's order builder (SkiResortHubUISystem.TrailMapExport),
 //      so the first "Save as picture" of a process pays no first-use compile on a game frame. Same worker, after the list above.
-//   4. r9 (export hitch): the export threads' path too (Run closed over the jobs they run, the thread and crew methods, the native
+//   4. The export threads' path too (Run closed over the jobs they run, the thread and crew methods, the native
 //      source and sink of the PNG writer). The threads compile what is left on their own time, never on a game frame.
-//   5. r10 (test slot 4 I: the first export of a game ran its probe, row passes and lettering as managed code, every later one Burst):
-//      after the compile, each job type the export threads Run is Run once with nothing to do, off the main thread, until all of them
+//   5. The first export of a game would run its probe, row passes and lettering as managed code, every later one Burst: after the
+//      compile, each job type the export threads Run is Run once with nothing to do, off the main thread, until all of them
 //      run Burst-compiled (PanoramaSystem.Export StartWarmRuns). The export's [cost] line carries the result ("warm: ...").
 
 using System;
@@ -39,7 +38,7 @@ namespace SkiResortMod.Systems
         /// <summary>The IJob structs (IJobExtensions.Schedule), the IJobParallelFor structs, the defer job with its list's record.</summary>
         private static readonly Type[] WarmJobs = { typeof(StampJob), typeof(SnapshotJob), typeof(PrepareJob), typeof(StepJob), typeof(LetterJob) };
         private static readonly Type[] WarmParallelJobs = { typeof(HeightsJob), typeof(RasterJob), typeof(RowsJob), typeof(FilterJob) };
-        /// <summary>r9: the jobs the export threads Run (IJobExtensions.Run).</summary>
+        /// <summary>The jobs the export threads Run (IJobExtensions.Run).</summary>
         private static readonly Type[] WarmRunJobs = { typeof(XProbeJob), typeof(PrepareJob), typeof(StepJob), typeof(XRowsJob), typeof(LetterJob) };
 
         /// <summary>The component lookups the snapshot takes (SystemBase.GetComponentLookup closed over each).</summary>
@@ -57,7 +56,7 @@ namespace SkiResortMod.Systems
             typeof(NativeList<PanoStation>), typeof(NativeArray<PanoramaState>), typeof(NativeArray<uint>), typeof(NativeArray<long>),
             typeof(NativeParallelHashMap<Entity, PanoTreePrefab>), typeof(NativeParallelHashSet<Entity>), typeof(List<PanoTrail>), typeof(List<PanoLift>),
             typeof(List<float2>),
-            typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(NativeArray<int>),   // T346: the picture export
+            typeof(NativeList<int>), typeof(NativeArray<byte>), typeof(NativeArray<int>),   // the picture export
         };
 
         /// <summary>Once per process, at the first Game-mode load: the compile on a worker thread.</summary>
@@ -74,7 +73,7 @@ namespace SkiResortMod.Systems
                 {
                     const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
                     // the system's own methods and its Input record (not the job structs: their Execute runs under Burst)
-                    // T346: the export's main-thread rules (the band's commands, the strings) and its order
+                    // the export's main-thread rules (the band's commands, the strings) and its order
                     foreach (Type t in new[] { typeof(PanoramaSystem), typeof(Input), typeof(ExportOrder), typeof(PosterRules) })
                         foreach (MethodInfo m in t.GetMethods(own))
                             if (!m.IsAbstract && !m.ContainsGenericParameters)
@@ -116,20 +115,20 @@ namespace SkiResortMod.Systems
                 {
                     s_WarmText = $"stopped after {n} method(s): {e.GetType().Name}: {e.Message} (the first build pays its first-use cost)";
                 }
-                // r10: then the export's job types Run once off the main thread, until they run Burst-compiled (its own BelowNormal thread;
+                // then the export's job types Run once off the main thread, until they run Burst-compiled (its own BelowNormal thread;
                 // the export's [cost] line says what it saw)
                 StartWarmRuns();
             });
         }
 
-        /// <summary>T346: the export's own types (every method is a root of the walk).</summary>
+        /// <summary>The export's own types (every method is a root of the walk).</summary>
         private static readonly Type[] ExportWarmTypes =
         {
             typeof(ExportOrder), typeof(PosterRules), typeof(PosterRules.Facts), typeof(PosterPng), typeof(PanoramaPlan),
-            typeof(XWork), typeof(Crew), typeof(NativeSource), typeof(NativeSink),   // r9: the export threads
+            typeof(XWork), typeof(Crew), typeof(NativeSource), typeof(NativeSink),   // the export threads
         };
 
-        /// <summary>T346: the export's methods of this system and the hub's export trigger path (by name: the walk follows their callees).</summary>
+        /// <summary>The export's methods of this system and the hub's export trigger path (by name: the walk follows their callees).</summary>
         private static IEnumerable<MethodBase> ExportWarmRoots()
         {
             const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;

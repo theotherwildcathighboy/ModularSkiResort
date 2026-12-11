@@ -1,5 +1,5 @@
 /*
- * src/hub/buildTiles.tsx - the build half's tiles and their texts (r25 hubbuild: split out of BuildStrip.tsx, which keeps the grid, the
+ * src/hub/buildTiles.tsx - the build half's tiles and their texts (split out of BuildStrip.tsx, which keeps the grid, the
  * row, the status line and OkFooter; BuildDock.tsx draws the dock). No binding is read here: the callers pass the items and the state.
  * A tile is a cs2/ui Button with focusKey={FOCUS_DISABLED} (rule R15): icon (a card, or the glyph card for a tile without art), short label,
  * the run kind stripe, the lift step number, the ONE dot, the lock glyph. Its tooltip has the name, the prices, the facts and the hint.
@@ -26,7 +26,7 @@ import styles from "./hub.module.scss";
 const KIND_STRIPE = ["stripeGroomed", "stripeSnowmaking", "stripeNight", "stripeNight", "stripeCatTrack"] as const;
 
 export function nameEntry(id: BuildItemId): LocEntry {
-  if (id === "runGroomed") return BUILD_LABEL.run0; // the Run tile draws every piste (R3)
+  if (id === "runGroomed") return BUILD_LABEL.run0; // the Run tile draws every piste
   const kind = BUILD_RUN_KIND[id];
   if (kind !== undefined) return RUN_TYPE[kind];
   return ASSET_NAME[id] ?? HUB_LOC.locked;
@@ -149,7 +149,7 @@ export function costFacts(e: OrderedBuildItem, t: Translate): BuildFact[] {
   ];
 }
 
-/* The Run tile's options (R3, DECISIONS 578): Groomed off, then the snowmaking and lights steps, each paid once per run. */
+/* The Run tile's options: Groomed off, then the snowmaking and lights steps, each paid once per run. */
 function runStepRows(item: BuildItem, t: Translate): TipLine[] {
   const n = (v: number | undefined, unit: Unit) => numArg(v ?? -1, unit);
   if (!((item.naturalPrice ?? -1) >= 0)) return [];
@@ -161,7 +161,7 @@ function runStepRows(item: BuildItem, t: Translate): TipLine[] {
   ];
 }
 
-/* A tile's tooltip: the name, the costs, the facts, the hint, and (r25) the player's key for the tool it starts ("" = unbound: no line). */
+/* A tile's tooltip: the name, the costs, the facts, the hint, and the player's key for the tool it starts ("" = unbound: no line). */
 export function tileTip(e: OrderedBuildItem, t: Translate, key = ""): JSX.Element {
   const run = BUILD_RUN_KIND[e.id] !== undefined;
   const k = kindOf(e.id);
@@ -175,7 +175,7 @@ export function tileTip(e: OrderedBuildItem, t: Translate, key = ""): JSX.Elemen
         ...drawFacts(e.id, t),
         terrain && t(terrain),
         e.item.active ? t(HUB_LOC.buildActive)
-          : k === "lodge" ? <LocText key="hint" entry={HUB_FMT.buildHintLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} /> // r34: the reach in the player's unit
+          : k === "lodge" ? <LocText key="hint" entry={HUB_FMT.buildHintLodge} args={{ DIST: numArg(SLOPESIDE_M, Unit.Length) }} /> // the reach in the player's unit
             : hint && t(hint),
         run && t(HUB_LOC.buildTipReshape),
         ...runStepRows(e.item, t),
@@ -203,7 +203,7 @@ export function labelEntry(id: BuildItemId): LocEntry {
     case "depot": return BUILD_LABEL.depot;
     case "school": return BUILD_LABEL.school;
     case "patrol": return id === "patrolHQ" ? BUILD_LABEL.patrolHQ : BUILD_LABEL.patrolHut;
-    case "shed": return BUILD_LABEL.shed;   // r25: ONE tile for the three widths (the dock's Width row names them)
+    case "shed": return BUILD_LABEL.shed;   // ONE tile for the three widths (the dock's Width row names them)
     default: return nameEntry(id);
   }
 }

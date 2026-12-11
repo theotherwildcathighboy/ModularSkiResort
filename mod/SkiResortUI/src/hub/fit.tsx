@@ -2,7 +2,7 @@
  * src/hub/fit.tsx - "never a scrollbar": the fold rows and the view pager.
  * The panel keeps a fixed height (HubPanel .panelFixed). Its content must fit at UI text scale 1.0 and 1.25 (harness/layout-check.js,
  * tools/test-hub-layout.js).
- * Fold: a section header row with a chevron. Folds open and close independently (T299, 1.1), so a view's height is its closed
+ * Fold: a section header row with a chevron. Folds open and close independently (1.1), so a view's height is its closed
  * height plus every open fold; the pager pages what no longer fits. Rows render flat, so useViewPager can page them when a view is still taller than the box.
  * FitContext carries the panel body's ref. Without it nothing is measured.
  * The fold and pager buttons pass focusKey={FOCUS_DISABLED} like every hub control (rule R15). The hub is mouse-only and never
@@ -27,7 +27,7 @@ export const GLYPH_FOLD_OPEN = "Media/Glyphs/ThickStrokeArrowDown.svg";
 /** The panel body (HubPanel's `.body`): what the pager measures against */
 export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
-/** A fold: a header row (label, optional value) with a chevron. Its children render only while it is open. Folds are independent (T299). */
+/** A fold: a header row (label, optional value) with a chevron. Its children render only while it is open. Folds are independent. */
 export function Fold({ view, id, label, value, mark, tip, header, children }: {
   view: string;
   id: string;
@@ -64,18 +64,18 @@ export interface FitPage {
   page: number;
   pages: number;
   setPage: (p: number) => void;
-  /** T283: the title of the next page ("" = none: the button reads "Next page") */
+  /** the title of the next page ("" = none: the button reads "Next page") */
   nextTitle: string;
-  /** T283: the pager row (it sits in the footer, outside the body: the paged pass reads whether it is drawn) */
+  /** the pager row (it sits in the footer, outside the body: the paged pass reads whether it is drawn) */
   rowRef: RefObject<HTMLDivElement>;
 }
 
 /**
  * The height the body's box could still grow into. The game's box is only as tall as its content: the box under the body is the vanilla
  * Scrollable's content box (block, height auto), which sits inside the panel content (flex 1 1 auto, down to the footer). On a short page
- * the box shrinks to that page and the rest of the panel content is empty (live DOM 2026-11-18: box 151-922, panel content 151-1680,
+ * the box shrinks to that page and the rest of the panel content is empty (live DOM: box 151-922, panel content 151-1680,
  * 758 px free). A box read as the room makes the room the page itself: the next pass pages at that size, and the page count climbs
- * (field passes 2 and 3: History page 2 / 3 held the season header and one row, 1300 px free below).
+ * (History page 2 / 3 held the season header and one row, 1300 px free below).
  * The free height is the inner bottom of the panel child that holds the body (the child of `.panelFixed`: the panel content), plus any
  * gap down to the top of its next sibling (the footer), minus the box's bottom. 0 when the box fills the panel content (it is the limit), when the box
  * reaches past it (the Scrollable clips there), or when there is no panel (.panelFixed) to measure against.
@@ -95,7 +95,7 @@ function freeHeight(body: HTMLElement, box: HTMLElement): number {
   } catch { return 0; }
 }
 /** A computed length in px. Gameface's getComputedStyle returns the authored unit ("4rem") and a root font size in vw, Chrome returns
- *  px (r8-testpass B1: a margin of "4rem" read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
+ *  px (a margin of "4rem" would read as 4 px, short by width / 1920 at 4K): hubRules.cssPx with this window's rem. */
 function lengthPx(v: string): number {
   const w = window.innerWidth, h = window.innerHeight;
   let rem = 16;
@@ -111,7 +111,7 @@ function innerHeight(el: HTMLElement): number {
   return el.clientHeight - pad;
 }
 
-/** The pager row, T283 (1.0.4, the page-turn corners): HubPanel draws it at the top of the footer, over the build strip's tab row, while
+/** The pager row (the page-turn corners): HubPanel draws it at the top of the footer, over the build strip's tab row, while
  *  a view has more than one page. Back at the bottom left (from page 2, "‹ Back"), one dot per page in the middle (the "N / COUNT" text
  *  above PAGER_DOTS_MAX pages), and at the bottom right a button that names the next page ("This season ›": the fixed name of the part
  *  the next page starts in, a PagePart marker, nextPageTitleRow; "Next page" when there is none). On the last page the next arrow is
@@ -157,7 +157,7 @@ export function Pager({ fit }: { fit: FitPage }): JSX.Element {
   );
 }
 
-/** T283: a row that can name a page: a PagePart marker (its data-page-title: the part's fixed name, owner review 2026-11-21), or a row
+/** a row that can name a page: a PagePart marker (its data-page-title: the part's fixed name), or a row
  *  with one of `titleClasses`, named by its label's text as drawn (HubPanel passes none: a heading can hold a month). */
 function rowTitle(r: HTMLElement, titleClasses: readonly string[], labelClasses: readonly string[]): string | null {
   const own = r.getAttribute("data-page-title");
@@ -177,7 +177,7 @@ function rowTitle(r: HTMLElement, titleClasses: readonly string[], labelClasses:
 const VIEW_PAGER_POLL_MS = 400;
 /** How long after a fold toggle the pager keeps that fold's header on the shown page (until the player pages) */
 const FOLD_FOCUS_MS = 1000;
-/** T298: the most time a new view's slot stays hidden while its rows are measured (the fresh pass takes two frames, about 35 ms) */
+/** the most time a new view's slot stays hidden while its rows are measured (the fresh pass takes two frames, about 35 ms) */
 const SETTLE_MS = 500;
 
 /**
@@ -190,22 +190,22 @@ const SETTLE_MS = 500;
  * A change of `resetKey` (view + open fold) returns to page 1. One exception: a fold toggle (`foldSeq` changed) shows the page
  * that holds that fold's header (`openRowClass`) for FOLD_FOCUS_MS or until the player pages. Reason: opening a fold whose rows
  * push it past page 1 must not hide the header the player just clicked.
- * T298 (1.1): a change of `settleKey` (another view or ski area) hides the slot (visibility, the layout stays) until a fresh pass has
+ * a change of `settleKey` (another view or ski area) hides the slot (visibility, the layout stays) until a fresh pass has
  * paged the new rows, or SETTLE_MS pass. Before, the new rows had no measured height (0 each), so for two frames the pass kept the old
  * room and showed EVERY row of the new view, the next pages included: the History tab "flashed another page".
  * A change of `geometryKey` (what changes the box, the Buildings tab's taller footer) drops the measured room. It also keeps an
  * open fold's page in view.
- * 1.0.4 price edges: between a pass and the next, the shown page follows its first row (hubRules.anchoredPage) until the player pages.
+ * between a pass and the next, the shown page follows its first row (hubRules.anchoredPage) until the player pages.
  * A row that grows, appears or goes above the next page (an edit in the Finances view) re-cuts the pages, but the rows in view stay.
  *
  * Gameface does not reflow on a read: getBoundingClientRect / clientHeight return the last DRAWN frame. Measured in game
- * 2026-11-07: a div inserted from a plain task reads 0 in the next animation frame callback. Its real height shows only in the
+ * A div inserted from a plain task reads 0 in the next animation frame callback. Its real height shows only in the
  * callback after that. A display write made inside a frame callback shows in the next one.
  * So any DOM change (our display writes, a render, a leaf that adds or removes rows) marks the geometry stale until two animation
  * frames pass. Only a pass on fresh geometry measures the row heights and the room. The pager keeps the heights per row, so hidden
  * rows keep the height they had when drawn.
  * A stale pass still pages with the cached heights and room, so a page switch hides the old page at once.
- * Measuring stale frames was field bug r611 (the Attraction view with the Merged buildings fold open on the Buildings tab, about
+ * Measuring stale frames broke the Attraction view (the view with the Merged buildings fold open on the Buildings tab, about
  * 21 px over). Polls read "fits", dropped the pager and showed all rows. Then they read "overflows" and paged again, so the view
  * and the pager flickered. Also, a fold opened onto a page that was not shown, and the fold vanished until a view switch.
  */
@@ -214,7 +214,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
   titleClasses: readonly string[] = [], labelClasses: readonly string[] = [], skipClass = "", settleKey = ""): FitPage {
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(0);
-  // T283: the next page's title (nextPageTitleRow over the rows' titles) and the pager row, drawn in the footer by HubPanel
+  // the next page's title (nextPageTitleRow over the rows' titles) and the pager row, drawn in the footer by HubPanel
   const [nextTitle, setNextTitle] = useState("");
   const rowRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef(resetKey);
@@ -230,7 +230,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
     foldSeqRef.current = foldSeq;
     focusUntil.current = Date.now() + FOLD_FOCUS_MS;
   }
-  // T298: another view or area hides the slot until the new rows are measured and paged (see the header)
+  // another view or area hides the slot until the new rows are measured and paged (see the header)
   const settleRef = useRef(settleKey);
   const settleUntil = useRef(0);
   if (settleRef.current !== settleKey) {
@@ -272,7 +272,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       let wrote = false;
       const setDisplay = (r: HTMLElement, want: string): void => { if (r.style.display !== want) { r.style.display = want; wrote = true; } };
       const finish = (): void => { if (wrote) markStale(); };
-      // T298: hidden while settling. Shown again once a fresh pass wrote nothing (the paged state is what is drawn) or SETTLE_MS passed.
+      // hidden while settling. Shown again once a fresh pass wrote nothing (the paged state is what is drawn) or SETTLE_MS passed.
       const hide = (on: boolean): void => { const want = on ? "hidden" : ""; if (slot.style.visibility !== want) slot.style.visibility = want; };
       const settling = settleUntil.current > 0 && Date.now() < settleUntil.current;
       if (!settling) settleUntil.current = 0;
@@ -304,9 +304,9 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
         };
         const mt: number[] = rows.map(() => 0), mb: number[] = rows.map(() => 0);
         for (const i of drawn) [mt[i], mb[i]] = margin(rows[i]);
-        // Margin-box tops. 2026-11-21: a row's own margin-top counts in its own height, never in the row above it. With border tops, a
+        // Margin-box tops. A row's own margin-top counts in its own height, never in the row above it. With border tops, a
         // divider's 4 rem margin-top counted in the row above while the divider was drawn and nowhere while it was hidden, so a divider at
-        // a page's end flipped between the pages every two frames (the tooltip pass that never went quiet at 2160 x 1.5)
+        // a page's end flipped between the pages every two frames
         const tops = rows.map((r, i) => r.getBoundingClientRect().top - mt[i]);
         // A drawn row's height: down to the next drawn row when that is the next row, else to the slot's end (last drawn), else its
         // margin box
@@ -323,7 +323,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
         } else {
           // Paged: the box may be shrunk to the shown page, so `inner` includes the free panel height. The room changes only while the body
           // is over it, with the pager drawn
-          // T283: the pager row sits in the footer, so the box (and `inner`) already lost its height once it is drawn
+          // the pager row sits in the footer, so the box (and `inner`) already lost its height once it is drawn
           const pagerRow = rowRef.current;
           const pagerDrawn = pagerOn && pagerRow !== null && pagerRow.getBoundingClientRect().height > 0;
           // scrollHeight and clientHeight are whole pixels, so a body under 1 px too tall reads "fits": compare the body itself too
@@ -390,7 +390,7 @@ export function useViewPager(viewRef: RefObject<HTMLElement>, bodyRef: RefObject
       if (isFresh) anchorRef.current = { row: rows[pageOf.indexOf(shown)] ?? null, page: shown, key: keyRef.current };
 
       rows.forEach((r, i) => setDisplay(r, pageOf[i] === shown ? "" : "none"));
-      // T283: name the next page by its first section (a hidden row keeps its text, so the title reads the same before it is shown)
+      // name the next page by its first section (a hidden row keeps its text, so the title reads the same before it is shown)
       const ti = nextPageTitleRow(pageOf, rows.map((r) => rowTitle(r, titleClasses, labelClasses) !== null), shown,
         rows.map((r) => !!skipClass && r.className.indexOf(skipClass) >= 0));
       const title = ti >= 0 ? rowTitle(rows[ti], titleClasses, labelClasses) || "" : "";

@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         /// costs nothing, and it has to outlast deleting and redrawing a track section at any game speed.</summary>
         public const uint HoldFrames = 10923u;
 
-        /// <summary>B5 (OPP #3): an off-grid lodge whose prefab carries the game's OptionalElectricity keeps its ElectricityConsumer. The game
+        /// <summary>An off-grid lodge whose prefab carries the game's OptionalElectricity keeps its ElectricityConsumer. The game
         /// then asks for no power line (no cooldown, no warning, no efficiency factor below 1: DispatchElectricitySystem.HandleCooldown) and
         /// the lodge takes power when a line reaches it. False restores the 1.0.x shape (all five consumers off), the one-line fallback if
         /// the night look of an unpowered lodge is not wanted (a building with a consumer lights its windows by Connected, one without by
@@ -53,19 +53,19 @@ namespace SkiResortMod.Systems
         /// switch. So a prefab whose archetype lacks one (InitializeSystem.cs:178-208) is not tagged every frame.</summary>
         public const int RetagUpdates = 256;
 
-        /// <summary>Rows LodgeRoadSystem W4 writes: every row but Base (which keeps the game's own road rule).</summary>
+        /// <summary>Rows LodgeRoadSystem writes: every row but Base (which keeps the game's own road rule).</summary>
         public static bool WritesRoadFlags(LodgeRoadRule rule)
         {
             return rule != LodgeRoadRule.Base;
         }
 
-        /// <summary>The W4 write on BuildingData.m_Flags (as uint, so the test host needs no game type).</summary>
+        /// <summary>The roadless write on BuildingData.m_Flags (as uint, so the test host needs no game type).</summary>
         public static uint ClearRoadFlags(uint flags, uint requireAccess, uint requireRoad)
         {
             return flags & ~(requireAccess | requireRoad);
         }
 
-        /// <summary>The Editor's way back: the game's value, only while the prefab still holds exactly what W4 wrote.</summary>
+        /// <summary>The Editor's way back: the game's value, only while the prefab still holds exactly what it wrote.</summary>
         public static bool TryRestoreRoadFlags(uint current, uint written, uint gameFlags, out uint restored)
         {
             restored = current == written ? gameFlags : current;

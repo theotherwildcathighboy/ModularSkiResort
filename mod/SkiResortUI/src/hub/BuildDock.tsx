@@ -1,16 +1,16 @@
 /*
- * src/hub/BuildDock.tsx - the build half's dock, key hints and view toggles (r25 hubbuild, owner pick 2026-12-07: direction C plus B's
+ * src/hub/BuildDock.tsx - the build half's dock, key hints and view toggles (direction C plus B's
  * labeled options). No binding is read here: BuildStrip.tsx (a panel file) reads them in OkFooter and passes them in, so the contract-mismatch
  * footer (core `build` only) never mounts a non-core subscription.
  * - The dock takes the tile row's place and height while a tool runs: the active tile at the left (a click stops the tool), a hairline, then
  *   DOCK_ROWS rows of labeled cells (label left, control right; hubRules.dockLayout). Cells past two rows go to a second page behind the
- *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls (T114).
+ *   "More options (n)" fold (dockMore$), so the dock never grows and never scrolls.
  * - One cell builder per tool (trail, bowl, park, cat track, trees, planner, lift line, a vanilla tool's facts; the merge overlay has none).
- *   r28: a lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
- *   Button with focusKey={FOCUS_DISABLED} (rule R15) in its own Tip (one focusable child per vanilla Tooltip).
+ *   A lift station or line adds the Type row (one chip per complete lift type; locked while a line is drawn). Each control is a cs2/ui
+ *   Button with focusKey={FOCUS_DISABLED} in its own Tip (one focusable child per vanilla Tooltip).
  * - The key hints: the tool's mouse and keys (hubRules.toolKeyHints) with the player's own chords (C# keyHints, contract 93). An unbound
  *   action has no hint; the hub never prints a default.
- * - The view toggle (Slope colors) at the status row's end, in every state. r28: Mergeable buildings is the Lodges family's Merge tile.
+ * - The view toggle (Slope colors) at the status row's end, in every state. Mergeable buildings is the Lodges family's Merge tile.
  */
 import type { ReactNode } from "react";
 import { Button } from "cs2/ui";
@@ -57,7 +57,7 @@ export interface DockInfo {
   slope: boolean;
   /** The European run grading is in use (the Slope colors tip). */
   eu: boolean;
-  /** A Welcome Sign exists: the merge overlay can arm (C# refuses without one). The Lodges family's Merge tile (r28). */
+  /** A Welcome Sign exists: the merge overlay can arm (C# refuses without one). The Lodges family's Merge tile. */
   mergeTile: boolean;
   mergeOverlay: MergeOverlayState | null;
 }
@@ -222,10 +222,10 @@ export function liftStepIndex(state: string): number {
   return state === "PickBase" || state === "" ? 0 : state === "PickTop" ? 1 : 2;
 }
 
-/** r28 (DECISIONS 820): the Type row of a lift station or line. `types` = the same role (base, top or line) in each complete lift type, in
+/** The Type row of a lift station or line. `types` = the same role (base, top or line) in each complete lift type, in
  *  LIFT_TYPE_IDS order (BuildStrip). A chip starts that type's item; the lit one does nothing (a launch of the active item would stop the
  *  tool). Locked while a line is drawn: the type follows the base station, and a change would drop the line. The lift tool opened by its key
- *  (no lit tile) lights the chip of liftLine.type (r31, hubRules.liftTypeChip): none before the first station, the base's type after it. */
+ *  (no lit tile) lights the chip of liftLine.type: none before the first station, the base's type after it. */
 function typeCell(types: readonly OrderedBuildItem[], activeId: string | null, locked: boolean, t: Translate): DockCell | null {
   if (types.length < 2) return null;
   return {
@@ -259,7 +259,7 @@ function liftCells(line: LiftLineState, active: OrderedBuildItem | null, types: 
  *  shed adds the width choice: its siblings in the family, one chip each (a click starts that shed). */
 function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   const cells: DockCell[] = [];
-  // r28: a lift station's siblings are its role in the other lift types (BuildStrip): the Type row
+  // A lift station's siblings are its role in the other lift types (BuildStrip): the Type row
   if (kindOf(active.id) === "station") {
     const type = typeCell(siblings, active.id, false, t);
     if (type) cells.push(type);
@@ -273,7 +273,7 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
   const station = kindOf(active.id) === "station";
   const lift = station || kindOf(active.id) === "line";   // lift costs read "<money> per km of line": whole row
   // A station's monthly fact is a sentence (the whole lift is billed by length): the tile's tooltip carries it, the dock does not
-  // (bridge pass 2026-12-08: it ran under More options).
+  // (it would run under More options).
   const costs = costFacts(active, t);
   for (const f of station ? costs.slice(0, 1) : costs) cells.push({ key: "c" + cells.length, label: f.label, wide: lift || kindOf(active.id) === "fence", fact: true, control: <Fact>{f.value}</Fact> });
   for (const f of drawFacts(active.id, t, true)) cells.push({ key: "d" + cells.length, label: f.label, fact: true, control: <Fact>{f.value}</Fact> });
@@ -283,7 +283,7 @@ function vanillaCells(active: OrderedBuildItem, siblings: readonly OrderedBuildI
 }
 
 /** The cells of the engaged tool. `active` = the lit build tile (null for the tree tool and the planner), `siblings` = its alternatives:
- *  the shed widths, or (r28) a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
+ *  the shed widths, or a lift item's role in each complete lift type (the lift tool without a lit tile: the line of each type). */
 export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBuildItem | null, siblings: readonly OrderedBuildItem[], t: Translate): DockCell[] {
   switch (tool) {
     case "trail": return d ? trailCells(d.draw, t) : [];
@@ -293,7 +293,7 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
     case "trees": return d ? treeCells(d.glade, t) : [];
     case "planner": return d ? plannerCells(d.quick, t) : [];
     case "liftLine": return d ? liftCells(d.liftLine, active, siblings, t) : active ? vanillaCells(active, [], t) : [];
-    case "merge": return [];   // r28: the status line carries the overlay's legend, the Merge tile's tooltip its facts
+    case "merge": return [];   // The status line carries the overlay's legend, the Merge tile's tooltip its facts
     default: return active ? vanillaCells(active, siblings, t) : [];
   }
 }
@@ -302,8 +302,8 @@ export function dockCells(tool: DockTool, d: DockInfo | null, active: OrderedBui
 
 export function Dock({ tile, cells, more, t }: { tile: TileView | null; cells: readonly DockCell[]; more: boolean; t: Translate }): JSX.Element {
   const layout = dockLayout(cells.map((c) => (c.wide ? DOCK_COLUMNS : 1)), more);
-  // The fold page holds fewer rows than DOCK_ROWS: the fold button gets a row of its own, so a long fact keeps its row (bridge pass
-  // 2026-12-08: the lift line's monthly cost ran under the button).
+  // The fold page holds fewer rows than DOCK_ROWS: the fold button gets a row of its own, so a long fact keeps its row (the lift line's
+  // monthly cost would run under the button).
   const rows: readonly (readonly number[])[] = layout.fold && layout.rows.length < DOCK_ROWS ? [...layout.rows, []] : layout.rows;
   const last = rows.length - 1;
   return (
@@ -359,7 +359,7 @@ export function KeyHintsView({ hints, t }: { hints: readonly KeyHint[]; t: Trans
 /* ---- the view toggles ---------------------------------------------------------------------------------------------------------- */
 
 /** Slope colors (contract 60: C# owns the option; its key and the Options page change it too). A view, not a tool: a family close leaves it as
- *  it is. r28: the Mergeable buildings toggle left the status line; the Lodges family's Merge tile arms the overlay (BuildStrip). */
+ *  it is. The Lodges family's Merge tile arms the merge overlay (BuildStrip). */
 export function ViewToggles({ d, t }: { d: DockInfo; t: Translate }): JSX.Element {
   return (
     <div className={styles.viewToggles}>

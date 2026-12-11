@@ -1,5 +1,5 @@
 // The station placer: a scripted, prefab-less subclass of the vanilla ObjectToolBaseSystem that places lift stations from code, one at a
-// time from a queue. It was the P0 probe of the Resort Planner round (option A: the planner builds the lifts, DECISIONS 630). Entries:
+// time from a queue. Entries:
 // Enqueue(why, request) (the lift build queue, ResortLiftBuildSystem) and TryPlace(why, prefab, position, rotation) (the dev trigger,
 // StationPlaceProbeUISystem, Measurement diagnostics only). Each request ends in one outcome: Placed (the permanent station), Refused (the
 // game's error types on the preview), or Canceled (dropped before its emission). TryGetOutcome reads it by serial. The tool stays active
@@ -10,17 +10,14 @@
 // (DC/Game.Tools/ObjectToolBaseSystem.cs:2363; 1.6.2f1 :2382 adds a PlacementOverrides argument). With one ControlPoint and distance 0 its
 // job emits the building at the point's position and rotation (:633 UpdateObject), with its sub-objects, SUB-NETS (the line and LV stubs)
 // and sub-areas (:1101-1297, :1561). A hand-written ObjectDefinition would give a station without its stubs.
-// The subclass contract is UpgradeToolSystem's (DC/Game.Tools/UpgradeToolSystem.cs): toolID, GetPrefab, TrySetPrefab are the only
-// abstract members (ToolBaseSystem.cs:142, :426, :428). The base's lookups are assigned in its own OnCreateForCompiler (:2479), a
-// virtual that runs for any subclass, as ToolBaseSystem's (:732-737) does for our other tools. Its OnCreate (:2354) resolves the barrier,
-// the search tree, water and terrain. The control point list is persistent and owned by this system, as ObjectToolSystem's
-// (ObjectToolSystem.cs:2612, :2668). The definitions job reads it, so every write first completes the last emission's job.
+// The subclass contract (UpgradeToolSystem's) and the control point list: EngineNotes/StationPlaceToolSystem.md. The definitions job
+// reads the persistent control point list, so every write first completes the last emission's job.
 // Height: vanilla stands a building on the terrain at the FRONT edge of its lot (PlacementFlags.RoadSide on every BuildingData building,
 // DC/Game.Prefabs/BuildingInitializeSystem.cs:1131-1133; ObjectToolSystem.CalculateHeight :1608-1625 at BuildingUtils.CalculateFrontPosition
 // :88-92), plus PlaceableObjectData.m_PlacementOffset.y. ResolveY does the same when the caller gives no y (NaN) and the request's
 // HeightRule is VanillaFront (the dev probe). The build queue asks Fit (StationAlign.StationY): on a pad station the lowest terrain of
 // the front edge, the origin and the line-side edge; on a slope station (the prefab's BuildingTerraformData has DontRaise and DontLower)
-// the terrain at the origin. On a top station the front edge is uphill, so the vanilla y floats (field r1c, 5 to 14 m).
+// the terrain at the origin. On a top station the front edge is uphill, so the vanilla y floats (5 to 14 m).
 // Phases: Pending (activated, emits on its first update), Emitted (definitions out: wait for the Temp building, one settle frame for
 // validation, then Apply when GetAllowApply holds, else Clear), Applying (the frame after Apply: read the permanent station, log it,
 // hand the tool back to the default tool). Apply and Clear are read from the tool that ran this frame (ToolSystem.cs:147-156,

@@ -1,4 +1,4 @@
-// SkiResortHubUISystem.KeyHints.cs - `keyHints` (r25 hubbuild, contract 93; bindings.ts KeyHints): the player's current key for each of our
+// SkiResortHubUISystem.KeyHints.cs - `keyHints` (contract 93; bindings.ts KeyHints): the player's current key for each of our
 // actions, as the build dock's status line prints them ("Ctrl+Shift+T"). Keys can be rebound in Options, so the hub never prints a default:
 // it reads ProxyAction.bindings (ProxyAction.cs:204-217) through KeyHintRules (pure, BindingBatch KeyHintTests). "" = unbound (the hint is
 // left out). The chord text changes only when the player rebinds, so the binding is recomputed every KeyHintFrames while observed, and

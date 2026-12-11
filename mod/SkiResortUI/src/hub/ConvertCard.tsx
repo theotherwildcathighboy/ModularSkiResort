@@ -1,10 +1,10 @@
 /*
- * src/hub/ConvertCard.tsx - the old-run conversion (contract 66, 1.1 PLAN-1.1 T5; DECISIONS 712 Q4 (a), critique W6).
+ * src/hub/ConvertCard.tsx - the old-run conversion (contract 66).
  * A save from an older version holds painted runs. C# (TrailConvertSystem) plans each one as trails or a bowl, writes a backup save on
  * Convert, then keeps the old runs out of service until Keep trails or Undo conversion. This file only shows C#'s state (convert$):
  * - ConvertCard: in place of the panel body while convert$.open. Its phases: Preparing (progress), Offer (the totals, the runs that need
  *   the player's eye, Convert), Saving (the backup), Review (Keep trails, Undo conversion). Decide later hides it.
- * - ConvertLine: one notice line at the top of the body while the card is hidden and a choice is due (W6: a persistent notice), or,
+ * - ConvertLine: one notice line at the top of the body while the card is hidden and a choice is due, or,
  *   with no choice due, the trails-lost notice (trails a load by an older version took away) with its Dismiss. After a refused
  *   bulldozer click on an old run (convert$.refused, a few seconds), the line and the card show the refusal notice.
  * While the card shows in Offer, C# draws every planned trail on the map. The card decides nothing. The look reuses the Sync card's

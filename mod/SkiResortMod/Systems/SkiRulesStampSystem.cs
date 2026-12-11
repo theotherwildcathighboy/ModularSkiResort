@@ -1,5 +1,5 @@
-// Stamps what our tools create with the rules level it was built under (SkiRulesStamp = SkiRulesLevel.Current; T229, DECISIONS 670). Every
-// object built from now on carries its level, so the Sync engine (SkiSyncSystem, design docs/research/round2-2026-11-16/sync-resort/DESIGN.md)
+// Stamps what our tools create with the rules level it was built under (SkiRulesStamp = SkiRulesLevel.Current). Every
+// object built from now on carries its level, so the Sync engine (SkiSyncSystem)
 // knows which steps it already passed. It also marks lift sections changed by a tool that is not ours (FlagHandEdited, MarkHandEdited).
 // What gets stamped, at creation only (the entity's Created tag, not Temp, not Deleted, no stamp yet):
 //   * lift line sections (Game.Net.Edge of a lift line prefab, no Owner: a station's stub sub-net is not a section). Sections are edited
@@ -263,7 +263,7 @@ namespace SkiResortMod.Systems
         /// <summary>The name of the active tool when it is a tool that edits lift lines by hand (not ours, not the default tool, not the
         /// bulldozer, not the terrain tool), else null. Our tools and the tower fit write lift nodes under our own rules; the bulldozer only
         /// removes; the terrain brush changes the ground under a line, not its towers. Anything else that builds or changes a lift section or a
-        /// tower node (Move It, the vanilla elevation or replace tools, a relocated station) is a hand edit (design 4.6, DECISIONS 670).</summary>
+        /// tower node (Move It, the vanilla elevation or replace tools, a relocated station) is a hand edit.</summary>
         private string HandToolName()
         {
             ToolBaseSystem tool = m_ToolSystem.activeTool;

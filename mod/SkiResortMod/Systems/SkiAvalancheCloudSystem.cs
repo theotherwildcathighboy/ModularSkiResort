@@ -1,4 +1,4 @@
-// The avalanche moment (1.1 T357, owner request DECISIONS 815): when a slide releases (SkiHazardSystem.Slide: the dice path and the
+// The avalanche moment : when a slide releases (SkiHazardSystem.Slide: the dice path and the
 // bridge's forced slide), a powder cloud bursts along the slide path, from the start zone down to the runout, staggered so it runs
 // downhill, then fades. The debris strip appears as before. The plan is AvalancheCloudRules (pure); the prefabs are AvalancheCloudAsset.
 //   Owner      one entity per cloud point: PrefabRef (a cloud carrier: a code-made TransformPrefab whose EffectSource row is our
@@ -39,8 +39,8 @@ namespace SkiResortMod.Systems
 
         internal static SkiAvalancheCloudSystem Current { get; private set; }
 
-        // Bridge look-test knob (memory only; play never changes it). RumbleOn: the one sound per slide. r16: one graph (AvalancheCloudRules
-        // .Graph), so the T357 graph A/B knob is gone.
+        // Bridge look-test knob (memory only; play never changes it). RumbleOn: the one sound per slide. One graph (AvalancheCloudRules
+        // .Graph), so there is no graph A/B knob.
         internal static bool RumbleOn = true;
         internal static string LastSummary = "none this session";
 

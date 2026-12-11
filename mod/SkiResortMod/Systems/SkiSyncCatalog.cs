@@ -1,5 +1,5 @@
-// The Sync Resort step catalog and its pure rules (T229, DECISIONS 670; design docs/research/round2-2026-11-16/sync-resort/DESIGN.md
-// sections 4.2 and 4.3). A patch that changes how built objects should look adds a numbered step here. The engine (SkiSyncSystem) brings
+// The Sync Resort step catalog and its pure rules.
+// A patch that changes how built objects should look adds a numbered step here. The engine (SkiSyncSystem) brings
 // objects built under older rules up to date: each step has its own "needs it?" check, and the stamp (SkiRulesStamp.m_Rules, the level) only
 // says which steps were already checked. A level is a hint, the check is the truth.
 // Rules:

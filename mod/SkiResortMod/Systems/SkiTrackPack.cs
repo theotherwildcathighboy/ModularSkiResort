@@ -1,10 +1,10 @@
-// Serializable made-snow pack of a cat track (T220, 1.0.1): the depth its guns built on its made share (RunSnowRules.TrackMadeSnow
-// .DepthM) and, from v2, whether the track was Open. SkiTrackSnow (1.0.0) saves the share only and its layout never changes, so the pack
-// is this NEW type (production mode: a new persisted concept is a new type with a new SaveLayouts row). A save without it (1.0.0) loads
+// Serializable made-snow pack of a cat track: the depth its guns built on its made share (RunSnowRules.TrackMadeSnow
+// .DepthM) and, from v2, whether the track was Open. SkiTrackSnow saves the share only and its layout never changes, so the pack
+// is this NEW type (production mode: a new persisted concept is a new type with a new SaveLayouts row). A save without it loads
 // saved made snow as a full pack (RunSnowRules.TrackFromSave). A 1.0.0 build skips this unknown type cleanly (ComponentSerializer.cs:51-73).
 // SkiSnowInjectionSystem (RefreshRunSnow) adds and writes it beside SkiTrackSnow, and reads it after a load.
 // Layouts: v1 (5 bytes) m_DepthMm. v2 (6 bytes) appends m_Flags (bit 0: the track was Open). v2 came before any release carried this type
-// (1.0.0 has none; bridge pass r1d loadcheck d: a track saved Closed on a 0.35 m pack reloaded Open), so no released build reads a v2
+// (1.0.0 has none; a track saved Closed on a 0.35 m pack reloaded Open), so no released build reads a v2
 // block it does not know. A v1 value (an unreleased 1.0.1 test save) loads with no saved state (StateSaved false). Once 1.0.1 ships, this
 // layout never changes again (new fields go in a new type), and no payload length is written. Never rename the type or move its namespace
 // without [FormerlySerializedAs].
@@ -24,7 +24,7 @@ namespace SkiResortMod.Systems
         /// <summary>m_Flags bit 0: the track's open state was Open when this value was written (else Closed).</summary>
         public const byte FlagOpen = 1;
 
-        /// <summary>Mean made pack depth in millimeters (0..8000 from T222, 0..960 before: RunSnowRules.PackDepthToMm writes it, PackDepthFromMm
+        /// <summary>Mean made pack depth in millimeters (0..8000; saves from before the deeper pack hold 0..960: RunSnowRules.PackDepthToMm writes it, PackDepthFromMm
         /// reads and clamps it). The layout is unchanged: an i32 holds any depth.</summary>
         public int m_DepthMm;
 
