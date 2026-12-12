@@ -10,6 +10,9 @@
 // The size follows vanilla's 1.7 label curve (a name keeps its size on screen, RunLabelRules.NameScaleK), no name is drawn
 // where vanilla's label scale is 0 (6500 m and more from the camera), and the outline clearance uses the piste map's 1.7 line width there.
 // The player's district name scale (the district panel, VanillaNameScale) sizes the run names as it sizes the district names.
+// A trail's name follows its drawn snow (no name left on the grass after a thaw): it fades with the ribbon of a trail closed for lack of snow and
+// is gone with it (TrailRibbonSystem.LabelShowOf, TrailRibbonRules.LabelAlpha), so a spring thaw leaves no name on the grass. A trail
+// whose guns build its base keeps its ribbon and its name; with "Snow on trails" off every name stays.
 // Phase: Rendering, NOT anchored to OverlayRenderSystem (nothing is written to its buffers). The system rebuilds the labels only when the catalog moved.
 // Logs: one INFO line per load, one WARN if the overlay text material is missing, a one-shot `!!!` that switches labels off.
 // Engine notes: EngineNotes/SkiRunLabelSystem.md
@@ -69,6 +72,8 @@ namespace SkiResortMod.Systems
             public RunLabelRules.ClearProfile Profile;   // the room along the whole text (a label with a direction)
             public bool OffRun;         // no spot on the run (RunLabelRules.Place): hidden
             public bool NarrowHidden;   // hidden last frame because the trail is too narrow for the name (FitLabel hysteresis)
+            public bool IsTrail;        // a trail row: the name follows the ribbon's shown share (ShowKey)
+            public int ShowKey = TrailRibbonRules.ShowSteps;   // the trail's shown share step (TrailRibbonRules.ShowKey), ShowSteps for a run area
             public bool HasAxis;        // RunLabelRules.LongAxis found a direction
             public float2 Axis;
             public bool Flipped;        // RunLabelRules.ReadsFlipped, kept between frames
@@ -82,6 +87,7 @@ namespace SkiResortMod.Systems
         private SkiRunOwnershipSystem m_Ownership;
         private SkiRunCatalogSystem m_Catalog;
         private SkiGladeToolSystem m_GladeTool;
+        private TrailRibbonSystem m_Ribbon;   // the trails' shown snow (LabelShowOf)
         private OverlayRenderSystem m_Overlay;
         private CameraUpdateSystem m_Camera;
         private TerrainSystem m_Terrain;
@@ -135,6 +141,7 @@ namespace SkiResortMod.Systems
             m_Ownership = World.GetOrCreateSystemManaged<SkiRunOwnershipSystem>();
             m_Catalog = World.GetOrCreateSystemManaged<SkiRunCatalogSystem>();
             m_GladeTool = World.GetOrCreateSystemManaged<SkiGladeToolSystem>();
+            m_Ribbon = World.GetOrCreateSystemManaged<TrailRibbonSystem>();
             m_Overlay = World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             m_Camera = World.GetOrCreateSystemManaged<CameraUpdateSystem>();
             m_Terrain = World.GetOrCreateSystemManaged<TerrainSystem>();
@@ -232,7 +239,8 @@ namespace SkiResortMod.Systems
                     Rebuild(revision, rebuilds);
                 if (m_Labels.Count == 0)
                     return;
-                if (step != m_Step)
+                bool shown = RefreshShown();
+                if (step != m_Step || shown)
                 {
                     m_Step = step;
                     ApplyAlpha(step);
@@ -311,6 +319,7 @@ namespace SkiResortMod.Systems
                     label = new Label { Run = row.Entity };
                     m_Labels[row.Entity] = label;
                 }
+                label.IsTrail = row.IsTrail;
                 // the spot halfway across the trail, its direction and the room along the whole text (RunLabelRules.Place)
                 RunLabelRules.LabelPlace place = RunLabelRules.Place(row.OutlineXZ, new float2(row.CenterX, row.CenterZ));
                 label.HasAxis = place.HasAxis;
@@ -400,15 +409,34 @@ namespace SkiResortMod.Systems
             return material;
         }
 
-        /// <summary>The fade: vertex alpha = step / AlphaSteps of every label. Only when the step moves.</summary>
-        private void ApplyAlpha(int step)
+        /// <summary>Each trail label's shown share step from its ribbon. True when one moved (the alpha is applied again).</summary>
+        private bool RefreshShown()
         {
-            byte a = RunLabelRules.AlphaByte(step);
+            bool moved = false;
             foreach (Label label in m_Labels.Values)
             {
-                if (label.AppliedStep == step)
+                int key = label.IsTrail && m_Ribbon != null ? TrailRibbonRules.ShowKey(m_Ribbon.LabelShowOf(label.Run)) : TrailRibbonRules.ShowSteps;
+                if (key != label.ShowKey)
+                {
+                    label.ShowKey = key;
+                    moved = true;
+                }
+            }
+            return moved;
+        }
+
+        /// <summary>The fade: vertex alpha = step / AlphaSteps of every label, times its trail's shown share (TrailRibbonRules.LabelAlpha).
+        /// Only when the step or a shown share moves.</summary>
+        private void ApplyAlpha(int step)
+        {
+            byte zoomA = RunLabelRules.AlphaByte(step);
+            foreach (Label label in m_Labels.Values)
+            {
+                int applied = step * (TrailRibbonRules.ShowSteps + 1) + label.ShowKey;
+                if (label.AppliedStep == applied)
                     continue;
-                label.AppliedStep = step;
+                label.AppliedStep = applied;
+                byte a = TrailRibbonRules.LabelAlpha(zoomA, label.ShowKey);
                 for (int p = 0; p < label.Parts.Count; p++)
                 {
                     Part part = label.Parts[p];
@@ -438,8 +466,8 @@ namespace SkiResortMod.Systems
             for (int i = 0; i < m_Draw.Count; i++)
             {
                 Label label = m_Draw[i];
-                if (m_Editing.Contains(label.Run))
-                    continue;
+                if (m_Editing.Contains(label.Run) || label.ShowKey == 0)
+                    continue;   // an edit hides it; a trail with no drawn snow has no name on the ground
                 if (!RunLabelRules.InRange(label.Pos.x - pivot.x, label.Pos.z - pivot.z, zoom))
                     continue;
                 float natural = AreaUtils.CalculateLabelScale(camPos, label.Pos) * Tuning.ScaleK * nameScale;   // :127-132 at 1.7.0f1

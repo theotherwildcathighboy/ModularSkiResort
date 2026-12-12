@@ -213,6 +213,7 @@ type Game.Effects.EffectControlSystem class bff83df706
 type Game.Effects.EffectFlagSystem class cec2090b72
 type Game.Effects.EffectInstance struct c27492d70c m_Position:float3 m_Rotation:quaternion m_Intensity:float
 type Game.Effects.EnabledEffect struct fa35cf6bc6 m_EffectIndex:int m_EnabledIndex:int
+type Game.Effects.LightCullingSystem class d29fb4b8a2
 type Game.Effects.SearchSystem class 5179fcc634
 type Game.Effects.VFXSystem class 70427b8885
 type Game.EndFrameBarrier class 37929b9e18
@@ -440,6 +441,7 @@ type Game.Prefabs.EffectConditionFlags enum 7449271947 None=0 Emergency=1 Parked
 type Game.Prefabs.EffectData struct 7f64dd2387 m_Archetype:EntityArchetype m_Flags:EffectCondition m_OwnerCulling:bool
 type Game.Prefabs.EffectPrefab class 41098c516f
 type Game.Prefabs.EffectSource class a187feccdf
+type Game.Prefabs.Effects.LightEffect class f06fc4ce77
 type Game.Prefabs.Effects.SFX class afd0032fa5
 type Game.Prefabs.ElectricityConnection class db853f4bce
 type Game.Prefabs.ElectricityConnectionData struct 0c5e470775 m_Capacity:int m_Direction:FlowDirection m_Voltage:ElectricityConnection.Voltage m_CompositionAll:CompositionFlags m_CompositionAny:CompositionFlags m_CompositionNone:CompositionFlags

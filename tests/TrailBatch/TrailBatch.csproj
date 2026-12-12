@@ -46,6 +46,7 @@
     <Compile Include="TrailOutline.cs" />
     <Compile Include="TrailEdgeFix.cs" />
     <Compile Include="TrailR110.cs" />
+    <Compile Include="TrailR118.cs" />
     <!-- r21: the slide look (AvalancheLookRules) and its preview export (AvaLookPreview.cs; AVALOOK = the new look is in this tree) -->
     <Compile Include="AvaLookPreview.cs" />
     <Compile Include="AvaLook.cs" />
@@ -56,6 +57,7 @@
     <Compile Include="Relief.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailMapRules.cs" Link="TrailMapRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\TrailRibbonRules.cs" Link="TrailRibbonRules.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TrailLightRules.cs" Link="TrailLightRules.cs" />
     <!-- r109 P6: the skiers stand on the ribbon (SR-1..SR-4, SkierRibbon.cs); SkiCarrierRules for the gear pose (SC-12R / SC-16R) -->
     <Compile Include="SkierRibbon.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkierRibbonRules.cs" Link="SkierRibbonRules.cs" />

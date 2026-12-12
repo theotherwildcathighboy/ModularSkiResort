@@ -17,6 +17,8 @@
 // Ice and bare spots (look and stats only; the open rule reads depth): a segment ices when its surface thawed (air plus the sun on a sunny
 // aspect above freezing) and refroze, it went ungroomed for IceUngroomedHours, and it is steep or worn. Grooming, fresh snow (natural
 // depth IceFreshSnowM above the depth when it iced) or the guns making snow on it clear the ice. Bare = effective under BareDepthM.
+// The melt (look only): Warmth is the trail's air above freezing, area weighted and smoothed over WarmthTauHours (a night frost
+// does not grow the snow back); Melt is that warmth times the pack's thinness. The ribbon frays its edges wider and draws wet snow by it.
 
 using System;
 using Unity.Mathematics;
@@ -67,7 +69,8 @@ namespace SkiResortMod.Systems
         public float Share, OpenShare = float.NaN, WorstBand = float.NaN, MeanDepthM, Published = float.NaN;
         public bool WorstIsBottom;
         public float MakingAreaM2, ColdAreaM2, IcyShare, BareShare;
-        public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom)
+        public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
+        public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
 
         public TrailSnowModel(int n)
         {
@@ -81,6 +84,10 @@ namespace SkiResortMod.Systems
 
         /// <summary>The effective depth of segment i: the larger of the natural and the made pack.</summary>
         public float Depth(int i) => math.max(Natural[i] > 0f ? Natural[i] : 0f, Made[i] > 0f ? Made[i] : 0f);
+
+        /// <summary>The depth of segment i as the player reads it (MeanDepthM, the hub): the made pack, or the natural snow settled
+        /// (RunSnowRules.SettledDepthM: vanilla's map never settles and reads up to 8 m). Every rule reads Depth.</summary>
+        public float ShownDepth(int i) => math.max(RunSnowRules.SettledDepthM(Natural[i] > 0f ? Natural[i] : 0f), Made[i] > 0f ? Made[i] : 0f);
     }
 
     internal static class TrailSnowRules
@@ -325,12 +332,14 @@ namespace SkiResortMod.Systems
             // its cold segments (min(max(made, natural), stop), area weighted), as a 1.0.x run's does (one state per run). Per-segment restarts kept
             // the guns running on every segment that dipped under the restart line and billed 19-34 % more per open run-hour; one state per trail
             // bills like 1.0.x.
-            double packSum = 0.0, coldW = 0.0;
+            double packSum = 0.0, coldW = 0.0, warmSum = 0.0, warmW = 0.0;
             bool stale = !NaturalFresh(m, e.Frame);   // before this pass's read lands
             bool landed = false;
             for (int i = 0; i < m.Count; i++)
             {
                 float air = AirAt(m, i, e);
+                warmSum += m.AreaM2[i] * math.max(0f, air - p.FreezingC);
+                warmW += m.AreaM2[i];
                 float made = m.Made[i] >= 0f ? m.Made[i] : 0f;   // NaN from a hand-edited save
                 m.Made[i] = math.max(0f, made - RunSnowRules.PackMeltM(p, made, air, dt));
                 if (natural != null && i < natural.Length && !float.IsNaN(natural[i]))
@@ -352,6 +361,8 @@ namespace SkiResortMod.Systems
                     coldW += m.AreaM2[i];
                 }
             }
+            if (warmW > 0.0)
+                m.Warmth = NextWarmth(m.Warmth, (float)(warmSum / warmW), dt);
             if (landed)
             {
                 m.NaturalKnown = true;
@@ -437,7 +448,7 @@ namespace SkiResortMod.Systems
                 double w = m.AreaM2[i] / TexelAreaM2;
                 float d = m.Depth(i);
                 foot += w;
-                depthW += w * d;
+                depthW += w * m.ShownDepth(i);   // the mean shown (settled); the bars below read the depth
                 if (d >= RunSnowRules.SkiableDepthM)
                     open += w;
                 if (d >= RunSnowRules.KeepDepthM)
@@ -482,9 +493,48 @@ namespace SkiResortMod.Systems
                     int q = (int)math.min(24f, m.Depth(i) / 0.05f);
                     h = h * 31 + (q | ((m.Flags[i] & (SegIcy | SegBare)) << 8));
                 }
-                return h;
+                return h * 31 + MeltStep(m);
             }
         }
+
+        /// <summary>The trail's warmth is smoothed over this many game hours: a sunny spring day frays the edges, a night frost does not
+        /// grow them back (snow does not come back by itself; only snow on the ground, the guns or a snowfall do, through the depth).</summary>
+        public const float WarmthTauHours = 12f;
+        /// <summary>The melt look is full at this much smoothed warmth (C above freezing) ...</summary>
+        public const float MeltWarmFullC = 3f;
+        /// <summary>... on a pack this thin or thinner (mean depth, m), and none on a pack MeltDeepM deep: a warm day on a deep midwinter
+        /// base shows no melt, a spring pack of half a meter shows it all.</summary>
+        public const float MeltThinM = 0.5f, MeltDeepM = 1.5f;
+        /// <summary>The melt look moves in this many steps (each one ribbon rebuild).</summary>
+        public const int MeltSteps = 4;
+
+        /// <summary>The smoothed warmth after <paramref name="dtHours"/> at <paramref name="nowC"/> (C above freezing). The first pass of a
+        /// load (NaN) takes the air at once.</summary>
+        public static float NextWarmth(float warmth, float nowC, float dtHours)
+        {
+            float now = math.max(0f, nowC);
+            if (float.IsNaN(warmth) || float.IsInfinity(warmth))
+                return now;
+            if (!(dtHours > 0f))
+                return warmth;
+            return warmth + (now - warmth) * (1f - math.exp(-dtHours / WarmthTauHours));
+        }
+
+        /// <summary>The melt look 0..1 of a smoothed warmth and a mean depth: warm share x thin share.</summary>
+        public static float MeltOf(float warmthC, float meanDepthM)
+        {
+            if (!(warmthC > 0f))
+                return 0f;
+            float thin = math.saturate((MeltDeepM - math.max(0f, meanDepthM)) / (MeltDeepM - MeltThinM));
+            return math.saturate(warmthC / MeltWarmFullC) * thin;
+        }
+
+        /// <summary>The melt step of a trail (0..MeltSteps; 0 without a model).</summary>
+        public static int MeltStep(TrailSnowModel m) =>
+            m == null ? 0 : (int)math.round(MeltOf(m.Warmth, m.MeanDepthM) * MeltSteps);
+
+        /// <summary>The melt a trail's ribbon draws (its step's share).</summary>
+        public static float MeltStepped(TrailSnowModel m) => MeltStep(m) / (float)MeltSteps;
 
         /// <summary>The published multiplier with the 1.0.x dead band (RunSnowRules.Republish). True when it changed.</summary>
         public static bool Publish(TrailSnowModel m)

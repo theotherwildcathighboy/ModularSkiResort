@@ -86,12 +86,14 @@ namespace SkiResortMod.Systems
             }
         }
 
-        /// <summary>Each vertex rises by the largest need of its triangles (at most SagMaxM). Stats: raised vertices, the most.</summary>
+        /// <summary>Each vertex rises by the largest need of its triangles, at most its cap (TrailRibbonRules.SagCapAt: SagMaxM inside, SagEdgeCapM
+        /// on the drawn outline). Stats: raised vertices, the most.</summary>
         [BurstCompile]
         private struct RibbonRaiseJob : IJob
         {
             [ReadOnly] public NativeArray<int> Top;
             [ReadOnly] public NativeArray<float3> Need;
+            [ReadOnly] public NativeArray<float> Cap;
             public NativeArray<float> Raise;
             public NativeArray<float3> Pos;
             public NativeArray<float> Stats;
@@ -112,7 +114,7 @@ namespace SkiResortMod.Systems
                 float most = 0f;
                 for (int i = 0; i < Vertices; i++)
                 {
-                    float r = math.min(Raise[i], TrailRibbonRules.SagMaxM);
+                    float r = math.min(Raise[i], Cap[i]);
                     if (r <= 0f)
                         continue;
                     raised++;
@@ -191,6 +193,7 @@ namespace SkiResortMod.Systems
             public int DebrisKey;                    // the slide look (SlideLook.Key) of the state last built (0 = none)
             public bool Now;                         // a slide's stage changed: due at once (no MinRebuildS wait)
             public float PileShare;                  // the pile's shown share now (motion, cleanup; SkiHazardSystem.TrySlideLook)
+            public float Melt;                       // the melt look it was laid with (TrailSnowRules.MeltStepped; the wet tint at attach)
             public bool Moving;                      // the slide is in motion (the share is read every frame)
             public int DirtKey;                      // the span whose dirt accent was decided (latched while the debris lies)
             public bool Dirt;
@@ -219,7 +222,7 @@ namespace SkiResortMod.Systems
             public NativeArray<float3> Pos, Nrm;
             public NativeArray<int> Top;          // the top triangles (TrailRibbonRules.TopTriangles) for the sag jobs
             public NativeArray<float3> Need;
-            public NativeArray<float> Raise, SagStats;
+            public NativeArray<float> Raise, Cap, SagStats;
             // The mesh frame (MeshFrameJob): UVs and every triangle as native copies, the tangents, the bounds
             public NativeArray<float2> Uv;
             public NativeArray<int> Idx;
@@ -295,7 +298,7 @@ namespace SkiResortMod.Systems
         /// <summary>Ribbons built since the load and the slowest build stage (ms), for the dev trigger and the log.</summary>
         internal string Status => $"{m_Ribbons.Count} ribbon(s), {m_Built} build(s), slowest stage {m_StageMsMax:F1} ms, queue {m_Queue.Count}, " +
                                   $"terrain checks {m_TerrainChecks} ({m_TerrainQueued} trail(s) queued by the terrain), look rebuilds queued " +
-                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
+                                  $"{m_LookQueued}, {m_JoinedEnds} joined end(s), {m_Dissolving} dissolving or growing back (closed for snow), visible {m_Visible}, last build raised {m_SagRaised} vertex(es) for terrain bulges (most {m_SagMost:F2} m); " + SlideStatus;
 
         protected override void OnCreate()
         {
@@ -617,6 +620,8 @@ namespace SkiResortMod.Systems
             r.ShapeKey = ShapeKey(new TrailSystem.Entry { Entity = e, Shape = shape, Trail = trail });
             r.JoinKey = JoinKeyOf(e, lenM);
             float show = ShowOf(e);
+            float melt = TrailSnowRules.MeltStepped(model);   // the spring edge and the wet tint
+            r.Melt = melt;
             r.ShowKey = TrailRibbonRules.ShowKey(show);
             r.LookKey = TrailRibbonRules.DrawKey(model);
             r.KeepKey = m_Placer.TrailPropStamp(e);
@@ -639,7 +644,7 @@ namespace SkiResortMod.Systems
                 Work = Task.Run(() =>
                 {
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show);
+                    RibbonPlan plan = TrailRibbonRules.Lay(shape, at => TrailRibbonRules.SegmentAt(segs, stepM, at, groomedDefault), keep, seed, true, look, end0, end1, show, melt);
                     int[][] tris = null;
                     int[] top = null;
                     if (plan.Rows >= 2)
@@ -694,9 +699,12 @@ namespace SkiResortMod.Systems
             p.Top = new NativeArray<int>(lo.Top, Allocator.TempJob);
             p.Need = new NativeArray<float3>(tris, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             p.Raise = new NativeArray<float>(n, Allocator.TempJob);
+            p.Cap = new NativeArray<float>(n, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            for (int i = 0; i < n; i++)
+                p.Cap[i] = p.Plan.SagCap != null && i < p.Plan.SagCap.Length ? p.Plan.SagCap[i] : TrailRibbonRules.SagMaxM;
             p.SagStats = new NativeArray<float>(2, Allocator.TempJob);
             JobHandle sag = new RibbonSagJob { Height = hd, Xz = p.Xz, Pos = p.Pos, Top = p.Top, Need = p.Need }.Schedule(tris, 128, heights);
-            JobHandle raise = new RibbonRaiseJob { Top = p.Top, Need = p.Need, Raise = p.Raise, Pos = p.Pos, Stats = p.SagStats, Vertices = n }.Schedule(sag);
+            JobHandle raise = new RibbonRaiseJob { Top = p.Top, Need = p.Need, Cap = p.Cap, Raise = p.Raise, Pos = p.Pos, Stats = p.SagStats, Vertices = n }.Schedule(sag);
             // Tangents and bounds on a worker, behind the raise (no Mesh.Recalculate* on the main thread)
             p.Uv = new NativeArray<float2>(n, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             NativeArray<float2>.Copy(p.Plan.Uv, 0, p.Uv, 0, n);
@@ -799,6 +807,7 @@ namespace SkiResortMod.Systems
             }
             r.Go.GetComponent<MeshFilter>().sharedMesh = mesh;
             r.Go.GetComponent<MeshRenderer>().sharedMaterials = m_Materials;
+            WetTint(r.Go.GetComponent<MeshRenderer>(), r.Melt);
             r.Go.SetActive(m_Visible);
             if (r.Mesh != null && r.Mesh != mesh)
                 UnityEngine.Object.Destroy(r.Mesh);
@@ -830,6 +839,7 @@ namespace SkiResortMod.Systems
             if (p.Top.IsCreated) p.Top.Dispose();
             if (p.Need.IsCreated) p.Need.Dispose();
             if (p.Raise.IsCreated) p.Raise.Dispose();
+            if (p.Cap.IsCreated) p.Cap.Dispose();
             if (p.SagStats.IsCreated) p.SagStats.Dispose();
             if (p.Uv.IsCreated) p.Uv.Dispose();
             if (p.Idx.IsCreated) p.Idx.Dispose();
@@ -991,11 +1001,40 @@ namespace SkiResortMod.Systems
         private Material SurfaceMaterial(int s)
         {
             BaseColorOf(s, m_Textures[2 * s], out Texture albedo, out Color tint);
+            m_SurfaceTint[s] = tint;
             Material m = MaterialFor(s, albedo, m_Textures[2 * s + 1], TrailRibbonRules.Smoothness((byte)s), tint);
             float scale = TrailRibbonRules.TileScale((byte)s);
             if (scale != 1f)
                 m.SetTextureScale("_BaseColorMap", new Vector2(scale, scale));   // HDRP Lit: _BaseColorMap_ST maps every texture of the layer
             return m;
+        }
+
+        private MaterialPropertyBlock m_WetBlock;
+        private readonly Color[] m_SurfaceTint = { Color.white, Color.white, Color.white, Color.white, Color.white };
+
+        /// <summary>The wet snow of a melting trail (TrailRibbonRules.WetTint): a per-submesh property block over the shared materials'
+        /// own base color; none (the shared materials as they are) at no melt.</summary>
+        private void WetTint(MeshRenderer mr, float melt)
+        {
+            if (mr == null)
+                return;
+            if (!(melt > 0f))
+            {
+                if (mr.HasPropertyBlock())
+                    for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
+                        mr.SetPropertyBlock(null, s);
+                return;
+            }
+            if (m_WetBlock == null)
+                m_WetBlock = new MaterialPropertyBlock();
+            float3 w = TrailRibbonRules.WetTint(melt);
+            for (int s = 0; s < TrailRibbonRules.Surfaces; s++)
+            {
+                Color own = m_SurfaceTint[s].linear;   // the material's base color (set as sRGB): tint in linear, hand back sRGB
+                m_WetBlock.Clear();
+                m_WetBlock.SetColor("_BaseColor", new Color(own.r * w.x, own.g * w.y, own.b * w.z, 1f).gamma);
+                mr.SetPropertyBlock(m_WetBlock, s);
+            }
         }
 
         /// <summary>The materials now, synchronously (a fallback: a build reached stage 4 without the staged setup).</summary>

@@ -85,6 +85,27 @@ namespace SkiResortMod.Systems
         // thaw with 0.4-0.6 m of snow left on it.
         public const float KeepDepthM = 0.30f;
         public const float KeepNorm = KeepDepthM / SnowHeightScaleM;
+
+        // The settled natural depth (a snowy map read 7-8 m, 278-315 in, in February). Vanilla's
+        // snow map has no settling or compaction (SnowSystem only adds and melts) and saturates at kSnowHeightScale (8 m). Real bases run
+        // 1-3 m, 4-6 m on the snowiest hills. The natural depth SHOWN to the player settles (a trail's MeanDepthM through
+        // TrailSnowModel.ShownDepth, a bowl's and a 1.0.x run's mean, the snow report's base and summit): as is up to SettleFromM, then it
+        // approaches SettleCapM (a full 8 m map reads 3.35 m, 132 in). Every rule keeps the raw depth: the keep and open bars, the gun stop,
+        // the ice's fresh-snow test and the melt-out timing are exactly as they were, and vanilla's snow on the ground (the same map) melts
+        // out at the same hour as our numbers say. Nothing settled is saved: an old save's deep snow shows settled at the first read.
+        public const float SettleFromM = 1.0f;
+        public const float SettleCapM = 3.5f;
+
+        /// <summary>The settled depth (m) of a raw snow-map depth: identity up to SettleFromM, then SettleFromM + span x (1 - exp(-(raw -
+        /// SettleFromM) / span)) with span = SettleCapM - SettleFromM. Monotone, continuous with slope 1 at SettleFromM, under SettleCapM.
+        /// NaN stays NaN; a negative depth stays as is.</summary>
+        public static float SettledDepthM(float rawM)
+        {
+            if (!(rawM > SettleFromM))
+                return rawM;
+            float span = SettleCapM - SettleFromM;
+            return SettleFromM + span * (1f - (float)Math.Exp(-(rawM - SettleFromM) / span));
+        }
         public const float OpenAtShare = 0.60f;
         public const float CloseBelowShare = 0.40f;
         public const float InitialOpenShare = 0.50f;   // first label of a load (no history): the band's midpoint

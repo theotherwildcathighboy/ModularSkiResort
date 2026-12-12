@@ -58,6 +58,7 @@ namespace SkiResortMod.Systems
             RunFeatures f = TrailRules.FeaturesOf(TrailRules.TrailBowl, 0);
             float bar = RunSnowRules.SkiableBarNorm(f, 0) * RunSnowRules.SnowHeightScaleM;
             share = CoverageRules.SnowShare(samples, m_BowlDepths, bar, out depthM);
+            depthM = RunSnowRules.SettledDepthM(depthM);   // the depth shown (the share reads the raw samples)
             state = float.IsNaN(share) ? RunSnowState.Unknown : RunSnowRules.NextState(had ? b.State : RunSnowState.Unknown, share);
             m_BowlSnow[run] = new BowlSnow { Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state };
             return !float.IsNaN(share);

@@ -41,6 +41,8 @@ namespace SkiResortMod.Systems
         public int OutlineStart, OutlinePoints, SkirtStart;   // vertex ranges: outline [OutlineStart, +OutlinePoints), skirts after
         public int OutlineSegments, TopTriangles;
         public int[] Segments;         // outline segments as (from, to) vertex pairs, in the clipped polygon order (the (a, e, b) winding)
+        public float[] SagCap;         // per vertex: the most the sag check may raise it (SagCapAt of its outline field; SagEdgeCapM on
+                                       // the outline, 0 on the skirts: a raise never lifts the drawn edge into a slab with a step)
 
         public int GridVertices => Rows * Cols;
         public int CellIndex(int row, int col) => row * (Cols - 1) + col;
@@ -83,6 +85,7 @@ namespace SkiResortMod.Systems
         public bool Tube0, Tube1;       // a short wide trail: the caps' tangent band
         public float FrayM;             // a free end dissolves over this
         public float Show;              // 1 drawn, 0 hidden; between, the snow dissolves into patches (a trail closed for lack of snow)
+        public float Melt;              // 0..1 the melt look (TrailSnowRules.MeltStepped): the walls recede and fray in patches, wet snow
         public RibbonEnd End0, End1;
 
         public float LaidM => LenM + Ext0 + Ext1;
@@ -118,7 +121,7 @@ namespace SkiResortMod.Systems
         public const float OverlapBiasM = 0.015f;      // up to this much more lift inside a trail, by its seed: two trails on one path do not z-fight
         public const float DiagonalErrorM = 0.25f;     // a cell takes its other diagonal when the default misses a round hole's center by more
         public const float CornerRoundM = 3f;          // where a wall meets an end the outline rounds over about this
-        private const float FarM = 1e6f, FieldSnapM = 1e-4f, DebrisSnapM = 0.02f;
+        private const float FarM = 1e6f, FieldSnapM = 0.01f, DebrisSnapM = 0.02f;
         public const float PatchyFullM = 0.30f;        // the 1.0.x keep bar: full cover from here
         public const float PatchyNoneM = 0.03f;        // nothing under this
         // ---- the surface state field: wear and ice draw as patches with wavy edges, never per 10 m segment across the trail
@@ -205,7 +208,7 @@ namespace SkiResortMod.Systems
         /// (JoinsOf finds them). A joined end is laid ExtendM longer; every lookup along the trail (segments, slide, noise, UVs) keeps the
         /// trail's own arc length, so a join never moves the look of the rest.</summary>
         public static RibbonPlan Lay(TrailShape s0, Func<float, RibbonSegment> segment, float3[] keepClear, uint seed, bool prefilter, SlideLook slide,
-                                     RibbonEnd end0, RibbonEnd end1, float show = 1f)
+                                     RibbonEnd end0, RibbonEnd end1, float show = 1f, float melt = 0f)
         {
             var p = new RibbonPlan();
             if (s0 == null || s0.Count < 2)
@@ -283,7 +286,7 @@ namespace SkiResortMod.Systems
             float bias = OverlapBias(seed);
             // the per-vertex lift and outline terms (walls, round or joined ends, fray, thin snow) are LiftAt's: the skiers stand on the
             // same function (SkierRibbonRules)
-            RibbonFrame frame = FrameOf(len0, half[0], half[rows - 1], seed, end0, end1, show);
+            RibbonFrame frame = FrameOf(len0, half[0], half[rows - 1], seed, end0, end1, show, melt);
             for (int k = 0; k < rows; k++)
             {
                 float depthLift = math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, seg[k].DepthM));
@@ -312,7 +315,10 @@ namespace SkiResortMod.Systems
                     float fv = SmoothMin(fShape, fKeep, CornerRoundM);
                     fv = math.min(fv, fCover);
                     int vi = k * cols + c;
-                    field[vi] = math.abs(fv) < FieldSnapM ? -FieldSnapM : fv;   // a vertex on the zero would make a 0-area triangle
+                    // pushed FieldSnapM off the zero, keeping its side (as dField): a vertex within a hair of the zero made two split
+                    // points a hair apart on two of its edges, the sliver between them (under 1e-6 m2) dropped out and left a crack. A
+                    // steep field (the melt fray) put the hair at 1e-4 m.
+                    field[vi] = fv >= 0f ? math.max(fv, FieldSnapM) : math.min(fv, -FieldSnapM);
                     hole[vi] = fKeep;
                     if (hasDebris)
                     {
@@ -460,16 +466,42 @@ namespace SkiResortMod.Systems
             return (cover - n) * PatchScaleM / EndFrayNoiseScale;
         }
 
+        /// <summary>The melt: a spring trail's walls recede by up to MeltInsetM plus MeltFrayM in patches
+        /// (PatchNoise at MeltNoiseScale, about 4 m across), at most MeltHalfShare of the half width, so the made-snow strip on the
+        /// grass gets a ragged, melting edge instead of a razor one.</summary>
+        public const float MeltInsetM = 1.2f, MeltFrayM = 3.5f, MeltNoiseScale = 2.5f, MeltHalfShare = 0.45f;
+
+        /// <summary>How far (m) the melt pulls the wall in at a point: melt x (MeltInsetM + MeltFrayM x patch noise), capped.</summary>
+        public static float MeltRecede(float melt, float atM, float offM, uint seed, float halfM)
+        {
+            float n = PatchNoise(atM * MeltNoiseScale, offM * MeltNoiseScale, seed ^ 0x3E17u);
+            return math.min(math.saturate(melt) * (MeltInsetM + MeltFrayM * n), MeltHalfShare * math.max(0f, halfM));
+        }
+
+        /// <summary>The wet snow tint of a melt (linear multiplier on the albedo, MaterialPropertyBlock _BaseColor): wet spring snow is
+        /// grayer and a touch darker, never brown.</summary>
+        public static float3 WetTint(float melt) => math.lerp(new float3(1f, 1f, 1f), WetTintFull, math.saturate(melt));
+        public static readonly float3 WetTintFull = new float3(0.80f, 0.82f, 0.86f);
+
         /// <summary>A joined end's lift at <paramref name="xM"/> past the trail's end (outward) and <paramref name="offM"/> across: in the
         /// neighbor's corridor a yielding end sinks under the neighbor's edge (JoinYieldLiftM) and a winning one rises over its top
         /// (+JoinWinM), both blended over the corridor's edge.</summary>
         public static float JoinLift(float lift, float xM, float offM, in RibbonEnd e)
         {
-            float inside = e.NeighborHalfM - math.abs(e.NeighborS0 + e.NeighborPerX * xM + e.NeighborPerOff * offM);
+            float inside = JoinInside(xM, offM, e);
             if (e.Yield)
                 return math.lerp(lift, math.min(lift, JoinYieldLiftM), Smooth(math.saturate(inside / FeatherM)));
             return math.max(lift, math.lerp(lift, e.NeighborTopM + JoinWinM, Smooth(math.saturate((inside + 1f) / 2f))));
         }
+
+        /// <summary>How far (m) a point <paramref name="xM"/> past a joined end and <paramref name="offM"/> across lies inside the neighbor's
+        /// corridor (negative outside), by the end's linear neighbor model.</summary>
+        public static float JoinInside(float xM, float offM, in RibbonEnd e) =>
+            e.NeighborHalfM - math.abs(e.NeighborS0 + e.NeighborPerX * xM + e.NeighborPerOff * offM);
+
+        /// <summary>The join fray: over JoinFrayInM inside the neighbor's corridor the wall of a joined end that does not yield
+        /// moves in by up to JoinFrayM in patches (PatchNoise at JoinFrayNoiseScale: about 5 m across).</summary>
+        public const float JoinFrayM = 3f, JoinFrayInM = 2f, JoinFrayNoiseScale = 2f;
 
         /// <summary>A joined end of <paramref name="s"/> (end 0 its start, 1 its end) into <paramref name="n"/>, laid
         /// <paramref name="extendM"/> on (JoinOf): the neighbor's spine and half width where the extended end lands, as a line in the
@@ -504,7 +536,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>The frame of a ribbon of a trail <paramref name="lenM"/> long whose laid ends are <paramref name="half0"/> /
         /// <paramref name="half1"/> wide (half widths), as Lay lays it.</summary>
-        public static RibbonFrame FrameOf(float lenM, float half0, float half1, uint seed, RibbonEnd end0, RibbonEnd end1, float show = 1f)
+        public static RibbonFrame FrameOf(float lenM, float half0, float half1, uint seed, RibbonEnd end0, RibbonEnd end1, float show = 1f,
+                                          float melt = 0f)
         {
             var f = new RibbonFrame
             {
@@ -514,6 +547,7 @@ namespace SkiResortMod.Systems
                 Ext1 = end1.Joined ? math.max(0f, end1.ExtendM) : 0f,
                 FrayM = math.min(EndFrayM, 0.2f * lenM),
                 Show = math.saturate(show),
+                Melt = math.saturate(melt),
                 End0 = end0,
                 End1 = end1,
             };
@@ -546,8 +580,20 @@ namespace SkiResortMod.Systems
                                    f.End1.Joined ? math.saturate((f.LenM - atT) / JoinInsetTaperM) : 1f);
             float inset = math.max(0.05f, WallInset(atT, offM < 0f ? 0 : 1, f.Seed, halfM) * joinT);
             float fWall = halfM - math.abs(offM) - inset;
+            if (f.Melt > 0f)
+                fWall -= MeltRecede(f.Melt, atT, offM, f.Seed, halfM);
             float fEnd = endD - EndInset(offM, endI, f.Seed, laid);   // straight across: the lift's end taper, a joined end's line
             float fCap, fFray = FarM;
+            if (je.Joined && !je.Yield && endD < (endI == 0 ? f.Ext0 : f.Ext1) + JoinMaxExtendM + 2f * halfM)
+            {
+                // the join fray: inside the neighbor's corridor the wall and the end line of an end that draws over (or level
+                // with) its neighbor dissolve into patches, so the overlap shows no straight seam between two corduroy directions
+                float inside = JoinInside(endI == 0 ? -atT : atT - f.LenM, offM, je);
+                float fray = Smooth(math.saturate(inside / JoinFrayInM)) * JoinFrayM *
+                             PatchNoise(atT * JoinFrayNoiseScale, offM * JoinFrayNoiseScale, f.Seed ^ 0x101Au);
+                fWall -= fray;
+                fEnd -= fray;
+            }
             if (je.Joined)
                 fCap = fEnd;   // square: it runs on into the neighbor
             else
@@ -584,10 +630,26 @@ namespace SkiResortMod.Systems
             return math.saturate(open ? show + step : show - step);
         }
 
+        /// <summary>The shown share after <paramref name="hours"/> of game time, from the trail's snow state (one truth with the ticket gate, and the early
+        /// season): an OPEN trail is drawn at once, whatever the share was (one truth: a trail that takes skiers shows its snow; after a calendar
+        /// jump the model opened every run while the ribbons still grew back over 3 game hours, bare ground under open runs). A closed trail
+        /// whose guns or groomer build its base (<paramref name="making"/>) grows back and shows its thin snow by depth (Cover: patches,
+        /// then a full sheet), not nothing. Only a closed trail with no snow being made dissolves.</summary>
+        public static float NextShow(float show, bool open, bool making, float hours) =>
+            open ? 1f : NextShow(show, making, hours);
+
+        /// <summary>The share a trail takes at first sight (a load, a new trail): no fade to a state it was already in.</summary>
+        public static float FirstShow(bool open, bool making) => open || making ? 1f : 0f;
+
         /// <summary>The step of a shown share (0..ShowSteps; a share just above 0 shows one step, so a dissolving ribbon is gone only
         /// at 0).</summary>
         public static int ShowKey(float show) =>
             show <= 0f ? 0 : show >= 1f ? ShowSteps : math.clamp((int)math.ceil(show * ShowSteps - 1e-4f), 1, ShowSteps);
+
+        /// <summary>The alpha of a trail's name on the hill (SkiRunLabelSystem): the zoom fade's alpha times the trail's shown share step
+        /// (<paramref name="showKey"/>, 0..ShowSteps): the name fades with its snow and is gone with it.</summary>
+        public static byte LabelAlpha(byte zoomAlpha, int showKey) =>
+            (byte)(zoomAlpha * math.clamp(showKey, 0, ShowSteps) / ShowSteps);
 
         /// <summary>The share a ribbon draws at: its step's share.</summary>
         public static float ShowStepped(float show) => ShowKey(show) / (float)ShowSteps;
@@ -743,7 +805,7 @@ namespace SkiResortMod.Systems
             private readonly float[] m_Lift, m_F, m_D, m_S;
             private readonly int m_Grid;
             private readonly List<float2> m_EXz = new List<float2>(), m_EUv = new List<float2>();
-            private readonly List<float> m_ELift = new List<float>(), m_ED = new List<float>(), m_ES = new List<float>();
+            private readonly List<float> m_ELift = new List<float>(), m_ED = new List<float>(), m_ES = new List<float>(), m_EF = new List<float>();
             // the state bands' points on grid edges, made once per (edge, threshold): both triangles of an edge share them
             private readonly Dictionary<long, int>[] m_OnEdgeS = { new Dictionary<long, int>(), new Dictionary<long, int>() };
             private readonly List<int> m_Lo = new List<int>(8), m_Hi = new List<int>(8), m_Lo2 = new List<int>(8), m_Hi2 = new List<int>(8);
@@ -769,6 +831,7 @@ namespace SkiResortMod.Systems
             private float2 U(int i) => i < m_Grid ? m_Uv[i] : m_EUv[i - m_Grid];
             private float D(int i) => i < m_Grid ? m_D[i] : m_ED[i - m_Grid];
             private float S(int i) => i < m_Grid ? m_S[i] : m_ES[i - m_Grid];
+            private float F(int i) => i < m_Grid ? m_F[i] : m_EF[i - m_Grid];
 
             private int Add(int i, int j, float t, float d, bool split, long carrier, float s = float.NaN)
             {
@@ -778,6 +841,7 @@ namespace SkiResortMod.Systems
                 m_EUv.Add(math.lerp(U(i), U(j), t));
                 m_ED.Add(d);
                 m_ES.Add(float.IsNaN(s) ? (m_S != null ? math.lerp(S(i), S(j), t) : 0f) : s);
+                m_EF.Add(math.max(0f, math.lerp(F(i), F(j), t)));
                 m_ESplit.Add(split);
                 m_ECarrier.Add(carrier);
                 return v;
@@ -1059,6 +1123,9 @@ namespace SkiResortMod.Systems
                 var xz = new float2[total];
                 var lift = new float[total];
                 var uv = new float2[total];
+                var cap = new float[total];   // the skirts keep 0
+                for (int i = 0; i < m_Grid; i++)
+                    cap[i] = SagCapAt(m_F[i]);
                 Array.Copy(m_Xz, xz, m_Grid);
                 Array.Copy(m_Lift, lift, m_Grid);
                 Array.Copy(m_Uv, uv, m_Grid);
@@ -1080,6 +1147,7 @@ namespace SkiResortMod.Systems
                     xz[v] = m_EXz[i];
                     uv[v] = m_EUv[i];
                     lift[v] = m_ELift[i];
+                    cap[v] = SagCapAt(m_ESplit[i] ? m_EF[i] : 0f);   // an outline point: SagEdgeCapM
                     if (!m_ESplit[i])
                     {
                         float ol = math.length(outward[i]);
@@ -1113,6 +1181,7 @@ namespace SkiResortMod.Systems
                 p.Xz = xz;
                 p.Lift = lift;
                 p.Uv = uv;
+                p.SagCap = cap;
                 p.Tri = new int[Surfaces][];
                 for (int s = 0; s < Surfaces; s++)
                     p.Tri[s] = m_Tris[s].ToArray();
@@ -1283,9 +1352,13 @@ namespace SkiResortMod.Systems
             return s.Groomed ? SurfaceGroomed : SurfaceNatural;
         }
 
-        /// <summary>The chopped-up share of a surface at a wear (permille): 0 up to WearPatchFromPermille, 1 from WearPatchFullPermille.</summary>
+        /// <summary>The chopped-up share of a surface at a wear (permille): 0 up to WearPatchFromPermille, WearShareMax from WearPatchFullPermille.</summary>
         public static float WearShare(float wearPermille) =>
-            math.saturate((wearPermille - WearPatchFromPermille) / (WearPatchFullPermille - WearPatchFromPermille));
+            WearShareMax * math.saturate((wearPermille - WearPatchFromPermille) / (WearPatchFullPermille - WearPatchFromPermille));
+
+        /// <summary>The chop share of a fully worn surface: the rest keeps its base in patches (less skied spots keep their corduroy; a
+        /// skied-off groomer in the afternoon is never chop wall to wall).</summary>
+        public const float WearShareMax = 0.88f;
 
         /// <summary>The ribbon state of a model segment: depth, ice, the base (groomed: a groomed or cat-track trail the groomer has
         /// worked; a natural trail, or a groomed one before its first pass, shows natural snow) and the wear share.</summary>
@@ -1421,6 +1494,15 @@ namespace SkiResortMod.Systems
         public const float SagClearanceM = 0.02f;
         /// <summary>The most a vertex is raised for a bulge under its triangles (m): a cliff's chord is left to the skirt.</summary>
         public const float SagMaxM = 0.75f;
+        /// <summary>The raise cap grows from SagEdgeCapM at the drawn outline to SagMaxM this far inside (a ribbon
+        /// end on a bulge rose up to 0.75 m at its outline while its skirt stayed down, a raised slab with a hard step).</summary>
+        public const float SagFeatherM = 3f;
+        /// <summary>The most the outline itself is raised: well under the skirt's SkirtDepthM, so the apron still runs into the ground.</summary>
+        public const float SagEdgeCapM = 0.1f;
+
+        /// <summary>The most a vertex <paramref name="fieldM"/> inside the drawn outline may be raised: SagEdgeCapM on the outline,
+        /// SagMaxM from SagFeatherM in, smooth between.</summary>
+        public static float SagCapAt(float fieldM) => SagEdgeCapM + (SagMaxM - SagEdgeCapM) * Smooth(math.saturate(fieldM / SagFeatherM));
 
         /// <summary>The terrain's height at a plan point (TrailRibbonSystem: TerrainUtils.SampleHeight; tests: the host terrain).</summary>
         internal interface ITerrainHeight
@@ -1564,7 +1646,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The sag raise per vertex (host form of TrailRibbonSystem's jobs): <paramref name="y"/> = each vertex's height (terrain
-        /// + lift), <paramref name="top"/> = TopTriangles. Each vertex rises by the largest need of its triangles, capped at SagMaxM.</summary>
+        /// + lift), <paramref name="top"/> = TopTriangles. Each vertex rises by the largest need of its triangles, capped at its SagCap (SagMaxM inside, SagEdgeCapM on the outline).</summary>
         public static float[] SagRaise<T>(RibbonPlan p, int[] top, float[] y, ref T terrain) where T : struct, ITerrainHeight
         {
             var raise = new float[y.Length];
@@ -1577,7 +1659,7 @@ namespace SkiResortMod.Systems
                 raise[b] = math.max(raise[b], n.z);
             }
             for (int i = 0; i < raise.Length; i++)
-                raise[i] = math.min(raise[i], SagMaxM);
+                raise[i] = math.min(raise[i], p.SagCap != null && i < p.SagCap.Length ? p.SagCap[i] : SagMaxM);
             return raise;
         }
 
@@ -1663,7 +1745,7 @@ namespace SkiResortMod.Systems
                     int lift = (int)math.round(math.min(MaxDepthLiftM, DepthLiftPerM * math.max(0f, s.DepthM)) / LookLiftStepM);
                     h = h * 31 + (surface | (cover << 8) | (lift << 12) | (wear << 20));
                 }
-                return h;
+                return h * 31 + TrailSnowRules.MeltStep(m);   // the melt look
             }
         }
 
@@ -1800,37 +1882,60 @@ namespace SkiResortMod.Systems
             return AlbedoOf(m, size, SnowLinear);
         }
 
-        /// <summary>The chop height (m) at tile coordinates of the chop tile (TileM / PackedTileScale = 22.4 m): lumps of pushed snow
-        /// (three wrapping octaves, 1.4 m to 0.28 m) and ChopTracks sinuous ski tracks down the fall line (v) that fade in and out, each a
-        /// 12 cm groove: irregular skier chop, no lattice (a regular pattern reads as grooming).</summary>
+        /// <summary>The chop height (m) at tile coordinates of the chop tile (TileM / PackedTileScale = 22.4 m): a skied-off groomer in the
+        /// afternoon. Loose snow pushed into small round heaps (ChopPiles) with scraped smooth snow between them, a few soft wide ski tracks
+        /// down the fall line (v), and whole smooth patches a few meters across where the slope was scraped flat (ChopRough). No narrow
+        /// groove and no sharp edge: a 12 cm groove at relief 2.2 drew dark crack lines (dry mud, crumpled foil).</summary>
         public static float ChopHeight(float u, float v)
         {
-            float h = 0.03f * TileNoise(u, v, 16, 0xC01u) + 0.015f * TileNoise(u, v, 37, 0xC02u) + 0.007f * TileNoise(u, v, 79, 0xC03u);
+            float rough = ChopRough(u, v);
+            float h = rough * ChopPiles(u, v);
             float tileM = TileM / PackedTileScale;
             for (int i = 0; i < ChopTracks; i++)
             {
                 uint s = 0xC100u + (uint)i;
                 float x0 = Hash01((uint)i, 1u, s), phase = Hash01((uint)i, 2u, s);
-                int turns = 3 + (int)(Hash01((uint)i, 3u, s) * 6f);                          // 3-8 turn pairs per tile: 2.8-7.5 m apart
-                float amp = (0.6f + 2.2f * Hash01((uint)i, 4u, s)) / tileM;                  // 0.6-2.8 m sideways
+                int turns = 2 + (int)(Hash01((uint)i, 3u, s) * 3f);                          // 2-4 turn pairs per tile: 5.6-11 m apart
+                float amp = (0.5f + 1.0f * Hash01((uint)i, 4u, s)) / tileM;                  // 0.5-1.5 m sideways: no flat traverse
                 float w = TileNoise1(v * 4f, 4, s ^ 0x77u);                                  // the track comes and goes along the slope
-                if (w < 0.35f)
+                if (w < 0.4f)
                     continue;
                 float cx = x0 + amp * math.sin(2f * math.PI * (v * turns + phase));
                 float dxdv = amp * 2f * math.PI * turns * math.cos(2f * math.PI * (v * turns + phase));
                 float d = math.abs(Wrap(u - cx)) * tileM / math.sqrt(1f + dxdv * dxdv);   // m across the track
-                float groove = math.saturate(1f - d / 0.12f);
-                h -= 0.02f * math.saturate((w - 0.35f) / 0.25f) * groove * groove * (3f - 2f * groove);
+                float t = math.saturate(d / ChopTrackHalfM);
+                float profile = 0.5f + 0.5f * math.cos(math.PI * t);                       // a round trough, no edge
+                h -= ChopTrackDepthM * Smooth(math.saturate((w - 0.4f) / 0.3f)) * profile;
             }
             return h;
         }
 
-        public const int ChopTracks = 28;
+        /// <summary>The heaps of loose snow (m, 0 between them): round mounds 0.6-1.3 m across, up to about 4 cm high, spread evenly (a
+        /// cluster of big heaps is remembered and reads as the 22.4 m tile repeating from far away).</summary>
+        public static float ChopPiles(float u, float v)
+        {
+            // a wrapping warp of about half a cell rounds the heaps off the noise lattice (no square blobs)
+            float wu = u + 0.035f * (TileNoise(u, v, 7, 0xC04u) - 0.5f), wv = v + 0.035f * (TileNoise(u, v, 7, 0xC05u) - 0.5f);
+            float big = Smooth(math.saturate((TileNoise(wu, wv, 17, 0xC01u) - 0.45f) / 0.4f));
+            float small = Smooth(math.saturate((TileNoise(wu, wv, 37, 0xC02u) - 0.5f) / 0.4f));
+            return 0.03f * big + 0.015f * small + 0.004f * TileNoise(u, v, 61, 0xC03u);
+        }
+
+        /// <summary>How rough the chop is, ChopRoughMin (scraped smoother) to 1: a 2 m field, so the heaps vary without a pattern that
+        /// repeats visibly every 22.4 m. The larger smooth patches of a fully worn trail are the ribbon's own (WearShareMax).</summary>
+        public static float ChopRough(float u, float v) => ChopRoughMin + (1f - ChopRoughMin) * Smooth(math.saturate((TileNoise(u, v, 11, 0xC0Fu) - 0.3f) / 0.4f));
+
+        public const float ChopRoughMin = 0.35f;
+
+        public const int ChopTracks = 14;
+        public const float ChopTrackHalfM = 0.3f;     // the trough of a track: 60 cm across (the snow pushed aside)
+        public const float ChopTrackDepthM = 0.006f;  // and its depth
+        public const float ChopRelief = 1.6f;
 
         /// <summary>The chop (worn, ungroomed) normal map: the gradient of ChopHeight.</summary>
-        public static byte[] PackedNormal(int size, float relief = 2.2f) => NormalFromHeight(ChopHeight, size, TileM / PackedTileScale, relief);
+        public static byte[] PackedNormal(int size, float relief = ChopRelief) => NormalFromHeight(ChopHeight, size, TileM / PackedTileScale, relief);
 
-        /// <summary>The chop albedo: 3 % grayer than the snow (traffic), the lumps' tops a touch brighter, the tracks' bottoms darker.</summary>
+        /// <summary>The chop albedo: 3 % grayer than the snow (traffic), the loose heaps a touch brighter than the scraped snow between.</summary>
         public static byte[] PackedAlbedo(int size)
         {
             var m = new float[size * size];
@@ -1838,7 +1943,7 @@ namespace SkiResortMod.Systems
                 for (int x = 0; x < size; x++)
                 {
                     float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                    m[y * size + x] = 1f + 0.9f * ChopHeight(u, v) + 0.015f * (2f * TileNoise(u, v, 9, 0xC21u) - 1f);
+                    m[y * size + x] = 1f + 0.6f * ChopRough(u, v) * ChopPiles(u, v) + 0.012f * (2f * TileNoise(u, v, 9, 0xC21u) - 1f);
                 }
             return AlbedoOf(m, size, SnowLinear * 0.97f);
         }

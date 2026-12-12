@@ -85,10 +85,10 @@ namespace TrailBatch
             n.GroomFrame[0] = 5;
             g.Wear[1] = 475f;
             Check(before && TrailRibbonRules.SegmentOf(g, 0).Groomed && !TrailRibbonRules.SegmentOf(n, 0).Groomed &&
-                  math.abs(TrailRibbonRules.SegmentOf(g, 1).Wear - 0.5f) < 1e-3f &&
+                  math.abs(TrailRibbonRules.SegmentOf(g, 1).Wear - 0.5f * TrailRibbonRules.WearShareMax) < 1e-3f &&
                   TrailRibbonRules.SegmentAt(null, 10f, 5f, false).Groomed == false && TrailRibbonRules.SegmentAt(null, 10f, 5f).Groomed &&
-                  TrailRibbonRules.WearShare(TrailRibbonRules.WearPatchFromPermille) == 0f && TrailRibbonRules.WearShare(TrailRibbonRules.WearPatchFullPermille) == 1f,
-                "TB-X1c", "the model's base: corduroy after the first groom on a groomed trail only; wear 475 permille = half chopped; no table = the trail kind's default");
+                  TrailRibbonRules.WearShare(TrailRibbonRules.WearPatchFromPermille) == 0f && TrailRibbonRules.WearShare(TrailRibbonRules.WearPatchFullPermille) == TrailRibbonRules.WearShareMax && TrailRibbonRules.WearShareMax < 1f,
+                "TB-X1c", "the model's base: corduroy after the first groom on a groomed trail only; wear 475 permille = half of WearShareMax chopped (a fully worn trail keeps base patches); no table = the trail kind's default");
         }
 
         // TB-X2

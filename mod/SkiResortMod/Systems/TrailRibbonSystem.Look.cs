@@ -18,8 +18,11 @@ namespace SkiResortMod.Systems
 {
     public sealed partial class TrailRibbonSystem
     {
-        /// <summary>Bind vanilla's snow albedo on Natural and Packed (false: the procedural albedos everywhere; a one-line revert).</summary>
-        private static readonly bool BindVanillaSnow = true;
+        /// <summary>Bind vanilla's snow albedo on Natural and Packed (false: the procedural albedos everywhere; a one-line revert).
+        /// Off: drawn at our 22.4 m and 44.8 m tiling, the small dark specks of snowalbedo2 grew into brown pockmarks that read
+        /// as dirt on natural trails and as cracks in the chop. The procedural albedos have the same mean
+        /// (SnowLinear, measured from vanilla's snow), so the color stays matched.</summary>
+        private static readonly bool BindVanillaSnow = false;
         private const string VanillaSnowName = "snowalbedo2";
         private const int MeasureSize = 256;
 

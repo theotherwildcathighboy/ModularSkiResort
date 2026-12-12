@@ -164,9 +164,9 @@ namespace SkiResortMod.Systems
                 r.SummitTempC = m_SnowLine.GetLocalTemperature(x.SummitM);
             }
             if (m_Injection.TrySampleDepthM(x.BaseXZ, out float baseD))
-                r.BaseDepthCm = SnowReportRules.DepthCm(baseD);
+                r.BaseDepthCm = SnowReportRules.DepthCm(RunSnowRules.SettledDepthM(baseD));   // the depth shown: settled
             if (m_Injection.TrySampleDepthM(x.SummitXZ, out float summitD))
-                r.SummitDepthCm = SnowReportRules.DepthCm(summitD);
+                r.SummitDepthCm = SnowReportRules.DepthCm(RunSnowRules.SettledDepthM(summitD));
             if (climate && RefreshYear())
             {
                 int days = Math.Max(1, m_Time.daysPerYear);
