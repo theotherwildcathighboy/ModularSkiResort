@@ -376,6 +376,26 @@ namespace SkiResortMod.Systems
             return (share - CloseBelowShare) / (OpenAtShare - CloseBelowShare);
         }
 
+        /// <summary>The open factor of an Open run whose share fell under CloseBelowShare (a trail waits for the morning check, or for
+        /// TrailSnowRules.HardCloseShare in daylight): it still counts as open, at this factor (the hub's "partly open").</summary>
+        public const float OpenFloorFactor = 0.25f;
+
+        /// <summary>THE open factor every reader takes (the score, the ticket gate, the ski days, OffSeason, the lift bill, the hub rows):
+        /// 0 unless the state is Open, so a run is open in one place only, its state. An Open run reads the ramp (OpenMultiplier), at
+        /// least OpenFloorFactor. The trails, the bowls, the 1.0.x table and the estimate all publish it.</summary>
+        public static float OpenFactor(RunSnowState state, float openShare)
+        {
+            if (state != RunSnowState.Open)
+                return 0f;
+            float m = OpenMultiplier(openShare);
+            return m > OpenFloorFactor ? m : OpenFloorFactor;
+        }
+
+        /// <summary>The open season gate on a state step of any source (a bowl, a 1.0.x run, an estimate): out of the open season
+        /// (SnowGunPlumeRules.InOpenSeason) a run that was not Open does not open; an Open one keeps its snow rule.</summary>
+        public static RunSnowState SeasonGate(RunSnowState previous, RunSnowState next, bool openSeason) =>
+            next == RunSnowState.Open && previous != RunSnowState.Open && !openSeason ? RunSnowState.Closed : next;
+
         /// <summary>A measured run's share. A closed run counts texels at the open bar (it opens at 3 ft). An open run counts them at the
         /// keep bar (it stays open on 1 ft). The first refresh of a load also counts them at the keep bar (Unknown: the label is not saved,
         /// and a run that was open on a settled pack stays open). The keep share is never below the open share (a lower bar), so the label

@@ -79,6 +79,8 @@ namespace SkiResortMod.Systems
         public int LookVersion;        // ++ when the ribbon would draw something else (depth quantum, ice, bare, groom, melt step)
         public float Warmth = float.NaN;   // runtime only: the air above freezing (C), area weighted, smoothed (TrailSnowRules.WarmthTauHours)
         public float OpenHeldHours;        // runtime only (r125): game hours a closed trail has held the open bar (TrailSnowRules.GatedState)
+        public float ThinBandDepthM = float.NaN;   // runtime only: the mean depth of the thinnest arc band (the melt look reads it)
+        public float UnknownHours;         // runtime only: game hours a new trail has waited in Unknown for its first natural read
 
         public TrailSnowModel(int n)
         {
@@ -429,7 +431,9 @@ namespace SkiResortMod.Systems
                     m.ColdAreaM2 += m.AreaM2[i];
                 if (RunSnowRules.PackGunsMaking(p, m.Gun[i], air, available) && (!e.Seasons || GunWeatherOk(air, p.FreezingC, e.Day, e.Raining)))
                 {
-                    RunSnowRules.PackResult r = RunSnowRules.PackStep(p, made, air, true, m.Gun[i], dt, RunSnowRules.MeanRampRate, applyMelt: false);
+                    // with the season rules the guns build at SeasonBuildScale of the 1.0.x ramp (a cold game night lays the opening base)
+                    float rate = e.Seasons ? RunSnowRules.MeanRampRate * SeasonBuildScale : RunSnowRules.MeanRampRate;
+                    RunSnowRules.PackResult r = RunSnowRules.PackStep(p, made, air, true, m.Gun[i], dt, rate, applyMelt: false);
                     made = r.DepthM;
                     flags |= SegMaking;
                     m.MakingAreaM2 += m.AreaM2[i];
@@ -499,9 +503,46 @@ namespace SkiResortMod.Systems
         {
             RunSnowState before = m.State;
             Measure(m, continuity);
+            // A new trail (Unknown) waits for its first natural read, at most UnknownWaitHours: its state is the season's snow, not 0 m
+            if (before == RunSnowState.Unknown && !m.NaturalKnown && m.UnknownHours < UnknownWaitHours)
+            {
+                m.UnknownHours += dtHours > 0f ? dtHours : 0f;
+                m.State = RunSnowState.Unknown;
+                return;
+            }
             float held = m.OpenHeldHours;
             m.State = GatedState(before, m.OpenShare, ref held, dtHours, morningCheck, openSeason, daylight);
             m.OpenHeldHours = held;
+        }
+
+        /// <summary>A trail's first look, before its first pass (a new trail drawn while the game is paused, a ribbon built before the
+        /// snow system's next pass): the natural read lands (settled from its first read, RunSnowRules.SettleStepByM), then the gated
+        /// state with no time and no morning check, and the open factor is published. NaN entries keep their segment unread; a null read
+        /// changes only the state rule's inputs. So a trail drawn in July shows July's snow, one drawn in January January's.</summary>
+        public static void FirstLook(TrailSnowModel m, float[] natural, uint snapshotFrame, bool continuity, bool openSeason)
+        {
+            if (m == null)
+                return;
+            bool landed = false;
+            for (int i = 0; natural != null && i < m.Count && i < natural.Length; i++)
+            {
+                if (float.IsNaN(natural[i]))
+                    continue;
+                float raw = math.max(0f, natural[i]);
+                m.Natural[i] = RunSnowRules.SettleStepByM(float.NaN, float.NaN, raw, 1f);
+                m.RawNatural[i] = raw;
+                landed = true;
+            }
+            if (landed)
+            {
+                m.NaturalKnown = true;
+                m.NaturalFrame = snapshotFrame;
+            }
+            for (int i = 0; i < m.Count; i++)
+                m.Flags[i] = m.Depth(i) >= BareDepthM ? m.Flags[i] & ~SegBare : m.Flags[i] | SegBare;
+            Measure(m, continuity, false, openSeason, 0f);
+            Publish(m);
+            m.LookVersion++;
         }
 
         /// <summary>The trail's open share and state from the segments (see the header). Sets Share (the area share the label reads),
@@ -511,12 +552,14 @@ namespace SkiResortMod.Systems
             double foot = 0, open = 0, keep = 0, depthW = 0, icy = 0, bare = 0;
             var footB = new double[RunSnowRules.ContinuityBands];
             var skiB = new double[RunSnowRules.ContinuityBands];
+            var depthB = new double[RunSnowRules.ContinuityBands];
             for (int i = 0; i < m.Count; i++)
             {
                 double w = m.AreaM2[i] / TexelAreaM2;
                 float d = m.Depth(i);
                 foot += w;
                 depthW += w * d;   // the mean shown: the same depth the bars read
+                depthB[m.Band[i]] += w * d;
                 if (d >= RunSnowRules.SkiableDepthM)
                     open += w;
                 if (d >= RunSnowRules.KeepDepthM)
@@ -546,6 +589,11 @@ namespace SkiResortMod.Systems
             m.OpenShare = RunSnowRules.OpenShare(area, worst);
             m.State = RunSnowRules.NextState(m.State, m.OpenShare);
             m.MeanDepthM = (float)(depthW / foot);
+            double thin = double.MaxValue;
+            for (int b = 0; b < RunSnowRules.ContinuityBands; b++)
+                if (footB[b] > 0)
+                    thin = Math.Min(thin, depthB[b] / footB[b]);
+            m.ThinBandDepthM = thin < double.MaxValue ? (float)thin : m.MeanDepthM;
             m.IcyShare = (float)(icy / foot);
             m.BareShare = (float)(bare / foot);
         }
@@ -583,12 +631,22 @@ namespace SkiResortMod.Systems
         // - The guns run only where it does not rain (Raining, the air above freezing) and, in the day window, only at or below freezing
         //   plus DayGunMarginC: snowmaking is night work, not a midday plume at +3 C in the sun or in rain.
 
-        /// <summary>Meters of pack per C above freezing per game hour (the pack's degree-hour factor). 2.0 m / (48 h x 4 C) = 0.0104.</summary>
-        public const float PackThawPerDegreeHourM = 0.0104f;
+        /// <summary>Meters of pack per C above freezing per game hour (the pack's degree-hour factor). One game day is one month (12 days a
+        /// year, ClimateSystem asserts it), so April is 24 game hours. On the Corwen year a 2.0 m base then thins from mid-April on the low
+        /// sunny pitches, the low trails close in the May afternoon and the high shady ones at the June check (0.0104 closed them all
+        /// within a few May hours). 2.0 m / (67 h x 4 C).</summary>
+        public const float PackThawPerDegreeHourM = 0.0075f;
         /// <summary>The patrol's morning check (game hour): before SkiLiftDayRules.IntakeStartHour (07:30) and the lifts (08:00).</summary>
         public const double MorningCheckHour = 7.0;
-        /// <summary>A closed trail opens at a morning check only after holding the open bar this many game hours (OpenHeldHours).</summary>
-        public const float OpenHoldHours = 12f;
+        /// <summary>A closed trail opens at a morning check only after holding the open bar this many game hours (OpenHeldHours): the
+        /// guns of an October night (from dusk) lay the bar by about midnight, so it opens at the November check.</summary>
+        public const float OpenHoldHours = 6f;
+        /// <summary>With the season rules the guns build at this share of the 1.0.x ramp (RunSnowRules.PackBuildPerHourM): about 0.12 m a game
+        /// hour at full chill, so one cold game night (a month of nights) lays the 1-2 m opening base. The 1.0.x ramp made 2 m in two hours
+        /// of an October evening; a real gun lays 0.3-0.6 m a night on its trail.</summary>
+        public const float SeasonBuildScale = 0.08f;
+        /// <summary>A new trail waits this long in Unknown for its first natural read, then the share decides on what it has.</summary>
+        public const float UnknownWaitHours = 1f;
         /// <summary>Under this open share an open trail closes at once (no grass run waits for the morning).</summary>
         public const float HardCloseShare = 0.20f;
         /// <summary>In the day window the guns run only at or below freezing plus this (C).</summary>
@@ -665,9 +723,15 @@ namespace SkiResortMod.Systems
         public const float WarmthTauHours = 12f;
         /// <summary>The melt look is full at this much smoothed warmth (C above freezing) ...</summary>
         public const float MeltWarmFullC = 3f;
-        /// <summary>... on a pack this thin or thinner (mean depth, m), and none on a pack MeltDeepM deep: a warm day on a deep midwinter
-        /// base shows no melt, a spring pack of half a meter shows it all.</summary>
-        public const float MeltThinM = 0.5f, MeltDeepM = 1.5f;
+        /// <summary>... on a pack this thin or thinner (m: the trail's thinnest arc band, MeltDepthOf), and none on a pack MeltDeepM deep:
+        /// a warm day on the full 2.0 m base shows no melt, a spring pack of half a meter shows it all, and the April afternoons on a
+        /// low sunny band already fray the edges.</summary>
+        public const float MeltThinM = 0.5f, MeltDeepM = 1.8f;
+
+        /// <summary>The depth the melt look reads: the thinnest arc band's mean (the low end goes first, and the whole ribbon frays with it),
+        /// never more than the mean. 0 without a model.</summary>
+        public static float MeltDepthOf(TrailSnowModel m) =>
+            m == null ? 0f : float.IsNaN(m.ThinBandDepthM) ? m.MeanDepthM : math.min(m.MeanDepthM, m.ThinBandDepthM);
         /// <summary>The melt look moves in this many steps (each one ribbon rebuild).</summary>
         public const int MeltSteps = 4;
 
@@ -694,7 +758,7 @@ namespace SkiResortMod.Systems
 
         /// <summary>The melt step of a trail (0..MeltSteps; 0 without a model).</summary>
         public static int MeltStep(TrailSnowModel m) =>
-            m == null ? 0 : (int)math.round(MeltOf(m.Warmth, m.MeanDepthM) * MeltSteps);
+            m == null ? 0 : (int)math.round(MeltOf(m.Warmth, MeltDepthOf(m)) * MeltSteps);
 
         /// <summary>The melt a trail's ribbon draws (its step's share).</summary>
         public static float MeltStepped(TrailSnowModel m) => MeltStep(m) / (float)MeltSteps;
@@ -702,7 +766,7 @@ namespace SkiResortMod.Systems
         /// <summary>The published multiplier with the 1.0.x dead band (RunSnowRules.Republish). True when it changed.</summary>
         public static bool Publish(TrailSnowModel m)
         {
-            float now = RunSnowRules.OpenMultiplier(m.OpenShare);
+            float now = RunSnowRules.OpenFactor(m.State, m.OpenShare);   // one truth: 0 unless Open (the gated state)
             if (!RunSnowRules.Republish(m.Published, now))
                 return false;
             m.Published = now;
@@ -760,7 +824,9 @@ namespace SkiResortMod.Systems
                 Source = measured ? RunSnowSource.Measured : RunSnowSource.Estimated,
                 State = m.State == RunSnowState.Unknown ? RunSnowState.Closed : m.State,
                 Share = m.Share,
-                Multiplier = float.IsNaN(m.Published) ? RunSnowRules.OpenMultiplier(m.OpenShare) : m.Published,
+                // the gated state's open factor: a closed trail reads 0 whatever its snow (the score, tickets and hub read this)
+                Multiplier = float.IsNaN(m.Published) || (m.State == RunSnowState.Open) != (m.Published > 0f)
+                    ? RunSnowRules.OpenFactor(m.State, m.OpenShare) : m.Published,
                 MeanDepthM = m.MeanDepthM,
                 FootprintTexels = m.PlanAreaM2 / TexelAreaM2,
                 BottomY = m.BottomY,

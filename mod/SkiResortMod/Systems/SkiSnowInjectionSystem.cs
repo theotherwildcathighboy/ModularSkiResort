@@ -970,10 +970,18 @@ namespace SkiResortMod.Systems
         /// <summary>The gun season for the trail model: this pass's value once known, else the calendar rule on the climate's season and
         /// date (the injection may be idle or off: a trail city with no polygon run never runs a real pass).</summary>
         /// <summary>A closed trail may open now (SnowGunPlumeRules.InOpenSeason around this climate's winter, read at the injection's
-        /// first pass). True before the systems are there.</summary>
-        internal bool OpenSeasonForTrails =>
-            m_ClimateSystem == null || m_TimeSystem == null ||
-            SnowGunPlumeRules.InOpenSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
+        /// first pass, else read here: the injection may never run a pass in a trail city). True before the systems are there.</summary>
+        internal bool OpenSeasonForTrails
+        {
+            get
+            {
+                if (m_ClimateSystem == null || m_TimeSystem == null)
+                    return true;
+                if (m_GunSeasonLogged < 0 && m_PrefabSystem != null)
+                    SkiClimateCalendar.WinterWindow(m_ClimateSystem, m_PrefabSystem, out m_GunWinterStart, out m_GunWinterEnd);   // cached per climate
+                return SnowGunPlumeRules.InOpenSeason(m_ClimateSystem.currentSeasonName, m_TimeSystem.normalizedDate, m_GunWinterStart, m_GunWinterEnd);
+            }
+        }
 
         internal bool GunSeasonForTrails
         {
@@ -1235,15 +1243,16 @@ namespace SkiResortMod.Systems
                 {
                     Kind = kind,
                     Source = RunSnowSource.Estimated,
-                    State = RunSnowRules.NextState(previous, share),
+                    State = RunSnowRules.SeasonGate(previous, RunSnowRules.NextState(previous, share), OpenSeasonForTrails),
                     Share = share,
                     OpenShare = share,
                     WorstBand = float.NaN,
-                    Multiplier = RunSnowRules.OpenMultiplier(share),
+                    Multiplier = 0f,   // set below from the state (RunSnowRules.OpenFactor: 0 unless Open)
                     MeanDepthM = float.NaN,
                     BottomY = bottomY,
                     TopY = topY,
                 };
+                s.Multiplier = RunSnowRules.OpenFactor(s.State, share);
                 BowlSnowInto(run, ref s);   // A bowl reads the vanilla snow grid over its mask (SkiSnowInjectionSystem.Bowls.cs)
             }
             if (!m_SnowLineSystem.IsSnowGatingEnabled())
@@ -2414,6 +2423,7 @@ namespace SkiResortMod.Systems
             m_OpenChanges.Clear();
             bool changed = false;
             float dayMean = float.NaN;   // fetched lazily (SnowLineSystem caches it per game hour)
+            bool openSeason = OpenSeasonForTrails;   // a closed run opens only in the open season (RunSnowRules.SeasonGate)
             float baseHeight = m_SnowLineSystem.GetBaseHeight();
             float lapse = m_SnowLineSystem.GetLapsePerM();
             int measured = 0, estimated = 0, open = 0, closed = 0, opening = 0, closing = 0;
@@ -2522,11 +2532,12 @@ namespace SkiResortMod.Systems
                 next.WorstIsBottom = worstIsBottom;
                 next.OpenShare = openShare;
                 next.Gap = RunSnowRules.Gap(share, openShare, worstIsBottom);
-                next.State = RunSnowRules.NextState(prevState, openShare);
+                // the open season gate and the one truth (RunSnowRules.SeasonGate / OpenFactor): the factor is 0 unless the state is Open
+                next.State = RunSnowRules.SeasonGate(prevState, RunSnowRules.NextState(prevState, openShare), openSeason);
                 if (isTrack)
                     QueueTrackSave(input.Run, next.State);
-                float m = RunSnowRules.OpenMultiplier(openShare);
-                next.Multiplier = hasPrev && !RunSnowRules.Republish(prev.Multiplier, m) ? prev.Multiplier : m;
+                float m = RunSnowRules.OpenFactor(next.State, openShare);
+                next.Multiplier = hasPrev && (prev.Multiplier > 0f) == (m > 0f) && !RunSnowRules.Republish(prev.Multiplier, m) ? prev.Multiplier : m;
                 if (!hasPrev || prev.State != next.State || prev.Multiplier != next.Multiplier ||
                     prev.Source != next.Source)
                     changed = true;

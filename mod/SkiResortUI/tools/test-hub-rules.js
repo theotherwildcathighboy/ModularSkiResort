@@ -1137,9 +1137,10 @@ function run(srcDir) {
   // prints every view's count. r114: build 3100 -> 3300 for the Safety family's Signs tile and dock (its name, its one fact, the dock's two row
   // labels: 120 characters), 3199 used plus 3 %. overview 17300 -> 17650 and lifts 2450 -> 2500 for the
   // states the hub misread (Closed for the night · opens, the closed / stopped mixes, the Lifts close / open clock rows, the no-riders
-  // problem rows and tip, the Lifts tile's not-running count): about 270 and 6 characters over, plus a small margin.
+  // problem rows and tip, the Lifts tile's not-running count): about 270 and 6 characters over, plus a small margin. r132: overview 17650 -> 17700
+  // for the autumn note and its tram variant (TODAY_FMT[Autumn] / [AutumnTram], 108 characters: October no longer reads "in summer").
   {
-    const HUB_TEXT_BUDGET = { overview: 17650, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
+    const HUB_TEXT_BUDGET = { overview: 17700, trails: 10500, lifts: 2500, guests: 5650, buildings: 307, money: 5200, history: 2250, build: 3300, tools: 12500 };
     const VIEW_FILES = {
       overview: ["OverviewView", "StatusBlock", "ViewTiles", "SyncCard", "MergeCard", "MergedFold", "SnowReport", "TodayCard", "HubHeader", "StartCard", "BusCard"],
       trails: ["RunsView", "RunList", "RunPropControls", "QuickRunsControls", "ConvertCard", "TrailMap", "TreeControls"],
@@ -3106,6 +3107,14 @@ function run(srcDir) {
       [R.todaySummer(lv(0, false, { summer: true, seasonHint: 0 })), R.todaySummer(lv(0, false, { summer: false, seasonHint: 7 })),
         R.todaySummer(lv(3, false, { summer: false, seasonHint: 1 })), R.todaySummer(null)],
       [true, true, false, false]);
+    // A July season with a December winter (position 5): the open season starts at position 4 (November); September and October are
+    // the autumn note, June to August the summer one; unknown reads summer
+    const sm = (m, ws) => lv(0, false, { summer: true, seasonMonth: m, seasonFirstMonth: 7, winterStart: ws, winterEnd: ws + 3 });
+    eq("T-life.4b todayAutumn: one or two months before the open season (October never reads summer)",
+      [R.todayAutumn(sm(2, 5)), R.todayAutumn(sm(3, 5)), R.todayAutumn(sm(4, 5)), R.todayAutumn(sm(0, 5)), R.todayAutumn(sm(1, 5)),
+        R.todayAutumn(sm(11, 5)), R.todayAutumn(sm(3, 5.6)), R.todayAutumn(sm(3, -1)), R.todayAutumn(sm(3, NaN)), R.todayAutumn(null),
+        R.todayAutumn(sm(11, 1)), R.OPEN_MONTHS_BEFORE_WINTER],
+      [true, true, false, false, false, false, true, false, false, false, true, 1]);
     eq("T-life.5 todayAvailable: the status line opens the card only with a day to show (not Not linked, no trails, settling or unknown)",
       [R.todayAvailable(row(5), lv(3)), R.todayAvailable(row(2, 1), null), R.todayAvailable(row(0), lv(0)), R.todayAvailable(row(7), null),
         R.todayAvailable(row(7), lv(0, false, { runsOpen: -1 })), R.todayAvailable(row(5), lv(1, false, { summer: true, runsOpen: 0, runsPartly: 0 }))],

@@ -2443,6 +2443,18 @@ export function todaySummer(l: ResortLive | null): boolean {
   return !!l && (l.summer || l.seasonHint === SEASON_HINT.ClosedForSummer);
 }
 
+/** Months before the climate winter a trail may open (C# SnowGunPlumeRules.OpenMonthsBeforeWinter). */
+export const OPEN_MONTHS_BEFORE_WINTER = 1;
+
+/** The off-season note is the autumn one: the season month (0..11) is one or two months before the open season (the climate
+ *  winter's start position less OPEN_MONTHS_BEFORE_WINTER), so the note says the season comes, never "summer". false while unknown. */
+export function todayAutumn(l: ResortLive | null): boolean {
+  if (!l || !(l.seasonMonth >= 0) || !Number.isFinite(l.winterStart) || !(l.winterStart >= 0)) return false;
+  const openAt = Math.floor(l.winterStart) - OPEN_MONTHS_BEFORE_WINTER;
+  const ahead = (((openAt - Math.floor(l.seasonMonth)) % 12) + 12) % 12;
+  return ahead >= 1 && ahead <= 2;
+}
+
 /** The status line opens the Today card only when it has something to expand: never for Not linked, no trails yet, settling after a
  *  load, or an unknown row (design H-C 2.1: a control with nothing to act on is not drawn). */
 export function todayAvailable(row: ResortRow | null, live: ResortLive | null): boolean {

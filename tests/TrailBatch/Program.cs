@@ -105,6 +105,7 @@ namespace TrailBatch
             R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
             R125SeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (TrailR125.cs)
             R127ApronTests();   // TB-BA: the base apron (TrailR127.cs)
+            R132SeasonTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (TrailR132.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
