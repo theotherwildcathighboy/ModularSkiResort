@@ -1949,7 +1949,7 @@ namespace SkiResortMod
                 // note wraps; hubText.ts holds the same text). The off-season fact: OffSeasonStaffSystem halves lodge
                 // and school staff while the Options setting is on. A deactivated lodge's cost (vanilla upkeep x0.1, no wages,
                 // CityServiceBudgetSystem.cs:398-411) left the note: its info panel shows it.
-                { "SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No lift tickets: no trail is open" },
+                { "SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No trail is open, so trams sell rides at half the ticket price" },
                 { "SkiResort.Hub.TICKETS_NOTE[NotKnownYet]", "Lift tickets: checking the trails" },
                 { "SkiResort.Hub.SECTION[Money]", "Finances" },
                 { "SkiResort.Hub.MONEY_TICKETS[Off]", "Lift tickets: off" },
@@ -2152,7 +2152,7 @@ namespace SkiResortMod
                 { "SkiResort.Hub.PROBLEM[StationsTopOnly]", "{NAME}: no base station yet" },
                 { "SkiResort.Hub.PROBLEM[LiftChairsStopped]", "{NAME}: chairs stopped" },
                 // C# HubProblemCode LiftNoRiders (Detail = LiftFeed): the lift runs but no skier can reach its base.
-                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no trail or lift reaches its base" },
+                { "SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no lodge sends skiers to it, and no trail from another lift ends at its base" },
                 { "SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders" },
                 // C# HubProblemCode MixedLiftTypes and SummitLodgeNotLiftServed.
                 { "SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types" },

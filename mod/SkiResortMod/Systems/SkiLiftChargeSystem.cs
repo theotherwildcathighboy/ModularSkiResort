@@ -158,6 +158,11 @@ namespace SkiResortMod.Systems
         /// open for the sightseers (OffSeasonStaffSystem). False before the first snapshot. Main thread.</summary>
         internal bool ServesTram(Entity lodge) => lodge != Entity.Null && m_TramLodges.Contains(lodge);
 
+        /// <summary><paramref name="lodge"/> stands within TramReachM of a complete tram that can run (not held for power): a guest
+        /// arriving there while no trail is open pays the sightseeing fare (SkiMoneyRules.SightseeingFare). False before the first
+        /// snapshot. Main thread.</summary>
+        internal bool TakesSightseers(Entity lodge) => lodge != Entity.Null && m_SightseeingLodges.Contains(lodge);
+
         private bool PairFlag(Entity a, Entity b, byte flag) =>
             m_PairFlags.Count > 0 && m_PairFlags.TryGetValue(PairKey(a, b), out byte f) && (f & flag) != 0;
 
@@ -211,6 +216,10 @@ namespace SkiResortMod.Systems
         // The lodges within TramReachM of a complete tram's base (ServesTram), and this snapshot's lodge spots (built once, only with a tram)
         private HashSet<Entity> m_TramLodges = new HashSet<Entity>();
         private HashSet<Entity> m_TramLodgesNext = new HashSet<Entity>();
+        // The lodges within TramReachM of a complete tram that can run (not held for power): their guests pay the sightseeing fare while
+        // no trail is open (TakesSightseers, SkiLiftTicketSystem)
+        private HashSet<Entity> m_SightseeingLodges = new HashSet<Entity>();
+        private HashSet<Entity> m_SightseeingLodgesNext = new HashSet<Entity>();
         private readonly List<(Entity Lodge, float2 Xz)> m_LodgeSpots = new List<(Entity, float2)>();
         private readonly List<Entity> m_LinkScratch = new List<Entity>(), m_LinkSignScratch = new List<Entity>();
         private bool m_LodgeSpotsBuilt;
@@ -450,6 +459,7 @@ namespace SkiResortMod.Systems
             m_SeasonStationsNext.Clear();
             m_UnpoweredSinceNext.Clear();
             m_TramLodgesNext.Clear();
+            m_SightseeingLodgesNext.Clear();
             m_LodgeSpotsBuilt = false;
             double hour = SkiDayRules.HourOf(m_TimeSystem.normalizedTime);   // The lift hours of this snapshot
             float total = 0f, fullKm = 0f, reducedKm = 0f;
@@ -491,6 +501,8 @@ namespace SkiResortMod.Systems
                 bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, areaClosed);   // AreaClosed: the lift's own hold
                 // A lift that cannot run bills the held share: no power past the debounce (a blip keeps the full rate)
                 bool noPowerHeld = NoPowerHeldNow(new LiftKey(id, top), complete, powered, frame);
+                if (complete && def.Mover == MoverKind.Shuttle && tramIntake && !noPowerHeld)
+                    AddSightseeingLodges(baseStation);
                 SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen);
                 // The row type's two rate numbers. An untyped row bills as fixed-grip (Lifts[0]) (def: above).
                 float rate = SkiMoneyRules.LiftRate(billing, r.LengthM, def.FixedPerMonth, def.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(def));
@@ -589,6 +601,7 @@ namespace SkiResortMod.Systems
             Swap(ref m_SeasonStations, ref m_SeasonStationsNext);
             Swap(ref m_UnpoweredSince, ref m_UnpoweredSinceNext);
             Swap(ref m_TramLodges, ref m_TramLodgesNext);
+            Swap(ref m_SightseeingLodges, ref m_SightseeingLodgesNext);
             m_TotalRate = total;
             m_TotalFull = full;
             m_TotalReduced = reduced;
@@ -713,6 +726,17 @@ namespace SkiResortMod.Systems
             return any;
         }
 
+        /// <summary>Every lodge spot within TramReachM of this tram base joins the snapshot's sightseeing lodges (TakesSightseers).
+        /// The spots are built: TramLodgeNear ran for this base first.</summary>
+        private void AddSightseeingLodges(Entity baseStation)
+        {
+            if (baseStation == Entity.Null || !EntityManager.TryGetComponent(baseStation, out Game.Objects.Transform t))
+                return;
+            for (int i = 0; i < m_LodgeSpots.Count; i++)
+                if (math.distance(m_LodgeSpots[i].Xz, t.m_Position.xz) <= SkiLiftSpreadRules.TramReachM)
+                    m_SightseeingLodgesNext.Add(m_LodgeSpots[i].Lodge);
+        }
+
         private void BuildLodgeSpots()
         {
             m_LodgeSpots.Clear();
@@ -757,6 +781,8 @@ namespace SkiResortMod.Systems
             m_UnpoweredSinceNext.Clear();
             m_TramLodges.Clear();
             m_TramLodgesNext.Clear();
+            m_SightseeingLodges.Clear();
+            m_SightseeingLodgesNext.Clear();
             m_LodgeSpots.Clear();
             m_ResortOrder.Clear();
             m_Rows.Clear();

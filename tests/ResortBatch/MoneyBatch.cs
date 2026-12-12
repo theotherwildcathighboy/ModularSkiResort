@@ -877,6 +877,22 @@ namespace ResortBatch
             // Literal values (gate rule R17 compares them with bindings.ts TICKET_GATE).
             check((int)Gate.Open == 0 && (int)Gate.Off == 1 && (int)Gate.NoEfficiency == 2 &&
                   (int)Gate.NothingOpen == 3 && (int)Gate.NotKnownYet == 4, w, "TicketGate literal values 0-4");
+
+            // The sightseeing fare: half the area's ticket, on the price step, only at NothingOpen at a running tram's lodge
+            const string ws = "money sightseeing";
+            check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, 100) == 50, ws, "100 -> 50");
+            check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, 105) == 55, ws, "105 -> 55 (half up to the step)");
+            check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, 200) == 100, ws, "200 -> 100");
+            check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, 5) == 5, ws, "5 -> one step");
+            check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, 0) == 0, ws, "tickets off: no fare");
+            check(SkiMoneyRules.SightseeingFare(Gate.NothingOpen, false, 100) == 0, ws, "away from a tram's lodge: no fare");
+            foreach (Gate g in new[] { Gate.Open, Gate.Off, Gate.NoEfficiency, Gate.NotKnownYet })
+                check(SkiMoneyRules.SightseeingFare(g, true, 100) == 0, ws, $"gate {g}: no fare");
+            for (int p = SkiMoneyRules.TicketPriceStep; p <= SkiMoneyRules.TicketPriceMax; p += SkiMoneyRules.TicketPriceStep)
+            {
+                int f = SkiMoneyRules.SightseeingFare(Gate.NothingOpen, true, p);
+                check(f > 0 && f <= p && f % SkiMoneyRules.TicketPriceStep == 0, ws, $"price {p}: fare {f} on the step, at most the ticket");
+            }
         }
 
         private static void GateCase(Func<bool, string, string, bool> check, string w, int price, float efficiency,

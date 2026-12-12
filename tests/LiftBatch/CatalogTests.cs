@@ -1,5 +1,5 @@
-// CatalogTests - the pure prefab catalog SkiCatalog.cs (where-tags `catalog-...`, CT-1..CT-18, CT-17 = the grips and pivots, CT-18 = the rider
-// datums derived from the chair / cabin generators). The tests cover:
+// CatalogTests - the pure prefab catalog SkiCatalog.cs (where-tags `catalog-...`, CT-1..CT-19, CT-17 = the grips and pivots, CT-18 = the rider
+// datums derived from the chair / cabin generators, CT-19 = every rider inside its carrier's room). The tests cover:
 // - row, name and station oracles as literals
 // - the NAMES / BUILD-ITEMS blocks read as TEXT with tools/preflight.ps1 section 7's regex
 // - catalog/carriers.json and gamedata-mirror drift
@@ -47,6 +47,7 @@ namespace LiftBatch
             SanityTwin();
             GripRows();
             RiderDatums();
+            RiderRooms();
         }
 
         private static bool Check(bool cond, string where, string msg)
@@ -1241,6 +1242,55 @@ namespace LiftBatch
             Check(math.all(math.abs(legacy - dqSeat) < 1e-6f), W, "the dq datum gives the pre-r109 seat (the calibration)");
             float3 fgSeat = SkiCustodyRules.SeatOffset(0, 3, true, fg.SeatTopM, fg.SeatZM);
             Console.WriteLine(FormattableString.Invariant($"INFO  {W}: FG seat y {fgSeat.y:0.000} z {fgSeat.z:0.000} (was 0 / 0.1); DQ y {dqSeat.y:0.000} z {dqSeat.z:0.000}; tram floor {tram.SeatTopM:0.00}"));
+        }
+
+        /// <summary>CT-19 the riders' room (a tram crowd must not stand through its long walls, x 1.8 against a 1.85 hull). Every
+        /// seat SkiCustodyRules.SeatOffset gives, its body included (BodyHalfXM across, BodyHalfZM along; a sitting rider's pelvis), lies
+        /// inside the lift type's RoomHalfXM / RoomHalfZM around (0, SeatZM); the rooms lie inside the hulls: the tram's from the T profile's
+        /// floor knot (lift_cabin.py), the gondola's from carriers.json gd8 bounds.</summary>
+        private static void RiderRooms()
+        {
+            const string W = "catalog-rider-room";
+            const float BodyHalfXM = 0.25f, BodyHalfZM = 0.15f, WallM = 0.05f;
+            foreach (LiftTypeDef d in SkiCatalog.Lifts)
+            {
+                bool bench = d.Id == "fixedGrip" || d.Id == "detachable";
+                Check(d.RoomHalfXM > 0f && d.RoomHalfZM > 0f, W, d.Id + ": no room set");
+                int n = d.SeatsPerCarrier, bad = 0;
+                float worstX = 0f, worstZ = 0f;
+                for (int i = 0; i < n; i++)
+                {
+                    float3 s = SkiCustodyRules.SeatOffset(i, n, bench, d.SeatTopM, d.SeatZM);
+                    float x = math.abs(s.x) + BodyHalfXM, z = math.abs(s.z - d.SeatZM) + (bench ? 0f : BodyHalfZM);
+                    worstX = math.max(worstX, x);
+                    worstZ = math.max(worstZ, z);
+                    if (x > d.RoomHalfXM + 1e-4f || z > d.RoomHalfZM + 1e-4f)
+                        bad++;
+                }
+                Check(bad == 0, W, FormattableString.Invariant($"{d.Id}: {bad} of {n} riders reach out of the room (worst {worstX:0.00} x {worstZ:0.00} m, room {d.RoomHalfXM:0.00} x {d.RoomHalfZM:0.00})"));
+                Console.WriteLine(FormattableString.Invariant($"INFO  {W}: {d.Id} {n} riders reach {worstX:0.00} x {worstZ:0.00} m of {d.RoomHalfXM:0.00} x {d.RoomHalfZM:0.00}"));
+            }
+            string cabin = ReadRepo("assets/blender/lift_cabin.py", W), carriers = ReadRepo("catalog/carriers.json", W);
+            if (cabin == null || carriers == null)
+                return;
+            // the tram hull at its floor: the profile's second knot (z, travel half, lateral half) = the band foot (7.70 x 3.70)
+            Match m = Regex.Match(cabin, @"profile=\(\(0\.00, [0-9.]+, [0-9.]+\), \(([0-9.]+), ([0-9.]+), ([0-9.]+)\)");
+            if (Check(m.Success, W, "lift_cabin.py: the tram T profile not found"))
+            {
+                double along = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), across = double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+                LiftTypeDef tram = SkiCatalog.LiftById("tram");
+                Check(tram.RoomHalfXM <= across - WallM && tram.RoomHalfZM <= along - WallM, W,
+                      FormattableString.Invariant($"tram room {tram.RoomHalfXM:0.00} x {tram.RoomHalfZM:0.00} not inside the hull {across:0.00} x {along:0.00} less the wall"));
+            }
+            Match g = Regex.Match(carriers, @"""gd8"":[^}]*?""bounds_lat_m"":\s*\[(-?[0-9.]+),\s*(-?[0-9.]+)\],\s*""bounds_travel_half_m"":\s*([0-9.]+)", RegexOptions.Singleline);
+            if (Check(g.Success, W, "carriers.json: gd8 bounds not found"))
+            {
+                double lat = math.min(-double.Parse(g.Groups[1].Value, CultureInfo.InvariantCulture), double.Parse(g.Groups[2].Value, CultureInfo.InvariantCulture));
+                double trav = double.Parse(g.Groups[3].Value, CultureInfo.InvariantCulture);
+                LiftTypeDef gd = SkiCatalog.LiftById("gondola");
+                Check(gd.RoomHalfXM <= lat - WallM && gd.RoomHalfZM <= trav - WallM, W,
+                      FormattableString.Invariant($"gondola room {gd.RoomHalfXM:0.00} x {gd.RoomHalfZM:0.00} not inside the bounds {lat:0.00} x {trav:0.00} less the wall"));
+            }
         }
 
         private static string ReadRepo(string rel, string w)
