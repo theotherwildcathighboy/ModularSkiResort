@@ -499,8 +499,7 @@ namespace SkiResortMod.Systems
                 return false;
             EnsureTagged(carrier, KindOf(m_Loops[l]));
             var r = new Rider { Body = creature, State = CustodyState.Chair, Vehicle = carrier, Host = m_Loops[l].Base, RideOn = rideOn };
-            Board(r, carrier, SkiCustodyRules.SeatOffset(used, seats, !m_Loops[l].Shuttle && KindOf(m_Loops[l]) == SkiCustodyRules.KindChair),
-                  ActivityOf(m_Loops[l]));
+            Board(r, carrier, SeatAt(m_Loops[l], used), ActivityOf(m_Loops[l]));
             return true;
         }
 
@@ -783,6 +782,18 @@ namespace SkiResortMod.Systems
             return 4;
         }
 
+        /// <summary>The Relative of seat <paramref name="seat"/> on a carrier of this loop: the lift type's rider datum (SkiCatalog
+        /// SeatTopM / SeatZM, carriers.json seat_top_m / seat_z_m), or the legacy offset when the type is unknown.</summary>
+        private float3 SeatAt(in RideLoop loop, int seat)
+        {
+            int seats = SeatsOf(loop);
+            bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+            if (loop.TypeIndex < 0 || loop.TypeIndex >= SkiCatalog.Lifts.Count)
+                return SkiCustodyRules.SeatOffset(seat, seats, bench);
+            LiftTypeDef def = SkiCatalog.Lifts[loop.TypeIndex];
+            return SkiCustodyRules.SeatOffset(seat, seats, bench, def.SeatTopM, def.SeatZM);
+        }
+
         private ActivityType ActivityOf(in RideLoop loop) =>
             KindOf(loop) == SkiCustodyRules.KindChair ? ActivityType.JoyRideSitting : ActivityType.Standing;
 
@@ -804,7 +815,7 @@ namespace SkiResortMod.Systems
             long a0 = System.Diagnostics.Stopwatch.GetTimestamp();
             m_AdoptPending = false;
             EntityManager em = EntityManager;
-            int adopted = 0, onSkiCarriers = 0, otherKinds = 0;
+            int adopted = 0, onSkiCarriers = 0, otherKinds = 0, reseated = 0;
             var slots = new Dictionary<Entity, int>();
             using (NativeArray<Entity> all = m_Seated.ToEntityArray(Allocator.Temp))
             {
@@ -827,7 +838,22 @@ namespace SkiResortMod.Systems
                     CustodyState state = SkiCustodyRules.StateOfKind(mark.m_Kind);
                     Entity host = mark.m_Host;
                     if (state == CustodyState.Chair)
+                    {
                         host = m_VehicleLoop.TryGetValue(v, out int l) ? m_Loops[l].Base : Entity.Null;
+                        // a save holds the seat of the build that wrote it (an older build sat FG riders on the one legacy bench offset,
+                        // 0.25 m over the cushion): the seat this build gives that place on this carrier (Relative is vanilla-saved data)
+                        if (host != Entity.Null && em.HasComponent<Relative>(c))
+                        {
+                            Relative rel = em.GetComponentData<Relative>(c);
+                            float3 seat = SeatAt(m_Loops[l], slots.TryGetValue(v, out int taken) ? taken : 0);
+                            if (math.distancesq(rel.m_Position, seat) > 1e-6f)
+                            {
+                                rel.m_Position = seat;
+                                em.SetComponentData(c, rel);
+                                reseated++;
+                            }
+                        }
+                    }
                     else
                         AdoptAnchor(v, mark);
                     var r = new Rider
@@ -866,6 +892,7 @@ namespace SkiResortMod.Systems
                 m_DirtyLines.Add(a.Host);
             double adoptMs = SkiWaitProbe.Ms(a0);
             Mod.Log.Info($"Riders [load]: adopted {adopted} riders from the save ({m_Anchors.Count} anchors, {m_Loops.Count} lifts known; " +
+                         $"{reseated} carrier rider(s) moved to this build's seat of their lift type; " +
                          $"{onSkiCarriers} skiers on runs or boot walks, on ski carriers: the ski carrier system adopts them (its Skiers [load] line); " +
                          $"{otherKinds} on vehicles of a kind this build does not know, left alone); " +
                          FormattableString.Invariant($"r81 load frames: the loops built at frame {m_LoadLoopsFrame} in {m_LoadLoopsMs:F2} ms, ") +
@@ -1083,7 +1110,7 @@ namespace SkiResortMod.Systems
                     if (SkiLiftDayRules.AtOrAfter(oldestReady, r.ReadyAt))
                         oldestReady = r.ReadyAt;
                 }
-                Hand(r, v, SkiCustodyRules.SeatOffset(used++, seats, bench), ActivityOf(loop));
+                Hand(r, v, SeatAt(loop, used++), ActivityOf(loop));
                 Show(r);   // a rider past the drawn slots rides visible
                 r.State = CustodyState.Chair;
                 r.Host = loop.Base;

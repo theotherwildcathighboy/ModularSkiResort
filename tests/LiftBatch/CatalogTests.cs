@@ -1,4 +1,5 @@
-// CatalogTests - the pure prefab catalog SkiCatalog.cs (where-tags `catalog-...`, CT-1..CT-17, CT-17 = the grips and pivots). The tests cover:
+// CatalogTests - the pure prefab catalog SkiCatalog.cs (where-tags `catalog-...`, CT-1..CT-18, CT-17 = the grips and pivots, CT-18 = the rider
+// datums derived from the chair / cabin generators). The tests cover:
 // - row, name and station oracles as literals
 // - the NAMES / BUILD-ITEMS blocks read as TEXT with tools/preflight.ps1 section 7's regex
 // - catalog/carriers.json and gamedata-mirror drift
@@ -45,6 +46,7 @@ namespace LiftBatch
             Arithmetic();
             SanityTwin();
             GripRows();
+            RiderDatums();
         }
 
         private static bool Check(bool cond, string where, string msg)
@@ -1111,6 +1113,8 @@ namespace LiftBatch
                     NumEq(r, "hang_m", d.HangM, true, W, at);
                     NumEq(r, "grip_top_above_rope_m", d.GripTopAboveRopeM, true, W, at);
                     NumEq(r, "lane_x_m", d.GaugeHalfM, true, W, at);
+                    NumEq(r, "seat_top_m", d.SeatTopM, true, W, at);   // the rider datum (CT-18 derives it from the generators)
+                    NumEq(r, "seat_z_m", d.SeatZM, true, W, at);
                     // the carrier's half width across the line (the lift tree corridor, 601 e): bench_m / 2 (chairs), max |bounds_lat_m|
                     // (gondola), bounds_lat_half_m (tram). Each row has exactly one of them
                     double halfW = double.NaN;
@@ -1179,6 +1183,78 @@ namespace LiftBatch
                 return;
             for (int i = 0; i < 3; i++)
                 Near(want[i], v[i].GetDouble(), 1e-6, w, at + "split." + name + "[" + i + "] (json) vs SkiCatalog Pivots");
+        }
+
+        // ================================================================== CT-18
+
+        /// <summary>CT-18 the rider datums (r109): SkiCatalog SeatTopM / SeatZM per lift type, derived from the generators' named
+        /// constants read as text (assets/blender/lift_chair.py, lift_cabin.py), so a chair or cabin rebuild that moves the seat fails here.
+        /// Literals the generators keep inline are pinned with their line: the tr cushion's 0.09 front (lift_chair.py:968) and its
+        /// seat_cx + 0.03 (:971) from back_x -0.45 and seat_depth 0.52 (:861-862, ChairParams), the dq pan (:1113) and cushion (:1255).
+        /// Also: the seat this gives sits the sitting clip ON the cushion (SkiCustodyRules.SeatOffset y + SitDatumM = SeatTopM), a cabin
+        /// rider stands on the floor, and the pre-r109 offset (y 0, z 0.1) is what the dq datum gives.</summary>
+        private static void RiderDatums()
+        {
+            const string W = "catalog-rider-datum";
+            string chair = ReadRepo("assets/blender/lift_chair.py", W), cabin = ReadRepo("assets/blender/lift_cabin.py", W);
+            if (chair == null || cabin == null)
+                return;
+            double lowest = PyNum(chair, "LOWEST_Z", W), hanger = PyNum(chair, "TR_HANGER_LEN", W), thick = PyNum(chair, "TR_SEAT_THICK", W);
+            double dqTop = PyNum(chair, "DQ_SEAT_TOP", W);
+            // tr: the plank bottom is the lowest point (the generator raises otherwise), its top TR_SEAT_THICK over it, the cushion on it
+            Near(lowest, -(hanger + thick / 2.0), 1e-9, W, "lift_chair.py: the tr plank bottom is LOWEST_Z (:191)");
+            Check(chair.Contains("prof = cushion_profile(cush_d, 0.09, 0.05, xs=cush_d / 0.50)"), W, "the tr cushion is no longer 0.09 thick at the front (:968)");
+            Check(chair.Contains("P(seat_cx + 0.03, m * pitch, seat_top)") && chair.Contains("back_x = -0.45") && chair.Contains("seat_depth: float = 0.52"),
+                  W, "the tr cushion center moved (:861-862 back_x / seat_depth, :971 seat_cx + 0.03)");
+            LiftTypeDef fg = SkiCatalog.ByCarrierPrefab(SkiCatalog.Names.CarrierFixedGrip);
+            Near(thick + 0.09, fg.SeatTopM, 1e-6, W, "fixedGrip SeatTopM = plank top + cushion front");
+            Near(-0.45 + 0.52 / 2.0 + 0.03, fg.SeatZM, 1e-6, W, "fixedGrip SeatZM = the cushion center");
+            Near(SkiCatalog.FixedGrip.SeatTopM, fg.SeatTopM, 0.0, W, "FixedGrip.SeatTopM alias");
+            // dq: DQ_SEAT_TOP is the cushion top = pan top 0.290 + the cushion's 0.110 front; the pan center x 0.073
+            Check(chair.Contains("\"seat_top\": DQ_SEAT_TOP, \"pan\": (0.073, 0.262)") && chair.Contains("cushion_profile(0.50, 0.110, 0.067)"),
+                  W, "the dq pan or cushion moved (lift_chair.py:1113, :1255)");
+            Near(0.262 + 0.056 / 2.0 + 0.110, dqTop, 1e-9, W, "DQ_SEAT_TOP = pan top + cushion front");
+            LiftTypeDef dq = SkiCatalog.LiftById("detachable");
+            Near(dqTop, dq.SeatTopM, 1e-6, W, "detachable SeatTopM");
+            Near(0.073, dq.SeatZM, 1e-6, W, "detachable SeatZM");
+            // gondola: floor = the lowest point (lift_terminal_detach.py CARRIER_FALLBACK gd8 seat_top_m 0.0); tram: the interior floor
+            LiftTypeDef gd = SkiCatalog.LiftById("gondola"), tram = SkiCatalog.LiftById("tram");
+            Near(0.0, gd.SeatTopM, 0.0, W, "gondola SeatTopM");
+            Match m = Regex.Match(cabin, @"TRAM_STATION = \{""deck_y"": ([0-9.]+), ""dock_z"": [-0-9.]+, ""track_y"": ([0-9.]+)");
+            if (Check(m.Success, W, "lift_cabin.py: TRAM_STATION not found"))
+            {
+                double deck = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), track = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                Near(deck - (track - (tram.HangM - tram.GripTopAboveRopeM)), tram.SeatTopM, 1e-5, W, "tram SeatTopM = the interior floor (lift_cabin.py:3053)");
+            }
+            Near(0.0, gd.SeatZM, 0.0, W, "gondola SeatZM");
+            Near(0.0, tram.SeatZM, 0.0, W, "tram SeatZM");
+            // the seat: the sitting clip on the cushion, the pre-r109 offset from the dq datum, cabins on the floor
+            foreach (LiftTypeDef d in SkiCatalog.Lifts)
+            {
+                bool bench = d.Id == "fixedGrip" || d.Id == "detachable";
+                float3 s = SkiCustodyRules.SeatOffset(0, d.SeatsPerCarrier, bench, d.SeatTopM, d.SeatZM);
+                Near(d.SeatTopM, s.y + (bench ? SkiCustodyRules.SitDatumM : 0f), 1e-6, W, d.Id + ": the rider's seat height");
+            }
+            float3 legacy = SkiCustodyRules.SeatOffset(1, 4, true), dqSeat = SkiCustodyRules.SeatOffset(1, 4, true, dq.SeatTopM, dq.SeatZM);
+            Near(0.0, legacy.y, 1e-6, W, "pre-r109 seat y");
+            Near(0.1, legacy.z, 1e-6, W, "pre-r109 seat z");
+            Check(math.all(math.abs(legacy - dqSeat) < 1e-6f), W, "the dq datum gives the pre-r109 seat (the calibration)");
+            float3 fgSeat = SkiCustodyRules.SeatOffset(0, 3, true, fg.SeatTopM, fg.SeatZM);
+            Console.WriteLine(FormattableString.Invariant($"INFO  {W}: FG seat y {fgSeat.y:0.000} z {fgSeat.z:0.000} (was 0 / 0.1); DQ y {dqSeat.y:0.000} z {dqSeat.z:0.000}; tram floor {tram.SeatTopM:0.00}"));
+        }
+
+        private static string ReadRepo(string rel, string w)
+        {
+            string p = RepoFile(rel);
+            return Check(p != null, w, rel + " not found") ? File.ReadAllText(p, Encoding.UTF8).Replace("\r\n", "\n") : null;
+        }
+
+        /// <summary>A top-level python constant <c>NAME = number</c> read from the generator text.</summary>
+        private static double PyNum(string py, string name, string w)
+        {
+            Match m = Regex.Match(py, "(?m)^" + Regex.Escape(name) + @"\s*=\s*(-?[0-9.]+)");
+            Check(m.Success, w, "python constant " + name + " not found");
+            return m.Success ? double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : double.NaN;
         }
 
         // ================================================================== CT-12

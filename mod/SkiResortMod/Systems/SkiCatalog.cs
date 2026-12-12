@@ -125,6 +125,10 @@ namespace SkiResortMod.Systems
         /// import.</summary>
         public bool GripExpected;
         public CarrierPivots Pivots;
+        /// <summary>The rider datum in the carrier body's frame (origin = the body's lowest point; carriers.json seat_top_m / seat_z_m,
+        /// LiftBatch CT-11 and CT-18): a chair's cushion top (front edge, the sitting clip's datum) and the cushion center along travel;
+        /// a cabin's standing floor and its floor center. SkiCustodyRules.SeatOffset turns them into the rider's Relative.</summary>
+        public float SeatTopM, SeatZM;
         public MoverKind Mover;
         public int SeatsPerCarrier;
         /// <summary>Half the carrier's width across the line, from its rope point (carriers.json: tr / dq bench_m / 2, gd8 max
@@ -217,6 +221,8 @@ namespace SkiResortMod.Systems
         public readonly string GripPrefab;                     // StaticObjectPrefab name of the grip (null = no split carrier)
         public readonly bool GripExpected;                     // the grip NAME's flag
         public readonly CarrierPivots Pivots;                  // the grip / body pivot offsets (CarrierPose, CT-17)
+        public readonly float SeatTopM;                        // rider datum height over the body origin (carriers.json seat_top_m, CT-18)
+        public readonly float SeatZM;                          // rider datum along travel in the body frame (carriers.json seat_z_m, CT-18)
 
         internal LiftTypeDef(int index, LiftTypeSpec s)
         {
@@ -225,6 +231,8 @@ namespace SkiResortMod.Systems
             GripPrefab = s.GripPrefab;
             GripExpected = s.GripExpected;
             Pivots = s.Pivots;
+            SeatTopM = s.SeatTopM;
+            SeatZM = s.SeatZM;
             LinePrefab = s.LinePrefab;
             PiecePrefab = s.PiecePrefab;
             BuildItemId = s.LineItemId;
@@ -707,6 +715,12 @@ namespace SkiResortMod.Systems
             public const float RopeSeatM = 0.2326f;        // SkiLiftTowerFG*Q manifests rope_on_crown.seat
             public const double SummerShare = 0.25;        // summer share (lambda)
             public const int LineBuildPer8m = 60;          // SkiChairliftPiece.Prefab:65 m_ConstructionCost
+            // The rider datum (carriers.json tr seat_top_m / seat_z_m, LiftBatch CT-18 derives them from lift_chair.py). tr has no footrest:
+            // the plank bottom is the lowest point (:180 LOWEST_Z = -(TR_HANGER_LEN :189 + TR_SEAT_THICK :190 / 2)), so the plank top is
+            // TR_SEAT_THICK = 0.06 over it, and the Kagelok cushion on it is 0.09 thick at the front (:968): 0.15. Along travel the cushion
+            // center is seat_cx + 0.03 = -0.45 + 0.52 / 2 + 0.03 = -0.16 (:861-862, :971; authoring +x = prefab +z, the DQ calibration).
+            public const float SeatTopM = 0.15f;
+            public const float SeatZM = -0.16f;
         }
 
         public static class AFrameLodge
@@ -895,6 +909,7 @@ namespace SkiResortMod.Systems
                         // - (-0.2, 0.055) = (0, 2.32) = hang - grip top (CT-17).
                         GripPrefab = Names.GripFixedGrip, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 0.1955f, 0f), new float3(-0.2f, 0.055f, 0f), new float3(-0.2f, 2.1795f, 0f)),
+                        SeatTopM = FixedGrip.SeatTopM, SeatZM = FixedGrip.SeatZM,
                     },
                     new LiftTypeSpec
                     {
@@ -919,6 +934,9 @@ namespace SkiResortMod.Systems
                         // Rigid offset 2.8225 + 0.3155 - 0.058 = 3.08 (CT-17).
                         GripPrefab = Names.GripDetachable, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 0.3155f, 0f), new float3(-0.2459f, 0.058f, 0f), new float3(-0.2459f, 2.8225f, 0f)),
+                        // The rider datum: lift_chair.py:340 DQ_SEAT_TOP 0.400 = the seat pan top 0.290 (:1113 pan z 0.262 + 0.056 / 2) + the
+                        // cushion's 0.110 front (:1255-1257); the cushion center along travel = the pan center x 0.073 (:1113). CT-18.
+                        SeatTopM = 0.4f, SeatZM = 0.073f,
                     },
                     new LiftTypeSpec
                     {
@@ -943,6 +961,9 @@ namespace SkiResortMod.Systems
                         // Rigid offset 3.9165 + 0.5735 - 0.07 = 4.42 (CT-17).
                         GripPrefab = Names.GripGondola, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 0.5735f, 0f), new float3(-0.655f, 0.07f, 0f), new float3(-0.655f, 3.9165f, 0f)),
+                        // The standing floor = the lowest point (lift_terminal_detach.py:312-313 gd8 seat_top_m 0.0: "cabin: floor = lowest
+                        // point"; its boarding deck sits GONDOLA_STEP_IN under it), centered (symmetric cabin). CT-18.
+                        SeatTopM = 0f, SeatZM = 0f,
                     },
                     new LiftTypeSpec
                     {
@@ -971,6 +992,9 @@ namespace SkiResortMod.Systems
                         // 0.7345 = 10.0 (CT-17). The carriage is the grip. The base station hosts it, like the cabin.
                         GripPrefab = Names.GripTram, GripExpected = true,
                         Pivots = new CarrierPivots(new float3(0f, 0.478f, 0f), new float3(0f, 0.7345f, 0f), new float3(0f, 10.2565f, 0f)),
+                        // The standing floor: the interior floor 0.30 over the pivot (floor underside) = lift_cabin.py:3053 TRAM_STATION
+                        // deck_y 6.30 - (track_y 16.00 - (hang 10.50 - grip 0.50)) (:290), centered (symmetric cabin). CT-18.
+                        SeatTopM = 0.3f, SeatZM = 0f,
                     },
                 };
                 lifts = new LiftTypeDef[specs.Length];

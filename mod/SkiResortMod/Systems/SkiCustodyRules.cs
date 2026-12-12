@@ -328,20 +328,35 @@ namespace SkiResortMod.Systems
             return new float3(SlotSpacingM * (s / SlotsPerFile), 0f, -SlotSpacingM * (s % SlotsPerFile));
         }
 
+        /// <summary>How high the sitting clip (JoyRideSitting) sits over the rider's origin, and how far ahead of the cushion center the
+        /// origin goes: calibrated on the DQ4 (ride spike Q1, "four citizens sit believably"), whose Relative (y 0, z 0.1) put the origin
+        /// 0.400 under the cushion top (lift_chair.py:340 DQ_SEAT_TOP) and 0.027 ahead of the cushion center (pan x 0.073, :1113).</summary>
+        public const float SitDatumM = 0.4f, SitAheadM = 0.027f;
+        /// <summary>The DQ4's rider datum (carriers.json dq seat_top_m / seat_z_m): the seat when the lift type is unknown, which reproduces
+        /// the legacy bench offset (y 0, z 0.1). A cabin of an unknown type stands on its origin (y 0).</summary>
+        public const float LegacySeatTopM = 0.4f, LegacySeatZM = 0.073f;
+
         /// <summary>The Relative position of seat i on a chair of 'seats' seats (bench across x, 0.6 m apart, centered), or a cabin floor
         /// (rows of 4 across x, 0.45 m apart, rows 0.6 m apart; a tram cabin of more than 8: rows of 10, 0.4 m both ways), centered.
-        /// Seats past the capacity return the last seat.</summary>
-        public static float3 SeatOffset(int seat, int seats, bool bench)
+        /// Seats past the capacity return the last seat. The pre-r109 datum (LegacySeat*, a cabin on its origin): the overload with the
+        /// carrier's datum is the one to use when the lift type is known.</summary>
+        public static float3 SeatOffset(int seat, int seats, bool bench) =>
+            SeatOffset(seat, seats, bench, bench ? LegacySeatTopM : 0f, bench ? LegacySeatZM : 0f);
+
+        /// <summary>SeatOffset on a carrier whose rider datum is <paramref name="seatTopM"/> / <paramref name="seatZM"/> (SkiCatalog
+        /// LiftTypeDef SeatTopM / SeatZM, the body frame, origin = the lowest point). A bench seats the sitting clip SitDatumM under the
+        /// cushion top and SitAheadM ahead of its center; a cabin stands its riders on the floor, the rows centered on seatZM.</summary>
+        public static float3 SeatOffset(int seat, int seats, bool bench, float seatTopM, float seatZM)
         {
             int n = math.max(seats, 1);
             int i = math.clamp(seat, 0, n - 1);
             if (bench)
-                return new float3((i - (n - 1) * 0.5f) * 0.6f, 0f, 0.1f);
+                return new float3((i - (n - 1) * 0.5f) * 0.6f, seatTopM - SitDatumM, seatZM + SitAheadM);
             bool crowd = n > 8;
             int perRow = crowd ? 10 : math.min(4, n);
             float across = crowd ? 0.4f : 0.45f, along = crowd ? 0.4f : 0.6f;
             int rows = (n + perRow - 1) / perRow;
-            return new float3((i % perRow - (perRow - 1) * 0.5f) * across, 0f, (i / perRow - (rows - 1) * 0.5f) * along);
+            return new float3((i % perRow - (perRow - 1) * 0.5f) * across, seatTopM, seatZM + (i / perRow - (rows - 1) * 0.5f) * along);
         }
 
         /// <summary>Wrap-safe frames from 'since' to 'now' (uint simulation frames).</summary>
