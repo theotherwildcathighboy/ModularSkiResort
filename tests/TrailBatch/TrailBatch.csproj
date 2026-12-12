@@ -52,6 +52,7 @@
     <Compile Include="TrailR125.cs" />
     <Compile Include="TrailR127.cs" />
     <Compile Include="TrailR129.cs" />
+    <Compile Include="TrailR132.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseApronRules.cs" Link="BaseApronRules.cs" />
     <!-- the draw tooltip stays on screen and leads with its warning (TooltipFlipRules.cs) -->
     <Compile Include="TrailR126.cs" />

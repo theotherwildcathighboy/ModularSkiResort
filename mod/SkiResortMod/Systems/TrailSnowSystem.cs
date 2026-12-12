@@ -253,7 +253,8 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>A model laid on the trail now, seeded from <paramref name="have"/> (an edit: its live fields resampled) or the saved
-        /// buffer (a load), else fresh. The open state comes from the live model, else the saved bit (Open), else Closed.</summary>
+        /// buffer (a load), else fresh. The open state comes from the live model, else the saved bit (Open), else Closed; a new trail (no
+        /// buffer, no bit) starts Unknown, so its first natural read decides (EnsureModel / TrailSnowRules.FirstLook).</summary>
         private TrailSnowModel Build(TrailSystem.Entry t, TrailSnowModel have)
         {
             TrailSnowModel m = TrailSnowRules.Layout(t.Shape, t.Trail.m_StepCm, t.Trail.m_Kind, t.Trail.m_Flags, HeightAt());
@@ -288,6 +289,8 @@ namespace SkiResortMod.Systems
                     m.RawNatural[i] = have.RawNatural[k];   // and its as-fallen read, so the settling carries on (RunSnowRules.SettleStepM)
                 }
             }
+            else if (saved == null && (t.Trail.m_Flags & TrailRules.FlagOpen) == 0)
+                m.State = RunSnowState.Unknown;   // a new trail: its first natural read decides, in the open season only (GatedState)
             else
                 m.State = (t.Trail.m_Flags & TrailRules.FlagOpen) != 0 ? RunSnowState.Open : RunSnowState.Closed;
             if (resampled)
@@ -296,8 +299,46 @@ namespace SkiResortMod.Systems
                 Mod.Log.Info($"{Tag} [resample] {SkiLog.Ent(t.Entity)} ({from}): {saved.Length} -> {m.Count} segment(s) by arc length " +
                              $"({m.LengthM:F0} m at {m.StepM:F1} m)");
             }
+            RunSnowState state = m.State;
             TrailSnowRules.Measure(m, true);
+            if (state == RunSnowState.Unknown)
+                m.State = RunSnowState.Unknown;   // the share alone does not decide a new trail before its first read
             return m;
+        }
+
+        /// <summary>The live model of a trail, built now when it has none yet (a trail drawn while the game is paused, or since the last
+        /// pass): a new trail takes its first look at once (TrailSnowRules.FirstLook: the natural snow of the newest snapshot, the open
+        /// season), so its ribbon starts with the season's snow, never a full sheet. Null outside a game or with the system disabled.
+        /// Main thread.</summary>
+        internal TrailSnowModel EnsureModel(Entity trail)
+        {
+            if (m_Models.TryGetValue(trail, out TrailSnowModel have))
+                return have;
+            if (!m_Game || m_Disabled)
+                return null;
+            try
+            {
+                Sync();
+                if (!m_Models.TryGetValue(trail, out TrailSnowModel m))
+                    return null;
+                if (m.State == RunSnowState.Unknown)
+                {
+                    bool snap = m_Injection.TryGetSnapshotFrame(out uint snapFrame);
+                    TrailSnowRules.FirstLook(m, snap ? NaturalOf(m) : null, snapFrame, true, m_Injection.OpenSeasonForTrails);
+                    WriteThrough(trail, m);
+                    m_LookVersion++;
+                    m_Injection.NoteTrailSnowChanged();
+                    Mod.Log.Info($"{Tag} [first] {SkiLog.Ent(trail)}: new trail, first look before its first pass: {m.State}, " +
+                                 $"mean {m.MeanDepthM:F2} m ({(snap ? "natural snow read" : "no snapshot yet")}, open season {m_Injection.OpenSeasonForTrails})");
+                }
+                return m;
+            }
+            catch (Exception ex)
+            {
+                m_Disabled = true;
+                Mod.Log.Error($"{Tag} !!! first look failed, trail snow disabled until the next load: {ex}");
+                return null;
+            }
         }
 
         /// <summary>The geometry laid again on today's terrain (heights, grades, sun); live fields kept (same count) or resampled.</summary>

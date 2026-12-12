@@ -2165,6 +2165,8 @@
   "SkiResort.Hub.TODAY_FMT[DayTip]": "A ski day ends at {TIME}, so at night this card shows the day that just ended.",
   "SkiResort.Hub.TODAY_FMT[Summer]": "The lifts are closed for the summer. The ski season can open in {MONTH}.",
   "SkiResort.Hub.TODAY_FMT[SummerTram]": "Only trams are open in summer, for sightseeing. The ski season can open in {MONTH}.",
+  "SkiResort.Hub.TODAY_FMT[Autumn]": "The ski season can open in {MONTH}.",
+  "SkiResort.Hub.TODAY_FMT[AutumnTram]": "Only trams are open, for sightseeing. The ski season can open in {MONTH}.",
   "SkiResort.Hub.TODAY_EVENT[NoPower]": "{NAME} stopped: no power",
   "SkiResort.Hub.TODAY_EVENT[PowerBack]": "{NAME} running again",
   "SkiResort.Hub.TODAY_EVENT[TrailThin]": "{NAME} closed: thin snow",

@@ -52,12 +52,13 @@ namespace TrailBatch
                   "CrossedMorningCheck: the 07:00 crossing, across midnight too; none on a first pass, a jump over a day, or no crossing");
             // the gated state
             float held = 0f;
-            RunSnowState s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 11f, true, true);
-            bool earlyHeld = s == RunSnowState.Closed && Near(held, 11f, 1e-4f);
+            float early = TrailSnowRules.OpenHoldHours - 1f;
+            RunSnowState s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, early, true, true);
+            bool earlyHeld = s == RunSnowState.Closed && Near(held, early, 1e-4f);
             s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 2f, false, true);
-            bool noCheck = s == RunSnowState.Closed && Near(held, 13f, 1e-4f);
+            bool noCheck = s == RunSnowState.Closed && Near(held, early + 2f, 1e-4f);
             RunSnowState offSeason = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 0.1f, true, false);
-            held = 13f;
+            held = TrailSnowRules.OpenHoldHours + 1f;
             s = TrailSnowRules.GatedState(RunSnowState.Closed, 0.9f, ref held, 0.1f, true, true);
             float held2 = 20f;
             RunSnowState dip = TrailSnowRules.GatedState(RunSnowState.Closed, 0.5f, ref held2, 0.1f, false, true);
@@ -81,8 +82,9 @@ namespace TrailBatch
             float ws = 11f / 12f, we = 14f / 12f;
             bool Open(float month) => SnowGunPlumeRules.InOpenSeason("SeasonAutumn", (month - 1f) / 12f + 0.01f, ws, we);
             Check(!Open(9) && !Open(10) && Open(11) && Open(12) && Open(1) && Open(3) && Open(5) && !Open(6) && !Open(8) &&
-                  SnowGunPlumeRules.InOpenSeason("SeasonWinter", 0.6f, ws, we) && !SnowGunPlumeRules.InOpenSeason("SeasonSummer", 0.95f, ws, we),
-                  "TB-R125-1f", "the open season: November to May on a December winter; a vanilla winter name opens, a summer name does not");
+                  SnowGunPlumeRules.InOpenSeason("SeasonWinter", 0.95f, ws, we) && !SnowGunPlumeRules.InOpenSeason("SeasonWinter", 0.6f, ws, we) &&
+                  !SnowGunPlumeRules.InOpenSeason("SeasonSummer", 0.95f, ws, we),
+                  "TB-R125-1f", "the open season: November to May on a December winter; the winter name does not open out of the window (r132), a summer name never opens");
             Check(SnowGunPlumeRules.InGunSeason("SeasonAutumn", 9f / 12f + 0.01f, ws, we) && !Open(10), "TB-R125-1f",
                   "October: the guns build the base, no trail opens yet");
         }

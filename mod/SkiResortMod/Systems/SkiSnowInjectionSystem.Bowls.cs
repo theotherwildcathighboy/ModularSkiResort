@@ -76,7 +76,10 @@ namespace SkiResortMod.Systems
             RunFeatures f = TrailRules.FeaturesOf(TrailRules.TrailBowl, 0);
             float bar = RunSnowRules.TrailOpenBarM(f);   // a bowl has no guns: the natural bar (20 in settled)
             share = CoverageRules.SnowShare(samples, m_BowlDepths, bar, out depthM);
-            state = float.IsNaN(share) ? RunSnowState.Unknown : RunSnowRules.NextState(had ? b.State : RunSnowState.Unknown, share);
+            RunSnowState prevBowl = had ? b.State : RunSnowState.Unknown;
+            // out of the open season a bowl does not open (one truth with the trails, RunSnowRules.SeasonGate)
+            state = float.IsNaN(share) ? RunSnowState.Unknown
+                : RunSnowRules.SeasonGate(prevBowl, RunSnowRules.NextState(prevBowl, share), OpenSeasonForTrails);
             m_BowlSnow[run] = new BowlSnow { Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
             return !float.IsNaN(share);
         }
@@ -90,7 +93,7 @@ namespace SkiResortMod.Systems
             s.Share = share;
             s.OpenShare = share;
             s.State = state;
-            s.Multiplier = RunSnowRules.OpenMultiplier(share);
+            s.Multiplier = RunSnowRules.OpenFactor(s.State, share);   // 0 unless Open
             s.MeanDepthM = depthM;
         }
 

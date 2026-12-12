@@ -619,7 +619,9 @@ namespace SkiResortMod.Systems
                 return;
             }
             TrailShape shape = m_Trails.ShapeOf(e);   // a fresh copy from the trail's buffer
-            TrailSnowModel model = m_Snow.ModelOf(e);
+            // a trail drawn since the snow system's last pass (or while paused) takes its first look now: never a full sheet
+            TrailSnowModel model = m_Snow.EnsureModel(e);
+            SeedShow(e, model);
             RibbonSegment[] segs = TrailRibbonRules.SegmentTable(model);   // a copy: the model steps on while the layout runs
             float stepM = model != null ? model.StepM : 0f;
             SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(e);
