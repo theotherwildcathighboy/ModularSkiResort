@@ -102,6 +102,7 @@ namespace TrailBatch
             R121SettleTests();   // TB-ST: the natural snow settles in the model (TrailR121.cs)
             R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
             R125SeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (TrailR125.cs)
+            R126TooltipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TrailR126.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;
@@ -346,11 +347,12 @@ namespace TrailBatch
             string root = FindRepoRoot();
             string loc = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "LocaleEN.cs"));
             string tip = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "Systems", "TrailTooltipSystem.cs"));
-            System.Text.RegularExpressions.Match withGuns = System.Text.RegularExpressions.Regex.Match(loc, @"""SkiResort\.Trail\.SNOW"", ""([^""]*)""");
-            System.Text.RegularExpressions.Match noGuns = System.Text.RegularExpressions.Regex.Match(loc, @"""SkiResort\.Trail\.SNOW_NO_GUNS"", ""([^""]*)""");
+            System.Text.RegularExpressions.Match withGuns = System.Text.RegularExpressions.Regex.Match(loc, @"""SkiResort\.Trail\.SKIERS_SNOW"", ""([^""]*)""");
+            System.Text.RegularExpressions.Match noGuns = System.Text.RegularExpressions.Regex.Match(loc, @"""SkiResort\.Trail\.SKIERS_SNOW_NO_GUNS"", ""([^""]*)""");
             Check(withGuns.Success && withGuns.Groups[1].Value.Contains("{GUNS}") && noGuns.Success && !noGuns.Groups[1].Value.Contains("{GUNS}") &&
-                  noGuns.Groups[1].Value.Contains("{NAT}"), "TB-14f", "LocaleEN lacks SkiResort.Trail.SNOW with {GUNS} or SNOW_NO_GUNS without it");
-            Check(tip.Contains("Prefix + TrailRules.SnowLineKey(live.Kind, live.Flags)") && !tip.Contains("Prefix + \"SNOW\""), "TB-14f",
+                  noGuns.Groups[1].Value.Contains("{NAT}"), "TB-14f", "LocaleEN lacks SkiResort.Trail.SKIERS_SNOW with {GUNS} or SKIERS_SNOW_NO_GUNS without it");
+            // the readout joins the skiers and the snow on one line, "SKIERS_" + the same key
+            Check(tip.Contains("Prefix + \"SKIERS_\" + TrailRules.SnowLineKey(live.Kind, live.Flags)") && !tip.Contains("Prefix + \"SNOW\""), "TB-14f",
                   "TrailTooltipSystem does not pick the snow line by TrailRules.SnowLineKey(live.Kind, live.Flags)");
             // TB-14g r47 (r45 check: an uphill stroke read "Length 475 m · drop -232 m"): the carriers ski a trail downhill whatever way it
             // was drawn, so the tooltip shows the drop skied (SkiedDropM, the absolute value); no player line prints the signed DropM

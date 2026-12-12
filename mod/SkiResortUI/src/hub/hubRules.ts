@@ -362,8 +362,10 @@ export function statusHint(row: ResortRow | null, live: ResortLive | null): Stat
   if (!row || row.kind !== 0 || (row.runs | 0) <= 0 || !live || live.runsOpen < 0) return "none";
   if (live.skiDaysPowderPct >= POWDER_MARK_PCT) return "powder";
   // Snow on the top level, "64 cm · 88 %". A warning hint keeps the slot.
+  // closed for the summer is the status line's own sentence (StatusBlock), so the slot stays empty (it read "Closed" beside
+  // "Closed for the summer"); never "0 cm · 0%" either
+  if (todaySummer(live)) return "none";
   if (SEASON_HINT_WARN.includes(live.seasonHint)) return "warn";
-  if (live.seasonHint === SEASON_HINT.ClosedForSummer) return "season";   // The word, not "0 cm · 0 %"
   return live.snowDepthCm >= 0 || live.snowPct >= 0 ? "snow" : "season";
 }
 
@@ -1479,6 +1481,57 @@ export function scoreBarParts(attraction: number, full: number): [number, number
   return [a, f - a, 200 - f];
 }
 
+/** The score bar's ticks: the game's scale, a park about 10, a tourist attraction 50, a landmark 120 (out of 200). */
+export const SCORE_TICKS: readonly number[] = [10, 50, 120];
+export const SCORE_MAX = 200;
+
+export type ScoreTickItem = { kind: "space"; grow: number } | { kind: "tick"; at: number } | { kind: "value"; at: number };
+
+/** (critic: "no marker for 157"): the tick row under the score bar as flex items: spaces (flex-grow in score points), the ticks
+ *  and one value marker at the score (rounded, 0..max). A value on a tick replaces that tick. Unknown value (< 0, not finite): the
+ *  ticks only. A space of 0 is left out. */
+export function scoreTickRow(value: number, ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreTickItem[] {
+  const v = typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(max, Math.round(value)) : -1;
+  const points: ScoreTickItem[] = ticks.filter((t) => t !== v).map((t): ScoreTickItem => ({ kind: "tick", at: t }));
+  if (v >= 0) points.push({ kind: "value", at: v });
+  points.sort((a, b) => (a as { at: number }).at - (b as { at: number }).at);
+  const out: ScoreTickItem[] = [];
+  let prev = 0;
+  for (const p of points) {
+    const at = (p as { at: number }).at;
+    if (at > prev) out.push({ kind: "space", grow: at - prev });
+    out.push(p);
+    prev = at;
+  }
+  if (max > prev) out.push({ kind: "space", grow: max - prev });
+  return out;
+}
+
+export type ScoreLabelCell = { kind: "gap"; grow: number } | { kind: "label"; grow: number; index: number };
+
+/** (critic: "tick labels not under their ticks"): the label row as flex cells, each label's cell centered on its tick (a
+ *  centered text then sits under the tick): half-width = the room to the nearer of the row's edge or the midpoint to the next tick.
+ *  Park 10 [0, 20], Tourist attraction 50 [30, 70], Landmark 120 [85, 155] of 200. Gaps of 0 are left out. */
+export function scoreLabelCells(ticks: readonly number[] = SCORE_TICKS, max: number = SCORE_MAX): ScoreLabelCell[] {
+  const out: ScoreLabelCell[] = [];
+  let prev = 0;
+  ticks.forEach((t, i) => {
+    const lo = i === 0 ? 0 : (ticks[i - 1] + t) / 2;
+    const hi = i === ticks.length - 1 ? max : (t + ticks[i + 1]) / 2;
+    const half = Math.max(0, Math.min(t - lo, hi - t));
+    if (t - half > prev) out.push({ kind: "gap", grow: t - half - prev });
+    out.push({ kind: "label", grow: 2 * half, index: i });
+    prev = t + half;
+  });
+  if (max > prev) out.push({ kind: "gap", grow: max - prev });
+  return out;
+}
+
+/** a receipt multiplier as a whole percent (1.15 -> 115), the Efficiency row's style. Unknown (< 0, not finite) -> -1. */
+export function multiplierPct(m: number): number {
+  return typeof m === "number" && Number.isFinite(m) && m >= 0 ? Math.round(m * 100) : -1;
+}
+
 /** A guest bar on a shared scale: integer flex-grow [fill, rest]. value < 0 -> [0, 1] (empty track). */
 export function guestBarParts(value: number, max: number): [number, number] {
   const m = Math.max(1, Math.round(max));
@@ -2113,8 +2166,16 @@ const UNIT_GAP = new RegExp(UNIT_GAP_SOURCE, "g");
  * Idempotent. A value that is not a string comes back unchanged.
  */
 export function unitNbsp(s: string): string {
-  return typeof s === "string" && s.indexOf(" ") >= 0 ? s.replace(UNIT_GAP, `$1${NBSP}`) : s;
+  return typeof s === "string" && s.indexOf(" ") >= 0 ? percentTight(s).replace(UNIT_GAP, `$1${NBSP}`) : s;
 }
+
+/** a percent sign follows its number with no space, "60%" (US style, the form vanilla's own prose writes). Vanilla's number
+ *  format (Common.VALUE_PERCENT "{SIGN}{VALUE} %") puts a space there; every hub number (parts.tsx renderNumber) and every hub text
+ *  (unitNbsp) drops it. A space before "%" that no digit precedes stays. Idempotent. Not a string comes back unchanged. */
+export function percentTight(s: string): string {
+  return typeof s === "string" && s.indexOf("%") >= 0 ? s.replace(PERCENT_GAP, "$1%") : s;
+}
+const PERCENT_GAP = /(\d)[ \u00A0\u202F]+%/g;
 
 /** An item of a one-line structured row (flex, never wraps). `gap` = a space stood before it in the text (a left margin of one
  *  space: a flex text box drops its edge spaces). */

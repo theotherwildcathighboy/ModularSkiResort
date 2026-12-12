@@ -35,7 +35,7 @@ import { HUB_FMT, HUB_LOC, monthName, monthShortName } from "./hubText";
 import { InfoLine, LocText, Num, PagePart, SignedNum, StableWidth, Tip, TipLines, cx, depthValue, numArg, useNumberSamples, useUnits } from "./parts";
 import type { NumberSamples, TipLine } from "./parts";
 import { currentResort, resortEntries } from "./resortData";
-import { TodayCard } from "./TodayCard";
+import { TodayCard, useTodayPageBreak } from "./TodayCard";
 import styles from "./hub.module.scss";
 
 const RANGE_LABEL: Readonly<Record<HistoryRange, LocEntry>> = {
@@ -229,6 +229,7 @@ export function HistoryView(): JSX.Element {
   const scope = useValue(historyScope$);
   const rangeRaw = useValue(historyRange$);
   const inches = useUnits().depthImperial;   // snow depth in cm or inches (Options > Weather)
+  const todayBreak = useTodayPageBreak();   // no break after a summer Today card (TodayCard.useTodayPageBreak)
   const [hover, setHover] = useState(-1);
   const cur = currentResort(resortEntries(resorts), selected);
   const signRow = cur.row && !cur.isUnlinked ? cur.row : null;
@@ -462,7 +463,7 @@ export function HistoryView(): JSX.Element {
     <>
       {/* Today on the mountain is the first page (nothing while the area has no day to show), then a page break */}
       <TodayCard />
-      <div className={styles.pageBreak} />
+      {todayBreak && <div className={styles.pageBreak} />}
       {/* The view's named parts (PagePart, the pager's forward button) */}
       <PagePart name={t(HUB_LOC.pageHistoryGuests)} />
       {scopeRow}

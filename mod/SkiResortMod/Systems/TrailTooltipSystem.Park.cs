@@ -70,8 +70,8 @@ namespace SkiResortMod.Systems
             LocalizedString.Id(Prefix + key,
                 ("MONEY", new LocalizedNumber<int>(money, "money")),
                 ("W", DisplayText.Length(math.ceil(spec.MinTrailWidthM * 10f) / 10f)),   // rounded up (10.23 m reads 10.3 m, not 10.2)
-                ("MIN", new LocalizedNumber<int>((int)spec.GradeMinPct, "percentage")),
-                ("MAX", new LocalizedNumber<int>((int)spec.GradeMaxPct, "percentage")),
+                ("MIN", DisplayText.Percent((int)spec.GradeMinPct)),
+                ("MAX", DisplayText.Percent((int)spec.GradeMaxPct)),
                 ("N", new LocalizedNumber<int>(TerrainParkRules.MaxPerTrail, "integer")));
     }
 }

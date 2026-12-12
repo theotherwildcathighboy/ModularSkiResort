@@ -9,6 +9,9 @@
  *   height, so every open state has one height and the views above never re-page when a tool starts.
  * - The status row: the follow notice, the tool's key hints (our tools) or its name and price (a vanilla tool), a locked tile's reason, the
  *   merge legend, or the idle next step; at its end the view toggle (Slope colors; ok panel, every state).
+ * - (critic: "the bottom bar jumps 76 px when a build tool opens"): the footer grows UPWARD. Top to bottom: the "Build" lead on the
+ *   hairline (the half's name: its family words repeat the view tiles' words), the tile row or dock (open only), the status row, the family
+ *   row last at the panel's bottom edge, so opening, closing or starting a tool never moves the families or the status row.
  * A tool that engages (a tile, a key, the Start card) opens the build half on its family with the dock; a tool that ends leaves it open on
  * the family's tiles. The ok panel adds the tool tiles: Trees and Planner in Trails (buildItems TRAILS_ORDER), Merge in Lodges (the merge
  * overlay is a tool), Signs in Safety (contract 100: the game's object tool with one of our sign props; its dock picks the kind).
@@ -409,12 +412,16 @@ export function BuildStrip({ info }: { info: FooterInfo }): JSX.Element {
 
   return (
     <div className={styles.buildFooter}>
-      {has.size > 0 && <FamilyGrid has={has} shown={open ? shown : ""} dotFam={dotFam} liveFam={liveFam} t={t} onFamily={onFamily} />}
+      <div className={styles.buildLead}>
+        <div className={styles.buildLeadText}>{t(HUB_LOC.buildLead)}</div>
+        <div className={styles.buildLeadLine} />
+      </div>
       {row}
       <div className={styles.buildStatusRow}>
         {line === null ? <KeyHintsView hints={hints} t={t} /> : <div className={cx(styles.buildStatusLine, lineCls)}>{line}</div>}
         {d && <ViewToggles d={d} t={t} />}
       </div>
+      {has.size > 0 && <FamilyGrid has={has} shown={open ? shown : ""} dotFam={dotFam} liveFam={liveFam} t={t} onFamily={onFamily} />}
     </div>
   );
 }

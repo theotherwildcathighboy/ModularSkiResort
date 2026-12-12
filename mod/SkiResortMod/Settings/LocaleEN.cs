@@ -96,7 +96,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SlopeUnit)),
                     "How the ski resort's text shows a slope. Degrees: the angle from level. Percent: the grade, rise over run. " +
-                    "A 25 % grade is 14°. Ratings stay the same."
+                    "A 25% grade is 14°. Ratings stay the same."
                 },
                 { m_Setting.GetEnumValueLocaleID(UnitOption.Auto), "Auto (game setting)" },
                 { m_Setting.GetEnumValueLocaleID(UnitOption.Metric), "Metric" },
@@ -122,7 +122,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.HazardFrequencyPct)),
-                    "How often snow gets dangerous. At 200 %, about twice as often. Default 100 %."
+                    "How often snow gets dangerous. At 200%, about twice as often. Default 100%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.Avalanches)),
@@ -159,7 +159,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayLocalsPct)),
                     "How often residents spend a day out skiing. More attraction, fresh snow and a shorter trip bring more. A ticket above ¢40 " +
-                    "brings fewer. 0 turns ski days off for residents. Default 25 %."
+                    "brings fewer. 0 turns ski days off for residents. Default 25%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayTouristsPct)),
@@ -168,7 +168,7 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayTouristsPct)),
                     "How often hotel guests spend a day out skiing, moved by the same things. 0 turns ski days " +
-                    "off for tourists. Default 50 %."
+                    "off for tourists. Default 50%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SkiDayReachKm)),
@@ -185,8 +185,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SkiDayPowderPct)),
-                    "How much a fresh-snow day adds. At 100 % a full powder day doubles the residents who go. " +
-                    "At 0, powder brings no extra skiers. Default 100 %."
+                    "How much a fresh-snow day adds. At 100% a full powder day doubles the residents who go. " +
+                    "At 0, powder brings no extra skiers. Default 100%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LunchBreak)),
@@ -253,9 +253,9 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ResortTourismBonusPct)),
                     "The most that your ski areas together add to the city's Tourist Appeal, as an airport does. A ski area with a running " +
-                    "lift and a lodge adds 2 %. Each running lift adds 0.25 %. Each lodge point adds 0.25 %: Mountain Hut and A-Frame 1, " +
+                    "lift and a lodge adds 2%. Each running lift adds 0.25%. Each lodge point adds 0.25%: Mountain Hut and A-Frame 1, " +
                     "Chalet 2, Summit and Grand 3, a merged building 2. The share of the resort that is open multiplies the total, so the " +
-                    "bonus is highest in the ski season. 0 turns the bonus off. Default 10 %."
+                    "bonus is highest in the ski season. 0 turns the bonus off. Default 10%."
                 },
                 // -10 °C = vanilla's AttractivenessParametersPrefab, default -30 °C = ColdTourismRules.DefaultThresholdC (ResortBatch TB-8).
                 {
@@ -264,7 +264,7 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.ColdTourismThresholdC)),
-                    "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30 % fewer at 10 °C colder. " +
+                    "The game normally sends fewer new tourists when it is colder than -10 °C (14 °F), up to 30% fewer at 10 °C colder. " +
                     "While at least one ski area has an open trail, this cut starts only below the temperature set here. -10 °C is the " +
                     "game's own rule. Hot weather still keeps tourists away as before. Default -30 °C (-22 °F)."
                 },
@@ -275,19 +275,19 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.BackcountryValuePercent)),
                     "What a trail that no running lift serves is worth, as a percentage of a lift-served " +
-                    "trail. A trail is lift-served when a complete, powered lift reaches its top. Default 40 %."
+                    "trail. A trail is lift-served when a complete, powered lift reaches its top. Default 40%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
                     "Default lift ticket price"
                 },
-                // Description (1.0.2): "about 30 % fewer at 100, 80 % fewer at 200" = 1 - PriceFactor. 40 and 200 are SkiDayRules' price edge and SkiMoneyRules.TicketPriceMax
+                // Description (1.0.2): "about 30% fewer at 100, 80% fewer at 200" = 1 - PriceFactor. 40 and 200 are SkiDayRules' price edge and SkiMoneyRules.TicketPriceMax
                 // (HubRulesTests H17 holds them). The gate (Welcome Sign working, an open run) and the household with no money are in the hub's
                 // ticket notes, not here. The outing line is SkiDayRules.PartyPriceFactor (1 up to 100 + tolerance, 0.5 at 200).
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LiftTicketPrice)),
                     "What each guest pays on arrival where an area has no price of its own. Above ¢40 fewer guests choose a ski day: about " +
-                    "30 % fewer at ¢100, 80 % fewer at ¢200. To raise ticket tolerance, build better lodges: ¢60 with a Chalet Lodge, ¢80 " +
+                    "30% fewer at ¢100, 80% fewer at ¢200. To raise ticket tolerance, build better lodges: ¢60 with a Chalet Lodge, ¢80 " +
                     "with a Swanky Summit or Grand Lodge. Pass holders come at any price. Tourist outings turn away only above ¢100 plus " +
                     "that tolerance. 0 turns tickets off. Default 100."
                 },
@@ -299,8 +299,8 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LodgeSpendPerGuest)),
                     "What each paying ski guest also spends at the lodges, at a ¢100 ticket. The spend follows " +
-                    "the ticket price, but slower: about 30 % less at ¢50, about 40 % more at ¢200. Bigger lodges get more: at the default, 30 at a hut or " +
-                    "A-frame, 45 at a chalet and 90 at a summit or grand lodge. Lunch is 40 % of it, spent at the lodge where the guest eats. " +
+                    "the ticket price, but slower: about 30% less at ¢50, about 40% more at ¢200. Bigger lodges get more: at the default, 30 at a hut or " +
+                    "A-frame, 45 at a chalet and 90 at a summit or grand lodge. Lunch is 40% of it, spent at the lodge where the guest eats. " +
                     "The rest is spent at the lodge they arrive at. It comes out of " +
                     "what the household has left after the lift ticket and any lesson, so nothing is spent while lift tickets " +
                     "are off. 0 turns it off. Default 30."
@@ -314,7 +314,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.LessonShare)),
                     "At a ski area with a working ski school, this share of the people who go skiing that day also take " +
                     "a lesson. The household pays from what it has left after the lift ticket or pass. Residents who take lessons ski harder trails over the seasons. 0 turns lessons " +
-                    "off. Default 30 %."
+                    "off. Default 30%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.LessonMultiplier)),
@@ -355,7 +355,7 @@ namespace SkiResortMod.Settings
                     "The share of resident households that buy a season pass (the season starts 5 months before the map's winter). Each household within the " +
                     "longest ski-day trip rolls once when a ski area opens for a new season. Its chance is this share times its chance of skiing there. " +
                     "Households that moved in later, or live farther away, roll on their first visit. Holders ski free at the gate and go skiing more often. " +
-                    "Tourists never buy one. 0 turns passes off. Default 50 %."
+                    "Tourists never buy one. 0 turns passes off. Default 50%."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
@@ -367,7 +367,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SeasonPassPrice)),
                     "The early price of a season pass at every ski area without a pass plan of its own. An area's Finances view can set one. " +
                     "A pass costs the price of its sale. Above 4 times the lift ticket price, fewer households buy one: " +
-                    "about 50 % fewer at 8 times. To sell more passes, lower the pass price. After a season's sale starts, a change applies " +
+                    "about 50% fewer at 8 times. To sell more passes, lower the pass price. After a season's sale starts, a change applies " +
                     "from the next season. Needs a lift ticket price above 0. Default 400."
                 },
                 {
@@ -376,8 +376,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
-                    "On: a trail adds to the score only while snow lies on it. It opens when 60 % of it has 91 cm (3 ft) of snow and stays " +
-                    "open while 40 % has 30 cm (1 ft). Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
+                    "On: a trail adds to the score only while snow lies on it. It opens when 60% of it has 91 cm (3 ft) of snow and stays " +
+                    "open while 40% has 30 cm (1 ft). Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
                     "only while grooming or snow guns run, so with gating off on a warm map they cost none. Default on."
                 },
                 {
@@ -510,8 +510,8 @@ namespace SkiResortMod.Settings
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.TrailPropDensityPct)),
-                    "How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200 % stands " +
-                    "twice as many, 25 % a quarter. Look only: snowmaking, lights and upkeep stay the same. Default 100 %."
+                    "How many snow guns and light masts stand along the edges of trails with snowmaking or lights. 200% stands " +
+                    "twice as many, 25% a quarter. Look only: snowmaking, lights and upkeep stay the same. Default 100%."
                 },
                 // The cat track tool's knobs
                 {

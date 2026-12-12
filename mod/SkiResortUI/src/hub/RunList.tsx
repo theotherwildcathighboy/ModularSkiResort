@@ -18,7 +18,7 @@ import { FOCUS_DISABLED } from "cs2/input";
 import { OPEN_STATE, RUN_END, RUN_GUN_WHY, RUN_HAZARD, RUN_KIND, RUN_SNOW_GAP, TRAIL_KIND, gradeScheme$, hubTriggers } from "../bindings";
 import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
-import type { Translate } from "../l10n";
+import type { LocEntry, Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
 import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sameFields } from "./hubRules";
 import { clockText } from "./trailMapRules";
@@ -263,16 +263,32 @@ function TrailToggles({ row, t, offSeason, gunWhy }: { row: RunRow; t: Translate
   );
 }
 
-/** The run's state as the lift rows' dot. Open = filled. Partly open (patchy) = half-filled in the
-*  caution color (icon scheme: the patchy icon of hub text, shape and color). Closed = a ring (the row dims too). Not linked = an empty slot
-*  of the same width. The word is tooltip line 3. */
+/** The run's state as a mark only where it says something. Open = no mark (critic: eleven identical white dots carried no
+*  information; open is the normal state, the row reads at full strength). Partly open (patchy) = half-filled in the caution color (icon
+*  scheme: the patchy icon of hub text, shape and color). Closed = a ring (the row dims too). Not linked = an empty slot of the same width.
+*  The word is tooltip line 3. */
 function RunDot({ state, hazard }: { state: number; hazard: number }): JSX.Element {
   // A trail the hazards keep shut (control, danger, debris) is a caution ring: closed, and not for want of snow
   if (hazard !== RUN_HAZARD.None) return <div className={cx(styles.liftDot, styles.liftDotRing, styles.liftRingWarn)} />;
   if (state === OPEN_STATE.Partly) return <HalfDot />;
-  const cls = state === OPEN_STATE.Open ? styles.liftDotNormal
-    : state === OPEN_STATE.Closed ? cx(styles.liftDotRing, styles.liftRingDim) : styles.liftDotNone;
+  const cls = state === OPEN_STATE.Closed ? cx(styles.liftDotRing, styles.liftRingDim) : styles.liftDotNone;
   return <div className={cx(styles.liftDot, cls)} />;
+}
+
+/** (critic: "unlabeled icon columns"): the key to the rows' toggle columns, in their order: each glyph with the dock's word. */
+export function ToggleLegend({ t }: { t: Translate }): JSX.Element {
+  const items: ReadonlyArray<["groomed" | "guns" | "lights", LocEntry]> =
+    [["groomed", HUB_LOC.runPropsGroomed], ["guns", HUB_LOC.runPropsGuns], ["lights", HUB_LOC.runPropsLights]];
+  return (
+    <div className={styles.toggleLegend}>
+      {items.map(([k, word]) => (
+        <div key={k} className={styles.toggleLegendItem}>
+          <Glyph src={TRAIL_TOGGLE_GLYPH[k]} className={styles.toggleLegendGlyph} />
+          <div className={styles.toggleLegendWord}>{t(word)}</div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function RunLineImpl(p: RunLineProps): JSX.Element {

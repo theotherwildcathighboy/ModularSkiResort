@@ -301,13 +301,13 @@ namespace ResortBatch
             // T6: the school, patrol, luxury and summit texts state the catalog's numbers.
             Contains(loc, "SkiResort.Hub.BUILD_TIP_SCHOOL", W + "-t6",
                      "+" + SkiCatalog.School.ScoreValue.ToString("0", CultureInfo.InvariantCulture),
-                     Pct(SkiCatalog.School.DemandFactor - 1.0) + " %");
+                     Pct(SkiCatalog.School.DemandFactor - 1.0) + "%");
             // r34: the radius is {DIST}, filled in the player's length unit from hubRules RULE_DIST_M.patrol (test-hub-rules T-units.3 ties
             // that copy to SkiCatalog.Patrol.RadiusM); the shares stay literal
             Contains(loc, "SkiResort.Hub.BUILD_TIP_PATROL", W + "-t6",
                      "Within {DIST},",
-                     Pct(SkiCatalog.Patrol.ExpertFactor - 1.0) + " %",
-                     Pct(SkiCatalog.Patrol.BackcountryServedMin) + " %");
+                     Pct(SkiCatalog.Patrol.ExpertFactor - 1.0) + "%",
+                     Pct(SkiCatalog.Patrol.BackcountryServedMin) + "%");
             int luxuryTolerance = 0;
             foreach (LodgeDef d in SkiCatalog.Lodges)
             {

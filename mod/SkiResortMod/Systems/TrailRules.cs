@@ -680,7 +680,7 @@ namespace SkiResortMod.Systems
             return math.lerp(pos[k], pos[k + 1], f);
         }
 
-        /// <summary>The trail tool's winter snow line key (SkiResort.Trail.SNOW / SNOW_NO_GUNS). The guns share of SnowShares is where guns
+        /// <summary>The trail tool's winter snow line key (SkiResort.Trail.SKIERS_ + SNOW / SNOW_NO_GUNS, the skiers line's two forms). The guns share of SnowShares is where guns
         /// could make snow; it counts only for a trail built with snowmaking (FeaturesOf: groomed and FlagSnowmaking, the dock's Snow guns box).</summary>
         public static string SnowLineKey(byte kind, int flags) => FeaturesOf(kind, flags).Snowmaking ? "SNOW" : "SNOW_NO_GUNS";
 

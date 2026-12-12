@@ -23,7 +23,7 @@ import type { BuildItem, CityStats, LiftRow, ProblemRow, ResortLive, ResortRow, 
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import {
-  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
+  bonusCapped, bonusParts, efficiencyAtFloor, factorRowsOf, gainShown, multiplierPct, scoreLabelCells, scoreTickRow, receiptMaxed, hotelShown, touristSpendingDrawn, hectares, liftsMissing, liveOf, mountainFacts, lodgeBaseLabelKey, lodgeExtraShort, receiptPartsVariant, resultVariant, runsMissing, schoolBuiltOf,
   schoolFlagOf, schoolMissingOf, schoolState, scoreBarParts, varietyClosed, varietyMissing, verticalShort,
   PATROL_HUT_HA, PATROL_RADIUS_M, patrolShown,
 } from "./hubRules";
@@ -42,6 +42,8 @@ import { SyncCard, SyncLine } from "./SyncCard";
 import styles from "./hub.module.scss";
 
 const DASH = "–";
+/** The score bar's tick words in SCORE_TICKS order */
+const SCORE_TICK_TEXT = [HUB_LOC.scoreTickPark, HUB_LOC.scoreTickAttraction, HUB_LOC.scoreTickLandmark] as const;
 
 
 const BAND_SEGMENT = ["segFlat", "segGreen", "segBlue", "segBlack", "segDoubleBlack"] as const;
@@ -279,8 +281,9 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
   const parts = {
     RUNS: numArg(l ? l.runsValue : -1, Unit.FloatSingleFraction),
     LIFTS: numArg(l ? l.liftsValue : -1, Unit.FloatSingleFraction),
-    VARIETY: numArg(l ? l.varietyMultiplier : -1, Unit.FloatTwoFractions),
-    VERTICAL: numArg(l ? l.verticalMultiplier : -1, Unit.FloatTwoFractions),
+    // one multiplier style, a whole percent like Efficiency's ("115%", not "1.15")
+    VARIETY: numArg(multiplierPct(l ? l.varietyMultiplier : -1), Unit.Percentage),
+    VERTICAL: numArg(multiplierPct(l ? l.verticalMultiplier : -1), Unit.Percentage),
   };
   const partsVariant = receiptPartsVariant(l);   // The school and the terrain park terms join the sum while they add
   const partsAll = { ...parts, SCHOOL: numArg(l ? l.schoolValue : -1, Unit.FloatSingleFraction), PARKS: numArg(l ? l.parkValue : -1, Unit.FloatSingleFraction) };
@@ -312,22 +315,19 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           { grow: rest, className: styles.barRest },
         ]}
       />
+      {/* the ticks and a marker at the score (hubRules.scoreTickRow); each label centered under its tick (scoreLabelCells) */}
       <div className={styles.scoreTicks}>
-        <div className={styles.tickSpace} style={{ flexGrow: 10 }} />
-        <div className={styles.tick} />
-        <div className={styles.tickSpace} style={{ flexGrow: 40 }} />
-        <div className={styles.tick} />
-        <div className={styles.tickSpace} style={{ flexGrow: 70 }} />
-        <div className={styles.tick} />
-        <div className={styles.tickSpace} style={{ flexGrow: 80 }} />
+        {scoreTickRow(held ? -1 : attraction).map((x, i) => x.kind === "space"
+          ? <div key={i} className={styles.tickSpace} style={{ flexGrow: x.grow }} />
+          : <div key={i} className={x.kind === "value" ? styles.tickValue : styles.tick} />)}
       </div>
       <div className={styles.scoreLabels}>
-        <div className={styles.scoreLabel} style={{ flexGrow: 10 }} />
-        <div className={styles.scoreLabel} style={{ flexGrow: 40 }}>{t(HUB_LOC.scoreTickPark)}</div>
-        <div className={styles.scoreLabel} style={{ flexGrow: 70 }}>{t(HUB_LOC.scoreTickAttraction)}</div>
-        <div className={styles.scoreLabel} style={{ flexGrow: 80 }}>{t(HUB_LOC.scoreTickLandmark)}</div>
+        {scoreLabelCells().map((c, i) => c.kind === "gap"
+          ? <div key={i} className={styles.scoreGap} style={{ flexGrow: c.grow }} />
+          : <div key={i} className={styles.scoreLabel} style={{ flexGrow: c.grow }}>{t(SCORE_TICK_TEXT[c.index])}</div>)}
       </div>
       <InfoLine
+        op=""
         label={t(lodgeLabel)}
         value={numArg(l ? l.lodgePart : -1, Unit.FloatSingleFraction)}
         tip={<TipLines lines={[
@@ -346,6 +346,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
       <Fold
         view="overview"
         id="terrain"
+        op="+"
         label={t(l && l.parkValue > 0 ? HUB_LOC.receiptTerrainParks : HUB_LOC.receiptTerrain)}
         value={l && l.terrain >= 0 ? numArg(l.terrain, Unit.FloatSingleFraction, true) : DASH}
         tip={<TipLines lines={[
@@ -403,21 +404,22 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
           receiptMaxed(l, "vertical") ? t(HUB_LOC.receiptMaxVertical) : t(HUB_LOC.receiptTipVerticalLever),
           vShort >= 0 && <IconText key="m" entry={HUB_FMT.receiptMissingVertical} args={{ M: numArg(vShort, Unit.Height) }} line missing />,
         ]} />} />
-      {/* 1.1 hub life: the step the terms take to become the Terrain value (K x sqrt), plain, so the gap between the rows and the total
-          is a fact on the page and not a puzzle. Both numbers are C#'s (terrainSum, contract 77). */}
+      {/* (critics: "546 counts as +93.5" read as jargon, the group total smaller than its rows): the terms' raw sum as its own row,
+          then what it adds after diminishing returns (K x sqrt, the fold's own total). Both numbers are C#'s (terrainSum, contract 77). */}
       {l && l.terrainSum > 0 && l.terrain >= 0 && (
-        <SubLine tip={<LocText entry={HUB_FMT.receiptDiminishingTip} args={{
-          K, SUM: numArg(l.terrainSum, Unit.FloatSingleFraction), TERRAIN: numArg(l.terrain, Unit.FloatSingleFraction),
-        }} />}>
-          <LocText entry={HUB_FMT.receiptDiminishing} args={{
-            SUM: numArg(l.terrainSum, Unit.FloatSingleFraction), TERRAIN: numArg(l.terrain, Unit.FloatSingleFraction, true),
-          }} />
-        </SubLine>
+        <>
+          <InfoLine sub op="=" label={t(HUB_LOC.receiptRowSum)} value={numArg(l.terrainSum, Unit.FloatSingleFraction)} />
+          <InfoLine sub op="" label={t(HUB_LOC.receiptRowDiminishing)} value={numArg(l.terrain, Unit.FloatSingleFraction, true)}
+            tip={<LocText entry={HUB_FMT.receiptDiminishingTip} args={{
+              K, SUM: numArg(l.terrainSum, Unit.FloatSingleFraction), TERRAIN: numArg(l.terrain, Unit.FloatSingleFraction),
+            }} />} />
+        </>
       )}
       </Fold>
       <InfoLine
+        op="×"
         label={t(HUB_LOC.receiptEfficiency)}
-        value={l && l.efficiencyPct >= 0 ? <LocText entry={HUB_FMT.receiptTimes} args={{ PCT: numArg(l.efficiencyPct, Unit.Percentage) }} /> : DASH}
+        value={l && l.efficiencyPct >= 0 ? numArg(l.efficiencyPct, Unit.Percentage) : DASH}
         tip={<TipLines lines={[
           receiptMaxed(l, "efficiency") ? t(HUB_LOC.receiptMaxEfficiency) : t(HUB_LOC.receiptTipEfficiency),
           ...factors.map((f) => ({ label: t(factorEntry(f.factor)), value: numArg(f.pct, Unit.Percentage, true, false) })),
@@ -429,6 +431,7 @@ function Receipt({ row, l, city, problems, build, areaRuns, t }: {
       <Divider />
       <InfoLine
         total
+        op="="
         label={variant === "noLodge" ? t(HUB_LOC.receiptResultNoLodge) : t(HUB_LOC.receiptResult)}
         mark={null}
         value={held ? "…" : numArg(attraction, Unit.Integer)}
@@ -459,7 +462,7 @@ function SignFold({ p, t }: { p: SignPanel | null; t: Translate }): JSX.Element 
   const eduRows = p ? EDUCATION_LEVEL.map((e, i) => ({ e, jobs: p.eduJobs?.[i] ?? 0, filled: p.eduFilled?.[i] ?? 0 }))
     .filter((r) => r.jobs > 0 || r.filled > 0) : [];
   return (
-    <Fold view="overview" id="sign" label={t(HUB_LOC.signFold)} value={pct} tip={t(HUB_LOC.signTipFold)}>
+    <Fold view="overview" id="sign" op="" label={t(HUB_LOC.signFold)} value={pct} tip={t(HUB_LOC.signTipFold)}>
       <InfoLine sub label={t(HUB_LOC.signRowEfficiency)} value={pct}
         tip={<TipLines lines={[
           t(HUB_LOC.signTipEfficiency),

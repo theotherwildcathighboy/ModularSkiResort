@@ -1311,7 +1311,7 @@ const R126 = [];
   const SUMMER = "Ash Flat (runs, lifts, problems), summer";
   for (const [h, tag, fs] of [[1080, "1080", 1], [1080, "fs125-1080", 1.25], [2160, "2160", 1]]) {
     R126.push(
-      [`r126-01-attraction-fold-${tag}`, h, { scenario: ASH, view: 0, fold: 0, fs }],
+      [`r126-01-attraction-fold-${tag}`, h, { scenario: PICK, view: 0, fs }],
       [`r126-02-trails-${tag}`, h, { scenario: ASH, view: 1, fs }],
       [`r126-03-footer-tiles-${tag}`, h, { scenario: PICK, view: 2, tab: "lodges", fs }],
       [`r126-04-footer-dock-${tag}`, h, { scenario: "r25 dock: trail", view: 2, fs }],
@@ -1320,8 +1320,8 @@ const R126 = [];
   }
   R126.push(
     ["r126-06-summer-status-1080", 1080, { scenario: "Ash Flat, closed for the summer", view: 0 }],
-    ["r126-07-efficiency-tip-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Efficiency" }],
-    ["r126-08-diminishing-tip-1080", 1080, { scenario: ASH, view: 0, fold: 0, hover: "Diminishing returns" }],
+    ["r126-07-efficiency-tip-1080", 1080, { scenario: PICK, view: 0, hover: "Efficiency" }],
+    ["r126-08-diminishing-tip-1080", 1080, { scenario: PICK, view: 0, hover: "After diminishing returns" }],
     ["r126-09-status-tip-1080", 1080, { scenario: ASH, view: 0, hover: "Open" }],
     ["r126-10-trails-eu-imperial-1080", 1080, { scenario: "Ash Flat (runs, lifts, problems), European grading, imperial, °F, percent slopes", view: 1 }],
   );

@@ -176,12 +176,19 @@ namespace SkiResortMod.Systems
         public string Factor, BuildItem;                                          // "" when none
     }
 
-    /// <summary>Area-weighted snow sums. Add ignores a run whose area is not &gt; 0 and finite.</summary>
+    /// <summary>Area-weighted snow sums. Add ignores a run whose area is not &gt; 0 and finite.
+    /// the area's numbers come from the MEASURED runs once any run is measured. A trail drawn a moment ago has no snow pass yet
+    /// (RunSnowSource.Estimated: while the game is paused it stays so), and it turned the whole header to "Open ≈", "11 / 12 ≈" and
+    /// "≈ 130 in". It joins the sums at its first measurement; its own row still says estimated. Only when no run is measured yet (a load,
+    /// before the first pass) do the estimates count, and then the area reads estimated (Estimated).</summary>
     public struct HubSnowSums
     {
         public double Area, ShareArea, DepthArea, DepthWeighted;
-        public int Runs;            // runs with a finite share
-        public bool AnyEstimated;
+        public int Runs;            // runs with a finite share, measured or estimated
+        public bool AnyEstimated;   // any run added was estimated
+        // The measured runs' own sums (estimated == false)
+        public double MeasuredArea, MeasuredShareArea, MeasuredDepthArea, MeasuredDepthWeighted;
+        public int MeasuredRuns;    // measured runs with a finite share
 
         public void Add(double areaM2, double share, double meanDepthM, bool estimated)
         {
@@ -191,32 +198,52 @@ namespace SkiResortMod.Systems
                 return;
             if (HubRules.IsFiniteD(share))
             {
+                double s = areaM2 * HubRules.ClampD(share, 0.0, 1.0);
                 Runs++;
                 Area += areaM2;
-                ShareArea += areaM2 * HubRules.ClampD(share, 0.0, 1.0);
+                ShareArea += s;
+                if (!estimated)
+                {
+                    MeasuredRuns++;
+                    MeasuredArea += areaM2;
+                    MeasuredShareArea += s;
+                }
             }
             if (HubRules.IsFiniteD(meanDepthM) && meanDepthM >= 0.0)
             {
                 DepthArea += areaM2;
                 DepthWeighted += areaM2 * meanDepthM;
+                if (!estimated)
+                {
+                    MeasuredDepthArea += areaM2;
+                    MeasuredDepthWeighted += areaM2 * meanDepthM;
+                }
             }
         }
 
-        /// <summary>100 × ShareArea / Area. −1 when Runs == 0 or Area ≤ 0.</summary>
+        /// <summary>100 × ShareArea / Area over the measured runs when any has a share, else over all. −1 when Runs == 0 or Area ≤ 0.</summary>
         public float SnowPct()
         {
+            if (MeasuredRuns > 0 && MeasuredArea > 0.0)
+                return (float)(100.0 * MeasuredShareArea / MeasuredArea);
             if (Runs == 0 || !(Area > 0.0))
                 return -1f;
             return (float)(100.0 * ShareArea / Area);
         }
 
-        /// <summary>100 × DepthWeighted / DepthArea (cm). −1 when DepthArea ≤ 0.</summary>
+        /// <summary>100 × DepthWeighted / DepthArea (cm) over the measured runs when any has a depth, else over all. −1 when DepthArea ≤ 0.</summary>
         public float DepthCm()
         {
+            if (MeasuredDepthArea > 0.0)
+                return (float)(100.0 * MeasuredDepthWeighted / MeasuredDepthArea);
             if (!(DepthArea > 0.0))
                 return -1f;
             return (float)(100.0 * DepthWeighted / DepthArea);
         }
+
+        /// <summary>The area's snow reads estimated ("≈"): some run is estimated and no run is measured (SnowPct and DepthCm then come
+        /// from the estimates).</summary>
+        public bool Estimated => AnyEstimated && MeasuredRuns == 0 && !(MeasuredDepthArea > 0.0);
     }
 
     /// <summary>The eight terms of one month's Net (EngineNotes/HubRules.md, ONE NET), whole ₵, each −1 when unknown. Booked: the six
@@ -942,6 +969,12 @@ namespace SkiResortMod.Systems
                 return float.NaN;
             return dayMeanC - (topM - baseHeight) * lapsePerM;
         }
+
+        /// <summary>how much a ski area holds, for the area the hub shows first on a load (and after the shown one is gone):
+        /// lifts first, then trails, then lodges. A far, empty area (a sign placed and forgotten) ranks 0, so the player's real resort
+        /// wins over the stable order's first sign. Larger is richer; ties keep the stable order (the caller keeps the first best).</summary>
+        public static long AreaRichness(int liftRows, int runs, int lodges)
+            => (long)Math.Min(Math.Max(liftRows, 0), 99999) * 10_000_000_000L + (long)Math.Min(Math.Max(runs, 0), 99999) * 100_000L + Math.Min(Math.Max(lodges, 0), 99999);
 
         /// <summary>Rule 7's guards, in this order.</summary>
         public static FollowVerdict FollowCheck(bool hubOpen, bool ruleSwitchedThisPass, float nowS, float lastFollowS, float lastUserSelectS)
