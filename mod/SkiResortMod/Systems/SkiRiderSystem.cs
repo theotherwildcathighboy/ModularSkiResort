@@ -497,10 +497,32 @@ namespace SkiResortMod.Systems
             int used = LoadOf(carrier);
             if (used >= seats)
                 return false;
+            int seat = SkiCustodyRules.FreeSeat(SeatsTaken(m_Loops[l], carrier, seats), seats);
+            if (seat < 0)
+                return false;
             EnsureTagged(carrier, KindOf(m_Loops[l]));
             var r = new Rider { Body = creature, State = CustodyState.Chair, Vehicle = carrier, Host = m_Loops[l].Base, RideOn = rideOn };
-            Board(r, carrier, SeatAt(m_Loops[l], used), ActivityOf(m_Loops[l]));
+            Board(r, carrier, SeatAt(m_Loops[l], seat), ActivityOf(m_Loops[l]));
             return true;
+        }
+
+        /// <summary>The seats the riders on carrier <paramref name="v"/> hold (bit k = seat k; SkiCustodyRules.SeatIndexOf of each one's
+        /// Relative). 0 for an empty carrier, with no scan: the scan over the rider table runs only for a carrier that comes in with
+        /// riders on (a ride-on, a rider seated on the down side). Main thread.</summary>
+        private ulong SeatsTaken(in RideLoop loop, Entity v, int seats)
+        {
+            if (LoadOf(v) == 0)
+                return 0UL;
+            EntityManager em = EntityManager;
+            bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
+            bool known = loop.TypeIndex >= 0 && loop.TypeIndex < SkiCatalog.Lifts.Count;
+            float top = known ? SkiCatalog.Lifts[loop.TypeIndex].SeatTopM : bench ? SkiCustodyRules.LegacySeatTopM : 0f;
+            float z = known ? SkiCatalog.Lifts[loop.TypeIndex].SeatZM : bench ? SkiCustodyRules.LegacySeatZM : 0f;
+            ulong taken = 0UL;
+            foreach (Rider r in m_Riders.Values)
+                if (r.Vehicle == v && em.Exists(r.Body) && em.TryGetComponent(r.Body, out Relative rel))
+                    taken = SkiCustodyRules.Take(taken, SkiCustodyRules.SeatIndexOf(rel.m_Position, seats, bench, top, z));
+            return taken;
         }
 
         /// <summary>Puts a walking resident in the line at a base station of ours (the station's line anchor); it boards the next carrier
@@ -739,6 +761,7 @@ namespace SkiResortMod.Systems
                 }
             }
             m_Tagged += tagged;
+            ReposeLineAnchors();
             // Chair riders take their lift's base station as host (adoption leaves it Null until the loops are known).
             foreach (Rider r in m_Riders.Values)
                 if (r.State == CustodyState.Chair && m_VehicleLoop.TryGetValue(r.Vehicle, out int vl))
@@ -1092,6 +1115,7 @@ namespace SkiResortMod.Systems
             m_Scratch.Sort((a, b) => a.Patrol != b.Patrol ? (a.Patrol ? -1 : 1) : CompareLine(a, b, true));
             EnsureTagged(v, KindOf(loop));
             PlanPartySeats(loop.Base, used, seats, now);
+            ulong taken = SeatsTaken(loop, v, seats);   // the seats riders still on it hold (0 for an empty chair, no scan)
             m_BoardedScratch.Clear();
             int boarded = 0, fromLine = 0;
             uint oldestReady = now;   // the day ledger's rides and longest wait (boardings from the line only)
@@ -1102,6 +1126,10 @@ namespace SkiResortMod.Systems
                     break;
                 if (!RiderLive(r))
                     continue;
+                int seat = SkiCustodyRules.FreeSeat(taken, seats);
+                if (seat < 0)
+                    break;
+                taken = SkiCustodyRules.Take(taken, seat);
                 m_BoardedScratch.Add(r);
                 bool fromHold = r.State == CustodyState.Holding;
                 if (!fromHold)
@@ -1110,7 +1138,8 @@ namespace SkiResortMod.Systems
                     if (SkiLiftDayRules.AtOrAfter(oldestReady, r.ReadyAt))
                         oldestReady = r.ReadyAt;
                 }
-                Hand(r, v, SeatAt(loop, used++), ActivityOf(loop));
+                Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
+                used++;
                 Show(r);   // a rider past the drawn slots rides visible
                 r.State = CustodyState.Chair;
                 r.Host = loop.Base;
@@ -1947,6 +1976,28 @@ namespace SkiResortMod.Systems
             m_Anchors[e] = a;
             m_AnchorsMade++;
             return a;
+        }
+
+        /// <summary>Every live line anchor to its lift's line pose (LinePose) when the loops were rebuilt: an anchor made before its loop was
+        /// known (the fallback pose), a save's anchor from an older load point, a rebuilt lift. Its riders keep their slots (Relative)
+        /// and the next line pass lays them out on the terrain (m_DirtyLines). Main thread.</summary>
+        private void ReposeLineAnchors()
+        {
+            EntityManager em = EntityManager;
+            int moved = 0;
+            foreach (Anchor a in m_LineAnchors.Values)
+            {
+                if (!Live(a.Entity) || !em.TryGetComponent(a.Entity, out Transform now) || !LinePose(a.Host, out Transform want) ||
+                    !SkiLiftDayRules.AnchorMoves(now.m_Position, now.m_Rotation, want.m_Position, want.m_Rotation))
+                    continue;
+                em.SetComponentData(a.Entity, want);
+                if (em.HasComponent<InterpolatedTransform>(a.Entity))
+                    em.SetComponentData(a.Entity, new InterpolatedTransform(want));
+                m_DirtyLines.Add(a.Host);
+                moved++;
+            }
+            if (moved > 0)
+                LogAfterFrame($"Riders [anchor]: {moved} lift line(s) moved to their lift's load point (a new or rebuilt lift, or an older save's line)");
         }
 
         /// <summary>Beside the station, 4 m toward the lift's top and 4 m to the side (line on the right, holding on the left), facing

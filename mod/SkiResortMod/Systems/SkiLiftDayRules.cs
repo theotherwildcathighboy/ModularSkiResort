@@ -125,6 +125,69 @@ namespace SkiResortMod.Systems
         /// <summary>LineSideM from a building's widest |x| and the loading lane's |x|.</summary>
         public static float LineSideM(float buildingHalfXM, float laneXM) => buildingHalfXM - laneXM + LineClearM;
 
+        // ---- the load point (ChairPinSystem.TryLoadPoint, the line anchor's pose) ----
+
+        /// <summary>A loop point counts as the load point only on the straight up lane: its travel within about 14 deg of base-to-top. With
+        /// any point traveling toward the top, on the fixed grip (its bullwheel 0.2 m behind the station's origin, 1.8 m radius) a sample
+        /// on the back of the bullwheel can win: the line faces across the station and stands behind the counterweight.</summary>
+        public const float LoadAlignCos = 0.97f;
+        /// <summary>The fine passes around the best sample: this many steps each way over one step of the pass before (two passes: a
+        /// 14 m coarse step of a 1.8 km lift ends at about 1.4 cm).</summary>
+        public const int LoadRefineSteps = 32;
+
+        /// <summary>A loop sampler: the position and the travel tangent at loop distance s in [0, length).</summary>
+        public delegate void LoopSampler(double s, out float3 position, out float3 tangent);
+
+        /// <summary>Whether a loop point with travel <paramref name="tangentXZ"/> is on the up lane (LoadAlignCos) for the base-to-top
+        /// direction <paramref name="upXZ"/> (unit).</summary>
+        public static bool LoadCandidate(float2 tangentXZ, float2 upXZ) => math.dot(math.normalizesafe(tangentXZ), upXZ) >= LoadAlignCos;
+
+        /// <summary>The load point's loop distance: the up-lane point (LoadCandidate) nearest the base station in plan, from
+        /// <paramref name="samples"/> even samples and a fine pass of LoadRefineSteps each way around the best one (the coarse step of a
+        /// 1 km lift is about 8 m). False with no up-lane sample.</summary>
+        public static bool FindLoadPoint(double loopLength, int samples, float2 baseXZ, float2 upXZ, LoopSampler sample, out double sAt)
+        {
+            sAt = 0.0;
+            if (!(loopLength > 0.0) || samples < 1 || sample == null)
+                return false;
+            double step = loopLength / samples, best = double.MaxValue, bestS = 0.0;
+            for (int i = 0; i < samples; i++)
+                TryLoad(sample, i * step, baseXZ, upXZ, ref best, ref bestS);
+            if (best == double.MaxValue)
+                return false;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                double center = bestS;
+                for (int j = -LoadRefineSteps; j <= LoadRefineSteps; j++)
+                {
+                    double s = center + step * j / LoadRefineSteps;
+                    s -= math.floor(s / loopLength) * loopLength;   // wrap into [0, length)
+                    TryLoad(sample, s, baseXZ, upXZ, ref best, ref bestS);
+                }
+                step /= LoadRefineSteps;
+            }
+            sAt = bestS;
+            return true;
+        }
+
+        private static void TryLoad(LoopSampler sample, double s, float2 baseXZ, float2 upXZ, ref double best, ref double bestS)
+        {
+            sample(s, out float3 p, out float3 t);
+            if (!LoadCandidate(t.xz, upXZ))
+                return;
+            double d = math.distancesq(p.xz, baseXZ);
+            if (d < best)
+            {
+                best = d;
+                bestS = s;
+            }
+        }
+
+        /// <summary>Whether the line anchor moves to a new pose: more than 0.25 m or about 3 deg off (a rebuilt or new loop, an anchor
+        /// made before its loop was known, a save's anchor from an older load point).</summary>
+        public static bool AnchorMoves(float3 at, quaternion rot, float3 want, quaternion wantRot) =>
+            math.distancesq(at, want) > 0.0625f || math.abs(math.dot(rot.value, wantRot.value)) < 0.9997f;
+
         /// <summary>Frames of a hidden walk over this distance.</summary>
         public static uint WalkFrames(float distanceM) =>
             (uint)math.ceil(math.max(0f, distanceM) / WalkMps * FramesPerSecond);

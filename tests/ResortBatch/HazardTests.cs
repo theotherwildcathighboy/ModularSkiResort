@@ -204,23 +204,23 @@ namespace ResortBatch
 
         private static void Control()
         {
-            // day 10: 04:00 H 0.6 (no decision before 05:00), 05:00 H 0.6 -> control until 08:00 + (1 + 1.2) h = 10:12
+            // day 10: 04:00 H 0.6 (no decision before 05:00), 05:00 H 0.6 -> control until 09:00 + (1 + 1.2) h = 11:12
             uint day = At(240.0);
             HazardState s = Fresh();
             s = AvalancheRules.Step(s, 0.6, double.NaN, true, day + At(4), 4.0, 10);
             Check(s.DayKey == int.MinValue && s.UntilFrame == 0, "AV-8", "decided before 05:00");
             s = AvalancheRules.Step(s, 0.6, 0.6, true, day + At(5), 5.0, 10);
             Check(s.DayKey == 10 && (s.Flags & AvalancheRules.FlagControlToday) != 0, "AV-8", "no control decision at 05:00 with H 0.6");
-            Check(Near(AvalancheRules.ControlOpenHour(0.6), 10.2, 1e-9), "AV-8", "ControlOpenHour(0.6) != 10.2");
-            Check(AvalancheRules.ReasonOf(s, day + At(10.0)) == HazardReason.Control, "AV-8", "not closed at 10:00");
-            Check(AvalancheRules.ReasonOf(s, day + At(10.25)) == HazardReason.None, "AV-8", "still closed at 10:15");
+            Check(Near(AvalancheRules.ControlOpenHour(0.6), 11.2, 1e-9), "AV-8", "ControlOpenHour(0.6) != 11.2");
+            Check(AvalancheRules.ReasonOf(s, day + At(11.0)) == HazardReason.Control, "AV-8", "not closed at 11:00");
+            Check(AvalancheRules.ReasonOf(s, day + At(11.25)) == HazardReason.None, "AV-8", "still closed at 11:15");
             Check((s.Flags & AvalancheRules.FlagRiskClosed) == 0, "AV-8", "covered trail risk-closed");
-            // no re-decision the same day: 06:00 at H 0.9 keeps 10:12
+            // no re-decision the same day: 06:00 at H 0.9 keeps 11:12
             int until = s.UntilFrame;
             s = AvalancheRules.Step(s, 0.9, 0.6, true, day + At(6), 6.0, 10);
             Check(s.UntilFrame == until, "AV-8", "re-decided the same day");
             // the until expires at the first pass after it
-            s = AvalancheRules.Step(s, 0.9, 0.9, true, day + At(11), 11.0, 10);
+            s = AvalancheRules.Step(s, 0.9, 0.9, true, day + At(12), 12.0, 10);
             Check(s.UntilFrame == 0, "AV-8", "until not cleared after it passed");
             // next day 05:00 at H 0.2: no control, the flag clears
             s = AvalancheRules.Step(s, 0.2, 0.9, true, day + At(29), 5.0, 11);
@@ -288,7 +288,7 @@ namespace ResortBatch
             s = AvalancheRules.Step(s, 0.4, 0.6, false, day + At(6), 6.0, 10);
             Check(s.UntilFrame != 0 && (s.Flags & AvalancheRules.FlagRiskClosed) == 0 && AvalancheRules.ReasonOf(s, day + At(6)) == HazardReason.Control,
                   "AV-10", "losing the patrol at H 0.4 ended the control closure early (or risk-closed under 0.50)");
-            Check(AvalancheRules.ReasonOf(s, day + At(10.25)) == HazardReason.None, "AV-10", "the control closure outlived its time");
+            Check(AvalancheRules.ReasonOf(s, day + At(11.25)) == HazardReason.None, "AV-10", "the control closure outlived its time");
             s = AvalancheRules.Step(s, 0.55, 0.4, false, day + At(7), 7.0, 10);
             Check(AvalancheRules.ReasonOf(s, day + At(7)) == HazardReason.Danger, "AV-10", "uncovered 0.55 not Danger");
             // debris outranks danger (T354b writes it; the reason order is T354a's)

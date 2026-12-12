@@ -16,7 +16,7 @@ namespace SkiResortMod.Systems
         InjuriesOff = 1,   // "Avalanches can injure people" off: no daytime slide
         DisastersOff = 2,  // the city's Natural disasters off
         Covered = 3,       // patrolled: never slides by day
-        NotNow = 4,        // outside the lift hours (the passes 08:00..16:00)
+        NotNow = 4,        // outside the lift hours (the passes 09:00..16:00)
         Closed = 5,        // the player closed it or a hazard closes it: nobody skis it
         Debris = 6,        // debris lies on it already
         Low = 7,           // H under SlideFrom
@@ -38,9 +38,9 @@ namespace SkiResortMod.Systems
         /// <summary>The chance share per hourly lift-hour pass at H = 1 (the band 0.40..0.50 gives at most DayHourShare / 6). Tuned on the
         /// fixture climates (ResortBatch AV-D8: about one daytime slide every few seasons on an uncovered steep trail).</summary>
         public const double DayHourShare = 0.10;
-        public const double DayFromHour = SkiDayRules.LiftsOpenHour, DayToHour = SkiDayRules.CloseHour;   // 08:00 up to 16:30
+        public const double DayFromHour = SkiDayRules.LiftsOpenHour, DayToHour = SkiDayRules.CloseHour;   // 09:00 up to 16:30
 
-        /// <summary>The hour lies in lift hours: 08:00 up to (not including) 16:30.</summary>
+        /// <summary>The hour lies in lift hours: 09:00 up to (not including) 16:30.</summary>
         public static bool InLiftHours(double hourOfDay) => hourOfDay >= DayFromHour && hourOfDay < DayToHour;
 
         /// <summary>The daytime gate, in this order: switches, the injury option, the city's disasters, coverage, lift hours, open, debris,
@@ -429,7 +429,7 @@ namespace SkiResortMod.Systems
         }
 
         /// <summary>The year twice over (the first pass warms the ring and the hysteresis, as AvalancheRules.ReplaySeason) for an UNCOVERED
-        /// trail with terrain <paramref name="terrain"/>: at each lift-hour pass (08:00..16:00) where the trail is open (no risk closure),
+        /// trail with terrain <paramref name="terrain"/>: at each lift-hour pass (09:00..16:00) where the trail is open (no risk closure),
         /// the daytime chance with <paramref name="skiersAbove"/> skiers on or above the start zone is summed. The morning slides' debris
         /// is not modeled (it only lowers the count: an upper bound).</summary>
         public static DayReplay ReplayDaytime(float[] ambient, float[] precip, float startY, float baseHeightM, float lapsePerM, float freezingC,

@@ -833,9 +833,9 @@ namespace LiftBatch
             s_Check(sys.Contains("m_Riders.CopyGearRiders(m_Scan);") && sys.Contains("m_Table.Clear();"), W,
                     "the scan (old saves: riders saved on chairs get gear at the first scan) or the load reset is missing");
             s_Check(!sys.Contains("ISerializable") && !sys.Contains("SaveLayouts"), W, "the gear system saves something");
-            s_Check(carrier.Contains("RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM)") &&
-                    carrier.Contains("RiderGearRules.CounterPose(pos, rot, counter, out float3 polePos, out quaternion poleRot);"), W,
-                    "the skiers' poles are not counter-rotated");
+            s_Check(carrier.Contains("RiderGearRules.PoleCounterRad(rot, normal, SlopeShare * slopeDown + tilt, RiderGearRules.TipMarginM, hand)") &&
+                    carrier.Contains("RiderGearRules.CounterPose(pos, rot, counter, hand, out float3 polePos, out quaternion poleRot);"), W,
+                    "the skiers' poles are not counter-rotated about the stance's hands");
             s_Check(carrier.Contains("m_Riders.SeasonClosedStation(station) ? Entity.Null") && walk.Contains("CreateWalkGear(pose, line, baseStation)") &&
                     walk.Contains("CreateWalkGear(at, line, host)") && !walk.Contains("CreateGear(pose, line)") && !walk.Contains("CreateGear(at, line)"), W,
                     "a winter boot walk does not carry its gear (or a summer one does)");

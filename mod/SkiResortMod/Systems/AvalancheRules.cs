@@ -24,7 +24,7 @@
 //   Danger H    clamp01(T x clamp01(Wf + Ww) x frequency / 100). Only snow after the arm frame counts: old saves and new trails start at 0.
 //
 //   Covered by patrol: morning avalanche control. The first pass at or after ControlHour (05:00) of a day decides: H >= ControlAt closes
-//   the trail until 08:00 + (1 + 2H) h of that day. A rise over ControlAt later that day (the previous pass under it) closes it RiseCloseHours,
+//   the trail until the first chair (09:00) + (1 + 2H) h of that day. A rise over ControlAt later that day (the previous pass under it) closes it RiseCloseHours,
 //   once a day and not after a morning control.
 //   Not covered: closed at H >= CloseAt until H < ReopenAt (hysteresis, often into the next day as the 24 h window slides on). A control
 //   closure already decided runs to its end when the coverage goes (a coverage flicker never wipes a saved control time).
@@ -94,7 +94,7 @@ namespace SkiResortMod.Systems
         // ---- consequences
         public const double ControlAt = 0.30, CloseAt = 0.50, ReopenAt = 0.35;
         public const double ControlHour = 5.0;            // the morning decision (the resort day rolls at 05:00 too)
-        public const double ControlOpenBaseHour = 8.0;    // SkiDayRules.LiftsOpenHour
+        public const double ControlOpenBaseHour = SkiDayRules.LiftsOpenHour;   // the first chair
         public const double ControlMinHours = 1.0, ControlPerDangerHours = 2.0;
         public const double RiseCloseHours = 2.0;
         public const double FramesPerHour = SkiDayRules.FramesPerHour;
@@ -151,7 +151,7 @@ namespace SkiResortMod.Systems
             !(h >= ModerateAt) ? DangerLevel.Low : h < ConsiderableAt ? DangerLevel.Moderate : h < HighAt ? DangerLevel.Considerable
             : h < ExtremeAt ? DangerLevel.High : DangerLevel.Extreme;
 
-        /// <summary>The hour of the day a controlled trail opens: 08:00 + (1 + 2H) h.</summary>
+        /// <summary>The hour of the day a controlled trail opens: the first chair (09:00) + (1 + 2H) h.</summary>
         public static double ControlOpenHour(double h) => ControlOpenBaseHour + ControlMinHours + ControlPerDangerHours * math.saturate(h);
 
         /// <summary>Hours of the 24-hour ring that count after the arm: floor((now - arm) / FramesPerHour), clamped to [0, 24]. Sample k (k
@@ -409,7 +409,7 @@ namespace SkiResortMod.Systems
         /// with terrain <paramref name="terrain"/> whose start zone lies at <paramref name="startY"/>, on the year's hourly table (the
         /// fixture CSVs in the host, SkiDaySystem's table in game: the "Hazard [replay]" line). Danger as the hourly pass computes it
         /// (DangerOf with the table's StormScale; after the second-storm guard unless <paramref name="secondStormGuard"/> is false). A day counts as closed
-        /// when the trail is risk-closed in any lift hour (08:00-16:30) of it;
+        /// when the trail is risk-closed in any lift hour (09:00-16:30) of it;
         /// Episodes = risk closures that start in the counted year. Allocates the two day lists (strings): the arm and the host only.</summary>
         public static ReplayResult ReplaySeason(float[] ambient, float[] precip, float startY, float baseHeightM, float lapsePerM,
                                                 float freezingC, float terrain, int frequencyPct, bool covered,

@@ -815,7 +815,8 @@ namespace LiftBatch
 
             // BW-14c: the skis rest ON the shoulder, along the walk, tips forward and down (not a yoke across the shoulders, not upright
             // beside the body): the lower edge touches the shoulder top where it crosses it, over the shoulder; the long axis points
-            // forward, nose down 15-25 deg; the bundle clears the head; the half height is the ski's.
+            // forward, nose down 25-35 deg (from the raised camera a flatter pair reads as level, across the shoulders); the bundle clears
+            // the head; the half height is the ski's.
             quaternion carry = BootWalkRules.CarryRotation(false, 0f);
             float3 axis = math.mul(carry, new float3(0f, 0f, 1f));
             float3 off = BootWalkRules.SkisCarryOffset;
@@ -823,7 +824,7 @@ namespace LiftBatch
             float noseDown = math.degrees(math.asin(-axis.y));
             check(math.abs(edge - BootWalkRules.ShoulderTop.y) < 1e-3f && math.abs(off.x - BootWalkRules.ShoulderTop.x) < 1e-4f, "bootwalk/BW-14c",
                   $"shoulder contact: lower edge {edge:F3} m at the shoulder (top {BootWalkRules.ShoulderTop.y:F3}), over x {off.x:F3}");
-            check(axis.z > 0.9f && math.abs(axis.x) < 1e-4f && noseDown >= 15f && noseDown <= 25f, "bootwalk/BW-14c",
+            check(axis.z > 0.8f && math.abs(axis.x) < 1e-4f && noseDown >= 25f && noseDown <= 35f, "bootwalk/BW-14c",
                   $"along the walk, tips forward and down: axis {axis}, nose down {noseDown:F1} deg");
             check(off.z < BootWalkRules.ShoulderTop.z && off.z > BootWalkRules.ShoulderTop.z - 0.3f, "bootwalk/BW-14c", $"bindings just behind the shoulder: z {off.z:F3}");
             check(math.abs(BootWalkRules.SkisCarryHalfM - RiderGearRules.SkiHalfWidthM) < 1e-5f, "bootwalk/BW-14c", "the bundle's half height is the ski's half width");

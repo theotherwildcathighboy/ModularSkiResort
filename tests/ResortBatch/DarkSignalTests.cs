@@ -103,9 +103,9 @@ namespace ResortBatch
         {
             const string w = "DS-5 floods";
             C(R.FloodGraceHours == 0.5, w, "grace " + R.FloodGraceHours);
-            // In season, night run open: 08:00 to 21:30
-            C(!R.NightSession(true, false, 7.99), w, "07:59 before the opening");
-            C(R.NightSession(true, false, 8.0), w, "08:00 the opening");
+            // In season, night run open: the first chair (09:00) to 21:30
+            C(!R.NightSession(true, false, 8.99), w, "08:59 before the opening");
+            C(R.NightSession(true, false, 9.0), w, "09:00 the opening");
             C(R.NightSession(true, false, 17.5), w, "17:30 the evening");
             C(R.NightSession(true, false, 21.0), w, "21:00 the night close: still lit (grace)");
             C(R.NightSession(true, false, 21.49), w, "21:29 inside the grace");

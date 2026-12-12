@@ -359,6 +359,39 @@ namespace SkiResortMod.Systems
             return new float3((i % perRow - (perRow - 1) * 0.5f) * across, seatTopM, seatZM + (i / perRow - (rows - 1) * 0.5f) * along);
         }
 
+        /// <summary>The seat (0 .. seats - 1) whose SeatOffset is nearest <paramref name="at"/> (a rider's Relative position): how the
+        /// boarding reads which seats a carrier's riders already hold.</summary>
+        public static int SeatIndexOf(float3 at, int seats, bool bench, float seatTopM, float seatZM)
+        {
+            int n = math.max(seats, 1), best = 0;
+            float bestD = float.MaxValue;
+            for (int k = 0; k < n; k++)
+            {
+                float d = math.distancesq(at, SeatOffset(k, n, bench, seatTopM, seatZM));
+                if (d < bestD)
+                {
+                    bestD = d;
+                    best = k;
+                }
+            }
+            return best;
+        }
+
+        /// <summary>The lowest seat not in <paramref name="taken"/> (bit k = seat k held), -1 when all <paramref name="seats"/> are held.
+        /// A seat by load count would seat a rider on a held seat when a chair comes in with riders on seats 1 and 2 (two riders in one
+        /// seat). Seats past 64 count as held.</summary>
+        public static int FreeSeat(ulong taken, int seats)
+        {
+            int n = math.min(math.max(seats, 0), 64);
+            for (int k = 0; k < n; k++)
+                if ((taken & (1UL << k)) == 0UL)
+                    return k;
+            return -1;
+        }
+
+        /// <summary><paramref name="taken"/> with seat <paramref name="seat"/> held (a seat outside 0..63 changes nothing).</summary>
+        public static ulong Take(ulong taken, int seat) => seat >= 0 && seat < 64 ? taken | (1UL << seat) : taken;
+
         /// <summary>Wrap-safe frames from 'since' to 'now' (uint simulation frames).</summary>
         public static uint FramesSince(uint since, uint now) => unchecked(now - since);
 

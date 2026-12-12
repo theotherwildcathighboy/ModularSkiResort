@@ -119,8 +119,10 @@ namespace SkiResortMod.Systems
                         }
                         if (PinT >= 0f)
                         {
+                            // the stance variant of this body (RiderGearRules.StanceVariant): a frame either way, the poles follow its hands
+                            float pin = math.saturate(PinT + RiderGearRules.StancePinOffset(RiderGearRules.StanceVariant(b.Index, b.Version)));
                             a.m_MovementSpeed.x = 1f;
-                            a.m_Time.x = PinT * sc.Length;
+                            a.m_Time.x = pin * sc.Length;
                         }
                         if (MixW > 0f && sc.Mix >= 0)
                         {

@@ -78,8 +78,9 @@ namespace SkiResortMod.Systems
 
         private const int LoadSamples = 256;
 
-        /// <summary>The load point: of LoadSamples points along the loop, the one nearest the base station (xz) where the carriers
-        /// travel toward the top (the up side), with the travel direction there. False without both stations or a loop length.</summary>
+        /// <summary>The load point: the point of the straight up lane nearest the base station (xz), with the travel direction there
+        /// (SkiLiftDayRules.FindLoadPoint: LoadSamples even samples, then a fine pass). False without both stations, a loop length or an
+        /// up-lane sample.</summary>
         private bool TryLoadPoint(LiftLoopCache.Loop loop, out float3 point, out float3 dir)
         {
             point = dir = float3.zero;
@@ -91,21 +92,11 @@ namespace SkiResortMod.Systems
             float3 b = em.GetComponentData<Transform>(loop.m_BaseStation).m_Position;
             float3 t = em.GetComponentData<Transform>(loop.m_TopStation).m_Position;
             float2 up = math.normalizesafe(t.xz - b.xz);
-            float best = float.MaxValue;
-            for (int i = 0; i < LoadSamples; i++)
-            {
-                LiftLoopCache.Sample(loop, loop.m_Length * i / LoadSamples, out float3 p, out float3 tan);
-                if (math.dot(tan.xz, up) <= 0f)
-                    continue;
-                float d = math.distancesq(p.xz, b.xz);
-                if (d < best)
-                {
-                    best = d;
-                    point = p;
-                    dir = tan;
-                }
-            }
-            return best < float.MaxValue;
+            if (!SkiLiftDayRules.FindLoadPoint(loop.m_Length, LoadSamples, b.xz, up,
+                    (double s, out float3 p, out float3 tan) => LiftLoopCache.Sample(loop, s, out p, out tan), out double at))
+                return false;
+            LiftLoopCache.Sample(loop, at, out point, out dir);
+            return true;
         }
 
         /// <summary>The gate of the loop between these stations at the last hold poll: held (no power or closed) and whether its census row

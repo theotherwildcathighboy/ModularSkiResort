@@ -130,6 +130,8 @@
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiDayTripDay.cs" Link="SkiDayTripDay.cs" />
     <!-- r69 L4: sightseeing tourists ski (pure: System + Unity.Mathematics; SkiDayRules' clock) -->
     <Compile Include="OutingTests.cs" />
+    <!-- the outing skiers' staggered start and the day model (OS-*) -->
+    <Compile Include="R123OutingTests.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutingRules.cs" Link="SkiOutingRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\AvalancheRules.cs" Link="AvalancheRules.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\PatrolCoverageRules.cs" Link="PatrolCoverageRules.cs" />

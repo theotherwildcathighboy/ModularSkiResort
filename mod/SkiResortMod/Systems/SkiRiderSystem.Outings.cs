@@ -347,16 +347,35 @@ namespace SkiResortMod.Systems
 
         /// <summary>An outing skier's deadline from now: its stay (one draw per citizen and day), never past its area's closing (16:30, 21:00
         /// with the area's night run open; a lodge in no armed area closes at 16:30).</summary>
-        private uint OutingDeadline(Entity citizen, Entity lodge)
+        private uint OutingDeadline(Entity citizen, Entity lodge) => OutingDeadline(citizen, lodge, m_Simulation.frameIndex);
+
+        /// <summary>An outing skier's deadline from <paramref name="start"/> (its staggered start, OutingStartAt): its stay from then, never
+        /// past its area's closing.</summary>
+        private uint OutingDeadline(Entity citizen, Entity lodge, uint start)
         {
-            uint now = m_Simulation.frameIndex;
+            bool inHours = OutingClosing(lodge, out uint closing);
+            return SkiOutingRules.Deadline(start, SkiOutingRules.StayFrames(CitizenHash(citizen), EntryDayNow()), inHours, closing);
+        }
+
+        /// <summary>Today's closing frame of the lodge's area (16:30, 21:00 with its night run open); false outside the claim hours.</summary>
+        private bool OutingClosing(Entity lodge, out uint closing)
+        {
             if (m_Time == null)
                 m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             if (m_SkiDays == null)
                 m_SkiDays = World.GetExistingSystemManaged<SkiDaySystem>();
             bool night = m_SkiDays != null && m_SkiDays.TryLodgeNightRun(lodge, out bool open) && open;
-            bool inHours = SkiDayRules.TryClosingFrame(now, m_Time.normalizedTime, night, out uint closing);
-            return SkiOutingRules.Deadline(now, SkiOutingRules.StayFrames(CitizenHash(citizen), EntryDayNow()), inHours, closing);
+            return SkiDayRules.TryClosingFrame(m_Simulation.frameIndex, m_Time.normalizedTime, night, out closing);
+        }
+
+        /// <summary>The frame an outing skier (or party: the leader's <paramref name="citizen"/>) taken in now stands in its line: its walk's
+        /// end <paramref name="ready"/>, or before the first chair a start spread over the morning (SkiOutingRules.StartAt).</summary>
+        private uint OutingStartAt(Entity citizen, uint ready)
+        {
+            if (m_Time == null)
+                m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
+            return SkiOutingRules.StartAt(m_Simulation.frameIndex, ready, SkiDayRules.HourOf(m_Time.normalizedTime), SkiDayRules.LiftsOpenHour,
+                SkiLiftDayRules.IntakeStartHour, CitizenHash(citizen), EntryDayNow());
         }
 
         // ================================================================ counting

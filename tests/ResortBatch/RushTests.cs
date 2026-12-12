@@ -62,7 +62,7 @@ namespace ResortBatch
         // RU-7: the watch steps, the extra claims, and the source of the measure and the window max
         private static void Watch()
         {
-            Check(Rules.RushWatchStep(7.99) == 0 && Rules.RushWatchStep(8.0) == 1 && Rules.RushWatchStep(8.49) == 1 && Rules.RushWatchStep(8.5) == 2 &&
+            Check(Rules.RushWatchStep(8.99) == 0 && Rules.RushWatchStep(9.0) == 1 && Rules.RushWatchStep(9.49) == 1 && Rules.RushWatchStep(9.5) == 2 &&
                   Rules.RushWatchStep(12.0) == 2 && Rules.RushWatchStep(double.NaN) == 0, "RU-7", "RushWatchStep steps");
             Check(Near(Rules.RushExtraClaims(30, 6.0, 3.0), 15.0, 1e-12) && Rules.RushExtraClaims(0, 6.0, 3.0) == 0.0 &&
                   Rules.RushExtraClaims(5, 0.0, 0.0) == 0.0 && Rules.RushExtraClaims(5, 3.0, 4.0) == 0.0, "RU-7", "RushExtraClaims");

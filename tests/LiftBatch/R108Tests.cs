@@ -1,16 +1,16 @@
 // The lift hours, the idle loop gate, the intake half an hour before the opening, snow-closed trails out of the
 // skier graph (P24). Where-tags `season/LH108-*`.
-// - LH108-HOURS   LiftHoursRules: the guests' hours 08:00 to the closing (16:30, 21:00 with a night run), the carriers' hours from the
-//                 spin-up at 07:30; NaN reads outside. The spin-up equals SkiLiftDayRules.IntakeStartHour (a line never waits at a
-//                 resting lift).
+// - LH108-HOURS   LiftHoursRules: the guests' hours from the first chair (O = SkiDayRules.LiftsOpenHour, 09:00) to the closing
+//                 (16:30, 21:00 with a night run), the carriers' hours from the spin-up at O - 0.5; NaN reads outside. The spin-up
+//                 equals SkiLiftDayRules.IntakeStartHour (a line never waits at a resting lift).
 // - LH108-IDLE    LiftLoopHold.IdleForGate + the 4-input ClosedForGate: outside the hours with an empty line the lift is idle and
 //                 holds once its carriers are empty; a ready rider in the line (a night patroller, a last guest) or a rider aboard keeps
 //                 it running; a top with no open trail idles it unless the top only waits for a timed control; the hub shows why
 //                 (NoTrail).
-// - LH108-DAY     A chair through one game day, hour by hour, no rider: holds 16:30 to 07:30 (21:00 with a night run), runs between;
+// - LH108-DAY     A chair through one game day, hour by hour, no rider: holds 16:30 to O - 0.5 (21:00 with a night run), runs between;
 //                 a patroller ready in the line at 18:00 runs it.
-// - LH108-INTAKE  SkiLiftDayRules.IntakeReadyAt: a rider taken in at 05:00 stands in the line at 07:30, not before; from 07:30 on its
-//                 walk's end; a walk that ends after 07:30 keeps its end; NaN keeps the walk; the frame wrap.
+// - LH108-INTAKE  SkiLiftDayRules.IntakeReadyAt: a rider taken in at 05:00 stands in the line at O - 0.5, not before; from then on
+//                 its walk's end; a walk that ends after O - 0.5 keeps its end; NaN keeps the walk; the frame wrap.
 // - LH108-ROUTE   HazardRules.RoutesSkiers: a groomed or natural trail without its snow-open bit takes no new skier; a bowl, a cat track
 //                 and a run with no trail (kind 0) are not snow-gated; the player's Close still closes. FlagSnowOpen == TrailRules.FlagOpen.
 // - LH108-SRC     the wiring: ChairPinSystem / TramShuttleSystem read IdleForLoop; the carrier syncs on TrailSnowSystem.OpenVersion and
@@ -27,6 +27,7 @@ namespace LiftBatch
     {
         private const string Dir = "mod/SkiResortMod/Systems";
         private const double Day = SkiDayRules.CloseHour, NightClose = SkiDayRules.NightCloseHour;
+        private const double Open = SkiDayRules.LiftsOpenHour, Spin = Open - 0.5;
 
         public static void Run(Func<bool, string, string, bool> check)
         {
@@ -40,15 +41,15 @@ namespace LiftBatch
 
         private static void Hours(Func<bool, string, string, bool> check)
         {
-            check(LiftHoursRules.SpinUpHour == SkiLiftDayRules.IntakeStartHour && LiftHoursRules.SpinUpHour == 7.5, "LH108-HOURS",
-                  "the spin-up is not the intake hour (07:30)");
-            check(LiftHoursRules.OutOfHours(7.9, Day) && !LiftHoursRules.OutOfHours(8.0, Day) && !LiftHoursRules.OutOfHours(16.49, Day) &&
+            check(LiftHoursRules.SpinUpHour == SkiLiftDayRules.IntakeStartHour && LiftHoursRules.SpinUpHour == Spin, "LH108-HOURS",
+                  "the spin-up is not the intake hour (half an hour before the first chair)");
+            check(LiftHoursRules.OutOfHours(Open - 0.1, Day) && !LiftHoursRules.OutOfHours(Open, Day) && !LiftHoursRules.OutOfHours(16.49, Day) &&
                   LiftHoursRules.OutOfHours(16.5, Day) && LiftHoursRules.OutOfHours(23.0, Day) && LiftHoursRules.OutOfHours(2.0, Day),
-                  "LH108-HOURS", "the guests' hours are not 08:00 to 16:30");
+                  "LH108-HOURS", "the guests' hours are not the first chair to 16:30");
             check(!LiftHoursRules.OutOfHours(20.9, NightClose) && LiftHoursRules.OutOfHours(21.0, NightClose), "LH108-HOURS",
                   "a night run does not move the closing to 21:00");
-            check(LiftHoursRules.Rests(7.4, Day) && !LiftHoursRules.Rests(7.5, Day) && !LiftHoursRules.Rests(16.4, Day) &&
-                  LiftHoursRules.Rests(16.5, Day), "LH108-HOURS", "the carriers' hours are not 07:30 to 16:30");
+            check(LiftHoursRules.Rests(Spin - 0.1, Day) && !LiftHoursRules.Rests(Spin, Day) && !LiftHoursRules.Rests(16.4, Day) &&
+                  LiftHoursRules.Rests(16.5, Day), "LH108-HOURS", "the carriers' hours are not the spin-up to 16:30");
             check(LiftHoursRules.OutOfHours(double.NaN, Day) && LiftHoursRules.Rests(double.NaN, Day), "LH108-HOURS", "NaN reads inside");
         }
 
@@ -84,7 +85,7 @@ namespace LiftBatch
                 {
                     double hour = q / 4.0;
                     bool hold = Gate(LiftLoopHold.IdleForGate(LiftHoursRules.Rests(hour, close), false, false, false), false);
-                    bool expect = hour < 7.5 || hour >= close;
+                    bool expect = hour < Spin || hour >= close;
                     if (hold != expect) wrong++;
                 }
                 check(wrong == 0, "LH108-DAY", $"closing {close}: {wrong} quarter hours hold wrong");
@@ -98,17 +99,17 @@ namespace LiftBatch
             const double framesPerHour = SkiLiftDayRules.FramesPerDay / 24.0;
             uint now = 1000000u, walk = (uint)(framesPerHour / 6);   // a 10-minute walk
             uint at0500 = SkiLiftDayRules.IntakeReadyAt(now, walk, 5.0);
-            uint expect = now + (uint)Math.Ceiling(2.5 * framesPerHour);
-            check(at0500 == expect, "LH108-INTAKE", $"taken in at 05:00: ready at {at0500 - now} frames, expected {expect - now} (07:30)");
-            check(SkiLiftDayRules.IntakeReadyAt(now, walk, 7.5) == now + walk && SkiLiftDayRules.IntakeReadyAt(now, walk, 9.0) == now + walk,
-                  "LH108-INTAKE", "from 07:30 on the walk's end is not kept");
-            uint longWalk = (uint)(framesPerHour * 0.5);   // 07:20 + 30 min = 07:50, after the intake
-            check(SkiLiftDayRules.IntakeReadyAt(now, longWalk, 7.0 + 20.0 / 60.0) == now + longWalk, "LH108-INTAKE",
-                  "a walk that ends after 07:30 is cut short");
+            uint expect = now + (uint)Math.Ceiling((Spin - 5.0) * framesPerHour);
+            check(at0500 == expect, "LH108-INTAKE", $"taken in at 05:00: ready at {at0500 - now} frames, expected {expect - now} (the spin-up)");
+            check(SkiLiftDayRules.IntakeReadyAt(now, walk, Spin) == now + walk && SkiLiftDayRules.IntakeReadyAt(now, walk, Open + 1.0) == now + walk,
+                  "LH108-INTAKE", "from the intake hour on the walk's end is not kept");
+            uint longWalk = (uint)(framesPerHour * 0.5);   // 10 min before the intake + 30 min: after the intake
+            check(SkiLiftDayRules.IntakeReadyAt(now, longWalk, Spin - 10.0 / 60.0) == now + longWalk, "LH108-INTAKE",
+                  "a walk that ends after the intake hour is cut short");
             check(SkiLiftDayRules.IntakeReadyAt(now, walk, double.NaN) == now + walk, "LH108-INTAKE", "NaN does not keep the walk");
             uint wrapNow = uint.MaxValue - 100u;
             uint wrapped = SkiLiftDayRules.IntakeReadyAt(wrapNow, walk, 6.0);
-            check(SkiLiftDayRules.AtOrAfter(wrapped, wrapNow + walk) && wrapped - wrapNow == (uint)Math.Ceiling(1.5 * framesPerHour),
+            check(SkiLiftDayRules.AtOrAfter(wrapped, wrapNow + walk) && wrapped - wrapNow == (uint)Math.Ceiling((Spin - 6.0) * framesPerHour),
                   "LH108-INTAKE", "the frame wrap breaks the intake");
         }
 
