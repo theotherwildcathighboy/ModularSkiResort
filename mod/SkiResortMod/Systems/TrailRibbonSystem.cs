@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         private const float LookRebuildS = 20f;      // a look-only change (snow depth, ice, grooming)
         private const float TerrainCheckS = 5f;      // the height signature check, real time, never while paused
         private const float TerrainLogS = 60f;
-        private const float StationClearM = 14f;   // a lift station's footprint radius in plan (UNVERIFIED per lift type; the critic shots check it)
+        internal const float StationClearM = 14f;   // a lift station's footprint radius in plan (UNVERIFIED per lift type; the critic shots check it)
         private const float PropClearM = 1.5f;     // a gun or mast base
         private const int TextureSize = 256;
 

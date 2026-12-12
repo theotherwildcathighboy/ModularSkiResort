@@ -549,14 +549,16 @@ namespace SkiResortMod.Systems
                 em.AddComponent<Deleted>(carrier);   // empty: HandOff seated nobody on it
                 return false;
             }
-            m_States.Add(new CarrierState
+            var started = new CarrierState
             {
                 Carrier = carrier, Body = creature, Run = Entity.Null, Base = targetBase, From = topStation,
                 Gear = CreateGear(pose, line), Poles = CreatePoles(pose, line), Slice = -1, SpineId = 0, Skill = skill,
                 Phase = PhaseTransfer, Decided = 1, S = 0f, CruiseMps = SkiCarrierRules.TransferCruiseMps(line.SpeedMps, drop, len),
                 Path = new SkiPath { GlideFrom = from, OutTo = gate, OutLen = len },
                 Line = line, LastPos = composed.m_Position, LastUp = math.up(), Prev1 = from, Prev2 = from,
-            });
+            };
+            NoteGlide(ref started, from, gate, true);   // hidden over a transfer that does not read
+            m_States.Add(started);
             m_Started++;
             m_Transfers++;
             return true;

@@ -28,6 +28,9 @@ namespace SkiResortMod.Systems
         private readonly HashSet<Entity> m_FellSeen = new HashSet<Entity>();
         private readonly List<Entity> m_Felled = new List<Entity>();   // the originals of the last emission's tree Delete definitions
         private int m_FellCapped, m_FellStubEdges, m_FellUnder;
+        // the station ends' footprints (LiftTreeCorridor.FellsInFootprint) and the trees they fell
+        private readonly List<LiftTreeCorridor.Footprint> m_FellFeet = new List<LiftTreeCorridor.Footprint>(2);
+        private int m_FellFoot;
 
         /// <summary>The corridor width of the current type (0 with no type: the logs never throw).</summary>
         private float CorridorWidthM => m_Type != null ? LiftTreeCorridor.WidthM(m_Type) : 0f;
@@ -40,12 +43,16 @@ namespace SkiResortMod.Systems
             m_FellCapped = 0;
             m_FellUnder = 0;
             m_FellStubEdges = 0;
+            m_FellFoot = 0;
+            m_FellFeet.Clear();
             if (m_Type == null || nodes.Count < 2)
                 return 0;
             m_FellLine.Clear();
             for (int i = 0; i < nodes.Count - 1; i++)
                 m_FellLine.Add(new LiftTreeCorridor.Segment(nodes[i].Position, nodes[i + 1].Position));
             m_FellStubEdges = AddStubEdges(m_Base) + AddStubEdges(m_Top);
+            AddStationFootprint(m_Base);
+            AddStationFootprint(m_Top);
 
             if (m_TreeSearch == null)
                 m_TreeSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
@@ -59,6 +66,33 @@ namespace SkiResortMod.Systems
             var results = new NativeList<Entity>(64, Allocator.Temp);
             try
             {
+                // the station ends' footprints first: a tree they keep is still tested against the corridor below
+                for (int f = 0; f < m_FellFeet.Count; f++)
+                {
+                    LiftTreeCorridor.Footprint foot = m_FellFeet[f];
+                    LiftTreeCorridor.FootprintBox(foot, LiftTreeCorridor.FootprintReachM, out float2 fmin, out float2 fmax);
+                    results.Clear();
+                    var fit = new SkiGladeToolSystem.TreeBoundsIterator { m_Bounds = new Bounds2(fmin, fmax), m_UseTriangle = false, m_Results = results };
+                    tree.Iterate(ref fit);
+                    for (int r = 0; r < results.Length; r++)
+                    {
+                        Entity e = results[r];
+                        if (m_FellSeen.Contains(e) || !Fellable(e, out float2 trunk, out float crown, out _) ||
+                            !LiftTreeCorridor.FellsInFootprint(LiftTreeCorridor.FootprintDistanceM(trunk, foot), crown))
+                            continue;
+                        m_FellSeen.Add(e);
+                        if (m_Felled.Count >= LiftTreeCorridor.MaxFellPerBuild)
+                        {
+                            m_FellCapped++;
+                            continue;
+                        }
+                        if (SkiGladeToolSystem.EmitThinDefinition(EntityManager, ecb, e, out _))
+                        {
+                            m_Felled.Add(e);
+                            m_FellFoot++;
+                        }
+                    }
+                }
                 for (int s = 0; s < m_FellLine.Count; s++)
                 {
                     float2 a = m_FellLine[s].A, b = m_FellLine[s].B;
@@ -157,6 +191,18 @@ namespace SkiResortMod.Systems
             return added;
         }
 
+        /// <summary>a station end's footprint (the station building's geometry bounds, turned with it): its trees fall with the line
+        /// (the station's placement fells none, so trees stood through its walls). Ground and loose ends add nothing.</summary>
+        private void AddStationFootprint(LineEnd end)
+        {
+            if (end.Kind != LiftLineEndKind.Station || end.Station == Entity.Null || !EntityManager.Exists(end.Station) ||
+                !EntityManager.TryGetComponent(end.Station, out Game.Objects.Transform tr) ||
+                !EntityManager.TryGetComponent(end.Station, out PrefabRef pr) ||
+                !EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
+                return;
+            m_FellFeet.Add(LiftTreeCorridor.FootprintOf(tr.m_Position, tr.m_Rotation, geo.m_Bounds.min, geo.m_Bounds.max));
+        }
+
         /// <summary>The frame after the apply: one line with what fell (an original that is gone or Deleted), WARN for any that stayed
         /// (a canceled Delete Temp) or the cap.</summary>
         private void ReportFelled()
@@ -174,7 +220,8 @@ namespace SkiResortMod.Systems
             }
             string line = $"LiftLine [trees]: felled {felled} tree(s) in a {LiftTreeCorridor.WidthM(m_Type):F1} m corridor ({m_Type.Id}: rope " +
                           $"gauge +-{m_Type.GaugeHalfM:F1} m, carrier half width {m_Type.CarrierHalfWidthM:F1} m, margin {LiftTreeCorridor.MarginM:F1} m; " +
-                          $"{m_FellLine.Count} segment(s), {m_FellStubEdges} station stub edge(s))";
+                          $"{m_FellLine.Count} segment(s), {m_FellStubEdges} station stub edge(s); {m_FellFoot} of them on {m_FellFeet.Count} station " +
+                          $"footprint(s))";
             if (standing > 0 || m_FellCapped > 0)
                 Mod.Log.Warn(line + $" — {standing} marked tree(s) still standing after the apply (a canceled delete), {m_FellCapped} left " +
                              $"over the cap of {LiftTreeCorridor.MaxFellPerBuild}");

@@ -6,6 +6,8 @@
 // switched off) and the guests inside (SkiDayLunchShareSystem's seat numbers: vanilla's LocationVisitor count and the lodge's seats, read
 // by its own job whatever the hub shows). BatchDataSystem re-stamps every building's state when CitizenPresenceSystem's version moves
 // (BatchDataSystem.cs:2612-2619, 1.7.0f1), so a write in the same frame shows at once.
+// then the lift stations (BuildingLightKind.Station): every base and top of a complete lift (SkiLiftChargeSystem.CopyStationLifts,
+// the last lift snapshot) lights its _Win panes while the lift runs (in its hours, not closed, powered), y 0.2 otherwise. Old saves too.
 // Only buildings whose prefab is one of ours (BuildingLightRules.KindOf over the catalog rows) are touched; m_Delta (vanilla's pending
 // arrivals) is left alone. Nothing of ours is saved: CitizenPresence is vanilla saved data and this system recomputes it every pass, so an
 // old save gets the curve at the first pass and a save without the mod resumes vanilla's count from the last byte. Presence feeds only the
@@ -46,6 +48,11 @@ namespace SkiResortMod.Systems
         private readonly List<Entity> m_Buildings = new List<Entity>(16);
         private readonly List<Entity> m_Signs = new List<Entity>(16);
         private readonly List<Row> m_Rows = new List<Row>(16);
+        // the lift stations' pass (SyncStations)
+        private SkiLiftChargeSystem m_Charge;
+        private readonly List<(Entity Base, Entity Top, Entity Sign, bool Runs)> m_StationLifts = new List<(Entity, Entity, Entity, bool)>(16);
+        private readonly Dictionary<Entity, int> m_StationTarget = new Dictionary<Entity, int>(32);
+        private readonly Dictionary<Entity, (Entity Sign, double Close, bool Runs)> m_StationSign = new Dictionary<Entity, (Entity, double, bool)>(32);
 
         /// <summary>One building at the last pass (DevRead).</summary>
         private struct Row
@@ -68,7 +75,7 @@ namespace SkiResortMod.Systems
             m_Lunch = World.GetOrCreateSystemManaged<SkiDayLunchShareSystem>();
             m_OffSeason = World.GetOrCreateSystemManaged<OffSeasonStaffSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
-            Mod.Log.Info($"{nameof(SkiBuildingLightsSystem)} created (lodge, school and patrol windows follow opening hours and guests)");
+            Mod.Log.Info($"{nameof(SkiBuildingLightsSystem)} created (lodge, school, patrol and lift station windows follow opening hours and guests)");
         }
 
         protected override void OnGameLoadingComplete(Purpose purpose, GameMode mode)
@@ -83,7 +90,10 @@ namespace SkiResortMod.Systems
                              BuildingLightRules.OpenBase + "-255 from 05:00 to the lift close + " + BuildingLightRules.TailHours.ToString(CultureInfo.InvariantCulture) +
                              " h by the guests inside (hut / summit at most " + BuildingLightRules.RoadlessCap + "), then down to " + BuildingLightRules.NightFloor +
                              " over " + BuildingLightRules.RampHours.ToString(CultureInfo.InvariantCulture) + " h; school " + BuildingLightRules.SchoolOpen +
-                             " in lift hours; patrol " + BuildingLightRules.Patrol + "; closed " + BuildingLightRules.NightFloor + "; nothing saved");
+                             " in lift hours; patrol " + BuildingLightRules.Patrol + "; lift stations " + BuildingLightRules.StationOpen +
+                             " while the lift runs (from " + BuildingLightRules.StationLeadHours.ToString(CultureInfo.InvariantCulture) +
+                             " h before the lifts open to " + BuildingLightRules.StationTailHours.ToString(CultureInfo.InvariantCulture) +
+                             " h after the close); closed " + BuildingLightRules.NightFloor + "; nothing saved");
         }
 
         protected override void OnUpdate()
@@ -164,12 +174,69 @@ namespace SkiResortMod.Systems
                     Target = target, Before = before, Close = close,
                 });
             }
+            int stations = SyncStations(hour);
             if (!m_FirstLogged && m_Rows.Count > 0)
             {
                 m_FirstLogged = true;
-                Mod.Log.Info($"Lights [first pass] at {hour.ToString("0.00", CultureInfo.InvariantCulture)} h: {m_Rows.Count} building(s), " +
-                             $"{m_Writes} write(s), guests known for {m_SeatKnown} lodge read(s), unknown for {m_SeatUnknown} (half full assumed)");
+                Mod.Log.Info($"Lights [first pass] at {hour.ToString("0.00", CultureInfo.InvariantCulture)} h: {m_Rows.Count} building(s) " +
+                             $"({stations} lift station(s)), {m_Writes} write(s), guests known for {m_SeatKnown} lodge read(s), unknown for " +
+                             $"{m_SeatUnknown} (half full assumed)");
             }
+        }
+
+        /// <summary>the lift stations' halls. Every base and top of a complete lift (SkiLiftChargeSystem.CopyStationLifts) gets
+        /// BuildingLightRules' Station presence: lit while its lift runs, from before the lifts open to after the area's close; a station
+        /// two lifts share is lit when either runs. Returns the stations written or checked.</summary>
+        private int SyncStations(double hour)
+        {
+            if (m_Charge == null)
+                m_Charge = World.GetExistingSystemManaged<SkiLiftChargeSystem>();
+            if (m_Charge == null)
+                return 0;
+            m_Charge.CopyStationLifts(m_StationLifts);
+            m_StationTarget.Clear();
+            m_StationSign.Clear();
+            foreach ((Entity Base, Entity Top, Entity Sign, bool Runs) l in m_StationLifts)
+            {
+                bool night = l.Sign != Entity.Null && m_Day.TryNightRunOpen(l.Sign, out bool nightOpen) && nightOpen;
+                double close = SkiDayRules.CloseHourOf(night);
+                int target = BuildingLightRules.TargetPresence(BuildingLightKind.Station, hour, SkiDayRules.ClaimStartHour, SkiDayRules.LiftsOpenHour,
+                                                               close, l.Runs, -1, -1);
+                NoteStation(l.Base, target, l.Sign, close, l.Runs);
+                NoteStation(l.Top, target, l.Sign, close, l.Runs);
+            }
+            int n = 0;
+            foreach (KeyValuePair<Entity, int> kv in m_StationTarget)
+            {
+                Entity b = kv.Key;
+                if (!EntityManager.Exists(b) || EntityManager.HasComponent<Deleted>(b) || EntityManager.HasComponent<Temp>(b) ||
+                    EntityManager.HasComponent<Destroyed>(b) || !EntityManager.TryGetComponent(b, out CitizenPresence cp))
+                    continue;
+                int before = cp.m_Presence;
+                if (kv.Value >= 0 && kv.Value != before)
+                {
+                    cp.m_Presence = (byte)kv.Value;
+                    EntityManager.SetComponentData(b, cp);
+                    m_Writes++;
+                }
+                (Entity sign, double close, bool runs) = m_StationSign[b];
+                m_Rows.Add(new Row
+                {
+                    Building = b, Sign = sign, Kind = BuildingLightKind.Station, Open = runs, Inside = -1, Seats = -1,
+                    Target = kv.Value, Before = before, Close = close,
+                });
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>A station of a lift with this target: the brighter of its lifts wins (a shared base is lit when either runs).</summary>
+        private void NoteStation(Entity s, int target, Entity sign, double close, bool runs)
+        {
+            if (s == Entity.Null || (m_StationTarget.TryGetValue(s, out int t) && target <= t))
+                return;
+            m_StationTarget[s] = target;
+            m_StationSign[s] = (sign, close, runs);
         }
 
         /// <summary>The last pass for the bridge (op windows, action lights): per building its kind, inputs, the presence before the pass and

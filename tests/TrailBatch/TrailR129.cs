@@ -218,7 +218,7 @@ namespace TrailBatch
             }
             string Mon(int h) => h < 0 ? "never" : $"h {h} (month {h / 24 + 1})";
             // natural trails 1 km long with 200 m of drop at heights over the climate's base, at two snow-map add rates: 0.35 m per
-            // precipitation hour (tests/SnowPackSim's default, the rate r121 found mild-map natural trails never opening on) and 0.6 (Corwen's
+            // precipitation hour (tests/SnowPackSim's default, the rate at which mild-map natural trails never opened) and 0.6 (Corwen's
             // field calibration, TB-ST4). Both are calibrations, not measurements (the add form is compiled HLSL).
             YearRun chosen = null;
             bool neverWorse = true, finite = true;

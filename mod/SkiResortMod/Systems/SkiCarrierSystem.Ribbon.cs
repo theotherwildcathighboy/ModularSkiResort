@@ -20,6 +20,11 @@ namespace SkiResortMod.Systems
         private long m_RibbonKey = -1;                    // the look the table was built for: 0 = ribbons hidden
         private int m_RibbonRefreshes, m_RibbonDrawn, m_RibbonJoined;   // the summary line's counters
         private TrailRibbonSystem m_RibbonSystem;
+        // the lift stations in plan (LiftCensus via TrailSystem.LiftStations), the ribbon's keep-clear holes the glide reads
+        private NativeList<float2> m_KeepStations;
+        private readonly System.Collections.Generic.List<float2> m_KeepTops = new System.Collections.Generic.List<float2>(16);
+        private readonly System.Collections.Generic.List<float2> m_KeepBottoms = new System.Collections.Generic.List<float2>(16);
+        private const int KeepStationsEveryFrames = 128;   // a new lift's stations reach the glide within about 2 s
 
         /// <summary>Rebuilds the ribbon table when <paramref name="force"/> (a repack) or when the snow look, the ribbon's joins or shown
         /// shares, or the option changed. Slices follow Repack's order (m_Spines with a slice).</summary>
@@ -27,6 +32,8 @@ namespace SkiResortMod.Systems
         {
             if (!m_Allocated)
                 return;
+            if (force || m_Frame % KeepStationsEveryFrames == 0)
+                RefreshKeepStations();
             if (m_RibbonSystem == null)
                 m_RibbonSystem = World.GetExistingSystemManaged<TrailRibbonSystem>();
             bool shown = Mod.Settings == null || Mod.Settings.ShowTrailRibbons;
@@ -89,6 +96,17 @@ namespace SkiResortMod.Systems
                 Mod.Log.Error($"Skiers [ribbon]: the ribbon table ({samples} samples, {slices} slices) does not match the spines ({m_Pos.Length} " +
                               $"samples, {m_Slices.Length} slices): skiers stand on the terrain until the next repack or look change");
             }
+        }
+
+        /// <summary>The lift stations' plan points, the ribbon's keep-clear centers (TrailRibbonSystem.KeepClear's list).</summary>
+        private void RefreshKeepStations()
+        {
+            m_KeepStations.Clear();
+            m_Trails.LiftStations(m_KeepTops, m_KeepBottoms);
+            foreach (float2 p in m_KeepTops)
+                m_KeepStations.Add(p);
+            foreach (float2 p in m_KeepBottoms)
+                m_KeepStations.Add(p);
         }
 
         /// <summary>The trail's half width at its first and last point (the spine's ends, swapped when it runs against the trail).</summary>
