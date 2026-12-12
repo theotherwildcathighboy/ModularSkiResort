@@ -6,6 +6,8 @@
 // every unmeasured run. The measure is re-read every BowlRefreshFrames sim frames, not per call.
 // The snapshot itself: a bowl counts as a natural run for the measure-only readback (BowlsToMeasure in Topup), so a city whose only runs
 // are bowls is measured too. The per-segment trail model (TrailSnowRules) takes over corridor trails; a bowl stays on this grid measure.
+// The map's depth is snow as fallen: each sample's snow is settled like a trail segment's (RunSnowRules.SettleStepM, runtime only, the
+// first read of a load or of a reshaped bowl at SettleStartM), and the share and the shown mean read the settled depth.
 
 using System.Collections.Generic;
 using Unity.Entities;
@@ -23,6 +25,7 @@ namespace SkiResortMod.Systems
             public int Version;
             public float Share, DepthM;
             public RunSnowState State;
+            public float[] Raw, Settled;   // per sample: the as-fallen read and its settled depth (runtime only)
         }
 
         private readonly Dictionary<Entity, BowlSnow> m_BowlSnow = new Dictionary<Entity, BowlSnow>();
@@ -53,14 +56,28 @@ namespace SkiResortMod.Systems
             }
             if (m_BowlDepths.Length < samples.Count)
                 m_BowlDepths = new float[math.ceilpow2(samples.Count)];
+            // the settle state carries over while the samples stay the same (same version, same count); else it starts again
+            bool carry = had && b.Version == m_Trails.Version && b.Raw != null && b.Raw.Length == samples.Count;
+            float[] raw = carry ? b.Raw : new float[samples.Count], settled = carry ? b.Settled : new float[samples.Count];
+            if (!carry)
+                for (int i = 0; i < samples.Count; i++)
+                    raw[i] = settled[i] = float.NaN;
+            float dtHours = carry ? RunSnowRules.FramesToHours(frame - b.Frame) : 0f;
             for (int i = 0; i < samples.Count; i++)
-                m_BowlDepths[i] = TrySampleDepthM(samples[i].xy, out float d) ? d : float.NaN;
+            {
+                float rawNow = TrySampleDepthM(samples[i].xy, out float d) ? d : float.NaN;
+                if (!float.IsNaN(rawNow))
+                {
+                    settled[i] = RunSnowRules.SettleStepM(settled[i], raw[i], rawNow, dtHours);
+                    raw[i] = RunSnowRules.SettleRawRef(raw[i], rawNow);
+                }
+                m_BowlDepths[i] = float.IsNaN(rawNow) ? float.NaN : settled[i];
+            }
             RunFeatures f = TrailRules.FeaturesOf(TrailRules.TrailBowl, 0);
             float bar = RunSnowRules.SkiableBarNorm(f, 0) * RunSnowRules.SnowHeightScaleM;
             share = CoverageRules.SnowShare(samples, m_BowlDepths, bar, out depthM);
-            depthM = RunSnowRules.SettledDepthM(depthM);   // the depth shown (the share reads the raw samples)
             state = float.IsNaN(share) ? RunSnowState.Unknown : RunSnowRules.NextState(had ? b.State : RunSnowState.Unknown, share);
-            m_BowlSnow[run] = new BowlSnow { Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state };
+            m_BowlSnow[run] = new BowlSnow { Frame = frame, Version = m_Trails.Version, Share = share, DepthM = depthM, State = state, Raw = raw, Settled = settled };
             return !float.IsNaN(share);
         }
 

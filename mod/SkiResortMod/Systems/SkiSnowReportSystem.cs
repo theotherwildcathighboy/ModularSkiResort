@@ -3,7 +3,9 @@
 //   Elevations: the lowest and highest outline node of the sign's bound runs (cat tracks excluded, the hub's vertical rule), cached per
 //   catalog Revision.
 //   Temperature now: SnowLineSystem.GetLocalTemperature at each elevation.
-//   Depth: SkiSnowInjectionSystem.TrySampleDepthM at each node (the newest snapshot, no readback of its own). -1 without one.
+//   Depth: SkiSnowInjectionSystem.TrySampleDepthM at each node (the newest snapshot, no readback of its own), the as-fallen map depth
+//   settled like a trail's natural snow (RunSnowRules.SettleStepM, a runtime state per sign and node; the first read at SettleStartM).
+//   -1 without one.
 //   Snowfall (last 24 hours, season): SnowReportRules over one climate sample per hour of the year. Refilled at the first read of a load,
 //   at a game year roll, a climate change or a new day count (the SkiDaySystem powder-year rule: 24 x days SampleClimate calls).
 // Nothing is saved: every number is rebuilt from the date, the climate and the live snow map.
@@ -110,6 +112,18 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_Prefabs;
 
         private readonly Dictionary<Entity, Extremes> m_Extremes = new Dictionary<Entity, Extremes>();
+
+        /// <summary>One report node's settle state (runtime only): where, the as-fallen read, its settled depth, the sim frame.</summary>
+        private struct PointSettle
+        {
+            public float2 XZ;
+            public float Raw, Settled;
+            public uint Frame;
+        }
+
+        private readonly Dictionary<Entity, PointSettle> m_BaseSettle = new Dictionary<Entity, PointSettle>();
+        private readonly Dictionary<Entity, PointSettle> m_SummitSettle = new Dictionary<Entity, PointSettle>();
+        private SimulationSystem m_Simulation;
         private int m_ExtremesRevision = int.MinValue;
 
         private float[] m_Precip, m_Ambient;
@@ -127,6 +141,7 @@ namespace SkiResortMod.Systems
             m_Climate = World.GetOrCreateSystemManaged<ClimateSystem>();
             m_Time = World.GetOrCreateSystemManaged<TimeSystem>();
             m_Prefabs = World.GetOrCreateSystemManaged<PrefabSystem>();
+            m_Simulation = World.GetOrCreateSystemManaged<SimulationSystem>();
             Enabled = false;
             Mod.Log.Info($"{nameof(SkiSnowReportSystem)} created (snow report, pull-based, nothing saved)");
         }
@@ -140,6 +155,8 @@ namespace SkiResortMod.Systems
             base.OnGameLoadingComplete(purpose, mode);
             m_Extremes.Clear();
             m_ExtremesRevision = int.MinValue;
+            m_BaseSettle.Clear();
+            m_SummitSettle.Clear();
             m_YearValid = false;
             m_YearLogged = false;
         }
@@ -164,9 +181,9 @@ namespace SkiResortMod.Systems
                 r.SummitTempC = m_SnowLine.GetLocalTemperature(x.SummitM);
             }
             if (m_Injection.TrySampleDepthM(x.BaseXZ, out float baseD))
-                r.BaseDepthCm = SnowReportRules.DepthCm(RunSnowRules.SettledDepthM(baseD));   // the depth shown: settled
+                r.BaseDepthCm = SnowReportRules.DepthCm(Settle(m_BaseSettle, sign, x.BaseXZ, baseD));   // settled, as the trails read it
             if (m_Injection.TrySampleDepthM(x.SummitXZ, out float summitD))
-                r.SummitDepthCm = SnowReportRules.DepthCm(RunSnowRules.SettledDepthM(summitD));
+                r.SummitDepthCm = SnowReportRules.DepthCm(Settle(m_SummitSettle, sign, x.SummitXZ, summitD));
             if (climate && RefreshYear())
             {
                 int days = Math.Max(1, m_Time.daysPerYear);
@@ -181,6 +198,18 @@ namespace SkiResortMod.Systems
                 r.SummitSeasonCm = Whole(seasonHours, hourKey, x.SummitM, baseH, lapse, freezing);
             }
             return r;
+        }
+
+        /// <summary>The settled depth of a report node read <paramref name="rawM"/> as fallen now: the node's state steps on (the game hours
+        /// since its last read); a new node, a moved node or the first read of a load starts at SettleStartM.</summary>
+        private float Settle(Dictionary<Entity, PointSettle> states, Entity sign, float2 xz, float rawM)
+        {
+            uint frame = m_Simulation.frameIndex;
+            bool had = states.TryGetValue(sign, out PointSettle p) && math.distancesq(p.XZ, xz) < 1f;
+            float settled = had ? RunSnowRules.SettleStepM(p.Settled, p.Raw, rawM, RunSnowRules.FramesToHours(frame - p.Frame))
+                                : RunSnowRules.SettleStartM(rawM);
+            states[sign] = new PointSettle { XZ = xz, Raw = had ? RunSnowRules.SettleRawRef(p.Raw, rawM) : rawM, Settled = settled, Frame = frame };
+            return settled;
         }
 
         private int Whole(int hours, int hourKey, float elevation, float baseH, float lapse, float freezing) =>

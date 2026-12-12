@@ -7,7 +7,8 @@
 //     A split, a join, a cut and a kind / feature change move no ground: they fell nothing.
 //   * The Resort Planner's build (QuickRunsToolSystem.Trails) calls FellTreesIn for each trail it made, the frame after.
 // The search: Game.Objects.SearchSystem's static tree, read synchronously (the glade tool's CensusTrees idiom, SearchSystem.cs:421-425),
-// TreeBoundsIterator over the ring's bounds. The filter is the planner's: a Tree, no Owner (sub-objects stay), not Deleted, not
+// TreeBoundsIterator over the ring's bounds grown by the widest crown reach (TrailTreeRules.CrownReachM of MaxCrownM: a trunk outside the
+// ring falls when its grown crown hangs over the skied width; the crown is the lift corridor's GrowthScaleData radius). The filter is the planner's: a Tree, no Owner (sub-objects stay), not Deleted, not
 // Temp, with a Transform. The end state is the bulldozer's (RunAreaEmit.DeleteLikeBulldozer: plain Deleted, structural changes after the
 // read). Felled trees stay on Undo and on a delete; nothing is billed. Never a terrain write.
 
@@ -52,6 +53,9 @@ namespace SkiResortMod.Systems
             float2[] ring = RunSourceRules.TrailRing(shape);
             if (!TrailTreeRules.Bounds(ring, out float2 min, out float2 max))
                 return 0;
+            float reach = math.max(0f, TrailTreeRules.CrownReachM(TrailTreeRules.MaxCrownM));
+            min -= reach;
+            max += reach;
             List<float2[]> glades = GladeRingsBut(self);
             if (m_ObjectSearch == null)
                 m_ObjectSearch = World.GetOrCreateSystemManaged<Game.Objects.SearchSystem>();
@@ -59,7 +63,7 @@ namespace SkiResortMod.Systems
             deps.Complete();
             var found = new NativeList<Entity>(256, Allocator.Temp);
             var doomed = new List<Entity>();
-            int members = 0;
+            int members = 0, crowns = 0;
             try
             {
                 var it = new SkiGladeToolSystem.TreeBoundsIterator { m_Bounds = new Bounds2(min, max), m_UseTriangle = false, m_Results = found };
@@ -79,8 +83,13 @@ namespace SkiResortMod.Systems
                             members++;
                         continue;
                     }
-                    if (TrailTreeRules.Fells(tr.m_Position.xz, tag, ring, before, glades))
+                    float crown = CrownOf(e);
+                    if (TrailTreeRules.Fells(tr.m_Position.xz, crown, tag, ring, before, glades))
+                    {
                         doomed.Add(e);
+                        if (!TrailTreeRules.Inside(ring, tr.m_Position.xz))
+                            crowns++;
+                    }
                 }
             }
             finally
@@ -92,9 +101,22 @@ namespace SkiResortMod.Systems
             LastFelled = doomed.Count;
             TreesFelled += doomed.Count;
             if (doomed.Count > 0 || members > 0)
-                Mod.Log.Info($"{Tag} [trees] {SkiLog.Ent(self)}: {doomed.Count} tree(s) felled inside the trail{(before != null ? " (new ground only)" : "")}, " +
+                Mod.Log.Info($"{Tag} [trees] {SkiLog.Ent(self)}: {doomed.Count} tree(s) felled inside the trail{(before != null ? " (new ground only)" : "")} ({crowns} of them by a crown over it), " +
                              $"{members} glade member(s) kept, {TrailTreeRules.Crossed(ring, glades)} crossed glade trail(s) kept whole ({source})");
             return doomed.Count;
+        }
+
+        /// <summary>The grown crown radius of tree <paramref name="tree"/> (m): its prefab's GrowthScaleData sizes
+        /// (LiftTreeCorridor.CrownFromSizes, the lift corridor's rule), else the geometry bounds, else 0 (the trunk rule only).</summary>
+        private float CrownOf(Entity tree)
+        {
+            if (!EntityManager.TryGetComponent(tree, out Game.Prefabs.PrefabRef pr))
+                return 0f;
+            if (EntityManager.TryGetComponent(pr.m_Prefab, out Game.Prefabs.GrowthScaleData gs))
+                return LiftTreeCorridor.CrownFromSizes(gs.m_AdultSize, gs.m_ElderlySize);
+            if (EntityManager.TryGetComponent(pr.m_Prefab, out Game.Prefabs.ObjectGeometryData geo))
+                return math.cmax(math.max(math.abs(geo.m_Bounds.min.xz), math.abs(geo.m_Bounds.max.xz)));
+            return 0f;
         }
 
         /// <summary>The rings of the live glade trails other than <paramref name="self"/>.</summary>

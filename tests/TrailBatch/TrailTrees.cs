@@ -5,6 +5,7 @@
 //          ground; a glade trail's edit fells nothing (EditFells)
 // - TB-TF3 glades keep their trees: a trail drawn across another live glade trail fells nothing inside that glade's ring and all the
 //          rest of its own ring
+// - TB-TF6 crowns: a crown more than CrownOverhangM over the skied width falls; members, old ground and glades keep theirs
 // - TB-TF4 the tool paths (source scan): the stroke tool and skiResortDev.trail create and edit through TrailSystem (no fellTrees:
 //          false), TrailSystem fells on Op.Create and on Edit (the old ring, a glade trail skipped), the planner's build calls the same
 //          FellTreesIn (no felling of its own), the cat track tool opts out (its grade cleared the top), the ECS half keeps the planner's
@@ -26,6 +27,53 @@ namespace TrailBatch
             TfEdit();
             TfGlades();
             TfPaths();
+            TfCrowns();
+        }
+
+        // TB-TF6: a crown over the skied width falls; branch tips over the edge, members, old ground and glades stay
+        private static void TfCrowns()
+        {
+            TrailShape s = TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 30f);   // walls at x = -15 and +15
+            float2[] ring = RunSourceRules.TrailRing(s);
+            float2 near = new float2(17f, 200f), far = new float2(18.5f, 200f), inside = new float2(5f, 200f);
+            // a 4 m crown reaches 3 m past the 1 m overhang: a trunk 2 m off the wall falls, one 3.5 m off stays
+            Check(TrailTreeRules.Fells(near, 4f, TrailTreeRules.Tag.None, ring, null, null) &&
+                  !TrailTreeRules.Fells(far, 4f, TrailTreeRules.Tag.None, ring, null, null) &&
+                  TrailTreeRules.Fells(inside, 0f, TrailTreeRules.Tag.None, ring, null, null), "TB-TF6a",
+                "a 4 m crown 2 m off the wall hangs 2 m over the run and falls; 3.5 m off it hangs 0.5 m over (branch tips) and stands; a trunk inside falls");
+            Check(!TrailTreeRules.Fells(near, TrailTreeRules.CrownOverhangM, TrailTreeRules.Tag.None, ring, null, null) &&
+                  !TrailTreeRules.Fells(near, float.NaN, TrailTreeRules.Tag.None, ring, null, null) &&
+                  TrailTreeRules.Fells(near, 0f, TrailTreeRules.Tag.None, ring, null, null) == TrailTreeRules.Fells(near, TrailTreeRules.Tag.None, ring, null, null),
+                "TB-TF6b", "a crown no wider than the overhang, or unknown (NaN), keeps the trunk rule; the trunk-only overload is crown 0");
+            Check(!TrailTreeRules.Fells(near, 4f, TrailTreeRules.Tag.Member, ring, null, null) &&
+                  TrailTreeRules.Fells(near, 4f, TrailTreeRules.Tag.Filler, ring, null, null), "TB-TF6c",
+                "a glade or tree-line member stays whatever its crown; a run-less filler tree falls like a wild one");
+            // an edit: a crown that already hung over the old ring stands; a widen fells a crown on its new edge
+            TrailShape wider = TrailRules.Line(new float2(0f, 0f), new float2(0f, 400f), 34f);   // walls at +-17
+            float2[] wring = RunSourceRules.TrailRing(wider);
+            float2 edge = new float2(19.5f, 200f);   // 4.5 m off the old wall (stood), 2.5 m off the new one
+            Check(!TrailTreeRules.Fells(near, 4f, TrailTreeRules.Tag.None, wring, ring, null) &&
+                  TrailTreeRules.Fells(edge, 4f, TrailTreeRules.Tag.None, wring, ring, null), "TB-TF6d",
+                "an edit keeps a tree whose crown already hung over the trail and fells a crown over the new ground only");
+            // a trunk inside another live glade trail stands, crown or not
+            float2[] glade = RunSourceRules.TrailRing(TrailRules.Line(new float2(30f, 0f), new float2(30f, 400f), 26f));   // x 17..43
+            Check(!TrailTreeRules.Fells(new float2(18f, 200f), 4f, TrailTreeRules.Tag.None, ring, null, new List<float2[]> { glade }), "TB-TF6e",
+                "a tree standing in another glade trail keeps its crown over the new trail (the glade keeps its trees)");
+            Check(TrailTreeRules.MaxCrownM == LiftTreeCorridor.MaxCrownM && TrailTreeRules.CrownReachM(100f) == LiftTreeCorridor.MaxCrownM - TrailTreeRules.CrownOverhangM,
+                "TB-TF6f", "the crown cap is the lift corridor's (MaxCrownM)");
+            // the whole grid: a 4 m crown widens the cut by 3 m a side, not more
+            int felled = 0, beyond = 0;
+            for (float x = -30f; x <= 30f; x += 0.5f)
+            {
+                var t = new float2(x + 0.13f, 200.37f);
+                if (TrailTreeRules.Fells(t, 4f, TrailTreeRules.Tag.None, ring, null, null))
+                {
+                    felled++;
+                    if (math.abs(t.x) > 15f + 3f)
+                        beyond++;
+                }
+            }
+            Check(beyond == 0 && felled == 72, "TB-TF6g", $"across the trail a 4 m crown fells {felled} of 121 trunks (30 m + 3 m a side at 0.5 m), none beyond the reach ({beyond})");
         }
 
         // the oracle: distance from p to the polyline (not the rule's polygon test)
@@ -213,7 +261,7 @@ namespace TrailBatch
             Check(cat.Contains("\"cat track tool\", fellTrees: false)"), "TB-TF4f", "the cat track tool opts out: its grade cleared the top (ClearTrees)");
             Check(trees.Contains("!EntityManager.HasComponent<Game.Objects.Tree>(e) || EntityManager.HasComponent<Owner>(e)") &&
                   trees.Contains("EntityManager.HasComponent<Deleted>(e) || EntityManager.HasComponent<Temp>(e)") &&
-                  trees.Contains("TrailTreeRules.Fells(tr.m_Position.xz, tag, ring, before, glades)") &&
+                  trees.Contains("TrailTreeRules.Fells(tr.m_Position.xz, crown, tag, ring, before, glades)") && trees.Contains("float crown = CrownOf(e);") &&
                   trees.Contains("RunAreaEmit.DeleteLikeBulldozer(EntityManager, e);") && trees.Contains("m_Layer == SkiRunTreeMember.LayerFiller"),
                 "TB-TF4g", "the ECS half keeps the planner's filter (Tree, no Owner, not Deleted / Temp), the rule and the bulldozer's end state");
         }

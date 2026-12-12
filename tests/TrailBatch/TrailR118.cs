@@ -3,8 +3,8 @@
 //              fully worn trail keeps base patches (WearShareMax)
 //   TB-Y2a..e  the shown share: an open trail is drawn at once (one truth with the ticket gate), a closed trail whose guns
 //              or groomer build its base grows back, a closed trail with nothing made dissolves; first sight; the name follows the snow
-//   TB-Y3a..e  the settled natural depth: identity up to SettleFromM, monotone, under the cap, slope at most 1; a trail on an 8 m map
-//              shows about 3.35 m and stays open (the bars read the raw depth)
+//   TB-Y3a..e  the legacy shown depth (an unconverted 1.0.x run): identity up to LegacyShowFromM, monotone, under the cap; a trail on an
+//              8 m map shows the settled model depth its rules read
 //   TB-Y4a..c  the sag raise: SagEdgeCapM on the drawn outline, 0 on the skirts, SagMaxM inside (no raised slab with a hard step)
 //   TB-Y5a..f  the melt: the warmth and melt rules, a warm thin trail's edge recedes and frays, the keys move with the melt step
 //   TB-Y6a..c  the trail light pool: a softer rim, a darker middle, the same far guard (the range)
@@ -100,43 +100,40 @@ namespace TrailBatch
             Check(building > 0f && building < 1f && v == 1f, "TB-Y2a", $"the D7 sequence: building {building:F2}, then open and drawn {v:F2} in the same poll");
         }
 
-        // TB-Y3
+        // TB-Y3: trails, bowls and the snow report settle in the model (TrailR121.cs TB-ST*); the display curve is only the shown depth
+        // of a 1.0.x run not yet converted (RunSnowRules.LegacyShownDepthM).
         private static void R118Settle()
         {
             bool identity = true;
-            foreach (float d in new[] { 0f, 0.03f, 0.3f, RunSnowRules.KeepDepthM, RunSnowRules.SkiableDepthM, 0.99f, RunSnowRules.SettleFromM })
-                identity &= RunSnowRules.SettledDepthM(d) == d;
-            Check(identity && float.IsNaN(RunSnowRules.SettledDepthM(float.NaN)) && RunSnowRules.SettledDepthM(-1f) == -1f, "TB-Y3a",
-                $"the settled depth is the raw depth up to {RunSnowRules.SettleFromM} m (the 0.30 m keep and 0.91 m open bars, the melt-out timing); NaN stays NaN");
+            foreach (float d in new[] { 0f, 0.03f, 0.3f, RunSnowRules.KeepDepthM, RunSnowRules.SkiableDepthM, 0.99f, RunSnowRules.LegacyShowFromM })
+                identity &= RunSnowRules.LegacyShownDepthM(d) == d;
+            Check(identity && float.IsNaN(RunSnowRules.LegacyShownDepthM(float.NaN)) && RunSnowRules.LegacyShownDepthM(-1f) == -1f, "TB-Y3a",
+                $"an unconverted 1.0.x run shows its map mean as is up to {RunSnowRules.LegacyShowFromM} m (its rules read the map); NaN stays NaN");
             bool mono = true, under = true, slope = true;
             float prev = 0f;
             for (float d = 0f; d <= 8.001f; d += 0.01f)
             {
-                float s = RunSnowRules.SettledDepthM(d);
+                float s = RunSnowRules.LegacyShownDepthM(d);
                 mono &= s >= prev - 1e-6f;
-                under &= s < RunSnowRules.SettleCapM;
+                under &= s < RunSnowRules.LegacyShowCapM;
                 if (d > 0f)
                     slope &= s - prev <= 0.01f * (1f + 1e-3f) + 1e-6f;
                 prev = s;
             }
-            Check(mono && slope, "TB-Y3b", "monotone, and never steeper than the raw depth (slope at most 1)");
-            float full = RunSnowRules.SettledDepthM(RunSnowRules.SnowHeightScaleM), three = RunSnowRules.SettledDepthM(3f);
-            Check(under && full > 3.2f && full < 3.5f && three > 2f && three < 2.5f, "TB-Y3c",
-                $"under {RunSnowRules.SettleCapM} m: a full 8 m map reads {full:F2} m ({full / 0.0254f:F0} in, was 315 in), 3 m reads {three:F2} m");
-            // a trail on a saturated snow map: shown settled, open by the raw depth
+            Check(mono && slope, "TB-Y3b", "the legacy curve: monotone, never steeper than the map depth");
+            float full = RunSnowRules.LegacyShownDepthM(RunSnowRules.SnowHeightScaleM);
+            Check(under && full > 3.2f && full < 3.5f, "TB-Y3c", $"the legacy curve stays under {RunSnowRules.LegacyShowCapM} m (a full map reads {full:F2} m)");
+            // a trail on a saturated snow map: the first read settles it at once, and the depth shown is the depth the rules read
             TrailSnowModel m = SnowLine(200f, 30f, TrailRules.TrailNatural, 0, 1000f, 100f);
+            uint frame = 1;
+            SnowRun(m, SnowDt, -5f, 500f, Fill(m.Count, 8f), ref frame);
+            float eq = RunSnowRules.SettledEquilibriumM(8f);
+            Check(math.abs(m.MeanDepthM - eq) < 0.02f && math.abs(m.Depth(0) - m.MeanDepthM) < 1e-3f && m.State == RunSnowState.Open, "TB-Y3d",
+                $"a trail on an 8 m map shows {m.MeanDepthM:F2} m ({m.MeanDepthM / 0.0254f:F0} in, was 315 in) and its rules read the same {m.Depth(0):F2} m; open");
             for (int i = 0; i < m.Count; i++)
-                m.Natural[i] = 8f;
+                m.Made[i] = 2.5f;
             TrailSnowRules.Measure(m, false);
-            Check(math.abs(m.MeanDepthM - full) < 1e-3f && m.State == RunSnowState.Open && m.Depth(0) == 8f, "TB-Y3d",
-                $"a trail on an 8 m map shows {m.MeanDepthM:F2} m and is open; its rules still read {m.Depth(0):F1} m");
-            for (int i = 0; i < m.Count; i++)
-            {
-                m.Natural[i] = 0.5f;
-                m.Made[i] = 2f;
-            }
-            TrailSnowRules.Measure(m, false);
-            Check(math.abs(m.MeanDepthM - 2f) < 1e-3f, "TB-Y3e", $"a made pack shows as it is ({m.MeanDepthM:F2} m): only the natural snow settles");
+            Check(math.abs(m.MeanDepthM - 2.5f) < 1e-3f, "TB-Y3e", $"a made pack shows as it is ({m.MeanDepthM:F2} m): it is laid dense and does not settle");
         }
 
         // TB-Y4

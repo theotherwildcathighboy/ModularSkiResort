@@ -3,6 +3,11 @@
 // skiResortDev.trail. The ECS side is TrailSystem.Trees.cs (the search, the filter, the bulldozer's end state).
 //   * Footprint: the trunk stands inside the trail's ring (RunSourceRules.TrailRing: the left wall forward, the right wall back, no
 //     margin), even-odd point in polygon (the planner's GradeRaster.Inside, same formula).
+//   * Crowns: a tree outside the ring falls too when its grown crown (LiftTreeCorridor.CrownFromSizes, the lift corridor's
+//     GrowthScaleData radius, capped at MaxCrownM) reaches more than CrownOverhangM over the skied width: its trunk
+//     stands closer to the ring's edge than crown - CrownOverhangM. Branch tips over the edge stay (a cut trail's natural edge); a crown
+//     over the skiers falls. The tags, the glade and the new-ground rules below apply to crowns as to trunks (a crown that already hung
+//     over the ring before an edit stays). New trails and edits only: a trail already built fells nothing more.
 //   * Tags (SkiRunTreeMember): a glade or tree-line member of any run stays (it belongs to that glade); a Quick runs filler tree with no
 //     run falls like a wild tree (the planner's rule). Owned trees (sub-objects) never reach the rule (the ECS filter drops them).
 //   * Glades keep their trees: a trail with glade members of its own is a glade trail. The glade tool counts the wild trees inside a
@@ -44,13 +49,43 @@ namespace SkiResortMod.Systems
         /// <summary>True when the tree at <paramref name="trunk"/> falls for a trail whose ring is <paramref name="ring"/>.
         /// <paramref name="before"/> = the trail's ring before an edit (null on a create); <paramref name="glades"/> = the rings of the
         /// OTHER live glade trails (null or empty: none).</summary>
-        public static bool Fells(float2 trunk, Tag tag, float2[] ring, float2[] before, IReadOnlyList<float2[]> glades)
+        public static bool Fells(float2 trunk, Tag tag, float2[] ring, float2[] before, IReadOnlyList<float2[]> glades) =>
+            Fells(trunk, 0f, tag, ring, before, glades);
+
+        /// <summary>A crown may hang this far over the skied width (m) and the tree stands: the tips of the branches at a cut edge.</summary>
+        public const float CrownOverhangM = 1f;
+
+        /// <summary>The crown radius the rule believes at most (m) = LiftTreeCorridor.MaxCrownM (kept here so the glade host links no lift file).</summary>
+        public const float MaxCrownM = 8f;
+
+        /// <summary>How far outside a ring a trunk with a crown of <paramref name="crownM"/> (radius, m) still falls: the crown, capped at
+        /// MaxCrownM, less CrownOverhangM; 0 or less = the trunk rule only. NaN reads as 0.</summary>
+        public static float CrownReachM(float crownM) =>
+            (crownM > 0f ? math.min(crownM, MaxCrownM) : 0f) - CrownOverhangM;
+
+        /// <summary>True when the trunk at <paramref name="trunk"/> stands outside <paramref name="ring"/> and its crown of
+        /// <paramref name="crownM"/> reaches more than CrownOverhangM over it (the trunk closer to the ring's edge than CrownReachM).</summary>
+        public static bool CrownOver(float2[] ring, float2 trunk, float crownM)
+        {
+            float reach = CrownReachM(crownM);
+            if (!(reach > 0f) || ring == null || ring.Length < 3 || Inside(ring, trunk))
+                return false;
+            for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+                if (RingMath.SegDistance(trunk, ring[j], ring[i]) < reach)
+                    return true;
+            return false;
+        }
+
+        /// <summary>As Fells above, with the tree's grown crown radius <paramref name="crownM"/> (m): the trunk inside the ring, or the crown
+        /// over it (CrownOver). On an edit a tree that was inside or over the ring <paramref name="before"/> stands; a trunk inside another
+        /// glade trail stands.</summary>
+        public static bool Fells(float2 trunk, float crownM, Tag tag, float2[] ring, float2[] before, IReadOnlyList<float2[]> glades)
         {
             if (tag == Tag.Member)
                 return false;
-            if (!Inside(ring, trunk))
+            if (!Inside(ring, trunk) && !CrownOver(ring, trunk, crownM))
                 return false;
-            if (Inside(before, trunk))
+            if (Inside(before, trunk) || CrownOver(before, trunk, crownM))
                 return false;
             if (glades != null)
                 for (int i = 0; i < glades.Count; i++)

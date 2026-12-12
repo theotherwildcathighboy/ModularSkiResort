@@ -86,25 +86,158 @@ namespace SkiResortMod.Systems
         public const float KeepDepthM = 0.30f;
         public const float KeepNorm = KeepDepthM / SnowHeightScaleM;
 
-        // The settled natural depth (a snowy map read 7-8 m, 278-315 in, in February). Vanilla's
-        // snow map has no settling or compaction (SnowSystem only adds and melts) and saturates at kSnowHeightScale (8 m). Real bases run
-        // 1-3 m, 4-6 m on the snowiest hills. The natural depth SHOWN to the player settles (a trail's MeanDepthM through
-        // TrailSnowModel.ShownDepth, a bowl's and a 1.0.x run's mean, the snow report's base and summit): as is up to SettleFromM, then it
-        // approaches SettleCapM (a full 8 m map reads 3.35 m, 132 in). Every rule keeps the raw depth: the keep and open bars, the gun stop,
-        // the ice's fresh-snow test and the melt-out timing are exactly as they were, and vanilla's snow on the ground (the same map) melts
-        // out at the same hour as our numbers say. Nothing settled is saved: an old save's deep snow shows settled at the first read.
-        public const float SettleFromM = 1.0f;
-        public const float SettleCapM = 3.5f;
+        // ---- Snow settling. Vanilla's snow map never settles or compacts (SnowSystem only adds and melts) and saturates at
+        // kSnowHeightScale (8 m): Mt Corwen's map read 7-8 m in February (278-315 in on the hub). The map is read as snow AS FALLEN:
+        // its add rate (about 0.6 m per precipitation hour on Corwen, field calibrated) is fresh snow, so its depth is the season's
+        // cumulative snowfall less the melt. Our natural snow is that snow settled on the ground:
+        //   - water equivalent W = raw x NewSnowDensity (0.10: the 10:1 snow-to-liquid ratio of new snow; new snow runs 50-200 kg/m3,
+        //     Paterson, The Physics of Glaciers, 3rd ed. 1994, table 2.1, via a secondary table: unverified page);
+        //   - the equilibrium (old, fully settled) column: density rho(s) = DeepPackDensity - (DeepPackDensity - SettledSnowDensity) x
+        //     exp(-s / OverburdenWeM) at an overburden of s m water equivalent (settled snow 200-300 kg/m3 at the top, compacting under the
+        //     load toward 450 at depth: wind packed snow is 350-400, firn starts at 400, Paterson; the shape of Sturm et al. 2010, J.
+        //     Hydrometeorology 11:1380, bulk density rising with depth toward a maximum). Depth = integral of ds / rho(s) over 0..W, closed form
+        //     (SettledEquilibriumM). Bulk densities this gives: 276 kg/m3 for 0.91 m as fallen (0.33 m settled), 372 for a full 8 m map
+        //     (2.15 m, 85 in), inside the 250-400 settled band;
+        //   - fresh snow lands at its as-fallen depth and settles toward the equilibrium with SettleTauHours (an excess over it, never
+        //     below it): a storm shows its new snow for a few days, then the pack settles (fresh snow loses about a third of its depth in a
+        //     few days). At the vanilla 12-day year one game day is a month, so 3 game hours are about 4 calendar days;
+        //   - a raw fall (melt, wind) takes the fresh excess first, then follows the equilibrium; the grooming packs the excess at once
+        //     (TrailSnowRules.Step); the made pack is laid dense by the guns (400-550 kg/m3) and does not settle further.
+        // Every reader of a natural depth reads the settled depth (the open and keep bars, the ice's fresh-snow test, the groomer's minimum,
+        // the ribbon's depth and look key, the melt look, the hub, the snow report, the bowls) EXCEPT the gun stop and the halfpipe's snow
+        // test: they read the natural snow as fallen (the 1.0.x 2.0 m stop) once its settled depth alone holds the open bar, else the settled
+        // depth (TrailSnowModel.GunNatural): the guns stop on natural snow about where they did, but never leave a trail closed with its guns
+        // off (2.0 m as fallen is only 0.72 m settled). A 1.0.x run not yet converted keeps its 1.0.x rules on the map (the made snow its
+        // guns inject is in the same texels) and shows LegacyShownDepthM. Nothing is saved: the first read of a load starts at
+        // SettleStartM (an old 8 m pack shows 2.15 m at once; a pack up to LoadHoldM keeps its depth and settles over the next hours, so
+        // no open trail flips closed on the load itself). Season sims: tests/TrailBatch TB-ST* (Corwen: peak 2.4 m, melt-out 1-2 game hours earlier).
+        public const float NewSnowDensity = 0.10f;      // water fraction of the map's as-fallen snow
+        public const float SettledSnowDensity = 0.25f;  // the top of a settled pack
+        public const float DeepPackDensity = 0.45f;     // under a deep load
+        public const float OverburdenWeM = 0.30f;       // m water equivalent of load for 1 - 1/e of the compaction
+        public const float SettleTauHours = 3f;         // game hours: fresh snow settles toward the equilibrium
+        public const float LoadHoldM = 1.0f;            // the first read of a load keeps up to this much as read (over the 0.91 m bar)
+        // A raw move under this is read noise, not snow (the reference raw stays: SettleRawRef). Without the band a read that jitters
+        // down and up would ratchet the excess (a fall at the equilibrium takes nothing, the rise lands as fresh snow). UNVERIFIED that the
+        // map jitters at all; snowfall (about 3 cm a pass at 0.6 m an hour) and the game's melt floor (1.6 cm a pass) both clear it.
+        public const float SettleNoiseM = 0.01f;
 
-        /// <summary>The settled depth (m) of a raw snow-map depth: identity up to SettleFromM, then SettleFromM + span x (1 - exp(-(raw -
-        /// SettleFromM) / span)) with span = SettleCapM - SettleFromM. Monotone, continuous with slope 1 at SettleFromM, under SettleCapM.
-        /// NaN stays NaN; a negative depth stays as is.</summary>
-        public static float SettledDepthM(float rawM)
+        /// <summary>The settled depth (m) of an old natural pack whose as-fallen (snow map) depth is <paramref name="rawM"/>: the
+        /// overburden integral (see the note above). 0 for 0, NaN or less. Monotone, concave, slope NewSnowDensity / SettledSnowDensity
+        /// at 0, always under the raw depth.</summary>
+        public static float SettledEquilibriumM(float rawM)
         {
-            if (!(rawM > SettleFromM))
+            if (!(rawM > 0f))
+                return 0f;
+            // the table (linear between EqTableSteps + 1 exact points over the map's 0..8 m): no exp or log per segment and pass
+            float x = rawM * (EqTableSteps / SnowHeightScaleM);
+            if (x < EqTableSteps)
+            {
+                int k = (int)x;
+                float f = x - k;
+                float[] t = SettleTable.Eq;
+                return t[k] + (t[k + 1] - t[k]) * f;
+            }
+            return SettledEquilibriumExactM(rawM);
+        }
+
+        /// <summary>The settle table's steps over 0..SnowHeightScaleM (3.9 mm each; the linear error is under 0.01 mm).</summary>
+        public const int EqTableSteps = 2048;
+
+        /// <summary>The table in its own class: RunSnowRules is called from Burst jobs (IsSkiable, Mix64), so it keeps no managed static
+        /// initializer of its own.</summary>
+        private static class SettleTable
+        {
+            public static readonly float[] Eq = Build();
+
+            private static float[] Build()
+            {
+                var t = new float[EqTableSteps + 1];
+                for (int k = 1; k <= EqTableSteps; k++)
+                    t[k] = SettledEquilibriumExactM(k * (SnowHeightScaleM / EqTableSteps));
+                return t;
+            }
+        }
+
+        /// <summary>SettledEquilibriumM by the closed form (one exp and one log): the table's source and its test oracle.</summary>
+        public static float SettledEquilibriumExactM(float rawM)
+        {
+            if (!(rawM > 0f))
+                return 0f;
+            double w = rawM * (double)NewSnowDensity, a = DeepPackDensity, b = DeepPackDensity - SettledSnowDensity, s0 = OverburdenWeM;
+            double h = (w + s0 * Math.Log((a - b * Math.Exp(-w / s0)) / (a - b))) / a;
+            return (float)Math.Min(h, rawM);
+        }
+
+        /// <summary>The settled depth at the first read of a load (or of a new sample): the equilibrium, but a pack up to LoadHoldM keeps
+        /// its depth as read (it settles over the next hours through SettleStepM), so a trail open on a thin pack stays open on the load.
+        /// Never above the raw depth. 0 for NaN or less.</summary>
+        public static float SettleStartM(float rawM)
+        {
+            if (!(rawM > 0f))
+                return 0f;
+            return Math.Max(SettledEquilibriumM(rawM), Math.Min(rawM, LoadHoldM));
+        }
+
+        /// <summary>ONE settle step of a natural pack: <paramref name="settledM"/> (the settled depth now; NaN or a NaN
+        /// <paramref name="rawBeforeM"/> = no history: SettleStartM), the map's as-fallen depth before and now, and the game hours between.
+        /// The excess over the equilibrium grows by the raw rise less the equilibrium's rise (fresh snow lands as fallen), shrinks the same
+        /// way on a raw fall (the fresh snow on top goes first; never below 0), then decays with SettleTauHours. Result in
+        /// [SettledEquilibriumM(raw now), raw now]. A NaN raw now keeps <paramref name="settledM"/> (0 when that is NaN, infinite or not positive).</summary>
+        public static float SettleStepM(float settledM, float rawBeforeM, float rawNowM, float dtHours) =>
+            SettleStepByM(settledM, rawBeforeM, rawNowM, SettleKeep(dtHours));
+
+        /// <summary>The share of the fresh excess left after <paramref name=dtHours/> game hours (capped at MaxPackStepHours): one exp per
+        /// pass, not per segment. 1 for 0, NaN or less.</summary>
+        public static float SettleKeep(float dtHours) =>
+            dtHours > 0f ? (float)Math.Exp(-Math.Min(dtHours, MaxPackStepHours) / SettleTauHours) : 1f;
+
+        /// <summary>SettleStepM with the pass's SettleKeep share <paramref name=keep/> (0..1) in place of the hours.</summary>
+        public static float SettleStepByM(float settledM, float rawBeforeM, float rawNowM, float keep)
+        {
+            if (float.IsNaN(rawNowM))
+                return settledM > 0f && !float.IsInfinity(settledM) ? settledM : 0f;
+            float now = rawNowM > 0f ? rawNowM : 0f;
+            if (float.IsNaN(settledM) || float.IsNaN(rawBeforeM) || float.IsInfinity(settledM) || float.IsInfinity(rawBeforeM))
+                return SettleStartM(now);
+            float before = rawBeforeM > 0f ? rawBeforeM : 0f;
+            float actual = now;
+            if (now > 0f && Math.Abs(now - before) < SettleNoiseM)
+                now = before;   // read noise: the reference raw stands (SettleRawRef)
+            float eBefore = SettledEquilibriumM(before), eNow = SettledEquilibriumM(now);
+            float excess = Math.Max(0f, settledM - eBefore);
+            excess = Math.Max(0f, excess + (now - before) - (eNow - eBefore));
+            if (excess > 0f)
+                excess *= keep >= 0f && keep <= 1f ? keep : 1f;
+            return Math.Min(actual, eNow + excess);
+        }
+
+        /// <summary>The as-fallen reference a settle state keeps after a read of <paramref name="rawNowM"/>: the read, unless it moved under
+        /// SettleNoiseM from <paramref name="rawBeforeM"/> (and is not bare), then the old reference. NaN before: the read. NaN now: the old one.</summary>
+        public static float SettleRawRef(float rawBeforeM, float rawNowM)
+        {
+            if (float.IsNaN(rawNowM))
+                return rawBeforeM;
+            float now = rawNowM > 0f ? rawNowM : 0f;
+            if (float.IsNaN(rawBeforeM) || now <= 0f)
+                return now;
+            return Math.Abs(now - rawBeforeM) < SettleNoiseM ? rawBeforeM : now;
+        }
+
+        // The depth a 1.0.x run not yet converted SHOWS (its mean of the map, made snow included): a display curve, as is up to
+        // LegacyShowFromM, then toward LegacyShowCapM (a full 8 m map reads 3.35 m). Its rules read the map itself (the 1.0.x model,
+        // kept until the conversion). Trails, bowls and the snow report read the settled model above, not this.
+        public const float LegacyShowFromM = 1.0f;
+        public const float LegacyShowCapM = 3.5f;
+
+        /// <summary>The shown depth of an unconverted 1.0.x run's map mean: identity up to LegacyShowFromM, then LegacyShowFromM + span x
+        /// (1 - exp(-(raw - LegacyShowFromM) / span)), span = LegacyShowCapM - LegacyShowFromM. NaN stays NaN.</summary>
+        public static float LegacyShownDepthM(float rawM)
+        {
+            if (!(rawM > LegacyShowFromM))
                 return rawM;
-            float span = SettleCapM - SettleFromM;
-            return SettleFromM + span * (1f - (float)Math.Exp(-(rawM - SettleFromM) / span));
+            float span = LegacyShowCapM - LegacyShowFromM;
+            return LegacyShowFromM + span * (1f - (float)Math.Exp(-(rawM - LegacyShowFromM) / span));
         }
         public const float OpenAtShare = 0.60f;
         public const float CloseBelowShare = 0.40f;
