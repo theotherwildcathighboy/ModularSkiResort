@@ -1,12 +1,12 @@
-// r108: the lift hours (P20), the idle loop gate, the intake half an hour before the opening (P22), snow-closed trails out of the
+// The lift hours, the idle loop gate, the intake half an hour before the opening, snow-closed trails out of the
 // skier graph (P24). Where-tags `season/LH108-*`.
 // - LH108-HOURS   LiftHoursRules: the guests' hours 08:00 to the closing (16:30, 21:00 with a night run), the carriers' hours from the
 //                 spin-up at 07:30; NaN reads outside. The spin-up equals SkiLiftDayRules.IntakeStartHour (a line never waits at a
 //                 resting lift).
 // - LH108-IDLE    LiftLoopHold.IdleForGate + the 4-input ClosedForGate: outside the hours with an empty line the lift is idle and
 //                 holds once its carriers are empty; a ready rider in the line (a night patroller, a last guest) or a rider aboard keeps
-//                 it running; a top with no open trail idles it unless the top only waits for a timed control. Replaces critique M4
-//                 ("a blocked top keeps the carriers running, empty"): the hub now shows why (NoTrail).
+//                 it running; a top with no open trail idles it unless the top only waits for a timed control; the hub shows why
+//                 (NoTrail).
 // - LH108-DAY     A chair through one game day, hour by hour, no rider: holds 16:30 to 07:30 (21:00 with a night run), runs between;
 //                 a patroller ready in the line at 18:00 runs it.
 // - LH108-INTAKE  SkiLiftDayRules.IntakeReadyAt: a rider taken in at 05:00 stands in the line at 07:30, not before; from 07:30 on its

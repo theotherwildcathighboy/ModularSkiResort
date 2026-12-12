@@ -1,4 +1,4 @@
-// r108: one area-season state, the hub's night word, the snow-open churn while "Patchy". Where-tags `season/SE108-*`.
+// One area-season state, the hub's night word, the snow-open churn while "Patchy". Where-tags `season/SE108-*`.
 // - SE108-SEASON  SkiResortScore.SeasonRunsOf: the score's SummerMode (no counted run other than a cat track) reads 0, so an open cat
 //                 track alone keeps no area open; a winter count passes; unknown (-1) reads 0. Result.SeasonRuns is the same rule.
 // - SE108-NIGHT   HubRules.LiftClosedWhyOf: outside the lift hours is Night, the last reason (a ruin, debris, the player's Close, a storm,
