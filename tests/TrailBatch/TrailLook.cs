@@ -43,8 +43,8 @@ namespace TrailBatch
             SnowDustingT154();
         }
 
-        private static RibbonSegment Seg(float depth, bool groomed = true, bool icy = false) =>
-            new RibbonSegment { DepthM = depth, Groomed = groomed, Icy = icy };
+        private static RibbonSegment Seg(float depth, bool groomed = true, bool icy = false, float wear = 0f) =>
+            new RibbonSegment { DepthM = depth, Groomed = groomed, Icy = icy, Wear = wear };
 
         // TB-R1
         private static void RibbonColumns()
@@ -97,8 +97,11 @@ namespace TrailBatch
         private static void RibbonSurfaces()
         {
             Check(TrailRibbonRules.SurfaceOf(Seg(0.05f)) == TrailRibbonRules.Hole && TrailRibbonRules.SurfaceOf(Seg(0.5f, icy: true)) == TrailRibbonRules.SurfaceIcy &&
-                  TrailRibbonRules.SurfaceOf(Seg(0.5f, groomed: false)) == TrailRibbonRules.SurfacePacked &&
-                  TrailRibbonRules.SurfaceOf(Seg(0.5f)) == TrailRibbonRules.SurfaceGroomed, "TB-R3a", "bare = hole, icy, packed, corduroy");
+                  TrailRibbonRules.SurfaceOf(Seg(0.5f, groomed: false)) == TrailRibbonRules.SurfaceNatural &&
+                  TrailRibbonRules.SurfaceOf(Seg(0.5f, wear: 0.6f)) == TrailRibbonRules.SurfacePacked &&
+                  TrailRibbonRules.BaseOf(Seg(0.5f, wear: 0.6f)) == TrailRibbonRules.SurfaceGroomed &&
+                  TrailRibbonRules.SurfaceOf(Seg(0.5f)) == TrailRibbonRules.SurfaceGroomed, "TB-R3a",
+                  "bare = hole, icy, natural (r110: a natural trail never draws groomed or chop), chop past half worn, corduroy");
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 400f), 40f);
             float cover = (0.15f - TrailRibbonRules.PatchyNoneM) / (TrailRibbonRules.PatchyFullM - TrailRibbonRules.PatchyNoneM);
             double groundShare = 0;
@@ -190,11 +193,11 @@ namespace TrailBatch
             Luma(packed, out float pMean, out float pMin);
             Luma(icy, out float iMean, out float iMin);
             Console.WriteLine($"INFO  TB-R6 albedo mean / min: corduroy {cMean:F3} / {cMin:F3}, packed {pMean:F3} / {pMin:F3}, icy {iMean:F3} / {iMin:F3}");
-            Check(cMean >= 0.82f && cMean <= 0.92f && pMean >= 0.82f && pMean <= 0.92f, "TB-R6b",
-                "corduroy and packed albedo 0.82-0.92 (the fix list: 0.85-0.9 snow, never darker than the snow around it)");
-            Check(iMin >= 0.74f, "TB-R6c", $"the glaze is never dark (min {iMin:F3})");
+            Check(cMean >= 0.78f && cMean <= 0.92f && pMean >= 0.78f && pMean <= 0.92f, "TB-R6b",
+                "corduroy and chop albedo bytes 0.78-0.92 (sRGB of the vanilla-matched SnowLinear, r110)");
+            Check(iMean >= 0.5f && iMean <= 0.68f && iMin >= 0.4f, "TB-R6c", $"the ice reads as ice: about 0.6 (mean {iMean:F3}), never black (min {iMin:F3})");
             Check(NormalsValid(cordN) && NormalsValid(packedN) && NormalsValid(flat), "TB-R6d", "normal maps point out of the surface (b over 128)");
-            Check(Seamless(cord, n) && Seamless(cordN, n) && Seamless(packedN, n), "TB-R6e", "the tiles wrap without a seam (left and right columns, top and bottom rows)");
+            Check(Seamless(cord, n) && Seamless(cordN, n) && SeamlessRel(packedN, n), "TB-R6e", "the tiles wrap without a seam (left and right columns, top and bottom rows)");
             Check(GrooveContrast(cordN, n) > 3f * GrooveContrast(packedN, n), "TB-R6f", "the corduroy normal is much stronger across the grooves than the packed one");
             string dir = Environment.GetEnvironmentVariable("TB_PREVIEW_DIR");
             if (!string.IsNullOrEmpty(dir))
@@ -347,7 +350,8 @@ namespace TrailBatch
             }
             Console.WriteLine($"INFO  TB-R11 96 game hours (2,048 passes of 512 frames) of guns on a 1 km trail: the model's LookKey changed in {lookChanges} pass(es), the " +
                               $"ribbon's DrawKey in {drawChanges} (in the last 24 h {deepDrawChanges}); mean made depth {m.Made.Average():F2} m");
-            Check(drawChanges * 2 <= lookChanges, "TB-R11a", $"the draw key moves at most half as often as the look key ({drawChanges} vs {lookChanges})");
+            Check(drawChanges * 2 <= lookChanges + 2 * TrailRibbonRules.LookWearSteps, "TB-R11a",
+                $"the draw key moves at most half as often as the look key, plus one climb of the wear steps (r110: chop patches; {drawChanges} vs {lookChanges})");
             Check(deepDrawChanges == 0, "TB-R11b", "a deep, steady pack draws the same: no rebuilds once it stops building");
             int before = TrailRibbonRules.DrawKey(m);
             m.Flags[10] |= TrailSnowRules.SegIcy;
@@ -514,6 +518,23 @@ namespace TrailBatch
             return true;
         }
 
+        /// <summary>A seam no larger than the texture's own largest neighbor step (a high-frequency texture: the chop's ski tracks).</summary>
+        private static bool SeamlessRel(byte[] px, int n)
+        {
+            int inner = 0, edge = 0;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    for (int ch = 0; ch < 3; ch++)
+                    {
+                        int a = px[(y * n + x) * 4 + ch];
+                        int r = px[(y * n + (x + 1) % n) * 4 + ch], u = px[(((y + 1) % n) * n + x) * 4 + ch];
+                        int d = Math.Max(Math.Abs(a - r), Math.Abs(a - u));
+                        if (x == n - 1 || y == n - 1) edge = Math.Max(edge, d);
+                        else inner = Math.Max(inner, d);
+                    }
+            return edge <= inner + 4;
+        }
+
         private static bool Seamless(byte[] px, int n)
         {
             int worst = 0;
@@ -537,7 +558,7 @@ namespace TrailBatch
         }
 
         /// <summary>The plan seen from above (r17: the clipped triangles, so the outline shows as laid): corduroy white, packed gray, icy
-        /// blue, debris tan, ground brown. <paramref name="from"/> / <paramref name="to"/>: a window (m), else the whole plan.</summary>
+        /// blue-gray, debris tan, natural pale green-white, ground brown. <paramref name="from"/> / <paramref name="to"/>: a window (m), else the whole plan.</summary>
         private static void PlanPng(string path, RibbonPlan p, float pxPerM = 2f, float2? from = null, float2? to = null)
         {
             Bounds(p, from, to, out float2 lo, out float2 hi);
@@ -548,7 +569,8 @@ namespace TrailBatch
             {
                 img[i] = 92; img[i + 1] = 74; img[i + 2] = 58; img[i + 3] = 255;   // ground
             }
-            byte[][] cols = { new byte[] { 236, 240, 246 }, new byte[] { 200, 204, 210 }, new byte[] { 170, 196, 226 }, new byte[] { 176, 164, 148 } };
+            byte[][] cols = { new byte[] { 236, 240, 246 }, new byte[] { 200, 204, 210 }, new byte[] { 120, 140, 170 }, new byte[] { 176, 164, 148 },
+                              new byte[] { 222, 236, 216 } };   // natural pale green-white, so it reads apart from corduroy in the plan
             RasterTop(p, lo, pxPerM, w, h, pad, (s, i0, i1, i2, bc, x, y) =>
             {
                 int o = (y * w + x) * 4;

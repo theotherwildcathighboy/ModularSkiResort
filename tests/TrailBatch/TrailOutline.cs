@@ -4,7 +4,8 @@
 //               walls only: since r19 each end is a half circle, TB-R15 in TrailEdgeFix.cs; the old TB-R13c checked a straight end)
 //   TB-R13d..e  a bend and a tapered trail: the same against the local half width
 //   TB-R13f     turning angles along every outline (the old staircase turned 90 degrees at every cell corner), closed loops
-//   TB-R13g     skirts: one point under every outline point, SkirtDepthM down, two triangles per outline segment
+//   TB-R13g     skirts: one point under every outline point, SkirtDepthM down and (r110) SkirtOutM outward (an apron, outside the
+//               drawn area), two triangles per outline segment
 //   TB-R13h     cost: the triangle count against the old two per cell (printed), the lay time inside TB-R8 / TB-R9
 // With TB_PREVIEW_DIR set: ribbon-edge-plan.png (a wall and a station rim, 16 px per m), ribbon-edge-lit.png (the same lit),
 // ribbon-edge-far.png (the lit plan box-filtered 8x: about a hub camera at 150-300 m) and ribbon-thin-plan.png (15 cm of snow).
@@ -85,9 +86,18 @@ namespace TrailBatch
 
             // TB-R13g: skirts
             bool skirtOk = p.SkirtStart == p.OutlineStart + p.OutlinePoints && p.Xz.Length == p.SkirtStart + p.OutlinePoints;
+            float outLo = float.MaxValue, outHi = 0f;
             for (int i = 0; skirtOk && i < p.OutlinePoints; i++)
-                skirtOk = p.Xz[p.SkirtStart + i].Equals(p.Xz[p.OutlineStart + i]) &&
+            {
+                float2 o = p.Xz[p.OutlineStart + i], sk = p.Xz[p.SkirtStart + i];
+                float d = math.distance(o, sk);
+                outLo = math.min(outLo, d);
+                outHi = math.max(outHi, d);
+                // outward: the skirt point lies outside the drawn area (farther from the spine x = 0, or past an end)
+                bool outward = math.abs(sk.x) > math.abs(o.x) - 1e-3f || sk.y < o.y && o.y < 20f || sk.y > o.y && o.y > 280f;
+                skirtOk = outward && Near(d, TrailRibbonRules.SkirtOutM, 1e-3f) &&
                           Near(p.Lift[p.OutlineStart + i] - p.Lift[p.SkirtStart + i], TrailRibbonRules.SkirtDepthM, 1e-5f);
+            }
             int[][] tris = TrailRibbonRules.Triangles(p, false);
             int skirtTris = 0;
             foreach (int[] list in tris)
@@ -95,7 +105,8 @@ namespace TrailBatch
                     if (list[i] >= p.SkirtStart || list[i + 1] >= p.SkirtStart || list[i + 2] >= p.SkirtStart)
                         skirtTris++;
             Check(skirtOk && skirtTris == 2 * p.OutlineSegments, "TB-R13g",
-                $"a skirt point {TrailRibbonRules.SkirtDepthM} m under every outline point, two skirt triangles per outline segment ({skirtTris} for {p.OutlineSegments})");
+                $"a skirt point {TrailRibbonRules.SkirtDepthM} m under and {TrailRibbonRules.SkirtOutM} m outward of every outline point ({outLo:F2}-{outHi:F2} m), " +
+                $"two skirt triangles per outline segment ({skirtTris} for {p.OutlineSegments})");
             Check(Watertight(k, out string why), "TB-R13g", $"the bend with stations is one sheet whose open edges are exactly the outline ({why})");
 
             // TB-R13h: size against the old two triangles per cell

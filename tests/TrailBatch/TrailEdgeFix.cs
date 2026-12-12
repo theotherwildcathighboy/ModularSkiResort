@@ -317,7 +317,7 @@ namespace TrailBatch
             // TB-R15a: a straight 300 m x 30 m trail; the end's half circle has radius 15 with its center 15 m inside each end
             TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 300f), 30f);
             RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(1f), null, 7u);
-            float lo = float.MaxValue, hi = float.MinValue, past = 0f, cornerIn = float.MaxValue, tipLo = float.MaxValue, tipHi = 0f;
+            float lo = float.MaxValue, hi = float.MinValue, past = 0f, cornerIn = float.MaxValue;
             int capPts = 0;
             for (int i = p.OutlineStart; i < p.OutlineStart + p.OutlinePoints; i++)
             {
@@ -330,20 +330,26 @@ namespace TrailBatch
                 float rho = math.distance(q, c);
                 capPts++;
                 lo = math.min(lo, 15f - rho);   // the inset from the circle
-                hi = math.max(hi, 15f - rho);
+                if (endD >= TrailRibbonRules.EndFrayM + 1f)
+                    hi = math.max(hi, 15f - rho);   // past the fray (r110) the edge is the circle less the insets
                 if (math.abs(q.x) >= 10.5f && math.abs(q.x) <= 11.5f)
                     cornerIn = math.min(cornerIn, endD);
-                if (math.abs(q.x) <= 1f)
-                {
-                    tipLo = math.min(tipLo, endD);
-                    tipHi = math.max(tipHi, endD);
-                }
             }
             Check(capPts >= 30 && lo >= TrailRibbonRules.WallInsetMinM - 0.08f && hi <= TrailRibbonRules.WallInsetMaxM + 0.08f && past <= 0f, "TB-R15a",
-                $"each end is a half circle of the half width: {capPts} outline points inside the last 15 m, all {lo:F2}-{hi:F2} m inside the circle " +
-                $"(the insets, 8 cm for the chords), none past the end ({past:F2})");
-            Check(cornerIn >= 4f && tipLo >= TrailRibbonRules.EndInsetMinM - 0.05f && tipHi <= TrailRibbonRules.EndInsetMaxM + 0.05f, "TB-R15a",
-                $"round, not square: 11 m off the spine the edge is {cornerIn:F1} m inside the end (the old end: under 1.2 m); the tip {tipLo:F2}-{tipHi:F2} m");
+                $"each end stays inside its half circle of the half width: {capPts} outline points inside the last 15 m, all at least {lo:F2} m inside " +
+                $"the circle, the circle less the insets ({hi:F2}) where the fray ends, none past the end ({past:F2})");
+            // the last EndFrayM dissolve into patches (no solid round blob): a share of the end area draws, not all, not none
+            double frayDrawn = DrawnArea(p, new float2(-15f, 0f), new float2(15f, TrailRibbonRules.EndFrayM));
+            double frayCircle = 0;
+            for (float y = 0.05f; y < TrailRibbonRules.EndFrayM; y += 0.1f)
+                for (float x = -14.95f; x < 15f; x += 0.1f)
+                    if (math.distance(new float2(x, y), new float2(0f, 15f)) <= 15f)
+                        frayCircle += 0.01;
+            double frayShare = frayDrawn / frayCircle;
+            Console.WriteLine($"INFO  TB-R15a the fray: {frayShare:P0} of the half circle's last {TrailRibbonRules.EndFrayM} m draws");
+            Check(cornerIn >= 4f && frayShare >= 0.25 && frayShare <= 0.85, "TB-R15a",
+                $"round, not square (11 m off the spine the edge is {cornerIn:F1} m inside the end), and feathered: {frayShare:P0} of the last " +
+                $"{TrailRibbonRules.EndFrayM} m draws (patches like thin snow, r110: no solid blob)");
 
             // TB-R15b: a short wide trail (40 m x 60 m): the radius is half the length, the ends a blob
             TrailShape sh = TrailRules.Line(float2.zero, new float2(0f, 40f), 60f);
