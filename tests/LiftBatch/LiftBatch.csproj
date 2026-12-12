@@ -141,6 +141,9 @@
     <Compile Include="R123Tests.cs" />
     <!-- the tram line, its riders and summer lodge; no power and storm stops (TS125-*). -->
     <Compile Include="R125Tests.cs" />
+    <!-- The winter outfits of our skiers: the classifier, the mirror of vanilla pick, the dress, the 1.6.0 warm pools (OF135-*). -->
+    <Compile Include="..\..\mod\SkiResortMod\Systems\SkiOutfitRules.cs" Link="SkiOutfitRules.cs" />
+    <Compile Include="OutfitTests.cs" />
     <Compile Include="R88Tests.cs" />
     <Compile Include="R90Tests.cs" />
     <!-- The day ledger's resident facts (1.1 T342): RF-1..RF-7. The day half (RD-*) is in ResortBatch. -->

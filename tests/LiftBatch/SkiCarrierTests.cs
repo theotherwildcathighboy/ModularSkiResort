@@ -26,6 +26,7 @@
 // - SC-16 the board on the terrain: flat on any cross slope with no lean, nose and tail above the snow, no edge deeper than 0.035 m.
 //         The skis get the same lift (BoardLift, at most 0.03 m along the terrain normal; DECISIONS 724): SC-12 gates their edge.
 //         Both measure the terrain; TrailBatch SC-12R / SC-16R measure the same gear against the drawn trail ribbon (SkierRibbonRules).
+// - SC-17 the glide that reads (GlideVisible: at most 30 m, no step steeper than 0.45 down or 0.12 up), FoldGrade, GlideSamples.
 // - SC-P  host cost: 1,000 carriers posed and advanced per frame (managed .NET, no Burst: an upper bound of the job's worker time).
 
 using System;
@@ -61,8 +62,41 @@ namespace LiftBatch
             Sc14BodyFrame();
             Sc15GearColors();
             Sc16BoardEdges();
+            Sc17GlideVisible();
             ScPerf();
             s_Check = null;
+        }
+
+        // ---------------------------------------------------------------- SC-17 the glide that reads
+
+        /// <summary>SC-17: GlideVisible shows a short glide over gentle ground only; FoldGrade folds the steepest drop and rise of a
+        /// sampled profile; GlideSamples spans the chord every 5 m.</summary>
+        private static void Sc17GlideVisible()
+        {
+            const string W = "skicarrier/SC-17";
+            s_Check(SkiCarrierRules.GlideVisible(20f, 0.2f, 0.05f), W, "a 20 m glide down a 0.2 grade reads");
+            s_Check(SkiCarrierRules.GlideVisible(30f, 0.45f, 0.12f), W, "the limits themselves read");
+            s_Check(!SkiCarrierRules.GlideVisible(31f, 0f, 0f), W, "a 31 m glide is hidden whatever the ground");
+            s_Check(!SkiCarrierRules.GlideVisible(150f, 0.1f, 0f), W, "a 150 m straight line (GlideMaxM) is hidden");
+            s_Check(!SkiCarrierRules.GlideVisible(20f, 0.6f, 0f), W, "a 0.6 drop (31 deg) reads as straight-lining a face: hidden");
+            s_Check(!SkiCarrierRules.GlideVisible(20f, 0f, 0.2f), W, "a 0.2 rise reads as skiing uphill: hidden");
+            s_Check(!SkiCarrierRules.GlideVisible(float.NaN, 0f, 0f) && !SkiCarrierRules.GlideVisible(10f, float.NaN, 0f), W, "NaN is hidden");
+            s_Check(SkiCarrierRules.GlideSamples(0f) == 2 && SkiCarrierRules.GlideSamples(20f) == 5 && SkiCarrierRules.GlideSamples(21f) == 6 &&
+                    SkiCarrierRules.GlideSamples(1e6f) == 64, W, "samples: both ends and every 5 m, 2..64");
+            // a 25 m profile: gentle, then a 3 m step down over 5 m (0.6), then a 0.5 m rise over 5 m (0.1)
+            float[] h = { 100f, 99.5f, 96.5f, 96f, 96.5f, 96.5f };
+            float drop = 0f, rise = 0f;
+            for (int k = 1; k < h.Length; k++)
+                SkiCarrierRules.FoldGrade(h[k - 1], h[k], 5f, ref drop, ref rise);
+            s_Check(math.abs(drop - 0.6f) < 1e-5f && math.abs(rise - 0.1f) < 1e-5f, W, $"fold: drop {drop}, rise {rise} (want 0.6, 0.1)");
+            s_Check(!SkiCarrierRules.GlideVisible(25f, drop, rise), W, "the 3 m step hides the glide");
+            float d2 = 0f, r2 = 0f;
+            SkiCarrierRules.FoldGrade(0f, float.NaN, 5f, ref d2, ref r2);
+            s_Check(float.IsPositiveInfinity(d2) && float.IsPositiveInfinity(r2), W, "a NaN height hides the glide");
+            float d3 = 0f, r3 = 0f;
+            SkiCarrierRules.FoldGrade(0f, 5f, 0f, ref d3, ref r3);
+            s_Check(d3 == 0f && r3 == 0f, W, "a zero step folds nothing");
+            s_Check(SkiCarrierRules.GlideHiddenWeight > 0f && SkiCarrierRules.GlideHiddenWeight < 1f, W, "a hidden glide's route is demoted, not removed");
         }
 
         // ---------------------------------------------------------------- fixtures

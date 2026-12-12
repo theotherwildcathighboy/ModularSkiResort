@@ -1013,6 +1013,7 @@ namespace SkiResortMod.Systems
                 m_LiftCensus = World.GetExistingSystemManaged<LiftCensusSystem>();
             if (m_LiftCensus == null || !m_LiftCensus.IsArmed)
                 return;
+            AddStationFootprintHoles(holes, rb);
             int n = m_LiftCensus.CopyServeLifts(m_HoleLifts, m_HoleChords);
             m_LiftCensus.CopyRows(m_HoleRows);
             if (n == 0 || m_HoleRows.Count != n)
@@ -1046,6 +1047,27 @@ namespace SkiResortMod.Systems
         }
 
         private bool m_LiftHolesLogged;
+
+        /// <summary>one hole per lift station near the region, its footprint (LiftTreeCorridor.FootprintRing: the station building's
+        /// geometry bounds; the filler's HoleMarginM covers the footprint rule's FootprintMarginM), so the filler never plants into the
+        /// station a line build cleared.</summary>
+        private void AddStationFootprintHoles(List<float3[]> holes, Bounds2 rb)
+        {
+            for (int i = 0; i < m_LiftCensus.StationCount; i++)
+            {
+                Entity st = m_LiftCensus.StationEntityAt(i);
+                if (st == Entity.Null || !EntityManager.Exists(st) || !EntityManager.TryGetComponent(st, out Game.Objects.Transform tr) ||
+                    !EntityManager.TryGetComponent(st, out PrefabRef pr) || !EntityManager.TryGetComponent(pr.m_Prefab, out ObjectGeometryData geo))
+                    continue;
+                LiftTreeCorridor.Footprint foot = LiftTreeCorridor.FootprintOf(tr.m_Position, tr.m_Rotation, geo.m_Bounds.min, geo.m_Bounds.max);
+                LiftTreeCorridor.FootprintBox(foot, HoleMarginM, out float2 min, out float2 max);
+                if (!MathUtils.Intersect(new Bounds2(min, max), rb))
+                    continue;
+                float3[] ring = LiftTreeCorridor.FootprintRing(foot, math.max(0f, LiftTreeCorridor.FootprintMarginM - HoleMarginM));
+                if (ring != null)
+                    holes.Add(ring);
+            }
+        }
 
         private void SearchTrees(Bounds2 area, List<Entity> results)
         {

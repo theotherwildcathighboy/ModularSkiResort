@@ -22,7 +22,7 @@ import { SKI_DAY_EVENT, entityId, isNullEntity, liftRiders$, lifts$, lodgeSeats$
 import type { LiftRow, LodgeSeatRow, ResortLive, RunRow, SkiDayArea, SkiDayEvent } from "../bindings";
 import { useT } from "../l10n";
 import type { LocEntry, Translate } from "../l10n";
-import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer } from "./hubRules";
+import { DANGER_WORDS, closedLiftIds, dangerTone, groomTonight, liftsTile, nightLiftIds, dangerShown, entityNameText, lessonsShown, liveOf, lunchesShown, rodeToday, runningLiftIds, skiDayOf, sweepLine, todayAvailable, todayClock, todayEvents, todayLifts, todayNewSnowCm, todaySummer, todayAutumn, seasonOpenMonth } from "./hubRules";
 import { HUB_FMT, HUB_LOC, monthName } from "./hubText";
 import { Divider, InfoLine, LocText, Num, PagePart, StableWidth, Tip, TipLines, cx, depthValue, numArg, twelveHour, useUnits } from "./parts";
 import { currentResort, liftsOf, resortEntries } from "./resortData";
@@ -33,8 +33,6 @@ import styles from "./hub.module.scss";
 const DASH = "–";
 /** The ledger day's roll (C# SkiResortDayRules.RollHour = 5.0): minutes after midnight, for the day tooltip. */
 const DAY_ROLL_MIN = 5 * 60;
-/** A trail may open from this many months before the climate winter (C# SnowGunPlumeRules.OpenMonthsBeforeWinter = 1). */
-const OPEN_MONTHS_BEFORE_WINTER = 1;
 
 /** The text of a plain event kind (no name in the sentence). */
 const PLAIN_EVENT: Readonly<Record<number, LocEntry>> = {
@@ -204,6 +202,7 @@ export function TodayCard(): JSX.Element {
   const closedIds = useMemo(() => closedLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);
   const nightIds = useMemo(() => nightLiftIds(riders && riders.ready ? riders.lifts : null), [riders]);   // Outside the lift hours
   const summer = todaySummer(l);
+  const autumn = summer && todayAutumn(l);   // one or two months before the open season: the note says the season comes
   const liftsNowTile = cur.row && !cur.isUnlinked ? liftsTile(cur.row, l) : null;
   const tramRuns = summer && !!liftsNowTile && liftsNowTile.open > 0;   // Only a Shuttle runs in summer (LiftClosedRule.ClosedForLift)
   const liftsNow = todayLifts(lifts, closedIds, nightIds);
@@ -237,11 +236,10 @@ export function TodayCard(): JSX.Element {
   // "4 of 4" named its noun: of the trails the groomers can groom (natural trails and bowls are not groomed)
   const groomed = a && a.groomable > 0 && a.groomed >= 0
     ? <LocText entry={HUB_FMT.todayGroomedOf} args={{ N: numArg(a.groomed, Unit.Integer), TOTAL: numArg(a.groomable, Unit.Integer) }} /> : DASH;
-  // The calendar month a trail may first open in (C# SnowGunPlumeRules.InOpenSeason): the climate winter's month (the season's
-  // first month 1..12 plus the winter's start position, months into the season) less OPEN_MONTHS_BEFORE_WINTER. Not the season's first
+  // The calendar month a trail may first open in (hubRules.seasonOpenMonth, the status line's month too). Not the season's first
   // month itself: that is the pass sale's July, and the lifts do not open then. "–" while unknown.
-  const openMonth = l && l.seasonFirstMonth >= 1 && Number.isFinite(l.winterStart) && l.winterStart >= 0
-    ? monthName((l.seasonFirstMonth - 1 + Math.floor(l.winterStart) - OPEN_MONTHS_BEFORE_WINTER + 12) % 12, t) : DASH;
+  const openMonthIndex = seasonOpenMonth(l);
+  const openMonth = openMonthIndex >= 0 ? monthName(openMonthIndex, t) : DASH;
   const timeSamples = useMemo(() => [clockText(1439, twelve) ?? "", clockText(599, twelve) ?? ""].map((s) => s.replace(/[0-9]/g, "0")), [twelve]);
   if (!todayAvailable(cur.row, l)) return <></>;
 
@@ -268,9 +266,13 @@ export function TodayCard(): JSX.Element {
       {summer ? (
         <div className={styles.noteArea}>
           {/* A running tram (the Lifts tile counts it open) is said, never "the lifts are closed" under "1 / 5" */}
-          <div className={styles.note2}>{tramRuns
-            ? <LocText entry={HUB_FMT.todaySummerTram} args={{ MONTH: openMonth }} />
-            : <LocText entry={HUB_FMT.todaySummer} args={{ MONTH: openMonth }} />}</div>
+          <div className={styles.note2}>{autumn
+            ? (tramRuns
+              ? <LocText entry={HUB_FMT.todayAutumnTram} args={{ MONTH: openMonth }} />
+              : <LocText entry={HUB_FMT.todayAutumn} args={{ MONTH: openMonth }} />)
+            : tramRuns
+              ? <LocText entry={HUB_FMT.todaySummerTram} args={{ MONTH: openMonth }} />
+              : <LocText entry={HUB_FMT.todaySummer} args={{ MONTH: openMonth }} />}</div>
         </div>
       ) : (
         <>

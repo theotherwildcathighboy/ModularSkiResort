@@ -108,6 +108,7 @@ namespace TrailBatch
             R127ApronTests();   // TB-BA: the base apron (TrailR127.cs)
             R129NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (TrailR129.cs)
             R126TooltipTests();   // TB-R126: the draw tooltip flips above the cursor near the bottom, warnings first, five lines (TrailR126.cs)
+            R132SeasonTruthTests();   // TB-R132: one open truth, the gun rate, the spring thaw, a new trail's first look (TrailR132.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

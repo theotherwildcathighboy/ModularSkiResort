@@ -11,6 +11,7 @@
 // - TC-8 (601, T2b): a tree well under the carriers stands; under a low span or a sagging mid-span it falls; no heights = plan rule.
 // - TC-9 the crown and top come from the grown sizes (adult / elderly), half the widest xz; bad sizes read 0. A conifer
 //        12 m wide 8.5 m out falls (a quarter-size crown, 1.5 m, would leave it standing); CrownClearM covers the widest carrier swing.
+// - TC-10 a station end's footprint: the turned bounds, the trunk and crown rule (no height exemption), the filler ring.
 
 using System;
 using System.Collections.Generic;
@@ -42,6 +43,7 @@ namespace LiftBatch
             Tc7FillerHole();
             Tc8Height();
             Tc9CrownFromSizes();
+            Tc10Footprint();
             s_Check = null;
         }
 
@@ -185,6 +187,39 @@ namespace LiftBatch
             Check(dot != null && Inside(dot, new float2(6f, 6f)) && !Inside(dot, new float2(8f, 5f)), W, "a zero-length chord gives its square");
             Check(LiftTreeCorridor.HoleRing(new float2(float.NaN, 0f), new float2(1f, 1f), 2f) == null, W, "a NaN end gives no hole");
             Check(LiftTreeCorridor.HoleRing(new float2(0f, 0f), new float2(1f, 1f), 0f) == null, W, "a zero half width gives no hole");
+        }
+
+        // a station end's footprint fells the trees through its walls and roof, whatever their height.
+        private static void Tc10Footprint()
+        {
+            const string W = "trees/TC-10";
+            // a 20 x 30 m station (bounds x -10..10, z -12..18) at (100, 5, 200), turned 90 deg: its local z points to world +x
+            quaternion rot = quaternion.RotateY(math.radians(90f));
+            LiftTreeCorridor.Footprint f = LiftTreeCorridor.FootprintOf(new float3(100f, 5f, 200f), rot, new float3(-10f, 0f, -12f), new float3(10f, 9f, 18f));
+            Near(1.0, math.dot(f.Fwd, new float2(1f, 0f)), 1e-5, W, "turned 90 deg: forward is +x");
+            Near(0.0, LiftTreeCorridor.FootprintDistanceM(new float2(100f, 200f), f), 1e-5, W, "the center is inside");
+            Near(0.0, LiftTreeCorridor.FootprintDistanceM(new float2(117.9f, 200f), f), 1e-4, W, "17.9 m forward (bounds 18) is inside");
+            Near(2.0, LiftTreeCorridor.FootprintDistanceM(new float2(120f, 200f), f), 1e-4, W, "2 m past the front wall");
+            Near(3.0, LiftTreeCorridor.FootprintDistanceM(new float2(85f, 200f), f), 1e-4, W, "3 m past the back wall (z -12)");
+            Near(5.0, LiftTreeCorridor.FootprintDistanceM(new float2(121f, 186f), f), 1e-4, W, "a corner: 3 and 4 m out = 5 m");
+            // the rule: trunk inside or within 1.5 m falls; a crown over the roof by more than 0.5 m falls; a crown just short stands
+            Check(LiftTreeCorridor.FellsInFootprint(0f, 0f) && LiftTreeCorridor.FellsInFootprint(1.5f, 0f), W, "a trunk inside or at the wall falls");
+            Check(!LiftTreeCorridor.FellsInFootprint(1.6f, 1f), W, "a trunk 1.6 m out with a 1 m crown stands (it reaches 0.6 m from the wall)");
+            Check(LiftTreeCorridor.FellsInFootprint(4f, 4.6f) && !LiftTreeCorridor.FellsInFootprint(4f, 4.4f), W,
+                  "a 4 m crown 4 m out: over the roof by 0.6 m falls, by 0.4 m stands");
+            Check(LiftTreeCorridor.FellsInFootprint(7.4f, 20f) && !LiftTreeCorridor.FellsInFootprint(8.6f, 20f), W, "the crown is capped at MaxCrownM (8 m)");
+            Check(!LiftTreeCorridor.FellsInFootprint(float.NaN, 0f) && !LiftTreeCorridor.FellsInFootprint(float.PositiveInfinity, 0f) &&
+                  !LiftTreeCorridor.FellsInFootprint(-1f, 0f), W, "a bad distance fells nothing");
+            // the filler hole and the search box
+            float3[] ring = LiftTreeCorridor.FootprintRing(f, 0f);
+            Check(ring != null && ring.Length == 4 && Inside(ring, new float2(117f, 209f)) && !Inside(ring, new float2(119f, 200f)) &&
+                  !Inside(ring, new float2(100f, 211f)), W, "the ring is the turned footprint");
+            float3[] grown = LiftTreeCorridor.FootprintRing(f, 1f);
+            Check(grown != null && Inside(grown, new float2(118.9f, 200f)) && !Inside(grown, new float2(119.1f, 200f)), W, "a grown ring");
+            LiftTreeCorridor.FootprintBox(f, 8f, out float2 bmin, out float2 bmax);
+            Near(80.0, bmin.x, 1e-3, W, "search box min x (back wall 88 - 8)");
+            Near(126.0, bmax.x, 1e-3, W, "search box max x (front wall 118 + 8)");
+            Check(LiftTreeCorridor.FootprintRing(new LiftTreeCorridor.Footprint { Center = new float2(float.NaN, 0f) }, 0f) == null, W, "a NaN footprint gives no hole");
         }
 
         private static bool Inside(float3[] ring, float2 p)

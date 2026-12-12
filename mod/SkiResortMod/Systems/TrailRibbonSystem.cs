@@ -36,7 +36,7 @@ namespace SkiResortMod.Systems
         private const float LookRebuildS = 20f;      // a look-only change (snow depth, ice, grooming)
         private const float TerrainCheckS = 5f;      // the height signature check, real time, never while paused
         private const float TerrainLogS = 60f;
-        private const float StationClearM = 14f;   // a lift station's footprint radius in plan (UNVERIFIED per lift type; the critic shots check it)
+        internal const float StationClearM = 14f;   // a lift station's footprint radius in plan (UNVERIFIED per lift type; the critic shots check it)
         private const float PropClearM = 1.5f;     // a gun or mast base
         private const int TextureSize = 256;
 
@@ -619,7 +619,9 @@ namespace SkiResortMod.Systems
                 return;
             }
             TrailShape shape = m_Trails.ShapeOf(e);   // a fresh copy from the trail's buffer
-            TrailSnowModel model = m_Snow.ModelOf(e);
+            // a trail drawn since the snow system's last pass (or while paused) takes its first look now: never a full sheet
+            TrailSnowModel model = m_Snow.EnsureModel(e);
+            SeedShow(e, model);
             RibbonSegment[] segs = TrailRibbonRules.SegmentTable(model);   // a copy: the model steps on while the layout runs
             float stepM = model != null ? model.StepM : 0f;
             SkiTrail trail = EntityManager.GetComponentData<SkiTrail>(e);
