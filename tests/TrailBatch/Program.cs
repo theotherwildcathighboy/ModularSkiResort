@@ -348,7 +348,7 @@ namespace TrailBatch
             Check(tip.Contains("(\"D\", DisplayText.Height(p.SkiedDropM))") && !System.Text.RegularExpressions.Regex.IsMatch(tip, @"DisplayText\.\w+\([^)]*\.DropM\)"),
                   "TB-14g", "the trail tooltip prints the signed DropM");
             string carrier = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "mod", "SkiResortMod", "Systems", "SkiCarrierSystem.cs"));
-            Check(carrier.Contains("bool reversed = HeightAt(pts[0]) < HeightAt(pts[pts.Length - 1]);   // ski downhill, whatever way it was drawn"),
+            Check(carrier.Contains("bool reversed = TrailRules.DrawnUphill(HeightAt(pts[0]), HeightAt(pts[pts.Length - 1]));   // ski downhill, whatever way it was drawn"),
                   "TB-14g", "the carriers no longer ski a trail downhill whatever way it was drawn: the drop line must say so again");
         }
 
