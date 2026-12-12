@@ -158,9 +158,9 @@ namespace SkiResortMod.Systems
         /// open for the sightseers (OffSeasonStaffSystem). False before the first snapshot. Main thread.</summary>
         internal bool ServesTram(Entity lodge) => lodge != Entity.Null && m_TramLodges.Contains(lodge);
 
-        /// <summary><paramref name="lodge"/> stands within TramReachM of a complete tram that can run (not held for power): a guest
-        /// arriving there while no trail is open pays the sightseeing fare (SkiMoneyRules.SightseeingFare). False before the first
-        /// snapshot. Main thread.</summary>
+        /// <summary><paramref name="lodge"/> stands within TramReachM of a complete tram that carries sightseers now
+        /// (SkiMoneyRules.TramSellsRides: powered, inside its lift hours, not closed by the player): a guest arriving there while no
+        /// trail is open pays the sightseeing fare (SkiMoneyRules.SightseeingFare). False before the first snapshot. Main thread.</summary>
         internal bool TakesSightseers(Entity lodge) => lodge != Entity.Null && m_SightseeingLodges.Contains(lodge);
 
         private bool PairFlag(Entity a, Entity b, byte flag) =>
@@ -501,8 +501,6 @@ namespace SkiResortMod.Systems
                 bool areaOpen = !complete || LiftClosedRule.AreaOpenForBilling(areaRunOpen, areaClosed);   // AreaClosed: the lift's own hold
                 // A lift that cannot run bills the held share: no power past the debounce (a blip keeps the full rate)
                 bool noPowerHeld = NoPowerHeldNow(new LiftKey(id, top), complete, powered, frame);
-                if (complete && def.Mover == MoverKind.Shuttle && tramIntake && !noPowerHeld)
-                    AddSightseeingLodges(baseStation);
                 SkiMoneyRules.LiftBilling billing = SkiMoneyRules.LiftChargeBillingOf(complete, noPowerHeld, areaOpen);
                 // The row type's two rate numbers. An untyped row bills as fixed-grip (Lifts[0]) (def: above).
                 float rate = SkiMoneyRules.LiftRate(billing, r.LengthM, def.FixedPerMonth, def.PerKmPerMonth, LiftClosedRule.NoOpenRunShare(def));
@@ -530,6 +528,11 @@ namespace SkiResortMod.Systems
                     lc.OutOfHours = LiftHoursRules.OutOfHours(hour, close);
                     lc.Rests = LiftHoursRules.Rests(hour, close);
                 }
+                // The sightseeing fare (TakesSightseers): only while this tram carries sightseers now, inside its hours and not closed
+                // by the player at either station (a closed or sleeping tram sells no ride)
+                if (SkiMoneyRules.TramSellsRides(complete, def.Mover == MoverKind.Shuttle, tramIntake, noPowerHeld, lc.OutOfHours,
+                                                 PlayerClosed(baseStation) || PlayerClosed(top)))
+                    AddSightseeingLodges(baseStation);
                 if (areaClosed && !r.Base.IsNull && !r.Top.IsNull)
                     m_ClosedPairsNext.Add(PairKey(baseStation, top));
                 byte pairFlags = (byte)((lc.SeasonClosed ? PairSeasonClosed : 0) | (lc.OutOfHours ? PairOutOfHours : 0) | (lc.Rests ? PairRests : 0) |
@@ -725,6 +728,26 @@ namespace SkiResortMod.Systems
             }
             return any;
         }
+
+        /// <summary>The station lights' read (SkiBuildingLightsSystem): per complete lift of the last snapshot its base, top, ski
+        /// area sign and whether it runs now (its area not closed, the tram's sightseeing exemption included; not held for power; not
+        /// closed by the player at either station). Main thread.</summary>
+        internal void CopyStationLifts(List<(Entity Base, Entity Top, Entity Sign, bool Runs)> into)
+        {
+            into.Clear();
+            for (int i = 0; i < m_LiftList.Count && i < m_LiftBases.Count; i++)
+            {
+                LiftCharge lc = m_LiftList[i];
+                if (lc.State != LiftCensus.State.Complete)
+                    continue;
+                Entity b = m_LiftBases[i];
+                into.Add((b, lc.Top, lc.Sign, !lc.Closed && !lc.NoPowerHeld && !PlayerClosed(b) && !PlayerClosed(lc.Top)));
+            }
+        }
+
+        /// <summary>The player's Close lift is on at this station (SkiLiftService bit 0, SkiRiderSystem.IsPlayerClosed's read).</summary>
+        private bool PlayerClosed(Entity station) =>
+            station != Entity.Null && EntityManager.Exists(station) && EntityManager.TryGetComponent(station, out SkiLiftService s) && s.CloseRequested;
 
         /// <summary>Every lodge spot within TramReachM of this tram base joins the snapshot's sightseeing lodges (TakesSightseers).
         /// The spots are built: TramLodgeNear ran for this base first.</summary>

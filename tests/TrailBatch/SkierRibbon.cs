@@ -16,6 +16,8 @@
 //         placement) is reported and must sink: it is the playtest's sunk gear.
 //   SR-5  a joined end: the skier on a natural trail's end that yields under a groomed neighbor stands on the higher of the two drawn
 //         ribbons (VisibleJoin), not on its own sunk ribbon; the error against max(both plans) is reported and gated.
+//   SR-6  the glide in from a top unload crosses the ribbon from the side: the skier on the drawn surface (GlideLift at its own
+//         point), on the terrain inside the station keep-clear hole; PlaceNear both ways round.
 
 using System;
 using SkiResortMod.Systems;
@@ -32,6 +34,7 @@ namespace TrailBatch
             SrRamps();
             SrGearOnRibbon();
             SrVisibleJoin();
+            SrGlide();
         }
 
         /// <summary>The plan's lift at (at, off) in its own parameters: rows evenly spaced along the trail, columns evenly across each row
@@ -387,6 +390,73 @@ namespace TrailBatch
                               $"{mean:0.0000} m over {n}; on its own sunk ribbon it would be {worstOwn:0.000} m off");
             Check(n > 200 && math.abs(worst) <= 0.06f && mean <= 0.01f, "SR-5a", $"at a yielding join the skier stands on the higher ribbon (worst {worst:0.000} m, mean {mean:0.000} m)");
             Check(worstOwn < -0.1f, "SR-5b", $"the test sees the sunk end (own ribbon {worstOwn:0.000} m under the neighbor)");
+        }
+
+        /// <summary>SR-6: the glide in from a top unload crosses the drawn ribbon from the side. GlideLift at the skier's own point
+        /// (RibbonSlice.PlaceNear) against the laid plan with the station's keep-clear hole: on the drawn surface (not under it, the old
+        /// ramp's sunk board), on the terrain inside the hole; and PlaceNear's frame both ways round.</summary>
+        private static void SrGlide()
+        {
+            TrailShape s = TrailRules.Line(float2.zero, new float2(0f, 200f), 30f);   // its right is +x
+            const uint seed = 41u;
+            const float depth = 1f, r = 14f;
+            float2 station = new float2(-28f, 40f);   // the top station beside the trail: its keep-clear circle bites the left edge
+            RibbonPlan p = TrailRibbonRules.Lay(s, _ => Seg(depth), new[] { new float3(station, r) }, seed);
+            RibbonFrame frame = TrailRibbonRules.FrameOf(p.LengthM, 15f, 15f, seed, default, default);
+            var rs = new RibbonSlice { Frame = frame, TrailLenM = p.LengthM, Cols = p.Cols, Drawn = true, Reversed = false };
+            // the glide: from the unload point at the station to the lane point at the entry arc 70, 3 m right of the spine
+            float2 from = station + new float2(4f, 2f), to = new float2(3f, 70f);
+            float sStart = 70f, glideLen = math.distance(from, to);
+            float lane = SkierRibbonRules.MeshLift(depth, 15f, 3f, sStart, frame, p.Cols);
+            float worstNew = 0f, worstOld = 0f, worstFloat = 0f;
+            int drawn = 0, hole = 0;
+            string at0 = "";
+            for (float u = 0f; u <= 1f; u += 0.005f)
+            {
+                float2 q = math.lerp(from, to, u);
+                float sArc = sStart - (1f - u) * glideLen;
+                float2 place = rs.PlaceNear(q, new float2(0f, sStart), new float2(0f, 1f), sStart, p.LengthM);
+                float keep = math.distance(q, station) - r;
+                float mine = math.max(SkierRibbonRules.PathShare(sArc, sStart, 199f) * lane,
+                                      SkierRibbonRules.GlideLift(depth, 15f, place.x, place.y, frame, p.Cols, keep));
+                float old = SkierRibbonRules.PathShare(sArc, sStart, 199f) * lane;
+                bool isDrawn = PlanField(p, q.y, q.x) > 0f && math.abs(q.x) < 15f;
+                if (isDrawn)
+                {
+                    float seen = PlanLift(p, q.y, q.x, out _, out _);
+                    drawn++;
+                    if (mine - seen < worstNew)
+                    {
+                        worstNew = mine - seen;
+                        at0 = $"x {q.x:0.0} z {q.y:0.0} (seen {seen:0.000}, skier {mine:0.000})";
+                    }
+                    worstOld = math.min(worstOld, old - seen);
+                }
+                else if (keep < 0f)
+                {
+                    hole++;
+                    worstFloat = math.max(worstFloat, mine);
+                }
+            }
+            Console.WriteLine($"SR-6  a glide across the ribbon from a top unload: {drawn} points on the drawn ribbon, the skier worst {worstNew:0.000} m " +
+                              $"under it{(at0.Length > 0 ? " at " + at0 : "")} (the old ramp {worstOld:0.000} m); {hole} in the station's hole, worst float " +
+                              $"{worstFloat:0.000} m");
+            Check(drawn > 20 && hole > 5, "SR-6a", $"the glide crosses the ribbon ({drawn}) and the station's hole ({hole})");
+            Check(worstNew >= -0.03f, "SR-6b", $"the glide's skis {worstNew:0.000} m under the drawn ribbon at {at0}");
+            Check(worstOld < -0.05f, "SR-6c", $"the test sees the old ramp's sunk board ({worstOld:0.000} m)");
+            Check(worstFloat <= 1e-6f, "SR-6d", $"inside the station's keep-clear hole the skier floats {worstFloat:0.000} m over the terrain");
+            Check(SkierRibbonRules.GlideLift(depth, 15f, 0f, 100f, frame, p.Cols, 1e6f) >= TrailRibbonRules.EdgeLiftM &&
+                  SkierRibbonRules.GlideLift(depth, 15f, 0f, 100f, frame, p.Cols, 0f) == TrailRibbonRules.EdgeLiftM &&
+                  SkierRibbonRules.GlideLift(depth, 15f, 0f, 100f, frame, p.Cols, -0.1f) == 0f &&
+                  SkierRibbonRules.GlideLift(depth, 15f, 0f, -40f, frame, p.Cols, 1e6f) == 0f &&
+                  SkierRibbonRules.GlideLift(0f, 15f, 0f, 100f, frame, p.Cols, 1e6f) == 0f, "SR-6e",
+                  "inside the outline at least the edge lift, the edge lift on the keep-clear rim, 0 inside it, past the end and on bare ground");
+            var fwd = new RibbonSlice { TrailLenM = 100f, Reversed = false };
+            var rev = new RibbonSlice { TrailLenM = 100f, Reversed = true };
+            float2 a = fwd.PlaceNear(new float2(2f, -3f), float2.zero, new float2(0f, 1f), 0f, 200f);
+            float2 b = rev.PlaceNear(new float2(2f, -3f), float2.zero, new float2(0f, 1f), 0f, 200f);
+            Check(math.all(math.abs(a - new float2(2f, -1.5f)) < 1e-5f) && math.all(math.abs(b - new float2(-2f, 101.5f)) < 1e-5f), "SR-6f",
+                  $"PlaceNear: 2 m right, 3 m before the entry on a spine twice the trail: ({a.x}, {a.y}) and reversed ({b.x}, {b.y})");
         }
     }
 }

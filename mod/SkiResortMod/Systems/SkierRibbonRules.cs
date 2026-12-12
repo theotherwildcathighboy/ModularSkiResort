@@ -5,7 +5,9 @@
 // noise insets, round or joined ends, the fray of a free end, the thin-snow patches, a closed piste's dissolve, a joined end's
 // sink or rise). A ribbon change moves both. The frame (RibbonFrame: length, joined ends, caps, shown share) is the trail's, built
 // with TrailRibbonRules.FrameOf from the same inputs the ribbon system lays with.
-// Not modeled (the skier stands at LiftAt's value there): the keep-clear points (guns, masts, stations), a slide's bed, the drape's
+// Off the spine (the glide in from the unload point, the lead-out) GlideLift reads the surface at the skier's own point, the stations'
+// keep-clear included.
+// Not modeled on the spine (the skier stands at LiftAt's value there): the keep-clear points (guns, masts, stations), a slide's bed, the drape's
 // sag raise over convex bumps (RibbonSagJob, up to SagMaxM), and the per-row snow depth (the skier reads its own spine sample).
 // MeshLift blends LiftAt at the four grid vertices around the skier (rows every RowStepM along the laid length, Columns of the widest
 // width), as the mesh draws it: the smooth function alone floats the skis up to 0.06 m over the drawn chords of the feathers.
@@ -37,6 +39,17 @@ namespace SkiResortMod.Systems
         /// <summary>The ribbon's lateral offset (positive = right of the trail's point order) of a skier <paramref name="lateralM"/> right
         /// of the spine.</summary>
         public float TrailOffset(float lateralM) => Reversed ? -lateralM : lateralM;
+
+        /// <summary>the ribbon's lateral offset (x) and trail arc (y) of plan point <paramref name="p"/> off the spine near spine arc
+        /// <paramref name="sOn"/> (its sample <paramref name="e"/>, unit tangent <paramref name="t"/>): along and across the tangent there,
+        /// the arc not clamped past the trail's ends (the glide in, the lead-out).</summary>
+        public float2 PlaceNear(float2 p, float2 e, float2 t, float sOn, float spineLenM)
+        {
+            float2 d = p - e;
+            float along = math.dot(d, t), lateral = math.dot(d, new float2(t.y, -t.x));
+            float scale = spineLenM > 1e-3f ? TrailLenM / spineLenM : 1f;
+            return new float2(TrailOffset(lateral), TrailArc(sOn, spineLenM) + (Reversed ? -along : along) * scale);
+        }
     }
 
     internal static class SkierRibbonRules
@@ -131,6 +144,26 @@ namespace SkiResortMod.Systems
             float t = math.saturate(insideN / TrailRibbonRules.FeatherM);
             float n = TrailRibbonRules.EdgeLiftM + (e.NeighborNowM - TrailRibbonRules.EdgeLiftM) * t * t * (3f - 2f * t);
             return math.max(lift, n);
+        }
+
+        /// <summary>the drawn surface's lift where the skier glides off the spine (the glide in from the unload point, the
+        /// lead-out), m, at its own plan point (<paramref name="offM"/>, <paramref name="atM"/> may lie past the trail's ends): MeshLift,
+        /// never under EdgeLiftM inside the drawn outline (the ribbon's edge stands that high wherever it draws; the ExitRampM ramp alone
+        /// sank the board into the drawn surface at a top unload), and the stations' keep-clear as the ribbon lays it:
+        /// nothing drawn within the radius (<paramref name="keepDistM"/> &lt; 0: the terrain), the lift down to EdgeLiftM over
+        /// KeepClearPadM past the rim. <paramref name="keepDistM"/>: the distance to the nearest station's keep-clear rim, m (a large
+        /// value for none).</summary>
+        public static float GlideLift(float depthM, float halfM, float offM, float atM, in RibbonFrame f, int cols, float keepDistM)
+        {
+            float cover = TrailRibbonRules.Cover(depthM);
+            if (keepDistM < 0f || !(cover > 0f) || !(f.Show > 0f))
+                return 0f;
+            float mesh = MeshLift(depthM, halfM, offM, atM, f, cols);
+            Vertex(TopLift(depthM, f.Seed), cover, halfM, offM, atM, f, true, out float inside);
+            float keep = math.saturate(keepDistM / TrailRibbonRules.KeepClearPadM);
+            if (inside >= 0f)
+                return math.max(TrailRibbonRules.EdgeLiftM, TrailRibbonRules.EdgeLiftM + (mesh - TrailRibbonRules.EdgeLiftM) * keep);
+            return mesh * keep;
         }
 
         /// <summary>How much of the on-trail lift applies at path arc <paramref name="s"/>: 1 on the spine part, ramping to 0 over

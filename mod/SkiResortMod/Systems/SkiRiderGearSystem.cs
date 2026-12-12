@@ -404,7 +404,13 @@ namespace SkiResortMod.Systems
                     return;
                 }
                 // a seat: the chair frame (the seat's Relative rotation is identity, SkiRiderSystem.Board)
-                RiderGearRules.SeatGear(it.Mode, it.Board, BoardFlip, rel.m_Position, it.Scale, out float3 gp, out quaternion gr);
+                // the fixed-grip triple's hang varies per seat, rider and chair (three identical hangs read as clones); the quad's
+                // skis rest on its foot bar and keep HangPitchDeg off it
+                float hang = it.Mode == RiderGearRules.ModeFixedGrip
+                    ? RiderGearRules.HangDeg(rel.m_Position.x, RiderGearRules.HangJitter(math.hash(new int2(it.Body.Index, it.Body.Version))), it.Scale,
+                                             (math.hash(new int2(it.Vehicle.Index, it.Vehicle.Version)) & 1u) != 0u)
+                    : RiderGearRules.HangPitchDeg;
+                RiderGearRules.SeatGear(it.Mode, it.Board, BoardFlip, rel.m_Position, it.Scale, hang, out float3 gp, out quaternion gr);
                 Write(it.Gear, v.m_Position + math.mul(v.m_Rotation, gp), math.mul(v.m_Rotation, gr));
                 if (it.Poles != Entity.Null)
                 {

@@ -201,6 +201,12 @@ namespace SkiResortMod.Systems
         /// open (gate NothingOpen: the summer, a closed hill): SightseeingFarePercent of the area's ticket, snapped to TicketPriceStep
         /// (half up), at least one step. 0 at any other gate (Open sells the ski ticket; Off, NoEfficiency and NotKnownYet sell
         /// nothing), away from a tram's lodge, or with tickets off (price 0). Burst-safe.</summary>
+        /// <summary>A tram sells sightseeing rides (its lodges join SkiLiftChargeSystem.TakesSightseers) only while it can carry them:
+        /// complete, a Shuttle with a lodge in reach (tramIntake), not held for power, inside its lift hours and not closed by the
+        /// player (Close lift at either station). A closed or sleeping tram sells no fare.</summary>
+        public static bool TramSellsRides(bool complete, bool shuttle, bool tramIntake, bool noPowerHeld, bool outOfHours, bool playerClosed) =>
+            complete && shuttle && tramIntake && !noPowerHeld && !outOfHours && !playerClosed;
+
         public static int SightseeingFare(TicketGate gate, bool tramLodge, int ticketPrice)
         {
             if (gate != TicketGate.NothingOpen || !tramLodge || ticketPrice <= 0)
