@@ -146,7 +146,6 @@ export const focused$ = bindLocalValue<FocusedRow>(NO_FOCUS);
  *  list is pushed only while the panel is open). */
 export function applyWorldPick(pick: WorldPick): void {
   if (pick.kind !== WORLD_PICK_KIND.Trail || sameEntity(pick.entity, NULL_ENTITY)) return;
-  todayOpen$.update(false);
   syncCardOpen$.update(false);
   areaListOpen$.update(false);
   problemsOpen$.update(false);

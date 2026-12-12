@@ -580,9 +580,9 @@ Appended fields and bindings by contract:
   The census lot groups of 10 or more spaces are places too. So are the vanilla hotels, clinics, restrooms and stops of the places scan.
   The map signature now holds the grading scheme and the unit setting. A switch with the map open rebuilds the map. Every path
   writes every field.
-- 99 (r113 draw confirm): `DrawRun` appends `pending` (a drawn trail waits for Create) and `pendingBlock` (why Create is off: a TrailRules refusal
-  key or "REFUSE_MONEY", or "" when it may go). `setDrawRun` gains the keys "create" and "cancel" (the value is ignored), the
-  dock's Create and Cancel cells. Every path writes every field.
+- 99 (r113 pending trail): `DrawRun` appends `pending` and `pendingBlock`. `pending`: a drawn trail waits for Create.
+  `pendingBlock`: why Create is off (a TrailRules refusal key, "REFUSE_MONEY", or "" when it may go). `setDrawRun` gains the keys
+  "create" and "cancel" (the value is ignored): the dock's Create and Cancel cells. Every path writes every field.
 - 98 (r112 picking): the value binding `worldPick` {seq, kind, entity} (WorldPick, kind 1 = a trail).
   A plain world click on a trail (SkiWorldPickSystem) switches the shown area, opens the hub and moves seq.
   HubRoot (always mounted) turns a new seq into the Trails view with that trail picked (hubState.ts applyWorldPick). The camera stays.
