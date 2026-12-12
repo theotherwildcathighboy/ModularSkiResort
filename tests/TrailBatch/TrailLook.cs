@@ -4,6 +4,8 @@
 //              draw key (what the ribbon draws, not every 5 cm of depth)
 //   TB-E1..E7  guns, hydrants and masts along the trail walls (TrailPropRules.cs, V2 A32 and the A29 density)
 //   TB-G1..G4  the groomer drives the spine (GroomerCenterline.FromSpine)
+//   TB-G5..G8  the drive keeps off a lift line running along the trail (GroomerCenterline.AvoidLines): a parallel line is passed at
+//              the keep distance, a crossing is driven straight, a narrow trail keeps the groomer on the snow, a short line eases aside
 //   TB-S10     T154: a dusting of fresh snow does not stop the guns of a thin segment; a deep base does
 // With TB_PREVIEW_DIR set, the texture and a ribbon plan write PNG previews there (the look critique's offline set).
 
@@ -40,6 +42,7 @@ namespace TrailBatch
             PropKinds();
             PropBlocked();
             GroomerSpine();
+            GroomerAvoidLines();
             SnowDustingT154();
         }
 
@@ -460,6 +463,61 @@ namespace TrailBatch
             Check(GroomerCenterline.FromSpine(null, null, out fail) == null && fail == GroomerPathFail.NoOutline &&
                   GroomerCenterline.FromSpine(new[] { float2.zero, new float2(float.NaN, 1f) }, null, out fail) == null && fail == GroomerPathFail.NotFinite,
                 "TB-G4", "no spine or a NaN point: no path and a reason");
+        }
+
+        // TB-G5..G8
+        private static void GroomerAvoidLines()
+        {
+            const float fgHalf = 2.7f;   // the fixed grip's envelope (gauge 1.8 + carrier half width 0.9)
+            float keep = fgHalf + GroomerCenterline.GroomerHalfM + GroomerCenterline.LiftKeepM;
+            TrailShape wide = TrailRules.Line(float2.zero, new float2(0f, 500f), 30f);
+            GroomerPath p = GroomerCenterline.FromSpine(wide.Pos, wide.Width, out _);
+
+            // G5: a line 2 m beside the spine, the whole length: every point at the keep distance, on the far side, on the trail
+            var along = new[] { new GroomerCenterline.LiftPiece(new float2(2f, -20f), new float2(2f, 520f), fgHalf) };
+            GroomerPath a = GroomerCenterline.AvoidLines(p, along, out int moved);
+            float closest = a.Points.Min(q => math.abs(q.x - 2f));
+            float widest = a.Points.Max(q => math.abs(q.x));
+            Check(moved == p.Points.Length && closest >= keep - 1e-3f && a.Points.All(q => q.x < 0f) && widest <= 15f - GroomerCenterline.LiftEdgeKeepM + 1e-3f &&
+                  a.Points.Length == p.Points.Length && Near(a.LengthM, p.LengthM, 0.5f), "TB-G5",
+                $"a parallel line 2 m off: {moved} of {p.Points.Length} points moved, closest {closest:F2} m (keep {keep:F2}), widest {widest:F2} m off the spine");
+
+            // G6: a crossing (square, and at 50 deg) and a line far off change nothing
+            var cross = new[]
+            {
+                new GroomerCenterline.LiftPiece(new float2(-100f, 250f), new float2(100f, 250f), fgHalf),
+                new GroomerCenterline.LiftPiece(new float2(-60f, 100f), new float2(60f, 100f + 120f * math.tan(math.radians(40f))), fgHalf),
+                new GroomerCenterline.LiftPiece(new float2(40f, 0f), new float2(40f, 500f), fgHalf),
+            };
+            GroomerPath c = GroomerCenterline.AvoidLines(p, cross, out moved);
+            Check(ReferenceEquals(c, p) && moved == 0 && ReferenceEquals(GroomerCenterline.AvoidLines(p, null, out _), p) &&
+                  GroomerCenterline.AvoidLines(null, along, out _) == null, "TB-G6", "crossings, a far line, no lines or no path: the path as it was");
+
+            // G7: a narrow trail (10 m) with the rope on its spine: the groomer goes as far as fits (half width - LiftEdgeKeepM), one side
+            TrailShape narrow = TrailRules.Line(float2.zero, new float2(0f, 500f), 10f);
+            GroomerPath np = GroomerCenterline.FromSpine(narrow.Pos, narrow.Width, out _);
+            var center = new[] { new GroomerCenterline.LiftPiece(new float2(0f, -20f), new float2(0f, 520f), fgHalf) };
+            GroomerPath n = GroomerCenterline.AvoidLines(np, center, out _);
+            float cap = 5f - GroomerCenterline.LiftEdgeKeepM;
+            bool oneSide = n.Points.All(q => q.x > 0f) || n.Points.All(q => q.x < 0f);
+            float nMax = n.Points.Max(q => math.abs(q.x)), nMin = n.Points.Min(q => math.abs(q.x));
+            Check(oneSide && nMax <= cap + 1e-3f && nMin >= cap - 1e-3f, "TB-G7",
+                $"a 10 m trail with the rope on the spine: the drive {nMin:F2}..{nMax:F2} m off, capped at {cap:F2}, one side {oneSide}");
+
+            // G8: a short line (z 200..300) on the spine of the wide trail: the drive eases aside before it, keeps the distance along it,
+            // eases back after it, and turns gently (the heading never changes more than 6 deg per 2 m step)
+            var shortLine = new[] { new GroomerCenterline.LiftPiece(new float2(0f, 200f), new float2(0f, 300f), fgHalf) };
+            GroomerPath s = GroomerCenterline.AvoidLines(p, shortLine, out moved);
+            bool kept = s.Points.Where(q => q.y >= 200f && q.y <= 300f).All(q => math.abs(q.x) >= keep - 1e-3f);
+            bool home = s.Points.Where(q => q.y < 120f || q.y > 380f).All(q => math.abs(q.x) < 1e-3f);
+            float turn = 0f;
+            for (int i = 1; i + 1 < s.Points.Length; i++)
+            {
+                float2 d0 = math.normalize(s.Points[i] - s.Points[i - 1]), d1 = math.normalize(s.Points[i + 1] - s.Points[i]);
+                turn = math.max(turn, math.degrees(math.acos(math.clamp(math.dot(d0, d1), -1f, 1f))));
+            }
+            Check(kept && home && turn <= 6f && moved > 0 && moved < p.Points.Length, "TB-G8",
+                $"a 100 m line on the spine: kept {kept} along it, back on the spine away from it {home}, sharpest turn {turn:F1} deg per step, {moved} points moved");
         }
 
         // TB-S10

@@ -386,17 +386,17 @@ namespace SkiResortMod.Systems
             return n;
         }
 
-        /// <summary>The line anchor's frame of a base station (the corral's frame, SkiLiftDayRules.CorralSlot) and the lift's terminal
-        /// depth. False for a station that is no known lift base or has no line pose.</summary>
-        internal bool CorralOf(Entity baseStation, out Transform pose, out float depth)
+        /// <summary>The line anchor's frame of a base station (the corral's frame, SkiLiftDayRules.CorralSlot) and the corral's
+        /// side offset (SkiLiftDayRules.LineSideM). False for a station that is no known lift base or has no line pose.</summary>
+        internal bool CorralOf(Entity baseStation, out Transform pose, out float sideM)
         {
-            depth = 0f;
+            sideM = SkiLiftDayRules.LineSideM(null);
             pose = default;
             if (!m_BaseLoop.TryGetValue(baseStation, out int l))
                 return false;
             int ti = m_Loops[l].TypeIndex;
             if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
-                depth = SkiLiftDayRules.TerminalDepthM(SkiCatalog.Lifts[ti].Id);
+                sideM = SkiLiftDayRules.LineSideM(SkiCatalog.Lifts[ti].Id);
             if (m_LineAnchors.TryGetValue(baseStation, out Anchor a) && Live(a.Entity) && EntityManager.HasComponent<Transform>(a.Entity))
             {
                 pose = EntityManager.GetComponentData<Transform>(a.Entity);

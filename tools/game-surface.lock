@@ -619,6 +619,7 @@ type Game.Rendering.InterpolatedTransform struct dbe3db572d burst:w:SkiCarrierSy
 type Game.Rendering.LightingSystem class d2432a3a5f
 type Game.Rendering.ManagedBatchSystem class 327471ad5a
 type Game.Rendering.MeshColorSystem class 0d5d44efbe
+type Game.Rendering.MeshColorVariation struct a8dbe46d5f m_Number:byte
 type Game.Rendering.MeshGroup struct 8e95fba887 m_SubMeshGroup:ushort m_MeshOffset:byte m_ColorOffset:byte
 type Game.Rendering.NotificationIconRenderSystem class 83a26fc008
 type Game.Rendering.ObjectColorSystem class 028cddc878

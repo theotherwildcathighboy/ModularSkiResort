@@ -1,13 +1,13 @@
 // The riders' gear off the runs and the skiers' poles (RiderGearRules, SkiRiderGearSystem). Where-tags `gear/GR115-*`.
-// - GR115-NUMS    RiderGearRules' numbers against the generators (assets/blender/skier_gear.py, lift_chair.py, read as text) and
-//                 the corral's (SkiLiftDayRules FileStepM vs the skis).
+// - GR115-NUMS    RiderGearRules' numbers against the generators (assets/blender/skier_gear.py, lift_chair.py, read as text).
 // - GR115-MODE    who wears gear: chairs (triple, quad) and the line; never a cabin, the tram, the hold anchor, a lunch seat, hidden,
 //                 leaving, a season-closed lift or an unknown lift type.
 // - GR115-SEAT    every seat of the fixed-grip triple and the detachable quad, every mix of skiers / regular / goofy boarders, an adult or
 //                 a child: the gear clears the chair (plank, cushions, back, armrests; pan, cushions, lap bar and arms, foot stems,
 //                 hoop) by 1 cm, rests on the quad's foot bar (touching, never through), and clears the neighbors' gear and its own.
-// - GR115-LINE    the corral with gear: 300 slots at terminal depths 0 / 14 / 16 on flat and tilted terrain, every rider facing the
-//                 lift; no ski, board or pole overlaps another rider's; both pole tips on the snow.
+// - GR115-LINE    the corral beside each shipped base terminal (its manifest's bounds, lanes and bullwheel): 300 slots on flat and
+//                 tilted terrain, every rider facing the lift; riders (gear, poles, body) 5 cm apart, 5 cm outside the station building
+//                 and clear of the carriers' sweep around the bullwheel; both pole tips on the snow.
 // - GR115-POLE    a skier's poles on slopes 0-35 deg, stack rolls -32..32 deg, cross slopes -15..15 deg: the counter-rotation keeps
 //                 both tips and baskets TipMarginM over the snow plane (the ribbon allowance from TrailRibbonRules' numbers), is the
 //                 largest such angle, and turns the "barbell" (shafts 56-77 deg back) into shafts pointing down and back.
@@ -143,6 +143,25 @@ namespace LiftBatch
             return best;
         }
 
+        /// <summary>The gap from shapes to one convex solid (a box: the station building), sampling the shapes' surfaces only: for a convex
+        /// solid the nearest point of a capsule or box is on its surface, so the solid's own (large, 1 cm) surface sampling is not needed.</summary>
+        private static float GapToSolid(List<Shape> a, in Shape solid, out string pair)
+        {
+            float best = float.MaxValue;
+            pair = "";
+            foreach (Shape sa in a)
+                foreach (float3 p in Points(sa))
+                {
+                    float g = Sdf(solid, p);
+                    if (g < best)
+                    {
+                        best = g;
+                        pair = sa.Name + " / " + solid.Name;
+                    }
+                }
+            return best;
+        }
+
         /// <summary>Bounding spheres farther apart than <paramref name="best"/>: the pair cannot set a new minimum.</summary>
         private static bool Far(in Shape a, in Shape b, float best)
         {
@@ -270,9 +289,6 @@ namespace LiftBatch
             Near(0.600 + 0.225, RiderGearRules.FootbarOuterX, W, "FootbarOuterX");
             s_Check(chair.Contains("\"down\": (0.480, round(DQ_SEAT_TOP + PHOTO_LAP_ABOVE_CUSHION_M, 3)),") && chair.Contains("\"arm_y\": 1.120,") &&
                     Regex.IsMatch(chair, @"(?m)^PHOTO_LAP_ABOVE_CUSHION_M\s*=\s*0\.20?\b"), W, "the quad's lap bar moved (the shapes here)");
-            s_Check(SkiLiftDayRules.FileStepM >= RiderGearRules.SkiTailM + RiderGearRules.SkiTipM + 0.05f &&
-                    SkiLiftDayRules.FileStepM >= RiderGearRules.BoardStanceHalfM + RiderGearRules.BoardHalfLenM + RiderGearRules.SkiTailM + 0.05f &&
-                    SkiLiftDayRules.CorralGapM >= SkiLiftDayRules.FileStepM - 1e-4f, W, "the corral's single file step is shorter than the gear");
             Near(SkiCustodyRules.SeatOffset(1, 3, true).x - SkiCustodyRules.SeatOffset(0, 3, true).x, RiderGearRules.SeatSpacingM, W, "SeatSpacingM");
         }
 
@@ -379,7 +395,7 @@ namespace LiftBatch
                             List<Shape> g = GearShapes(roles[r], gp, gr, who);
                             if (roles[r] == SkiCarrierRules.BoardNone)
                             {
-                                RiderGearRules.SeatPoles(at, scale, out float3 pp, out quaternion pr);
+                                RiderGearRules.SeatPoles(mode, at, scale, out float3 pp, out quaternion pr);
                                 List<Shape> poles = PoleShapes(pp, pr, who);
                                 float own = Gap(GearShapes(roles[r], gp, gr, who), poles, out string op);
                                 if (own < worstOwn)
@@ -433,57 +449,177 @@ namespace LiftBatch
             // the hanging pitch: the triple's skis 10 deg nose down, the quad's level
             RiderGearRules.SeatGear(RiderGearRules.ModeFixedGrip, SkiCarrierRules.BoardNone, true, float3.zero, 1f, out _, out quaternion hang);
             float3 nose = math.mul(hang, new float3(0f, 0f, 1f));
-            s_Check(math.abs(math.degrees(math.asin(-nose.y)) - RiderGearRules.HangPitchDeg) < 0.01f, W, "the triple's skis hang 10 deg nose down");
+            s_Check(math.abs(math.degrees(math.asin(-nose.y)) - RiderGearRules.HangPitchDeg) < 0.01f, W, "the triple's skis hang HangPitchDeg nose down");
+            s_Check(RiderGearRules.HangPitchDeg >= 15f && RiderGearRules.HangPitchDeg <= 25f, W, "the triple's skis hang 15-25 deg nose down: " + RiderGearRules.HangPitchDeg);
+            s_Check(RiderGearRules.HangPoleEvenDeg <= 25f && RiderGearRules.HangPoleOddDeg <= 25f, W, "the triple's poles hang within 25 deg of plumb (no lances)");
         }
 
         // ================================================================ GR115-LINE
 
         private static float PlaneY(float3 p, float grade, float cross) => p.z * grade + p.x * cross;
 
+        /// <summary>The gap between line riders, and between a rider and a station building, m.</summary>
+        private const float LineGapM = 0.05f;
+        /// <summary>A standing rider's body as a capsule (the shoulders' half width with the hanging arms, the boots to the head), m.</summary>
+        private const float BodyR = 0.25f, BodyLowM = 0.25f, BodyHighM = 1.55f;
+
+        /// <summary>A shipped base terminal's plan: the building's bounds (game prefab frame), the bullwheel and the lanes, read from its
+        /// manifest; the building prefab's mesh row, checked against the manifest's mesh in the mirror.</summary>
+        private sealed class Terminal
+        {
+            public string Lift, Building, Mesh, Manifest;
+            public float3 Min, Max, Wheel;
+            public float LaneX, HalfXConst, LaneXConst;
+        }
+
+        private static List<Terminal> Terminals(string w)
+        {
+            var list = new List<Terminal>
+            {
+                new Terminal { Lift = "fixedGrip", Building = "SkiBaseStationBuilding", Mesh = "SkiLiftBaseStationS",
+                               Manifest = "assets/import/stations/fixedgrip/S/SkiLiftBaseStationS/SkiLiftBaseStationS.manifest.json",
+                               HalfXConst = SkiLiftDayRules.FixedGripHalfXM, LaneXConst = SkiLiftDayRules.FixedGripLaneXM },
+                new Terminal { Lift = "detachable", Building = "SkiDQBaseStationBuilding", Mesh = "SkiDQBaseStationG",
+                               Manifest = "assets/import/stations/detachable/G/SkiDQBaseStationG/SkiDQBaseStationG.manifest.json",
+                               HalfXConst = SkiLiftDayRules.DetachableHalfXM, LaneXConst = SkiLiftDayRules.DetachableLaneXM },
+                new Terminal { Lift = "gondola", Building = "SkiGondolaBaseStationBuilding", Mesh = "SkiGondolaBaseStationG",
+                               Manifest = "assets/import/stations/gondola/G/SkiGondolaBaseStationG/SkiGondolaBaseStationG.manifest.json",
+                               HalfXConst = SkiLiftDayRules.GondolaHalfXM, LaneXConst = SkiLiftDayRules.GondolaLaneXM },
+            };
+            var ok = new List<Terminal>();
+            foreach (Terminal t in list)
+            {
+                string text = Read(t.Manifest, w), prefab = Read("gamedata-mirror/ImportedData/" + t.Building + "/" + t.Building + ".Prefab", w);
+                if (text == null || prefab == null)
+                    continue;
+                // the building ships this terminal's mesh (its first m_Meshes row is the mesh CID the manifest's import wrote)
+                Match cid = Regex.Match(prefab, "\"m_Mesh\": \\$fstrref:\"CID:([0-9a-f]+)\"");
+                // RepoFile finds files only: the mesh folder sits beside the building's folder in the mirror
+                string prefabPath = CatalogTests.RepoFile("gamedata-mirror/ImportedData/" + t.Building + "/" + t.Building + ".Prefab");
+                string meshDir = prefabPath == null ? null
+                    : Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(prefabPath)), "c030ee3ff256df91", t.Mesh);
+                bool shipped = false;
+                if (cid.Success && meshDir != null && Directory.Exists(meshDir))
+                    foreach (string c in Directory.GetFiles(meshDir, "*.Prefab.cid"))
+                        shipped |= File.ReadAllText(c).Contains(cid.Groups[1].Value);
+                s_Check(shipped, w, t.Building + ": its mesh row is not " + t.Mesh + " (the line clearance reads that terminal's manifest)");
+                using (var doc = System.Text.Json.JsonDocument.Parse(text))
+                {
+                    System.Text.Json.JsonElement root = doc.RootElement, box;
+                    float sign;
+                    if (root.TryGetProperty("contract", out System.Text.Json.JsonElement con))
+                    {
+                        box = con.GetProperty("bounds_prefab");   // the contract frame: game x = -x
+                        sign = -1f;
+                        t.LaneX = (float)con.GetProperty("gauge_m").GetDouble() / 2f;
+                        System.Text.Json.JsonElement wl = con.GetProperty("wheel_local_prefab");
+                        t.Wheel = new float3((float)wl[0].GetDouble(), (float)wl[1].GetDouble(), (float)wl[2].GetDouble());
+                    }
+                    else
+                    {
+                        box = root.GetProperty("bounds").GetProperty("m_game");
+                        sign = 1f;
+                        t.LaneX = (float)root.GetProperty("sheave_trains").GetProperty("gauge_m").GetDouble() / 2f;
+                        System.Text.Json.JsonElement wl = root.GetProperty("rig").GetProperty("heads_game").GetProperty("Bullwheel");
+                        t.Wheel = new float3((float)wl[0].GetDouble(), (float)wl[1].GetDouble(), (float)wl[2].GetDouble());
+                    }
+                    float3 lo = Vec(box.GetProperty("min")), hi = Vec(box.GetProperty("max"));
+                    if (sign < 0f)
+                    {
+                        float x0 = -hi.x, x1 = -lo.x;
+                        lo.x = x0;
+                        hi.x = x1;
+                    }
+                    t.Min = lo;
+                    t.Max = hi;
+                }
+                Near(math.max(-t.Min.x, t.Max.x), t.HalfXConst, w, t.Lift + " building half width (manifest bounds)", 1e-3);
+                Near(t.LaneX, t.LaneXConst, w, t.Lift + " lane (manifest gauge / 2)", 1e-3);
+                ok.Add(t);
+            }
+            return ok;
+        }
+
+        private static float3 Vec(System.Text.Json.JsonElement a) => new float3((float)a[0].GetDouble(), (float)a[1].GetDouble(), (float)a[2].GetDouble());
+
+        /// <summary>A line rider at slot <paramref name="slot"/>: the gear, the poles and the body, in the load point's frame.</summary>
+        private static List<Shape> LineRider(int slot, float sideM, float grade, float cross, out float3 body)
+        {
+            float2 xz = SkiLiftDayRules.CorralSlot(slot, sideM, out float2 face);
+            s_Check(face.x == 0f && face.y == 1f, "gear/GR115-LINE", "slot " + slot + " faces the lift");
+            byte board = (slot % 7) == 3 ? SkiCarrierRules.BoardRegular : (slot % 11) == 5 ? SkiCarrierRules.BoardGoofy : SkiCarrierRules.BoardNone;
+            body = new float3(xz.x, 0f, xz.y);
+            float3 fwd = new float3(face.x, 0f, face.y), right = new float3(fwd.z, 0f, -fwd.x);
+            float3 boot = body + fwd * RiderGearRules.StandBootZ;
+            boot.y = PlaneY(boot, grade, cross);
+            float3 behind = boot - fwd * RiderGearRules.SkiTailM, ahead = boot + fwd * RiderGearRules.SkiTipM;
+            float3 left = boot - right * 0.5f, rgt = boot + right * 0.5f;
+            behind.y = PlaneY(behind, grade, cross);
+            ahead.y = PlaneY(ahead, grade, cross);
+            left.y = PlaneY(left, grade, cross);
+            rgt.y = PlaneY(rgt, grade, cross);
+            quaternion ground = RiderGearRules.GroundRotation(behind, ahead, left, rgt);
+            RiderGearRules.LineGear(board, true, boot, ground, out float3 gp, out quaternion gr);
+            List<Shape> shapes = GearShapes(board, gp, gr, "slot " + slot);
+            if (board == SkiCarrierRules.BoardNone)
+            {
+                float crossRad = SkiCarrierRules.CrossSlope(SkiCarrierRules.TerrainNormal(behind, ahead, left, rgt), fwd);
+                RiderGearRules.LinePoles(boot, quaternion.LookRotationSafe(fwd, math.up()), crossRad, out float3 pp, out quaternion pr);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float3 tip = pp + math.mul(pr, RiderGearRules.PoleTip + new float3(side * RiderGearRules.PoleTipHalfM, 0f, 0f));
+                    float h = tip.y - PlaneY(tip, grade, cross);
+                    s_Check(h > -0.005f && h < 0.04f, "gear/GR115-LINE", $"slot {slot} pole tip {h:F3} m over the snow (grade {grade}, cross {cross})");
+                }
+                shapes.AddRange(PoleShapes(pp, pr, "slot " + slot));
+            }
+            float3 tail = gp + math.mul(gr, new float3(0f, 0f, -RiderGearRules.SkiTailM));
+            s_Check(math.abs(tail.y - PlaneY(tail, grade, cross)) < 0.02f, "gear/GR115-LINE", $"slot {slot} gear off the snow");
+            float foot = PlaneY(body, grade, cross);
+            shapes.Add(Cap("slot " + slot + " body", body + new float3(0f, foot + BodyLowM, 0f), body + new float3(0f, foot + BodyHighM, 0f), BodyR));
+            return shapes;
+        }
+
         private static void Line()
         {
             const string W = "gear/GR115-LINE";
-            float worst = float.MaxValue, tipWorst = 0f;
-            string worstPair = "";
-            foreach (float depth in new[] { 0f, 14f, 16f })
+            List<Terminal> terminals = Terminals(W);
+            s_Check(terminals.Count == 3, W, "base terminals read " + terminals.Count + " of 3");
+            float worst = float.MaxValue, worstHouse = float.MaxValue, worstWheel = float.MaxValue;
+            string worstPair = "", housePair = "";
+            const int Slots = 300;
+            foreach (Terminal t in terminals)
+            {
+                float sideM = SkiLiftDayRules.LineSideM(t.Lift);
+                LiftTypeDef def = null;
+                foreach (LiftTypeDef d in SkiCatalog.Lifts)
+                    if (d.Id == t.Lift)
+                        def = d;
+                s_Check(def != null, W, "no catalog lift " + t.Lift);
+                // the building as a box, the load point on the up lane (the right one looking uphill: prefab x = -lane, z = 0; the line
+                // leaves the base toward -z), the corral frame turned 180 deg about y onto it
+                Shape house = Box(t.Building, 0.5f * (t.Min + t.Max), 0.5f * (t.Max - t.Min));
                 foreach ((float grade, float cross) in new[] { (0f, 0f), (0.15f, 0f), (-0.12f, 0.08f), (0.1f, -0.1f) })
                 {
                     var riders = new List<(float3 at, List<Shape> shapes)>();
-                    for (int slot = 0; slot < 300; slot++)
+                    for (int slot = 0; slot < Slots; slot++)
                     {
-                        float2 xz = SkiLiftDayRules.CorralSlot(slot, depth, out float2 face);
-                        s_Check(face.x == 0f && face.y == 1f, W, "slot " + slot + " faces the lift");
-                        byte board = (slot % 7) == 3 ? SkiCarrierRules.BoardRegular : (slot % 11) == 5 ? SkiCarrierRules.BoardGoofy : SkiCarrierRules.BoardNone;
-                        float3 body = new float3(xz.x, 0f, xz.y);
-                        float3 fwd = new float3(face.x, 0f, face.y), right = new float3(fwd.z, 0f, -fwd.x);
-                        float3 boot = body + fwd * RiderGearRules.StandBootZ;
-                        boot.y = PlaneY(boot, grade, cross);
-                        float3 behind = boot - fwd * RiderGearRules.SkiTailM, ahead = boot + fwd * RiderGearRules.SkiTipM;
-                        float3 left = boot - right * 0.5f, rgt = boot + right * 0.5f;
-                        behind.y = PlaneY(behind, grade, cross);
-                        ahead.y = PlaneY(ahead, grade, cross);
-                        left.y = PlaneY(left, grade, cross);
-                        rgt.y = PlaneY(rgt, grade, cross);
-                        quaternion ground = RiderGearRules.GroundRotation(behind, ahead, left, rgt);
-                        RiderGearRules.LineGear(board, true, boot, ground, out float3 gp, out quaternion gr);
-                        List<Shape> shapes = GearShapes(board, gp, gr, "slot " + slot);
-                        if (board == SkiCarrierRules.BoardNone)
-                        {
-                            float crossRad = SkiCarrierRules.CrossSlope(SkiCarrierRules.TerrainNormal(behind, ahead, left, rgt), fwd);
-                            RiderGearRules.LinePoles(boot, quaternion.LookRotationSafe(fwd, math.up()), crossRad, out float3 pp, out quaternion pr);
-                            for (int side = -1; side <= 1; side += 2)
-                            {
-                                float3 tip = pp + math.mul(pr, RiderGearRules.PoleTip + new float3(side * RiderGearRules.PoleTipHalfM, 0f, 0f));
-                                float h = tip.y - PlaneY(tip, grade, cross);
-                                tipWorst = math.max(tipWorst, math.abs(h - RiderGearRules.TipLiftM));
-                                s_Check(h > -0.005f && h < 0.04f, W, $"slot {slot} pole tip {h:F3} m over the snow (grade {grade}, cross {cross})");
-                            }
-                            shapes.AddRange(PoleShapes(pp, pr, "slot " + slot));
-                        }
-                        // the skis lie on the snow: every bottom corner within 2 cm of the plane
-                        float3 tail = gp + math.mul(gr, new float3(0f, 0f, -RiderGearRules.SkiTailM));
-                        s_Check(math.abs(tail.y - PlaneY(tail, grade, cross)) < 0.02f, W, $"slot {slot} gear off the snow");
+                        List<Shape> shapes = LineRider(slot, sideM, grade, cross, out float3 body);
                         riders.Add((body, shapes));
+                        if (grade != 0f || cross != 0f)
+                            continue;
+                        var inStation = new List<Shape>();
+                        foreach (Shape sh in shapes)
+                            inStation.Add(Local(sh, new float3(-t.LaneX, 0f, 0f), quaternion.RotateY(math.PI)));
+                        float g = GapToSolid(inStation, house, out string hp);
+                        if (g < worstHouse)
+                        {
+                            worstHouse = g;
+                            housePair = t.Lift + ": " + hp;
+                        }
+                        float3 at = new float3(-t.LaneX - body.x, 0f, -body.z);
+                        float wheel = math.distance(at.xz, t.Wheel.xz) - (def != null ? def.GaugeHalfM + def.CarrierHalfWidthM : 0f);
+                        worstWheel = math.min(worstWheel, wheel);
                     }
                     for (int a = 0; a < riders.Count; a++)
                         for (int b = a + 1; b < riders.Count; b++)
@@ -494,12 +630,16 @@ namespace LiftBatch
                             if (g < worst)
                             {
                                 worst = g;
-                                worstPair = p;
+                                worstPair = t.Lift + ": " + p;
                             }
                         }
                 }
-            s_Check(worst >= Margin, W, $"line riders' gear {worst:F3} m apart ({worstPair})");
-            Report.Add($"GR115-LINE 300 slots x 3 depths x 4 terrains: nearest gear {worst:F3} m ({worstPair}); pole tips within {tipWorst:F3} m of their lift");
+            }
+            s_Check(worst >= LineGapM, W, $"line riders {worst:F3} m apart ({worstPair})");
+            s_Check(worstHouse >= LineGapM, W, $"a line rider {worstHouse:F3} m from the station building ({housePair})");
+            s_Check(worstWheel >= 0.5f, W, $"a line rider {worstWheel:F3} m outside the carriers' sweep around the bullwheel");
+            Report.Add($"GR115-LINE {Slots} slots x 3 terminals x 4 terrains: nearest neighbors {worst:F3} m ({worstPair}); nearest to a building " +
+                       $"{worstHouse:F3} m ({housePair}); outside the bullwheel sweep by {worstWheel:F3} m");
         }
 
         // ================================================================ GR115-POLE

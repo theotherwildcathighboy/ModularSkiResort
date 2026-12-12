@@ -18,8 +18,11 @@ where a carrier sweeps.
   max |bounds_lat_m|, tram bounds_lat_half_m. LiftBatch carriers-json drift).
 - A tree falls when one of these holds:
   - Its trunk is within envelope + `MarginM` (3 m) of the line.
-  - Its crown (the prefab ObjectGeometryData bounds' widest xz reach, capped at 8 m) comes within `CrownClearM` (0.5 m) of the
-    envelope.
+  - Its crown comes within `CrownClearM` of the envelope. The crown is half the widest xz of the grown tree (GrowthScaleData adult
+    and elderly, at most 8 m). `CrownClearM` is 1.15 m: the gondola's 0.63 m swing + 0.5 m.
+  - Not ObjectGeometryData.m_Bounds: for a plant those are the CHILD mesh's bounds, halved again (ObjectInitializeSystem.cs:
+    1530-1543). A crown from them is about a quarter size. GrowthScaleData holds the full size per growth state (:1580-1584). TC-9.
+  - The fell runs only when a section is built. Trees near a section built with the old crown rule stay until it is rebuilt.
 - Corridor widths: FG 11.4 m, DQ 13.6 m, gondola 14.2 m, tram 20.8 m.
 - The line consists of:
   - the planned nodes (ground ends, towers, station stub nodes)

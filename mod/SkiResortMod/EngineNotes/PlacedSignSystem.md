@@ -29,12 +29,19 @@ color pick: `ObjectToolSystem.colorVariationNumber` (1-based, 0 = random). The v
 the vanilla tool options can also change it. The prefab setter sets it to 0 (ObjectToolSystem.cs:2505-2520). So the hub sets it right
 after `ActivatePrefabTool`.
 
-GenerateObjectsSystem.cs:1460-1466 adds `MeshColorVariation` to the preview. `MeshColorSystem.TryGetSelectedColor` (:862-875, used at
-:546-549) paints the variation whose `m_SourceIndex` is number - 1. `m_SourceIndex` is the ColorProperties row (ColorProperties.cs:202,
-:219). Vanilla saves `MeshColorVariation`, so a load paints the same color. `PlacedSignRules.ColorNumberOf` is the row + 1.
+In Game mode vanilla does NOT pass that pick to the placed object. ObjectToolBaseSystem.cs:1197-1200 copies it into the object
+definition only when `m_EditorMode`. So the definition carries 0, and GenerateObjectsSystem.TryGetMeshColorVariation (:1460-1472) adds
+no `MeshColorVariation`. MeshColorSystem then paints a row from the saved PseudoRandomSeed (:541-549): a color, not the chosen one.
+The bridge's `discByColor` shows such discs under the key -1.
 
-An earlier draft changed the preview's PseudoRandomSeed (the way of the automatic signs, TrailSignSystem SeedOf). The color pick replaces
-it. Nothing of ours runs in that path.
+So PlacedSignSystem.StampPreviewColors stamps the pick as `MeshColorVariation` on the tool's new preview of the disc. That is a Temp
+with TempFlags.Create and no original. It stamps every frame the preview is Created or Updated: GenerateObjectsSystem drops the
+component when it reuses a Temp (:1203-1210). The rule is `PlacedSignRules.StampColor` (TrailBatch PS-9).
+
+`MeshColorSystem.TryGetSelectedColor` (:862-875, used at :546-549) paints the variation whose `m_SourceIndex` is number - 1. That
+index is the ColorProperties row (ColorProperties.cs:202, :219). ApplyObjectsSystem keeps the preview as the placed object.
+`MeshColorVariation` is ISerializable, so a load paints the same color. A vanilla move copies the component from the original
+(GenerateObjectsSystem.cs:1467-1470). A disc placed without the stamp keeps its seed row: its chosen color is not stored.
 
 ## Save and load
 

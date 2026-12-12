@@ -8,11 +8,15 @@
 //     data is rebuilt every boot and never saved, so a save gains nothing from this but the placed objects (PrefabRef by prefab name).
 //     The automatic signs stand from the same prefabs' archetype (TrailSignSystem) and never read PlaceableObjectData.
 //   * The European disc's class color is a color variation (TrailSignRules.EuDiscColors). The hub picks it with the object tool's own
-//     color pick, set right after ActivatePrefabTool because the prefab setter resets it (ObjectToolSystem.cs:2505-2520; the vanilla
-//     ToolUISystem.cs:331-336 binds the same number): GenerateObjectsSystem.cs:1460-1466 adds MeshColorVariation to the preview,
-//     MeshColorSystem.cs:546-549 / TryGetSelectedColor :862-875 paints the variation whose m_SourceIndex (the ColorProperties row,
-//     ColorProperties.cs:202, :219) is number - 1. ApplyObjectsSystem keeps the preview entity as the placed object (ApplyObjectsSystem.cs:
-//     698-715 Create only removes Temp) and vanilla saves MeshColorVariation, so a load paints the same color. Nothing of ours in that path.
+//     color pick, set right after ActivatePrefabTool because the prefab setter resets it (ObjectToolSystem.cs:2505-2520). Vanilla copies
+//     that pick into the object definition only in the Editor (ObjectToolBaseSystem.cs:1197-1200, m_EditorMode), so in Game mode the
+//     preview got no MeshColorVariation and MeshColorSystem painted a seed-random row (MeshColorSystem.cs:541-549): the disc showed a
+//     color, not the chosen one (the bridge's discByColor read -1, D6). This system stamps the pick on the tool's new preview
+//     (StampPreviewColors, PlacedSignRules.StampColor) every frame the preview is Created or Updated (GenerateObjectsSystem drops the
+//     component when it reuses a Temp without a definition number, :1203-1210); MeshColorSystem.cs:546-549 / TryGetSelectedColor :862-875
+//     paints the variation whose m_SourceIndex (the ColorProperties row, ColorProperties.cs:202, :219) is number - 1. ApplyObjectsSystem
+//     keeps the preview entity as the placed object (ApplyObjectsSystem.cs:698-715 Create only removes Temp) and MeshColorVariation is
+//     ISerializable (Game.Rendering/MeshColorVariation.cs), so a load paints the same color. A disc placed without the stamp keeps its seed row.
 //   * Revision counts changes to hand-placed signs (created, moved, deleted: Updated or Deleted without Temp; LivePath excluded, so the
 //     automatic signs never count). TrailSignSystem hashes it, so its next check re-plans and the obstacle job (static props >= 0.4 m,
 //     TrailSignSystem.Plan.cs AddObject) keeps the automatic signs off the player's own.
@@ -28,6 +32,7 @@ using Game;
 using Game.Common;
 using Game.Objects;
 using Game.Prefabs;
+using Game.Rendering;
 using Game.Routes;
 using Game.Tools;
 using Unity.Collections;
@@ -42,6 +47,10 @@ namespace SkiResortMod.Systems
         private PrefabSystem m_Prefabs;
         private EntityQuery m_PrefabScan;
         private EntityQuery m_Changed;
+        private EntityQuery m_Previews;
+        private ToolSystem m_ToolSystem;
+        private ObjectToolSystem m_ObjectTool;
+        private int m_Stamped;
 
         private bool m_Armed, m_Failed;
         private readonly Dictionary<Entity, int> m_KindOfPrefab = new Dictionary<Entity, int>();   // the first kind of each prefab
@@ -55,6 +64,9 @@ namespace SkiResortMod.Systems
 
         /// <summary>Counts changes to hand-placed signs (TrailSignSystem.InputHash). Never reset: only its changes matter.</summary>
         internal static int Revision { get; private set; }
+
+        /// <summary>Tool previews given the disc's picked color this load (dev / bridge).</summary>
+        public int ColorsStamped => m_Stamped;
 
         /// <summary>Hand-placed sign changes this load (dev / bridge).</summary>
         public int ChangesThisLoad { get; private set; }
@@ -70,6 +82,13 @@ namespace SkiResortMod.Systems
                 Any = new[] { ComponentType.ReadOnly<Updated>(), ComponentType.ReadOnly<Deleted>() },
                 None = new[] { ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<LivePath>() },
             });
+            m_Previews = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Game.Objects.Object>(), ComponentType.ReadOnly<Temp>(), ComponentType.ReadOnly<PrefabRef>() },
+                Any = new[] { ComponentType.ReadOnly<Created>(), ComponentType.ReadOnly<Updated>() },
+            });
+            m_ToolSystem = World.GetOrCreateSystemManaged<ToolSystem>();
+            m_ObjectTool = World.GetOrCreateSystemManaged<ObjectToolSystem>();
             Current = this;
         }
 
@@ -89,6 +108,7 @@ namespace SkiResortMod.Systems
             m_PrefabByName.Clear();
             ChangesThisLoad = 0;
             m_PendingChanges = 0;
+            m_Stamped = 0;
             if (mode != GameMode.Game)
                 return;
             try
@@ -151,12 +171,47 @@ namespace SkiResortMod.Systems
                 return;
             try
             {
+                StampPreviewColors();
                 CountChanges();
             }
             catch (Exception ex)
             {
                 m_Failed = true;
                 Mod.Log.Error($"PlacedSigns !!! {ex.GetType().Name}: {ex.Message}; hand-placed signs off until the next load\n{ex.StackTrace}");
+            }
+        }
+
+        /// <summary>The object tool's new previews of a sign prefab with color variations (the European disc) get the tool's color pick as
+        /// MeshColorVariation (PlacedSignRules.StampColor): vanilla passes the pick in the Editor only. The first stamp of a load logs once.</summary>
+        private void StampPreviewColors()
+        {
+            if (m_Previews.IsEmptyIgnoreFilter || m_ToolSystem.activeTool != m_ObjectTool)
+                return;
+            int toolColor = m_ObjectTool.colorVariationNumber;
+            if (toolColor <= 0)
+                return;
+            using (NativeArray<Entity> previews = m_Previews.ToEntityArray(Allocator.Temp))
+            {
+                foreach (Entity e in previews)
+                {
+                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(e).m_Prefab;
+                    if (!m_KindOfPrefab.TryGetValue(prefab, out int kind) || kind < 0)
+                        continue;
+                    Temp temp = EntityManager.GetComponentData<Temp>(e);
+                    bool has = EntityManager.HasComponent<MeshColorVariation>(e);
+                    int existing = has ? EntityManager.GetComponentData<MeshColorVariation>(e).m_Number : 0;
+                    int stamp = PlacedSignRules.StampColor(PlacedSignRules.Kinds[kind].Variations > 1, (temp.m_Flags & TempFlags.Create) != 0,
+                                                           temp.m_Original != Entity.Null, toolColor, existing);
+                    if (stamp == 0)
+                        continue;
+                    if (has)
+                        EntityManager.SetComponentData(e, new MeshColorVariation((byte)stamp));
+                    else
+                        EntityManager.AddComponentData(e, new MeshColorVariation((byte)stamp));
+                    if (m_Stamped++ == 0)
+                        Mod.Log.Info($"PlacedSigns [color]: the tool's preview of {PlacedSignRules.Kinds[kind].Prefab} carries color {stamp} " +
+                                     "(MeshColorVariation; vanilla passes the pick in the Editor only)");
+                }
             }
         }
 

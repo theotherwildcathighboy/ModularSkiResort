@@ -47,6 +47,7 @@ namespace SkiResortMod.Systems
         private TowerNumberTileSystem m_TowerNumbers;   // per-tower number tiles, fed after each build and reconciled once quiet
         private TrainPitchSystem m_TrainPitch;          // line towers' sheave train pitch, fed after each build
         private LiftClearanceSystem m_Clearance;        // low spans (hub row LiftLowSpan), fed after each build
+        private SkiGroomerSystem m_Groomers;            // trail groomers keep off the lift lines along their trail, fed after each build
 
         private EntityQuery m_EdgeProbe, m_NodeProbe, m_StationProbe, m_DeletedObjectProbe, m_DeletedLaneProbe;
         private EntityQuery m_EdgeQuery, m_StationQuery;
@@ -759,6 +760,7 @@ namespace SkiResortMod.Systems
             m_TowerNumbers = World.GetOrCreateSystemManaged<TowerNumberTileSystem>();
             m_TrainPitch = World.GetOrCreateSystemManaged<TrainPitchSystem>();
             m_Clearance = World.GetOrCreateSystemManaged<LiftClearanceSystem>();
+            m_Groomers = World.GetOrCreateSystemManaged<SkiGroomerSystem>();
             // The guard's clock: the simulation frame (SimulationSystem.cs:68)
             m_Simulation = World.GetOrCreateSystemManaged<Game.Simulation.SimulationSystem>();
 
@@ -1265,6 +1267,8 @@ namespace SkiResortMod.Systems
             m_TrainPitch?.OnCensusBuilt(m_Edges);
             // The same edges to LiftClearanceSystem. It measures how high the carriers pass over the ground
             m_Clearance?.OnCensusBuilt(m_Edges);
+            // The same edges to SkiGroomerSystem. A trail groomer's drive keeps off the lift lines that run along its trail
+            m_Groomers?.OnCensusBuilt(m_Edges);
         }
 
         private void Harvest()

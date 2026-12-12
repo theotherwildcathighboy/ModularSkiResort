@@ -4,8 +4,9 @@
 //   * Kinds: the difficulty markers of the grading in use (North American: green circle, blue square, black diamond, double black; European:
 //     the disc in five class colors) and the scheme-free hazard signs (caution cross, slow banner, merge diamond, rope line). One prefab per
 //     kind, except the European disc: ONE prefab whose class color is a color variation (TrailSignRules.EuDiscColors). The hub picks the row
-//     through the object tool's own color pick (ObjectToolSystem.colorVariationNumber = row + 1, ColorNumberOf), which vanilla saves on the
-//     placed object (MeshColorVariation), so a load paints the same color.
+//     through the object tool's own color pick (ObjectToolSystem.colorVariationNumber = row + 1, ColorNumberOf). In Game mode vanilla
+//     passes that pick to the placed object only in the Editor (ObjectToolBaseSystem.cs:1197-1200), so PlacedSignSystem stamps it on the
+//     tool's preview as MeshColorVariation (StampColor); the placed object keeps it and vanilla saves it, so a load paints the same color.
 //   * A hand-placed marker shows its symbol only: none of these prefabs carries a Write Everywhere layout (assets/we/junction/K45_WE/layouts
 //     holds the blades, the lift board and the trailhead name strip only), so no trail name and no digits stand on it.
 //   * Cost: vanilla's small placeable street objects cost 50 (EU_BusStop01 / EU_TaxiStop01 PlaceableObject m_ConstructionCost, the 1.7.0f1
@@ -125,6 +126,16 @@ namespace SkiResortMod.Systems
         /// number - 1 (MeshColorSystem.TryGetSelectedColor matches ColorVariation.m_SourceIndex, ColorProperties.cs:202 sets it to the row);
         /// 0 = the game's own pick (a one-look kind).</summary>
         public static int ColorNumberOf(PlacedSignKind k) => k.Variation < 0 || k.Variations <= 1 ? 0 : k.Variation + 1;
+
+        /// <summary>The color number to stamp on an object tool preview as MeshColorVariation, 0 = no write: only a new object (the tool's
+        /// Create preview, no original: a moved object keeps its own) of a prefab with color variations, while the tool's pick is set
+        /// (<paramref name="toolColor"/> > 0) and the preview lacks it (<paramref name="existing"/>: its MeshColorVariation number, 0 = none).</summary>
+        public static int StampColor(bool hasVariations, bool create, bool hasOriginal, int toolColor, int existing)
+        {
+            if (!hasVariations || !create || hasOriginal || toolColor <= 0 || toolColor > 255)
+                return 0;
+            return existing == toolColor ? 0 : toolColor;
+        }
 
         /// <summary>The kind the object tool places now: the kind of its prefab and color pick, else the first kind of that prefab (a disc
         /// with the game's own pick, 0). -1 when the prefab is none of ours.</summary>

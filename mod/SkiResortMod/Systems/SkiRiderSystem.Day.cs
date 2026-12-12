@@ -757,12 +757,12 @@ namespace SkiResortMod.Systems
             PartyLineKeys(m_DayScratch);   // a family stands together in the corral
             m_DayScratch.Sort((x, y) => CompareLine(x, y, false));
             Transform pose = em.GetComponentData<Transform>(a.Entity);
-            float depth = 0f;
+            float sideM = SkiLiftDayRules.LineSideM(null);
             if (m_BaseLoop.TryGetValue(baseStation, out int l))
             {
                 int ti = m_Loops[l].TypeIndex;
                 if (ti >= 0 && ti < SkiCatalog.Lifts.Count)
-                    depth = SkiLiftDayRules.TerminalDepthM(SkiCatalog.Lifts[ti].Id);
+                    sideM = SkiLiftDayRules.LineSideM(SkiCatalog.Lifts[ti].Id);
             }
             TerrainHeightData heights = m_Terrain.GetHeightData();
             for (int i = 0; i < m_DayScratch.Count; i++)
@@ -775,7 +775,7 @@ namespace SkiResortMod.Systems
                     Hide(r);
                     continue;
                 }
-                float2 xz = SkiLiftDayRules.CorralSlot(i, depth, out float2 face);
+                float2 xz = SkiLiftDayRules.CorralSlot(i, sideM, out float2 face);
                 float3 local = new float3(xz.x, 0f, xz.y);
                 if (heights.isCreated)
                 {

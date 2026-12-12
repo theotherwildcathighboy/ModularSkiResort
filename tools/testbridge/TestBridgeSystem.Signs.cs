@@ -84,6 +84,7 @@ namespace SkiTestBridge
             return new JObject
             {
                 ["changesThisLoad"] = (int)sys.GetType().GetProperty("ChangesThisLoad", kAny).GetValue(sys),
+                ["colorsStamped"] = (int)(sys.GetType().GetProperty("ColorsStamped", kAny)?.GetValue(sys) ?? -1),   // -1: a mod without the color stamp
                 ["revision"] = (int)sys.GetType().GetProperty("Revision", kAny | BindingFlags.Static).GetValue(null),
                 ["signsArmed"] = (int)hub.GetType().GetField("SignsArmed", kAny).GetValue(hub),
                 ["activeKind"] = active,
@@ -92,7 +93,7 @@ namespace SkiTestBridge
                 ["toolMode"] = objectTool.actualMode.ToString(),
                 ["toolColor"] = objectTool.colorVariationNumber,
                 ["prefabs"] = rows,
-                ["discByColor"] = disc,
+                ["discByColor"] = disc,   // key -1 = no MeshColorVariation (a seed-random row: a disc placed without the color stamp)
             };
         }
     }

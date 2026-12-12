@@ -38,7 +38,7 @@ namespace MoverBench
                 byte mode = i < 200 ? RiderGearRules.ModeFixedGrip : i < 400 ? RiderGearRules.ModeDetachable : RiderGearRules.ModeLine;
                 int seats = mode == RiderGearRules.ModeFixedGrip ? 3 : 4;
                 float3 seat = mode == RiderGearRules.ModeLine
-                    ? new float3(SkiLiftDayRules.CorralSlot(i - 400, 14f, out _).x, 0f, SkiLiftDayRules.CorralSlot(i - 400, 14f, out _).y)
+                    ? new float3(SkiLiftDayRules.CorralSlot(i - 400, SkiLiftDayRules.LineSideM("detachable"), out _).x, 0f, SkiLiftDayRules.CorralSlot(i - 400, SkiLiftDayRules.LineSideM("detachable"), out _).y)
                     : SkiCustodyRules.SeatOffset(i % seats, seats, true, mode == RiderGearRules.ModeFixedGrip ? 0.15f : 0.4f,
                                                  mode == RiderGearRules.ModeFixedGrip ? -0.16f : 0.073f);
                 riders[i] = new Rider
@@ -140,7 +140,7 @@ namespace MoverBench
                 outRot[2 * i] = math.mul(r.ChairRot, gr);
                 if (r.Board == SkiCarrierRules.BoardNone)
                 {
-                    RiderGearRules.SeatPoles(r.Seat, r.Scale, out float3 pp, out quaternion pr);
+                    RiderGearRules.SeatPoles(r.Mode, r.Seat, r.Scale, out float3 pp, out quaternion pr);
                     outPos[2 * i + 1] = r.ChairPos + math.mul(r.ChairRot, pp);
                     outRot[2 * i + 1] = math.mul(r.ChairRot, pr);
                 }

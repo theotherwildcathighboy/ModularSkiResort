@@ -9,6 +9,8 @@
 // - PS-7 IndexOf: known ids, unknown and empty = -1
 // - PS-8 ColorNumberOf (the object tool's color pick) = the row + 1 for a disc, 0 for a one-look kind; ActiveKind maps back (prefab +
 //        number to the kind; the game's own pick 0 on a disc reads as the first disc kind; a prefab not ours = -1)
+// - PS-9 StampColor (the disc's color on the tool preview, D6: vanilla passes the pick in the Editor only): a new disc gets the pick; a
+//        moved one (an original), a one-look kind, no pick, a pick past a byte, or a preview that has it already get no write
 
 using System;
 using System.Collections.Generic;
@@ -98,6 +100,21 @@ namespace TrailBatch
             Check(PlacedSignRules.ActiveKind(TrailSignRules.MarkerDisc, 9) == PlacedSignRules.IndexOf("euGreen"), "PS-8",
                   "a disc with a number past the rows reads as the first disc kind");
             Check(PlacedSignRules.ActiveKind("EU_BusStop01", 0) == -1 && PlacedSignRules.ActiveKind(null, 0) == -1, "PS-8", "a prefab not ours = -1");
+
+            // PS-9
+            foreach (PlacedSignKind k in kinds)
+            {
+                int number = PlacedSignRules.ColorNumberOf(k);
+                bool variations = k.Variations > 1;
+                int stamp = PlacedSignRules.StampColor(variations, true, false, number, 0);
+                Check(stamp == (variations ? number : 0), "PS-9", $"{k.Id}: a new preview gets {(variations ? "the pick " + number : "nothing")}, got {stamp}");
+            }
+            Check(PlacedSignRules.StampColor(true, true, true, 3, 0) == 0, "PS-9", "a moved disc keeps its own color");
+            Check(PlacedSignRules.StampColor(true, false, false, 3, 0) == 0, "PS-9", "not a Create preview: no write");
+            Check(PlacedSignRules.StampColor(true, true, false, 0, 0) == 0, "PS-9", "no pick (the game's own): no write");
+            Check(PlacedSignRules.StampColor(true, true, false, 3, 3) == 0, "PS-9", "the preview has it already: no write");
+            Check(PlacedSignRules.StampColor(true, true, false, 4, 3) == 4, "PS-9", "the pick changed: rewrite");
+            Check(PlacedSignRules.StampColor(true, true, false, 300, 0) == 0, "PS-9", "a pick past a byte: no write");
         }
     }
 }

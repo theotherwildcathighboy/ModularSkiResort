@@ -637,6 +637,117 @@ namespace SkiResortMod.Systems
             return new GroomerPath(o, (float)(Length(path) / (count - 1)), (float)width);
         }
 
+        /// <summary>One lift line piece the groomer keeps clear of: the rope line a -> b in plan and the lift's carrier envelope half width
+        /// (LiftTreeCorridor.EnvelopeHalfM: gauge + carrier half width), m.</summary>
+        public struct LiftPiece
+        {
+            public float2 A, B;
+            public float HalfM;
+
+            public LiftPiece(float2 a, float2 b, float halfM)
+            {
+                A = a;
+                B = b;
+                HalfM = halfM;
+            }
+        }
+
+        /// <summary>The groomer's clearance from a lift's carrier envelope, beyond its own half footprint (GroomerHalfM), m.</summary>
+        public const float LiftKeepM = 1f;
+        /// <summary>Half the groomer's footprint, m: GroomerRules.FootprintWidthM / 2 (ResortBatch pins it; this file links without GroomerRules).</summary>
+        public const float GroomerHalfM = 2f;
+        /// <summary>A lift piece runs along the path (and is avoided) when the angle between them is under this, deg; a steeper one is a
+        /// crossing, driven straight under (a real cat crosses under a lift; only a long drive under the chairs reads absurd).</summary>
+        public const float LiftAlongDeg = 35f;
+        /// <summary>The groomer never moves closer than this to the trail edge to dodge a lift, m (half the footprint + 0.5).</summary>
+        public const float LiftEdgeKeepM = 2.5f;
+
+        /// <summary>The path moved sideways off the lift lines that run along it (else the snowcat drives under the chairs). Each point
+        /// within keep (piece HalfM + half the groomer footprint + LiftKeepM) of a piece that runs along the path (under LiftAlongDeg)
+        /// moves away from that piece to the keep distance, at most half the trail width less LiftEdgeKeepM (a narrow trail under a lift
+        /// keeps the groomer as far off as it fits, never off the trail). The offsets are smoothed like the path, so the drive eases
+        /// aside; crossings and lifts farther than keep change nothing. The result keeps the point count and is re-measured to a uniform
+        /// step. The same path (a new instance only when a point moved) and moved = how many points moved.</summary>
+        public static GroomerPath AvoidLines(GroomerPath path, IReadOnlyList<LiftPiece> lifts, out int moved)
+        {
+            moved = 0;
+            if (path == null || lifts == null || lifts.Count == 0 || path.Points.Length < 2)
+                return path;
+            int n = path.Points.Length;
+            double maxShift = Math.Max(0.0, path.WidthM * 0.5 - LiftEdgeKeepM);
+            if (maxShift <= 0.0)
+                return path;
+            double cosAlong = Math.Cos(Math.PI / 180.0 * LiftAlongDeg);
+            var off = new double2[n];
+            for (int i = 0; i < n; i++)
+            {
+                double2 p = path.Points[i];
+                double2 dir = math.normalizesafe((double2)path.Points[Math.Min(n - 1, i + 1)] - path.Points[Math.Max(0, i - 1)]);
+                double2 best = double2.zero;
+                double bestLen = 0.0;
+                for (int k = 0; k < lifts.Count; k++)
+                {
+                    LiftPiece l = lifts[k];
+                    double2 a = l.A, b = l.B, ab = b - a;
+                    double len = math.length(ab);
+                    if (!(len > 1e-3) || !math.all(math.isfinite(ab)))
+                        continue;
+                    double2 u = ab / len;
+                    if (Math.Abs(math.dot(u, dir)) < cosAlong)
+                        continue;
+                    double t = math.clamp(math.dot(p - a, u), 0.0, len);
+                    double2 near = a + u * t;
+                    double2 away = p - near;
+                    double d = math.length(away);
+                    double keep = l.HalfM + GroomerHalfM + LiftKeepM;
+                    if (d >= keep)
+                        continue;
+                    // away from the rope: the side the point is on; a point on the rope goes to the path's right (the same side all along)
+                    double2 side = d > 1e-3 ? away / d : new double2(dir.y, -dir.x);
+                    double2 push = side * (keep - d);
+                    if (math.lengthsq(push) > bestLen * bestLen)
+                    {
+                        best = push;
+                        bestLen = math.length(push);
+                    }
+                }
+                if (bestLen > maxShift)
+                    best *= maxShift / bestLen;
+                off[i] = best;
+            }
+            bool any = false;
+            for (int i = 0; i < n && !any; i++)
+                any = math.lengthsq(off[i]) > 1e-8;
+            if (!any)
+                return path;
+            int half = (int)Math.Round(math.clamp(path.WidthM * 0.5, SmoothWindowMinM, SmoothWindowMaxM) / Math.Max(1e-3, path.StepM));
+            // the smoothing must not pull a dodge below its keep: each point first takes the largest offset within the smoothing reach
+            // (SmoothPasses x half, the moving average support), so the eased offset is at least the raw one everywhere
+            int reach = half * SmoothPasses;
+            var wide = new double2[n];
+            for (int i = 0; i < n; i++)
+            {
+                double2 w = off[i];
+                for (int j = Math.Max(0, i - reach); j <= Math.Min(n - 1, i + reach); j++)
+                    if (math.lengthsq(off[j]) > math.lengthsq(w))
+                        w = off[j];
+                wide[i] = w;
+            }
+            double2[] soft = half > 0 ? Smooth(wide, half) : wide;
+            var pts = new double2[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (math.lengthsq(soft[i]) > 1e-8)
+                    moved++;
+                pts[i] = (double2)path.Points[i] + soft[i];
+            }
+            double2[] r = Resample(pts, n);
+            var o2 = new float2[n];
+            for (int i = 0; i < n; i++)
+                o2[i] = (float2)r[i];
+            return new GroomerPath(o2, (float)(Length(pts) / (n - 1)), path.WidthM);
+        }
+
         /// <summary>count points at a uniform step between meters s0 and s1 of the polyline.</summary>
         private static double2[] Resample(double2[] poly, double s0, double s1, int count)
         {

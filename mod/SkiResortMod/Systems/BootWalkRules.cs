@@ -453,12 +453,47 @@ namespace SkiResortMod.Systems
 
         // ------------------------------------------------------------ the carry (the gear entity in the body frame)
 
-        /// <summary>Skis on the right shoulder: the pair turned on edge, the bindings (the mesh origin) just behind the shoulder, tips forward
-        /// and down. Offsets in the body frame (x right, y up, z forward), meters; an adult's shoulder.
-        /// The roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
-        /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); a roll of +90 would turn that base outward, the face every side camera sees.</summary>
-        public static readonly float3 SkisCarryOffset = new float3(0.2f, 1.47f, -0.12f);
-        public const float SkisCarryPitchDeg = 22f, SkisCarryRollDeg = -90f;
+        /// <summary>An adult's right shoulder top in the body frame (x right, y up, z forward), m: the point the carried skis rest on, and
+        /// the head (a sphere) they pass. Estimates from adult proportions (shoulder height ~0.82 x a 1.77 m stature, half the shoulder
+        /// breadth inside the deltoid); UNVERIFIED against the vanilla walk clip's joints (no clip data in the repo).</summary>
+        public static readonly float3 ShoulderTop = new float3(0.15f, 1.45f, 0f), HeadCenter = new float3(0f, 1.63f, 0.03f);
+        public const float HeadR = 0.09f;   // an adult head breadth ~0.155 m, plus hair
+
+        /// <summary>Skis on the right shoulder (the real carry): the pair on edge, resting on the shoulder top along the walk, the bindings
+        /// (the mesh origin) SkisCarryBackM behind it, the tips forward and down SkisCarryPitchDeg (a ski hangs nose-heavy from the
+        /// shoulder). The roll is -90 deg, so the top sheet (the worn color, the bindings) faces outward (+x). The worn pair's base is
+        /// fixed black (SKIS-POLES-ASSET-SPEC: `ski_black`); a roll of +90 would turn that base outward, the face every side camera sees.
+        /// The vanilla walk clip swings both arms (ActivityType has no carry clip), so no hand holds the front: the bundle rests on the
+        /// shoulder alone.</summary>
+        public const float SkisCarryPitchDeg = 18f, SkisCarryRollDeg = -90f, SkisCarryBackM = 0.14f;
+        /// <summary>The bundle's half height on edge, m: a ski's widest half width (RiderGearRules.SkiHalfWidthM).</summary>
+        public const float SkisCarryHalfM = 0.0637f;
+        /// <summary>The carry offset in the body frame: the bundle's lower edge touches ShoulderTop where it crosses the shoulder (z of
+        /// ShoulderTop), over the shoulder's x (SkisCarryContact pins it).</summary>
+        public static readonly float3 SkisCarryOffset = SkisRestOffset();
+
+        private static float3 SkisRestOffset()
+        {
+            float p = math.radians(SkisCarryPitchDeg);
+            // the lower edge: origin + s x the long axis (0, -sin p, cos p) + the half height x (0, -cos p, -sin p); it reaches the
+            // shoulder's z at s = (back + half x sin p) / cos p
+            float s = (SkisCarryBackM + SkisCarryHalfM * math.sin(p)) / math.cos(p);
+            float y = ShoulderTop.y + s * math.sin(p) + SkisCarryHalfM * math.cos(p);
+            return new float3(ShoulderTop.x, y, ShoulderTop.z - SkisCarryBackM);
+        }
+
+        /// <summary>The carried bundle's lower edge height at body z <paramref name="z"/> (the carry pose at scale 1), m.</summary>
+        public static float SkisCarryEdgeY(float z)
+        {
+            quaternion r = CarryRotation(false, 0f);
+            float3 axis = math.mul(r, new float3(0f, 0f, 1f));
+            float3 down = math.mul(r, new float3(1f, 0f, 0f));   // the ski's width (mesh x) turned on edge: -y before the pitch
+            if (down.y > 0f)
+                down = -down;
+            float3 edge0 = SkisCarryOffset + down * SkisCarryHalfM;
+            float s = (z - edge0.z) / axis.z;
+            return edge0.y + s * axis.y;
+        }
 
         /// <summary>A snowboard under the right arm: on edge, nose forward and a little down, at hip height. Top sheet outward, as the
         /// skis.</summary>
@@ -495,12 +530,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>The route's corral point in the line anchor's frame (SkiLiftDayRules.CorralSlot: +z = the carriers' travel, +x = the
         /// corral's side): behind the middle of the corral's ApproachLanes-th lane, ApproachBackM farther back.</summary>
-        public static float2 ApproachLocal(float terminalDepthM)
+        public static float2 ApproachLocal(float sideM)
         {
             float step = SkiCustodyRules.SlotSpacingM;
-            int inTerminal = SkiLiftDayRules.TerminalSlots(terminalDepthM);
-            float2 lastLane = SkiLiftDayRules.CorralSlot(inTerminal + 1 + (ApproachLanes - 1) * SkiLiftDayRules.LaneSlots, terminalDepthM, out _);
-            return new float2((SkiLiftDayRules.LaneSlots - 1) * step * 0.5f, lastLane.y - ApproachBackM);
+            float2 lastLane = SkiLiftDayRules.CorralSlot((ApproachLanes - 1) * SkiLiftDayRules.LaneSlots, sideM, out _);
+            return new float2(sideM + (SkiLiftDayRules.LaneSlots - 1) * step * 0.5f, lastLane.y - ApproachBackM);
         }
 
         /// <summary>A point of the line anchor's frame in plan (world xz): the anchor's position plus the yawed local point (+x = right of
