@@ -1333,12 +1333,34 @@ namespace ResortBatch
             sums.Add(10000, 0.5, double.NaN, true);
             sums.Add(0, 1.0, 0.3, false);
             sums.Add(5000, double.NaN, 0.2, false);
-            NearF(sums.SnowPct(), 83.3333, 1e-3, w, "HubSnowSums.SnowPct (4 adds)");
+            // a measured run has a share, so the estimated half-snowed run stays out of the area's percent (was 83.3)
+            NearF(sums.SnowPct(), 100.0, 1e-3, w, "HubSnowSums.SnowPct (4 adds): the measured runs only");
             NearF(sums.DepthCm(), 13.6, 1e-4, w, "HubSnowSums.DepthCm (4 adds)");
             Eq(sums.Runs, 2, w, "HubSnowSums.Runs (4 adds)");
             Eq(sums.AnyEstimated, true, w, "HubSnowSums.AnyEstimated (4 adds)");
+            Eq(sums.Estimated, false, w, "HubSnowSums.Estimated (4 adds): a measured run, so the area is not estimated");
+            // Eleven measured trails, then a trail drawn while paused (estimated, no snow pass): the header keeps the
+            // eleven trails' numbers and no "≈"
+            var fresh = new HubSnowSums();
+            for (int i = 0; i < 11; i++)
+                fresh.Add(10000, 1.0, 3.3, false);
+            fresh.Add(5000, 0.0, 0.0, true);
+            Check(!fresh.Estimated && fresh.AnyEstimated && Math.Abs(fresh.SnowPct() - 100f) < 1e-3f && Math.Abs(fresh.DepthCm() - 330f) < 1e-2f, w,
+                $"HubSnowSums new trail before its first pass: estimated {fresh.Estimated}, pct {fresh.SnowPct()}, depth {fresh.DepthCm()}");
+            // after a load, before the first pass: every run estimated, the estimates count and the area reads estimated
+            var load = new HubSnowSums();
+            load.Add(10000, 1.0, 0.5, true);
+            load.Add(10000, 0.5, 0.3, true);
+            Check(load.Estimated && Math.Abs(load.SnowPct() - 75f) < 1e-3f && Math.Abs(load.DepthCm() - 40f) < 1e-3f, w,
+                $"HubSnowSums all estimated: estimated {load.Estimated}, pct {load.SnowPct()}, depth {load.DepthCm()}");
+            // a measured run with a depth but no share still makes the area measured; its share comes from the estimates
+            var depthOnly = new HubSnowSums();
+            depthOnly.Add(10000, double.NaN, 0.2, false);
+            depthOnly.Add(10000, 0.4, 0.6, true);
+            Check(!depthOnly.Estimated && Math.Abs(depthOnly.SnowPct() - 40f) < 1e-3f && Math.Abs(depthOnly.DepthCm() - 20f) < 1e-3f, w,
+                $"HubSnowSums measured depth, estimated share: estimated {depthOnly.Estimated}, pct {depthOnly.SnowPct()}, depth {depthOnly.DepthCm()}");
             var empty = new HubSnowSums();
-            Check(empty.SnowPct() == -1f && empty.DepthCm() == -1f && !empty.AnyEstimated, w,
+            Check(empty.SnowPct() == -1f && empty.DepthCm() == -1f && !empty.AnyEstimated && !empty.Estimated, w,
                 $"empty HubSnowSums: {empty.SnowPct()} / {empty.DepthCm()} / {empty.AnyEstimated}");
             var nanArea = new HubSnowSums();
             nanArea.Add(double.NaN, 0.5, 0.1, true);
@@ -1363,6 +1385,19 @@ namespace ResortBatch
             Eq(HubRules.Percent(0), 0, w, "Percent(0)");
             Eq(HubRules.Percent(double.NaN), -1, w, "Percent(NaN)");
             Eq(HubRules.Percent(double.PositiveInfinity), -1, w, "Percent(+∞)");
+
+            // AreaRichness, the area shown first on a load: lifts, then trails, then lodges; an empty sign ranks 0
+            Check(HubRules.AreaRichness(0, 0, 0) == 0L, w, "AreaRichness: an empty sign ranks 0");
+            Check(HubRules.AreaRichness(1, 0, 0) > HubRules.AreaRichness(0, 99999, 99999), w, "AreaRichness: one lift beats any trails and lodges");
+            Check(HubRules.AreaRichness(2, 1, 0) > HubRules.AreaRichness(2, 0, 99999), w, "AreaRichness: with equal lifts one trail beats any lodges");
+            Check(HubRules.AreaRichness(2, 3, 1) > HubRules.AreaRichness(2, 3, 0), w, "AreaRichness: lodges break the last tie");
+            Check(HubRules.AreaRichness(-5, -1, -1) == 0L, w, "AreaRichness: junk counts read 0");
+            Check(HubRules.AreaRichness(int.MaxValue, int.MaxValue, int.MaxValue) > 0L, w, "AreaRichness: no overflow at int.MaxValue");
+            {
+                string hub = System.IO.File.ReadAllText(System.IO.Path.Combine("mod/SkiResortMod/Systems", "SkiResortHubUISystem.cs"));
+                Check(hub.Contains("Select(richest, \"first stats rebuild of this load") && hub.Contains("Select(richest, \"the Not linked view is empty\""),
+                      w, "rules 1 and 6 select the richest sign, not the first in stable order (r128 D11: a far empty Ski area 1)");
+            }
 
             // FollowCheck (order matters)
             float ni = float.NegativeInfinity;

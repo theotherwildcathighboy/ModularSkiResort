@@ -24,7 +24,7 @@ import { liveOf, parkUncounted, runLiveMap, todaySummer, trailListOrder } from "
 import { focused$, reshapeRun$, sendHoverRun } from "./hubState";
 import { HUB_LOC } from "./hubText";
 import { CheckBox, Divider, Tip, cx, useFalling, useNumberSamples, useRowRename } from "./parts";
-import { RunHeader, RunLine } from "./RunList";
+import { RunHeader, RunLine, ToggleLegend } from "./RunList";
 import { LiftSheetRows, QuickRunsRows, sheetShows } from "./QuickRunsControls";
 import { RunPropRows } from "./RunPropControls";
 import { runsOf } from "./resortData";
@@ -106,8 +106,9 @@ export function RunsView({ listRef }: { listRef: RefObject<HTMLDivElement> }): J
           <Divider />
         </>
       )}
-      {/* The ground colors toggle is a control of the list, right aligned above it, not a column header */}
-      <div className={styles.pisteRow}>{toggle}</div>
+      {/* The ground colors toggle is a control of the list, right aligned above it, not a column header. the key to the toggle
+          columns at its left (only with rows to read) */}
+      <div className={styles.pisteRow}>{rows.length > 0 ? <ToggleLegend t={t} /> : null}{toggle}</div>
       <RunHeader t={t} samples={samples} />
       {rows.length === 0 ? (
         <div className={styles.dimLine}>{t(HUB_LOC.runsEmpty)}</div>

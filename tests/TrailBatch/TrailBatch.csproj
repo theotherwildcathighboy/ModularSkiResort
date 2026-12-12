@@ -53,6 +53,9 @@
     <Compile Include="TrailR127.cs" />
     <Compile Include="TrailR129.cs" />
     <Compile Include="..\..\mod\SkiResortMod\Systems\BaseApronRules.cs" Link="BaseApronRules.cs" />
+    <!-- the draw tooltip stays on screen and leads with its warning (TooltipFlipRules.cs) -->
+    <Compile Include="TrailR126.cs" />
+    <Compile Include="..\..\mod\SkiResortMod\Systems\TooltipFlipRules.cs" Link="TooltipFlipRules.cs" />
     <!-- r21: the slide look (AvalancheLookRules) and its preview export (AvaLookPreview.cs; AVALOOK = the new look is in this tree) -->
     <Compile Include="AvaLookPreview.cs" />
     <Compile Include="AvaLook.cs" />

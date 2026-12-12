@@ -261,7 +261,7 @@ namespace SkiResortMod.Systems
                                 case SkiRunRater.SlopeNoteLine.Share:
                                     m_Slope.value = LocalizedString.Id(KeySlopeShare,
                                         ("AD", ad), ("SD", sd),
-                                        ("SS", new LocalizedNumber<int>(noteSs, "percentage")),
+                                        ("SS", DisplayText.Percent(noteSs)),
                                         ("ST", DisplayText.SlopeDeg(noteSt)));
                                     break;
                                 case SkiRunRater.SlopeNoteLine.Gentle:

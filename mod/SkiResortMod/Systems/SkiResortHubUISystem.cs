@@ -2119,7 +2119,8 @@ namespace SkiResortMod.Systems
             if (count <= 0)
                 return;   // no rebuild yet this load (the Not linked row is always sent once rebuilt)
             m_SignsScratch.Clear();
-            Entity first = Entity.Null, firstNew = Entity.Null;
+            Entity firstNew = Entity.Null, richest = Entity.Null;
+            long richestRank = -1;
             int newSigns = 0;
             bool notLinkedEmpty = true;
             for (int i = 0; i < count; i++)
@@ -2134,8 +2135,12 @@ namespace SkiResortMod.Systems
                 if (s == Entity.Null)
                     continue;
                 m_SignsScratch.Add(s);
-                if (first == Entity.Null)
-                    first = s;
+                long rank = HubRules.AreaRichness(r.LiftRows, r.Runs, r.Lodges + r.FreeLodges);   // the first of the richest
+                if (rank > richestRank)
+                {
+                    richestRank = rank;
+                    richest = s;
+                }
                 if (m_SignBaselineSet && !m_SignsKnown.Contains(s))
                 {
                     newSigns++;
@@ -2152,8 +2157,8 @@ namespace SkiResortMod.Systems
             // Rules 1/4/5/6 mark the pass so rule 7 never undoes them.
             if (baseline)
             {
-                if (m_SelectedResort == Entity.Null && first != Entity.Null)
-                    m_RuleSwitchedThisPass |= Select(first, "first stats rebuild of this load: the first sign in stable order", false);   // rule 1
+                if (m_SelectedResort == Entity.Null && richest != Entity.Null)
+                    m_RuleSwitchedThisPass |= Select(richest, "first stats rebuild of this load: the sign with the most lifts, trails and lodges", false);   // rule 1
             }
             else if (firstNew != Entity.Null)
             {
@@ -2161,11 +2166,11 @@ namespace SkiResortMod.Systems
             }
             if (m_SelectedResort != Entity.Null && !m_Ownership.IsLiveGate(m_SelectedResort))
             {
-                m_RuleSwitchedThisPass |= Select(first, $"the selected sign {SkiLog.Ent(m_SelectedResort)} is gone", false);   // rule 5 (first may be Null)
+                m_RuleSwitchedThisPass |= Select(richest, $"the selected sign {SkiLog.Ent(m_SelectedResort)} is gone", false);   // rule 5 (richest may be Null)
             }
-            if (m_SelectedResort == Entity.Null && notLinkedEmpty && first != Entity.Null)
+            if (m_SelectedResort == Entity.Null && notLinkedEmpty && richest != Entity.Null)
             {
-                m_RuleSwitchedThisPass |= Select(first, "the Not linked view is empty", false);   // rule 6
+                m_RuleSwitchedThisPass |= Select(richest, "the Not linked view is empty", false);   // rule 6
             }
         }
 

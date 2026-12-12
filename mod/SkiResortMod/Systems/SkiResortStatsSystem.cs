@@ -2578,7 +2578,7 @@ namespace SkiResortMod.Systems
 
                 live.SnowPct = work.Snow.SnowPct();
                 live.SnowDepthCm = work.Snow.DepthCm();
-                live.SnowEstimated = work.Snow.AnyEstimated;
+                live.SnowEstimated = work.Snow.Estimated;   // a new trail before its first snow pass marks only its own row
                 float topTemp = SkiMath.IsFinite(work.TopM) ? HubRules.TopTempC(dayMean, work.TopM, baseHeight, lapse) : float.NaN;
                 live.TopTempKnown = !float.IsNaN(topTemp);
                 live.TopTempC = live.TopTempKnown ? topTemp : 0f;

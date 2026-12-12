@@ -28,10 +28,12 @@ export const GLYPH_FOLD_OPEN = "Media/Glyphs/ThickStrokeArrowDown.svg";
 export const FitContext = createContext<RefObject<HTMLDivElement> | null>(null);
 
 /** A fold: a header row (label, optional value) with a chevron. Its children render only while it is open. Folds are independent. */
-export function Fold({ view, id, label, value, mark, tip, header, children }: {
+export function Fold({ view, id, label, value, mark, tip, header, op, children }: {
   view: string;
   id: string;
   label: string | JSX.Element;
+  /** The receipt term's operator cell after the chevron, as InfoLine's `op` (undefined = no cell) */
+  op?: string;
   value?: ReactNode;
   /** The "≈" slot before the value, as InfoLine's (undefined = no slot) */
   mark?: "≈" | "…" | null;
@@ -48,6 +50,7 @@ export function Fold({ view, id, label, value, mark, tip, header, children }: {
         <Button focusKey={FOCUS_DISABLED} theme={{ button: cx(styles.infoLine, styles.foldRow, header && styles.infoHeader, open && styles.foldRowOpen, last && styles.foldRowLast) }}
           onSelect={() => toggleFold(view, id)}>
           <Glyph src={open ? GLYPH_FOLD_OPEN : GLYPH_FOLD_CLOSED} className={styles.foldMark} />
+          {op !== undefined && <div className={styles.infoOp}>{op}</div>}
           <div className={styles.infoLabel}>{label}</div>
           {mark !== undefined && <MarkSlot mark={mark} />}
           {value !== undefined && <div className={styles.infoValue}>{value}</div>}

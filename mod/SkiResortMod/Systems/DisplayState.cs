@@ -182,7 +182,11 @@ namespace SkiResortMod.Systems
 
         /// <summary>A grade (rise / run) as the shown slope: degrees with one decimal, or whole percent grade (Options > Slope).</summary>
         internal static ILocElement Slope(float grade) =>
-            DisplayState.SlopePercent ? new LocalizedNumber<int>(DisplayUnits.GradePct(grade), "percentage") : Angle(DisplayUnits.GradeToDeg(grade));
+            DisplayState.SlopePercent ? Percent(DisplayUnits.GradePct(grade)) : Angle(DisplayUnits.GradeToDeg(grade));
+
+        /// <summary>A whole percent as "60%" (SkiResort.Unit.PERCENT), the form our player texts write. Vanilla's own "percentage"
+        /// format (Common.VALUE_PERCENT) puts a space before the sign: kept only on vanilla widgets (IntTooltip units, sliders).</summary>
+        internal static ILocElement Percent(int pct) => UnitNumber("PERCENT", new LocalizedNumber<int>(pct, "integer"));
 
         /// <summary>A slope already in degrees, in the shown slope format (Slope).</summary>
         internal static ILocElement SlopeDeg(float deg) => DisplayState.SlopePercent ? Slope(DisplayUnits.DegToGrade(deg)) : Angle(deg);

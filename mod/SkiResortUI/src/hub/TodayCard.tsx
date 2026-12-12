@@ -8,7 +8,8 @@
  * New snow, Groomed last night, Skiers today, Lift rides, Vertical skied (feet or meters, the lifts' rise per ride),
  * Lessons (only while the area sold lessons this month or last), Lunches (contract 82: once a lunch was served today or yesterday;
  * the tip names the busiest lodge by its Lodge seats row), Busiest lift, Longest wait; then the EVENTS lead and at most three events,
- * newest first, with the count of the rest. Summer: one note in place of the day rows (New snow and the events stay).
+ * newest first, with the count of the rest. Summer: one note in place of the day rows (the events stay; New snow only above 0), and no
+ * page break after the card (the summer card is three rows; History's charts follow on its page instead of an empty page).
  * The ledger day rolls at 05:00 (C# SkiResortDayRules), so at night the card shows the ski day that just ended. Data: the day ledger
  * `skiDay` (contract 76, memory only), the lift rows (status, lastRideMin), the riders' Close lift flag, the snow report.
  * Not shown on purpose: open trails and the snow pair (the status line stays above the card), guests this month (the Guests view).
@@ -130,8 +131,10 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
           since,
         ]} />} />
       {lessonsShown(l) && (
-        <InfoLine label={t(HUB_LOC.guestsRowLessons)} value={numArg(a ? a.lessons : -1, Unit.Integer)}
-          tip={<TipLines lines={[t(HUB_LOC.guestsTipLessons), yesterday(y?.lessons), since]} />} />
+        // booked at the gate on arrival, while Skiers today counts at the first lift top: the label and tip say so,
+        // because in the morning (and on a short day) the lessons outnumber the skiers. The day's end has lessons well under skiers.
+        <InfoLine label={t(HUB_LOC.todayLessons)} value={numArg(a ? a.lessons : -1, Unit.Integer)}
+          tip={<TipLines lines={[t(HUB_LOC.todayTipLessons), yesterday(y?.lessons), since]} />} />
       )}
       {lunchesShown(a) && (
         <InfoLine label={t(HUB_LOC.todayLunches)} value={numArg(a ? a.lunches : -1, Unit.Integer)}
@@ -157,6 +160,15 @@ function DayRows({ a, l, lifts, lodges, twelve, t }: {
       )}
     </>
   );
+}
+
+/** History's page break after this card (HistoryView): not in summer, when the card is short and the charts follow on its page. */
+export function useTodayPageBreak(): boolean {
+  const resorts = useValue(resorts$);
+  const selected = useValue(selectedResort$);
+  const live = useValue(resortLive$);
+  const cur = currentResort(resortEntries(resorts), selected);
+  return !todaySummer(liveOf(live, cur.row && !cur.isUnlinked ? cur.row.sign : null));
 }
 
 /** The card for the shown ski area, the History view's first page. Nothing while the status line offers no day (hubRules.todayAvailable). */
@@ -240,11 +252,11 @@ export function TodayCard(): JSX.Element {
           <InfoLine label={t(clockLabel)} value={lastRide ?? DASH} tip={lastRide ? clockTip : undefined} />
         </>
       )}
-      <InfoLine label={t(HUB_LOC.snowReportNew24)}
+      {(!summer || newSnow > 0) && <InfoLine label={t(HUB_LOC.snowReportNew24)}
         value={newSnow < 0 ? DASH : inches
           ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(newSnow, true), Unit.Integer) }} />
           : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(newSnow, Unit.Integer) }} />}
-        tip={t(HUB_LOC.todayTipNewSnow)} />
+        tip={t(HUB_LOC.todayTipNewSnow)} />}
       {summer ? (
         <div className={styles.noteArea}>
           {/* A running tram (the Lifts tile counts it open) is said, never "the lifts are closed" under "1 / 5" */}

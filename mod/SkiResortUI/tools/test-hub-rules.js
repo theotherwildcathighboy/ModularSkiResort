@@ -163,6 +163,19 @@ function run(srcDir) {
     R.statusHint(row(5), sn({ snowDepthCm: -1 })), R.statusHint(row(5), sn({ seasonHint: 5, skiDaysPowderPct: 60 })), R.statusHint(row(0), sn({}))],
     ["snow", "warn", "warn", "warn", "snow", "season", "snow", "powder", "none"]);
 
+  eq("T126.10 summer: the status line says Closed for the summer itself, the hint slot is empty (no \"Closed\" beside it, no 0 cm)",
+    [R.statusHint(row(5), sn({ seasonHint: 7, snowDepthCm: 0, snowPct: 0 })), R.statusHint(row(5), sn({ summer: true, seasonHint: 3 })), R.statusHint(row(5), lv(3, false, { seasonHint: 7 }))],
+    ["none", "none", "none"]);
+  {
+    const sb = fs.readFileSync(path.join(srcDir, "hub", "StatusBlock.tsx"), "utf8");
+    eq("T126.11 the summer sentence comes before the night and closed lift states", sb.indexOf("if (todaySummer(live)) return") > 0 && sb.indexOf("if (todaySummer(live)) return") < sb.indexOf("if (lifts.kind === \"night\")"), true);
+  }
+  {
+    // r126 (r128 D9): the Today card's lessons are booked at the gate, the skiers count at the first lift top; the row says so.
+    const tc = fs.readFileSync(path.join(srcDir, "hub", "TodayCard.tsx"), "utf8");
+    eq("T126.12 the Today card names its lessons row Lessons booked, with the gate-versus-lift-top tip", [tc.includes("HUB_LOC.todayLessons") && tc.includes("HUB_LOC.todayTipLessons"), !tc.includes("HUB_LOC.guestsRowLessons")], [true, true]);
+  }
+
   // T5 footer
   eq("T5.1 next no sign", R.nextVariant(false, false, null), "sign");
   eq("T5.2 next unlinked", R.nextVariant(true, true, null), "unlinked");
@@ -868,9 +881,11 @@ function run(srcDir) {
     [5, true, true, true, false]);
   eq("T21.3 B5a: the status line renders STATUS_SNOW (or its inch form, T130) from snowDepthCm and snowPct (snow is two numbers, T18)",
     ["HUB_FMT.statusSnow", "HUB_FMT.statusSnowIn", "l.snowDepthCm", "l.snowPct", "useUnits().depthImperial"].map((x) => statusSrc.includes(x)), [true, true, true, true, true]);
-  eq("T21.4 B6: operator cells + + + (+ terrain parks, 1.1 T355c) x x on the receipt's term rows (Scale went in the 2026-11-07 redesign); no SCORE_OF key left",
+  // r126: the top rows read as the column sum they are: Lodge base, + Trails, lifts and school (its rows, = Sum, After diminishing
+  // returns), × Efficiency, (Welcome Sign), = Attraction. An empty op keeps a row's label in the column.
+  eq("T21.4 B6: operator cells on the receipt: lodge base, + fold (+ + + + terrain parks x x = sum, after diminishing returns), x efficiency, = result, sign fold; no SCORE_OF key left",
     [(overview.match(/op="([^"]*)"/g) || []).map((m) => m.slice(4, -1)), tuples.has("SkiResort.Hub.SCORE_OF"), overview.includes("scoreTickPark")],
-    [["+", "+", "+", "+", "×", "×"], false, true]);
+    [["", "+", "+", "+", "+", "+", "×", "×", "=", "", "×", "=", ""], false, true]);
   eq("T21.5 B7a: the Attraction strip only in area scope, always on there (no check box since the 2026-11-07 redesign)",
     [viewSrc.includes('const attraction = scope === "area";'), viewSrc.includes("attractionToggle"), viewSrc.includes("<CheckBox")], [true, false, false]);
   const glyphSvg = fs.readFileSync(path.join(srcDir, "hub", "HistoryGlyph.svg"), "utf8");
@@ -1372,7 +1387,7 @@ function run(srcDir) {
     const tipLodges = (hubTuples.find((s) => /^To raise the skier room, build more or bigger lodges/.test(s)) || "");
     eq("T43 LODGE_SKIER_ROOM = SkiCatalog capacities; the tip's powder share = PowderCapacityBoost",
       [ITEMS.LODGE_SKIER_ROOM.map(([id, n]) => [id, n, cap[id]]).filter(([, n, c]) => n !== c), ITEMS.LODGE_SKIER_ROOM.length === Object.keys(cap).length,
-        boost ? tipLodges.includes(Math.round(Number(boost[1]) * 100) + " %") : "no PowderCapacityBoost"],
+        boost ? tipLodges.includes(Math.round(Number(boost[1]) * 100) + "%") : "no PowderCapacityBoost"],
       [[], true, true]);
   }
   // T35 (contract 28) the Runs view's prop rows: a slider on the spacing ladder (r3/sliders; was Fewer / More, DECISIONS 601). Range from RunPropPlacerRules
@@ -1929,9 +1944,9 @@ function run(srcDir) {
         "Default 7 km (4.3 mi).", "{DEPTH} cm", "30 in · 60 %", "Base to top at 5 m/s line speed", "Largest bench: 12 ha, 1.2 km²",
         "2 months, 10 pairs, 1,500 a month, 3 miles, 4 hats, 5 mines", "+15 % (1.15)", "60  % twice", "no number m", ""]
         .map((s) => sh(R.unitNbsp(s))).concat([sh(R.unitNbsp(R.unitNbsp("600 m"))), R.unitNbsp(null), R.unitNbsp(undefined)]),
-      ["Vertical bonus: +1~% per 6~m, so 600~m doubles runs.", "From the lowest to the highest run: 376~m.", "Default 3.3~°C (6~°F): guns run",
-        "Default 7~km (4.3~mi).", "{DEPTH} cm", "30~in · 60~%", "Base to top at 5~m/s line speed", "Largest bench: 12~ha, 1.2~km²",
-        "2 months, 10 pairs, 1,500 a month, 3 miles, 4 hats, 5 mines", "+15~% (1.15)", "60~% twice", "no number m", "", "600~m", null, undefined]);
+      ["Vertical bonus: +1% per 6~m, so 600~m doubles runs.", "From the lowest to the highest run: 376~m.", "Default 3.3~°C (6~°F): guns run",
+        "Default 7~km (4.3~mi).", "{DEPTH} cm", "30~in · 60%", "Base to top at 5~m/s line speed", "Largest bench: 12~ha, 1.2~km²",
+        "2 months, 10 pairs, 1,500 a month, 3 miles, 4 hats, 5 mines", "+15% (1.15)", "60% twice", "no number m", "", "600~m", null, undefined]);
     const showP = (ps) => ps.map((p) => (p.kind === "text" ? p.text : "[" + p.items.map((t) => t.kind === "text" ? t.text : "@" + t.name).join("") + "]").split(R.NBSP).join("~"));
     eq("T43.2 the inline pieces keep the U+00A0 of a number and its unit inside one run (a glued word takes \"600 m\" whole)",
       [showP(R.iconInlinePieces(R.iconTokens(R.unitNbsp("From the lowest to the highest <icon:openpatchy> run: 376 m.")))),
@@ -3847,6 +3862,56 @@ function run(srcDir) {
       [panelSrc.includes('case "buildings": shownView = <BuildingsView />'),
         tilesSrc.includes("buildingsTile("), tilesSrc.includes("buildingsOf(")],
       [true, true, true]);
+  }
+
+  // T126b (r126) the score bar: a marker at the score among the ticks, each label's cell centered on its tick, one multiplier style
+  {
+    const sh = (xs) => xs.map((x) => x.kind === "space" ? "_" + x.grow : x.kind === "gap" ? "_" + x.grow : x.kind === "label" ? `L${x.index}:${x.grow}` : `${x.kind[0]}${x.at}`).join(" ");
+    eq("T126.6 scoreTickRow: spaces in points, the ticks, the value marker (rounded, clamped, on a tick it replaces it); unknown: ticks only",
+      [157, 50, 0, 250, 9.6, -1, NaN, null].map((v) => sh(R.scoreTickRow(v))),
+      ["_10 t10 _40 t50 _70 t120 _37 v157 _43", "_10 t10 _40 v50 _70 t120 _80", "v0 _10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80 v200",
+        "_10 v10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80", "_10 t10 _40 t50 _70 t120 _80"]);
+    eq("T126.7 scoreLabelCells: Park [0, 20], Tourist attraction [30, 70], Landmark [85, 155] of 200 (each centered on its tick)",
+      [sh(R.scoreLabelCells()), sh(R.scoreLabelCells([100], 200)), sh(R.scoreLabelCells([0, 200], 200)), R.SCORE_TICKS, R.SCORE_MAX],
+      ["L0:20 _10 L1:40 _15 L2:70 _45", "L0:200", "L0:0 _200 L1:0", [10, 50, 120], 200]);
+    eq("T126.8 multiplierPct: 1.15 -> 115, 1.625 -> 163, 1 -> 100; unknown -> -1", [1.15, 1.625, 1, 0, -1, NaN].map(R.multiplierPct), [115, 163, 100, 0, -1, -1]);
+    const ov126 = read(path.join("hub", "OverviewView.tsx"));
+    eq("T126.9 the receipt: Variety and Vertical as percents, the sum and the diminishing step as rows (no \"counts as\"), no halved label",
+      [/VARIETY: numArg\(multiplierPct\(/.test(ov126), /VERTICAL: numArg\(multiplierPct\(/.test(ov126), ov126.includes("HUB_LOC.receiptRowSum"),
+        ov126.includes("HUB_LOC.receiptRowDiminishing"), tuples.has("SkiResort.Hub.RECEIPT_FMT[Diminishing]"), tuples.has("SkiResort.Hub.RECEIPT_TIMES"),
+        tuples.get("SkiResort.Hub.RECEIPT[LodgeBaseHalf]")],
+      [true, true, true, true, false, false, "Lodge base in summer"]);
+  }
+
+  // T126 (r126) a percent sign follows its number with no space: "60%", the US form of vanilla's own prose. (a) percentTight drops the
+  // space vanilla's number format writes (Common.VALUE_PERCENT "{SIGN}{VALUE} %"), unitNbsp does it for every hub text, and the hub's one
+  // number render (parts.tsx renderNumber) calls it. (b) No player string has a space before "%": LocaleEN.cs, LocaleEN.Chirps.cs,
+  // Settings/LocaleEN.cs and every hubText tuple. (c) C# texts take a whole percent through DisplayText.Percent (SkiResort.Unit.PERCENT
+  // "{N}%"), never LocalizedNumber "percentage" as a text argument (vanilla widgets, IntTooltip units and sliders keep theirs).
+  {
+    eq("T126.1 percentTight: digit, spaces (ASCII, U+00A0, U+202F), % -> no space; a word before % stays; idempotent; not a string unchanged",
+      ["60 %", "+15 % (1.15)", "1,250\u00A0%", "7\u202F%", "60  % twice", "rate %", "{PCT} %", "60%", "100 % and 25 %", ""]
+        .map((x) => R.percentTight(JSON.parse('"' + x + '"'))).concat([R.percentTight(R.percentTight("9 %")), R.percentTight(null), R.percentTight(undefined)]),
+      ["60%", "+15% (1.15)", "1,250%", "7%", "60% twice", "rate %", "{PCT} %", "60%", "100% and 25%", "", "9%", null, undefined]);
+    eq("T126.2 unitNbsp tightens the percent and still glues the other units", R.unitNbsp("30 in · 60 % at 5 m").split(R.NBSP).join("~"), "30~in · 60% at 5~m");
+    const partsSrc = read(path.join("hub", "parts.tsx"));
+    eq("T126.3 the hub's one number render tightens percentages", /function renderNumber\([^)]*\): string \{\s*return percentTight\(renderNumberRaw\(/.test(partsSrc), true);
+    const literals = (f) => {
+      const src = fs.readFileSync(path.join(csDir, f), "utf8").replace(/^\s*\/\/.*$/gm, "").replace(/"\s*\+\s*\r?\n\s*"/g, "");
+      return [...src.matchAll(/"((?:[^"\\\r\n]|\\.)*)"/g)].map((m) => [f, m[1]]);
+    };
+    const playerLits = [...literals("LocaleEN.cs"), ...literals("LocaleEN.Chirps.cs"), ...literals(path.join("Settings", "LocaleEN.cs")),
+      ...read(path.join("hub", "hubText.ts")).split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
+        .flatMap((l) => [...l.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => ["hubText.ts", m[1]]))];
+    const spaced = /[0-9}][ \u00A0]+%/;
+    eq("T126.4 no player string has a space before %: \"60%\", never \"60 %\" (LocaleEN.cs, LocaleEN.Chirps.cs, Settings/LocaleEN.cs, hubText.ts)",
+      [playerLits.length > 2000, playerLits.filter(([, v]) => spaced.test(v)).map(([f, v]) => `${f}: ${v}`)], [true, []]);
+    const sysDir = path.join(csDir, "Systems");
+    const pctArgs = fs.readdirSync(sysDir).filter((f) => f.endsWith(".cs"))
+      .filter((f) => /\(\s*"[A-Z]+"\s*,\s*new LocalizedNumber<[a-z]+>\([^;]*"percentage"\)/.test(fs.readFileSync(path.join(sysDir, f), "utf8")));
+    const locale126 = fs.readFileSync(path.join(csDir, "LocaleEN.cs"), "utf8");
+    eq("T126.5 C# text arguments take DisplayText.Percent (SkiResort.Unit.PERCENT = \"{N}%\"), never vanilla's spaced \"percentage\"",
+      [pctArgs, locale126.includes('{ "SkiResort.Unit.PERCENT", "{N}%" }')], [[], true]);
   }
 
   const hr = require("./test-history-rules").run(srcDir);
