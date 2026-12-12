@@ -20,7 +20,7 @@ import type { RunLive, RunRow } from "../bindings";
 import { useT } from "../l10n";
 import type { Translate } from "../l10n";
 import { isRunKind } from "./buildItems";
-import { DANGER_WORDS, PATROL_RADIUS_M, SNOW_KEEP_CM, SNOW_OPEN_CM, hectares, sameFields } from "./hubRules";
+import { DANGER_WORDS, PATROL_RADIUS_M, hectares, sameFields, snowBarsCm } from "./hubRules";
 import { clockText } from "./trailMapRules";
 import { sendHoverRun } from "./hubState";
 import { HUB_FMT, HUB_LOC, bandEntry, runFeaturesEntry } from "./hubText";
@@ -72,21 +72,23 @@ function trailState(row: RunRow, live: RunLive | undefined, gating: boolean, t: 
       : live.openState === 1 ? t(HUB_LOC.runOpenEstPartly)
         : live.openState === 0 ? t(HUB_LOC.runOpenEstClosed) : null;
   } else if (live && live.snowPct >= 0) {
-    // The share is counted at the run's bar: SNOW_OPEN_CM while closed, SNOW_KEEP_CM once open (RunSnowRules.MeasuredShare). A patchy
-    // run can be either (opening or closing), so its line names no depth. An open trail reads "Open · 100 %".
+    // The share is counted at the run's bar: the open bar while closed, the keep bar once open (RunSnowRules.MeasuredShare), each
+    // the trail's own (snowBarsCm: 50 / 16 cm without snow guns, 91 / 30 cm with them and on a 1.0.x run area). A patchy run can be
+    // either (opening or closing), so its line names no depth. An open trail reads "Open · 100 %".
     const PCT = numArg(live.snowPct, Unit.Percentage);
+    const bars = snowBarsCm(row);
     const depthArg = (cm: number) => imperial
       ? <LocText entry={HUB_FMT.snowDepthIn} args={{ DEPTH: numArg(depthValue(cm, true), Unit.Integer) }} />
       : <LocText entry={HUB_FMT.snowDepth} args={{ DEPTH: numArg(cm, Unit.Integer) }} />;
     openLine = live.openState === 2
-      ? (shut ? <LocText key="o" entry={HUB_FMT.runOpenSnow} args={{ PCT, KEEP: depthArg(SNOW_KEEP_CM) }} />
+      ? (shut ? <LocText key="o" entry={HUB_FMT.runOpenSnow} args={{ PCT, KEEP: depthArg(bars.keep) }} />
         : <LocText key="o" entry={HUB_FMT.runOpenOpen} args={{ PCT }} />)
       : live.openState === 1 ? <LocText key="o" entry={HUB_FMT.runOpenPartly} args={{ PCT }} />
         : live.openState === 0
           // While the top-to-bottom rule keeps it shut, "It opens at 60 %" would be false: the gap line below says why
           ? (live.snowGap
-            ? <LocText key="o" entry={HUB_FMT.runOpenClosedGap} args={{ PCT, OPEN: depthArg(SNOW_OPEN_CM) }} />
-            : <LocText key="o" entry={HUB_FMT.runOpenClosed} args={{ PCT, OPEN: depthArg(SNOW_OPEN_CM) }} />)
+            ? <LocText key="o" entry={HUB_FMT.runOpenClosedGap} args={{ PCT, OPEN: depthArg(bars.open) }} />
+            : <LocText key="o" entry={HUB_FMT.runOpenClosed} args={{ PCT, OPEN: depthArg(bars.open) }} />)
           : null;
   }
   // Where the snow is too thin for the run to open (the top-to-bottom rule), measured runs only

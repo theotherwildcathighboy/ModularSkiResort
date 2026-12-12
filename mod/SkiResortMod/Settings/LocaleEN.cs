@@ -377,7 +377,8 @@ namespace SkiResortMod.Settings
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.EnableSnowGating)),
                     "On: a trail adds to the score only while snow lies on it. It opens when 60 % of it has 91 cm (3 ft) of snow and stays " +
-                    "open while 40 % has 30 cm (1 ft). Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
+                    "open while 40 % has 30 cm (1 ft). Without snow guns it opens at 50 cm (20 in) and stays open on 16 cm (6 in). " +
+                    "Off: every trail counts as open all year, for maps without winter. Trails pay upkeep " +
                     "only while grooming or snow guns run, so with gating off on a warm map they cost none. Default on."
                 },
                 {
@@ -388,7 +389,7 @@ namespace SkiResortMod.Settings
                     m_Setting.GetOptionDescLocaleID(nameof(SkiResortSettings.SnowmakingBonusCelsius)),
                     "Snow guns on trails and cat tracks work where the air on the trail is at most " +
                     "this many degrees above freezing. They work from 2 months before winter to 1 month after, until " +
-                    "the trail has 91 cm (3 ft) of snow. Higher means a longer season and a bigger snowmaking bill. " +
+                    "the trail has a 2 m (6.5 ft) base. Higher means a longer season and a bigger snowmaking bill. " +
                     "Default 3.3 °C (6 °F): guns run in air up to 3.3 °C (38 °F)."
                 },
                 // --- Runs ---

@@ -19,6 +19,7 @@
 // - TrailR124.cs (TB-L1..L2): the night wash of the trail masts (40 m, alternating walls, fanned spots), the brighter corduroy
 // - TrailR127.cs (TB-BA1..BA11, TB-GP1, TB-SN1): the base apron (a trail end near a lift station runs out to it as a flat groomed
 //   ribbon), the snow guns' reach, the seasonal signs
+// - TrailR129.cs (TB-NB1..NB4): the natural open bar (20 in / 6 in without snow guns, 3 ft / 1 ft with them), a mild-map year, Corwen
 // - T4 (Bowl.cs, TB-B1..TB-B12): the bowl mask rules (CoverageRules.cs): brush, area, pieces, holes, outline, rows, fall lines, money
 // - T6 (TrailMap.cs, TB-M1..TB-M6): the hub's trail map (box, map units, simplify, hillshade) and the snow marks (thin, icy stretches)
 // - T328 (Relief.cs, TB-M8, TB-M9): the map relief texture per pixel (relief, snow tint, forest, water) and the harness picture
@@ -105,6 +106,7 @@ namespace TrailBatch
             R124Tests();   // TB-L: the night wash and the corduroy (TrailR124.cs)
             R125SeasonTests();   // TB-R125: the season rules (the thaw, the morning check, the open season, the guns by day) (TrailR125.cs)
             R127ApronTests();   // TB-BA: the base apron (TrailR127.cs)
+            R129NaturalBarTests();   // TB-NB: the natural open bar, 20 in without snow guns (TrailR129.cs)
             Console.WriteLine($"SUMMARY TrailBatch: {s_Checks} checks, {s_Failures} failure(s)");
             Environment.ExitCode = s_Failures;
             return s_Failures;

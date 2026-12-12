@@ -45,7 +45,8 @@ namespace SkiResortMod.Systems
 
         /// <summary>Moves each time a trail's snow-open bit (SkiTrail TrailRules.FlagOpen) flips, any trail, any load. The flip is a
         /// component write with no edit, so TrailSystem.Version does not move; the skier graph (SkiCarrierSystem.SyncSpines) watches this.
-        /// The bit has the snow model's hysteresis (RunSnowRules.NextState, open at 3 ft, kept on 1 ft), so it moves rarely.</summary>
+        /// The bit has the snow model's hysteresis (RunSnowRules.NextState; open at 3 ft, kept on 1 ft with snowmaking on, 20 in / 6 in
+        /// without: TrailSnowModel.OpenBarM), so it moves rarely.</summary>
         internal static int OpenVersion => s_OpenVersion;
         private SkiSnowInjectionSystem m_Injection;
         private SnowLineSystem m_SnowLine;
@@ -384,12 +385,18 @@ namespace SkiResortMod.Systems
 
         private void LogStatus()
         {
-            int open = 0, segs = 0;
+            int open = 0, segs = 0, noGun = 0, noGunOpen = 0;
             float icy = 0f, bare = 0f, rawMax = 0f, natMax = 0f;
             foreach (TrailSnowModel m in m_Models.Values)
             {
                 if (m.State == RunSnowState.Open)
                     open++;
+                if (!m.Features.Snowmaking)
+                {
+                    noGun++;
+                    if (m.State == RunSnowState.Open)
+                        noGunOpen++;
+                }
                 segs += m.Count;
                 icy += m.IcyShare;
                 bare += m.BareShare;
@@ -401,7 +408,9 @@ namespace SkiResortMod.Systems
                 }
             }
             int n = m_Models.Count;
-            Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open; mean icy {icy / n:P0}, bare {bare / n:P0}; " +
+            Mod.Log.Info($"{Tag} [status] {n} trail(s), {segs} segment(s), {open} open ({noGunOpen} of {noGun} without guns, " +
+                         $"bars {RunSnowRules.SkiableDepthM:F2} / {RunSnowRules.KeepDepthM:F2} m with guns, {RunSnowRules.NaturalSkiableDepthM:F2} / " +
+                         $"{RunSnowRules.NaturalKeepDepthM:F2} m without); mean icy {icy / n:P0}, bare {bare / n:P0}; " +
                          $"gun season {GunSeason}; pass mean {m_PassMsSum / Math.Max(1, m_Passes):F3} ms, max {m_PassMsMax:F3} ms; " +
                          $"{m_Resampled} resample(s) since the load; natural snow deepest {natMax:F2} m settled ({rawMax:F2} m as fallen); " +
                          $"open season {m_Injection.OpenSeasonForTrails}, {m_MorningChecks} morning check(s) since the load");

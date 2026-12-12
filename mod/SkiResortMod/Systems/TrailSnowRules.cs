@@ -9,10 +9,11 @@
 //     so a grid read that already holds injected snow (a legacy run under the trail) is never counted twice.
 //   - the gun state per segment (a segment whose natural pack reaches the stop depth stops its guns at once, its neighbors run on),
 //   - wear (traffic, permille), the groom and ice frame stamps, flags (making, bare, thawed, icy) and the natural depth when it iced.
-// The trail's open state is the 1.0.x rule on segment weights: area at the open bar (3 ft) for a closed trail, at the keep
-// bar (1 ft) for an open one (MeasuredShare), and the continuity walk over ContinuityBands bands of ARC (not elevation: a trail has a
-// skiing direction, so a bare run-out is a band at the end), the worst merged band mapped onto the run scale (OpenShare). Hysteresis:
-// NextState. Weights are areas in texel units (TexelAreaM2), so the band minimums (ContinuityMinBandTexels) mean what they mean on a run.
+// The trail's open state is the 1.0.x rule on segment weights: area at the open bar (3 ft with snowmaking on, 20 in without:
+// TrailSnowModel.OpenBarM) for a closed trail, at the keep bar (1 ft, or 6 in without snowmaking) for an open one (MeasuredShare),
+// and the continuity walk over ContinuityBands bands of ARC (not elevation: a trail has a skiing direction, so a bare run-out is a
+// band at the end), the worst merged band mapped onto the run scale (OpenShare). Hysteresis: NextState.
+// Weights are areas in texel units (TexelAreaM2), so the band minimums (ContinuityMinBandTexels) mean what they mean on a run.
 // The bill: sum over segments of area x rate (SkiRunUpkeepRates): a piste through PisteUpkeep (making area, cold area), a cat track
 // through TrackUpkeep (plan area, making share), as 1.0.x bills them; the grooming plan (TrailRules.GroomingPlanMask) scales grooming.
 // Ice and bare spots (look and stats only; the open rule reads depth): a segment ices when its surface thawed (air plus the sun on a sunny
@@ -98,16 +99,24 @@ namespace SkiResortMod.Systems
         public float Depth(int i) => math.max(Natural[i] > 0f ? Natural[i] : 0f, Made[i] > 0f ? Made[i] : 0f);
 
         /// <summary>The natural snow of segment i as the gun stop reads it: as fallen (the grid's depth, the 1.0.x stop) once the settled
-        /// natural snow alone holds the open bar (SkiableDepthM), else the settled depth. So the guns stop on natural snow where they did
+        /// natural snow alone holds the trail's open bar (OpenBarM), else the settled depth. So the guns stop on natural snow where they did
         /// before (2.0 m as fallen) only when that snow also opens the trail: a trail with a thin made pack never sits closed with its guns
-        /// off on 2.0-2.9 m as fallen (0.72-0.91 m settled); there the guns run on. The settled depth when never read.</summary>
+        /// off on 2.0-2.9 m as fallen (0.72-0.91 m settled); there the guns run on. A gun trail's bar is the 3 ft gun bar, so its stop is
+        /// unchanged by the natural bar; a groomed trail without guns stops its groomer ramp once its natural snow opens it (20 in).
+        /// The settled depth when never read.</summary>
         public float GunNatural(int i)
         {
             float settled = Natural[i] > 0f ? Natural[i] : 0f;
-            if (float.IsNaN(RawNatural[i]) || settled < RunSnowRules.SkiableDepthM)
+            if (float.IsNaN(RawNatural[i]) || settled < OpenBarM)
                 return settled;
             return math.max(settled, RawNatural[i]);
         }
+
+        /// <summary>The trail's open bar (m): RunSnowRules.TrailOpenBarM of its features (3 ft with snowmaking on, 20 in without).</summary>
+        public float OpenBarM => RunSnowRules.TrailOpenBarM(Features);
+
+        /// <summary>The trail's keep bar (m): RunSnowRules.TrailKeepBarM of its features (1 ft with snowmaking on, 6 in without).</summary>
+        public float KeepBarM => RunSnowRules.TrailKeepBarM(Features);
 
         /// <summary>The snow on segment i there is to work with: the made pack or the natural snow as the gun stop reads it (GunNatural).
         /// The gun stop and the halfpipe's snow test read it.</summary>
@@ -511,15 +520,17 @@ namespace SkiResortMod.Systems
             double foot = 0, open = 0, keep = 0, depthW = 0, icy = 0, bare = 0;
             var footB = new double[RunSnowRules.ContinuityBands];
             var skiB = new double[RunSnowRules.ContinuityBands];
+            // the trail's own bars: 3 ft / 1 ft with snowmaking on, 20 in / 6 in without (RunSnowRules.TrailOpenBarM / TrailKeepBarM)
+            float openBar = m.OpenBarM, keepBar = m.KeepBarM;
             for (int i = 0; i < m.Count; i++)
             {
                 double w = m.AreaM2[i] / TexelAreaM2;
                 float d = m.Depth(i);
                 foot += w;
                 depthW += w * d;   // the mean shown: the same depth the bars read
-                if (d >= RunSnowRules.SkiableDepthM)
+                if (d >= openBar)
                     open += w;
-                if (d >= RunSnowRules.KeepDepthM)
+                if (d >= keepBar)
                 {
                     keep += w;
                     skiB[m.Band[i]] += w;
