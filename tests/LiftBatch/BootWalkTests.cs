@@ -33,6 +33,8 @@
 //        the skis rest on the shoulder (lower edge on the shoulder top), along the walk, tips forward and down, clear of the head.
 // - BW-15 r22 stagger: StartDelayFrames per door and lane (wrap-safe, queued starts), a party of seven on five lanes, StartS poses at
 //        the door, the lane grows over LaneTaperInM.
+// - BW-16: a surface parking lot is walked across (a garage, a lodge with a parking extension and a lot with no mesh stay
+//        obstacles); a walk plan with no route (the build still under way) asks again WalkPlanRetries times while the hidden walk lasts.
 
 using System;
 using System.Collections.Generic;
@@ -62,6 +64,7 @@ namespace LiftBatch
             Roads(check);      // r22
             CarryTop(check);   // r22
             Stagger(check);    // r22
+            LotsAndRetry(check);
         }
 
         private static WalkBox Box(float x, float z, float hx, float hz, float yawDeg = 0f)
@@ -815,8 +818,8 @@ namespace LiftBatch
 
             // BW-14c: the skis rest ON the shoulder, along the walk, tips forward and down (not a yoke across the shoulders, not upright
             // beside the body): the lower edge touches the shoulder top where it crosses it, over the shoulder; the long axis points
-            // forward, nose down 25-35 deg (from the raised camera a flatter pair reads as level, across the shoulders); the bundle clears
-            // the head; the half height is the ski's.
+            // forward, nose down 15-22 deg (30 puts the tips at chest height and the tails over the head); the bundle clears the
+            // head and neck of every body size (CARRY-HEAD); the half height is the ski's.
             quaternion carry = BootWalkRules.CarryRotation(false, 0f);
             float3 axis = math.mul(carry, new float3(0f, 0f, 1f));
             float3 off = BootWalkRules.SkisCarryOffset;
@@ -824,7 +827,7 @@ namespace LiftBatch
             float noseDown = math.degrees(math.asin(-axis.y));
             check(math.abs(edge - BootWalkRules.ShoulderTop.y) < 1e-3f && math.abs(off.x - BootWalkRules.ShoulderTop.x) < 1e-4f, "bootwalk/BW-14c",
                   $"shoulder contact: lower edge {edge:F3} m at the shoulder (top {BootWalkRules.ShoulderTop.y:F3}), over x {off.x:F3}");
-            check(axis.z > 0.8f && math.abs(axis.x) < 1e-4f && noseDown >= 25f && noseDown <= 35f, "bootwalk/BW-14c",
+            check(axis.z > 0.8f && math.abs(axis.x) < 1e-4f && noseDown >= 15f && noseDown <= 22f, "bootwalk/BW-14c",
                   $"along the walk, tips forward and down: axis {axis}, nose down {noseDown:F1} deg");
             check(off.z < BootWalkRules.ShoulderTop.z && off.z > BootWalkRules.ShoulderTop.z - 0.3f, "bootwalk/BW-14c", $"bindings just behind the shoulder: z {off.z:F3}");
             check(math.abs(BootWalkRules.SkisCarryHalfM - RiderGearRules.SkiHalfWidthM) < 1e-5f, "bootwalk/BW-14c", "the bundle's half height is the ski's half width");
@@ -838,6 +841,16 @@ namespace LiftBatch
                     headGap = math.min(headGap, math.distance(p, BootWalkRules.HeadCenter) - BootWalkRules.HeadR);
                 }
             check(headGap >= 0.02f, "bootwalk/BW-14c", $"the bundle clears the head by {headGap:F3} m");
+            // CARRY-HEAD: the bundle clears the head-and-neck capsule for a child, a teen and an adult (the gear mesh keeps its
+            // size, the body and the rest point scale)
+            string sizes = "";
+            foreach (byte age in new byte[] { 0, 1, 2 })
+            {
+                float sc = BootWalkRules.CarryScale(age), g = BootWalkRules.CarryHeadGap(sc);
+                check(g >= BootWalkRules.CarryHeadGapM * sc, "bootwalk/CARRY-HEAD", $"age {age} (scale {sc:F2}): the carried skis {g:F3} m from the head and neck");
+                sizes += $" age {age} {g:F3}";
+            }
+            Report.Add("CARRY-HEAD the carried skis clear the head-and-neck capsule by (m):" + sizes);
             Report.Add($"BW-14c carry: lower edge {edge:F3} m on the shoulder top {BootWalkRules.ShoulderTop.y:F3} at x {off.x:F3}, nose down {noseDown:F1} deg, " +
                        $"bindings {-off.z:F2} m behind the shoulder, head clear by {headGap:F3} m; no hand holds it (the vanilla walk clip swings both arms)");
         }
@@ -897,6 +910,21 @@ namespace LiftBatch
             foreach (float o in BootWalkRules.LaneOffsetsM)
                 keys.Add(BootWalkRules.LaneKey(o));
             check(keys.Count == BootWalkRules.LaneOffsetsM.Length, "bootwalk/BW-15", "one start slot per lane");
+        }
+
+        private static void LotsAndRetry(Func<bool, string, string, bool> check)
+        {
+            const string W = "bootwalk/BW-16";
+            check(BootWalkRules.WalkableBuilding(true, true, 0.4f) && BootWalkRules.WalkableBuilding(true, true, BootWalkRules.LotWalkTopM), W, "a surface lot is walked across");
+            check(!BootWalkRules.WalkableBuilding(true, true, 14f), W, "a parking garage (or a lodge whose parking extension marks it a parking facility) is walked around");
+            check(!BootWalkRules.WalkableBuilding(false, true, 0.4f), W, "a low building that parks no cars is walked around");
+            check(!BootWalkRules.WalkableBuilding(true, false, 0f), W, "a lot with no mesh (its lot box only) is walked around");
+            check(BootWalkRules.LotWalkTopM >= 1f && BootWalkRules.LotWalkTopM < BootWalkRules.TowerMinHeightM, W, "the lot height: over a curb, under a booth roof");
+            int tries = 0;
+            while (BootWalkRules.RetryWalkPlan(tries, 600u))
+                tries++;
+            check(tries == BootWalkRules.WalkPlanRetries && tries >= 2, W, $"a plan with no route asks again {tries} times");
+            check(!BootWalkRules.RetryWalkPlan(0, 0u), W, "no hidden walk left: no retry");
         }
     }
 }

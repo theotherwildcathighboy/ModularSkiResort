@@ -585,7 +585,7 @@ export const HUB_LOC = {
   guestsNoteSinceLoad: ["SkiResort.Hub.GUESTS_NOTE[SinceLoad]", "Counting started when you loaded the city, partway through the month."],
   ticketsNoteOff: ["SkiResort.Hub.TICKETS_NOTE[Off]", "Lift tickets off: price 0 in Options"],
   ticketsNoteNoEfficiency: ["SkiResort.Hub.TICKETS_NOTE[NoEfficiency]", "No lift tickets: Welcome Sign stopped"],
-  ticketsNoteNothingOpen: ["SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No lift tickets: no trail is open"],
+  ticketsNoteNothingOpen: ["SkiResort.Hub.TICKETS_NOTE[NothingOpen]", "No trail is open, so trams sell rides at half the ticket price"],
   ticketsNoteNotKnownYet: ["SkiResort.Hub.TICKETS_NOTE[NotKnownYet]", "Lift tickets: checking the trails"],
 
   sectionMoney: ["SkiResort.Hub.SECTION[Money]", "Finances"],
@@ -1129,7 +1129,7 @@ export const HUB_FMT = {
   problemStationsTopOnly: ["SkiResort.Hub.PROBLEM[StationsTopOnly]", "{NAME}: no base station yet"],
   problemLiftChairsStopped: ["SkiResort.Hub.PROBLEM[LiftChairsStopped]", "{NAME}: chairs stopped"],
   /* C# HubProblemCode LiftNoRiders (detail = LIFT_FEED): the lift runs but no skier can reach its base */
-  problemLiftNoRidersWay: ["SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no trail or lift reaches its base"],
+  problemLiftNoRidersWay: ["SkiResort.Hub.PROBLEM[LiftNoRidersWay]", "{NAME}: no lodge sends skiers to it, and no trail from another lift ends at its base"],
   problemLiftNoRidersUnfed: ["SkiResort.Hub.PROBLEM[LiftNoRidersUnfed]", "{NAME}: reached only from lifts without riders"],
   problemMixedLiftTypes: ["SkiResort.Hub.PROBLEM[MixedLiftTypes]", "{NAME} mixes lift types"],
   /* {DEG} = the bend in tenths shown with one decimal (detail / 10), {N} = the tower number (count) */

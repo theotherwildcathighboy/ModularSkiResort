@@ -142,6 +142,7 @@ namespace LiftBatch
         {
             const string W = "people/BN-SEAT";
             byte[] roles = { SkiCarrierRules.BoardNone, SkiCarrierRules.BoardRegular, SkiCarrierRules.BoardGoofy };
+            int boardsOnBar = 0;
             foreach (byte mode in new[] { RiderGearRules.ModeFixedGrip, RiderGearRules.ModeDetachable })
             {
                 LiftTypeDef def = LiftById(mode == RiderGearRules.ModeFixedGrip ? "fixedGrip" : "detachable");
@@ -183,6 +184,18 @@ namespace LiftBatch
                                 s_Check(r != 2 || a.x > at.x, W, who + ": a goofy rider's front binding is not on the right");
                                 // the old pose for the report: the rear binding at the boot, the empty one half a board ahead
                                 oldEmptyAhead = math.max(oldEmptyAhead, 2f * RiderGearRules.BoardStanceHalfM);
+                                if (mode == RiderGearRules.ModeDetachable)
+                                {
+                                    // people/BOARD-REST: a board on the quad rests on the foot bar, inside its own seat, never the
+                                    // triple's hang (A-b2-chair-side-1006: a board hung 40 deg tail down across the neighbor's skis)
+                                    float tiltDeg = math.degrees(math.acos(math.clamp(math.mul(gr, new float3(0f, 1f, 0f)).y, -1f, 1f)));
+                                    float hw = RiderGearRules.BoardHalfWidthM, half = RiderGearRules.SeatSpacingM * 0.5f;
+                                    s_Check(tiltDeg <= RiderGearRules.BoardRestTiltDeg + 0.5f, "people/BOARD-REST", $"{who}: the board tilts {tiltDeg:F1} deg on the quad");
+                                    s_Check(RiderGearRules.OverFootbar(gp.x, hw), "people/BOARD-REST", $"{who}: the board ({gp.x:F3}) is not over the foot bar");
+                                    s_Check(gp.x - hw >= at.x - half - 1e-4f && gp.x + hw <= at.x + half + 1e-4f, "people/BOARD-REST",
+                                            $"{who}: the board {gp.x - hw:F3}..{gp.x + hw:F3} leaves its seat {at.x - half:F2}..{at.x + half:F2}");
+                                    boardsOnBar++;
+                                }
                             }
                             if (plan > worstPlan)
                             {
@@ -198,6 +211,8 @@ namespace LiftBatch
                     s_Check(worstDown >= -0.012f && worstUp <= 0.012f, W, $"{name}: the gear's top {worstDown:F3}..{worstUp:F3} m off the soles");
                 else
                     s_Check(worstDown >= -0.015f && worstUp <= 0.08f, W, $"{name}: the gear's top {worstDown:F3}..{worstUp:F3} m off the soles (the foot bar)");
+                if (mode == RiderGearRules.ModeDetachable)
+                    Report.Add($"BOARD-REST detachable quad: {boardsOnBar} boards (every seat, regular / goofy, adult / child) on the foot bar inside their seats");
                 Report.Add($"BN-SEAT {name}: bindings within {worstPlan:F3} m of the boots in plan ({worstWho}), top {worstDown:F3}..{worstUp:F3} m " +
                            $"off the soles, the board's empty binding {-rearAhead + 0.35f:F2} m or more behind the boots (was {oldEmptyAhead:F2} m ahead)");
             }

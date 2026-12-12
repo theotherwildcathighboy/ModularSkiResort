@@ -72,8 +72,8 @@ namespace SkiResortMod.Systems
         public const float SkiStandM = 0.030f;
         /// <summary>The board's base under the front boot's sole, m: the board (BoardThickM) and the binding's base 1.5 cm.</summary>
         public const float BoardStandM = 0.026f;
-        /// <summary>The board's hang off the foot bar, deg, tail down: hanging from the front foot, the tail end drops under the seat (a rider
-        /// holds it up with the free foot, so it never hangs plumb); 40 deg keeps the rear highback 4 cm or more under a quad's seat pan for a child on an outer seat.</summary>
+        /// <summary>The board's hang on the triple (no foot bar), deg, tail down: hanging from the front foot, the tail end drops under the
+        /// seat (a rider holds it up with the free foot, so it never hangs plumb). A board on the quad never hangs (OntoFootbar).</summary>
         public const float BoardHangDeg = 40f;
         /// <summary>The board's tail dip on a quad's foot bar, deg, about the bar contact: level, the rear highback (0.20 m) would cut 2.4 cm
         /// into the seat pan above it; 9 deg clears it by 1 cm or more and drops the front binding about 1.2 cm.</summary>
@@ -138,6 +138,25 @@ namespace SkiResortMod.Systems
             return hi > FootbarInnerX && lo < FootbarOuterX;
         }
 
+        /// <summary>How far a board on the quad slides across to reach the foot bar, m, and how much of its width then lies over the bar:
+        /// within the 6 cm a binding may sit off the boot (people/BN-SEAT), and inside the rider's own 0.6 m seat (people/BOARD-REST).</summary>
+        public const float BoardBarReachM = 0.05f, BoardBarOverlapM = 0.02f;
+
+        /// <summary>The lateral center of gear spanning <paramref name="halfWidthM"/> either side, moved onto a quad foot bar: unchanged
+        /// when it lies over one (OverFootbar); else moved toward the nearer bar end until BoardBarOverlapM of it lies over the bar, at
+        /// most BoardBarReachM.</summary>
+        public static float OntoFootbar(float centerX, float halfWidthM)
+        {
+            if (OverFootbar(centerX, halfWidthM))
+                return centerX;
+            float a = math.abs(centerX), s = centerX < 0f ? -1f : 1f;
+            if (a + halfWidthM < FootbarInnerX)
+                a += math.min(BoardBarReachM, FootbarInnerX - (a + halfWidthM) + BoardBarOverlapM);
+            else if (a - halfWidthM > FootbarOuterX)
+                a -= math.min(BoardBarReachM, a - halfWidthM - FootbarOuterX + BoardBarOverlapM);
+            return s * a;
+        }
+
         /// <summary>The skis' or the board's lateral half span about the rider's middle, m.</summary>
         public static float GearHalfSpan(byte board) => board == SkiCarrierRules.BoardNone ? SkiHalfGapM + SkiHalfWidthM : BoardHalfWidthM;
 
@@ -151,8 +170,8 @@ namespace SkiResortMod.Systems
         /// <summary>The skis' or the board's pose on a chair, in the chair frame. <paramref name="seat"/>: the rider's Relative position;
         /// <paramref name="scale"/>: the body size (BootWalkRules.CarryScale). Skis: under both boots, the base SkiStandM under the soles;
         /// on the quad they rest level on the foot bar, on the triple they hang HangPitchDeg nose down from the boots. The board: its front
-        /// binding under the front foot (FrontFootX), nose forward, the empty rear binding under the seat; on the quad level on the foot
-        /// bar, on the triple hanging BoardHangDeg tail down from that foot.</summary>
+        /// binding under the front foot (FrontFootX), nose forward, the empty rear binding under the seat; on the quad always on the foot
+        /// bar (OntoFootbar, tail dipped BoardRestTiltDeg), on the triple hanging BoardHangDeg tail down from that foot.</summary>
         public static void SeatGear(byte mode, byte board, bool boardFlip, float3 seat, float scale, out float3 pos, out quaternion rot)
         {
             float3 boot = seat + new float3(FrontFootX(board, scale), SitSoleY, math.max(SitBootZ * scale, MinSitBootZ));
@@ -169,8 +188,12 @@ namespace SkiResortMod.Systems
                 return;
             }
             quaternion yaw = quaternion.RotateY(SkiCarrierRules.BoardMeshYawRad(board, boardFlip));
-            if (mode == ModeDetachable && OverFootbar(boot.x, GearHalfSpan(board)))
+            if (mode == ModeDetachable)
             {
+                // a board on the quad always rests on the bar, as the skis do: a front foot just off the bar (an inner seat's foot
+                // toward the middle, an outer seat's foot outward) slides the board up to BoardBarReachM onto it. Before, such a board
+                // took the triple's 40 deg hang and crossed the neighbor's skis on the bar.
+                boot.x = OntoFootbar(boot.x, GearHalfSpan(board));
                 // on the bar, the tail dips BoardRestTiltDeg about the bar contact: the rear highback clears the seat pan; the board
                 // keeps BoardStemKeepM beside the bar's stem (its middle), so a highback never cuts the stem
                 float stem = math.sign(boot.x) * 0.5f * (FootbarInnerX + FootbarOuterX), d = boot.x - stem;

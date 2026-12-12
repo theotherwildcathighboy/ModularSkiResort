@@ -59,6 +59,7 @@ namespace SkiResortMod.Systems
             public int Slot; public Entity Household; public int People; public byte Tourist; public byte Outing; public int SpendPerPerson; public byte Covered; public Entity Citizen;
             public byte LunchLater; public float SpendMultiplier; public byte Lunch;
             public byte LessonDone;   // A resident who took a lesson today already (m_LessonToday): no second lesson (ScheduleJob sets it)
+            public byte TramLodge;    // Arrived at a lodge a running tram serves (SkiLiftChargeSystem.TakesSightseers): the sightseeing fare
         }
         private const byte LunchHill = 1, LunchBase = 2;
         // RunStateKnown = score present and not held. SchoolActive = the area's score is known and its ski school is installed and not
@@ -80,7 +81,7 @@ namespace SkiResortMod.Systems
         // came in on a pass.
         // DestPaid / DestIncome = the tourists on a destination pass who paid the fee, and the fee money (pass income, not tickets).
         // PriceTurned = the people of a game-sent party that walked away at the price: no ticket, lesson or lodge spend.
-        private struct TicketResult { public int Paid, Unpaid, Free, Income, Spends, SpendIncome, Booked, PassSold, PassIncome, PassHolders, PassSeason, Lessons, LessonIncome, DestPaid, DestIncome, DestUnpaid, PriceTurned, Covered; public byte NoCity; }
+        private struct TicketResult { public int Paid, Unpaid, Free, Income, Spends, SpendIncome, Booked, PassSold, PassIncome, PassHolders, PassSeason, Lessons, LessonIncome, DestPaid, DestIncome, DestUnpaid, PriceTurned, Covered, SightseeingFare; public byte NoCity; }
         // One SkiSeasonPass to add or overwrite on the main thread (Flags 0 = a pass bought, else Declined.
         // CannotPay 1 = Declined because the household could not afford the pass it rolled).
         // Sign = the area whose sale decided it, Pool = SkiPassPlanRules.AreaFlagPool (the area was on the default plan): written as
@@ -170,7 +171,7 @@ namespace SkiResortMod.Systems
         private bool m_DestFirstLogged;
         // This load (DUMP, `Tickets [turned away] first`): people and parties of game-sent outings that walked away at the price.
         private long m_PriceTurnedTotal, m_PriceTurnedParties;
-        private bool m_PriceTurnedLogged, m_CoveredLogged;
+        private bool m_PriceTurnedLogged, m_CoveredLogged, m_SightseeingLogged;
         private readonly FoldedLog m_DestLog = new FoldedLog("Passes [destination] ", "batch(es)", Tuning.LogWindowS,
             w => $"{w.Sum(0):F0} tourist(s) on a pass paid +{w.Sum(1):F0}, {w.Sum(2):F0} could not pay");
         private int m_LargestBatch, m_MaxLagTicks, m_LastLagTicks;
@@ -330,7 +331,7 @@ namespace SkiResortMod.Systems
             m_DestGuests = m_DestIncomeTotal = m_DestUnpaid = 0;
             m_DestFirstLogged = false;
             m_PriceTurnedTotal = m_PriceTurnedParties = 0;
-            m_PriceTurnedLogged = m_CoveredLogged = false;
+            m_PriceTurnedLogged = m_CoveredLogged = m_SightseeingLogged = false;
             m_DestLog.Reset();   // flushed in OnGamePreload. Nothing carries over
             m_LargestBatch = m_MaxLagTicks = m_LastLagTicks = 0;
             m_CostTicks = m_CostLargestBatch = 0;
@@ -568,6 +569,7 @@ namespace SkiResortMod.Systems
                     Covered = (byte)(districtInCity && DistrictCoverRule.Covered(true, a.OnLeisure, a.Citizen != Entity.Null,
                                                                                  m_District.CitizenOnDistrictVisit(a.Citizen)) ? 1 : 0),
                     Citizen = a.People == 1 ? a.Citizen : Entity.Null,
+                    TramLodge = (byte)(a.Building != Entity.Null && m_LiftCharge != null && m_LiftCharge.TakesSightseers(a.Building) ? 1 : 0),
                 });
             }
             BuildLunchRequests(spendSetting, lodgeDefs);   // Lunch notes, then owed lunches whose window closed
@@ -754,6 +756,13 @@ namespace SkiResortMod.Systems
                                      $"(party price factor {SkiDayRules.PartyPriceFactor(areaTicket, tol):0.00}: 1 up to {SkiDayRules.PartyPriceFullAt - SkiDayRules.PriceSpan + tol}, " +
                                      "a stateless roll per party and day); no ticket, lesson or lodge spend");
                     }
+                }
+                if (!quiet && r.SightseeingFare > 0 && !m_SightseeingLogged)
+                {
+                    m_SightseeingLogged = true;
+                    Mod.Log.Info($"Tickets [sightseeing] first: ski area {SkiLog.Ent(sign)}: no trail open, {r.Paid} of {q.People} guest(s) at a running tram's lodge " +
+                                 $"(household {SkiLog.Ent(q.Household)}) paid the tram fare {r.SightseeingFare} (+{r.Income}; " +
+                                 $"{SkiMoneyRules.SightseeingFarePercent} % of the ticket {m_Slots[q.Slot].Ticket}); no pass, lesson or lodge spend");
                 }
                 if (r.Lessons > 0 && firstLessonSign == Entity.Null)
                 {
@@ -1292,7 +1301,24 @@ namespace SkiResortMod.Systems
                     }
                     if (SlotGate[q.Slot] != (byte)SkiMoneyRules.TicketGate.Open || !cityOk)
                     {
-                        r.Free = people;
+                        // No ski ticket. A guest at a running tram's lodge while no trail is open (the summer) buys a sightseeing ride
+                        // (SkiMoneyRules.SightseeingFare), from what the household has; no pass, lesson or lodge spend. Booked as a ticket.
+                        int fare = cityOk ? SkiMoneyRules.SightseeingFare((SkiMoneyRules.TicketGate)SlotGate[q.Slot], q.TramLodge != 0, price) : 0;
+                        int rides = 0;
+                        if (fare > 0 && HouseholdResources.HasBuffer(q.Household))
+                        {
+                            DynamicBuffer<GameResources> fareBuffer = HouseholdResources[q.Household];
+                            rides = SkiMoneyRules.TicketsPaid(people, fare, EconomyUtils.GetResources(Resource.Money, fareBuffer));
+                            if (rides > 0)
+                            {
+                                r.Income = rides * fare;   // rides <= money / fare: no overflow, never below 0
+                                EconomyUtils.AddResources(Resource.Money, -r.Income, fareBuffer);
+                                Book(ref r, fare, rides);
+                                r.SightseeingFare = fare;
+                            }
+                        }
+                        r.Paid = rides;
+                        r.Free = people - rides;
                         Results[i] = r;
                         continue;
                     }

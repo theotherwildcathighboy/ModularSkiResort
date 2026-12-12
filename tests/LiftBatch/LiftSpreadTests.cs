@@ -186,10 +186,14 @@ namespace LiftBatch
             LiftFeed[] f = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, new List<bool> { true, false, false, false, false });
             s_Check(f[A] == LiftFeed.Lodge, W, "A: a lodge");
             s_Check(f[B] == LiftFeed.Skiing && f[C] == LiftFeed.Skiing, W, "B (the base area) and C (by R1 -> R7, R3) by skiing");
-            s_Check(f[D] == LiftFeed.OnlyFromUnfed, W, "D: only its own loop reaches its base");
+            s_Check(f[D] == LiftFeed.NoWayIn, W, "D: only its own loop reaches its base (an island: NoWayIn)");
             s_Check(f[E] == LiftFeed.NoWayIn, W, "E: no run and no transfer reaches it");
             s_Check(SkiLiftSpreadRules.WhyText(LiftFeed.NoWayIn).Length > 0 && SkiLiftSpreadRules.WhyText(LiftFeed.OnlyFromUnfed) !=
                     SkiLiftSpreadRules.WhyText(LiftFeed.NoWayIn), W, "the reasons read apart");
+            // no lodge at all: B and C are reached from other (unfed) lifts; the islands D and E have no way in
+            LiftFeed[] none = SkiLiftSpreadRules.Feed(rs.G, rs.Lg, new List<bool> { false, false, false, false, false });
+            s_Check(none[B] == LiftFeed.OnlyFromUnfed && none[C] == LiftFeed.OnlyFromUnfed, W, $"no lodge: B {none[B]}, C {none[C]} (reached from unfed lifts)");
+            s_Check(none[D] == LiftFeed.NoWayIn && none[E] == LiftFeed.NoWayIn, W, $"no lodge: D {none[D]}, E {none[E]} (islands)");
             Report.Add($"LS-3 feed: {string.Join(", ", Array.ConvertAll(new[] { A, B, C, D, E }, l => Names[l] + " " + f[l]))}");
         }
 

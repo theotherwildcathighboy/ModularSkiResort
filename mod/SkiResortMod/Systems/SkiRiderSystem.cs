@@ -149,6 +149,14 @@ namespace SkiResortMod.Systems
             // hidden way home.
             public bool WalkHome;
             public HomeExit WalkHomeExit;
+            // the load gate (SkiRiderSystem.Gate.cs): LaidOutAt = the frame LayOutLine first drew it in a corral slot (0 = not drawn
+            // there); GateAt = its skate to gate place GatePlace ends (0 = not at the gate). WalkRetry: the route to its line was still
+            // being built at the plan (BootWalkRules.RetryWalk): the line pass plans again from WalkLodge with WalkRetryMember /
+            // WalkNoLunchAsk. Memory only.
+            public uint LaidOutAt, GateAt;
+            public int GatePlace = -1;
+            public bool WalkRetry;
+            public int WalkRetryMember = -1, WalkTries;
         }
 
         private sealed class Anchor
@@ -156,6 +164,7 @@ namespace SkiResortMod.Systems
             public Entity Entity, Host;
             public byte Kind;
             public int NextSlot;
+            public uint RelayAt;   // a line anchor: lay the line out again at this frame (the next stand ends; 0 = none). Memory only
         }
 
         private SimulationSystem m_Simulation;
@@ -324,6 +333,9 @@ namespace SkiResortMod.Systems
             m_Loops.Clear();
             m_VehicleLoop.Clear();
             m_BaseDistSq.Clear();
+            m_Shuffles.Clear();
+            m_LoadPointSeen.Clear();
+            m_GateMoves = m_GateFallbacks = m_LoadPointMisses = 0;
             m_BaseLoop.Clear();
             m_Debounce.Clear();
             m_Retire.Clear();
@@ -424,6 +436,8 @@ namespace SkiResortMod.Systems
             {
                 if (m_Frame % ProximityEvery == 0)
                     Proximity();
+                if (m_Shuffles.Count > 0)
+                    ShuffleStep();   // the skate up to the load gate (SkiRiderSystem.Gate.cs)
                 m_Sections.Lap(SecProximity);
                 if (m_Frame % SweepEvery == 0)
                     Sweep();
@@ -737,6 +751,7 @@ namespace SkiResortMod.Systems
             m_Loops.Clear();
             m_VehicleLoop.Clear();
             m_BaseDistSq.Clear();   // a rebuilt loop may have moved its carriers (OD-7): no stale "coming down"
+            m_LoadPointSeen.Clear();   // a rebuilt loop may have a new load point: its watch starts over (SkiRiderSystem.Gate.cs)
             m_BaseLoop.Clear();
             m_ChairPin.CopyRideLoops(m_Loops);
             m_Tram.CopyRideLoops(m_Loops);
@@ -1016,6 +1031,7 @@ namespace SkiResortMod.Systems
         private void Proximity()
         {
             EntityManager em = EntityManager;
+            uint now = m_Simulation.frameIndex;
             bool synced = false;   // the first Transform read waits for the Transform writers (SkiWaitProbe.ProximityWaitMs)
             for (int l = 0; l < m_Loops.Count; l++)
             {
@@ -1038,6 +1054,8 @@ namespace SkiResortMod.Systems
                 int seats = SeatsOf(loop);
                 bool bench = KindOf(loop) == SkiCustodyRules.KindChair;
                 uint ride = 0u;
+                if (held)
+                    PauseLoadPointWatch(loop.Base, now);
                 foreach (Entity v in loop.Vehicles)
                 {
                     if (!Live(v))
@@ -1057,8 +1075,15 @@ namespace SkiResortMod.Systems
                         SkiWaitProbe.ProximityUnloadMs += SkiWaitProbe.Ms(u0);
                         SkiWaitProbe.ProximityUnloads++;
                     }
-                    if (waiting && !held && atBase)
+                    // a chair or a gondola cabin takes riders at the load point only (SkiRiderSystem.Gate.cs), not anywhere in the
+                    // station radius: one carrier at a time, so lines form when riders come faster than the lift loads; a tram
+                    // boards in its hall
+                    bool atLoad = atBase && !loop.Shuttle && AtLoadPoint(loop, p, now);
+                    bool offPoint = waiting && !held && atBase && !loop.Shuttle && !atLoad && LoadPointLost(loop, now);
+                    if (waiting && !held && atBase && (loop.Shuttle || atLoad || offPoint))
                     {
+                        if (offPoint)
+                            m_LoadPointMisses++;
                         long b0 = System.Diagnostics.Stopwatch.GetTimestamp();
                         waiting = BoardFrom(loop, v, seats, bench, hold, line, dayOpen);
                         SkiWaitProbe.ProximityBoardMs += SkiWaitProbe.Ms(b0);
@@ -1101,6 +1126,15 @@ namespace SkiResortMod.Systems
                     waitingNotReady++;
                     continue;
                 }
+                // a line rider boards from the load gate only (SkiRiderSystem.Gate.cs): seen in its corral slot, then skated up; a
+                // ready rider the line has not drawn yet gets its line laid out by the next line pass
+                if (r.State == CustodyState.Line && !r.Patrol && !LineMayBoard(r, loop.Shuttle, now))
+                {
+                    if (r.LaidOutAt == 0u && line != null)
+                        m_DirtyLines.Add(loop.Base);
+                    waitingNotReady++;
+                    continue;
+                }
                 // On long lifts a day rider boards only up to its deadline (never after closing) and when its
                 // ride ends within its deadline + grace (the line pass sends it home)
                 if (r.Day && !SkiLiftDayRules.MayBoard(now, r.Deadline, RideFramesOf(loop)))
@@ -1129,7 +1163,9 @@ namespace SkiResortMod.Systems
                     break;
                 if (!RiderLive(r))
                     continue;
-                int seat = SkiCustodyRules.FreeSeat(taken, seats);
+                // a rider from the gate takes the seat of its place in the group (the chair comes from behind it), else the first free
+                int col = r.GatePlace >= 0 && seats > 0 ? r.GatePlace % seats : -1;
+                int seat = col >= 0 && col < 64 && (taken & (1UL << col)) == 0UL ? col : SkiCustodyRules.FreeSeat(taken, seats);
                 if (seat < 0)
                     break;
                 taken = SkiCustodyRules.Take(taken, seat);
@@ -1141,6 +1177,7 @@ namespace SkiResortMod.Systems
                     if (SkiLiftDayRules.AtOrAfter(oldestReady, r.ReadyAt))
                         oldestReady = r.ReadyAt;
                 }
+                NoteGateBoarding(r, loop.Shuttle, now);
                 Hand(r, v, SeatAt(loop, seat), ActivityOf(loop));
                 used++;
                 Show(r);   // a rider past the drawn slots rides visible
@@ -1479,6 +1516,7 @@ namespace SkiResortMod.Systems
         {
             EntityManager em = EntityManager;
             Entity c = r.Body;
+            ClearGate(r);   // a new place: the line layout and the gate start over (SkiRiderSystem.Gate.cs)
             em.SetComponentData(c, new CurrentVehicle(vehicle, CreatureVehicleFlags.Ready));   // SEAT-OK: a hand between our vehicles (seated by Board)
             em.SetComponentData(c, new Relative { m_Position = offset, m_Rotation = quaternion.identity, m_BoneIndex = new int3(0, -1, -1) });
             if (em.HasComponent<RidePassengerAnimation>(c))
